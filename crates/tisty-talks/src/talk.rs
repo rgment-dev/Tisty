@@ -1,11 +1,13 @@
 //! A conversation as a machine: it hears lines, holds what was said and leaves the lines to send. It opens nothing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use crate::acp::{self, Call, Choice, Greeted, Wants};
+use crate::acp::{self, Call, Greeted};
+pub use crate::acp::{Choice, Command, Offered, Wants};
 use crate::agents::Way;
 use crate::pieces::{Attached, By, Kind, Log, Notice};
 use crate::wire::{self, Answer, Heard};
@@ -19,6 +21,13 @@ const CALLS_AT_MOST: usize = 8 * 1024 * 1024;
 const CALL_AT_LEAST: usize = 256;
 const CALL_AT_MOST: usize = 1024 * 1024;
 const LONGEST_NAME: usize = 256;
+/// The names of calls let go of that are remembered. Past it any call nobody knows may be one of those.
+const FORGOTTEN_AT_MOST: usize = 100_000;
+/// What a message may bring: its words with those that go beside them, and all of it with its pictures.
+pub const WORDS_AT_MOST: usize = 1024 * 1024;
+pub const MESSAGE_AT_MOST: usize = 32 * 1024 * 1024;
+pub const BESIDE_AT_MOST: usize = 100;
+const CHANGES_AT_MOST: usize = 50;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Errand {
@@ -69,6 +78,7 @@ pub enum Refused {
     Enough,
     /// The agent takes no pictures.
     NoPictures,
+    TooLong,
     Missing,
 }
 
@@ -99,7 +109,7 @@ pub struct Ask {
 struct Pending {
     asked: Value,
     call: Option<String>,
-    options: Value,
+    offered: Offered,
     ask: Ask,
 }
 
@@ -118,6 +128,8 @@ enum Waits {
     Mode,
     Turn(By),
     Set,
+    /// The answer to a change of what says whether it asks first.
+    Guard,
     Goodbye,
 }
 
@@ -139,20 +151,15 @@ pub struct Talk {
     asks: Vec<Pending>,
     calls: HashMap<String, Known>,
     calls_weigh: usize,
-    /// Whether calls were let go of, so one nobody knows may be one of those.
-    forgot: bool,
+    forgotten: HashSet<u64>,
     voice: Option<String>,
     waits: HashMap<u64, Waits>,
+    /// The last change of what says whether it asks first that it answered.
+    guard_told: u64,
     stopping: bool,
     alone: u32,
     next: u64,
     out: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Command {
-    pub name: String,
-    pub text: String,
 }
 
 impl Talk {
@@ -172,7 +179,8 @@ impl Talk {
             asks: Vec::new(),
             calls: HashMap::new(),
             calls_weigh: 0,
-            forgot: false,
+            forgotten: HashSet::new(),
+            guard_told: 0,
             voice: None,
             waits: HashMap::new(),
             stopping: false,
@@ -232,12 +240,11 @@ impl Talk {
 
     /// Whether Tisty can tell, now, that the agent asks before it acts.
     pub fn asks_first(&self) -> bool {
-        self.known()
-            && self.way.asks.is_some_and(|asks| {
-                self.mode
-                    .as_deref()
-                    .is_some_and(|mode| asks.modes.contains(&mode))
-            })
+        self.known() && self.mode.as_deref().is_some_and(|mode| self.asks_in(mode))
+    }
+
+    fn asks_in(&self, mode: &str) -> bool {
+        self.way.asks.is_some_and(|asks| asks.modes.contains(&mode))
     }
 
     fn known(&self) -> bool {
@@ -271,6 +278,9 @@ impl Talk {
         let picture = |one: &Beside| matches!(one, Beside::Picture { .. });
         if !self.can.images && beside.iter().any(picture) {
             return Err(Refused::NoPictures);
+        }
+        if !fits(words, beside) {
+            return Err(Refused::TooLong);
         }
         let session = self.session.clone().ok_or(Refused::Closed)?;
         let mut prompt = vec![json!({ "type": "text", "text": words })];
@@ -337,8 +347,8 @@ impl Talk {
         }
         let one = self.asks.remove(at);
         let chosen = match yes {
-            true => one.ask.wants.once.map(|(option, _)| option),
-            false => one.ask.wants.no,
+            true => one.ask.wants.offered.once.map(|(option, _)| option),
+            false => one.ask.wants.offered.no,
         };
         self.out.push(settled(&one.asked, chosen));
         self.alone = 0;
@@ -357,12 +367,19 @@ impl Talk {
         if !one.values.iter().any(|offered| offered.value == value) {
             return Err(Refused::Missing);
         }
+        let changes = self.waits.values();
+        let changes = changes.filter(|one| matches!(one, Waits::Set | Waits::Guard));
+        if changes.count() >= CHANGES_AT_MOST {
+            return Err(Refused::Busy);
+        }
         let said = option_set(&session, one, value);
+        let guards = self.guards(choice);
         // Until it says which it is in, nobody knows.
-        if self.guards(choice) {
+        if guards && !self.asks_in(value) {
             self.in_mode(None);
         }
-        self.ask(Waits::Set, "session/set_config_option", said);
+        let what = if guards { Waits::Guard } else { Waits::Set };
+        self.ask(what, "session/set_config_option", said);
         Ok(())
     }
 
@@ -399,19 +416,26 @@ impl Talk {
         self.state = State::Closed(why);
     }
 
-    pub fn hear(&mut self, line: &[u8]) {
+    pub fn hear(&mut self, heard: Heard) {
         if matches!(self.state, State::Closed(_)) {
             return;
         }
-        match wire::read(line) {
-            Some(Heard::Answered { id, answer }) => {
-                if let Some(what) = self.waits.remove(&id) {
-                    self.answered(what, answer);
+        match heard {
+            Heard::Answered { id, answer } => {
+                let Some(what) = self.waits.remove(&id) else {
+                    return;
+                };
+                if what == Waits::Guard {
+                    self.guard_told = self.guard_told.max(id);
                 }
+                // Asked before the last change it answered, it names the mode it was in before that.
+                if what == Waits::Set && id < self.guard_told && answer.is_ok() {
+                    return;
+                }
+                self.answered(what, answer);
             }
-            Some(Heard::Asked { id, method, params }) => self.asked(id, &method, &params),
-            Some(Heard::Told { method, params }) => self.told(&method, &params),
-            None => {}
+            Heard::Asked { id, method, params } => self.asked(id, &method, &params),
+            Heard::Told { method, params } => self.told(&method, &params),
         }
     }
 
@@ -432,8 +456,8 @@ impl Talk {
                 }
                 self.state = State::Resting;
             }
-            (Waits::Set, Ok(said)) => self.chosen(&said),
-            (Waits::Set, Err(_)) => {
+            (Waits::Set | Waits::Guard, Ok(said)) => self.chosen(&said),
+            (Waits::Set | Waits::Guard, Err(_)) => {
                 self.log.add(Kind::Notice(Notice::Failed));
             }
             (Waits::Greeting | Waits::Session, Err(wire::SIGNED_OUT)) => self.over(Why::SignedOut),
@@ -478,8 +502,8 @@ impl Talk {
     }
 
     fn opened(&mut self, said: &Value) {
-        if let Some(session) = said["sessionId"].as_str() {
-            self.session = Some(session.to_owned());
+        if let Some(session) = acp::session(said) {
+            self.session = Some(session);
         }
         let Some(session) = self.session.clone() else {
             return self.over(Why::Refused);
@@ -536,6 +560,9 @@ impl Talk {
 
     fn in_mode(&mut self, mode: Option<String>) {
         let asked = self.asks_first();
+        // Said before it read the change it was asked for, it names the mode it is leaving.
+        let late = !asked && self.waits.values().any(|one| *one == Waits::Guard);
+        let mode = mode.filter(|mode| !(late && self.asks_in(mode)));
         self.mode = mode;
         self.moved = true;
         if asked && !self.asks_first() {
@@ -578,42 +605,44 @@ impl Talk {
         }
         let ours = params["sessionId"].as_str() == self.session.as_deref();
         let open = matches!(self.state, State::Working | State::Asking | State::Resting);
-        // Two under one name cannot be answered apart, so neither is.
-        let twice = self.asks.iter().position(|one| one.asked == id);
-        if let Some(at) = twice {
-            self.asks.remove(at);
+        let call = &params["toolCall"];
+        let of = named(call);
+        // Two under one name, or of one call, cannot be told apart by who answers, so both are a no.
+        let same = |one: &Pending| one.asked == id || (of.is_some() && one.call == of);
+        let (twice, others): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut self.asks).into_iter().partition(same);
+        self.asks = others;
+        for one in &twice {
+            self.out.push(settled(&one.asked, None));
         }
-        if !ours || !open || self.stopping || twice.is_some() || self.asks.len() >= ASKS_AT_MOST {
+        if !ours || !open || self.stopping || !twice.is_empty() || self.asks.len() >= ASKS_AT_MOST {
             self.out.push(settled(&id, None));
             self.rested_from_asking();
             return;
         }
-        let call = &params["toolCall"];
         self.call_told(call, false);
-        let options = params["options"].clone();
+        let offered = acp::offered(&params["options"]);
         self.next += 1;
-        let mut pending = Pending {
+        self.asks.push(Pending {
             asked: id,
-            call: named(call),
-            options,
             ask: Ask {
                 id: self.next,
-                wants: acp::wants(&Call::default(), &Value::Null, false),
+                wants: self.wanted(of.as_ref(), &offered),
             },
-        };
-        pending.ask.wants = self.wanted(&pending);
-        self.asks.push(pending);
+            call: of,
+            offered,
+        });
         self.state = State::Asking;
     }
 
-    fn wanted(&self, pending: &Pending) -> Wants {
-        let known = pending.call.as_ref().and_then(|call| self.calls.get(call));
+    fn wanted(&self, call: Option<&String>, offered: &Offered) -> Wants {
+        let known = call.and_then(|call| self.calls.get(call));
         let nothing = Known {
             partial: true,
             ..Known::default()
         };
         let Known { call, partial } = known.unwrap_or(&nothing);
-        acp::wants(call, &pending.options, !partial)
+        acp::wants(call, offered, !partial)
     }
 
     /// Remembers what is said of a call, and says so to whoever has it before the person.
@@ -621,12 +650,16 @@ impl Talk {
         let Some(call) = named(said) else {
             return;
         };
-        let partial = self.forgot && !first;
+        let partial =
+            self.forgotten.len() >= FORGOTTEN_AT_MOST || self.forgotten.contains(&mark(&call));
         let known = self.calls.entry(call.clone()).or_insert_with(|| Known {
             partial,
             ..Known::default()
         });
         let was = known.call.weight;
+        if first {
+            known.call = Call::default();
+        }
         known.call.told(said);
         if known.call.weight > CALL_AT_MOST {
             *known = Known {
@@ -640,26 +673,39 @@ impl Talk {
             if self.asks[at].call.as_ref() != Some(&call) {
                 continue;
             }
-            let wants = self.wanted(&self.asks[at]);
+            let wants = self.wanted(Some(&call), &self.asks[at].offered);
             if wants != self.asks[at].ask.wants {
                 self.next += 1;
                 let id = self.next;
                 self.asks[at].ask = Ask { id, wants };
             }
         }
-        self.calls_lightened();
+        self.calls_lightened(&call);
     }
 
-    fn calls_lightened(&mut self) {
+    fn calls_lightened(&mut self, told: &str) {
         if self.calls_weigh <= CALLS_AT_MOST {
             return;
         }
-        let asks = &self.asks;
-        self.calls
-            .retain(|call, _| asks.iter().any(|one| one.call.as_ref() == Some(call)));
+        self.calls_let_go(told, |one| one.call.is_over());
+        // Down to half, so it is not gone over again at every call.
+        if self.calls_weigh > CALLS_AT_MOST / 2 {
+            self.calls_let_go(told, |_| true);
+        }
+    }
+
+    fn calls_let_go(&mut self, told: &str, which: fn(&Known) -> bool) {
+        let (asks, forgotten) = (&self.asks, &mut self.forgotten);
+        self.calls.retain(|call, known| {
+            let asked = asks.iter().any(|one| one.call.as_ref() == Some(call));
+            let kept = asked || call == told || !which(known);
+            if !kept && forgotten.len() < FORGOTTEN_AT_MOST {
+                forgotten.insert(mark(call));
+            }
+            kept
+        });
         let each = self.calls.values();
         self.calls_weigh = each.map(|one| CALL_AT_LEAST + one.call.weight).sum();
-        self.forgot = true;
     }
 
     fn told(&mut self, method: &str, params: &Value) {
@@ -683,14 +729,8 @@ impl Talk {
         match said["sessionUpdate"].as_str().unwrap_or_default() {
             "agent_message_chunk" => self.voiced(said, Kind::Said),
             "agent_thought_chunk" => self.voiced(said, Kind::Thought),
-            // Its own words come back only in what is said again of an earlier day.
-            "user_message_chunk" if self.state == State::Opening => {
-                self.voiced(said, |text| Kind::Sent {
-                    text,
-                    by: By::Person,
-                    beside: Vec::new(),
-                });
-            }
+            // What was sent comes back only as an earlier day is said again, and any other time it is the agent's word for it.
+            "user_message_chunk" if self.is_said_again() => self.voiced(said, Kind::Earlier),
             "user_message_chunk" => {}
             "tool_call" => self.tool(said, true),
             "tool_call_update" => self.tool(said, false),
@@ -709,18 +749,10 @@ impl Talk {
                 self.log.change(id, |kind| *kind = usage);
             }
             "available_commands_update" => {
-                let one = |one: &Value| {
-                    let said = |key: &str| one[key].as_str().map(str::to_owned);
-                    Some(Command {
-                        name: said("name")?,
-                        text: said("description").unwrap_or_default(),
-                    })
-                };
-                let all = said["availableCommands"].as_array().into_iter().flatten();
-                self.commands = all.filter_map(one).collect();
+                self.commands = acp::commands(said);
             }
             "current_mode_update" => {
-                self.in_mode(said["currentModeId"].as_str().map(str::to_owned));
+                self.in_mode(acp::mode(said));
             }
             "config_option_update" => self.chosen(said),
             "compaction_update" => {
@@ -729,11 +761,8 @@ impl Talk {
                 }
             }
             "notice" => {
-                let words = ["title", "description"]
-                    .iter()
-                    .filter_map(|key| said[*key].as_str());
-                let words = words.collect::<Vec<_>>().join("\n");
-                self.log.add(Kind::Notice(Notice::Told(words)));
+                let told = Notice::Told(acp::notice(said));
+                self.log.add(Kind::Notice(told));
             }
             "session_info_update" | "compaction_summary_chunk" => {}
             _ => self.unknown(),
@@ -757,6 +786,7 @@ impl Talk {
             return self.unknown();
         };
         let message = said["messageId"].as_str();
+        let message = message.filter(|message| message.len() <= LONGEST_NAME);
         let anew = message.is_some() && message != self.voice.as_deref();
         self.voice = message.map(str::to_owned);
         self.log.go_on(words, anew, voice);
@@ -772,6 +802,9 @@ impl Talk {
             .named(&format!("tool {call}"), || Kind::Did(acp::no_tool()));
         self.log.change(id, |kind| {
             if let Kind::Did(tool) = kind {
+                if first {
+                    *tool = acp::no_tool();
+                }
                 acp::tool_told(tool, said);
             }
         });
@@ -794,9 +827,26 @@ impl Talk {
         }
     }
 
+    fn is_said_again(&self) -> bool {
+        let again = matches!(&self.errand, Errand::Talk { resume, .. } if resume.is_some());
+        again && self.waits.values().any(|one| *one == Waits::Session)
+    }
+
     fn in_turn(&self) -> bool {
         self.waits.values().any(|one| matches!(one, Waits::Turn(_)))
     }
+}
+
+fn fits(words: &str, beside: &[Beside]) -> bool {
+    let (mut spoken, mut drawn) = (words.len(), 0);
+    for one in beside {
+        match one {
+            Beside::Text(text) => spoken += text.len(),
+            Beside::File { name, uri } => spoken += name.len() + uri.len(),
+            Beside::Picture { kind, data } => drawn += kind.len() + data.len(),
+        }
+    }
+    beside.len() <= BESIDE_AT_MOST && spoken <= WORDS_AT_MOST && spoken + drawn <= MESSAGE_AT_MOST
 }
 
 fn named(call: &Value) -> Option<String> {
@@ -804,10 +854,17 @@ fn named(call: &Value) -> Option<String> {
     (call.len() <= LONGEST_NAME).then(|| call.to_owned())
 }
 
-/// The name of a request, if it is one: a number or a short word.
+// Two that mark the same only make one of them be taken as forgotten, which is a no.
+fn mark(call: &str) -> u64 {
+    let mut mark = DefaultHasher::new();
+    call.hash(&mut mark);
+    mark.finish()
+}
+
+/// The name of a request, if it is one: a whole number or a short word. JavaScript takes 1 and 1.0 for the same.
 fn is_a_name(asked: &Value) -> bool {
     match asked {
-        Value::Number(_) => true,
+        Value::Number(number) => number.is_i64() || number.is_u64(),
         Value::String(word) => word.len() <= LONGEST_NAME,
         _ => false,
     }

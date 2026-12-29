@@ -9,9 +9,24 @@ pub const VERSION: u64 = 1;
 /// Few enough to draw, however many a tool says it touched.
 const PATHS_AT_MOST: usize = 200;
 const DIFFS_AT_MOST: usize = 200;
+const STEPS_AT_MOST: usize = 200;
+const OFFERED_AT_MOST: usize = 500;
+const ANSWERS_AT_MOST: usize = 50;
+const LONGEST_NAME: usize = 1024;
 
 fn text(of: &Value, key: &str) -> Option<String> {
     of[key].as_str().map(str::to_owned)
+}
+
+/// A name of the agent's, to be said back to it as it came. One this long is none.
+fn name(of: &Value, key: &str) -> Option<String> {
+    text(of, key).filter(|name| name.len() <= LONGEST_NAME)
+}
+
+fn title(of: &Value, key: &str) -> Option<String> {
+    let mut title = text(of, key)?;
+    title.truncate(title.floor_char_boundary(LONGEST_NAME));
+    Some(title)
 }
 
 fn all<'a>(of: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> + use<'a> {
@@ -34,7 +49,7 @@ pub fn greeted(said: &Value) -> Greeted {
     let session = &can["sessionCapabilities"];
     Greeted {
         version: said["protocolVersion"].as_u64(),
-        name: text(&said["agentInfo"], "name"),
+        name: name(&said["agentInfo"], "name"),
         loads: can["loadSession"].as_bool().unwrap_or_default(),
         resumes: session["resume"].is_object(),
         closes: session["close"].is_object(),
@@ -67,14 +82,15 @@ pub struct Named {
 }
 
 pub fn choices(said: &Value) -> Option<Vec<Choice>> {
-    said["configOptions"]
-        .is_array()
-        .then(|| all(said, "configOptions").filter_map(choice).collect())
+    said["configOptions"].is_array().then(|| {
+        let choices = all(said, "configOptions").filter_map(choice);
+        choices.take(OFFERED_AT_MOST).collect()
+    })
 }
 
 fn choice(said: &Value) -> Option<Choice> {
-    let id = text(said, "id")?;
-    let title = text(said, "name").unwrap_or_else(|| id.clone());
+    let id = name(said, "id")?;
+    let called = title(said, "name").unwrap_or_else(|| id.clone());
     if let Some(on) = said["currentValue"].as_bool() {
         let named = |value: bool| Named {
             value: value.to_string(),
@@ -82,28 +98,29 @@ fn choice(said: &Value) -> Option<Choice> {
         };
         return Some(Choice {
             id,
-            title,
+            title: called,
             value: on.to_string(),
             values: vec![named(true), named(false)],
             yes_or_no: true,
         });
     }
     let one = |said: &Value| {
-        let value = text(said, "value")?;
-        let title = text(said, "name").unwrap_or_else(|| value.clone());
+        let value = name(said, "value")?;
+        let title = title(said, "name").unwrap_or_else(|| value.clone());
         Some(Named { value, title })
     };
     let mut values = Vec::new();
-    for said in all(said, "options") {
+    for said in all(said, "options").take(OFFERED_AT_MOST) {
         match said["options"].is_array() {
             true => values.extend(all(said, "options").filter_map(one)),
             false => values.extend(one(said)),
         }
     }
+    values.truncate(OFFERED_AT_MOST);
     Some(Choice {
         id,
-        title,
-        value: text(said, "currentValue")?,
+        title: called,
+        value: name(said, "currentValue")?,
         values,
         yes_or_no: false,
     })
@@ -112,8 +129,44 @@ fn choice(said: &Value) -> Option<Choice> {
 /// The mode it is in and those it offers, as an agent with no options of its own says them.
 pub fn modes(said: &Value) -> (Option<String>, Vec<String>) {
     let said = &said["modes"];
-    let offered = all(said, "availableModes").filter_map(|one| text(one, "id"));
-    (text(said, "currentModeId"), offered.collect())
+    let offered = all(said, "availableModes").filter_map(|one| name(one, "id"));
+    let offered = offered.take(OFFERED_AT_MOST).collect();
+    (name(said, "currentModeId"), offered)
+}
+
+/// The mode it says it went into.
+pub fn mode(said: &Value) -> Option<String> {
+    name(said, "currentModeId")
+}
+
+/// What it calls a conversation.
+pub fn session(said: &Value) -> Option<String> {
+    name(said, "sessionId")
+}
+
+/// What it may be told by its name, and what each does.
+pub fn commands(said: &Value) -> Vec<Command> {
+    let one = |one: &Value| {
+        Some(Command {
+            name: name(one, "name")?,
+            text: title(one, "description").unwrap_or_default(),
+        })
+    };
+    let all = all(said, "availableCommands").filter_map(one);
+    all.take(OFFERED_AT_MOST).collect()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Command {
+    pub name: String,
+    pub text: String,
+}
+
+/// A word of the agent about itself, as long as a piece may be.
+pub fn notice(said: &Value) -> String {
+    let words = ["title", "description"].map(|key| said[key].as_str());
+    let words: Vec<&str> = words.into_iter().flatten().collect();
+    cut(words.join("\n")).0
 }
 
 pub fn words(content: &Value) -> Option<&str> {
@@ -135,7 +188,9 @@ fn cut(mut said: String) -> (String, bool) {
 fn does(kind: &str) -> Does {
     match kind {
         "read" | "fetch" => Does::Read,
-        "edit" | "delete" | "move" => Does::Change,
+        "edit" => Does::Change,
+        "delete" => Does::Delete,
+        "move" => Does::Move,
         "execute" => Does::Run,
         "search" => Does::Search,
         _ => Does::Other,
@@ -165,6 +220,10 @@ pub fn no_tool() -> Tool {
 
 /// Puts what a call says over what was known of it: what it leaves out stays as it was.
 pub fn tool_told(tool: &mut Tool, said: &Value) {
+    // What came in a shape Tisty does not read is not there to be shown.
+    tool.cut |= odd(&said["title"], Value::is_string)
+        || odd(&said["locations"], Value::is_array)
+        || odd(&said["content"], Value::is_array);
     if let Some(title) = text(said, "title") {
         let (title, short) = cut(title);
         tool.title = title;
@@ -180,11 +239,16 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
         let paths = all(said, "locations").filter_map(|one| text(one, "path"));
         tool.paths = paths.collect();
         tool.cut |= tool.paths.len() > PATHS_AT_MOST;
+        tool.cut |= all(said, "locations").any(|one| !one["path"].is_string());
         tool.paths.truncate(PATHS_AT_MOST);
     }
     if said["content"].is_array() {
         content_told(tool, said);
     }
+}
+
+fn odd(said: &Value, right: fn(&Value) -> bool) -> bool {
+    !said.is_null() && !right(said)
 }
 
 fn content_told(tool: &mut Tool, said: &Value) {
@@ -203,6 +267,9 @@ fn content_told(tool: &mut Tool, said: &Value) {
     for one in all(said, "content") {
         match one["type"].as_str() {
             Some("diff") if tool.diffs.len() < DIFFS_AT_MOST => {
+                tool.cut |= !one["path"].is_string()
+                    || !one["newText"].is_string()
+                    || odd(&one["oldText"], Value::is_string);
                 let (now, short) = keep(text(one, "newText").unwrap_or_default());
                 let was = text(one, "oldText").map(&mut keep);
                 tool.cut |= short || was.as_ref().is_some_and(|(_, short)| *short);
@@ -218,7 +285,9 @@ fn content_told(tool: &mut Tool, said: &Value) {
                     tool.cut = true;
                     continue;
                 };
-                let (said, short) = keep(said.to_owned());
+                let from = one["content"]["resource"]["uri"].as_str();
+                let said = from.map_or_else(|| said.to_owned(), |from| format!("{from}\n{said}"));
+                let (said, short) = keep(said);
                 tool.cut |= short;
                 if !output.is_empty() {
                     output.push('\n');
@@ -238,7 +307,14 @@ pub fn plan(said: &Value) -> Vec<Planned> {
             step: step(one["status"].as_str().unwrap_or_default()),
         })
     };
-    all(said, "entries").filter_map(planned).collect()
+    let mut room = TEXT_AT_MOST;
+    let mut steps: Vec<Planned> = all(said, "entries").filter_map(planned).collect();
+    steps.truncate(STEPS_AT_MOST);
+    for one in &mut steps {
+        one.text.truncate(one.text.floor_char_boundary(room));
+        room -= one.text.len();
+    }
+    steps
 }
 
 /// A call of a tool as the agent told it, every part of it, for what the person is shown is made from nothing else.
@@ -257,6 +333,12 @@ impl Call {
             }
         }
         self.weight = self.said.values().map(held).sum();
+    }
+
+    /// Whether it ended, so nothing more is asked of it.
+    pub fn is_over(&self) -> bool {
+        let status = self.said.get("status").and_then(Value::as_str);
+        matches!(status.map(step), Some(Step::Done | Step::Failed))
     }
 }
 
@@ -284,26 +366,54 @@ fn held(said: &Value) -> usize {
     }
 }
 
+/// The answers the agent takes to what it asks leave for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Offered {
+    /// The option of a yes, and what the agent calls it, which may promise more than this once.
+    pub once: Option<(String, String)>,
+    pub no: Option<String>,
+}
+
+/// The only yes is the one for this once: one for always would be the agent's to remember, where Tisty cannot take it back.
+pub fn offered(options: &Value) -> Offered {
+    let each = options.as_array().map(Vec::as_slice).unwrap_or_default();
+    if each.len() > ANSWERS_AT_MOST {
+        return Offered::default();
+    }
+    // The one of its kind, under an id no other has: two of either would leave to chance what the agent hears.
+    let only = |kind: &str| {
+        let mut of_it = each.iter().filter(|one| one["kind"] == kind);
+        let one = of_it.next().filter(|_| of_it.next().is_none())?;
+        let id = name(one, "optionId")?;
+        let same = each.iter().filter(|other| other["optionId"] == id.as_str());
+        let called = text(one, "name").unwrap_or_default();
+        (same.count() == 1 && called.len() <= LONGEST_NAME).then_some((id, called))
+    };
+    Offered {
+        once: only("allow_once"),
+        no: only("reject_once").map(|(id, _)| id),
+    }
+}
+
 /// What the agent wants to do, for the person to say yes or no to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wants {
     pub tool: Tool,
     /// The very arguments of it, as the agent sent them, in JSON.
     pub with: Option<String>,
-    /// The option of a yes, and what the agent calls it, which may promise more than this once.
-    pub once: Option<(String, String)>,
-    pub no: Option<String>,
+    /// Whether some of it draws as nothing, or as something else than it is, which whoever shows it has to tell.
+    pub hides: bool,
+    pub offered: Offered,
 }
 
 impl Wants {
     /// Whether the person may say yes: only where all that is asked for is there to be read.
     pub fn may_be_granted(&self) -> bool {
-        self.once.is_some()
+        self.offered.once.is_some()
     }
 }
 
-/// The only yes is the one for this once: one for always would be the agent's to remember, where Tisty cannot take it back.
-pub fn wants(call: &Call, options: &Value, whole: bool) -> Wants {
+pub fn wants(call: &Call, offered: &Offered, whole: bool) -> Wants {
     let said = Value::Object(call.said.clone());
     let mut tool = no_tool();
     tool_told(&mut tool, &said);
@@ -319,31 +429,36 @@ pub fn wants(call: &Call, options: &Value, whole: bool) -> Wants {
         .filter(|it| !empty(it))
         .map(Value::to_string);
     let short = with.as_ref().is_none_or(|with| with.len() <= TEXT_AT_MOST);
-    let told =
-        !tool.title.is_empty() || with.is_some() || tool.output.is_some() || !tool.diffs.is_empty();
+    let seen = |one: char| !one.is_whitespace() && !unseen(one);
+    let told = tool.title.chars().any(seen)
+        || with.is_some()
+        || tool.output.is_some()
+        || !tool.diffs.is_empty();
     let readable = whole && short && told && !tool.cut;
-    let each: Vec<(&str, &str, &str)> = options
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|one| {
-            let name = one["name"].as_str().unwrap_or_default();
-            Some((one["kind"].as_str()?, one["optionId"].as_str()?, name))
-        })
-        .collect();
-    // The one of its kind, under an id no other has: two of either would leave to chance what the agent hears.
-    let only = |kind: &str| {
-        let mut of_it = each.iter().filter(|one| one.0 == kind);
-        let one = of_it.next().filter(|_| of_it.next().is_none())?;
-        let same = each.iter().filter(|other| other.1 == one.1).count();
-        (same == 1).then(|| (one.1.to_owned(), one.2.to_owned()))
-    };
+    let with = with.filter(|_| short);
+    let diffs = tool.diffs.iter();
+    let hides = std::iter::once(&tool.title)
+        .chain(&with)
+        .chain(&tool.output)
+        .chain(&tool.paths)
+        .chain(diffs.flat_map(|one| [&one.path, &one.now].into_iter().chain(&one.was)))
+        .any(|text| text.chars().any(unseen));
+    let mut offered = offered.clone();
+    offered.once = offered.once.filter(|_| readable);
     Wants {
         tool,
-        with: with.filter(|_| short),
-        once: only("allow_once").filter(|_| readable),
-        no: only("reject_once").map(|(id, _)| id),
+        with,
+        hides,
+        offered,
     }
+}
+
+// Those that take no room, and those that turn around the ones after them.
+fn unseen(one: char) -> bool {
+    (one.is_control() && !matches!(one, '\n' | '\r' | '\t'))
+        || matches!(one,
+            '\u{AD}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{E0000}'..='\u{E007F}')
 }
 
 #[cfg(test)]

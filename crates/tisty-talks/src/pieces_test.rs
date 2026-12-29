@@ -39,6 +39,15 @@ fn the_oldest_go_past_what_is_held_and_it_is_told_once() {
 }
 
 #[test]
+fn that_the_oldest_are_gone_is_told_again_once_nobody_can_read_it() {
+    let mut log = Log::default();
+    for _ in 0..3 * HELD_AT_MOST / TEXT_AT_MOST {
+        log.add(long());
+        assert!(log.pieces().next().unwrap().id == 1 || told_gone(&log) == 1);
+    }
+}
+
+#[test]
 fn since_gives_only_what_is_new_or_changed() {
     let mut log = Log::default();
     let first = log.add(Kind::Said("one".into()));

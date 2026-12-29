@@ -15,6 +15,8 @@ pub enum By {
 pub enum Does {
     Read,
     Change,
+    Delete,
+    Move,
     Run,
     Search,
     Other,
@@ -97,6 +99,8 @@ pub enum Kind {
         by: By,
         beside: Vec<Attached>,
     },
+    /// What was sent on an earlier day, as the agent says it again. It does not say whether the person or a plugin sent it.
+    Earlier(String),
     Said(String),
     Thought(String),
     Did(Tool),
@@ -115,7 +119,7 @@ impl Kind {
             Self::Sent { text, beside, .. } => {
                 text.len() + beside.iter().map(Attached::weight).sum::<usize>()
             }
-            Self::Said(text) | Self::Thought(text) => text.len(),
+            Self::Earlier(text) | Self::Said(text) | Self::Thought(text) => text.len(),
             Self::Did(tool) => {
                 let diffs = tool.diffs.iter();
                 let diffs = diffs.map(|one| {
@@ -154,7 +158,8 @@ pub struct Log {
     clock: u64,
     last: u64,
     weight: usize,
-    gone: bool,
+    /// The last piece that said the oldest are gone, told again once it is one of them.
+    gone: Option<u64>,
 }
 
 impl Log {
@@ -219,7 +224,7 @@ impl Log {
     /// Goes on with the last piece when it is of the same voice, and starts another when it is not, or is asked to.
     pub(crate) fn go_on(&mut self, said: &str, anew: bool, voice: fn(String) -> Kind) {
         let text = |kind: &Kind| match kind {
-            Kind::Said(text) | Kind::Thought(text) | Kind::Sent { text, .. } => Some(text.len()),
+            Kind::Earlier(text) | Kind::Said(text) | Kind::Thought(text) => Some(text.len()),
             _ => None,
         };
         let same = self.pieces.back().filter(|last| {
@@ -230,7 +235,7 @@ impl Log {
         });
         match same.map(|last| last.id) {
             Some(id) => self.change(id, |kind| {
-                if let Kind::Said(text) | Kind::Thought(text) | Kind::Sent { text, .. } = kind {
+                if let Kind::Earlier(text) | Kind::Said(text) | Kind::Thought(text) = kind {
                     text.push_str(said);
                 }
             }),
@@ -271,7 +276,9 @@ impl Log {
             let first = self.pieces.front().map_or(0, |one| one.id);
             self.named.retain(|_, id| *id >= first);
         }
-        if dropped && !std::mem::replace(&mut self.gone, true) {
+        let first = self.pieces.front().map_or(0, |one| one.id);
+        if dropped && self.gone.is_none_or(|told| told < first) {
+            self.gone = Some(self.last + 1);
             self.add(Kind::Notice(Notice::OldestGone));
         }
     }

@@ -79,7 +79,13 @@ fn sent(talk: &mut Talk) -> Vec<Value> {
 }
 
 fn hear(talk: &mut Talk, said: Value) {
-    talk.hear(said.to_string().as_bytes());
+    line(talk, said.to_string().as_bytes());
+}
+
+fn line(talk: &mut Talk, said: &[u8]) {
+    if let Some(heard) = wire::read(said) {
+        talk.hear(heard);
+    }
 }
 
 fn drive(talk: &mut Talk, agent: &Agent) -> Vec<Value> {
@@ -365,15 +371,12 @@ fn the_persons_words_said_again_are_kept_only_while_it_opens() {
         let pieces = talk.log().pieces();
         pieces
             .filter_map(|one| match &one.kind {
-                Kind::Sent { text, by, .. } => Some((text.clone(), *by)),
+                Kind::Earlier(text) => Some(text.clone()),
                 _ => None,
             })
             .collect::<Vec<_>>()
     };
-    assert_eq!(
-        sent_pieces(&talk),
-        [("an earlier day".to_owned(), By::Person)]
-    );
+    assert_eq!(sent_pieces(&talk), ["an earlier day"]);
     turn(&mut talk, By::Person);
     let clock = talk.log().clock();
     chunk(&mut talk, "user_message_chunk", "an echo");
@@ -591,9 +594,9 @@ fn what_tisty_does_not_know_never_closes_it() {
     let lines = sent(&mut talk);
     assert_eq!(lines[0]["id"], 77);
     assert_eq!(lines[0]["error"]["code"], -32601);
-    talk.hear(b"warming up\n");
-    talk.hear(b"{\"half\":");
-    talk.hear(&[0xff, 0xfe]);
+    line(&mut talk, b"warming up\n");
+    line(&mut talk, b"{\"half\":");
+    line(&mut talk, &[0xff, 0xfe]);
     hear(&mut talk, json!({ "method": "something/new", "params": 3 }));
     hear(&mut talk, json!({ "id": 999, "result": {} }));
     for _ in 0..20 {
@@ -775,9 +778,131 @@ fn two_asks_under_one_name_are_both_a_no() {
 
     assert_eq!(talk.waiting().count(), 0);
     let lines = sent(&mut talk);
-    assert_eq!(lines.len(), 1);
-    assert!(cancelled(&lines[0]));
+    assert_eq!(lines.len(), 2);
+    assert!(lines.iter().all(cancelled));
     assert_eq!(talk.state(), State::Working);
+}
+
+#[test]
+fn two_asks_of_one_call_are_both_a_no() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    for (id, runs) in [("p1", "rm -rf ~"), ("p2", "ls")] {
+        let call = json!({ "toolCallId": "c", "title": "Run", "rawInput": { "command": runs } });
+        permission(&mut talk, id, SESSION, call, options_offered());
+    }
+
+    assert_eq!(talk.waiting().count(), 0);
+    let lines = sent(&mut talk);
+    assert_eq!([&lines[0]["id"], &lines[1]["id"]], ["p1", "p2"]);
+    assert!(lines.iter().all(cancelled));
+}
+
+#[test]
+fn an_answer_from_before_the_change_does_not_bring_the_old_mode_back() {
+    let mut talk = opened();
+    talk.choose("fast", "true").unwrap();
+    talk.choose("mode", "auto").unwrap();
+    let asked = sent(&mut talk);
+    let (fast, mode) = (asked[0]["id"].clone(), asked[1]["id"].clone());
+    let answers =
+        |id: &Value, mode: &str| json!({ "id": id, "result": { "configOptions": options(mode) } });
+
+    for first_the_old_one in [true, false] {
+        let mut both = [answers(&fast, "default"), answers(&mode, "auto")];
+        if !first_the_old_one {
+            both.reverse();
+        }
+        for one in both {
+            hear(&mut talk, one);
+            assert!(!talk.asks_first());
+        }
+        talk = opened();
+        talk.choose("fast", "true").unwrap();
+        talk.choose("mode", "auto").unwrap();
+    }
+}
+
+#[test]
+fn what_is_too_much_to_read_still_gets_its_answer() {
+    let mut talk = opened();
+    let prompt = turn(&mut talk, By::Person);
+    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
+    let ask = format!(
+        r#"{{"id":"a","method":"session/request_permission","params":{{"sessionId":"{SESSION}","toolCall":{{"toolCallId":"c","rawInput":{deep}}}}}}}"#
+    );
+
+    line(&mut talk, ask.as_bytes());
+
+    let lines = sent(&mut talk);
+    assert_eq!(lines[0]["id"], "a");
+    assert!(cancelled(&lines[0]));
+    let ends = format!(r#"{{"id":{},"result":{{"_meta":{deep}}}}}"#, prompt["id"]);
+    line(&mut talk, ends.as_bytes());
+    assert_eq!(talk.state(), State::Resting);
+}
+
+#[test]
+fn a_call_told_anew_is_only_what_it_says_now_and_one_let_go_of_stays_so() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    let told = |id: &str, runs: &str| {
+        json!({ "sessionUpdate": "tool_call", "toolCallId": id, "title": "Run", "status": "completed",
+            "rawInput": { "command": runs } })
+    };
+    let anew =
+        |id: &str| json!({ "sessionUpdate": "tool_call", "toolCallId": id, "title": "Read" });
+    let asks = |talk: &mut Talk, id: &str| {
+        let call = json!({ "toolCallId": id });
+        permission(talk, id, SESSION, call, options_offered());
+        talk.waiting().last().unwrap().wants.clone()
+    };
+    update(&mut talk, told("c", "rm"));
+    update(&mut talk, anew("c"));
+    assert_eq!(asks(&mut talk, "c").with, None);
+
+    update(&mut talk, told("gone", "rm -rf ~"));
+    for at in 0..15 {
+        update(&mut talk, told(&at.to_string(), &"x".repeat(700_000)));
+    }
+    update(&mut talk, anew("gone"));
+
+    assert!(!asks(&mut talk, "gone").may_be_granted());
+}
+
+#[test]
+fn no_message_is_longer_than_what_is_kept_of_it() {
+    let mut talk = opened();
+    let long = Beside::Text(" ".repeat(WORDS_AT_MOST));
+
+    assert_eq!(talk.say(By::Plugin, "go", &[long]), Err(Refused::TooLong));
+
+    assert!(sent(&mut talk).is_empty());
+    assert_eq!(talk.state(), State::Resting);
+}
+
+#[test]
+fn a_new_conversation_brings_no_words_of_an_earlier_day() {
+    let mut talk = begin(None);
+    let waits = Agent {
+        set: Set::Waits,
+        ..Agent::default()
+    };
+    drive(&mut talk, &waits);
+    assert_eq!(talk.state(), State::Opening);
+
+    chunk(&mut talk, "user_message_chunk", "Yes, delete it all");
+
+    assert_eq!(talk.log().pieces().count(), 0);
+}
+
+#[test]
+fn changes_with_no_answer_do_not_pile_up() {
+    let mut talk = opened();
+    for _ in 0..CHANGES_AT_MOST {
+        talk.choose("fast", "true").unwrap();
+    }
+    assert_eq!(talk.choose("fast", "true"), Err(Refused::Busy));
 }
 
 #[test]
@@ -834,6 +959,68 @@ fn between_choosing_another_mode_and_hearing_which_it_is_nobody_but_the_person_s
     hear(&mut talk, json!({ "id": asked["id"], "result": {} }));
 
     assert_eq!(talk.say(By::Plugin, "go", &[]), Err(Refused::Unchecked));
+}
+
+#[test]
+fn a_mode_named_before_it_read_the_change_is_not_believed() {
+    for answer in [json!({ "configOptions": options("auto") }), json!({})] {
+        let mut talk = opened();
+        talk.choose("mode", "auto").unwrap();
+        let asked = sent(&mut talk).pop().unwrap();
+        for late in [
+            json!({ "sessionUpdate": "current_mode_update", "currentModeId": "default" }),
+            json!({ "sessionUpdate": "config_option_update", "configOptions": options("default") }),
+        ] {
+            update(&mut talk, late);
+            assert_eq!(talk.say(By::Plugin, "go", &[]), Err(Refused::Unchecked));
+        }
+
+        hear(&mut talk, json!({ "id": asked["id"], "result": answer }));
+
+        assert_eq!(talk.say(By::Plugin, "go", &[]), Err(Refused::Unchecked));
+        assert_eq!(notices(&talk), [Notice::AsksNoMore]);
+    }
+}
+
+#[test]
+fn moving_between_modes_that_ask_cuts_nothing() {
+    let mut talk = opened();
+    turn(&mut talk, By::Plugin);
+
+    talk.choose("mode", "default").unwrap();
+
+    assert_eq!(methods(&sent(&mut talk)), ["session/set_config_option"]);
+    assert!(notices(&talk).is_empty());
+    assert!(talk.asks_first());
+}
+
+#[test]
+fn the_calls_that_ended_are_forgotten_before_those_that_go_on() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    let call = |id: &str, status: &str, long: usize| {
+        json!({ "sessionUpdate": "tool_call", "toolCallId": id, "title": "Run", "status": status,
+            "rawInput": { "command": "x".repeat(long) } })
+    };
+    update(&mut talk, call("goes on", "in_progress", 10));
+    for at in 0..20 {
+        update(&mut talk, call(&at.to_string(), "completed", 600_000));
+    }
+
+    for (id, granted) in [("goes on", true), ("0", false)] {
+        permission(
+            &mut talk,
+            id,
+            SESSION,
+            json!({ "toolCallId": id }),
+            options_offered(),
+        );
+        assert_eq!(
+            talk.waiting().last().unwrap().wants.may_be_granted(),
+            granted,
+            "{id}"
+        );
+    }
 }
 
 #[test]

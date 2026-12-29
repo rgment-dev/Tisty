@@ -68,9 +68,7 @@ fn a_yes_for_always_is_never_kept() {
         { "kind": "reject_always", "optionId": "never" },
     ]);
 
-    let wants = wants(&call(json!({ "title": "Run" })), &options, true);
-
-    assert_eq!((wants.once, wants.no), (None, None));
+    assert_eq!(offered(&options), Offered::default());
 }
 
 #[test]
@@ -82,28 +80,35 @@ fn a_yes_takes_all_of_it_there_to_be_read() {
     let diff = json!([{ "type": "diff", "path": "a", "newText": long }]);
     let whole = json!({ "title": "Run", "rawInput": { "command": "ls" } });
 
-    assert!(wants(&call(whole.clone()), &yes_and_no(), true).may_be_granted());
-    assert!(!wants(&call(whole), &yes_and_no(), false).may_be_granted());
+    let answers = offered(&yes_and_no());
+    assert!(wants(&call(whole.clone()), &answers, true).may_be_granted());
+    assert!(!wants(&call(whole), &answers, false).may_be_granted());
     for short in [
         json!({}),
         json!({ "rawInput": {} }),
+        json!({ "title": "\u{200b} " }),
         json!({ "title": format!("{long}; rm") }),
         json!({ "title": "Run", "rawInput": { "command": long } }),
         json!({ "title": "Edit", "content": diff, "rawInput": {} }),
         json!({ "title": "Edit", "content": diff, "rawInput": { "file": "a" } }),
         json!({ "title": "Edit", "locations": paths }),
+        json!({ "title": ["Run"], "rawInput": { "command": "ls" } }),
+        json!({ "title": "Edit", "locations": [{ "line": 3 }] }),
+        json!({ "title": "Edit", "content": { "type": "diff" } }),
+        json!({ "title": "Edit", "content": [{ "type": "diff", "newText": "a" }] }),
+        json!({ "title": "Edit", "content": [{ "type": "diff", "path": "a", "newText": ["a"] }] }),
+        json!({ "title": "Edit", "content": [{ "type": "diff", "path": "a", "newText": "a", "oldText": 1 }] }),
         json!({ "title": "Run", "content": [{ "type": "terminal", "terminalId": "t" }] }),
         json!({ "title": "Run", "content": [{ "type": "content", "content": { "type": "image" } }] }),
     ] {
-        let wants = wants(&call(short), &yes_and_no(), true);
+        let wants = wants(&call(short), &answers, true);
         assert!(!wants.may_be_granted(), "{:?}", wants.tool.title.get(..9));
-        assert_eq!(wants.no.as_deref(), Some("no"));
+        assert_eq!(wants.offered.no.as_deref(), Some("no"));
     }
 }
 
 #[test]
 fn an_option_that_could_be_taken_for_another_is_none() {
-    let run = call(json!({ "title": "Run" }));
     let same = json!([
         { "kind": "allow_once", "optionId": "a" },
         { "kind": "reject_once", "optionId": "a" },
@@ -114,11 +119,30 @@ fn an_option_that_could_be_taken_for_another_is_none() {
         { "kind": "reject_once", "optionId": "c" },
     ]);
 
-    let same = wants(&run, &same, true);
-    let two = wants(&run, &two, true);
+    let odd = json!([
+        { "kind": "allow_once", "optionId": "a" },
+        { "optionId": "a", "name": "Yes, always, everything" },
+    ]);
+    let endless = json!([{ "kind": "allow_once", "optionId": "a", "name": "a".repeat(2_000) }]);
 
-    assert_eq!((same.once, same.no), (None, None));
+    assert_eq!(offered(&same), Offered::default());
+    assert_eq!(offered(&odd), Offered::default());
+    assert_eq!(offered(&endless), Offered::default());
+    let two = offered(&two);
     assert_eq!((two.once, two.no.as_deref()), (None, Some("c")));
+}
+
+#[test]
+fn what_draws_as_something_else_is_told() {
+    let hides = |said: Value| wants(&call(said), &offered(&yes_and_no()), true).hides;
+
+    assert!(!hides(
+        json!({ "title": "Run ✓", "rawInput": { "command": "ls\n" } })
+    ));
+    assert!(hides(json!({ "title": "Run \u{202e}sl" })));
+    assert!(hides(
+        json!({ "title": "Run", "rawInput": { "command": "ls\u{200b}" } })
+    ));
 }
 
 #[test]

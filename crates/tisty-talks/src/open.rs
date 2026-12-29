@@ -257,10 +257,14 @@ fn heard(from: impl Read, shared: &Shared) {
     let mut line = Vec::new();
     loop {
         match wire::next_line(&mut from, &mut line) {
-            Ok(true) => shared.with(|talk| talk.hear(&line)),
-            Ok(false) => return,
-            // A line with no end, or words Tisty can no longer follow: there is no way back to the start of another.
-            Err(_) => return shared.with(|talk| talk.over(Why::Gone)),
+            // Read before the talk is held, for a long one takes its time and others wait to look.
+            Ok(true) => {
+                if let Some(heard) = wire::read(&line) {
+                    shared.with(|talk| talk.hear(heard));
+                }
+            }
+            // With nothing more to come from it, it is gone even if it stays; nor is there a way back from a line with no end.
+            Ok(false) | Err(_) => return shared.with(|talk| talk.over(Why::Gone)),
         }
     }
 }
