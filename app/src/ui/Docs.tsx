@@ -636,7 +636,8 @@ export default function Docs({
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
   const laidHere = still || ofAgent;
-  const givenHere = useGivenCard(open && !ofAgent && !cardPlain ? open.file : "", String(bolted));
+  const standsAt = [bolted, own?.folder, own?.pageOf].join();
+  const givenHere = useGivenCard(open && !ofAgent ? open.file : "", standsAt);
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
 
@@ -1231,15 +1232,13 @@ export default function Docs({
                         onGone={cardGone}
                         onFailed={sheetFailed}
                       />
-                      {!staged && (
-                        <GivenCard
-                          key={open.file}
-                          {...{ open, page: cardPage, stands: saved, onKept }}
-                          card={givenHere}
-                          writing={!onlyRead}
-                          onFailed={sheetFailed}
-                        />
-                      )}
+                      <GivenCard
+                        key={open.file}
+                        {...{ open, page: cardPage, stands: saved, onKept }}
+                        mounted={staged || cardPlain ? null : givenHere.mounted}
+                        writing={!onlyRead}
+                        onFailed={sheetFailed}
+                      />
                     </>
                   }
                   belowFolds={!above}

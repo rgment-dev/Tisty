@@ -220,11 +220,11 @@ fn stated(rows: &[TreeRow]) -> Vec<&str> {
 }
 
 impl Trees {
-    fn paced(&self, id: &str, now: Instant) -> Result<(), Refused> {
+    fn paced(&self, id: &str, most: usize, now: Instant) -> Result<(), Refused> {
         let mut all = self.begun.lock().unwrap_or_else(PoisonError::into_inner);
         let begun = all.entry(id.to_owned()).or_default();
         begun.retain(|at| now.saturating_duration_since(*at) < A_SECOND);
-        if begun.len() >= MOST_IN_A_SECOND {
+        if begun.len() >= most {
             return Err(Refused::Busy);
         }
         begun.push_back(now);
@@ -357,7 +357,10 @@ fn show(
     now: Instant,
     stopped: &dyn Fn() -> bool,
 ) -> Result<bool, Fault> {
-    trees.paced(&record.id, now)?;
+    let given = Given::read(here.state, here.private, here.cache);
+    // As many for each folder as for the one of the agents, or a plugin with several could not say them all at once.
+    let places = given.all().filter(|(_, whose)| *whose == record.id).count();
+    trees.paced(&record.id, MOST_IN_A_SECOND * places.max(1), now)?;
     let asked = TreeShow::read(args)?;
     let manifest =
         crate::plugin_open::approved_manifest(here.cache, record).ok_or(Refused::Failed)?;
@@ -366,7 +369,6 @@ fn show(
         .find(|one| one.id == asked.tree.as_str())
         .ok_or(Refused::Missing)?;
     fits(tree, &asked.rows)?;
-    let given = Given::read(here.state, here.private, here.cache);
     let spot = match (tree.root, asked.folder()) {
         (Stands::Agents, None) => Spot::Agents,
         // Whether it was given to another, is out of reach or is nowhere is all one to the plugin.

@@ -677,6 +677,36 @@ mod given {
     }
 
     #[test]
+    fn a_plugin_says_the_rows_of_all_its_folders_at_once() {
+        let mut place = place(&[("clients", Some(Reach::Everything))]);
+        let folders: Vec<FolderId> = (0..6)
+            .map(|n| place.folder(&format!("Work {n}"), None))
+            .collect();
+        let all: Vec<(FolderId, Option<&str>)> =
+            folders.iter().map(|id| (*id, Some("clients"))).collect();
+        place.give(&all);
+        let paths = &place.room.session.paths;
+        let here = Here {
+            cache: &paths.plugins(),
+            private: &paths.private(),
+            state: &place.room.session.state,
+        };
+        let record = place.approved.record("clients").unwrap();
+        let at = place.at.get();
+        let says = |folder: &FolderId| {
+            let args = json!({ "tree": "agents", "folder": folder.to_string(), "rows": [] });
+            show(&place.trees, &here, &record, &args, at, &|| false)
+        };
+        for folder in &folders {
+            assert_eq!(says(folder), Ok(true));
+        }
+        for _ in folders.len()..folders.len() * MOST_IN_A_SECOND {
+            says(&folders[0]).unwrap();
+        }
+        assert_eq!(says(&folders[0]), Err(Refused::Busy.into()));
+    }
+
+    #[test]
     fn a_plugin_is_told_which_folders_it_shows_and_none_it_may_not_read() {
         let mut place = place(&[("recipes", Some(Reach::Everything))]);
         let work = place.folder("Work", None);

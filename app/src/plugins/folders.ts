@@ -50,6 +50,15 @@ export function useFolderKept(root: FolderPlace): FolderKept | null {
   return folderKept(root, plugins, useSheetWays(), useFolderWays().chosen);
 }
 
+/** The folder of the person's that opens with the page of a plugin. One put away is held back from it, so it opens as any other. */
+export function useGivenPage(folder?: {
+  readonly id: string;
+  readonly away: boolean;
+}): string | null {
+  const place = folder && !folder.away ? folder.id : "";
+  return useFolderKept(place)?.tree.page === undefined ? null : place;
+}
+
 /** The same papers with new folders when what a plugin declares of one changes, which nothing in them says. */
 export function usePapersKept(papers: Papers): Papers {
   const tree = useFolderKept("agents")?.tree;

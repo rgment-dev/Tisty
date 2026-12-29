@@ -8,7 +8,7 @@ import { useRounds } from "../freshness";
 import { cameFrom as helpFrom } from "../guide/help";
 import { fill } from "../locales";
 import FolderPage from "../plugins/FolderPage";
-import { useFolderKept } from "../plugins/folders";
+import { useFolderKept, useGivenPage } from "../plugins/folders";
 import PluginStage from "../plugins/PluginStage";
 import { saidPlainly } from "../refusal";
 import { afterMove } from "../relocation";
@@ -127,10 +127,10 @@ export default function Stage() {
   const root = agentsRoot(papers.folders)?.id;
   const atRoot = root !== undefined && standing?.id === root;
   const paged = useFolderKept("agents")?.tree.page !== undefined;
-  const givenPage = useFolderKept(standing?.id ?? "")?.tree.page !== undefined;
+  const givenPage = useGivenPage(standing);
   const ofAgents = paged ? (chosen.root ?? (atRoot ? "agents" : null)) : null;
-  const givenAt = givenPage && !chosen.root ? standing?.id : undefined;
-  const rootAt = chosen.named === "docs" && !chosen.doc ? (ofAgents ?? givenAt ?? null) : null;
+  const rootAt =
+    chosen.named === "docs" && !chosen.doc ? (ofAgents ?? (chosen.root ? null : givenPage)) : null;
   // Opened before it was made, its row is the one lit from then on.
   const standAt = useCallback(
     (folder: string) => {
