@@ -88,9 +88,9 @@ They work from the agent's next session on, while the door is open:
 - When each session starts, the agent gets:
   - the task last written from that session or that folder;
   - its own last open tasks on this computer;
-  - the last session that worked on each, unless it is this one;
+  - the last session that began on that folder's task and on the project's, unless it is this one;
   - what moved and what is pressing.
-- When it writes on a task, the hooks note its session and its worktree there, once, so you can go back to them. Never the folder nor the conversation.
+- When it writes on a task, the hooks note its session and its worktree there, once, so you can go back to them with **Resume in…**. You take them off with a right-click and **Remove**, in the **References** of the task. Never the folder nor what you talked about.
 - If a turn edited files without writing anything in Tisty, the hooks hand the turn back once. That way it ticks what it finished.
 - If a turn left every step of its task ticked without saying it's done, they also hand it back once. First they ask whether more is planned, to add it as steps, and only then to say it done. That never happens on a task of yours.
 - After a `git push`, a `gh pr create` or a `gh pr merge`, they say which one happened and ask to record the pull request on its task, or the branch while it has no pull request. In Claude Code, Devin Desktop and OpenCode, they ask at once. In the others, when the turn ends.
@@ -107,7 +107,7 @@ To add the hooks, take them out or pause them:
 
 **Relay between your computers.**
 It's off in this version.
-Tisty no longer notes agent sessions or how git stands when a session starts, and sends nothing to your other computers.
+The relay no longer notes agent sessions or how git stands when a session starts, and sends nothing to your other computers. The session noted on a task, above, is apart: it syncs with the task.
 
 ## So it knows how to work: Tisty's skills
 
@@ -333,9 +333,10 @@ For the task list and for inside a task, pick whether it shows its name, «by an
 ## What it cannot do
 
 - Close, reopen, drop or delete a task, or delete a document or an idea.
-- Write on a task once it's closed, done or dropped, save two things.
+- Write on a task once it's closed, done or dropped, save three things.
   It can ask to reopen it, as above, and its reason goes to the journal.
   A pull request it left open can still be noted as merged, failed, fixed or discarded, because an automatic merge often lands after the close. The task stays closed.
+  Its references can still be added, changed or taken off.
   It can't add a record, any other note or a step there, take a record back to open, or touch a task you hid.
 - Tick a step of yours or finish a task of yours.
   It only says they're done, and you take its word or not.

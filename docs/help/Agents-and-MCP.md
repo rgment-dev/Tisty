@@ -167,7 +167,7 @@ Some agents also run hooks. They are commands the agent calls when a session sta
 What they do is under [A day with your agent](#a-day-with-your-agent). Everything about the hooks is in [[Hooks and skills|Hooks-and-Skills]].
 
 **Relay between your computers.**
-It is off in this version: Tisty is built without it. There is no setting for it in **Settings › Agents**, no session is recorded, the relay reads no git and nothing is sent to your other computers. A file a computer had sent before stays where it was and is not read.
+It is off in this version: Tisty is built without it. There is no setting for it in **Settings › Agents**, the relay records no session, reads no git and sends nothing to your other computers. The session an agent worked in is noted apart, on the task it wrote on: see [[Hooks and skills|Hooks-and-Skills]]. A file a computer had sent before stays where it was and is not read.
 
 **Tisty's skills.**
 With them, your agent knows what to do when you ask in your own words.

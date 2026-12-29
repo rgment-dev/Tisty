@@ -167,7 +167,7 @@ Algunos agentes también corren hooks. Son comandos que el agente llama al empez
 Lo que hacen está en [Un día con tu agente](#un-día-con-tu-agente). Todo lo de los hooks, en [[Hooks y skills|Hooks-y-skills]].
 
 **Relevo entre tus equipos**
-Está apagado en esta versión: Tisty se compila sin él. No tiene ajuste en **Configuración › Agentes**, no se registran sesiones, el relevo no lee git y nada se envía a tus otros equipos. Un archivo que un equipo ya había enviado queda donde estaba y no se lee.
+Está apagado en esta versión: Tisty se compila sin él. No tiene ajuste en **Configuración › Agentes**, el relevo no registra sesiones, no lee git y no envía nada a tus otros equipos. La sesión en que trabajó un agente se anota aparte, en la tarea donde escribió: mira [[Hooks y skills|Hooks-y-skills]]. Un archivo que un equipo ya había enviado queda donde estaba y no se lee.
 
 **Las skills de Tisty**
 Con ellas, tu agente sabe qué hacer cuando le pides algo con tus palabras.
@@ -385,7 +385,7 @@ Tu agente puede:
 
 - anotar una tarea con sus pasos y su fecha, y ponerle un recordatorio;
 - agregar a la bitácora de una tarea;
-- dejar en una tarea, o en uno de sus pasos, lo que ayuda a entenderla: un ticket, un commit, un diseño, un documento o un link;
+- dejar en una tarea, o en uno de sus pasos, lo que ayuda a entenderla: un ticket, un commit, un diseño, un documento o un enlace;
 - escribir y editar documentos, y ordenarlos en carpetas y páginas;
 - guardar una copia de un archivo que le indiques;
 - anotar ideas en Ideas y ordenarlas contigo;

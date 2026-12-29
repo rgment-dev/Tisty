@@ -104,19 +104,21 @@ The agent gets a summary of about 2,000 characters. It arrives even if the agent
 - its own last three open tasks on this computer, newest first;
 - the tasks open in the same project from another folder, such as another worktree;
 - for each one, how many steps are ticked and which one is next;
-- the last session that worked on it, unless it is this one: with which agent, on which computer and when;
+- on that folder's task and on the project's, the last session that began on it, unless it is this one: its agent, its id, its computer and when;
 - what moved since and what is pressing;
 - a word when the state of that folder's task is older than its last edits. That way another agent, or another account, can carry on even after a turn was cut.
 
 When it starts, it is not told how git stands, nor what another computer left: **Relay between your computers**, which did that, is off in this version.
 
 **When it writes on a task**
-Tisty notes the session there as a reference, once and without a word to the agent, so you can go back to it.
+The hooks note the session there on their own, once and without a word to the agent. You see it in **References**, at the right of the task, and **Resume in…** takes you back to it.
 
-- It keeps the agent, the session's id, this computer, the day, the repo and the branch. In Claude Code, also its title, if you gave it one.
-- If it works in a worktree, it notes that too, by its repo and its branch.
+- It keeps the agent, the session's id, this computer, the date and time, the repo and the branch. In Claude Code, also its title, if it had one when it started.
+- If it works in a worktree, it notes that too, by its repo, its branch and this computer.
 - It never keeps the folder nor what you talked about.
 - If your agent does not send Tisty its session's id, it can note the session itself.
+- To take the session or the worktree off, right-click its row and choose **Remove**. The hooks do not note that session on that task again; another session that writes there is noted.
+- For none to be noted, turn **Hooks** off in the agent's row, or **Remind it when a turn starts and ends**, in **Door**, for all of them. That quiets their other notices too.
 
 **When a turn edited a project's files and wrote nothing in Tisty**
 
@@ -133,7 +135,7 @@ If the agent wrote on a task or read one in that session, or the pull request is
 
 - In Claude Code, Devin Desktop and OpenCode it asks at once.
 - In the other agents, it asks when the turn ends, in one message for all of them.
-- After a `git push`, it also reminds it that a commit worth finding goes on its step, as a reference.
+- After a `git push`, if it wrote on a task, it may also remind it that a commit worth finding goes on its step, as a reference.
 
 **After it says a task is done**
 In Claude Code, Devin Desktop and OpenCode: if the session works on a branch other than main, with commits main lacks as of the last `git fetch`, and neither the task, its mother nor its parts records a branch or a pull request, Tisty tells the agent so and asks it to record it. It says nothing when the call that says it done already names the branch or the pull request.
@@ -843,9 +845,9 @@ What she sees in Tisty along the way, the task's row, its state and **To confirm
 - When Tisty opens and when Settings opens, with the door open, Tisty reads those files and the connection's. That way it sees whether they point at this Tisty and are up to date.
 - It brings up to date only its own entries nobody changed, and tells you.
 - In Claude Code and Gemini CLI it also reads the plugin's or the extension's records: with the skills' or Agents' yes, or after your first press on that agent.
-- What they note about each session, and the time of the last session start, stays in this computer's cache and does not sync.
+- Their marks about each session, and the time of the last session start, stay in this computer's cache and do not sync. The session and the worktree they note on a task do sync, with that task.
 - What they hand the agent when it starts, such as the titles of a few tasks, travels wherever that agent travels.
-- They read git only on this computer, never over the network, and send nothing to your other computers: **Relay between your computers** is off in this version.
+- They read git only on this computer, never over the network, and send your other computers nothing of how git stands: **Relay between your computers** is off in this version.
 
 **The skills:**
 

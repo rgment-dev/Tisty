@@ -307,7 +307,7 @@ A pull request, an issue met on the way or something pending is a record on `tas
 Retries and signature check", "record": {"kind": "pr", "stage": "open", "url": "https://github.com/acme/shop/pull/42", "branch": "feat/webhook", "commit": "…"}}
 
 The same link sent again moves it, and renames it only with `title`: `failed` with what failed, `fixed`, `merged` once the agent sees it merged, or `discarded` with why. A branch with no pull request yet goes in the same way with `repo` in place of `url`, shows as `[branch, no PR]`, and takes its link when the pull request opens.
-Once the task is closed, only that move is left: an open pull request can still end merged, failed, fixed or discarded, and the task stays closed.
+Once the task is closed, a record has only that move left: an open pull request can still end merged, failed, fixed or discarded, and the task stays closed.
 A pull request a note only linked, as notes did before 1.56, is listed apart in `prs_linked`, with no stage, until the same link is recorded.
 
 ### 7. It leaves at hand what helps to understand

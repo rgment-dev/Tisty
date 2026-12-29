@@ -310,7 +310,7 @@ Un pull request, un issue que apareció en el camino o algo pendiente es un regi
 Reintentos y firma", "record": {"kind": "pr", "stage": "open", "url": "https://github.com/acme/shop/pull/42", "branch": "feat/webhook", "commit": "…"}}
 
 El mismo enlace enviado otra vez lo mueve, y solo lo renombra con `title`: `failed` con lo que falló, `fixed`, `merged` cuando el agente lo ve mergeado, o `discarded` con su porqué. Una rama que aún no tiene pull request entra igual, con `repo` en vez de `url`, sale como `[branch, no PR]` y toma su enlace cuando se abre el pull request.
-Con la tarea ya cerrada, solo queda ese movimiento: un pull request abierto todavía puede terminar mergeado, fallido, arreglado o descartado, y la tarea sigue cerrada.
+Con la tarea ya cerrada, a un registro solo le queda ese movimiento: un pull request abierto todavía puede terminar mergeado, fallido, arreglado o descartado, y la tarea sigue cerrada.
 Un pull request que una nota solo enlazó, como antes de 1.56, sale aparte en `prs_linked`, sin etapa, hasta que se registra el mismo enlace.
 
 ### 7. Deja a mano lo que ayuda a entender

@@ -195,7 +195,7 @@ A task you closed comes to the agent with a notice saying so.
 
 - It reads as it ended.
 - It takes no note, no new day, no bell and no file.
-- One thing still moves: a pull request it left open can be noted as merged, failed, fixed or discarded, since an automatic merge often lands after the close. The task stays closed, and nothing else on it changes. A task you hid takes not even that.
+- Two things still move. A pull request it left open can be noted as merged, failed, fixed or discarded, since an automatic merge often lands after the close. And its references can be added, changed or taken off. The task stays closed, and nothing else on it changes. A task you hid takes neither.
 - If the same work comes back, the agent files a new task that says how the last one ended.
 
 A task you dropped it sees only as decided not to do: its title, day and the reason noted.
