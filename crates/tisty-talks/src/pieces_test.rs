@@ -80,6 +80,11 @@ fn a_long_text_goes_on_in_another_piece_and_loses_nothing() {
     assert!(held.len() > 1);
     assert!(held.iter().all(|one| one.len() <= TEXT_AT_MOST));
     assert_eq!(held.concat(), chunk.repeat(5));
+
+    let mut at_once = Log::default();
+    at_once.go_on(&chunk.repeat(5), false, Kind::Said);
+    assert_eq!(texts(&at_once).concat(), chunk.repeat(5));
+    assert!(texts(&at_once).iter().all(|one| one.len() <= TEXT_AT_MOST));
 }
 
 #[test]

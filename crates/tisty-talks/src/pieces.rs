@@ -68,34 +68,69 @@ pub enum Notice {
     Told(String),
 }
 
+/// What went with a message, all but the picture itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Attached {
+    Text(String),
+    Picture,
+    File { name: String, uri: String },
+}
+
+impl Attached {
+    fn weight(&self) -> usize {
+        LEAST
+            + match self {
+                Self::Text(text) => text.len(),
+                Self::Picture => 0,
+                Self::File { name, uri } => name.len() + uri.len(),
+            }
+    }
+}
+
+// What the smallest thing takes, so many of nothing are not free.
+const LEAST: usize = 128;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
-    Sent { text: String, by: By },
+    Sent {
+        text: String,
+        by: By,
+        beside: Vec<Attached>,
+    },
     Said(String),
     Thought(String),
     Did(Tool),
     Plan(Vec<Planned>),
-    Usage { used: u64, size: u64 },
+    Usage {
+        used: u64,
+        size: u64,
+    },
     Notice(Notice),
     Unknown,
 }
 
 impl Kind {
     fn weight(&self) -> usize {
-        const LEAST: usize = 64;
         let held = match self {
-            Self::Sent { text, .. } | Self::Said(text) | Self::Thought(text) => text.len(),
+            Self::Sent { text, beside, .. } => {
+                text.len() + beside.iter().map(Attached::weight).sum::<usize>()
+            }
+            Self::Said(text) | Self::Thought(text) => text.len(),
             Self::Did(tool) => {
                 let diffs = tool.diffs.iter();
                 let diffs = diffs.map(|one| {
-                    one.path.len() + one.now.len() + one.was.as_ref().map_or(0, String::len)
+                    LEAST + one.path.len() + one.now.len() + one.was.as_ref().map_or(0, String::len)
                 });
                 tool.title.len()
                     + tool.output.as_ref().map_or(0, String::len)
-                    + tool.paths.iter().map(String::len).sum::<usize>()
+                    + tool
+                        .paths
+                        .iter()
+                        .map(|one| LEAST + one.len())
+                        .sum::<usize>()
                     + diffs.sum::<usize>()
             }
-            Self::Plan(steps) => steps.iter().map(|one| one.text.len()).sum(),
+            Self::Plan(steps) => steps.iter().map(|one| LEAST + one.text.len()).sum(),
             Self::Notice(Notice::Told(text)) => text.len(),
             Self::Usage { .. } | Self::Notice(_) | Self::Unknown => 0,
         };
@@ -138,21 +173,22 @@ impl Log {
 
     pub(crate) fn add(&mut self, kind: Kind) -> u64 {
         self.last += 1;
+        let id = self.last;
         self.clock += 1;
         self.weight += kind.weight();
         self.pieces.push_back(Piece {
-            id: self.last,
+            id,
             changed: self.clock,
             kind,
         });
         self.lighten();
-        self.last
+        id
     }
 
     /// The piece the agent calls by that name, made anew when there is none.
     pub(crate) fn named(&mut self, name: &str, make: impl FnOnce() -> Kind) -> u64 {
-        if let Some(id) = self.named.get(name) {
-            return *id;
+        if let Some(piece) = self.called(name) {
+            return piece.id;
         }
         let id = self.add(make());
         self.named.insert(name.to_owned(), id);
@@ -199,7 +235,13 @@ impl Log {
                 }
             }),
             None => {
-                self.add(voice(said.to_owned()));
+                let mut left = said;
+                while left.len() > TEXT_AT_MOST {
+                    let (one, rest) = left.split_at(left.floor_char_boundary(TEXT_AT_MOST));
+                    self.add(voice(one.to_owned()));
+                    left = rest;
+                }
+                self.add(voice(left.to_owned()));
             }
         }
     }
@@ -221,9 +263,13 @@ impl Log {
         while self.weight > HELD_AT_MOST && self.pieces.len() > 1 {
             if let Some(oldest) = self.pieces.pop_front() {
                 self.weight = self.weight.saturating_sub(oldest.kind.weight());
-                self.named.retain(|_, id| *id != oldest.id);
                 dropped = true;
             }
+        }
+        // Swept now and then and not each time: a name whose piece is gone finds none.
+        if dropped && self.named.len() > 2 * self.pieces.len() + 64 {
+            let first = self.pieces.front().map_or(0, |one| one.id);
+            self.named.retain(|_, id| *id >= first);
         }
         if dropped && !std::mem::replace(&mut self.gone, true) {
             self.add(Kind::Notice(Notice::OldestGone));

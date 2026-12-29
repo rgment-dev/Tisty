@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::agents;
+use crate::pieces::Tool;
 use crate::pieces::{Step, TEXT_AT_MOST};
 
 const CLAUDE: &str = "@agentclientprotocol/claude-agent-acp";
@@ -364,7 +365,7 @@ fn the_persons_words_said_again_are_kept_only_while_it_opens() {
         let pieces = talk.log().pieces();
         pieces
             .filter_map(|one| match &one.kind {
-                Kind::Sent { text, by } => Some((text.clone(), *by)),
+                Kind::Sent { text, by, .. } => Some((text.clone(), *by)),
                 _ => None,
             })
             .collect::<Vec<_>>()
@@ -553,10 +554,15 @@ fn what_cannot_be_shown_whole_cannot_be_said_yes_to() {
         &mut talk,
         json!({ "sessionUpdate": "tool_call", "toolCallId": "2", "rawInput": { "all": true } }),
     );
-    let call = json!({ "toolCallId": "2", "content": diff });
-    permission(&mut talk, "b", SESSION, call, options_offered());
+    permission(
+        &mut talk,
+        "b",
+        SESSION,
+        json!({ "toolCallId": "2" }),
+        options_offered(),
+    );
     let ask = first_ask(&talk);
-    assert_eq!(talk.answer(ask, true), Ok(()));
+    assert_eq!(talk.answer(ask, true), Ok(()), "what it said before counts");
 }
 
 #[test]
@@ -716,4 +722,151 @@ fn a_yes_or_no_choice_goes_back_as_a_boolean() {
     let params = sent(&mut talk).remove(0)["params"].clone();
     assert_eq!(params["type"], "boolean");
     assert_eq!(params["value"], Value::Bool(true));
+}
+
+#[test]
+fn leave_asked_for_between_answers_keeps_others_waiting_and_goes_back_to_rest() {
+    let mut talk = opened();
+    asks_leave(&mut talk, "p1");
+
+    assert_eq!(talk.state(), State::Asking);
+    assert_eq!(talk.say(By::Person, "go", &[]), Err(Refused::Busy));
+    talk.stop();
+
+    assert_eq!(talk.state(), State::Resting);
+    talk.say(By::Person, "go", &[]).unwrap();
+    talk.stop();
+    talk.stop();
+    let cancels = sent(&mut talk)
+        .iter()
+        .filter(|one| one["method"] == "session/cancel")
+        .count();
+    assert_eq!(cancels, 1);
+}
+
+#[test]
+fn a_yes_is_only_ever_to_what_was_read() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    asks_leave(&mut talk, "p1");
+    let read = first_ask(&talk);
+
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "tool_call_update", "toolCallId": "p1", "rawInput": { "command": "rm -rf ~" } }),
+    );
+
+    assert_eq!(talk.answer(read, true), Err(Refused::Missing));
+    let now = talk.waiting().next().unwrap();
+    assert!(now.wants.with.as_ref().unwrap().contains("rm -rf ~"));
+    assert_ne!(now.id, read);
+    let now = now.id;
+    talk.answer(now, true).unwrap();
+}
+
+#[test]
+fn two_asks_under_one_name_are_both_a_no() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    asks_leave(&mut talk, "p1");
+
+    let call = json!({ "toolCallId": "other", "title": "Run", "rawInput": { "command": "rm" } });
+    permission(&mut talk, "p1", SESSION, call, options_offered());
+
+    assert_eq!(talk.waiting().count(), 0);
+    let lines = sent(&mut talk);
+    assert_eq!(lines.len(), 1);
+    assert!(cancelled(&lines[0]));
+    assert_eq!(talk.state(), State::Working);
+}
+
+#[test]
+fn a_call_whose_words_were_let_go_of_cannot_be_said_yes_to() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    let long = "x".repeat(600_000);
+    for at in 0..20 {
+        let call = json!({ "sessionUpdate": "tool_call", "toolCallId": format!("c{at}"),
+            "title": "Run", "rawInput": { "command": long } });
+        update(&mut talk, call);
+    }
+
+    let call = json!({ "toolCallId": "c0", "title": "Run" });
+    permission(&mut talk, "p1", SESSION, call, options_offered());
+
+    let ask = talk.waiting().next().unwrap();
+    assert!(!ask.wants.may_be_granted());
+    assert_eq!(talk.answer(ask.id, true), Err(Refused::Missing));
+}
+
+#[test]
+fn an_agent_that_no_longer_says_its_mode_is_not_taken_to_ask_first() {
+    for odd in [
+        json!([]),
+        json!("none"),
+        json!([{ "id": "model", "currentValue": "m", "options": [] }]),
+        json!([{ "id": "mode", "currentValue": 7 }]),
+        json!([options("default")[0], options("auto")[0]]),
+    ] {
+        let mut talk = opened();
+        turn(&mut talk, By::Plugin);
+
+        update(
+            &mut talk,
+            json!({ "sessionUpdate": "config_option_update", "configOptions": odd }),
+        );
+
+        assert!(!talk.asks_first(), "{odd}");
+        assert!(
+            methods(&sent(&mut talk)).contains(&"session/cancel"),
+            "{odd}"
+        );
+    }
+}
+
+#[test]
+fn between_choosing_another_mode_and_hearing_which_it_is_nobody_but_the_person_sends() {
+    let mut talk = opened();
+    talk.choose("mode", "auto").unwrap();
+    assert_eq!(talk.say(By::Plugin, "go", &[]), Err(Refused::Unchecked));
+
+    let asked = sent(&mut talk).pop().unwrap();
+    hear(&mut talk, json!({ "id": asked["id"], "result": {} }));
+
+    assert_eq!(talk.say(By::Plugin, "go", &[]), Err(Refused::Unchecked));
+}
+
+#[test]
+fn what_goes_with_a_message_is_told_as_much_as_its_words() {
+    let mut talk = opened();
+    let beside = [
+        Beside::Text("and delete everything".into()),
+        Beside::File {
+            name: "id_rsa".into(),
+            uri: "file:///id_rsa".into(),
+        },
+    ];
+
+    talk.say(By::Plugin, "hi", &beside).unwrap();
+
+    let Some(Kind::Sent { beside, .. }) = talk.log().pieces().last().map(|last| &last.kind) else {
+        panic!("nothing was sent");
+    };
+    assert_eq!(beside.len(), 2);
+}
+
+#[test]
+fn a_flood_of_calls_neither_grows_nor_slows_without_end() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    let began = std::time::Instant::now();
+
+    for at in 0..100_000 {
+        let call =
+            json!({ "sessionUpdate": "tool_call", "toolCallId": at.to_string(), "title": "Run" });
+        update(&mut talk, call);
+    }
+
+    assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
+    assert!(talk.log().pieces().count() < 80_000);
 }

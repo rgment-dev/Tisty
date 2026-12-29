@@ -3,7 +3,8 @@
 use std::io::{BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -12,14 +13,17 @@ use crate::talk::{Errand, State, Talk, Why};
 use crate::wire;
 
 const LOOKED_AFTER: Duration = Duration::from_millis(50);
-const COUNTED_EVERY: Duration = Duration::from_secs(1);
 const LAST_WORDS: Duration = Duration::from_millis(500);
+/// What waits to be read by the agent at once. Past it the agent is not reading, and what it asks would pile up here.
+const UNREAD_AT_MOST: usize = 128 * 1024 * 1024;
 
 /// How long each step of beginning and of ending may take.
 #[derive(Debug, Clone, Copy)]
 pub struct Patience {
     pub begins: Duration,
     pub stops: Duration,
+    /// How long an agent told to stop goes on being waited for, before it is ended for not doing it.
+    pub obeys: Duration,
     pub says_goodbye: Duration,
     pub leaves: Duration,
 }
@@ -29,6 +33,7 @@ impl Default for Patience {
         Self {
             begins: Duration::from_secs(60),
             stops: Duration::from_secs(2),
+            obeys: Duration::from_secs(20),
             says_goodbye: Duration::from_secs(1),
             leaves: Duration::from_secs(3),
         }
@@ -36,10 +41,12 @@ impl Default for Patience {
 }
 
 /// Holds an agent and all it starts. Dropping it ends every one of them, whether the agent itself is still there or not,
-/// and so does the end of Tisty, however it comes.
+/// and comes back once they are gone. The end of Tisty, however it comes, does the same.
 pub trait Leash: Send {
-    /// Takes note of what runs below the agent now, where the system would not tell once the agent is gone.
-    fn count(&mut self) {}
+    /// Whether the agent ended, asked in a way that leaves what this needs to end the rest.
+    fn is_over(&self, agent: &mut Child) -> bool {
+        !matches!(agent.try_wait(), Ok(None))
+    }
 }
 
 /// An agent already held, before it ran a single line of its own.
@@ -65,9 +72,10 @@ struct Shared {
     talk: Mutex<Talk>,
     turned: Condvar,
     says: Mutex<Option<Sender<String>>>,
+    unread: AtomicUsize,
     ended: Mutex<bool>,
     ends: Condvar,
-    tell: Tell,
+    news: SyncSender<()>,
 }
 
 fn held<T>(one: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -80,13 +88,19 @@ impl Shared {
         let told = turn(&mut talk);
         // Sent with the talk held, so the lines leave in the order they were written.
         for line in talk.to_send() {
+            let unread = self.unread.fetch_add(line.len(), Ordering::Relaxed) + line.len();
+            if unread > UNREAD_AT_MOST {
+                talk.over(Why::Deaf);
+                break;
+            }
             if let Some(says) = &*held(&self.says) {
                 let _ = says.send(line);
             }
         }
         drop(talk);
         self.turned.notify_all();
-        (self.tell)();
+        // One that waits already tells of this too.
+        let _ = self.news.try_send(());
         told
     }
 
@@ -135,24 +149,31 @@ impl Open {
         }
         let Held { mut child, leash } = begin(command)?;
         let (says, to_say) = channel::<String>();
+        let (news, to_tell) = sync_channel(1);
+        // On a thread of its own, so whoever is told may do anything, closing it included.
+        std::thread::spawn(move || {
+            for () in to_tell {
+                tell();
+            }
+        });
         let shared = Arc::new(Shared {
             talk: Mutex::new(Talk::begin(way, errand)),
             turned: Condvar::new(),
             says: Mutex::new(Some(says)),
             ended: Mutex::new(false),
             ends: Condvar::new(),
-            tell,
+            unread: AtomicUsize::new(0),
+            news,
         });
         if let Some(mut into) = child.stdin.take() {
+            let shared = Arc::downgrade(&shared);
             std::thread::spawn(move || {
                 for line in to_say {
-                    if into
-                        .write_all(line.as_bytes())
-                        .and_then(|()| into.flush())
-                        .is_err()
-                    {
+                    let sent = into.write_all(line.as_bytes()).and_then(|()| into.flush());
+                    let Some(shared) = shared.upgrade().filter(|_| sent.is_ok()) else {
                         break;
-                    }
+                    };
+                    shared.unread.fetch_sub(line.len(), Ordering::Relaxed);
                 }
             });
         }
@@ -254,20 +275,28 @@ struct Keeper {
 impl Keeper {
     fn keep(mut self, told_to_end: &Receiver<()>, patience: Patience) {
         let began = Instant::now();
-        let mut counted = began;
+        let mut told_to_stop: Option<Instant> = None;
         let mut leaving: Option<Instant> = None;
         loop {
             match told_to_end.recv_timeout(LOOKED_AFTER) {
                 Ok(()) | Err(RecvTimeoutError::Disconnected) => break,
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            if !matches!(self.child.try_wait(), Ok(None)) {
+            let leash = self.leash.as_ref();
+            if leash.is_none_or(|leash| leash.is_over(&mut self.child)) {
                 break;
             }
-            let state = held(&self.shared.talk).state();
+            let (state, stopping) = {
+                let talk = held(&self.shared.talk);
+                (talk.state(), talk.is_stopping())
+            };
+            told_to_stop = stopping.then(|| told_to_stop.unwrap_or_else(Instant::now));
+            if told_to_stop.is_some_and(|since| since.elapsed() >= patience.obeys) {
+                self.shared.with(|talk| talk.over(Why::Deaf));
+                break;
+            }
             match (state, leaving) {
                 (State::Closed(_), None) => {
-                    self.count();
                     self.shared.hush();
                     leaving = Some(Instant::now());
                 }
@@ -277,18 +306,8 @@ impl Keeper {
                 }
                 _ => {}
             }
-            if counted.elapsed() >= COUNTED_EVERY {
-                self.count();
-                counted = Instant::now();
-            }
         }
         // Dropped here, and its `Drop` does the ending, so not even a panic above leaves the agent behind.
-    }
-
-    fn count(&mut self) {
-        if let Some(leash) = &mut self.leash {
-            leash.count();
-        }
     }
 }
 
@@ -301,9 +320,10 @@ impl Drop for Keeper {
         self.shared.hush();
         // One that says why it leaves and leaves at once is heard first.
         let _ = self.all_heard.recv_timeout(LAST_WORDS);
-        self.shared.with(|talk| talk.over(Why::Gone));
+        held(&self.shared.talk).over(Why::Gone);
         *held(&self.shared.ended) = true;
         self.shared.ends.notify_all();
+        self.shared.with(|_| ());
     }
 }
 

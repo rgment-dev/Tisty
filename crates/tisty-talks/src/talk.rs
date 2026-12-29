@@ -5,13 +5,20 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use crate::acp::{self, Choice, Greeted, Wants};
+use crate::acp::{self, Call, Choice, Greeted, Wants};
 use crate::agents::Way;
-use crate::pieces::{By, Kind, Log, Notice, Tool};
+use crate::pieces::{Attached, By, Kind, Log, Notice};
 use crate::wire::{self, Answer, Heard};
 
 /// How many messages a plugin sends one after another with nothing from the person, who pays for them.
 pub const ALONE_AT_MOST: u32 = 10;
+/// How many yes or no wait for the person at once. One more is a no.
+pub const ASKS_AT_MOST: usize = 50;
+/// What is remembered of the calls of the agent, for what it asks leave for later may only name one.
+const CALLS_AT_MOST: usize = 8 * 1024 * 1024;
+const CALL_AT_LEAST: usize = 256;
+const CALL_AT_MOST: usize = 1024 * 1024;
+const LONGEST_NAME: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Errand {
@@ -32,6 +39,8 @@ pub enum Why {
     Gone,
     /// It took too long to begin.
     Silent,
+    /// It was told to stop and did not, or reads nothing of what it is told.
+    Deaf,
     SignedOut,
     /// It speaks no version Tisty does.
     OtherVersion,
@@ -81,8 +90,24 @@ pub enum Beside {
 /// Something the agent asked leave for, still with no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
+    /// Another one as soon as what it asks for changes, so a yes is only ever to what was read.
     pub id: u64,
     pub wants: Wants,
+}
+
+#[derive(Debug)]
+struct Pending {
+    asked: Value,
+    call: Option<String>,
+    options: Value,
+    ask: Ask,
+}
+
+#[derive(Debug, Default)]
+struct Known {
+    call: Call,
+    /// Whether some of what was said of it is gone.
+    partial: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,10 +132,15 @@ pub struct Talk {
     /// The last it said of its mode, wherever it said it.
     mode: Option<String>,
     offered: Vec<String>,
+    /// Whether it said a mode since it was last asked for one.
+    moved: bool,
     commands: Vec<Command>,
     log: Log,
-    asks: Vec<(Value, Ask)>,
-    given: HashMap<String, String>,
+    asks: Vec<Pending>,
+    calls: HashMap<String, Known>,
+    calls_weigh: usize,
+    /// Whether calls were let go of, so one nobody knows may be one of those.
+    forgot: bool,
     voice: Option<String>,
     waits: HashMap<u64, Waits>,
     stopping: bool,
@@ -136,10 +166,13 @@ impl Talk {
             choices: Vec::new(),
             mode: None,
             offered: Vec::new(),
+            moved: false,
             commands: Vec::new(),
             log: Log::default(),
             asks: Vec::new(),
-            given: HashMap::new(),
+            calls: HashMap::new(),
+            calls_weigh: 0,
+            forgot: false,
             voice: None,
             waits: HashMap::new(),
             stopping: false,
@@ -185,7 +218,7 @@ impl Talk {
     }
 
     pub fn waiting(&self) -> impl Iterator<Item = &Ask> {
-        self.asks.iter().map(|(_, ask)| ask)
+        self.asks.iter().map(|one| &one.ask)
     }
 
     pub fn choices(&self) -> &[Choice] {
@@ -212,6 +245,10 @@ impl Talk {
             .name
             .as_deref()
             .is_some_and(|name| self.way.named.contains(&name))
+    }
+
+    pub fn is_stopping(&self) -> bool {
+        self.stopping
     }
 
     /// The lines to send, in order. Whoever holds this takes them after each call.
@@ -251,9 +288,18 @@ impl Talk {
             By::Plugin => self.alone + 1,
         };
         self.voice = None;
+        let attached = beside.iter().map(|one| match one {
+            Beside::Text(text) => Attached::Text(text.clone()),
+            Beside::Picture { .. } => Attached::Picture,
+            Beside::File { name, uri } => Attached::File {
+                name: name.clone(),
+                uri: uri.clone(),
+            },
+        });
         self.log.add(Kind::Sent {
             text: words.to_owned(),
             by,
+            beside: attached.collect(),
         });
         self.state = State::Working;
         self.ask(
@@ -266,11 +312,15 @@ impl Talk {
 
     /// Cuts the answer short and leaves the conversation open. What it asked leave for is a no.
     pub fn stop(&mut self) {
-        if !matches!(self.state, State::Working | State::Asking) || self.stopping {
+        if self.stopping {
+            return;
+        }
+        self.withdraw();
+        // It may ask leave for something it left running, with no answer of its own to cut short.
+        if !self.in_turn() {
             return;
         }
         self.stopping = true;
-        self.withdraw();
         if let Some(session) = &self.session {
             let session = json!({ "sessionId": session });
             self.out.push(wire::telling("session/cancel", session));
@@ -279,18 +329,18 @@ impl Talk {
 
     /// What the person said to something it asked leave for.
     pub fn answer(&mut self, ask: u64, yes: bool) -> Result<(), Refused> {
-        let at = self.asks.iter().position(|(_, one)| one.id == ask);
+        let at = self.asks.iter().position(|one| one.ask.id == ask);
         let at = at.ok_or(Refused::Missing)?;
-        // A yes it gave no way to say for this once stays with no answer, for the person to say no.
-        if yes && self.asks[at].1.wants.once.is_none() {
+        // A yes that may not be given stays with no answer, for the person to say no.
+        if yes && !self.asks[at].ask.wants.may_be_granted() {
             return Err(Refused::Missing);
         }
-        let (id, one) = self.asks.remove(at);
+        let one = self.asks.remove(at);
         let chosen = match yes {
-            true => one.wants.once,
-            false => one.wants.no,
+            true => one.ask.wants.once.map(|(option, _)| option),
+            false => one.ask.wants.no,
         };
-        self.out.push(settled(&id, chosen));
+        self.out.push(settled(&one.asked, chosen));
         self.alone = 0;
         self.rested_from_asking();
         Ok(())
@@ -308,6 +358,10 @@ impl Talk {
             return Err(Refused::Missing);
         }
         let said = option_set(&session, one, value);
+        // Until it says which it is in, nobody knows.
+        if self.guards(choice) {
+            self.in_mode(None);
+        }
         self.ask(Waits::Set, "session/set_config_option", said);
         Ok(())
     }
@@ -430,9 +484,8 @@ impl Talk {
         let Some(session) = self.session.clone() else {
             return self.over(Why::Refused);
         };
-        let (mode, offered) = acp::modes(said);
-        self.mode = mode.or(self.mode.take());
-        self.offered = offered;
+        // What was said again of an earlier day may name the mode of that day.
+        (self.mode, self.offered) = acp::modes(said);
         self.chosen(said);
         self.log.unfinished_failed();
         self.voice = None;
@@ -448,40 +501,43 @@ impl Talk {
             self.ask(Waits::Mode, "session/set_config_option", set);
         } else if self.offered.iter().any(|one| one == mode) {
             let set = json!({ "sessionId": session, "modeId": mode });
+            self.moved = false;
             self.ask(Waits::Mode, "session/set_mode", set);
         } else {
             self.state = State::Resting;
         }
     }
 
-    // With options it says them all again, and is believed by those; with modes alone it says nothing, so the yes is it.
+    // With options it says them all again, and is believed by those. With modes alone it says nothing, so the yes is it,
+    // unless it named another since.
     fn mode_set(&mut self, said: &Value) {
-        if said["configOptions"].is_array() {
+        if !said["configOptions"].is_null() {
             self.chosen(said);
-        } else if !self.offered.is_empty() && self.choices.is_empty() {
-            self.mode = self
-                .way
-                .asks
-                .and_then(|asks| asks.modes.first())
-                .map(|mode| (*mode).to_owned());
+        } else if self.choices.is_empty() && !self.moved {
+            let mode = self.way.asks.and_then(|asks| asks.modes.first());
+            self.in_mode(mode.map(|mode| (*mode).to_owned()));
         }
     }
 
     fn chosen(&mut self, said: &Value) {
-        let Some(choices) = acp::choices(said) else {
+        if said["configOptions"].is_null() {
+            return;
+        }
+        self.choices = acp::choices(said).unwrap_or_default();
+        let Some(asks) = self.way.asks else {
             return;
         };
-        self.choices = choices;
-        let asks = self.way.asks.map_or("mode", |asks| asks.option);
-        if let Some(mode) = self.choices.iter().find(|one| one.id == asks) {
-            let mode = mode.value.clone();
-            self.in_mode(mode);
-        }
+        // One that no longer says its mode, or says two, says none.
+        let mut named = self.choices.iter().filter(|one| one.id == asks.option);
+        let mode = named.next().filter(|_| named.next().is_none());
+        let mode = mode.map(|one| one.value.clone());
+        self.in_mode(mode);
     }
 
-    fn in_mode(&mut self, mode: String) {
+    fn in_mode(&mut self, mode: Option<String>) {
         let asked = self.asks_first();
-        self.mode = Some(mode);
+        self.mode = mode;
+        self.moved = true;
         if asked && !self.asks_first() {
             self.log.add(Kind::Notice(Notice::AsksNoMore));
             // What the plugin sent goes no further; what the person sent is theirs to stop.
@@ -496,7 +552,6 @@ impl Talk {
         self.withdraw();
         self.stopping = false;
         self.voice = None;
-        self.given.clear();
         self.log.unfinished_failed();
         self.state = State::Resting;
         let notice = match answer {
@@ -513,42 +568,111 @@ impl Talk {
     }
 
     fn asked(&mut self, id: Value, method: &str, params: &Value) {
+        // An answer has to say it whole, and nobody honest has one this long.
+        if !is_a_name(&id) {
+            return;
+        }
         if method != "session/request_permission" {
             self.out.push(wire::unknown(&id));
             return;
         }
         let ours = params["sessionId"].as_str() == self.session.as_deref();
         let open = matches!(self.state, State::Working | State::Asking | State::Resting);
-        if !ours || !open || self.stopping {
+        // Two under one name cannot be answered apart, so neither is.
+        let twice = self.asks.iter().position(|one| one.asked == id);
+        if let Some(at) = twice {
+            self.asks.remove(at);
+        }
+        if !ours || !open || self.stopping || twice.is_some() || self.asks.len() >= ASKS_AT_MOST {
             self.out.push(settled(&id, None));
+            self.rested_from_asking();
             return;
         }
-        let known = params["toolCall"]["toolCallId"].as_str().and_then(|call| {
-            let tool = self.log.tool(call)?;
-            Some((tool, self.given.get(call).cloned()))
-        });
+        let call = &params["toolCall"];
+        self.call_told(call, false);
+        let options = params["options"].clone();
         self.next += 1;
-        let ask = Ask {
-            id: self.next,
-            wants: acp::wants(params, known),
+        let mut pending = Pending {
+            asked: id,
+            call: named(call),
+            options,
+            ask: Ask {
+                id: self.next,
+                wants: acp::wants(&Call::default(), &Value::Null, false),
+            },
         };
-        self.asks.push((id, ask));
-        if self.state == State::Working {
-            self.state = State::Asking;
+        pending.ask.wants = self.wanted(&pending);
+        self.asks.push(pending);
+        self.state = State::Asking;
+    }
+
+    fn wanted(&self, pending: &Pending) -> Wants {
+        let known = pending.call.as_ref().and_then(|call| self.calls.get(call));
+        let nothing = Known {
+            partial: true,
+            ..Known::default()
+        };
+        let Known { call, partial } = known.unwrap_or(&nothing);
+        acp::wants(call, &pending.options, !partial)
+    }
+
+    /// Remembers what is said of a call, and says so to whoever has it before the person.
+    fn call_told(&mut self, said: &Value, first: bool) {
+        let Some(call) = named(said) else {
+            return;
+        };
+        let partial = self.forgot && !first;
+        let known = self.calls.entry(call.clone()).or_insert_with(|| Known {
+            partial,
+            ..Known::default()
+        });
+        let was = known.call.weight;
+        known.call.told(said);
+        if known.call.weight > CALL_AT_MOST {
+            *known = Known {
+                partial: true,
+                ..Known::default()
+            };
         }
+        // The least of each once more every time it is told: near enough, and it only errs towards forgetting sooner.
+        self.calls_weigh = self.calls_weigh.saturating_sub(was) + known.call.weight + CALL_AT_LEAST;
+        for at in 0..self.asks.len() {
+            if self.asks[at].call.as_ref() != Some(&call) {
+                continue;
+            }
+            let wants = self.wanted(&self.asks[at]);
+            if wants != self.asks[at].ask.wants {
+                self.next += 1;
+                let id = self.next;
+                self.asks[at].ask = Ask { id, wants };
+            }
+        }
+        self.calls_lightened();
+    }
+
+    fn calls_lightened(&mut self) {
+        if self.calls_weigh <= CALLS_AT_MOST {
+            return;
+        }
+        let asks = &self.asks;
+        self.calls
+            .retain(|call, _| asks.iter().any(|one| one.call.as_ref() == Some(call)));
+        let each = self.calls.values();
+        self.calls_weigh = each.map(|one| CALL_AT_LEAST + one.call.weight).sum();
+        self.forgot = true;
     }
 
     fn told(&mut self, method: &str, params: &Value) {
         match method {
             "session/update" => {
-                // While it opens the session may have no name yet; after that, another's is not this conversation.
+                // Before it has a name, nothing can be told to be of this conversation.
                 let whose = params["sessionId"].as_str();
-                if self.session.is_none() || whose == self.session.as_deref() {
+                if whose.is_some() && whose == self.session.as_deref() {
                     self.updated(&params["update"]);
                 }
             }
             "$/cancel_request" => {
-                self.asks.retain(|(id, _)| *id != params["requestId"]);
+                self.asks.retain(|one| one.asked != params["requestId"]);
                 self.rested_from_asking();
             }
             _ => {}
@@ -564,10 +688,12 @@ impl Talk {
                 self.voiced(said, |text| Kind::Sent {
                     text,
                     by: By::Person,
+                    beside: Vec::new(),
                 });
             }
             "user_message_chunk" => {}
-            "tool_call" | "tool_call_update" => self.tool(said),
+            "tool_call" => self.tool(said, true),
+            "tool_call_update" => self.tool(said, false),
             "plan" => {
                 let steps = Kind::Plan(acp::plan(said));
                 let id = self.log.named("plan", || steps.clone());
@@ -594,9 +720,7 @@ impl Talk {
                 self.commands = all.filter_map(one).collect();
             }
             "current_mode_update" => {
-                if let Some(mode) = said["currentModeId"].as_str() {
-                    self.in_mode(mode.to_owned());
-                }
+                self.in_mode(said["currentModeId"].as_str().map(str::to_owned));
             }
             "config_option_update" => self.chosen(said),
             "compaction_update" => {
@@ -638,16 +762,14 @@ impl Talk {
         self.log.go_on(words, anew, voice);
     }
 
-    fn tool(&mut self, said: &Value) {
-        let Some(call) = said["toolCallId"].as_str() else {
-            return;
+    fn tool(&mut self, said: &Value, first: bool) {
+        let Some(call) = named(said) else {
+            return self.unknown();
         };
-        if let Some(with) = acp::arguments(said) {
-            self.given.insert(call.to_owned(), with);
-        }
+        self.call_told(said, first);
         let id = self
             .log
-            .named(&tool_name(call), || Kind::Did(acp::no_tool()));
+            .named(&format!("tool {call}"), || Kind::Did(acp::no_tool()));
         self.log.change(id, |kind| {
             if let Kind::Did(tool) = kind {
                 acp::tool_told(tool, said);
@@ -657,31 +779,38 @@ impl Talk {
 
     /// What it asked leave for and nobody answered is a no.
     fn withdraw(&mut self) {
-        for (id, _) in std::mem::take(&mut self.asks) {
-            self.out.push(settled(&id, None));
+        for one in std::mem::take(&mut self.asks) {
+            self.out.push(settled(&one.asked, None));
         }
         self.rested_from_asking();
     }
 
     fn rested_from_asking(&mut self) {
         if self.state == State::Asking && self.asks.is_empty() {
-            self.state = State::Working;
+            self.state = match self.in_turn() {
+                true => State::Working,
+                false => State::Resting,
+            };
         }
+    }
+
+    fn in_turn(&self) -> bool {
+        self.waits.values().any(|one| matches!(one, Waits::Turn(_)))
     }
 }
 
-impl Log {
-    fn tool(&self, call: &str) -> Option<Tool> {
-        match &self.called(&tool_name(call))?.kind {
-            Kind::Did(tool) => Some(tool.clone()),
-            _ => None,
-        }
-    }
+fn named(call: &Value) -> Option<String> {
+    let call = call["toolCallId"].as_str()?;
+    (call.len() <= LONGEST_NAME).then(|| call.to_owned())
 }
 
-// The agent picks these names, so they are kept apart from Tisty's own.
-fn tool_name(call: &str) -> String {
-    format!("tool {call}")
+/// The name of a request, if it is one: a number or a short word.
+fn is_a_name(asked: &Value) -> bool {
+    match asked {
+        Value::Number(_) => true,
+        Value::String(word) => word.len() <= LONGEST_NAME,
+        _ => false,
+    }
 }
 
 fn settled(id: &Value, chosen: Option<String>) -> String {

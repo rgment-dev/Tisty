@@ -77,6 +77,7 @@ fn quick() -> Patience {
         begins: LONG,
         stops: Duration::from_millis(200),
         says_goodbye: Duration::from_millis(200),
+        obeys: LONG,
         leaves: Duration::from_millis(300),
     }
 }
@@ -251,4 +252,59 @@ fn what_names_another_session_does_not_reach_it_and_what_is_the_persons_does() {
     ] {
         assert!(!gone.contains(&theirs), "{theirs}");
     }
+}
+
+#[test]
+fn one_told_to_stop_that_goes_on_is_ended() {
+    let patience = Patience {
+        obeys: Duration::from_millis(300),
+        ..quick()
+    };
+    let one = trial("stubborn", talk, patience);
+    until(&one.open, |talk| talk.state() == State::Resting);
+    one.open
+        .with(|talk| talk.say(By::Person, "hello", &[]))
+        .unwrap();
+
+    one.open.with(Talk::stop);
+    one.open.wait();
+
+    assert_eq!(one.open.read(Talk::state), State::Closed(Why::Deaf));
+    assert!(one.let_go.load(Ordering::SeqCst));
+}
+
+#[test]
+fn whoever_is_told_may_close_it() {
+    let room = tempfile::tempdir().unwrap();
+    let opening = Opening {
+        way: &WAY,
+        program: std::env::current_exe().unwrap(),
+        room: room.path().to_path_buf(),
+        errand: talk(room.path()),
+        patience: Patience {
+            begins: Duration::from_millis(200),
+            ..quick()
+        },
+    };
+    let begin = |mut command: Command| {
+        let child = command.env(PART, "silent").spawn()?;
+        let leash = Box::new(Told(Arc::default()));
+        Ok(Held { child, leash })
+    };
+    let slot: Arc<Mutex<Option<Arc<Open>>>> = Arc::default();
+    let (closed, waits) = channel();
+    let seen = Arc::clone(&slot);
+    let tell = Box::new(move || {
+        let open = held(&seen).clone();
+        if let Some(open) = open.filter(|open| open.read(super::closed)) {
+            open.close();
+            let _ = closed.send(());
+        }
+    });
+
+    let open = Arc::new(Open::begin(opening, &begin, tell).unwrap());
+    *held(&slot) = Some(Arc::clone(&open));
+
+    waits.recv_timeout(LONG).unwrap();
+    held(&slot).take();
 }

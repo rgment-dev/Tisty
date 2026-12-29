@@ -8,6 +8,7 @@ pub const VERSION: u64 = 1;
 
 /// Few enough to draw, however many a tool says it touched.
 const PATHS_AT_MOST: usize = 200;
+const DIFFS_AT_MOST: usize = 200;
 
 fn text(of: &Value, key: &str) -> Option<String> {
     of[key].as_str().map(str::to_owned)
@@ -165,7 +166,9 @@ pub fn no_tool() -> Tool {
 /// Puts what a call says over what was known of it: what it leaves out stays as it was.
 pub fn tool_told(tool: &mut Tool, said: &Value) {
     if let Some(title) = text(said, "title") {
-        (tool.title, _) = cut(title);
+        let (title, short) = cut(title);
+        tool.title = title;
+        tool.cut |= short;
     }
     if let Some(kind) = said["kind"].as_str() {
         tool.does = does(kind);
@@ -175,7 +178,9 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
     }
     if said["locations"].is_array() {
         let paths = all(said, "locations").filter_map(|one| text(one, "path"));
-        tool.paths = paths.take(PATHS_AT_MOST).collect();
+        tool.paths = paths.collect();
+        tool.cut |= tool.paths.len() > PATHS_AT_MOST;
+        tool.paths.truncate(PATHS_AT_MOST);
     }
     if said["content"].is_array() {
         content_told(tool, said);
@@ -195,10 +200,9 @@ fn content_told(tool: &mut Tool, said: &Value) {
     };
     let mut output = String::new();
     tool.diffs.clear();
-    tool.cut = false;
     for one in all(said, "content") {
         match one["type"].as_str() {
-            Some("diff") => {
+            Some("diff") if tool.diffs.len() < DIFFS_AT_MOST => {
                 let (now, short) = keep(text(one, "newText").unwrap_or_default());
                 let was = text(one, "oldText").map(&mut keep);
                 tool.cut |= short || was.as_ref().is_some_and(|(_, short)| *short);
@@ -209,16 +213,19 @@ fn content_told(tool: &mut Tool, said: &Value) {
                 });
             }
             Some("content") => {
-                if let Some(said) = words(&one["content"]) {
-                    let (said, short) = keep(said.to_owned());
-                    tool.cut |= short;
-                    if !output.is_empty() {
-                        output.push('\n');
-                    }
-                    output.push_str(&said);
+                // A picture or a sound is not words, and whoever reads the rest is told that something is not there.
+                let Some(said) = words(&one["content"]) else {
+                    tool.cut = true;
+                    continue;
+                };
+                let (said, short) = keep(said.to_owned());
+                tool.cut |= short;
+                if !output.is_empty() {
+                    output.push('\n');
                 }
+                output.push_str(&said);
             }
-            _ => {}
+            _ => tool.cut = true,
         }
     }
     tool.output = (!output.is_empty()).then_some(output);
@@ -234,39 +241,108 @@ pub fn plan(said: &Value) -> Vec<Planned> {
     all(said, "entries").filter_map(planned).collect()
 }
 
+/// A call of a tool as the agent told it, every part of it, for what the person is shown is made from nothing else.
+#[derive(Debug, Clone, Default)]
+pub struct Call {
+    said: serde_json::Map<String, Value>,
+    pub weight: usize,
+}
+
+impl Call {
+    /// Puts what is new over what was known.
+    pub fn told(&mut self, said: &Value) {
+        for (key, value) in said.as_object().into_iter().flatten() {
+            if !value.is_null() && SHOWN.contains(&key.as_str()) {
+                self.said.insert(key.clone(), value.clone());
+            }
+        }
+        self.weight = self.said.values().map(held).sum();
+    }
+}
+
+/// What a call says that a person can read. The rest is between the agent and its own memory.
+const SHOWN: [&str; 6] = [
+    "title",
+    "kind",
+    "status",
+    "locations",
+    "content",
+    "rawInput",
+];
+
+// Near enough to what it takes held: an empty list weighs nothing written down and a good deal in memory.
+fn held(said: &Value) -> usize {
+    const EACH: usize = 72;
+    EACH + match said {
+        Value::String(text) => text.len(),
+        Value::Array(all) => all.iter().map(held).sum(),
+        Value::Object(all) => all
+            .iter()
+            .map(|(key, one)| EACH + key.len() + held(one))
+            .sum(),
+        _ => 0,
+    }
+}
+
 /// What the agent wants to do, for the person to say yes or no to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wants {
     pub tool: Tool,
-    /// The very arguments of it, as the agent sent them.
+    /// The very arguments of it, as the agent sent them, in JSON.
     pub with: Option<String>,
-    pub once: Option<String>,
+    /// The option of a yes, and what the agent calls it, which may promise more than this once.
+    pub once: Option<(String, String)>,
     pub no: Option<String>,
 }
 
-pub fn arguments(call: &Value) -> Option<String> {
-    let with = call.get("rawInput").filter(|it| !it.is_null())?;
-    serde_json::to_string_pretty(with).ok()
+impl Wants {
+    /// Whether the person may say yes: only where all that is asked for is there to be read.
+    pub fn may_be_granted(&self) -> bool {
+        self.once.is_some()
+    }
 }
 
-/// Only a yes for this once is kept: one for always would be the agent's to remember, where Tisty cannot take it back.
-/// What cannot be shown whole cannot be said yes to.
-pub fn wants(said: &Value, known: Option<(Tool, Option<String>)>) -> Wants {
-    let call = &said["toolCall"];
-    let (mut tool, before) = known.unwrap_or_else(|| (no_tool(), None));
-    tool_told(&mut tool, call);
-    let with = arguments(call).or(before);
-    let whole = !tool.cut || with.is_some();
-    let option = |kind: &str| {
-        all(said, "options")
-            .find(|one| one["kind"].as_str() == Some(kind))
-            .and_then(|one| text(one, "optionId"))
+/// The only yes is the one for this once: one for always would be the agent's to remember, where Tisty cannot take it back.
+pub fn wants(call: &Call, options: &Value, whole: bool) -> Wants {
+    let said = Value::Object(call.said.clone());
+    let mut tool = no_tool();
+    tool_told(&mut tool, &said);
+    let empty = |it: &Value| match it {
+        Value::Null => true,
+        Value::Object(all) => all.is_empty(),
+        Value::Array(all) => all.is_empty(),
+        Value::String(text) => text.is_empty(),
+        _ => false,
+    };
+    let with = said
+        .get("rawInput")
+        .filter(|it| !empty(it))
+        .map(Value::to_string);
+    let short = with.as_ref().is_none_or(|with| with.len() <= TEXT_AT_MOST);
+    let told =
+        !tool.title.is_empty() || with.is_some() || tool.output.is_some() || !tool.diffs.is_empty();
+    let readable = whole && short && told && !tool.cut;
+    let each: Vec<(&str, &str, &str)> = options
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| {
+            let name = one["name"].as_str().unwrap_or_default();
+            Some((one["kind"].as_str()?, one["optionId"].as_str()?, name))
+        })
+        .collect();
+    // The one of its kind, under an id no other has: two of either would leave to chance what the agent hears.
+    let only = |kind: &str| {
+        let mut of_it = each.iter().filter(|one| one.0 == kind);
+        let one = of_it.next().filter(|_| of_it.next().is_none())?;
+        let same = each.iter().filter(|other| other.1 == one.1).count();
+        (same == 1).then(|| (one.1.to_owned(), one.2.to_owned()))
     };
     Wants {
         tool,
-        with,
-        once: option("allow_once").filter(|_| whole),
-        no: option("reject_once"),
+        with: with.filter(|_| short),
+        once: only("allow_once").filter(|_| readable),
+        no: only("reject_once").map(|(id, _)| id),
     }
 }
 
