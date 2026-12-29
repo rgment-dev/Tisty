@@ -2,6 +2,7 @@ mod draft;
 mod layer;
 mod names;
 mod op;
+mod provenance;
 mod refer;
 mod words;
 
@@ -15,6 +16,7 @@ pub use op::{
     RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef, StepReorder,
     StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
 };
+pub use provenance::{Provenance, Way};
 pub use refer::Refer;
 pub use words::{Handing, Resolve};
 
@@ -80,6 +82,9 @@ pub struct Event {
     /// named itself; sealed by the server that wrote, read by nothing that decides.
     #[serde(rename = "via", default, skip_serializing_if = "Option::is_none")]
     pub via: Option<String>,
+    /// Where the words came from; a build that does not know it reads past it, and its line stays as it was written.
+    #[serde(rename = "src", default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<Provenance>,
     #[serde(flatten)]
     pub op: Op,
 }
@@ -101,6 +106,7 @@ impl Event {
             optional: false,
             zone: None,
             via: None,
+            provenance: None,
             op: op.composed(),
         }
     }

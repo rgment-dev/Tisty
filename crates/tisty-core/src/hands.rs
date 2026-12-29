@@ -1,0 +1,127 @@
+//! Whose words a document holds besides the person's own, and which words may be an agent's. Read from the log alone,
+//! so every computer lands on the same answer.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::State;
+use crate::event::{Event, Op, Way};
+
+/// Someone other than the person's own typing who wrote in a document since they last approved it whole.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase", tag = "hand", content = "of")]
+pub enum Hand {
+    Assistant,
+    /// Approved in a Tisty that did not say where words came from, so a plugin's sheet may be among them.
+    Earlier,
+    Mirror(String),
+    Plugin(String),
+    Sheet(String),
+    /// Nobody said: read back from the disk, or written by a Tisty that did not tell.
+    Unknown,
+}
+
+fn plugin(event: &Event) -> Option<&str> {
+    event.via.as_deref().and_then(crate::agent::plugin_in)
+}
+
+fn hand(event: &Event, assistant: bool) -> Option<Hand> {
+    // A plugin may write from the agents' own device, and its name says more than the device does.
+    if let Some(plugin) = plugin(event) {
+        return Some(Hand::Plugin(plugin.to_owned()));
+    }
+    if assistant {
+        return Some(Hand::Assistant);
+    }
+    match event.provenance.as_ref().and_then(|said| said.way.as_ref()) {
+        Some(Way::Typed | Way::Approved) => None,
+        Some(Way::Sheet(plugin)) => Some(Hand::Sheet(plugin.clone())),
+        Some(Way::Mirror(mirror)) => Some(Hand::Mirror(mirror.clone())),
+        None => Some(Hand::Unknown),
+    }
+}
+
+/// What a write leaves of the hands in a document. `agreed`: the person approved these very words with it.
+pub(crate) fn after(
+    hands: &mut BTreeSet<Hand>,
+    event: &Event,
+    assistant: bool,
+    agreed: bool,
+    changed: bool,
+) {
+    // Nobody approves through a plugin, whatever the plugin's write says.
+    let agreed = agreed && plugin(event).is_none();
+    let way = event.provenance.as_ref().map(|said| said.way.as_ref());
+    match way {
+        Some(Some(Way::Approved)) if agreed => hands.clear(),
+        // An earlier Tisty takes the words of a sheet as approved, and goes on approving what is typed over them.
+        None if agreed => {
+            hands.retain(|one| matches!(one, Hand::Sheet(_)));
+            hands.insert(Hand::Earlier);
+        }
+        _ if changed => hands.extend(hand(event, assistant)),
+        _ => {}
+    }
+}
+
+fn talks(event: &Event) -> bool {
+    event.provenance.as_ref().is_some_and(|said| said.talks)
+}
+
+impl State {
+    /// Marked for good: nothing a person does to the words around it says that these stopped being an agent's.
+    pub(crate) fn talked_by(&mut self, event: &Event) {
+        match &event.op {
+            Op::TaskAdd { id, d } => self.turn_talked(*id, d.after),
+            Op::StepAdd { id, d } => self.step_talked(*id, d.step),
+            _ => {}
+        }
+        if !talks(event) {
+            return;
+        }
+        let Some(id) = event.entity_id() else {
+            return;
+        };
+        if let Some(kept) = self.docs.get_mut(&id) {
+            kept.talked = true;
+        }
+        if let Some(task) = self.tasks.get_mut(&id) {
+            task.talked.insert(match &event.op {
+                Op::StepAdd { d, .. } => d.step,
+                Op::StepText { d, .. } => d.step,
+                Op::StepDrop { d, .. } => d.step,
+                Op::TaskLog { d, .. } => d.entry,
+                Op::TaskLogEdit { d, .. } => d.entry,
+                _ => id,
+            });
+        }
+    }
+
+    // The next turn of a routine says the words of the one before, whoever closed it.
+    fn turn_talked(&mut self, id: crate::TaskId, after: Option<crate::TaskId>) {
+        let talked = after
+            .and_then(|after| self.tasks.get(&after))
+            .is_some_and(|before| before.talked.contains(&before.id));
+        if talked && let Some(task) = self.tasks.get_mut(&id) {
+            task.talked.insert(id);
+        }
+    }
+
+    fn step_talked(&mut self, id: crate::TaskId, step: crate::model::StepId) {
+        let talked = self.tasks.get(&id).is_some_and(|task| {
+            let before = task.after.and_then(|after| self.tasks.get(&after));
+            before.zip(task.step(step)).is_some_and(|(before, now)| {
+                let mut same = before.steps.iter().filter(|one| one.text == now.text);
+                same.any(|one| before.talked.contains(&one.id))
+            })
+        });
+        if talked && let Some(task) = self.tasks.get_mut(&id) {
+            task.talked.insert(step);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "hands_test.rs"]
+mod tests;

@@ -7,7 +7,7 @@ use tisty_platform::{Current, Facts};
 
 use crate::{
     Error, Result,
-    event::{DeviceId, Event, KNOWN_OPS, Op, RETIRED_OPS, SCHEMA_VERSION},
+    event::{DeviceId, Event, KNOWN_OPS, Op, Provenance, RETIRED_OPS, SCHEMA_VERSION, Way},
     witness::{self, Fact, channel},
 };
 
@@ -64,6 +64,7 @@ pub struct Store {
     turn: Option<File>,
     crowded: Option<std::time::Instant>,
     via: Option<String>,
+    provenance: Option<Provenance>,
     signs: Option<ed25519_dalek::SigningKey>,
     covers: Option<crate::signing::Covers>,
     seg: u32,
@@ -127,6 +128,7 @@ impl Store {
             dir,
             device,
             via: None,
+            provenance: None,
             lock: None,
             turn: None,
             crowded: None,
@@ -298,6 +300,15 @@ impl Store {
         std::mem::replace(&mut self.via, via)
     }
 
+    /// Where the words of the next events come from; gives back what it was, for whoever said it first.
+    pub fn words_from(&mut self, provenance: Option<Provenance>) -> Option<Provenance> {
+        std::mem::replace(&mut self.provenance, provenance)
+    }
+
+    pub fn provenance(&self) -> Option<&Provenance> {
+        self.provenance.as_ref()
+    }
+
     /// The folder of the store this one writes in, beside the documents it speaks of.
     pub fn root(&self) -> &Path {
         &self.root
@@ -314,6 +325,10 @@ impl Store {
         event.seq = seq;
         event.optional = optional;
         event.via = self.via.clone();
+        event.provenance = self
+            .provenance
+            .clone()
+            .or_else(|| event.op.approves().then(|| Provenance::by(Way::Approved)));
         here::keep(&event);
         // Read per write, not once at open: the window keeps a Store alive for the whole session
         // and a laptop that travels would keep stamping the zone it started in.

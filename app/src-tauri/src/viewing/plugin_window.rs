@@ -6,6 +6,7 @@ use tisty_core::api::documents::docs;
 use tisty_core::api::documents::history::Writer;
 use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::api::syncing::agents;
+use tisty_core::event::Provenance;
 use tisty_markdown::diagrams::{self, Place, Seek, Unwritten};
 use tisty_plugin::backing::Backs;
 use tisty_plugin::bridge::holds;
@@ -453,7 +454,8 @@ fn write(
             return Ok(None);
         };
         session.corpus.forget(&file);
-        session.retell_by_plugin(&file, &body, via);
+        let from = Provenance::default().talking(crate::plugin_docs::converses(record));
+        session.words_from(from, |now| now.retell_by_plugin(&file, &body, via));
         (viewing::Stirred::of(&file, &before, &body), told)
     };
     wrote_in(app, stirred);

@@ -1,4 +1,5 @@
 use tisty_core::Pen;
+use tisty_core::event::{Provenance, Way};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Event, Op, Paths, State, Store};
 
@@ -484,6 +485,18 @@ impl Session {
         done.unwrap_or_else(|broke| std::panic::resume_unwind(broke))
     }
 
+    /// Where the words `run` writes come from. Whoever said it first stands: a sheet's words stay a sheet's all the
+    /// way down, and one that converses with an agent is never lost inside another that does not.
+    pub fn words_from<T>(&mut self, provenance: Provenance, run: impl FnOnce(&mut Self) -> T) -> T {
+        let was = self.store.provenance().cloned();
+        let talks = provenance.talks;
+        let said = was.clone().unwrap_or(provenance).talking(talks);
+        self.store.words_from(Some(said));
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self)));
+        self.store.words_from(was);
+        done.unwrap_or_else(|broke| std::panic::resume_unwind(broke))
+    }
+
     fn signed(&self, op: Op) -> Op {
         match self.store.via() {
             Some(_) => op.unsigned(),
@@ -582,9 +595,36 @@ impl Session {
             .find(|one| one.file == file)
             .filter(|one| one.agreed_knowing || !marked(body))
             .and_then(|one| one.agreed.as_deref());
-        match over.is_some() && approved == over {
-            true => self.retell_written(file, body, hand),
-            false => self.retell(file, body, hand),
+        let agreed = over.is_some() && approved == over;
+        self.words_from(self.typed_over(file, over), |now| match agreed {
+            true => now.retell_written(file, body, hand),
+            false => now.retell(file, body, hand),
+        })
+    }
+
+    /// Words the person typed into a document that read as `over`, which approves nothing of what was there.
+    pub fn retell_typed(
+        &mut self,
+        file: &str,
+        body: &str,
+        hand: Option<String>,
+        over: &str,
+    ) -> bool {
+        self.words_from(self.typed_over(file, Some(over)), |now| {
+            now.retell(file, body, hand)
+        })
+    }
+
+    // Typed over words the log never told of, nobody can say whose those were.
+    fn typed_over(&self, file: &str, over: Option<&str>) -> Provenance {
+        let known = self
+            .state
+            .docs
+            .values()
+            .any(|one| one.file == file && one.print.is_some() && one.print.as_deref() == over);
+        match known {
+            true => Provenance::by(Way::Typed),
+            false => Provenance::default(),
         }
     }
 
@@ -1254,6 +1294,20 @@ impl Session {
 
     /// Another version of `kept`: one of a page that left its book of the diary names that book, and stands where it was asked.
     pub(crate) fn commit_version(
+        &mut self,
+        kept: &tisty_core::model::Kept,
+        id: tisty_core::model::DocId,
+        d: tisty_core::event::DocAdd,
+    ) -> tisty_core::Result<()> {
+        match kept.talked {
+            true => self.words_from(Provenance::default().talking(true), |now| {
+                now.version_told(kept, id, d)
+            }),
+            false => self.version_told(kept, id, d),
+        }
+    }
+
+    fn version_told(
         &mut self,
         kept: &tisty_core::model::Kept,
         id: tisty_core::model::DocId,

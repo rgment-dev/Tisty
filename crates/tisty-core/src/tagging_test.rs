@@ -192,6 +192,8 @@ fn a_tag_that_changed_is_news_even_where_the_title_did_not() {
         agreed_by: None,
         agreed_knowing: false,
         placed_by: None,
+        hands: Default::default(),
+        talked: false,
     };
 
     let same = crate::event::Said {

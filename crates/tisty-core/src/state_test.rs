@@ -26,6 +26,7 @@ fn told(ops: Vec<crate::Op>) -> State {
             optional: false,
             zone: None,
             via: None,
+            provenance: None,
         })
         .collect();
     State::replay(&events)
@@ -5266,6 +5267,7 @@ fn each_machine_is_heard_at_its_latest_word_whatever_order_they_come_in() {
         optional: false,
         zone: None,
         via: None,
+        provenance: None,
     };
     let mut state = State::default();
     for event in [
@@ -5312,6 +5314,7 @@ fn a_machine_taken_off_the_list_is_heard_no_more() {
             optional: false,
             zone: None,
             via: None,
+            provenance: None,
         });
     }
 

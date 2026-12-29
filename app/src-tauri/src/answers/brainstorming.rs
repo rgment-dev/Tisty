@@ -121,7 +121,7 @@ pub fn jotting(
     drop(alone);
     session.corpus.forget(&file);
     let hand = signing(&session.state);
-    session.retell(&file, &whole, hand);
+    session.retell_typed(&file, &whole, hand, &docs::print_of_text(&was));
     Ok(Jotted { file, made })
 }
 

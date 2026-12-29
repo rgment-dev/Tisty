@@ -14,7 +14,7 @@ use tisty_core::api::links::brainstorm;
 use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::assistant_notes;
 use tisty_core::api::tasks::herald::Happening;
-use tisty_core::event::Idea;
+use tisty_core::event::{Idea, Provenance, Way};
 use tisty_core::model::{Kept, TaskId};
 use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind, Method, Seen, Target, reaches};
@@ -43,6 +43,13 @@ use crate::viewing::Stirred;
 use crate::{Refusal, Session};
 
 pub const PERMISSION: &str = "docs.write";
+
+const CONVERSES: &str = "talks.open";
+
+/// Whether what this plugin writes may be what an agent told it.
+pub fn converses(record: &Installed) -> bool {
+    tisty_plugin::bridge::holds(record, CONVERSES)
+}
 
 /// What the person did right before a write, as the window saw it: it tells whose words they are.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -479,14 +486,16 @@ impl Asked<'_> {
             };
             return self.rewrite(now, &alone, change, whose, Keeps::AsAlways);
         }
-        crate::answers::papers::written_open(
-            now,
-            alone,
-            file.clone(),
-            will.clone(),
-            None,
-            Some(print),
-        )
+        self.signing(now, whose, |now| {
+            crate::answers::papers::written_open(
+                now,
+                alone,
+                file.clone(),
+                will.clone(),
+                None,
+                Some(print),
+            )
+        })
         .map_err(|why| fault_of(&root, &file, refused(why)))?;
         let whole = docs::read(&root, &file).unwrap_or(will);
         written(&file, &was, &whole, false)
@@ -618,14 +627,11 @@ impl Asked<'_> {
         list: Option<&str>,
         whose: Whose,
     ) -> Result<Written, Fault> {
-        let made = crate::plugin_tasks::from_an_entry(
-            now,
-            self.record,
-            text,
-            file,
-            list,
-            whose != Whose::Plugin,
-        )?;
+        let persons = whose != Whose::Plugin;
+        let from = self.from(persons.then(|| Way::Sheet(self.record.id.clone())));
+        let made = now.words_from(from, |now| {
+            crate::plugin_tasks::from_an_entry(now, self.record, text, file, list, persons)
+        })?;
         Ok(Written {
             said: Value::Null,
             doc: made.id.to_string(),
@@ -776,7 +782,12 @@ impl Asked<'_> {
                 }
             }
         };
-        let made = self.signing(&mut now, whose, make);
+        let made = match self.hand.wrote(&asked.text) {
+            true => now.words_from(self.from(Some(Way::Typed)), |now| {
+                self.signing(now, whose, make)
+            }),
+            false => self.signing(&mut now, whose, make),
+        };
         let (file, was) = made.map_err(|fault| match fault.why {
             // The document can hold no more, whatever the length of what was sent.
             Refused::TooBig => Refused::Unfit.into(),
@@ -830,8 +841,10 @@ impl Asked<'_> {
         if (self.stopped)() {
             return Err(Refused::Cancelled.into());
         }
-        let made = now
-            .as_plugin(&self.record.id, |now| made_with(now, folder, None, seed))
+        let made = self
+            .signing(&mut now, Whose::Plugin, |now| {
+                made_with(now, folder, None, seed)
+            })
             .map_err(refused)?;
         written(&made.id, "", &docs::settled(seed), true)
     }
@@ -843,8 +856,17 @@ impl Asked<'_> {
         run: impl FnOnce(&mut Session) -> T,
     ) -> T {
         match whose {
-            Whose::Plugin => now.as_plugin(&self.record.id, run),
-            _ => run(now),
+            Whose::Plugin => {
+                now.words_from(self.from(None), |now| now.as_plugin(&self.record.id, run))
+            }
+            _ => now.words_from(self.from(Some(Way::Sheet(self.record.id.clone()))), run),
+        }
+    }
+
+    fn from(&self, way: Option<Way>) -> Provenance {
+        Provenance {
+            way,
+            talks: converses(self.record),
         }
     }
 
