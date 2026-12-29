@@ -140,6 +140,7 @@ impl Session {
     }
 
     pub fn at(paths: Paths) -> tisty_core::Result<Self> {
+        tisty_core::api::syncing::backup::mended(&paths)?;
         let config = Config::load_or_init(&paths)?;
         tisty_core::store::brought_home(&paths);
         let set_aside = set_aside_here(&paths);

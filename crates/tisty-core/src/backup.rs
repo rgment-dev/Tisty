@@ -8,6 +8,11 @@ use crate::{
     witness::{self, Fact, channel},
 };
 
+mod cut;
+
+pub use cut::mended;
+
+const RESTORING: &str = ".restoring-";
 pub const CARRIED: [&str; 4] = ["store", "docs", crate::history::FOLDER, "attachments"];
 const TASKS_AND_DOCS: [&str; 3] = ["store", "docs", crate::history::FOLDER];
 // A copy made before documents had a history brings the one step back each of them kept.
@@ -297,6 +302,8 @@ pub fn read(paths: &Paths, from: &Path) -> Result<Restored> {
 }
 
 pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restored> {
+    // Before asking whose store this is: one set aside would read as none, and any copy would do.
+    mended(paths)?;
     let data = paths.data();
     let file = std::fs::File::open(from)?;
     let mut zip = zip::ZipArchive::new(file).map_err(zipped)?;
@@ -322,8 +329,7 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
         }
     }
 
-    let staged = data.join(format!(".restoring-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&staged);
+    let (staged, old) = cut::free_places(data);
     let done = unpack(&mut zip, &staged, at_most).and_then(|done| {
         store::read_all(staged.join("store"))?;
         if done.files == 0 || !staged.join("store").is_dir() {
@@ -373,23 +379,29 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
         Some(chosen) => chosen.remembered(),
         None => was.once_shared(),
     });
-    // Before the copy takes its place, so there is no moment, nor a cut halfway, in which it stands more open.
-    if let Err(e) = diary_kept_as_it_stood(paths, &staged.join("store"), &config.device_id) {
-        let _ = std::fs::remove_dir_all(&staged);
-        return Err(e);
-    }
-    config.save(paths)?;
-
-    store::kept_before_the_store_goes(paths);
-
-    let old = data.join(format!(".replaced-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&old);
-    std::fs::create_dir_all(&old)?;
-    if let Err(e) = swap(data, &staged, &old) {
-        if was.save(paths).is_err() {
+    crate::cache::seam("saving");
+    // Said in the copy before it takes its place, so there is no moment, nor a cut halfway, in which the diary stands more open.
+    // Noted last: what the pages begin while both histories are read is the person's too.
+    let replacing = match diary_kept_as_it_stood(paths, &staged.join("store"), &config.device_id)
+        .and_then(|()| cut::Replacing::begun(paths, old.clone()))
+    {
+        Ok(replacing) => replacing,
+        Err(e) => {
+            let _ = std::fs::remove_dir_all(&staged);
+            return Err(e);
+        }
+    };
+    let landed = config.save(paths).and_then(|()| {
+        store::kept_before_the_store_goes(paths);
+        swap(data, &staged, &old)?;
+        replacing.done(paths)
+    });
+    if let Err(e) = landed {
+        let undone = replacing.undone(paths);
+        if undone.is_err() {
             witness::error(
                 channel::BACKUP,
-                "nothing was restored and the settings could not be put back either, so this machine may answer to another name and share with nobody",
+                "nothing was restored and not everything could be put back, so it is tried again the next time Tisty opens",
                 &[
                     ("device", Fact::Id(was.device_id.0.clone())),
                     (
@@ -405,8 +417,10 @@ pub(crate) fn within(paths: &Paths, from: &Path, at_most: u64) -> Result<Restore
             );
         }
         let _ = std::fs::remove_dir_all(&staged);
-        return Err(e);
+        // Whoever goes on writing over half of it would lose that the next time it is put back.
+        return Err(undone.map_or_else(|why| Error::StoreNotPutBack(why.to_string()), |()| e));
     }
+    drop(replacing);
     let _ = std::fs::remove_dir_all(&staged);
     let _ = std::fs::remove_dir_all(&old);
     let _ = std::fs::remove_dir_all(paths.cache());
@@ -477,9 +491,10 @@ fn swap(data: &Path, staged: &Path, old: &Path) -> Result<()> {
     let mut moved: Vec<&str> = Vec::new();
     for folder in brought_back() {
         let at = data.join(folder);
-        if !at.exists() {
+        if !cut::there(&at) {
             continue;
         }
+        crate::cache::seam("swapping");
         if let Err(e) = std::fs::rename(&at, old.join(folder)) {
             undo(data, old, &moved);
             return Err(Error::Io(e));
@@ -492,6 +507,7 @@ fn swap(data: &Path, staged: &Path, old: &Path) -> Result<()> {
         if !fresh.exists() {
             continue;
         }
+        crate::cache::seam("swapping");
         if let Err(e) = std::fs::rename(&fresh, data.join(folder)) {
             for done in brought_back() {
                 let at = data.join(done);
@@ -504,6 +520,7 @@ fn swap(data: &Path, staged: &Path, old: &Path) -> Result<()> {
             return Err(Error::Io(e));
         }
     }
+    crate::cache::seam("swapping");
     Ok(())
 }
 
@@ -712,8 +729,8 @@ pub fn leftovers(data: &Path) -> Vec<PathBuf> {
         .filter(|at| {
             at.is_dir()
                 && at.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
-                    n.starts_with(".restoring-")
-                        || n.starts_with(".replaced-")
+                    n.starts_with(RESTORING)
+                        || n.starts_with(cut::REPLACED) && !cut::holds_the_only_one(at)
                         || n.starts_with(".resetting-")
                 })
         })
@@ -773,6 +790,8 @@ fn unpack<R: Read + Seek>(
         if written >= room {
             return Err(Error::TooBig);
         }
+        // On the disk before what it takes the place of is let go.
+        crate::counting::flushed(&file)?;
         bytes = bytes.saturating_add(written);
         files += 1;
     }

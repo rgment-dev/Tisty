@@ -728,6 +728,9 @@ pub(crate) fn refused(app: &tauri::AppHandle, why: &tisty_core::Error) -> ! {
             (None, tisty_core::Error::StoreNotMoved(said)) => {
                 refusing::not_moved_words(native::own_lang(), said)
             }
+            (None, tisty_core::Error::StoreNotPutBack(said)) => {
+                refusing::not_put_back_words(native::own_lang(), said)
+            }
             (None, tisty_core::Error::MalformedEvent { .. }) => {
                 refusing::damaged_words(native::own_lang())
             }
