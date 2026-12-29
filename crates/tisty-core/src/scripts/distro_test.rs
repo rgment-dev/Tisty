@@ -200,6 +200,29 @@ fn a_script_that_feigns_a_word_with_no_end_is_handed_on_and_not_kept() {
     assert!(told.0.words.lock().unwrap().is_empty());
 }
 
+#[test]
+fn only_an_ended_script_whose_output_brings_nothing_more_is_left() {
+    let told = Told::default();
+    let long_ago = Instant::now() - 2 * processes::SILENT_AT_MOST;
+    let silent = || *told.0.last.lock().unwrap() = long_ago;
+    silent();
+    assert!(!told.left_silent(), "it goes on running");
+
+    told.0.words.lock().unwrap().push("done 0".to_string());
+    assert!(told.left_silent());
+
+    let mut output = Followed {
+        to: Box::new(Vec::new()),
+        told: told.clone(),
+    };
+    output.write_all(b"more").unwrap();
+    assert!(!told.left_silent(), "something came");
+
+    silent();
+    told.0.handing.store(true, Ordering::SeqCst);
+    assert!(!told.left_silent(), "its caller is still reading");
+}
+
 struct Unread(std::sync::mpsc::Receiver<()>);
 
 impl Write for Unread {
@@ -271,8 +294,7 @@ impl Lab {
     fn holding_all_but(&self, less: usize, place: &str, program: &str, script: &str) -> Child {
         let mut child = Command::new("/bin/sh")
             .args(["-c", HOLDING, "sh", MARK, &script.len().to_string()])
-            .args([&STALE_MINUTES.to_string(), &SILENT_LOOKS.to_string()])
-            .args(["s.sh", place, program])
+            .args([&STALE_MINUTES.to_string(), "s.sh", place, program])
             .env("ROOM", self.room.path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -414,17 +436,16 @@ fn what_a_script_writes_through_another_program_comes_whole() {
 }
 
 #[test]
-fn what_holds_the_output_in_silence_is_waited_for_a_while_and_what_does_not_is_not() {
+fn what_does_not_hold_the_output_is_not_waited_for() {
     let Some(lab) = Lab::new() else {
         return;
     };
-    for (left, least, most) in [("sleep 60 &", 4, 15), ("sleep 60 >/dev/null 2>&1 &", 0, 4)] {
-        let began = Instant::now();
-        let out = ended(lab.holding("", "bash", &format!("echo x\n{left}\nexit 3\n")));
+    let began = Instant::now();
+    let script = "echo x\nsleep 60 >/dev/null 2>&1 &\nexit 3\n";
+    let out = ended(lab.holding("", "bash", script));
 
-        assert_eq!((out.output, out.code), (b"x\n".to_vec(), Some(3)));
-        assert!((least..most).contains(&began.elapsed().as_secs()), "{left}");
-    }
+    assert_eq!((out.output, out.code), (b"x\n".to_vec(), Some(3)));
+    assert!(began.elapsed() < Duration::from_secs(4));
 }
 
 #[test]

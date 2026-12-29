@@ -4,6 +4,7 @@ use super::rows::standing;
 use super::*;
 use tisty_core::State;
 use tisty_core::model::{Folder, List};
+use tisty_core::scripts;
 use tisty_plugin::manifest;
 use tisty_plugin::package::sha256;
 use tisty_plugin::permission::rule_of;
@@ -1264,8 +1265,20 @@ fn what_backed_a_plugin_is_kept_when_it_installs_and_goes_when_it_is_removed() {
     let (_, package) = tisty_plugin::approved::package(&home, &kept).unwrap();
     assert!(backing::backs(&kept, &package, Some(&backing), &against));
 
+    let wanted = scripts::Wanted {
+        owner: ID.to_owned(),
+        name: "s.sh".to_owned(),
+        script: "exit 0\n".to_owned(),
+        place: None,
+        distro: None,
+        seconds: 30,
+        manner: Default::default(),
+    };
+    scripts::approve(&home, &wanted, jiff::Timestamp::now()).unwrap();
+
     removed(&paths, &kept).unwrap();
     assert!(backing::kept(&home, ID).is_none());
+    assert_eq!(scripts::kept(&home, ID, "s.sh"), scripts::Kept::Absent);
 }
 
 #[test]

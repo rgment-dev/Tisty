@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use tisty_core::hook_runs::{self, Outcome};
 use tisty_core::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
-use tisty_core::scripts::{Distro, Line, Manner, Place, Rest, Wanted, approve, set_rest};
+use tisty_core::scripts::{Distro, Line, Manner, Place, Rest, Wanted, approve, forget, set_rest};
 use tisty_core::{Config, Paths};
 use tisty_platform::{Current, Facts};
 use tisty_plugin::health::{Fault, Marks};
@@ -706,6 +706,60 @@ fn what_a_script_leaves_holding_its_output_in_silence_does_not_hold_its_caller()
         "{:?}",
         began.elapsed()
     );
+}
+
+#[test]
+fn what_the_person_takes_back_ends_a_script_that_is_running_and_all_it_started() {
+    let home = Home::new();
+    let taken: [(&str, &dyn Fn()); 4] = [
+        ("paused", &|| home.paused()),
+        ("permission", &|| home.installed(&[])),
+        ("plugin", &|| std::fs::remove_file(home.record()).unwrap()),
+        ("approval", &|| {
+            assert!(forget(&home.plugins(), OWNER, NAME).unwrap());
+        }),
+    ];
+    let running = "( while [ ! -e \"$ROOM/asked\" ]; do sleep 0.1; done; : > \"$ROOM/alive\" ) &\n\
+                   : > \"$ROOM/begun\"\nsleep 90\n";
+    for (what, takes) in taken {
+        home.installed(&["processes.keep"]);
+        home.approves_for(running, 120, None);
+        let _ = std::fs::remove_file(home.at("begun"));
+        let child = home.start(&["run-script", "--name", KEY]);
+        assert!(appears(&home.at("begun"), LONG), "{what}: it never began");
+
+        takes();
+
+        let began = Instant::now();
+        quiet(&child.wait_with_output().unwrap());
+        assert!(began.elapsed() < Duration::from_secs(30), "{what}");
+        std::fs::write(home.at("asked"), "").unwrap();
+        assert!(
+            !appears(&home.at("alive"), Duration::from_secs(1)),
+            "{what}"
+        );
+        std::fs::remove_file(home.at("asked")).unwrap();
+    }
+}
+
+#[test]
+fn in_a_distro_what_is_left_in_silence_is_not_waited_for_though_it_writes_elsewhere() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    let left = "( while :; do echo log >> /tmp/its-log; sleep 0.1; done ) &\necho x\nexit 3\n";
+    home.approves_there(&distro, left, 120, None);
+    let began = Instant::now();
+
+    let out = home.call();
+
+    assert_eq!(
+        (text(&out.stdout), out.status.code()),
+        ("x\n".into(), Some(3))
+    );
+    assert!(began.elapsed() < Duration::from_secs(40));
+    inside(&distro, "rm -f /tmp/its-log");
 }
 
 #[test]

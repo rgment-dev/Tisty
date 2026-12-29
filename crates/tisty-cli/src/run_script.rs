@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::io::{Cursor, IsTerminal, Read, Write};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
@@ -22,6 +23,8 @@ const RUNS: &str = "script-calls";
 const BY_A_PROGRAM: &str = "program";
 /// Never 2, which some callers read as «stop what you were doing».
 const NOT_RUN: u8 = 1;
+/// How often a script that runs is looked at: the person may take back what lets it.
+const LOOKED_EVERY: Duration = Duration::from_secs(1);
 const LATE: i32 = 124;
 const TOLD_WITHIN: Duration = Duration::from_secs(1);
 const DRAINED_WITHIN: Duration = Duration::from_secs(1);
@@ -168,26 +171,36 @@ fn ended(
     call.timeout_s = approval.seconds;
     call.version = hook_runs::version_of(&approval.print);
     let open = hook_runs::begin(&cache, &call);
+    let looked = Cell::new(Instant::now());
+    let taken = Cell::new(false);
+    let stopped = || {
+        if !taken.get() && looked.get().elapsed() >= LOOKED_EVERY {
+            looked.set(Instant::now());
+            taken.set(taken_back(paths, plugin, name));
+        }
+        taken.get()
+    };
     let (ran, reply) = match way {
         None => {
             let ends = Ends {
                 input: heard,
                 ..caller()
             };
-            let ran = ready.and_then(|ready| ready.through(asked_at, held(), ends));
+            let ran = ready.and_then(|ready| ready.through(asked_at, held(&stopped), ends));
             (ran, None)
         }
         Some((asked, rows)) => {
             let asked = asked.with(&present, paths.cache());
-            let done = answers::settled(ready, &rows, &asked, heard, asked_at, held());
+            let done = answers::settled(ready, &rows, &asked, heard, asked_at, held(&stopped));
             answers::swept(paths.cache(), std::time::SystemTime::now());
-            if !done.answered {
+            if !done.answered && !taken.get() {
                 given(&done.reply);
             }
             (done.ran, done.answered.then_some(done.reply))
         }
     };
     let ended = match ran {
+        Ok(_) if taken.get() => Ended::Quiet,
         Ok(ran) => {
             call.code = ran.code;
             call.script_ms = u64::try_from(ran.took.as_millis()).ok();
@@ -206,6 +219,7 @@ fn ended(
     call.took_ms = u64::try_from(asked_at.elapsed().as_millis()).ok();
     hook_runs::end(&cache, open, &call);
     hook_runs::swept(&cache, jiff::Timestamp::now());
+    let reply = reply.filter(|_| !taken.get());
     (reply.map_or(ended, Ended::Answered), approval.seconds)
 }
 
@@ -342,9 +356,19 @@ impl<W: Write> Write for Legible<W> {
     }
 }
 
-fn held() -> Held<'static> {
+// What the person took back while it ran. What cannot be read now is not a no.
+fn taken_back(paths: &Paths, plugin: &str, name: &str) -> bool {
+    let gone = match scripts::kept(&paths.plugins(), plugin, name) {
+        Kept::Absent => true,
+        Kept::Here(approval) => approval.rest.is_some(),
+        Kept::Unread => false,
+    };
+    gone || stands(paths, plugin) == Some(false) || shut_to(paths).is_some()
+}
+
+fn held(stopped: &dyn Fn() -> bool) -> Held<'_> {
     Held {
-        stopped: &|| false,
+        stopped,
         tied: &|child| Current.tethered(child),
         lets_go: false,
     }

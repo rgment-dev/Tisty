@@ -1074,6 +1074,8 @@ fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
 // before its package. The system may refuse to let go of a secret, so that goes before anything is lost.
 pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io::Result<()> {
     let cache = &paths.plugins();
+    // Another plugin installed under its id would find what the person approved for this one.
+    tisty_core::scripts::forget_all(cache, &record.id)?;
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
