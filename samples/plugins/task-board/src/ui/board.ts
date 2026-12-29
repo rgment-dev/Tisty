@@ -8,6 +8,8 @@ interface Actions {
   open(id: string): void;
 }
 
+const OPENS_OR_LEAVES: ReadonlySet<string> = new Set([" ", "Enter", "Escape", "Shift", "Tab"]);
+
 const titleOf = ({ id, name }: Column, words: Words): string =>
   name ?? (id === DONE ? words.done : words.noList);
 
@@ -26,6 +28,10 @@ export function board(actions: Actions) {
       const wanted = where.value;
       where.value = columnOf(now);
       actions.move(now, wanted);
+    };
+    // Closed, Windows takes each arrow or letter as a choice, and the task would go through every column on the way.
+    where.onkeydown = (event) => {
+      if (!event.altKey && !OPENS_OR_LEAVES.has(event.key)) event.preventDefault();
     };
     one.ondragstart = ({ dataTransfer }) => {
       held = now;

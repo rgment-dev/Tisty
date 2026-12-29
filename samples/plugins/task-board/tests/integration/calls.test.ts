@@ -69,3 +69,15 @@ test("what was done on another day leaves the board", async (t) => {
   const view = await showing(mine, task({ closed: true, closedOn: "2026-01-01" }));
   await view.getByRole("heading", { name: "Done today (0)" }).waitFor();
 });
+
+test("with the keyboard a task moves only to the column chosen in the open list", async (t) => {
+  const mine = await tisty(t, { answers });
+  const view = await showing(mine, task({ list: null }));
+  const where = view.getByRole("combobox", { name: "Column of Paint" });
+  for (const key of ["ArrowDown", "End", "W"]) await where.press(key);
+  assert.equal(mine.asked("tasks.update").length + mine.asked("tasks.close").length, 0);
+  await where.press("Space");
+  for (const key of ["ArrowDown", "ArrowDown", "Enter"]) await view.page().keyboard.press(key);
+  await eventually(() => mine.asked("tasks.update").length === 1, "it is moved once");
+  assert.deepEqual(mine.asked("tasks.update")[0]?.args, { id, list: WORK });
+});
