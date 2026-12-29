@@ -1,0 +1,389 @@
+//! What a text says with its secrets under a mark. The mark carries a number only Tisty gives, so a text that holds one
+//! is told apart from any other on every computer, and nothing of the secret can be worked out from it.
+
+use std::borrow::Cow;
+use std::ops::Range;
+
+use sha2::{Digest, Sha256};
+
+mod commands;
+mod links;
+mod names;
+mod open;
+mod pairs;
+mod private_key;
+mod value;
+mod variables;
+mod view;
+
+use view::View;
+
+const DOT: char = '•';
+const DOTS: &str = "••••••••";
+const NUMBER: usize = 10;
+const CHECK: usize = 6;
+const LETTERS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
+
+/// What gives each mark its number: a key of this computer and where the text comes from, never what it hides.
+#[derive(Clone)]
+pub struct Seal {
+    key: [u8; 32],
+    about: String,
+}
+
+impl Seal {
+    pub fn new(key: [u8; 32], about: impl Into<String>) -> Self {
+        Self {
+            key,
+            about: about.into(),
+        }
+    }
+
+    // By its place in the text: the same file reads the same twice, and trying secrets one by one tells nothing.
+    fn mark(&self, nth: usize) -> String {
+        use hmac::{KeyInit, Mac};
+        // As long as a block of the hash, which is what fills a shorter key anyway.
+        let mut key = [0; 64];
+        key[..self.key.len()].copy_from_slice(&self.key);
+        let mut mac = hmac::Hmac::<Sha256>::new(&key.into());
+        mac.update(self.about.as_bytes());
+        mac.update(&[0]);
+        mac.update(&(nth as u64).to_be_bytes());
+        let number = lettered(&mac.finalize().into_bytes(), NUMBER);
+        let check = check_of(&number);
+        format!("{DOTS}{number}{check}")
+    }
+}
+
+fn lettered(bytes: &[u8], many: usize) -> String {
+    bytes
+        .iter()
+        .take(many)
+        .map(|one| char::from(LETTERS[usize::from(one % 32)]))
+        .collect()
+}
+
+fn check_of(number: &str) -> String {
+    let said = Sha256::digest(format!("tisty.veil.v1\0{number}"));
+    lettered(&said, CHECK)
+}
+
+fn marks_in(text: &str) -> impl Iterator<Item = Range<usize>> {
+    // Dots typed right before a mark join its own, so only the last ones are looked at.
+    let ends = text
+        .match_indices(DOT)
+        .map(|(at, _)| at + DOT.len_utf8())
+        .filter(|at| !text[*at..].starts_with(DOT));
+    ends.filter_map(|from| {
+        let at = from.checked_sub(DOTS.len())?;
+        let number = text.get(from..from + NUMBER)?;
+        let ends = from + NUMBER + CHECK;
+        (text.get(at..from)? == DOTS && text.get(from + NUMBER..ends)? == check_of(number))
+            .then_some(at..ends)
+    })
+}
+
+/// Whether the text holds a mark Tisty gave. Dots typed by hand are only dots.
+pub fn holds_a_mark(text: &str) -> bool {
+    marks_in(text).next().is_some()
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hides {
+    /// What reads as a secret.
+    Known,
+    /// Every value, whatever it is.
+    Every,
+}
+
+// What people add after `.env`, and after a name of their own.
+const OF_VARIABLES: &[&str] = &[
+    "local",
+    "dev",
+    "development",
+    "prod",
+    "production",
+    "staging",
+    "test",
+    "example",
+    "sample",
+    "bak",
+    "backup",
+    "old",
+    "dist",
+];
+
+impl Hides {
+    /// A file of variables is there to keep secrets, so none of its values is judged.
+    pub fn of(name: &str) -> Self {
+        let name = name
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or(name)
+            .to_lowercase();
+        let own = name.strip_prefix(".env").is_some_and(|rest| {
+            rest == "rc" || !rest.starts_with(|one: char| one.is_alphanumeric())
+        });
+        let after = name
+            .rsplit_once(".env.")
+            .is_some_and(|(_, last)| OF_VARIABLES.contains(&last));
+        match own || after || name.ends_with(".env") {
+            true => Self::Every,
+            false => Self::Known,
+        }
+    }
+}
+
+/// One thing under a mark: what it is called and its line, never what it says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Found {
+    pub named: String,
+    pub line: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Veiled {
+    pub text: String,
+    pub found: Vec<Found>,
+}
+
+/// The text with each secret under a mark.
+pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
+    Veiler::new(hides, seal.clone()).part(text)
+}
+
+/// What reads as a secret in a file, named and by its line, with nothing hidden.
+pub fn told(bytes: &[u8]) -> Vec<Found> {
+    let mut found = veiled(&words(bytes), Hides::Known, &Seal::new([0; 32], "")).found;
+    // A key kept in binary has no words to read it by.
+    if found.is_empty()
+        && bytes.starts_with(&[0x30, 0x82])
+        && let Some(key) = crate::agent::a_key_itself(bytes)
+    {
+        found.push(Found {
+            named: private_key::NAMED.into(),
+            line: key.line,
+        });
+    }
+    found
+}
+
+/// The words of a file, whether it takes one byte or two for a letter, without the mark some programs open it with.
+pub fn words(bytes: &[u8]) -> Cow<'_, str> {
+    let two = |bytes: &[u8], read: fn([u8; 2]) -> u16| {
+        let all: Vec<u16> = bytes.as_chunks().0.iter().map(|two| read(*two)).collect();
+        Cow::Owned(String::from_utf16_lossy(&all))
+    };
+    match bytes {
+        [0xef, 0xbb, 0xbf, rest @ ..] => String::from_utf8_lossy(rest),
+        [0xff, 0xfe, rest @ ..] => two(rest, u16::from_le_bytes),
+        [0xfe, 0xff, rest @ ..] => two(rest, u16::from_be_bytes),
+        _ => {
+            // Written in two with no mark: letters of ours leave every other byte empty.
+            let near = &bytes[..bytes.len().min(512)];
+            let empty = |odd: usize| {
+                near.iter()
+                    .skip(odd)
+                    .step_by(2)
+                    .filter(|one| **one == 0)
+                    .count()
+            };
+            let (first, second) = (empty(0), empty(1));
+            match near.len() / 4 {
+                0 => String::from_utf8_lossy(bytes),
+                few if second > few && first < few => two(bytes, u16::from_le_bytes),
+                few if first > few && second < few => two(bytes, u16::from_be_bytes),
+                _ => String::from_utf8_lossy(bytes),
+            }
+        }
+    }
+}
+
+/// Hides the secrets of a text that arrives in parts. Each line is judged by itself and by what the ones before it left
+/// open, so the parts read the same as the whole would.
+pub struct Veiler {
+    hides: Hides,
+    seal: Seal,
+    key: Option<private_key::Open>,
+    pair: Option<open::Open>,
+    variable: Option<variables::Open>,
+    given: usize,
+    line: usize,
+}
+
+impl Veiler {
+    pub fn new(hides: Hides, seal: Seal) -> Self {
+        Self {
+            hides,
+            seal,
+            key: None,
+            pair: None,
+            variable: None,
+            given: 0,
+            line: 0,
+        }
+    }
+
+    /// The next lines, whole ones: a secret cut in the middle of a line would not read as one.
+    pub fn part(&mut self, lines: &str) -> Veiled {
+        let mut said = Veiled {
+            text: String::with_capacity(lines.len()),
+            found: Vec::new(),
+        };
+        for line in lines.split_inclusive('\n') {
+            self.line += 1;
+            let body = line.trim_end_matches(['\n', '\r']);
+            let hidden = self.hidden(body);
+            let from = said.text.len();
+            self.write(body, &hidden, &mut said);
+            // A line that only went on with what another opened leaves nothing behind it.
+            let gone = hidden.iter().any(|one| one.more) && said.text[from..].trim().is_empty();
+            match gone {
+                true => said.text.truncate(from),
+                false => said.text.push_str(&line[body.len()..]),
+            }
+        }
+        said
+    }
+
+    fn hidden(&mut self, body: &str) -> Vec<Hidden> {
+        let mut bare = blanked(body, marks_in(body));
+        let mut all = Vec::new();
+        let mut new = self.first_look(&bare);
+        // With one thing hidden the rest may read another way, so it is looked at until nothing new shows.
+        for _ in 0..MOST_LOOKS {
+            new.retain(|one| !is_hidden(&bare[one.at.clone()]));
+            if new.is_empty() {
+                return joined(all);
+            }
+            bare = blanked(&bare, new.iter().map(|one| one.at.clone()));
+            all.append(&mut new);
+            private_key::find(&View::of(&bare), &mut None, &mut new);
+            if self.hides == Hides::Every {
+                variables::find(&bare, &mut None, &mut new);
+            }
+            look(&bare, &mut new, &mut None);
+        }
+        new.truncate(1);
+        new.into_iter()
+            .map(|one| Hidden::new(0..body.len(), &one.named))
+            .collect()
+    }
+
+    fn first_look(&mut self, bare: &str) -> Vec<Hidden> {
+        let mut found = Vec::new();
+        let within = self.key.is_some();
+        private_key::find(&View::of(bare), &mut self.key, &mut found);
+        let of_the_key = within && !found.is_empty();
+        if self.pair.is_some() {
+            open::goes_on(
+                &View::plain(bare),
+                0..bare.len(),
+                &mut self.pair,
+                &mut found,
+            );
+        }
+        if self.hides == Hides::Every {
+            match of_the_key {
+                true => found.push(Hidden {
+                    at: 0..bare.len(),
+                    named: private_key::NAMED.into(),
+                    more: true,
+                }),
+                false => variables::find(bare, &mut self.variable, &mut found),
+            }
+        }
+        look(bare, &mut found, &mut self.pair);
+        found
+    }
+
+    fn write(&mut self, body: &str, hidden: &[Hidden], said: &mut Veiled) {
+        let mut from = 0;
+        for one in hidden {
+            said.text.push_str(&body[from..one.at.start]);
+            from = one.at.end;
+            if one.more {
+                continue;
+            }
+            said.text.push_str(&self.seal.mark(self.given));
+            self.given += 1;
+            said.found.push(Found {
+                named: one.named.clone(),
+                line: self.line,
+            });
+        }
+        said.text.push_str(&body[from..]);
+    }
+}
+
+const MOST_LOOKS: usize = 6;
+
+// Stands for what is hidden while the rest is looked at, a byte for each of its own.
+const HIDDEN: char = '\u{1}';
+
+fn blanked(text: &str, all: impl Iterator<Item = Range<usize>>) -> String {
+    let mut bytes = text.as_bytes().to_vec();
+    for at in all {
+        bytes[at].fill(HIDDEN as u8);
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+fn is_hidden(text: &str) -> bool {
+    text.chars().all(|one| one == HIDDEN || one.is_whitespace())
+}
+
+// As it is written and as it would be read: a secret can show in only one of them.
+fn look(bare: &str, found: &mut Vec<Hidden>, open: &mut Option<open::Open>) {
+    let read = View::of(bare);
+    let written = View::plain(bare);
+    // What a string with its own lines opens is told by reading it.
+    match read.holds_lines() && read.is_an_object() {
+        true => pairs::find(&written, found, &mut None),
+        false => pairs::find(&written, found, open),
+    }
+    links::find(&written, found);
+    commands::find(&written, found);
+    if read.escapes() {
+        pairs::find(&read, found, open);
+        links::find(&read, found);
+        commands::find(&read, found);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Hidden {
+    at: Range<usize>,
+    named: String,
+    // It goes on with a secret that already has its mark.
+    more: bool,
+}
+
+impl Hidden {
+    fn new(at: Range<usize>, named: &str) -> Self {
+        Self {
+            at,
+            named: named.to_owned(),
+            more: false,
+        }
+    }
+}
+
+fn joined(mut all: Vec<Hidden>) -> Vec<Hidden> {
+    all.sort_by_key(|one| (one.at.start, std::cmp::Reverse(one.at.end)));
+    let mut out: Vec<Hidden> = Vec::with_capacity(all.len());
+    for one in all {
+        match out.last_mut() {
+            Some(last) if one.at.start < last.at.end => {
+                last.at.end = last.at.end.max(one.at.end);
+                last.more &= one.more;
+            }
+            _ => out.push(one),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "veiled_test.rs"]
+mod tests;
