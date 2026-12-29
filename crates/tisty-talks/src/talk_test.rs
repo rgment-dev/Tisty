@@ -1,0 +1,719 @@
+use serde_json::{Value, json};
+
+use super::*;
+use crate::agents;
+use crate::pieces::{Step, TEXT_AT_MOST};
+
+const CLAUDE: &str = "@agentclientprotocol/claude-agent-acp";
+const SESSION: &str = "session-1";
+
+#[derive(Clone, Copy)]
+enum Set {
+    Takes,
+    KeepsItsOwn,
+    Fails,
+    SaysNothing,
+    Waits,
+}
+
+#[derive(Clone)]
+struct Agent {
+    name: &'static str,
+    version: u64,
+    can: Value,
+    set: Set,
+    who: &'static str,
+}
+
+impl Default for Agent {
+    fn default() -> Self {
+        Self {
+            name: CLAUDE,
+            version: 1,
+            can: json!({ "loadSession": true }),
+            set: Set::Takes,
+            who: "authenticated",
+        }
+    }
+}
+
+fn options(mode: &str) -> Value {
+    json!([
+        { "id": "mode", "currentValue": mode, "options": [{ "value": "auto" }, { "value": "default" }] },
+        { "id": "fast", "currentValue": false },
+    ])
+}
+
+impl Agent {
+    fn answer(&self, line: &Value) -> Option<Value> {
+        let id = line.get("id")?;
+        let result = match line["method"].as_str()? {
+            "initialize" => json!({
+                "protocolVersion": self.version,
+                "agentInfo": { "name": self.name },
+                "agentCapabilities": self.can,
+            }),
+            "auth/status" => json!({ "state": self.who }),
+            "session/new" => json!({ "sessionId": SESSION, "configOptions": options("auto") }),
+            "session/load" | "session/resume" => json!({ "configOptions": options("auto") }),
+            "session/set_config_option" => match self.set {
+                Set::Takes => json!({ "configOptions": options("default") }),
+                Set::KeepsItsOwn => json!({ "configOptions": options("auto") }),
+                Set::SaysNothing => json!({}),
+                Set::Fails => {
+                    return Some(json!({ "id": id, "error": { "code": -32603 } }));
+                }
+                Set::Waits => return None,
+            },
+            _ => return None,
+        };
+        Some(json!({ "id": id, "result": result }))
+    }
+}
+
+fn sent(talk: &mut Talk) -> Vec<Value> {
+    let lines = talk.to_send();
+    let parsed = lines.iter().map(|one| serde_json::from_str(one).unwrap());
+    parsed.collect()
+}
+
+fn hear(talk: &mut Talk, said: Value) {
+    talk.hear(said.to_string().as_bytes());
+}
+
+fn drive(talk: &mut Talk, agent: &Agent) -> Vec<Value> {
+    let mut all = Vec::new();
+    loop {
+        let lines = sent(talk);
+        if lines.is_empty() {
+            return all;
+        }
+        for line in lines {
+            if let Some(answer) = agent.answer(&line) {
+                hear(talk, answer);
+            }
+            all.push(line);
+        }
+    }
+}
+
+fn begin(resume: Option<&str>) -> Talk {
+    let errand = Errand::Talk {
+        folder: "room".into(),
+        resume: resume.map(str::to_owned),
+    };
+    Talk::begin(agents::way("claude-code").unwrap(), errand)
+}
+
+fn opened_with(agent: Agent) -> Talk {
+    let mut talk = begin(None);
+    drive(&mut talk, &agent);
+    talk
+}
+
+fn opened() -> Talk {
+    let talk = opened_with(Agent::default());
+    assert_eq!(talk.state(), State::Resting);
+    assert!(talk.asks_first());
+    talk
+}
+
+fn methods(lines: &[Value]) -> Vec<&str> {
+    lines
+        .iter()
+        .filter_map(|one| one["method"].as_str())
+        .collect()
+}
+
+fn update(talk: &mut Talk, said: Value) {
+    let params = json!({ "sessionId": SESSION, "update": said });
+    hear(
+        talk,
+        json!({ "method": "session/update", "params": params }),
+    );
+}
+
+fn chunk(talk: &mut Talk, kind: &str, words: &str) {
+    let content = json!({ "type": "text", "text": words });
+    update(talk, json!({ "sessionUpdate": kind, "content": content }));
+}
+
+fn options_offered() -> Value {
+    json!([
+        { "kind": "allow_always", "optionId": "always" },
+        { "kind": "allow_once", "optionId": "once" },
+        { "kind": "reject_once", "optionId": "no" },
+    ])
+}
+
+fn permission(talk: &mut Talk, id: &str, session: &str, call: Value, offered: Value) {
+    let params = json!({ "sessionId": session, "toolCall": call, "options": offered });
+    hear(
+        talk,
+        json!({ "id": id, "method": "session/request_permission", "params": params }),
+    );
+}
+
+fn asks_leave(talk: &mut Talk, id: &str) {
+    let call = json!({ "toolCallId": id, "title": "Run", "rawInput": { "command": "ls" } });
+    permission(talk, id, SESSION, call, options_offered());
+}
+
+fn first_ask(talk: &Talk) -> u64 {
+    talk.waiting().next().unwrap().id
+}
+
+fn cancelled(line: &Value) -> bool {
+    line["result"]["outcome"] == json!({ "outcome": "cancelled" })
+}
+
+fn ended(talk: &mut Talk, prompt: &Value, reason: &str) {
+    let result = json!({ "stopReason": reason });
+    hear(talk, json!({ "id": prompt["id"], "result": result }));
+}
+
+fn turn(talk: &mut Talk, by: By) -> Value {
+    talk.say(by, "go", &[]).unwrap();
+    let lines = sent(talk);
+    assert_eq!(methods(&lines), ["session/prompt"]);
+    lines[0].clone()
+}
+
+fn notices(talk: &Talk) -> Vec<Notice> {
+    let pieces = talk.log().pieces();
+    pieces
+        .filter_map(|one| match &one.kind {
+            Kind::Notice(notice) => Some(notice.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn said(talk: &Talk) -> Vec<String> {
+    let pieces = talk.log().pieces();
+    pieces
+        .filter_map(|one| match &one.kind {
+            Kind::Said(text) => Some(text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn tools(talk: &Talk) -> Vec<Tool> {
+    let pieces = talk.log().pieces();
+    pieces
+        .filter_map(|one| match &one.kind {
+            Kind::Did(tool) => Some(tool.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_agent_is_offered_no_files_terminal_or_signing_in() {
+    let mut talk = begin(None);
+    let lines = sent(&mut talk);
+    assert_eq!(methods(&lines), ["initialize"]);
+    let params = &lines[0]["params"];
+    assert_eq!(params["protocolVersion"], 1);
+    let can = params["clientCapabilities"].as_object().unwrap();
+    assert!(!can.contains_key("fs"));
+    assert!(!can.contains_key("terminal"));
+    assert!(!can.contains_key("auth"));
+}
+
+#[test]
+fn another_version_closes_it_before_anything_else_is_asked() {
+    let mut talk = begin(None);
+    let lines = drive(
+        &mut talk,
+        &Agent {
+            version: 2,
+            ..Agent::default()
+        },
+    );
+    assert_eq!(talk.state(), State::Closed(Why::OtherVersion));
+    assert_eq!(methods(&lines), ["initialize"]);
+}
+
+#[test]
+fn a_signed_out_agent_closes_as_signed_out_wherever_it_says_so() {
+    let status = Agent {
+        can: json!({ "auth": { "status": {} } }),
+        who: "unauthenticated",
+        ..Agent::default()
+    };
+    let mut talk = begin(None);
+    let lines = drive(&mut talk, &status);
+    assert_eq!(talk.state(), State::Closed(Why::SignedOut));
+    assert_eq!(methods(&lines), ["initialize", "auth/status"]);
+
+    for at_session in [false, true] {
+        let mut talk = begin(None);
+        if at_session {
+            let greeting = sent(&mut talk).remove(0);
+            hear(&mut talk, Agent::default().answer(&greeting).unwrap());
+        }
+        let asked = sent(&mut talk).remove(0);
+        hear(
+            &mut talk,
+            json!({ "id": asked["id"], "error": { "code": -32000 } }),
+        );
+        assert_eq!(talk.state(), State::Closed(Why::SignedOut));
+    }
+}
+
+#[test]
+fn an_agent_that_tells_nobody_who_is_in_is_not_asked() {
+    let mut talk = begin(None);
+    let lines = drive(&mut talk, &Agent::default());
+    assert_eq!(
+        methods(&lines),
+        ["initialize", "session/new", "session/set_config_option"]
+    );
+}
+
+#[test]
+fn it_is_put_in_the_asking_mode_after_opening_and_after_loading() {
+    for resume in [None, Some(SESSION)] {
+        let mut talk = begin(resume);
+        let waits = Agent {
+            set: Set::Waits,
+            ..Agent::default()
+        };
+        let lines = drive(&mut talk, &waits);
+        let set = lines.last().unwrap();
+        assert_eq!(set["method"], "session/set_config_option");
+        assert_eq!(methods(&lines).contains(&"session/load"), resume.is_some());
+        assert_eq!(set["params"]["configId"], "mode");
+        assert_eq!(set["params"]["value"], "default");
+        assert!(!talk.asks_first());
+        assert_eq!(talk.state(), State::Opening);
+        hear(&mut talk, Agent::default().answer(set).unwrap());
+        assert!(talk.asks_first());
+        assert_eq!(talk.state(), State::Resting);
+    }
+}
+
+#[test]
+fn an_agent_that_will_not_go_into_that_mode_opens_but_is_not_taken_to_ask_first() {
+    for set in [Set::KeepsItsOwn, Set::Fails, Set::SaysNothing] {
+        let talk = opened_with(Agent {
+            set,
+            ..Agent::default()
+        });
+        assert_eq!(talk.state(), State::Resting);
+        assert!(!talk.asks_first());
+    }
+}
+
+#[test]
+fn an_agent_of_another_name_is_never_taken_to_ask_first() {
+    let mut talk = opened_with(Agent {
+        name: "someone-else",
+        ..Agent::default()
+    });
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "current_mode_update", "currentModeId": "default" }),
+    );
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "config_option_update", "configOptions": options("default") }),
+    );
+    assert!(!talk.asks_first());
+    assert_eq!(talk.say(By::Plugin, "go", &[]), Err(Refused::Unchecked));
+}
+
+#[test]
+fn loading_is_preferred_to_resuming_and_with_neither_it_cannot_go_on() {
+    let resumes = json!({ "resume": {} });
+    for (can, method) in [
+        (
+            json!({ "loadSession": true, "sessionCapabilities": resumes }),
+            "session/load",
+        ),
+        (json!({ "sessionCapabilities": resumes }), "session/resume"),
+    ] {
+        let mut talk = begin(Some(SESSION));
+        let agent = Agent {
+            can,
+            ..Agent::default()
+        };
+        let lines = drive(&mut talk, &agent);
+        assert_eq!(methods(&lines)[1], method);
+    }
+    let mut talk = begin(Some(SESSION));
+    let agent = Agent {
+        can: json!({}),
+        ..Agent::default()
+    };
+    drive(&mut talk, &agent);
+    assert_eq!(talk.state(), State::Closed(Why::CannotResume));
+}
+
+#[test]
+fn the_persons_words_said_again_are_kept_only_while_it_opens() {
+    let mut talk = begin(Some(SESSION));
+    let greeting = sent(&mut talk).remove(0);
+    hear(&mut talk, Agent::default().answer(&greeting).unwrap());
+    assert_eq!(talk.state(), State::Opening);
+    chunk(&mut talk, "user_message_chunk", "an earlier day");
+    drive(&mut talk, &Agent::default());
+    let sent_pieces = |talk: &Talk| {
+        let pieces = talk.log().pieces();
+        pieces
+            .filter_map(|one| match &one.kind {
+                Kind::Sent { text, by } => Some((text.clone(), *by)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        sent_pieces(&talk),
+        [("an earlier day".to_owned(), By::Person)]
+    );
+    turn(&mut talk, By::Person);
+    let clock = talk.log().clock();
+    chunk(&mut talk, "user_message_chunk", "an echo");
+    assert_eq!(talk.log().clock(), clock);
+}
+
+#[test]
+fn a_new_message_id_starts_another_piece() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    for (message, words) in [("1", "a"), ("1", "b"), ("2", "c")] {
+        let content = json!({ "type": "text", "text": words });
+        update(
+            &mut talk,
+            json!({ "sessionUpdate": "agent_message_chunk", "messageId": message, "content": content }),
+        );
+    }
+    assert_eq!(said(&talk), ["ab", "c"]);
+}
+
+#[test]
+fn a_plugin_sends_only_to_an_agent_that_asks_first_and_the_person_to_any() {
+    let mut talk = opened_with(Agent {
+        set: Set::KeepsItsOwn,
+        ..Agent::default()
+    });
+    assert_eq!(talk.say(By::Plugin, "go", &[]), Err(Refused::Unchecked));
+    assert!(sent(&mut talk).is_empty());
+    assert_eq!(talk.say(By::Person, "go", &[]), Ok(()));
+}
+
+#[test]
+fn a_plugin_sends_only_so_many_alone_until_the_person_says_or_answers_something() {
+    let mut talk = opened();
+    let alone = |talk: &mut Talk| {
+        for _ in 0..ALONE_AT_MOST {
+            let prompt = turn(talk, By::Plugin);
+            ended(talk, &prompt, "end_turn");
+        }
+        assert_eq!(talk.say(By::Plugin, "go", &[]), Err(Refused::Enough));
+    };
+    alone(&mut talk);
+    let prompt = turn(&mut talk, By::Person);
+    ended(&mut talk, &prompt, "end_turn");
+    for _ in 1..ALONE_AT_MOST {
+        let prompt = turn(&mut talk, By::Plugin);
+        ended(&mut talk, &prompt, "end_turn");
+    }
+    let prompt = turn(&mut talk, By::Plugin);
+    asks_leave(&mut talk, "a");
+    let ask = first_ask(&talk);
+    talk.answer(ask, false).unwrap();
+    ended(&mut talk, &prompt, "end_turn");
+    sent(&mut talk);
+    alone(&mut talk);
+    let prompt = turn(&mut talk, By::Person);
+    ended(&mut talk, &prompt, "end_turn");
+    assert_eq!(talk.say(By::Plugin, "go", &[]), Ok(()));
+}
+
+fn leaves_the_asking_mode() -> [Value; 2] {
+    [
+        json!({ "sessionUpdate": "current_mode_update", "currentModeId": "auto" }),
+        json!({ "sessionUpdate": "config_option_update", "configOptions": options("auto") }),
+    ]
+}
+
+#[test]
+fn a_turn_of_the_plugin_is_cut_when_the_agent_stops_asking() {
+    for leaving in leaves_the_asking_mode() {
+        let mut talk = opened();
+        turn(&mut talk, By::Plugin);
+        asks_leave(&mut talk, "a");
+        update(&mut talk, leaving);
+        let lines = sent(&mut talk);
+        assert_eq!(lines.len(), 2);
+        assert!(cancelled(&lines[0]));
+        assert_eq!(lines[1]["method"], "session/cancel");
+        assert_eq!(talk.waiting().count(), 0);
+        assert_eq!(notices(&talk), [Notice::AsksNoMore]);
+    }
+}
+
+#[test]
+fn a_turn_of_the_person_goes_on_when_the_agent_stops_asking() {
+    for leaving in leaves_the_asking_mode() {
+        let mut talk = opened();
+        turn(&mut talk, By::Person);
+        asks_leave(&mut talk, "a");
+        update(&mut talk, leaving);
+        assert!(sent(&mut talk).is_empty());
+        assert_eq!(talk.state(), State::Asking);
+        assert_eq!(talk.waiting().count(), 1);
+        assert_eq!(notices(&talk), [Notice::AsksNoMore]);
+    }
+}
+
+#[test]
+fn a_yes_is_for_this_once_and_never_for_always() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    asks_leave(&mut talk, "a");
+    assert_eq!(talk.state(), State::Asking);
+    let ask = first_ask(&talk);
+    talk.answer(ask, true).unwrap();
+    let lines = sent(&mut talk);
+    assert_eq!(
+        lines[0]["result"]["outcome"],
+        json!({ "outcome": "selected", "optionId": "once" })
+    );
+    assert_eq!(talk.state(), State::Working);
+}
+
+#[test]
+fn with_only_a_yes_for_always_offered_the_person_can_only_say_no() {
+    let always = json!({ "kind": "allow_always", "optionId": "always" });
+    let reject = json!({ "kind": "reject_once", "optionId": "no" });
+    for (offered, outcome) in [
+        (json!([always]), json!({ "outcome": "cancelled" })),
+        (
+            json!([always, reject]),
+            json!({ "outcome": "selected", "optionId": "no" }),
+        ),
+    ] {
+        let mut talk = opened();
+        turn(&mut talk, By::Person);
+        permission(&mut talk, "a", SESSION, json!({}), offered);
+        let ask = first_ask(&talk);
+        assert_eq!(talk.answer(ask, true), Err(Refused::Missing));
+        assert!(sent(&mut talk).is_empty());
+        talk.answer(ask, false).unwrap();
+        assert_eq!(sent(&mut talk)[0]["result"]["outcome"], outcome);
+    }
+}
+
+#[test]
+fn stopping_says_no_to_every_ask_before_it_cancels() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    asks_leave(&mut talk, "a");
+    asks_leave(&mut talk, "b");
+    talk.stop();
+    let lines = sent(&mut talk);
+    assert_eq!(lines.len(), 3);
+    assert!(cancelled(&lines[0]) && cancelled(&lines[1]));
+    assert_eq!(lines[2]["method"], "session/cancel");
+    asks_leave(&mut talk, "late");
+    let lines = sent(&mut talk);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["id"], "late");
+    assert!(cancelled(&lines[0]));
+    assert_eq!(talk.waiting().count(), 0);
+    talk.stop();
+    assert!(sent(&mut talk).is_empty());
+}
+
+#[test]
+fn an_ask_of_another_session_is_a_no() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    permission(&mut talk, "a", "another", json!({}), options_offered());
+    assert!(cancelled(&sent(&mut talk)[0]));
+    assert_eq!(talk.waiting().count(), 0);
+}
+
+#[test]
+fn what_cannot_be_shown_whole_cannot_be_said_yes_to() {
+    let diff = json!([{ "type": "diff", "path": "a", "newText": "a".repeat(TEXT_AT_MOST + 1) }]);
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    let call = json!({ "toolCallId": "1", "content": diff });
+    permission(&mut talk, "a", SESSION, call, options_offered());
+    let ask = first_ask(&talk);
+    assert_eq!(talk.answer(ask, true), Err(Refused::Missing));
+    talk.answer(ask, false).unwrap();
+
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "tool_call", "toolCallId": "2", "rawInput": { "all": true } }),
+    );
+    let call = json!({ "toolCallId": "2", "content": diff });
+    permission(&mut talk, "b", SESSION, call, options_offered());
+    let ask = first_ask(&talk);
+    assert_eq!(talk.answer(ask, true), Ok(()));
+}
+
+#[test]
+fn an_ask_the_agent_takes_back_is_gone() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    asks_leave(&mut talk, "a");
+    let ask = first_ask(&talk);
+    hear(
+        &mut talk,
+        json!({ "method": "$/cancel_request", "params": { "requestId": "a" } }),
+    );
+    assert_eq!(talk.waiting().count(), 0);
+    assert_eq!(talk.state(), State::Working);
+    assert_eq!(talk.answer(ask, true), Err(Refused::Missing));
+}
+
+#[test]
+fn what_tisty_does_not_know_never_closes_it() {
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    hear(
+        &mut talk,
+        json!({ "id": 77, "method": "fs/read_text_file", "params": {} }),
+    );
+    let lines = sent(&mut talk);
+    assert_eq!(lines[0]["id"], 77);
+    assert_eq!(lines[0]["error"]["code"], -32601);
+    talk.hear(b"warming up\n");
+    talk.hear(b"{\"half\":");
+    talk.hear(&[0xff, 0xfe]);
+    hear(&mut talk, json!({ "method": "something/new", "params": 3 }));
+    hear(&mut talk, json!({ "id": 999, "result": {} }));
+    for _ in 0..20 {
+        update(&mut talk, json!({ "sessionUpdate": "something_new" }));
+    }
+    assert_eq!(talk.state(), State::Working);
+    assert!(sent(&mut talk).is_empty());
+    let pieces = talk.log().pieces();
+    assert_eq!(pieces.filter(|one| one.kind == Kind::Unknown).count(), 1);
+}
+
+#[test]
+fn a_tool_update_changes_only_what_it_says_and_an_unfinished_tool_fails_with_the_turn() {
+    let mut talk = opened();
+    let prompt = turn(&mut talk, By::Person);
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "tool_call", "toolCallId": "1", "title": "Read it", "kind": "read",
+            "status": "in_progress", "locations": [{ "path": "a" }] }),
+    );
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "tool_call", "toolCallId": "2", "status": "completed" }),
+    );
+    let before = tools(&talk)[0].clone();
+    let content = json!([{ "type": "content", "content": { "type": "text", "text": "found" } }]);
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "tool_call_update", "toolCallId": "1", "content": content }),
+    );
+    let after = tools(&talk)[0].clone();
+    assert_eq!(after.output.as_deref(), Some("found"));
+    assert_eq!(
+        after,
+        Tool {
+            output: after.output.clone(),
+            ..before
+        }
+    );
+    ended(&mut talk, &prompt, "end_turn");
+    let steps: Vec<Step> = tools(&talk).iter().map(|one| one.step).collect();
+    assert_eq!(steps, [Step::Failed, Step::Done]);
+}
+
+#[test]
+fn how_a_turn_ends_is_told_unless_it_simply_ended() {
+    let result = |reason: &str| json!({ "result": { "stopReason": reason } });
+    let error = |code: i64| json!({ "error": { "code": code } });
+    for (mut answer, notice) in [
+        (result("end_turn"), None),
+        (result("cancelled"), Some(Notice::Stopped)),
+        (result("refusal"), Some(Notice::Declined)),
+        (result("max_tokens"), Some(Notice::CutShort)),
+        (result("max_turn_requests"), Some(Notice::CutShort)),
+        (error(-32000), Some(Notice::SignedOut)),
+        (error(-32603), Some(Notice::Failed)),
+    ] {
+        let mut talk = opened();
+        answer["id"] = turn(&mut talk, By::Person)["id"].clone();
+        hear(&mut talk, answer);
+        assert_eq!(talk.state(), State::Resting);
+        assert_eq!(notices(&talk), Vec::from_iter(notice));
+    }
+}
+
+#[test]
+fn nothing_is_said_over_what_is_still_going_on() {
+    let mut talk = begin(None);
+    assert_eq!(talk.say(By::Person, "go", &[]), Err(Refused::Busy));
+    let mut talk = opened();
+    turn(&mut talk, By::Person);
+    assert_eq!(talk.say(By::Person, "go", &[]), Err(Refused::Busy));
+    asks_leave(&mut talk, "a");
+    assert_eq!(talk.state(), State::Asking);
+    assert_eq!(talk.say(By::Person, "go", &[]), Err(Refused::Busy));
+    assert!(sent(&mut talk).is_empty());
+}
+
+#[test]
+fn nothing_changes_once_it_is_over() {
+    let mut talk = opened_with(Agent {
+        can: json!({ "sessionCapabilities": { "close": {} } }),
+        ..Agent::default()
+    });
+    let prompt = turn(&mut talk, By::Person);
+    asks_leave(&mut talk, "a");
+    let ask = first_ask(&talk);
+    talk.over(Why::Gone);
+    let clock = talk.log().clock();
+    talk.over(Why::Done);
+    chunk(&mut talk, "agent_message_chunk", "late");
+    ended(&mut talk, &prompt, "refusal");
+    asks_leave(&mut talk, "b");
+    talk.stop();
+    talk.leave();
+    assert!(!talk.goodbye());
+    assert_eq!(talk.say(By::Person, "go", &[]), Err(Refused::Closed));
+    assert_eq!(talk.choose("fast", "true"), Err(Refused::Closed));
+    assert_eq!(talk.answer(ask, false), Err(Refused::Missing));
+    assert_eq!(talk.state(), State::Closed(Why::Gone));
+    assert_eq!(talk.log().clock(), clock);
+    assert!(sent(&mut talk).is_empty());
+}
+
+#[test]
+fn goodbye_is_said_only_to_an_agent_that_takes_it() {
+    for (close, takes) in [
+        (json!({}), true),
+        (json!(true), false),
+        (Value::Null, false),
+    ] {
+        let mut talk = opened_with(Agent {
+            can: json!({ "sessionCapabilities": { "close": close } }),
+            ..Agent::default()
+        });
+        assert_eq!(talk.goodbye(), takes);
+        assert_eq!(talk.waits_for_goodbye(), takes);
+        assert_eq!(methods(&sent(&mut talk)).contains(&"session/close"), takes);
+    }
+}
+
+#[test]
+fn a_yes_or_no_choice_goes_back_as_a_boolean() {
+    let mut talk = opened();
+    talk.choose("fast", "true").unwrap();
+    let params = sent(&mut talk).remove(0)["params"].clone();
+    assert_eq!(params["type"], "boolean");
+    assert_eq!(params["value"], Value::Bool(true));
+}

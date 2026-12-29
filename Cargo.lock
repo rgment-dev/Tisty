@@ -5902,6 +5902,7 @@ dependencies = [
  "tisty-session",
  "tisty-share-proto",
  "tisty-sharing",
+ "tisty-talks",
  "tisty-webdav",
  "tokio",
  "toml",
@@ -6160,6 +6161,14 @@ dependencies = [
  "tisty-share-proto",
  "toml_edit",
  "ulid",
+]
+
+[[package]]
+name = "tisty-talks"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
