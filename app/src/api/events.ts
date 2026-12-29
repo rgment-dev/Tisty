@@ -70,6 +70,7 @@ export interface Told {
   pluginTask: { plugin: string; task: string };
   pluginUndoable: Undoable;
   pluginRuns: readonly PluginRun[];
+  pluginSend: null;
   pluginSettings: string;
   pluginPermission: string | null;
   pluginsChanged: { plugin: string | null; taken: string | null; stopped: boolean };
