@@ -186,7 +186,9 @@ and [locales/README.md](locales/README.md).
   </tr>
 </table>
 
-Built by Mario Hidalgo, a senior full-stack developer making software since 2008. It started as a tool for myself; now I share it, free and open source. [rgment.dev](https://rgment.dev/)
+Built by Mario Hidalgo, a senior full-stack developer making software since
+2008. It started as a tool for myself; now I share it, free and open source.
+[rgment.dev](https://rgment.dev/)
 
 ## Project Health
 
