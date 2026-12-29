@@ -9,6 +9,8 @@ test("a person puts a task off for a day, finds it there, and looks at the next 
   const mine = await tisty(t, { answers, language: "es" });
   const view = await showing(mine, [task({ title: "Pintar la cerca" })]);
   await view.getByRole("heading", { name: wordsIn("es").month(TODAY) }).waitFor();
+  const names = await view.getByRole("columnheader").allInnerTexts();
+  assert.deepEqual(names, ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]);
   await view.getByRole("button", { name: "Pintar la cerca" }).dragTo(dayIn(view, plus(MIDDLE, 1)));
   await eventually(() => mine.asked("tasks.update").length === 1, "it is moved");
   await told(mine, view, [task({ title: "Pintar la cerca", day: plus(MIDDLE, 1) })]);

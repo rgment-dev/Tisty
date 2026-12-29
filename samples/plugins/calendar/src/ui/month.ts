@@ -97,8 +97,10 @@ export function monthView(actions: Actions) {
   }
 
   const drawCells = new Map<string, ReturnType<typeof cell>>();
+  const names = Array.from({ length: 7 }, () => made("small"));
   const grid = made("div", { className: "month" });
   grid.setAttribute("role", "grid");
+  for (const one of names) one.setAttribute("role", "columnheader");
   return (month: Month, words: Words): HTMLElement => {
     const days = daysAround(month.day, words.weekStart);
     const shown = month.tasks.filter((one) => days.includes(whenOf(one)?.slice(0, 10) ?? ""));
@@ -112,7 +114,8 @@ export function monthView(actions: Actions) {
         words,
       );
     });
-    place(grid, cells);
+    for (const [at, one] of names.entries()) say(one, words.weekday(days[at] as string));
+    place(grid, [...names, ...cells]);
     return grid;
   };
 }

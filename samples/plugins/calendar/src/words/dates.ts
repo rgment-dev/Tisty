@@ -6,5 +6,6 @@ const inUtc = (language: string, how: Intl.DateTimeFormatOptions) => {
 /** How a language says a month and a day. */
 export const datesIn = (language: string) => ({
   month: inUtc(language, { month: "long", year: "numeric" }),
+  weekday: inUtc(language, { weekday: "short" }),
   day: inUtc(language, { weekday: "long", day: "numeric", month: "long" }),
 });
