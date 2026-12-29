@@ -2,9 +2,12 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use serde_json::{Value, json};
 use tempfile::TempDir;
+use tisty_core::Op;
 use tisty_core::api::tasks::references::{Asked, RefKind, Reference};
-use tisty_core::event::SCHEMA_VERSION;
+use tisty_core::event::{OWN, OwnKept, SCHEMA_VERSION, Thing, Whose};
+use tisty_core::plugin_data::{self, PluginData};
 
 use crate::person;
 
@@ -420,6 +423,136 @@ fn references_cross_a_computer_on_an_earlier_release_and_all_appear_once_it_upda
     fresh.person().syncs().unwrap();
     fresh.person().syncs().unwrap();
     assert_eq!(referred(&fresh.person(), title), told);
+}
+
+const KEEPER: &str = "kanban";
+const APART: &str = "apart";
+
+fn keeper(loose: bool) -> Whose {
+    Whose {
+        plugin: KEEPER.into(),
+        loose,
+    }
+}
+
+// One of each way a plugin keeps something: on a task, on nothing, in a drawer of Tisty's, written over and let go.
+fn keeps_all_ways(person: &person::Person, title: &str) -> PluginData {
+    let task = Thing::Task(person.id_of(title));
+    let kept = |loose, drawer: &str, of: Option<&Thing>, key: &str, value| Op::OwnKept {
+        d: OwnKept {
+            whose: keeper(loose),
+            drawer: drawer.into(),
+            of: of.cloned(),
+            key: key.into(),
+            value,
+        },
+    };
+    let words = "x".repeat(plugin_data::LARGEST_VALUE - 2);
+    person.wrote(vec![
+        kept(false, OWN, Some(&task), "place", Some(json!(1))),
+        kept(
+            false,
+            OWN,
+            Some(&task),
+            "place",
+            Some(json!({ "column": "doing", "at": 2.5 })),
+        ),
+        kept(false, OWN, None, "largest", Some(json!(words))),
+        kept(false, OWN, None, "nothing", Some(Value::Null)),
+        kept(false, OWN, None, "gone", Some(json!(1))),
+        kept(false, OWN, None, "gone", None),
+        kept(false, APART, None, "union", Some(json!(["a", "b"]))),
+        kept(true, OWN, None, "loose", Some(json!("by hand"))),
+    ]);
+    let told = person.state().plugin_data.clone();
+    assert_eq!(told.usage(&keeper(false), OWN).keys, 3);
+    assert_eq!(told.usage(&keeper(false), APART).keys, 1);
+    assert_eq!(told.usage(&keeper(true), OWN).keys, 1);
+    told
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn an_earlier_release_opens_a_history_with_what_plugins_keep_and_gives_all_of_it_back() {
+    // One that stops at the schema reads none of it, as the history of who signs already proves.
+    if SCHEMA_VERSION > earlier_schema() {
+        return;
+    }
+    let earlier = Cli::earlier();
+    let title = "written by the earlier release";
+    earlier.ok(&[title]);
+    let person = person::Person::at(earlier.home.path());
+    let told = keeps_all_ways(&person, title);
+    let store = earlier.home.path().join("data").join("store");
+    let before = snapshot(&store);
+
+    let seen = earlier.ok(&["ls", "all"]);
+    earlier.ok(&["still writing here"]);
+
+    assert!(seen.contains(title), "{seen}");
+    let after = snapshot(&store);
+    for (name, was) in &before {
+        assert!(
+            after.get(name).is_some_and(|now| now.starts_with(was)),
+            "an earlier release rewrote {name:?}, where this build put what plugins keep"
+        );
+    }
+    assert_eq!(person.state().plugin_data, told);
+    assert!(person.open().contains("still writing here"));
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn what_plugins_keep_crosses_a_computer_on_an_earlier_release_and_appears_once_it_updates() {
+    if earlier_stops() {
+        return;
+    }
+    let shared = tempfile::tempdir().unwrap();
+    let (earlier, current) = written_in_turn(shared.path());
+    let title = "written by the earlier release";
+    let told = keeps_all_ways(&current.person(), title);
+    current.person().syncs().unwrap();
+    earlier.run(&["sync"]);
+    earlier.ok(&["sync", "--confirm", &current.person().device(), "--force"]);
+
+    earlier.ok(&["sync"]);
+    earlier.ok(&["still writing here"]);
+    earlier.ok(&["sync"]);
+    current.person().syncs().unwrap();
+
+    assert_eq!(current.person().state().plugin_data, told);
+    assert!(current.person().open().contains("still writing here"));
+    let updated = person::Person::at(earlier.home.path());
+    assert_eq!(updated.state().plugin_data, told);
+
+    // Once updated it writes over it, deletes what it hangs from, and the first computer hears both.
+    let gone = updated.id_of(title);
+    updated.wrote(vec![
+        Op::OwnKept {
+            d: OwnKept {
+                whose: keeper(false),
+                drawer: OWN.into(),
+                of: None,
+                key: "nothing".into(),
+                value: Some(json!("something")),
+            },
+        },
+        Op::TaskDelete { id: gone },
+    ]);
+    updated.syncs().unwrap();
+    current.person().syncs().unwrap();
+    let state = current.person().state();
+    let left: Vec<_> = state
+        .held_for(&keeper(false), OWN)
+        .map(|(slot, held)| (slot.key.as_str(), held.value.is_string()))
+        .collect();
+    assert_eq!(left, [("largest", true), ("nothing", true)]);
+
+    let fresh = Current::new();
+    fresh.person().shares_through(shared.path());
+    fresh.person().syncs().unwrap();
+    fresh.person().syncs().unwrap();
+    assert_eq!(fresh.person().state().plugin_data, state.plugin_data);
 }
 
 fn sealed_in_turn(word: &str, needs: &str, said_by_this_build: impl FnOnce(&Path)) {

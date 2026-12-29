@@ -8,7 +8,8 @@ use crate::{
 /// operation: reopening a task clears more than its status, and one op cannot say all of it.
 pub fn inverse(event: &Event, before: &State) -> Option<Vec<Op>> {
     // A page's trail is told, not undone: its words go back with the page, never through the log.
-    if matches!(event.op, Op::TaskPaged { .. }) {
+    // What a plugin keeps goes with what it hangs from, which is what a step takes back.
+    if matches!(event.op, Op::TaskPaged { .. } | Op::OwnKept { .. }) {
         return Some(Vec::new());
     }
     let one = undoing(event, before)?;
@@ -234,6 +235,36 @@ fn owner_undone(op: &Op, before: &State) -> Option<Op> {
     }
 }
 
+fn list_undone(op: &Op, before: &State) -> Option<Op> {
+    match op {
+        Op::ListArchive { id } => {
+            (!before.lists.get(id)?.archived).then_some(Op::ListUnarchive { id: *id })
+        }
+        Op::ListUnarchive { id } => before
+            .lists
+            .get(id)?
+            .archived
+            .then_some(Op::ListArchive { id: *id }),
+        Op::ListRename { id, .. } => Some(Op::ListRename {
+            id: *id,
+            d: crate::event::Name {
+                name: before.lists.get(id)?.name.clone(),
+            },
+        }),
+        Op::ListLook { id, d } => {
+            let was = before.lists.get(id)?;
+            Some(Op::ListLook {
+                id: *id,
+                d: crate::event::Look {
+                    icon: d.icon.as_ref().map(|_| was.icon.clone()),
+                    color: d.color.as_ref().map(|_| was.color.clone()),
+                },
+            })
+        }
+        _ => None,
+    }
+}
+
 fn undoing(event: &Event, before: &State) -> Option<Op> {
     match &event.op {
         Op::TaskAdd { id, .. } => Some(Op::TaskDelete { id: *id }),
@@ -373,31 +404,10 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
             },
         }),
 
-        Op::ListArchive { id } => {
-            (!before.lists.get(id)?.archived).then_some(Op::ListUnarchive { id: *id })
-        }
-        Op::ListUnarchive { id } => before
-            .lists
-            .get(id)?
-            .archived
-            .then_some(Op::ListArchive { id: *id }),
-        Op::ListRename { id, .. } => Some(Op::ListRename {
-            id: *id,
-            d: crate::event::Name {
-                name: before.lists.get(id)?.name.clone(),
-            },
-        }),
-
-        Op::ListLook { id, d } => {
-            let was = before.lists.get(id)?;
-            Some(Op::ListLook {
-                id: *id,
-                d: crate::event::Look {
-                    icon: d.icon.as_ref().map(|_| was.icon.clone()),
-                    color: d.color.as_ref().map(|_| was.color.clone()),
-                },
-            })
-        }
+        Op::ListArchive { .. }
+        | Op::ListUnarchive { .. }
+        | Op::ListRename { .. }
+        | Op::ListLook { .. } => list_undone(&event.op, before),
 
         Op::ListAdd { id, .. } => Some(Op::ListDelete { id: *id }),
 
@@ -498,7 +508,9 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
         | Op::ShareRoot { .. }
         | Op::ShareCertified { .. }
         | Op::ShareRevoked { .. }
-        | Op::TaskPaged { .. } => None,
+        | Op::TaskPaged { .. }
+        | Op::OwnKept { .. }
+        | Op::OwnLetGo { .. } => None,
     }
 }
 

@@ -67,6 +67,7 @@ pub struct State {
     pub guards: BTreeMap<FolderId, crate::guarded::Guarded>,
     pub policies: crate::policy::Policies,
     pub asks: crate::policy::asks::Asks,
+    pub plugin_data: crate::plugin_data::PluginData,
     pub(crate) fill: Fill,
     pub(crate) tombstones: BTreeSet<Ulid>,
     /// The tasks a plugin made from each page, by the plugin and the page.
@@ -311,6 +312,10 @@ impl State {
             None => let_in = self.applied(event),
         }
         self.placed(event, before);
+        if event.op.destroys() && !self.plugin_data.is_empty() {
+            let tombstones = &self.tombstones;
+            self.plugin_data.follow(|id| tombstones.contains(&id));
+        }
         if let_in {
             self.twinned(event, leaving);
         }
@@ -543,6 +548,7 @@ impl State {
             Op::DocGist { id, d } => self.gist_said(event, id, d),
             Op::DocProposal { id, d } => self.proposal_said(event, id, d),
             Op::AgentDraft { id, d } => self.draft_said(event, id, d),
+            Op::OwnKept { .. } | Op::OwnLetGo { .. } => crate::plugin_data::applied(self, event),
             Op::DeviceJoin { d, k, p } => self.device_joined(event, d, k, p),
             Op::DeviceKey { d, p } => self.key_published(event, d, p),
             Op::DeviceRotate { d, p } => {
@@ -713,12 +719,20 @@ impl State {
             return ops;
         }
         ops.into_iter()
-            .map(
-                |op| match op.about_whom().and_then(|whom| born.get(&whom).copied()) {
+            .map(|op| match op {
+                Op::OwnKept { mut d } => {
+                    if let Some(of) = &mut d.of
+                        && let Some(fresh) = of.anchor().and_then(|id| born.get(&id))
+                    {
+                        *of = of.moved_to(*fresh);
+                    }
+                    Op::OwnKept { d }
+                }
+                op => match op.about_whom().and_then(|whom| born.get(&whom).copied()) {
                     Some(fresh) => op.about(fresh),
                     None => op,
                 },
-            )
+            })
             .collect()
     }
 
