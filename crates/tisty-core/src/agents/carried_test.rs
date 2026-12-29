@@ -5,14 +5,14 @@ use crate::mirror::{self, Act, Desk, Grant, Here, Place, Why, due};
 use crate::model::FolderId;
 use ulid::Ulid;
 
-const HERE: &str = "dev_here";
-const THERE: &str = "dev_there";
-const AGENT: &str = "dev_agent";
+pub(crate) const HERE: &str = "dev_here";
+pub(crate) const THERE: &str = "dev_there";
+pub(crate) const AGENT: &str = "dev_agent";
 const APPLIES: &str = "---\napplyTo: \"**\"\n---\n";
 const ALWAYS: &str = "---\ntrigger: always_on\n---\n";
 
 /// The folder of each place, by hand and not read from the links, with the assistant it is turned off with.
-const PLACES: [(&str, &str, &str); 12] = [
+pub(crate) const PLACES: [(&str, &str, &str); 12] = [
     ("claude", ".claude", "claude"),
     ("codex", ".codex", "codex"),
     ("agents", ".agents", "codex"),
@@ -27,29 +27,31 @@ const PLACES: [(&str, &str, &str); 12] = [
     ("antigravity-own", ".gemini/antigravity", "antigravity"),
 ];
 
-struct World {
-    docs: tempfile::TempDir,
-    data: tempfile::TempDir,
-    home: tempfile::TempDir,
-    state: State,
-    ledger: Ledger,
-    book: Book,
-    root: FolderId,
+pub(crate) struct World {
+    pub(crate) docs: tempfile::TempDir,
+    pub(crate) data: tempfile::TempDir,
+    pub(crate) home: tempfile::TempDir,
+    pub(crate) state: State,
+    pub(crate) ledger: Ledger,
+    pub(crate) book: Book,
+    pub(crate) root: FolderId,
     /// A place the person did not let Agents write in is not one of these.
-    places: Vec<&'static str>,
+    pub(crate) places: Vec<&'static str>,
     /// Skill folders with files of the person's own.
-    theirs: Vec<&'static str>,
-    ms: i64,
+    pub(crate) theirs: Vec<&'static str>,
+    pub(crate) me: &'static str,
+    pub(crate) log: Vec<Event>,
+    pub(crate) ms: i64,
 }
 
-fn whose() -> Whose {
+pub(crate) fn whose() -> Whose {
     Whose {
         plugin: "one.example".into(),
         loose: false,
     }
 }
 
-fn world(places: &[&'static str]) -> World {
+pub(crate) fn world(places: &[&'static str]) -> World {
     let mut ledger = Ledger::fresh("machine-here");
     ledger.consent(true);
     let mut world = World {
@@ -62,6 +64,8 @@ fn world(places: &[&'static str]) -> World {
         root: Ulid::generate(),
         places: places.to_vec(),
         theirs: Vec::new(),
+        me: HERE,
+        log: Vec::new(),
         ms: 0,
     };
     world.apply(
@@ -88,6 +92,16 @@ fn world(places: &[&'static str]) -> World {
     world
 }
 
+pub(crate) fn rooms<'a>(roots: &'a [(&'static str, PathBuf, &'static str)]) -> Vec<Room<'a>> {
+    let each = roots.iter();
+    each.map(|(place, root, assistant)| Room {
+        place,
+        root,
+        assistant,
+    })
+    .collect()
+}
+
 struct Nobody;
 
 impl Desk for Nobody {
@@ -97,13 +111,15 @@ impl Desk for Nobody {
 }
 
 impl World {
-    fn apply(&mut self, who: &str, op: Op) {
+    pub(crate) fn apply(&mut self, who: &str, op: Op) {
         self.ms += 1;
         let at = jiff::Timestamp::from_millisecond(self.ms).unwrap();
-        self.state.apply(&Event::new(DeviceId(who.into()), at, op));
+        let event = Event::new(DeviceId(who.into()), at, op);
+        self.state.apply(&event);
+        self.log.push(event);
     }
 
-    fn doc(&mut self, who: &str, address: &str, said: &str) -> String {
+    pub(crate) fn doc(&mut self, who: &str, address: &str, said: &str) -> String {
         let mut steps = address.splitn(3, '/');
         let level = steps.next().unwrap();
         let kind = match steps.next().unwrap() {
@@ -115,7 +131,7 @@ impl World {
         self.doc_as(who, &body, true)
     }
 
-    fn doc_as(&mut self, who: &str, body: &str, agreed: bool) -> String {
+    pub(crate) fn doc_as(&mut self, who: &str, body: &str, agreed: bool) -> String {
         let device = DeviceId(who.into());
         let file = crate::docs::create(self.docs.path(), &device, body)
             .unwrap()
@@ -141,11 +157,11 @@ impl World {
         file
     }
 
-    fn body(&self, file: &str) -> String {
+    pub(crate) fn body(&self, file: &str) -> String {
         crate::docs::read(self.docs.path(), file).unwrap()
     }
 
-    fn says(&mut self, who: &str, file: &str, body: &str, agreed: bool) {
+    pub(crate) fn says(&mut self, who: &str, file: &str, body: &str, agreed: bool) {
         std::fs::write(self.docs.path().join(format!("{file}.md")), body).unwrap();
         let id = self.id(file);
         let d = match agreed {
@@ -155,24 +171,24 @@ impl World {
         self.apply(who, Op::DocSaid { id, d });
     }
 
-    fn id(&self, file: &str) -> Ulid {
+    pub(crate) fn id(&self, file: &str) -> Ulid {
         let mut all = self.state.docs.values();
         all.find(|one| one.file == file).unwrap().id
     }
 
-    fn at(&self, named: &str) -> PathBuf {
+    pub(crate) fn at(&self, named: &str) -> PathBuf {
         named
             .split('/')
             .fold(self.home.path().to_path_buf(), |at, step| at.join(step))
     }
 
-    fn put(&self, named: &str, said: &str) {
+    pub(crate) fn put(&self, named: &str, said: &str) {
         let at = self.at(named);
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
         std::fs::write(at, said).unwrap();
     }
 
-    fn files(&self) -> BTreeMap<String, String> {
+    pub(crate) fn files(&self) -> BTreeMap<String, String> {
         let mut all = BTreeMap::new();
         let mut left = vec![self.home.path().to_path_buf()];
         while let Some(dir) = left.pop() {
@@ -191,11 +207,11 @@ impl World {
         all
     }
 
-    fn me(&self) -> DeviceId {
-        DeviceId(HERE.into())
+    pub(crate) fn me(&self) -> DeviceId {
+        DeviceId(self.me.into())
     }
 
-    fn gate(&self) -> Gate {
+    pub(crate) fn gate(&self) -> Gate {
         gate(&Asked {
             state: &self.state,
             docs: self.docs.path(),
@@ -206,7 +222,7 @@ impl World {
     }
 
     /// Where 1.61.1 writes a document, as `wiring/agents.rs` lays it.
-    fn lands(&self, card: &Card) -> Vec<(&'static str, String, Option<&'static str>)> {
+    pub(crate) fn lands(&self, card: &Card) -> Vec<(&'static str, String, Option<&'static str>)> {
         let name = card.name.as_str();
         let skill = format!("skills/{name}");
         let stem = name.trim_end_matches(".md");
@@ -247,7 +263,7 @@ impl World {
             .collect()
     }
 
-    fn targets(&self, gate: &Gate) -> Vec<Target> {
+    pub(crate) fn targets(&self, gate: &Gate) -> Vec<Target> {
         let mut all: BTreeMap<String, Target> = BTreeMap::new();
         for piece in gate.admitted() {
             for (place, named, envelope) in self.lands(piece.card()) {
@@ -282,12 +298,12 @@ impl World {
         all.into_values().collect()
     }
 
-    fn old_round(&mut self) -> Vec<Standing> {
+    pub(crate) fn old_round(&mut self) -> Vec<Standing> {
         let targets = self.targets(&self.gate());
         round(self.data.path(), &mut self.ledger, &targets)
     }
 
-    fn laid(&self) -> Laid {
+    pub(crate) fn laid(&self) -> Laid {
         let places = |_: &Whose, place: &str| {
             let (_, folder, _) = PLACES.iter().find(|one| one.0 == place).unwrap();
             match self.places.contains(&place) {
@@ -309,25 +325,22 @@ impl World {
         due(&here, &self.book)
     }
 
-    fn told(&self) -> Option<Carried> {
+    pub(crate) fn told(&self) -> Option<Carried> {
         self.told_but(&[])
     }
 
-    fn told_but(&self, unled: &[&str]) -> Option<Carried> {
-        let gate = self.gate();
-        let roots: Vec<(&str, PathBuf, &str)> = PLACES
+    pub(crate) fn roots(&self) -> Vec<(&'static str, PathBuf, &'static str)> {
+        PLACES
             .iter()
             .filter(|one| self.places.contains(&one.0))
             .map(|(place, folder, assistant)| (*place, self.at(folder), *assistant))
-            .collect();
-        let rooms: Vec<Room<'_>> = roots
-            .iter()
-            .map(|(place, root, assistant)| Room {
-                place,
-                root,
-                assistant,
-            })
-            .collect();
+            .collect()
+    }
+
+    pub(crate) fn told_but(&self, unled: &[&str]) -> Option<Carried> {
+        let gate = self.gate();
+        let roots = self.roots();
+        let rooms = rooms(&roots);
         let mut targets = self.targets(&gate);
         targets.retain(|one| !unled.contains(&one.assistant.as_str()));
         let old = Old {
@@ -340,11 +353,11 @@ impl World {
         carried(&old, &self.state, &self.laid())
     }
 
-    fn set(&mut self) {
+    pub(crate) fn set(&mut self) {
         self.set_but("");
     }
 
-    fn set_but(&mut self, not: &str) {
+    pub(crate) fn set_but(&mut self, not: &str) {
         let all = links()
             .mirrors
             .into_iter()
@@ -354,7 +367,7 @@ impl World {
         let now = jiff::Timestamp::from_millisecond(1).unwrap();
         let ops = self.state.mirroring(&self.me(), now, &whose(), all);
         for op in ops.unwrap() {
-            self.apply(HERE, op);
+            self.apply(self.me, op);
         }
         let yes: Vec<(String, String)> = self
             .state
@@ -370,14 +383,14 @@ impl World {
         }
     }
 
-    fn go_over(&mut self) -> Carried {
+    pub(crate) fn go_over(&mut self) -> Carried {
         self.set();
         let all = self.told().unwrap();
         all.clone().into(&mut self.book);
         all
     }
 
-    fn new_round(&mut self) -> BTreeMap<String, Act> {
+    pub(crate) fn new_round(&mut self) -> BTreeMap<String, Act> {
         let laid = self.laid();
         let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
         let mut book = self.book.clone();
@@ -394,7 +407,7 @@ impl World {
             .collect()
     }
 
-    fn everything_edited(&mut self) {
+    pub(crate) fn everything_edited(&mut self) {
         let all: Vec<(String, Option<String>)> = self
             .state
             .docs
@@ -408,14 +421,14 @@ impl World {
                 continue;
             };
             let now = format!("{}~{}", &body[..=last], &body[last + 1..]);
-            self.says(HERE, &file, &now, true);
+            self.says(self.me, &file, &now, true);
         }
     }
 }
 
-type Scene = (&'static str, fn() -> World);
+pub(crate) type Scene = (&'static str, fn() -> World);
 
-const SCENES: [Scene; 11] = [
+pub(crate) const SCENES: [Scene; 11] = [
     ("bytes", bytes),
     ("for all", for_all),
     ("said no", said_no),

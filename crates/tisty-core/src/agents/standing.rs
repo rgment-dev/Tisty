@@ -390,7 +390,7 @@ fn skill_folder(target: &Target) -> Option<PathBuf> {
 
 fn writable(ledger: &Ledger, target: &Target) -> Result<Vec<u8>, Refused> {
     allowed(ledger, target)?;
-    if target.held {
+    if target.held || (ledger.went_over() && !target.shipped()) {
         return Err(Refused::Held);
     }
     if target.agents_own() {
@@ -503,6 +503,7 @@ pub fn round(data: &Path, ledger: &mut Ledger, targets: &[Target]) -> Vec<Standi
     let told = targets
         .iter()
         .map(|target| match judged(ledger, target) {
+            (stands, _) if ledger.went_over() && !target.shipped() => stands,
             (Standing::Write, seen) => match written(data, ledger, target, Some(&seen)) {
                 Ok(()) => {
                     settled = true;

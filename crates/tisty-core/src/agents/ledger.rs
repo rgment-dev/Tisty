@@ -56,6 +56,9 @@ pub struct Ledger {
     rules: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reach: Option<Reach>,
+    /// Its documents go out through mirrors now. An earlier Tisty loses this, so its absence says that one was here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    held: bool,
     /// Where it is kept: this computer's own file, or a WSL distro's beside it.
     #[serde(skip)]
     file: String,
@@ -226,6 +229,21 @@ impl Ledger {
             .and_then(|bytes| serde_json::from_slice::<Self>(&bytes).ok())
     }
 
+    /// This computer's own book, only when it can be written again with nothing lost: one that is not there, does not
+    /// read, is of another computer or says more than this Tisty knows is left as it is.
+    pub fn whole(data: &Path, here: &str) -> Option<Self> {
+        let said = std::fs::read(super::folder(data).join(NAMED)).ok()?;
+        let told: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_slice(&said).ok()?;
+        let one: Self = serde_json::from_slice(&said).ok()?;
+        let again = serde_json::to_value(&one).ok()?;
+        let known = |key: &String| again.get(key).is_some() || Self::EMPTY.contains(&key.as_str());
+        (!here.is_empty() && one.machine == here && told.keys().all(known)).then_some(one)
+    }
+
+    /// Those left out when they are empty.
+    const EMPTY: [&str; 3] = ["brought", "reach", "held"];
+
     pub fn keep(&self, data: &Path) -> Result<(), Refused> {
         let folder = super::folder(data);
         std::fs::create_dir_all(&folder)?;
@@ -330,6 +348,19 @@ impl Ledger {
         self.chosen_over
             .get(place)
             .is_some_and(|over| over.contains(side))
+    }
+
+    /// Held back for a person who stopped it elsewhere. What they had answered here is not forgotten.
+    pub(super) fn refuse(&mut self, file: &str) {
+        self.left.insert(file.to_string());
+    }
+
+    pub fn went_over(&self) -> bool {
+        self.held
+    }
+
+    pub fn go_over(&mut self) {
+        self.held = true;
     }
 
     pub fn take_rule(&mut self, file: &str, here: bool) {

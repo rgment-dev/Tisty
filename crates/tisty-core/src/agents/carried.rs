@@ -56,7 +56,10 @@ struct Known {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Carried {
     known: Vec<Known>,
-    paused: BTreeSet<Pause>,
+    /// What the person stopped, and what may not go out as it is.
+    pub(super) refused: BTreeSet<Pause>,
+    /// What waits for an answer nobody gave yet.
+    pub(super) unsaid: BTreeSet<Pause>,
     chosen: Vec<(PathBuf, String)>,
     /// Files Tisty wrote that no document of these mirrors goes to now. The person has not said what to do with them.
     pub behind: Vec<PathBuf>,
@@ -81,7 +84,7 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
     let links = links();
     let goes = going(old, &links, state, laid);
     let mut all = Carried {
-        paused: turned_off(old, &links),
+        refused: turned_off(old, &links),
         behind: behind(old, &links, state, laid, &goes),
         ..Carried::default()
     };
@@ -93,7 +96,7 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
             all.chosen.push((thing.at, thing.doc.to_owned()));
         }
         if !holds || !one.target.is_some_and(|at| old.ledger.syncs(&at.assistant)) {
-            all.paused.extend(paused(old, one, holds));
+            all.pause(old, one, holds);
         }
     }
     Some(all)
@@ -112,7 +115,10 @@ fn going<'a>(old: &Old<'a>, links: &'a Links, state: &'a State, laid: &'a Laid) 
         .filter_map(|due| {
             let thing = due.thing();
             // The place may be spelled another way than the old round has it, so only what is inside it is the same.
-            let at = match (room(old, &due.place), thing.at.strip_prefix(thing.root)) {
+            let at = match (
+                room(old.rooms, &due.place),
+                thing.at.strip_prefix(thing.root),
+            ) {
                 (Some(room), Ok(inside)) => room.root.join(inside),
                 _ => thing.at.clone(),
             };
@@ -129,11 +135,43 @@ fn going<'a>(old: &Old<'a>, links: &'a Links, state: &'a State, laid: &'a Laid) 
         .collect()
 }
 
-fn room<'a>(old: &Old<'a>, place: &str) -> Option<&'a Room<'a>> {
-    old.rooms.iter().find(|one| one.place == place)
+fn room<'a>(rooms: &'a [Room<'a>], place: &str) -> Option<&'a Room<'a>> {
+    rooms.iter().find(|one| one.place == place)
 }
 
 impl Carried {
+    // What waits by itself on the new side is not paused: once the person answers there, it goes on as it did here.
+    fn pause(&mut self, old: &Old<'_>, one: &Goes<'_>, holds: bool) {
+        let thing = one.due.thing();
+        let pause = |place: Option<&str>| Pause {
+            mirror: one.due.mirror.clone(),
+            doc: Some(thing.doc.to_owned()),
+            place: place.map(str::to_owned),
+        };
+        if old.ledger.left(one.file) {
+            self.refused.insert(pause(None));
+            return;
+        }
+        if unanswered(old.ledger, one.file, thing.words) {
+            self.unsaid.insert(pause(None));
+            return;
+        }
+        let place = one.due.place.as_str();
+        let let_in = (old.gate.admitted().iter()).any(|piece| piece.file() == one.file);
+        match let_in {
+            true if holds && !is_off(old, one.key, place) => {
+                self.refused.insert(pause(Some(place)));
+            }
+            true if !holds && !one.two => {
+                self.unsaid.insert(pause(Some(place)));
+            }
+            false if !(thing.others || thing.elsewhere) => {
+                self.refused.insert(pause(None));
+            }
+            _ => {}
+        }
+    }
+
     /// Nothing the new book knows is let go: the person may have been back in an earlier Tisty and come again.
     pub fn into(self, book: &mut Book) {
         for one in self.known {
@@ -145,7 +183,7 @@ impl Carried {
                 book.known(&one.at, &one.doc, &one.from, &one.print, one.finish);
             }
         }
-        for one in self.paused {
+        for one in self.refused.into_iter().chain(self.unsaid) {
             book.pause(one, true);
         }
         for (at, doc) in self.chosen {
@@ -193,44 +231,21 @@ fn finish(card: &Card, plain: bool) -> Finish {
     }
 }
 
-// What waits by itself on the new side is not paused: once the person answers there, it goes on as it did here.
-fn paused(old: &Old<'_>, one: &Goes<'_>, holds: bool) -> Option<Pause> {
-    let thing = one.due.thing();
-    let pause = |place: Option<&str>| {
-        Some(Pause {
-            mirror: one.due.mirror.clone(),
-            doc: Some(thing.doc.to_owned()),
-            place: place.map(str::to_owned),
-        })
-    };
-    if said_no(old.ledger, one.file, thing.words) {
-        return pause(None);
-    }
-    let let_in = (old.gate.admitted().iter()).any(|piece| piece.file() == one.file);
-    let waits = match let_in {
-        true if holds => is_off(old, one.key, &one.due.place),
-        true => one.two,
-        false => thing.others || thing.elsewhere,
-    };
-    match waits {
-        true => None,
-        false => pause(let_in.then_some(one.due.place.as_str())),
-    }
-}
-
-/// «Not on this computer», or an «apply here» nobody has said yet.
-fn said_no(ledger: &Ledger, file: &str, words: &str) -> bool {
+/// Nobody said «apply here» yet to one that needs it.
+fn unanswered(ledger: &Ledger, file: &str, words: &str) -> bool {
     let for_all = Card::of(words).is_some_and(|one| one.level == GLOBAL && one.kind == Kind::Rule);
-    ledger.left(file)
-        || (ledger.waits(file) && !ledger.took(file))
-        || (for_all && !ledger.rule_taken(file))
+    (ledger.waits(file) && !ledger.took(file)) || (for_all && !ledger.rule_taken(file))
 }
 
 // The shared folder is written for whoever reads it, but what is of one assistant alone is turned off with that one.
+pub(super) fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &str) -> Option<&'a str> {
+    let own = key.split('-').next().and_then(|level| room(rooms, level));
+    let of = own.or_else(|| room(rooms, place))?;
+    Some(of.assistant)
+}
+
 fn is_off(old: &Old<'_>, key: &str, place: &str) -> bool {
-    let own = key.split('-').next().and_then(|level| room(old, level));
-    let of = own.or_else(|| room(old, place));
-    of.is_some_and(|one| !old.ledger.syncs(one.assistant))
+    assistant_of(old.rooms, key, place).is_some_and(|one| !old.ledger.syncs(one))
 }
 
 // Turned back on, all that is in the place goes on, so no document in it is paused for this.
@@ -301,4 +316,4 @@ fn unlooked<'a>(
 
 #[cfg(test)]
 #[path = "carried_test.rs"]
-mod tests;
+pub(super) mod tests;
