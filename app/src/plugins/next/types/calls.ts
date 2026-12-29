@@ -2,7 +2,7 @@
 import type * as Before from "tisty-api";
 import type { SaidData } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
-import type { ClockRangArgs, ClockSetArgs } from "./clock";
+import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
 import type { DeviceRecordArgs } from "./device";
 import type { DocsCreateFolderArgs, DocsMoveArgs, DocsSetFieldsArgs } from "./docs";
 import type {
@@ -144,6 +144,12 @@ export interface TistyMethods extends Before.TistyMethods {
    * the next day. Permission `clock.own` (minimal). Since 1.1.
    */
   "clock.set": { args: ClockSetArgs; value: Opened };
+  /**
+   * Lists the alarms the plugin has set. Its own and no other's. One that has come and does not
+   * repeat is not there, and one the person turned off is. Permission `clock.own` (minimal). Since
+   * 1.1.
+   */
+  "clock.list": { args: ClockListArgs; value: ListOfClockAlarm };
   /**
    * Records sound or takes a photo, and keeps it as a file inside Tisty. A sign is in sight while
    * it records, and the person stops it when they want. Permission `device.record` (risky). Since

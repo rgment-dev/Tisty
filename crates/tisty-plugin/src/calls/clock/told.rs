@@ -4,10 +4,11 @@ use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text, Who};
 use crate::calls::things::Outcome;
-use crate::calls::things::told::{DENIED, NEXT};
+use crate::calls::things::told::{DENIED, INVALID, NEXT};
 
 pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<ClockSet>()?;
+    made.method::<ClockList>()?;
     made.method::<ClockRang>()?;
     Ok(())
 }
@@ -54,6 +55,41 @@ impl Described for ClockSet {
                 },
             },
         ]
+    }
+}
+
+impl Described for ClockList {
+    const TEXT: Text = Text {
+        summary: "Lists the alarms the plugin has set.",
+        description: "Its own and no other's. One that has come and does not repeat is not there, and one the person turned off is.",
+        result: "alarms",
+        refusals: &[DENIED, INVALID],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Listed<ClockAlarm>>> {
+        vec![Example {
+            name: "One that goes on, and one the person turned off",
+            args: json!({}),
+            value: Listed::whole(vec![
+                ClockAlarm {
+                    alarm: "water".to_owned(),
+                    every: Some(ClockEvery {
+                        count: Count(3),
+                        unit: ClockUnit::Day,
+                    }),
+                    next: Some("2026-12-21T09:30".to_owned()),
+                    off: false,
+                },
+                ClockAlarm {
+                    alarm: "prune".to_owned(),
+                    every: None,
+                    next: None,
+                    off: true,
+                },
+            ]),
+        }]
     }
 }
 

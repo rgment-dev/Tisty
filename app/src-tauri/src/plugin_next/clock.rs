@@ -12,9 +12,11 @@ use serde_json::Value;
 use tauri::Manager;
 use tisty_core::text::{one_line, plainly};
 use tisty_plugin::bridge::holds;
-use tisty_plugin::calls::clock::{ClockSet, ClockUnit, ClockWhen, OWN};
+use tisty_plugin::calls::clock::{
+    ClockAlarm, ClockEvery, ClockList, ClockSet, ClockUnit, ClockWhen, OWN,
+};
 use tisty_plugin::calls::things::{Opened, Outcome};
-use tisty_plugin::calls::{Change, Day, Fault, Refused, read};
+use tisty_plugin::calls::{Call, Change, Count, Day, Fault, Listed, Refused, read};
 use tisty_plugin::manifest::hidden_or_reordering;
 use tisty_session::alarms::{self, Book, Every, Standing, Unit, Wake};
 
@@ -184,7 +186,43 @@ fn set(
     })
 }
 
+fn listed(book: &Book, plugin: &str, (now, here): (Timestamp, &TimeZone)) -> Listed<ClockAlarm> {
+    let every = |one: Every| ClockEvery {
+        count: Count(one.count.into()),
+        unit: match one.unit {
+            Unit::Minute => ClockUnit::Minute,
+            Unit::Hour => ClockUnit::Hour,
+            Unit::Day => ClockUnit::Day,
+            Unit::Week => ClockUnit::Week,
+            Unit::Month => ClockUnit::Month,
+        },
+    };
+    let all = book.standing(plugin, now, here).into_iter();
+    Listed::whole(
+        all.map(|one| ClockAlarm {
+            alarm: one.alarm,
+            every: one.every.map(every),
+            next: one.next.filter(|_| !one.off).map(told),
+            off: one.off,
+        })
+        .collect(),
+    )
+}
+
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+    match asked.door.name {
+        ClockSet::NAME => sets(asked),
+        ClockList::NAME => {
+            read::<ClockList>(asked.args)?;
+            let now = (Timestamp::now(), &TimeZone::system());
+            let own = with(asked.app, |kept| listed(&kept.book, &asked.record.id, now));
+            Ok(json(&own)?)
+        }
+        _ => Err(Refused::Unknown.into()),
+    }
+}
+
+fn sets(asked: &Asked<'_>) -> Result<Value, Fault> {
     let call = read::<ClockSet>(asked.args)?;
     let now = (Timestamp::now(), &TimeZone::system());
     let answer = with(asked.app, |kept| {

@@ -85,7 +85,7 @@ impl<'de, const MOST: usize> Deserialize<'de> for Sought<MOST> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 pub struct Count<const MOST: usize>(pub usize);
 
 impl<'de, const MOST: usize> Deserialize<'de> for Count<MOST> {

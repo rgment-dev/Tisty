@@ -154,3 +154,32 @@ fn what_the_contract_says_is_what_the_book_does() {
     assert_eq!(MOST_RINGS_A_DAY, alarms::MOST_A_DAY);
     assert_eq!(LEAST_MINUTES_APART, alarms::LEAST_APART.as_mins());
 }
+
+#[test]
+fn a_plugin_reads_its_own_alarms_as_it_set_them_and_no_others() {
+    let mut room = Room::new();
+    let before = "2026-12-20T08:00";
+    room.set(before, water("2026-12-21T09:30")).unwrap();
+    let once = json!({ "alarm": "prune", "when": { "at": "2026-12-22" } });
+    room.set(before, once).unwrap();
+    let now = room.at(before);
+    room.kept
+        .book
+        .turn(PLUGIN, "prune", true, now, &room.here)
+        .unwrap();
+
+    let read = |plugin: &str, now| {
+        serde_json::to_value(listed(&room.kept.book, plugin, (now, &room.here))).unwrap()
+    };
+    assert_eq!(
+        read(PLUGIN, now),
+        json!({
+            "items": [
+                { "alarm": "prune", "every": null, "next": null, "off": true },
+                { "alarm": "water", "every": { "count": 3, "unit": "day" }, "next": "2026-12-21T09:30", "off": false },
+            ],
+            "next": null,
+        })
+    );
+    assert_eq!(read("another", now), json!({ "items": [], "next": null }));
+}

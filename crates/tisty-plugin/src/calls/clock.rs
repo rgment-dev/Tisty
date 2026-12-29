@@ -1,8 +1,8 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::things::Opened;
-use super::{Call, Change, Count, Day, Maybe, Text};
-use crate::family::{Family, hears, permission, writes};
+use super::{Call, Change, Count, Day, Listed, Maybe, Text};
+use crate::family::{Family, hears, permission, reads, writes};
 use crate::permission::Class;
 
 pub const LONGEST_ALARM: usize = 64;
@@ -18,12 +18,13 @@ pub const FAMILY: Family = Family {
     permissions: &[permission(OWN, Class::Minimal).ready()],
     doors: &[
         writes("clock.set", &[OWN]).ready(),
+        reads("clock.list", &[OWN]).ready(),
         hears("clock.rang", &[OWN]).ready(),
     ],
 };
 
 /// A length of time.
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ClockUnit {
@@ -40,7 +41,7 @@ pub enum ClockUnit {
 }
 
 /// How often to wake.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ClockEvery {
@@ -77,6 +78,25 @@ pub struct ClockSet {
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
+pub struct ClockList {}
+
+/// An alarm of the plugin.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ClockAlarm {
+    /// Which one, as clock.set named it.
+    pub alarm: String,
+    /// How often it wakes the plugin, or null for once.
+    pub every: Option<ClockEvery>,
+    /// When it wakes it next, in the person's own time, as 2026-12-21T09:30. Null while it is off.
+    pub next: Option<String>,
+    /// Whether the person turned it off in Settings. Only they turn it on again.
+    pub off: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
 pub struct ClockRang {
     /// Which one, as clock.set named it.
     pub alarm: String,
@@ -89,6 +109,11 @@ pub struct ClockRang {
 impl Call for ClockSet {
     const NAME: &'static str = "clock.set";
     type Value = Opened;
+}
+
+impl Call for ClockList {
+    const NAME: &'static str = "clock.list";
+    type Value = Listed<ClockAlarm>;
 }
 
 impl Call for ClockRang {
