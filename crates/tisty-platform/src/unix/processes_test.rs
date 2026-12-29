@@ -36,3 +36,11 @@ fn the_parent_of_a_test_run_has_an_id_other_than_its_own() {
 
     assert!(parent.is_some_and(|parent| parent != std::process::id()));
 }
+
+#[test]
+fn whoever_started_a_test_run_is_listed_nearest_first() {
+    let chain = Current.started_by().unwrap();
+
+    assert_eq!(Some(chain[0].name.clone()), Current.parent_name());
+    assert!(!chain[0].words.is_empty(), "{chain:?}");
+}

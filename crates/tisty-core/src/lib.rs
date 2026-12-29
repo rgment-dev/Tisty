@@ -96,6 +96,7 @@ mod replaying;
 pub mod resuming;
 pub(crate) mod review;
 pub mod round;
+pub mod scripts;
 pub mod seal;
 pub(crate) mod search;
 pub(crate) mod seats;

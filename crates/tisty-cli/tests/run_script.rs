@@ -1,0 +1,687 @@
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Output, Stdio};
+use std::time::{Duration, Instant};
+
+use tisty_core::hook_runs::{self, Outcome};
+use tisty_core::scripts::{Place, Rest, Wanted, approve, set_rest};
+use tisty_core::{Config, Paths};
+use tisty_platform::{Current, Facts};
+use tisty_plugin::health::{Fault, Marks};
+use tisty_plugin::manifest::Reach;
+use tisty_plugin::record::{Grant, Installed, RECORDS, TURNED_OFF};
+use tisty_plugin::trust::Provenance;
+
+use crate::person;
+
+const OWNER: &str = "caller";
+const NAME: &str = "s.sh";
+const KEY: &str = "caller:s.sh";
+const PLAYING: &str = "run_script::playing_a_part";
+const PART: &str = "TISTY_SCRIPT_PART";
+const ROOM: &str = "ROOM";
+const LONG: Duration = Duration::from_secs(40);
+const SILENCE: Duration = Duration::from_secs(3);
+const MARKS_THAT_IT_RAN: &str = ": > \"$ROOM/ran\"\n";
+// What the script starts, which says it is there and later, if still there, that it was asked.
+const LEAVES_ONE_WATCHING: &str = "( : > \"$ROOM/begun\"; i=0; while [ $i -lt 600 ]; do \
+    if [ -e \"$ROOM/asked\" ]; then : > \"$ROOM/alive\"; exit 0; fi; sleep 0.1; i=$((i+1)); done ) &\n\
+    sleep 30\n";
+
+fn appears(at: &Path, within: Duration) -> bool {
+    let began = Instant::now();
+    while !at.exists() {
+        if began.elapsed() >= within {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
+// Forward slashes, which a shell on any system reads as they are.
+fn spelled(at: &Path) -> String {
+    at.to_string_lossy().replace('\\', "/")
+}
+
+struct Home {
+    home: tempfile::TempDir,
+}
+
+impl Home {
+    fn new() -> Self {
+        assert!(
+            tisty_core::agents::hook_run::interpreter("sh").is_ok(),
+            "these tests run their scripts with bash"
+        );
+        let home = Self {
+            home: tempfile::tempdir().unwrap(),
+        };
+        std::fs::create_dir(home.room()).unwrap();
+        person::Person::at(home.root()).lets_the_agent_in();
+        home.community(true);
+        home.installed(&["processes.keep"]);
+        home
+    }
+
+    fn root(&self) -> &Path {
+        self.home.path()
+    }
+
+    fn room(&self) -> PathBuf {
+        self.root().join("room")
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.room().join(name)
+    }
+
+    fn paths(&self) -> Paths {
+        Paths::new(self.root().join("data"), self.root().join("config"))
+    }
+
+    fn plugins(&self) -> PathBuf {
+        self.paths().plugins()
+    }
+
+    fn configured(&self, change: impl FnOnce(&mut Config)) {
+        let paths = self.paths();
+        let mut config = Config::load_or_init(&paths).unwrap();
+        change(&mut config);
+        config.save(&paths).unwrap();
+    }
+
+    fn community(&self, on: bool) {
+        self.configured(|config| config.plugins_community = Some(on));
+    }
+
+    fn shuts_the_agents_out(&self) {
+        self.configured(|config| config.agent_id = None);
+    }
+
+    fn record(&self) -> PathBuf {
+        self.plugins().join(RECORDS).join(format!("{OWNER}.json"))
+    }
+
+    fn installed(&self, granted: &[&str]) {
+        let granted: Vec<Grant> = granted
+            .iter()
+            .map(|id| Grant {
+                id: (*id).to_string(),
+                required: false,
+                reach: Reach::Everything,
+                within: None,
+            })
+            .collect();
+        let record = Installed {
+            id: OWNER.to_string(),
+            name: "Caller".to_string(),
+            version: "1.0.0".to_string(),
+            api: "1.0.0".to_string(),
+            print: "abc".to_string(),
+            provenance: Provenance::Loose,
+            sealed_by: None,
+            declared: granted.clone(),
+            granted,
+            guides: Default::default(),
+            linked: Vec::new(),
+            stated: Default::default(),
+        };
+        std::fs::create_dir_all(self.plugins().join(RECORDS)).unwrap();
+        std::fs::write(self.record(), serde_json::to_vec(&record).unwrap()).unwrap();
+    }
+
+    fn approves(&self, script: &str) {
+        self.approves_for(script, 30, None);
+    }
+
+    fn approves_for(&self, script: &str, seconds: u32, place: Option<Place>) {
+        let wanted = Wanted {
+            owner: OWNER.to_string(),
+            name: NAME.to_string(),
+            script: script.to_string(),
+            place,
+            seconds,
+        };
+        approve(&self.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    }
+
+    fn told(&self, command: &mut Command) {
+        command
+            .env("TISTY_DATA", self.root().join("data"))
+            .env("TISTY_CONFIG", self.root().join("config"))
+            .env("TISTY_CACHE", self.root().join("cache"))
+            .env(ROOM, spelled(&self.room()))
+            .env("TISTY", spelled(Path::new(env!("CARGO_BIN_EXE_tisty"))))
+            .env_remove("TISTY_SCRIPTS");
+        // Whoever started this test may be an agent.
+        for (mark, _) in tisty_core::scripts::MARKS {
+            command.env_remove(mark);
+        }
+    }
+
+    fn tisty(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tisty"));
+        command
+            .args(args)
+            .env("LANG", "en_US.UTF-8")
+            .env_remove("LC_ALL");
+        self.told(&mut command);
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command
+    }
+
+    fn start(&self, args: &[&str]) -> Child {
+        self.tisty(args).spawn().unwrap()
+    }
+
+    // Written from a thread of its own: a big input and a big output would otherwise wait on each other.
+    fn call_with(&self, args: &[&str], heard: Vec<u8>) -> Output {
+        let mut child = self.start(args);
+        let mut into = child.stdin.take().unwrap();
+        let writing = std::thread::spawn(move || into.write_all(&heard));
+        let output = child.wait_with_output().unwrap();
+        let _ = writing.join().unwrap();
+        output
+    }
+
+    fn call(&self) -> Output {
+        self.call_with(&["run-script", "--name", KEY], Vec::new())
+    }
+
+    fn ran(&self) -> bool {
+        std::fs::remove_file(self.at("ran")).is_ok()
+    }
+
+    fn calls(&self) -> Vec<hook_runs::Run> {
+        let cache = self.root().join("cache").join("script-calls");
+        hook_runs::read(&cache, jiff::Timestamp::UNIX_EPOCH)
+    }
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn quiet(out: &Output) {
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert!(out.stdout.is_empty(), "{out:?}");
+    assert!(out.stderr.is_empty(), "{out:?}");
+}
+
+fn loud(out: &Output, why: &str) {
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(out.stdout.is_empty(), "{out:?}");
+    let said = text(&out.stderr);
+    assert!(said.contains(KEY) && said.contains(why), "{said}");
+}
+
+fn noise(length: usize) -> Vec<u8> {
+    (0..length).map(|one| (one * 7 % 256) as u8).collect()
+}
+
+#[test]
+fn input_output_errors_and_the_exit_code_pass_byte_for_byte() {
+    let home = Home::new();
+    home.approves(
+        "cat > \"$ROOM/heard\"; cat \"$ROOM/heard\"; cat \"$ROOM/err\" >&2; exit \"$(cat \"$ROOM/code\")\"\n",
+    );
+    let heard = noise(300_000);
+    let mut errors = b"\xff\xfe\x00 not text \r\n\n  ".to_vec();
+    errors.extend(noise(300_000));
+    std::fs::write(home.at("err"), &errors).unwrap();
+    for code in [0, 2, 7] {
+        std::fs::write(home.at("code"), code.to_string()).unwrap();
+
+        let out = home.call_with(&["run-script", "--name", KEY], heard.clone());
+
+        assert_eq!(out.status.code(), Some(code), "{}", text(&out.stderr));
+        assert!(out.stdout == heard, "{} bytes came out", out.stdout.len());
+        assert!(out.stderr == errors, "{} bytes of errors", out.stderr.len());
+    }
+}
+
+#[test]
+fn a_caller_that_reads_slowly_still_gets_every_byte_after_the_script_ended() {
+    let home = Home::new();
+    for length in [8_000, 40_000, 100_000, 400_000] {
+        home.approves(&format!(
+            "head -c {length} /dev/zero | tr '\\0' 'a'; printf last >&2\n"
+        ));
+        let mut child = home.start(&["run-script", "--name", KEY]);
+        drop(child.stdin.take());
+        std::thread::sleep(Duration::from_millis(2500));
+        let mut out = child.stdout.take().unwrap();
+        let mut got = 0;
+        let mut chunk = [0u8; 4096];
+        loop {
+            let read = out.read(&mut chunk).unwrap();
+            if read == 0 {
+                break;
+            }
+            got += read;
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let ended = child.wait_with_output().unwrap();
+
+        assert_eq!(got, length);
+        assert_eq!(ended.status.code(), Some(0), "{ended:?}");
+        assert_eq!(text(&ended.stderr), "last");
+    }
+}
+
+#[test]
+fn any_word_beyond_the_name_runs_nothing() {
+    let home = Home::new();
+    home.approves(MARKS_THAT_IT_RAN);
+    for args in [
+        &["run-script"][..],
+        &["run-script", "--name"],
+        &["run-script", KEY],
+        &["run-script", "--name", KEY, "extra"],
+        &["run-script", "--name", KEY, "--name", KEY],
+        &["run-script", "--name", "caller:../s.sh"],
+        &["run-script", "--other", KEY],
+    ] {
+        let out = home.call_with(args, Vec::new());
+
+        assert_eq!(out.status.code(), Some(1), "{args:?} {out:?}");
+        assert!(out.stdout.is_empty(), "{out:?}");
+        assert!(text(&out.stderr).contains("run-script --name"), "{out:?}");
+        assert!(!home.ran(), "{args:?}");
+    }
+    quiet(&home.call());
+    assert!(home.ran());
+}
+
+#[test]
+fn what_is_gone_withdrawn_or_paused_runs_nothing_and_says_nothing() {
+    let home = Home::new();
+    home.approves(MARKS_THAT_IT_RAN);
+    let works = |home: &Home| {
+        quiet(&home.call());
+        assert!(home.ran(), "the control run did not run");
+    };
+    let silent = |home: &Home, what: &str| {
+        quiet(&home.call());
+        assert!(!home.ran(), "{what}: it ran");
+    };
+    works(&home);
+
+    quiet(&home.call_with(&["run-script", "--name", "caller:other.sh"], Vec::new()));
+    assert!(!home.ran());
+
+    std::fs::remove_file(home.record()).unwrap();
+    silent(&home, "removed");
+    home.installed(&["processes.keep"]);
+
+    home.installed(&["docs.read"]);
+    silent(&home, "without the permission");
+    home.installed(&["processes.keep"]);
+
+    home.community(false);
+    silent(&home, "community off");
+    home.community(true);
+
+    let health = home.plugins().join(tisty_plugin::health::HEALTH);
+    let withdrawn = serde_json::json!({ "withdrawn": { OWNER: {
+        "version": "1.0.0", "reason": "security", "why": "it leaks", "on": "2026-12-29", "answered": false
+    } } });
+    std::fs::write(&health, withdrawn.to_string()).unwrap();
+    assert!(
+        Marks::under(&home.plugins()).is_some(),
+        "the marks do not read"
+    );
+    silent(&home, "withdrawn");
+    std::fs::write(&health, "not json").unwrap();
+    loud(&home.call(), "cannot be read");
+    assert!(!home.ran());
+    std::fs::remove_file(&health).unwrap();
+
+    let marked = home.plugins().join(tisty_plugin::record::PACKAGES);
+    assert!(
+        !marked.exists(),
+        "no package is needed to run an approved script"
+    );
+
+    works(&home);
+    assert!(set_rest(&home.plugins(), OWNER, NAME, Some(Rest::Paused)).unwrap());
+    silent(&home, "script paused");
+}
+
+#[test]
+fn what_the_person_approved_goes_on_while_its_plugin_is_off_failed_or_waiting() {
+    let home = Home::new();
+    home.approves(MARKS_THAT_IT_RAN);
+    let goes_on = |what: &str| {
+        quiet(&home.call());
+        assert!(home.ran(), "{what}: it did not run");
+    };
+    let off = home.plugins().join(TURNED_OFF);
+    std::fs::create_dir_all(&off).unwrap();
+    std::fs::write(off.join(OWNER), "").unwrap();
+    goes_on("turned off");
+
+    let health = home.plugins().join(tisty_plugin::health::HEALTH);
+    let mut marks = Marks::default();
+    marks.pause(OWNER, true);
+    std::fs::write(&health, marks.written()).unwrap();
+    goes_on("waiting");
+    marks.stop(OWNER, Fault::Silent);
+    std::fs::write(&health, marks.written()).unwrap();
+    goes_on("failed");
+}
+
+#[test]
+fn a_copy_that_changed_a_place_that_is_gone_or_a_yes_that_cannot_be_read_is_told() {
+    let home = Home::new();
+    let place = home.at("place");
+    std::fs::create_dir(&place).unwrap();
+    home.approves_for(
+        MARKS_THAT_IT_RAN,
+        30,
+        Some(Place::of("p1", &place).unwrap()),
+    );
+    quiet(&home.call());
+    assert!(home.ran());
+
+    std::fs::remove_dir(&place).unwrap();
+    loud(&home.call(), "folder");
+    assert!(!home.ran() && !place.exists());
+    std::fs::create_dir(&place).unwrap();
+
+    let folder = home.plugins().join("addon-scripts").join(OWNER);
+    let copy = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|one| one.unwrap().path())
+        .find(|at| at.extension().is_some_and(|ext| ext != "json"))
+        .unwrap();
+    std::fs::write(&copy, format!("{MARKS_THAT_IT_RAN}echo other\n")).unwrap();
+    loud(&home.call(), "not the one you approved");
+    assert!(!home.ran());
+
+    std::fs::write(folder.join(format!("{NAME}.json")), "not json").unwrap();
+    loud(&home.call(), "cannot be read");
+    assert!(!home.ran());
+}
+
+fn still_there(home: &Home) -> bool {
+    std::fs::write(home.at("asked"), "").unwrap();
+    appears(&home.at("alive"), SILENCE)
+}
+
+fn cleared(home: &Home) {
+    for name in ["begun", "asked", "alive"] {
+        let _ = std::fs::remove_file(home.at(name));
+    }
+}
+
+#[test]
+fn a_script_past_its_time_leaves_nothing_it_started_alive() {
+    let home = Home::new();
+    home.approves_for(LEAVES_ONE_WATCHING, 8, None);
+
+    let out = home.call();
+
+    assert_eq!(out.status.code(), Some(124), "{out:?}");
+    assert!(text(&out.stderr).contains("went past"), "{out:?}");
+    assert!(home.at("begun").exists(), "what it started never began");
+    assert!(!still_there(&home));
+    assert_eq!(home.calls()[0].outcome, Outcome::TimedOut);
+}
+
+#[test]
+fn killing_tisty_while_the_script_runs_leaves_nothing_it_started_alive() {
+    let home = Home::new();
+    home.approves(LEAVES_ONE_WATCHING);
+    let running = || {
+        cleared(&home);
+        let child = home
+            .tisty(&["run-script", "--name", KEY])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        assert!(
+            appears(&home.at("begun"), LONG),
+            "what it starts never began"
+        );
+        child
+    };
+    let mut control = running();
+    assert!(
+        still_there(&home),
+        "the watching one does not answer at all"
+    );
+    control.kill().unwrap();
+    control.wait().unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+
+    let mut child = running();
+    assert!(child.try_wait().unwrap().is_none(), "it had ended already");
+    child.kill().unwrap();
+    child.wait().unwrap();
+    std::thread::sleep(Duration::from_millis(1500));
+
+    assert!(!still_there(&home));
+}
+
+#[test]
+fn a_caller_that_reads_nothing_does_not_hold_the_line_past_its_time() {
+    let home = Home::new();
+    home.approves_for(
+        "head -c 300000 /dev/zero | tr '\\0' 'a' >&2; sleep 30\n",
+        4,
+        None,
+    );
+    let began = Instant::now();
+    let mut child = home.start(&["run-script", "--name", KEY]);
+
+    while child.try_wait().unwrap().is_none() {
+        assert!(began.elapsed() < Duration::from_secs(20), "it hangs");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn code_the_caller_would_have_an_interpreter_load_first_is_not_loaded() {
+    let home = Home::new();
+    let place = home.at("place");
+    std::fs::create_dir(&place).unwrap();
+    std::fs::write(place.join("planted"), "echo planted\n").unwrap();
+    home.approves_for("echo own\n", 30, Some(Place::of("p1", &place).unwrap()));
+
+    let mut calling = home.tisty(&["run-script", "--name", KEY]);
+    let out = calling
+        .env("BASH_ENV", "./planted")
+        .env("ENV", "./planted")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+
+    assert_eq!(text(&out.stdout), "own\n", "{out:?}");
+}
+
+#[test]
+fn with_agents_off_the_mark_an_agent_leaves_on_what_it_starts_is_enough() {
+    let home = Home::new();
+    home.approves(MARKS_THAT_IT_RAN);
+    home.shuts_the_agents_out();
+
+    let mut calling = home.tisty(&["run-script", "--name", KEY]);
+    let out = calling
+        .env("CLAUDECODE", "1")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert!(text(&out.stderr).contains("agents are turned off"));
+    assert!(!home.ran());
+}
+
+#[test]
+fn a_script_that_calls_its_own_line_does_not_loop() {
+    let home = Home::new();
+    home.approves(
+        "echo once >> \"$ROOM/count\"; \"$TISTY\" run-script --name caller:s.sh; echo $? > \"$ROOM/inner\"\n",
+    );
+
+    let out = home.call();
+
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert!(text(&out.stderr).contains("called itself"), "{out:?}");
+    let read = |name| std::fs::read_to_string(home.at(name)).unwrap();
+    assert_eq!(read("count"), "once\n");
+    assert_eq!(read("inner"), "1\n");
+}
+
+#[test]
+fn a_call_is_counted_once() {
+    let home = Home::new();
+    home.approves("exit 2\n");
+
+    assert_eq!(home.call().status.code(), Some(2));
+
+    let calls = home.calls();
+    assert_eq!(calls.len(), 1, "{calls:?}");
+    assert_eq!(calls[0].hook, KEY);
+    assert_eq!(calls[0].outcome, Outcome::Ran);
+    assert_eq!(calls[0].code, Some(2));
+    let cache = home.root().join("cache");
+    assert!(cache.join("script-calls").join("hook-runs").is_dir());
+    let rooms = std::fs::read_dir(cache.join("script-runs")).unwrap();
+    assert_eq!(rooms.count(), 0, "the folder of the run was left behind");
+}
+
+#[test]
+fn whoever_pipes_into_a_line_with_nothing_to_run_does_not_break() {
+    let home = Home::new();
+    let mut child = home.start(&["run-script", "--name", KEY]);
+    let mut into = child.stdin.take().unwrap();
+    let writing = std::thread::spawn(move || into.write_all(&noise(4 * 1024 * 1024)));
+
+    let out = child.wait_with_output().unwrap();
+
+    writing
+        .join()
+        .unwrap()
+        .expect("the pipe broke under its writer");
+    quiet(&out);
+}
+
+#[test]
+fn a_line_with_nothing_to_run_does_not_wait_for_a_pipe_nobody_closes() {
+    let home = Home::new();
+    let mut child = home.start(&["run-script", "--name", KEY]);
+    let held = child.stdin.take().unwrap();
+    let began = Instant::now();
+
+    while child.try_wait().unwrap().is_none() {
+        assert!(
+            began.elapsed() < Duration::from_secs(20),
+            "it waits for its input"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    drop(held);
+    quiet(&child.wait_with_output().unwrap());
+}
+
+#[test]
+#[ignore = "a part the other tests start, each in a process of its own"]
+fn playing_a_part() {
+    let (Ok(part), Some(room)) = (std::env::var(PART), std::env::var_os(ROOM)) else {
+        return;
+    };
+    let room = PathBuf::from(room);
+    match part.as_str() {
+        "one that leaves" => {
+            #[expect(
+                clippy::zombie_processes,
+                reason = "it has to outlive whoever started it"
+            )]
+            a_part("one left behind").spawn().unwrap();
+        }
+        "one left behind" => {
+            assert!(appears(&room.join("go"), LONG));
+            calls_tisty(&room);
+        }
+        "an agent" => calls_tisty(&room),
+        other => panic!("no part is called {other}"),
+    }
+}
+
+fn a_part(named: &str) -> Command {
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    command
+        .args(["--exact", PLAYING, "--ignored"])
+        .env(PART, named)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    command
+}
+
+fn calls_tisty(room: &Path) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_tisty"));
+    let out = command
+        .args(["run-script", "--name", KEY])
+        .env("LANG", "en_US.UTF-8")
+        .env_remove("LC_ALL")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    std::fs::write(room.join("stderr"), &out.stderr).unwrap();
+    std::fs::write(room.join("code.new"), format!("{:?}", out.status.code())).unwrap();
+    std::fs::rename(room.join("code.new"), room.join("code")).unwrap();
+}
+
+#[test]
+fn with_agents_off_a_caller_that_is_no_agent_still_runs_it() {
+    let home = Home::new();
+    home.approves(MARKS_THAT_IT_RAN);
+    home.shuts_the_agents_out();
+    let mut first = a_part("one that leaves");
+    home.told(&mut first);
+    // Whoever started this test may be an agent: with the one in between gone, the line of callers stops there.
+    assert!(first.status().unwrap().success());
+
+    std::fs::write(home.at("go"), "").unwrap();
+
+    assert!(appears(&home.at("code"), LONG), "it never answered");
+    let said = std::fs::read_to_string(home.at("stderr")).unwrap();
+    assert_eq!(said, "");
+    assert_eq!(std::fs::read_to_string(home.at("code")).unwrap(), "Some(0)");
+    assert!(home.ran());
+}
+
+#[test]
+fn with_agents_off_an_agent_that_calls_is_refused_without_breaking_it() {
+    let home = Home::new();
+    home.approves(MARKS_THAT_IT_RAN);
+    home.shuts_the_agents_out();
+    let agent = home.at(&format!("claude{}", Current::EXE_SUFFIX));
+    std::fs::copy(std::env::current_exe().unwrap(), &agent).unwrap();
+    let mut playing = Command::new(&agent);
+    playing
+        .args(["--exact", PLAYING, "--ignored"])
+        .env(PART, "an agent")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    home.told(&mut playing);
+
+    assert!(playing.status().unwrap().success());
+
+    let said = std::fs::read_to_string(home.at("stderr")).unwrap();
+    assert!(
+        said.contains("agents are turned off") && said.contains("claude"),
+        "{said}"
+    );
+    assert_eq!(std::fs::read_to_string(home.at("code")).unwrap(), "Some(0)");
+    assert!(!home.ran());
+}
