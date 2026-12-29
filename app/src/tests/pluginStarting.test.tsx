@@ -15,6 +15,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args?: { id?: string }) => {
     if (cmd.startsWith("plugin_items") || cmd === "plugin_trees") return Promise.resolve([]);
     if (cmd === "plugin_runs") return Promise.resolve([]);
+    if (cmd === "plugin_send") return Promise.resolve(null);
     if (cmd === "officials_went" && ipc.went) return ipc.went();
     if (cmd === "agents_kept") return Promise.resolve(true);
     ipc.calls.push(args?.id ? `${cmd} ${args.id}` : cmd);
