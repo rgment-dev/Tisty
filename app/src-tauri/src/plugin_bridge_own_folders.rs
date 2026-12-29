@@ -74,7 +74,7 @@ fn with_the_real(named: Vec<PathBuf>) -> Vec<PathBuf> {
 }
 
 // Links followed as far as the path is there: a file about to be written has none of its own yet.
-fn settled(at: &Path) -> PathBuf {
+pub fn settled(at: &Path) -> PathBuf {
     at.ancestors()
         .find_map(|there| {
             let real = there.canonicalize().ok()?;

@@ -68,6 +68,8 @@ mod plugin_media;
 mod plugin_next;
 mod plugin_open;
 mod plugin_own;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_placed;
 mod plugin_rounds;
 #[cfg(test)]
 #[path = "plugin_samples_test.rs"]
@@ -894,6 +896,8 @@ pub(crate) fn opened(
     Current.follow_bar(app.clone());
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_placed::Placing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 

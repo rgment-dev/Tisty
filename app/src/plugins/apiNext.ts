@@ -39,4 +39,10 @@ export interface Door {
   readonly does: "reads" | "writes" | "asks";
 }
 
-export const DOORS: Readonly<Record<string, Door>> = {};
+export const DOORS: Readonly<Record<string, Door>> = {
+  "places.ask": {
+    any: ["files.pick", "files.read", "mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "asks",
+  },
+  "places.list": { any: [], does: "reads" },
+};

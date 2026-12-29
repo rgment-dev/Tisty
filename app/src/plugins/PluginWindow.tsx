@@ -14,8 +14,10 @@ import {
   pluginRemove,
   pluginTurnOn,
 } from "../api/pluginKeeping";
+import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginsResume } from "../api/pluginStart";
 import { pluginLinkedWithdraw } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { leftUnsaved } from "../saving";
 import { sure } from "../sure";
@@ -23,6 +25,7 @@ import PluginApproved from "../ui/PluginApproved";
 import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginInstall from "../ui/PluginInstall";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
+import PluginPlaced from "../ui/PluginPlaced";
 import PluginSettings from "../ui/PluginSettings";
 import PluginStanding, { standsWell } from "../ui/PluginStanding";
 import PluginSystem from "../ui/PluginSystem";
@@ -196,6 +199,16 @@ export default function PluginWindow({ id, permission }: Props) {
               doing(pluginLinkedWithdraw(id, pattern), fill("pluginApprovedTaken", name))
             }
           />
+          {PLUGIN_API_NEXT && (
+            <PluginPlaced
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(place) =>
+                doing(pluginPlacedForget(id, place), fill("pluginApprovedTaken", name))
+              }
+            />
+          )}
           <PluginSystem id={id} from={kept} onFailed={failed} />
           <Zone>
             <div className="flex items-center gap-4 py-2.5">

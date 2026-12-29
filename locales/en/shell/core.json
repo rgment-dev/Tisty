@@ -66,5 +66,6 @@
     "thisTime": "This time",
     "thisTimeHint": "Anything different this round?"
   },
-  "guideFolder": "Guide"
+  "guideFolder": "Guide",
+  "homeFolder": "Your home folder"
 }

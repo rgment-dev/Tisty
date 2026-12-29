@@ -176,7 +176,7 @@ export interface TistyMethods extends Before.TistyMethods {
    * question, and the picker says what the plugin will do there. The plugin gets a name for each,
    * never where it is. Permission `files.pick` (medium) or `files.read` (risky) or `mirror.in`
    * (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable`
-   * (critical). Since 1.1.
+   * (critical). Part of it needs `platform.wsl` (critical) too. Since 1.1.
    */
   "places.ask": { args: PlacesAskArgs; value: PlacesChosen };
   /**

@@ -26,8 +26,8 @@ const ADD: &str = "files.add";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(PICK, Class::Medium),
-        permission(READ, Class::Risky),
+        permission(PICK, Class::Medium).ready(),
+        permission(READ, Class::Risky).ready(),
         permission(ATTACHED, Class::Medium),
         permission(ATTACHED_CONTENT, Class::Risky),
         permission(ADD, Class::Medium),
@@ -43,8 +43,10 @@ pub const FAMILY: Family = Family {
                 "mirror.obeyed",
                 "mirror.runnable",
             ],
-        ),
-        reads("places.list", &[]),
+        )
+        .may(&["platform.wsl"])
+        .ready(),
+        reads("places.list", &[]).ready(),
         reads("files.list", &[ATTACHED, READ]),
         asks("files.read", &[PICK, ATTACHED, READ, ATTACHED_CONTENT])
             .may(&["secrets.pass"])

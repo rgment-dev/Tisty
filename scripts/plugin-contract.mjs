@@ -359,7 +359,11 @@ export function doorsOf(contract, before) {
       if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
       const does = one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads";
       const ids = of.map(({ id }) => id);
-      return `  ${JSON.stringify(one.name)}: { any: ${JSON.stringify(ids)}, does: "${does}" },\n`;
+      const any = `any: [${ids.map((id) => JSON.stringify(id)).join(", ")}]`;
+      const flat = `  ${JSON.stringify(one.name)}: { ${any}, does: "${does}" },`;
+      return flat.length <= LONGEST_LINE
+        ? `${flat}\n`
+        : `  ${JSON.stringify(one.name)}: {\n    ${any},\n    does: "${does}",\n  },\n`;
     })
     .sort();
   return `
