@@ -348,7 +348,11 @@ fn refers_to_all_kinds(person: &person::Person, title: &str) -> Vec<Reference> {
             ..Asked::default()
         },
     ];
-    for one in asked {
+    let again = Asked {
+        title: Some("Fix the round again".into()),
+        ..asked[0].clone()
+    };
+    for one in asked.into_iter().chain([again]) {
         person.refers(task, one);
     }
     referred(person, title)

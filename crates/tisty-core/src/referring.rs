@@ -144,7 +144,7 @@ pub fn put(state: &State, task: TaskId, asked: Asked, by: &DeviceId) -> Result<P
         return Ok(Placed::Put {
             reference: held.id,
             step,
-            ops: patched(state, task, held, &now, by),
+            ops: asked_again(state, task, held, &now, by),
         });
     }
     let id = free_id(task, &place);
@@ -538,6 +538,14 @@ pub(crate) fn applied(task: &mut Task, event: &Event, d: &Refer) {
             let one = &mut task.referred[at];
             if d.new {
                 one.again = one.again.max(Some(event.timestamp));
+                // Said whole in case it was gone: what is written of the one here stays.
+                if d.at.is_some() {
+                    if d.at != Some(one.at) || d.by.as_ref() != Some(&one.by) {
+                        lacking(one, d);
+                    }
+                    noted(task, at, d);
+                    return;
+                }
             }
             at
         }
@@ -571,12 +579,8 @@ pub(crate) fn applied(task: &mut Task, event: &Event, d: &Refer) {
         }
         None => return,
     };
-    // Only a note still to come: one already in the journal is somebody's, and stays in sight.
-    let mut notes = d.notes.clone();
-    notes.retain(|note| task.entry(*note).is_none_or(|entry| entry.backing));
+    noted(task, at, d);
     let one = &mut task.referred[at];
-    notes.retain(|note| !one.notes.contains(note));
-    one.notes.extend(notes);
     if let Some(step) = d.step {
         one.step = step;
     }
@@ -603,6 +607,37 @@ pub(crate) fn applied(task: &mut Task, event: &Event, d: &Refer) {
     if let Some(computer) = &d.computer {
         one.computer = computer.clone().and_then(machine_named);
     }
+}
+
+// Put by another hand meanwhile, it takes only what that hand did not say.
+fn lacking(one: &mut Reference, d: &Refer) {
+    let fill = |into: &mut Option<String>,
+                said: &Option<Option<String>>,
+                fit: fn(&str) -> Option<String>| {
+        if into.is_none() {
+            *into = said.as_ref().and_then(|said| fit(said.as_deref()?));
+        }
+    };
+    let as_it_came = |said: &str| Some(said.to_string());
+    fill(&mut one.title, &d.title, as_it_came);
+    fill(&mut one.repo, &d.repo, record_link::repo_named);
+    fill(&mut one.branch, &d.branch, branch_named);
+    fill(&mut one.commit, &d.commit, commit_named);
+    fill(&mut one.agent, &d.agent, agent_named);
+    fill(&mut one.session, &d.session, as_it_came);
+    if one.computer.is_none() {
+        one.computer = d.computer.clone().flatten().and_then(machine_named);
+    }
+    one.step = one.step.or(d.step.flatten());
+}
+
+// Only a note still to come: one already in the journal is somebody's, and stays in sight.
+fn noted(task: &mut Task, at: usize, d: &Refer) {
+    let mut notes = d.notes.clone();
+    notes.retain(|note| task.entry(*note).is_none_or(|entry| entry.backing));
+    let one = &mut task.referred[at];
+    notes.retain(|note| !one.notes.contains(note));
+    one.notes.extend(notes);
 }
 
 /// What puts back what `d` changed on this task.
@@ -677,6 +712,22 @@ fn label_of(state: &State, one: &Reference) -> Option<String> {
     one.title
         .clone()
         .or_else(|| Aim::at(state, one.target.as_deref()?).title(state))
+}
+
+// Asking for one is wanting it here: said whole after what changed, with a note of its own, it outlives a removal
+// that had not seen it.
+fn asked_again(
+    state: &State,
+    task: &Task,
+    held: &Reference,
+    now: &Reference,
+    by: &DeviceId,
+) -> Vec<Op> {
+    let mut ops = patched(state, task, held, now, by);
+    if !ops.is_empty() {
+        ops.extend(backed(state, task.id, Refer::again(now), now));
+    }
+    ops
 }
 
 fn patched(
