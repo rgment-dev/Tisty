@@ -14,9 +14,11 @@ use tisty_plugin::trust::Provenance;
 
 use crate::person;
 
-const OWNER: &str = "caller";
+// Of those whose id only Tisty may give, so these run in a build that takes no others too.
+const OWNER: &str = "tisty-caller";
+const ANOTHER: &str = "caller";
 const NAME: &str = "s.sh";
-const KEY: &str = "caller:s.sh";
+const KEY: &str = "tisty-caller:s.sh";
 const PLAYING: &str = "run_script::playing_a_part";
 const PART: &str = "TISTY_SCRIPT_PART";
 const ROOM: &str = "ROOM";
@@ -59,7 +61,6 @@ impl Home {
         };
         std::fs::create_dir(home.room()).unwrap();
         person::Person::at(home.root()).lets_the_agent_in();
-        home.community(true);
         home.installed(&["processes.keep"]);
         home
     }
@@ -104,6 +105,10 @@ impl Home {
     }
 
     fn installed(&self, granted: &[&str]) {
+        self.installed_as(OWNER, Provenance::ReviewedToChangeTisty, granted);
+    }
+
+    fn installed_as(&self, owner: &str, provenance: Provenance, granted: &[&str]) {
         let granted: Vec<Grant> = granted
             .iter()
             .map(|id| Grant {
@@ -114,12 +119,12 @@ impl Home {
             })
             .collect();
         let record = Installed {
-            id: OWNER.to_string(),
+            id: owner.to_string(),
             name: "Caller".to_string(),
             version: "1.0.0".to_string(),
             api: "1.0.0".to_string(),
             print: "abc".to_string(),
-            provenance: Provenance::Loose,
+            provenance,
             sealed_by: None,
             declared: granted.clone(),
             granted,
@@ -128,7 +133,8 @@ impl Home {
             stated: Default::default(),
         };
         std::fs::create_dir_all(self.plugins().join(RECORDS)).unwrap();
-        std::fs::write(self.record(), serde_json::to_vec(&record).unwrap()).unwrap();
+        let at = self.plugins().join(RECORDS).join(format!("{owner}.json"));
+        std::fs::write(at, serde_json::to_vec(&record).unwrap()).unwrap();
     }
 
     fn approves(&self, script: &str) {
@@ -136,8 +142,12 @@ impl Home {
     }
 
     fn approves_for(&self, script: &str, seconds: u32, place: Option<Place>) {
+        self.approves_as(OWNER, script, seconds, place);
+    }
+
+    fn approves_as(&self, owner: &str, script: &str, seconds: u32, place: Option<Place>) {
         let wanted = Wanted {
-            owner: OWNER.to_string(),
+            owner: owner.to_string(),
             name: NAME.to_string(),
             script: script.to_string(),
             place,
@@ -283,7 +293,7 @@ fn any_word_beyond_the_name_runs_nothing() {
         &["run-script", KEY],
         &["run-script", "--name", KEY, "extra"],
         &["run-script", "--name", KEY, "--name", KEY],
-        &["run-script", "--name", "caller:../s.sh"],
+        &["run-script", "--name", "tisty-caller:../s.sh"],
         &["run-script", "--other", KEY],
     ] {
         let out = home.call_with(args, Vec::new());
@@ -311,7 +321,10 @@ fn what_is_gone_withdrawn_or_paused_runs_nothing_and_says_nothing() {
     };
     works(&home);
 
-    quiet(&home.call_with(&["run-script", "--name", "caller:other.sh"], Vec::new()));
+    quiet(&home.call_with(
+        &["run-script", "--name", "tisty-caller:other.sh"],
+        Vec::new(),
+    ));
     assert!(!home.ran());
 
     std::fs::remove_file(home.record()).unwrap();
@@ -321,10 +334,6 @@ fn what_is_gone_withdrawn_or_paused_runs_nothing_and_says_nothing() {
     home.installed(&["docs.read"]);
     silent(&home, "without the permission");
     home.installed(&["processes.keep"]);
-
-    home.community(false);
-    silent(&home, "community off");
-    home.community(true);
 
     let health = home.plugins().join(tisty_plugin::health::HEALTH);
     let withdrawn = serde_json::json!({ "withdrawn": { OWNER: {
@@ -350,6 +359,25 @@ fn what_is_gone_withdrawn_or_paused_runs_nothing_and_says_nothing() {
     works(&home);
     assert!(set_rest(&home.plugins(), OWNER, NAME, Some(Rest::Paused)).unwrap());
     silent(&home, "script paused");
+}
+
+#[test]
+fn the_community_switch_stops_the_scripts_of_all_but_what_comes_with_tisty() {
+    let home = Home::new();
+    home.installed_as(ANOTHER, Provenance::Loose, &["processes.keep"]);
+    home.approves(MARKS_THAT_IT_RAN);
+    home.approves_as(ANOTHER, MARKS_THAT_IT_RAN, 30, None);
+    let ran = |key: &str| {
+        quiet(&home.call_with(&["run-script", "--name", key], Vec::new()));
+        home.ran()
+    };
+
+    for on in [true, false] {
+        home.community(on);
+        assert!(ran(KEY), "community {on}");
+        let taken = tisty_core::config::COMMUNITY_PLUGINS && on;
+        assert_eq!(ran("caller:s.sh"), taken, "community {on}");
+    }
 }
 
 #[test]
@@ -527,7 +555,7 @@ fn with_agents_off_the_mark_an_agent_leaves_on_what_it_starts_is_enough() {
 fn a_script_that_calls_its_own_line_does_not_loop() {
     let home = Home::new();
     home.approves(
-        "echo once >> \"$ROOM/count\"; \"$TISTY\" run-script --name caller:s.sh; echo $? > \"$ROOM/inner\"\n",
+        "echo once >> \"$ROOM/count\"; \"$TISTY\" run-script --name tisty-caller:s.sh; echo $? > \"$ROOM/inner\"\n",
     );
 
     let out = home.call();
