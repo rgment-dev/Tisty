@@ -1549,3 +1549,56 @@ fn one_put_unseen_while_another_computer_took_it_off_stays_in_either_order() {
         }
     }
 }
+
+#[test]
+fn an_edit_made_apart_does_not_follow_a_reference_to_its_new_branch() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let step = log.step(task);
+    let id = log.put(ME, task, on_branch("feat/a"));
+    let before = log.state();
+    let to_b = Change {
+        branch: Some(Some("feat/b".into())),
+        ..Change::default()
+    };
+    let edited = Change {
+        title: Some(Some("the login".into())),
+        step: Some(Some(step)),
+        ..Change::default()
+    };
+    let mine = change(&before, task, id, to_b, &device(ME)).unwrap();
+    let theirs = change(&before, task, id, edited, &device(OTHER)).unwrap();
+    let (one, other) = two_offline(&log, (ME, mine), (OTHER, theirs));
+
+    assert_eq!(one.tasks[&task].referred, other.tasks[&task].referred);
+    let held = &one.tasks[&task].referred;
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].branch.as_deref(), Some("feat/b"));
+    assert_eq!((&held[0].title, held[0].step), (&None, None));
+}
+
+#[test]
+fn one_an_agent_moves_to_a_task_already_dropped_apart_leaves_only_its_link() {
+    for (asked, link) in [
+        (to(WEB), true),
+        (on_branch("feat/a"), false),
+        (a_session(), false),
+    ] {
+        for who in [ME, AGENT] {
+            let mut log = Log::new();
+            let (from, into) = (log.task(ME), log.task(ME));
+            let id = log.put(ME, from, asked.clone());
+            let carried = carry(&log.state(), from, id, into, None, &device(who)).unwrap();
+            let dropped = vec![Op::TaskDrop { id: into }];
+            let (drop_first, move_first) = two_offline(&log, (OTHER, dropped), (who, carried));
+
+            for (state, refused) in [(drop_first, who == AGENT), (move_first, false)] {
+                let there = &state.tasks[&into];
+                assert!(state.tasks[&from].referred.is_empty());
+                assert_eq!(there.referred.is_empty(), refused, "{who}");
+                let listed = gathered(&state, None, there);
+                assert_eq!(listed.len(), usize::from(link || !refused), "{who}");
+            }
+        }
+    }
+}
