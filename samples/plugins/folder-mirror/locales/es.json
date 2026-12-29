@@ -1,0 +1,20 @@
+{
+  "name": "Espejo en carpeta",
+  "description": "Mantiene una copia de una de tus carpetas en archivos Markdown, siempre al día.",
+  "keywords": ["markdown", "archivos", "copia"],
+  "about": "Elige una carpeta de Tisty y una de este equipo. Desde entonces cada documento es también un archivo Markdown ahí, y cambia mientras escribes.\n\nVa en un solo sentido: lo que cambies en los archivos nunca llega a tus documentos. Desde su vista lo pones en pausa, lo pones al día o lo detienes. Nunca lee lo que dicen tus documentos ni se conecta a nada.",
+  "permissions": {
+    "mirror.out": "Escribir como archivos los documentos de la carpeta que elijas.",
+    "settings.own": "Saber cuál de tus carpetas copiar.",
+    "reviews.read": "Mostrarte lo que espera tu decisión antes de escribirse.",
+    "ui.open": "Abrir los ajustes, para elegir la carpeta.",
+    "ui.views": "Mostrar cómo está cada archivo."
+  },
+  "views": { "mirror": "Espejo en carpeta" },
+  "settings": {
+    "folder": {
+      "title": "Carpeta de Tisty",
+      "hint": "Sus documentos, y los de las carpetas que contiene, se copian como archivos. Para copiar otra, detén el espejo y empieza de nuevo."
+    }
+  }
+}
