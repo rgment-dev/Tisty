@@ -21,6 +21,7 @@ pub struct Thing<'a> {
     pub asks: Ways,
     pub others: bool,
     pub elsewhere: bool,
+    pub first: bool,
     pub paused: bool,
     /// Another file of this document in this place could not even be looked at.
     pub partly: bool,
@@ -57,14 +58,26 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
         .into_iter()
         .map(|root| (root, emptied(book, root)))
         .collect();
+    let free: BTreeMap<String, Free> = to
+        .iter()
+        .filter(|(_, many)| **many > 1)
+        .map(|(at, _)| (at.clone(), free(book, things, at)))
+        .collect();
     let mut taken = BTreeSet::new();
     let mut told: Vec<Stood> = things
         .iter()
         .map(|one| {
-            let two = to.get(&path_key(&one.at)).is_some_and(|many| *many > 1);
-            // The one the person chose may come twice too, from two unions, and only the first of them writes.
-            let other =
-                two && (book.chosen(&one.at) != Some(one.doc) || !taken.insert(path_key(&one.at)));
+            let at = path_key(&one.at);
+            // It may come twice too, from two unions, and only the first of them writes.
+            let other = match free.get(&at) {
+                Some(Free::To(doc, from)) => {
+                    *doc != one.doc
+                        || from.is_some_and(|from| from != one.from)
+                        || !taken.insert(at)
+                }
+                Some(Free::Nobody) => true,
+                None => false,
+            };
             let act = match other {
                 true => Act::Wait(Why::Two),
                 false => stood(home, book, one, desk, emptied[one.root]),
@@ -87,6 +100,35 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
         );
     }
     told
+}
+
+enum Free<'a> {
+    /// The document that may go to a file several name, and the one of its unions that takes it there.
+    To(&'a str, Option<&'a str>),
+    Nobody,
+}
+
+/// The one the person chose, or the only one that would write: one that waits for them, or is paused, takes the file
+/// from nobody.
+fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
+    let all: Vec<&Thing<'a>> = things
+        .iter()
+        .filter(|one| path_key(&one.at) == at)
+        .collect();
+    let goes = |one: &&&Thing<'a>| {
+        let holds = book.row(&one.at).is_some_and(|row| row.doc == one.doc);
+        holds || !(one.paused || one.others || one.elsewhere || one.first)
+    };
+    let going: Vec<&&Thing<'a>> = all.iter().filter(goes).collect();
+    let docs = going.iter().map(|one| one.doc);
+    let chosen = all
+        .iter()
+        .find(|one| book.chosen(&one.at, docs.clone()) == Some(one.doc));
+    match (chosen, going.as_slice()) {
+        (Some(one), _) => Free::To(one.doc, None),
+        (None, [one]) => Free::To(one.doc, Some(one.from)),
+        _ => Free::Nobody,
+    }
 }
 
 fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptied: usize) -> Act {
@@ -132,6 +174,7 @@ fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptie
         asks: one.asks,
         others: one.others,
         elsewhere: one.elsewhere,
+        first: one.first,
         blank: std::str::from_utf8(&here).is_ok_and(blank),
         answer: book.answered(&one.at),
     };

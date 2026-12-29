@@ -523,7 +523,7 @@ fn two_unions_on_one_file_are_seen_together_and_never_take_turns() {
     };
     let two = Act::Wait(Why::Two);
     assert_eq!(turn(&mut world.book), [two, two]);
-    world.book.choose(&things[0].at, &id.to_string());
+    world.book.choose(&things[0].at, &id.to_string(), []);
     assert_eq!(turn(&mut world.book), [Act::Write, two]);
     assert_eq!(turn(&mut world.book), [Act::Rest, two]);
 }
@@ -593,9 +593,13 @@ fn a_document_out_of_sight_keeps_its_file() {
     std::fs::rename(&file, &kept).unwrap();
     let whys = world.whys();
     assert!(whys.contains(&Why::Two) && whys.len() == 2, "{whys:?}");
-    world.book.choose(&things[0].at, &second.to_string());
+    let both = [first.to_string(), second.to_string()];
+    let both = || both.iter().map(String::as_str);
+    world
+        .book
+        .choose(&things[0].at, &second.to_string(), both());
     assert_eq!(world.due().due.len(), 1, "unless the person chose this one");
-    world.book.choose(&things[0].at, &first.to_string());
+    world.book.choose(&things[0].at, &first.to_string(), both());
     assert_eq!(world.due().due.len(), 0);
     std::fs::rename(&kept, &file).unwrap();
     world.says(first, "# Other\n\none\n", Way::Typed);
@@ -987,4 +991,37 @@ fn a_document_goes_to_the_targets_its_fields_say_and_moves_when_they_change() {
         ["done/One.md"],
         "one that goes nowhere stays until the person says"
     );
+}
+
+#[test]
+fn a_document_waits_its_first_time_in_each_place_and_then_goes_on() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let mut union = plain();
+    union.first = true;
+    let to = union.to[0].clone();
+    union.to.push(Target {
+        place: "other".into(),
+        ..to
+    });
+    std::fs::create_dir_all(world.out.join("other")).unwrap();
+    world.with(&union);
+    let first = Act::Wait(Why::First);
+    assert_eq!(world.turn(), [first, first]);
+    let at = world.due().due[0].at.clone();
+    let yes = |body: &str| crate::mirror::Answer {
+        keep: crate::mirror::Side::Doc,
+        here: printed(body.as_bytes()),
+        there: None,
+    };
+    world.book.answer(&at, yes(NOTES));
+    assert_eq!(world.turn(), [Act::Write, first]);
+    let more = NOTES.replace("# One", "# Two");
+    world.says(id, &more, Way::Typed);
+    assert_eq!(world.turn(), [Act::Write, first], "it was here before");
+    let moved = more.replace("plans", "ideas");
+    world.says(id, &moved, Way::Typed);
+    assert_eq!(world.turn(), [Act::Write, first, Act::Leave]);
+    let far = plain();
+    assert!(!far.first && !serde_json::to_string(&far).unwrap().contains("first"));
 }

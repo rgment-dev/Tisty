@@ -130,6 +130,11 @@ export interface MirrorAsked {
   /** Whether what the person approved on another computer waits for their yes on each one. */
   readonly elsewhere?: boolean;
   /**
+   * Whether each thing waits for the person's yes before it goes to a place for the first time, on
+   * each computer. After that yes it goes on by itself.
+   */
+  readonly first?: boolean;
+  /**
    * The name the plugin gives it, with letters, digits, dots, dashes or underscores. The one it
    * already keeps by that name is changed. Left out, it is a new one and Tisty names it.
    */

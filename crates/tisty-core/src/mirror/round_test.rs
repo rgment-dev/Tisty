@@ -24,6 +24,9 @@ struct Room {
     docs: BTreeMap<String, String>,
     ways: Ways,
     others: bool,
+    /// Those that wait for the person, and those they paused.
+    waits: BTreeSet<&'static str>,
+    paused: BTreeSet<&'static str>,
     plain: bool,
     form: Form,
 }
@@ -51,6 +54,8 @@ fn room(ways: Ways) -> Room {
         docs: BTreeMap::new(),
         ways,
         others: false,
+        waits: BTreeSet::new(),
+        paused: BTreeSet::new(),
         plain: false,
         form: Form::default(),
     }
@@ -84,10 +89,11 @@ impl Room {
                 ways: self.ways,
                 asks: Ways::default(),
                 elsewhere: false,
+                first: false,
                 born: Finish::default(),
                 plain: self.plain,
-                others: self.others,
-                paused: false,
+                others: self.others || self.waits.contains(doc.as_str()),
+                paused: self.paused.contains(doc.as_str()),
                 partly: false,
             })
             .collect();
@@ -273,18 +279,61 @@ fn two_documents_for_one_file_wait_until_the_person_chooses() {
     room.doc("a.md+2", "two\n");
     assert_eq!(room.round(), [Act::Wait(Why::Two); 2]);
     assert_eq!(room.says("a.md"), None);
-    room.book(|book, root| book.choose(&root.join("a.md"), "a.md+2"));
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md+2", ["a.md"]));
     assert_eq!(room.round(), [Act::Wait(Why::Two), Act::Write]);
-    room.book(|book, root| book.choose(&root.join("a.md"), "a.md"));
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md", ["a.md+2"]));
     assert_eq!(room.round(), [Act::Write, Act::Wait(Why::Two)]);
     assert_eq!(room.says("a.md").unwrap(), "one\n");
     room.file("a.md", "outside\n");
-    room.book(|book, root| book.choose(&root.join("a.md"), "a.md+2"));
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md+2", ["a.md"]));
     assert_eq!(
         room.round()[1],
         Act::Wait(Why::Stranger),
         "never joined with the words of another"
     );
+}
+
+#[test]
+fn one_that_waits_or_is_paused_takes_the_file_from_nobody() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    assert_eq!(room.round(), [Act::Write]);
+    let two = Act::Wait(Why::Two);
+    room.doc("a.md+2", "two\n");
+    room.waits.insert("a.md+2");
+    room.doc("a.md", "one more\n");
+    assert_eq!(room.round(), [Act::Write, two]);
+    room.waits.clear();
+    room.paused.insert("a.md+2");
+    room.doc("a.md", "one again\n");
+    assert_eq!(room.round(), [Act::Write, two]);
+    room.paused.clear();
+    assert_eq!(room.round(), [two, two], "now both would write");
+
+    room.paused.insert("a.md");
+    assert_eq!(room.round(), [two, two], "paused, it still holds its file");
+    room.paused.clear();
+    room.waits.insert("a.md");
+    assert_eq!(room.round(), [two, two], "and so it does while it waits");
+    assert_eq!(room.says("a.md").unwrap(), "one again\n");
+}
+
+#[test]
+fn a_third_document_for_one_file_is_asked_again_once_it_would_write() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("a.md+2", "two\n");
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md", ["a.md", "a.md+2"]));
+    let two = Act::Wait(Why::Two);
+    assert_eq!(room.round(), [Act::Write, two]);
+    room.doc("a.md+3", "three\n");
+    room.waits.insert("a.md+3");
+    assert_eq!(room.round(), [Act::Rest, two, two]);
+    room.waits.clear();
+    assert_eq!(room.round(), [two, two, two]);
+    let all = ["a.md", "a.md+2", "a.md+3"];
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md", all));
+    assert_eq!(room.round(), [Act::Rest, two, two]);
 }
 
 #[test]
@@ -360,6 +409,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         ways: BOTH,
         asks: Ways::default(),
         elsewhere: false,
+        first: false,
         born: Finish::default(),
         plain: false,
         others: false,

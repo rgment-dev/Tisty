@@ -42,6 +42,9 @@ pub struct Union {
     /// Words that were last the person's on another computer wait on this one each time.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub elsewhere: bool,
+    /// Each document waits, once on each computer, before it goes to a place for the first time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub born: Option<Born>,
 }
@@ -281,6 +284,7 @@ pub struct Due {
     asks: Ways,
     others: bool,
     elsewhere: bool,
+    first: bool,
     born: Finish,
     plain: bool,
     paused: bool,
@@ -300,6 +304,7 @@ impl Due {
             asks: self.asks,
             others: self.others,
             elsewhere: self.elsewhere,
+            first: self.first,
             born: self.born,
             plain: self.plain,
             paused: self.paused,
@@ -416,6 +421,11 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             let from = signed(&mirror, place);
             let sign = Hand::Mirror(from.clone());
             laid.looked.insert(from.clone(), root.clone());
+            let been: BTreeSet<&str> = book
+                .rows()
+                .filter(|row| row.from == from)
+                .map(|row| row.doc.as_str())
+                .collect();
             for (kept, body, parts) in &docs {
                 if !target.takes(body) {
                     continue;
@@ -438,6 +448,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     ways: union.ways,
                     asks: union.asks,
                     elsewhere: union.elsewhere && !words_here(kept, here.computer),
+                    first: union.first && !been.contains(doc.as_str()),
                     born: (union.born.as_ref())
                         .map_or_else(Finish::default, |one| one.finish(body)),
                     plain,
@@ -473,7 +484,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
 
 // The file is another document's, which is still there and nobody could look at now: not seen, it did not let it go.
 fn of_another(state: &State, book: &Book, seen: &BTreeSet<DocId>, one: &Due) -> bool {
-    let chosen = book.chosen(&one.at);
+    let chosen = book.chosen(&one.at, []);
     let wrote = book.row(&one.at).map(|row| row.doc.as_str());
     chosen != Some(one.doc.as_str())
         && [chosen, wrote]

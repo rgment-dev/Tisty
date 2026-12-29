@@ -32,6 +32,7 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
             back: one.r#in,
         }),
         elsewhere: asked.elsewhere.0.unwrap_or_default(),
+        first: asked.first.0.unwrap_or_default(),
         born: asked.born.0.map(born),
     };
     match union.fits() {

@@ -212,6 +212,9 @@ pub struct MirrorAsked {
     /// Whether what the person approved on another computer waits for their yes on each one.
     #[serde(default)]
     pub elsewhere: Maybe<bool>,
+    /// Whether each thing waits for the person's yes before it goes to a place for the first time, on each computer. After that yes it goes on by itself.
+    #[serde(default)]
+    pub first: Maybe<bool>,
     /// How a new file is.
     #[serde(default)]
     pub born: Maybe<MirrorBorn>,

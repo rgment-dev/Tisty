@@ -90,7 +90,8 @@ fn each_way_and_each_question_go_on_their_own() {
         .unwrap()
         .asks;
     assert!(asked.back && !asked.out);
-    assert!(but("/elsewhere", json!(true)).unwrap().elsewhere);
+    assert!(but("/elsewhere", json!(true)).unwrap().elsewhere && !plain.first);
+    assert!(but("/first", json!(true)).unwrap().first);
 }
 
 #[test]
