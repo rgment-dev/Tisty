@@ -104,10 +104,21 @@ The agent gets a summary of about 2,000 characters. It arrives even if the agent
 - its own last three open tasks on this computer, newest first;
 - the tasks open in the same project from another folder, such as another worktree;
 - for each one, how many steps are ticked and which one is next;
+- on that folder's task and on the project's, the last session that began on it, unless it is this one: its agent, its id, its computer and when;
 - what moved since and what is pressing;
 - a word when the state of that folder's task is older than its last edits. That way another agent, or another account, can carry on even after a turn was cut.
 
 When it starts, it is not told how git stands, nor what another computer left: **Relay between your computers**, which did that, is off in this version.
+
+**When it writes on a task**
+The hooks note the session there on their own, once and without a word to the agent. You see it in **References**, at the right of the task, and **Resume in…** gives you the command to go on with it, if it is from this computer: see [[References|Tasks#references]].
+
+- It keeps the agent, the session's id, this computer, the date and time, the repo and the branch. In Claude Code, also its title, if it had one when it started.
+- If it works in a worktree, it notes that too, by its repo, its branch and this computer: that way you know which branch the work is on.
+- It never keeps the folder nor what you talked about.
+- If your agent does not send Tisty its session's id, it can note the session itself.
+- To take the session or the worktree off, right-click its row and choose **Remove**. The hooks do not note that session on that task again; another session that writes there is noted.
+- For none to be noted, turn **Hooks** off in the agent's row, or **Remind it when a turn starts and ends**, in **Door**, for all of them. That quiets their other notices too.
 
 **When a turn edited a project's files and wrote nothing in Tisty**
 
@@ -124,6 +135,7 @@ If the agent wrote on a task or read one in that session, or the pull request is
 
 - In Claude Code, Devin Desktop and OpenCode it asks at once.
 - In the other agents, it asks when the turn ends, in one message for all of them.
+- After a `git push`, if it wrote on a task, it may also remind it that a commit worth finding goes on its step, as a reference.
 
 **After it says a task is done**
 In Claude Code, Devin Desktop and OpenCode: if the session works on a branch other than main, with commits main lacks as of the last `git fetch`, and neither the task, its mother nor its parts records a branch or a pull request, Tisty tells the agent so and asks it to record it. It says nothing when the call that says it done already names the branch or the pull request.
@@ -606,11 +618,11 @@ Tisty brings eight, inside the app:
 | :-- | :-- | :-- |
 | `tisty-idea` | Saving an idea when you ask, as one short name on Ideas that brings it back to you. The detail waits until you define it | “Save this idea” |
 | `tisty-define` | Grilling you on something you want to define: one question at a time, each with its recommendation, the important things first. At the close, it leaves an easy-to-read definition document and the plan that comes from what you decided | “Grill me on this” |
-| `tisty-task` | Turning a defined project into a task with its parts and adding its design to the definition, its one document, each linked to the other. If the definition already has its plan, it goes on from that plan | “Let's build it” |
+| `tisty-task` | Turning a defined project into a task with its parts and adding its design to the definition, its one document, each linked to the other. If the definition already has its plan, it goes on from that plan. It shares the links out among the mother, each part and each step | “Let's build it” |
 | `tisty-bug` | Filing a bug, when you ask, as a well-formed task: what fails and how to see it. If it blocks another task, that task's state says so. It never fixes it | “Log this bug” |
 | `tisty-report` | Writing up what was audited or investigated as a document anyone can read, with each finding and its evidence | “Write up the audit findings” |
 | `tisty-daily` | Telling you what you did today, or on a day you name, in a few lines by list or as you ask, from Tisty, and from your agent's own sessions of that day when you ask for them. It only reads, unless you ask for the diary | “What did I do today?” |
-| `tisty-handoff` | Leaving work ready for the next session, in a task and never in a loose file | “Leave this ready for the next agent” |
+| `tisty-handoff` | Leaving work ready for the next session, in a task and never in a loose file, with the commits and the links the next agent will open | “Leave this ready for the next agent” |
 | `tisty-consolidate` | Putting one document back in order: a diagnosis first, and nothing deleted. It runs only when you name it | “/tisty-consolidate Budget 2027” |
 
 **How they work.**
@@ -833,9 +845,9 @@ What she sees in Tisty along the way, the task's row, its state and **To confirm
 - When Tisty opens and when Settings opens, with the door open, Tisty reads those files and the connection's. That way it sees whether they point at this Tisty and are up to date.
 - It brings up to date only its own entries nobody changed, and tells you.
 - In Claude Code and Gemini CLI it also reads the plugin's or the extension's records: with the skills' or Agents' yes, or after your first press on that agent.
-- What they note about each session, and the time of the last session start, stays in this computer's cache and does not sync.
+- Their marks about each session, and the time of the last session start, stay in this computer's cache and do not sync. The session and the worktree they note on a task do sync, with that task.
 - What they hand the agent when it starts, such as the titles of a few tasks, travels wherever that agent travels.
-- They read git only on this computer, never over the network, and send nothing to your other computers: **Relay between your computers** is off in this version.
+- They read git only on this computer, never over the network, and send your other computers nothing of how git stands: **Relay between your computers** is off in this version.
 
 **The skills:**
 

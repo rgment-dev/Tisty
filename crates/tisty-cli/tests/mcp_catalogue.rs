@@ -830,13 +830,13 @@ fn the_whole_of_a_long_topic_is_what_it_gave_before_and_its_index_lists_each_sec
     let whole = rules(Some("tasks/whole"));
 
     assert!(whole.starts_with("## Write it to be read"), "{whole}");
-    assert_eq!(listed(&index, "tasks/").len(), 9, "{index}");
+    assert_eq!(listed(&index, "tasks/").len(), 10, "{index}");
     assert_eq!(
         index
             .lines()
             .filter(|line| line.starts_with("- `\"tasks/"))
             .count(),
-        9,
+        10,
         "{index}"
     );
     for heading in [
@@ -848,12 +848,13 @@ fn the_whole_of_a_long_topic_is_what_it_gave_before_and_its_index_lists_each_sec
         "## Working on a task",
         "## A task's page",
         "## A task in layers",
+        "## What a task leans on",
         "## Picking up where you left off",
     ] {
         assert!(whole.lines().any(|line| line == heading), "{heading}");
     }
     assert!(
-        index.contains("`\"tasks/whole\"` brings all 9 at once: "),
+        index.contains("`\"tasks/whole\"` brings all 10 at once: "),
         "{index}"
     );
     assert!(index.contains(" characters, about "), "{index}");

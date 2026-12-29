@@ -1,7 +1,7 @@
 {
   "author": "rgdevment",
   "files": {
-    "en/agent.md": "75e016d65a458525ca7f8fe23443877152d3e2ea034251f2d8f12de4e196a1db",
+    "en/agent.md": "672fb10fc27bcf268450f4c8daa9be98915dda797f3c1f4c4a804d3d1d8bc70b",
     "en/agents-card.png": "9762604cd26870aede82bbe11dc077b0395d1aa2079e59145f75981738a10ccb",
     "en/agents-folder.md": "ee81c89a800223c102780f0103faf68082d85cb2b6f761edc6c52f0ceb42f2ca",
     "en/agents-sidebar.png": "7f370b7aad30cb30bd83a2299dd68e2847d21a87d6c20309164e555ca63ecc98",
@@ -13,7 +13,7 @@
     "en/card.png": "65e096a3246e72ad7add18270a860ddc145385d492faf0132e20790167ab1087",
     "en/code.md": "13dd8c039f7a7b33f34ca3985cba91f83119e768eb3f065f2cbaa942a6402f27",
     "en/diagrams.png": "bea8968b3015e570d6334bcfcc977e050b2f92323e16fc0440f33d615d7cb5d0",
-    "en/guide.md": "7a9321ebf066fc281bbe290f4061a3dbb96a2dbfbe3f9a0202a539023ea7f19c",
+    "en/guide.md": "e0d8f64618c0c057339c6ac2a6f39b73e1fd636a89889e409190d2fa256f67ae",
     "en/hill.jpg": "c20714d2eec225eb61b9f56f0bf1e3b0cb72c486514ea73d418a8e2d32851417",
     "en/languages.png": "fa03a73d5bb1ad7b6d4b8dbfda66d8b329bf72fc2d734a8c37235ed0d9fbed24",
     "en/network-near.png": "f8e7a4c4e35dbe78d1a62bd306888090710f45e24e638ab3780abe6630786505",
@@ -27,7 +27,7 @@
     "en/walk.mp4": "b5520ec4438714b02a612d7e108333c74cf46a9ed785a282dd740c1b475d0565",
     "en/walks.csv": "a3ed6dec159496854234fbd70110fcde8831f637b0dff3a0b7de2504dda4195d",
     "en/walks.html": "7746e355057ffe4a703e184c14fbe4da15262031ba9f5927c103f10369e64eaf",
-    "es/agentes.md": "ad7c51173edde5d19dc1f9049150b22450104573f86098cff9f2808620306bd6",
+    "es/agentes.md": "128b0f12827257276943729239bbfc57c3af94f8034246305088c4ce1db24595",
     "es/agents-barra.png": "68dd2c9ad3528f9ab4a2df7e24aab7f989da82d769620f6457b48df5ce184baa",
     "es/agents-ficha.png": "052f41f41066dc5cf9217e382f4ced846e08037e41d2c5e6a5f9b7f972bb4ab9",
     "es/archivo.png": "d04f0780bed5cb9abb666907b4eaf19eebc910a7b403d80133d8a69b3a9d1e19",
@@ -39,7 +39,7 @@
     "es/codigo.md": "0e0b78f29e9130ab4115c90750239d6474b79814992171059fd8ad9cd5fc996b",
     "es/diagramas.png": "84846168283d57087a4eca4b141bfc87351e2dc5dc7db779a895ee9ac228beeb",
     "es/enlazar.png": "478097af63a0f4bdac5e518f418db18c9002aac51594480817ee2ebfce918f16",
-    "es/guia.md": "9ad83459b5e01628191e265af2a7f034cdaf9c92481d747b08b4fb46a5f14825",
+    "es/guia.md": "5c22249e86dd3345ca01b83991abedbcf06dbd5c8928901fc2a897cde6870390",
     "es/hill.jpg": "c20714d2eec225eb61b9f56f0bf1e3b0cb72c486514ea73d418a8e2d32851417",
     "es/ideas.png": "a15785d11ea2336c296e1900bc66feed9378797a815f68d2f9591ab1e8e07c19",
     "es/idiomas.png": "f6fab049744a51a6055b5dd092f7a2bbede6b26f58537ecacf5806d8533b7702",
@@ -62,6 +62,6 @@
       "since": "2026-12-23T20:18:47Z",
       "sig": "vLBn1J0DYzhHexwW7m5pmHQue7mSYTRtITEAE8TjTUlU22WtrCJPPwUdVADp5qsksJPxXzAMuTSWI_0_hiIjAg"
     },
-    "sig": "lHh52dkRc0Do8MpHJkpZgf2IndyLWaJZ1vWGXusNjFEGUPyVe9xsCjQGHYvEfr3uxtljtp9q-Lv5d2_Q6s9sCA"
+    "sig": "auLU4jQoQtGTn3oJCRLegHvdINtuvC79P76_Y2Z5bepNnM5fghNbXKFlcF_GuxXN3BKHgVciLsIE30HEpyyDAg"
   }
 }

@@ -6,13 +6,14 @@ expression: "rules(Some(\"tasks\"))"
 
 Ask `workspace_help` (`kind: "rules"`) for the one you need now, by its `topic`:
 - `"tasks/readable"` (1,301 characters): Write it to be read — headings, lists and order the next reader can follow.
-- `"tasks/made-of"` (763 characters): What a task is made of — title, description, steps, parts, list, dates, priority, tags, source.
+- `"tasks/made-of"` (819 characters): What a task is made of — title, description, steps, parts, list, dates, priority, tags, references, source.
 - `"tasks/dates"` (1,111 characters): Its two dates — date and deadline, and the `standing` worked out from them.
-- `"tasks/archive"` (979 characters): The archive is history to consult — closed tasks as answers, asking to reopen one.
-- `"tasks/creating"` (1,823 characters): Creating tasks — `source`, `again`, `for`, the list, reminders.
+- `"tasks/archive"` (1,019 characters): The archive is history to consult — closed tasks as answers, asking to reopen one.
+- `"tasks/creating"` (1,924 characters): Creating tasks — `source`, `again`, `for`, the list, reminders.
 - `"tasks/working"` (4,812 characters): Working on a task — keeping it true, whose it is, ticking, resolving, parts.
 - `"tasks/page"` (3,041 characters): A task's page — its sections, boxes as steps, notes and compacting them.
-- `"tasks/layers"` (3,542 characters): A task in layers — its index, step pages, records for PRs, issues and what is pending.
+- `"tasks/layers"` (3,617 characters): A task in layers — its index, step pages, records for PRs, issues and what is pending.
+- `"tasks/references"` (3,768 characters): What a task leans on — tickets, commits, sessions, designs and links: which kind, on which level, how to change one.
 - `"tasks/picking-up"` (1,951 characters): Picking up where you left off — `workspace_resume`, the state, `print`, the `ask` nudge.
 
-`"tasks/whole"` brings all 9 at once: 19,339 characters, about 4,834 tokens.
+`"tasks/whole"` brings all 10 at once: 23,381 characters, about 5,845 tokens.

@@ -104,10 +104,21 @@ El agente recibe un resumen de unos 2.000 caracteres. Le llega aunque no llame a
 - sus tres últimas tareas abiertas en este equipo, la más nueva primero;
 - las tareas abiertas en el mismo proyecto desde otra carpeta, como otro worktree;
 - de cada una, cuántos pasos lleva marcados y cuál sigue;
+- en la tarea de esa carpeta y en las del proyecto, la última sesión que empezó en ella, si no es esta: su agente, su id, su equipo y cuándo;
 - lo que se movió desde entonces y lo que apremia;
 - un aviso si el estado de la tarea de esa carpeta es más viejo que sus últimas ediciones. Así otro agente, u otra cuenta, puede seguir aunque el turno se haya cortado.
 
 Al empezar no recibe cómo está git ni lo que dejó otro equipo: el **Relevo entre tus equipos**, que hacía eso, está apagado en esta versión.
+
+**Cuando escribe en una tarea**
+Los hooks anotan ahí la sesión por su cuenta, una sola vez y sin decirle nada al agente. La ves en **Referencias**, a la derecha de la tarea, y **Retomar en…** te da el comando para seguirla, si es de este equipo: mira [[Referencias|Tareas#referencias]].
+
+- Guarda el agente, el id de la sesión, este equipo, la fecha y la hora, el repo y la rama. En Claude Code, también el título, si ya lo tenía al empezar.
+- Si trabaja en un worktree, lo anota igual, por su repo, su rama y este equipo: así sabes en qué rama quedó el trabajo.
+- Nunca guarda la carpeta ni lo que conversaste.
+- Si tu agente no le envía a Tisty el id de su sesión, puede anotarla él mismo.
+- Para quitar la sesión o el worktree, haz clic derecho en su fila y elige **Quitar**. Los hooks no vuelven a anotar esa sesión en esa tarea; otra sesión que escriba ahí sí se anota.
+- Para que no se anote ninguna, apaga **Hooks** en la fila del agente, o **Recordarle al empezar y al terminar cada turno**, en **Puerta**, para todos. Con eso callan también sus demás avisos.
 
 **Al terminar un turno que editó archivos de un proyecto y no escribió nada en Tisty**
 
@@ -124,6 +135,7 @@ Si el agente escribió en una tarea o leyó una en esa sesión, o el pull reques
 
 - En Claude Code, Devin Desktop y OpenCode pregunta en el acto.
 - En los demás agentes, al terminar el turno, en un solo mensaje para todos.
+- Después de un `git push`, si escribió en una tarea, también puede recordarle que un commit que valga la pena encontrar va en su paso, como referencia.
 
 **Después de que dice que una tarea está hecha**
 En Claude Code, Devin Desktop y OpenCode: si la sesión trabaja en una rama que no es main, con commits que main no tiene según el último `git fetch`, y ni la tarea, ni su madre ni sus partes anotan una rama o un pull request, Tisty se lo dice al agente y le pide anotarla. No dice nada cuando la llamada que la da por hecha ya nombra la rama o el pull request.
@@ -606,11 +618,11 @@ Tisty trae ocho, dentro de la app:
 | :-- | :-- | :-- |
 | `tisty-idea` | Guardar una idea cuando se lo pides, como un nombre corto en Ideas que te la trae de vuelta. El detalle queda para cuando la definas | «Guarda esta idea» |
 | `tisty-define` | Entrevistarte sobre algo que quieres definir: una pregunta a la vez, cada una con su recomendación, y primero lo importante. Al cerrar, deja un documento de definición fácil de leer y el plan que sale de lo que decidiste | «Entrevístame sobre esto» |
-| `tisty-task` | Convertir un proyecto definido en una tarea con sus partes y sumar su diseño a la definición, su único documento, cada uno enlazado al otro. Si la definición ya tiene plan, sigue desde ese plan | «Construyámoslo» |
+| `tisty-task` | Convertir un proyecto definido en una tarea con sus partes y sumar su diseño a la definición, su único documento, cada uno enlazado al otro. Si la definición ya tiene plan, sigue desde ese plan. Reparte los enlaces entre la madre, cada parte y cada paso | «Construyámoslo» |
 | `tisty-bug` | Registrar un bug, cuando se lo pides, como una tarea bien armada: qué falla y cómo verlo. Si bloquea otra tarea, el estado de esa tarea lo dice. Nunca lo arregla | «Registra este bug» |
 | `tisty-report` | Dejar lo auditado o investigado en un documento que cualquiera puede leer, con cada hallazgo y su evidencia | «Escribe el informe de la auditoría» |
 | `tisty-daily` | Contarte lo que hiciste hoy, o el día que nombres, en pocas líneas por lista o como pidas, desde Tisty, y desde las sesiones de ese día de tu agente cuando se las pides. Solo lee, salvo que le pidas el diario | «¿Qué hice hoy?» |
-| `tisty-handoff` | Dejar el trabajo listo para la próxima sesión, en una tarea y nunca en un archivo suelto | «Deja esto listo para el próximo agente» |
+| `tisty-handoff` | Dejar el trabajo listo para la próxima sesión, en una tarea y nunca en un archivo suelto, con los commits y los enlaces que el próximo agente va a abrir | «Deja esto listo para el próximo agente» |
 | `tisty-consolidate` | Ordenar un documento: primero un diagnóstico, y nada se borra. Solo corre cuando la nombras | «/tisty-consolidate Presupuesto 2027» |
 
 **Cómo trabajan.**
@@ -833,9 +845,9 @@ Lo que ve en Tisty por el camino, la fila de la tarea, su estado y **Por confirm
 - Al abrir Tisty y al abrir Configuración, con la puerta abierta, Tisty lee esos archivos y el de la conexión. Así ve si apuntan a este Tisty y están al día.
 - Solo pone al día sus propias entradas que nadie cambió, y te lo dice.
 - En Claude Code y Gemini CLI lee además los registros del plugin o de la extensión: con el sí de las skills o el de Agentes, o después de tu primer clic en ese agente.
-- Lo que anotan de cada sesión, y la hora del último inicio de sesión, queda en la caché de este equipo y no se sincroniza.
+- Sus marcas de cada sesión, y la hora del último inicio de sesión, quedan en la caché de este equipo y no se sincronizan. La sesión y el worktree que anotan en una tarea sí se sincronizan, con esa tarea.
 - Lo que le entregan al agente al empezar, como los títulos de algunas tareas, viaja adonde viaje ese agente.
-- Leen git solo en este equipo, nunca por la red, y no envían nada a tus otros equipos: el **Relevo entre tus equipos** está apagado en esta versión.
+- Leen git solo en este equipo, nunca por la red, y no les envían a tus otros equipos cómo está git: el **Relevo entre tus equipos** está apagado en esta versión.
 
 **Las skills:**
 

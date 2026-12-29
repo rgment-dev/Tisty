@@ -310,10 +310,29 @@ Un pull request, un issue que apareció en el camino o algo pendiente es un regi
 Reintentos y firma", "record": {"kind": "pr", "stage": "open", "url": "https://github.com/acme/shop/pull/42", "branch": "feat/webhook", "commit": "…"}}
 
 El mismo enlace enviado otra vez lo mueve, y solo lo renombra con `title`: `failed` con lo que falló, `fixed`, `merged` cuando el agente lo ve mergeado, o `discarded` con su porqué. Una rama que aún no tiene pull request entra igual, con `repo` en vez de `url`, sale como `[branch, no PR]` y toma su enlace cuando se abre el pull request.
-Con la tarea ya cerrada, solo queda ese movimiento: un pull request abierto todavía puede terminar mergeado, fallido, arreglado o descartado, y la tarea sigue cerrada.
+Con la tarea ya cerrada, a un registro solo le queda ese movimiento: un pull request abierto todavía puede terminar mergeado, fallido, arreglado o descartado, y la tarea sigue cerrada.
 Un pull request que una nota solo enlazó, como antes de 1.56, sale aparte en `prs_linked`, sin etapa, hasta que se registra el mismo enlace.
 
-### 7. Lo que nombra queda enlazado
+### 7. Deja a mano lo que ayuda a entender
+
+Una **referencia** es lo que el próximo agente querrá abrir: un ticket, una discusión, un commit, un worktree, la sesión que hizo el trabajo, un diseño, un documento o un archivo.
+No tiene etapa: no empieza un paso ni frena el cierre.
+
+Va en el nivel más concreto al que sirve: lo de un paso, en el paso; lo de dos pasos, en la tarea; lo de dos partes, en la madre.
+
+```json
+> task_update {"task": "…Pantalla de pago…", "add_references": [
+    {"target": "https://acme.atlassian.net/browse/PAY-120"},
+    {"target": "https://github.com/acme/shop/commit/9f3c2ab", "step": "Validar la tarjeta"} ]}
+```
+
+Tisty reconoce el tipo por la dirección, y la respuesta lo dice por si hay que corregirlo.
+
+**Registro o referencia.** El pull request, el issue y el pendiente de este trabajo son registros, porque hay que seguirlos hasta que terminan. Lo demás es una referencia, también un pull request ajeno.
+
+La próxima sesión las ve por tipo en el índice de la tarea y abre solo la que necesita. La madre muestra las suyas y cuántas tiene cada parte.
+
+### 8. Lo que nombra queda enlazado
 
 ```json
 > task_note {"task": "…", "action": "add", "body": "Los reintentos van en la cola de trabajos que ya existe, como dice «Pagos: decisiones». La conciliación espera a esta parte: 01M7RJAQKHGE785QFPK3NHK1CV"}
@@ -334,7 +353,7 @@ Un título de una sola palabra, como «Auto», puede estar en una frase sin quer
 - Un id de tarea solo en su párrafo, en un documento, se vuelve la tarjeta de esa tarea.
 - Los encabezados, las tablas, el código y las líneas que ya estaban no se tocan nunca.
 
-### 8. Una imagen sin palabras recibe una pregunta
+### 9. Una imagen sin palabras recibe una pregunta
 
 ```json
 > file_transfer {"action": "attach", "task": "…", "path": "…\\Pictures\\IMG_2041.jpg"}
@@ -344,7 +363,7 @@ Un título de una sola palabra, como «Auto», puede estar en una frase sin quer
 El nombre de un archivo no cuenta como descripción.
 Lo que el agente escribe entre los corchetes es lo único que otro agente, o un lector de pantalla, sabrá de esa imagen.
 
-### 9. Si se le olvida, Tisty pregunta
+### 10. Si se le olvida, Tisty pregunta
 
 El agente siguió con otras cosas: anotó en un documento y creó dos carpetas, sin volver a la tarea.
 La tercera respuesta trae la pregunta:
@@ -358,7 +377,7 @@ La tercera respuesta trae la pregunta:
 - Pregunta una vez por tramo: a los diez minutos sin una palabra en la tarea, o a la tercera escritura en otra parte.
 - Vuelve a preguntar solo después de que el agente escribe en esa tarea.
 
-### 10. Al terminar el turno
+### 11. Al terminar el turno
 
 Con los hooks, cuando un turno editó archivos y no escribió nada en Tisty, el turno vuelve al agente una vez:
 
@@ -375,7 +394,7 @@ También le devuelve el turno en otros dos casos:
 - Después de un `git push`, un `gh pr create` o un `gh pr merge`, dice cuál pasó y le pide anotar el pull request en su tarea. En Claude Code, Devin y OpenCode, en el acto; en los demás, al terminar el turno.
   - Si esa tarea es una madre con partes abiertas, y ningún registro tiene aún ese pull request, nombra la parte en su lugar: la que la sesión leyó por última vez, o su única parte abierta, dicha como probable. Con varias partes abiertas, le pide la parte a la que pertenece y las nombra.
 
-### 11. Lo que solo puedes hacer tú va en tu tarea
+### 12. Lo que solo puedes hacer tú va en tu tarea
 
 Una tarea es del agente o tuya, nunca de los dos. Si se mezclan, no termina nunca.
 Por eso `task_create` pide `for`, «agent» o «person».

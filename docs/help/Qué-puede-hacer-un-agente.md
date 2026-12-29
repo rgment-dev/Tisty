@@ -26,6 +26,7 @@ Terminar, descartar y borrar siempre es tuyo.
 - **Descartar un paso** que no se hará, con su porqué: sigue a la vista y puede volver. Un paso con notas, registros o página propia se descarta, nunca se quita.
 - **Marcar un paso, un registro o una nota como importante**, o quitarle la marca. Tú ves la marca en una nota y también puedes quitarla.
 - **Anotar pull requests, issues y pendientes** en una tarea y sus pasos, y moverlos según los ve: un pull request abierto, fallido, arreglado, mergeado o descartado. Una rama que aún no tiene pull request se anota con su repo, su rama y su commit. Los enlaces y los repos se guardan como se leen en la web, nunca como una carpeta de tu computador.
+- **Agregar referencias** a cualquier tarea y a sus pasos, también a las tuyas y a las cerradas como hechas: un ticket, un commit, un diseño, un documento o un enlace. Quita una que pusiste tú solo si se lo pides.
 - **Trabajar cualquier tarea como trabaja un documento**, también las tuyas:
   - describirla y renombrarla;
   - llevarla a otra lista o bajo otra tarea;
@@ -194,7 +195,7 @@ Una tarea que cerraste le llega al agente con un aviso que lo dice.
 
 - Se lee tal como terminó.
 - No admite notas, días nuevos, campanas ni archivos.
-- Una sola cosa todavía se mueve: un pull request que quedó abierto se puede anotar como mergeado, fallido, arreglado o descartado, porque un merge automático suele llegar después del cierre. La tarea sigue cerrada y nada más cambia en ella. Una tarea que ocultaste no admite ni eso.
+- Dos cosas todavía se mueven. Un pull request que quedó abierto se puede anotar como mergeado, fallido, arreglado o descartado, porque un merge automático suele llegar después del cierre. Y, si la cerraste como hecha, sus referencias se pueden agregar, cambiar o quitar; si la descartaste, no. La tarea sigue cerrada y nada más cambia en ella. Una tarea que ocultaste no admite ninguna de las dos.
 - Si el mismo trabajo vuelve, el agente anota una tarea nueva que cuenta cómo terminó la anterior.
 
 Una tarea que descartaste la ve solo como decidida que no se hace: su título, su día y el motivo que quedó anotado.

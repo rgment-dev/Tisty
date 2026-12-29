@@ -36,17 +36,19 @@ What to look for, for a bug:
 | The day it was seen | Seen: the day they named; today when it showed in this conversation | Neither: «desconocido» |
 | A guess at the cause | Probable cause, as a hypothesis | It is said as fact without proof |
 | Where it turned up: a task, a document | «Vino de», linked | A document that is only on the subject |
+| A ticket, an issue, a discussion or a run that shows it | A reference of the bug's task | It is the bug's own origin: that is `source` |
 
 ## Steps
 
 1. **Wait for the ask.** A bug you came across on your own: say it in one line, «I found a bug: X. Shall I log it?», and wait. Several findings of one review are a report: offer `tisty-report` rather than a task each. Done when the person asked.
 2. **Search first.** `workspace_search` the symptom's words and the error line; it covers the archive too when `scope` is left out.
-   - Still open: create nothing. Add this sighting with `task_note` (`task`, `action: "add"`, `body`): what was seen this time, where, and the task it came from by title. Its description stays as it is. Tell the person in one line that it was already logged and what you added. Stop.
+   - Still open: create nothing. Add this sighting with `task_note` (`task`, `action: "add"`, `body`): what was seen this time, where, and the task it came from by title. A link this sighting brings goes in with `task_update` (`add_references`). Its description stays as it is. Tell the person in one line that it was already logged and what you added. Stop.
    - Closed: it is a regression. The new task's description names the closed one by its title, linked, and the day it closed. `source` and `again: true` go in only when this bug has an origin of its own that the closed one carried too; with none, neither, and the link is enough.
 3. **Log it.** One `task_create`:
    - title «Bug: what fails, where», the symptom and never the cause;
    - `for: "agent"`, the project's list and its tag, which `workspace_resume` names, and no `bug` tag;
    - `source` only for an origin of the bug's own, a URL or an error id, never the task it came from;
+   - `references` for the other places that show it: a ticket, an issue, a discussion, a run, each by its link;
    - `priority` only when the person names one: the severity goes in the description;
    - the four steps and the description of template A.
    Done when Tisty hands back its id.

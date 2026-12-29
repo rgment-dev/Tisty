@@ -65,6 +65,10 @@ const THEN_LEAVE_MERGED: &str = concat!(
      the commit and how you verified it."
 );
 
+// Its own pull request holds the commit already: this is for one the next reader will look for.
+const A_COMMIT_TO_FIND: &str = " A commit the next reader will want to open goes on its step with \
+                                `task_update` (`add_references`: `target` its full hash, `repo`).";
+
 const RECORD_AGAIN: &str = "Record it again as `failed`, with what failed, as soon as a check \
                             or review fails, even one you fix at once; as `fixed` with the new \
                             `commit`; and as `merged` once you see it merged.";
@@ -549,6 +553,9 @@ pub(crate) fn told_together(
     };
     if tailed && !leave.is_empty() {
         message.push_str(&format!(" Then leave {}{then_leave}", joined(&leave)));
+        if notices.iter().any(|one| one.did == Did::Pushed) {
+            message.push_str(A_COMMIT_TO_FIND);
+        }
     } else if tailed && unknown {
         message.push_str(&format!(
             " If it was a step of a Tisty task, leave it{then_leave}"
