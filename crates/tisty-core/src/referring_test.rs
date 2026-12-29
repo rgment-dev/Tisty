@@ -1259,3 +1259,95 @@ fn a_reference_s_note_does_not_age_the_state_of_a_task() {
     let after = crate::task_state::last_moved(&log.state().tasks[&task]);
     assert_eq!(before, after);
 }
+
+fn on_branch(name: &str) -> Asked {
+    Asked {
+        repo: Some("github.com/acme/app".into()),
+        branch: Some(name.into()),
+        ..Asked::default()
+    }
+}
+
+fn renamed(name: &str) -> Change {
+    Change {
+        branch: Some(Some(name.into())),
+        ..Change::default()
+    }
+}
+
+fn two_at_one_branch() -> (Log, TaskId, RefId) {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let id = log.put(ME, task, on_branch("feat/a"));
+    let before = log.state();
+    let mine = change(&before, task, id, renamed("feat/b"), &device(ME)).unwrap();
+    let (_, theirs) = placed(put(&before, task, on_branch("feat/b"), &device(OTHER)));
+    log.all(ME, mine);
+    log.all(OTHER, theirs);
+    let state = log.state();
+    assert_eq!(state.tasks[&task].referred.len(), 2);
+    assert_eq!(gathered(&state, None, &state.tasks[&task]).len(), 1);
+    (log, task, id)
+}
+
+#[test]
+fn taking_one_off_takes_off_the_other_that_leads_to_the_same_place() {
+    let (log, task, id) = two_at_one_branch();
+    let ops = remove(&log.state(), task, id, &device(ME)).unwrap();
+
+    let mut off = log.clone();
+    off.all(ME, ops.clone());
+    assert!(off.state().tasks[&task].referred.is_empty());
+    taken_back_and_done_again(&log, &[task], ops);
+}
+
+#[test]
+fn moving_one_to_another_place_leaves_none_at_the_first() {
+    let (mut log, task, id) = two_at_one_branch();
+    let ops = change(&log.state(), task, id, renamed("feat/c"), &device(ME)).unwrap();
+    log.all(ME, ops);
+
+    let state = log.state();
+    let branches: Vec<_> = gathered(&state, None, &state.tasks[&task])
+        .into_iter()
+        .map(|one| one.branch.unwrap())
+        .collect();
+    assert_eq!(branches, ["feat/c"]);
+}
+
+#[test]
+fn the_same_address_written_another_way_keeps_a_corrected_kind() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let id = log.put(
+        ME,
+        task,
+        Asked {
+            kind: Some(RefKind::Design),
+            ..to(WEB)
+        },
+    );
+    let again = |target: &str| Change {
+        target: Some(target.into()),
+        title: Some(Some("the spec".into())),
+        ..Change::default()
+    };
+
+    let ops = change(
+        &log.state(),
+        task,
+        id,
+        again(&format!("{WEB}/")),
+        &device(ME),
+    )
+    .unwrap();
+    log.all(ME, ops);
+    let kept = log.state().tasks[&task].referred[0].clone();
+    assert_eq!((kept.id, kept.kind()), (id, RefKind::Design));
+    assert_eq!(kept.title.as_deref(), Some("the spec"));
+
+    let pull = "https://github.com/acme/app/pull/12";
+    let ops = change(&log.state(), task, id, again(pull), &device(ME)).unwrap();
+    log.all(ME, ops);
+    assert_eq!(log.state().tasks[&task].referred[0].kind(), RefKind::Pr);
+}

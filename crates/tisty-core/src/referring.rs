@@ -199,11 +199,9 @@ pub fn change(
     if change.commit.is_some() {
         now.commit = said.commit;
     }
-    if let Some(aim) = aimed(state, task.id, change.target.as_deref())? {
+    let aim = aimed(state, task.id, change.target.as_deref())?;
+    if let Some(aim) = &aim {
         now.target = Some(aim.target());
-        if change.kind.is_none() && held.target.as_deref() != now.target.as_deref() {
-            now.kind = aim.kind().name().to_string();
-        }
     }
     if now.target.is_none() && says_nothing(&now) {
         return Err(Refused::Nothing);
@@ -219,7 +217,12 @@ pub fn change(
         return Err(Refused::Already(other.id));
     }
     if now.target == held.target {
-        return Ok(patched(state, task, held, &now, by));
+        let mut ops = patched(state, task, held, &now, by);
+        ops.extend(off_where(state, task, held).filter(|op| !takes_off(op, held.id)));
+        return Ok(ops);
+    }
+    if let Some(aim) = aim.filter(|_| change.kind.is_none()) {
+        now.kind = aim.kind().name().to_string();
     }
     let mut ops = taken_off(state, task, held, by);
     now.id = free_id(task, &place);
@@ -291,6 +294,9 @@ pub fn repointed(
 ) -> Vec<Op> {
     let mut ops = Vec::new();
     for held in &task.referred {
+        if ops.iter().any(|op| takes_off(op, held.id)) {
+            continue;
+        }
         let Some(target) = held.target.as_deref().and_then(&new_target) else {
             continue;
         };
@@ -678,10 +684,7 @@ fn patched(
 }
 
 fn taken_off(state: &State, task: &Task, held: &Reference, by: &DeviceId) -> Vec<Op> {
-    let mut ops = vec![Op::TaskRef {
-        id: task.id,
-        d: Refer::off(held.id),
-    }];
+    let mut ops: Vec<Op> = off_where(state, task, held).collect();
     ops.extend(backing(state, task, held).filter_map(|entry| {
         ["", TAKEN_OFF]
             .into_iter()
@@ -689,6 +692,28 @@ fn taken_off(state: &State, task: &Task, held: &Reference, by: &DeviceId) -> Vec
             .find(|op| may(state, by, op))
     }));
     ops
+}
+
+// Two computers apart can leave two at one place: only one is listed, and the other would show once it goes.
+// Last to first, so undoing it puts them back in their order.
+fn off_where<'a>(
+    state: &'a State,
+    task: &'a Task,
+    held: &'a Reference,
+) -> impl Iterator<Item = Op> + 'a {
+    let place = place_of(state, held);
+    task.referred
+        .iter()
+        .rev()
+        .filter(move |one| place_of(state, one) == place)
+        .map(|one| Op::TaskRef {
+            id: task.id,
+            d: Refer::off(one.id),
+        })
+}
+
+fn takes_off(op: &Op, reference: RefId) -> bool {
+    matches!(op, Op::TaskRef { d, .. } if d.gone && d.reference == reference)
 }
 
 // The door is an assistant's: nothing a person writes waits on it.

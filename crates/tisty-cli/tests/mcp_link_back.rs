@@ -3,6 +3,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tisty_core::api::tasks::references::Asked;
 
 use crate::person;
 
@@ -356,6 +357,28 @@ fn a_task_already_naming_the_document_leaves_a_doc_citing_it_unprompted() {
     let doc = served.person().writes_doc("# Despensa: diseño\n\nIdea.\n");
     let mut talk = served.connect();
     let (task, _) = proposes(&mut talk, "Build it", "Lleva a cabo \"Despensa: diseño\".");
+
+    let said = talk.call(
+        "doc_edit",
+        json!({ "doc": doc, "mode": "append", "content": format!("![Build it](tisty:task/{task})") }),
+    );
+
+    no_back(&said);
+}
+
+#[test]
+fn a_task_that_only_refers_to_the_document_leaves_a_doc_citing_it_unprompted() {
+    let served = Served::new();
+    let doc = served.person().writes_doc("# Despensa: diseño\n\nIdea.\n");
+    let mut talk = served.connect();
+    let (task, _) = proposes(&mut talk, "Build it", "Plain.");
+    served.person().refers(
+        task.parse().unwrap(),
+        Asked {
+            target: Some(format!("tisty:doc/{doc}")),
+            ..Asked::default()
+        },
+    );
 
     let said = talk.call(
         "doc_edit",

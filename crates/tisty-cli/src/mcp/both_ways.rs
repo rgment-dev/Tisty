@@ -240,11 +240,10 @@ impl<'a> Seen<'a> {
             task.journal()
                 .map(|entry| (entry.body.clone(), Piece::Journal)),
         );
-        said.extend(
-            task.referred
-                .iter()
-                .filter_map(|one| Some((format!("<{}>", one.target.as_deref()?), Piece::Journal))),
-        );
+        said.extend(task.referred.iter().filter_map(|one| {
+            let target = one.target.as_deref()?;
+            Some((format!("[{target}]({target})"), Piece::Journal))
+        }));
         said.extend(
             task.steps
                 .iter()
