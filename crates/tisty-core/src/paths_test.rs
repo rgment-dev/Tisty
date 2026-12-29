@@ -84,6 +84,10 @@ fn leaving_takes_the_settings_and_not_what_proves_the_store_is_its_own() {
         "leaving would keep what plugins stored on this computer: {swept:?}"
     );
     assert!(
+        swept.contains(&p.plugins_that_talked()),
+        "leaving would keep which plugins talked with an agent: {swept:?}"
+    );
+    assert!(
         swept.iter().any(|at| at.ends_with("tisty.log.1")),
         "leaving would keep the rolled-over diary: {swept:?}"
     );

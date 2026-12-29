@@ -77,6 +77,7 @@ mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
 mod plugin_swap;
+mod plugin_talked;
 mod plugin_tasks;
 mod plugin_trees;
 mod plugin_undo;
