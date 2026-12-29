@@ -267,17 +267,21 @@ export interface TistyMethods extends Before.TistyMethods {
    * sides, puts them together and asks the person only for what clashes. All the mirrors are kept,
    * or none, after one question that says both sides, the way and how many files. Outwards, only
    * what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for
-   * that mirror. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts
-   * another program reads and obeys, and mirror.runnable for what it runs and its settings.
-   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
-   * `mirror.runnable` (critical). Part of it needs `secrets.pass` (critical) too. Since 1.1.
+   * that mirror. A document left with no words empties no file, and a file left with none empties
+   * no document. When a field or the title changes, the document goes to its new file and the old
+   * one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out,
+   * mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it
+   * runs and its settings. Permission `mirror.in` (risky) or `mirror.out` (critical) or
+   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `secrets.pass`
+   * (critical) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
    * Lists what the plugin's mirrors keep in step, and how each thing stands. Each comes with the
-   * worst of its files, why, and what can be done, in the person's language. Permission `mirror.in`
-   * (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable`
-   * (critical). Since 1.1.
+   * worst of its files, why, and what can be done, in the person's language. When two documents go
+   * to one file, neither is written until the person chooses, with reviews.open, and their choice
+   * is kept on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or
+   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -287,9 +291,10 @@ export interface TistyMethods extends Before.TistyMethods {
    */
   "mirror.run": { args: MirrorRunArgs; value: MirrorRan };
   /**
-   * Pauses the plugin's mirrors on this computer, or goes on with them. The person sees it in
-   * Settings, and may do the same there. Permission `mirror.in` (risky) or `mirror.out` (critical)
-   * or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Since 1.1.
+   * Pauses the plugin's mirrors on this computer, or goes on with them. A whole mirror, one thing
+   * of it, one of its places, or that thing there. The person sees it in Settings, and may do the
+   * same there. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**

@@ -53,6 +53,8 @@ pub struct Grant {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Book {
     v: u32,
+    /// The computer it is of. What the person said yes to on one is no yes on another.
+    machine: String,
     #[serde(default)]
     rows: BTreeMap<String, Row>,
     #[serde(default)]
@@ -75,24 +77,38 @@ pub enum Unread {
 }
 
 impl Book {
-    pub fn open(home: &Path) -> Result<Self, Unread> {
+    pub fn fresh(here: &str) -> Self {
+        Self {
+            v: NOTED,
+            machine: here.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    pub fn open(home: &Path, here: &str) -> Result<Self, Unread> {
         let said = match std::fs::read(home.join(NAME)) {
             Ok(said) => said,
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Self {
-                    v: NOTED,
-                    ..Self::default()
-                });
+                return Ok(Self::fresh(here));
             }
             Err(why) => return Err(Unread::Io(why.to_string())),
         };
         let whole: serde_json::Value =
             serde_json::from_slice(&said).map_err(|_| Unread::Damaged)?;
-        match whole["v"].as_u64() {
-            Some(v) if v > u64::from(NOTED) => Err(Unread::Newer),
-            Some(_) => serde_json::from_value(whole).map_err(|_| Unread::Damaged),
-            None => Err(Unread::Damaged),
+        let book: Self = match whole["v"].as_u64() {
+            Some(v) if v > u64::from(NOTED) => return Err(Unread::Newer),
+            Some(_) => serde_json::from_value(whole).map_err(|_| Unread::Damaged)?,
+            None => return Err(Unread::Damaged),
+        };
+        if book.machine != here {
+            crate::witness::warn(
+                crate::witness::channel::STORE,
+                "the book of mirrored files is of another computer, so this one starts without its yes",
+                &[],
+            );
+            return Ok(Self::fresh(here));
         }
+        Ok(book)
     }
 
     pub fn keep(&self, home: &Path) -> Result<(), Fault> {

@@ -3,8 +3,10 @@ import { type MountedCard, pluginCard } from "../api/pluginCards";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { stored } from "../stored";
 import { cardFell } from "./around";
+import { useFolderWays } from "./folderWays";
 import { offered, official, useHosted } from "./host";
 import { FOLDER, useSheetWays, useWaysRead } from "./sheets";
+import { CHOSEN, isOf } from "./stands";
 
 const MOST_HEIGHTS = 200;
 
@@ -78,6 +80,7 @@ export function useCardHere(file: string, stamp: string): CardHere {
   const all = bringing(plugins);
   const any = all.length > 0;
   const ways = useSheetWays();
+  const { chosen } = useFolderWays();
   const way = ways.find((one) => one.kind === FOLDER);
   const read = useWaysRead(plugins);
   const taken = way ? way.plugin !== undefined : all.some(official) || (any && !read);
@@ -93,7 +96,7 @@ export function useCardHere(file: string, stamp: string): CardHere {
     return () => {
       live = false;
     };
-  }, [any, file, stamp, plugins, ways]);
+  }, [any, file, stamp, plugins, ways, chosen]);
   const answered = held !== null && held.file === file;
   const failed = useCallback(() => setFell({ file, plugins }), [file, plugins]);
   const again = useCallback(() => setFell(null), []);
@@ -108,4 +111,19 @@ export function useCardHere(file: string, stamp: string): CardHere {
     failed,
     again,
   };
+}
+
+const ofChosen = (one: OpenPlugin) =>
+  (offered(one).cards ?? []).filter((card) => isOf(card, CHOSEN));
+
+/** The card over a document of a folder the person gives a plugin, asked for only where some plugin brings one. */
+export function useGivenCard(file: string, stamp: string): CardHere {
+  const { plugins } = useHosted();
+  const { chosen } = useFolderWays();
+  const some = chosen.length > 0 && plugins.some((one) => ofChosen(one).length > 0);
+  const here = useCardHere(some ? file : "", stamp);
+  const { mounted } = here;
+  const owner = plugins.find((one) => one.id === mounted?.plugin);
+  const isIts = owner !== undefined && ofChosen(owner).some((one) => one.id === mounted?.card);
+  return isIts ? here : { ...here, mounted: null };
 }

@@ -22,10 +22,12 @@ import { type ListHands, listChoices } from "./listMenus";
 import { t } from "./locales";
 import { docPlace, placeOf } from "./places";
 import { hiddenIn } from "./plugins/around";
-import type { FolderRoot } from "./plugins/folders";
+import type { FolderPlace } from "./plugins/folders";
+import { withFolderHere } from "./plugins/folderWays";
 import { type Shown, viewNames } from "./plugins/host";
 import { dropWaiting, sheetChoices, viewChoices, withBars } from "./plugins/pluginChoices";
 import { rowsNow, type TypeRow } from "./plugins/rows";
+import { AGENTS_AT } from "./plugins/stands";
 import { mainsOf } from "./plugins/typed";
 import { saidPlainly } from "./refusal";
 import { taskChoices } from "./taskMenus";
@@ -185,19 +187,21 @@ export function deskOf(state: State, data: Snapshot) {
 
   const folderMenu = (folder: Folded, at: { x: number; y: number }) =>
     stageFor(folder, papers, (stage, agents) =>
-      withBars(
-        "folder",
-        folder.id,
-        { folder: folder.id },
-        hands.failWith,
-        (theirs) =>
-          setMenu({
-            at,
-            on: folder.id,
-            label: t("folderActions"),
-            choices: [...folderChoices(folder, hands, stage), ...theirs],
-          }),
-        agents,
+      withFolderHere(folder.id, (shown) =>
+        withBars(
+          "folder",
+          folder.id,
+          { folder: folder.id },
+          hands.failWith,
+          (theirs) =>
+            setMenu({
+              at,
+              on: folder.id,
+              label: t("folderActions"),
+              choices: [...folderChoices(folder, hands, stage, shown), ...theirs],
+            }),
+          agents,
+        ),
       ),
     );
 
@@ -402,7 +406,11 @@ export function deskOf(state: State, data: Snapshot) {
 
   const choose = (next: Chosen) => (next.named === "plugin" ? toPlugin(next) : letGoFor(next));
 
-  const toFolder = (root: FolderRoot) => {
+  const toFolder = (root: FolderPlace) => {
+    if (root !== AGENTS_AT) {
+      setHere(root);
+      return choose({ named: "docs" });
+    }
     const at = agentsRoot(papers.folders);
     setHere(at?.id);
     choose(at ? { named: "docs" } : { named: "docs", root });

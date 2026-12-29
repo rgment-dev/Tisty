@@ -138,7 +138,7 @@ impl Selection {
     /// All that is known of a document with its file closed.
     fn near(&self, sight: &Sight<'_, '_>, kept: &Kept) -> bool {
         let up = folders_up(sight.state, kept);
-        let computer = || match whose(sight.state, &up) {
+        let computer = || match computer_of(sight.state, &up) {
             None => self.computers.contains(&Computer::Everyone),
             Some(one) => one == sight.computer && self.computers.contains(&Computer::This),
         };
@@ -168,7 +168,7 @@ impl Selection {
 
     fn agrees(&self, state: &State, kept: &Kept, fields: &[front::Field]) -> bool {
         self.mark()
-            .is_none_or(|one| one.agrees(fields, whose(state, &folders_up(state, kept))))
+            .is_none_or(|one| one.agrees(fields, computer_of(state, &folders_up(state, kept))))
     }
 
     fn mark(&self) -> Option<&ComputerMark> {
@@ -218,10 +218,14 @@ fn homeless(state: &State, kept: &Kept) -> bool {
     by.is_some_and(|one| state.assistants.contains(one) && !state.hosts.contains_key(one))
 }
 
-/// The computer the nearest folder that names one is for.
-fn whose<'s>(state: &'s State, up: &[FolderId]) -> Option<&'s DeviceId> {
+fn computer_of<'s>(state: &'s State, up: &[FolderId]) -> Option<&'s DeviceId> {
     up.iter()
         .find_map(|id| state.folders.get(id)?.computer.as_ref())
+}
+
+/// Whether the folder it is in, or any above, is for one computer.
+pub(crate) fn of_a_computer(state: &State, kept: &Kept) -> bool {
+    computer_of(state, &folders_up(state, kept)).is_some()
 }
 
 fn folders_up(state: &State, kept: &Kept) -> Vec<FolderId> {
