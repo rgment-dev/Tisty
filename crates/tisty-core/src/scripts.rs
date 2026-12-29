@@ -12,8 +12,10 @@ use crate::processes::{self, Ends, Held, NotRan, Output, Ran, Started};
 use crate::store::write_atomic;
 
 mod calling;
+mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
+pub use standing::{Standing, State, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";
@@ -282,20 +284,26 @@ pub fn kept(home: &Path, owner: &str, name: &str) -> Kept {
     }
 }
 
-/// Every yes that stands for this owner, by name.
-pub fn all_of(home: &Path, owner: &str) -> Vec<Approval> {
-    if !fits_owner(owner) {
-        return Vec::new();
-    }
-    let mut all: Vec<Approval> = listed(&folder(home, owner))
+/// Whoever has a yes here, whether or not it is still around.
+pub fn owners(home: &Path) -> Vec<String> {
+    let mut all: Vec<String> = listed(&home.join(FOLDER))
+        .iter()
+        .filter_map(|at| at.file_name()?.to_str())
+        .filter(|owner| fits_owner(owner) && !names(home, owner).is_empty())
+        .map(str::to_string)
+        .collect();
+    all.sort();
+    all
+}
+
+fn names(home: &Path, owner: &str) -> Vec<String> {
+    let mut all: Vec<String> = listed(&folder(home, owner))
         .iter()
         .filter_map(|at| at.file_name()?.to_str()?.strip_suffix(".json"))
-        .filter_map(|name| match kept(home, owner, name) {
-            Kept::Here(one) => Some(*one),
-            Kept::Absent | Kept::Unread => None,
-        })
+        .filter(|name| fits_name(name))
+        .map(str::to_string)
         .collect();
-    all.sort_by(|one, other| one.name.cmp(&other.name));
+    all.sort();
     all
 }
 
@@ -308,29 +316,30 @@ pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Res
     Ok(true)
 }
 
+/// Takes the yes back, one this Tisty cannot read too. Whether there was one.
 // The record goes first: with no yes, a copy left behind runs for nobody.
-pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<()> {
+pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     if !fits_owner(owner) || !fits_name(name) {
-        return Ok(());
+        return Ok(false);
     }
-    gone(std::fs::remove_file(record(home, owner, name)))?;
+    let there_was = gone(std::fs::remove_file(record(home, owner, name)))?;
     for at in copies(home, owner, name) {
         let _ = std::fs::remove_file(at);
     }
-    Ok(())
+    Ok(there_was)
 }
 
-pub fn forget_all(home: &Path, owner: &str) -> std::io::Result<()> {
+pub fn forget_all(home: &Path, owner: &str) -> std::io::Result<bool> {
     match fits_owner(owner) {
         true => gone(std::fs::remove_dir_all(folder(home, owner))),
-        false => Ok(()),
+        false => Ok(false),
     }
 }
 
-fn gone(done: std::io::Result<()>) -> std::io::Result<()> {
+fn gone(done: std::io::Result<()>) -> std::io::Result<bool> {
     match done {
-        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        done => done,
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        done => done.map(|()| true),
     }
 }
 
@@ -363,17 +372,20 @@ impl Drop for Room {
     }
 }
 
-/// What the person approved, and nothing that changed since: its text, its folder and its time.
-pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, NotRun> {
+/// What runs an approved script, and its very text.
+struct Checked {
+    ending: &'static str,
+    program: PathBuf,
+    args: Vec<String>,
+    script: Vec<u8>,
+}
+
+// The one answer to whether it would run, for whoever runs it and for whoever lists it.
+fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
     match approval.rest {
         Some(Rest::Paused) => return Err(NotRun::Paused),
         Some(Rest::PlaceTaken) => return Err(NotRun::Place),
         None => {}
-    }
-    let above = std::env::var(WITHIN_VAR).unwrap_or_default();
-    let key = approval.key();
-    if above.split(' ').any(|one| one == key) {
-        return Err(NotRun::Within);
     }
     if !approval.place.as_ref().is_none_or(Place::stands) {
         return Err(NotRun::Place);
@@ -384,6 +396,27 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, No
     }
     let ending = extension(&approval.name).ok_or(NotRun::NoInterpreter)?;
     let (program, args) = hook_run::interpreter(ending).map_err(|_| NotRun::NoInterpreter)?;
+    Ok(Checked {
+        ending,
+        program,
+        args,
+        script,
+    })
+}
+
+/// What the person approved, and nothing that changed since: its text, its folder and its time.
+pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, NotRun> {
+    let above = std::env::var(WITHIN_VAR).unwrap_or_default();
+    let key = approval.key();
+    if above.split(' ').any(|one| one == key) {
+        return Err(NotRun::Within);
+    }
+    let Checked {
+        ending,
+        program,
+        args,
+        script,
+    } = checked(home, approval)?;
     let room = room(cache)?;
     let laid = room.0.join(&approval.name);
     std::fs::write(&laid, spelled(ending, &script)).map_err(io)?;

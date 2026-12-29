@@ -197,7 +197,6 @@ fn a_record_that_cannot_be_read_is_told_apart_from_none() {
     ] {
         std::fs::write(&at, bytes).unwrap();
         assert_eq!(kept(home.home(), "caller", "s.sh"), Kept::Unread);
-        assert!(all_of(home.home(), "caller").is_empty());
     }
 
     std::fs::remove_file(&at).unwrap();
@@ -322,18 +321,18 @@ fn forgetting_leaves_nothing_of_it_and_touches_no_one_else() {
         .filter(|one| one.starts_with("t.sh"))
         .collect();
 
-    forget(home.home(), "caller", "s.sh").unwrap();
+    assert!(forget(home.home(), "caller", "s.sh").unwrap());
 
     assert_eq!(leaves(&folder(home.home(), "caller")), kept_beside);
     assert_eq!(leaves(&folder(home.home(), "other")), others);
 
-    forget_all(home.home(), "caller").unwrap();
+    assert!(forget_all(home.home(), "caller").unwrap());
 
     assert!(!folder(home.home(), "caller").exists());
     assert_eq!(leaves(&folder(home.home(), "other")), others);
-    forget(home.home(), "caller", "s.sh").unwrap();
-    forget_all(home.home(), "caller").unwrap();
-    forget_all(home.home(), "..").unwrap();
+    assert!(!forget(home.home(), "caller", "s.sh").unwrap());
+    assert!(!forget_all(home.home(), "caller").unwrap());
+    assert!(!forget_all(home.home(), "..").unwrap());
     assert_eq!(leaves(&folder(home.home(), "other")), others);
 }
 
