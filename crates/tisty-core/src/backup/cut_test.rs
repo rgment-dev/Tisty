@@ -210,12 +210,9 @@ fn what_cannot_be_put_back_is_neither_opened_over_nor_swept() {
     let hidden = one.room.path().join("hidden");
     std::fs::rename(old.join("docs"), &hidden).unwrap();
 
-    let refused = mended(&one.paths);
+    let left = not_put_back(mended(&one.paths).unwrap_err());
 
-    assert!(
-        matches!(refused, Err(Error::StoreNotPutBack(_))),
-        "{refused:?}"
-    );
+    assert_eq!((left.cause, &left.at), (Cause::Stuck, &old));
     assert!(!backup::leftovers(one.paths.data()).contains(&old));
     std::fs::rename(&hidden, old.join("docs")).unwrap();
     one.opens();
@@ -391,6 +388,13 @@ const DAMAGED: [&[u8]; 5] = [
     &[0u8; 40],
 ];
 
+fn not_put_back(refused: Error) -> NotPutBack {
+    match refused {
+        Error::StoreNotPutBack(left) => left,
+        other => panic!("{other:?}"),
+    }
+}
+
 /// It cannot tell whether what is here is whole, and a mix would go on to the other computers.
 fn stays_closed(one: &Computer) -> Error {
     let was = everything_in(one.paths.data());
@@ -419,9 +423,9 @@ fn a_damaged_note_with_something_set_aside_opens_nothing_and_moves_nothing() {
                 continue;
             }
 
-            let refused = stays_closed(&one);
+            let left = not_put_back(stays_closed(&one));
 
-            assert!(matches!(refused, Error::StoreNotPutBack(_)), "{refused:?}");
+            assert_eq!((left.cause, &left.at), (Cause::Damaged, &old), "{note:?}");
         }
     }
 }
@@ -447,9 +451,9 @@ fn a_note_damaged_at_any_step_opens_nothing_and_moves_nothing() {
             }
             std::fs::write(old.join(BEFORE), b"damaged").unwrap();
 
-            let refused = stays_closed(&one);
+            let left = not_put_back(stays_closed(&one));
 
-            assert!(matches!(refused, Error::StoreNotPutBack(_)), "{refused:?}");
+            assert_eq!((left.cause, &left.at), (Cause::Damaged, &old));
         }
     }
 }
@@ -467,13 +471,75 @@ fn a_note_of_a_newer_version_is_never_guessed_at() {
         )
         .unwrap();
 
-        let refused = stays_closed(&one);
+        let left = not_put_back(stays_closed(&one));
 
-        assert!(
-            matches!(refused, Error::UnsupportedVersion { version: 2, .. }),
-            "{refused:?}"
-        );
+        assert_eq!((left.cause, &left.at), (Cause::Newer, &old), "{out:?}");
+        let newer = Error::UnsupportedVersion {
+            version: 2,
+            device: String::new(),
+        };
+        assert_eq!(left.why, newer.to_string());
     }
+}
+
+fn cut_halfway() -> (Computer, Tree, PathBuf) {
+    let (one, zip) = before_restoring(false);
+    let was = one.stands();
+    cut_after("swapping", 2);
+    assert!(is_cut(|| restores(&one, &zip)));
+    let old = set_aside_in(one.paths.data()).remove(0);
+    (one, was, old)
+}
+
+#[test]
+fn a_note_this_account_may_not_write_is_denied_until_it_may() {
+    let (one, was, old) = cut_halfway();
+    let note = old.join(BEFORE);
+    let mut only_read = std::fs::metadata(&note).unwrap().permissions();
+    let writable = only_read.clone();
+    only_read.set_readonly(true);
+    std::fs::set_permissions(&note, only_read).unwrap();
+
+    let left = not_put_back(stays_closed(&one));
+
+    std::fs::set_permissions(&note, writable).unwrap();
+    assert_eq!((left.cause, &left.at), (Cause::Denied, &old));
+    one.opens();
+    assert_eq!(one.stands(), was);
+    assert!(!old.exists());
+}
+
+#[test]
+fn a_damaged_note_made_good_again_puts_everything_back() {
+    let (one, was, old) = cut_halfway();
+    let note = old.join(BEFORE);
+    let good = std::fs::read(&note).unwrap();
+    std::fs::write(&note, b"not a note").unwrap();
+
+    let left = not_put_back(stays_closed(&one));
+
+    assert_eq!((left.cause, &left.at), (Cause::Damaged, &old));
+    std::fs::write(&note, good).unwrap();
+    one.opens();
+    assert_eq!(one.stands(), was);
+    assert!(!old.exists());
+}
+
+#[test]
+fn the_technical_reason_is_kept_for_the_log_and_never_said() {
+    let (one, _, old) = cut_halfway();
+    std::fs::write(old.join(BEFORE), b"not a note").unwrap();
+
+    let refused = mended(&one.paths).unwrap_err();
+
+    let told = refused.told();
+    assert!(
+        told.iter().any(|(name, fact)| *name == "why"
+            && matches!(fact, Fact::Why(why) if why.contains("line 1 column"))),
+        "{told:?}"
+    );
+    let said = refused.to_string();
+    assert!(!said.contains("line 1 column"), "{said}");
 }
 
 #[test]

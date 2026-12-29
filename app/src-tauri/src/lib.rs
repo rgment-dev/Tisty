@@ -717,6 +717,10 @@ pub(crate) fn refused(app: &tauri::AppHandle, why: &tisty_core::Error) -> ! {
     for window in app.webview_windows().values() {
         let _ = window.close();
     }
+    if let tisty_core::Error::StoreNotPutBack(left) = why {
+        refusing::say_not_put_back(app, left);
+        std::process::exit(1);
+    }
     let behind = match why {
         tisty_core::Error::UnsupportedVersion { device, .. } => Some(behind_here(device)),
         _ => None,
@@ -727,9 +731,6 @@ pub(crate) fn refused(app: &tauri::AppHandle, why: &tisty_core::Error) -> ! {
             (Some((told, ..)), _) => told.clone(),
             (None, tisty_core::Error::StoreNotMoved(said)) => {
                 refusing::not_moved_words(native::own_lang(), said)
-            }
-            (None, tisty_core::Error::StoreNotPutBack(said)) => {
-                refusing::not_put_back_words(native::own_lang(), said)
             }
             (None, tisty_core::Error::MalformedEvent { .. }) => {
                 refusing::damaged_words(native::own_lang())

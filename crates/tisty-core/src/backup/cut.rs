@@ -14,6 +14,61 @@ const BEFORE: &str = "before.json";
 const COPY: &str = "copy";
 const NOTED: u32 = 1;
 
+/// Why what a restore set aside is still there, told apart by what gets the person out of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cause {
+    Damaged,
+    Newer,
+    Denied,
+    Stuck,
+}
+
+#[derive(Debug)]
+pub struct NotPutBack {
+    pub at: PathBuf,
+    pub cause: Cause,
+    pub why: String,
+}
+
+impl NotPutBack {
+    pub(super) fn said(at: &Path, cause: Cause, why: &impl std::fmt::Display) -> Error {
+        Error::StoreNotPutBack(Self {
+            at: at.to_owned(),
+            cause,
+            why: why.to_string(),
+        })
+    }
+
+    pub(crate) fn told(&self) -> [(&'static str, Fact); 3] {
+        let cause = match self.cause {
+            Cause::Damaged => "damaged",
+            Cause::Newer => "newer",
+            Cause::Denied => "denied",
+            Cause::Stuck => "stuck",
+        };
+        [
+            ("cause", Fact::Word(cause)),
+            ("at", Fact::Path(self.at.clone())),
+            ("why", Fact::Why(self.why.clone())),
+        ]
+    }
+}
+
+impl std::fmt::Display for NotPutBack {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let so = match self.cause {
+            Cause::Damaged => "the file that says how to undo it is damaged",
+            Cause::Newer => "a newer Tisty began it: update Tisty on this machine",
+            Cause::Denied => "this account may not open what was set aside",
+            Cause::Stuck => "what was here before could not be put back",
+        };
+        write!(
+            f,
+            "a restore was cut halfway and {so}. Nothing was deleted, and opening the Tisty window says what to do"
+        )
+    }
+}
+
 /// What stood here before the copy. Emptied once the copy is whole in its place, and from then on nothing goes back.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Before {
@@ -140,18 +195,23 @@ pub fn mended(paths: &Paths) -> Result<()> {
                 "what a restore cut halfway set aside could not be put back, so it was left where it is",
                 &[
                     ("at", Fact::Path(old.clone())),
-                    ("why", Fact::Why(why.to_string())),
+                    ("why", Fact::Why(detail(&why))),
                 ],
             );
             return Err(match why {
-                Error::AlreadyRunning
-                | Error::StoreNotPutBack(_)
-                | Error::UnsupportedVersion { .. } => why,
-                why => Error::StoreNotPutBack(why.to_string()),
+                Error::AlreadyRunning | Error::StoreNotPutBack(_) => why,
+                why => NotPutBack::said(&old, Cause::Stuck, &why),
             });
         }
     }
     Ok(())
+}
+
+fn detail(why: &Error) -> String {
+    match why {
+        Error::StoreNotPutBack(left) => left.why.clone(),
+        why => why.to_string(),
+    }
 }
 
 fn only_one(held: &std::fs::File) -> Result<()> {
@@ -182,7 +242,11 @@ fn by_its_note(paths: &Paths, old: &Path) -> Result<()> {
     let mut note = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
-        .open(old.join(BEFORE))?;
+        .open(old.join(BEFORE))
+        .map_err(|why| match why.kind() {
+            std::io::ErrorKind::PermissionDenied => NotPutBack::said(old, Cause::Denied, &why),
+            _ => why.into(),
+        })?;
     only_one(&note)?;
     let mut said = Vec::new();
     note.read_to_end(&mut said)?;
@@ -193,7 +257,10 @@ fn by_its_note(paths: &Paths, old: &Path) -> Result<()> {
         Ok(before) => before,
         // Written whole before anything moves, so a torn one with nothing beside it says nothing did.
         Err(Error::Json(_)) if alone(old) => Before::now(paths, None),
-        Err(why) => return Err(why),
+        Err(why @ Error::UnsupportedVersion { .. }) => {
+            return Err(NotPutBack::said(old, Cause::Newer, &why));
+        }
+        Err(why) => return Err(NotPutBack::said(old, Cause::Damaged, &why)),
     };
     let replacing = Replacing {
         old: old.to_owned(),
@@ -229,7 +296,8 @@ fn put_back(paths: &Paths, old: &Path, before: &Before) -> Result<()> {
             std::fs::rename(&kept, &place)?;
         }
         if had && !there(&place) {
-            return Err(Error::StoreNotPutBack(folder.to_owned()));
+            let gone = format!("{folder} is neither in its place nor set aside");
+            return Err(std::io::Error::new(std::io::ErrorKind::NotFound, gone).into());
         }
     }
     crate::cache::seam("putting back");
