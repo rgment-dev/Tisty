@@ -1,0 +1,463 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use super::{FOLDER, Told, as_kept, kept, leaf, listed, raised, shelf, stands};
+use crate::docs::Door;
+use crate::store::write_atomic;
+use crate::witness::{self, Fact, channel};
+use crate::{Error, Result};
+
+// Apart from what the cut keeps, so nothing asked for can take out, hide or outlast a version of the person's.
+const ASKED: &str = "asked";
+const KEEPS: &str = "keeps.json";
+
+pub const EACH_APART: jiff::SignedDuration = jiff::SignedDuration::from_mins(1);
+pub const EACH_AT_MOST: usize = 100;
+pub const EACH_WEIGHS_AT_MOST: u64 = 16 * 1024 * 1024;
+pub const NAMED_AT_MOST: usize = 500;
+
+/// Somebody who asked for a version to be kept; one with a name outlives any limit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Keep {
+    pub by: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub at: jiff::Timestamp,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Keeps {
+    /// Who asked for each change, and on which computer: a backup carries this to others, where nobody did.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    each: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    held: BTreeMap<String, Vec<Keep>>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Asked<'a> {
+    pub by: &'a str,
+    pub name: Option<&'a str>,
+    /// A version already here, by its print; what the document says now when there is none.
+    pub version: Option<&'a str>,
+    pub at: jiff::Timestamp,
+    /// The bytes whoever asks may still take up.
+    pub room: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Kept {
+    As(String),
+    NotHere,
+    Full,
+}
+
+impl Keeps {
+    // One that is there and cannot be read is an error: taken for none, it would be written over with every name in it.
+    fn read(asked: &Path) -> Result<Self> {
+        match std::fs::read(asked.join(KEEPS)) {
+            Ok(said) => {
+                serde_json::from_slice(&said).map_err(|e| Error::Io(std::io::Error::other(e)))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    fn save(&self, asked: &Path) -> Result<()> {
+        raised(asked)?;
+        let said = serde_json::to_vec(self).map_err(|e| Error::Io(std::io::Error::other(e)))?;
+        let at = asked.join(KEEPS);
+        write_atomic(&at, &said)?;
+        let _ = crate::paths::ours_alone(&at);
+        Ok(())
+    }
+
+    fn of(&self, print: &str, by: &str) -> Option<&Keep> {
+        self.held.get(print)?.iter().find(|one| one.by == by)
+    }
+
+    fn by<'a>(&'a self, by: &'a str) -> impl Iterator<Item = (&'a String, &'a Keep)> {
+        self.held
+            .keys()
+            .filter_map(move |print| Some((print, self.of(print, by)?)))
+    }
+
+    fn names_of(&self, by: &str) -> usize {
+        self.by(by).filter(|(_, one)| one.name.is_some()).count()
+    }
+
+    fn unnamed(&self, by: &str) -> Vec<(jiff::Timestamp, String)> {
+        let mut all: Vec<_> = self
+            .by(by)
+            .filter(|(_, keep)| keep.name.is_none())
+            .map(|(print, keep)| (keep.at, print.clone()))
+            .collect();
+        all.sort();
+        all
+    }
+
+    fn asks(&mut self, print: &str, by: &str, name: Option<&str>, at: jiff::Timestamp) {
+        let keeps = self.held.entry(print.to_string()).or_default();
+        match keeps.iter_mut().find(|one| one.by == by) {
+            Some(had) => {
+                if had.name.is_none() {
+                    had.at = at;
+                }
+                had.name = name.map(str::to_string).or(had.name.take());
+            }
+            None => keeps.push(Keep {
+                by: by.to_string(),
+                name: name.map(str::to_string),
+                at,
+            }),
+        }
+    }
+
+    fn lets_go(&mut self, print: &str, gone: impl Fn(&Keep) -> bool) {
+        if let Some(keeps) = self.held.get_mut(print) {
+            keeps.retain(|one| !gone(one));
+            if keeps.is_empty() {
+                self.held.remove(print);
+            }
+        }
+    }
+
+    // Saved before any body goes: cut short between the two, it leaves a body nobody asks for, which the next walk takes.
+    fn settled(&self, asked: &Path, before: &Self) -> Result<usize> {
+        if self == before {
+            return Ok(0);
+        }
+        self.save(asked)?;
+        let left = before
+            .held
+            .keys()
+            .filter(|one| !self.held.contains_key(*one));
+        Ok(left.filter(|print| taken_out(asked, print)).count())
+    }
+
+    // Only what this one asked for makes room, and never the body just asked for, whatever the clock said before.
+    fn rotated(&mut self, asked: &Path, by: &str, latest: &str) {
+        let weighs = |print: &str| {
+            let at = leaf(asked, print).ok()?;
+            Some(std::fs::metadata(at).ok()?.len())
+        };
+        let mut all = Vec::new();
+        for (_, print) in self.unnamed(by) {
+            all.push((weighs(&print).unwrap_or_default(), print));
+        }
+        let mut weigh: u64 = all.iter().map(|(bytes, _)| bytes).sum();
+        let mut count = all.len();
+        for (bytes, print) in all.iter().filter(|(_, print)| print != latest) {
+            if count <= EACH_AT_MOST && weigh <= EACH_WEIGHS_AT_MOST {
+                break;
+            }
+            self.lets_go(print, |one| one.by == by);
+            weigh -= bytes;
+            count -= 1;
+        }
+    }
+
+    fn due(&self, by: &str, at: jiff::Timestamp) -> bool {
+        let last = self.unnamed(by).pop();
+        last.is_none_or(|(last, _)| at.duration_since(last).abs() >= EACH_APART)
+    }
+}
+
+fn taken_out(asked: &Path, print: &str) -> bool {
+    leaf(asked, print).is_ok_and(|at| std::fs::remove_file(at).is_ok())
+}
+
+fn here() -> String {
+    crate::machine::here().unwrap_or_default()
+}
+
+fn body_of(shelf: &Path, print: &str) -> Option<Vec<u8>> {
+    as_kept(&shelf.join(ASKED), print).or_else(|| as_kept(shelf, print))
+}
+
+/// A version of a document, whoever kept it.
+pub fn read(data: &Path, id: &str, print: &str) -> Option<Vec<u8>> {
+    super::adopted(data);
+    body_of(&shelf(data, id).ok()?, print)
+}
+
+/// Keeps a version because somebody asked, under a name or without one; it takes the documents' lock itself.
+pub fn keep(door: &(impl Door + ?Sized), data: &Path, id: &str, ask: &Asked<'_>) -> Result<Kept> {
+    let _held = door.taken()?;
+    super::adopting(data);
+    let shelf = shelf(data, id)?;
+    let body = match ask.version {
+        Some(print) => match body_of(&shelf, print) {
+            Some(body) => body,
+            None => return Ok(Kept::NotHere),
+        },
+        None => crate::docs::read(&data.join("docs"), id)?.into_bytes(),
+    };
+    let print = crate::docs::print_of_bytes(&body);
+    let asked = shelf.join(ASKED);
+    let mut keeps = Keeps::read(&asked)?;
+    let had = keeps.of(&print, ask.by);
+    let names = ask.name.is_some() && had.is_none_or(|one| one.name.is_none());
+    // One without a name goes to make room and one with a name never does, so naming it is weighed again.
+    let weighs = had.is_none() || names;
+    let crowded = names && keeps.names_of(ask.by) >= NAMED_AT_MOST;
+    if crowded || weighs && body.len() as u64 > ask.room {
+        return Ok(Kept::Full);
+    }
+    keeps.laid(&asked, &print, &body, ask)?;
+    Ok(Kept::As(print))
+}
+
+impl Keeps {
+    fn laid(&mut self, asked: &Path, print: &str, body: &[u8], ask: &Asked<'_>) -> Result<()> {
+        let before = self.clone();
+        let fresh = !stands(asked, print);
+        if fresh {
+            kept(asked, print, body, ask.at)?;
+        }
+        self.asks(print, ask.by, ask.name, ask.at);
+        self.rotated(asked, ask.by, print);
+        let done = self.settled(asked, &before);
+        if done.is_err() && fresh {
+            taken_out(asked, print);
+        }
+        done.map(|_| ())
+    }
+}
+
+/// Called once a body the cut did not keep was written over: whoever asked for each change may still want it.
+pub(super) fn passed(shelf: &Path, id: &str, print: &str, was: &[u8], at: jiff::Timestamp) {
+    let asked = shelf.join(ASKED);
+    let settle = || -> Result<()> {
+        let mut keeps = Keeps::read(&asked)?;
+        if keeps.each.is_empty() {
+            return Ok(());
+        }
+        let here = here();
+        let asking: Vec<String> = keeps
+            .each
+            .iter()
+            .filter(|(by, on)| **on == here && keeps.due(by, at))
+            .filter(|(by, _)| keeps.of(print, by).is_none_or(|one| one.name.is_none()))
+            .map(|(by, _)| by.clone())
+            .collect();
+        for by in &asking {
+            let ask = Asked {
+                by,
+                name: None,
+                version: None,
+                at,
+                room: u64::MAX,
+            };
+            keeps.laid(&asked, print, was, &ask)?;
+        }
+        Ok(())
+    };
+    if let Err(e) = settle() {
+        witness::warn(
+            channel::STORE,
+            "a version somebody asked for could not be kept",
+            &[
+                ("at", Fact::Id(id.to_string())),
+                ("why", Fact::Why(e.to_string())),
+            ],
+        );
+    }
+}
+
+/// Whether what each change writes over is kept for `by`, a minute apart at least; it takes the documents' lock itself.
+pub fn keep_each(
+    door: &(impl Door + ?Sized),
+    data: &Path,
+    id: &str,
+    by: &str,
+    on: bool,
+) -> Result<()> {
+    let _held = door.taken()?;
+    let asked = shelf(data, id)?.join(ASKED);
+    let mut keeps = Keeps::read(&asked)?;
+    let before = keeps.each.clone();
+    match on {
+        true => keeps.each.insert(by.to_string(), here()),
+        false => keeps.each.remove(by),
+    };
+    match keeps.each == before {
+        true => Ok(()),
+        false => keeps.save(&asked),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    pub print: String,
+    pub bytes: u64,
+    /// When it was replaced, or when it was asked for if the cut never kept it.
+    pub at: jiff::Timestamp,
+    pub keeps: Vec<Keep>,
+}
+
+/// Newest first: what the cut kept and what was asked for, never the step back alone.
+pub fn all(data: &Path, id: &str) -> Result<Vec<Listed>> {
+    let asked = shelf(data, id)?.join(ASKED);
+    let mut keeps = Keeps::read(&asked)?;
+    let mut all: Vec<Listed> = super::versions(data, id)
+        .into_iter()
+        .filter(|one| !one.spare)
+        .map(|one| Listed {
+            keeps: keeps.held.remove(&one.print).unwrap_or_default(),
+            print: one.print,
+            bytes: one.bytes,
+            at: one.replaced,
+        })
+        .collect();
+    all.extend(
+        listed(&asked, &Told::default())
+            .into_iter()
+            .filter_map(|one| {
+                let keeps = keeps.held.remove(&one.print)?;
+                Some(Listed {
+                    at: keeps.iter().map(|keep| keep.at).max()?,
+                    print: one.print,
+                    bytes: one.bytes,
+                    keeps,
+                })
+            }),
+    );
+    all.sort_by(|a, b| b.at.cmp(&a.at).then(a.print.cmp(&b.print)));
+    Ok(all)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asking {
+    pub id: String,
+    pub print: String,
+    pub bytes: u64,
+    pub keep: Keep,
+}
+
+/// All that `by` has kept, of every document: what it takes up and what the person may take out.
+pub fn kept_for(data: &Path, by: &str) -> Vec<Asking> {
+    let mut all = Vec::new();
+    for (id, asked) in askings(data) {
+        let Ok(keeps) = Keeps::read(&asked) else {
+            continue;
+        };
+        for one in listed(&asked, &Told::default()) {
+            if let Some(keep) = keeps.of(&one.print, by) {
+                all.push(Asking {
+                    id: id.clone(),
+                    bytes: one.bytes,
+                    keep: keep.clone(),
+                    print: one.print,
+                });
+            }
+        }
+    }
+    all
+}
+
+fn askings(data: &Path) -> impl Iterator<Item = (String, PathBuf)> {
+    std::fs::read_dir(data.join(FOLDER))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|one| {
+            let id = one.file_name().to_str()?.to_string();
+            crate::docs::well_formed(&id).then(|| (id, one.path().join(ASKED)))
+        })
+}
+
+/// The body stays while somebody else asks for it, and the person's own versions are never touched.
+pub fn let_go(
+    door: &(impl Door + ?Sized),
+    data: &Path,
+    id: &str,
+    print: &str,
+    by: &str,
+) -> Result<()> {
+    let _held = door.taken()?;
+    let asked = shelf(data, id)?.join(ASKED);
+    let before = Keeps::read(&asked)?;
+    let mut keeps = before.clone();
+    keeps.lets_go(print, |one| one.by == by);
+    keeps.settled(&asked, &before).map(|_| ())
+}
+
+/// Whoever asked is gone: what it named stays, and the rest it asked for goes with it.
+pub fn disowned(door: &(impl Door + ?Sized), data: &Path, by: &str) -> Result<()> {
+    let _held = door.taken()?;
+    let mut whole = Ok(());
+    for (_, asked) in askings(data) {
+        let settled = Keeps::read(&asked).and_then(|before| {
+            let mut keeps = before.clone();
+            keeps.each.remove(by);
+            for (_, print) in before.unnamed(by) {
+                keeps.lets_go(&print, |one| one.by == by);
+            }
+            keeps.settled(&asked, &before)
+        });
+        // One that cannot be settled does not leave the rest with somebody who is gone.
+        whole = whole.and(settled.map(|_| ()));
+    }
+    whole
+}
+
+/// Whether a walk has anything to take out here, told without the lock.
+pub(super) fn past(shelf: &Path, limit: jiff::SignedDuration, now: jiff::Timestamp) -> bool {
+    let asked = shelf.join(ASKED);
+    let Ok(keeps) = Keeps::read(&asked) else {
+        return false;
+    };
+    let mut held = keeps.held.values().flatten();
+    held.any(|one| ended(one, limit, now))
+        || listed(&asked, &Told::default())
+            .iter()
+            .any(|one| !keeps.held.contains_key(&one.print))
+}
+
+fn ended(keep: &Keep, limit: jiff::SignedDuration, now: jiff::Timestamp) -> bool {
+    keep.name.is_none() && now.duration_since(keep.at) > limit
+}
+
+pub(super) fn pruned(shelf: &Path, limit: jiff::SignedDuration, now: jiff::Timestamp) -> usize {
+    let asked = shelf.join(ASKED);
+    let Ok(before) = Keeps::read(&asked) else {
+        return 0;
+    };
+    let mut keeps = before.clone();
+    for print in before.held.keys() {
+        keeps.lets_go(print, |keep| ended(keep, limit, now));
+    }
+    let ended = keeps.settled(&asked, &before).unwrap_or_default();
+    let nobodys = listed(&asked, &Told::default()).into_iter();
+    let nobodys = nobodys.filter(|one| !before.held.contains_key(&one.print));
+    ended + nobodys.filter(|one| taken_out(&asked, &one.print)).count()
+}
+
+/// The prints of what it took out; whoever asked for each change is still heard.
+pub(super) fn emptied(shelf: &Path) -> Result<BTreeSet<String>> {
+    let asked = shelf.join(ASKED);
+    let each = Keeps::read(&asked).map_or_else(|_| BTreeMap::new(), |keeps| keeps.each);
+    let all = listed(&asked, &Told::default()).into_iter();
+    match each.is_empty() {
+        true => match std::fs::remove_file(asked.join(KEEPS)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        },
+        false => {
+            let held = BTreeMap::new();
+            Keeps { each, held }.save(&asked)?;
+        }
+    }
+    let gone = all.map(|one| one.print);
+    let gone = gone.filter(|print| taken_out(&asked, print)).collect();
+    let _ = std::fs::remove_dir(&asked);
+    Ok(gone)
+}
+
+#[cfg(test)]
+#[path = "named_test.rs"]
+mod tests;

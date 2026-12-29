@@ -405,3 +405,166 @@ fn a_file_written_over_stays_open_to_whoever_it_was() {
     write_over(p.base(), &p.file(), b"new", None).unwrap();
     assert_eq!(std::fs::metadata(p.file()).unwrap().permissions(), before);
 }
+
+fn shelf_of(p: &Place) -> std::path::PathBuf {
+    let mut all = std::fs::read_dir(p.base().join("kept")).unwrap();
+    all.next().unwrap().unwrap().path()
+}
+
+fn copy_file(p: &Place, n: u64) -> std::path::PathBuf {
+    shelf_of(p).join(format!("{n:010}"))
+}
+
+fn numbers(p: &Place) -> Vec<u64> {
+    kept(p.base(), &p.file()).iter().map(|one| one.n).collect()
+}
+
+fn copies(p: &Place, cap: Cap, from: usize, count: usize) {
+    for turn in from..from + count {
+        let body = format!("copy {turn}");
+        keep_within(p.base(), &p.file(), body.as_bytes(), None, cap).unwrap();
+    }
+}
+
+#[test]
+fn a_named_copy_outlives_the_backups_cap_and_the_others_still_rotate() {
+    let p = Place::new();
+    copies(&p, Cap::BACKUPS, 0, 3);
+    name(p.base(), &p.file(), 2, "signed").unwrap();
+
+    copies(&p, Cap::BACKUPS, 3, KEPT_AT_MOST + 5);
+
+    let left = numbers(&p);
+    assert_eq!(left.len(), KEPT_AT_MOST + 2);
+    assert!(left.contains(&1) && left.contains(&2));
+    assert!(!left.contains(&3));
+    let all = kept(p.base(), &p.file());
+    let named = all.iter().find(|one| one.n == 2).unwrap();
+    assert_eq!(named.name.as_deref(), Some("signed"));
+}
+
+#[test]
+fn what_is_asked_for_rotates_the_first_too_and_keeps_the_named() {
+    let p = Place::new();
+    copies(&p, Cap::ASKED, 0, 3);
+    name(p.base(), &p.file(), 2, "signed").unwrap();
+
+    copies(&p, Cap::ASKED, 3, Cap::ASKED.copies + 2);
+
+    let left = numbers(&p);
+    assert_eq!(left.len(), Cap::ASKED.copies + 1);
+    assert!(left.contains(&2));
+    assert!(!left.contains(&1) && !left.contains(&3));
+}
+
+#[test]
+fn the_newest_copy_stays_even_when_it_alone_is_over_the_bytes() {
+    let p = Place::new();
+    let cap = Cap {
+        bytes: 4,
+        ..Cap::ASKED
+    };
+
+    copies(&p, cap, 0, 3);
+
+    assert_eq!(numbers(&p), vec![3]);
+}
+
+#[test]
+fn a_name_over_a_note_whose_copy_was_replaced_is_not_taken_for_one() {
+    let p = Place::new();
+    copies(&p, Cap::ASKED, 0, 1);
+    name(p.base(), &p.file(), 1, "signed").unwrap();
+    std::fs::write(copy_file(&p, 1), b"an older Tisty's").unwrap();
+
+    assert_eq!(kept(p.base(), &p.file())[0].name, None);
+
+    let one = Cap {
+        copies: 1,
+        ..Cap::ASKED
+    };
+    copies(&p, one, 1, 1);
+    assert_eq!(numbers(&p), vec![2]);
+}
+
+#[test]
+fn naming_a_copy_keeps_what_it_came_from() {
+    let p = Place::new();
+    let docs: Origin = Some(["mac0-0001".to_string()].into());
+    let n = keep(p.base(), &p.file(), b"one", Some(&docs)).unwrap();
+
+    name(p.base(), &p.file(), n, "signed").unwrap();
+
+    assert_eq!(kept_from(p.base(), &p.file(), n, b"one"), docs);
+    assert_eq!(
+        name(p.base(), &p.file(), n + 1, "no"),
+        Err(Fault::NoSuchBackup)
+    );
+}
+
+#[test]
+fn a_dropped_copy_takes_its_note_and_its_path_is_still_told() {
+    let p = Place::new();
+    assert!(shelved(p.base()).is_empty());
+    let n = keep(p.base(), &p.file(), b"one", None).unwrap();
+    name(p.base(), &p.file(), n, "signed").unwrap();
+    let note = copy_file(&p, n).with_extension("from");
+    assert!(note.exists());
+    assert_eq!(shelved(p.base()), vec![p.file()]);
+
+    drop_kept(p.base(), &p.file(), n).unwrap();
+
+    assert!(!note.exists());
+    assert!(kept(p.base(), &p.file()).is_empty());
+    assert_eq!(drop_kept(p.base(), &p.file(), n), Err(Fault::NoSuchBackup));
+}
+
+#[test]
+fn a_copy_whose_note_cannot_be_read_is_not_taken_by_the_cap() {
+    let p = Place::new();
+    let one = Cap {
+        copies: 1,
+        ..Cap::ASKED
+    };
+    copies(&p, Cap::ASKED, 0, 2);
+    std::fs::create_dir(copy_file(&p, 1).with_extension("from")).unwrap();
+
+    copies(&p, one, 2, 1);
+
+    assert_eq!(numbers(&p), vec![3, 1]);
+}
+
+#[test]
+fn the_number_of_a_dropped_copy_is_never_given_again() {
+    let p = Place::new();
+    copies(&p, Cap::ASKED, 0, 3);
+    drop_kept(p.base(), &p.file(), 2).unwrap();
+    drop_kept(p.base(), &p.file(), 3).unwrap();
+
+    copies(&p, Cap::ASKED, 3, 1);
+
+    assert_eq!(numbers(&p), vec![4, 1]);
+}
+
+#[test]
+fn a_named_copy_whose_bytes_cannot_be_read_is_not_taken_by_the_cap() {
+    let p = Place::new();
+    copies(&p, Cap::ASKED, 0, 1);
+    name(p.base(), &p.file(), 1, "signed").unwrap();
+    std::fs::remove_file(copy_file(&p, 1)).unwrap();
+    std::fs::create_dir(copy_file(&p, 1)).unwrap();
+
+    assert!(!super::kept::goes(&shelf_of(&p), 1));
+}
+
+#[test]
+fn a_highest_number_nobody_can_read_never_stops_a_backup() {
+    let p = Place::new();
+    copies(&p, Cap::BACKUPS, 0, 2);
+    for said in ["", "-1", "not a number", "18446744073709551615"] {
+        std::fs::write(shelf_of(&p).join("highest.txt"), said).unwrap();
+        copies(&p, Cap::BACKUPS, 10 + said.len(), 1);
+    }
+
+    assert_eq!(numbers(&p), vec![6, 5, 4, 3, 2, 1]);
+}
