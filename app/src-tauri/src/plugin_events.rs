@@ -15,6 +15,9 @@ use crate::plugin_bridge::cards::{folder_reached, page_reached};
 use crate::plugin_bridge::{Approved, Fault, caught_up, doc_reached};
 use crate::to_window::{Saved, ToWindow};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_bridge::cards::folders;
+
 const READS: &str = "tasks.read";
 const READS_DOCS: &str = "docs.read";
 
@@ -208,23 +211,46 @@ fn put_away_with(
     moved(was) || moved(now)
 }
 
-// What a task says of itself reaches its pages too: closed or moved to another list, they are reached as it is.
+// What a task says of itself reaches its pages, and what is put away with it: they are reached and stand as it does.
 #[cfg(tisty_flag = "plugin_api_next")]
 fn pages_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
     let reads = [READS_DOCS, PRIVATE].iter().any(|one| holds(record, one));
     if !reads || (written.tasks.is_empty() && !written.unnamed) {
         return false;
     }
-    let reached = |state: &State, id: &DocId| {
-        let kept = state.docs.get(id);
-        kept.is_some_and(|kept| paper_reached(state, record, kept))
+    let stands = |state: &State, id: &DocId| {
+        let kept = state.docs.get(id)?;
+        paper_reached(state, record, kept).then(|| state.held_away(kept))
     };
     now.docs.iter().any(|(id, kept)| {
-        now.of_a_task(kept).is_some_and(|task| {
-            let (before, after) = (reached(was, id), reached(now, id));
-            before != after || (after && written.tasks.contains(&task))
-        })
+        let after = stands(now, id);
+        let of_one = || {
+            now.of_a_task(kept)
+                .is_some_and(|task| written.tasks.contains(&task))
+        };
+        stands(was, id) != after || (after.is_some() && of_one())
     })
+}
+
+// A folder may be named to who reads only what stands in it, and that alone does not reach the folder.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn folders_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
+    let told = |state: &State| serde_json::to_value(folders(state, record)).ok();
+    !written.folders.is_empty() && holds(record, PRIVATE) && told(was) != told(now)
+}
+
+// Of a list written on, only who reaches it hears.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn lists_touched(record: &Installed, written: &Written, was: &State, now: &State) -> bool {
+    let seen = |state: &State| -> Vec<_> {
+        let within = |id: &ListId| {
+            let list = id.to_string();
+            reaches(record, READS, Target::Task { list: Some(&list) })
+        };
+        let all = state.lists.iter().filter(|(id, _)| within(id));
+        all.map(|(_, list)| list.clone()).collect()
+    };
+    written.unnamed && (written.unread || seen(was) != seen(now))
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -253,9 +279,11 @@ pub(crate) fn touched(
     };
     let mut its = written.tasks.iter();
     let tasks = holds(record, READS)
-        && (written.unnamed || its.any(|id| within(before, id) || within(now, id)));
-    let docs =
-        papers_told(record, written, was, state) || pages_touched(record, written, was, state);
+        && (lists_touched(record, written, was, state)
+            || its.any(|id| within(before, id) || within(now, id)));
+    let docs = papers_told(record, written, was, state)
+        || pages_touched(record, written, was, state)
+        || folders_touched(record, written, was, state);
     let all = [(tasks, Layer::Tasks), (docs, Layer::Docs)];
     all.into_iter()
         .filter_map(|(moved, layer)| moved.then_some(layer))

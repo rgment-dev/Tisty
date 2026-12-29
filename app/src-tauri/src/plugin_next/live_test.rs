@@ -264,3 +264,20 @@ fn what_a_type_of_document_lets_out_reaches_every_plugin_that_watches() {
     now.policies.kinds.insert(kind, Default::default());
     assert!(plugin_events::types_judged((&was, &now)));
 }
+
+#[test]
+fn what_no_event_says_wakes_only_what_is_made_with_it() {
+    let around = |day, diagrams: Option<&str>| {
+        Some(Around {
+            day: jiff::civil::date(2026, 12, day),
+            sync: None,
+            diagrams: diagrams.map(str::to_owned),
+        })
+    };
+    let mut seen = Surroundings::default();
+    assert!(seen.moved(None).is_empty());
+    assert_eq!(seen.moved(around(1, None)), [TASKS, DOCS, SYNC]);
+    assert!(seen.moved(around(1, None)).is_empty());
+    assert_eq!(seen.moved(around(1, Some("diagrams"))), [DOCS]);
+    assert_eq!(seen.moved(around(2, Some("diagrams"))), [TASKS, DOCS]);
+}

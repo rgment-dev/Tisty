@@ -380,4 +380,52 @@ mod watched {
         let far_done = of(&record, &naming(&[far]), &state, &done(&state, far));
         assert!(far_done.is_empty());
     }
+
+    #[test]
+    fn a_list_written_on_is_told_only_to_who_reaches_it() {
+        let mut state = State::default();
+        let (mine, other) = (list(&mut state), list(&mut state));
+        let record = reading(Reach::List(mine.to_string()));
+        let written = Written {
+            unnamed: true,
+            ..naming(&[])
+        };
+        let renamed = |id: ListId| {
+            let mut now = state.clone();
+            let d = tisty_core::event::Name {
+                name: "Otra".into(),
+            };
+            apply(&mut now, 3, Op::ListRename { id, d });
+            now
+        };
+        assert!(of(&record, &written, &state, &renamed(other)).is_empty());
+        assert_eq!(
+            of(&record, &written, &state, &renamed(mine)),
+            [Layer::Tasks]
+        );
+    }
+
+    #[test]
+    fn a_document_put_away_with_a_task_out_of_reach_is_told() {
+        let mut state = State::default();
+        let task = task(&mut state, None);
+        let id = Ulid::generate();
+        let body = format!("---\nwith_task: {task}\n---\n\nWords\n");
+        let d = DocAdd {
+            file: format!("dev_a-{id}"),
+            order: "a0".into(),
+            said: Some(tisty_core::event::Said::of(&body)),
+            ..DocAdd::default()
+        };
+        apply(&mut state, 2, Op::DocAdd { id, d });
+        let grant = Grant {
+            id: READS_DOCS.to_owned(),
+            required: true,
+            reach: Reach::Everything,
+            within: None,
+        };
+        let record = holding(vec![grant]);
+        let said = of(&record, &naming(&[task]), &state, &done(&state, task));
+        assert_eq!(said, [Layer::Docs]);
+    }
 }

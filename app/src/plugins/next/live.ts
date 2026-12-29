@@ -5,6 +5,7 @@ import {
   pluginUnwatch,
   pluginWatch,
   pluginWatched,
+  pluginWatchJudged,
 } from "../../api/plugins";
 import { argued } from "../argued";
 import { type Bridge, BridgeRefusal, type Methods, type Refusal, type Wiring } from "../bridge";
@@ -119,6 +120,10 @@ interface Watch {
   reached: boolean;
   gone: boolean;
   call: string | undefined;
+  // The page knows it by its name already.
+  named: boolean;
+  // What was read as its reach moved, and is told only if it may still be read.
+  held: Told | undefined;
   // Ends whatever it waits for between two reads.
   hurries: () => void;
 }
@@ -149,7 +154,20 @@ export function watches(
     for (const one of all.values()) {
       if (area === REACH) one.reached = true;
       if (area === REACH || one.wakes.has(area)) wakes(one);
-      if (area === REACH) one.hurries();
+      if (area === REACH) {
+        one.hurries();
+        void judges(one);
+      }
+    }
+  };
+
+  // Apart from the line of its reads, where a long one of another would make it wait.
+  const judges = async (one: Watch) => {
+    if (!one.named) return;
+    try {
+      await pluginWatchJudged(plugin, one.key);
+    } catch (error) {
+      if (!one.gone && !PASSING.has(refusalOf(error).code)) await ends(one);
     }
   };
 
@@ -203,14 +221,21 @@ export function watches(
       try {
         one.moved = false;
         one.reached = false;
-        const said = await pluginWatched(plugin, one.key, call, one.afresh || one.finished);
+        const fresh = await pluginWatched(plugin, one.key, call, one.afresh || one.finished);
+        const said = fresh ?? one.held;
+        const joins = fresh?.kind === "more" && one.held !== undefined;
+        one.held = undefined;
         answered = true;
         one.afresh = false;
+        if (joins) throw new BridgeRefusal("busy");
         if (!said) return null;
         const value = await brought(plugin, one.method, said.value, one.args);
         const drawn = value !== said.value || one.finished;
         const now = drawn ? await digest(value) : undefined;
-        if (one.reached) throw new BridgeRefusal("busy");
+        if (one.reached) {
+          one.held = said;
+          throw new BridgeRefusal("busy");
+        }
         if (!drawn) return said;
         one.finished = true;
         if (now === one.heard) return null;
@@ -218,7 +243,7 @@ export function watches(
         return { kind: "whole", value };
       } catch (error) {
         // Refused before it was read, what the page heard last still stands: said again, it would tell that something else moved.
-        if (answered) rehears(one);
+        if (answered && !one.held) rehears(one);
         throw error instanceof BridgeRefusal ? error : refusalOf(error);
       } finally {
         clearTimeout(late);
@@ -320,6 +345,8 @@ export function watches(
       gone: false,
       reached: false,
       call: undefined,
+      named: false,
+      held: undefined,
       hurries: () => {},
     };
     all.set(one.name, one);
@@ -335,6 +362,7 @@ export function watches(
       // Told right after the page has its name, and before anything that came since.
       setTimeout(() => {
         one.telling = false;
+        one.named = true;
         void follows(one, first).catch(() => ends(one));
       }, 0);
       return { watch: one.name };

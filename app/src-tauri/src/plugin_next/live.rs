@@ -15,7 +15,7 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::live::LiveKind;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, TASKS, watched};
+use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, SYNC, TASKS, watched};
 
 use super::Asked;
 use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, until_free};
@@ -154,6 +154,7 @@ pub fn tells(
     let approved = app.state::<Approved>();
     // What the person lets plugins see of a type of document is of no layer, and reaches them all.
     let judged = plugin_events::types_judged(states);
+    let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
     let told: Vec<(String, Vec<&'static str>)> = watches
         .plugins()
         .into_iter()
@@ -162,7 +163,7 @@ pub fn tells(
             let layers = plugin_events::touched(&record, written, (before, &now), states);
             let mut areas: Vec<_> = layers.into_iter().map(Layer::name).collect();
             areas.extend(judged.then_some(REACH));
-            areas.extend(Named::moved(states, &record).then_some(SETTINGS));
+            areas.extend(Named::moved(&paths, states, &record).then_some(SETTINGS));
             (!areas.is_empty()).then_some((id, areas))
         })
         .collect();
@@ -189,12 +190,52 @@ pub fn linked(app: &AppHandle) {
     }
 }
 
-/// Some answers are made for today, and nobody writes anything when the day turns.
-pub fn dawned(app: &AppHandle, day: &mut jiff::civil::Date) {
-    let today = crate::today();
-    if std::mem::replace(day, today) != today {
-        moved(app, TASKS, None);
-        moved(app, DOCS, None);
+/// What some answers are made with and no event says: the day, how this computer syncs, and who draws the diagrams.
+#[derive(Clone, PartialEq)]
+struct Around {
+    day: jiff::civil::Date,
+    sync: Option<tisty_core::config::Sync>,
+    diagrams: Option<String>,
+}
+
+#[derive(Default)]
+pub struct Surroundings(Option<Around>);
+
+impl Surroundings {
+    fn moved(&mut self, now: Option<Around>) -> Vec<&'static str> {
+        let was = std::mem::replace(&mut self.0, now.clone());
+        let Some(now) = now else {
+            return Vec::new();
+        };
+        // The first look comes after the first read, so all is read once more.
+        let differs =
+            |of: fn(&Around, &Around) -> bool| was.as_ref().is_none_or(|was| of(was, &now));
+        let mut areas = Vec::new();
+        if differs(|was, now| was.day != now.day) {
+            areas.push(TASKS);
+        }
+        if differs(|was, now| was.day != now.day || was.diagrams != now.diagrams) {
+            areas.push(DOCS);
+        }
+        if differs(|was, now| was.sync != now.sync) {
+            areas.push(SYNC);
+        }
+        areas
+    }
+
+    pub fn look(&mut self, app: &AppHandle) {
+        let now = wanted(app).then(|| {
+            let session = app.state::<Mutex<Session>>();
+            let session = held(&session);
+            Around {
+                day: crate::today(),
+                sync: session.config.sync.clone(),
+                diagrams: session.config.plugins_mermaid.clone(),
+            }
+        });
+        for area in self.moved(now) {
+            moved(app, area, None);
+        }
     }
 }
 
@@ -268,6 +309,24 @@ pub fn plugin_unwatch(
 ) {
     let gone = key_of(&window, id, watch);
     watches.end(|key| *key == gone);
+}
+
+/// Whether what it watches may still be read, answered at once whatever else it is reading.
+#[tauri::command(async)]
+pub fn plugin_watch_judged(
+    window: tauri::WebviewWindow,
+    watches: tauri::State<'_, Watches>,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    watch: String,
+) -> Result<(), Fault> {
+    let key = key_of(&window, id, watch);
+    let kept = watches.kept(&key).ok_or(Refused::Stopped)?;
+    let record = approved.record(&key.plugin).ok_or(Refused::Stopped)?;
+    match lacks::person(&record, kept.method) {
+        Some(lacks) => Err(Refused::Lacks(lacks).into()),
+        None => Ok(()),
+    }
 }
 
 #[derive(Debug, Serialize, PartialEq)]

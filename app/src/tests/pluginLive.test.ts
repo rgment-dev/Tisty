@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Said = { payload: unknown };
-const { heard, watch, watched, unwatch, cancel } = vi.hoisted(() => ({
+const { heard, watch, watched, judged, unwatch, cancel } = vi.hoisted(() => ({
   heard: new Map<string, Set<(said: Said) => void>>(),
   watch: vi.fn(),
   watched: vi.fn(),
+  judged: vi.fn(),
   unwatch: vi.fn(async () => undefined),
   cancel: vi.fn(async () => undefined),
 }));
@@ -12,6 +13,7 @@ vi.mock("../api/plugins", async (real) => ({
   ...(await real<typeof import("../api/plugins")>()),
   pluginWatch: watch,
   pluginWatched: watched,
+  pluginWatchJudged: judged,
   pluginUnwatch: unwatch,
   pluginCancel: cancel,
 }));
@@ -68,6 +70,7 @@ const opened = () => {
 beforeEach(() => {
   vi.useFakeTimers();
   watch.mockReset().mockResolvedValue(["tasks", "docs"]);
+  judged.mockReset().mockResolvedValue(undefined);
   watched.mockReset().mockResolvedValue(whole(["a"]));
 });
 afterEach(() => {
@@ -318,6 +321,58 @@ describe("what a page watches", () => {
     await vi.advanceTimersByTimeAsync(1_001);
     expect(one.told().slice(-2)).toMatchObject([{ kind: "over" }, { kind: "over" }]);
     expect(one.call).toHaveBeenCalledTimes(4);
+  });
+
+  it("is over at once though another long read of the same plugin is under way", async () => {
+    const one = opened();
+    await begun(one);
+    await begun(one);
+    let answers = (_: unknown) => {};
+    watched.mockReturnValueOnce(
+      new Promise((done) => {
+        answers = done;
+      }),
+    );
+    move();
+    await vi.advanceTimersByTimeAsync(1);
+    judged.mockImplementation(async (_, key) => {
+      if (key === watched.mock.calls[1][1]) throw refusal("denied");
+    });
+    move("reach", "acme");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(last(one.told())).toEqual({ watch: "w-2", kind: "over", value: null });
+    answers(null);
+  });
+
+  it("tells once what it read while its reach moved, if it may still read it", async () => {
+    const one = opened();
+    await begun(one);
+    let answers = (_: unknown) => {};
+    watched
+      .mockReturnValueOnce(
+        new Promise((done) => {
+          answers = done;
+        }),
+      )
+      .mockResolvedValue(null);
+    move();
+    await vi.advanceTimersByTimeAsync(1);
+    move("reach", "acme");
+    answers(null);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(one.call).toHaveBeenCalledTimes(1);
+    watched.mockReset().mockReturnValueOnce(
+      new Promise((done) => {
+        answers = done;
+      }),
+    );
+    watched.mockResolvedValue(null);
+    move();
+    await vi.advanceTimersByTimeAsync(1);
+    move("reach", "acme");
+    answers(whole(["b"]));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(one.told().slice(1)).toEqual([{ watch: "w-1", kind: "whole", value: ["b"] }]);
   });
 
   it("never counts as something being saved, nor takes a name another page had", async () => {

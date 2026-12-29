@@ -363,7 +363,7 @@ pub fn watch(
         rebooked(&app, &mut watching, &paths);
         let mut waiting = Waiting::default();
         #[cfg(tisty_flag = "plugin_api_next")]
-        let mut day = crate::today();
+        let mut around = crate::plugin_next::live::Surroundings::default();
         loop {
             std::thread::sleep(LISTENS);
             if moved.taken() {
@@ -371,6 +371,8 @@ pub fn watch(
                 #[cfg(tisty_flag = "plugin_api_next")]
                 crate::plugin_next::live::linked(&app);
             }
+            #[cfg(tisty_flag = "plugin_api_next")]
+            around.look(&app);
             let bell = stirring::rung(&paths);
             let nudged = nudge.taken();
             let plugins_hear = crate::plugin_events::wanted(&app);
@@ -442,8 +444,6 @@ pub fn watch(
                 }
                 crate::plugin_events::tell(&app, written, stood, states)
             });
-            #[cfg(tisty_flag = "plugin_api_next")]
-            crate::plugin_next::live::dawned(&app, &mut day);
         }
     });
 }

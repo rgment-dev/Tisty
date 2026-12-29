@@ -24,7 +24,7 @@ pub fn watched(method: Method) -> Option<Watched> {
     let wakes = match method {
         Method::Next(door) => {
             let area = door.name.split_once('.')?.0;
-            if door.does != Does::Reads || area == "live" {
+            if door.does != Does::Reads || door.outside || area == "live" {
                 return None;
             }
             let mut wakes = vec![area];

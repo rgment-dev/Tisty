@@ -29,6 +29,7 @@ const fn door(name: &'static str, does: Does, any: &'static [&'static str]) -> D
         may: &[],
         gives: matches!(does, Does::Reads),
         grows: false,
+        outside: false,
         ready: false,
     }
 }
@@ -67,6 +68,13 @@ impl Door {
     pub(crate) const fn grows(self) -> Self {
         Self {
             grows: true,
+            ..self
+        }
+    }
+
+    pub(crate) const fn outside(self) -> Self {
+        Self {
+            outside: true,
             ..self
         }
     }

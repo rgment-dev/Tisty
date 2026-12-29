@@ -65,6 +65,10 @@ export const pluginWatched = (
   afresh: boolean,
 ): Promise<Watched | null> => invoke("plugin_watched", { id, watch, call, afresh });
 
+/** Refused as soon as it may no longer be read, whatever else the plugin is reading. */
+export const pluginWatchJudged = (id: string, watch: string): Promise<void> =>
+  invoke("plugin_watch_judged", { id, watch });
+
 export const pluginUnwatch = (id: string, watch: string): Promise<void> =>
   invoke("plugin_unwatch", { id, watch });
 

@@ -80,6 +80,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::live::plugin_watched,
         #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::live::plugin_watch_judged,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::live::plugin_unwatch,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,

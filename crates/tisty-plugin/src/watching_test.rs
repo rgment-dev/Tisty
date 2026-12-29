@@ -12,6 +12,7 @@ fn what_leaves_tisty_asks_or_changes_something_is_never_watched() {
         "linked.get",
         "linked.list",
         "files.read",
+        "files.list",
         "history.compare",
         "tasks.create",
         "docs.update",
@@ -31,7 +32,7 @@ fn what_leaves_tisty_asks_or_changes_something_is_never_watched() {
 #[test]
 fn every_read_of_the_next_minor_is_watched_without_being_named() {
     let reads = doors().filter(|one| one.does == Does::Reads);
-    for door in reads.filter(|one| !one.name.starts_with("live.")) {
+    for door in reads.filter(|one| !one.outside && !one.name.starts_with("live.")) {
         let watched = watched(Method::Next(door)).unwrap();
         assert!(door.name.starts_with(watched.wakes[0]), "{}", door.name);
         assert!(may_be_watched(door.name), "{}", door.name);
