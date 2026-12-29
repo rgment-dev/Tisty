@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eventually, tisty } from "../../sdk/simulated.mjs";
-import { answers, changed, press, reading, said } from "../talk.ts";
+import { answers, press, reading, said } from "../talk.ts";
 
 test("a person starts a conversation, follows the answer and closes it", async (t) => {
   const mine = await tisty(t, { answers, language: "es" });
   const view = await mine.open("view.html");
-  await changed(mine, view, "talks.list", { items: [], next: null });
+  await mine.change(view, "talks.list", { items: [], next: null });
   await view.getByText("Todavía no tienes conversaciones.").waitFor();
 
   await press(view, "Iniciar una conversación");
   const state = { state: "working" } as const;
-  await changed(mine, view, "talks.get", reading([], state));
+  await mine.change(view, "talks.get", reading([], state));
   await view.getByText("El agente está trabajando…").waitFor();
 
   const more = reading(
@@ -35,12 +35,12 @@ test("a person starts a conversation, follows the answer and closes it", async (
     ],
     state,
   );
-  await changed(mine, view, "talks.get", more, "more");
+  await mine.change(view, "talks.get", more, { kind: "more" });
   await view.getByText("Leer viaje.md · en curso").waitFor();
   await view.getByText("viaje.md", { exact: true }).click();
   await view.getByText("martes").waitFor();
 
-  await changed(mine, view, "talks.get", reading([said("7", "Cambió el día.")]), "more");
+  await mine.change(view, "talks.get", reading([said("7", "Cambió el día.")]), { kind: "more" });
   await view.getByText("Cambió el día.").waitFor();
   await view.getByText("Espera tu mensaje.").waitFor();
   assert.ok(await view.getByText("martes").isVisible());
@@ -48,7 +48,7 @@ test("a person starts a conversation, follows the answer and closes it", async (
 
   await press(view, "Cerrar la conversación");
   await eventually(() => mine.asked("talks.close").length === 1, "it is closed");
-  await changed(mine, view, "talks.get", null, "over");
+  await mine.change(view, "talks.get", null, { kind: "over" });
   await view.getByText("Cerrada.").waitFor();
   await view.getByText("Cambió el día.").waitFor();
   assert.equal(await view.getByRole("button", { name: "Detener" }).count(), 0);

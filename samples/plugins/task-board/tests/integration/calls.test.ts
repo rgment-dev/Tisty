@@ -57,12 +57,14 @@ test("ui.open denied: the board stays as it was", async (t) => {
   assert.equal(await view.getByRole("alert").count(), 0);
 });
 
-test("live.watch refused: it says why instead of an empty board", async (t) => {
-  const mine = await tisty(t, { answers: { ...answers, "live.watch": refuses("denied") } });
-  const view = await mine.open("view.html");
-  await view.getByRole("alert").getByText(DENIED).waitFor();
-  assert.equal(await view.getByRole("heading").count(), 0);
-});
+for (const method of ["tasks.list", "tasks.listLists"] as const) {
+  test(`${method} denied: it says why instead of an empty board`, async (t) => {
+    const mine = await tisty(t, { answers: { ...answers, [method]: refuses("denied") } });
+    const view = await mine.open("view.html");
+    await view.getByRole("alert").getByText(DENIED).waitFor();
+    assert.equal(await view.getByRole("heading").count(), 0);
+  });
+}
 
 test("what was done on another day leaves the board", async (t) => {
   const mine = await tisty(t, { answers });

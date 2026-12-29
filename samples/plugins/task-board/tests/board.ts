@@ -1,5 +1,5 @@
-import type { ListCard, LiveWatchArgs, TaskCard, TasksListArgs } from "tisty-api";
-import { eventually, type Mine } from "../sdk/simulated.mjs";
+import type { ListCard, TaskCard } from "tisty-api";
+import type { Mine } from "../sdk/simulated.mjs";
 import { dayOf } from "../src/core/day.ts";
 
 export type View = Awaited<ReturnType<Mine["open"]>>;
@@ -33,32 +33,23 @@ export const task = (said: Partial<TaskCard> = {}): TaskCard => ({
   ...said,
 });
 
-const nameOf = ({ method, args }: LiveWatchArgs) =>
-  method === "tasks.list" ? String((args as TasksListArgs).status) : "lists";
-
 const settled = { answer: "done", things: [], print: null, review: null } as const;
 
 export const answers = {
-  "live.watch": (asked: LiveWatchArgs) => ({ watch: nameOf(asked) }),
+  "tasks.listLists": { items: [list(HOME, "Home"), list(WORK, "Work")], next: null },
+  "tasks.list": { items: [] as TaskCard[], next: null },
   "tasks.update": settled,
   "tasks.close": settled,
 };
 
-/** Tells the view what it watches, as Tisty does when it changes. */
-export const told = (
-  mine: Mine,
-  view: View,
-  watch: "closed" | "lists" | "open",
-  items: unknown[],
-) => mine.ask(view, "live.changed", { watch, kind: "whole", value: { items, next: null } });
+/** Tells the view of its tasks, as Tisty does when they change. */
+export const told = (mine: Mine, view: View, status: "closed" | "open", items: TaskCard[]) =>
+  mine.change(view, "tasks.list", { items, next: null }, { args: { status } });
 
 /** The board, with two lists and this task. */
 export async function showing(mine: Mine, one: TaskCard): Promise<View> {
   const view = await mine.open("view.html");
-  await eventually(() => mine.asked("live.watch").length === 3, "it watches all it shows");
-  await told(mine, view, "lists", [list(HOME, "Home"), list(WORK, "Work")]);
   await told(mine, view, one.closed ? "closed" : "open", [one]);
-  if (one.closed) await told(mine, view, "open", []);
   return view;
 }
 

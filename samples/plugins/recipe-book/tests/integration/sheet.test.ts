@@ -12,7 +12,6 @@ import {
   SOUP,
   sentBy,
   settled,
-  told,
   VERSION,
 } from "../recipes.ts";
 
@@ -41,10 +40,10 @@ test("what somebody else writes shows, but never over what the person is writing
   const mine = await tisty(t, { answers });
   const view = await cooking(mine);
   const field = view.getByRole("textbox", { name: "Recipe" });
-  await told(mine, view, "docs.get", recipe("# Broth", "p2"));
+  await mine.change(view, "docs.get", recipe("# Broth", "p2"));
   assert.equal(await field.inputValue(), "# Broth");
   await field.fill("# Mine");
-  await told(mine, view, "docs.get", recipe("# Theirs", "p3"));
+  await mine.change(view, "docs.get", recipe("# Theirs", "p3"));
   assert.equal(await field.inputValue(), "# Mine");
   await field.fill("# Mine!");
   await eventually(() => mine.asked("drafts.hold").length === 2, "it is held again");
@@ -68,7 +67,7 @@ test("what was left without saving comes back", async (t) => {
   assert.equal(await view.getByRole("textbox", { name: "Recipe" }).inputValue(), "# Left");
 });
 
-test("a save that clashes is told, and waits for the person", async (t) => {
+test("a save that clashes is and waits for the person", async (t) => {
   const waiting = { ...settled, answer: "waiting", review: "r1" } as const;
   const mine = await tisty(t, { answers: { ...answers, "drafts.save": waiting } });
   const view = await cooking(mine);
@@ -209,4 +208,10 @@ test("what is typed while Tisty holds a change goes in one call more", async (t)
   await eventually(() => mine.asked("drafts.save").length === 1, "it is saved");
   const sent = mine.asked("drafts.hold").map(({ args }) => (args as { text: string }).text);
   assert.deepEqual([sent.length, sent.at(-1)], [2, `${HEADER}abcd`]);
+});
+
+test("docs.get denied: it says why instead of an empty page", async (t) => {
+  const mine = await tisty(t, { without: ["docs.read"], answers });
+  const view = await mine.open("sheet.html", { sheet: { doc: DOC, writable: true } });
+  await view.getByRole("alert").getByText(DENIED).waitFor();
 });

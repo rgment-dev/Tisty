@@ -103,14 +103,17 @@ draw();
 // What the notes say now takes nothing away of what the person was told.
 let reading: Promise<void> = Promise.resolve();
 await tried(() =>
-  watch("docs.listEntries", { id: sheet.doc }, (value) => {
-    if (value)
-      reading = reading
-        .then(() => read(value))
-        .catch(tell)
-        .then(draw);
-  }),
+  Promise.all([
+    watch("docs.listEntries", { id: sheet.doc }, (value) => {
+      if (value)
+        reading = reading
+          .then(() => read(value))
+          .catch(tell)
+          .then(draw);
+    }),
+    draft.left().then((left) => {
+      text = left ?? text;
+      draw();
+    }),
+  ]),
 );
-await tried(async () => {
-  text = (await draft.left()) ?? text;
-});

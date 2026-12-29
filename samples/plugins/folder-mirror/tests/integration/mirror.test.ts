@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eventually, refuses, tisty } from "../../sdk/simulated.mjs";
-import { answers, card, FOLDER, mirroring, press, target, told } from "../mirror.ts";
+import { answers, card, FOLDER, mirroring, press, target } from "../mirror.ts";
 
 const DENIED = "What Tisty says of denied";
 const WAITING = card({ review: "r1", said: "It waits for you", state: "waiting" }, "Home.md");
@@ -53,7 +53,7 @@ test("without its two folders it cannot start, and says which one is missing", a
   await press(view, "Choose where to write");
   await eventually(() => mine.asked("places.ask").length === 1, "the folder is asked for");
   assert.deepEqual(mine.asked("places.ask")[0]?.args, { kind: "folder", uses: ["out"] });
-  await told(mine, view, "places.list", [target()]);
+  await mine.change(view, "places.list", { items: [target()], next: null });
   assert.ok(await view.getByRole("button", { name: "Start" }).isEnabled());
 });
 
@@ -88,7 +88,10 @@ test("mirror.pause answered: it pauses, and goes on again", async (t) => {
   const view = await mirroring(mine, [target()], [card()]);
   await press(view, "Pause");
   await eventually(() => mine.asked("mirror.pause").length === 1, "it is paused");
-  await told(mine, view, "mirror.list", [card({ state: "paused", said: "Paused" })]);
+  await mine.change(view, "mirror.list", {
+    items: [card({ state: "paused", said: "Paused" })],
+    next: null,
+  });
   await press(view, "Go on");
   await eventually(() => mine.asked("mirror.pause").length === 2, "it goes on");
   const sent = mine.asked("mirror.pause").map(({ args }) => args);
@@ -141,9 +144,16 @@ test("places.ask, settings.get and ui.open denied: the view stays, and says why 
   const mine = await tisty(t, { without: ["ui.open"], answers: { ...answers, ...shut } });
   const view = await mirroring(mine, [target()], []);
   await view.getByText("Choose the folder of Tisty to copy.").waitFor();
+  await view.getByRole("alert").getByText(DENIED).waitFor();
   await press(view, "Choose the folder of Tisty");
   await eventually(() => mine.asked("ui.open")[0]?.refused === "denied", "Tisty says no");
-  assert.equal(await view.getByRole("alert").count(), 0);
   await press(view, "Change where to write");
   await view.getByRole("alert").getByText(DENIED).waitFor();
+});
+
+test("mirror.list denied: it says why, and the folders still show", async (t) => {
+  const mine = await tisty(t, { answers: { ...answers, "mirror.list": refuses("denied") } });
+  const view = await mine.open("view.html");
+  await view.getByRole("alert").getByText(DENIED).waitFor();
+  await view.getByRole("button", { name: "Choose where to write" }).waitFor();
 });

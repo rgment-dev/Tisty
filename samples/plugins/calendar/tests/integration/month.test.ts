@@ -97,3 +97,10 @@ test("ui.open: a task pressed is opened, and a no changes nothing", async (t) =>
     assert.equal(await view.getByRole("alert").count(), 0);
   }
 });
+
+test("tasks.list denied: the month still shows, and it says why it is empty", async (t) => {
+  const mine = await tisty(t, { without: ["tasks.read"], answers });
+  const view = await mine.open("view.html");
+  await view.getByRole("alert").getByText(DENIED).waitFor();
+  assert.ok((await view.getByRole("gridcell").count()) > 27);
+});

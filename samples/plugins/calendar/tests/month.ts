@@ -1,5 +1,5 @@
 import type { FileEvent, FileRead, TaskCard } from "tisty-api";
-import { eventually, type Mine } from "../sdk/simulated.mjs";
+import type { Mine } from "../sdk/simulated.mjs";
 import { dayOf, firstOf, plus } from "../src/core/days.ts";
 
 export type View = Awaited<ReturnType<Mine["open"]>>;
@@ -54,7 +54,7 @@ const place = {
 } as const;
 
 export const answers = {
-  "live.watch": { watch: "tasks" },
+  "tasks.list": { items: [] as TaskCard[], next: null },
   "tasks.update": settled,
   "tasks.close": settled,
   "clock.list": { items: [], next: null },
@@ -67,13 +67,12 @@ export const answers = {
 /** The month of today, with these tasks. */
 export async function showing(mine: Mine, tasks: TaskCard[]): Promise<View> {
   const view = await mine.open("view.html");
-  await eventually(() => mine.asked("live.watch").length === 1, "it watches the tasks");
   await told(mine, view, tasks);
   return view;
 }
 
 export const told = (mine: Mine, view: View, items: TaskCard[]) =>
-  mine.ask(view, "live.changed", { watch: "tasks", kind: "whole", value: { items, next: null } });
+  mine.change(view, "tasks.list", { items, next: null });
 
 export const dayIn = (view: View, day: string) =>
   view.getByRole("gridcell").filter({ has: view.locator(`time[datetime="${day}"]`) });

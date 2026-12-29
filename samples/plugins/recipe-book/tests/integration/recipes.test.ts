@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eventually, refuses, tisty } from "../../sdk/simulated.mjs";
-import { answers, card, DOC, FOLDER, press, sentBy, told } from "../recipes.ts";
+import { answers, card, DOC, FOLDER, press, sentBy } from "../recipes.ts";
 
 const DENIED = "What Tisty says of denied";
 
@@ -14,7 +14,7 @@ test("only the recipes are listed, and one pressed is opened", async (t) => {
       card({ id: "b", kind: "doc", title: "Trip" }),
       card({ id: "c", title: null }),
     ];
-    await told(mine, view, "docs.list", { items, next: null });
+    await mine.change(view, "docs.list", { items, next: null });
     assert.deepEqual(await view.getByRole("listitem").allInnerTexts(), ["Soup", "Untitled"]);
     await press(view, "Soup");
     await eventually(() => mine.asked("ui.open").length === 1, "it is asked for");
@@ -26,7 +26,7 @@ test("only the recipes are listed, and one pressed is opened", async (t) => {
 test("a new recipe goes in the folder of the recipes, and opens", async (t) => {
   const mine = await tisty(t, { answers });
   const view = await mine.open("view.html");
-  await told(mine, view, "docs.list", { items: [], next: null });
+  await mine.change(view, "docs.list", { items: [], next: null });
   await view.getByText("You have no recipes yet.").waitFor();
   await press(view, "New recipe");
   await eventually(() => mine.asked("ui.open").length === 1, "it opens");
@@ -81,4 +81,10 @@ test("without files.pick, or when the file is refused, it says why", async (t) =
   await press(other, "Bring one from a file");
   await other.getByRole("alert").getByText(DENIED).waitFor();
   assert.equal(mine.asked("docs.create").length, 0);
+});
+
+test("docs.list denied: it says why instead of an empty page", async (t) => {
+  const mine = await tisty(t, { without: ["docs.read"], answers });
+  const view = await mine.open("view.html");
+  await view.getByRole("alert").getByText(DENIED).waitFor();
 });

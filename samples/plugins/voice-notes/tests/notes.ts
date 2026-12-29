@@ -70,7 +70,7 @@ const draw = ({ entries, after }: { entries?: readonly string[]; after?: string 
 };
 
 export const answers = {
-  "live.watch": { watch: "notes" },
+  "docs.listEntries": listed([], "p0"),
   "docs.draw": draw,
   "drafts.get": { items: [] as DraftCard[], next: null },
   "drafts.hold": ({ text }: { text: string }) => draft(text),
@@ -82,7 +82,7 @@ export const answers = {
 } as const;
 
 export const told = (mine: Mine, view: View, value: DocEntries) =>
-  mine.ask(view, "live.changed", { watch: "notes", kind: "whole", value });
+  mine.change(view, "docs.listEntries", value);
 
 /** The sheet with notes on these days. */
 export async function noting(mine: Mine, days: string[] = []): Promise<View> {

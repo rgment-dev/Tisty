@@ -175,3 +175,10 @@ test("one that turns read only can no longer be written", async (t) => {
   assert.equal(await view.getByRole("textbox", { name: NOTE }).isEditable(), false);
   assert.ok(await view.getByRole("button", { name: "Add a recording" }).isDisabled());
 });
+
+test("docs.listEntries denied: it says why, and a note can still be written", async (t) => {
+  const mine = await tisty(t, { without: ["docs.read"], answers });
+  const view = await mine.open("sheet.html", { sheet: { doc: DOC, today: TODAY, writable: true } });
+  await view.getByRole("alert").getByText(DENIED).waitFor();
+  assert.ok(await view.getByRole("textbox", { name: NOTE }).isEditable());
+});

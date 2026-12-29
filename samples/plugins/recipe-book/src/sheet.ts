@@ -126,11 +126,8 @@ await tried(async () => {
     draw();
   });
   await readVersions();
+  const left = sheet.writable ? await draft.left() : null;
+  if (left === null) return;
+  text = parted(left).words;
+  isUnsaved = true;
 });
-if (sheet.writable)
-  await tried(async () => {
-    const left = await draft.left();
-    if (left === null) return;
-    text = parted(left).words;
-    isUnsaved = true;
-  });

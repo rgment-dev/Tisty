@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { eventually, refuses, tisty } from "../../sdk/simulated.mjs";
-import { answers, card, changed, DOC, press, reading, said, TALK, TASK } from "../talk.ts";
+import { answers, card, DOC, press, reading, said, TALK, TASK } from "../talk.ts";
 
 const BESIDE = { kind: "view", id: "chat", beside: true };
 
@@ -21,7 +21,7 @@ test("without docs.read Tisty tells no document, and it talks about nothing in p
   assert.deepEqual(mine.asked("talks.open")[0]?.args, {});
   await eventually(() => mine.asked("ui.open").length === 1, "the view is shown");
   const view = await mine.open("view.html", { near: DOC });
-  await changed(mine, view, "talks.list", { items: [], next: null });
+  await mine.change(view, "talks.list", { items: [], next: null });
   assert.equal(await view.getByRole("button", { name: "Talk about this document" }).count(), 0);
   await press(view, "Start a conversation");
   await eventually(() => mine.asked("talks.open").length === 2, "it still talks");
@@ -48,15 +48,15 @@ test("without ui.open the conversation opens all the same, and waits in the view
 });
 
 test("beside something with a conversation under way, the view goes straight to it", async (t) => {
-  const mine = await tisty(t, { answers });
+  const list = { items: [card({ of: { doc: DOC } })], next: null };
+  const under = { "talks.list": list, "talks.get": reading([said("1", "Hello")]) };
+  const mine = await tisty(t, { answers: { ...answers, ...under } });
   const view = await mine.open("view.html", { near: DOC });
-  await changed(mine, view, "talks.list", { items: [card({ of: { doc: DOC } })], next: null });
-  await changed(mine, view, "talks.get", reading([said("1", "Hello")]));
   await view.getByRole("heading", { name: "Plan the trip" }).waitFor();
   await view.getByText("Hello").waitFor();
   assert.equal(mine.asked("talks.open").length, 0);
   await press(view, "All conversations");
-  await changed(mine, view, "talks.list", { items: [card({ of: { doc: DOC } })], next: null });
+  await mine.change(view, "talks.list", list);
   await view.getByRole("button", { name: "Plan the trip" }).waitFor();
 });
 
@@ -67,10 +67,10 @@ for (const [near, name, of] of [
   test(`beside one with none, the view offers to ${name.toLowerCase()}`, async (t) => {
     const mine = await tisty(t, { answers });
     const view = await mine.open("view.html", { near });
-    await changed(mine, view, "talks.list", { items: [card()], next: null });
+    await mine.change(view, "talks.list", { items: [card()], next: null });
     await press(view, name);
     await eventually(() => mine.asked("talks.open").length === 1, "it is opened");
     assert.deepEqual(mine.asked("talks.open")[0]?.args, { of });
-    await changed(mine, view, "talks.get", reading([], { talk: TALK }));
+    await mine.change(view, "talks.get", reading([], { talk: TALK }));
   });
 }

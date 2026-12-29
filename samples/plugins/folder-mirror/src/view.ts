@@ -64,18 +64,18 @@ function draw() {
   ]);
 }
 
-const readFolder = () =>
-  tried(async () => {
-    folder = await folderChosen();
-  });
+async function readFolder() {
+  folder = await folderChosen();
+  draw();
+}
 
 onAsked("look.changed", draw);
-onAsked("settings.changed", () => void readFolder());
+onAsked("settings.changed", () => void tried(readFolder));
 await hello;
 draw();
-await readFolder();
 await tried(() =>
   Promise.all([
+    readFolder(),
     watch("places.list", {}, (value) => {
       if (value) target = targetOf(value.items);
       draw();

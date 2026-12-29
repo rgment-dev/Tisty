@@ -1,5 +1,5 @@
-import type { LiveWatchArgs, MirrorCard, PlaceCard, Settled } from "tisty-api";
-import { eventually, type Mine } from "../sdk/simulated.mjs";
+import type { MirrorCard, PlaceCard, Settled } from "tisty-api";
+import type { Mine } from "../sdk/simulated.mjs";
 
 export type View = Awaited<ReturnType<Mine["open"]>>;
 
@@ -38,7 +38,8 @@ export const card = (said: Partial<MirrorCard> = {}, file = "Trip.md"): MirrorCa
 const settled: Settled = { answer: "done", things: [], print: null, review: null };
 
 export const answers = {
-  "live.watch": ({ method }: LiveWatchArgs) => ({ watch: method }),
+  "places.list": { items: [] as PlaceCard[], next: null },
+  "mirror.list": { items: [] as MirrorCard[], next: null },
   "settings.get": { folder: FOLDER },
   "places.ask": { answer: "done", items: [target()] },
   "mirror.set": { answer: "done", mirrors: ["folder"], changes: [], more: false },
@@ -48,13 +49,6 @@ export const answers = {
   "reviews.open": { answer: "done" },
 } as const;
 
-export const told = (
-  mine: Mine,
-  view: View,
-  watch: "mirror.list" | "places.list",
-  items: readonly (MirrorCard | PlaceCard)[],
-) => mine.ask(view, "live.changed", { watch, kind: "whole", value: { items, next: null } });
-
 /** The view with this folder to write in and these files. */
 export async function mirroring(
   mine: Mine,
@@ -62,9 +56,8 @@ export async function mirroring(
   cards: readonly MirrorCard[],
 ): Promise<View> {
   const view = await mine.open("view.html");
-  await eventually(() => mine.asked("live.watch").length === 2, "it watches both");
-  await told(mine, view, "places.list", places);
-  await told(mine, view, "mirror.list", cards);
+  await mine.change(view, "places.list", { items: places, next: null });
+  await mine.change(view, "mirror.list", { items: cards, next: null });
   return view;
 }
 

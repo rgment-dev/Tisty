@@ -70,7 +70,8 @@ const page = (text: string, next: string | null): FileRead => ({
 });
 
 export const answers = {
-  "live.watch": ({ method }: { method: string }) => ({ watch: method }),
+  "docs.list": { items: [] as DocCard[], next: null },
+  "docs.get": recipe(),
   "docs.createFolder": { ...settled, things: [{ folder: FOLDER }] },
   "docs.create": { id: DOC, print: "p1" },
   "docs.setFields": settled,
@@ -87,14 +88,10 @@ export const answers = {
   "history.restore": { ...settled, answer: "waiting" },
 } as const;
 
-export const told = (mine: Mine, view: View, watch: string, value: unknown) =>
-  mine.ask(view, "live.changed", { watch, kind: "whole", value });
-
 /** The sheet of a recipe that says this. */
 export async function cooking(mine: Mine, one: DocRead = recipe()): Promise<View> {
   const view = await mine.open("sheet.html", { sheet: { doc: DOC, writable: true } });
-  await eventually(() => mine.asked("live.watch").length === 1, "it watches the recipe");
-  await told(mine, view, "docs.get", one);
+  await mine.change(view, "docs.get", one);
   await eventually(() => mine.asked("drafts.get").length === 1, "it looks for what was left");
   return view;
 }
