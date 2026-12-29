@@ -8,6 +8,7 @@ mod conformance;
 pub use contracts::autostart::Autostart;
 pub use contracts::chimes::Chimes;
 pub use contracts::command_reach::CommandReach;
+pub use contracts::devices::Devices;
 pub use contracts::distros::Distros;
 pub use contracts::file_stamp::FileStamp;
 pub use contracts::folder_guard::{FolderGuard, Guard};

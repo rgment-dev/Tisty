@@ -84,6 +84,7 @@ mod plugin_written;
 mod queued;
 mod quick_keys;
 mod reaching;
+pub mod recording;
 mod refused_leaving;
 mod refusing;
 mod rekeying;
@@ -995,6 +996,8 @@ pub fn run() {
         .manage(answers::cards::Glimpses::default())
         .manage(answers::clouding::Consenting::default())
         .manage(viewing::Views::default())
+        .manage(recording::Recorder::default())
+        .on_permission_request(|webview, what| recording::lets(&webview, &what))
         .manage(material::Backing::default())
         .manage(finishing::Finishers::default())
         .manage(Packing::default())

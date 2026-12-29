@@ -6,7 +6,7 @@ use crate::{
     plugin_bridge, plugin_capture, plugin_cards, plugin_copy, plugin_create, plugin_events,
     plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_media, plugin_open,
     plugin_rounds, plugin_save, plugin_settings, plugin_sheets, plugin_trees, plugin_undo,
-    plugin_went, plugin_written,
+    plugin_went, plugin_written, recording,
 };
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
@@ -534,6 +534,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         desktop::kept_for_the_end,
         viewing::link_question_standing,
         viewing::link_question_answered,
+        recording::recording_asked,
+        recording::recording_ended,
+        recording::recording_taken,
         viewing::view_shown,
         viewing::view_fronted,
         light_view::view_read,
