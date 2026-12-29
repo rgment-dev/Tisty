@@ -264,7 +264,7 @@ function Sound({ phase, seconds }: { readonly phase: Phase; readonly seconds: nu
           controlsList="nodownload noplaybackrate"
           src={phase.url}
           aria-label={t("recordHear")}
-          className="h-9 w-full"
+          className="h-9 w-full dark:[color-scheme:dark]"
         />
       </>
     );
