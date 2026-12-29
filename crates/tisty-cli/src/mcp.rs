@@ -285,8 +285,7 @@ fn answer(
             CAUSE.take();
             read_as::afresh();
             tally.calls += 1;
-            let asked_as = params.get("name").and_then(Value::as_str).unwrap_or("");
-            let name = catalogue::current(asked_as);
+            let name = params.get("name").and_then(Value::as_str).unwrap_or("");
             let (stage, check, done, aimed) = match vetted(name, &params) {
                 Ok((args, taken)) => {
                     guards::asking::noted(paths, name, &args);
@@ -315,10 +314,6 @@ fn answer(
             let (said, ended) = match done {
                 Ok(said) => {
                     let said = jsonrpc::with_tail(said, name);
-                    let said = match asked_as == name {
-                        true => said,
-                        false => jsonrpc::with_renamed(said, asked_as, name),
-                    };
                     let said = read_as::onto(said);
                     let touch = open_task::touch(name, aimed, writes, &said);
                     if let open_task::Touch::Read(task) = touch {

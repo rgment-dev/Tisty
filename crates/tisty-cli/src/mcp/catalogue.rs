@@ -1040,27 +1040,11 @@ pub(super) const EFFECTS: [(&str, Effect); 15] = [
     ("file_transfer", Effect::Reaches),
 ];
 
-// Names a tool went by before: still answered under them, never listed. Each answer under one says
-// the new name, so an agent holding an old skill corrects itself. They arrived in 1.59 and answer
-// through 1.61: remove them, this table and the note in `with_renamed`, in 1.62.
-const FORMERLY: [(&str, &str); 2] = [
-    ("workspace_catch_up", "workspace_resume"),
-    ("workspace_guide", "workspace_help"),
-];
-
-pub(crate) fn current(name: &str) -> &str {
-    FORMERLY
-        .iter()
-        .find(|(was, _)| *was == name)
-        .map_or(name, |(_, now)| now)
-}
-
 pub(crate) fn is_tool(name: &str) -> bool {
     known(name).is_some()
 }
 
 pub(crate) fn known(name: &str) -> Option<&'static str> {
-    let name = current(name);
     EFFECTS
         .iter()
         .find(|(named, _)| *named == name)
@@ -1068,11 +1052,11 @@ pub(crate) fn known(name: &str) -> Option<&'static str> {
 }
 
 pub(crate) fn writes(name: &str) -> bool {
-    let name = current(name);
-    EFFECTS
-        .iter()
-        .find(|(named, _)| *named == name)
-        .is_none_or(|(_, effect)| !matches!(effect, Effect::Reads | Effect::Looks))
+    match EFFECTS.iter().find(|(named, _)| *named == name) {
+        Some((_, effect)) => !matches!(effect, Effect::Reads | Effect::Looks),
+        // A retired name is answered with the new one, and nothing is done.
+        None => super::brain::moved(name).is_none(),
+    }
 }
 
 pub(super) fn tools() -> Value {

@@ -29,8 +29,7 @@ See [[What an agent may do|MCP-Permissions]] for the rules behind them.
 **The earlier names**
 All 42 earlier tool names (the 36 of the earlier single-purpose surface and six retired before it) now map cleanly onto these 15 tools. For example: `brain`, `catch_up`, `read`, `propose`, `write_doc`, `edit_doc`, `append_doc`, `flag_doc`, `say_done`, plus `find`, `docs`, `outline_doc`, `lists`, `tags`, `read_doc`.
 
-- An agent that still calls an older name is told the exact replacement tool and parameters, and nothing else happens.
-- `workspace_catch_up` and `workspace_guide` still answer as `workspace_resume` and `workspace_help`, naming the new tool, until 1.62 removes them.
+- An agent that still calls an older name, such as `workspace_catch_up` or `workspace_guide`, is told the exact replacement tool and parameters, and nothing else happens.
 - `task` and `doc` also take an exact title, when only one carries it; two or more are refused, listed. To read, that one may be closed or archived; to write, a task must still be open and an archived document does not count. `doc: "Ideas"` is always the Ideas sheet.
 - When every row of a list in an answer shares a field, it comes once, beside the rows.
 

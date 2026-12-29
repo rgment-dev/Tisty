@@ -112,6 +112,8 @@ fn the_gate_lets_through_only_what_find_and_read_would_show() {
 fn each_tool_brain_took_over_names_its_way_and_no_other_does() {
     let expected = [
         ("catch_up", "workspace_resume"),
+        ("workspace_catch_up", "workspace_resume"),
+        ("workspace_guide", "workspace_help"),
         ("brain", "workspace_search"),
         ("find", "workspace_search"),
         ("docs", "workspace_search"),

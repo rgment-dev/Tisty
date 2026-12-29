@@ -388,41 +388,24 @@ fn a_date_in_words_is_refused_with_the_shape_it_wanted() {
 }
 
 #[test]
-fn the_old_names_of_resume_and_help_still_answer_as_the_new_ones_do() {
+fn the_old_names_of_resume_and_help_say_the_new_one_and_do_nothing() {
     let served = Served::new();
     served.person().lets_the_agent_in();
-    served.person().adds_list("Casa");
 
-    let resumed = served.call("workspace_resume", serde_json::json!({}));
-    let caught_up = served.call("workspace_catch_up", serde_json::json!({}));
-    let (now, before) = (
-        &resumed["result"]["structuredContent"],
-        &caught_up["result"]["structuredContent"],
-    );
-    assert_eq!(now["lists"][0], serde_json::json!("Casa"), "{resumed}");
-    assert_eq!(now["lists"], before["lists"], "{caught_up}");
-    assert_eq!(now["open_by_list"], before["open_by_list"], "{caught_up}");
+    for (old, now) in [
+        ("workspace_catch_up", "workspace_resume"),
+        ("workspace_guide", "workspace_help"),
+    ] {
+        let said = served.call(old, serde_json::json!({ "kind": "rules" }));
 
-    let rules = serde_json::json!({ "kind": "rules" });
-    let helped = served.call("workspace_help", rules.clone());
-    let guided = served.call("workspace_guide", rules);
-    assert!(helped["result"].is_object(), "{helped}");
-    let (new_text, old_text) = (
-        helped["result"]["content"][0]["text"].as_str().unwrap(),
-        guided["result"]["content"][0]["text"].as_str().unwrap(),
-    );
-    assert_eq!(
-        old_text,
-        format!(
-            "{new_text}\n\n`workspace_guide` is now `workspace_help`: call it by the new name."
-        )
-    );
-    assert!(!new_text.contains("is now"), "{new_text}");
-    let said = caught_up["result"]["content"][0]["text"].as_str().unwrap();
-    assert!(
-        said.contains("`workspace_catch_up` is now `workspace_resume`"),
-        "{said}"
-    );
+        assert_eq!(said["result"]["isError"], true, "{said}");
+        let why = said["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(
+            why.starts_with(&format!("`{old}` moved into `{now}`: call `{now}`")),
+            "{why}"
+        );
+        assert!(why.ends_with("Nothing was done."), "{why}");
+    }
 }
 
 #[test]

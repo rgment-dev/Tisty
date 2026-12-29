@@ -60,14 +60,18 @@ fn a_tool_that_only_looks_never_says_it_writes() {
     assert!(looked > 0, "no tool is marked as one that only looks");
 }
 
+const RETIRED: [(&str, &str); 2] = [
+    ("workspace_catch_up", "workspace_resume"),
+    ("workspace_guide", "workspace_help"),
+];
+
 #[test]
-fn the_old_names_of_resume_and_help_are_tools_that_only_read() {
-    for old in ["workspace_catch_up", "workspace_guide"] {
-        assert!(is_tool(old), "{old}");
+fn the_old_names_of_resume_and_help_are_no_tools() {
+    for (old, now) in RETIRED {
+        assert!(!is_tool(old), "{old}");
         assert!(!writes(old), "{old}");
+        assert!(is_tool(now), "{now}");
     }
-    assert_eq!(known("workspace_catch_up"), Some("workspace_resume"));
-    assert_eq!(known("workspace_guide"), Some("workspace_help"));
 }
 
 fn texts_of(answer: &Value) -> String {
@@ -90,8 +94,7 @@ fn skill_files(dir: &std::path::Path, found: &mut Vec<(String, String)>) {
     }
 }
 
-// An agent that reads an old name in what Tisty hands it calls a tool that is only an alias, and
-// the alias goes away (see `FORMERLY`). The alias table and its tests are the only places for them.
+// An agent that reads an old name in what Tisty hands it spends a call on being told the new one.
 #[test]
 fn nothing_tisty_hands_an_agent_names_a_tool_by_its_old_name() {
     let today = jiff::civil::date(2026, 12, 11);
@@ -118,7 +121,7 @@ fn nothing_tisty_hands_an_agent_names_a_tool_by_its_old_name() {
     skill_files(&skills, &mut texts);
     assert!(texts.len() > before, "no skill was found in {skills:?}");
 
-    for (was, now) in FORMERLY {
+    for (was, now) in RETIRED {
         for (place, text) in &texts {
             assert!(
                 !text.contains(was),
