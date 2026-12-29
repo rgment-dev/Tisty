@@ -335,3 +335,22 @@ fn a_selection_travels_whole_and_one_that_asks_for_more_is_not_read_in_part() {
     let later = serde_json::json!({ "fields": { "status": "active" }, "since": "2027-01-01" });
     assert!(serde_json::from_value::<Selection>(later).is_err());
 }
+
+#[test]
+fn what_is_picked_comes_by_id_however_the_log_told_it() {
+    let mut world = World::new();
+    let mut ids: Vec<DocId> = (0..6)
+        .map(|n| world.doc(&format!("# {n}\n"), None, None))
+        .collect();
+    ids.sort();
+    let (state, root) = (world.state(), world.paths.docs());
+    let selected = Selection::default().over(&Sight {
+        state: &state,
+        root: &root,
+        cache: None,
+        computer: &DeviceId(HERE.into()),
+        reaches: &|_| true,
+    });
+    let picked: Vec<DocId> = selected.picked.iter().map(|one| one.kept.id).collect();
+    assert_eq!(picked, ids);
+}

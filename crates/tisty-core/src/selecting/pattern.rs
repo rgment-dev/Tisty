@@ -6,6 +6,7 @@ use tisty_markdown::front::{Field, VALUE_AT_MOST};
 pub const LONGEST_PART: usize = 40;
 pub const MOST_PARTS: usize = 8;
 pub const MOST_FIELDS: usize = 10;
+pub const MOST_WAYS: usize = 20;
 const REST: &str = "...";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -26,6 +27,8 @@ pub enum Unfit {
     Repeated,
     #[error("it asks for too many fields")]
     TooManyFields,
+    #[error("a field takes 1 to 20 patterns, and all of them name the same parts")]
+    Ways,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,31 +162,64 @@ impl From<Pattern> for String {
     }
 }
 
+/// What a field may say: one pattern, or any of several that name the same parts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Ways {
+    One(Pattern),
+    Any(Vec<Pattern>),
+}
+
+impl Ways {
+    fn all(&self) -> &[Pattern] {
+        match self {
+            Self::One(one) => std::slice::from_ref(one),
+            Self::Any(all) => all,
+        }
+    }
+
+    fn names(&self) -> BTreeSet<&str> {
+        self.all().iter().flat_map(Pattern::names).collect()
+    }
+
+    fn fits(&self) -> bool {
+        let names = self.names();
+        (1..=MOST_WAYS).contains(&self.all().len())
+            && self.all().iter().all(|one| one.parts.len() == names.len())
+    }
+
+    /// Whole words hold by any value of the field. Parts are taken only when one value alone fits, so nobody has to
+    /// guess which one was meant.
+    fn caught<'a>(&'a self, values: &[&'a str]) -> Option<Vec<(&'a str, &'a str)>> {
+        let mut fitting = values
+            .iter()
+            .filter_map(|value| self.all().iter().find_map(|one| one.caught(value)));
+        let first = fitting.next()?;
+        (first.is_empty() || fitting.next().is_none()).then_some(first)
+    }
+}
+
 /// The fields a header has to have and what each says. All of them hold at once.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "BTreeMap<String, Pattern>",
-    into = "BTreeMap<String, Pattern>"
-)]
-pub struct Wanted(BTreeMap<String, Pattern>);
+#[serde(try_from = "BTreeMap<String, Ways>", into = "BTreeMap<String, Ways>")]
+pub struct Wanted(BTreeMap<String, Ways>);
 
 impl Wanted {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
-    /// Every part by its name, or nothing when a field is missing or says something else. Of a field with several
-    /// values, the first that fits.
+    /// Every part by its name, or nothing when a field is missing or says something else.
     pub fn caught(&self, fields: &[Field]) -> Option<BTreeMap<String, String>> {
         let mut all = BTreeMap::new();
-        for (key, pattern) in &self.0 {
-            let caught = fields
+        for (key, ways) in &self.0 {
+            let values: Vec<&str> = fields
                 .iter()
                 .filter(|one| one.key.eq_ignore_ascii_case(key))
-                .flat_map(|one| &one.values)
-                .find_map(|value| pattern.caught(value))?;
+                .flat_map(|one| one.values.iter().map(String::as_str))
+                .collect();
             all.extend(
-                caught
+                ways.caught(&values)?
                     .into_iter()
                     .map(|(name, value)| (name.to_owned(), value.to_owned())),
             );
@@ -192,18 +228,21 @@ impl Wanted {
     }
 }
 
-impl TryFrom<BTreeMap<String, Pattern>> for Wanted {
+impl TryFrom<BTreeMap<String, Ways>> for Wanted {
     type Error = Unfit;
 
-    fn try_from(said: BTreeMap<String, Pattern>) -> Result<Self, Unfit> {
+    fn try_from(said: BTreeMap<String, Ways>) -> Result<Self, Unfit> {
         if said.len() > MOST_FIELDS {
             return Err(Unfit::TooManyFields);
+        }
+        if !said.values().all(Ways::fits) {
+            return Err(Unfit::Ways);
         }
         let mut seen = BTreeSet::new();
         let mut keys = BTreeSet::new();
         let once = said
             .values()
-            .flat_map(Pattern::names)
+            .flat_map(Ways::names)
             .all(|one| seen.insert(one))
             && said.keys().all(|key| keys.insert(key.to_ascii_lowercase()));
         match once {
@@ -213,7 +252,7 @@ impl TryFrom<BTreeMap<String, Pattern>> for Wanted {
     }
 }
 
-impl From<Wanted> for BTreeMap<String, Pattern> {
+impl From<Wanted> for BTreeMap<String, Ways> {
     fn from(one: Wanted) -> Self {
         one.0
     }

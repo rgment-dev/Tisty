@@ -14,7 +14,7 @@ use crate::policy;
 
 mod pattern;
 
-pub use pattern::{Pattern, Unfit, Wanted};
+pub use pattern::{Pattern, Unfit, Wanted, Ways};
 
 /// Whose computer the folder of a document is for: this one, or none in particular.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -72,6 +72,7 @@ pub struct Picked<'a> {
     pub head: bool,
 }
 
+/// Both by id, so every computer sees them in one order.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Selected<'a> {
     pub picked: Vec<Picked<'a>>,

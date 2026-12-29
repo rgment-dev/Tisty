@@ -122,11 +122,49 @@ fn a_part_named_in_two_fields_is_refused_as_one_of_them_would_be_lost() {
     assert!(said(r#"{"Status":"a","status":"b"}"#).is_err());
 }
 
+fn held(wanted: &str, header: &str) -> Option<BTreeMap<String, String>> {
+    let wanted: Wanted = serde_json::from_str(wanted).unwrap();
+    wanted.caught(&tisty_markdown::front::fields(&format!(
+        "---\n{header}\n---\n"
+    )))
+}
+
 #[test]
-fn a_field_with_several_values_holds_by_any_of_them() {
-    let wanted: Wanted = serde_json::from_str(r#"{"for":"{who}/team"}"#).unwrap();
-    let fields = tisty_markdown::front::fields("---\nFor: [ana, leo/team, mia/team]\n---\n");
-    let caught = wanted.caught(&fields).unwrap();
-    assert_eq!(caught["who"], "leo");
-    assert_eq!(wanted.caught(&[]), None);
+fn a_field_that_is_missing_or_empty_fits_nothing() {
+    for wanted in [
+        r#"{"for":"ana"}"#,
+        r#"{"for":"{who}"}"#,
+        r#"{"for":"{who...}"}"#,
+    ] {
+        assert_eq!(held(wanted, "other: ana"), None);
+        assert_eq!(held(wanted, "for:"), None);
+    }
+}
+
+#[test]
+fn whole_words_hold_by_any_value_and_parts_only_when_one_value_alone_fits() {
+    let team = r#"{"for":"{who}/team"}"#;
+    assert!(held(r#"{"for":"leo"}"#, "for: [ana, leo]").is_some());
+    assert_eq!(held(team, "For: [leo/team, urgent]").unwrap()["who"], "leo");
+    assert_eq!(held(team, "for: [leo/team, mia/team]"), None);
+    assert_eq!(held(team, "for: leo/team\nfor: mia/team"), None);
+}
+
+#[test]
+fn a_field_may_ask_for_any_of_several_patterns_that_name_the_same_parts() {
+    let either = r#"{"for":["{who}/team","club/{who}"]}"#;
+    assert_eq!(held(either, "for: ana/team").unwrap()["who"], "ana");
+    assert_eq!(held(either, "for: club/leo").unwrap()["who"], "leo");
+    assert_eq!(held(either, "for: ana/alone"), None);
+    assert!(held(r#"{"for":["ana","leo"]}"#, "for: leo").is_some());
+
+    let read = |json: &str| serde_json::from_str::<Wanted>(json);
+    for uneven in [
+        r#"{"for":[]}"#,
+        r#"{"for":["{who}/team","club"]}"#,
+        r#"{"for":["{who}/team","club/{name}"]}"#,
+        r#"{"for":["{who}/a","{who}/b"],"by":"{who}"}"#,
+    ] {
+        assert!(read(uneven).is_err(), "{uneven}");
+    }
 }
