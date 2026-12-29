@@ -144,7 +144,7 @@ fn told(words: &[&str], timed_out: bool) -> Result<Option<i32>, NotRun> {
 #[test]
 fn only_a_script_that_was_seen_to_end_answers_for_itself() {
     for (words, answer) in [
-        (&["ran", "ended"][..], Ok(Some(7))),
+        (&["ran", "done 3"][..], Ok(Some(3))),
         (&["ran"], Ok(None)),
         (&["place"], Err(NotRun::Place)),
         (&["interpreter"], Err(NotRun::NoInterpreter)),
@@ -152,6 +152,7 @@ fn only_a_script_that_was_seen_to_end_answers_for_itself() {
     ] {
         assert_eq!(told(words, false), answer, "{words:?}");
     }
+    assert_eq!(told(&["ran", "done 3"], true), Ok(Some(3)));
     assert_eq!(told(&[], true), Err(NotRun::Distro));
 }
 
@@ -263,7 +264,8 @@ impl Lab {
     fn holding_all_but(&self, less: usize, place: &str, program: &str, script: &str) -> Child {
         let mut child = Command::new("/bin/sh")
             .args(["-c", HOLDING, "sh", MARK, &script.len().to_string()])
-            .args([&STALE_MINUTES.to_string(), "s.sh", place, program])
+            .args([&STALE_MINUTES.to_string(), &SILENT_LOOKS.to_string()])
+            .args(["s.sh", place, program])
             .env("ROOM", self.room.path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -321,7 +323,7 @@ fn what_goes_in_and_out_passes_through_the_shell_with_the_scripts_own_code() {
     assert_eq!(out.output, b"a\r\n\xff b");
     assert_eq!(out.errors, b"no");
     assert_eq!(out.code, Some(7));
-    assert_eq!(out.words, ["ran", "ended"]);
+    assert_eq!(out.words, ["ran", "done 7"]);
     let was = std::fs::read_to_string(lab.at("was")).unwrap();
     assert!(was.starts_with("/tmp/tisty-script."), "{was}");
     assert!(!Path::new(&was).exists());
@@ -398,10 +400,24 @@ fn what_a_script_writes_through_another_program_comes_whole() {
     let Some(lab) = Lab::new() else {
         return;
     };
-    let script = "exec > >(sleep 0.1; sed s/x/y/)\necho x\nexit 3\n";
+    let script = "exec > >(sleep 2; sed s/x/y/)\necho x\nexit 3\n";
     let out = ended(lab.holding("", "bash", script));
 
     assert_eq!((out.output, out.code), (b"y\n".to_vec(), Some(3)));
+}
+
+#[test]
+fn what_holds_the_output_in_silence_is_waited_for_a_while_and_what_does_not_is_not() {
+    let Some(lab) = Lab::new() else {
+        return;
+    };
+    for (left, least, most) in [("sleep 60 &", 4, 15), ("sleep 60 >/dev/null 2>&1 &", 0, 4)] {
+        let began = Instant::now();
+        let out = ended(lab.holding("", "bash", &format!("echo x\n{left}\nexit 3\n")));
+
+        assert_eq!((out.output, out.code), (b"x\n".to_vec(), Some(3)));
+        assert!((least..most).contains(&began.elapsed().as_secs()), "{left}");
+    }
 }
 
 #[test]

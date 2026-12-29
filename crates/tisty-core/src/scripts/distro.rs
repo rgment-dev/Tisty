@@ -19,32 +19,48 @@ const SHARES: [&str; 2] = [r"\\wsl.localhost\", r"\\wsl$\"];
 // Asked in the distro itself: only it follows its own links.
 const REAL: &str = "cd -- \"$1\" && pwd -P";
 const STALE_MINUTES: u32 = super::LONGEST_SECONDS / 60 * 2;
+/// Looks, twenty a second: as long as a run on this side waits for what fell silent.
+const SILENT_LOOKS: u32 = 100;
 const LONGEST_WORD: usize = 32;
 const RAN: &str = "ran";
-const ENDED: &str = "ended";
+const DONE: &str = "done ";
 const PLACE: &str = "place";
 const INTERPRETER: &str = "interpreter";
 // The script comes ahead of its caller's input: a folder shared with Windows may not start a distro that is stopped. Its
 // caller gone, this shell is hung up on and ends all in the script's session, where a group made by `timeout` is too. What
 // a shell starts and does not wait for is deaf to INT and QUIT, and so would be all the script starts.
-const HOLDING: &str = r#"mark=$1; size=$2; stale=$3; name=$4; at=$5; shift 5; led=; ending=
+const HOLDING: &str = r#"mark=$1; size=$2; stale=$3; silent=$4; name=$5; at=$6; shift 6; led=
 tell() { printf '\000%s %s\n' "$mark" "$1" >&2; }
 away() { cd /; chmod u+rwx -- "$room" 2>/dev/null; rm -rf -- "$room" 2>/dev/null; }
-left() {
+ours() {
+  line=
+  { while read -r part; do line=$part; done < "$1/stat"; } 2>/dev/null
+  set -- ${line##*) }
+  [ "$4" = "$led" ] && [ "$1" != Z ]
+}
+felled() {
   found=1
   for one in /proc/[0-9]*; do
-    line=
-    { while read -r part; do line=$part; done < "$one/stat"; } 2>/dev/null
-    set -- ${line##*) }
-    [ "$4" = "$led" ] && [ "$1" != Z ] || continue
-    found=0
-    [ -z "$ending" ] || kill -s KILL "${one#/proc/}" 2>/dev/null
+    ours "$one" || continue
+    found=0; kill -s KILL "${one#/proc/}" 2>/dev/null
+  done
+  return "$found"
+}
+writes() {
+  found=1; wrote=0
+  for one in /proc/[0-9]*; do
+    ours "$one" || continue
+    for end in "$one"/fd/[12]; do
+      [ "$end" -ef "/proc/$$/fd/1" ] || [ "$end" -ef "/proc/$$/fd/2" ] || continue
+      found=0
+    done
+    { while read -r what much; do [ "$what" != wchar: ] || wrote=$((wrote + much)); done < "$one/io"; } 2>/dev/null
   done
   return "$found"
 }
 over() {
-  led=${led:-$!}; ending=1; tries=0
-  while [ -n "$led" ] && left && [ "$tries" -lt 50 ]; do tries=$((tries + 1)); done
+  led=${led:-$!}; tries=0
+  while [ -n "$led" ] && felled && [ "$tries" -lt 50 ]; do tries=$((tries + 1)); done
   away
 }
 mask=$(umask); umask 077
@@ -68,10 +84,13 @@ setsid $hears "$@" "$room/$name" <&3 3<&- &
 led=$!
 wait "$led"
 code=$?
-tries=0
-while left && [ "$tries" -lt 10 ]; do sleep 0.05; tries=$((tries + 1)); done
+tell "done $code"
+idle=0; was=
+while writes && [ "$idle" -lt "$silent" ]; do
+  case $wrote in "$was") idle=$((idle + 1)) ;; *) idle=0; was=$wrote ;; esac
+  sleep 0.05
+done
 over
-tell ended
 exit "$code""#;
 
 /// A Linux distro of this computer, by the id it is registered with, since one made again under the same name is another,
@@ -237,7 +256,8 @@ pub(super) fn laid(
         .map(|one| one.real.to_string_lossy());
     command
         .args(["/bin/sh", "-c", HOLDING, "sh", &mark])
-        .args([script.len().to_string(), STALE_MINUTES.to_string()])
+        .arg(script.len().to_string())
+        .args([STALE_MINUTES.to_string(), SILENT_LOOKS.to_string()])
         .args([&approval.name, &*at.unwrap_or_default(), program])
         .args(args);
     let mut passed: Vec<&str> = Vec::new();
@@ -291,8 +311,16 @@ impl Told {
         let words = self.0.words.lock();
         let words = words.map(|one| one.clone()).unwrap_or_default();
         let said = |word: &str| words.iter().any(|one| one == word);
+        let done = words
+            .iter()
+            .find_map(|one| one.strip_prefix(DONE)?.parse().ok());
         match () {
-            () if said(ENDED) => Ok(ran),
+            // Its time may run out while it is waited for what it left, and it had ended before.
+            () if done.is_some() => Ok(Ran {
+                code: done,
+                timed_out: false,
+                ..ran
+            }),
             () if said(RAN) && self.0.stuck.load(Ordering::SeqCst) => Ok(ran),
             () if said(RAN) => Ok(Ran { code: None, ..ran }),
             () if said(PLACE) => Err(NotRun::Place),

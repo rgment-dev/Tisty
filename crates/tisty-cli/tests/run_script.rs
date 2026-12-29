@@ -672,13 +672,32 @@ fn calls_tisty(room: &Path) {
 #[test]
 fn what_a_script_writes_through_another_program_comes_whole() {
     let home = Home::new();
-    home.approves("exec > >(sed s/x/y/)\necho x\nexit 3\n");
+    home.approves("exec > >(sleep 2; sed s/x/y/)\necho x\nexit 3\n");
 
     let out = home.call();
 
     assert_eq!(
         (text(&out.stdout), out.status.code()),
         ("y\n".into(), Some(3))
+    );
+}
+
+#[test]
+fn what_a_script_leaves_holding_its_output_in_silence_does_not_hold_its_caller() {
+    let home = Home::new();
+    home.approves_for("echo x\nsleep 50 &\nexit 3\n", 60, None);
+    let began = Instant::now();
+
+    let out = home.call();
+
+    assert_eq!(
+        (text(&out.stdout), out.status.code()),
+        ("x\n".into(), Some(3))
+    );
+    assert!(
+        began.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        began.elapsed()
     );
 }
 
