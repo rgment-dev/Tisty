@@ -9,7 +9,7 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": true
   },
-  "description": "Read one task or doc by an ID from `workspace_search` or `workspace_resume`; it does not search. Read before you edit: writes need what it returns. `task`: its index of state, steps, records and latest notes, with their weight; `ref` opens one step, record or note, `full` adds the step pages and the trail (12,000 chars; `chars` to 40,000). `doc`: the body and its `print`; past 12,000 chars an outline, then slices by `section`, `from`/`to` or `chars`. `view`: card, links, marks, table, versions, trail or markdown. Read-only.",
+  "description": "Read one task or doc by an ID from `workspace_search` or `workspace_resume`; it does not search. Read before you edit: writes need what it returns. `task`: its index of state, steps, records, references and latest notes, with their weight; `ref` opens one step, record, note or reference, `full` adds the step pages and the trail (12,000 chars; `chars` to 40,000). `doc`: the body and its `print`; past 12,000 chars an outline, then slices by `section`, `from`/`to` or `chars`. `view`: card, links, marks, table, versions, trail or markdown. Read-only.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -26,7 +26,7 @@ expression: tool
         "type": "string"
       },
       "fields": {
-        "description": "Index keys, e.g. state, steps; the notes are `journal`, the page `document`, the records `prs`, `issues`",
+        "description": "Index keys, e.g. state, steps, references; the notes are `journal`, the page `document`, the records `prs`, `issues`",
         "items": {
           "type": "string"
         },
@@ -72,7 +72,7 @@ expression: tool
         "type": "string"
       },
       "ref": {
-        "description": "Opens a step, record or note; a note brings its files' text",
+        "description": "Opens a step, record, note or reference; a note brings its files' text",
         "type": "string"
       },
       "section": {

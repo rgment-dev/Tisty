@@ -85,6 +85,9 @@ fn stray_hint(name: &str, stray: &str) -> &'static str {
             " It reads the whole workspace; one task is `workspace_read` with `task`."
         }
         ("workspace_read", "id") => " Send the id as `task` or as `doc`.",
+        ("task_note", "references" | "add_references" | "refs" | "links") => {
+            " That goes through `task_update` (`add_references`)."
+        }
         _ => "",
     }
 }

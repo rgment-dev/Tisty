@@ -372,7 +372,7 @@ fn the_link_for_the_person_pasted_into_a_description_is_stored_as_a_reference() 
     let text = read.to_string();
     assert!(text.contains(&format!("tisty:doc/{doc}")), "{text}");
     assert!(!text.contains("tisty://doc"), "{text}");
-    let kept = read["kept"].as_array().expect("kept");
+    let kept = read["references"].as_array().expect("references");
     let target = format!("tisty:doc/{doc}");
     assert!(
         kept.iter().any(|one| one["target"] == json!(target)),

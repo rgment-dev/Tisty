@@ -63,7 +63,10 @@ mod quoting;
 mod read_as;
 mod recipes;
 mod records;
+mod reference_items;
+mod reference_reading;
 mod referencing;
+mod referred;
 mod refoldering;
 #[cfg(tisty_flag = "relay")]
 mod relayed;

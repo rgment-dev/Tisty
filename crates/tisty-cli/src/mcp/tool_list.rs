@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::api::tasks::references::RefKind;
 
 const FOLDER_COLORS: [&str; 11] = [
     "red", "orange", "amber", "green", "teal", "blue", "indigo", "purple", "pink", "brown", "gray",
@@ -91,16 +92,16 @@ fn workspace_tools() -> Vec<Value> {
             "name": "workspace_read",
             "title": "Read a task, document, card, or table",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
-            "description": "Read one task or doc by an ID from `workspace_search` or `workspace_resume`; it does not search. Read before you edit: writes need what it returns. `task`: its index of state, steps, records and latest notes, with their weight; `ref` opens one step, record or note, `full` adds the step pages and the trail (12,000 chars; `chars` to 40,000). `doc`: the body and its `print`; past 12,000 chars an outline, then slices by `section`, `from`/`to` or `chars`. `view`: card, links, marks, table, versions, trail or markdown. Read-only.",
+            "description": "Read one task or doc by an ID from `workspace_search` or `workspace_resume`; it does not search. Read before you edit: writes need what it returns. `task`: its index of state, steps, records, references and latest notes, with their weight; `ref` opens one step, record, note or reference, `full` adds the step pages and the trail (12,000 chars; `chars` to 40,000). `doc`: the body and its `print`; past 12,000 chars an outline, then slices by `section`, `from`/`to` or `chars`. `view`: card, links, marks, table, versions, trail or markdown. Read-only.",
             "inputSchema": shaped(json!({
                 "properties": {
                     "task": { "type": "string", "description": "Task ID, or its title if unique" },
                     "doc": { "type": "string", "description": "Doc ID, or a task-page file from `workspace_search`" },
                     "view": { "type": "string", "enum": ["content", "card", "links", "marks", "table", "versions", "trail", "markdown"], "description": "Default `content`; `card`: outline, `print` and links; `trail`: a task's history" },
-                    "fields": { "type": "array", "items": { "type": "string" }, "description": "Index keys, e.g. state, steps; the notes are `journal`, the page `document`, the records `prs`, `issues`" },
+                    "fields": { "type": "array", "items": { "type": "string" }, "description": "Index keys, e.g. state, steps, references; the notes are `journal`, the page `document`, the records `prs`, `issues`" },
                     "notes": { "type": "integer", "description": "Latest task notes; 0: all, steps' too, whole to 12,000 chars, else one line each" },
                     "only": { "type": "string", "enum": ["corrections"], "description": "With `view: \"trail\"`: what was set right" },
-                    "ref": { "type": "string", "description": "Opens a step, record or note; a note brings its files' text" },
+                    "ref": { "type": "string", "description": "Opens a step, record, note or reference; a note brings its files' text" },
                     "full": { "type": "boolean", "description": "`task`: every page and the trail at once, often several times the index" },
                     "section": { "type": ["integer", "string"], "description": "Heading's `at` on the card, or its title" },
                     "from": { "type": "integer", "description": "`doc`: first line to read, from 1" },
@@ -137,7 +138,7 @@ fn task_tools(items: Items) -> Vec<Value> {
             "name": "task_create",
             "title": "Create one or more tasks",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
-            "description": "Create a task, or up to 32 at once with `tasks`, each with one owner `for`: \"agent\" (you do and verify it) or \"person\" (only they can: pay, sign, decide). Use it for bounded work to do and close; lasting reference goes in `doc_create`, and a task that exists changes through `task_update`. `date` is the planned day (the start, with a hard `deadline`); `part_of` hangs it under an open task and `parts` adds subtasks (1 level); `repeat` and `until` repeat it from `date`. With `source` a repeat writes nothing and returns the task that exists; a title alike a dropped task's is turned away, `source` or not; `again` creates it anyway, unless the task from `source` is still open. A task is turned away, none of it written, without `title` or `for`, with a step past 100 chars, a reminder in the past or an unknown list without `new_list`; more than 32 `tasks` writes none; a past `deadline` is kept and said overdue. Returns each ID, its list (the inbox if none) and a link for the person; adds #agent to its tags.",
+            "description": "Create a task, or up to 32 at once with `tasks`, each with one owner `for`: \"agent\" (you do and verify it) or \"person\" (only they can: pay, sign, decide). Use it for bounded work to do and close; lasting knowledge goes in `doc_create`, and a task that exists changes through `task_update`. `source` is the one thing it came from; what else explains it goes in `references`. `date` is the planned day (the start, with a hard `deadline`); `part_of` hangs it under an open task and `parts` adds subtasks (1 level); `repeat` and `until` repeat it from `date`. With `source` a repeat writes nothing and returns the task that exists; a title alike a dropped task's is turned away, `source` or not; `again` creates it anyway, unless the task from `source` is still open. A task is turned away, none of it written, without `title` or `for`, with a step past 100 chars, a reminder in the past, a bad reference or an unknown list without `new_list`; more than 32 `tasks` writes none; a past `deadline` is kept and said overdue. Returns each ID, its list (the inbox if none), each reference's `ref` and a link for the person; adds #agent to its tags.",
             "inputSchema": shaped(json!({
                 "properties": {
                     "title": { "type": "string", "description": "Short name of the task" },
@@ -155,6 +156,7 @@ fn task_tools(items: Items) -> Vec<Value> {
                     "tags": { "type": "array", "items": { "type": "string" }, "description": "Tags to add; #agent is always added" },
                     "steps": { "type": "array", "items": { "type": "string" }, "description": "Checklist, in order, <=100 chars each" },
                     "source": { "type": "string", "description": "What it came from (message ID, URL); one task per source" },
+                    "references": referred_field(NEW_ONES, "Exact text of its step; left out, the task"),
                     "again": { "type": "boolean", "description": "Create it even if the task from `source` is closed, dropped or erased, or a dropped one is alike" },
                     "repeat": { "type": "string", "description": "`week`, `2 weeks` or `month after done`" },
                     "until": { "type": "string", "description": "With `repeat`: last day, YYYY-MM-DD" }
@@ -163,15 +165,15 @@ fn task_tools(items: Items) -> Vec<Value> {
         }),
         json!({
             "name": "task_update",
-            "title": "Update open task metadata",
+            "title": "Update task metadata and references",
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
-            "description": "Change an open task's title, description, dates, reminders, priority, tags, list or parent, its owner, or who leads it. Steps/`state` via `task_edit_steps`, journal via `task_note`, done via `task_resolve`. `description` replaces whole (read first). Dates, reminders, priority and tags change on any open task when asked, one already said done too, but its `title` and `description` are refused; null clears a date, `priority` or `part_of`. Returns what changed and, in `was`, what it replaced.",
+            "description": "Change what a task says about itself: title, description, dates, reminders, priority, tags, list or parent, owner, lead, or references (links that explain it). Steps and `state` go through `task_edit_steps`, the journal and its own PR or issue (a `record`) through `task_note`, the end through `task_resolve`. Change the person's dates, reminders, priority and tags, or remove a reference they added, only when they ask. A task said done refuses `title` and `description`; a closed one takes only references. A reference already there is updated, never doubled; a bad one refuses the call, writing nothing. Returns what changed, each reference's `ref` and, in `was`, what it replaced.",
             "inputSchema": on_a_task(
                 json!({
                     "title": { "type": "string", "description": "New short name" },
-                    "description": { "type": "string", "description": "Details in Markdown; replaces the whole description" },
-                    "date": { "type": ["string", "null"], "description": "YYYY-MM-DD" },
-                    "deadline": { "type": ["string", "null"], "description": "YYYY-MM-DD" },
+                    "description": { "type": "string", "description": "Details in Markdown; replaces the whole description, so read it first" },
+                    "date": { "type": ["string", "null"], "description": "YYYY-MM-DD; null clears it" },
+                    "deadline": { "type": ["string", "null"], "description": "YYYY-MM-DD; null clears it" },
                     "add_reminders": { "type": "array", "items": { "type": "string" }, "description": "Future local times to ring, YYYY-MM-DD HH:MM; a day alone rings at 09:00" },
                     "remove_reminders": { "type": "array", "items": { "type": "string" }, "description": "Ring times to drop, as `workspace_read` lists them" },
                     "priority": { "type": ["string", "null"], "enum": ["do", "decide", "delegate", "minor", null], "description": "Eisenhower quadrant; null clears" },
@@ -181,6 +183,23 @@ fn task_tools(items: Items) -> Vec<Value> {
                     "new_list": { "type": "boolean", "description": "Create `list` when the person asked for a new list" },
                     "part_of": { "type": ["string", "null"], "description": "ID of the open task it goes under; null takes it out" },
                     "lead": { "type": "boolean", "description": "true: you lead it; false: let it go" },
+                    "add_references": referred_field(MORE_ONES, "Step it belongs to, by ref or exact text; left out, the task"),
+                    "change_references": {
+                        "type": "array",
+                        "items": shaped(json!({
+                            "properties": {
+                                "ref": { "type": "string", "description": "Its `ref-…` from `workspace_read`" },
+                                "kind": { "type": "string", "description": "Right one, as in `add_references`" },
+                                "title": { "type": "string", "description": "New title" },
+                                "target": { "type": "string", "description": "New target; its `ref` changes, and the answer brings the new one" },
+                                "step": { "type": ["string", "null"], "description": "Step it moves to; null: the task itself" },
+                                "to": { "type": "string", "description": "ID of the parent or part it moves to" }
+                            },
+                            "required": ["ref"]
+                        })),
+                        "description": "Correct, retitle, retarget or move references"
+                    },
+                    "remove_references": { "type": "array", "items": { "type": "string" }, "description": "Their `ref-…`" },
                     "for": { "type": "string", "enum": ["person", "agent"], "description": "person: hand this whole task to them, with `body` (some steps only: `task_edit_steps` `to_person`); agent: ask for theirs" },
                     "body": { "type": "string", "description": "With `for`: why, for the person" }
                 }),
@@ -214,7 +233,7 @@ fn task_tools(items: Items) -> Vec<Value> {
             "name": "task_note",
             "title": "Add or reword a task journal note",
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
-            "description": "Write in an open task's journal what a later reader must know: a decision, blocker, ruled-out path or fact learnt, as a dated note. Use it while working; progress goes in `state` via `task_edit_steps`, long drafts or tables on the task page via `doc_edit`, and the end of a task via `task_resolve`. `add` appends a note. With `record`, `add` also files a PR, issue or pending item, or moves one on. `reword` overwrites one of your notes in place, by its `note` ID, keeping its step and mark: the journal then shows only the new text, and the earlier wording stays in the task's trail (`workspace_read`, `view: \"trail\"`), cut at 300 chars. Refused, writing nothing: a note past 4,000 chars; a closed task, unless a `record` it has, still open, moves on; `reword` of a note the person or another client wrote, on a task already said done, or with `step`, `record` or `important`; `important` with `record`; a `replaces` naming a note already replaced, the person's, or the one proposing the end. Returns the note ID, or the record's `ref` with `record`.",
+            "description": "Write in an open task's journal what a later reader must know: a decision, blocker, ruled-out path or fact learnt, as a dated note. Use it while working; progress goes in `state` via `task_edit_steps`, a link, ticket, commit or session that only explains the task in `task_update` (`add_references`), long drafts or tables on the task page via `doc_edit`, and the end of a task via `task_resolve`. `add` appends a note. With `record`, `add` also files the task's own PR, issue or pending item, which has a stage, or moves one on. `reword` overwrites one of your notes in place, by its `note` ID, keeping its step and mark: the journal then shows only the new text, and the earlier wording stays in the task's trail (`workspace_read`, `view: \"trail\"`), cut at 300 chars. Refused, writing nothing: a note past 4,000 chars; a closed task, unless a `record` it has, still open, moves on; `reword` of a note the person or another client wrote, on a task already said done, or with `step`, `record` or `important`; `important` with `record`; a new PR or issue `record` whose `url` is another kind of link; a `replaces` naming a note already replaced, the person's, or the one proposing the end. Returns the note ID, or the record's `ref` with `record`.",
             "inputSchema": on_a_task(
                 json!({
                     "action": { "type": "string", "enum": ["add", "reword"], "description": "`add` a new note; `reword` an existing one in place" },
@@ -232,7 +251,7 @@ fn task_tools(items: Items) -> Vec<Value> {
             "name": "task_resolve",
             "title": "Propose task completion or cancellation",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
-            "description": "Propose how a task ends, for the person to confirm in the window. Use it once the whole task is finished (every round, your review and its fixes) or should stop; a round, review or fix still planned goes in first as steps (`task_edit_steps` `add`); a finding that does not end it goes in `task_note`, and a change to the task in `task_update`. `done` and `not_doing` file `body` as a journal note and mark the open task said done, still open until they decide; `reopen` asks them to reopen a closed task (on an open one this client marked, it takes the mark back); `withdraw` takes back a mark given through this client on this computer while the task is open, keeping `body` as a note. It never closes, deletes or reopens anything itself. Refused, writing nothing: `done` or `not_doing` while a mark already waits on it or another session leads it; `done` while a step is neither ticked nor discarded, an agent part is open, a pending item is open or a PR failed; `done` the first time local git shows a record's work unpublished, read only where Tisty knows the repo's folder on this computer (send `why` to go on; with no folder known, the answer says git was not read); `not_doing` on a repeating task; `reopen` on a repeating or dropped task, or one asked already; `withdraw` with no mark of yours. Returns its `open` state and, but on `withdraw`, a link for the person; on `done` also what is not published yet, with the git labels read.",
+            "description": "Propose how a task ends, for the person to confirm in the window. Use it once the whole task is finished (every round, your review and its fixes) or should stop; a round, review or fix still planned goes in first as steps (`task_edit_steps` `add`); a finding that does not end it goes in `task_note`, and a change to the task in `task_update`. `done` and `not_doing` file `body` as a journal note and mark the open task said done, still open until they decide; `reopen` asks them to reopen a closed task (on an open one this client marked, it takes the mark back); `withdraw` takes back a mark given through this client on this computer while the task is open, keeping `body` as a note. It never closes, deletes or reopens anything itself. Refused, writing nothing: `done` or `not_doing` while a mark already waits on it or another session leads it; `done` while a step is neither ticked nor discarded, an agent part is open, a pending item is open or a PR failed (a reference never holds it back); `done` the first time local git shows a record's work unpublished, read only where Tisty knows the repo's folder on this computer (send `why` to go on; with no folder known, the answer says git was not read); `not_doing` on a repeating task; `reopen` on a repeating or dropped task, or one asked already; `withdraw` with no mark of yours. Returns its `open` state and, but on `withdraw`, a link for the person; on `done` also what is not published yet, with the git labels read.",
             "inputSchema": on_a_task(
                 json!({
                     "outcome": { "type": "string", "enum": ["done", "not_doing", "reopen", "withdraw"], "description": "`done` the whole task finished; `not_doing` should not be done; `reopen` a closed one fell short; `withdraw` take back the mark this client gave" },
@@ -411,6 +430,7 @@ fn part_props() -> serde_json::Map<String, Value> {
         "tags": { "type": "array", "items": { "type": "string" }, "description": "Tags" },
         "steps": { "type": "array", "items": { "type": "string" }, "description": "Steps (<=100 chars)" },
         "source": { "type": "string", "description": "Origin ID/URL" },
+        "references": referred_field("Links that explain it", "Exact text of its step"),
         "repeat": { "type": "string", "description": "Repeat" },
         "until": { "type": "string", "description": "Repeat until" }
     })
@@ -484,6 +504,28 @@ fn task_item(items: Items) -> Value {
         "properties": Value::Object(props),
         "required": ["title", "for"]
     }))
+}
+
+const NEW_ONES: &str = "Links that explain it, with no stage (its own PR or issue is a `task_note` `record`); each on the narrowest task or step";
+const MORE_ONES: &str = "Up to 32 links, with no stage; each on the narrowest level: a step, the task, or its parent (call with that `task`). Its own PR or issue is a `record`";
+
+fn referred_field(what: &str, step: &str) -> Value {
+    let kinds: Vec<&str> = RefKind::ALL.iter().map(|one| one.name()).collect();
+    json!({
+        "type": "array",
+        "items": shaped(json!({
+            "properties": {
+                "target": { "type": "string", "description": "Its URL, or: doc or task ID, full commit hash, branch name, session id, attachment name; for `other`, a line of text" },
+                "kind": { "type": "string", "enum": kinds, "description": "Read from the target if left out; needed for branch, worktree, session, file and other" },
+                "title": { "type": "string", "description": "Its line in the list; left out, taken from the target" },
+                "step": { "type": "string", "description": step },
+                "repo": { "type": "string", "description": "`host/owner/name`: a commit's, branch's or worktree's" },
+                "agent": { "type": "string", "description": "A session's client, as `codex`; yours if left out" }
+            },
+            "required": ["target"]
+        })),
+        "description": what
+    })
 }
 
 fn record_field() -> Value {

@@ -3092,8 +3092,9 @@ fn the_index_foot_says_a_step_comes_with_its_own_history() {
     let said = talk.call("workspace_read", json!({ "task": task }));
 
     assert!(
-        told(&said)
-            .contains("`ref` opens a step, record or note, and `view: \"trail\"` the history"),
+        told(&said).contains(
+            "`ref` opens a step, record, note or reference, and `view: \"trail\"` the history"
+        ),
         "{said}"
     );
 }

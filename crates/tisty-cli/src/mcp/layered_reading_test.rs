@@ -267,6 +267,7 @@ impl Room {
             asked,
             log: Default::default(),
             story: Default::default(),
+            referred: Default::default(),
         };
         read(&reading, &args, wanted)
     }
@@ -1679,14 +1680,17 @@ fn a_note_of_a_step_says_on_step_and_a_replaced_one_says_replaced_since() {
 }
 
 #[test]
-fn an_unknown_ref_says_step_record_or_note() {
+fn an_unknown_ref_says_step_record_note_or_reference() {
     let mut tale = Tale::new();
     tale.step("Plan it");
     let room = tale.room();
 
     let said = room.refused(Wanted::Ref("01ARZ3NDEKTSV4RRFFQ69G5FAV"));
 
-    assert!(said.contains("no step, record or note of"), "{said}");
+    assert!(
+        said.contains("no step, record, note or reference of"),
+        "{said}"
+    );
 }
 
 #[test]

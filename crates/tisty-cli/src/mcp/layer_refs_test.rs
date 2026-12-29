@@ -169,3 +169,41 @@ fn a_record_ref_is_a_record_and_never_a_step() {
         Some(Held::Step(_))
     ));
 }
+
+// Alike in their last six letters and apart in the ones before.
+fn alike() -> [Ulid; 2] {
+    [Ulid::from_parts(10, 5), Ulid::from_parts(10, 5 | (1 << 40))]
+}
+
+#[test]
+fn two_references_ending_alike_get_longer_names_that_still_find_each() {
+    let ids = alike();
+
+    let named = referred_names(&ids);
+
+    assert_ne!(named[&ids[0]], named[&ids[1]]);
+    for id in ids {
+        assert_eq!(named[&id].len(), "ref-".len() + 9, "{}", named[&id]);
+        assert_eq!(referred_called(&ids, &named[&id]), Some(id));
+    }
+}
+
+#[test]
+fn a_reference_is_found_by_a_longer_tail_and_by_none_that_two_share_or_is_too_short() {
+    let ids = alike();
+    let written = ids[0].to_string().to_ascii_lowercase();
+    let cases = [
+        (format!("ref-{}", &written[12..]), Some(ids[0])),
+        (
+            format!("  REF-{} ", written[12..].to_ascii_uppercase()),
+            Some(ids[0]),
+        ),
+        (format!("ref-{}", &written[20..]), None),
+        (format!("ref-{}", &written[21..]), None),
+        (written[12..].to_string(), None),
+    ];
+
+    for (said, found) in cases {
+        assert_eq!(referred_called(&ids, &said), found, "{said}");
+    }
+}

@@ -1,5 +1,8 @@
 use serde_json::Value;
 use tisty_core::api::sharing::secrets_out::{Cut, all_cut, links_cut};
+use tisty_core::api::tasks::references::holds_a_key;
+
+use super::reference_items::{ADD, CHANGE, ON_A_NEW_TASK};
 
 const NESTED: [&str; 2] = ["tasks", "parts"];
 
@@ -7,7 +10,11 @@ pub(super) fn args_without_secrets(name: &str, mut args: Value) -> (Value, Vec<S
     let mut dropped = Vec::new();
     match name {
         "task_create" => task_cut(&mut args, &mut dropped),
-        "task_update" => fields_cut(&mut args, &["title", "description", "body"], &mut dropped),
+        "task_update" => {
+            fields_cut(&mut args, &["title", "description", "body"], &mut dropped);
+            references_cut(&mut args, ADD, &mut dropped);
+            references_cut(&mut args, CHANGE, &mut dropped);
+        }
         "task_edit_steps" => {
             fields_cut(&mut args, &["text", "why", "title", "state"], &mut dropped);
             // Any other action names steps already written, found only by their text as it is.
@@ -62,6 +69,7 @@ fn task_cut(task: &mut Value, dropped: &mut Vec<String>) {
     }
     fields_cut(task, &["title", "description"], dropped);
     steps_cut(task, dropped);
+    references_cut(task, ON_A_NEW_TASK, dropped);
     for key in NESTED {
         if let Some(many) = task.get_mut(key).and_then(Value::as_array_mut) {
             many.iter_mut().for_each(|one| task_cut(one, dropped));
@@ -73,6 +81,31 @@ fn fields_cut(args: &mut Value, keys: &[&str], dropped: &mut Vec<String>) {
     for key in keys {
         field_cut(args, key, all_cut, dropped);
     }
+}
+
+fn references_cut(args: &mut Value, key: &str, dropped: &mut Vec<String>) {
+    let all = args.get_mut(key).and_then(Value::as_array_mut);
+    for one in all.into_iter().flatten() {
+        for field in ["target", "title", "repo", "agent"] {
+            field_cut(one, field, address_cut, dropped);
+        }
+        // On a new task it names a step this same call writes, which is cut the same way.
+        if key == ON_A_NEW_TASK {
+            field_cut(one, "step", all_cut, dropped);
+        }
+    }
+}
+
+// The link first, so it loses its secret parameter whole and stays a link.
+fn address_cut(said: &str) -> Cut {
+    let link = links_cut(said);
+    let mut kept = all_cut(&link.text);
+    kept.dropped.splice(0..0, link.dropped);
+    // What the core takes out of an address on its own is told as well.
+    if kept.dropped.is_empty() && said.contains("://") && holds_a_key(said) {
+        kept.dropped.push("a key in a link".into());
+    }
+    kept
 }
 
 fn steps_cut(args: &mut Value, dropped: &mut Vec<String>) {

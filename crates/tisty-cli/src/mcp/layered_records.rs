@@ -6,6 +6,7 @@ use tisty_core::model::{Record, RecordKind, RecordStage};
 
 use super::super::layer_refs::{Refs, kind_word};
 use super::super::looking::kept_here;
+use super::super::reference_reading::pulls_put_on;
 use super::super::saying::git_label;
 use super::super::when;
 use super::{Reading, Shown, Told, listed_by, record_label, record_stage};
@@ -206,7 +207,13 @@ impl Reading<'_> {
     }
 
     pub(super) fn linked_part(&self, shown: Shown, told: &mut Told) {
-        let linked = record_link::linked_prs_in_pages(self.state, &self.paths.docs(), self.task);
+        let mut linked =
+            record_link::linked_prs_in_pages(self.state, &self.paths.docs(), self.task);
+        // One put on the task as a reference is listed there, and asks for no stage.
+        if self.wants("references") {
+            let put = pulls_put_on(self.task);
+            linked.retain(|one| !put.contains(&(one.repo.clone(), one.number)));
+        }
         if linked.is_empty() {
             return;
         }

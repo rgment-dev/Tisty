@@ -13,6 +13,7 @@ use super::asked::{
 };
 use super::jsonrpc::told;
 use super::mistaken::not_a_task_id;
+use super::reference_items::Items;
 use super::task_notes::too_long_a_note;
 use super::{
     INBOX_TAG, Refused, already, gone, history, hitch, how_it_ended, moved, opened, order, said,
@@ -172,7 +173,11 @@ pub(super) fn propose(
                             true => ", past its deadline already, so read as overdue",
                             false => "",
                         };
-                        format!("{:?}{id}{hidden}{gone}{idea}{parts}", said(one, "title"))
+                        let referred = refs_named(one);
+                        format!(
+                            "{:?}{id}{hidden}{gone}{idea}{parts}{referred}",
+                            said(one, "title")
+                        )
                     }
                 })
                 .collect::<Vec<_>>()
@@ -186,6 +191,22 @@ pub(super) fn propose(
         ),
         json!({ "tasks": done, "written": written, "refused": turned }),
     ))
+}
+
+fn refs_named(one: &Value) -> String {
+    let named: Vec<String> = one["references_set"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| {
+            let at = one["ref"].as_str()?;
+            Some(format!("{at} {:?}", one["title"].as_str().unwrap_or("")))
+        })
+        .collect();
+    match named.is_empty() {
+        true => String::new(),
+        false => format!(", with {}", named.join(", ")),
+    }
 }
 
 fn told_of(title: &str, id: &str, landed: Option<&str>) -> serde_json::Map<String, Value> {
@@ -218,6 +239,7 @@ pub(super) fn proposed(
         )));
     };
     steps_fit(&strings(args, "steps")?)?;
+    let referred = Items::on_a_new_one(args)?;
     let (state, mut store) = opened(paths)?;
 
     let again = args.get("again").and_then(Value::as_bool).unwrap_or(false);
@@ -292,10 +314,13 @@ pub(super) fn proposed(
         .filter_map(|one| Some((one.title.clone(), one.source.clone()?)))
         .collect();
     let parts_from = sourced.clone();
+    let asked = referred_with_parts(id, referred, args, &parts)?;
     let mut ops = mine.ops;
     for one in parts {
         ops.extend(one.ops);
     }
+    let referred = super::referred::on_new(paths, &state, &store, &ops, &asked)?;
+    ops.extend(referred.ops);
 
     let source = text(args, "source");
     let taken = source.clone();
@@ -401,6 +426,10 @@ pub(super) fn proposed(
         ),
     });
     parts_said.push_str(&parts_gone);
+    parts_said.push_str(&referred.said);
+    if !referred.set.is_empty() {
+        kept.insert("references_set".into(), json!(referred.set));
+    }
     if landed.is_none() && whole.is_none() {
         parts_said.push_str(&super::placing::loose_task(&state, &title));
     }
@@ -452,6 +481,20 @@ pub(super) fn proposed(
         },
         Value::Object(kept),
     ))
+}
+
+fn referred_with_parts(
+    id: TaskId,
+    referred: Items,
+    args: &Value,
+    parts: &[Drafted],
+) -> Result<Vec<(TaskId, Items)>, Refused> {
+    let mut asked = vec![(id, referred)];
+    let said = args["parts"].as_array().into_iter().flatten();
+    for (part, said) in parts.iter().zip(said) {
+        asked.push((part.id, Items::on_a_new_one(said)?));
+    }
+    Ok(asked)
 }
 
 fn already_from_source(task: &Task) -> Value {

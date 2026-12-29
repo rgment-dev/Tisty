@@ -19,6 +19,18 @@ pub(super) fn keyed(name: &str, mut args: Value) -> Value {
                 note("`offset` as `after`".into());
             }
         }
+        "task_update" if !map.contains_key("add_references") => {
+            if let Some(added) = map.remove("references") {
+                map.insert("add_references".into(), added);
+                note("`references` as `add_references`".into());
+            }
+        }
+        "task_create" if !map.contains_key("references") => {
+            if let Some(added) = map.remove("add_references") {
+                map.insert("references".into(), added);
+                note("`add_references` as `references`".into());
+            }
+        }
         "workspace_read" if !map.contains_key("task") && !map.contains_key("doc") => {
             let meant = match map.get("id").and_then(Value::as_str).map(str::trim) {
                 Some(said) if said.parse::<TaskId>().is_ok() => "task",
@@ -144,6 +156,7 @@ fn fielded(name: &str, args: &mut Value) {
             Some("page") => &["document"],
             Some("records") => &["prs", "issues"],
             Some("weights") => &["said"],
+            Some("refs" | "links") => &["references"],
             _ => {
                 read.push(one);
                 continue;

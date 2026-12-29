@@ -12,6 +12,7 @@ use super::layered_reading::{self, Reading, Wanted};
 use super::lists;
 use super::mistaken::not_a_task_id;
 use super::pressing::{name_pressing, pressed, pressing, tallied};
+use super::reference_reading::{self, every_link};
 use super::resuming::{
     Asked, Heard, LEFT_NAMED, LeftOff, MOVED_PAGE, MOVED_SHOWN, Moved, Since, Window, ended_task,
     last_task, left_off, looks_now, moved_since, seen_whole, whose,
@@ -127,7 +128,8 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
     {
         return Err(Refused::Tool(format!(
             "`fields` has no {odd:?}. The notes are `journal`, the page `document`, the records \
-             `prs` and `issues`, the foot and its weights `said`; every key: {}.",
+             `prs` and `issues`, what it leans on `references`, the foot and its weights `said`; \
+             every key: {}.",
             READ_FIELDS.join(", ")
         )));
     }
@@ -170,15 +172,15 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
             asked: &asked,
             log: Default::default(),
             story: Default::default(),
+            referred: Default::default(),
         };
         let (plainly, whole) = layered_reading::read(&reading, args, asked_for)?;
         return answered(&state, task, args, plainly, whole);
     }
-    if reference.is_some() {
-        return Err(Refused::Tool(format!(
-            "`ref` opens one step or record of a task kept in layers; {} reads whole without it.",
-            named_task(&state, task)
-        )));
+    if let Some(said) = &reference {
+        let me = store.device();
+        let (plainly, whole) = reference_reading::opened_on(paths, &state, task, said, args, me)?;
+        return answered(&state, task, args, plainly, whole);
     }
     if full {
         return Err(Refused::Tool(format!(
@@ -286,13 +288,16 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
     if let Some(stated) = stated.as_ref().filter(|_| wants("state")) {
         stated.structured(&mut whole, &notes);
     }
-    if wants("kept") && !task.references().is_empty() {
-        whole["kept"] = json!(
-            task.references()
-                .iter()
-                .map(|one| json!({ "target": one.target, "label": one.label }))
-                .collect::<Vec<_>>()
-        );
+    let links = every_link(&state, task);
+    if wants("kept") && !links.is_empty() {
+        whole["kept"] = json!(links);
+    }
+
+    let referred = wants("references")
+        .then(|| reference_reading::beside_its_words(paths, &state, task, named("references")))
+        .flatten();
+    if let (Some(referred), Some(fields)) = (&referred, whole.as_object_mut()) {
+        fields.extend(referred.whole.clone());
     }
 
     let mut plainly = named_task(&state, task);
@@ -344,6 +349,9 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
                 one.id, one.title
             ));
         }
+    }
+    if let Some(referred) = &referred {
+        plainly.push_str(&referred.text);
     }
     if wants("journal") {
         plainly.push_str(&notes.told(UNPATHED));
@@ -913,7 +921,7 @@ const NEWEST_AT_CATCH_UP: usize = 3;
 
 const TAGS_AT_A_GLANCE: usize = 40;
 const AT_A_GLANCE: usize = 30;
-const READ_FIELDS: [&str; 33] = [
+const READ_FIELDS: [&str; 34] = [
     "id",
     "title",
     "status",
@@ -945,6 +953,7 @@ const READ_FIELDS: [&str; 33] = [
     "important",
     "prs",
     "issues",
+    "references",
     "said",
     "corrections",
 ];

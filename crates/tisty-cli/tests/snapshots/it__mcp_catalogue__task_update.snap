@@ -9,10 +9,66 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": false
   },
-  "description": "Change an open task's title, description, dates, reminders, priority, tags, list or parent, its owner, or who leads it. Steps/`state` via `task_edit_steps`, journal via `task_note`, done via `task_resolve`. `description` replaces whole (read first). Dates, reminders, priority and tags change on any open task when asked, one already said done too, but its `title` and `description` are refused; null clears a date, `priority` or `part_of`. Returns what changed and, in `was`, what it replaced.",
+  "description": "Change what a task says about itself: title, description, dates, reminders, priority, tags, list or parent, owner, lead, or references (links that explain it). Steps and `state` go through `task_edit_steps`, the journal and its own PR or issue (a `record`) through `task_note`, the end through `task_resolve`. Change the person's dates, reminders, priority and tags, or remove a reference they added, only when they ask. A task said done refuses `title` and `description`; a closed one takes only references. A reference already there is updated, never doubled; a bad one refuses the call, writing nothing. Returns what changed, each reference's `ref` and, in `was`, what it replaced.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
+      "add_references": {
+        "description": "Up to 32 links, with no stage; each on the narrowest level: a step, the task, or its parent (call with that `task`). Its own PR or issue is a `record`",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "agent": {
+              "description": "A session's client, as `codex`; yours if left out",
+              "type": "string"
+            },
+            "kind": {
+              "description": "Read from the target if left out; needed for branch, worktree, session, file and other",
+              "enum": [
+                "pr",
+                "issue",
+                "discussion",
+                "ticket",
+                "commit",
+                "branch",
+                "worktree",
+                "session",
+                "run",
+                "release",
+                "design",
+                "page",
+                "web",
+                "doc",
+                "task",
+                "file",
+                "other"
+              ],
+              "type": "string"
+            },
+            "repo": {
+              "description": "`host/owner/name`: a commit's, branch's or worktree's",
+              "type": "string"
+            },
+            "step": {
+              "description": "Step it belongs to, by ref or exact text; left out, the task",
+              "type": "string"
+            },
+            "target": {
+              "description": "Its URL, or: doc or task ID, full commit hash, branch name, session id, attachment name; for `other`, a line of text",
+              "type": "string"
+            },
+            "title": {
+              "description": "Its line in the list; left out, taken from the target",
+              "type": "string"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
       "add_reminders": {
         "description": "Future local times to ring, YYYY-MM-DD HH:MM; a day alone rings at 09:00",
         "items": {
@@ -31,22 +87,62 @@ expression: tool
         "description": "With `for`: why, for the person",
         "type": "string"
       },
+      "change_references": {
+        "description": "Correct, retitle, retarget or move references",
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "description": "Right one, as in `add_references`",
+              "type": "string"
+            },
+            "ref": {
+              "description": "Its `ref-…` from `workspace_read`",
+              "type": "string"
+            },
+            "step": {
+              "description": "Step it moves to; null: the task itself",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "target": {
+              "description": "New target; its `ref` changes, and the answer brings the new one",
+              "type": "string"
+            },
+            "title": {
+              "description": "New title",
+              "type": "string"
+            },
+            "to": {
+              "description": "ID of the parent or part it moves to",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ref"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
       "date": {
-        "description": "YYYY-MM-DD",
+        "description": "YYYY-MM-DD; null clears it",
         "type": [
           "string",
           "null"
         ]
       },
       "deadline": {
-        "description": "YYYY-MM-DD",
+        "description": "YYYY-MM-DD; null clears it",
         "type": [
           "string",
           "null"
         ]
       },
       "description": {
-        "description": "Details in Markdown; replaces the whole description",
+        "description": "Details in Markdown; replaces the whole description, so read it first",
         "type": "string"
       },
       "for": {
@@ -90,6 +186,13 @@ expression: tool
           "null"
         ]
       },
+      "remove_references": {
+        "description": "Their `ref-…`",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "remove_reminders": {
         "description": "Ring times to drop, as `workspace_read` lists them",
         "items": {
@@ -119,5 +222,5 @@ expression: tool
     "type": "object"
   },
   "name": "task_update",
-  "title": "Update open task metadata"
+  "title": "Update task metadata and references"
 }
