@@ -254,10 +254,12 @@ fn the_ones_that_stay_to_be_read_are_those_that_ended_last() {
     }
     first.open.close();
 
-    std::thread::sleep(3 * LOOKED_AFTER);
+    let room = trial.places.rooms.join(first.id.0.to_string());
+    until("its folders go", || !room.exists());
+    until("only the last stay", || {
+        trial.talks.of("one").len() == OVER_EACH_AT_MOST
+    });
     assert!(trial.talks.one("one", first.id).is_ok());
-    assert_eq!(trial.talks.of("one").len(), OVER_EACH_AT_MOST);
-    assert!(!trial.places.rooms.join(first.id.0.to_string()).exists());
 }
 
 #[test]
@@ -275,6 +277,8 @@ fn one_ended_is_gone_on_with_by_its_name_and_what_the_agent_calls_it_stays_here(
     let again = trial.begin("one", Some(kept)).unwrap();
 
     until("it rests again", || rests(&again));
+    std::thread::sleep(4 * LOOKED_AFTER);
+    assert!(again.folder.is_dir() && again.own.join("start").is_dir());
     assert_eq!(again.id, one.id);
     assert_eq!(again.folder, one.folder);
 }

@@ -1,6 +1,7 @@
 //! What the person reads before a conversation opens, and what their yes opens.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
@@ -50,7 +51,8 @@ struct Waiting {
     ticket: String,
     of: Option<Thing>,
     earlier: Option<Earlier>,
-    agents: Vec<&'static str>,
+    /// Each with the very program they were shown.
+    agents: Vec<(&'static str, PathBuf)>,
 }
 
 // One of each plugin waits at most, and a newer one of its own takes its place.
@@ -120,14 +122,17 @@ fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault>
             })
             .collect(),
         folder: None,
-        of: asked.of.0.clone(),
+        of: about(asked.of.0.clone(), earlier.as_ref()),
         again: earlier.is_some(),
     };
     let waiting = Waiting {
         ticket,
         of: asked.of.0,
         earlier,
-        agents: found.iter().map(|(way, ..)| way.client).collect(),
+        agents: found
+            .into_iter()
+            .map(|(way, _, program)| (way.client, program))
+            .collect(),
     };
     self::waiting().insert(id.to_owned(), waiting);
     Ok(looked)
@@ -152,24 +157,36 @@ pub async fn plugin_talk_yes(
         .map_err(|_| Refused::Failed)?
 }
 
+/// One gone on with is still about what it was, when nothing else is said.
+fn about(now: Option<Thing>, earlier: Option<&Earlier>) -> Option<Thing> {
+    now.or_else(|| earlier?.of.clone())
+}
+
 fn yes(app: &tauri::AppHandle, id: &str, ticket: &str, agent: &str) -> Result<TalkOpened, Fault> {
     // The yes comes later than the call, so it is asked again, in the same place.
     allowed(app, id)?;
     let shown = waiting()
         .remove(id)
-        .filter(|one| one.ticket == ticket && one.agents.contains(&agent))
+        .filter(|one| one.ticket == ticket)
         .ok_or(Refused::Missing)?;
+    let mut programs = shown.agents.into_iter();
+    let program = programs.find(|(client, _)| *client == agent);
+    let (_, program) = program.ok_or(Refused::Missing)?;
     let mut found = talkers().into_iter();
     let one = found.find(|one| one.way.client == agent);
     let one = one.ok_or(Refused::NotRunning)?;
+    // Their yes was to that program and to no other found since under its name.
+    if one.program.as_ref() != Some(&program) {
+        return Err(Refused::Changed.into());
+    }
     let places = places(&held(&app.state::<Mutex<Session>>()));
     let asked = Asked {
         plugin: id.to_owned(),
         way: one.way,
-        program: one.program.ok_or(Refused::NotRunning)?,
+        program,
         name: one.name,
         title: shown.earlier.as_ref().and_then(|one| one.title.clone()),
-        of: shown.of,
+        of: about(shown.of, shown.earlier.as_ref()),
         earlier: shown.earlier,
         folder: None,
         patience: Patience::default(),
@@ -181,4 +198,25 @@ fn yes(app: &tauri::AppHandle, id: &str, ticket: &str, agent: &str) -> Result<Ta
         answer: Outcome::Done,
         talk: Some(opened.id),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_gone_on_with_is_still_about_what_it_was() {
+        let thing = |id: &str| serde_json::from_value(serde_json::json!({ "folder": id })).unwrap();
+        let (was, now): (Thing, Thing) = (
+            thing("01MAX005P6GG9NXKKNM7F1943Q"),
+            thing("01MB1T494V5J3R4JBG1DDQVZTK"),
+        );
+        let earlier = serde_json::json!({ "talk": "01MB1T494V5J3R4JBG1DDQVZTK", "client": "a", "name": "A",
+            "session": "s", "folder": "f", "title": null, "of": was, "at": "" });
+        let earlier: Earlier = serde_json::from_value(earlier).unwrap();
+
+        assert_eq!(about(None, Some(&earlier)), Some(was));
+        assert_eq!(about(Some(now.clone()), Some(&earlier)), Some(now));
+        assert_eq!(about(None, None), None);
+    }
 }

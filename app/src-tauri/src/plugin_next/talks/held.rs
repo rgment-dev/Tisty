@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
 use tisty_plugin::calls::things::Thing;
@@ -22,6 +23,8 @@ pub const OPEN_EACH_AT_MOST: usize = 3;
 /// Those that ended by themselves, still there to be read.
 const OVER_EACH_AT_MOST: usize = 3;
 const LOOKED_AFTER: Duration = Duration::from_millis(250);
+/// With none running there is nothing to end, only what was said to let go of.
+const LOOKED_AT_REST_AFTER: Duration = Duration::from_secs(5);
 const QUIET_FOR: jiff::SignedDuration = jiff::SignedDuration::from_secs(10);
 
 /// What a plugin may do with a conversation, asked again before each thing and all the while one is open.
@@ -65,6 +68,7 @@ pub struct Talking {
     pub folder: PathBuf,
     /// Those Tisty made for it.
     own: PathBuf,
+    tidy: AtomicBool,
     pub open: Open,
     field: Mutex<Field>,
     at: Arc<Mutex<jiff::Timestamp>>,
@@ -102,6 +106,8 @@ pub type Lead<'a> = &'a dyn Fn(Command) -> std::io::Result<Held>;
 struct Inside {
     all: BTreeMap<ulid::Ulid, Arc<Talking>>,
     watched: bool,
+    /// Told as one begins, so none waits for the watcher of those that are over.
+    begun: Arc<Condvar>,
 }
 
 #[derive(Default)]
@@ -235,6 +241,7 @@ impl Talks {
             of: asked.of,
             folder,
             own,
+            tidy: AtomicBool::new(false),
             open,
             field: Mutex::default(),
             at,
@@ -246,8 +253,16 @@ impl Talks {
             let (inside, private) = (Arc::downgrade(&self.inside), places.private.clone());
             std::thread::spawn(move || watched(&inside, &private, &judge));
         }
+        inside.begun.notify_all();
         Ok(one)
     }
+}
+
+fn waited_at_rest(inside: &Mutex<Inside>) {
+    let now = held(inside);
+    let begun = Arc::clone(&now.begun);
+    let rests = |now: &mut Inside| !now.all.values().any(|one| one.open.is_running());
+    let _ = begun.wait_timeout_while(now, LOOKED_AT_REST_AFTER, rests);
 }
 
 /// While anything is open, what a plugin may do is asked again: a permission taken back ends what it let in, with no
@@ -258,6 +273,7 @@ fn watched(inside: &Weak<Mutex<Inside>>, private: &Path, judge: &Judge) {
         let Some(inside) = inside.upgrade() else {
             return;
         };
+        waited_at_rest(&inside);
         let mut all: Vec<Arc<Talking>> = {
             let mut inside = held(&inside);
             if inside.all.is_empty() {
@@ -280,10 +296,16 @@ fn watched(inside: &Weak<Mutex<Inside>>, private: &Path, judge: &Judge) {
             }
             let mut gone = !may.open;
             if !one.open.is_running() {
-                one.tidied();
                 let many = over.entry(&one.plugin).or_default();
                 *many += 1;
                 gone |= *many > OVER_EACH_AT_MOST;
+            }
+            // Those that go on with one take its folders, so they are looked at with no other beginning meanwhile.
+            if !one.open.is_running() && !one.tidy.swap(true, Ordering::Relaxed) {
+                let all = &held(&inside).all;
+                if all.get(&one.id.0).is_some_and(|now| Arc::ptr_eq(now, one)) {
+                    one.tidied();
+                }
             }
             if gone {
                 one.open.end();
