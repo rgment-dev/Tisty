@@ -2716,3 +2716,94 @@ fn a_loose_page_carried_onto_a_standing_cache_keeps_where_it_hung_from() {
     assert!(back.docs[&page].hung_from.contains(&book));
     assert!(back.policies.books.contains(&book));
 }
+
+fn kept_for_a_plugin(of: Ulid, key: &str, value: Option<serde_json::Value>) -> Op {
+    Op::OwnKept {
+        d: crate::event::OwnKept {
+            whose: crate::event::Whose {
+                plugin: "kanban".into(),
+                loose: false,
+            },
+            drawer: crate::event::OWN.into(),
+            of: Some(crate::event::Thing::Task(of)),
+            key: key.into(),
+            value,
+        },
+    }
+}
+
+// Each step written over the cache as a session does, and read back both ways.
+#[test]
+fn what_plugins_keep_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() {
+    let f = loaded();
+    let other = Ulid::generate();
+    let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
+    store
+        .append(Op::TaskAdd {
+            id: other,
+            d: TaskAdd::new("another card", "a1"),
+        })
+        .unwrap();
+    let mut state = project(&f.store_root, &f.cache_dir).unwrap();
+    let mut cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+
+    for op in [
+        kept_for_a_plugin(f.task, "place", Some(serde_json::json!(1))),
+        kept_for_a_plugin(other, "place", Some(serde_json::Value::Null)),
+        kept_for_a_plugin(f.task, "place", Some(serde_json::json!({ "at": [2, 3.5] }))),
+        kept_for_a_plugin(f.task, "hue", Some(serde_json::json!("red"))),
+        kept_for_a_plugin(f.task, "hue", None),
+        Op::TaskDelete { id: f.task },
+        Op::OwnLetGo {
+            d: crate::event::OwnLetGo {
+                whose: crate::event::Whose {
+                    plugin: "kanban".into(),
+                    loose: false,
+                },
+                drawer: None,
+            },
+        },
+    ] {
+        let said = format!("{op:?}");
+        let event = store.append(op).unwrap();
+        state.apply(&event);
+        let now = step_over(Some(&mut cache), &state, &[event], &f.store_root);
+
+        let read = cache.load(&now, true).expect("the cache was thrown out");
+        let replayed = State::replay(&store::read_all(&f.store_root).unwrap());
+        assert_eq!(read.plugin_data, replayed.plugin_data, "after {said}");
+        assert_eq!(read.plugin_data, state.plugin_data, "after {said}");
+    }
+    assert!(state.plugin_data.is_empty());
+    assert!(!state.plugin_data.spent.is_empty());
+}
+
+#[test]
+fn what_another_computer_kept_for_a_plugin_is_caught_up_without_reading_the_log_again() {
+    let f = loaded();
+    let mut theirs = Store::open(&f.store_root, DeviceId("dev_b".into())).unwrap();
+    theirs
+        .append(kept_for_a_plugin(
+            f.task,
+            "place",
+            Some(serde_json::json!(1)),
+        ))
+        .unwrap();
+    project(&f.store_root, &f.cache_dir).unwrap();
+
+    theirs
+        .append(kept_for_a_plugin(
+            f.task,
+            "place",
+            Some(serde_json::json!(2)),
+        ))
+        .unwrap();
+    let (state, read) = project_telling(&f.store_root, &f.cache_dir).unwrap();
+
+    assert_eq!(read, Read::CaughtUp);
+    let replayed = State::replay(&store::read_all(&f.store_root).unwrap());
+    assert_eq!(state.plugin_data, replayed.plugin_data);
+    let cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+    let kept = cache.load(&fingerprint(&f.store_root), true).unwrap();
+    assert_eq!(kept.plugin_data, replayed.plugin_data);
+}

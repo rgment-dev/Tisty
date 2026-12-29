@@ -104,6 +104,12 @@ export const pluginSecretSet = (
 export const pluginSettingLists = (id: string): Promise<string[]> =>
   invoke("plugin_setting_lists", { id });
 
+/** Takes back what that ticket stands for: Rust judges whether it still can, and writes nothing else. */
+export const pluginUndo = (ticket: string): Promise<void> => invoke("plugin_undo", { ticket });
+
+export const pluginUndoForget = (tickets: readonly string[]): Promise<void> =>
+  invoke("plugin_undo_forget", { tickets });
+
 export const pluginCancel = (id: string, call: string): Promise<void> =>
   invoke("plugin_cancel", { id, call });
 

@@ -255,6 +255,8 @@ const KNOWN = [
   "phraseNotThisCloud",
   "storeNewer",
   "storeBusy",
+  "undoGone",
+  "undoChanged",
   "writesBehind",
   "notKeptBefore",
   "cannotWrite",

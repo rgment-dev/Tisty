@@ -1,4 +1,5 @@
 use super::draft::{Draft, DraftId};
+use super::own::{OwnKept, OwnLetGo};
 use super::refer::Refer;
 use super::words::{Handing, Resolve};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -269,6 +270,11 @@ pub enum Op {
     /// What an assistant proposes to make in AGENTS, kept outside it until the person approves it.
     #[serde(rename = "agent.draft")]
     AgentDraft { id: DraftId, d: Draft },
+    /// A value a plugin keeps, or lets go of, on every computer of the person.
+    #[serde(rename = "own.kept")]
+    OwnKept { d: OwnKept },
+    #[serde(rename = "own.let_go")]
+    OwnLetGo { d: OwnLetGo },
     #[serde(rename = "doc.lock")]
     DocLock { id: DocId },
     #[serde(rename = "doc.unlock")]
@@ -459,6 +465,7 @@ impl Op {
                 | Op::DocPurge { .. }
                 | Op::DeviceRemove { .. }
                 | Op::AttachRetire { .. }
+                | Op::OwnLetGo { .. }
         )
     }
 
@@ -485,6 +492,8 @@ impl Op {
                 | Op::DocAsk { .. }
                 | Op::RelayPass { .. }
                 | Op::RelayShow { .. }
+                | Op::OwnKept { .. }
+                | Op::OwnLetGo { .. }
                 | Op::Signed { .. }
                 | Op::SharingKept { .. }
                 | Op::SharingForgotten { .. }
@@ -543,6 +552,8 @@ impl Op {
                 | Op::DocAsk { .. }
                 | Op::RelayPass { .. }
                 | Op::RelayShow { .. }
+                | Op::OwnKept { .. }
+                | Op::OwnLetGo { .. }
                 | Op::TaskPaged { .. }
                 | Op::StepSaid { .. }
                 | Op::StepUnsaid { .. }
@@ -650,6 +661,8 @@ impl Op {
             | Op::DocAsk { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
+            | Op::OwnKept { .. }
+            | Op::OwnLetGo { .. }
             | Op::RelayShow { .. } => self,
         }
     }
@@ -842,6 +855,8 @@ impl Op {
             | Op::DocAsk { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
+            | Op::OwnKept { .. }
+            | Op::OwnLetGo { .. }
             | Op::RelayShow { .. } => None,
         }
     }

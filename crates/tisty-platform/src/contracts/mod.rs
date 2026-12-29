@@ -1,6 +1,7 @@
 pub mod clouds;
 pub mod facts;
 pub mod file_identity;
+pub mod folder_notices;
 pub mod folders;
 pub mod identity;
 pub mod interpreters;

@@ -95,6 +95,8 @@ pub const KNOWN_OPS: &[&str] = &[
     "doc.gist",
     "doc.proposal",
     "agent.draft",
+    "own.kept",
+    "own.let_go",
 ];
 
 pub const RETIRED_OPS: &[&str] = &["share.doc", "share.version", "share.stop"];
