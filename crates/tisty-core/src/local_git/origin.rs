@@ -17,16 +17,27 @@ pub fn common(root: &Path) -> Option<PathBuf> {
     if dot.is_dir() {
         return Some(dot);
     }
-    let said = std::fs::read_to_string(&dot).ok()?;
+    let at = pointed(root)?;
+    Some(shared(&at).unwrap_or(at))
+}
+
+/// Whether `root` is a linked worktree; a submodule also points elsewhere, and shares nothing.
+pub fn is_worktree(root: &Path) -> bool {
+    pointed(root).is_some_and(|at| shared(&at).is_some())
+}
+
+fn pointed(root: &Path) -> Option<PathBuf> {
+    let said = std::fs::read_to_string(root.join(".git")).ok()?;
     let at = said
         .lines()
         .find_map(|line| line.trim().strip_prefix("gitdir:"))?
         .trim();
-    let at = joined(root, at);
-    let shared = std::fs::read_to_string(at.join("commondir"))
-        .ok()
-        .map(|said| joined(&at, said.trim()));
-    Some(shared.unwrap_or(at))
+    Some(joined(root, at))
+}
+
+fn shared(at: &Path) -> Option<PathBuf> {
+    let said = std::fs::read_to_string(at.join("commondir")).ok()?;
+    Some(joined(at, said.trim()))
 }
 
 fn joined(base: &Path, said: &str) -> PathBuf {

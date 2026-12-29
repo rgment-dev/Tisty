@@ -1,4 +1,12 @@
 mod asking;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the hook writes it down once a task can hold a session"
+    )
+)]
+mod at_work;
 pub(crate) mod call;
 pub(crate) mod command;
 mod left;

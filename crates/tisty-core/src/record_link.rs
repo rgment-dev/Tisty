@@ -594,7 +594,7 @@ pub fn is_full_commit(said: &str) -> bool {
     matches!(said.len(), 40 | 64) && said.bytes().all(|one| one.is_ascii_hexdigit())
 }
 
-fn without_port(host: &str) -> &str {
+pub(crate) fn without_port(host: &str) -> &str {
     match host.rsplit_once(':') {
         Some((name, port)) if !port.is_empty() && port.bytes().all(|one| one.is_ascii_digit()) => {
             name
