@@ -56,6 +56,7 @@ pub fn weigh(base: Option<&Row>, here: &str, now: Option<Vec<u8>>) -> Drift {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Ways {
     pub out: bool,
     pub back: bool,
@@ -127,6 +128,14 @@ pub enum Why {
     /// Something wrote it while it was being looked at.
     Moving,
     Paused,
+    /// Said by a later Tisty, in words this one does not know.
+    Unread,
+    /// The person has not said yes on this computer to what it says now.
+    Unagreed,
+    /// What it says of itself makes no name for a file.
+    Astray,
+    /// The place leads somewhere else now, and the person has not chosen again.
+    Moved,
     Failed,
 }
 

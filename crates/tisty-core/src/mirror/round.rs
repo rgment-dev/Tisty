@@ -47,11 +47,15 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
         .into_iter()
         .map(|root| (root, emptied(book, root)))
         .collect();
+    let mut taken = BTreeSet::new();
     let told = things
         .iter()
         .map(|one| {
             let two = to.get(&path_key(&one.at)).is_some_and(|many| *many > 1);
-            let act = match two && book.chosen(&one.at) != Some(one.doc) {
+            // The one the person chose may come twice too, from two unions, and only the first of them writes.
+            let other =
+                two && (book.chosen(&one.at) != Some(one.doc) || !taken.insert(path_key(&one.at)));
+            let act = match other {
                 true => Act::Wait(Why::Two),
                 false => stood(home, book, one, desk, emptied[one.root]),
             };

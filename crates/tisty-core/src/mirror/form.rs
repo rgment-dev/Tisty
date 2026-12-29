@@ -38,6 +38,7 @@ pub struct Finish {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Form {
     #[serde(default, rename = "as")]
     pub part: Part,

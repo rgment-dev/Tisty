@@ -1,0 +1,393 @@
+//! What is kept the same with what, as it travels: which documents, to which files and in which ways. Where a place is
+//! and what the person let out are each computer's own, so nothing of that is said here.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use super::route::{Astray, asked, laid};
+use super::{Book, Form, Grant, Thing, Ways, Why};
+use crate::cache::Cache;
+use crate::event::{DeviceId, Op, Whose};
+use crate::linked::printed;
+use crate::model::{DocId, Hand, Kept};
+use crate::plugin_data::{Refused, Slot};
+use crate::selecting::{Selection, Sight};
+use crate::{Error, State};
+
+pub const DRAWER: &str = "mirror";
+pub const MOST_AT_ONCE: usize = 50;
+pub const MOST_TARGETS: usize = 8;
+const LONGEST_KEY: usize = 64;
+const TITLE: &str = "title";
+const ID: &str = "id";
+
+/// One written by a later Tisty that asks for more is not read at all: read in part, it would write something else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Union {
+    pub of: Selection,
+    pub to: Vec<Target>,
+    pub ways: Ways,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub asks: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Target {
+    /// The name of a folder, which each computer finds for itself.
+    pub place: String,
+    /// The file inside it, from the parts the selection took, `{title}` and `{id}`.
+    pub at: String,
+    #[serde(default)]
+    pub form: Form,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unset {
+    Key,
+    /// The same one twice, or two targets for one file.
+    Twice,
+    TooMany,
+    /// It asks for nothing, so it would take every document.
+    Everything,
+    /// Telling which goes first says nothing about a file.
+    Head,
+    /// A part of the selection takes the name of one that is always there.
+    Part(String),
+    Targets,
+    NoWay,
+    At(Astray),
+    Kept(Refused),
+}
+
+impl Union {
+    pub fn fits(&self) -> Result<(), Unset> {
+        let of = &self.of;
+        if of.folder.is_none()
+            && of.parent.is_none()
+            && of.kinds.is_empty()
+            && of.tags.is_empty()
+            && of.fields.is_empty()
+        {
+            return Err(Unset::Everything);
+        }
+        if !of.head.is_empty() {
+            return Err(Unset::Head);
+        }
+        if !(self.ways.out || self.ways.back) {
+            return Err(Unset::NoWay);
+        }
+        if !(1..=MOST_TARGETS).contains(&self.to.len()) {
+            return Err(Unset::Targets);
+        }
+        let taken: BTreeSet<&str> = of.fields.names().collect();
+        if let Some(one) = [TITLE, ID].into_iter().find(|one| taken.contains(one)) {
+            return Err(Unset::Part(one.to_owned()));
+        }
+        let mut files = BTreeSet::new();
+        for one in &self.to {
+            if one.place.is_empty() || one.place.len() > LONGEST_KEY {
+                return Err(Unset::Targets);
+            }
+            if !files.insert((&one.place, one.at.to_lowercase())) {
+                return Err(Unset::Twice);
+            }
+            let mut parts = BTreeMap::new();
+            for name in asked(&one.at).map_err(Unset::At)? {
+                if !(name == TITLE || name == ID || taken.contains(name.as_str())) {
+                    return Err(Unset::At(Astray::Without(name)));
+                }
+                parts.insert(name, "a".to_owned());
+            }
+            laid(&one.at, &parts).map_err(Unset::At)?;
+        }
+        Ok(())
+    }
+
+    /// What the person says yes to on each computer: changed anywhere, it is asked again.
+    pub fn print(&self) -> String {
+        printed(&serde_json::to_vec(self).unwrap_or_default())
+    }
+}
+
+/// Who set it and by what name, the same on every computer. One installed by hand never passes for the published one.
+pub fn named(whose: &Whose, key: &str) -> String {
+    let loose = if whose.loose { "loose:" } else { "" };
+    format!("{loose}{}/{key}", whose.plugin)
+}
+
+/// How words that come back from a place are signed. They may go out there again, and to no other place on their own.
+pub fn signed(mirror: &str, place: &str) -> String {
+    format!("{mirror}/{place}")
+}
+
+fn key_ok(key: &str) -> bool {
+    (1..=LONGEST_KEY).contains(&key.len())
+        && key
+            .bytes()
+            .all(|one| one.is_ascii_alphanumeric() || matches!(one, b'-' | b'_' | b'.'))
+}
+
+/// One that is set, or `None` where this Tisty cannot read what it says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Set<'a> {
+    pub whose: &'a Whose,
+    pub key: &'a str,
+    pub union: Option<Union>,
+}
+
+impl State {
+    /// What leaves these set, or let go where nothing is said, all of them or none.
+    pub fn mirroring(
+        &self,
+        by: &DeviceId,
+        now: Timestamp,
+        whose: &Whose,
+        unions: Vec<(String, Option<Union>)>,
+    ) -> Result<Vec<Op>, Unset> {
+        if unions.len() > MOST_AT_ONCE {
+            return Err(Unset::TooMany);
+        }
+        let mut seen = BTreeSet::new();
+        let mut asked = Vec::new();
+        for (key, union) in unions {
+            if !key_ok(&key) {
+                return Err(Unset::Key);
+            }
+            if !seen.insert(key.clone()) {
+                return Err(Unset::Twice);
+            }
+            let value = match &union {
+                Some(union) => {
+                    union.fits()?;
+                    let said = serde_json::to_value(union);
+                    Some(said.map_err(|_| Unset::Kept(Refused::Invalid))?)
+                }
+                None => None,
+            };
+            asked.push((Slot { of: None, key }, value));
+        }
+        self.keeping(by, now, whose, DRAWER, asked)
+            .map_err(Unset::Kept)
+    }
+
+    pub fn mirrors(&self) -> impl Iterator<Item = Set<'_>> {
+        self.plugin_data
+            .drawers
+            .iter()
+            .filter(|((_, drawer), _)| drawer == DRAWER)
+            .flat_map(|((whose, _), all)| {
+                all.iter()
+                    .filter(|(slot, _)| slot.of.is_none())
+                    .map(move |(slot, held)| Set {
+                        whose,
+                        key: &slot.key,
+                        // The log takes whatever another computer wrote, so it is judged again here.
+                        union: serde_json::from_value::<Union>(held.value.clone())
+                            .ok()
+                            .filter(|one| key_ok(&slot.key) && one.fits().is_ok()),
+                    })
+            })
+    }
+}
+
+/// This computer as it is now, never as it was when a union was set.
+pub struct Here<'a> {
+    pub state: &'a State,
+    pub root: &'a Path,
+    pub cache: Option<&'a Cache>,
+    pub computer: &'a DeviceId,
+    /// Which documents whoever set the union may read.
+    pub reaches: &'a dyn Fn(&Whose, &Kept) -> bool,
+    /// The folder a place is here, or why nothing may be done in it.
+    pub places: &'a dyn Fn(&Whose, &str) -> Result<PathBuf, Why>,
+}
+
+/// One document and one file to look at. It owns what `Thing` borrows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Due {
+    pub mirror: String,
+    pub place: String,
+    pub id: DocId,
+    doc: String,
+    words: Rc<str>,
+    root: PathBuf,
+    at: PathBuf,
+    form: Form,
+    ways: Ways,
+    asks: bool,
+    others: bool,
+    paused: bool,
+}
+
+impl Due {
+    pub fn thing(&self) -> Thing<'_> {
+        Thing {
+            doc: &self.doc,
+            words: &self.words,
+            root: &self.root,
+            at: self.at.clone(),
+            form: &self.form,
+            ways: self.ways,
+            asks: self.asks,
+            others: self.others,
+            paused: self.paused,
+        }
+    }
+}
+
+/// What cannot even be looked at: a whole union, one of its places, or one document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    pub mirror: String,
+    pub place: Option<String>,
+    pub doc: Option<DocId>,
+    pub why: Why,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Laid {
+    pub due: Vec<Due>,
+    /// None of these left its selection: what is known of their files stays as it is.
+    pub held: Vec<Held>,
+}
+
+/// Every union of every plugin at once, in one order everywhere, so that two that name one file are seen together.
+pub fn due(here: &Here<'_>, book: &Book) -> Laid {
+    let mut laid = Laid::default();
+    let mut read = BTreeMap::new();
+    for set in here.state.mirrors() {
+        let mirror = named(set.whose, set.key);
+        let held = |place: Option<&str>, doc, why| Held {
+            mirror: mirror.clone(),
+            place: place.map(str::to_owned),
+            doc,
+            why,
+        };
+        let Some(union) = &set.union else {
+            laid.held.push(held(None, None, Why::Unread));
+            continue;
+        };
+        let Some(grant) = book.granted(&mirror, &union.print()) else {
+            laid.held.push(held(None, None, Why::Unagreed));
+            continue;
+        };
+        let selected = union.of.over(&Sight {
+            state: here.state,
+            root: here.root,
+            cache: here.cache,
+            computer: here.computer,
+            reaches: &|kept| (here.reaches)(set.whose, kept),
+        });
+        let unread = selected.unread.iter();
+        laid.held
+            .extend(unread.map(|kept| held(None, Some(kept.id), Why::Away)));
+        let mut docs = Vec::new();
+        for one in &selected.picked {
+            let body = read
+                .entry(one.kept.id)
+                .or_insert_with(|| words(here.root, &one.kept.file));
+            // The words that go out say where they go: a header read before them may be of others.
+            let parts = body.clone().and_then(|body| {
+                let parts = union.of.parts(&body).ok_or(Why::Moving)?;
+                Ok((body, parts))
+            });
+            match parts {
+                Ok((body, parts)) => docs.push((one.kept, body, parts)),
+                Err(why) => laid.held.push(held(None, Some(one.kept.id), why)),
+            }
+        }
+        for target in &union.to {
+            let place = target.place.as_str();
+            let root = match (here.places)(set.whose, place) {
+                Ok(root) => root,
+                Err(why) => {
+                    laid.held.push(held(Some(place), None, why));
+                    continue;
+                }
+            };
+            let sign = Hand::Mirror(signed(&mirror, place));
+            for (kept, body, parts) in &docs {
+                let Ok(at) = routed(target, kept, body, parts) else {
+                    laid.held
+                        .push(held(Some(place), Some(kept.id), Why::Astray));
+                    continue;
+                };
+                let doc = kept.id.to_string();
+                laid.due.push(Due {
+                    mirror: mirror.clone(),
+                    place: place.to_owned(),
+                    id: kept.id,
+                    words: body.clone(),
+                    at: root.join(at),
+                    root: root.clone(),
+                    form: target.form.clone(),
+                    ways: union.ways,
+                    asks: union.asks,
+                    others: others(here.state, kept, body, &sign, grant),
+                    paused: book.paused(&mirror, &doc, place),
+                    doc,
+                });
+            }
+        }
+    }
+    laid
+}
+
+// One that does not open waits: taken for empty, it would empty its file.
+fn words(root: &Path, file: &str) -> Result<Rc<str>, Why> {
+    let at = crate::docs::resolve(root, file).map_err(|_| Why::Failed)?;
+    if crate::holes::a_hole(&at) {
+        return Err(Why::Away);
+    }
+    match crate::docs::read(root, file) {
+        Ok(body) => Ok(body.into()),
+        Err(Error::DocumentTooBig { .. }) => Err(Why::TooBig),
+        Err(_) => Err(Why::Failed),
+    }
+}
+
+fn routed(
+    target: &Target,
+    kept: &Kept,
+    body: &str,
+    parts: &BTreeMap<String, String>,
+) -> Result<PathBuf, Astray> {
+    let mut parts = parts.clone();
+    parts.insert(TITLE.to_owned(), as_a_name(&crate::docs::titled(body)));
+    parts.insert(ID.to_owned(), kept.id.to_string());
+    laid(&target.at, &parts)
+}
+
+// A title says what it likes, and a name on the disk cannot.
+fn as_a_name(title: &str) -> String {
+    let said: String = title
+        .chars()
+        .filter(|one| !one.is_control() && !crate::agents::disguises(*one))
+        .map(|one| {
+            if "/\\:*?\"<>|".contains(one) {
+                '-'
+            } else {
+                one
+            }
+        })
+        .collect();
+    said.trim_start().trim_end_matches(['.', ' ']).to_owned()
+}
+
+/// Whether something in it, or its being there, is not the person's nor let out by them. What an earlier Tisty took as
+/// approved still is.
+fn others(state: &State, kept: &Kept, body: &str, sign: &Hand, grant: &Grant) -> bool {
+    let told = kept.print.as_deref() == Some(crate::docs::print_of_text(body).as_str());
+    let let_out = |one: &Hand| *one == Hand::Earlier || one == sign || grant.hands.contains(one);
+    !told || !crate::agents::placed_by_person(state, kept) || !kept.hands.iter().all(let_out)
+}
+
+#[cfg(test)]
+#[path = "union_test.rs"]
+mod tests;

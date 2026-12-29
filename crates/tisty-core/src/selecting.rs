@@ -108,6 +108,11 @@ impl Selection {
         selected
     }
 
+    /// What each named part takes of a body, or nothing when its fields say something else.
+    pub fn parts(&self, body: &str) -> Option<BTreeMap<String, String>> {
+        self.fields.caught(&front::fields(body))
+    }
+
     /// All that is known of a document with its file closed.
     fn near(&self, sight: &Sight<'_, '_>, kept: &Kept) -> bool {
         let up = folders_up(sight.state, kept);
