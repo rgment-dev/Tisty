@@ -350,3 +350,35 @@ fn every_kind_the_recogniser_gives_is_one_of_ours() {
         assert_eq!(web_kind(address).name(), kind, "{address}");
     }
 }
+
+#[test]
+fn the_card_a_page_carries_of_a_part_is_no_link_of_the_whole() {
+    let room = tempfile::tempdir().unwrap();
+    let mut log = log();
+    let whole = log.task("ship it");
+    let part = Ulid::generate();
+    let mut d = TaskAdd::new("write it", "a0");
+    d.part_of = Some(whole);
+    log.say(Op::TaskAdd { id: part, d });
+    let other = log.task("call the bank");
+    let file = crate::task_docs::file_at(whole, 1);
+    let body = format!("![write it](tisty:task/{part})\n\n[bank](tisty:task/{other}) <{WEB}>\n");
+    crate::docs::create_named(room.path(), &file, &body).unwrap();
+    log.doc(&file, Some(whole), None);
+    let state = log.state();
+
+    let targets: Vec<_> = gathered(&state, Some(room.path()), &state.tasks[&whole])
+        .into_iter()
+        .filter_map(|one| one.target)
+        .collect();
+
+    assert_eq!(targets, [format!("tisty:task/{other}"), WEB.to_string()]);
+}
+
+#[test]
+fn an_address_with_a_key_says_so_to_whoever_puts_it() {
+    let key = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+    assert!(holds_a_key(&format!("https://example.com/p?token={key}")));
+    assert!(!holds_a_key(WEB));
+    assert!(!holds_a_key("https://bob@example.com/spec"));
+}

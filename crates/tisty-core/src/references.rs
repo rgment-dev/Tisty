@@ -149,12 +149,7 @@ fn the_one_step(task: &Task, steps: &[Option<StepId>]) -> Option<StepId> {
 fn written(state: &State, docs: Option<&Path>, task: &Task) -> Vec<(Option<StepId>, Ref)> {
     let mut all = Vec::new();
     let mut read = |step: Option<StepId>, body: &str| {
-        all.extend(
-            crate::refs::extract(body)
-                .into_iter()
-                .filter(|one| !one.target.starts_with('#'))
-                .map(|one| (step, one)),
-        );
+        all.extend(links_in(body).map(|one| (step, one)));
     };
     if let Some(body) = &task.description {
         read(None, body);
@@ -166,16 +161,34 @@ fn written(state: &State, docs: Option<&Path>, task: &Task) -> Vec<(Option<StepI
         read(Some(step.id), &step.text);
     }
     if let Some(docs) = docs {
-        let pages = crate::task_docs::of(state, task.id)
+        let pages = crate::task_docs::of(state, crate::task_docs::owner(state, task.id))
             .into_iter()
             .chain(crate::task_docs::step_pages_of(state, task.id));
+        // A page carries a card for each part made from it, and the parts are listed apart.
+        let of_a_part = |link: &Ref| match Aim::of(state, link) {
+            Aim::Task(id) => state
+                .tasks
+                .get(&id)
+                .is_some_and(|one| one.part_of == Some(task.id)),
+            _ => false,
+        };
         for kept in pages {
             if let Ok(body) = crate::docs::read(docs, &kept.file) {
-                read(kept.step_of, &body);
+                all.extend(
+                    links_in(&body)
+                        .filter(|one| !of_a_part(one))
+                        .map(|one| (kept.step_of, one)),
+                );
             }
         }
     }
     all
+}
+
+fn links_in(body: &str) -> impl Iterator<Item = Ref> {
+    crate::refs::extract(body)
+        .into_iter()
+        .filter(|one| !one.target.starts_with('#'))
 }
 
 /// What a target names, however it was written.
@@ -356,6 +369,12 @@ fn web_place(url: &str) -> String {
 /// The step it is on: the task itself once that step was taken out.
 pub(crate) fn stands_on(task: &Task, one: &Reference) -> Option<StepId> {
     one.step.filter(|step| task.step(*step).is_some())
+}
+
+/// Whether an address holds what looks like a key. `put` keeps no user, password or key it can take
+/// out, so whoever asks is to be told: the link may be cut, or a key may still be in it.
+pub fn holds_a_key(target: &str) -> bool {
+    !crate::secrets_out::all_cut(target).dropped.is_empty()
 }
 
 /// Where a reference leads, one text for every way of saying it.

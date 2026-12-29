@@ -29,7 +29,7 @@ pub mod references {
     pub use crate::model::{RefId, RefKind, Reference, SessionId};
     pub use crate::references::{
         Asked, Change, Gathered, Origin, PartCount, Placed, Refused, by_part, carry, change,
-        gathered, on_step, put, remove, repointed,
+        gathered, holds_a_key, on_step, put, remove, repointed,
     };
 }
 
