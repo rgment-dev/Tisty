@@ -3,6 +3,8 @@
 mod file_identity;
 mod permissions;
 mod processes;
+mod tether;
+mod workplaces;
 
 #[cfg(test)]
 #[path = "folders_test.rs"]

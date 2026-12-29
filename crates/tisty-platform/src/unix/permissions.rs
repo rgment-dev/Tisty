@@ -1,6 +1,6 @@
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 
 use crate::{Current, Permissions};
@@ -32,4 +32,16 @@ impl Permissions for Current {
             .mode(FILE_ALONE)
             .open(at)
     }
+
+    fn outreaches(&self, kept: &Path) -> bool {
+        let keeper = std::fs::metadata(kept).map(|one| one.uid());
+        !matches!((keeper, acting()), (Ok(keeper), Ok(acting)) if keeper == acting)
+    }
+}
+
+// The account this process acts as owns what it makes, and a pipe is made without leaving a file anywhere.
+fn acting() -> io::Result<u32> {
+    let (made, _) = io::pipe()?;
+    let made = File::from(std::os::fd::OwnedFd::from(made));
+    made.metadata().map(|one| one.uid())
 }

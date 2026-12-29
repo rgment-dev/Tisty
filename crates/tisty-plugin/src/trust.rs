@@ -38,7 +38,11 @@ pub enum Provenance {
 impl Provenance {
     pub fn allows(self, rule: &Rule) -> bool {
         // Below that review, what holds a plugin back is the person, who is shown each risk before taking it.
-        self == Self::ReviewedToChangeTisty || !rule.changes_tisty
+        match (rule.changes_tisty, rule.reviewed_only) {
+            (true, _) => self == Self::ReviewedToChangeTisty,
+            (false, true) => self >= Self::Reviewed,
+            (false, false) => true,
+        }
     }
 }
 

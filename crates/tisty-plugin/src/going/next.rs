@@ -77,7 +77,7 @@ pub const IN_MANIFEST: &[(&str, Going)] = &[
     permission("agents.sessions", "activity.read"),
     permission(
         "agents.write",
-        "docs.add, docs.organize, mirror.out and history.restore",
+        "docs.add, docs.organize, mirror.out, mirror.obeyed and history.restore",
     ),
     permission("linked.read", "files.read"),
     permission("linked.resolve", "mirror.in and history.restore"),

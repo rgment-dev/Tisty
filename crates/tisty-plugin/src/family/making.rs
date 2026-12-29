@@ -94,6 +94,16 @@ pub(crate) const fn delicate(id: &'static str, class: Class) -> Promised {
 }
 
 impl Promised {
+    pub(crate) const fn reviewed(self) -> Self {
+        Self {
+            rule: Rule {
+                reviewed_only: true,
+                ..self.rule
+            },
+            ..self
+        }
+    }
+
     /// Said once Tisty has what it opens.
     #[allow(dead_code)]
     pub(crate) const fn ready(self) -> Self {
