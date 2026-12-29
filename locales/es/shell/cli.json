@@ -20,6 +20,7 @@
   "script-usage": "Uso: tisty run-script --name <complemento>:<script>. No admite nada más, así que no se ejecutó nada.",
   "script-not-run": "Tisty: el script {{name}} no se ejecutó: {{why}}.",
   "script-late": "Tisty: el script {{name}} pasó de sus {{seconds}} s y se detuvo.",
+  "script-cut": "Tisty: el script {{name}} se detuvo antes de terminar y no lo detuvo Tisty.",
   "script-why-home": "no se encontraron las carpetas de esta cuenta",
   "script-why-unread": "no se puede leer su aprobación; quizás la escribió un Tisty más nuevo",
   "script-why-place": "la carpeta donde se ejecuta ya no está, lleva a otro lugar o dejó de estar permitida",
@@ -27,7 +28,6 @@
   "script-why-changed": "la copia que guarda Tisty no es la que aprobaste; vuelve a aprobarlo en Tisty",
   "script-why-interpreter": "donde se ejecuta no hay con qué correr ese tipo de script",
   "script-why-within": "se llamó a sí mismo",
-  "script-why-cut": "otro programa lo terminó",
   "script-why-start": "no pudo arrancar ({{why}})",
   "script-why-reach": "lo llamaron con más permisos que los de la cuenta que lo aprobó",
   "script-why-agent": "los agentes están apagados en Tisty y lo llamó {{agent}}"

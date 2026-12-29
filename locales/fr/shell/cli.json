@@ -20,6 +20,7 @@
   "script-usage": "Utilisation : tisty run-script --name <plugin>:<script>. Rien d'autre n'est accepté, donc rien n'a été exécuté.",
   "script-not-run": "Tisty : le script {{name}} ne s'est pas exécuté : {{why}}.",
   "script-late": "Tisty : le script {{name}} a dépassé ses {{seconds}} s et a été arrêté.",
+  "script-cut": "Tisty : le script {{name}} a été arrêté avant la fin, et pas par Tisty.",
   "script-why-home": "les dossiers de ce compte sont introuvables",
   "script-why-unread": "son approbation est illisible ; un Tisty plus récent l'a peut-être écrite",
   "script-why-place": "le dossier où il s'exécute n'existe plus, mène ailleurs ou n'est plus autorisé",
@@ -27,7 +28,6 @@
   "script-why-changed": "la copie que garde Tisty n'est pas celle que tu as approuvée ; approuve-le de nouveau dans Tisty",
   "script-why-interpreter": "rien, là où il s'exécute, ne peut lancer ce type de script",
   "script-why-within": "il s'est appelé lui-même",
-  "script-why-cut": "un autre programme l'a arrêté",
   "script-why-start": "il n'a pas pu démarrer ({{why}})",
   "script-why-reach": "il a été appelé avec plus de droits que le compte qui l'a approuvé",
   "script-why-agent": "les agents sont désactivés dans Tisty et {{agent}} l'a appelé"

@@ -28,6 +28,8 @@ const DRAINED_WITHIN: Duration = Duration::from_secs(1);
 enum Ended {
     By(i32),
     Late,
+    /// Something other than Tisty ended it halfway.
+    Cut,
     /// Nothing to run and nothing amiss: the plugin is gone or withdrawn, or the person paused it.
     Quiet,
     /// Refused by a choice of the person's, which the caller did nothing wrong by meeting.
@@ -77,6 +79,10 @@ pub fn run(args: &[String]) -> ExitCode {
             let args = [("name", key.as_str()), ("seconds", &seconds.to_string())];
             told(lang.fill("script-late", &args));
             std::process::exit(LATE)
+        }
+        Ended::Cut => {
+            told(lang.fill("script-cut", &[("name", key)]));
+            ExitCode::from(NOT_RUN)
         }
         Ended::Quiet => {
             drained();
@@ -150,7 +156,7 @@ fn ended(
         Ok(ran) => {
             call.code = ran.code;
             call.script_ms = u64::try_from(ran.took.as_millis()).ok();
-            of_a_run(&ran, said)
+            of_a_run(&ran)
         }
         Err(NotRun::Paused) => Ended::Quiet,
         Err(why) => failed(&why, said),
@@ -158,6 +164,7 @@ fn ended(
     call.outcome = match &ended {
         Ended::By(_) => Outcome::Ran,
         Ended::Late => Outcome::TimedOut,
+        Ended::Cut => Outcome::Failed,
         Ended::Quiet | Ended::Refused(_) => Outcome::TurnedOff,
         Ended::Failed(outcome, _) => *outcome,
     };
@@ -245,11 +252,11 @@ fn prepared(paths: &Paths, approval: &mut Approval) -> Result<Ready, NotRun> {
     }
 }
 
-fn of_a_run(ran: &Ran, said: &Said) -> Ended {
+fn of_a_run(ran: &Ran) -> Ended {
     match (ran.timed_out, ran.code) {
         (true, _) => Ended::Late,
         (false, Some(code)) => Ended::By(code),
-        (false, None) => Ended::Failed(Outcome::Failed, said.why("script-why-cut")),
+        (false, None) => Ended::Cut,
     }
 }
 
