@@ -1048,7 +1048,11 @@ type Kept = (Vec<Vec<Reference>>, Vec<(LogId, String, bool)>);
 fn kept(state: &State, tasks: &[TaskId]) -> Kept {
     let referred = tasks
         .iter()
-        .map(|id| state.tasks[id].referred.clone())
+        .map(|id| {
+            let mut held = state.tasks[id].referred.clone();
+            held.iter_mut().for_each(|one| one.again = None);
+            held
+        })
         .collect();
     let written = tasks
         .iter()
@@ -1350,4 +1354,150 @@ fn the_same_address_written_another_way_keeps_a_corrected_kind() {
     let ops = change(&log.state(), task, id, again(pull), &device(ME)).unwrap();
     log.all(ME, ops);
     assert_eq!(log.state().tasks[&task].referred[0].kind(), RefKind::Pr);
+}
+
+#[test]
+fn one_on_another_step_or_another_task_stays_when_the_first_goes() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let (one, two) = (log.step(task), log.step(task));
+    let beside = log.task(ME);
+    log.put(ME, beside, titled(WEB, "spec"));
+    let id = log.put(
+        ME,
+        task,
+        Asked {
+            step: Some(one),
+            ..titled("https://example.com/draft", "spec")
+        },
+    );
+    let before = log.state();
+    let aimed = Change {
+        target: Some(WEB.into()),
+        ..Change::default()
+    };
+    let mine = change(&before, task, id, aimed, &device(ME)).unwrap();
+    let theirs = Asked {
+        step: Some(two),
+        ..titled(WEB, "theirs")
+    };
+    let (_, theirs) = placed(put(&before, task, theirs, &device(OTHER)));
+    log.all(ME, mine);
+    log.say(
+        OTHER,
+        match &theirs[0] {
+            Op::TaskRef { d, .. } => Op::TaskRef {
+                id: task,
+                d: Refer {
+                    reference: Ulid::generate(),
+                    ..d.clone()
+                },
+            },
+            _ => unreachable!(),
+        },
+    );
+    log.all(OTHER, theirs[1..].to_vec());
+
+    let state = log.state();
+    let listed = gathered(&state, None, &state.tasks[&task]);
+    let steps: Vec<_> = listed.iter().map(|held| held.step).collect();
+    assert_eq!(steps, [Some(one), Some(two)]);
+
+    let ops = remove(&state, task, listed[0].id, &device(ME)).unwrap();
+    taken_back_and_done_again(&log, &[task, beside], ops.clone());
+    log.all(ME, ops);
+    let left = log.state();
+    let held = &left.tasks[&task].referred;
+    assert_eq!(held.len(), 1);
+    assert_eq!(held[0].step, Some(two));
+    let still_backed = notes_of(&left, task)
+        .into_iter()
+        .filter(|note| !note.body.is_empty())
+        .map(|note| note.id)
+        .collect::<Vec<_>>();
+    assert_eq!(still_backed, held[0].notes);
+    assert_eq!(left.tasks[&beside].referred.len(), 1);
+}
+
+#[test]
+fn one_written_after_another_computer_took_it_off_stays() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let id = log.put(ME, task, to(WEB));
+    log.remove(ME, task, id);
+
+    assert_eq!(log.put(OTHER, task, titled(WEB, "again")), id);
+
+    let state = log.state();
+    assert_eq!(state.tasks[&task].referred.len(), 1);
+    assert_eq!(state.tasks[&task].referred[0].by, device(OTHER));
+}
+
+#[test]
+fn two_files_kept_as_one_stay_on_the_two_steps_they_were_on() {
+    let mut log = Log::new();
+    let task = log.task(ME);
+    let (one, two) = (log.step(task), log.step(task));
+    for (step, file) in [
+        (one, "attachments/map-1a2b3c4d.png"),
+        (two, "attachments/plan-2b3c4d5e.png"),
+    ] {
+        log.put(
+            ME,
+            task,
+            Asked {
+                step: Some(step),
+                ..to(file)
+            },
+        );
+    }
+    let state = log.state();
+    let ops = repointed(
+        &state,
+        &state.tasks[&task],
+        |_| Some("attachments/both-3c4d5e6f.png".into()),
+        &device(ME),
+    );
+    log.all(ME, ops);
+
+    let state = log.state();
+    let listed: Vec<_> = gathered(&state, None, &state.tasks[&task])
+        .into_iter()
+        .map(|held| (held.step, held.target.unwrap()))
+        .collect();
+    let file = "attachments/both-3c4d5e6f.png".to_string();
+    assert_eq!(listed, [(Some(one), file.clone()), (Some(two), file)]);
+}
+
+#[test]
+fn one_put_unseen_while_another_computer_took_it_off_stays_in_either_order() {
+    for asked in [titled(WEB, "theirs"), on_branch("feat/a")] {
+        let mut log = Log::new();
+        let task = log.task(ME);
+        let before = log.state();
+        let (id, theirs) = placed(put(&before, task, asked.clone(), &device(OTHER)));
+        let mut mine = log.clone();
+        mine.put(ME, task, asked.clone());
+        let taken = remove(&mine.state(), task, id, &device(ME)).unwrap();
+
+        let mut last = mine.clone();
+        last.all(ME, taken.clone());
+        last.all(OTHER, theirs.clone());
+        let mut between = mine.clone();
+        between.all(OTHER, theirs.clone());
+        between.all(ME, taken.clone());
+        for merged in [last, between] {
+            let state = merged.state();
+            let listed = gathered(&state, None, &state.tasks[&task]);
+            assert_eq!(listed.len(), 1);
+            assert_eq!(
+                listed[0].title,
+                asked.title.clone().or(Some("feat/a".into()))
+            );
+            let ops = remove(&state, task, id, &device(ME)).unwrap();
+            let mut after = merged.clone();
+            after.all(ME, ops);
+            assert!(after.state().tasks[&task].referred.is_empty());
+        }
+    }
 }

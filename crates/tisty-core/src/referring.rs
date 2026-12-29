@@ -7,7 +7,7 @@ use crate::model::{
     LogEntry, RecordId, RefId, RefKind, Reference, SessionId, StepId, Task, TaskId,
 };
 use crate::record_link;
-use crate::references::{Aim, id_of, place_of, place_of_record};
+use crate::references::{Aim, id_of, place_of, place_of_record, stands_on};
 use crate::state::State;
 
 pub const TITLE_AT_MOST: usize = 300;
@@ -115,12 +115,15 @@ pub fn put(state: &State, task: TaskId, asked: Asked, by: &DeviceId) -> Result<P
         at: jiff::Timestamp::UNIX_EPOCH,
         by: by.clone(),
         via: None,
+        again: None,
     };
     let place = place_of(state, &fresh);
     if let Some(id) = recorded_at(task, &place) {
         return Ok(Placed::Recorded(id));
     }
-    if let Some(held) = held_at(state, task, &place) {
+    if let Some(held) =
+        held_on(state, task, &place, asked.step).or_else(|| held_at(state, task, &place))
+    {
         let step = match (held.step, asked.step) {
             (Some(was), Some(now)) if was != now && task.step(was).is_some() => None,
             (Some(_), Some(now)) => Some(now),
@@ -227,6 +230,7 @@ pub fn change(
     let mut ops = taken_off(state, task, held, by);
     now.id = free_id(task, &place);
     now.notes = Vec::new();
+    now.again = None;
     ops.extend(backed(state, task.id, Refer::again(&now), &now));
     Ok(ops)
 }
@@ -276,6 +280,7 @@ pub fn carry(
                 id: free_id(to, &place),
                 step,
                 notes: Vec::new(),
+                again: None,
                 ..was.clone()
             };
             ops.extend(backed(state, to.id, Refer::again(&now), &now));
@@ -293,6 +298,8 @@ pub fn repointed(
     by: &DeviceId,
 ) -> Vec<Op> {
     let mut ops = Vec::new();
+    let mut put_again: Vec<(String, Option<StepId>)> = Vec::new();
+    let mut taken: Vec<RefId> = task.referred.iter().map(|one| one.id).collect();
     for held in &task.referred {
         if ops.iter().any(|op| takes_off(op, held.id)) {
             continue;
@@ -307,15 +314,17 @@ pub fn repointed(
         };
         let place = place_of(state, &moved);
         ops.extend(taken_off(state, task, held, by));
-        let there = held_at(state, task, &place).is_some()
-            || ops.iter().any(
-                |op| matches!(op, Op::TaskRef { d, .. } if d.new && d.reference == id_of(&place)),
-            );
+        let step = stands_on(task, held);
+        let there = held_on(state, task, &place, step).is_some()
+            || put_again.contains(&(place.clone(), step));
         if !there {
-            let now = Reference {
-                id: free_id(task, &place),
-                ..moved
+            let id = match taken.contains(&id_of(&place)) {
+                true => Ulid::generate(),
+                false => id_of(&place),
             };
+            taken.push(id);
+            put_again.push((place, step));
+            let now = Reference { id, ..moved };
             ops.extend(backed(state, task.id, Refer::again(&now), &now));
         }
     }
@@ -348,6 +357,17 @@ fn held_at<'a>(state: &State, task: &'a Task, place: &str) -> Option<&'a Referen
     task.referred
         .iter()
         .find(|one| place_of(state, one) == place)
+}
+
+fn held_on<'a>(
+    state: &State,
+    task: &'a Task,
+    place: &str,
+    step: Option<StepId>,
+) -> Option<&'a Reference> {
+    task.referred
+        .iter()
+        .find(|one| stands_on(task, one) == step && place_of(state, one) == place)
 }
 
 fn recorded_at(task: &Task, place: &str) -> Option<RecordId> {
@@ -505,15 +525,24 @@ fn target_kept(said: &str) -> Option<String> {
 pub(crate) fn applied(task: &mut Task, event: &Event, d: &Refer) {
     let held = task.referred.iter().position(|one| one.id == d.reference);
     if d.gone {
-        if let Some(at) = held {
+        if let Some(at) = held.filter(|at| task.referred[*at].again <= d.seen) {
             task.referred.remove(at);
         }
         return;
     }
     let at = match held {
-        Some(at) => at,
+        Some(at) => {
+            let one = &mut task.referred[at];
+            if d.new {
+                one.again = one.again.max(Some(event.timestamp));
+            }
+            at
+        }
         None if d.new => {
-            task.referred.push(Reference {
+            let put = d.at.unwrap_or(event.timestamp);
+            // Put back or pointed elsewhere, it stands where it stood.
+            let spot = task.referred.partition_point(|one| one.at <= put);
+            let fresh = Reference {
                 id: d.reference,
                 step: None,
                 kind: RefKind::Other.name().to_string(),
@@ -526,14 +555,16 @@ pub(crate) fn applied(task: &mut Task, event: &Event, d: &Refer) {
                 session: None,
                 computer: None,
                 notes: Vec::new(),
-                at: d.at.unwrap_or(event.timestamp),
+                at: put,
                 by: d.by.clone().unwrap_or_else(|| event.device.clone()),
                 via: match d.by {
                     Some(_) => d.via.clone(),
                     None => event.via.clone(),
                 },
-            });
-            task.referred.len() - 1
+                again: None,
+            };
+            task.referred.insert(spot, fresh);
+            spot
         }
         None => return,
     };
@@ -685,16 +716,26 @@ fn patched(
 
 fn taken_off(state: &State, task: &Task, held: &Reference, by: &DeviceId) -> Vec<Op> {
     let mut ops: Vec<Op> = off_where(state, task, held).collect();
-    ops.extend(backing(state, task, held).filter_map(|entry| {
-        ["", TAKEN_OFF]
-            .into_iter()
-            .map(|body| rewritten(task.id, entry, body))
-            .find(|op| may(state, by, op))
-    }));
+    let of_one_that_stays = |note: &LogEntry| {
+        task.referred
+            .iter()
+            .filter(|one| !ops.iter().any(|op| takes_off(op, one.id)))
+            .any(|one| one.notes.contains(&note.id))
+    };
+    let notes = backing(state, task, held).filter(|note| !of_one_that_stays(note));
+    let emptied: Vec<Op> = notes
+        .filter_map(|entry| {
+            ["", TAKEN_OFF]
+                .into_iter()
+                .map(|body| rewritten(task.id, entry, body))
+                .find(|op| may(state, by, op))
+        })
+        .collect();
+    ops.extend(emptied);
     ops
 }
 
-// Two computers apart can leave two at one place: only one is listed, and the other would show once it goes.
+// Two computers apart can leave two at one place: on one step only one is listed, and the other would show once it goes.
 // Last to first, so undoing it puts them back in their order.
 fn off_where<'a>(
     state: &'a State,
@@ -702,13 +743,17 @@ fn off_where<'a>(
     held: &'a Reference,
 ) -> impl Iterator<Item = Op> + 'a {
     let place = place_of(state, held);
+    let step = stands_on(task, held);
     task.referred
         .iter()
         .rev()
-        .filter(move |one| place_of(state, one) == place)
+        .filter(move |one| stands_on(task, one) == step && place_of(state, one) == place)
         .map(|one| Op::TaskRef {
             id: task.id,
-            d: Refer::off(one.id),
+            d: Refer {
+                seen: one.again,
+                ..Refer::off(one.id)
+            },
         })
 }
 

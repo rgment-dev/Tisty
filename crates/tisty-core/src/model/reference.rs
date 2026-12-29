@@ -115,6 +115,9 @@ pub struct Reference {
     pub by: DeviceId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub via: Option<String>,
+    /// When it was last put while already here, as two computers apart do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub again: Option<Timestamp>,
 }
 
 impl Reference {

@@ -1,11 +1,11 @@
-use std::collections::hash_map::Entry;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use jiff::Timestamp;
 use tisty_markdown::refs::{DOC, TASK, addressed, unescaped};
 
 use crate::event::DeviceId;
+use crate::link_kind::{Recognised, recognise};
 use crate::model::{
     Kept, Record, RecordKind, RecordStage, RefId, RefKind, Reference, SessionId, StepId, Task,
     TaskId,
@@ -26,7 +26,8 @@ pub enum Origin {
     Link,
 }
 
-/// One thing a task or a step points at, once whatever ways it was written.
+/// One thing a task or a step points at, once whatever ways it was written. What nobody said of it
+/// is read from its address: its commit may then be a short one.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct Gathered {
     pub id: RefId,
@@ -70,7 +71,8 @@ pub struct PartCount {
 }
 
 /// Everything a task points at, each destination once: a record outranks a reference, and a
-/// reference a link written in the words. With `docs`, the task's page and its steps' are read too.
+/// reference a link written in the words. Only two computers apart can leave one destination on two
+/// steps, and then each step lists its own. With `docs`, the task's page and its steps' are read too.
 pub fn gathered(state: &State, docs: Option<&Path>, task: &Task) -> Vec<Gathered> {
     let mut all: Vec<Gathered> = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
@@ -78,9 +80,13 @@ pub fn gathered(state: &State, docs: Option<&Path>, task: &Task) -> Vec<Gathered
         seen.entry(place_of_record(one)).or_insert(all.len());
         all.push(of_record(task, one));
     }
+    let recorded = all.len();
+    let mut stood: HashSet<(String, Option<StepId>)> = HashSet::new();
     for one in &task.referred {
-        if let Entry::Vacant(free) = seen.entry(place_of(state, one)) {
-            free.insert(all.len());
+        let place = place_of(state, one);
+        let kept_as_record = seen.get(&place).is_some_and(|at| *at < recorded);
+        if !kept_as_record && stood.insert((place.clone(), stands_on(task, one))) {
+            seen.entry(place).or_insert(all.len());
             all.push(of_reference(state, task, one));
         }
     }
@@ -259,6 +265,13 @@ impl Aim {
         (!title.trim().is_empty()).then_some(title)
     }
 
+    fn recognised(&self) -> Option<Recognised> {
+        match self {
+            Self::Web(url) => Some(on_the_web(url)),
+            _ => None,
+        }
+    }
+
     pub fn place(&self) -> String {
         match self {
             Self::Doc { id, .. } => format!("doc {id}"),
@@ -283,24 +296,46 @@ fn named<'a>(state: &'a State, said: &str) -> Option<&'a Kept> {
 }
 
 fn web_kind(url: &str) -> RefKind {
-    match numbered(url) {
-        Some((true, ..)) => RefKind::Pr,
-        Some((false, ..)) => RefKind::Issue,
-        None => RefKind::Web,
-    }
+    RefKind::read(on_the_web(url).kind)
+}
+
+fn on_the_web(url: &str) -> Recognised {
+    let seen = recognise(url, None);
+    commit_within(url)
+        .map(|sha| recognise(sha, seen.repo.as_deref()))
+        .filter(|one| one.commit.is_some())
+        .unwrap_or(seen)
 }
 
 // A link to one comment is a place of its own, not the pull request or the issue it hangs from.
 fn numbered(url: &str) -> Option<(bool, String, u64)> {
-    if url.contains('#') {
+    if url.contains('#') || commit_within(url).is_some() {
         return None;
     }
-    let link = record_link::read(url)?;
-    Some((
-        record_link::pull_number(url).is_some(),
-        link.repo?,
-        link.number?,
-    ))
+    let seen = recognise(url, None);
+    let pulled = match RefKind::read(seen.kind) {
+        RefKind::Pr => true,
+        RefKind::Issue => false,
+        _ => return None,
+    };
+    Some((pulled, seen.repo?, seen.number?))
+}
+
+// The one commit a page of a pull request shows, such as `/pull/12/commits/<hash>`.
+fn commit_within(url: &str) -> Option<&str> {
+    record_link::pull_number(url)?;
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    let mut parts = path.split(['/', '#']);
+    let under = parts
+        .find(|one| matches!(*one, "commits" | "changes"))
+        .and_then(|_| parts.next());
+    let asked = query
+        .split(['&', '#'])
+        .find_map(|one| one.strip_prefix("commit_id="));
+    [under, asked]
+        .into_iter()
+        .flatten()
+        .find(|one| one.len() >= 7 && one.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
 fn web_place(url: &str) -> String {
@@ -316,6 +351,11 @@ fn web_place(url: &str) -> String {
         host.to_ascii_lowercase(),
         after.trim_end_matches('/')
     )
+}
+
+/// The step it is on: the task itself once that step was taken out.
+pub(crate) fn stands_on(task: &Task, one: &Reference) -> Option<StepId> {
+    one.step.filter(|step| task.step(*step).is_some())
 }
 
 /// Where a reference leads, one text for every way of saying it.
@@ -393,20 +433,26 @@ fn of_record(task: &Task, one: &Record) -> Gathered {
 }
 
 fn of_reference(state: &State, task: &Task, one: &Reference) -> Gathered {
-    let now = one
-        .target
-        .as_deref()
-        .and_then(|target| Aim::at(state, target).title(state));
+    let aim = one.target.as_deref().map(|target| Aim::at(state, target));
+    let now = aim.as_ref().and_then(|aim| aim.title(state));
+    let seen = match (&aim, one.commit.as_ref().or(one.branch.as_ref())) {
+        (Some(aim), _) => aim.recognised(),
+        (None, Some(said)) => Some(recognise(said, one.repo.as_deref())),
+        (None, None) => None,
+    };
+    let said = |own: &Option<String>, read: fn(&Recognised) -> &Option<String>| {
+        own.clone().or_else(|| read(seen.as_ref()?).clone())
+    };
     Gathered {
         id: one.id,
         from: Origin::Reference,
-        step: one.step.filter(|step| task.step(*step).is_some()),
+        step: stands_on(task, one),
         kind: one.kind(),
         target: one.target.clone(),
-        title: now.or_else(|| one.title.clone()),
-        repo: one.repo.clone(),
-        branch: one.branch.clone(),
-        commit: one.commit.clone(),
+        title: now.or_else(|| said(&one.title, |seen| &seen.title)),
+        repo: said(&one.repo, |seen| &seen.repo),
+        branch: said(&one.branch, |seen| &seen.branch),
+        commit: said(&one.commit, |seen| &seen.commit),
         agent: one.agent.clone(),
         session: one.session_id(),
         computer: one.computer.clone(),
@@ -422,17 +468,22 @@ fn of_link(state: &State, aim: &Aim, place: &str, link: Ref) -> Gathered {
     let label = link
         .label
         .map(|said| unescaped(&said))
-        .filter(|said| !said.trim().is_empty());
+        .filter(|said| !said.trim().is_empty() && *said != link.target);
+    let seen = aim.recognised();
+    let read = |one: fn(&Recognised) -> &Option<String>| one(seen.as_ref()?).clone();
     Gathered {
         id: id_of(place),
         from: Origin::Link,
         step: None,
         kind: aim.kind(),
         target: Some(aim.target()),
-        title: aim.title(state).or(label),
-        repo: None,
-        branch: None,
-        commit: None,
+        title: aim
+            .title(state)
+            .or(label)
+            .or_else(|| read(|seen| &seen.title)),
+        repo: read(|seen| &seen.repo),
+        branch: read(|seen| &seen.branch),
+        commit: read(|seen| &seen.commit),
         agent: None,
         session: None,
         computer: None,

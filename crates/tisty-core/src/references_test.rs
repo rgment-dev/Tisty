@@ -275,3 +275,78 @@ fn a_closing_slash_or_the_case_of_the_host_doubles_nothing() {
     assert_eq!(log.all(task).len(), 1);
     assert_eq!(log.state().tasks[&task].referred.len(), 1);
 }
+
+const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+
+#[test]
+fn a_commit_inside_a_pull_request_is_kept_beside_it() {
+    let mut log = log();
+    let task = log.task("ship it");
+    log.put(task, to(PR));
+    log.put(task, to(&format!("{PR}/commits/{HASH}")));
+    log.note(task, &format!("<{PR}/files> <{PR}/commits/abcdef0>"));
+
+    let all = log.all(task);
+    let kinds: Vec<RefKind> = all.iter().map(|one| one.kind).collect();
+
+    assert_eq!(kinds, [RefKind::Pr, RefKind::Commit, RefKind::Pr]);
+    assert_eq!(all[1].commit.as_deref(), Some(HASH));
+    assert!(all[2].target.as_deref().unwrap().ends_with("abcdef0"));
+}
+
+#[test]
+fn what_nobody_said_of_a_reference_or_a_link_is_read_from_its_address() {
+    let mut log = log();
+    let task = log.task("ship it");
+    log.put(task, to("https://github.com/acme/app/commit/abcdef0123"));
+    log.put(
+        task,
+        Asked {
+            title: Some("The board".into()),
+            ..to("https://www.figma.com/design/AbC123/Home-page")
+        },
+    );
+    log.put(
+        task,
+        Asked {
+            repo: Some("github.com/acme/app".into()),
+            commit: Some(HASH.into()),
+            ..Asked::default()
+        },
+    );
+    log.note(
+        task,
+        "[https://acme.atlassian.net/browse/APP-7](https://acme.atlassian.net/browse/APP-7)",
+    );
+
+    let said: Vec<_> = log
+        .all(task)
+        .into_iter()
+        .map(|one| (one.kind, one.title.unwrap(), one.repo))
+        .collect();
+    let repo = Some("github.com/acme/app".to_string());
+
+    assert_eq!(
+        said,
+        [
+            (RefKind::Commit, "app@abcdef0".into(), repo.clone()),
+            (RefKind::Design, "The board".into(), None),
+            (RefKind::Commit, "app@0123456".into(), repo),
+            (RefKind::Ticket, "APP-7".into(), None),
+        ]
+    );
+}
+
+#[test]
+fn every_kind_the_recogniser_gives_is_one_of_ours() {
+    for (address, kind) in [
+        ("https://github.com/acme/app/discussions/4", "discussion"),
+        ("https://github.com/acme/app/tree/feat/login", "branch"),
+        ("https://github.com/acme/app/actions/runs/9", "run"),
+        ("https://github.com/acme/app/releases/tag/v1.2.0", "release"),
+        ("https://docs.google.com/document/d/abc/edit", "page"),
+        ("https://example.com/anything", "web"),
+    ] {
+        assert_eq!(web_kind(address).name(), kind, "{address}");
+    }
+}

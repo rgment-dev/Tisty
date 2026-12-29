@@ -47,6 +47,9 @@ pub struct Refer {
     pub by: Option<DeviceId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub via: Option<String>,
+    /// Said with `gone`: the last time it had been put again, so a hand that put it unseen keeps it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<jiff::Timestamp>,
 }
 
 impl Refer {
@@ -85,6 +88,7 @@ impl Refer {
             at: Some(was.at),
             by: Some(was.by),
             via: was.via,
+            seen: None,
         }
     }
 }
