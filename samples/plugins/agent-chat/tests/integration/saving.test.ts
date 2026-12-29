@@ -16,6 +16,7 @@ const KEPT: MirrorCard = {
   said: "Up to date",
   may: [],
   review: null,
+  new: false,
   ends: [],
 };
 

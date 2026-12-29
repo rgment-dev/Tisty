@@ -23,12 +23,14 @@ export const card = (said: Partial<MirrorCard> = {}, file = "2026/trip.jsonl"): 
   said: "Up to date",
   may: ["run", "pause", "drop"],
   review: null,
+  new: false,
   ends: [
     {
       to: { place: "logs", file },
       part: null,
       state: "in-step",
       against: null,
+      rivals: [],
       said: "Up to date",
     },
   ],
