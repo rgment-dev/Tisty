@@ -3,6 +3,7 @@ use super::*;
 fn row(at: &Path, words: &str) -> Row {
     let print = printed(words.as_bytes());
     Row {
+        from: String::new(),
         at: at.to_path_buf(),
         doc: "d".into(),
         said: print.clone(),

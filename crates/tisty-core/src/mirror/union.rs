@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::route::{Astray, asked, laid};
-use super::{Book, Form, Grant, Thing, Ways, Why};
+use super::{Book, Form, Grant, Row, Thing, Ways, Why};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::printed;
@@ -230,6 +230,7 @@ pub struct Here<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Due {
     pub mirror: String,
+    from: String,
     pub place: String,
     pub id: DocId,
     doc: String,
@@ -246,6 +247,7 @@ pub struct Due {
 impl Due {
     pub fn thing(&self) -> Thing<'_> {
         Thing {
+            from: &self.from,
             doc: &self.doc,
             words: &self.words,
             root: &self.root,
@@ -273,6 +275,32 @@ pub struct Laid {
     pub due: Vec<Due>,
     /// None of these left its selection: what is known of their files stays as it is.
     pub held: Vec<Held>,
+    looked: BTreeSet<String>,
+}
+
+impl Laid {
+    /// Files kept for a document that is in its union no more, or is nowhere. They stay until the person says.
+    pub fn left<'b>(&self, book: &'b Book) -> Vec<&'b Row> {
+        let mut known: BTreeSet<(String, String)> = BTreeSet::new();
+        for one in &self.due {
+            known.insert((one.from.clone(), one.doc.clone()));
+        }
+        for one in &self.held {
+            let Some(doc) = one.doc else { continue };
+            for from in &self.looked {
+                let place = from
+                    .strip_prefix(&one.mirror)
+                    .and_then(|rest| rest.strip_prefix('/'));
+                if place.is_some_and(|place| one.place.as_deref().is_none_or(|one| one == place)) {
+                    known.insert((from.clone(), doc.to_string()));
+                }
+            }
+        }
+        book.rows()
+            .filter(|row| self.looked.contains(&row.from))
+            .filter(|row| !known.contains(&(row.from.clone(), row.doc.clone())))
+            .collect()
+    }
 }
 
 /// Every union of every plugin at once, in one order everywhere, so that two that name one file are seen together.
@@ -329,7 +357,9 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     continue;
                 }
             };
-            let sign = Hand::Mirror(signed(&mirror, place));
+            let from = signed(&mirror, place);
+            let sign = Hand::Mirror(from.clone());
+            laid.looked.insert(from.clone());
             for (kept, body, parts) in &docs {
                 let Ok(at) = routed(target, kept, body, parts) else {
                     laid.held
@@ -339,6 +369,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 let doc = kept.id.to_string();
                 laid.due.push(Due {
                     mirror: mirror.clone(),
+                    from: from.clone(),
                     place: place.to_owned(),
                     id: kept.id,
                     words: body.clone(),

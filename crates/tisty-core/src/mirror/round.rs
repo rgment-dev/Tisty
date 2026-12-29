@@ -5,11 +5,13 @@ use std::path::{Path, PathBuf};
 
 use super::form::found;
 use super::{Act, Book, Case, Drift, Finish, Form, Row, Ways, Why, decide, weigh};
-use crate::linked::{Fault, escapes, on_disk, path_key, printed, write_over};
+use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
 pub struct Thing<'a> {
+    /// Who keeps it so, by the name its words are signed with.
+    pub from: &'a str,
     pub doc: &'a str,
     pub words: &'a str,
     pub root: &'a Path,
@@ -36,6 +38,7 @@ pub struct Stood {
     pub act: Act,
 }
 
+/// One for each thing, in their order, and after them one for each file left behind.
 pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Desk) -> Vec<Stood> {
     let mut to: BTreeMap<String, usize> = BTreeMap::new();
     for one in things {
@@ -48,7 +51,7 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
         .map(|root| (root, emptied(book, root)))
         .collect();
     let mut taken = BTreeSet::new();
-    let told = things
+    let mut told: Vec<Stood> = things
         .iter()
         .map(|one| {
             let two = to.get(&path_key(&one.at)).is_some_and(|many| *many > 1);
@@ -66,6 +69,8 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
             }
         })
         .collect();
+    let left = left_behind(home, book, things, &told, &to);
+    told.extend(left);
     // Lost, it costs nothing: both sides already say the same, and the next round notes it.
     if *book != before && book.keep(home).is_err() {
         crate::witness::warn(
@@ -122,13 +127,103 @@ fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptie
     };
     let act = decide(&drift, &print, &case);
     let done = match act {
-        Act::Rest => return act,
+        Act::Rest => {
+            book.kept_by(&one.at, one.from);
+            return act;
+        }
         Act::Wait(_) if only_finish(one, &drift).is_none() => return act,
         Act::Note => noted(home, book, one, &here, finish),
         Act::Write => write(home, book, one, &here, seen, finish),
         _ => came(home, book, one, &drift, act, desk),
     };
     done.unwrap_or_else(Act::Wait)
+}
+
+// A document whose fields or title changed goes to another file. The one it leaves is taken away only once every file
+// it has now is in its place, so that it is never nowhere.
+fn left_behind(
+    home: &Path,
+    book: &mut Book,
+    things: &[Thing],
+    told: &[Stood],
+    to: &BTreeMap<String, usize>,
+) -> Vec<Stood> {
+    let mut now: BTreeMap<(&str, &str), Vec<(&Thing, Act)>> = BTreeMap::new();
+    for (one, stood) in things.iter().zip(told) {
+        let files = now.entry((one.from, one.doc)).or_default();
+        files.push((one, stood.act));
+    }
+    let behind: Vec<(Row, &Path, PathBuf)> = book
+        .rows()
+        .filter(|row| !row.from.is_empty() && !to.contains_key(&path_key(&row.at)))
+        .filter_map(|row| {
+            let files = now.get(&(row.from.as_str(), row.doc.as_str()))?;
+            let settled = |(one, act): &(&Thing, Act)| {
+                one.ways.out && !one.paused && !matches!(act, Act::Wait(_))
+            };
+            let (one, _) = files.first()?;
+            (files.iter().all(settled) && row.at.starts_with(one.root))
+                .then(|| (row.clone(), one.root, one.at.clone()))
+        })
+        .collect();
+    behind
+        .into_iter()
+        .filter_map(|(row, root, at)| {
+            let act = match take_away(home, book, root, &row.at, &at) {
+                Ok(true) => Act::Leave,
+                Ok(false) => return None,
+                Err(why) => Act::Wait(why),
+            };
+            Some(Stood {
+                doc: row.doc,
+                at: row.at,
+                act,
+            })
+        })
+        .collect()
+}
+
+struct Unnoted;
+
+impl linked::Book for Unnoted {
+    fn written(&self, _: &Path) -> Option<&str> {
+        None
+    }
+
+    fn settle(&mut self, _: &Path, _: &[u8]) {}
+
+    fn forget(&mut self, _: &Path) {}
+}
+
+/// Takes away a file that is as Tisty left it, with a copy kept, and forgets it. Whether there was one to take. `now`
+/// is where its document went.
+fn take_away(
+    home: &Path,
+    book: &mut Book,
+    root: &Path,
+    at: &Path,
+    now: &Path,
+) -> Result<bool, Why> {
+    if crate::holes::a_hole(at) {
+        return Err(Why::Away);
+    }
+    let was = on_disk(at).map_err(|why| said(&why))?;
+    let print = was.as_deref().map(printed);
+    if print.is_some() && book.row(at).map(|row| &row.file) != print.as_ref() {
+        return Err(Why::Behind);
+    }
+    let there = on_disk(now).map_err(|why| said(&why))?;
+    let took = linked::remove(home, &mut Unnoted, root, at, Some(&print));
+    let took = took.map_err(|why| match why {
+        Fault::Changed => Why::Behind,
+        why => said(&why),
+    })?;
+    // Two names a disk takes for one, as an accent written in two ways, were the same file all along.
+    if let Some(there) = there.filter(|_| !now.exists()) {
+        write_over(home, now, &there, Some(&None)).map_err(|why| said(&why))?;
+    }
+    book.forget(at);
+    Ok(took)
 }
 
 // How many files a folder had, once none is left: a disk that is not here, or a folder somebody is moving.
@@ -163,6 +258,7 @@ fn row(one: &Thing, words: &str, file: &[u8], finish: Finish, before: Option<Str
     Row {
         at: one.at.clone(),
         doc: one.doc.to_string(),
+        from: one.from.to_string(),
         said: print.clone(),
         before: before.filter(|was| *was != print),
         file: print,

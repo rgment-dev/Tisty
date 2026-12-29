@@ -17,6 +17,9 @@ const TEXTS: &str = "texts";
 pub struct Row {
     pub at: PathBuf,
     pub doc: String,
+    /// Which union and place keep it so, as `signed` says; empty when nobody told.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub from: String,
     /// The print of what the document left in the file, and of what the file held.
     pub said: String,
     pub file: String,
@@ -103,6 +106,12 @@ impl Book {
 
     pub fn row(&self, at: &Path) -> Option<&Row> {
         self.rows.get(&path_key(at))
+    }
+
+    pub(super) fn kept_by(&mut self, at: &Path, from: &str) {
+        if let Some(row) = self.rows.get_mut(&path_key(at)) {
+            row.from = from.to_owned();
+        }
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &Row> {

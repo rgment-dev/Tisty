@@ -16,6 +16,7 @@ const BACK: Ways = Ways {
 
 fn row(said: &str, file: &str, before: Option<&str>) -> Row {
     Row {
+        from: String::new(),
         at: "a.md".into(),
         doc: "d".into(),
         said: printed(said.as_bytes()),

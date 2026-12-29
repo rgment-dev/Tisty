@@ -96,6 +96,8 @@ pub enum Act {
     Write,
     Bring,
     Weave,
+    /// The document goes to another file now, and this one, as Tisty left it, was taken away with a copy kept.
+    Leave,
     Wait(Why),
 }
 
@@ -128,6 +130,8 @@ pub enum Why {
     /// Something wrote it while it was being looked at.
     Moving,
     Paused,
+    /// The document goes to another file now, and somebody wrote in this one since.
+    Behind,
     /// Said by a later Tisty, in words this one does not know.
     Unread,
     /// The person has not said yes on this computer to what it says now.

@@ -73,6 +73,7 @@ impl Room {
         let things: Vec<Thing> = was
             .iter()
             .map(|(doc, words)| Thing {
+                from: "m/out",
                 doc,
                 words,
                 root: &self.root,
@@ -344,6 +345,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
     let mut book = Book::open(&room.home).unwrap();
     let form = Form::default();
     let thing = Thing {
+        from: "m/out",
         doc: "a.md",
         words: "one\n",
         root: &room.root,
