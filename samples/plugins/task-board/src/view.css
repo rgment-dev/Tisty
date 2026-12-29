@@ -1,0 +1,33 @@
+.board {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.column {
+  flex: 0 0 240px;
+  min-height: 160px;
+  border-radius: 10px;
+}
+
+.column.over {
+  background: var(--tisty-hover);
+}
+
+.column ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task {
+  margin-bottom: 8px;
+  cursor: grab;
+}
+
+.task select {
+  max-width: 100%;
+  margin-top: 8px;
+}

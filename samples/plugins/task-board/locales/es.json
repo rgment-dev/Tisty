@@ -1,0 +1,14 @@
+{
+  "name": "Tablero de tareas",
+  "description": "Muestra tus tareas en un tablero, con una columna por cada una de tus listas.",
+  "keywords": ["tablero", "kanban", "listas"],
+  "about": "Muestra tus tareas abiertas en una columna por cada lista, y lo que hiciste hoy en una más. Arrastra una tarea a otra columna para cambiarla de lista, o a la última para completarla.\n\nNo guarda nada propio ni envía nada fuera.",
+  "permissions": {
+    "tasks.read": "Mostrar tus tareas y tus listas.",
+    "tasks.change": "Cambiar una tarea de lista cuando la mueves.",
+    "tasks.close": "Completar una tarea, o volver a abrirla, cuando la mueves.",
+    "ui.open": "Abrir una tarea cuando la presionas.",
+    "ui.views": "Agregar la vista del tablero."
+  },
+  "views": { "board": "Tablero de tareas" }
+}
