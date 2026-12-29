@@ -50,6 +50,10 @@ pub mod layered {
     pub use crate::layered::ends_after_closing;
 }
 
+pub mod link_kind {
+    pub use crate::link_kind::{Recognised, mistaken, recognise};
+}
+
 pub mod record_link {
     pub use crate::record_link::{
         Link, LinkedPr, branch_record_id, is_full_commit, keepable, linked_prs_beside_parts,
