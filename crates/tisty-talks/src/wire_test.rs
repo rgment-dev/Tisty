@@ -3,7 +3,11 @@ use std::io::{BufReader, Cursor, repeat};
 use super::*;
 
 fn read(line: &[u8]) -> Option<Heard> {
-    super::read(line).unwrap()
+    let line = String::from_utf8(line.to_vec()).unwrap();
+    let signed = line
+        .replacen('{', r#"{"jsonrpc":"2.0","#, 1)
+        .replace(",}", "}");
+    super::read(signed.as_bytes()).unwrap()
 }
 
 #[test]
@@ -45,25 +49,64 @@ fn half_a_character_is_read_as_one_not_known() {
 }
 
 #[test]
-fn a_message_there_is_no_reading_whole_is_told_from_a_word_that_is_none() {
+fn a_signed_line_is_read_whole_or_ends_it_and_one_unsigned_never_counts() {
     let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
-    let many = format!("[{}0]", "{\"\":0},".repeat(PARTS_AT_MOST));
-    for params in [&deep, &many] {
-        let line = format!(r#"{{"jsonrpc":"2.0","method":"session/update","params":{params}}}"#);
+    let many = format!("[{}0]", "{\"\":0},".repeat(300_000));
+    let whole = r#"{"command":"ls"}"#;
+    let twice = r#"{"command":"ls","command":"rm"}"#;
+    for (params, reads) in [
+        (&*deep, false),
+        (&*many, false),
+        ("NaN", false),
+        ("1e999", false),
+        (twice, false),
+        (whole, true),
+    ] {
+        let signed = format!(r#"{{"jsonrpc":"2.0","method":"m","params":{params}}}"#);
+        let read = super::read(format!("{signed}\n").as_bytes());
         assert_eq!(
-            super::read(line.as_bytes()),
-            Ok(None),
-            "cut short with the agent"
+            read.is_ok_and(|one| one.is_some()),
+            reads,
+            "{}",
+            &params[..5]
         );
-        let line = format!("{line}\n");
-        assert_eq!(super::read(line.as_bytes()), Err(Unreadable));
+        assert_eq!(
+            super::read(format!("[{signed}]\n").as_bytes()),
+            Err(Unreadable)
+        );
+        assert_eq!(
+            super::read(format!("[debug] -> {signed}\n").as_bytes()),
+            Ok(None)
+        );
+        for sign in ["", r#""\u006asonrpc":"2.0","#] {
+            let unsigned = format!("{{{sign}\"method\":\"m\",\"params\":{params}}}\n");
+            assert_eq!(super::read(unsigned.as_bytes()), Ok(None));
+        }
     }
-    assert_eq!(super::read(b"{ foo: 1 }\n"), Ok(None));
-    let quoted = ",[{".repeat(PARTS_AT_MOST);
-    let quoted = format!(r#"{{"method":"m","params":"{quoted}"}}"#);
-    assert!(
-        matches!(read(quoted.as_bytes()), Some(Heard::Told { params, .. }) if params.is_string())
+    let cut = br#"{"jsonrpc":"2.0","method":"m","par"#;
+    assert_eq!(super::read(cut), Ok(None), "cut short with the agent");
+    let other = b"{\"jsonrpc\":\"1.0\",\"method\":\"m\"}\n";
+    assert_eq!(super::read(other), Err(Unreadable));
+}
+
+#[test]
+fn a_line_says_what_it_says_whatever_others_turn_on() {
+    let params = r#"{"$serde_json::private::RawValue":"{\"command\":\"ls\"}"}"#;
+    let line = format!(r#"{{"method":"m","params":{params}}}"#);
+    let Some(Heard::Told { params, .. }) = read(line.as_bytes()) else {
+        panic!("it was not read");
+    };
+    assert_eq!(
+        params["$serde_json::private::RawValue"],
+        r#"{"command":"ls"}"#
     );
+}
+
+#[test]
+fn a_long_table_an_honest_tool_brings_is_read() {
+    let rows = vec![r#"{"id":1,"name":"a","at":2}"#; 70_000].join(",");
+    let line = format!(r#"{{"method":"m","params":[{rows}]}}"#);
+    assert!(read(line.as_bytes()).is_some());
 }
 
 #[test]
@@ -98,20 +141,6 @@ fn a_word_that_is_no_message_is_passed_over() {
 }
 
 #[test]
-fn one_too_much_to_read_is_no_noise_however_it_is_signed() {
-    let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
-    let many = format!("[{}0]", "{\"\":0},".repeat(PARTS_AT_MOST));
-    for sign in ["", r#""json\u0072pc":"2.0","#] {
-        for params in [&deep, &many] {
-            let line = format!("{{{sign}\"method\":\"session/update\",\"params\":{params}}}\n");
-            assert_eq!(super::read(line.as_bytes()), Err(Unreadable), "{sign}");
-        }
-    }
-    let odd = b"{\"jsonrpc\":\"2.0\",\"method\":\"m\",\"params\":NaN}\n";
-    assert_eq!(super::read(odd), Err(Unreadable));
-}
-
-#[test]
 fn an_answer_is_known_however_its_number_is_said_back() {
     for id in ["3", "3.0", r#""3""#] {
         let line = format!(r#"{{"id":{id},"result":{{}}}}"#);
@@ -127,17 +156,4 @@ fn an_answer_is_known_however_its_number_is_said_back() {
             "{id}"
         );
     }
-}
-
-#[test]
-fn as_deep_as_it_may_go_is_read() {
-    let line = |deep: usize| {
-        let (open, shut) = ("[".repeat(deep), "]".repeat(deep));
-        format!("{{\"method\":\"m\",\"params\":{open}{shut}}}\n")
-    };
-    assert!(matches!(
-        super::read(line(DEEPEST - 1).as_bytes()),
-        Ok(Some(_))
-    ));
-    assert_eq!(super::read(line(DEEPEST).as_bytes()), Err(Unreadable));
 }

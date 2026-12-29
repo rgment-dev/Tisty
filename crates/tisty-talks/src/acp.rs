@@ -13,7 +13,7 @@ const STEPS_AT_MOST: usize = 200;
 const OFFERED_AT_MOST: usize = 500;
 const ANSWERS_AT_MOST: usize = 50;
 const LONGEST_NAME: usize = 1024;
-const LONGEST_PATH: usize = 32 * 1024;
+const LONGEST_PATH: usize = 4096;
 /// Blank enough to push what comes after it out of sight.
 const BLANK_AT_MOST: usize = 100;
 
@@ -482,11 +482,11 @@ fn hides(text: &str) -> bool {
         // A file may begin with its mark, and emoji are joined by one that takes no room.
         let meant = match one {
             '\u{FEFF}' => before.is_none(),
-            '\u{200D}' => before.is_some_and(|before| before > '\u{2000}'),
+            '\u{200D}' => before.is_some_and(|before| before > '\u{2100}'),
             _ => false,
         };
         before = Some(one);
-        blank > BLANK_AT_MOST || (unseen(one) && !meant)
+        blank >= BLANK_AT_MOST || (unseen(one) && !meant)
     })
 }
 
@@ -494,7 +494,7 @@ fn hides(text: &str) -> bool {
 fn unseen(one: char) -> bool {
     (one.is_control() && !matches!(one, '\n' | '\r' | '\t'))
         || matches!(one,
-            '\u{AD}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
+            '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
             | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{E0000}'..='\u{E0FFF}' | '\u{115F}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{FFA0}')
 }
 

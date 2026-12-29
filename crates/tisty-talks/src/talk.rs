@@ -540,7 +540,7 @@ impl Talk {
     fn mode_set(&mut self, said: &Value) {
         if !said["configOptions"].is_null() {
             self.chosen(said);
-        } else if self.choices.is_empty() && !self.moved {
+        } else if self.choices.is_empty() && !self.moved && (said.is_object() || said.is_null()) {
             let mode = self.way.asks.and_then(|asks| asks.modes.first());
             self.in_mode(mode.map(|mode| (*mode).to_owned()));
         }
@@ -595,24 +595,25 @@ impl Talk {
     }
 
     fn asked(&mut self, id: Value, method: &str, params: &Value) {
+        let asks = method == "session/request_permission";
+        let ours = params["sessionId"].as_str() == self.session.as_deref();
+        // Kept even of one that is refused: it is what the call is from now on.
+        if asks && ours && self.session.is_some() {
+            self.call_told(&params["toolCall"], false);
+        }
         // An answer has to say it whole, and nobody honest has one this long.
         if !is_a_name(&id) {
             return;
         }
-        if method != "session/request_permission" {
+        if !asks {
             self.out.push(wire::unknown(&id));
             return;
         }
-        let ours = params["sessionId"].as_str() == self.session.as_deref();
         let open = matches!(self.state, State::Working | State::Asking | State::Resting);
         let call = &params["toolCall"];
         let of = named(call);
-        // Kept even of one that is refused: it is what the call is from now on.
-        if ours && open {
-            self.call_told(call, false);
-        }
         // Two under one name, or of one call, cannot be told apart by who answers, so both are a no.
-        let same = |one: &Pending| one.asked == id || (of.is_some() && one.call == of);
+        let same = |one: &Pending| same_name(&one.asked, &id) || (of.is_some() && one.call == of);
         let (twice, others): (Vec<_>, Vec<_>) =
             std::mem::take(&mut self.asks).into_iter().partition(same);
         self.asks = others;
@@ -757,6 +758,7 @@ impl Talk {
             "current_mode_update" => {
                 self.in_mode(acp::mode(said));
             }
+            "config_option_update" if said["configOptions"].is_null() => self.in_mode(None),
             "config_option_update" => self.chosen(said),
             "compaction_update" => {
                 if said["status"].as_str() == Some("completed") {
@@ -864,13 +866,18 @@ fn mark(call: &str) -> u64 {
     mark.finish()
 }
 
-/// The name of a request, if it is one: a whole number or a short word. JavaScript takes 1 and 1.0 for the same.
+/// The name of a request, if it is one: a number or a short word.
 fn is_a_name(asked: &Value) -> bool {
     match asked {
-        Value::Number(number) => number.is_i64() || number.is_u64(),
+        Value::Number(_) => true,
         Value::String(word) => word.len() <= LONGEST_NAME,
         _ => false,
     }
+}
+
+/// JavaScript takes 1 and 1.0 for the same.
+fn same_name(one: &Value, other: &Value) -> bool {
+    one == other || one.as_f64().is_some_and(|one| Some(one) == other.as_f64())
 }
 
 fn settled(id: &Value, chosen: Option<String>) -> String {

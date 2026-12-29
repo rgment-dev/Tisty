@@ -78,7 +78,8 @@ fn sent(talk: &mut Talk) -> Vec<Value> {
     parsed.collect()
 }
 
-fn hear(talk: &mut Talk, said: Value) {
+fn hear(talk: &mut Talk, mut said: Value) {
+    said["jsonrpc"] = "2.0".into();
     line(talk, said.to_string().as_bytes());
 }
 
@@ -845,6 +846,30 @@ fn what_a_refused_ask_said_of_its_call_is_what_the_next_one_shows() {
 }
 
 #[test]
+fn only_what_says_yes_is_taken_for_one() {
+    let modes = json!({ "currentModeId": "auto", "availableModes": [{ "id": "default" }] });
+    for (answer, asks) in [
+        (json!({ "result": {} }), true),
+        (json!({ "result": null }), true),
+        (json!({ "result": "refused" }), false),
+        (json!({}), false),
+    ] {
+        let mut talk = begin(None);
+        let greeting = sent(&mut talk).remove(0);
+        hear(&mut talk, Agent::default().answer(&greeting).unwrap());
+        let new = sent(&mut talk).remove(0);
+        let result = json!({ "sessionId": SESSION, "modes": modes });
+        hear(&mut talk, json!({ "id": new["id"], "result": result }));
+        let set = sent(&mut talk).remove(0);
+        assert_eq!(set["method"], "session/set_mode");
+        let mut said = answer.clone();
+        said["id"] = set["id"].clone();
+        hear(&mut talk, said);
+        assert_eq!(talk.asks_first(), asks, "{answer}");
+    }
+}
+
+#[test]
 fn a_late_answer_to_an_older_change_of_mode_is_not_believed() {
     let mut talk = opened();
     talk.choose("mode", "default").unwrap();
@@ -952,6 +977,7 @@ fn an_agent_that_no_longer_says_its_mode_is_not_taken_to_ask_first() {
         json!([{ "id": "mode", "currentValue": 7 }]),
         json!([options("default")[0], options("auto")[0]]),
         json!([options("default")[0], { "id": "mode", "currentValue": 7 }]),
+        Value::Null,
     ] {
         let mut talk = opened();
         turn(&mut talk, By::Plugin);
