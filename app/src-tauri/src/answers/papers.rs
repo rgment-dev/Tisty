@@ -1252,12 +1252,13 @@ pub(crate) fn named_anew(
     let Some(up) = book else {
         return;
     };
+    let over = session.print_here(&up);
     if let Ok(Some(now)) =
         tisty_core::api::documents::docs::relabel_page(door, &session.writer(), &up, page, title)
     {
         session.corpus.forget(&up);
         let hand = signing(&session.state);
-        session.retell(&up, &now, hand);
+        session.retell_typed(&up, &now, hand, &over);
     }
 }
 

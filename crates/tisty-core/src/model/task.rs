@@ -404,6 +404,9 @@ pub struct Task {
     /// Written on by a build that reads it as an index over pages of its steps.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub layered: bool,
+    /// What was written by a plugin that conversed with an agent: the task's own words by its id, a step or a note by theirs.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub talked: std::collections::BTreeSet<Ulid>,
 
     #[serde(default, skip_serializing_if = "Volume::is_empty")]
     pub volume: Volume,
@@ -519,6 +522,7 @@ impl Task {
             referred: Vec::new(),
             marks: std::collections::BTreeMap::new(),
             layered: false,
+            talked: std::collections::BTreeSet::new(),
             volume: Volume::default(),
             made: None,
             twin_of: None,

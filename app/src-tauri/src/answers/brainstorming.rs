@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use tisty_core::Op;
+use tisty_core::event::{Way, Whence};
 use tisty_core::witness::channel;
 
 use crate::{Answer, Refusal, Session, blamed, held, signing};
@@ -121,7 +122,7 @@ pub fn jotting(
     drop(alone);
     session.corpus.forget(&file);
     let hand = signing(&session.state);
-    session.retell(&file, &whole, hand);
+    session.retell_typed(&file, &whole, hand, &docs::print_of_text(&was));
     Ok(Jotted { file, made })
 }
 
@@ -161,7 +162,9 @@ pub(crate) fn made_anew(session: &mut Session, body: &str) -> Answer<String> {
             born_open: false,
         },
     };
-    session.commit_new(&made.id, added)?;
+    session.words_from(Whence::by(Way::Typed), |now| {
+        now.commit_new(&made.id, added)
+    })?;
     Ok(made.id)
 }
 

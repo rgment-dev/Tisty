@@ -87,6 +87,7 @@ fn wrote(who: &str, ago: i64) -> tisty_core::Event {
         optional: false,
         zone: None,
         via: None,
+        whence: None,
         op: tisty_core::event::Op::TaskAdd {
             id: ulid::Ulid::generate(),
             d: tisty_core::event::TaskAdd::new("algo", "a0"),

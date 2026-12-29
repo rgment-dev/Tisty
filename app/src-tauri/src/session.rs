@@ -1,4 +1,5 @@
 use tisty_core::Pen;
+use tisty_core::event::Whence;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Event, Op, Paths, State, Store};
 
@@ -23,6 +24,7 @@ use tisty_core::api::tasks::task_docs;
 
 mod aside;
 mod brain;
+mod words;
 
 #[cfg(test)]
 pub(crate) use aside::looks_in;
@@ -582,10 +584,11 @@ impl Session {
             .find(|one| one.file == file)
             .filter(|one| one.agreed_knowing || !marked(body))
             .and_then(|one| one.agreed.as_deref());
-        match over.is_some() && approved == over {
-            true => self.retell_written(file, body, hand),
-            false => self.retell(file, body, hand),
-        }
+        let agreed = over.is_some() && approved == over;
+        self.words_from(self.typed_over(file, over), |now| match agreed {
+            true => now.retell_written(file, body, hand),
+            false => now.retell(file, body, hand),
+        })
     }
 
     fn told(&mut self, file: &str, body: &str, said: tisty_core::event::Said, read: bool) -> bool {
@@ -1254,6 +1257,20 @@ impl Session {
 
     /// Another version of `kept`: one of a page that left its book of the diary names that book, and stands where it was asked.
     pub(crate) fn commit_version(
+        &mut self,
+        kept: &tisty_core::model::Kept,
+        id: tisty_core::model::DocId,
+        d: tisty_core::event::DocAdd,
+    ) -> tisty_core::Result<()> {
+        match kept.talked {
+            true => self.words_from(Whence::default().talking(true), |now| {
+                now.version_told(kept, id, d)
+            }),
+            false => self.version_told(kept, id, d),
+        }
+    }
+
+    fn version_told(
         &mut self,
         kept: &tisty_core::model::Kept,
         id: tisty_core::model::DocId,
