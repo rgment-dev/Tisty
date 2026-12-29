@@ -2,7 +2,7 @@
 
 pub use crate::{
     address, arriving, attach, beside, diary, diary_day, docs, guide_seal, history, keepers, kinds,
-    merge, policy, tidy, trash, untouched,
+    merge, policy, selecting, tidy, trash, untouched,
 };
 
 pub mod forgotten {

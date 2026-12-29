@@ -614,6 +614,7 @@ impl State {
             Op::ListDelete { id } => self.list_deleted(*id),
         }
         self.layered_by(event);
+        self.talked_by(event);
         true
     }
 

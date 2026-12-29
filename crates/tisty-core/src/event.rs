@@ -4,6 +4,7 @@ mod names;
 mod op;
 mod own;
 mod refer;
+mod whence;
 mod words;
 
 pub use crate::guarded::Guarding;
@@ -18,6 +19,7 @@ pub use op::{
 };
 pub use own::{OWN, OwnKept, OwnLetGo, Thing, Whose};
 pub use refer::Refer;
+pub use whence::{Way, Whence};
 pub use words::{Handing, Resolve};
 
 use serde::{Deserialize, Serialize};
@@ -82,6 +84,9 @@ pub struct Event {
     /// named itself; sealed by the server that wrote, read by nothing that decides.
     #[serde(rename = "via", default, skip_serializing_if = "Option::is_none")]
     pub via: Option<String>,
+    /// Where the words came from; a build that does not know it reads past it, and its line stays as it was written.
+    #[serde(rename = "src", default, skip_serializing_if = "Option::is_none")]
+    pub whence: Option<Whence>,
     #[serde(flatten)]
     pub op: Op,
 }
@@ -103,6 +108,7 @@ impl Event {
             optional: false,
             zone: None,
             via: None,
+            whence: None,
             op: op.composed(),
         }
     }

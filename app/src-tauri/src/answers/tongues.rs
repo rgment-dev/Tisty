@@ -246,7 +246,9 @@ fn laid_on_the_others(
         if behind || session.state.shut(other) || doc_out(&session.state, other).is_err() {
             continue;
         }
+        let mut over = String::new();
         let written = docs::amend(&session.paths.docs(), &session.writer(), &file, |was| {
+            over = docs::print_of_text(was);
             let now = laid
                 .iter()
                 .fold(was.to_string(), |body, (key, value)| match value {
@@ -264,7 +266,7 @@ fn laid_on_the_others(
             )
         })?;
         if let Some(body) = written {
-            session.retell(&file, &body, None);
+            session.retell_typed(&file, &body, None, &over);
         }
     }
     Ok(())
@@ -384,16 +386,20 @@ fn said_of(state: &State, kept: &Kept, named: Option<String>) -> Answer<(String,
 }
 
 fn write_lang(session: &mut Session, kept: &Kept, lang: &str) -> Answer<()> {
+    let mut over = String::new();
     let written = docs::amend(
         &session.paths.docs(),
         &session.writer(),
         &kept.file,
-        |was| Some(tisty_markdown::front::with_field(was, "lang", lang)),
+        |was| {
+            over = docs::print_of_text(was);
+            Some(tisty_markdown::front::with_field(was, "lang", lang))
+        },
     )
     .map_err(|e| blamed(channel::WINDOW, "a language could not be written", e))?;
     let body = written.ok_or_else(|| Refusal::of("noSuchDoc"))?;
     let hand = crate::signing(&session.state);
-    session.retell(&kept.file, &body, hand);
+    session.retell_typed(&kept.file, &body, hand, &over);
     Ok(())
 }
 

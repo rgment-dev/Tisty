@@ -725,12 +725,15 @@ impl State {
 
     pub(crate) fn doc_said(&mut self, event: &Event, id: &DocId, d: &Said) {
         let agreed = self.agreed(event, d);
-        let with_task_agreed = d.with_task_agreed && !self.assistants.contains(&event.device);
+        let assistant = self.assistants.contains(&event.device);
+        let with_task_agreed = d.with_task_agreed && !assistant;
         let marks = self
             .docs
             .get(id)
             .and_then(|kept| crate::policy::marked::marks_left(self, &event.device, kept, d));
         if let Some(kept) = self.docs.get_mut(id) {
+            let changed = d.print.is_none() || kept.print != d.print;
+            crate::hands::after(&mut kept.hands, event, assistant, agreed.is_some(), changed);
             kept.kinds = marks;
             // Stamped only when what it names changes, so reading the same body again moves nothing.
             if let Some(named) = d.with_task
@@ -753,7 +756,7 @@ impl State {
             kept.title = Some(crate::text::title_said(&d.title));
             kept.bytes = d.bytes;
             // A note that reads the same body again is not a hand writing it.
-            if d.print.is_none() || kept.print != d.print {
+            if changed {
                 kept.wrote = Some(event.timestamp);
                 kept.wrote_by = Some(event.device.clone());
             }
@@ -878,6 +881,15 @@ impl State {
         let with_task = d.said.as_ref().and_then(|one| one.with_task).flatten();
         let with_task_agreed = d.said.as_ref().is_some_and(|one| one.with_task_agreed)
             && !self.assistants.contains(&event.device);
+        let mut hands = std::collections::BTreeSet::new();
+        crate::hands::after(
+            &mut hands,
+            event,
+            self.assistants.contains(&event.device),
+            agreed.is_some(),
+            true,
+        );
+        let talked = self.docs.get(id).is_some_and(|one| one.talked);
         self.docs.insert(
             *id,
             Kept {
@@ -943,6 +955,8 @@ impl State {
                     && d.said.as_ref().is_some_and(|one| one.knows_computers),
                 agreed,
                 placed_by: None,
+                hands,
+                talked,
             },
         );
     }

@@ -1,0 +1,488 @@
+use super::*;
+
+fn zone(name: &str) -> TimeZone {
+    TimeZone::get(name).unwrap()
+}
+
+fn santiago() -> TimeZone {
+    zone("America/Santiago")
+}
+
+fn at(said: &str) -> DateTime {
+    said.parse().unwrap()
+}
+
+fn when(said: &str, here: &TimeZone) -> Timestamp {
+    here.to_timestamp(at(said)).unwrap()
+}
+
+fn every(count: u16, unit: Unit) -> Option<Every> {
+    Some(Every { count, unit })
+}
+
+struct Room {
+    kept: tempfile::TempDir,
+    book: Book,
+    here: TimeZone,
+}
+
+impl Room {
+    fn new() -> Self {
+        let kept = tempfile::tempdir().unwrap();
+        let book = Book::open(kept.path().join("alarms"));
+        let here = santiago();
+        Self { kept, book, here }
+    }
+
+    fn set(&mut self, now: &str, name: &str, first: &str, every: Option<Every>) -> Set {
+        self.asks(now, name, first, every).unwrap()
+    }
+
+    fn asks(
+        &mut self,
+        now: &str,
+        name: &str,
+        first: &str,
+        every: Option<Every>,
+    ) -> Result<Set, Refused> {
+        let now = when(now, &self.here);
+        self.book
+            .set("one", name, (at(first), every), now, &self.here)
+    }
+
+    fn wakes(&mut self, now: &str) -> Vec<Wake> {
+        let now = when(now, &self.here);
+        self.book.wakes(now, &self.here, |_| true)
+    }
+
+    /// What rings, answered at once.
+    fn rings(&mut self, now: &str) -> Vec<(String, bool)> {
+        let wakes = self.wakes(now);
+        for wake in &wakes {
+            self.book.answered(wake).unwrap();
+        }
+        wakes
+            .into_iter()
+            .map(|wake| (wake.ring.at.to_string(), wake.ring.late))
+            .collect()
+    }
+
+    fn restarts(&mut self) {
+        self.book = Book::open(self.kept.path().join("alarms"));
+    }
+
+    fn next(&self, now: &str) -> Vec<Option<String>> {
+        let now = when(now, &self.here);
+        self.book
+            .standing("one", now, &self.here)
+            .into_iter()
+            .map(|one| one.next.map(|at| at.to_string()))
+            .collect()
+    }
+}
+
+fn rung(said: &str, late: bool) -> Vec<(String, bool)> {
+    vec![(said.to_owned(), late)]
+}
+
+#[test]
+fn one_alarm_rings_at_its_time_and_once() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    assert!(room.rings("2026-12-29T10:24:59").is_empty());
+    assert_eq!(
+        room.rings("2026-12-29T10:25:01"),
+        rung("2026-12-29T10:25:00", false)
+    );
+    assert!(room.rings("2026-12-29T10:26").is_empty());
+    room.restarts();
+    assert!(room.rings("2026-12-30T10:26").is_empty());
+    assert!(room.next("2026-12-30T10:26").is_empty());
+}
+
+#[test]
+fn what_passed_while_closed_comes_once_when_it_opens() {
+    let mut room = Room::new();
+    room.set(
+        "2026-12-01T10:00",
+        "daily",
+        "2026-12-01T21:00",
+        every(1, Unit::Day),
+    );
+    room.restarts();
+    assert_eq!(
+        room.rings("2026-12-29T10:00"),
+        rung("2026-12-28T21:00:00", true)
+    );
+    assert!(room.rings("2026-12-29T10:01").is_empty());
+    assert_eq!(
+        room.rings("2026-12-29T21:00"),
+        rung("2026-12-29T21:00:00", false)
+    );
+}
+
+#[test]
+fn a_clock_put_back_or_forward_rings_no_turn_twice() {
+    let mut room = Room::new();
+    room.set(
+        "2026-12-29T08:00",
+        "daily",
+        "2026-12-29T09:00",
+        every(1, Unit::Day),
+    );
+    assert_eq!(room.rings("2026-12-29T09:00").len(), 1);
+    assert!(room.rings("2026-12-29T08:30").is_empty());
+    assert!(room.rings("2026-12-29T09:00").is_empty());
+    assert_eq!(room.rings("2026-12-30T09:00").len(), 1);
+}
+
+#[test]
+fn a_clock_a_year_ahead_by_mistake_leaves_no_alarm_silent_once_put_right() {
+    let mut room = Room::new();
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-29T08:00", "daily", "2026-12-29T09:00", daily);
+    assert_eq!(room.rings("2027-12-29T10:00").len(), 1);
+    assert!(room.rings("2026-12-29T10:00").is_empty());
+    assert_eq!(
+        room.rings("2026-12-30T09:00"),
+        rung("2026-12-30T09:00:00", false)
+    );
+}
+
+#[test]
+fn another_time_zone_rings_no_day_twice_and_moves_no_interval() {
+    let mut room = Room::new();
+    room.set(
+        "2026-12-29T08:00",
+        "daily",
+        "2026-12-29T09:00",
+        every(1, Unit::Day),
+    );
+    room.set(
+        "2026-12-29T08:00",
+        "often",
+        "2026-12-29T08:30",
+        every(90, Unit::Minute),
+    );
+    assert_eq!(room.rings("2026-12-29T09:00").len(), 2);
+    let landed = when("2026-12-29T09:10", &room.here);
+    for west in ["America/Los_Angeles", "Asia/Tokyo"] {
+        let here = zone(west);
+        assert!(room.book.wakes(landed, &here, |_| true).is_empty());
+    }
+    let here = zone("America/Los_Angeles");
+    let turn = when("2026-12-29T10:00", &room.here);
+    let wakes = room.book.wakes(turn, &here, |_| true);
+    assert_eq!(wakes.len(), 1);
+    assert_eq!(wakes[0].ring.alarm, "often");
+    assert_eq!(wakes[0].ring.at, at("2026-12-29T05:00"));
+}
+
+#[test]
+fn a_day_is_a_day_whatever_the_clocks_do_that_night() {
+    let mut room = Room::new();
+    // Chile puts its clocks forward on the first Sunday of September, and that midnight does not exist.
+    room.set(
+        "2026-09-04T12:00",
+        "nine",
+        "2026-09-04T21:00",
+        every(1, Unit::Day),
+    );
+    room.set(
+        "2026-09-04T12:00",
+        "midnight",
+        "2026-09-05T00:00",
+        every(1, Unit::Day),
+    );
+    assert_eq!(room.rings("2026-09-05T21:00").len(), 2);
+    assert_eq!(
+        room.rings("2026-09-06T01:00"),
+        rung("2026-09-06T01:00:00", false)
+    );
+    assert_eq!(
+        room.rings("2026-09-06T21:00"),
+        rung("2026-09-06T21:00:00", false)
+    );
+}
+
+#[test]
+fn asked_for_within_the_hour_that_comes_twice_it_rings_ahead() {
+    let mut room = Room::new();
+    let here = room.here.clone();
+    let twice = here.to_ambiguous_timestamp(at("2026-04-04T23:30"));
+    assert!(twice.is_ambiguous());
+    let second = twice.later().unwrap();
+    let now = second - SignedDuration::from_mins(25);
+    let asked = (at("2026-04-04T23:30"), None);
+    room.book.set("one", "tea", asked, now, &here).unwrap();
+    assert!(room.book.wakes(now, &here, |_| true).is_empty());
+    assert_eq!(room.book.wakes(second, &here, |_| true).len(), 1);
+}
+
+#[test]
+fn a_month_with_no_such_day_takes_its_last_and_the_next_has_it_again() {
+    let mut room = Room::new();
+    room.set(
+        "2026-12-31T08:00",
+        "rent",
+        "2026-12-31T09:00",
+        every(1, Unit::Month),
+    );
+    assert_eq!(room.rings("2026-12-31T09:00").len(), 1);
+    for turn in ["2027-01-31T09:00", "2027-02-28T09:00", "2027-03-31T09:00"] {
+        assert_eq!(room.rings(turn), rung(&format!("{turn}:00"), false));
+    }
+    assert_eq!(
+        room.next("2027-04-01T00:00"),
+        [Some("2027-04-30T09:00:00".into())]
+    );
+}
+
+#[test]
+fn every_two_weeks_keeps_its_day() {
+    let mut room = Room::new();
+    let two = every(2, Unit::Week);
+    room.set("2026-12-29T08:00", "bins", "2026-12-21T07:00", two);
+    assert_eq!(
+        room.next("2026-12-29T08:00"),
+        [Some("2027-01-04T07:00:00".into())]
+    );
+    assert!(room.rings("2027-01-03T23:00").is_empty());
+    assert_eq!(room.rings("2027-01-04T07:00").len(), 1);
+}
+
+#[test]
+fn asked_for_again_the_same_it_goes_on_as_it_was() {
+    let mut room = Room::new();
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-28T08:00", "daily", "2026-12-28T09:00", daily);
+    room.restarts();
+    room.set("2026-12-29T10:00", "daily", "2026-12-28T09:00", daily);
+    assert_eq!(
+        room.rings("2026-12-29T10:00"),
+        rung("2026-12-29T09:00:00", true)
+    );
+    room.set("2026-12-29T10:00", "daily", "2026-12-28T11:00", daily);
+    assert_eq!(
+        room.next("2026-12-29T10:00"),
+        [Some("2026-12-29T11:00:00".into())]
+    );
+}
+
+#[test]
+fn one_that_starts_in_the_past_waits_for_its_next_turn_and_one_that_passed_is_refused() {
+    let mut room = Room::new();
+    room.set(
+        "2026-12-29T10:00",
+        "daily",
+        "2026-01-01T09:00",
+        every(1, Unit::Day),
+    );
+    assert!(room.rings("2026-12-29T10:00").is_empty());
+    assert_eq!(room.rings("2026-12-30T09:00").len(), 1);
+    assert_eq!(
+        room.asks("2026-12-29T10:00", "gone", "2026-12-29T09:59", None),
+        Err(Refused::Past)
+    );
+}
+
+#[test]
+fn what_the_person_turned_off_only_they_bring_back() {
+    let mut room = Room::new();
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-29T08:00", "daily", "2026-12-29T09:00", daily);
+    let here = room.here.clone();
+    let turn = |room: &mut Room, off, now| {
+        let now = when(now, &here);
+        room.book.turn("one", "daily", off, now, &here).unwrap();
+    };
+    turn(&mut room, true, "2026-12-29T08:30");
+    room.book.stop("one", "daily").unwrap();
+    room.restarts();
+    assert_eq!(
+        room.set("2026-12-29T08:31", "daily", "2026-12-29T10:00", daily),
+        Set::Declined
+    );
+    assert!(room.rings("2026-12-29T12:00").is_empty());
+    turn(&mut room, false, "2026-12-29T12:00");
+    assert!(room.rings("2026-12-29T12:01").is_empty());
+    assert_eq!(room.rings("2026-12-30T09:00").len(), 1);
+    room.book.stop("one", "daily").unwrap();
+    assert!(room.next("2026-12-30T09:00").is_empty());
+}
+
+#[test]
+fn so_many_alarms_and_no_more() {
+    let mut room = Room::new();
+    for one in 0..MOST {
+        room.set(
+            "2026-12-29T08:00",
+            &one.to_string(),
+            "2026-12-30T09:00",
+            None,
+        );
+    }
+    let one_more = room.asks("2026-12-29T08:00", "more", "2026-12-30T09:00", None);
+    assert_eq!(one_more, Err(Refused::Full));
+    room.set("2026-12-29T08:00", "0", "2026-12-30T10:00", None);
+}
+
+#[test]
+fn one_that_repeats_too_often_is_refused() {
+    let mut room = Room::new();
+    let first = "2026-12-29T10:30";
+    let too_often = room.asks("2026-12-29T10:00", "often", first, every(14, Unit::Minute));
+    assert_eq!(too_often, Err(Refused::TooOften));
+    room.set("2026-12-29T10:00", "often", first, every(15, Unit::Minute));
+}
+
+#[test]
+fn past_the_most_of_a_day_it_waits_for_the_next_and_comes_once() {
+    let mut room = Room::new();
+    let often = every(15, Unit::Minute);
+    for (name, first) in [("a", "2026-12-29T00:01"), ("b", "2026-12-29T00:02")] {
+        room.set("2026-12-29T00:00", name, first, often);
+    }
+    let mut rings = 0;
+    for minute in 1..24 * 60 {
+        let now = format!("2026-12-29T{:02}:{:02}", minute / 60, minute % 60);
+        rings += room.rings(&now).len();
+        if minute == 500 {
+            room.restarts();
+        }
+    }
+    assert_eq!(rings, usize::from(MOST_A_DAY));
+    assert_eq!(room.rings("2026-12-30T00:00").len(), 2);
+    assert!(room.rings("2026-12-29T23:59").is_empty());
+    assert!(room.rings("2026-12-30T00:00").is_empty());
+}
+
+#[test]
+fn a_clock_put_back_an_hour_repeats_no_short_one() {
+    let mut room = Room::new();
+    let often = every(15, Unit::Minute);
+    room.set("2026-12-29T08:00", "often", "2026-12-29T08:15", often);
+    assert_eq!(room.rings("2026-12-29T10:00").len(), 1);
+    for now in ["2026-12-29T09:00", "2026-12-29T09:30", "2026-12-29T10:00"] {
+        assert!(room.rings(now).is_empty(), "{now}");
+    }
+    assert_eq!(room.rings("2026-12-29T10:15").len(), 1);
+}
+
+#[test]
+fn it_is_handed_over_once_however_long_the_answer_takes() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let wake = room.wakes("2026-12-29T10:25").remove(0);
+    assert!(room.wakes("2026-12-30T08:00").is_empty());
+    room.book.answered(&wake).unwrap();
+    room.restarts();
+    assert!(room.wakes("2026-12-30T08:01").is_empty());
+}
+
+#[test]
+fn one_nobody_heard_is_handed_over_again_in_a_while() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let wake = room.wakes("2026-12-29T10:25").remove(0);
+    let now = when("2026-12-29T10:25", &room.here);
+    room.book.unheard(&wake, now);
+    assert!(room.wakes("2026-12-29T10:25:30").is_empty());
+    assert_eq!(room.wakes("2026-12-29T10:26").len(), 1);
+    room.book.adrift();
+    assert_eq!(room.wakes("2026-12-29T10:26").len(), 1);
+    room.restarts();
+    assert_eq!(
+        room.rings("2026-12-29T10:30"),
+        rung("2026-12-29T10:25:00", true)
+    );
+}
+
+#[test]
+fn an_answer_that_cannot_be_written_is_taken_all_the_same() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let wake = room.wakes("2026-12-29T10:25").remove(0);
+    let folder = room.kept.path().join("alarms");
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::write(&folder, "a file where the folder goes").unwrap();
+    assert_eq!(room.book.answered(&wake), Err(Refused::Failed));
+    assert!(room.wakes("2026-12-29T10:26").is_empty());
+}
+
+#[test]
+fn an_answer_to_one_turn_does_not_take_the_next() {
+    let mut room = Room::new();
+    let often = every(15, Unit::Minute);
+    room.set("2026-12-29T10:00", "often", "2026-12-29T10:15", often);
+    let first = room.wakes("2026-12-29T10:15").remove(0);
+    assert!(room.wakes("2026-12-29T10:30").is_empty());
+    room.book.answered(&first).unwrap();
+    assert_eq!(
+        room.rings("2026-12-29T10:31"),
+        rung("2026-12-29T10:30:00", false)
+    );
+}
+
+#[test]
+fn one_that_may_not_be_woken_hears_once_when_it_may() {
+    let mut room = Room::new();
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-20T08:00", "daily", "2026-12-20T09:00", daily);
+    let here = room.here.clone();
+    for day in 20..29 {
+        let now = when(&format!("2026-12-{day}T09:00"), &here);
+        assert!(room.book.wakes(now, &here, |_| false).is_empty());
+    }
+    assert_eq!(room.rings("2026-12-29T08:00").len(), 1);
+}
+
+#[test]
+fn an_owner_forgotten_leaves_nothing_behind() {
+    let mut room = Room::new();
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-29T08:00", "daily", "2026-12-29T09:00", daily);
+    room.book.forget("one").unwrap();
+    room.book.forget("one").unwrap();
+    assert!(room.rings("2026-12-30T10:00").is_empty());
+    room.restarts();
+    assert!(room.rings("2026-12-30T10:00").is_empty());
+}
+
+#[test]
+fn what_cannot_be_kept_is_not_said_to_be_set_nor_rung() {
+    let kept = tempfile::tempdir().unwrap();
+    let blocked = kept.path().join("alarms");
+    std::fs::write(&blocked, "a file where the folder goes").unwrap();
+    let here = santiago();
+    let mut book = Book::open(blocked);
+    let now = when("2026-12-29T08:00", &here);
+    let asked = (at("2026-12-29T09:00"), None);
+    assert_eq!(
+        book.set("one", "tea", asked, now, &here),
+        Err(Refused::Failed)
+    );
+    assert!(book.standing("one", now, &here).is_empty());
+}
+
+#[test]
+fn every_unit_finds_the_turn_whose_time_is_here() {
+    let here = santiago();
+    let start = "2024-01-31T00:30";
+    for unit in [Unit::Minute, Unit::Hour, Unit::Day, Unit::Week, Unit::Month] {
+        for count in [1, 2, 3, 7, 31] {
+            let asked = (at(start), every(count, unit));
+            let alarm = Alarm::asked(asked, when("2024-01-01T00:00", &here), &here).unwrap();
+            let mut now = when(start, &here);
+            for _ in 0..400 {
+                let turn = alarm.latest(now, &here).unwrap();
+                assert!(alarm.turn(turn, &here).unwrap() <= now, "{unit:?} {count}");
+                assert!(
+                    alarm.turn(turn + 1, &here).unwrap() > now,
+                    "{unit:?} {count}"
+                );
+                now += SignedDuration::from_mins(3 * 24 * 60 + 47);
+            }
+        }
+    }
+}
