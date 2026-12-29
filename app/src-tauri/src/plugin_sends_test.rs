@@ -2,25 +2,15 @@ use super::*;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::{Scope, ScopedJoinHandle};
 use std::time::Instant;
-use tisty_plugin::trust::Provenance;
 
 const KEY: &str = concat!("sk_live_", "abc123def456ghi789jkl");
 
 fn who(id: &str) -> Who {
-    Who::from(&Installed {
+    Who {
         id: id.to_owned(),
         name: format!("The {id}"),
-        version: "1.0.0".to_owned(),
-        api: "1.0.0".to_owned(),
-        print: "abc".to_owned(),
-        provenance: Provenance::Reviewed,
-        declared: Vec::new(),
-        granted: Vec::new(),
-        guides: BTreeMap::new(),
-        linked: Vec::new(),
-        sealed_by: None,
-        stated: tisty_plugin::runs::Stated::default(),
-    })
+        provenance: "reviewed",
+    }
 }
 
 fn item(name: &str, bytes: &[u8]) -> Item {

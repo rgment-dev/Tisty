@@ -4,9 +4,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tisty_plugin::calls::Refused;
-use tisty_plugin::record::Installed;
 
-use crate::answers::plugins::provenance_name;
 use crate::plugin_capture::only;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
@@ -173,17 +171,8 @@ pub enum Answered<T> {
 pub struct Who {
     pub id: String,
     pub name: String,
+    /// Where it came from, in the words the window already takes it in.
     pub provenance: &'static str,
-}
-
-impl From<&Installed> for Who {
-    fn from(record: &Installed) -> Self {
-        Self {
-            id: record.id.clone(),
-            name: record.name.clone(),
-            provenance: provenance_name(record.provenance),
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
