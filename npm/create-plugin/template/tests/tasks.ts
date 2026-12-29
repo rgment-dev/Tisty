@@ -1,4 +1,6 @@
+import type { Frame } from "playwright-core";
 import type { TaskCard } from "tisty-api";
+import type { Mine } from "../sdk/simulated.mjs";
 
 let made = 0;
 
@@ -21,3 +23,11 @@ export function task(title: string, more: Partial<TaskCard> = {}): TaskCard {
     ...more,
   };
 }
+
+/** Tells the view its open tasks, as Tisty does each time they change. Null, when they can no longer be read. */
+export const told = (mine: Mine, view: Frame, items: readonly TaskCard[] | null) =>
+  mine.ask(view, "live.changed", {
+    watch: "w-1",
+    kind: items ? "whole" : "over",
+    value: items && { items, next: null },
+  });

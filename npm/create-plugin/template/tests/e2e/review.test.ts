@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tisty } from "../../sdk/simulated.mjs";
-import { task } from "../tasks.ts";
+import { task, told } from "../tasks.ts";
 
 test("a person sees their tasks, runs the command and the new one shows up by itself", async (t) => {
   const tasks = [
@@ -25,7 +25,7 @@ test("a person sees their tasks, runs the command and the new one shows up by it
   await view.getByText("3 tareas abiertas").waitFor();
 
   assert.equal(await mine.command("add-review"), true);
-  await mine.ask(view, "events.changed", { kind: "tasks", items: [], more: true });
+  await told(mine, view, tasks);
 
   await view.getByText("4 tareas abiertas").waitFor();
   assert.deepEqual(await view.getByRole("listitem").locator("button").allTextContents(), [

@@ -1,7 +1,7 @@
 import type { TaskCard } from "tisty-api";
 import { hello, onAsked, Refused, saidOf } from "../sdk/bridge.ts";
 import { oneAtATime } from "../sdk/line.ts";
-import { openTask, openTasks } from "./api/tasks.ts";
+import { openTask, watchOpenTasks } from "./api/tasks.ts";
 import { byDeadline } from "./core/by-deadline.ts";
 import { type TaskList, taskList } from "./ui/task-list.ts";
 import { wordsIn } from "./words/index.ts";
@@ -9,29 +9,24 @@ import { wordsIn } from "./words/index.ts";
 const refresh = oneAtATime(read);
 let list: TaskList = { tasks: null, trouble: null };
 let again: () => void = refresh;
+let stop = () => {};
 
 const words = () => wordsIn(document.documentElement.lang);
 const drawList = taskList(document.body, { open, retry: () => again() });
 const draw = () => drawList(list, words());
 
 async function read() {
-  const tasks: TaskCard[] = [];
-  const { tasks: before, trouble: mended } = list;
-  // Reading mends what went wrong before it, and not a task that was not opened meanwhile.
-  const showRead = () =>
-    show({
-      tasks: byDeadline(tasks),
-      trouble: list.trouble === mended ? null : list.trouble,
-    });
+  stop();
   try {
-    for await (const some of openTasks()) {
-      tasks.push(...some);
-      if (before === null) showRead();
-    }
-    showRead();
+    stop = await watchOpenTasks(hear);
   } catch (error) {
     tell(error, words().failed, refresh);
   }
+}
+
+function hear(tasks: readonly TaskCard[] | null) {
+  if (tasks) show({ tasks: byDeadline(tasks), trouble: null });
+  else tell(null, words().failed, refresh);
 }
 
 async function open(id: string) {
@@ -55,12 +50,9 @@ function show(next: TaskList) {
   draw();
 }
 
-onAsked("events.changed", refresh);
 onAsked("look.changed", draw);
-// Without the permission to hear of changes, this is when the list catches up.
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") refresh();
-});
+// Another day may have come while it was out of sight, with other tasks overdue.
+document.addEventListener("visibilitychange", draw);
 await hello;
 draw();
 refresh();

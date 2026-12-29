@@ -1,11 +1,10 @@
 import { hello, onAsked } from "../sdk/bridge.ts";
-import { openSettings, readState } from "./api/tisty.ts";
+import { openSettings, readState, watchState } from "./api/tisty.ts";
 import type { State } from "./core/state.ts";
 import { check } from "./handlers/check.ts";
 import { status } from "./ui/status.ts";
 import { wordsIn } from "./words/index.ts";
 
-const REFRESH_MS = 5_000;
 let state: State | null = null;
 let isChecking = false;
 
@@ -32,5 +31,8 @@ async function checkNow() {
 onAsked("look.changed", draw);
 await hello;
 await refresh();
-// The page that checks by itself cannot tell this one, so what it kept is read again.
-setInterval(refresh, REFRESH_MS);
+// The page that checks by itself keeps how it went, and this one hears it.
+watchState((kept) => {
+  state = kept;
+  draw();
+});

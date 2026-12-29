@@ -8,6 +8,7 @@ The SDK is the folder `sdk/` of the template. It holds the functions to communic
 | :-- | :-- |
 | `bridge.ts` | Calls, commands, events and errors |
 | `draw.ts` | Creating and updating the interface |
+| `live.ts` | Reading something and hearing of its changes |
 | `keys.ts` | Keyboard on Windows and macOS |
 | `line.ts` | Order and repetition of asynchronous work |
 | `look.css`, `look.ts` | Tisty's styles and colours |
@@ -29,6 +30,24 @@ The SDK is the folder `sdk/` of the template. It holds the functions to communic
 | `saidOf(error, texts)` | Returns the text of the error for the person. `texts` lets you replace it for some reasons. |
 | `decline(reason)` | Refuses a request from Tisty with `busy`, `full`, `too-big`, `unfit` or `absent`. |
 | `unminded(promise)` | Ignores the error of a call and leaves it in the console. |
+
+## live.ts
+
+| Function | Description |
+| :-- | :-- |
+| `watch(method, parameters, function)` | Makes a call that only reads and passes its answer to `function`, now and each time it changes. It returns the function that stops it. |
+
+```ts
+const stop = await watch("tasks.list", {}, (value) => {
+  if (value) show(value.items);
+  else showError();
+});
+```
+
+- It asks for the permission of the call it reads with, and no other.
+- `function` receives the whole answer each time, with every page of a list.
+- It receives `null` when that can no longer be read. Keep what was already shown and offer to try again.
+- Closing the page also stops it.
 
 ## draw.ts
 

@@ -55,8 +55,8 @@ The icons are in `rules.json`, under `manifest`.
   and 30 a day).
 - **When a command throws**, Tisty tells the person that your plugin did not do
   it, and why only if what stopped it was a refusal of Tisty's.
-- **Your pages do not hear each other.** Pass it on with `store.set`, and read
-  it again when the page is shown.
+- **Your pages do not hear each other.** Pass it on with `store.set`, and have
+  the other one `watch` that `store.get`.
 
 An option in the menu of a document takes these in the manifest, and a handler
 that is told which one:
@@ -73,9 +73,8 @@ onCommands({ count: ({ doc }) => count(doc) }); // no doc: it was run from elsew
 const { title, body, next } = await call("docs.get", { id: doc });
 ```
 
-To follow it from then on, ask for `events.hear` of `docs` and read it again when
-`events.changed` comes: it does once what the person writes is saved. What Tisty
-works out of a document, such as how many words it has or what cites it, is in
+To follow it from then on, `watch` that `docs.get` instead of calling it, as [When
+it changes](#when-it-changes) says. What Tisty works out of a document, such as how many words it has or what cites it, is in
 `links.getCard`, under `links.read`.
 
 ### A block
@@ -154,7 +153,9 @@ hears of nothing out of sight, goes without it. All they do goes through Tisty.
 
 Tisty opens `index` when it is needed and closes it a minute after its last call,
 so what it holds only in memory is lost, a timer or a draft included: keep it
-with `store.set`, or say `"awake": true` in the manifest to be open all along.
+with `store.set`, and ask for the time with `clock.set`, under `clock.own`, which
+wakes it with `clock.rang`. Or say `"awake": true` in the manifest to be open all
+along.
 Say it too when you have views but no commands or `trees`, and want to hear of
 changes with none of them open: without it, only an open view hears.
 
@@ -175,26 +176,25 @@ changes with none of them open: without it, only an open view hears.
   what holds your page holds Tisty.
 - A new command is a file in `handlers/` and a line in `index.ts`.
 - A page where the person writes keeps each change until Tisty says it is done,
-  and sends one at a time. A block's window also says with `block.hold` that one
-  is left, so Tisty asks before it closes. A sheet that draws the document itself
-  gives it to `sheet.hold`, and Tisty saves it if the page goes. Any other page
-  keeps it with `store.set`.
+  and sends one at a time. What goes in a document it gives to `drafts.hold`, and
+  Tisty saves it if the page goes. Anything else it keeps with `store.set`.
 
 ## Talk to Tisty
 
 ```ts
 // In a file of api/
 const { items, next } = await call("tasks.list", {}); // ask Tisty for something
+await watch("tasks.list", {}, (value) => hear(value)); // and hear it again each time it changes
 
 // In a page
 const { permissions } = await hello; // what the person gave, and which page this is
 onCommands({ "add-review": addReview }); // a handler for each command
-onAsked("events.changed", refresh); // anything else Tisty asks of a page
+onAsked("look.changed", draw); // anything else Tisty asks of a page
 ```
 
 `TistyMethods` and `PluginMethods`, in `api.d.ts`, hold every call, with what it
 takes, what it gives and the permission it needs. All of the above comes from
-`sdk/bridge.ts`. How long or how big each argument may be is in `rules.json`,
+`sdk/bridge.ts`, and `watch` from `sdk/live.ts`. How long or how big each argument may be is in `rules.json`,
 under `calls`. What passes it is refused as `too-big` or as `invalid`, as each
 call says, in Tisty and in the one of your tests.
 
@@ -222,6 +222,20 @@ await call("network.fetch", {
 for another host, the call is refused as `unfit`, of cause `unset`: tell the
 person, and offer to open your settings.
 
+### When it changes
+
+`watch(method, args, hear)` reads what a call gives and reads it for you again each
+time it changes, for whatever only reads what Tisty holds:
+
+- It asks for the permission of that call and no other. Refused, it throws as
+  `call` does.
+- `hear` gets the whole answer each time, with every page of a list in `items`: put
+  it in the place of the one before, as the template's `src/view.ts` does.
+- It gets `null` when that can no longer be read, as when the person takes the
+  permission away. Leave what was read on screen, say so and offer to try again.
+- `watch` gives back what stops it. Closing the page does too.
+- What comes from the network or from a program cannot be watched: ask again.
+
 ### When it says no
 
 - Any call may be refused, and then it throws a `Refused`: the person may take
@@ -234,8 +248,8 @@ person, and offer to open your settings.
   for what it did not refuse, as a mistake of your own.
 - When what the person wrote may be lost, say that first, whatever the reason.
 - `unminded(call(…))` lets a refusal go, for what Tisty tells by itself, as when
-  `ui.open` is denied. Never for `block.hold` or `sheet.hold`, which keep what the
-  person wrote.
+  `ui.open` is denied. Never for `drafts.hold`, which keeps what the person
+  wrote.
 - A person who says no to what a call asks them is no error: the call answers
   `declined`. Leave things as they were, and do not ask again by yourself.
 - What was read before stays on screen when reading it again fails.
@@ -245,8 +259,7 @@ person, and offer to open your settings.
 - Reads take turns, two at a time, since Tisty runs four calls of a plugin at
   once. The rest goes at once, save `ui.setItems` and `tree.show`, which go in
   order. What finds Tisty busy waits for its place by itself: a refusal as `busy`
-  is one that waited in vain, or one of `block.hold`, `sheet.hold` and the like
-  that a newer one replaced.
+  is one that waited in vain, or one that a newer one replaced.
 - A read gives up after 35 seconds, more than Tisty takes to refuse one that is
   late. What writes, and what waits for the person, never gives up: made again,
   it would be done twice.
@@ -381,7 +394,7 @@ const mine = await tisty(t, { without: ["tasks.write"], answers: { "tasks.list":
 const view = await mine.open("view.html"); // a frame of Playwright's
 await mine.command("add-review"); // whether the plugin did it
 await mine.command("count", { doc: "2026-01-01-notes.md" }); // on a document
-await mine.ask(view, "events.changed", { kind: "tasks", items: [], more: true });
+await mine.ask(view, "live.changed", { watch: "w-1", kind: "whole", value: TASKS }); // the first it watched
 const index = await mine.open("index.html"); // the page that runs the commands
 mine.calls; // what it asked Tisty, and what was refused
 await eventually(() => mine.asked("tasks.create").length === 1, "the task is added");
@@ -451,13 +464,17 @@ issues](https://github.com/rgment-dev/Tisty/issues).
 
 ## Keep up with Tisty
 
-The API and Tisty share their major version. What you write for `1.0` runs in
+The API and Tisty share their major version. What you write for `1.1` runs in
 every Tisty 1 from then on: nothing is taken out or made narrower before Tisty
 2.
 
 - `api`, in the manifest, is the version you wrote it for.
-- `tisty` is the first Tisty it runs on: `>=1.61.0`, with no upper bound. No older
-  one has the API 1.0, and `npm run check` refuses a plugin that asks for one.
+- `tisty` is the first Tisty it runs on, with no upper bound: `>=1.61.0` for the
+  API 1.0 and `>=1.62.0` for the 1.1. `npm run check` refuses a plugin that asks
+  for an older one, or that uses what came after the `api` it says.
+- A plugin of the API 1.0 needs no change: it can bring this folder and stay in
+  1.0. To use what is new, say `"api": "1.1.0"` and `"tisty": ">=1.62.0"`. Whoever
+  has an older Tisty keeps the last version of yours that it opens.
 - What the next major version lets go of keeps working until then. `npm run check`
   names what you use of it and what to use instead, and fails nothing for it.
 - `npm run update` brings the last published version of this folder, whole or not
@@ -517,7 +534,7 @@ If you are not sure that your plugin fits, ask first with a
 
 These go in your package:
 
-- `bridge.ts`, `line.ts` and `patience.ts`: how a page talks to Tisty.
+- `bridge.ts`, `live.ts`, `line.ts` and `patience.ts`: how a page talks to Tisty.
 - `look.ts` and `look.css`: how it looks like Tisty.
 - `words.css`: how what `docs.draw` gives looks, inside an element of class
   `tisty-words`.

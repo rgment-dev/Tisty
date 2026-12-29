@@ -2,7 +2,7 @@
   "id": "pull-requests",
   "name": "Pull requests",
   "version": "0.1.0",
-  "api": "1.0.0",
+  "api": "1.1.0",
   "description": "Adds a task for each open pull request on GitHub that has the label you choose.",
   "categories": ["developers", "integrations"],
   "keywords": ["github", "pull requests", "review"],
@@ -10,7 +10,7 @@
   "author": { "name": "Your name", "url": "https://example.com" },
   "repository": "https://example.com/pull-requests",
   "license": "MIT",
-  "tisty": ">=1.61.0",
+  "tisty": ">=1.62.0",
   "platforms": ["windows", "macos"],
   "awake": true,
   "permissions": [

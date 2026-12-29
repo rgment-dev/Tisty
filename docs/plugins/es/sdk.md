@@ -8,6 +8,7 @@ El SDK es la carpeta `sdk/` de la plantilla. Contiene las funciones para comunic
 | :-- | :-- |
 | `bridge.ts` | Llamadas, comandos, eventos y errores |
 | `draw.ts` | Creación y actualización de la interfaz |
+| `live.ts` | Leer algo y enterarse de sus cambios |
 | `keys.ts` | Teclado en Windows y macOS |
 | `line.ts` | Orden y repetición de las tareas asíncronas |
 | `look.css`, `look.ts` | Estilos y colores de Tisty |
@@ -29,6 +30,24 @@ El SDK es la carpeta `sdk/` de la plantilla. Contiene las funciones para comunic
 | `saidOf(error, textos)` | Devuelve el texto del error para la persona. `textos` permite reemplazarlo para algunos motivos. |
 | `decline(motivo)` | Rechaza una petición de Tisty con `busy`, `full`, `too-big`, `unfit` o `absent`. |
 | `unminded(promesa)` | Ignora el error de una llamada y lo deja en la consola. |
+
+## live.ts
+
+| Función | Descripción |
+| :-- | :-- |
+| `watch(método, parámetros, función)` | Hace una llamada que solo lee y pasa su respuesta a `función`, ahora y cada vez que cambia. Devuelve la función que la detiene. |
+
+```ts
+const stop = await watch("tasks.list", {}, (value) => {
+  if (value) show(value.items);
+  else showError();
+});
+```
+
+- Pide el permiso de la llamada con la que lee, y ningún otro.
+- `función` recibe cada vez la respuesta entera, con todas las páginas de una lista.
+- Recibe `null` cuando eso ya no se puede leer. Conserva lo que ya mostrabas y ofrece reintentar.
+- Cerrar la página también la detiene.
 
 ## draw.ts
 

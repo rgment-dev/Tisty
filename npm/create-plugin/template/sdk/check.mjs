@@ -114,6 +114,14 @@ export function leaving(told, calls, { calls: gone = {}, permissions = {} } = RU
   ];
 }
 
+/// What the plugin uses of a version of the API later than the one it says: an older Tisty would install it and lack that.
+export function ahead({ api }, codes, { came = {}, since = {} } = RULES) {
+  const minor = (version) => Number(String(version).split(".")[1]);
+  return [...named(codes, came)]
+    .filter((one) => minor(came[one]) > minor(api))
+    .map((one) => `the package uses ${one}, which came with the API ${came[one]}, and manifest.json says ${api}: say "${came[one]}.0" in api and ">=${since[came[one]]}" in tisty`);
+}
+
 const run = (cwd, command, args, more = {}) => {
   const env = { ...process.env, ...more };
   console.log(`   ${[command, ...args].join(" ")}`);
@@ -260,6 +268,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
   step("it asks for what it uses, and uses what it asks for", unmatched(told, calls));
   warned.push(...leaving(told, calls));
   console.log("     A method whose name is put together while it runs is not seen here. This checks quality; what protects a person is Tisty, which refuses every call without its permission.");
+  step("the API it says it is written for has all it uses", ahead(manifest, codes));
 
   warned.push(...besideKinds(folder));
   const tests = tested(folder);

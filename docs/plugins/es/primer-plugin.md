@@ -8,7 +8,7 @@ Esta guía parte de una plantilla que muestra tus tareas abiertas. Al terminar, 
 
 - Node.js 22.18 o posterior
 - Git
-- [Tisty 1.61](https://www.tisty.app/es/) o posterior
+- [Tisty 1.62](https://www.tisty.app/es/) o posterior
 - Edge o Chrome, para ejecutar las pruebas
 - Conocimientos básicos de TypeScript
 
