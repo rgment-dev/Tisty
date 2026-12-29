@@ -39,6 +39,7 @@ pub(crate) mod forgotten;
 mod growing;
 pub(crate) mod guarded;
 pub mod guide_seal;
+pub mod held_drafts;
 pub mod herald;
 pub mod history;
 pub mod holes;
