@@ -325,3 +325,39 @@ fn a_copy_written_on_a_moment_ago_never_reopens_with_the_task_it_was_inside_of()
     assert_eq!(desk.state().tasks[&kept].status, Status::Open);
     assert_eq!(desk.state().tasks[&copy].status, Status::Done);
 }
+
+#[test]
+fn the_note_a_routine_leaves_when_it_closes_keeps_the_mark_of_its_page() {
+    for told in [true, false] {
+        let room = tempfile::tempdir().unwrap();
+        let mut desk = desk_in(&room);
+        let day = jiff::civil::date(2026, 3, 2);
+        let mut d = TaskAdd::new("take the bins out", "a0");
+        d.date = Some(on(day));
+        d.repeat = Some(Repeat::due(Cadence {
+            every: 1,
+            unit: Unit::Week,
+        }));
+        let id = added(&mut desk, d);
+        {
+            let (paths, store, _) = desk.page_and_store();
+            store.words_from(Some(tisty_core::event::Whence::default().talking(told)));
+            tisty_core::task_docs::wrote(paths, store, id, |_, _| {
+                Some("## This time\n\nThe green one.\n".to_string())
+            })
+            .unwrap();
+            store.words_from(None);
+        }
+        desk.reload().unwrap();
+
+        let done = complete(&mut desk, id, &[], None, noon(day), |_, _| {}).unwrap();
+
+        assert_eq!(done.log[0].body, "The green one.");
+        assert_eq!(done.talked.contains(&done.log[0].id), told);
+        let (_, store, _) = desk.page_and_store();
+        assert_eq!(
+            store.telling(tisty_core::event::Telling::None),
+            tisty_core::event::Telling::None
+        );
+    }
+}

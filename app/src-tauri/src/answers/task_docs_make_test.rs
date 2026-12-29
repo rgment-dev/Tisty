@@ -126,3 +126,74 @@ fn a_page_the_person_makes_is_theirs_and_one_found_on_the_disk_is_nobodys() {
         assert_eq!(Vec::from_iter(page.unwrap().hands.clone()), hands);
     }
 }
+
+fn marked_page(session: &Session, file: &str) -> bool {
+    session
+        .state
+        .docs
+        .values()
+        .any(|one| one.file == file && one.talked)
+}
+
+#[test]
+fn the_page_of_a_task_whose_words_an_agent_told_is_marked_and_of_any_other_is_not() {
+    for told in [true, false] {
+        let (_tmp, mut session) = session();
+        let task = ulid::Ulid::generate();
+        let talking = Whence::default().talking(told);
+        session.words_from(talking, |now| {
+            now.commit(Op::TaskAdd {
+                id: task,
+                d: TaskAdd::new("Mudanza", "a0"),
+            })
+            .unwrap()
+        });
+        assert_eq!(session.state.tasks[&task].talked.contains(&task), told);
+        let session = Mutex::new(session);
+
+        let file = making(&session, task.to_string(), None).unwrap().file;
+
+        assert_eq!(marked_page(&held(&session), &file), told);
+    }
+}
+
+#[test]
+fn a_box_in_a_page_brought_back_from_a_file_keeps_the_mark_of_that_page() {
+    for told in [true, false] {
+        let (tmp, mut session) = session();
+        let task = task_without_page(&mut session);
+        let talking = tisty_core::event::Whence::default().talking(told);
+        session
+            .words_from(talking, |now| {
+                now.commit(Op::TaskDescribe {
+                    id: task,
+                    d: tisty_core::event::Body {
+                        body: Some("Boxes first.".into()),
+                    },
+                })
+            })
+            .unwrap();
+        let session = Mutex::new(session);
+        let file = making(&session, task.to_string(), None).unwrap().file;
+        let whole = {
+            let now = held(&session);
+            assert_eq!(now.state.talked_in(&file), told);
+            let body = tisty_core::docs::read(&now.paths.docs(), &file).unwrap();
+            let kept = &now.state.tasks[&task];
+            tisty_core::task_front::dressed(&body, kept, None)
+        };
+        let copy = tmp.path().join("copy.md");
+        std::fs::write(
+            &copy,
+            format!("{}\n\n- [ ] Call the van\n", whole.trim_end()),
+        )
+        .unwrap();
+
+        page_back(&session, &copy, true).unwrap().unwrap();
+
+        let now = held(&session);
+        let kept = &now.state.tasks[&task];
+        let step = kept.steps.iter().find(|one| one.text == "Call the van");
+        assert_eq!(kept.talked.contains(&step.unwrap().id), told);
+    }
+}

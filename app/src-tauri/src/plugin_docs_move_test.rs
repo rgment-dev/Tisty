@@ -1025,3 +1025,95 @@ fn an_idea_moved_again_while_the_tasks_are_taken_spends_one_turn_of_the_pace() {
 
     room.shift(&who, &sheet, SECOND, "task", None).unwrap();
 }
+
+fn marked(room: &Room, doc: &Doc) -> bool {
+    crate::held(&room.session).state.docs[&doc.id].talked
+}
+
+fn told_by_an_agent(room: &Room, doc: &Doc) {
+    let body = format!("{}\nAside.\n", room.body(doc));
+    std::fs::write(
+        tisty_core::docs::resolve(&room.paths().docs(), &doc.file).unwrap(),
+        &body,
+    )
+    .unwrap();
+    let mut now = crate::held(&room.session);
+    let talking = tisty_core::event::Whence::default().talking(true);
+    now.words_from(talking, |now| now.retell(&doc.file, &body, None));
+}
+
+fn sheet_to_move(room: &Room, told: bool) -> Doc {
+    let sheet = room.sheet(
+        "---\nview: notes\nbrainstorm: on\n---\n\n# Ideas\n\n> [!IDEA] 2026-01-06 10:30 · teal\n> Second idea\n",
+    );
+    if told {
+        told_by_an_agent(room, &sheet);
+    }
+    assert_eq!(marked(room, &sheet), told);
+    sheet
+}
+
+const MOVED: &str = "2026-01-06 10:30 · teal";
+
+#[test]
+fn an_idea_moved_to_a_task_by_a_plugin_that_does_not_converse_keeps_the_mark_of_its_sheet_only() {
+    for who in [shower(), guest()] {
+        assert!(!converses(&who));
+        for told in [true, false] {
+            let room = seated();
+            let sheet = sheet_to_move(&room, told);
+
+            let said = room.shift(&who, &sheet, MOVED, "task", None).unwrap().said;
+
+            let task = room.task(&said);
+            let signer = room
+                .log()
+                .into_iter()
+                .find(|one| matches!(one.op, Op::TaskAdd { .. }))
+                .unwrap()
+                .device;
+            assert_eq!(signer.0 == "dev_agent", !who.came_with_tisty());
+            let expected: Vec<Ulid> = if told { vec![task.id] } else { Vec::new() };
+            assert_eq!(
+                task.talked.into_iter().collect::<Vec<_>>(),
+                expected,
+                "{}",
+                who.id
+            );
+        }
+    }
+}
+
+#[test]
+fn an_idea_moved_to_a_document_by_a_plugin_that_does_not_converse_keeps_the_mark_of_its_sheet_only()
+{
+    for told in [true, false] {
+        let room = seated();
+        let sheet = sheet_to_move(&room, told);
+        let there = room.doc(OLD);
+
+        room.shift(&guest(), &sheet, MOVED, "doc", Some(there.file.clone()))
+            .unwrap();
+
+        assert!(room.body(&there).contains("Second idea"));
+        assert_eq!(marked(&room, &there), told);
+    }
+}
+
+#[test]
+fn an_idea_moved_to_the_diary_marks_the_page_that_takes_it_and_not_the_book_made_on_the_way() {
+    for told in [true, false] {
+        let room = seated();
+        let sheet = sheet_to_move(&room, told);
+
+        room.shift(&shower(), &sheet, MOVED, "diary", None).unwrap();
+
+        let mut now = crate::held(&room.session);
+        let root = now.paths.docs();
+        let today = crate::answers::diary::opening(&mut now, &root, crate::today()).unwrap();
+        drop(now);
+        let [book, page] = [today.book, today.page].map(|file| room.doc_of(&json!(file)));
+        assert!(room.body(&page).contains("Second idea"));
+        assert_eq!((marked(&room, &book), marked(&room, &page)), (false, told));
+    }
+}

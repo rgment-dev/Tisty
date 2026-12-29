@@ -365,13 +365,16 @@ fn on_step<F: FnOnce(&str) -> Option<String>>(
     if let Some(said) = from.clone().filter(|_| found) {
         store.words_from(Some(crate::event::Whence { way: None, ..said }));
     }
-    let written = store.write_unless(ops, |events| {
-        let held = crate::State::replay(events);
-        let gone = held
-            .tasks
-            .get(&task)
-            .is_none_or(|one| !one.is_open() || one.step(step).is_none());
-        gone || (fresh && held.step_page(task, step).is_some())
+    let telling = state.telling(&ops);
+    let written = store.telling_while(telling, |store| {
+        store.write_unless(ops, |events| {
+            let held = crate::State::replay(events);
+            let gone = held
+                .tasks
+                .get(&task)
+                .is_none_or(|one| !one.is_open() || one.step(step).is_none());
+            gone || (fresh && held.step_page(task, step).is_some())
+        })
     });
     store.words_from(from);
     Ok(written?.map(|_| Begun { file, created }))
