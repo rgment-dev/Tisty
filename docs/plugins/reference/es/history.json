@@ -1,0 +1,573 @@
+{
+  "calls": {
+    "activity.get": {
+      "does": "Indica qué pasó con algo: cuántas veces cambió, se leyó o se ejecutó, y quién lo hizo.",
+      "notes": [
+        "Requiere el mismo acceso que leer el elemento.",
+        "La respuesta incluye todos los días del período, sin saltos. Los datos vienen separados de las observaciones de Tisty, que están en `notes`."
+      ],
+      "params": {
+        "of": "El elemento del que se informa: un documento, una tarea, una carpeta, un archivo, una conversación o datos propios del plugin.",
+        "from": "Primer día del período, incluido. Si se omite, treinta días atrás.",
+        "to": "Último día del período, incluido. Si se omite, hoy."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `activity.read`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "too-big": "El período tiene demasiados días."
+      }
+    },
+    "drafts.hold": {
+      "does": "Retiene lo que la persona está escribiendo, para que nada se pierda antes de guardarlo.",
+      "notes": [
+        "Sirve para un documento, una entrada o una entrada que todavía no existe. Requiere el mismo acceso que escribir ahí.",
+        "Tisty comparte el borrador entre ventanas. Si la página se cierra, Tisty lo guarda cuando puede hacerlo sin conflictos y, si no, lo conserva."
+      ],
+      "params": {
+        "text": "Todo lo escrito hasta el momento.",
+        "to": "Dónde queda cuando se guarda.",
+        "draft": "Identificador de un borrador ya retenido, para continuarlo. Si se omite, se crea uno nuevo.",
+        "print": "Huella del contenido cuando la persona empezó a escribir. No se usa para algo que todavía no existe."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.add` ni `docs.write`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "too-big": "El texto es más largo de lo que admite un documento."
+      }
+    },
+    "drafts.get": {
+      "does": "Lista lo que el plugin retiene y no ha guardado.",
+      "notes": [
+        "Incluye también los borradores cuyo documento o entrada ya no está."
+      ],
+      "params": {
+        "of": "Un documento, para listar solo sus borradores. Si se omite, todos los del plugin."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.add` ni `docs.write`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
+      }
+    },
+    "drafts.save": {
+      "does": "Guarda un borrador.",
+      "notes": [
+        "Si alguien más escribió entretanto, Tisty combina ambos cambios. Cuando no puede, responde `waiting` y la persona decide."
+      ],
+      "params": {
+        "draft": "Identificador del borrador, como lo devuelve `drafts.hold`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.add` ni `docs.write`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado."
+      }
+    },
+    "drafts.drop": {
+      "does": "Descarta un borrador sin guardarlo.",
+      "params": {
+        "draft": "Identificador del borrador, como lo devuelve `drafts.hold`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `docs.add` ni `docs.write`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
+      }
+    },
+    "history.keep": {
+      "does": "Conserva una versión de un documento, de un archivo o de datos propios del plugin.",
+      "notes": [
+        "La persona ve lo conservado en Configuración y puede eliminarlo ahí. Las versiones de un archivo se quedan en este equipo."
+      ],
+      "params": {
+        "of": "De qué se conserva una versión: un documento, un archivo o datos propios del plugin.",
+        "name": "Nombre de la versión, para que la persona la encuentre después. Solo para una versión que se conserva ahora.",
+        "when": "Cuándo conservarla. Si se omite, ahora."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `history.keep`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "barred": "El sistema operativo no permite el acceso a Tisty."
+      }
+    },
+    "history.list": {
+      "does": "Lista las versiones de algo, de la más reciente a la más antigua.",
+      "notes": [
+        "Requiere el mismo acceso que leer el elemento. Un documento de un tipo que se mantiene aparte, como el diario, requiere además `docs.private` para ese tipo."
+      ],
+      "params": {
+        "of": "El elemento cuyas versiones se listan.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `history.read`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado."
+      }
+    },
+    "history.get": {
+      "does": "Lee lo que decía algo en una de sus versiones.",
+      "notes": [
+        "Requiere el mismo acceso que leer el elemento.",
+        "Si la versión es de un archivo externo a Tisty, las contraseñas y las claves llegan tapadas. Para recibir esas contraseñas y claves se necesita además `secrets.pass`."
+      ],
+      "params": {
+        "of": "El elemento y la versión.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la parte siguiente."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `history.read`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "unfit": "El contenido no es texto."
+      }
+    },
+    "history.compare": {
+      "does": "Indica en qué se diferencian dos cosas, línea por línea.",
+      "notes": [
+        "Se pueden comparar versiones, documentos, archivos, datos propios del plugin y texto suelto, en cualquier combinación.",
+        "Requiere el mismo acceso que leer cada una de ellas."
+      ],
+      "params": {
+        "now": "El lado nuevo: lo que es.",
+        "was": "El lado anterior: lo que era.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la parte siguiente."
+      },
+      "errors": {
+        "denied": "El plugin no tiene acceso para leer una de las dos.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "barred": "El sistema operativo no permite el acceso a Tisty.",
+        "too-big": "Una de las dos supera el tamaño que Tisty puede comparar.",
+        "unfit": "Una de las dos no es texto."
+      }
+    },
+    "history.restore": {
+      "does": "Propone volver a una versión.",
+      "notes": [
+        "Requiere el mismo acceso que leer el elemento.",
+        "Tisty muestra las diferencias a la persona, y ella decide. El contenido actual se conserva como una versión más."
+      ],
+      "params": {
+        "of": "El elemento y la versión a la que se quiere volver."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `history.restore`, o no hubo un clic ni una tecla justo antes.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "barred": "El sistema operativo no permite el acceso a Tisty.",
+        "changed": "El contenido cambió desde que el plugin lo leyó. No se escribió nada."
+      }
+    },
+    "reviews.propose": {
+      "does": "Propone un cambio en un documento, o un documento nuevo, sin escribirlo.",
+      "notes": [
+        "La propuesta queda a la espera hasta que la persona la acepte o la rechace, así que la respuesta siempre es `waiting`."
+      ],
+      "params": {
+        "text": "Todo el contenido propuesto, en Markdown.",
+        "of": "Sobre qué es: un documento o una entrada que cambiar, o la carpeta de un documento nuevo. Si se omite, un documento nuevo sin carpeta.",
+        "print": "Huella del contenido cuando el plugin lo leyó. Es obligatoria para cambiar algo.",
+        "why": "Motivo de la propuesta, en una línea. La persona lo lee."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `reviews.propose`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "changed": "El contenido cambió desde que el plugin lo leyó. No se escribió nada.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período."
+      }
+    },
+    "reviews.list": {
+      "does": "Lista lo que está esperando una decisión de la persona.",
+      "notes": [
+        "Solo incluye lo que se refiere a cosas que el plugin puede leer."
+      ],
+      "params": {
+        "of": "Sobre qué es, o una carpeta para todo lo que hay en ella. Si se omite, todo.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `reviews.read`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
+      }
+    },
+    "reviews.open": {
+      "does": "Abre la ventana donde la persona decide.",
+      "notes": [
+        "El plugin puede pedir que una respuesta aparezca marcada al inicio, pero decide la persona.",
+        "La llamada no indica qué eligió la persona. Cuando ya decidió, `reviews.list` deja de devolver ese elemento."
+      ],
+      "params": {
+        "review": "Identificador del pendiente, como lo devuelve `reviews.list` o una llamada que respondió `waiting`.",
+        "suggest": "Respuesta marcada al inicio. Si se omite, ninguna."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `reviews.read`, o no hubo un clic ni una tecla justo antes.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
+      }
+    },
+    "reviews.drop": {
+      "does": "Retira algo que el propio plugin propuso.",
+      "params": {
+        "review": "Identificador de la propuesta, como lo devuelve `reviews.propose`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `reviews.propose`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "La propuesta ya no existe o no es del plugin."
+      }
+    }
+  },
+  "types": {
+    "ActivityGetArgs": {
+      "is": "Parámetros de `activity.get`.",
+      "fields": {
+        "of": "El elemento del que se informa: un documento, una tarea, una carpeta, un archivo, una conversación o datos propios del plugin.",
+        "from": "Primer día del período, incluido. Si se omite, treinta días atrás.",
+        "to": "Último día del período, incluido. Si se omite, hoy."
+      }
+    },
+    "DraftsHoldArgs": {
+      "is": "Parámetros de `drafts.hold`.",
+      "fields": {
+        "text": "Todo lo escrito hasta el momento.",
+        "to": "Dónde queda cuando se guarda.",
+        "draft": "Identificador de un borrador ya retenido, para continuarlo. Si se omite, se crea uno nuevo.",
+        "print": "Huella del contenido cuando la persona empezó a escribir. No se usa para algo que todavía no existe."
+      }
+    },
+    "DraftsGetArgs": {
+      "is": "Parámetros de `drafts.get`.",
+      "fields": {
+        "of": "Un documento, para listar solo sus borradores. Si se omite, todos los del plugin."
+      }
+    },
+    "DraftsSaveArgs": {
+      "is": "Parámetros de `drafts.save`.",
+      "fields": {
+        "draft": "Identificador del borrador, como lo devuelve `drafts.hold`."
+      }
+    },
+    "DraftsDropArgs": {
+      "is": "Parámetros de `drafts.drop`.",
+      "fields": {
+        "draft": "Identificador del borrador, como lo devuelve `drafts.hold`."
+      }
+    },
+    "HistoryKeepArgs": {
+      "is": "Parámetros de `history.keep`.",
+      "fields": {
+        "of": "De qué se conserva una versión: un documento, un archivo o datos propios del plugin.",
+        "name": "Nombre de la versión, para que la persona la encuentre después. Solo para una versión que se conserva ahora.",
+        "when": "Cuándo conservarla. Si se omite, ahora."
+      }
+    },
+    "HistoryListArgs": {
+      "is": "Parámetros de `history.list`.",
+      "fields": {
+        "of": "El elemento cuyas versiones se listan.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente."
+      }
+    },
+    "HistoryGetArgs": {
+      "is": "Parámetros de `history.get`.",
+      "fields": {
+        "of": "El elemento y la versión.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la parte siguiente."
+      }
+    },
+    "HistoryCompareArgs": {
+      "is": "Parámetros de `history.compare`.",
+      "fields": {
+        "now": "El lado nuevo: lo que es.",
+        "was": "El lado anterior: lo que era.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la parte siguiente."
+      }
+    },
+    "HistoryRestoreArgs": {
+      "is": "Parámetros de `history.restore`.",
+      "fields": {
+        "of": "El elemento y la versión a la que se quiere volver."
+      }
+    },
+    "ReviewsProposeArgs": {
+      "is": "Parámetros de `reviews.propose`.",
+      "fields": {
+        "text": "Todo el contenido propuesto, en Markdown.",
+        "of": "Sobre qué es: un documento o una entrada que cambiar, o la carpeta de un documento nuevo. Si se omite, un documento nuevo sin carpeta.",
+        "print": "Huella del contenido cuando el plugin lo leyó. Es obligatoria para cambiar algo.",
+        "why": "Motivo de la propuesta, en una línea. La persona lo lee."
+      }
+    },
+    "ReviewsListArgs": {
+      "is": "Parámetros de `reviews.list`.",
+      "fields": {
+        "of": "Sobre qué es, o una carpeta para todo lo que hay en ella. Si se omite, todo.",
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente."
+      }
+    },
+    "ReviewsOpenArgs": {
+      "is": "Parámetros de `reviews.open`.",
+      "fields": {
+        "review": "Identificador del pendiente, como lo devuelve `reviews.list` o una llamada que respondió `waiting`.",
+        "suggest": "Respuesta marcada al inicio. Si se omite, ninguna."
+      }
+    },
+    "ReviewsDropArgs": {
+      "is": "Parámetros de `reviews.drop`.",
+      "fields": {
+        "review": "Identificador de la propuesta, como lo devuelve `reviews.propose`."
+      }
+    },
+    "Thing": {
+      "is": "Algo que es de la persona o del plugin. Lleva solo los campos de un tipo de elemento. Nombrarlo no da acceso: una llamada nunca devuelve lo que el plugin no podría leer por sí mismo.",
+      "fields": {
+        "doc": "Identificador de un documento, como lo devuelve `docs.list`.",
+        "entry": "Una de las entradas del documento, como la nombra `docs.listEntries`. Va con `doc`.",
+        "version": "El elemento como era entonces, con el nombre que `history.list` da a esa versión. Va con `doc`, `place`, `attached` u `own`.",
+        "task": "Identificador de una tarea, como lo devuelve `tasks.list`.",
+        "folder": "Identificador de una carpeta de Tisty, como lo devuelve `docs.listFolders`.",
+        "place": "Un lugar externo a Tisty que eligió la persona, como lo nombra `places.list`. Nunca indica dónde está.",
+        "file": "Un archivo o una carpeta dentro de `place`, con su ruta desde el lugar, con `/`. Si se omite, es el lugar mismo.",
+        "attached": "Un archivo guardado dentro de Tisty, como lo nombra `files.list`.",
+        "own": "Un dato que el plugin guarda para sí, con la clave que recibió `store.set`.",
+        "talk": "Una conversación con un agente, como la nombra `talks.list`.",
+        "review": "Algo que espera una decisión de la persona, como lo nombra `reviews.list`: lo propuesto, o el lado externo de un conflicto.",
+        "script": "Un script del plugin que la persona autorizó, con el nombre que recibió `processes.keep`.",
+        "mirror": "Nombre de una sincronización, para leer lo que escribiría en uno de sus archivos. Va con `of` y `to`, y solo se puede leer.",
+        "of": "Lo que la sincronización escribiría ahí: un documento, una tarea o datos propios del plugin.",
+        "to": "El archivo que escribiría la sincronización.",
+        "text": "Texto suelto, que todavía no está guardado en ningún lugar."
+      }
+    },
+    "Inside": {
+      "is": "Ruta desde un punto de partida, con `/`. No puede subir ni salir de él."
+    },
+    "PlacedFile": {
+      "is": "Un archivo de un lugar externo a Tisty.",
+      "fields": {
+        "file": "Ruta del archivo desde el lugar, con `/`.",
+        "place": "El lugar, como lo nombra `places.list`. Nunca indica dónde está."
+      }
+    },
+    "Activity": {
+      "is": "Lo que pasó con un elemento.",
+      "fields": {
+        "days": "Todos los días del período, también los que no tienen nada.",
+        "latest": "Los últimos hechos, del más reciente al más antiguo.",
+        "notes": "Observaciones de Tisty sobre el elemento. Los datos están en los demás campos.",
+        "now": "Quién está trabajando en él ahora.",
+        "of": "El elemento.",
+        "score": "Qué tan bien va, de 1 a 5, o `null` si Tisty no tiene nada que decir."
+      }
+    },
+    "ActivityDay": {
+      "is": "Lo que pasó en un día.",
+      "fields": {
+        "changes": "Cuántas veces cambió.",
+        "day": "El día.",
+        "failed": "Cuántas de esas veces fallaron.",
+        "reads": "Cuántas veces lo leyó un agente. Es cero mientras la persona no permita a Tisty revisarlo.",
+        "runs": "Cuántas veces se ejecutó.",
+        "words": "Cuántas palabras tenía al final del día, o `null` si no hay palabras que contar."
+      }
+    },
+    "Deed": {
+      "is": "Algo que pasó.",
+      "fields": {
+        "at": "Cuándo, en UTC.",
+        "by": "Quién lo hizo.",
+        "code": "Código de salida, si se ejecutó; si no, `null`.",
+        "kind": "Qué se hizo.",
+        "tookMs": "Cuánto tardó, en milisegundos, si se ejecutó; si no, `null`.",
+        "version": "La versión que dejó, como la nombra `history.list`, o `null`."
+      }
+    },
+    "MadeBy": {
+      "is": "Quién hizo algo.",
+      "fields": {
+        "kind": "Tipo de autor.",
+        "name": "Nombre del plugin o del agente, o `null`."
+      }
+    },
+    "Maker": {
+      "is": "Tipo de autor de algo.",
+      "values": {
+        "person": "La persona.",
+        "plugin": "Un plugin.",
+        "agent": "Un agente.",
+        "outside": "Vino de fuera de Tisty."
+      }
+    },
+    "DeedKind": {
+      "is": "Qué se hizo con el elemento.",
+      "values": {
+        "changed": "Se cambió.",
+        "read": "Se leyó.",
+        "ran": "Se ejecutó."
+      }
+    },
+    "ActivityNote": {
+      "is": "Una observación de Tisty.",
+      "fields": {
+        "said": "El texto, en el idioma de la persona.",
+        "tone": "Tono de la observación."
+      }
+    },
+    "NoteTone": {
+      "is": "Tono de una observación.",
+      "values": {
+        "good": "Todo está bien.",
+        "plain": "Conviene saberlo.",
+        "warning": "Conviene revisarlo."
+      }
+    },
+    "DraftFor": {
+      "is": "Dónde queda un borrador cuando se guarda. Lleva solo uno de los dos campos.",
+      "fields": {
+        "of": "Un documento o una entrada que ya existe.",
+        "kind": "Para una entrada que todavía no existe: el tipo de documento que la recibe, o el documento mismo, como en `docs.addEntry`."
+      }
+    },
+    "DraftCard": {
+      "is": "Algo escrito que todavía no se ha guardado.",
+      "fields": {
+        "at": "Cuándo se retuvo por última vez, en UTC.",
+        "draft": "Identificador del borrador, que se usa en las demás llamadas.",
+        "state": "Si el contenido sobre el que se escribió sigue ahí.",
+        "text": "Lo escrito hasta el momento.",
+        "to": "Dónde queda cuando se guarda."
+      }
+    },
+    "DraftState": {
+      "is": "Si el contenido sobre el que se escribió un borrador sigue ahí.",
+      "values": {
+        "same": "Sigue ahí y dice lo mismo.",
+        "changed": "Sigue ahí, pero ahora dice otra cosa. Al guardar se combinan ambos.",
+        "lost": "Ya no está."
+      }
+    },
+    "ListOfDraftCard": {
+      "is": "Lista de borradores.",
+      "fields": {
+        "items": "Los borradores.",
+        "next": "Siempre es `null`: la llamada devuelve la lista completa."
+      }
+    },
+    "KeepWhen": {
+      "is": "Cuándo conservar una versión.",
+      "values": {
+        "now": "Ahora, una sola vez.",
+        "always": "Cada vez que cambie, desde ahora.",
+        "never": "Deja de conservarse con cada cambio. Las versiones ya conservadas se mantienen."
+      }
+    },
+    "ListOfVersionCard": {
+      "is": "Página de una lista de versiones.",
+      "fields": {
+        "items": "Versiones de esta página.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
+      }
+    },
+    "VersionCard": {
+      "is": "Una versión.",
+      "fields": {
+        "at": "Cuándo se conservó, en UTC.",
+        "by": "Quién la hizo.",
+        "bytes": "Su tamaño en bytes.",
+        "name": "Nombre que se le dio, o `null`.",
+        "of": "El elemento con esa versión, para usarlo en otras llamadas."
+      }
+    },
+    "ThingRead": {
+      "is": "El texto de un elemento.",
+      "fields": {
+        "next": "Valor que se envía en `after` para obtener la parte siguiente. Es `null` en la última.",
+        "of": "El elemento.",
+        "print": "Huella del contenido, para enviarla al escribir.",
+        "text": "El texto, o esta parte de él.",
+        "veiled": "Cuántas contraseñas o claves están tapadas."
+      }
+    },
+    "Compared": {
+      "is": "En qué se diferencian dos cosas.",
+      "fields": {
+        "items": "Cada grupo de líneas, en orden.",
+        "next": "Valor que se envía en `after` para obtener la parte siguiente. Es `null` en la última.",
+        "veiled": "Cuántas contraseñas o claves están tapadas."
+      }
+    },
+    "Difference": {
+      "is": "Líneas seguidas que cambiaron de la misma forma.",
+      "fields": {
+        "change": "Qué pasó con ellas.",
+        "now": "Número de la primera línea en el lado nuevo, contando desde 1, o `null` si no está ahí.",
+        "text": "Las líneas.",
+        "was": "Número de la primera línea en el lado anterior, contando desde 1, o `null` si no está ahí."
+      }
+    },
+    "LineChange": {
+      "is": "Qué pasó con unas líneas.",
+      "values": {
+        "same": "Son iguales en los dos lados.",
+        "added": "Están solo en el lado nuevo.",
+        "removed": "Están solo en el lado anterior."
+      }
+    },
+    "ListOfReviewCard": {
+      "is": "Página de lo que espera una decisión de la persona.",
+      "fields": {
+        "items": "Elementos de esta página.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
+      }
+    },
+    "ReviewCard": {
+      "is": "Algo que espera una decisión de la persona.",
+      "fields": {
+        "at": "Cuándo llegó, en UTC.",
+        "by": "De quién viene.",
+        "kind": "Tipo de pendiente.",
+        "mine": "`true` si lo propuso el propio plugin, así que puede retirarlo.",
+        "of": "Sobre qué es, o `null` si todavía no existe.",
+        "review": "Identificador del pendiente, que se usa en las demás llamadas.",
+        "said": "Qué es, en el idioma de la persona."
+      }
+    },
+    "ReviewKind": {
+      "is": "Tipo de pendiente que espera a la persona.",
+      "values": {
+        "change": "Alguien propone un cambio.",
+        "new": "Alguien propone algo nuevo.",
+        "clash": "Cambiaron los dos lados de una sincronización.",
+        "leaving": "Algo está por salir de Tisty."
+      }
+    },
+    "ReviewLeaning": {
+      "is": "Respuesta que la ventana marca al inicio. La persona decide.",
+      "values": {
+        "take": "Aceptar lo propuesto, o lo que vino de fuera.",
+        "leave": "Dejarlo como está en Tisty.",
+        "merge": "Combinar ambos."
+      }
+    }
+  }
+}

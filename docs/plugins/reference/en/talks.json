@@ -1,0 +1,396 @@
+{
+  "calls": {
+    "talks.check": {
+      "does": "Lists the agents the person connected, and what each one supports.",
+      "notes": [
+        "Tisty starts each agent to find out, so the call requires a click or a key press."
+      ],
+      "params": {},
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`, or there was no click or key press right before.",
+        "invalid": "The call includes parameters, and it takes none.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    },
+    "talks.open": {
+      "does": "Opens a conversation with one of the person's agents, or continues one.",
+      "notes": [
+        "Tisty tells the person which agent it is, where it can write, what is sent, whether Tisty could confirm that the agent asks before acting, and that the plugin will see everything the agent reads.",
+        "What the agent asks, the person answers to Tisty, never to the plugin.",
+        "While a plugin has `talks.open`, it can send something out only with `sends.confirmed`, and the person allows it each time."
+      ],
+      "params": {
+        "agent": "The agent, as named by `talks.check`. If omitted, the person chooses.",
+        "of": "What the conversation is about: a document, a task or a folder. If omitted, nothing from Tisty.",
+        "place": "The place where the agent can write, as named by `places.list`. If omitted, an empty folder of Tisty.",
+        "resume": "An earlier conversation to continue, or the document that came out of one. If omitted, a new one."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`, or there was no click or key press right before.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "off": "The person turned off in Settings something this call needs.",
+        "absent": "The agent does not support this.",
+        "full": "Too many conversations are open.",
+        "not-running": "The agent could not be started.",
+        "unfit": "The person has not signed in to the agent."
+      }
+    },
+    "talks.list": {
+      "does": "Lists the conversations that are open and those that can be continued.",
+      "notes": [
+        "Only those the plugin opened are included."
+      ],
+      "params": {
+        "after": "Value of `next` from the previous response. Used to get the following page."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    },
+    "talks.fill": {
+      "does": "Puts text and things in the field where the person writes to the agent.",
+      "notes": [
+        "Nothing is sent: the person changes it, sends it or deletes it."
+      ],
+      "params": {
+        "talk": "Id of the conversation.",
+        "text": "Text to put in the field.",
+        "things": "Things that go with the text. Each one is shown in the field, and the person can remove it."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "absent": "The agent does not support this.",
+        "not-running": "The conversation is closed.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    },
+    "talks.send": {
+      "does": "Sends a message to the agent, without going through the field.",
+      "notes": [
+        "The person sees the message, who sends it and a way to stop it."
+      ],
+      "params": {
+        "talk": "Id of the conversation.",
+        "text": "The message.",
+        "things": "Things that go with the text."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.send`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "absent": "The agent does not support this.",
+        "not-running": "The conversation is closed.",
+        "full": "The plugin reached the limit of what it can save or do in a period.",
+        "unfit": "Tisty could not confirm that this agent asks before acting.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    },
+    "talks.get": {
+      "does": "Reads what was said in a conversation.",
+      "notes": [
+        "The conversation comes in pieces that have the same shape with any agent. With `live.watch`, they arrive as the agent answers.",
+        "Without `secrets.pass`, passwords and keys come covered."
+      ],
+      "params": {
+        "talk": "Id of the conversation.",
+        "after": "Value of `next` from the previous response. Used to get the following part."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    },
+    "talks.set": {
+      "does": "Proposes changing something the agent lets the person choose, such as its model.",
+      "notes": [
+        "The person confirms the change. Whether the agent asks before acting is for the person alone to decide."
+      ],
+      "params": {
+        "talk": "Id of the conversation.",
+        "option": "Id of the option, as returned by `talks.get`.",
+        "value": "The new value: one of the values of the option."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`, or there was no click or key press right before.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "absent": "The agent does not support this.",
+        "not-running": "The conversation is closed.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    },
+    "talks.stop": {
+      "does": "Cuts off what the agent is answering.",
+      "notes": [
+        "The conversation stays open."
+      ],
+      "params": {
+        "talk": "Id of the conversation."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "not-running": "The conversation is closed."
+      }
+    },
+    "talks.close": {
+      "does": "Closes a conversation, and the agent with everything it opened.",
+      "notes": [
+        "Closing one that is already closed is not an error."
+      ],
+      "params": {
+        "talk": "Id of the conversation."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach."
+      }
+    },
+    "talks.handOff": {
+      "does": "Continues a conversation in the terminal.",
+      "notes": [
+        "It works only with the agents Tisty knows how to continue there. Tisty opens it, or shows the line to paste."
+      ],
+      "params": {
+        "talk": "Id of the conversation.",
+        "firstLine": "Text to put in the terminal's input to start with, on one line."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `talks.open`, or there was no click or key press right before.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "absent": "The agent does not support this.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    }
+  },
+  "types": {
+    "TalksCheckArgs": {
+      "is": "`talks.check` takes no parameters."
+    },
+    "TalksOpenArgs": {
+      "is": "Parameters of `talks.open`.",
+      "fields": {
+        "agent": "The agent, as named by `talks.check`. If omitted, the person chooses.",
+        "of": "What the conversation is about: a document, a task or a folder. If omitted, nothing from Tisty.",
+        "place": "The place where the agent can write, as named by `places.list`. If omitted, an empty folder of Tisty.",
+        "resume": "An earlier conversation to continue, or the document that came out of one. If omitted, a new one."
+      }
+    },
+    "TalksListArgs": {
+      "is": "Parameters of `talks.list`.",
+      "fields": {
+        "after": "Value of `next` from the previous response. Used to get the following page."
+      }
+    },
+    "TalksFillArgs": {
+      "is": "Parameters of `talks.fill`.",
+      "fields": {
+        "talk": "Id of the conversation.",
+        "text": "Text to put in the field.",
+        "things": "Things that go with the text. Each one is shown in the field, and the person can remove it."
+      }
+    },
+    "TalksSendArgs": {
+      "is": "Parameters of `talks.send`.",
+      "fields": {
+        "talk": "Id of the conversation.",
+        "text": "The message.",
+        "things": "Things that go with the text."
+      }
+    },
+    "TalksGetArgs": {
+      "is": "Parameters of `talks.get`.",
+      "fields": {
+        "talk": "Id of the conversation.",
+        "after": "Value of `next` from the previous response. Used to get the following part."
+      }
+    },
+    "TalksSetArgs": {
+      "is": "Parameters of `talks.set`.",
+      "fields": {
+        "talk": "Id of the conversation.",
+        "option": "Id of the option, as returned by `talks.get`.",
+        "value": "The new value: one of the values of the option."
+      }
+    },
+    "TalksStopArgs": {
+      "is": "Parameters of `talks.stop`.",
+      "fields": {
+        "talk": "Id of the conversation."
+      }
+    },
+    "TalksCloseArgs": {
+      "is": "Parameters of `talks.close`.",
+      "fields": {
+        "talk": "Id of the conversation."
+      }
+    },
+    "TalksHandOffArgs": {
+      "is": "Parameters of `talks.handOff`.",
+      "fields": {
+        "talk": "Id of the conversation.",
+        "firstLine": "Text to put in the terminal's input to start with, on one line."
+      }
+    },
+    "ListOfTalkAgent": {
+      "is": "List of the connected agents.",
+      "fields": {
+        "items": "The agents.",
+        "next": "Always `null`: the call returns the whole list."
+      }
+    },
+    "TalkAgent": {
+      "is": "An agent the person connected.",
+      "fields": {
+        "agent": "Id of the agent, to use in `talks.open`.",
+        "asks": "Whether Tisty could confirm that it asks before acting. If not, `talks.send` is refused.",
+        "name": "Its name.",
+        "ready": "Whether it can be talked to now.",
+        "said": "Its current situation, in the person's language.",
+        "takes": "What it supports."
+      }
+    },
+    "AgentReady": {
+      "is": "Whether an agent can be talked to now.",
+      "values": {
+        "ready": "It can.",
+        "signed-out": "The person has to sign in to it first. They do so when it opens.",
+        "lacking": "Something it needs is not on this computer. `said` tells what.",
+        "unsure": "It is not known until a conversation starts."
+      }
+    },
+    "AgentTakes": {
+      "is": "Something an agent supports.",
+      "values": {
+        "resume": "Continuing an earlier conversation.",
+        "hand-off": "Continuing in the terminal.",
+        "images": "Images."
+      }
+    },
+    "TalkOpened": {
+      "is": "Result of opening a conversation.",
+      "fields": {
+        "answer": "How it ended.",
+        "talk": "Id of the conversation, or `null` if the person said no."
+      }
+    },
+    "ListOfTalkCard": {
+      "is": "Page of a list of conversations.",
+      "fields": {
+        "items": "Conversations on this page.",
+        "next": "Value to send in `after` to get the next page. It is `null` on the last one."
+      }
+    },
+    "TalkCard": {
+      "is": "A conversation.",
+      "fields": {
+        "agent": "Name of the agent.",
+        "at": "When something was last said, in UTC.",
+        "of": "What it is about in Tisty, or `null`.",
+        "resumes": "Whether it can be continued after it is closed.",
+        "state": "What it is doing.",
+        "talk": "Id of the conversation, used in the other calls.",
+        "title": "What it is about, in a few words, or `null`."
+      }
+    },
+    "TalkState": {
+      "is": "What a conversation is doing.",
+      "values": {
+        "working": "The agent is working.",
+        "asking": "The agent is waiting for the person to answer something in Tisty.",
+        "resting": "It is waiting for the next message.",
+        "closed": "It is closed."
+      }
+    },
+    "TalkRead": {
+      "is": "What was said in a conversation.",
+      "fields": {
+        "items": "The pieces, in order. A piece that arrives again with the same `id` replaces the previous one.",
+        "next": "Value to send in `after` to get the next part. It is `null` on the last one.",
+        "options": "What can be chosen now.",
+        "state": "What it is doing.",
+        "talk": "Id of the conversation.",
+        "veiled": "How many passwords or keys are covered."
+      }
+    },
+    "TalkPiece": {
+      "is": "A piece of a conversation. The fields it has depend on `kind`. A type of piece that Tisty learns to tell apart later comes with another `kind`.",
+      "fields": {
+        "id": "Id of the piece. It is the same every time.",
+        "kind": "Type of piece: `sent`, what the person or the plugin sent; `said`, what the agent said; `thought`, what it thought; `tool`, something it did; `plan`, what it intends to do; `usage`, how much of its capacity is used; `command`, a command it offers; `notice`, something Tisty says about the conversation; `unknown`, something Tisty cannot identify.",
+        "mine": "Only in `sent`: whether the plugin sent it with `talks.send`.",
+        "text": "The text, in `sent`, `said`, `thought`, `command` and `notice`. In `said` and `thought` it is Markdown; in `command` it tells what the command does; in `notice` it is in the person's language.",
+        "diffs": "Only in `tool`: the files it changed.",
+        "does": "Only in `tool`: what the tool does.",
+        "output": "Only in `tool`: what came out of it, or `null`.",
+        "paths": "Only in `tool`: where, as the agent says it.",
+        "step": "Only in `tool`: how it stands.",
+        "title": "Only in `tool`: what it is, in the agent's words.",
+        "steps": "Only in `plan`: each step.",
+        "size": "Only in `usage`: how many tokens fit.",
+        "used": "Only in `usage`: how many tokens are used.",
+        "name": "Only in `command`: name of the command."
+      }
+    },
+    "TalkDiff": {
+      "is": "A file that a tool changed.",
+      "fields": {
+        "now": "What it says now.",
+        "path": "Where it is, as the agent says it.",
+        "was": "What it said before, or `null` if it is new."
+      }
+    },
+    "ToolDoes": {
+      "is": "What a tool of the agent does.",
+      "values": {
+        "read": "Reads something.",
+        "change": "Changes something.",
+        "run": "Runs something.",
+        "search": "Searches for something.",
+        "other": "Something else."
+      }
+    },
+    "TalkStep": {
+      "is": "How something the agent started stands.",
+      "values": {
+        "pending": "Not started.",
+        "running": "In progress.",
+        "done": "Done.",
+        "failed": "It failed, or the person said no."
+      }
+    },
+    "TalkPlan": {
+      "is": "A step of the agent's plan.",
+      "fields": {
+        "step": "How it stands.",
+        "text": "What it is."
+      }
+    },
+    "TalkOption": {
+      "is": "Something the agent lets the person choose, such as its model.",
+      "fields": {
+        "option": "Id of the option, to use in `talks.set`.",
+        "title": "Its name.",
+        "value": "Its current value.",
+        "values": "The values it can take."
+      }
+    },
+    "TalkChoice": {
+      "is": "A value an option can take.",
+      "fields": {
+        "title": "Its name.",
+        "value": "The value to send in `talks.set`."
+      }
+    }
+  }
+}

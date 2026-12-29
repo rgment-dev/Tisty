@@ -518,6 +518,68 @@
         "busy": "Something else is writing to the document.",
         "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one."
       }
+    },
+    "docs.setFields": {
+      "does": "Changes the fields and tags of a document, without touching its text.",
+      "notes": [
+        "The person is told and can undo it."
+      ],
+      "params": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "fields": "New content of each field, by its name, or `null` to remove it. The fields omitted stay.",
+        "addTags": "Tags to add, without `#`.",
+        "removeTags": "Tags to remove, without `#`."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `docs.organize`.",
+        "invalid": "A field cannot be changed by a plugin, or does not accept that value. `data.field` names it.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "locked": "The item is locked, archived or closed.",
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    },
+    "docs.move": {
+      "does": "Moves documents to a folder, changes their order or archives them.",
+      "notes": [
+        "Either all of them change or none does.",
+        "The person is told once and can undo it."
+      ],
+      "params": {
+        "ids": "Ids of the documents, as returned by `docs.list`.",
+        "folder": "Id of the folder they go in, or `null` for none. If omitted, they stay where they are.",
+        "before": "Id of the document they go right before, in the order the person sees. If omitted, their order does not change.",
+        "archived": "With `true`, archives them; with `false`, takes them out of the archive. If omitted, neither."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `docs.organize`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "locked": "The item is locked, archived or closed.",
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
+        "off": "The person turned off in Settings something this call needs."
+      }
+    },
+    "docs.createFolder": {
+      "does": "Creates a folder.",
+      "notes": [
+        "The person is told and can undo it.",
+        "A folder with the same name in the same place is not created twice: the call answers as if it had been created."
+      ],
+      "params": {
+        "name": "Name of the folder.",
+        "folder": "Id of the folder it goes in. If omitted, it is in none.",
+        "hue": "One of the colours Tisty has for a folder.",
+        "icon": "One of the icons Tisty draws for a folder."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `docs.organize`.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "full": "The plugin reached the limit of what it can save or do in a period.",
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
+        "off": "The person turned off in Settings something this call needs."
+      }
     }
   },
   "types": {
@@ -1275,6 +1337,33 @@
       "fields": {
         "answer": "What the person answered and whether the entry was removed.",
         "print": "Fingerprint of the document's current content, for the next call. If nothing was removed, it is the one that was sent."
+      }
+    },
+    "DocsSetFieldsArgs": {
+      "is": "Parameters of `docs.setFields`.",
+      "fields": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "fields": "New content of each field, by its name, or `null` to remove it. The fields omitted stay.",
+        "addTags": "Tags to add, without `#`.",
+        "removeTags": "Tags to remove, without `#`."
+      }
+    },
+    "DocsMoveArgs": {
+      "is": "Parameters of `docs.move`.",
+      "fields": {
+        "ids": "Ids of the documents, as returned by `docs.list`.",
+        "folder": "Id of the folder they go in, or `null` for none. If omitted, they stay where they are.",
+        "before": "Id of the document they go right before, in the order the person sees. If omitted, their order does not change.",
+        "archived": "With `true`, archives them; with `false`, takes them out of the archive. If omitted, neither."
+      }
+    },
+    "DocsCreateFolderArgs": {
+      "is": "Parameters of `docs.createFolder`.",
+      "fields": {
+        "name": "Name of the folder.",
+        "folder": "Id of the folder it goes in. If omitted, it is in none.",
+        "hue": "One of the colours Tisty has for a folder.",
+        "icon": "One of the icons Tisty draws for a folder."
       }
     }
   }

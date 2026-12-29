@@ -452,6 +452,51 @@
         "missing": "El manifiesto no declara ese elemento.",
         "busy": "El plugin hizo la llamada más de 20 veces en 10 segundos."
       }
+    },
+    "tasks.update": {
+      "does": "Cambia una tarea: su título, lista, días, prioridad, recordatorios, etiquetas y pasos.",
+      "notes": [
+        "Lo que se omite queda como estaba.",
+        "La persona recibe un aviso y puede deshacer el cambio, salvo que lo haya hecho con un clic justo antes."
+      ],
+      "params": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "title": "Título nuevo.",
+        "list": "Identificador de la lista a la que pasa, o `null` para ninguna.",
+        "day": "Día previsto, como `2026-12-21` o `2026-12-21T09:30`, o `null` para ninguno.",
+        "deadline": "Fecha límite, con el mismo formato, o `null` para ninguna.",
+        "priority": "Prioridad, o `null` para ninguna.",
+        "reminders": "Cuándo debe sonar, en la hora local de la persona. Reemplazan a los que tenía.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`.",
+        "steps": "Pasos que se agregan, cambian o quitan. Los demás se mantienen."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `tasks.change`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "La tarea está completada.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+      }
+    },
+    "tasks.close": {
+      "does": "Completa una tarea o la vuelve a abrir.",
+      "notes": [
+        "Una tarea que se repite pasa a su día siguiente.",
+        "La persona recibe un aviso y puede deshacerlo, salvo que lo haya hecho con un clic justo antes."
+      ],
+      "params": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "reopen": "Con `true`, vuelve a abrir la tarea. Si se omite, se completa."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `tasks.close`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+      }
     }
   },
   "types": {
@@ -1187,7 +1232,8 @@
         "behind": "Otro equipo puede tener una versión más reciente, o el texto todavía no se ha descargado.",
         "barred": "El sistema operativo no le da acceso a Tisty.",
         "absent": "Este sistema no tiene la función.",
-        "not-running": "El elemento no está en ejecución, y Tisty no lo inicia solo para leerlo."
+        "not-running": "El elemento no está en ejecución, y Tisty no lo inicia solo para leerlo.",
+        "off": "La persona desactivó en Configuración algo que la llamada necesita."
       }
     },
     "SaidData": {
@@ -1200,6 +1246,37 @@
       "is": "Datos que envía un plugin cuando no guarda el texto de una captura rápida.",
       "fields": {
         "reason": "Motivo, en una línea. Máximo 200 caracteres. Solo lo envía un plugin, en respuesta a `capture.keep`."
+      }
+    },
+    "TasksUpdateArgs": {
+      "is": "Parámetros de `tasks.update`.",
+      "fields": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "title": "Título nuevo.",
+        "list": "Identificador de la lista a la que pasa, o `null` para ninguna.",
+        "day": "Día previsto, como `2026-12-21` o `2026-12-21T09:30`, o `null` para ninguno.",
+        "deadline": "Fecha límite, con el mismo formato, o `null` para ninguna.",
+        "priority": "Prioridad, o `null` para ninguna.",
+        "reminders": "Cuándo debe sonar, en la hora local de la persona. Reemplazan a los que tenía.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`.",
+        "steps": "Pasos que se agregan, cambian o quitan. Los demás se mantienen."
+      }
+    },
+    "TasksCloseArgs": {
+      "is": "Parámetros de `tasks.close`.",
+      "fields": {
+        "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
+        "reopen": "Con `true`, vuelve a abrir la tarea. Si se omite, se completa."
+      }
+    },
+    "StepChange": {
+      "is": "Un paso que se agrega, cambia o quita.",
+      "fields": {
+        "done": "Si queda marcado como hecho.",
+        "id": "Identificador del paso, como lo devuelve `tasks.get`. Si se omite, es un paso nuevo y `text` es obligatorio.",
+        "remove": "Si se quita.",
+        "text": "Texto del paso."
       }
     }
   }

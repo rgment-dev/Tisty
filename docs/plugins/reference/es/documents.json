@@ -518,6 +518,68 @@
         "busy": "Otro proceso está escribiendo en el documento.",
         "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma."
       }
+    },
+    "docs.setFields": {
+      "does": "Cambia los campos y las etiquetas de un documento, sin tocar su texto.",
+      "notes": [
+        "La persona recibe un aviso y puede deshacer el cambio."
+      ],
+      "params": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "fields": "Contenido nuevo de cada campo, por su nombre, o `null` para quitarlo. Los campos que se omiten se mantienen.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `docs.organize`.",
+        "invalid": "Un plugin no puede cambiar ese campo, o el campo no admite ese valor. `data.field` indica cuál es.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+      }
+    },
+    "docs.move": {
+      "does": "Mueve documentos a una carpeta, cambia su orden o los archiva.",
+      "notes": [
+        "Cambian todos o ninguno.",
+        "La persona recibe un solo aviso y puede deshacer el cambio."
+      ],
+      "params": {
+        "ids": "Identificadores de los documentos, como los devuelve `docs.list`.",
+        "folder": "Identificador de la carpeta a la que van, o `null` para ninguna. Si se omite, se quedan donde están.",
+        "before": "Identificador del documento justo antes del cual quedan, en el orden que ve la persona. Si se omite, su orden no cambia.",
+        "archived": "Con `true`, los archiva; con `false`, los saca del archivo. Si se omite, ni una cosa ni la otra."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `docs.organize`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "El elemento está bloqueado, archivado o cerrado.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+      }
+    },
+    "docs.createFolder": {
+      "does": "Crea una carpeta.",
+      "notes": [
+        "La persona recibe un aviso y puede deshacer el cambio.",
+        "No se crea dos veces una carpeta con el mismo nombre en el mismo lugar: la llamada responde como si se hubiera creado."
+      ],
+      "params": {
+        "name": "Nombre de la carpeta.",
+        "folder": "Identificador de la carpeta donde queda. Si se omite, no queda dentro de ninguna.",
+        "hue": "Uno de los colores que Tisty tiene para una carpeta.",
+        "icon": "Uno de los íconos que Tisty dibuja para una carpeta."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `docs.organize`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+      }
     }
   },
   "types": {
@@ -1275,6 +1337,33 @@
       "fields": {
         "answer": "Qué respondió la persona y si la entrada se quitó.",
         "print": "Huella del contenido actual del documento, para la siguiente llamada. Si no se quitó nada, es la que se envió."
+      }
+    },
+    "DocsSetFieldsArgs": {
+      "is": "Parámetros de `docs.setFields`.",
+      "fields": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "fields": "Contenido nuevo de cada campo, por su nombre, o `null` para quitarlo. Los campos que se omiten se mantienen.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`."
+      }
+    },
+    "DocsMoveArgs": {
+      "is": "Parámetros de `docs.move`.",
+      "fields": {
+        "ids": "Identificadores de los documentos, como los devuelve `docs.list`.",
+        "folder": "Identificador de la carpeta a la que van, o `null` para ninguna. Si se omite, se quedan donde están.",
+        "before": "Identificador del documento justo antes del cual quedan, en el orden que ve la persona. Si se omite, su orden no cambia.",
+        "archived": "Con `true`, los archiva; con `false`, los saca del archivo. Si se omite, ni una cosa ni la otra."
+      }
+    },
+    "DocsCreateFolderArgs": {
+      "is": "Parámetros de `docs.createFolder`.",
+      "fields": {
+        "name": "Nombre de la carpeta.",
+        "folder": "Identificador de la carpeta donde queda. Si se omite, no queda dentro de ninguna.",
+        "hue": "Uno de los colores que Tisty tiene para una carpeta.",
+        "icon": "Uno de los íconos que Tisty dibuja para una carpeta."
       }
     }
   }
