@@ -9,6 +9,7 @@ El SDK es la carpeta `sdk/` de la plantilla. Contiene las funciones para comunic
 | `bridge.ts` | Llamadas, comandos, eventos y errores |
 | `draw.ts` | Creación y actualización de la interfaz |
 | `live.ts` | Leer algo y enterarse de sus cambios |
+| `draft.ts` | Conservar lo que la persona escribe hasta guardarlo |
 | `keys.ts` | Teclado en Windows y macOS |
 | `line.ts` | Orden y repetición de las tareas asíncronas |
 | `look.css`, `look.ts` | Estilos y colores de Tisty |
@@ -48,6 +49,17 @@ const stop = await watch("tasks.list", {}, (value) => {
 - `función` recibe cada vez la respuesta entera, con todas las páginas de una lista.
 - Recibe `null` cuando eso ya no se puede leer. Conserva lo que ya mostrabas y ofrece reintentar.
 - Cerrar la página también la detiene.
+
+## draft.ts
+
+`draftFor(lugar)` devuelve el borrador de lo que la persona escribe para un documento, una entrada o una entrada que todavía no existe. Tisty lo conserva, así que cerrar la página no pierde nada. Requiere `docs.add` o `docs.write`.
+
+| Función | Descripción |
+| :-- | :-- |
+| `left()` | Devuelve el texto que quedó sin guardar la última vez, o `null`. |
+| `hold(texto, huella)` | Le da a Tisty todo lo escrito hasta ahora. `huella` identifica lo que había cuando la persona empezó, si había algo. |
+| `save()` | Guarda el borrador. Devuelve `null` si no había nada que guardar. |
+| `drop()` | Descarta el borrador. |
 
 ## draw.ts
 

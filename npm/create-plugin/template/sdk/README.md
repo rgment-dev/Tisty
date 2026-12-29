@@ -176,8 +176,9 @@ changes with none of them open: without it, only an open view hears.
   what holds your page holds Tisty.
 - A new command is a file in `handlers/` and a line in `index.ts`.
 - A page where the person writes keeps each change until Tisty says it is done,
-  and sends one at a time. What goes in a document it gives to `drafts.hold`,
-  under `docs.add` or `docs.write`, and Tisty saves it if the page goes. A block's
+  and sends one at a time. What goes in a document it gives to `draftFor`, in
+  `sdk/draft.ts`, under `docs.add` or `docs.write`: Tisty holds it with
+  `drafts.hold`, and saves it if the page goes. A block's
   window that has only `blocks.write` says with `block.hold` that one is left, so
   Tisty asks before it closes. Anything else goes in `store.set`.
 
@@ -536,7 +537,8 @@ If you are not sure that your plugin fits, ask first with a
 
 These go in your package:
 
-- `bridge.ts`, `live.ts`, `line.ts` and `patience.ts`: how a page talks to Tisty.
+- `bridge.ts`, `live.ts`, `draft.ts`, `line.ts` and `patience.ts`: how a page talks
+  to Tisty.
 - `look.ts` and `look.css`: how it looks like Tisty.
 - `words.css`: how what `docs.draw` gives looks, inside an element of class
   `tisty-words`.

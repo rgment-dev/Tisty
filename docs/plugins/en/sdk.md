@@ -9,6 +9,7 @@ The SDK is the folder `sdk/` of the template. It holds the functions to communic
 | `bridge.ts` | Calls, commands, events and errors |
 | `draw.ts` | Creating and updating the interface |
 | `live.ts` | Reading something and hearing of its changes |
+| `draft.ts` | Keeping what the person writes until it is saved |
 | `keys.ts` | Keyboard on Windows and macOS |
 | `line.ts` | Order and repetition of asynchronous work |
 | `look.css`, `look.ts` | Tisty's styles and colours |
@@ -48,6 +49,17 @@ const stop = await watch("tasks.list", {}, (value) => {
 - `function` receives the whole answer each time, with every page of a list.
 - It receives `null` when that can no longer be read. Keep what was already shown and offer to try again.
 - Closing the page also stops it.
+
+## draft.ts
+
+`draftFor(place)` returns the draft of what the person writes for a document, an entry or an entry that does not exist yet. Tisty keeps it, so closing the page loses nothing. It requires `docs.add` or `docs.write`.
+
+| Function | Description |
+| :-- | :-- |
+| `left()` | Returns the text left without saving the last time, or `null`. |
+| `hold(text, print)` | Gives Tisty everything written so far. `print` identifies what was there when the person began, if there was anything. |
+| `save()` | Saves the draft. Returns `null` if there was nothing to save. |
+| `drop()` | Discards the draft. |
 
 ## draw.ts
 
