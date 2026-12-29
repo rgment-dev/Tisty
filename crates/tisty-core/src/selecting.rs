@@ -29,6 +29,9 @@ pub enum Computer {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Selection {
+    /// One of these.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub docs: BTreeSet<DocId>,
     /// In it or in any folder below.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<FolderId>,
@@ -120,7 +123,8 @@ impl Selection {
             None => self.computers.contains(&Computer::Everyone),
             Some(one) => one == sight.computer && self.computers.contains(&Computer::This),
         };
-        self.parent.is_none_or(|id| kept.page_of == Some(id))
+        (self.docs.is_empty() || self.docs.contains(&kept.id))
+            && self.parent.is_none_or(|id| kept.page_of == Some(id))
             && self.folder.is_none_or(|id| up.contains(&id))
             && self.tags.iter().all(|tag| kept.tags.contains(tag))
             && (self.computers.is_empty() || computer())

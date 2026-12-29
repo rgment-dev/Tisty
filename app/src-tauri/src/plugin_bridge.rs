@@ -387,7 +387,7 @@ pub(crate) fn doc_writable(state: &State, record: &Installed, kept: &Kept) -> bo
     doc_within(state, record, kept, "docs.write")
 }
 
-fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
+pub(crate) fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     let held_back = held_back(record, || put_away(state, kept));
     doc_judged(state, record, kept, permission, held_back)
 }

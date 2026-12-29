@@ -1,0 +1,167 @@
+use serde_json::{Value, json};
+use tisty_core::model::DocId;
+use tisty_core::selecting::Computer;
+use ulid::Ulid;
+
+use super::*;
+
+const DOC: &str = "2027-01-10-trip";
+
+fn asks(one: Value) -> Result<Union, Fault> {
+    let known = DocId::from(1u128);
+    union_of(serde_json::from_value(one).unwrap(), &|id| {
+        (id == DOC).then_some(known)
+    })
+}
+
+fn plain() -> Value {
+    json!({
+        "from": { "every": { "kinds": ["note"], "fields": { "status": "{status}" } } },
+        "to": [{ "place": "inbox", "path": "{status}/{title}.md" }],
+        "way": "both",
+    })
+}
+
+fn but(at: &str, value: Value) -> Result<Union, Fault> {
+    let mut one = plain();
+    let (over, name) = at.rsplit_once('/').unwrap();
+    one.pointer_mut(over).unwrap()[name] = value;
+    asks(one)
+}
+
+#[test]
+fn a_filter_becomes_what_tisty_looks_for_word_by_word() {
+    let folder = Ulid::generate();
+    let every = json!({
+        "folder": folder.to_string(), "parent": DOC, "kinds": ["note", "one/board"], "tags": ["home"],
+        "computers": ["this", "everyone"],
+        "fields": { "status": ["{who}/a", "b/{who}"], "area": "house" },
+    });
+    let of = but("/from/every", every).unwrap().of;
+    assert_eq!(
+        (of.folder, of.parent),
+        (Some(folder), Some(DocId::from(1u128)))
+    );
+    assert!(of.kinds.iter().eq(["note", "one/board"]));
+    assert_eq!(of.tags.len(), 1);
+    assert!(of.computers.contains(&Computer::This) && of.computers.contains(&Computer::Everyone));
+    let parts = of.parts("---\nstatus: b/ana\narea: house\n---\n").unwrap();
+    assert_eq!(parts["who"], "ana");
+    assert!(of.parts("---\nstatus: ana\narea: house\n---\n").is_none());
+}
+
+#[test]
+fn some_things_are_those_documents_or_one_whole_folder() {
+    let things = |all: Value| but("/from", json!({ "things": all }));
+    let of = things(json!([{ "doc": DOC }])).unwrap().of;
+    assert!(of.docs.iter().eq([&DocId::from(1u128)]));
+    let folder = Ulid::generate();
+    let of = things(json!([{ "folder": folder.to_string() }]))
+        .unwrap()
+        .of;
+    assert_eq!(of.folder, Some(folder));
+    assert_eq!(
+        things(json!([{ "doc": "another" }])).unwrap_err().why,
+        Refused::Missing
+    );
+    assert_eq!(
+        things(json!([])).unwrap_err().why,
+        Refused::Invalid,
+        "it would take all of them"
+    );
+}
+
+#[test]
+fn each_way_and_each_question_go_on_their_own() {
+    for (way, out, back) in [
+        ("out", true, false),
+        ("in", false, true),
+        ("both", true, true),
+    ] {
+        let ways = but("/way", json!(way)).unwrap().ways;
+        assert_eq!((ways.out, ways.back), (out, back));
+        let needed: Vec<_> = needs(ways).collect();
+        assert_eq!(needed.contains(&"mirror.out"), out);
+        assert_eq!(needed.contains(&"mirror.in"), back);
+    }
+    let plain = asks(plain()).unwrap();
+    assert_eq!((plain.asks, plain.elsewhere), (Ways::default(), false));
+    let asked = but("/asks", json!({ "out": false, "in": true }))
+        .unwrap()
+        .asks;
+    assert!(asked.back && !asked.out);
+    assert!(but("/elsewhere", json!(true)).unwrap().elsewhere);
+}
+
+#[test]
+fn a_target_says_what_it_takes_and_which_documents_go_there() {
+    let to = json!([
+        { "place": "a", "takes": "by-extension", "head": "<!-- kept -->\n", "when": { "status": "{x}", "done": true, "n": 3 } },
+        { "place": "b", "takes": "code", "path": "{title}.sh" },
+    ]);
+    let all = but("/to", to).unwrap().to;
+    assert_eq!(all[0].at, "{title}.md");
+    assert_eq!(all[0].form.taken, Taken::ByExtension);
+    assert_eq!(all[0].form.head.as_deref(), Some("<!-- kept -->\n"));
+    let says = |body: &str| {
+        all[0]
+            .when
+            .caught(&tisty_markdown::front::fields(body))
+            .is_some()
+    };
+    assert!(says("---\nstatus: \"{x}\"\ndone: true\nn: 3\n---\n"));
+    assert!(
+        !says("---\nstatus: any\ndone: true\nn: 3\n---\n"),
+        "a brace is only a brace"
+    );
+    assert_eq!(all[1].form.taken, Taken::Always(Part::Code));
+    assert!(all[1].when.is_empty());
+}
+
+#[test]
+fn what_tisty_does_not_do_yet_is_never_taken_in_part() {
+    let of = |at: &str, value| but(at, value).unwrap_err().why;
+    assert_eq!(of("/shaped", json!(true)), Refused::Unfit);
+    assert_eq!(of("/cut", json!({ "lines": true })), Refused::Invalid);
+    assert_eq!(of("/from/joined", json!(true)), Refused::Unfit);
+    let part = json!([{ "place": "a", "part": { "kind": "key", "at": "a.b" } }]);
+    assert_eq!(of("/to", part), Refused::Unfit);
+    for one in [
+        json!({ "own": "k" }),
+        json!({ "place": "a", "file": "b.md" }),
+        json!({ "doc": DOC, "version": "v" }),
+    ] {
+        let from = json!({ "things": [one] });
+        assert_eq!(of("/from", from), Refused::Unfit);
+    }
+    let mut nowhere = plain();
+    nowhere.as_object_mut().unwrap().remove("to");
+    assert_eq!(asks(nowhere).unwrap_err().why, Refused::Invalid);
+}
+
+#[test]
+fn what_is_not_well_formed_is_told_by_its_name() {
+    for (at, value, name) in [
+        ("/from/every", json!({}), "from"),
+        (
+            "/from/every",
+            json!({ "kinds": ["note"], "fields": { "a": "{" } }),
+            "from",
+        ),
+        (
+            "/from/every",
+            json!({ "kinds": ["note"], "head": { "a": "b" } }),
+            "from",
+        ),
+        ("/to", json!([]), "to"),
+        ("/to", json!([{ "place": "a" }, { "place": "a" }]), "to"),
+        ("/to", json!([{ "place": "a", "path": "{title" }]), "path"),
+        ("/to", json!([{ "place": "a", "head": " \n" }]), "head"),
+        ("/to", json!([{ "place": "a", "head": "a\r\n" }]), "head"),
+        ("/born", json!({ "field": "how" }), "born"),
+    ] {
+        let why = but(at, value).unwrap_err();
+        assert_eq!(why.why, Refused::Invalid, "{at}");
+        assert_eq!(why.data, Fault::invalid(name).data, "{at}");
+    }
+}

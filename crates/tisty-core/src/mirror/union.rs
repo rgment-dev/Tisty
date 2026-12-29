@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use tisty_markdown::front;
 
 use super::route::{Astray, asked, laid};
 use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
@@ -15,13 +16,14 @@ use crate::event::{DeviceId, Op, Said, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
 use crate::plugin_data::{Gone, Refused, Slot};
-use crate::selecting::{Selection, Sight, of_a_computer};
+use crate::selecting::{Selection, Sight, Wanted, of_a_computer};
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
 pub const MOST_AT_ONCE: usize = 50;
 pub const MOST_TARGETS: usize = 20;
 const LONGEST_KEY: usize = 64;
+const LONGEST_FIELD: usize = 64;
 // In bytes, with room left in a name for what the pattern puts around it.
 const LONGEST_TITLE: usize = 160;
 const TITLE: &str = "title";
@@ -49,10 +51,19 @@ pub struct Union {
 pub struct Target {
     /// The name of a folder, which each computer finds for itself.
     pub place: String,
-    /// The file inside it, from the parts the selection took, `{title}` and `{id}`.
+    /// The file inside it, from the parts the selection took, `{title}`, `{id}`, and any field by its name.
     pub at: String,
+    /// What the header of a document says for it to come here. Whole words, with no parts to take.
+    #[serde(default, skip_serializing_if = "Wanted::is_empty")]
+    pub when: Wanted,
     #[serde(default)]
     pub form: Shape,
+}
+
+impl Target {
+    fn takes(&self, body: &str) -> bool {
+        self.when.is_empty() || self.when.caught(&front::fields(body)).is_some()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,7 +91,8 @@ pub enum Unset {
 impl Union {
     pub fn fits(&self) -> Result<(), Unset> {
         let of = &self.of;
-        if of.folder.is_none()
+        if of.docs.is_empty()
+            && of.folder.is_none()
             && of.parent.is_none()
             && of.kinds.is_empty()
             && of.tags.is_empty()
@@ -115,9 +127,12 @@ impl Union {
             if (one.form.head.as_deref()).is_some_and(|head| head.contains('\r')) {
                 return Err(Unset::Endings);
             }
+            if let Some(part) = one.when.names().next() {
+                return Err(Unset::Part(part.to_owned()));
+            }
             let mut parts = BTreeMap::new();
             for name in asked(&one.at).map_err(Unset::At)? {
-                if !(name == TITLE || name == ID || taken.contains(name.as_str())) {
+                if !(taken.contains(name.as_str()) || a_field(&name)) {
                     return Err(Unset::At(Astray::Without(name)));
                 }
                 parts.insert(name, "a".to_owned());
@@ -137,6 +152,13 @@ pub fn named(whose: &Whose, key: &str) -> String {
 /// How words that come back from a place are signed. They may go out there again, and to no other place on their own.
 pub fn signed(mirror: &str, place: &str) -> String {
     format!("{mirror}/{place}")
+}
+
+fn a_field(name: &str) -> bool {
+    (1..=LONGEST_FIELD).contains(&name.chars().count())
+        && name.trim() == name
+        && !name.contains([':', '#'])
+        && !name.chars().any(char::is_control)
 }
 
 fn key_ok(key: &str) -> bool {
@@ -395,6 +417,9 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             let sign = Hand::Mirror(from.clone());
             laid.looked.insert(from.clone(), root.clone());
             for (kept, body, parts) in &docs {
+                if !target.takes(body) {
+                    continue;
+                }
                 let Ok(at) = routed(target, kept, body, parts) else {
                     laid.held
                         .push(held(Some(place), Some(kept.id), Why::Astray));
@@ -481,6 +506,23 @@ fn routed(
     let mut parts = parts.clone();
     parts.insert(TITLE.to_owned(), as_a_name(&crate::docs::titled(body)));
     parts.insert(ID.to_owned(), kept.id.to_string());
+    let missing = asked(&target.at)?;
+    for name in missing
+        .iter()
+        .filter(|one| !parts.contains_key(*one))
+        .collect::<Vec<_>>()
+    {
+        // Said twice, nobody can tell which one was meant.
+        let said = front::fields(body)
+            .into_iter()
+            .filter(|one| one.key.eq_ignore_ascii_case(name))
+            .flat_map(|one| one.values)
+            .collect::<Vec<_>>();
+        let [one] = said.as_slice() else {
+            return Err(Astray::Without(name.clone()));
+        };
+        parts.insert(name.clone(), one.clone());
+    }
     laid(&target.at, &parts)
 }
 

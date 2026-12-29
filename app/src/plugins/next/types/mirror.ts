@@ -348,13 +348,17 @@ export interface MirrorTo {
   /** The piece of that file, when it is not all of it. */
   readonly part?: FilePart;
   /**
-   * The file in it. It may name the title of each thing and its fields, as {status}/{title}.md.
-   * Left out, each keeps its name.
+   * The file in it. It may name the title of each thing and its fields, as {status}/{title}.md. One
+   * that does not say that field, or says several things in it, waits. Left out, each keeps its
+   * name.
    */
   readonly path?: Inside;
   /** What of each document goes to the file. Left out, all of it. */
   readonly takes?: MirrorTakes;
-  /** What the fields of a thing say for it to go here. Left out, all go. */
+  /**
+   * What the fields of a thing say for it to go here. Several values are any of them. Left out, all
+   * go.
+   */
   readonly when?: Readonly<Record<string, string | number | boolean | readonly string[]>>;
 }
 

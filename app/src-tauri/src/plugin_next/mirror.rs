@@ -1,8 +1,63 @@
+use std::sync::Mutex;
+
 use serde_json::Value;
-use tisty_plugin::calls::{Fault, Refused};
+use tisty_core::State;
+use tisty_core::mirror::Union;
+use tisty_core::model::{DocId, Kept};
+use tisty_plugin::bridge::holds;
+use tisty_plugin::calls::mirror::{MirrorAsked, MirrorSet};
+use tisty_plugin::calls::{Fault, Refused, read};
+use tisty_plugin::record::Installed;
 
 use super::Asked;
+use crate::plugin_bridge::{caught_up, doc_named, doc_reached, doc_within, lacks};
+use crate::{Session, held};
 
-pub fn answer(_: &Asked<'_>) -> Result<Value, Fault> {
+mod asked;
+
+const DOCS: &str = "docs.read";
+
+pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+    use tauri::Manager;
+    let session = asked.app.state::<Mutex<Session>>();
+    match asked.door.name {
+        "mirror.set" => set(&session, asked.record, asked.args),
+        _ => Err(Refused::Unknown.into()),
+    }
+}
+
+fn set(session: &Mutex<Session>, record: &Installed, args: &Value) -> Result<Value, Fault> {
+    let MirrorSet { mirrors, .. } = read(args)?;
+    caught_up(session)?;
+    let now = held(session);
+    for one in mirrors {
+        union(&now.state, record, one)?;
+    }
+    // Where they go comes with places.ask. Until then nothing is asked nor kept.
     Err(Refused::Unknown.into())
 }
+
+/// The union one mirror asks for, once the plugin holds what each of its ways takes and reaches what it names.
+fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, Fault> {
+    let needs: Vec<_> = asked::needs(asked::ways(one.way)).collect();
+    if let Some(lacking) = needs.iter().find(|one| !holds(record, one)) {
+        return Err(lacks::of(record, lacking).into());
+    }
+    let finds = |id: &str| -> Option<DocId> {
+        let kept = doc_named(state, id)?;
+        (needs.iter())
+            .all(|permission| reached(state, record, kept, permission))
+            .then_some(kept.id)
+    };
+    asked::union_of(one, &finds)
+}
+
+// What the plugin could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
+fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
+    doc_within(state, record, kept, permission)
+        && (!holds(record, DOCS) || doc_reached(state, record, kept))
+}
+
+#[cfg(test)]
+#[path = "mirror_test.rs"]
+mod tests;

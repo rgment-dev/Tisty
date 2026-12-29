@@ -16,6 +16,7 @@ mod mirror;
 mod network;
 mod reviews;
 mod scripts;
+mod selected;
 mod talks;
 mod tending;
 

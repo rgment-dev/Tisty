@@ -265,8 +265,11 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
     assert_eq!(but("/to", crlf), Unset::Endings);
     let twice = json!([{ "place": "o", "at": "{id}.md" }, { "place": "o", "at": "{ID}.md" }]);
     assert!(matches!(but("/to", twice), Unset::Twice | Unset::At(_)));
-    let nobody = Unset::At(Astray::Without("who".into()));
-    assert_eq!(but("/to/0/at", json!("{who}.md")), nobody);
+    let nobody = Unset::At(Astray::Without("a:b".into()));
+    assert_eq!(but("/to/0/at", json!("{a:b}.md")), nobody);
+    let mut parted = base.clone();
+    parted["to"][0]["when"] = json!({ "status": "{who}" });
+    assert_eq!(read(parted).fits(), Err(Unset::Part("who".into())));
     for bad in ["../{title}.md", "/a/{title}", "a:{title}", "{title", ""] {
         assert!(matches!(but("/to/0/at", json!(bad)), Unset::At(_)), "{bad}");
     }
@@ -925,4 +928,63 @@ fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers()
         assert_eq!(others(here), !knows);
         assert!(!others(common) && !others(bare));
     }
+}
+
+#[test]
+fn a_file_is_named_by_any_field_of_its_document_and_waits_where_it_has_none() {
+    let mut world = World::new();
+    let one = |status: &str| format!("---\nkind: note\n{status}---\n# One\n");
+    let said = world.doc(&one("Status: draft/new\n"));
+    let without = world.doc(&one(""));
+    let twice = world.doc(&one("status: [a, b]\n"));
+    world.with(&read(json!({
+        "of": { "kinds": [], "fields": { "kind": "note" } },
+        "to": [{ "place": "out", "at": "{status...}/{id}.md" }],
+        "ways": { "out": true, "back": false },
+    })));
+    let laid = world.due();
+    assert_eq!(laid.due.len(), 1);
+    let file = format!("out/draft/new/{said}.md");
+    assert!(laid.due[0].at.ends_with(file), "{:?}", laid.due[0].at);
+    let mut held: Vec<_> = laid
+        .held
+        .iter()
+        .map(|one| (one.doc.unwrap(), one.why))
+        .collect();
+    held.sort_by_key(|one| one.0);
+    let mut waits = vec![(without, Why::Astray), (twice, Why::Astray)];
+    waits.sort_by_key(|one| one.0);
+    assert_eq!(held, waits);
+}
+
+#[test]
+fn a_document_goes_to_the_targets_its_fields_say_and_moves_when_they_change() {
+    let mut world = World::new();
+    let body = |status: &str| format!("---\nkind: note\nstatus: {status}\n---\n# One\n");
+    let id = world.doc(&body("draft"));
+    world.with(&read(json!({
+        "of": { "docs": [id] },
+        "to": [
+            { "place": "out", "at": "drafts/{title}.md", "when": { "status": "draft" } },
+            { "place": "out", "at": "done/{title}.md", "when": { "status": ["done", "kept"] } },
+        ],
+        "ways": { "out": true, "back": true },
+    })));
+    world.doc(&body("draft"));
+    world.turn();
+    assert_eq!(
+        world.files(),
+        ["drafts/One.md"],
+        "the other document was not named"
+    );
+    world.says(id, &body("kept"), Way::Typed);
+    assert_eq!(world.turn(), [Act::Write, Act::Leave]);
+    assert_eq!(world.files(), ["done/One.md"]);
+    world.says(id, &body("other"), Way::Typed);
+    assert!(world.turn().is_empty());
+    assert_eq!(
+        world.files(),
+        ["done/One.md"],
+        "one that goes nowhere stays until the person says"
+    );
 }
