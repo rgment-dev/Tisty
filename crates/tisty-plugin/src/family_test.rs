@@ -273,6 +273,7 @@ fn a_name_that_says_a_plugin_is_found_however_it_is_written() {
     }
 }
 
+#[cfg(feature = "contract")]
 #[test]
 fn what_the_next_minor_replaces_says_what_to_use_and_that_is_there() {
     use crate::going::{CALLS, IN_MANIFEST};

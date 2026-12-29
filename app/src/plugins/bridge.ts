@@ -367,7 +367,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     const run = async () => {
       await room;
       // Given up while it waited, it was already told so, and is never sent; what the page left behind still is.
-      if (halt.signal.aborted && halt.signal.reason !== PAGE_GONE)
+      if (halt.signal.aborted && (method.waits || halt.signal.reason !== PAGE_GONE))
         throw new BridgeRefusal("stopped");
       begun();
       return method.run(params, halt.signal, onPerson, hand);

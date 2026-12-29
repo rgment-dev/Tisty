@@ -467,6 +467,27 @@ describe("the bridge answering the plugin", () => {
     expect(seen[3]).toEqual({ jsonrpc: "2.0", id: 4, result: 4 });
   });
 
+  it("never makes what still waited for room once the page is gone", async () => {
+    const begun: number[] = [];
+    let ends = () => {};
+    const run = (args: unknown) => {
+      begun.push((args as { n: number }).n);
+      return new Promise<void>((done) => {
+        ends = done;
+      });
+    };
+    const { say, bridge } = connect(
+      { look: { permission: "read", waits: true as const, run } },
+      { mostPending: 1, timeoutMs: 5_000 },
+    );
+    for (const n of [1, 2]) say({ id: n, method: "look", params: { n } });
+    await nap(20);
+    bridge.stop();
+    ends();
+    await nap(10);
+    expect(begun).toEqual([1]);
+  });
+
   it("takes what the page writes though its readings fill the most pending", async () => {
     const run = () => new Promise<never>(() => {});
     const kept = { permission: "read", lasting: true as const, run: async () => "written" };
