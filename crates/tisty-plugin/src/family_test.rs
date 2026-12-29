@@ -8,7 +8,7 @@ use crate::permission::{Class, TABLE, rule_of};
 use crate::record::{Installed, Standing};
 use crate::trust::Provenance;
 
-const PERMISSIONS: [(&str, Class); 29] = [
+const PERMISSIONS: [(&str, Class); 30] = [
     ("activity.read", Class::Medium),
     ("clock.own", Class::Minimal),
     ("device.record", Class::Risky),
@@ -23,6 +23,7 @@ const PERMISSIONS: [(&str, Class); 29] = [
     ("history.read", Class::Risky),
     ("history.restore", Class::Medium),
     ("mirror.in", Class::Risky),
+    ("mirror.obeyed", Class::Critical),
     ("mirror.out", Class::Critical),
     ("mirror.runnable", Class::Critical),
     ("network.local", Class::Risky),
@@ -40,8 +41,9 @@ const PERMISSIONS: [(&str, Class); 29] = [
     ("tasks.close", Class::Medium),
 ];
 
-const DELICATE: [&str; 6] = [
+const DELICATE: [&str; 7] = [
     "device.record",
+    "mirror.obeyed",
     "mirror.runnable",
     "network.local",
     "secrets.pass",
@@ -84,7 +86,64 @@ fn a_delicate_one_is_never_asked_for_at_install() {
 
 #[test]
 fn none_is_kept_for_tisty_s_own_plugins() {
-    assert!(rules().all(|one| !one.changes_tisty && Provenance::Loose.allows(one)));
+    assert!(rules().all(|one| !one.changes_tisty && Provenance::Reviewed.allows(one)));
+    let reviewed: Vec<&str> = rules()
+        .filter(|one| !Provenance::Loose.allows(one))
+        .map(|one| one.id)
+        .collect();
+    assert_eq!(reviewed, ["talks.open", "talks.send"]);
+    assert!(rules().all(|one| one.reviewed_only != Provenance::Listed.allows(one)));
+}
+
+/// Whether some of what opens it is given, with only those permissions about.
+fn opens(door: &Door, given: impl Fn(&str) -> bool) -> bool {
+    door.any.is_empty() || door.any.iter().any(|id| given(id))
+}
+
+#[test]
+fn each_family_answers_with_all_the_others_off() {
+    for family in FAMILIES {
+        let own = |id: &str| family.permissions.iter().any(|one| one.rule.id == id);
+        let out = |id: &str| TABLE.iter().any(|one| one.id == id);
+        for door in family.doors {
+            assert!(opens(door, |id| own(id) || out(id)), "{}", door.name);
+        }
+    }
+}
+
+#[test]
+fn taking_the_permissions_of_one_family_away_shuts_no_other() {
+    for gone in FAMILIES.iter().filter(|one| !one.permissions.is_empty()) {
+        let taken = |id: &str| gone.permissions.iter().any(|one| one.rule.id == id);
+        let others = FAMILIES
+            .iter()
+            .filter(|one| !std::ptr::eq(one.doors, gone.doors) || one.doors.is_empty());
+        for door in others.flat_map(|one| one.doors) {
+            assert!(opens(door, |id| !taken(id)), "{}", door.name);
+        }
+    }
+}
+
+#[test]
+fn no_family_names_another_in_what_it_declares() {
+    let calls = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/calls");
+    let named: Vec<String> = std::fs::read_dir(&calls)
+        .unwrap()
+        .filter_map(|one| one.unwrap().file_name().into_string().ok())
+        .filter_map(|name| name.strip_suffix(".rs").map(str::to_owned))
+        .collect();
+    let read = |name: &str| std::fs::read_to_string(calls.join(format!("{name}.rs"))).unwrap();
+    let families: Vec<&String> = named
+        .iter()
+        .filter(|name| read(name).contains("pub const FAMILY"))
+        .collect();
+    assert_eq!(families.len(), FAMILIES.len());
+    for one in &families {
+        for other in families.iter().filter(|other| other != &one) {
+            let reached = read(one).contains(&format!("{other}::"));
+            assert!(!reached, "{one} takes from {other}");
+        }
+    }
 }
 
 #[test]

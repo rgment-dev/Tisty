@@ -52,6 +52,8 @@ pub struct Rule {
     pub class: Class,
     pub changes_tisty: bool,
     pub optional_only: bool,
+    /// Only a plugin somebody reviewed may hold it.
+    pub reviewed_only: bool,
     pub narrowing: Narrowing,
 }
 
@@ -61,6 +63,7 @@ pub(crate) const fn rule(id: &'static str, class: Class, narrowing: Narrowing) -
         class,
         changes_tisty: false,
         optional_only: false,
+        reviewed_only: false,
         narrowing,
     }
 }
@@ -71,6 +74,7 @@ const fn changes_tisty(id: &'static str) -> Rule {
         class: Class::Critical,
         changes_tisty: true,
         optional_only: false,
+        reviewed_only: false,
         narrowing: Narrowing::Nothing,
     }
 }

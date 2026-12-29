@@ -384,6 +384,7 @@ test("the manifest takes no less than it did: each field, word, limit and permis
     ["a permission now has to be narrowed", (it) => (it.permissions["tasks.read"].reach.needed = true)],
     ["a permission is no longer narrowed", (it) => delete it.permissions["tasks.read"].reach],
     ["a permission is only optional", (it) => (it.permissions["tasks.read"].optionalOnly = true)],
+    ["a permission is for reviewed plugins only", (it) => (it.permissions["tasks.read"].reviewedOnly = true)],
     ["a permission is Tisty's alone", (it) => (it.permissions["tasks.read"].changesTisty = true)],
     ["one more id is refused", (it) => it.refuses.ids.push("notes")],
     ["one more ending is refused", (it) => it.refuses.linkedEndings.push("zzz")],
@@ -423,10 +424,10 @@ test("what a manifest may say besides is an addition, and says since when", () =
 });
 
 test("a permission that asks less of whoever gives it is an addition", () => {
-  const tight = (it) => Object.assign(it.permissions["tasks.read"], { risk: "risky", optionalOnly: true, reach: { by: "list", needed: true } });
+  const tight = (it) => Object.assign(it.permissions["tasks.read"], { risk: "risky", optionalOnly: true, reviewedOnly: true, reach: { by: "list", needed: true } });
   const { breaks, adds } = found(tight, same);
   assert.deepEqual(breaks, []);
-  assert.equal(adds.length, 3, `${adds}`);
+  assert.equal(adds.length, 4, `${adds}`);
 });
 
 test("one thing less refused is an addition, in each list of what is not taken", () => {

@@ -2,6 +2,7 @@ use std::cmp::Ordering;
 
 use semver::Version;
 
+use crate::covering::{self, Answered};
 use crate::directory::{Directory, Offer, Release};
 use crate::install::warned_about;
 use crate::manifest::Reach;
@@ -56,8 +57,12 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
                 within: was.within.clone(),
                 ..grant
             }),
-            None if !answered(&grant) => asks.push(grant),
-            None => {}
+            None if answered(&grant) => {}
+            None => match covering::answered(installed, &manifest.api, &grant) {
+                Answered::Given => kept.push(grant),
+                Answered::Refused => {}
+                Answered::Never => asks.push(grant),
+            },
         }
     }
     let record = Installed {
@@ -171,6 +176,10 @@ fn asks_more(installed: &Installed, release: &Release, here: &Here) -> Option<bo
         let mut before = installed.declared.iter().filter(|one| one.id == asked.id);
         let known = before.clone().next().is_some();
         let granted = installed.granted.iter().any(|one| one.id == asked.id);
+        if !known && covering::may_cover(installed, &asked.id) {
+            narrow = true;
+            continue;
+        }
         if !known || (asked.required && !granted && !before.clone().any(|one| one.required)) {
             return Some(true);
         }

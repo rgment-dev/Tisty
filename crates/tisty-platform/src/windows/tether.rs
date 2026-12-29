@@ -8,9 +8,8 @@ use windows::Win32::System::JobObjects::{
     JobObjectExtendedLimitInformation, SetInformationJobObject,
 };
 
-use tisty_core::processes::{Tie, Tied};
-
-use crate::platform::{Current, Tether};
+use super::System;
+use crate::{Tether, Tie, Tied};
 
 struct Job(OwnedHandle);
 
@@ -38,7 +37,7 @@ impl Tie for Job {
     }
 }
 
-impl Tether for Current {
+impl Tether for System {
     // The job ends with its last handle, and Tisty holds the only one: however Tisty ends, so does all in it.
     #[allow(unsafe_code)]
     fn tethered(&self, child: &Child) -> std::io::Result<Tied> {
@@ -52,3 +51,7 @@ impl Tether for Current {
         Ok(Box::new(job))
     }
 }
+
+#[cfg(test)]
+#[path = "tether_test.rs"]
+mod tests;

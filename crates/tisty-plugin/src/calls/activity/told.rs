@@ -18,7 +18,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for ActivityGet {
     const TEXT: Text = Text {
         summary: "Tells what happened to something: how often it changed, was read or run, and by whom.",
-        description: "Day by day, with no gaps. They are facts, and what Tisty thinks of them comes apart in notes.",
+        description: "It needs what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks of them comes apart in notes.",
         result: "activity",
         refusals: &[
             DENIED,

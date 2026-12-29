@@ -1,6 +1,15 @@
 use std::path::Path;
 use std::process::{Child, Command};
 
+/// A program as the system lists it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Program {
+    /// Its file name, with no folder.
+    pub name: String,
+    /// The words it was started with, itself first, as far as the system says.
+    pub words: Vec<String>,
+}
+
 /// Starting and ending child processes. It only says whether a file would start, and leaves the
 /// choice of program to the caller; it sets no deadline and reads no output.
 pub trait Processes {
@@ -18,6 +27,10 @@ pub trait Processes {
     }
     /// The program file name of the process that started this one, when the system says.
     fn parent_name(&self) -> Option<String> {
+        None
+    }
+    /// Whoever started this process, whoever started that one, and so on, nearest first. None when the system does not say.
+    fn started_by(&self) -> Option<Vec<Program>> {
         None
     }
     /// The id of the process that started this one, when the system says.
