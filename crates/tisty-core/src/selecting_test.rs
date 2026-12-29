@@ -293,12 +293,13 @@ fn a_header_past_the_limits_is_never_taken_for_one_that_names_no_computer() {
     };
     let past = world.doc(&long(front::KEYS_AT_MOST), Some(shared), None);
     let huge = world.doc(&long(front::OWN_BLOCK_AT_MOST / 10), Some(shared), None);
+    let words = world.doc("---\nOnly words\n---\n", Some(shared), None);
 
     let mut asks = serde_json::json!({ "computers": ["everyone"] });
-    assert_eq!(picked(&world, asks.clone()), set([past, huge]));
+    assert_eq!(picked(&world, asks.clone()), set([past, huge, words]));
     asks["marked"] = serde_json::json!({ "field": "place", "as": "on-{computer}" });
     let told = told(&world, &world.state(), None, &|_| true, &asked(asks));
-    assert_eq!(told.picked, set([]));
+    assert_eq!(told.picked, set([words]));
     assert_eq!(told.unread, set([past, huge]));
 }
 
@@ -330,13 +331,57 @@ fn what_was_first_kept_on_another_computer_is_not_made_here() {
 }
 
 #[test]
+fn what_an_assistant_of_this_computer_made_was_made_here() {
+    let mut world = World::new();
+    let one = world.doc("# By its assistant\n", None, None);
+    let mut state = world.state();
+    let assistant = DeviceId("dev_assistant".into());
+    state.docs.get_mut(&one).unwrap().made_by = Some(assistant.clone());
+
+    let selection = asked(serde_json::json!({ "made_here": true }));
+    let of = |state: &State| {
+        let told = told(&world, state, None, &|_| true, &selection);
+        (told.picked, told.unread)
+    };
+    assert_eq!(of(&state), (set([]), set([])));
+    state.assistants.insert(assistant.clone());
+    assert_eq!(of(&state), (set([]), set([one])));
+    state.hosts.insert(assistant.clone(), DeviceId(HERE.into()));
+    assert_eq!(of(&state), (set([one]), set([])));
+    state.hosts.insert(assistant, DeviceId("dev_other".into()));
+    assert_eq!(of(&state), (set([]), set([])));
+}
+
+#[test]
+fn words_marked_for_another_computer_since_they_were_picked_say_nothing() {
+    let mut world = World::new();
+    let id = world.doc("---\nplace: a/b\n---\n", None, None);
+    let state = world.state();
+    let selection = asked(serde_json::json!({
+        "computers": ["everyone"],
+        "marked": { "field": "place", "as": "on-{computer}" },
+        "fields": { "place": "{who}/{name}" },
+    }));
+    let now = |body: &str| selection.parts(&state, &state.docs[&id], body).is_some();
+    assert!(now("---\nplace: a/b\n---\n"));
+    assert!(!now("---\nplace: [a/b, on-dev_other]\n---\n"));
+    let long = "more: words\n".repeat(front::KEYS_AT_MOST);
+    assert!(!now(&format!("---\nplace: a/b\n{long}---\n")));
+}
+
+#[test]
 fn a_mark_that_does_not_say_the_computer_once_is_refused() {
     for says in ["on", "on-{who}", "{computer}/{who}", ""] {
         let mark = serde_json::json!({ "marked": { "field": "place", "as": says } });
         assert!(serde_json::from_value::<Selection>(mark).is_err(), "{says}");
     }
-    let nowhere = serde_json::json!({ "marked": { "field": " ", "as": "on-{computer}" } });
-    assert!(serde_json::from_value::<Selection>(nowhere).is_err());
+    for field in ["", " ", "place ", "place:", "#place"] {
+        let mark = serde_json::json!({ "marked": { "field": field, "as": "on-{computer}" } });
+        assert!(
+            serde_json::from_value::<Selection>(mark).is_err(),
+            "{field}"
+        );
+    }
 }
 
 #[test]

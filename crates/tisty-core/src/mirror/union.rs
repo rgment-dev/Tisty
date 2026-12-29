@@ -375,7 +375,10 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 .or_insert_with(|| words(here.root, &one.kept.file));
             // The words that go out say where they go: a header read before them may be of others.
             let parts = body.clone().and_then(|body| {
-                let parts = union.of.parts(&body).ok_or(Why::Moving)?;
+                let parts = union
+                    .of
+                    .parts(here.state, one.kept, &body)
+                    .ok_or(Why::Moving)?;
                 Ok((body, parts))
             });
             match parts {

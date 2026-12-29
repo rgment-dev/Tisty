@@ -86,8 +86,8 @@ pub struct Picked<'a> {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Selected<'a> {
     pub picked: Vec<Picked<'a>>,
-    /// Those nobody can tell yet, as their files are in the cloud or do not open, or a header past the limits hides whose
-    /// computer they are for. They did not leave the selection.
+    /// Those nobody can tell yet: their files are in the cloud or do not open, a header past the limits hides whose
+    /// computer they are for, or an assistant that is gone made them. They did not leave the selection.
     pub unread: Vec<&'a Kept>,
 }
 
@@ -112,7 +112,7 @@ impl Selection {
         for kept in near {
             let header = headers.remove(&kept.id);
             let told = header.as_deref().is_some_and(|one| self.tells(one));
-            match !told && self.judges(state, kept) {
+            match (!told && self.judges(state, kept)) || (self.made_here && homeless(state, kept)) {
                 true => selected.unread.push(kept),
                 false => selected.picked.extend(self.picked(state, kept, header)),
             }
@@ -120,9 +120,19 @@ impl Selection {
         selected
     }
 
-    /// What each named part takes of a body, or nothing when its fields say something else.
-    pub fn parts(&self, body: &str) -> Option<BTreeMap<String, String>> {
-        self.fields.caught(&front::fields(body))
+    /// What each named part takes of the words a document has now, or nothing when its header no longer says what is asked.
+    pub fn parts(
+        &self,
+        state: &State,
+        kept: &Kept,
+        body: &str,
+    ) -> Option<BTreeMap<String, String>> {
+        let header = front::span(body).map_or("", |at| &body[at]);
+        let fields = front::fields(header);
+        match self.tells(header) && self.agrees(state, kept, &fields) {
+            true => self.fields.caught(&fields),
+            false => None,
+        }
     }
 
     /// All that is known of a document with its file closed.
@@ -132,11 +142,17 @@ impl Selection {
             None => self.computers.contains(&Computer::Everyone),
             Some(one) => one == sight.computer && self.computers.contains(&Computer::This),
         };
+        // An assistant writes on the computer that hosts it, so what it made was made here too.
+        let made_here = || {
+            let by = kept.made_by.as_ref();
+            by.map(|one| sight.state.hosts.get(one).unwrap_or(one)) == Some(sight.computer)
+                || homeless(sight.state, kept)
+        };
         self.parent.is_none_or(|id| kept.page_of == Some(id))
             && self.folder.is_none_or(|id| up.contains(&id))
             && self.tags.iter().all(|tag| kept.tags.contains(tag))
             && (self.computers.is_empty() || computer())
-            && (!self.made_here || kept.made_by.as_ref() == Some(sight.computer))
+            && (!self.made_here || made_here())
     }
 
     /// Whether only its header can tell if it is one of them.
@@ -147,7 +163,12 @@ impl Selection {
 
     // One past the limits may name a computer that cannot be read, and taken for one that names none it would go to all.
     fn tells(&self, header: &str) -> bool {
-        self.mark().is_none() || header.is_empty() || !front::fields(header).is_empty()
+        self.mark().is_none() || !(header == TOO_LONG || front::past(header))
+    }
+
+    fn agrees(&self, state: &State, kept: &Kept, fields: &[front::Field]) -> bool {
+        self.mark()
+            .is_none_or(|one| one.agrees(fields, whose(state, &folders_up(state, kept))))
     }
 
     fn mark(&self) -> Option<&ComputerMark> {
@@ -165,8 +186,7 @@ impl Selection {
             return None;
         }
         let fields = front::fields(said);
-        let whose = || whose(state, &folders_up(state, kept));
-        if self.mark().is_some_and(|one| !one.agrees(&fields, whose())) {
+        if !self.agrees(state, kept, &fields) {
             return None;
         }
         let parts = self.fields.caught(&fields)?;
@@ -190,6 +210,12 @@ impl Selection {
             false => marks.iter().any(|one| self.kinds.contains(one)),
         }
     }
+}
+
+/// Whether an assistant made it whose computer is not known any more, as when the person shut it out.
+fn homeless(state: &State, kept: &Kept) -> bool {
+    let by = kept.made_by.as_ref();
+    by.is_some_and(|one| state.assistants.contains(one) && !state.hosts.contains_key(one))
 }
 
 /// The computer the nearest folder that names one is for.

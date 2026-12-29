@@ -275,7 +275,9 @@ impl TryFrom<Marking> for ComputerMark {
     type Error = Unfit;
 
     fn try_from(Marking { field, says }: Marking) -> Result<Self, Unfit> {
-        match !field.trim().is_empty() && says.names().eq([COMPUTER]) {
+        // A name no header can have would find no mark in any, and every document would go as one that names no computer.
+        let there = !field.is_empty() && field.trim() == field && !field.contains([':', '#', '\n']);
+        match there && says.names().eq([COMPUTER]) {
             true => Ok(Self { field, says }),
             false => Err(Unfit::Mark),
         }
