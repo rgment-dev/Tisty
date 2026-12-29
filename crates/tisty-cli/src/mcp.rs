@@ -46,6 +46,7 @@ mod mistaken;
 mod moving;
 mod new_lists;
 mod note_files;
+mod noted_session;
 mod open_task;
 mod opening;
 mod outside;
@@ -105,6 +106,7 @@ use parting::{Part, WHOLE_UP_TO, nothing_between, part_asked};
 use tisty_core::api::tasks::sourced::{alike, already};
 
 pub(crate) use catalogue::{is_tool, writes};
+pub(crate) use noted_session::{Working, plan, task_titled, write_down};
 pub(crate) use open_task::{TURN_LEFT_UNWRITTEN, ready_to_say_done};
 pub(crate) use opening::{Ours, opening};
 pub(crate) use outside::{

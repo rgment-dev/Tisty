@@ -816,3 +816,17 @@ fn the_root_conversation_is_read_trimmed_and_is_empty_when_not_said() {
         ""
     );
 }
+
+#[test]
+fn a_session_title_is_read_only_when_it_is_text() {
+    let named = heard(json!({ "session_id": "s", "session_title": "Export work" }));
+    assert_eq!(named.session_title(), "Export work");
+    for payload in [
+        json!({ "session_id": "s" }),
+        json!({ "session_id": "s", "session_title": 7 }),
+    ] {
+        let said = heard(payload);
+        assert_eq!(said.session_title(), "");
+        assert_eq!(said.session(), "s");
+    }
+}

@@ -422,6 +422,7 @@ fn this_session_the_project_the_old_state_and_the_git_line_are_told_together() {
     later.via = Some("claude-code".to_string());
     store.append_event(&later).unwrap();
     let ours = Ours {
+        session: String::new(),
         here: vec![task_id(1).to_string()],
         project: vec![task_id(2).to_string()],
         edited_here: Some("2099-01-01T00:00:00Z".parse().unwrap()),
@@ -459,4 +460,117 @@ fn a_long_block_loses_task_lines_from_the_last_up_and_keeps_its_frame() {
 
     assert!(said.chars().count() <= SAID_AT_MOST);
     insta::assert_snapshot!(said);
+}
+
+const SESSION: &str = "0f8e2c1a-1111-4222-8333-944455556666";
+const LATER: &str = "7a6b5c4d-2222-4333-8444-a55566667777";
+
+fn signs(home: &Home, task: TaskId, session: &str, computer: Option<&str>, hour: u32) {
+    let d = tisty_core::event::Refer {
+        new: true,
+        kind: Some("session".into()),
+        agent: Some(Some("claude-code".into())),
+        session: Some(Some(session.into())),
+        computer: computer.map(|one| Some(DeviceId(one.into()))),
+        ..tisty_core::event::Refer::to(ulid::Ulid::generate())
+    };
+    put(
+        home,
+        Event::new(
+            DeviceId("agent_claude".into()),
+            at(hour, task.0 as u32),
+            Op::TaskRef { id: task, d },
+        ),
+    );
+}
+
+fn here_line(home: &Home, id: TaskId, starting: &str) -> String {
+    let ours = Ours {
+        session: starting.to_string(),
+        here: vec![id.to_string()],
+        ..Ours::default()
+    };
+    let said = opened(home, &ours);
+    said.lines()
+        .find(|one| one.starts_with("- "))
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn the_last_session_of_a_task_is_named_with_the_computer_it_ran_on() {
+    for (computer, told) in [
+        (Some("laptop"), " on this computer"),
+        (Some("tower"), " on Studio"),
+        (Some("desk"), " on another computer"),
+        (None, ""),
+    ] {
+        let home = world();
+        files(&home, task_id(1), "Ship the export");
+        signs(&home, task_id(1), SESSION, computer, 9);
+
+        let line = here_line(&home, task_id(1), LATER);
+
+        let expected = format!("Its last session: Claude Code `{SESSION}`{told}, [when].");
+        assert!(line.ends_with(&expected), "{line}");
+    }
+}
+
+#[test]
+fn only_the_session_last_to_begin_on_the_task_is_named() {
+    let home = world();
+    files(&home, task_id(1), "Ship the export");
+    signs(&home, task_id(1), LATER, Some("laptop"), 11);
+    signs(&home, task_id(1), SESSION, Some("laptop"), 9);
+
+    let line = here_line(&home, task_id(1), "another");
+
+    assert!(line.contains(LATER), "{line}");
+    assert!(!line.contains(SESSION), "{line}");
+}
+
+#[test]
+fn the_session_that_starts_is_not_told_of_itself() {
+    let home = world();
+    files(&home, task_id(1), "Ship the export");
+    signs(&home, task_id(1), SESSION, Some("laptop"), 9);
+
+    let line = here_line(&home, task_id(1), SESSION);
+
+    assert!(!line.contains("Its last session"), "{line}");
+}
+
+#[test]
+fn a_session_id_that_does_not_read_as_one_is_never_handed_on() {
+    let home = world();
+    files(&home, task_id(1), "Ship the export");
+    signs(&home, task_id(1), "x; rm -rf .", Some("laptop"), 9);
+
+    let line = here_line(&home, task_id(1), LATER);
+
+    assert!(!line.contains("Its last session"), "{line}");
+    assert!(!line.contains("rm -rf"), "{line}");
+}
+
+#[test]
+fn a_task_of_the_project_names_its_session_and_the_whole_stays_within_the_cap() {
+    let home = world();
+    let ids: Vec<TaskId> = (1..=4).map(task_id).collect();
+    for id in &ids {
+        let title = format!("Task {} {}", id.0, "word ".repeat(40).trim_end());
+        files(&home, *id, &title);
+        signs(&home, *id, SESSION, Some("tower"), 9);
+    }
+    let ours = Ours {
+        here: vec![ids[0].to_string(), ids[1].to_string()],
+        project: vec![ids[2].to_string(), ids[3].to_string()],
+        ..Ours::default()
+    };
+
+    let said = opened(&home, &ours);
+
+    assert!(said.chars().count() <= SAID_AT_MOST, "{said}");
+    assert!(said.contains("Also open in this project"), "{said}");
+    let project = said.split("Also open in this project").nth(1).unwrap();
+    assert!(project.contains("Its last session: Claude Code"), "{said}");
 }

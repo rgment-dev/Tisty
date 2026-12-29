@@ -23,6 +23,10 @@ fn asked(folder: &Path) -> Option<Checkout> {
     checkout(&heard(json!({ "cwd": folder.to_str().unwrap() })))
 }
 
+fn linked(folder: &Path) -> bool {
+    in_a_worktree(&heard(json!({ "cwd": folder.to_str().unwrap() })))
+}
+
 #[test]
 fn a_session_of_its_own_is_the_one_to_resume() {
     for client in [Client::ClaudeCode, Client::Codex] {
@@ -149,9 +153,9 @@ fn the_main_checkout_is_told_by_its_repo_and_branch() {
         Some(Checkout {
             repo: Some(REPO.to_string()),
             branch: Some(BRANCH.to_string()),
-            worktree: false,
         })
     );
+    assert!(!linked(&repo));
     let under = repo.join("src").join("deep");
     std::fs::create_dir_all(&under).unwrap();
     assert_eq!(asked(&under), asked(&repo));
@@ -179,9 +183,9 @@ fn a_linked_worktree_is_the_same_repo_on_its_own_branch() {
         Some(Checkout {
             repo: Some(REPO.to_string()),
             branch: Some("feat/other".to_string()),
-            worktree: true,
         })
     );
+    assert!(linked(&tree));
 }
 
 #[test]
@@ -195,7 +199,8 @@ fn a_git_folder_kept_elsewhere_is_no_worktree() {
         &["init", "-q", "--separate-git-dir", kept.to_str().unwrap()],
     );
     assert!(repo.join(".git").is_file());
-    assert!(!asked(&repo).unwrap().worktree);
+    assert!(asked(&repo).is_some());
+    assert!(!linked(&repo));
 }
 
 #[test]

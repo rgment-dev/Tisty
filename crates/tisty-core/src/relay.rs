@@ -245,6 +245,9 @@ fn touched_task(
 }
 
 fn what_it_touched(event: &Event) -> Option<(String, String)> {
+    if matches!(&event.op, crate::Op::TaskRef { d, .. } if d.signs()) {
+        return None;
+    }
     let said = serde_json::to_value(&event.op).ok()?;
     let named = said.get("op")?.as_str()?.to_string();
     let id = said.get("id")?.as_str()?.to_string();
