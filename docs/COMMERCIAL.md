@@ -5,7 +5,7 @@ Tisty is dual licensed.
 - **AGPL-3.0** — free for everyone. What is published under it stays free, and
   anyone can carry it on. See [LICENSE](../LICENSE).
 - **Commercial licence** — for organisations that cannot accept the AGPL's
-  terms. Contact <rgdevment@tisty.app>.
+  terms. Contact <rgment@tisty.app>.
 
 Same software, same features. The only thing you buy is a different set of
 obligations.
@@ -69,7 +69,7 @@ There is one Tisty and everyone gets all of it.
 
 There is no price list and there are no tiers. Tisty is not a business: it is
 one developer's tool, shared so that as many people as possible can use it. If
-your organisation needs the commercial licence, write to <rgdevment@tisty.app>
+your organisation needs the commercial licence, write to <rgment@tisty.app>
 with what you need, and the terms are worked out from there.
 
 ---

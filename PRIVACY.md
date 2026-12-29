@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated:** December 28, 2026
+**Last updated:** December 29, 2026
 
 ## The short version
 
@@ -1717,5 +1717,5 @@ it ever reached you.
 
 ## Contact
 
-Write to <rgdevment@tisty.app>. For a security problem, follow
+Write to <rgment@tisty.app>. For a security problem, follow
 [SECURITY.md](SECURITY.md).

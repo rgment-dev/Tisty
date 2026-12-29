@@ -56,10 +56,10 @@ If the version asks for a new permission, a moderator approves it before it is p
 
 ## Withdraw a plugin
 
-You can ask for the withdrawal at any time. Open an [issue](https://github.com/rgment-dev/Tisty/issues/new/choose) or write to <rgdevment@tisty.app> with `[PLUGIN]` in the subject. The plugin is no longer offered within 7 days.
+You can ask for the withdrawal at any time. Open an [issue](https://github.com/rgment-dev/Tisty/issues/new/choose) or write to <rgment@tisty.app> with `[PLUGIN]` in the subject. The plugin is no longer offered within 7 days.
 
 The withdrawal does not remove the plugin from the computers that already have it. The [rules](rules.md#withdrawing-a-plugin) explain the other cases.
 
 ## Report a problem
 
-If a plugin causes harm or does something other than what it says, write to <rgdevment@tisty.app> with `[PLUGIN]` in the subject. Include the name and the version. Do not open a public issue.
+If a plugin causes harm or does something other than what it says, write to <rgment@tisty.app> with `[PLUGIN]` in the subject. Include the name and the version. Do not open a public issue.
