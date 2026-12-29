@@ -277,7 +277,7 @@ fn a_name_that_says_a_plugin_is_found_however_it_is_written() {
 fn what_the_next_minor_replaces_says_what_to_use_and_that_is_there() {
     use crate::going::{CALLS, IN_MANIFEST};
 
-    assert_eq!((CALLS.len(), IN_MANIFEST.len()), (45, 11));
+    assert_eq!((CALLS.len(), IN_MANIFEST.len()), (45, 10));
     let known = |word: &str| {
         door(word).is_some() || Method::named(word).is_some() || rule_of(word).is_some()
     };
