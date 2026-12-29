@@ -707,3 +707,46 @@ fn a_file_another_union_keeps_is_not_taken_with_this_one() {
     assert_eq!(world.turn(), [Act::Write, Act::Leave]);
     assert_eq!(world.files(), [format!("{id}.md"), "work/plans.md".into()]);
 }
+
+#[test]
+fn nothing_is_taken_away_while_another_file_of_the_document_has_no_name() {
+    let mut world = World::new();
+    let id = world.doc("# Plan\n");
+    let mut union = plain();
+    union.of = serde_json::from_value(json!({ "kinds": ["doc"] })).unwrap();
+    union.to = ["{title}.txt", "all/{id}.md"]
+        .map(|at| Target {
+            at: at.into(),
+            ..union.to[0].clone()
+        })
+        .into();
+    world.with(&union);
+    world.turn();
+    world.says(id, "# CON\n", Way::Typed);
+    assert_eq!(world.turn(), [Act::Write]);
+    assert_eq!(
+        world.files(),
+        ["Plan.txt".to_owned(), format!("all/{id}.md")]
+    );
+    world.says(id, "# New\n", Way::Typed);
+    assert_eq!(world.turn(), [Act::Write, Act::Write, Act::Leave]);
+    assert_eq!(
+        world.files(),
+        ["New.txt".to_owned(), format!("all/{id}.md")]
+    );
+}
+
+#[test]
+fn files_of_the_folder_a_place_led_to_before_are_told() {
+    let mut world = World::new();
+    world.doc(NOTES);
+    world.with(&plain());
+    world.turn();
+    let was = world.out.clone();
+    world.out = was.with_file_name("elsewhere");
+    assert_eq!(world.turn(), [Act::Write]);
+    let laid = world.due();
+    let left = laid.left(&world.book);
+    assert_eq!(left.len(), 1);
+    assert!(left[0].at.starts_with(&was) && left[0].at.exists());
+}

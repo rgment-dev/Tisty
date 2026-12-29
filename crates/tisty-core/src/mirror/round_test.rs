@@ -83,6 +83,7 @@ impl Room {
                 asks: false,
                 others: self.others,
                 paused: false,
+                partly: false,
             })
             .collect();
         let mut book = Book::open(&self.home).unwrap();
@@ -355,6 +356,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         asks: false,
         others: false,
         paused: false,
+        partly: false,
     };
     let told = round(&room.home, &mut book, &[thing], &mut Busy);
     assert_eq!(told[0].act, Act::Wait(Why::Moving));
@@ -440,4 +442,29 @@ fn a_new_document_waits_where_the_only_file_there_was_is_gone() {
         [Act::Wait(Why::Gone), Act::Wait(Why::NoPlace)]
     );
     assert_eq!(room.says("b.md"), None);
+}
+
+#[test]
+fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
+    let room = room(OUT);
+    let (one, two) = (room.root.join("one.md"), room.root.join("two.txt"));
+    std::fs::write(&one, "one\n").unwrap();
+    std::fs::write(&two, "two\n").unwrap();
+    let mut book = Book::default();
+    let print = printed(b"two\n");
+    let row = Row {
+        at: two.clone(),
+        doc: "a".into(),
+        from: "m/out".into(),
+        said: print.clone(),
+        file: print.clone(),
+        before: None,
+        words: print,
+        finish: Finish::default(),
+    };
+    book.agree(&room.home, row, "two\n").unwrap();
+    let took = take_away(&room.home, &mut book, &room.root, &two, &[&one, &two]);
+    assert_eq!(took, Ok(true));
+    assert_eq!(room.says("two.txt").unwrap(), "two\n");
+    assert_eq!(room.says("one.md").unwrap(), "one\n");
 }

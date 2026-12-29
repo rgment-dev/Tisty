@@ -12,7 +12,7 @@ use super::route::{Astray, asked, laid};
 use super::{Book, Form, Grant, Row, Thing, Ways, Why};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
-use crate::linked::printed;
+use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
 use crate::plugin_data::{Refused, Slot};
 use crate::selecting::{Selection, Sight};
@@ -242,6 +242,7 @@ pub struct Due {
     asks: bool,
     others: bool,
     paused: bool,
+    partly: bool,
 }
 
 impl Due {
@@ -257,6 +258,7 @@ impl Due {
             asks: self.asks,
             others: self.others,
             paused: self.paused,
+            partly: self.partly,
         }
     }
 }
@@ -275,11 +277,13 @@ pub struct Laid {
     pub due: Vec<Due>,
     /// None of these left its selection: what is known of their files stays as it is.
     pub held: Vec<Held>,
-    looked: BTreeSet<String>,
+    /// The folder each place led to, for those that could be looked at.
+    looked: BTreeMap<String, PathBuf>,
 }
 
 impl Laid {
-    /// Files kept for a document that is in its union no more, or is nowhere. They stay until the person says.
+    /// Files kept for a document that is in its union no more, or is nowhere, and those of a folder its place led to
+    /// before. They stay until the person says.
     pub fn left<'b>(&self, book: &'b Book) -> Vec<&'b Row> {
         let mut known: BTreeSet<(String, String)> = BTreeSet::new();
         for one in &self.due {
@@ -287,7 +291,7 @@ impl Laid {
         }
         for one in &self.held {
             let Some(doc) = one.doc else { continue };
-            for from in &self.looked {
+            for from in self.looked.keys() {
                 let place = from
                     .strip_prefix(&one.mirror)
                     .and_then(|rest| rest.strip_prefix('/'));
@@ -297,10 +301,17 @@ impl Laid {
             }
         }
         book.rows()
-            .filter(|row| self.looked.contains(&row.from))
-            .filter(|row| !known.contains(&(row.from.clone(), row.doc.clone())))
+            .filter(|row| {
+                self.looked.get(&row.from).is_some_and(|root| {
+                    !known.contains(&(row.from.clone(), row.doc.clone())) || !within(root, &row.at)
+                })
+            })
             .collect()
     }
+}
+
+fn within(root: &Path, at: &Path) -> bool {
+    Path::new(&path_key(at)).starts_with(path_key(root))
 }
 
 /// Every union of every plugin at once, in one order everywhere, so that two that name one file are seen together.
@@ -359,7 +370,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             };
             let from = signed(&mirror, place);
             let sign = Hand::Mirror(from.clone());
-            laid.looked.insert(from.clone());
+            laid.looked.insert(from.clone(), root.clone());
             for (kept, body, parts) in &docs {
                 let Ok(at) = routed(target, kept, body, parts) else {
                     laid.held
@@ -380,6 +391,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     asks: union.asks,
                     others: others(here.state, kept, body, &sign, grant),
                     paused: book.paused(&mirror, &doc, place),
+                    partly: false,
                     doc,
                 });
             }
@@ -396,6 +408,14 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         why: Why::Two,
     }));
     laid.due = due;
+    let held = laid.held.iter().filter_map(|one| {
+        let from = signed(&one.mirror, one.place.as_deref()?);
+        Some((from, one.doc?))
+    });
+    let held: BTreeSet<(String, DocId)> = held.collect();
+    for one in &mut laid.due {
+        one.partly = held.contains(&(one.from.clone(), one.id));
+    }
     laid
 }
 

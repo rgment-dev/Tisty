@@ -21,6 +21,8 @@ pub struct Thing<'a> {
     pub asks: bool,
     pub others: bool,
     pub paused: bool,
+    /// Another file of this document in this place could not even be looked at.
+    pub partly: bool,
 }
 
 /// Who writes the words that come back into the document.
@@ -153,23 +155,25 @@ fn left_behind(
         let files = now.entry((one.from, one.doc)).or_default();
         files.push((one, stood.act));
     }
-    let behind: Vec<(Row, &Path, PathBuf)> = book
+    let behind: Vec<(Row, &Path, Vec<&Path>)> = book
         .rows()
         .filter(|row| !row.from.is_empty() && !to.contains_key(&path_key(&row.at)))
         .filter_map(|row| {
             let files = now.get(&(row.from.as_str(), row.doc.as_str()))?;
             let settled = |(one, act): &(&Thing, Act)| {
-                one.ways.out && !one.paused && !matches!(act, Act::Wait(_))
+                one.ways.out && !one.paused && !one.partly && !matches!(act, Act::Wait(_))
             };
             let (one, _) = files.first()?;
-            (files.iter().all(settled) && row.at.starts_with(one.root))
-                .then(|| (row.clone(), one.root, one.at.clone()))
+            (files.iter().all(settled) && row.at.starts_with(one.root)).then(|| {
+                let at = files.iter().map(|(one, _)| one.at.as_path());
+                (row.clone(), one.root, at.collect())
+            })
         })
         .collect();
     behind
         .into_iter()
-        .filter_map(|(row, root, at)| {
-            let act = match take_away(home, book, root, &row.at, &at) {
+        .filter_map(|(row, root, now)| {
+            let act = match take_away(home, book, root, &row.at, &now) {
                 Ok(true) => Act::Leave,
                 Ok(false) => return None,
                 Err(why) => Act::Wait(why),
@@ -196,13 +200,13 @@ impl linked::Book for Unnoted {
 }
 
 /// Takes away a file that is as Tisty left it, with a copy kept, and forgets it. Whether there was one to take. `now`
-/// is where its document went.
+/// are the files its document has.
 fn take_away(
     home: &Path,
     book: &mut Book,
     root: &Path,
     at: &Path,
-    now: &Path,
+    now: &[&Path],
 ) -> Result<bool, Why> {
     if crate::holes::a_hole(at) {
         return Err(Why::Away);
@@ -212,15 +216,18 @@ fn take_away(
     if print.is_some() && book.row(at).map(|row| &row.file) != print.as_ref() {
         return Err(Why::Behind);
     }
-    let there = on_disk(now).map_err(|why| said(&why))?;
+    let there: Result<Vec<_>, Fault> = now.iter().map(|one| on_disk(one)).collect();
+    let there = there.map_err(|why| said(&why))?;
     let took = linked::remove(home, &mut Unnoted, root, at, Some(&print));
     let took = took.map_err(|why| match why {
         Fault::Changed => Why::Behind,
         why => said(&why),
     })?;
     // Two names a disk takes for one, as an accent written in two ways, were the same file all along.
-    if let Some(there) = there.filter(|_| !now.exists()) {
-        write_over(home, now, &there, Some(&None)).map_err(|why| said(&why))?;
+    for (one, there) in now.iter().zip(there) {
+        if let Some(there) = there.filter(|_| !one.exists()) {
+            write_over(home, one, &there, Some(&None)).map_err(|why| said(&why))?;
+        }
     }
     book.forget(at);
     Ok(took)
