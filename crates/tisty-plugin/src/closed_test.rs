@@ -1,0 +1,68 @@
+use super::*;
+use crate::targets::{DENIED, DENIED_ENDINGS, DENIED_FOLDERS};
+
+fn at(path: &str, is_folder: bool) -> Option<Shut> {
+    super::path(Path::new(path), is_folder)
+}
+
+#[test]
+fn all_that_was_shut_before_still_is_for_one_reason_or_the_other() {
+    for one in DENIED {
+        assert!(file(one).is_some(), "{one}");
+    }
+    for one in DENIED_ENDINGS {
+        assert!(file(&format!("a.{one}")).is_some(), "{one}");
+    }
+    for one in DENIED_FOLDERS {
+        assert!(folder(one).is_some(), "{one}");
+    }
+}
+
+#[test]
+fn keys_are_told_from_what_runs() {
+    for one in [
+        "id_rsa",
+        "ID_ED25519_SK",
+        ".netrc",
+        "Login Data",
+        "mine.KDBX",
+        ".npmrc",
+    ] {
+        assert_eq!(file(one), Some(Shut::Keys), "{one}");
+    }
+    for one in [
+        "config.toml",
+        "settings.json",
+        "run.sh",
+        ".gitconfig",
+        ".env",
+    ] {
+        assert_eq!(file(one), Some(Shut::Runs), "{one}");
+    }
+    for one in ["notes.md", "id_card.png", "session.jsonl", "cookies.md"] {
+        assert_eq!(file(one), None, "{one}");
+    }
+}
+
+#[test]
+fn a_path_is_shut_by_any_folder_on_the_way() {
+    assert_eq!(at("/home/me/.ssh/notes.md", false), Some(Shut::Keys));
+    assert_eq!(at("/home/me/.ssh", true), Some(Shut::Keys));
+    assert_eq!(
+        at(
+            "/home/me/AppData/Local/Google/Chrome/User Data/Default",
+            true
+        ),
+        Some(Shut::Keys)
+    );
+    assert_eq!(
+        at("/Users/me/Library/Keychains/login.db", false),
+        Some(Shut::Keys)
+    );
+    assert_eq!(at("/home/me/code/.git/HEAD", false), Some(Shut::Runs));
+    assert_eq!(at("/home/me/.git/.ssh/x", false), Some(Shut::Keys));
+    assert_eq!(at("/home/me/.codex/sessions", true), None);
+    assert_eq!(at("/home/me/Google/notes", true), None);
+    assert_eq!(at("/", true), None);
+    assert_eq!(at("/", false), None);
+}

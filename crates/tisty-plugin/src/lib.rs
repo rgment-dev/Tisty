@@ -12,6 +12,8 @@ pub mod calls;
 pub mod capture;
 pub mod cards;
 pub mod classified;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod closed;
 pub mod compiled;
 pub mod contributes;
 mod covering;
@@ -36,6 +38,8 @@ pub mod names;
 pub mod own;
 pub mod package;
 pub mod permission;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod placed;
 pub mod published;
 pub mod record;
 pub mod runs;

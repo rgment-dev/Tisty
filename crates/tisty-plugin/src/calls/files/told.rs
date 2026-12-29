@@ -41,7 +41,7 @@ impl Described for PlacesAsk {
         vec![
             Example {
                 name: "A folder to read and to write in",
-                args: json!({ "kind": "folder", "uses": ["read", "out"], "suggest": ["{home}/Notes"] }),
+                args: json!({ "kind": "folder", "uses": ["read", "out"], "suggest": [{ "place": "inbox", "at": "{home}/Notes" }] }),
                 value: PlacesChosen {
                     answer: Outcome::Done,
                     items: vec![PlaceCard {
@@ -51,6 +51,8 @@ impl Described for PlacesAsk {
                         uses: vec![PlaceUse::Read, PlaceUse::Out],
                         once: false,
                         state: PlaceState::Ready,
+                        suggested: Some("inbox".to_owned()),
+                        distro: None,
                     }],
                 },
             },
@@ -87,6 +89,8 @@ impl Described for PlacesList {
                 uses: vec![PlaceUse::Read],
                 once: false,
                 state: PlaceState::Unset,
+                suggested: Some("inbox".to_owned()),
+                distro: None,
             }]),
         }]
     }
