@@ -223,6 +223,123 @@ fn what_is_for_another_computer_stays_out_unless_nobody_asks_whose_it_is() {
 }
 
 #[test]
+fn a_header_that_names_a_computer_goes_only_where_its_folder_says_the_same() {
+    let mut world = World::new();
+    let shared = world.folder("Shared", None, None);
+    let mine = world.folder("Desk", Some(shared), Some(HERE));
+    let theirs = world.folder("Laptop", Some(shared), Some("dev_other"));
+    let on = |whose: &str| format!("---\nplace: [a/b, on-{whose}]\n---\n");
+    let loose = world.doc("# No field\n", Some(shared), None);
+    let bare = world.doc("---\nplace: a/b\n---\n", Some(shared), None);
+    world.doc(&on(HERE), Some(shared), None);
+    world.doc(&on("dev_other"), Some(shared), None);
+    let followed = world.doc("# No field\n", Some(mine), None);
+    let both = world.doc(&on(HERE), Some(mine), None);
+    world.doc("---\nplace: a/b\n---\n", Some(mine), None);
+    world.doc(&on("dev_other"), Some(mine), None);
+    world.doc(
+        &format!("---\nplace: [on-{HERE}, on-dev_other]\n---\n"),
+        Some(mine),
+        None,
+    );
+    world.doc(&on("dev_other"), Some(theirs), None);
+    world.doc(&on(HERE), Some(theirs), None);
+
+    let of = |whose: &[&str]| {
+        let mark = serde_json::json!({ "field": "place", "as": "on-{computer}" });
+        picked(
+            &world,
+            serde_json::json!({ "computers": whose, "marked": mark }),
+        )
+    };
+    assert_eq!(of(&["this"]), set([followed, both]));
+    assert_eq!(of(&["everyone"]), set([loose, bare]));
+    assert_eq!(
+        of(&["this", "everyone"]),
+        set([loose, bare, followed, both])
+    );
+}
+
+#[test]
+fn one_whose_mark_cannot_be_read_waits_unless_its_folder_is_of_another_computer() {
+    let mut world = World::new();
+    let mine = world.folder("Desk", None, Some(HERE));
+    let theirs = world.folder("Laptop", None, Some("dev_other"));
+    let lost = world.doc("# Lost\n", Some(mine), None);
+    let away = world.doc("# Away\n", Some(theirs), None);
+    let state = world.state();
+    for id in [lost, away] {
+        std::fs::remove_file(world.file(&state, id)).unwrap();
+    }
+
+    let selection = asked(serde_json::json!({
+        "computers": ["this", "everyone"],
+        "marked": { "field": "place", "as": "on-{computer}" },
+    }));
+    let told = told(&world, &state, None, &|_| true, &selection);
+    assert_eq!(told.picked, set([]));
+    assert_eq!(told.unread, set([lost]));
+}
+
+#[test]
+fn a_header_past_the_limits_is_never_taken_for_one_that_names_no_computer() {
+    let mut world = World::new();
+    let shared = world.folder("Shared", None, None);
+    let long = |lines: usize| {
+        let more: String = (0..lines)
+            .map(|at| format!("f{at}: some words\n"))
+            .collect();
+        format!("---\nplace: [a/b, on-dev_other]\n{more}---\n")
+    };
+    let past = world.doc(&long(front::KEYS_AT_MOST), Some(shared), None);
+    let huge = world.doc(&long(front::OWN_BLOCK_AT_MOST / 10), Some(shared), None);
+
+    let mut asks = serde_json::json!({ "computers": ["everyone"] });
+    assert_eq!(picked(&world, asks.clone()), set([past, huge]));
+    asks["marked"] = serde_json::json!({ "field": "place", "as": "on-{computer}" });
+    let told = told(&world, &world.state(), None, &|_| true, &asked(asks));
+    assert_eq!(told.picked, set([]));
+    assert_eq!(told.unread, set([past, huge]));
+}
+
+#[test]
+fn what_was_first_kept_on_another_computer_is_not_made_here() {
+    let mut world = World::new();
+    let shared = world.folder("Shared", None, None);
+    let here = world.doc("# Here\n", Some(shared), None);
+    let made = docs::create(
+        &world.paths.docs(),
+        &DeviceId("dev_other".into()),
+        "# There\n",
+    );
+    let there = ulid::Ulid::generate();
+    let d = DocAdd {
+        file: made.unwrap().id,
+        order: "a0".into(),
+        folder: Some(shared),
+        ..bare()
+    };
+    Store::open(world.paths.store(), DeviceId("dev_other".into()))
+        .unwrap()
+        .append(Op::DocAdd { id: there, d })
+        .unwrap();
+
+    let of = |only: bool| picked(&world, serde_json::json!({ "made_here": only }));
+    assert_eq!(of(true), set([here]));
+    assert_eq!(of(false), set([here, there]));
+}
+
+#[test]
+fn a_mark_that_does_not_say_the_computer_once_is_refused() {
+    for says in ["on", "on-{who}", "{computer}/{who}", ""] {
+        let mark = serde_json::json!({ "marked": { "field": "place", "as": says } });
+        assert!(serde_json::from_value::<Selection>(mark).is_err(), "{says}");
+    }
+    let nowhere = serde_json::json!({ "marked": { "field": " ", "as": "on-{computer}" } });
+    assert!(serde_json::from_value::<Selection>(nowhere).is_err());
+}
+
+#[test]
 fn each_part_is_told_and_the_head_marks_one_without_leaving_the_others_out() {
     let mut world = World::new();
     let card = |at: &str| format!("---\nplace: {at}\n---\n# x\n");
@@ -327,6 +444,8 @@ fn a_header_goes_from_the_cache_with_its_document() {
 fn a_selection_travels_whole_and_one_that_asks_for_more_is_not_read_in_part() {
     let said = serde_json::json!({
         "computers": ["this", "everyone"],
+        "marked": { "field": "place", "as": "on-{computer}" },
+        "made_here": true,
         "fields": { "place": "{who}/recipe/{name}" },
     });
     let selection = asked(said.clone());
