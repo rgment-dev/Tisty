@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::things::{
     Fields, Filter, Inside, LONGEST_FIELD, LONGEST_PLACE, MOST_THINGS, Outcome, Settled, Thing,
 };
-use super::{Call, Few, Listed, Maybe, Text};
+use super::{Call, Few, Listed, Maybe, Sought, Text};
 use crate::family::{Family, asks, delicate, hears, permission, reads, writes};
 use crate::permission::Class;
 
@@ -137,9 +137,9 @@ pub struct MirrorTo {
     /// What of each document goes to the file. Left out, all of it.
     #[serde(default)]
     pub takes: Maybe<MirrorTakes>,
-    /// Words that open every file, above those of the document. They are taken off on the way back.
+    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back.
     #[serde(default)]
-    pub head: Maybe<Text<LONGEST_HEAD>>,
+    pub head: Maybe<Sought<LONGEST_HEAD>>,
 }
 
 /// Each way on its own.
@@ -533,3 +533,7 @@ impl Call for MirrorShape {
 
 #[cfg(feature = "contract")]
 pub(super) mod told;
+
+#[cfg(test)]
+#[path = "mirror_test.rs"]
+mod tests;

@@ -341,7 +341,8 @@ export interface MirrorTo {
   /** The place, as places.list names it. */
   readonly place: string;
   /**
-   * Words that open every file, above those of the document. They are taken off on the way back.
+   * Words that open every file, above those of the document, just as they are sent: the last line
+   * needs its \n. They are taken off on the way back.
    */
   readonly head?: string;
   /** The piece of that file, when it is not all of it. */
