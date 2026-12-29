@@ -79,6 +79,9 @@ struct Rules {
     also: BTreeMap<String, Vec<String>>,
     /// The permissions only part of a call asks for: whoever leaves that part alone goes without them.
     may: BTreeMap<String, Vec<String>>,
+    /// The version of the API that brought each call, for those the first one lacked.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    came: BTreeMap<String, String>,
     /// What Tisty holds each call to besides its permission.
     calls: BTreeMap<String, Held>,
     manifest: Shape,
@@ -162,6 +165,7 @@ struct Limited {
     tree_calls_a_second: usize,
 }
 
+const FIRST: &str = "1.0";
 const KIND: &str = "Content-Type";
 
 fn rules() -> Result<Rules, String> {
@@ -196,6 +200,7 @@ fn rules() -> Result<Rules, String> {
         methods: methods(),
         also: also()?,
         may: may()?,
+        came: came(&contract),
         calls: calls_held(&contract),
         manifest: shape(&contract),
         categories: &classified::CATEGORIES,
@@ -338,6 +343,14 @@ const BOUNDS: &[&str] = &[
     "minimum",
 ];
 const DEEPEST: usize = 4;
+
+fn came(contract: &Value) -> BTreeMap<String, String> {
+    let each = contract["methods"].as_array().into_iter().flatten();
+    each.filter_map(|method| Some((method["name"].as_str()?, method["x-tisty-since"].as_str()?)))
+        .filter(|(_, since)| *since != FIRST)
+        .map(|(name, since)| (name.to_owned(), since.to_owned()))
+        .collect()
+}
 
 fn calls_held(contract: &Value) -> BTreeMap<String, Held> {
     let each = contract["methods"].as_array().into_iter().flatten();

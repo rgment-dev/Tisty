@@ -11,16 +11,16 @@ use serde::{Deserialize, Serialize};
 use super::route::{Astray, asked, laid};
 use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
 use crate::cache::Cache;
-use crate::event::{DeviceId, Op, Whose};
+use crate::event::{DeviceId, Op, Said, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
-use crate::plugin_data::{Refused, Slot};
-use crate::selecting::{Selection, Sight};
+use crate::plugin_data::{Gone, Refused, Slot};
+use crate::selecting::{Selection, Sight, of_a_computer};
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
 pub const MOST_AT_ONCE: usize = 50;
-pub const MOST_TARGETS: usize = 8;
+pub const MOST_TARGETS: usize = 20;
 const LONGEST_KEY: usize = 64;
 // In bytes, with room left in a name for what the pattern puts around it.
 const LONGEST_TITLE: usize = 160;
@@ -152,8 +152,7 @@ pub struct Set<'a> {
     pub whose: &'a Whose,
     pub key: &'a str,
     pub union: Option<Union>,
-    at: Timestamp,
-    by: &'a DeviceId,
+    gone: Option<&'a Gone>,
 }
 
 impl Set<'_> {
@@ -161,9 +160,10 @@ impl Set<'_> {
         named(self.whose, self.key)
     }
 
-    /// What the person says yes to on each computer. Changed, or taken away and set again, it is asked again.
+    /// What the person says yes to on each computer. Changed, or taken away and set again, it is asked again. Who set
+    /// it does not count: two computers that set the same before they meet both go on.
     pub fn print(&self) -> String {
-        let said = serde_json::json!([self.union, self.at, self.by]);
+        let said = serde_json::json!([self.union, self.gone]);
         printed(said.to_string().as_bytes())
     }
 }
@@ -208,7 +208,7 @@ impl State {
             .drawers
             .iter()
             .filter(|((_, drawer), _)| drawer == DRAWER)
-            .flat_map(|((whose, _), all)| {
+            .flat_map(move |((whose, _), all)| {
                 all.iter()
                     .filter(|(slot, _)| slot.of.is_none())
                     .map(move |(slot, held)| Set {
@@ -218,8 +218,7 @@ impl State {
                         union: serde_json::from_value::<Union>(held.value.clone())
                             .ok()
                             .filter(|one| key_ok(&slot.key) && one.fits().is_ok()),
-                        at: held.at,
-                        by: &held.by,
+                        gone: self.plugin_data.last_gone(whose, DRAWER, slot),
                     })
             })
     }
@@ -517,7 +516,17 @@ fn words_here(kept: &Kept, here: &DeviceId) -> bool {
 fn others(state: &State, kept: &Kept, body: &str, sign: &Hand, grant: &Grant) -> bool {
     let told = kept.print.as_deref() == Some(crate::docs::print_of_text(body).as_str());
     let let_out = |one: &Hand| *one == Hand::Earlier || one == sign || grant.hands.contains(one);
-    !told || !crate::agents::placed_by_person(state, kept) || !kept.hands.iter().all(let_out)
+    let placed = crate::agents::placed_by_person(state, kept);
+    !told || !placed || !kept.hands.iter().all(let_out) || unknowing(state, kept, body)
+}
+
+/// An earlier Tisty that does not know what is for one computer may have written such words anew before it took them
+/// as approved.
+fn unknowing(state: &State, kept: &Kept, body: &str) -> bool {
+    kept.hands.contains(&Hand::Earlier)
+        && !kept.agreed_knowing
+        && of_a_computer(state, kept)
+        && Said::of(body).knows_computers
 }
 
 #[cfg(test)]
