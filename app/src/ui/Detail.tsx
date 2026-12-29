@@ -26,7 +26,7 @@ import { useEdge } from "./edging";
 import Fields from "./Fields";
 import Handed from "./Handed";
 import History, { JournalLink } from "./History";
-import { aheadOf, Finished, PrSection, StepStages, UpNext } from "./LayerMother";
+import { aheadOf, Finished, IssuesAndPending, PrSection, StepStages, UpNext } from "./LayerMother";
 import LayerPages, { type Layer, LayerFacts, MOTHER, useLayers } from "./LayerPages";
 import LayerView from "./LayerView";
 import { PartsSection, StateNote, TurnsLine } from "./LayerWhole";
@@ -352,6 +352,7 @@ export default function Detail({
           <StepStages task={task} layers={layers} onGo={setLayer} />
           <PartsSection layers={layers} onOpen={onOpenPart} onComplete={onCompletePart} />
           <PrSection task={task} layers={layers} onGo={setLayer} onPart={onOpenPart} />
+          <IssuesAndPending task={task} layers={layers} onGo={setLayer} />
         </>
       ) : (
         <History

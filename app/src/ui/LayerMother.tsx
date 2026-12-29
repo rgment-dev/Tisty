@@ -282,6 +282,37 @@ export function PrSection({
   );
 }
 
+/// The issues of an open task and what is pending on no step it holds; the rest is on each step's page.
+export function IssuesAndPending({ task, layers, onGo }: Props) {
+  const onParts = new Set(layers?.onParts ?? []);
+  const own = (kind: "issue" | "pending") =>
+    recordsOf(task, kind).filter((one) => !onParts.has(one.id));
+  const pending = own("pending").filter((one) => stepNumber(task, one.step) === null);
+  const rows = (label: string, all: typeof pending) =>
+    all.length > 0 && (
+      <>
+        <Section label={label} />
+        <ul className="flex flex-col text-[13px]">
+          {all.map((record) => (
+            <RecordRow
+              key={record.id}
+              record={record}
+              why
+              important={Boolean(task.marks?.[record.id])}
+              step={stepLinkOf(task, record.step, onGo)}
+            />
+          ))}
+        </ul>
+      </>
+    );
+  return (
+    <>
+      {rows(t("layerIssues"), own("issue"))}
+      {rows(t("layerPending"), pending)}
+    </>
+  );
+}
+
 interface FinishedProps extends Props {
   onDoc?: (id: string) => void;
   onError?: (problem: unknown) => void;
