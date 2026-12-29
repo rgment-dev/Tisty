@@ -8,7 +8,8 @@ use crate::{Error, Result};
 
 mod compared;
 mod logged;
-pub use compared::{Compared, compared};
+pub mod named;
+pub use compared::{Compared, LINES_AT_MOST, Line, Lines, Side, by_lines, compared};
 pub use logged::{Logged, Machines, Row, kept_earlier, logged, rows};
 
 pub const FOLDER: &str = "history";
@@ -146,6 +147,9 @@ impl<'a> Writer<'a> {
         // A save that cuts nothing and moves no step back pays no synced write beyond the body's own.
         if cut || step != Step::Stays {
             self.kept_and_told(&shelf, &print, &leaves, was, step, cut)?;
+        }
+        if !cut {
+            named::passed(&shelf, id, &print, was, self.at);
         }
         let since_kept = match (cut, &before) {
             (false, Some(one)) => one.since_kept(),
@@ -547,14 +551,21 @@ fn walked(data: &Path, days: u32, now: jiff::Timestamp) -> (usize, bool) {
     let mut whole = true;
     for shelf in shelves.filter_map(|one| one.ok()).map(|one| one.path()) {
         let past = |one: &Version| now.duration_since(one.replaced) > limit;
-        if !shelf.is_dir() || !listed(&shelf, &Told::default()).iter().any(past) {
+        let asked = named::past(&shelf, limit, now);
+        let own = shelf.is_dir() && listed(&shelf, &Told::default()).iter().any(past);
+        if !asked && !own {
             continue;
         }
         let Some(_held) = crate::docs::hold(&data.join("docs")) else {
             whole = false;
             break;
         };
-        gone += pruned_in(&shelf, limit, now);
+        if own {
+            gone += pruned_in(&shelf, limit, now);
+        }
+        if asked {
+            gone += named::pruned(&shelf, limit, now);
+        }
     }
     if gone > 0 {
         witness::note(
@@ -615,17 +626,19 @@ pub fn empty(door: &(impl crate::docs::Door + ?Sized), data: &Path, id: &str) ->
     adopting(data);
     let shelf = shelf(data, id)?;
     let mut told = Told::read(&shelf);
-    let mut gone = 0;
+    let mut gone = std::collections::BTreeSet::new();
     for one in listed(&shelf, &told) {
         std::fs::remove_file(leaf(&shelf, &one.print)?)?;
-        gone += 1;
+        gone.insert(one.print);
     }
     if told.back.is_some() || told.newest.is_some() {
         told.back = None;
         told.newest = None;
         told.save(&shelf)?;
     }
-    Ok(gone)
+    // Last, so nothing amiss with what others asked for keeps the person from emptying their own.
+    gone.extend(named::emptied(&shelf)?);
+    Ok(gone.len())
 }
 
 pub fn forget(data: &Path, id: &str) {
