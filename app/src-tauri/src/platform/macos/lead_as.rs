@@ -1,6 +1,16 @@
 use std::io::Result;
 use std::path::PathBuf;
 
+/// Whether whoever started the guard may ask it for anything.
+pub fn may_ask(parent: u32) -> bool {
+    // The tests start the real one from a program of their own. A Tisty anybody is given has no such door.
+    #[cfg(debug_assertions)]
+    if std::env::var_os("TISTY_REAL_GUARD").is_some() {
+        return true;
+    }
+    super::lead::is_this_one(parent)
+}
+
 /// The program that is the guard, and how it is told to be: Tisty itself, which knows by what it finds around it.
 #[cfg(not(test))]
 pub fn guard() -> Result<(PathBuf, &'static [&'static str])> {

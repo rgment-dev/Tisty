@@ -5,9 +5,9 @@ use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int};
 use std::fs::File;
 use std::io::{Error, ErrorKind, Read, Result};
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::process::CommandExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
@@ -326,6 +326,55 @@ fn running() -> Vec<libc::pid_t> {
     all
 }
 
+/// Whether that program is this very one and was so when it started this process: what the guard starts goes with the leave
+/// macOS gave to Tisty, so nobody else may ask it to.
+pub(super) fn is_this_one(parent: u32) -> bool {
+    let this = std::env::current_exe().and_then(std::fs::canonicalize);
+    let theirs = program_of(parent).map(std::fs::canonicalize);
+    let same = matches!((this, theirs), (Ok(this), Some(Ok(theirs))) if this == theirs);
+    // The system counts up at each program that starts or takes the place of another, so one that became Tisty later is told.
+    let (Some(this), Some(theirs)) = (turn_of(std::process::id()), turn_of(parent)) else {
+        return false;
+    };
+    same && theirs < this
+}
+
+#[allow(unsafe_code)]
+fn program_of(number: u32) -> Option<PathBuf> {
+    let mut room = vec![0_u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    // SAFETY: it writes no more than the room it is told of.
+    let long = unsafe {
+        let long = u32::try_from(room.len()).ok()?;
+        libc::proc_pidpath(number.cast_signed(), room.as_mut_ptr().cast(), long)
+    };
+    room.truncate(usize::try_from(long).ok().filter(|long| *long > 0)?);
+    Some(PathBuf::from(OsString::from_vec(room)))
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Told {
+    file: [u8; 16],
+    number: u64,
+    parent: u64,
+    turn: i32,
+    of_parent: i32,
+    kept: [u64; 2],
+}
+
+#[allow(unsafe_code)]
+fn turn_of(number: u32) -> Option<i32> {
+    const WHICH_ONE: c_int = 17;
+    let mut told = Told::default();
+    let long = c_int::try_from(std::mem::size_of::<Told>()).ok()?;
+    // SAFETY: it writes no more than the room it is told of.
+    let wrote = unsafe {
+        let told = (&raw mut told).cast();
+        libc::proc_pidinfo(number.cast_signed(), WHICH_ONE, 0, told, long)
+    };
+    (wrote == long).then_some(told.turn)
+}
+
 static TOLD_TO_END: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn told_to_end(_: c_int) {
@@ -340,6 +389,9 @@ fn guard() -> Option<()> {
     let agent: Vec<String> = serde_json::from_str(&std::env::var(AGENT).ok()?).ok()?;
     let (program, args) = agent.split_first()?;
     let tisty: u32 = std::env::var(TISTY).ok()?.parse().ok()?;
+    if std::os::unix::process::parent_id() != tisty || !super::lead_as::may_ask(tisty) {
+        return None;
+    }
     let nothing = File::options()
         .read(true)
         .write(true)

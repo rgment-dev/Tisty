@@ -222,3 +222,33 @@ fn the_agent_does_not_hear_of_its_guard() {
             .contains("TISTY_GUARD")
     );
 }
+
+#[test]
+fn only_the_same_program_that_was_so_from_the_start_is_taken_for_tisty() {
+    let mut other = Command::new("/bin/sleep").arg("20").spawn().unwrap();
+    let of_another = is_this_one(other.id());
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(!of_another);
+    // The same program, and started after this one: as one that took its place would be.
+    let mut later = Command::new(std::env::current_exe().unwrap());
+    later.args([
+        "--exact",
+        "platform::system::lead::tests::a_while",
+        "--ignored",
+    ]);
+    let mut later = later.stdout(Stdio::null()).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let started_later = (program_of(later.id()), is_this_one(later.id()));
+    later.kill().unwrap();
+    later.wait().unwrap();
+    let this = std::env::current_exe().unwrap().canonicalize().unwrap();
+    assert_eq!(started_later, (Some(this), false));
+    assert!(!is_this_one(1));
+}
+
+#[test]
+#[ignore = "a program that only waits, started by the test above"]
+fn a_while() {
+    std::thread::sleep(Duration::from_secs(20));
+}
