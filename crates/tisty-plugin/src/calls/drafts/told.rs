@@ -1,0 +1,144 @@
+use serde_json::json;
+
+use super::*;
+use crate::calls::Refused;
+use crate::calls::contract::{Described, Example, Made, Text};
+use crate::calls::things::Outcome;
+use crate::calls::things::told::{AT, BEHIND, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT};
+
+fn thing(said: serde_json::Value) -> Thing {
+    serde_json::from_value(said).expect("the example is a thing")
+}
+
+pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
+    made.method::<DraftsHold>()?;
+    made.method::<DraftsGet>()?;
+    made.method::<DraftsSave>()?;
+    made.method::<DraftsDrop>()?;
+    Ok(())
+}
+
+impl Described for DraftsHold {
+    const TEXT: Text = Text {
+        summary: "Holds what the person is writing, so nothing is lost before it is saved.",
+        description: "For a document, an entry, or an entry that is not there yet. Tisty shares it among windows and, if the page closes, saves it when it goes in cleanly and keeps it when it does not. It needs what writing there needs.",
+        result: "draft",
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            LOCKED,
+            (Refused::TooBig, "It is longer than a document takes."),
+            FULL,
+        ],
+        limits: &[("textCharacters", LONGEST_HELD as u64)],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<DraftCard>> {
+        vec![
+            Example {
+                name: "An entry",
+                args: json!({ "to": { "of": { "doc": DOC, "entry": "e-3" } }, "text": "Slept well", "print": "c01d" }),
+                value: DraftCard {
+                    draft: "d-7".to_owned(),
+                    to: DraftFor::Of {
+                        of: thing(json!({ "doc": DOC, "entry": "e-3" })),
+                    },
+                    text: "Slept well".to_owned(),
+                    at: AT.to_owned(),
+                    state: DraftState::Same,
+                },
+            },
+            Example {
+                name: "An entry that is not there yet",
+                args: json!({ "draft": "d-8", "to": { "kind": "dreams/night" }, "text": "A long bridge" }),
+                value: DraftCard {
+                    draft: "d-8".to_owned(),
+                    to: DraftFor::New {
+                        kind: serde_json::from_value(json!("dreams/night"))
+                            .expect("the example is a type"),
+                    },
+                    text: "A long bridge".to_owned(),
+                    at: AT.to_owned(),
+                    state: DraftState::Same,
+                },
+            },
+        ]
+    }
+}
+
+impl Described for DraftsGet {
+    const TEXT: Text = Text {
+        summary: "Lists what the plugin holds and has not saved.",
+        description: "What lost its place comes too.",
+        result: "drafts",
+        refusals: &[DENIED, INVALID, MISSING],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Listed<DraftCard>>> {
+        vec![Example {
+            name: "Those of a document",
+            args: json!({ "of": { "doc": DOC } }),
+            value: Listed::whole(vec![DraftCard {
+                draft: "d-7".to_owned(),
+                to: DraftFor::Of {
+                    of: thing(json!({ "doc": DOC, "entry": "e-3" })),
+                },
+                text: "Slept well".to_owned(),
+                at: AT.to_owned(),
+                state: DraftState::Same,
+            }]),
+        }]
+    }
+}
+
+impl Described for DraftsSave {
+    const TEXT: Text = Text {
+        summary: "Saves what is held.",
+        description: "If somebody else wrote meanwhile, Tisty puts both together. When it cannot, it answers waiting and the person decides.",
+        result: "saved",
+        refusals: &[DENIED, INVALID, MISSING, LOCKED, BEHIND],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "It went in",
+            args: json!({ "draft": "d-7" }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![thing(json!({ "doc": DOC, "entry": "e-3" }))],
+                print: Some("77ab".to_owned()),
+                review: None,
+            },
+        }]
+    }
+}
+
+impl Described for DraftsDrop {
+    const TEXT: Text = Text {
+        summary: "Lets go of what is held, without saving it.",
+        description: "",
+        result: "dropped",
+        refusals: &[DENIED, INVALID, MISSING],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<Settled>> {
+        vec![Example {
+            name: "One of them",
+            args: json!({ "draft": "d-7" }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![],
+                print: None,
+                review: None,
+            },
+        }]
+    }
+}

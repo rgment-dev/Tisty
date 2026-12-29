@@ -7,7 +7,6 @@ import type {
 } from "tisty-api";
 import { platform } from "tisty-platform";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { API_VERSION } from "./api";
 import { type Bridge, openBridge, type Wiring } from "./bridge";
 import { kindsOf } from "./events";
 import { glancesOver } from "./frameGlance";
@@ -23,6 +22,7 @@ import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
 import { writes } from "./methods";
 import { asksPermissions } from "./permissions";
 import { hasPlayer } from "./players";
+import { API_VERSION } from "./served";
 import {
   onSettings,
   SETTINGS_METHOD,

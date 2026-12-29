@@ -1,10 +1,10 @@
 use std::os::windows::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 
-use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate};
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
 
 use super::{NO_WINDOW, System, system32};
-use crate::Processes;
+use crate::{Processes, Program};
 
 const CONSOLE_HOST: &str = "conhost.exe";
 
@@ -64,6 +64,40 @@ impl Processes for System {
                 .name()
                 .to_string_lossy()
                 .into_owned(),
+        )
+    }
+
+    fn started_by(&self) -> Option<Vec<Program>> {
+        let mut system = sysinfo::System::new().ok()?;
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            false,
+            ProcessRefreshKind::nothing(),
+        );
+        let mut at = system.process(Pid::from_u32(std::process::id()))?;
+        let mut chain: Vec<Pid> = Vec::new();
+        while let Some(parent) = at.parent().and_then(|pid| system.process(pid)) {
+            // An id is given out again: whoever began after its child never started it.
+            let reused = parent.start_time() > at.start_time();
+            if reused || chain.contains(&parent.pid()) {
+                break;
+            }
+            chain.push(parent.pid());
+            at = parent;
+        }
+        let words = ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always);
+        system.refresh_processes_specifics(ProcessesToUpdate::Some(&chain), false, words);
+        let said = chain.iter().filter_map(|pid| system.process(*pid));
+        Some(
+            said.map(|one| Program {
+                name: one.name().to_string_lossy().into_owned(),
+                words: one
+                    .cmd()
+                    .iter()
+                    .map(|word| word.to_string_lossy().into_owned())
+                    .collect(),
+            })
+            .collect(),
         )
     }
 }

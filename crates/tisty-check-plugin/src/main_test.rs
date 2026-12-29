@@ -112,7 +112,8 @@ fn the_methods_are_told_with_the_permissions_that_open_them() {
     assert_eq!(said.methods["ui.leave"], ["ui.views"]);
     assert_eq!(said.methods["block.update"], ["blocks.write"]);
     assert!(said.methods["permissions.check"].is_empty());
-    let all = METHODS.len() + WINDOW_METHODS.len() + FREE.len();
+    let next = family::doors().filter(|one| one.does != Does::Hears);
+    let all = METHODS.len() + WINDOW_METHODS.len() + FREE.len() + next.count();
     assert_eq!(said.methods.len(), all);
 }
 
@@ -387,7 +388,7 @@ fn a_view_that_hears_needs_no_page_behind_the_window() {
 fn the_rules_tell_what_is_known_of_any_package() {
     let said = rules().unwrap();
 
-    let served = permission::TABLE.iter().filter(|one| served(one.id));
+    let served = permission::all().filter(|one| published(one.id));
     let told: Vec<_> = said.permissions.iter().map(|one| one.id).collect();
     assert_eq!(told, served.map(|one| one.id).collect::<Vec<_>>());
     assert_eq!(said.reserved, RESERVED_IDS);
@@ -524,7 +525,7 @@ fn the_rules_tell_the_icons_and_what_may_only_be_optional() {
     let optional: Vec<_> = said
         .permissions
         .iter()
-        .filter(|one| one.optional_only)
+        .filter(|one| one.optional_only && permission::TABLE.iter().any(|it| it.id == one.id))
         .map(|one| one.id)
         .collect();
     let holds = |names: &Value, name: &str| names.as_array().unwrap().contains(&name.into());
@@ -537,4 +538,18 @@ fn the_rules_tell_the_icons_and_what_may_only_be_optional() {
     assert!(holds(&said.manifest.panels, "shown"));
     assert!(holds(&said.manifest.card_shows, "proposal"));
     assert_eq!(said.manifest.limits["titleCharacters"], 60);
+}
+
+#[test]
+fn the_rules_tell_which_version_brought_what_the_first_one_lacked() {
+    let came = rules().unwrap().came;
+
+    assert!(!came.contains_key("tasks.list"));
+    assert_eq!(came.contains_key("live.watch"), api::NEXT);
+    assert_eq!(came.contains_key("live.changed"), api::NEXT);
+    assert!(came.values().all(|since| {
+        api::SINCE
+            .iter()
+            .any(|((major, minor), _)| *since == format!("{major}.{minor}") && *since != FIRST)
+    }));
 }

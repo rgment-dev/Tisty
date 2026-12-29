@@ -5,8 +5,9 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tisty_core::Op;
+use tisty_core::api::documents::entries::Led;
 use tisty_core::api::tasks::references::{Asked, RefKind, Reference};
-use tisty_core::event::{OWN, OwnKept, SCHEMA_VERSION, Thing, Whose};
+use tisty_core::event::{Entered, OWN, OwnKept, SCHEMA_VERSION, Thing, Whose};
 use tisty_core::plugin_data::{self, PluginData};
 
 use crate::person;
@@ -553,6 +554,83 @@ fn what_plugins_keep_crosses_a_computer_on_an_earlier_release_and_appears_once_i
     fresh.person().syncs().unwrap();
     fresh.person().syncs().unwrap();
     assert_eq!(fresh.person().state().plugin_data, state.plugin_data);
+}
+
+fn leads_an_entry(person: &person::Person) -> (ulid::Ulid, Led) {
+    let folder = person.makes_folder("Books", None, None);
+    let file = person.writes_doc_in("# Book\n\n## Goals\n\nLearn.\n", folder);
+    let state = person.state();
+    let id = state.docs.values().find(|one| one.file == file).unwrap().id;
+    let names = [("eone".to_owned(), Some("etwo".to_owned()))].into();
+    person.does(Op::DocEntry {
+        id,
+        d: Entered {
+            print: "eprint".into(),
+            names: Some(names),
+            still: None,
+        },
+    });
+    (id, led(person, id))
+}
+
+fn led(person: &person::Person, id: ulid::Ulid) -> Led {
+    person.state().docs[&id].entries_led.clone()
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn an_earlier_release_opens_a_history_with_ids_of_entries_and_gives_them_back() {
+    if SCHEMA_VERSION > earlier_schema() {
+        return;
+    }
+    let earlier = Cli::earlier();
+    earlier.ok(&["written by the earlier release"]);
+    let person = person::Person::at(earlier.home.path());
+    let (id, told) = leads_an_entry(&person);
+    assert!(!told.is_empty());
+    let store = earlier.home.path().join("data").join("store");
+    let before = snapshot(&store);
+
+    let seen = earlier.ok(&["ls", "all"]);
+    earlier.ok(&["still writing here"]);
+
+    assert!(seen.contains("written by the earlier release"), "{seen}");
+    let after = snapshot(&store);
+    for (name, was) in &before {
+        assert!(
+            after.get(name).is_some_and(|now| now.starts_with(was)),
+            "an earlier release rewrote {name:?}, where this build said which entry an id leads to"
+        );
+    }
+    assert_eq!(led(&person, id), told);
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn ids_of_entries_cross_a_computer_on_an_earlier_release_and_lead_the_same_once_it_updates() {
+    if earlier_stops() {
+        return;
+    }
+    let shared = tempfile::tempdir().unwrap();
+    let (earlier, current) = written_in_turn(shared.path());
+    let (id, told) = leads_an_entry(&current.person());
+    current.person().syncs().unwrap();
+    earlier.run(&["sync"]);
+    earlier.ok(&["sync", "--confirm", &current.person().device(), "--force"]);
+
+    earlier.ok(&["sync"]);
+    earlier.ok(&["still writing here"]);
+    earlier.ok(&["sync"]);
+    current.person().syncs().unwrap();
+
+    assert_eq!(led(&current.person(), id), told);
+    let updated = person::Person::at(earlier.home.path());
+    assert_eq!(led(&updated, id), told);
+    let fresh = Current::new();
+    fresh.person().shares_through(shared.path());
+    fresh.person().syncs().unwrap();
+    fresh.person().syncs().unwrap();
+    assert_eq!(led(&fresh.person(), id), told);
 }
 
 fn sealed_in_turn(word: &str, needs: &str, said_by_this_build: impl FnOnce(&Path)) {

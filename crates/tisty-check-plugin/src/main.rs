@@ -6,13 +6,14 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use tisty_plugin::api;
 use tisty_plugin::archive::{LIMITS, weighed};
-use tisty_plugin::bridge::{FREE, LINKED, METHODS, PRIVATE, READ, WINDOW_METHODS, served};
+use tisty_plugin::bridge::{FREE, LINKED, METHODS, PRIVATE, READ, WINDOW_METHODS, published};
 use tisty_plugin::calls;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::trees;
 use tisty_plugin::classified;
 use tisty_plugin::contributes::{Contributes, MAIN_ENTRY};
 use tisty_plugin::create;
+use tisty_plugin::family::{self, Does};
 use tisty_plugin::going::{CALLS, Going, IN_MANIFEST, PERMISSIONS};
 use tisty_plugin::libraries::SHARED;
 use tisty_plugin::locale;
@@ -78,6 +79,9 @@ struct Rules {
     also: BTreeMap<String, Vec<String>>,
     /// The permissions only part of a call asks for: whoever leaves that part alone goes without them.
     may: BTreeMap<String, Vec<String>>,
+    /// The version of the API that brought each call, for those the first one lacked.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    came: BTreeMap<String, String>,
     /// What Tisty holds each call to besides its permission.
     calls: BTreeMap<String, Held>,
     manifest: Shape,
@@ -161,6 +165,7 @@ struct Limited {
     tree_calls_a_second: usize,
 }
 
+const FIRST: &str = "1.0";
 const KIND: &str = "Content-Type";
 
 fn rules() -> Result<Rules, String> {
@@ -184,9 +189,8 @@ fn rules() -> Result<Rules, String> {
             .iter()
             .map(|((major, minor), tisty)| (format!("{major}.{minor}"), tisty.to_string()))
             .collect(),
-        permissions: permission::TABLE
-            .iter()
-            .filter(|one| served(one.id))
+        permissions: permission::all()
+            .filter(|one| published(one.id))
             .map(|one| Permitted {
                 id: one.id,
                 class: one.class,
@@ -196,6 +200,7 @@ fn rules() -> Result<Rules, String> {
         methods: methods(),
         also: also()?,
         may: may()?,
+        came: came(&contract),
         calls: calls_held(&contract),
         manifest: shape(&contract),
         categories: &classified::CATEGORIES,
@@ -290,7 +295,10 @@ fn methods() -> BTreeMap<&'static str, Vec<&'static str>> {
         own => (*name, vec![own]),
     });
     let free = FREE.iter().map(|name| (*name, vec![]));
-    bridged.chain(shown).chain(free).collect()
+    let next = family::doors()
+        .filter(|one| one.does != Does::Hears)
+        .map(|one| (one.name, one.any.to_vec()));
+    bridged.chain(shown).chain(free).chain(next).collect()
 }
 
 // The pages Tisty opens: those the manifest adds, and the one behind the window, which also shares and hears.
@@ -335,6 +343,14 @@ const BOUNDS: &[&str] = &[
     "minimum",
 ];
 const DEEPEST: usize = 4;
+
+fn came(contract: &Value) -> BTreeMap<String, String> {
+    let each = contract["methods"].as_array().into_iter().flatten();
+    each.filter_map(|method| Some((method["name"].as_str()?, method["x-tisty-since"].as_str()?)))
+        .filter(|(_, since)| *since != FIRST)
+        .map(|(name, since)| (name.to_owned(), since.to_owned()))
+        .collect()
+}
 
 fn calls_held(contract: &Value) -> BTreeMap<String, Held> {
     let each = contract["methods"].as_array().into_iter().flatten();

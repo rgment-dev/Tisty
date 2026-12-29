@@ -1,10 +1,10 @@
 use super::{Cause, Lacks};
 
 macro_rules! refusals {
-    ($($name:ident = $number:literal, $word:literal, $when:literal;)*) => {
+    ($($(#[$only:meta])* $name:ident = $number:literal, $word:literal, $when:literal;)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum Refused {
-            $($name,)*
+            $($(#[$only])* $name,)*
             Lacks(Lacks),
             For(Cause),
         }
@@ -16,7 +16,7 @@ macro_rules! refusals {
 
             pub fn word(self) -> &'static str {
                 match self {
-                    $(Self::$name => $word,)*
+                    $($(#[$only])* Self::$name => $word,)*
                     Self::Lacks(lacks) => lacks.why().word(),
                     Self::For(_) => Self::Unfit.word(),
                 }
@@ -24,7 +24,7 @@ macro_rules! refusals {
 
             pub fn number(self) -> i32 {
                 match self {
-                    $(Self::$name => $number,)*
+                    $($(#[$only])* Self::$name => $number,)*
                     Self::Lacks(lacks) => lacks.why().number(),
                     Self::For(_) => Self::Unfit.number(),
                 }
@@ -33,11 +33,11 @@ macro_rules! refusals {
 
         #[cfg(feature = "contract")]
         impl Refused {
-            pub const ALL: &'static [Self] = &[$(Self::$name,)*];
+            pub const ALL: &'static [Self] = &[$($(#[$only])* Self::$name,)*];
 
             pub fn when(self) -> &'static str {
                 match self {
-                    $(Self::$name => $when,)*
+                    $($(#[$only])* Self::$name => $when,)*
                     Self::Lacks(lacks) => lacks.why().when(),
                     Self::For(_) => Self::Unfit.when(),
                 }
@@ -68,4 +68,6 @@ refusals! {
     Barred = 14, "barred", "The system does not let Tisty through.";
     Absent = 15, "absent", "This system has no such thing.";
     NotRunning = 16, "not-running", "What it names is not running, and Tisty does not start it only to read it.";
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Off = 17, "off", "The person turned off in Settings what this call needs.";
 }

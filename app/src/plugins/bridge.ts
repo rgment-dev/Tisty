@@ -1,8 +1,9 @@
-import type { Lacks, Refusal, RefusalData } from "tisty-api";
+import type { Lacks } from "tisty-api";
 import { queued } from "../saving";
-import { LIMITS, NUMBERS } from "./api";
 import type { Hand, Press } from "./gesture";
+import type { Refusal, RefusalData } from "./next/types";
 import { type Reason, wordsOf } from "./saying";
+import { LIMITS, NUMBERS } from "./served";
 
 // Why a call is let go when its page is, against one that took too long.
 export const PAGE_GONE = "page gone";

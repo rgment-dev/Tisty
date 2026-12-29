@@ -6039,6 +6039,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "winapi-util",
+ "windows",
  "winreg",
 ]
 
@@ -6057,6 +6058,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tisty-core",
+ "tisty-flags",
  "tisty-markdown",
  "ulid",
  "unicode-normalization",

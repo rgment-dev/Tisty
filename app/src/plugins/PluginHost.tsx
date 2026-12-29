@@ -5,6 +5,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
 import { pluginCaptured, pluginsOpen } from "../api/plugins";
 import PluginAsking from "../ui/PluginAsking";
+import PluginSending from "../ui/PluginSending";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { marksHooks } from "./agentsMarking";
@@ -34,6 +35,7 @@ import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
 import { setGroups } from "./linksSeen";
 import { reads } from "./methods";
+import { nextMethods } from "./next";
 import { notices, onPressed, openPressed } from "./noticing";
 import {
   inTheBack,
@@ -392,6 +394,7 @@ export default function PluginHost({
             ...runs(plugin, hand),
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),
+            ...nextMethods(plugin, hand, commanded),
           },
           grants: grantsOf(plugin),
           off: plugin.off,
@@ -419,6 +422,7 @@ export default function PluginHost({
       <PluginSheetAsk />
       <PluginRunning />
       <PluginAsking />
+      <PluginSending />
     </>
   );
 }

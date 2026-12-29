@@ -1,0 +1,75 @@
+use serde_json::json;
+
+use super::*;
+use crate::calls::Refused;
+use crate::calls::contract::{Described, Example, Made, Text};
+use crate::calls::things::told::{BARRED, FULL, INVALID, NEXT, NO_CLICK};
+
+pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
+    made.method::<NetworkAskSite>()?;
+    made.method::<NetworkSignIn>()?;
+    Ok(())
+}
+
+impl Described for NetworkAskSite {
+    const TEXT: Text = Text {
+        summary: "Asks the person for an address the plugin may connect to.",
+        description: "They write it, or take the one proposed, and see it whole. This computer or their own network needs network.local.",
+        result: "site",
+        refusals: &[
+            NO_CLICK,
+            INVALID,
+            (
+                Refused::Unfit,
+                "It is not an address Tisty connects to, or it is Tisty's own.",
+            ),
+            FULL,
+        ],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<SiteGiven>> {
+        vec![Example {
+            name: "A server of theirs",
+            args: json!({ "address": "https://notes.example.com", "why": "To publish what you choose." }),
+            value: SiteGiven {
+                answer: Outcome::Done,
+                address: Some("https://notes.example.com".to_owned()),
+                local: false,
+            },
+        }]
+    }
+}
+
+impl Described for NetworkSignIn {
+    const TEXT: Text = Text {
+        summary: "Lets the person sign in to an account of a service.",
+        description: "Tisty opens their browser and keeps the key. The plugin never sees it, nor the password: it names the account in network.fetch.",
+        result: "account",
+        refusals: &[
+            NO_CLICK,
+            INVALID,
+            BARRED,
+            (
+                Refused::Unfit,
+                "The service does not sign in the way Tisty knows.",
+            ),
+            (Refused::Cancelled, "The person did not finish in time."),
+            FULL,
+        ],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<SignedIn>> {
+        vec![Example {
+            name: "A calendar",
+            args: json!({ "signInAt": "https://auth.example.com/authorize", "keyFrom": "https://auth.example.com/token", "client": "calendar-plugin", "scopes": ["events.read"] }),
+            value: SignedIn {
+                answer: Outcome::Done,
+                account: Some("a-1".to_owned()),
+            },
+        }]
+    }
+}

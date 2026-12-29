@@ -2732,6 +2732,15 @@ fn kept_for_a_plugin(of: Ulid, key: &str, value: Option<serde_json::Value>) -> O
     }
 }
 
+fn kept_in_a_drawer(of: Option<Ulid>, value: Option<serde_json::Value>) -> Op {
+    let mut op = kept_for_a_plugin(Ulid::generate(), "notes", value);
+    if let Op::OwnKept { d } = &mut op {
+        d.drawer = "mirror".into();
+        d.of = of.map(crate::event::Thing::Task);
+    }
+    op
+}
+
 // Each step written over the cache as a session does, and read back both ways.
 #[test]
 fn what_plugins_keep_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() {
@@ -2753,6 +2762,11 @@ fn what_plugins_keep_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() 
         kept_for_a_plugin(f.task, "place", Some(serde_json::json!({ "at": [2, 3.5] }))),
         kept_for_a_plugin(f.task, "hue", Some(serde_json::json!("red"))),
         kept_for_a_plugin(f.task, "hue", None),
+        kept_in_a_drawer(None, Some(serde_json::json!(1))),
+        kept_in_a_drawer(None, None),
+        kept_in_a_drawer(None, Some(serde_json::json!(1))),
+        kept_in_a_drawer(Some(f.task), Some(serde_json::json!(1))),
+        kept_in_a_drawer(Some(f.task), None),
         Op::TaskDelete { id: f.task },
         Op::OwnLetGo {
             d: crate::event::OwnLetGo {
@@ -2776,6 +2790,8 @@ fn what_plugins_keep_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() 
     }
     assert!(state.plugin_data.is_empty());
     assert!(!state.plugin_data.spent.is_empty());
+    let gone: usize = state.plugin_data.gone.values().map(|all| all.len()).sum();
+    assert_eq!(gone, 1, "what hung from the task went with it");
 }
 
 #[test]
@@ -2806,4 +2822,31 @@ fn what_another_computer_kept_for_a_plugin_is_caught_up_without_reading_the_log_
     let cache = Cache::open(&f.cache_dir).unwrap().unwrap();
     let kept = cache.load(&fingerprint(&f.store_root), true).unwrap();
     assert_eq!(kept.plugin_data, replayed.plugin_data);
+}
+
+#[test]
+fn where_the_ids_of_entries_lead_comes_back_from_the_cache() {
+    let f = loaded();
+    let id = Ulid::generate();
+    let led = crate::event::Entered {
+        print: "p1".into(),
+        names: Some([("eone".to_owned(), Some("etwo".to_owned()))].into()),
+        still: None,
+    };
+    Store::open(&f.store_root, DeviceId("dev_a".into()))
+        .unwrap()
+        .append_batch(vec![
+            a_leaf(id, "a3f1-0009", None, false),
+            Op::DocEntry { id, d: led },
+        ])
+        .unwrap();
+    let told = project(&f.store_root, &f.cache_dir).unwrap();
+
+    let cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+    let cached = cache
+        .load(&fingerprint(&f.store_root), true)
+        .expect("the cache answers");
+
+    assert_eq!(told.docs[&id].entries_led.print, "p1");
+    assert_eq!(cached.docs[&id].entries_led, told.docs[&id].entries_led);
 }

@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::State;
-use crate::event::{Event, Op, Way};
+use crate::event::{Event, Op, Telling, Way};
 
 /// Someone other than the person's own typing who wrote in a document since they last approved it whole.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -100,6 +100,50 @@ impl State {
                 Op::TaskLogEdit { d, .. } => d.entry,
                 _ => id,
             });
+        }
+    }
+
+    /// Whether something in this document was told by a plugin that conversed with an agent.
+    pub fn talked_in(&self, file: &str) -> bool {
+        self.docs
+            .values()
+            .chain(self.trash.values().map(|row| &row.kept))
+            .any(|one| one.talked && one.file == file)
+    }
+
+    /// What to tell of words taken out of this document.
+    pub fn telling_of(&self, file: &str) -> Telling {
+        match self.talked_in(file) {
+            true => Telling::All,
+            false => Telling::None,
+        }
+    }
+
+    /// Of what is about to be written, the words that were an agent's where Tisty takes them from: a task born in a
+    /// document, and the page of a task or of a step, which opens with theirs.
+    pub fn telling(&self, ops: &[Op]) -> Telling {
+        let told = ops.iter().filter(|op| self.told_before(op));
+        match told.filter_map(Op::words).collect::<BTreeSet<_>>() {
+            none if none.is_empty() => Telling::None,
+            these => Telling::These(these),
+        }
+    }
+
+    fn told_before(&self, op: &Op) -> bool {
+        match op {
+            Op::TaskAdd { d, .. } => d.source.as_deref().is_some_and(|source| {
+                let file = source.split_once('#').map_or(source, |(file, _)| file);
+                self.talked_in(file)
+            }),
+            Op::DocAdd { d, .. } => match (d.task_of, d.step_of) {
+                (Some(task), _) => self.each_turn(task).any(|turn| {
+                    turn.talked.contains(&turn.id)
+                        || turn.steps.iter().any(|one| turn.talked.contains(&one.id))
+                }),
+                (_, Some(step)) => self.tasks.values().any(|one| one.talked.contains(&step)),
+                _ => false,
+            },
+            _ => false,
         }
     }
 

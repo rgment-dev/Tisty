@@ -23,7 +23,7 @@ const told = sourcesOf(root);
 // What each language says of the API is held to what the API declares, so neither can go out without the other.
 const referring = (code) => {
   const words = wordsIn(join(from, "reference", code));
-  if (!words) return { pages: new Map(), marks: { groups: "", errors: "", permissions: "" } };
+  if (!words) return { pages: new Map(), marks: { groups: "", errors: "", permissions: "", replaced: "" } };
   const amiss = amissIn(told.api, told.rules, words);
   if (amiss.length) throw new Error(`docs/plugins/reference/${code} and the API do not match:\n${amiss.join("\n")}`);
   return referenceOf({ ...told, words, code });

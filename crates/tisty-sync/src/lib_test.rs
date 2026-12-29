@@ -103,6 +103,7 @@ macro_rules! folder_only {
 }
 
 include!("round_cases_test.rs");
+include!("entries_meet_test.rs");
 include!("history_test.rs");
 
 #[test]

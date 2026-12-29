@@ -1,0 +1,85 @@
+// Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type { MadeBy, Thing } from "./shared";
+
+export interface ReviewsDropArgs {
+  /** Which one, as reviews.propose named it. */
+  readonly review: string;
+}
+
+export interface ReviewsListArgs {
+  /** What next said, for the page that follows. */
+  readonly after?: string;
+  /** What it is about, or a folder for all in it. Left out, all. */
+  readonly of?: Thing;
+}
+
+export interface ReviewsOpenArgs {
+  /** Which one, as reviews.list or a write names it. */
+  readonly review: string;
+  /** What to mark to begin with. Left out, nothing. */
+  readonly suggest?: ReviewLeaning;
+}
+
+export interface ReviewsProposeArgs {
+  /** What it is to say, whole, in Markdown. */
+  readonly text: string;
+  /**
+   * What it is about: a document or an entry to change, or the folder for a new document. Left out,
+   * a new document with no folder.
+   */
+  readonly of?: Thing;
+  /** The print of what it said when the plugin read it. To change something it is needed. */
+  readonly print?: string;
+  /** Why, on one line. The person reads it. */
+  readonly why?: string;
+}
+
+/** One page of a list that can be read to its end. */
+export interface ListOfReviewCard {
+  /** What this page holds. */
+  readonly items: readonly ReviewCard[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
+}
+
+/** One thing that waits for the person to decide. */
+export interface ReviewCard {
+  /** When it came, in UTC. */
+  readonly at: string;
+  /** Who it comes from. */
+  readonly by: MadeBy;
+  /** What waits. */
+  readonly kind: ReviewKind;
+  /** Whether the plugin itself proposed it, so it may take it back. */
+  readonly mine: boolean;
+  /** What it is about, or null when it is not there yet. */
+  readonly of: Thing | null;
+  /** Its name for the other calls. */
+  readonly review: string;
+  /** What it is, in the person's language. */
+  readonly said: string;
+}
+
+/** What waits for the person. */
+export type ReviewKind =
+  /** Somebody proposes a change. */
+  | "change"
+  /** Somebody proposes something new. */
+  | "new"
+  /** Both sides of a mirror changed. */
+  | "clash"
+  /** Something is about to leave Tisty. */
+  | "leaving";
+
+/** What the window marks for the person to begin with. They decide. */
+export type ReviewLeaning =
+  /** Take what is proposed, or what came from outside. */
+  | "take"
+  /** Leave it as it is in Tisty. */
+  | "leave"
+  /** Put both together. */
+  | "merge";

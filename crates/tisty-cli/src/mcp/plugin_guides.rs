@@ -15,7 +15,7 @@ use super::catalogue::{SECTIONED_PAST, size};
 use super::jsonrpc::said_alone;
 
 // Off unless the person turned on community plugins on this computer, in Settings › Plugins.
-pub(super) fn community_on(paths: &Paths) -> bool {
+pub(crate) fn community_on(paths: &Paths) -> bool {
     tisty_core::Config::load(&paths.config_file())
         .ok()
         .flatten()

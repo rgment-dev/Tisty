@@ -1,0 +1,307 @@
+//! Several files written all or none, also when the computer goes off halfway.
+
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::linked::{Fault, emptied_up, escapes, on_disk, printed, remove, write_over};
+
+const NOTED: u32 = 1;
+const TURN: &str = "turn-";
+const NOTE: &str = "note.json";
+const ALONE: &str = "turns.lock";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    pub root: PathBuf,
+    pub at: PathBuf,
+    /// The print the file was looked at with; `None` when it was not there.
+    pub seen: Option<String>,
+    /// `None` takes the file away.
+    pub will: Option<Vec<u8>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stopped {
+    pub at: PathBuf,
+    pub why: Fault,
+    /// Files written before it stopped that could not go back yet; the next `mended` tries again.
+    pub left: bool,
+}
+
+/// A file somebody changed after a turn that was cut, so it stays as they left it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Left(pub PathBuf);
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Noted {
+    v: u32,
+    steps: Vec<Was>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Was {
+    root: PathBuf,
+    at: PathBuf,
+    was: Option<String>,
+    will: Option<String>,
+}
+
+/// What became of the turns that were cut.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Mended {
+    pub left: Vec<Left>,
+    /// Why one is still halfway: its folder is not here, or a newer Tisty began it.
+    pub stuck: Option<Fault>,
+}
+
+struct Turn {
+    home: PathBuf,
+    folder: PathBuf,
+    note: std::fs::File,
+    steps: Vec<Was>,
+}
+
+/// Every file is looked at before the first is written, and what each held is on the disk before that too.
+pub fn land(home: &Path, steps: &[Step]) -> Result<(), Stopped> {
+    let stopped = |at: &Path, why: Fault| Stopped {
+        at: at.to_path_buf(),
+        why,
+        left: false,
+    };
+    for step in steps {
+        looked(step).map_err(|why| stopped(&step.at, why))?;
+    }
+    let Some(first) = steps.first() else {
+        return Ok(());
+    };
+    let _alone = alone(home).map_err(|why| stopped(&first.at, why))?;
+    let turn = Turn::begun(home, steps).map_err(|why| stopped(&first.at, why))?;
+    for step in steps {
+        crate::cache::seam("mirror batch");
+        if let Err(why) = written(home, step) {
+            let left = turn.undone().is_err();
+            return Err(Stopped {
+                at: step.at.clone(),
+                why,
+                left,
+            });
+        }
+    }
+    crate::cache::seam("mirror batch");
+    turn.done();
+    Ok(())
+}
+
+// Held while a turn lasts, so nobody undoes what is only on its way; it goes with the process.
+fn alone(home: &Path) -> Result<std::fs::File, Fault> {
+    std::fs::create_dir_all(home)?;
+    let _ = crate::paths::ours_alone(home);
+    let one = std::fs::File::create(home.join(ALONE))?;
+    one.lock()?;
+    Ok(one)
+}
+
+fn looked(step: &Step) -> Result<Option<Vec<u8>>, Fault> {
+    if escapes(&step.root, &step.at) {
+        return Err(Fault::Linked);
+    }
+    if !step.root.is_dir() {
+        return Err(Fault::Io("its folder is not here".into()));
+    }
+    if crate::holes::a_hole(&step.at) {
+        return Err(Fault::Io("it is in the cloud and not here".into()));
+    }
+    let now = on_disk(&step.at)?;
+    match now.as_deref().map(printed) == step.seen {
+        true => Ok(now),
+        false => Err(Fault::Changed),
+    }
+}
+
+fn written(home: &Path, step: &Step) -> Result<(), Fault> {
+    looked(step)?;
+    match &step.will {
+        Some(will) => write_over(home, &step.at, will, Some(&step.seen)),
+        None => {
+            let mut nobodys = crate::linked::Written::default();
+            remove(home, &mut nobodys, &step.root, &step.at, Some(&step.seen)).map(|_| ())
+        }
+    }
+}
+
+impl Turn {
+    fn begun(home: &Path, steps: &[Step]) -> Result<Self, Fault> {
+        let folder = home.join(format!("{TURN}{}", ulid::Ulid::generate()));
+        std::fs::create_dir_all(&folder)?;
+        let _ = crate::paths::ours_alone(&folder);
+        let mut note = std::fs::File::create(folder.join(NOTE))?;
+        let told = Self::told(&folder, &mut note, steps);
+        let steps = told.inspect_err(|_| {
+            let _ = std::fs::remove_dir_all(&folder);
+        })?;
+        names_landed(&folder);
+        names_landed(home);
+        Ok(Self {
+            home: home.to_path_buf(),
+            folder,
+            note,
+            steps,
+        })
+    }
+
+    fn told(folder: &Path, note: &mut std::fs::File, steps: &[Step]) -> Result<Vec<Was>, Fault> {
+        let mut all = Vec::with_capacity(steps.len());
+        for (n, step) in steps.iter().enumerate() {
+            if let Some(was) = looked(step)? {
+                let mut kept = std::fs::File::create(folder.join(n.to_string()))?;
+                kept.write_all(&was)?;
+                crate::counting::flushed(&kept)?;
+            }
+            all.push(Was {
+                root: step.root.clone(),
+                at: step.at.clone(),
+                was: step.seen.clone(),
+                will: step.will.as_deref().map(printed),
+            });
+        }
+        let noted = Noted {
+            v: NOTED,
+            steps: all,
+        };
+        let said = serde_json::to_vec(&noted).map_err(|why| Fault::Io(why.to_string()))?;
+        note.write_all(&said)?;
+        crate::counting::flushed(note)?;
+        Ok(noted.steps)
+    }
+
+    fn done(self) {
+        let _ = self.note.set_len(0);
+        let _ = crate::counting::flushed(&self.note);
+        drop(self.note);
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+
+    fn undone(self) -> Result<Vec<Left>, Fault> {
+        let mut left = Vec::new();
+        let mut stuck = None;
+        for (n, one) in self.steps.iter().enumerate().rev() {
+            match self.back(n, one) {
+                Ok(true) => {}
+                Ok(false) => left.push(Left(one.at.clone())),
+                Err(why) => stuck = Some(why),
+            }
+        }
+        // The note stays for the one that could not go back; asked again, the others say they already did.
+        if let Some(why) = stuck {
+            return Err(why);
+        }
+        self.done();
+        Ok(left)
+    }
+
+    // Whether the file reads now as before the turn. Asked again after a cut, it goes on from where it was.
+    fn back(&self, n: usize, one: &Was) -> Result<bool, Fault> {
+        if !one.root.is_dir() {
+            return Err(Fault::Io("its folder is not here".into()));
+        }
+        if escapes(&one.root, &one.at) {
+            return Ok(false);
+        }
+        let now = on_disk(&one.at)?.as_deref().map(printed);
+        if now == one.was {
+            return Ok(true);
+        }
+        if now != one.will {
+            return Ok(false);
+        }
+        match &one.was {
+            Some(print) => {
+                let kept = std::fs::read(self.folder.join(n.to_string()))?;
+                if printed(&kept) != *print {
+                    return Err(Fault::Io("what the file held was not kept whole".into()));
+                }
+                write_over(&self.home, &one.at, &kept, Some(&now))?;
+            }
+            None => {
+                std::fs::remove_file(&one.at)?;
+                emptied_up(&one.root, &one.at);
+            }
+        }
+        Ok(true)
+    }
+}
+
+// A power cut may keep a file and lose its name. Windows opens no folder as a file, and keeps the order.
+fn names_landed(folder: &Path) {
+    if let Ok(folder) = std::fs::File::open(folder) {
+        let _ = crate::counting::flushed(&folder);
+    }
+}
+
+/// Undoes every turn cut halfway, but for the files changed since. One whose folder is not here waits for it.
+pub fn mended(home: &Path) -> Mended {
+    let mut told = Mended::default();
+    if !home.is_dir() {
+        return told;
+    }
+    let _alone = match alone(home) {
+        Ok(alone) => alone,
+        Err(why) => {
+            told.stuck = Some(why);
+            return told;
+        }
+    };
+    for one in std::fs::read_dir(home).into_iter().flatten().flatten() {
+        if !one.file_name().to_string_lossy().starts_with(TURN) {
+            continue;
+        }
+        match cut(home, &one.path()) {
+            Ok(Some(turn)) => match turn.undone() {
+                Ok(more) => told.left.extend(more),
+                Err(why) => told.stuck = Some(why),
+            },
+            Ok(None) => {}
+            Err(why) => told.stuck = Some(why),
+        }
+    }
+    told
+}
+
+fn cut(home: &Path, folder: &Path) -> Result<Option<Turn>, Fault> {
+    let note = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(folder.join(NOTE));
+    let mut note = match note {
+        // Cut before it was even begun, or while it was being swept.
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
+            let _ = std::fs::remove_dir_all(folder);
+            return Ok(None);
+        }
+        note => note?,
+    };
+    let mut said = Vec::new();
+    note.read_to_end(&mut said)?;
+    // Written whole before any file is, so an empty or torn one means that none was, or that all were.
+    let Ok(noted) = serde_json::from_slice::<serde_json::Value>(&said) else {
+        drop(note);
+        let _ = std::fs::remove_dir_all(folder);
+        return Ok(None);
+    };
+    if noted["v"].as_u64() > Some(u64::from(NOTED)) {
+        return Err(Fault::Io("a newer Tisty began it".into()));
+    }
+    let noted: Noted = serde_json::from_value(noted).map_err(|why| Fault::Io(why.to_string()))?;
+    Ok(Some(Turn {
+        home: home.to_path_buf(),
+        folder: folder.to_path_buf(),
+        note,
+        steps: noted.steps,
+    }))
+}
+
+#[cfg(test)]
+#[path = "batch_test.rs"]
+mod tests;

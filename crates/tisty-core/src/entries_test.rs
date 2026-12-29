@@ -241,3 +241,20 @@ fn the_bytes_of_a_piece_are_its_text_in_any_line_ending() {
     }
     assert_eq!(bytes("a\n", &(5..6)), 2..2);
 }
+
+#[test]
+fn headings_parted_only_by_a_lone_carriage_return_are_one_entry_and_nothing_breaks() {
+    for (body, starts) in [
+        ("## a\r## b\r", vec![0]),
+        ("## A\n\none\n## B\rtwo\r## C\nthree\n", vec![0, 3]),
+    ] {
+        for by in [By::Days, By::Notes, By::Headings] {
+            let found = entries(body, by);
+            let whole = |one: &Entry| one.lines.start < one.lines.end && one.words <= one.lines.end;
+            assert!(found.iter().all(whole), "{found:?}");
+        }
+        let found = entries(body, By::Headings);
+        let at: Vec<usize> = found.iter().map(|one| one.lines.start).collect();
+        assert_eq!(at, starts, "{body:?}");
+    }
+}

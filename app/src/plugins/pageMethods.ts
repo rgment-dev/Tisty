@@ -9,6 +9,7 @@ import { settlesDrafts } from "./draftsAsking";
 import type { Hand } from "./gesture";
 import { asksTargets } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
+import { nextMethods } from "./next";
 import { notices } from "./noticing";
 import { copies, opens } from "./opening";
 import { runs } from "./processAsking";
@@ -32,4 +33,5 @@ export const pageMethods = (owner: OpenPlugin, here: () => boolean, hand: Hand):
   ...runs(owner, hand),
   ...rounds(owner.id, here),
   ...notices(owner.id),
+  ...nextMethods(owner, hand, here),
 });

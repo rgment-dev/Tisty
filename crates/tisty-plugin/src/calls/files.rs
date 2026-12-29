@@ -1,0 +1,363 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::things::{FileName, Outcome, Thing};
+use super::{Call, Few, Listed, Maybe, Text};
+use crate::family::{Family, asks, permission, reads, writes};
+use crate::permission::Class;
+
+pub const MOST_USES: usize = 4;
+pub const MOST_SUGGESTED: usize = 32;
+pub const LONGEST_SUGGESTED: usize = 300;
+pub const MOST_ENDINGS: usize = 20;
+pub const LONGEST_ENDING: usize = 20;
+pub const LONGEST_PLACE: usize = 64;
+pub const LONGEST_AFTER: usize = 200;
+/// In base64, so a whole message still holds it.
+pub const LONGEST_BYTES: usize = 900_000;
+
+const PICK: &str = "files.pick";
+const READ: &str = "files.read";
+const ATTACHED: &str = "files.attached";
+const ATTACHED_CONTENT: &str = "files.attached-content";
+const ADD: &str = "files.add";
+
+pub const FAMILY: Family = Family {
+    permissions: &[
+        permission(PICK, Class::Medium),
+        permission(READ, Class::Risky),
+        permission(ATTACHED, Class::Medium),
+        permission(ATTACHED_CONTENT, Class::Risky),
+        permission(ADD, Class::Medium),
+    ],
+    doors: &[
+        asks(
+            "places.ask",
+            &[
+                PICK,
+                READ,
+                "mirror.in",
+                "mirror.out",
+                "mirror.obeyed",
+                "mirror.runnable",
+            ],
+        ),
+        reads("places.list", &[]),
+        reads("files.list", &[ATTACHED, READ]),
+        asks("files.read", &[PICK, ATTACHED, READ, ATTACHED_CONTENT])
+            .may(&["secrets.pass"])
+            .gives(),
+        writes("files.add", &[ADD]),
+    ],
+};
+
+/// Whether the person picks files or a folder.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum PlaceKind {
+    /// Files, each by itself.
+    Files,
+    /// A folder, with all that is in it, what comes later too.
+    Folder,
+}
+
+/// What a plugin does in a place.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum PlaceUse {
+    /// Reads what is there. It needs files.read, or files.pick when it is for once.
+    Read,
+    /// Brings what is there into Tisty. It needs mirror.in.
+    In,
+    /// Writes there. It needs mirror.out.
+    Out,
+    /// Writes there what another program runs, and its settings. It needs mirror.runnable.
+    Runnable,
+}
+
+/// How a place stands on this computer.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum PlaceState {
+    /// It is there.
+    Ready,
+    /// It was chosen, and it is not there now.
+    Missing,
+    /// It was chosen on another computer, and nobody said where it goes on this one.
+    Unset,
+    /// The person said it does not go on this computer.
+    NotHere,
+    /// The system does not let Tisty in.
+    Barred,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PlacesAsk {
+    /// Whether the person picks files or a folder.
+    pub kind: PlaceKind,
+    /// What the plugin will do there, all of it. The picker says so.
+    pub uses: Few<PlaceUse, MOST_USES>,
+    /// Whether it is for this time alone: it is forgotten when the page closes. Left out, it is for good.
+    #[serde(default)]
+    pub once: Maybe<bool>,
+    /// Where the person may want to look, each a path that may start with {home}. Tisty shows them those that are there, and never tells the plugin which.
+    #[serde(default)]
+    pub suggest: Maybe<Few<Text<LONGEST_SUGGESTED>, MOST_SUGGESTED>>,
+    /// The endings of the files it takes, without the dot. Left out, any.
+    #[serde(default)]
+    pub endings: Maybe<Few<Text<LONGEST_ENDING>, MOST_ENDINGS>>,
+    /// A place the plugin already has, to do more there or to say where it goes on this computer.
+    #[serde(default)]
+    pub place: Maybe<Text<LONGEST_PLACE>>,
+}
+
+/// A place outside Tisty the person chose for the plugin.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct PlaceCard {
+    /// Its name for the other calls. Never where it is.
+    pub place: String,
+    /// What the person sees it called.
+    pub title: String,
+    /// Whether it is files or a folder.
+    pub kind: PlaceKind,
+    /// What the person lets the plugin do there.
+    pub uses: Vec<PlaceUse>,
+    /// Whether it is for this time alone.
+    pub once: bool,
+    /// How it stands on this computer.
+    pub state: PlaceState,
+}
+
+/// What the person chose.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct PlacesChosen {
+    /// How it ended.
+    pub answer: Outcome,
+    /// What they chose. Empty when they said no.
+    pub items: Vec<PlaceCard>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PlacesList {}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct FilesList {
+    /// Where to look: a place or a folder in it, a document, a task, or a folder of Tisty for the files of its documents.
+    pub of: Thing,
+    /// The endings to list, without the dot. Left out, any.
+    #[serde(default)]
+    pub endings: Maybe<Few<Text<LONGEST_ENDING>, MOST_ENDINGS>>,
+    /// Whether to look in the folders below too. Left out, it does.
+    #[serde(default)]
+    pub deep: Maybe<bool>,
+    /// What next said, for the page that follows.
+    #[serde(default)]
+    pub after: Maybe<Text<LONGEST_AFTER>>,
+}
+
+/// One file.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct FileCard {
+    /// The file, to name it in the other calls.
+    pub of: Thing,
+    /// What it is called, with its ending.
+    pub name: String,
+    /// Its type, as image/png.
+    pub media: String,
+    /// Its type in the person's language.
+    pub media_said: String,
+    /// How many bytes it holds.
+    pub bytes: u64,
+    /// Its size in the person's language.
+    pub size_said: String,
+    /// When it last changed, in UTC.
+    pub changed_at: String,
+    /// When it last changed, in the person's language.
+    pub changed_said: String,
+}
+
+/// The form a file is given in. Tisty turns it into that form, so no plugin has to know the format.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum FileForm {
+    /// Its words as they are.
+    Text,
+    /// Its bytes.
+    Bytes,
+    /// A small image of it.
+    Preview,
+    /// Its words as Markdown, also from Word and HTML.
+    Markdown,
+    /// Its rows, from CSV and the like.
+    Table,
+    /// What a calendar holds.
+    Events,
+    /// Its values, from JSON, TOML and XML.
+    Data,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct FilesRead {
+    /// The file, as files.list names it.
+    pub of: Thing,
+    /// The form to give it in.
+    pub form: FileForm,
+    /// What next said, for the part that follows.
+    #[serde(default)]
+    pub after: Maybe<Text<LONGEST_AFTER>>,
+}
+
+/// One event of a calendar.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub struct FileEvent {
+    /// What the calendar calls it, the same each time it is read.
+    pub id: String,
+    /// What it is.
+    pub title: String,
+    /// When it starts, as 2026-12-21 for a whole day or 2026-12-21T09:30 in the person's own time.
+    pub starts_at: String,
+    /// When it ends, told the same way, or null.
+    pub ends_at: Option<String>,
+    /// Where it is, or null.
+    pub location: Option<String>,
+    /// What else it says, or null.
+    pub text: Option<String>,
+}
+
+/// What a file holds, in the form that was asked for.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(tag = "form", rename_all = "kebab-case")]
+pub enum FileContent {
+    /// Its words as they are.
+    Text {
+        /// The words.
+        text: String,
+    },
+    /// Its bytes.
+    Bytes {
+        /// The bytes, in base64.
+        bytes: String,
+    },
+    /// A small image of it.
+    Preview {
+        /// The image, in base64.
+        bytes: String,
+        /// Its type, as image/png.
+        media: String,
+        /// How wide it is, in pixels.
+        width: u32,
+        /// How tall it is, in pixels.
+        height: u32,
+    },
+    /// Its words as Markdown.
+    Markdown {
+        /// The Markdown.
+        text: String,
+    },
+    /// Its rows.
+    Table {
+        /// Each row, with the words of each cell. The first one names them when the file does.
+        rows: Vec<Vec<String>>,
+    },
+    /// What a calendar holds.
+    Events {
+        /// Each event, one that repeats once for each day it falls on.
+        items: Vec<FileEvent>,
+    },
+    /// Its values.
+    Data {
+        /// The value, as JSON would write it.
+        value: Value,
+    },
+}
+
+/// A file, read.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct FileRead {
+    /// The file.
+    pub of: Thing,
+    /// What it holds.
+    pub content: FileContent,
+    /// Names what it holds, whichever the form.
+    pub print: String,
+    /// How many passwords or keys are covered in it.
+    pub veiled: u32,
+    /// Whether Tisty could not look for passwords or keys in it, because it is no text.
+    pub unchecked: bool,
+    /// What to send back as after for the part that follows, or null when this is the last.
+    pub next: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct FilesAdd {
+    /// What it is called, with its ending.
+    pub name: FileName,
+    /// What it holds: loose words, or a file of a place. Left out, bytes says it.
+    #[serde(default)]
+    pub from: Maybe<Thing>,
+    /// What it holds, in base64. Left out, from says it.
+    #[serde(default)]
+    pub bytes: Maybe<Text<LONGEST_BYTES>>,
+}
+
+/// What came of keeping a file inside Tisty.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct FileAdded {
+    /// How it ended.
+    pub answer: Outcome,
+    /// The file, to name it in the other calls.
+    pub things: Vec<Thing>,
+    /// The Markdown that shows it in a document, or null when it was not kept.
+    pub cite: Option<String>,
+}
+
+impl Call for PlacesAsk {
+    const NAME: &'static str = "places.ask";
+    type Value = PlacesChosen;
+}
+
+impl Call for PlacesList {
+    const NAME: &'static str = "places.list";
+    type Value = Listed<PlaceCard>;
+}
+
+impl Call for FilesList {
+    const NAME: &'static str = "files.list";
+    type Value = Listed<FileCard>;
+}
+
+impl Call for FilesRead {
+    const NAME: &'static str = "files.read";
+    type Value = FileRead;
+}
+
+impl Call for FilesAdd {
+    const NAME: &'static str = "files.add";
+    type Value = FileAdded;
+}
+
+#[cfg(feature = "contract")]
+pub(super) mod told;

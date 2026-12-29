@@ -181,14 +181,20 @@ impl Desk for Ledger {
 
     fn commit(&mut self, op: Op) -> tisty_core::Result<()> {
         self.behind |= self.stale();
-        let event = self.store.write_one(op)?;
+        let telling = self.state.telling(std::slice::from_ref(&op));
+        let event = self
+            .store
+            .telling_while(telling, |store| store.write_one(op))?;
         self.written(std::slice::from_ref(&event));
         Ok(())
     }
 
     fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
         self.behind |= self.stale();
-        let events = self.store.write_batch(ops)?;
+        let telling = self.state.telling(&ops);
+        let events = self
+            .store
+            .telling_while(telling, |store| store.write_batch(ops))?;
         self.written(&events);
         Ok(())
     }

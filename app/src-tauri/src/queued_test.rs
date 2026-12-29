@@ -204,6 +204,8 @@ const ON_THE_WINDOW: &[(&str, &[&str])] = &[
             "plugin_round_held",
             "plugin_run_stop",
             "plugin_runs",
+            "plugin_send",
+            "plugin_send_answer",
             "plugins_hear",
             "quick_asked",
             "recording_asked",

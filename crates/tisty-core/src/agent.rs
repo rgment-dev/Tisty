@@ -459,7 +459,7 @@ const NOT_A_KEY: &[&str] = &[
     "PUBLICKEY",
 ];
 
-fn sounds_like_a_credential(name: &str) -> bool {
+pub(crate) fn sounds_like_a_credential(name: &str) -> bool {
     let loud = name.to_uppercase();
     let words = words_of(name);
     SOUNDS_LIKE.iter().any(|one| match *one {
@@ -471,7 +471,7 @@ fn sounds_like_a_credential(name: &str) -> bool {
 }
 
 // Split where camelCase turns upper and where an acronym meets a word, so SSHKey and sshKey are both a KEY.
-fn words_of(name: &str) -> Vec<String> {
+pub(crate) fn words_of(name: &str) -> Vec<String> {
     let mut words = vec![String::new()];
     let letters: Vec<char> = name.chars().collect();
     for (at, &one) in letters.iter().enumerate() {

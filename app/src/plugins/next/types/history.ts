@@ -1,0 +1,119 @@
+// Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type { MadeBy, Thing } from "./shared";
+
+export interface HistoryCompareArgs {
+  /** What it is, any of the same. */
+  readonly now: Thing;
+  /** What it was: a version, a document, a file, own data or loose words. */
+  readonly was: Thing;
+  /** What next said, for the part that follows. */
+  readonly after?: string;
+}
+
+export interface HistoryGetArgs {
+  /** The thing, with the version. */
+  readonly of: Thing;
+  /** What next said, for the part that follows. */
+  readonly after?: string;
+}
+
+export interface HistoryKeepArgs {
+  /** What to keep a version of: a document, a file or own data. */
+  readonly of: Thing;
+  /** What to call it, for the person to find it later. Only for now. */
+  readonly name?: string;
+  /** When. Left out, now. */
+  readonly when?: KeepWhen;
+}
+
+export interface HistoryListArgs {
+  /** What to list the versions of. */
+  readonly of: Thing;
+  /** What next said, for the page that follows. */
+  readonly after?: string;
+}
+
+export interface HistoryRestoreArgs {
+  /** The thing, with the version to go back to. */
+  readonly of: Thing;
+}
+
+/** How two things differ. */
+export interface Compared {
+  /** Each run of lines, in order. */
+  readonly items: readonly Difference[];
+  /** What to send back as after for the part that follows, or null when this is the last. */
+  readonly next: string | null;
+  /** How many passwords or keys are covered in them. */
+  readonly veiled: number;
+}
+
+/** Some lines one after another that changed the same way. */
+export interface Difference {
+  /** What became of them. */
+  readonly change: LineChange;
+  /** The number of the first one in what it is, from 1, or null when it is not there. */
+  readonly now: number | null;
+  /** The lines. */
+  readonly text: string;
+  /** The number of the first one in what it was, from 1, or null when it is not there. */
+  readonly was: number | null;
+}
+
+/** When to keep a version. */
+export type KeepWhen =
+  /** Now, and no more. */
+  | "now"
+  /** Each time it changes, from now on. */
+  | "always"
+  /** No longer each time it changes. The versions already kept stay. */
+  | "never";
+
+/** What became of some lines. */
+export type LineChange =
+  /** They say the same. */
+  | "same"
+  /** They are only in what it is. */
+  | "added"
+  /** They are only in what it was. */
+  | "removed";
+
+/** One page of a list that can be read to its end. */
+export interface ListOfVersionCard {
+  /** What this page holds. */
+  readonly items: readonly VersionCard[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
+}
+
+/** What a thing says, in words. */
+export interface ThingRead {
+  /** What to send back as after for the part that follows, or null when this is the last. */
+  readonly next: string | null;
+  /** The thing. */
+  readonly of: Thing;
+  /** Names what it says, to send with a write. */
+  readonly print: string;
+  /** What it says, or this part of it. */
+  readonly text: string;
+  /** How many passwords or keys are covered in it. */
+  readonly veiled: number;
+}
+
+/** One version. */
+export interface VersionCard {
+  /** When it was kept, in UTC. */
+  readonly at: string;
+  /** Who made it. */
+  readonly by: MadeBy;
+  /** How many bytes it holds. */
+  readonly bytes: number;
+  /** What it was called, or null. */
+  readonly name: string | null;
+  /** The thing with that version, to name it in the other calls. */
+  readonly of: Thing;
+}

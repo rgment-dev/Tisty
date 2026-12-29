@@ -115,7 +115,9 @@ fn a_missing_program_is_an_error() {
     ));
 }
 
-impl Tie for () {
+struct Nothing;
+
+impl Tie for Nothing {
     fn loosed(self: Box<Self>) {}
 }
 
@@ -129,7 +131,7 @@ fn a_stop_ends_a_long_child_soon_with_no_timeout_and_no_code() {
 
     let held = Held {
         stopped: &stopped,
-        tied: &|_| Ok(Box::new(())),
+        tied: &|_| Ok(Box::new(Nothing)),
         lets_go: false,
     };
     let ran = run_held(started(command, b"", Duration::from_secs(60)), held).unwrap();
@@ -241,4 +243,142 @@ fn a_child_that_says_more_than_is_kept_still_ends_on_its_own() {
     assert_eq!(ran.code, Some(5));
     assert_eq!(ran.said.len(), SAID_AT_MOST);
     assert!(ran.said_more);
+}
+
+fn keeping() -> Held<'static> {
+    Held {
+        stopped: &|| false,
+        tied: &|_| Ok(Box::new(Nothing)),
+        lets_go: true,
+    }
+}
+
+#[test]
+fn what_a_program_wrote_to_its_output_comes_back_as_it_was() {
+    let Some(command) = shell(
+        "printf '  kept\\n '; printf beside >&2",
+        "[Console]::Out.Write(\"  kept`n \"); [Console]::Error.Write('beside')",
+    ) else {
+        return;
+    };
+    let started = started(command, b"", Duration::from_secs(30));
+
+    let (ran, output) = run_read(started, keeping(), 1024).unwrap();
+
+    assert_eq!(output.bytes, b"  kept\n ");
+    assert!(!output.more);
+    assert_eq!(ran.said, "beside");
+}
+
+#[test]
+fn output_past_what_is_asked_for_is_cut_and_told_so() {
+    let read = |at_most| {
+        let command = shell(
+            "head -c 200000 /dev/zero | tr '\\0' 'a'; exit 6",
+            "[Console]::Out.Write('a' * 200000); exit 6",
+        )?;
+        let started = started(command, b"", Duration::from_secs(30));
+        Some(run_read(started, keeping(), at_most).unwrap())
+    };
+    let Some((ran, cut)) = read(1000) else {
+        return;
+    };
+
+    assert_eq!(ran.code, Some(6));
+    assert_eq!(cut.bytes, vec![b'a'; 1000]);
+    assert!(cut.more);
+
+    let (_, whole) = read(200_000).unwrap();
+    assert_eq!(whole.bytes.len(), 200_000);
+    assert!(!whole.more);
+}
+
+#[test]
+fn a_program_that_ends_but_leaves_its_output_held_is_not_waited_for() {
+    let Some(command) = shell(
+        "printf said; sleep 8 & exit 0",
+        "[Console]::Out.Write('said'); Start-Process -NoNewWindow ping '-n 8 127.0.0.1'; exit 0",
+    ) else {
+        return;
+    };
+    let before = Instant::now();
+    let started = started(command, b"", Duration::from_secs(60));
+
+    let (ran, output) = run_read(started, keeping(), 1024).unwrap();
+
+    assert!(before.elapsed() < Duration::from_secs(5), "{ran:?}");
+    assert_eq!(ran.code, Some(0));
+    assert!(output.bytes.starts_with(b"said"));
+}
+
+#[derive(Clone, Default)]
+struct Heard {
+    bytes: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
+    each: Duration,
+}
+
+impl std::io::Write for Heard {
+    fn write(&mut self, chunk: &[u8]) -> std::io::Result<usize> {
+        std::thread::sleep(self.each);
+        self.bytes.lock().unwrap().extend_from_slice(chunk);
+        Ok(chunk.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn through(command: Command, heard: Vec<u8>, output: &Heard, errors: &Heard) -> Ran {
+    let ends = Ends {
+        input: Box::new(std::io::Cursor::new(heard)),
+        output: Box::new(output.clone()),
+        errors: Box::new(errors.clone()),
+    };
+    run_through(
+        command,
+        Duration::from_secs(60),
+        Instant::now(),
+        keeping(),
+        ends,
+    )
+    .unwrap()
+}
+
+#[test]
+fn what_passes_through_keeps_every_byte_each_on_its_own_stream() {
+    let Some(bash) = crate::platform::bash() else {
+        assert!(crate::platform::powershell().is_some(), "no shell here");
+        return;
+    };
+    let mut command = Command::new(bash);
+    command.args(["-c", "cat; printf '\\377\\000\\376' >&2; exit 2"]);
+    let heard: Vec<u8> = (0..300_000u32).map(|one| (one % 256) as u8).collect();
+    let (output, errors) = (Heard::default(), Heard::default());
+
+    let ran = through(command, heard.clone(), &output, &errors);
+
+    assert_eq!(ran.code, Some(2));
+    assert_eq!(ran.said, "");
+    assert!(*output.bytes.lock().unwrap() == heard);
+    assert_eq!(*errors.bytes.lock().unwrap(), [255, 0, 254]);
+}
+
+#[test]
+fn a_slow_caller_gets_every_byte_after_the_program_has_ended() {
+    let Some(command) = shell(
+        "head -c 40000 /dev/zero | tr '\\0' 'a'",
+        "[Console]::Out.Write('a' * 40000)",
+    ) else {
+        return;
+    };
+    let output = Heard {
+        each: Duration::from_millis(250),
+        ..Heard::default()
+    };
+
+    let ran = through(command, Vec::new(), &output, &Heard::default());
+
+    assert_eq!(ran.code, Some(0));
+    assert_eq!(output.bytes.lock().unwrap().len(), 40_000);
 }

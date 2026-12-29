@@ -76,8 +76,16 @@ fn leaving_takes_the_settings_and_not_what_proves_the_store_is_its_own() {
         "leaving would keep the words a task never saved: {swept:?}"
     );
     assert!(
+        swept.contains(&p.proposals()),
+        "leaving would keep what plugins proposed: {swept:?}"
+    );
+    assert!(
         swept.contains(&p.plugin_stores()),
         "leaving would keep what plugins stored on this computer: {swept:?}"
+    );
+    assert!(
+        swept.contains(&p.plugin_drafts()),
+        "leaving would keep the words plugins never saved: {swept:?}"
     );
     assert!(
         swept.iter().any(|at| at.ends_with("tisty.log.1")),

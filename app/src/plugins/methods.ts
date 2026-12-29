@@ -3,7 +3,6 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { callToken, pluginCall, pluginCancel } from "../api/plugins";
 import { withOwn } from "./agentsOwn";
 import { withFresh } from "./agentsSeen";
-import { NUMBERS } from "./api";
 import {
   BridgeRefusal,
   type Method,
@@ -17,6 +16,7 @@ import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
 import { drawnHere } from "./pictured";
 import type { Reason } from "./saying";
+import { DOORS, NUMBERS } from "./served";
 
 export const READS = {
   "tasks.list": "tasks.read",
@@ -125,7 +125,7 @@ export const SHOWS = {
 const KEPT_BY_HAND: readonly string[] = ["store.set", "store.delete"];
 
 export const writes = (name: string): boolean =>
-  name in WRITES || name in DRAFTS || KEPT_BY_HAND.includes(name);
+  name in WRITES || name in DRAFTS || KEPT_BY_HAND.includes(name) || DOORS[name]?.does === "writes";
 
 // Rust answers calls side by side, so two sent together could end with the older one written last.
 const lineOf = (plugin: string, name: string): string | undefined =>
@@ -204,8 +204,34 @@ export function reads(plugin: string): Methods {
         hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
     };
   }
-  return methods;
+  return { ...methods, ...opened(plugin) };
 }
+
+// What the next minor adds goes to Rust as it comes, but for what asks the person: only its family, in `next/`, answers that.
+const opened = (plugin: string): Methods =>
+  Object.fromEntries(
+    Object.entries(DOORS)
+      .filter(([, { does }]) => does !== "asks")
+      .map(
+        ([
+          name,
+          {
+            any: [permission = "", ...beside],
+            does,
+          },
+        ]) => [
+          name,
+          {
+            permission,
+            beside,
+            line: lineOf(plugin, name),
+            ...(permission === "" && { free: true as const }),
+            ...(does === "writes" && { lasting: true as const }),
+            run: (args: unknown, signal?: AbortSignal) => called(plugin, name, args, signal),
+          },
+        ],
+      ),
+  );
 
 const byHand = async (
   plugin: string,

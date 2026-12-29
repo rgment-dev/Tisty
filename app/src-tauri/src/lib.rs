@@ -63,6 +63,8 @@ mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
 mod plugin_media;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_next;
 mod plugin_open;
 mod plugin_own;
 mod plugin_rounds;
@@ -71,6 +73,9 @@ mod plugin_rounds;
 mod plugin_samples;
 mod plugin_save;
 mod plugin_secrets;
+// Whole, and called by nothing yet: each way out goes through it as it is connected.
+#[allow(dead_code)]
+mod plugin_sends;
 mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
@@ -1000,6 +1005,7 @@ pub fn run() {
         .on_permission_request(|webview, what| recording::lets(&webview, &what))
         .manage(material::Backing::default())
         .manage(finishing::Finishers::default())
+        .manage(plugin_sends::Door::default())
         .manage(Packing::default())
         .manage(Erasing::default())
         .manage(Updating::default())

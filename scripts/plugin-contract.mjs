@@ -1,4 +1,5 @@
 const HEAD = "// Written by scripts/plugin-kit.mjs from what crates/tisty-plugin/src/calls declares: do not edit.";
+const CONTRACT_HEAD = "// Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.";
 const LONGEST_LINE = 100;
 const LONGEST_PROSE = 80;
 
@@ -108,10 +109,10 @@ function declared(name, schema) {
 
 const permissionsOf = (method) => {
   const { needs, of, also = [], may = [] } = method["x-tisty-permissions"];
-  if (of.length === 0) return "No permission.";
   const each = (some, by) => some.map(({ id, risk }) => `\`${id}\` (${risk})`).join(by);
   const besides = also.length > 0 ? `, and also ${each(also, " and ")}` : "";
   const partly = may.length > 0 ? `. Part of it needs ${each(may, " and ")} too` : "";
+  if (of.length === 0) return `No permission${partly}.`;
   return `Permission ${each(of, needs === "any" ? " or " : " and ")}${besides}${partly}.`;
 };
 
@@ -260,7 +261,7 @@ export function numbersOf(contract) {
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([word, { code }]) => `  ${/^\w+$/.test(word) ? word : JSON.stringify(word)}: ${code},\n`);
   const [major, minor] = contract.info.version.split(".");
-  return `// Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+  return `${CONTRACT_HEAD}
 import type { Refusal } from "tisty-api";
 
 export const API_VERSION = "${major}.${minor}";
@@ -275,6 +276,102 @@ ${Object.entries(contract["x-tisty-limits"])
 `;
 }
 
+const bare = (code) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim();
+
+function declaredIn(files) {
+  const parts = Object.values(files).flatMap((code) => code.split(/\n\n(?=\/\*\*|export )/));
+  const said = parts.map((one) => [one.match(/^export (?:interface|type) (\w+)/m)?.[1], `${one.trim()}\n`]);
+  return new Map(said.filter(([name]) => name));
+}
+
+const membersOf = (code) => {
+  const body = code.slice(code.indexOf("{\n") + 2, code.lastIndexOf("}"));
+  return body.split(/(?<=;\n)(?= {2}(?:\/\*\*|readonly |"))/).filter((one) => one.trim());
+};
+
+/** The area of the calls each shape is of, for those that only one area uses. */
+function areasOf({ methods, components: { schemas } }) {
+  const areas = {};
+  const walk = (value, area) => {
+    for (const name of namesIn(value)) {
+      areas[name] ??= new Set();
+      if (areas[name].has(area)) continue;
+      areas[name].add(area);
+      walk(schemas[name], area);
+    }
+  };
+  for (const { name, result, "x-tisty-args": args } of methods) walk([result, args], name.split(".")[0]);
+  return (name) => (areas[name]?.size === 1 ? [...areas[name]][0] : "shared");
+}
+
+function gainedBy(contract, was, is) {
+  const gained = [];
+  for (const [name, code] of is) {
+    if (name === "TistyCall" || (was.has(name) && bare(was.get(name)) === bare(code))) continue;
+    if (!was.has(name) || !/^export interface /m.test(code)) {
+      gained.push([name, code]);
+      continue;
+    }
+    const old = new Set(membersOf(was.get(name)).map(bare));
+    const all = membersOf(code);
+    const fresh = all.filter((one) => !old.has(bare(one)));
+    if (all.length - fresh.length !== old.size) throw new Error(`${name} no longer says what the minor before it does`);
+    gained.push([name, `export interface ${name} extends Before.${name} {\n${fresh.join("")}}\n`]);
+  }
+  return gained;
+}
+
+const WHOLE = new Set(["PluginMethods", "Refusal", "RefusalData", "TistyMethods"]);
+
+/** What one minor says that the one before does not, over the types of that one and by area: a shape that only gained is the old one and what it gained. */
+export function gainedOf(before, contract) {
+  const was = declaredIn(typesOf(before));
+  const gained = gainedBy(contract, was, declaredIn(typesOf(contract)));
+  const own = new Set(gained.map(([name]) => name));
+  const areaOf = areasOf(contract);
+  const files = {};
+  for (const one of gained) {
+    const file = WHOLE.has(one[0]) ? "calls" : areaOf(one[0]);
+    files[file] = [...(files[file] ?? []), one];
+  }
+  const old = [...was.keys()].filter((name) => !own.has(name)).sort();
+  const written = Object.entries(files).map(([file, some]) => {
+    const body = some.map(([, code]) => code).join("\n");
+    const words = wordsIn(body);
+    const stale = old.find((name) => words.has(name) && [...wordsIn(was.get(name))].some((one) => own.has(one)));
+    if (stale) throw new Error(`${stale} is taken as it was, over a shape that changed`);
+    const beside = Object.keys(files).filter((one) => one !== file).sort();
+    const whole = words.has("Before") ? 'import type * as Before from "tisty-api";\n' : "";
+    const imports = whole + taken(body, { "": old }).replace('"./"', '"tisty-api"') + taken(body, Object.fromEntries(beside.map((one) => [one, files[one].map(([name]) => name).sort()])));
+    return [`${file}.ts`, `${CONTRACT_HEAD}\n${imports}${imports && "\n"}${body}`];
+  });
+  const index = Object.keys(files).sort().map((file) => `export type * from "./${file}";\n`);
+  return { ...Object.fromEntries(written), "index.ts": `${CONTRACT_HEAD}\n${index.join("")}` };
+}
+
+/** The calls of the next minor Tisty already answers, for the window to let through: what opens each, and what it does. */
+export function doorsOf(contract, before) {
+  const known = new Set(before.methods.map(({ name }) => name));
+  const doors = contract.methods.filter((one) => !known.has(one.name) && !byPlugin(one) && !one["x-tisty-not-yet"]);
+  const lines = doors
+    .map((one) => {
+      const { of, also } = one["x-tisty-permissions"];
+      if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
+      const does = one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads";
+      const ids = of.map(({ id }) => id);
+      return `  ${JSON.stringify(one.name)}: { any: ${JSON.stringify(ids)}, does: "${does}" },\n`;
+    })
+    .sort();
+  return `
+export interface Door {
+  readonly any: readonly string[];
+  readonly does: "reads" | "writes" | "asks";
+}
+
+export const DOORS: Readonly<Record<string, Door>> = {${lines.length > 0 ? `\n${lines.join("")}` : ""}};
+`;
+}
+
 /** How long a plugin of Tisty's own waits for each call, so none keeps a list of its own by hand. */
 export function waitsOf(contract) {
   const byArea = {};
@@ -286,7 +383,7 @@ export function waitsOf(contract) {
   const areas = Object.keys(byArea)
     .sort()
     .map((area) => `  ${area}: [\n${byArea[area].sort().map((call) => `    ${JSON.stringify(call)},\n`).join("")}  ],\n`);
-  return `// Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+  return `${CONTRACT_HEAD}
 
 // Past the turn a call may wait for and the time Tisty then takes to do it.
 const LATEST_ANSWER_MS = 35_000;

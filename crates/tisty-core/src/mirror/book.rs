@@ -1,0 +1,253 @@
+//! What this computer remembers of each file: what both sides said when they last agreed, and what the person chose.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use super::{Answer, Finish};
+use crate::linked::{Fault, path_key, printed};
+use crate::model::Hand;
+
+const NOTED: u32 = 1;
+const NAME: &str = "book.json";
+const TEXTS: &str = "texts";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Row {
+    pub at: PathBuf,
+    pub doc: String,
+    /// Which union and place keep it so, as `signed` says; empty when nobody told.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub from: String,
+    /// The print of what the document left in the file, and of what the file held.
+    pub said: String,
+    pub file: String,
+    /// What the file held before Tisty last wrote it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    /// The print of the document's own words, kept whole to join two changes later; empty when they are not.
+    pub words: String,
+    #[serde(default)]
+    pub finish: Finish,
+}
+
+/// What stands still on this computer: a whole union, one thing in it, one place of it, or that thing there.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Pause {
+    pub mirror: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+}
+
+/// The person's yes on this computer to a union as it reads, and whose words they let out with it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Grant {
+    pub said: String,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub hands: BTreeSet<Hand>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Book {
+    v: u32,
+    /// The computer it is of. What the person said yes to on one is no yes on another.
+    machine: String,
+    #[serde(default)]
+    rows: BTreeMap<String, Row>,
+    #[serde(default)]
+    answers: BTreeMap<String, Answer>,
+    /// Which document goes to a file that two of them name.
+    #[serde(default)]
+    chosen: BTreeMap<String, String>,
+    #[serde(default)]
+    paused: BTreeSet<Pause>,
+    #[serde(default)]
+    grants: BTreeMap<String, Grant>,
+}
+
+/// A book that is there and cannot be read: begun again, it would forget what the person paused and said no to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unread {
+    Damaged,
+    Newer,
+    Io(String),
+}
+
+impl Book {
+    pub fn fresh(here: &str) -> Self {
+        Self {
+            v: NOTED,
+            machine: here.to_owned(),
+            ..Self::default()
+        }
+    }
+
+    pub fn open(home: &Path, here: &str) -> Result<Self, Unread> {
+        let said = match std::fs::read(home.join(NAME)) {
+            Ok(said) => said,
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self::fresh(here));
+            }
+            Err(why) => return Err(Unread::Io(why.to_string())),
+        };
+        let whole: serde_json::Value =
+            serde_json::from_slice(&said).map_err(|_| Unread::Damaged)?;
+        let book: Self = match whole["v"].as_u64() {
+            Some(v) if v > u64::from(NOTED) => return Err(Unread::Newer),
+            Some(_) => serde_json::from_value(whole).map_err(|_| Unread::Damaged)?,
+            None => return Err(Unread::Damaged),
+        };
+        if book.machine != here {
+            crate::witness::warn(
+                crate::witness::channel::STORE,
+                "the book of mirrored files is of another computer, so this one starts without its yes",
+                &[],
+            );
+            return Ok(Self::fresh(here));
+        }
+        Ok(book)
+    }
+
+    pub fn keep(&self, home: &Path) -> Result<(), Fault> {
+        std::fs::create_dir_all(home)?;
+        let _ = crate::paths::ours_alone(home);
+        let said = serde_json::to_vec(self).map_err(|why| Fault::Io(why.to_string()))?;
+        crate::store::write_atomic(&home.join(NAME), &said)?;
+        self.swept(home);
+        Ok(())
+    }
+
+    pub fn row(&self, at: &Path) -> Option<&Row> {
+        self.rows.get(&path_key(at))
+    }
+
+    pub(super) fn kept_by(&mut self, at: &Path, from: &str) {
+        if let Some(row) = self.rows.get_mut(&path_key(at)) {
+            row.from = from.to_owned();
+        }
+    }
+
+    pub fn rows(&self) -> impl Iterator<Item = &Row> {
+        self.rows.values()
+    }
+
+    /// Both sides say the same now. The words land on the disk before the book names them.
+    pub fn agree(&mut self, home: &Path, row: Row, words: &str) -> Result<(), Fault> {
+        let texts = home.join(TEXTS);
+        let into = texts.join(&row.words);
+        if !into.exists() {
+            std::fs::create_dir_all(&texts)?;
+            crate::store::write_atomic(&into, words.as_bytes())?;
+            let _ = crate::paths::ours_alone(&into);
+        }
+        let key = path_key(&row.at);
+        self.answers.remove(&key);
+        self.rows.insert(key, row);
+        Ok(())
+    }
+
+    /// Both sides are known to say the same, by their print alone. Two changes that come later cannot be joined.
+    pub fn known(&mut self, at: &Path, doc: &str, from: &str, print: &str, finish: Finish) {
+        let row = Row {
+            at: at.to_path_buf(),
+            doc: doc.to_owned(),
+            from: from.to_owned(),
+            said: print.to_owned(),
+            file: print.to_owned(),
+            before: None,
+            words: String::new(),
+            finish,
+        };
+        self.rows.insert(path_key(at), row);
+    }
+
+    /// The document as it read when both last said the same, or `None` when that cannot be told for sure.
+    pub fn words(&self, home: &Path, at: &Path) -> Option<String> {
+        let print = Some(&self.row(at)?.words).filter(|print| !print.is_empty())?;
+        let said = std::fs::read(home.join(TEXTS).join(print)).ok()?;
+        (printed(&said) == *print)
+            .then(|| String::from_utf8(said).ok())
+            .flatten()
+    }
+
+    pub fn forget(&mut self, at: &Path) {
+        let key = path_key(at);
+        self.rows.remove(&key);
+        self.answers.remove(&key);
+    }
+
+    /// What both sides last said is not true any more, as when a backup takes the documents back. What the person
+    /// chose stays.
+    pub fn forget_bases(&mut self) {
+        self.rows.clear();
+        self.answers.clear();
+    }
+
+    pub fn answer(&mut self, at: &Path, said: Answer) {
+        self.answers.insert(path_key(at), said);
+    }
+
+    pub fn answered(&self, at: &Path) -> Option<&Answer> {
+        self.answers.get(&path_key(at))
+    }
+
+    pub fn choose(&mut self, at: &Path, doc: &str) {
+        self.chosen.insert(path_key(at), doc.to_string());
+    }
+
+    pub fn chosen(&self, at: &Path) -> Option<&str> {
+        self.chosen.get(&path_key(at)).map(String::as_str)
+    }
+
+    pub fn grant(&mut self, mirror: &str, grant: Option<Grant>) {
+        match grant {
+            Some(grant) => self.grants.insert(mirror.to_owned(), grant),
+            None => self.grants.remove(mirror),
+        };
+    }
+
+    /// The yes to what a union says now: `print` is that of its words.
+    pub fn granted(&self, mirror: &str, print: &str) -> Option<&Grant> {
+        self.grants.get(mirror).filter(|one| one.said == print)
+    }
+
+    pub fn pause(&mut self, what: Pause, on: bool) {
+        match on {
+            true => self.paused.insert(what),
+            false => self.paused.remove(&what),
+        };
+    }
+
+    pub fn paused(&self, mirror: &str, doc: &str, place: &str) -> bool {
+        self.paused.iter().any(|one| {
+            one.mirror == mirror
+                && one.doc.as_deref().is_none_or(|one| one == doc)
+                && one.place.as_deref().is_none_or(|one| one == place)
+        })
+    }
+
+    // Only once the book is down: a text it still named on the disk is a base nobody could join from.
+    fn swept(&self, home: &Path) {
+        let named: BTreeSet<&str> = self.rows.values().map(|row| row.words.as_str()).collect();
+        for one in std::fs::read_dir(home.join(TEXTS))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            if one
+                .file_name()
+                .to_str()
+                .is_some_and(|name| !named.contains(name))
+            {
+                let _ = std::fs::remove_file(one.path());
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "book_test.rs"]
+mod tests;

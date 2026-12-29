@@ -70,4 +70,4 @@ pub fn same_file(one: &std::path::Path, other: &std::path::Path) -> bool {
 
 #[cfg(test)]
 #[path = "linked_test.rs"]
-mod tests;
+pub(crate) mod tests;

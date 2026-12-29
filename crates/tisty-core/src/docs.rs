@@ -16,6 +16,7 @@ mod text;
 mod writing;
 
 pub use cards::{Card, Gist, card_of, cards_of, forget_stray_cards, sighted};
+pub(crate) use carried::kept_aside;
 pub use carried::{
     Carried, NotesBefore, carried_at, carried_print, forget_carried, forget_what_was_carried,
     keep_carried, keep_notes_before, keep_notes_left, keep_state_left, outwritten, print_of,

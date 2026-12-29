@@ -188,6 +188,11 @@ impl Approved {
             });
             its.cloned().collect::<Vec<_>>()
         };
+        // A call of the next minor may lean on more than what opened it, as what it names or watches: any taken back ends it.
+        let given = |now: &Installed| match method {
+            Method::Next(_) => record.granted.iter().all(|one| now.granted.contains(one)),
+            _ => of(now) == of(record),
+        };
         // A file approved meanwhile ends nothing; one taken back does.
         let files = |now: &Installed| {
             !method.permission().starts_with("linked.")
@@ -197,7 +202,7 @@ impl Approved {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&record.id)
-            .is_some_and(|now| now.print == record.print && of(now) == of(record) && files(now))
+            .is_some_and(|now| now.print == record.print && given(now) && files(now))
     }
 
     // What changed in Settings while the packages were being read stands over what was read before. Read with the lock
@@ -894,7 +899,8 @@ fn planned(
         | Method::DocsUpdateEntry
         | Method::DocsDeleteEntry
         | Method::UiSetItems
-        | Method::TreeShow => Err(Refused::Unknown.into()),
+        | Method::TreeShow
+        | Method::Next(_) => Err(Refused::Unknown.into()),
     }
 }
 
@@ -1223,6 +1229,28 @@ fn answered(
         }
         _ => why::told_out(fault),
     };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Method::Next(door) = method {
+        let _asked =
+            (door.does != tisty_plugin::family::Does::Reads).then(|| crate::UNFINISHED.after());
+        let stopped = &stopped;
+        let asked = crate::plugin_next::Asked {
+            app,
+            label,
+            record,
+            door,
+            args,
+            stopped,
+        };
+        let said = crate::plugin_next::answer(&asked).map_err(ended)?;
+        // What something says is told only to who may still have it. What is done is told as done.
+        let late = door.gives && stopped();
+        return if late {
+            Err(ended(Refused::Cancelled.into()))
+        } else {
+            Ok(said)
+        };
+    }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);
     }
