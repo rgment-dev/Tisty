@@ -371,7 +371,7 @@ fn person(state: &State, who: Option<&DeviceId>) -> bool {
     who.is_some_and(|who| !state.assistants.contains(who))
 }
 
-fn placed_by_person(state: &State, kept: &Kept) -> bool {
+pub(crate) fn placed_by_person(state: &State, kept: &Kept) -> bool {
     let up = kept.page_of.and_then(|up| state.docs.get(&up));
     person(state, kept.placed_by.as_ref())
         && up.is_none_or(|up| person(state, up.placed_by.as_ref()))
