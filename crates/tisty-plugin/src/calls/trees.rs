@@ -1,3 +1,5 @@
+#[cfg(tisty_flag = "plugin_api_next")]
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
@@ -8,6 +10,8 @@ use ulid::Ulid;
 use super::Id;
 #[cfg(any(feature = "contract", tisty_flag = "plugin_api_next"))]
 use super::Maybe;
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::things::Filter;
 use super::{Call, Fault, Refused, Text, read};
 use crate::contributes::ICONS;
 use crate::manifest::hidden_or_reordering;
@@ -23,6 +27,13 @@ const LONGEST_NAME: usize = 100;
 const LONGEST_VALUE: usize = 100;
 const MOST_CHOICES: usize = 30;
 const ROWS: &str = "rows";
+#[cfg(tisty_flag = "plugin_api_next")]
+const MOST_BY: usize = 3;
+#[cfg(tisty_flag = "plugin_api_next")]
+const MOST_NAMED: usize = 100;
+/// So many rows of a tree may ask for documents: each is looked for again when one changes.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub const MOST_ASKED: usize = 50;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(
@@ -93,6 +104,75 @@ pub struct TreeNote {
         )
     )]
     pub name: Option<String>,
+}
+
+/// What documents go by, once they meet the filter of a row.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum TreeSort {
+    /// As the person has them.
+    #[default]
+    Order,
+    /// By their titles.
+    Title,
+    /// The last changed first.
+    Changed,
+    /// The last made first.
+    Made,
+}
+
+/// The few words at the right of each document of a row.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct TreeNoteOf {
+    /// The id of a note of the tree in the manifest.
+    pub id: String,
+    /// The part or the field that says what goes where the note says {name}: there when it says it, and only then. One that says nothing has no note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "contract", schemars(with = "Maybe<String>"))]
+    pub from: Option<String>,
+}
+
+/// The documents that meet a filter, which Tisty looks for again each time one changes, also with every page of the plugin closed. Up to 50 rows of a tree may ask.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct TreeDocs {
+    /// Which ones, among those of the folder that the plugin may read. A page of a document is no row, so parent is refused. With head, the one it tells goes before the others of its group.
+    #[serde(rename = "where")]
+    #[cfg_attr(feature = "contract", schemars(with = "Filter"))]
+    pub filter: Value,
+    /// The parts or the fields that say what goes together, up to 3. They make one group and not one inside another, called what the last one says. Left out, they go one after another. A document that lacks one is in no group, and goes after the rows as any other. With head, a group of one is only its document.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "contract", schemars(length(max = MOST_BY)))]
+    pub by: Vec<String>,
+    /// What goes first among what by says. The others go by their names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "contract", schemars(length(max = MOST_NAMED)))]
+    pub first: Vec<String>,
+    /// How to say what a part or a field says, by what it says. Left out, as it is said.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub names: BTreeMap<String, String>,
+    /// How they go in their group.
+    #[serde(default)]
+    pub sort: TreeSort,
+    /// The part or the field that says how each stands, with the id of a state of the tree in the manifest. Any other word is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "contract", schemars(with = "Maybe<String>"))]
+    pub state: Option<String>,
+    /// The few words at the right of each.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "contract", schemars(with = "Maybe<TreeNoteOf>"))]
+    pub note: Option<TreeNoteOf>,
+    /// One of the icons the manifest may name, in place of the one Tisty gives each.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "contract", schemars(with = "Maybe<String>"))]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,6 +270,12 @@ pub enum TreeRow {
         )]
         icon: Option<String>,
     },
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(extend("x-tisty-since" = "1.1"))
+    )]
+    Docs(Box<TreeDocs>),
     Action {
         #[cfg_attr(
             feature = "contract",
@@ -223,6 +309,30 @@ impl TreeRow {
                 rows
             }
             Self::Doc { .. } | Self::Action { .. } => &[],
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Docs(_) => &[],
+        }
+    }
+
+    /// The same row, over what is made of those it holds.
+    #[must_use]
+    pub fn holding(self, made: impl FnOnce(Vec<Self>) -> Vec<Self>) -> Self {
+        match self {
+            Self::Section { id, add, rows } => Self::Section {
+                id,
+                add,
+                rows: made(rows),
+            },
+            Self::Folder { id, rows } => Self::Folder {
+                id,
+                rows: made(rows),
+            },
+            Self::Group { name, note, rows } => Self::Group {
+                name,
+                note,
+                rows: made(rows),
+            },
+            row => row,
         }
     }
 }
@@ -295,7 +405,10 @@ fn counted(rows: &Value, level: usize, left: &mut usize) -> bool {
         return false;
     }
     *left -= rows.len();
-    rows.iter().all(|one| counted(&one[ROWS], level + 1, left))
+    // Those that ask for documents by groups draw them one level further in.
+    let deep = |one: &Value| one["by"].as_array().is_some_and(|by| !by.is_empty());
+    rows.iter()
+        .all(|one| !(level == MOST_LEVELS && deep(one)) && counted(&one[ROWS], level + 1, left))
 }
 
 pub fn line(said: &str, longest: usize) -> bool {
@@ -320,6 +433,8 @@ pub fn fits(tree: &Tree, rows: &[TreeRow]) -> Result<(), Fault> {
 struct Seen {
     docs: BTreeSet<String>,
     folders: BTreeSet<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    asked: usize,
 }
 
 impl Seen {
@@ -352,6 +467,11 @@ impl Seen {
                         && note.as_ref().is_none_or(|note| noted(tree, note))
                         && icon.as_deref().is_none_or(|icon| ICONS.contains(&icon))
                 }
+                #[cfg(tisty_flag = "plugin_api_next")]
+                TreeRow::Docs(docs) => {
+                    self.asked += 1;
+                    self.asked <= MOST_ASKED && docs.fits(tree)
+                }
                 TreeRow::Action { id, state, note } => {
                     tree.actions.iter().any(|one| one.id == *id)
                         && actions.insert(id.as_str())
@@ -362,6 +482,54 @@ impl Seen {
             own && self.fit(tree, row.rows())
         })
     }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+impl TreeDocs {
+    fn fits(&self, tree: &Tree) -> bool {
+        let said = |one: &String| line(one, LONGEST_NAME);
+        let noted = |note: &TreeNoteOf| {
+            let title = tree.notes.iter().find(|one| one.id == note.id);
+            title.is_some_and(|one| {
+                note.from.is_some() == takes_a_name(&one.title).unwrap_or_default()
+            }) && note.from.iter().all(said)
+        };
+        serde_json::from_value::<Filter>(self.filter.clone())
+            .is_ok_and(|filter| filter.parent.0.is_none())
+            && self.by.len() <= MOST_BY
+            && self.first.len() <= MOST_NAMED
+            && self.names.len() <= MOST_NAMED
+            && self.by.iter().chain(&self.first).all(said)
+            && self
+                .names
+                .iter()
+                .all(|(value, name)| said(value) && said(name))
+            && self.state.iter().all(said)
+            && self.note.as_ref().is_none_or(noted)
+            && self
+                .icon
+                .as_deref()
+                .is_none_or(|icon| ICONS.contains(&icon))
+    }
+}
+
+/// What a header says, as a name of a group or a note takes it: one line, with nothing hidden in it.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn as_a_name(said: &str) -> Option<String> {
+    let shown: String = said
+        .chars()
+        .map(|c| {
+            if c.is_control() || hidden_or_reordering(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let words: Vec<&str> = shown.split_whitespace().collect();
+    let cut: String = words.join(" ").chars().take(LONGEST_NAME).collect();
+    let name = cut.trim_end();
+    (!name.is_empty()).then(|| name.to_owned())
 }
 
 fn adds(tree: &Tree, add: &TreeAdd) -> bool {

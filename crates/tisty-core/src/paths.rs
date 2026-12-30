@@ -66,6 +66,7 @@ impl Paths {
         swept.push(self.proposals());
         swept.push(self.plugin_stores());
         swept.push(self.plugins_that_talked());
+        swept.push(self.plugin_sites());
         swept.push(self.plugin_drafts());
         swept.push(self.plugin_places());
         swept.push(crate::veil_key::kept(&self.private()));
@@ -133,6 +134,11 @@ impl Paths {
     /// Which plugins talked with an agent on this computer. It goes with what they stored.
     pub fn plugins_that_talked(&self) -> PathBuf {
         self.private().join("addon-talked")
+    }
+
+    /// The sites the person lets each plugin open without asking.
+    pub fn plugin_sites(&self) -> PathBuf {
+        self.private().join("addon-sites")
     }
 
     /// The folders and files outside Tisty the person chose for each plugin on this computer.

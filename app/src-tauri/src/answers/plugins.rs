@@ -34,10 +34,12 @@ pub use asked::{Asked, key_of};
 use asked::{asked, chosen_as};
 #[path = "plugins_rows.rs"]
 mod rows;
-pub use rows::Row;
+pub use rows::{Row, who};
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugins_kept.rs"]
 pub mod kept;
+#[path = "plugins_sites.rs"]
+pub mod sites;
 #[path = "plugins_updates.rs"]
 pub mod updates;
 use rows::{row_of, says_of};
@@ -752,6 +754,7 @@ fn laid_down(
     judged: &Judged,
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
+    crate::plugin_sites::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
@@ -1083,6 +1086,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     let cache = &paths.plugins();
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
+    crate::plugin_sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;

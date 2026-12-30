@@ -20,6 +20,7 @@ use crate::event::{Thing, Whose};
 use crate::merge::Pick;
 use crate::paths::Paths;
 use crate::store::write_atomic;
+use crate::text::TITLE_AT_MOST;
 use crate::{Error, Result};
 
 /// Of one plugin, in all it has waiting.
@@ -72,7 +73,7 @@ pub struct Asked<'a> {
     pub text: &'a str,
     /// What the thing says now, and none for something new.
     pub now: Option<&'a str>,
-    /// Names what the plugin had read of it.
+    /// Names what the plugin had read of it; none when it may not read it, and then it is never told what that says.
     pub read: Option<&'a str>,
     pub why: Option<&'a str>,
     pub at: Timestamp,
@@ -126,9 +127,11 @@ impl Shelf {
             (Some(true), None, None) => None,
             (Some(false), Some(now), Some(read)) if print_of_text(now) == read => Some(now),
             (Some(false), Some(_), Some(_)) => return Ok(Proposed::Changed),
+            (Some(false), Some(now), None) => Some(now),
             _ => return Ok(Proposed::Unfit),
         };
-        if base == Some(asked.text) {
+        let blind = base.is_some() && asked.read.is_none();
+        if base == Some(asked.text) && !blind {
             return Ok(Proposed::Same);
         }
         if asked.text.len() > LONGEST {
@@ -138,7 +141,7 @@ impl Shelf {
             id: Ulid::generate(),
             by: asked.by.clone(),
             of: asked.of.cloned(),
-            title: crate::docs::titled(asked.text),
+            title: title_of(asked.text),
             why: asked
                 .why
                 .map(|one| crate::text::plain_line(one, LONGEST_WHY))
@@ -146,7 +149,8 @@ impl Shelf {
             at: asked.at,
             print: print_of_text(asked.text),
             base: base.map(print_of_text),
-            bytes: (asked.text.len() + base.map_or(0, str::len)) as u64,
+            // Counted for who may not read it, its length would show in when there is no more room.
+            bytes: (asked.text.len() + base.filter(|_| !blind).map_or(0, str::len)) as u64,
             agreed: None,
         };
         let _turn = turn();
@@ -155,8 +159,10 @@ impl Shelf {
             .into_iter()
             .filter(|one| one.by == card.by)
             .collect();
-        let again =
-            |one: &&Card| (&one.of, &one.print, &one.base) == (&card.of, &card.print, &card.base);
+        // To who may not read it, the same name again says nothing of whether it changed meanwhile.
+        let again = |one: &&Card| {
+            (&one.of, &one.print) == (&card.of, &card.print) && (blind || one.base == card.base)
+        };
         // One whose words are lost or altered can never be decided, so the same words sent again take its place.
         let (had, broken): (Vec<_>, Vec<_>) = mine
             .iter()
@@ -346,6 +352,15 @@ impl Shelf {
         for part in [WORDS, BASE] {
             let _ = std::fs::remove_file(self.at(id, part));
         }
+    }
+}
+
+// Cut to its length, a secret in it would no longer look like one: it is covered before.
+fn title_of(text: &str) -> String {
+    let said = crate::docs::titled(text);
+    match said.chars().count() < TITLE_AT_MOST {
+        true => said,
+        false => crate::docs::titled(&crate::agent::veiled_text(text)),
     }
 }
 

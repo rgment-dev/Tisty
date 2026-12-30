@@ -394,13 +394,16 @@ export interface TistyMethods
   "network.signIn": { args: NetworkSignInArgs; value: SignedIn };
   /**
    * Proposes a change to a document, or a new one, without writing it. It waits until the person
-   * takes it or leaves it, so it always answers waiting. Permission `reviews.propose` (minimal).
-   * Since 1.1.
+   * takes it or leaves it, on the computer where it was proposed. It answers done, and nothing
+   * waits, when the document says so already. Without docs.read it always answers waiting, so it
+   * tells nothing of the document, and one that cannot be taken the person can only leave.
+   * Permission `reviews.propose` (minimal). Since 1.1.
    */
   "reviews.propose": { args: ReviewsProposeArgs; value: Settled };
   /**
-   * Lists what waits for the person to decide. Only of what the plugin may read. Permission
-   * `reviews.read` (medium). Since 1.1.
+   * Lists what waits for the person to decide. Only of what the plugin may read, the newest first.
+   * What it proposed itself comes too, and what is out of its reach is neither told nor counted.
+   * Permission `reviews.read` (medium). Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**

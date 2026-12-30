@@ -1,6 +1,6 @@
 use tisty_core::Op;
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said};
-use tisty_plugin::manifest::Reach;
+use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
@@ -1353,4 +1353,347 @@ fn an_equal_line_before_the_gap_does_not_join_the_run_after_it() {
         (&all[3]["was"], &all[3]["now"]),
         (&json!(5_001), &json!(3_001))
     );
+}
+
+const SKILL: &str = "---\nagent: skill\n---\n\nbe kind\n";
+
+fn robots_folder(room: &Room, name: &str, icon: Option<&str>, parent: Option<Ulid>) -> Ulid {
+    let id = Ulid::generate();
+    let d = FolderAdd {
+        name: name.into(),
+        order: "a0".into(),
+        parent,
+        icon: icon.map(str::to_owned),
+        color: None,
+        computer: None,
+    };
+    room.commit(Op::FolderAdd { id, d });
+    id
+}
+
+fn assistants(room: &Room) -> Ulid {
+    robots_folder(room, "AGENTS", Some("robot"), None)
+}
+
+fn let_into_assistants() -> Installed {
+    let granted = vec![grant(RESTORE, Reach::Root(Root::Agents))];
+    record(WHO, Provenance::Reviewed, granted)
+}
+
+fn goes_back(room: &Room, who: &Installed, page: &Page, to: &str) {
+    let was = room.body(page);
+    let (args, over) = room.shown(who, page, to);
+    assert_eq!(room.body(page), was);
+    assert_eq!(over, print_of_text(&was));
+
+    room.yes(who, &args, &over).unwrap();
+
+    assert_eq!(room.body(page), to);
+    assert_eq!(room.reads_back(page, &was).unwrap(), was.as_bytes());
+}
+
+#[test]
+fn let_into_the_folder_of_assistants_a_rule_goes_back_on_the_yes() {
+    let room = room();
+    let robots = assistants(&room);
+    let mut reading = let_into_assistants();
+    let read = grant(DOCS, Reach::Root(Root::Agents));
+    reading.declared.push(read.clone());
+    reading.granted.push(read);
+    let deeper = robots_folder(&room, "inner", None, Some(robots));
+
+    for who in [let_into_assistants(), reading] {
+        for folder in [robots, deeper] {
+            let rule = room.page_in(RULE, Some(folder));
+            room.was(&rule, &who, OTHER_RULE, RULE);
+            goes_back(&room, &who, &rule, OTHER_RULE);
+        }
+    }
+
+    let who = let_into_assistants();
+    let common = room.page_in(DOS, Some(robots));
+    room.was(&common, &who, UNO, DOS);
+    goes_back(&room, &who, &common, UNO);
+
+    let rule = room.page_in(RULE, Some(robots));
+    let under = room.page_under(DOS, &rule);
+    room.was(&under, &who, UNO, DOS);
+    goes_back(&room, &who, &under, UNO);
+}
+
+#[test]
+fn the_folder_of_assistants_opens_to_no_other_reach() {
+    let room = room();
+    let robots = assistants(&room);
+    let inner = robots_folder(&room, "inner", None, Some(robots));
+    let mine = room.folder("mine");
+    let inside = room.page_in(RULE, Some(inner));
+    let beside = room.page_in(RULE, Some(robots));
+    for page in [&inside, &beside] {
+        room.was(page, &all_of_it(), OTHER_RULE, RULE);
+    }
+    let held = |reach: Reach, within: Option<Ulid>| {
+        let mut one = grant(RESTORE, reach);
+        one.within = within.map(|id| id.to_string());
+        record(WHO, Provenance::Reviewed, vec![one])
+    };
+    let narrowed = held(Reach::Everything, Some(inner));
+    let by_folder = held(Reach::Folder(inner.to_string()), None);
+    let of_mine = held(Reach::Folder(mine.to_string()), None);
+
+    for who in [held(Reach::Everything, None), narrowed.clone(), by_folder] {
+        let args = json!({ "of": then(&inside, OTHER_RULE) });
+        let fault = room.call(&who, RESTORE, args.clone()).unwrap_err();
+        assert_eq!(fault.why, Refused::Unfit);
+        assert_eq!(fault.reason.unwrap().code, "agentDocNotForPlugins");
+        assert_eq!(
+            room.yes(&who, &args, &print_of_text(RULE)),
+            Err(Refused::Unfit)
+        );
+    }
+    for (who, page) in [(&narrowed, &beside), (&of_mine, &inside)] {
+        let args = json!({ "of": then(page, OTHER_RULE) });
+        assert_eq!(room.no(who, RESTORE, args.clone()), Refused::Missing);
+        assert_eq!(
+            room.yes(who, &args, &print_of_text(RULE)),
+            Err(Refused::Missing)
+        );
+    }
+    assert_eq!(room.body(&inside), RULE);
+    assert_eq!(room.body(&beside), RULE);
+}
+
+#[test]
+fn with_the_folder_of_assistants_what_a_document_is_still_stays() {
+    let room = room();
+    let robots = assistants(&room);
+    let who = let_into_assistants();
+    let page = |now: &str, then: &str| {
+        let page = room.page_in(now, Some(robots));
+        room.was(&page, &who, then, now);
+        page
+    };
+
+    unfit_to_go_back(
+        &room,
+        &who,
+        &page(RULE, SKILL),
+        SKILL,
+        "another agent: value",
+    );
+    unfit_to_go_back(
+        &room,
+        &who,
+        &page(RULE, UNO),
+        UNO,
+        "no agent: in the version",
+    );
+    unfit_to_go_back(
+        &room,
+        &who,
+        &page(UNO, RULE),
+        RULE,
+        "a version that was a rule",
+    );
+
+    let linked = page(RULE, OTHER_RULE);
+    let folder = room.paths().private().join("addon-linked").join("another");
+    std::fs::create_dir_all(&folder).unwrap();
+    let book = json!({
+        "machine": tisty_core::machine::here().unwrap(),
+        "files": { "a.md": { "print": "p", "doc": linked.file } },
+    });
+    std::fs::write(folder.join("book.json"), book.to_string()).unwrap();
+    unfit_to_go_back(&room, &who, &linked, OTHER_RULE, "linked to a file");
+
+    let compacted = page(RULE, OTHER_RULE);
+    room.commit(Op::DocCompacted {
+        id: compacted.id,
+        print: Some(print_of_text(RULE)),
+        before: None,
+    });
+    unfit_to_go_back(
+        &room,
+        &who,
+        &compacted,
+        OTHER_RULE,
+        "a compaction not judged",
+    );
+
+    let outside = room.page(UNO);
+    room.was(&outside, &who, DOS, UNO);
+    let args = json!({ "of": then(&outside, DOS) });
+    assert_eq!(room.no(&who, RESTORE, args), Refused::Missing);
+}
+
+fn refused_to_become(now: &str, then_was: &str) {
+    let room = room();
+    let robots = assistants(&room);
+    let who = let_into_assistants();
+    let page = room.page_in(now, Some(robots));
+    room.was(&page, &who, then_was, now);
+
+    unfit_to_go_back(&room, &who, &page, then_was, then_was);
+}
+
+#[test]
+fn a_common_document_does_not_go_back_to_a_rule_with_a_quoted_key() {
+    refused_to_become(UNO, "---\n\"agent\": rule\n---\n\nbe kind\n");
+}
+
+#[test]
+fn a_rule_in_a_block_past_the_value_limit_does_not_go_back_as_a_skill() {
+    let long = "x".repeat(front::VALUE_AT_MOST + 1);
+    refused_to_become(
+        &format!("---\nagent: rule\nnote: {long}\n---\n\nbe kind\n"),
+        &format!("---\nagent: skill\nnote: {long}\n---\n\nbe kind\n"),
+    );
+}
+
+const RULED: &str = "agent: global/rule/a.md\n";
+
+fn headed(header: &str) -> String {
+    format!("---\n{header}---\n\nbe kind\n")
+}
+
+#[test]
+fn what_an_assistant_takes_a_document_for_never_changes_however_its_header_says_it() {
+    let long = "x".repeat(front::VALUE_AT_MOST + 1);
+    let many: String = (0..33).map(|n| format!("k{n}: v\n")).collect();
+    for (now, then_was) in [
+        (
+            " agent: global/rule/a.md\ntitle: x\n",
+            " agent: global/skill/b.md\ntitle: x\n",
+        ),
+        (
+            "agent:\n# c\n- global/rule/a.md\n",
+            "agent:\n# c\n- global/skill/b.md\n",
+        ),
+        (
+            "agent:\n\n- global/rule/a.md\n",
+            "agent:\n\n- global/memory/b.md\n",
+        ),
+        (
+            "agent: global/rule/a.md\n# c\n  crlf\n",
+            "agent: global/rule/a.md\n# c\n  as-is\n",
+        ),
+        (
+            "agent: global/rule/a.md\nword\n  crlf\n",
+            "agent: global/rule/a.md\nword\n",
+        ),
+        (RULED, &format!("{RULED}title: {long}\n")),
+        (&format!("{RULED}title: {long}\n"), RULED),
+        (&format!("{RULED}{many}"), RULED),
+        (
+            "agent: global/rule/a.md\nAGENT: global/skill/b.md\n",
+            "AGENT: global/skill/b.md\nagent: global/rule/a.md\n",
+        ),
+    ] {
+        refused_to_become(&headed(now), &headed(then_was));
+    }
+}
+
+#[test]
+fn when_a_hook_runs_never_changes_by_going_back() {
+    let hook = |when: &str| {
+        format!(
+            "---\nagent: global/hook/a.sh\nhook-event: {when}\nhook-tools: any\nhook-timeout: 10\nhook-agents: claude-code\n---\n```sh\necho hi\n```\n"
+        )
+    };
+    for other in ["prompt", "nothing"] {
+        refused_to_become(&hook("start"), &hook(other));
+    }
+}
+
+#[test]
+fn a_rule_goes_back_to_a_header_that_says_the_same_another_way() {
+    let room = room();
+    let robots = assistants(&room);
+    let who = let_into_assistants();
+    for then_was in [
+        headed("agent: global/rule/a.md\ntitle: x\n"),
+        "---\nagent: global/rule/a.md\n...\n\nbe kind\n".to_owned(),
+    ] {
+        let rule = room.page_in(&headed(RULED), Some(robots));
+        room.was(&rule, &who, &then_was, &headed(RULED));
+        goes_back(&room, &who, &rule, &then_was);
+    }
+}
+
+#[test]
+fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
+    use tisty_core::mirror::{Target, Union, Ways};
+    let room = room();
+    let robots = assistants(&room);
+    let who = let_into_assistants();
+    let rule = room.page_in(RULE, Some(robots));
+    room.was(&rule, &who, OTHER_RULE, RULE);
+    let union = Union {
+        of: tisty_core::selecting::Selection {
+            folder: Some(robots),
+            ..Default::default()
+        },
+        to: vec![Target {
+            place: "notes".to_owned(),
+            at: "{title}.md".to_owned(),
+            when: Default::default(),
+            form: Default::default(),
+        }],
+        ways: Ways {
+            out: true,
+            back: true,
+        },
+        asks: Ways::default(),
+        elsewhere: false,
+        first: false,
+        born: None,
+    };
+    let whose = tisty_core::event::Whose {
+        plugin: WHO.to_owned(),
+        loose: false,
+    };
+    let ops = {
+        let now = crate::held(&room.session);
+        let unions = vec![("rules".to_owned(), Some(union.clone()))];
+        let by = &now.config.device_id;
+        now.state
+            .mirroring(by, jiff::Timestamp::now(), &whose, unions)
+            .unwrap()
+    };
+    for op in ops {
+        room.commit(op);
+    }
+    let kept: Vec<Option<Union>> = crate::held(&room.session)
+        .state
+        .mirrors()
+        .map(|one| one.union)
+        .collect();
+    assert_eq!(kept, [Some(union)]);
+
+    goes_back(&room, &who, &rule, OTHER_RULE);
+}
+
+#[test]
+fn docs_update_stays_shut_to_who_writes_in_the_folder_of_assistants() {
+    let room = room();
+    let robots = assistants(&room);
+    let held = [DOCS, "docs.write"].map(|id| grant(id, Reach::Root(Root::Agents)));
+    let who = record(WHO, Provenance::Reviewed, held.to_vec());
+    let rule = room.page_in(RULE, Some(robots));
+    let args = json!({ "id": rule.file, "print": print_of_text(RULE), "text": OTHER_RULE });
+
+    let fault = crate::plugin_docs::call(
+        &room.session,
+        &who,
+        tisty_plugin::bridge::Method::DocsUpdate,
+        &args,
+        &crate::plugin_docs::Hand::default(),
+        &|| false,
+    )
+    .err()
+    .unwrap();
+
+    assert_eq!(fault.why, Refused::Unfit);
+    assert_eq!(fault.reason.unwrap().code, "agentDocNotForPlugins");
+    assert_eq!(room.body(&rule), RULE);
 }

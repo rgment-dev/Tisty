@@ -80,12 +80,13 @@ mod plugin_rounds;
 mod plugin_samples;
 mod plugin_save;
 mod plugin_secrets;
-// Whole, and called by nothing yet: each way out goes through it as it is connected.
+// Whole, and only links go through it yet: each other way out does as it is connected.
 #[allow(dead_code)]
 mod plugin_sends;
 mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
+mod plugin_sites;
 mod plugin_swap;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_synced;

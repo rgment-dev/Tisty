@@ -554,6 +554,13 @@ pub fn reaches_root(record: &Installed, permission: &str) -> bool {
         .any(|grant| grant.id == permission && matches!(grant.reach, Reach::Root(_)))
 }
 
+/// Given over that very folder of Tisty's own, never over all or over one of the person's.
+pub fn holds_root(record: &Installed, permission: &str, root: Root) -> bool {
+    record.granted.iter().any(|grant| {
+        grant.id == permission && grant.reach == Reach::Root(root) && record.within_ceiling(grant)
+    })
+}
+
 pub fn holds_linked(record: &Installed) -> bool {
     LINKED.iter().any(|one| holds(record, one))
 }
