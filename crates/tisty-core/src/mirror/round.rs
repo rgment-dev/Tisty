@@ -235,7 +235,7 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
                 let _ = noted(home, book, one, &here, finish);
             }
             book.kept_by(&one.at, one.from);
-            went(book, one);
+            went(book, one, act);
             return act;
         }
         // The first time is the person's to say, even where only the ends of the lines would change.
@@ -245,15 +245,21 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         Act::Write => write(round, book, one, &here, seen, finish),
         _ => came(round, book, one, &drift, act),
     };
-    // Words that only came in are no yes to let the document out.
-    if done.is_ok_and(|act| act != Act::Bring || !one.first) {
-        went(book, one);
+    if let Ok(act) = done {
+        went(book, one, act);
     }
     done.unwrap_or_else(Act::Wait)
 }
 
-fn went(book: &mut Book, one: &Thing) {
-    if one.ways.out {
+fn went(book: &mut Book, one: &Thing, act: Act) {
+    let yes = match act {
+        Act::Write => true,
+        // Words that only came in are no yes to let the document out.
+        Act::Bring => !one.first && !one.elsewhere,
+        // Nor is a file that said the same already, to what another computer approved.
+        _ => one.first || !one.elsewhere,
+    };
+    if one.ways.out && yes {
         book.came_by(one.from, one.doc);
     }
 }
