@@ -4,8 +4,10 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
 use tisty_core::Paths;
+use tisty_core::api::documents::awaiting::Shelf;
 use tisty_core::api::documents::history::named;
 use tisty_core::api::programs::held_drafts::{Draft, HeldDrafts, Refused};
+use tisty_core::event::Whose;
 use tisty_core::model::Kept;
 use tisty_core::state::State;
 
@@ -19,6 +21,8 @@ pub struct Staying {
     /// Of the person's documents, those it kept under a name: they stay in the history of each.
     versions: usize,
     unsaved: usize,
+    /// Proposed and not decided. With the plugin gone, the person can only discard them.
+    proposed: usize,
 }
 
 /// Words the person wrote in a plugin that is gone, which never went into a document.
@@ -72,9 +76,16 @@ pub fn called(paths: &Paths, texts: Vec<String>, name: &str) {
 
 fn staying(paths: &Paths, id: &str) -> Answer<Staying> {
     let kept = named::kept_for(paths.data(), id).into_iter();
+    let shelf = Shelf::of(paths);
+    let waits = |loose| {
+        let plugin = id.to_owned();
+        shelf.undecided(&Whose { plugin, loose })
+    };
+    let proposed = waits(false).and_then(|some| Ok(some + waits(true)?));
     Ok(Staying {
         versions: kept.filter(|one| one.keep.name.is_some()).count(),
         unsaved: drafts::held_by(paths, id).map_err(unreadable)?.len(),
+        proposed: proposed.map_err(|_| Refusal::of("unreadable"))?,
     })
 }
 

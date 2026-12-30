@@ -1,5 +1,6 @@
 use jiff::Timestamp;
 use tisty_core::Op;
+use tisty_core::api::documents::awaiting;
 use tisty_core::api::programs::held_drafts::{Base, By, Holding, To, WhenClosed};
 use tisty_core::event::DocAdd;
 use ulid::Ulid;
@@ -171,7 +172,7 @@ fn only_what_the_person_lets_go_of_goes() {
 }
 
 #[test]
-fn before_it_goes_only_what_that_plugin_named_and_holds_is_counted() {
+fn before_it_goes_only_what_that_plugin_named_holds_and_proposed_is_counted() {
     let room = room();
     let paths = &room.session.paths;
     std::fs::create_dir_all(paths.docs()).unwrap();
@@ -197,8 +198,34 @@ fn before_it_goes_only_what_that_plugin_named_and_holds_is_counted() {
     keep("four", "other", Some("Theirs"));
     room.holds(PLUGIN, new(), "a");
 
-    let said = |versions, unsaved| Staying { versions, unsaved };
-    assert_eq!(staying(paths, PLUGIN).unwrap(), said(2, 1));
-    assert_eq!(staying(paths, "other").unwrap(), said(1, 0));
-    assert_eq!(staying(paths, "acme.none").unwrap(), said(0, 0));
+    let propose = |plugin: &str, loose, text: &str| {
+        let by = Whose {
+            plugin: plugin.to_owned(),
+            loose,
+        };
+        let asked = awaiting::Asked {
+            by: &by,
+            of: None,
+            text,
+            now: None,
+            read: None,
+            why: None,
+            at: Timestamp::now(),
+        };
+        let said = Shelf::of(paths).propose(&asked).unwrap();
+        assert!(matches!(said, awaiting::Proposed::As(_)));
+    };
+    propose(PLUGIN, false, "# One\n");
+    propose(PLUGIN, false, "# Two\n");
+    propose(PLUGIN, true, "# By hand\n");
+    propose("other", false, "# Theirs\n");
+
+    let said = |versions, unsaved, proposed| Staying {
+        versions,
+        unsaved,
+        proposed,
+    };
+    assert_eq!(staying(paths, PLUGIN).unwrap(), said(2, 1, 3));
+    assert_eq!(staying(paths, "other").unwrap(), said(1, 0, 1));
+    assert_eq!(staying(paths, "acme.none").unwrap(), said(0, 0, 0));
 }
