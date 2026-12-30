@@ -148,6 +148,7 @@ impl World {
         let laid = self.due();
         let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
         let home = self.paths.data().join("mirrors");
+        self.book.keep(&home).unwrap();
         let told = round(&home, &mut self.book, &things, &mut Nobody);
         told.into_iter().map(|one| one.act).collect()
     }
@@ -219,6 +220,7 @@ fn a_document_goes_where_its_fields_say_and_to_every_target() {
     let home = world.paths.data().join("mirrors");
     let laid = world.due();
     let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
+    world.book.keep(&home).unwrap();
     let stood = round(&home, &mut world.book, &things, &mut Nobody);
     assert!(stood.iter().all(|one| one.act == Act::Write));
     let said = |at: &str| std::fs::read_to_string(world.out.join(at)).unwrap();
@@ -518,6 +520,7 @@ fn two_unions_on_one_file_are_seen_together_and_never_take_turns() {
     let laid = world.due();
     let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
     let turn = |book: &mut Book| {
+        book.keep(&home).unwrap();
         let told = round(&home, book, &things, &mut Nobody);
         told.into_iter().map(|one| one.act).collect::<Vec<_>>()
     };
@@ -584,6 +587,7 @@ fn a_document_out_of_sight_keeps_its_file() {
     let home = world.paths.data().join("mirrors");
     let laid = world.due();
     let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
+    world.book.keep(&home).unwrap();
     round(&home, &mut world.book, &things, &mut Nobody);
     let second = world.doc("# Plan\n\ntwo\n");
     assert_eq!(world.due().due.len(), 2);
@@ -1055,4 +1059,35 @@ fn a_file_another_union_kept_waits_and_one_approved_goes_on_after_a_backup() {
     assert_eq!(world.turn(), [Act::Rest]);
     world.book.forget_bases();
     assert_eq!(world.turn(), [Act::Note], "they said yes to it once");
+}
+
+#[test]
+fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
+    struct Shut(usize);
+    impl Desk for Shut {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            Err(Why::Failed)
+        }
+
+        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+            self.0 += 1;
+            match self.0 {
+                1 => Ok(()),
+                _ => Err(Why::Unagreed),
+            }
+        }
+    }
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    world.with(&plain());
+    assert_eq!(world.turn(), [Act::Write]);
+    world.says(id, &NOTES.replace("plans", "ideas"), Way::Typed);
+    let laid = world.due();
+    let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
+    let home = world.paths.data().join("mirrors");
+    let told = round(&home, &mut world.book, &things, &mut Shut(0));
+    let told: Vec<Act> = told.into_iter().map(|one| one.act).collect();
+    assert_eq!(told, [Act::Write, Act::Wait(Why::Unagreed)]);
+    assert_eq!(world.files().len(), 2);
+    assert_eq!(world.turn(), [Act::Rest, Act::Leave]);
 }

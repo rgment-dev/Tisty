@@ -5,13 +5,14 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::{Answer, Finish};
+use super::{Answer, Finish, Why};
 use crate::linked::{Fault, path_key, printed};
 use crate::model::Hand;
 
 const NOTED: u32 = 1;
 const NAME: &str = "book.json";
 const TEXTS: &str = "texts";
+const ALONE: &str = "book.lock";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Row {
@@ -23,9 +24,9 @@ pub struct Row {
     /// The print of what the document left in the file, and of what the file held.
     pub said: String,
     pub file: String,
-    /// What the file held before Tisty last wrote it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
+    /// What the file held before each of the last times Tisty wrote it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<String>,
     /// The print of the document's own words, kept whole to join two changes later; empty when they are not.
     pub words: String,
     #[serde(default)]
@@ -89,6 +90,15 @@ pub enum Unread {
     Io(String),
 }
 
+// Held only while the book is read and written again; it goes with the process.
+fn alone(home: &Path) -> Result<std::fs::File, Fault> {
+    std::fs::create_dir_all(home)?;
+    let _ = crate::paths::ours_alone(home);
+    let one = std::fs::File::create(home.join(ALONE))?;
+    one.lock()?;
+    Ok(one)
+}
+
 impl Book {
     pub fn fresh(here: &str) -> Self {
         Self {
@@ -125,12 +135,82 @@ impl Book {
     }
 
     pub fn keep(&self, home: &Path) -> Result<(), Fault> {
-        std::fs::create_dir_all(home)?;
-        let _ = crate::paths::ours_alone(home);
-        let said = serde_json::to_vec(self).map_err(|why| Fault::Io(why.to_string()))?;
-        crate::store::write_atomic(&home.join(NAME), &said)?;
+        let _alone = alone(home)?;
+        self.put(home)?;
         self.swept(home);
         Ok(())
+    }
+
+    fn put(&self, home: &Path) -> Result<(), Fault> {
+        let said = serde_json::to_vec(self).map_err(|why| Fault::Io(why.to_string()))?;
+        Ok(crate::store::write_atomic(&home.join(NAME), &said)?)
+    }
+
+    /// What the person says goes in on its own, over whatever the book says by then, so a round under way hears it.
+    pub fn change<T>(
+        home: &Path,
+        here: &str,
+        how: impl FnOnce(&mut Self) -> T,
+    ) -> Result<T, Unread> {
+        let failed = |why: Fault| Unread::Io(why.to_string());
+        let _alone = alone(home).map_err(failed)?;
+        let mut book = Self::open(home, here)?;
+        let told = how(&mut book);
+        book.put(home).map_err(failed)?;
+        Ok(told)
+    }
+
+    /// Only what a round moved, over whatever the person said while it went on.
+    pub(super) fn settle(&mut self, home: &Path, was: &Self) -> Result<(), Fault> {
+        let _alone = alone(home)?;
+        let unread = |why| Fault::Io(format!("{why:?}"));
+        let mut now = Self::open(home, &self.machine).map_err(unread)?;
+        for key in was.rows.keys().chain(self.rows.keys()) {
+            let one = self.rows.get(key);
+            match one {
+                _ if one == was.rows.get(key) => {}
+                Some(row) => drop(now.rows.insert(key.clone(), row.clone())),
+                None => drop(now.rows.remove(key)),
+            }
+        }
+        for (key, said) in &was.answers {
+            if !self.answers.contains_key(key) && now.answers.get(key) == Some(said) {
+                now.answers.remove(key);
+            }
+        }
+        for (from, docs) in &self.been {
+            let been = now.been.entry(from.clone()).or_default();
+            been.extend(docs.iter().cloned());
+        }
+        now.put(home)?;
+        now.swept(home);
+        *self = now;
+        Ok(())
+    }
+
+    pub(super) fn here(&self) -> &str {
+        &self.machine
+    }
+
+    /// Why a document no longer goes there, when the person said so since `was` was read.
+    pub(super) fn stopped(&self, was: &Self, from: &str, doc: &str) -> Option<Why> {
+        let place = |mirror: &str| from.strip_prefix(mirror)?.strip_prefix('/');
+        let paused = self.paused.iter().any(|one| {
+            place(&one.mirror).is_some_and(|there| {
+                one.doc.as_deref().is_none_or(|one| one == doc)
+                    && one.place.as_deref().is_none_or(|one| one == there)
+            })
+        });
+        let had = was
+            .grants
+            .iter()
+            .find(|(mirror, _)| place(mirror).is_some());
+        let taken = had.is_some_and(|(mirror, grant)| self.grants.get(mirror) != Some(grant));
+        match (paused, taken) {
+            (true, _) => Some(Why::Paused),
+            (_, true) => Some(Why::Unagreed),
+            _ => None,
+        }
     }
 
     pub fn row(&self, at: &Path) -> Option<&Row> {
@@ -181,7 +261,7 @@ impl Book {
             from: from.to_owned(),
             said: print.to_owned(),
             file: print.to_owned(),
-            before: None,
+            before: Vec::new(),
             words: String::new(),
             finish,
         };

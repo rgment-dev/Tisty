@@ -49,7 +49,7 @@ pub fn weigh(base: Option<&Row>, here: &str, now: Option<Vec<u8>>) -> Drift {
         (true, true) => Drift::Same,
         _ if here == there => Drift::Agreed,
         (false, true) => Drift::Doc,
-        _ if base.before.as_ref() == Some(&there) => Drift::Older { now },
+        _ if base.before.contains(&there) => Drift::Older { now },
         (true, false) => Drift::File { now },
         (false, false) => Drift::Both { now },
     }
@@ -80,6 +80,7 @@ pub enum Side {
 pub struct Answer {
     pub keep: Side,
     pub here: String,
+    /// What the file said, or `None` where there was none or it was as Tisty left it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub there: Option<String>,
 }
@@ -134,6 +135,8 @@ pub enum Why {
     First,
     /// Another document goes to the same file.
     Two,
+    /// It holds a password or a key under a mark, which would take the place of the real one.
+    Covered,
     /// The folder is not here: a disk away, not files thrown away.
     NoPlace,
     /// In the cloud and not brought down.
@@ -171,16 +174,16 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
     let there = match drift {
         Drift::Same if !first => return Act::Rest,
         Drift::Agreed if !first => return Act::Note,
+        Drift::Same | Drift::Agreed => Some(here.to_owned()),
         Drift::File { now }
         | Drift::Both { now }
         | Drift::Stranger { now }
         | Drift::Older { now } => Some(printed(now)),
-        Drift::Same | Drift::Agreed => Some(here.to_owned()),
         Drift::New | Drift::Doc | Drift::Gone => None,
     };
     let told = case
         .answer
-        .filter(|one| one.here == here && (there.is_none() || one.there == there));
+        .filter(|one| one.here == here && one.there == there);
     match told.map(|one| one.keep) {
         Some(_) if *drift == Drift::Same => return Act::Rest,
         Some(_) if *drift == Drift::Agreed => return Act::Note,

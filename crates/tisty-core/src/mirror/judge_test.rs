@@ -21,7 +21,7 @@ fn row(said: &str, file: &str, before: Option<&str>) -> Row {
         doc: "d".into(),
         said: printed(said.as_bytes()),
         file: printed(file.as_bytes()),
-        before: before.map(|one| printed(one.as_bytes())),
+        before: before.iter().map(|one| printed(one.as_bytes())).collect(),
         words: String::new(),
         finish: Finish::default(),
     }
@@ -272,4 +272,27 @@ fn the_first_time_waits_though_both_sides_already_say_the_same() {
         decide(&both, &here, &case(BOTH, None)),
         Act::Wait(Why::Both)
     );
+}
+
+#[test]
+fn a_yes_over_a_file_says_nothing_of_one_that_is_gone_or_is_as_tisty_left_it() {
+    let here = printed(b"h");
+    let yes = Answer {
+        keep: Side::Doc,
+        here: here.clone(),
+        there: Some(printed(b"f")),
+    };
+    let case = Case {
+        ways: BOTH,
+        asks: OUT,
+        others: false,
+        elsewhere: false,
+        first: false,
+        blank: false,
+        answer: Some(&yes),
+    };
+    let both = Drift::Both { now: has("f") };
+    assert_eq!(decide(&both, &here, &case), Act::Write);
+    assert_eq!(decide(&Drift::Gone, &here, &case), Act::Wait(Why::Gone));
+    assert_eq!(decide(&Drift::Doc, &here, &case), Act::Wait(Why::Asks));
 }

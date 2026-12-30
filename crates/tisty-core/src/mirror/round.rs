@@ -3,6 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use tisty_platform::{Current, Facts};
+use unicode_normalization::UnicodeNormalization;
+
 use super::form::{blank, found, markdown};
 use super::{Act, Book, Case, Drift, Endings, Finish, Form, Row, Ways, Why, decide, weigh};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
@@ -36,6 +39,11 @@ pub trait Desk {
     /// `words` come from outside, so they pass what any such write does: they may not make the document one of another
     /// kind, which is `Barred`. One that no longer reads as `was` is left alone, and is `Moving`.
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why>;
+
+    /// Asked right before each write and each word brought: what let it be may have been taken back since it was laid.
+    fn stands(&mut self, _from: &str, _doc: &str) -> Result<(), Why> {
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,11 +54,12 @@ pub struct Stood {
     pub act: Act,
 }
 
-/// One for each thing, in their order, and after them one for each file left behind.
+/// One for each thing, in their order, and after them one for each file left behind. What the person said has to be on
+/// the disk by then, with `Book::change`: what they say while it goes on is heard before each write.
 pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Desk) -> Vec<Stood> {
     let mut to: BTreeMap<String, usize> = BTreeMap::new();
     for one in things {
-        *to.entry(path_key(&one.at)).or_default() += 1;
+        *to.entry(one_name(&one.at)).or_default() += 1;
     }
     let before = book.clone();
     let roots: BTreeSet<&Path> = things.iter().map(|one| one.root).collect();
@@ -63,11 +72,16 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
         .filter(|(_, many)| **many > 1)
         .map(|(at, _)| (at.clone(), free(book, things, at)))
         .collect();
+    let mut round = Round {
+        home,
+        was: &before,
+        desk,
+    };
     let mut taken = BTreeSet::new();
     let mut told: Vec<Stood> = things
         .iter()
         .map(|one| {
-            let at = path_key(&one.at);
+            let at = one_name(&one.at);
             // It may come twice too, from two unions, and only the first of them writes.
             let other = match free.get(&at) {
                 Some(Free::To(doc, from)) => {
@@ -80,7 +94,7 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
             };
             let act = match other {
                 true => Act::Wait(Why::Two),
-                false => stood(home, book, one, desk, emptied[one.root]),
+                false => stood(&mut round, book, one, emptied[one.root]),
             };
             Stood {
                 doc: one.doc.to_string(),
@@ -89,10 +103,10 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
             }
         })
         .collect();
-    let left = left_behind(home, book, things, &told, &to);
+    let left = left_behind(&mut round, book, things, &told, &to);
     told.extend(left);
     // Lost, it costs nothing: both sides already say the same, and the next round notes it.
-    if *book != before && book.keep(home).is_err() {
+    if *book != before && book.settle(home, &before).is_err() {
         crate::witness::warn(
             crate::witness::channel::STORE,
             "mirrored files were written but the book could not be kept",
@@ -113,7 +127,7 @@ enum Free<'a> {
 fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
     let all: Vec<&Thing<'a>> = things
         .iter()
-        .filter(|one| path_key(&one.at) == at)
+        .filter(|one| one_name(&one.at) == at)
         .collect();
     let goes = |one: &&&Thing<'a>| {
         let holds = book.row(&one.at).is_some_and(|row| row.doc == one.doc);
@@ -131,7 +145,59 @@ fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
     }
 }
 
-fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptied: usize) -> Act {
+struct Round<'a, D> {
+    home: &'a Path,
+    was: &'a Book,
+    desk: &'a mut D,
+}
+
+impl<D: Desk> Round<'_, D> {
+    fn stands(&mut self, one: &Thing) -> Result<(), Why> {
+        let now = Book::open(self.home, self.was.here()).map_err(|_| Why::Failed)?;
+        match now.stopped(self.was, one.from, one.doc) {
+            Some(why) => Err(why),
+            None => self.desk.stands(one.from, one.doc),
+        }
+    }
+
+    /// The last look before a file is written, once every word it takes is known.
+    fn put(&mut self, one: &Thing, file: &[u8], seen: &Option<String>) -> Result<(), Why> {
+        if covered(file) {
+            return Err(Why::Covered);
+        }
+        self.stands(one)?;
+        if escapes(one.root, &one.at) {
+            return Err(Why::Linked);
+        }
+        write_over(self.home, &one.at, file, Some(seen)).map_err(|why| said(&why))
+    }
+}
+
+fn covered(file: &[u8]) -> bool {
+    std::str::from_utf8(file).is_ok_and(crate::veiled::holds_a_mark)
+}
+
+/// Two names some disk takes for one. Windows and macOS fold letters one by one, which is not how a word is put in
+/// small letters, and an accent may be written in two ways.
+fn one_name(at: &Path) -> String {
+    let said = path_key(at);
+    match Current::NAMES_FOLD_CASE {
+        true => said.nfc().map(folded).collect(),
+        false => said,
+    }
+}
+
+fn folded(one: char) -> char {
+    let only = |mut all: std::vec::IntoIter<char>| match (all.next(), all.next()) {
+        (Some(one), None) => Some(one),
+        _ => None,
+    };
+    let up = only(one.to_uppercase().collect::<Vec<_>>().into_iter()).unwrap_or(one);
+    only(up.to_lowercase().collect::<Vec<_>>().into_iter()).unwrap_or(one)
+}
+
+fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptied: usize) -> Act {
+    let home = round.home;
     if one.paused {
         return Act::Wait(Why::Paused);
     }
@@ -192,16 +258,16 @@ fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptie
         Act::Wait(_) if one.first && one.ways.out => return act,
         Act::Wait(_) if only_finish(one, &drift).is_none() => return act,
         Act::Note => noted(home, book, one, &here, finish),
-        Act::Write => write(home, book, one, &here, seen, finish),
-        _ => came(home, book, one, &drift, act, desk),
+        Act::Write => write(round, book, one, &here, seen, finish),
+        _ => came(round, book, one, &drift, act),
     };
     done.unwrap_or_else(Act::Wait)
 }
 
 // A document whose fields or title changed goes to another file. The one it leaves is taken away only once every file
 // it has now is in its place, so that it is never nowhere.
-fn left_behind(
-    home: &Path,
+fn left_behind<D: Desk>(
+    round: &mut Round<'_, D>,
     book: &mut Book,
     things: &[Thing],
     told: &[Stood],
@@ -212,9 +278,9 @@ fn left_behind(
         let files = now.entry((one.from, one.doc)).or_default();
         files.push((one, stood.act));
     }
-    let behind: Vec<(Row, &Path, Vec<&Path>)> = book
+    let behind: Vec<(Row, &Thing, Vec<&Path>)> = book
         .rows()
-        .filter(|row| !row.from.is_empty() && !to.contains_key(&path_key(&row.at)))
+        .filter(|row| !row.from.is_empty() && !to.contains_key(&one_name(&row.at)))
         .filter_map(|row| {
             let files = now.get(&(row.from.as_str(), row.doc.as_str()))?;
             let settled = |(one, act): &(&Thing, Act)| {
@@ -223,14 +289,18 @@ fn left_behind(
             let (one, _) = files.first()?;
             (files.iter().all(settled) && row.at.starts_with(one.root)).then(|| {
                 let at = files.iter().map(|(one, _)| one.at.as_path());
-                (row.clone(), one.root, at.collect())
+                (row.clone(), *one, at.collect())
             })
         })
         .collect();
     behind
         .into_iter()
-        .filter_map(|(row, root, now)| {
-            let act = match take_away(home, book, root, &row.at, &now) {
+        .filter_map(|(row, one, now)| {
+            let took = match round.stands(one) {
+                Ok(()) => take_away(round.home, book, one.root, &row.at, &now),
+                Err(why) => Err(why),
+            };
+            let act = match took {
                 Ok(true) => Act::Leave,
                 Ok(false) => return None,
                 Err(why) => Act::Wait(why),
@@ -332,14 +402,31 @@ fn only_finish(one: &Thing, drift: &Drift) -> Option<Finish> {
     (words == crate::docs::settled(one.words)).then_some(finish)
 }
 
-fn row(one: &Thing, words: &str, file: &[u8], finish: Finish, before: Option<String>) -> Row {
+// Enough to know a folder that a slow cloud or an old copy took back, and few enough to look through.
+const MOST_BEFORE: usize = 8;
+
+/// `covered` is what the file held right before Tisty wrote it, when it did.
+fn row(
+    book: &Book,
+    one: &Thing,
+    words: &str,
+    file: &[u8],
+    finish: Finish,
+    covered: Option<String>,
+) -> Row {
     let print = printed(file);
+    let was = book.row(&one.at).filter(|row| row.doc == one.doc);
+    let mut before: Vec<String> = was.map(|row| row.before.clone()).unwrap_or_default();
+    before.retain(|one| covered.as_ref() != Some(one));
+    before.extend(covered);
+    before.retain(|one| *one != print);
+    before.drain(..before.len().saturating_sub(MOST_BEFORE));
     Row {
         at: one.at.clone(),
         doc: one.doc.to_string(),
         from: one.from.to_string(),
         said: print.clone(),
-        before: before.filter(|was| *was != print),
+        before,
         file: print,
         words: printed(words.as_bytes()),
         finish,
@@ -353,33 +440,34 @@ fn noted(
     file: &[u8],
     finish: Finish,
 ) -> Result<Act, Why> {
-    let row = row(one, one.words, file, finish, None);
+    let row = row(book, one, one.words, file, finish, None);
     book.agree(home, row, one.words).map_err(|why| said(&why))?;
     Ok(Act::Note)
 }
 
-fn write(
-    home: &Path,
+fn write<D: Desk>(
+    round: &mut Round<'_, D>,
     book: &mut Book,
     one: &Thing,
     here: &[u8],
     seen: Option<String>,
     finish: Finish,
 ) -> Result<Act, Why> {
-    write_over(home, &one.at, here, Some(&seen)).map_err(|why| said(&why))?;
-    let row = row(one, one.words, here, finish, seen);
-    book.agree(home, row, one.words).map_err(|why| said(&why))?;
+    round.put(one, here, &seen)?;
+    let row = row(book, one, one.words, here, finish, seen);
+    book.agree(round.home, row, one.words)
+        .map_err(|why| said(&why))?;
     Ok(Act::Write)
 }
 
-fn came(
-    home: &Path,
+fn came<D: Desk>(
+    round: &mut Round<'_, D>,
     book: &mut Book,
     one: &Thing,
     drift: &Drift,
     act: Act,
-    desk: &mut impl Desk,
 ) -> Result<Act, Why> {
+    let home = round.home;
     let (Drift::File { now }
     | Drift::Both { now }
     | Drift::Stranger { now }
@@ -400,7 +488,7 @@ fn came(
         }
         // Words that are there already need nobody's yes to end their lines another way.
         let here = one.form.written(one.words, plain).map_err(|_| Why::Unfit)?;
-        return write(home, book, one, &here, Some(printed(now)), plain);
+        return write(round, book, one, &here, Some(printed(now)), plain);
     }
     if theirs.len() as u64 > crate::docs::BODY_AT_MOST {
         return Err(Why::TooBig);
@@ -421,16 +509,21 @@ fn came(
     };
     let finish = made_plain(one, finish);
     let file = one.form.written(&words, finish).map_err(|_| Why::Unfit)?;
-    desk.bring(one.doc, one.words, &words)?;
+    if file != *now && covered(&file) {
+        return Err(Why::Covered);
+    }
+    round.stands(one)?;
+    round.desk.bring(one.doc, one.words, &words)?;
     let there = printed(now);
     // The document has it already: cut here, the file is what is behind, and the next round sends it.
     if file != *now {
-        let brought = row(one, &words, now, finish, None);
+        let brought = row(book, one, &words, now, finish, None);
         book.agree(home, brought, &words)
             .map_err(|why| said(&why))?;
-        write_over(home, &one.at, &file, Some(&Some(there.clone()))).map_err(|why| said(&why))?;
+        round.put(one, &file, &Some(there.clone()))?;
     }
-    let row = row(one, &words, &file, finish, Some(there));
+    let covered = (file != *now).then_some(there);
+    let row = row(book, one, &words, &file, finish, covered);
     book.agree(home, row, &words).map_err(|why| said(&why))?;
     Ok(act)
 }
