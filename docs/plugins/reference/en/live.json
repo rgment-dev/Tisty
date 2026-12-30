@@ -123,6 +123,9 @@
         "month": "A month. A month without that day uses its last one."
       }
     },
+    "ClockListArgs": {
+      "is": "`clock.list` takes no parameters."
+    },
     "ClockAlarm": {
       "is": "An alarm of the plugin.",
       "fields": {
@@ -130,6 +133,13 @@
         "every": "How often it wakes the plugin, or `null` if it is only once.",
         "next": "When it wakes the plugin next, such as `2026-12-21T09:30`, in the person's local time. It is `null` while it is off.",
         "off": "`true` if the person turned it off in Settings. Only they can turn it on again."
+      }
+    },
+    "ListOfClockAlarm": {
+      "is": "List of alarms.",
+      "fields": {
+        "items": "Alarms in this response.",
+        "next": "Value to send in `after` to get the next page. It is `null` on the last one, and in calls that do not take `after`."
       }
     },
     "Opened": {

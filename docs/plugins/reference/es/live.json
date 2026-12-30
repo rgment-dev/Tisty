@@ -123,6 +123,9 @@
         "month": "Un mes. Si un mes no tiene ese día, se usa el último."
       }
     },
+    "ClockListArgs": {
+      "is": "`clock.list` no lleva parámetros."
+    },
     "ClockAlarm": {
       "is": "Una alarma del plugin.",
       "fields": {
@@ -130,6 +133,13 @@
         "every": "Cada cuánto despierta al plugin, o `null` si es una sola vez.",
         "next": "Cuándo despierta al plugin la próxima vez, como `2026-12-21T09:30`, en la hora local de la persona. Es `null` mientras está apagada.",
         "off": "`true` si la persona la apagó en Configuración. Solo ella puede volver a encenderla."
+      }
+    },
+    "ListOfClockAlarm": {
+      "is": "Lista de alarmas.",
+      "fields": {
+        "items": "Alarmas de esta respuesta.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última y en las llamadas que no admiten `after`."
       }
     },
     "Opened": {
