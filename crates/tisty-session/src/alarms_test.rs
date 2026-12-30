@@ -615,3 +615,90 @@ fn a_file_put_apart_is_never_written_over_while_there_is_room() {
     room.book.forget("one").unwrap();
     assert!(aside().is_empty() && !file.exists());
 }
+
+// A file as this Tisty writes it, with one alarm of an every it does not know, and that one as the person left it.
+fn with_one_unknown(room: &mut Room, off: bool) -> Vec<u8> {
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-29T08:00", "daily", "2026-12-29T09:00", daily);
+    room.set("2026-12-29T08:00", "yearly", "2026-12-29T09:30", daily);
+    let at = room.kept.path().join("alarms/one.json");
+    let mut said: serde_json::Value = serde_json::from_slice(&std::fs::read(&at).unwrap()).unwrap();
+    said["all"]["yearly"]["every"]["unit"] = "year".into();
+    said["all"]["yearly"]["off"] = off.into();
+    let bytes = serde_json::to_vec(&said).unwrap();
+    std::fs::write(&at, &bytes).unwrap();
+    bytes
+}
+
+#[test]
+fn a_cut_between_the_copy_and_the_write_loses_nothing() {
+    for long in [usize::MAX, 10, 0] {
+        let mut room = Room::new();
+        let bytes = with_one_unknown(&mut room, false);
+        let folder = room.kept.path().join("alarms");
+        std::fs::write(
+            folder.join("one.kept-unread"),
+            &bytes[..long.min(bytes.len())],
+        )
+        .unwrap();
+        room.restarts();
+        assert!(room.book.lost("one"));
+        assert_eq!(room.rings("2026-12-29T09:00").len(), 1);
+        let kept = std::fs::read_dir(&folder).unwrap().flatten();
+        let whole = kept.filter(|one| std::fs::read(one.path()).unwrap() == bytes);
+        assert_eq!(whole.count(), 1, "{long}");
+    }
+}
+
+#[test]
+fn one_turned_off_that_cannot_be_read_is_not_brought_back_by_its_plugin() {
+    let mut room = Room::new();
+    with_one_unknown(&mut room, true);
+    room.restarts();
+    let daily = every(1, Unit::Day);
+    let set = room.set("2026-12-29T08:30", "yearly", "2026-12-29T09:30", daily);
+    assert_eq!(set, Set::Declined);
+
+    room.restarts();
+    let here = santiago();
+    let now = when("2026-12-29T08:40", &here);
+    let off = |room: &Room| {
+        let all = room.book.standing("one", now, &here);
+        let found = all.into_iter().find(|one| one.alarm == "yearly");
+        found.map(|one| (one.off, one.next))
+    };
+    assert_eq!(off(&room), Some((true, None)));
+    room.book.turn("one", "yearly", false, now, &here).unwrap();
+    assert_eq!(off(&room), None);
+    let set = room.set("2026-12-29T08:50", "yearly", "2026-12-29T09:30", daily);
+    assert_eq!(set, Set::Done);
+}
+
+#[test]
+fn a_file_that_cannot_be_opened_as_tisty_opens_rings_once_it_can() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let at = room.kept.path().join("alarms/one.json");
+    let aside = room.kept.path().join("aside");
+    std::fs::rename(&at, &aside).unwrap();
+    // Nobody can read a folder as a file, as with one that another program holds.
+    std::fs::create_dir(&at).unwrap();
+    room.restarts();
+    assert!(room.book.lost("one"));
+    assert!(room.wakes("2026-12-29T10:24").is_empty());
+    std::fs::remove_dir(&at).unwrap();
+    std::fs::rename(&aside, &at).unwrap();
+    assert_eq!(room.wakes("2026-12-29T10:25").len(), 1);
+    assert!(!room.book.lost("one"));
+}
+
+#[test]
+fn one_that_cannot_be_written_rings_all_the_same() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let folder = room.kept.path().join("alarms");
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::write(&folder, "a file where the folder goes").unwrap();
+    assert_eq!(room.wakes("2026-12-29T10:25").len(), 1);
+    assert!(room.wakes("2026-12-29T10:26").is_empty());
+}
