@@ -44,6 +44,15 @@ pub struct Line {
     pub text: String,
 }
 
+/// The part of a change that was too long to tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeftOut {
+    /// How many of the lines told come before it.
+    pub after: usize,
+    pub gone: usize,
+    pub came: usize,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lines {
     pub lines: Vec<Line>,
@@ -51,6 +60,7 @@ pub struct Lines {
     pub came: usize,
     /// What changed is longer than the lines told of it.
     pub cut: bool,
+    pub left_out: Option<LeftOut>,
     /// The bytes differ where no line shows it: how the lines end, or what is no text.
     pub untold: bool,
 }
@@ -76,6 +86,11 @@ pub fn by_lines(was: &[u8], now: &[u8]) -> Lines {
     out.same(&a[..head], &b[..head]);
     let most = |lines: &[Told<'_>]| lines.len().min(LINES_AT_MOST);
     out.weighed(&gone[..most(gone)], &came[..most(came)]);
+    out.left_out = out.cut.then(|| LeftOut {
+        after: out.lines.len(),
+        gone: gone.len() - most(gone),
+        came: came.len() - most(came),
+    });
     out.same(&a[a.len() - tail..], &b[b.len() - tail..]);
     out
 }

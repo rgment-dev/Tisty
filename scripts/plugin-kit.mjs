@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
-import { doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { doingOf, doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
 import { judged } from "./plugin-contract-version.mjs";
 import { wordsIn } from "./plugin-words.mjs";
 
@@ -106,6 +106,8 @@ function kitOf(contract, rules) {
     "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugin_seal.js"), "utf8").replaceAll("\r\n", "\n"),
     "words.css": wordsIn(ROOT),
   };
+  const doing = doingOf(contract);
+  if (doing) kit["does.ts"] = doing;
   kit[LIST] = listOf(contract, printsOf(KIT, kit));
   return kit;
 }

@@ -1,8 +1,622 @@
-use serde_json::Value;
-use tisty_plugin::calls::{Fault, Refused};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::Mutex;
+
+use serde::Serialize;
+use serde_json::{Value, json};
+use tisty_core::Paths;
+use tisty_core::api::documents::docs::{self, print_of_text};
+use tisty_core::api::documents::history::{self, Side as LineSide, named};
+use tisty_core::api::documents::policy;
+use tisty_core::api::links::brainstorm;
+use tisty_core::api::mcp::agent::{from_a_plugin, veils_in};
+use tisty_core::model::Kept;
+use tisty_core::witness::{self, Fact, channel};
+use tisty_markdown::front;
+use tisty_plugin::bridge::holds;
+use tisty_plugin::calls::docs::LONGEST_BODY;
+use tisty_plugin::calls::history::{
+    Compared, Difference, HistoryCompare, HistoryGet, HistoryKeep, HistoryList, HistoryRestore,
+    KeepWhen, LineChange, VersionCard,
+};
+use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingRead};
+use tisty_plugin::calls::{Fault, Listed, Refused, read};
+use tisty_plugin::record::Installed;
 
 use super::Asked;
+use crate::answers::earlier;
+use crate::answers::laying::held_alone;
+use crate::answers::papers::still_coming;
+use crate::plugin_bridge::proposed::{Looked, asked_whole};
+use crate::plugin_bridge::why::{failed, told};
+use crate::plugin_bridge::words::kinds as kinds_in;
+use crate::plugin_bridge::{Approved, caught_up, doc_named, doc_reached, doc_within, lacks};
+use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
+use crate::plugin_journal::hand_named;
+use crate::to_window::wrote_in;
+use crate::viewing::Stirred;
+use crate::{Session, held};
 
-pub fn answer(_: &Asked<'_>) -> Result<Value, Fault> {
-    Err(Refused::Unknown.into())
+const READ: &str = "history.read";
+const KEEP: &str = "history.keep";
+const RESTORE: &str = "history.restore";
+const DOCS: &str = "docs.read";
+const PRIVATE: &str = "docs.private";
+
+const A_PAGE: usize = 50;
+const NAMED_IN_A_MARK: usize = 40;
+
+pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
+    use tauri::Manager;
+    let session = asked.app.state::<Mutex<Session>>();
+    let past = Past {
+        session: &session,
+        record: asked.record,
+        stopped: asked.stopped,
+    };
+    caught_up(&session)?;
+    past.answered(asked.door.name, asked.args)
 }
+
+struct Past<'a> {
+    session: &'a Mutex<Session>,
+    record: &'a Installed,
+    stopped: &'a dyn Fn() -> bool,
+}
+
+/// Its plugin is gone: what it named stays, and the rest it had kept goes with it.
+pub fn left(paths: &Paths, id: &str) {
+    told_of(named::disowned(&paths.docs(), paths.data(), id));
+}
+
+/// What it may do changed: nothing more is kept for it on each change of a document it no longer keeps versions of.
+pub fn heard(session: &Mutex<Session>, record: &Installed) {
+    let (paths, reached) = {
+        let now = held(session);
+        let all = match holds(record, KEEP) {
+            true => named::asked_each(now.paths.data(), &record.id),
+            false => Vec::new(),
+        };
+        let reaches = |id: &String| {
+            doc_named(&now.state, id).is_some_and(|kept| reached(&now, record, kept, KEEP))
+        };
+        let reached: BTreeSet<String> = all.into_iter().filter(reaches).collect();
+        (now.paths.clone(), reached)
+    };
+    let still = |id: &str| reached.contains(id);
+    told_of(named::stopped(
+        &paths.docs(),
+        paths.data(),
+        &record.id,
+        still,
+    ));
+}
+
+fn told_of(done: tisty_core::Result<()>) {
+    if let Err(why) = done {
+        witness::warn(
+            channel::STORE,
+            "what a plugin had kept in the history could not be settled",
+            &[("why", Fact::Why(why.to_string()))],
+        );
+    }
+}
+
+// What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
+fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
+    doc_within(&now.state, record, kept, permission)
+        && (!holds(record, DOCS) || doc_reached(&now.state, record, kept))
+}
+
+/// Whether it hung from something kept apart, or out of the plugin's reach: a version may be from then and not say so.
+fn strayed(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
+    let state = &now.state;
+    kept.hung_from.iter().any(|id| {
+        let Some(up) = state.docs.get(id) else {
+            return true;
+        };
+        let was_a_diary =
+            state.policies.books.contains(id) && policy::class_unread(state, up) != policy::DIARY;
+        was_a_diary || kept.page_of != Some(*id) && !reached(now, record, up, permission)
+    })
+}
+
+struct Doc {
+    file: String,
+    title: Option<String>,
+    paths: Paths,
+    strayed: bool,
+}
+
+fn thing(file: &str, version: Option<&str>) -> Result<Thing, Fault> {
+    let said = match version {
+        Some(version) => json!({ "doc": file, "version": version }),
+        None => json!({ "doc": file }),
+    };
+    serde_json::from_value(said).map_err(|_| Refused::Failed.into())
+}
+
+fn named_in(of: &Thing) -> Result<(&str, Option<&str>), Fault> {
+    match of {
+        Thing::Doc {
+            doc,
+            entry: None,
+            version,
+        } => Ok((doc.as_str(), version.as_ref().map(|one| one.as_str()))),
+        _ => Err(Refused::Unfit.into()),
+    }
+}
+
+fn of_a_version(of: &Thing) -> Result<(&str, &str), Fault> {
+    match named_in(of)? {
+        (doc, Some(version)) => Ok((doc, version)),
+        (_, None) => Err(Fault::invalid("of")),
+    }
+}
+
+/// Whether a version says it is of a type its document no longer says: it was kept apart then.
+fn apart(version: &str, now: &str) -> bool {
+    let had = kinds_in(version);
+    let has = kinds_in(now);
+    front::diary(version) && !front::diary(now)
+        || front::brainstorm(version) && !front::brainstorm(now)
+        || brainstorm::ideas(version) > 0 && brainstorm::ideas(now) == 0
+        || had.iter().any(|kind| !has.contains(kind))
+}
+
+impl Past<'_> {
+    fn answered(&self, name: &str, args: &Value) -> Result<Value, Fault> {
+        match name {
+            KEEP => said(&self.kept(&read(args)?)?),
+            "history.list" => said(&self.listed(&read(args)?)?),
+            "history.get" => said(&self.got(&read(args)?)?),
+            "history.compare" => said(&self.compared(&read(args)?)?),
+            RESTORE => said(&self.shown(&read(args)?)?),
+            _ => Err(Refused::Unknown.into()),
+        }
+    }
+
+    fn going(&self) -> Result<(), Fault> {
+        match (self.stopped)() {
+            true => Err(Refused::Cancelled.into()),
+            false => Ok(()),
+        }
+    }
+
+    fn doc(&self, id: &str, permission: &str) -> Result<Doc, Fault> {
+        let now = held(self.session);
+        let kept = doc_named(&now.state, id)
+            .filter(|kept| reached(&now, self.record, kept, permission))
+            .ok_or(Refused::Missing)?;
+        Ok(Doc {
+            file: kept.file.clone(),
+            title: kept.title.clone(),
+            paths: now.paths.clone(),
+            strayed: strayed(&now, self.record, kept, permission),
+        })
+    }
+
+    fn says(&self, doc: &Doc) -> Result<String, Fault> {
+        let coming = || still_coming(self.session, &doc.file);
+        tisty_session::reading::doc(&doc.paths.docs(), &doc.file, coming).map_err(told)
+    }
+
+    fn version(&self, doc: &Doc, print: &str, now: &str) -> Result<String, Fault> {
+        seen(doc, print, now).ok_or_else(|| Refused::Missing.into())
+    }
+
+    fn kept(&self, asked: &HistoryKeep) -> Result<Settled, Fault> {
+        let (id, version) = named_in(&asked.of)?;
+        let name = asked.name.0.as_ref().map(|name| name.as_str());
+        let each = match asked.when.0.unwrap_or(KeepWhen::Now) {
+            KeepWhen::Now => None,
+            _ if name.is_some() => return Err(Fault::invalid("name")),
+            _ if version.is_some() => return Err(Fault::invalid("of")),
+            when => Some(when == KeepWhen::Always),
+        };
+        let doc = self.doc(id, KEEP)?;
+        let now = self.says(&doc)?;
+        if let Some(print) = version {
+            self.version(&doc, print, &now)?;
+        }
+        let (data, by) = (doc.paths.data(), self.record.id.as_str());
+        let (session, alone) = held_alone(self.session).map_err(refused)?;
+        self.going()?;
+        let made = match each {
+            Some(on) => {
+                named::keep_each(&alone, data, &doc.file, by, on).map_err(failed)?;
+                thing(&doc.file, None)?
+            }
+            None => {
+                let ask = named::Asked {
+                    by,
+                    name,
+                    version,
+                    at: jiff::Timestamp::now(),
+                    room: named::ONE_WEIGHS_AT_MOST.saturating_sub(named::weighs(data, by)),
+                };
+                match named::keep(&alone, data, &doc.file, &ask).map_err(failed)? {
+                    named::Kept::As(print) => thing(&doc.file, Some(&print))?,
+                    named::Kept::NotHere => return Err(Refused::Missing.into()),
+                    named::Kept::Full => return Err(Refused::Full.into()),
+                }
+            }
+        };
+        drop(session);
+        Ok(done(made, None))
+    }
+
+    fn listed(&self, asked: &HistoryList) -> Result<Listed<VersionCard>, Fault> {
+        let (id, None) = named_in(&asked.of)? else {
+            return Err(Fault::invalid("of"));
+        };
+        let after = match &asked.after.0 {
+            Some(said) => Some(Mark::read(said.as_str()).ok_or_else(|| Fault::invalid("after"))?),
+            None => None,
+        };
+        let doc = self.doc(id, READ)?;
+        let now = self.says(&doc)?;
+        let (log, of) =
+            crate::answers::tasks::unheld_log(self.session, |now| earlier::asked(now, &doc.file))
+                .map_err(told)?;
+        let rows = earlier::listed(&of, &log, &doc.file, jiff::Timestamp::now()).map_err(told)?;
+        let rows: BTreeMap<&str, &history::Row> =
+            rows.iter().map(|one| (one.print.as_str(), one)).collect();
+        let (data, me, says) = (doc.paths.data(), &self.record.id, print_of_text(&now));
+        let mut left = named::all(data, &doc.file)
+            .map_err(failed)?
+            .into_iter()
+            .filter(|one| one.print != says || one.keeps.iter().any(|keep| keep.by == *me))
+            .filter(|one| after.as_ref().is_none_or(|after| after.before(one)))
+            .filter(|one| (self.stopped)() || seen(&doc, &one.print, &now).is_some());
+        let mut items = Vec::new();
+        let mut last = None;
+        for one in left.by_ref().take(A_PAGE) {
+            self.going()?;
+            last = Some(Mark::of(&one));
+            let own = one.keeps.iter().find(|keep| keep.by == *me);
+            items.push(VersionCard {
+                of: thing(&doc.file, Some(&one.print))?,
+                name: own.and_then(|keep| keep.name.clone()),
+                at: one.at.to_string(),
+                bytes: one.bytes,
+                by: rows.get(one.print.as_str()).map(|row| made_by(row)),
+            });
+        }
+        let more = left.next().is_some();
+        self.going()?;
+        Ok(Listed {
+            items,
+            next: last.filter(|_| more).map(|last| last.to_string()),
+        })
+    }
+
+    fn got(&self, asked: &HistoryGet) -> Result<ThingRead, Fault> {
+        let (id, print) = of_a_version(&asked.of)?;
+        let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
+        let doc = self.doc(id, READ)?;
+        let then = self.version(&doc, print, &self.says(&doc)?)?;
+        let (covered, veiled) = covered(&then);
+        let (text, next) = part(&covered, from);
+        Ok(ThingRead {
+            of: thing(&doc.file, Some(print))?,
+            text,
+            print: print.to_owned(),
+            veiled,
+            next,
+        })
+    }
+
+    fn side(&self, of: &Thing) -> Result<Side, Fault> {
+        if let Thing::Text { text } = of {
+            return Ok(Side::Loose(text.as_str().to_owned()));
+        }
+        let (id, version) = named_in(of)?;
+        let needs = version.map_or(DOCS, |_| READ);
+        let private = version.is_none() && holds(self.record, PRIVATE);
+        if !holds(self.record, needs) && !private {
+            return Err(lacks::of(self.record, needs).into());
+        }
+        let doc = self.doc(id, needs)?;
+        let now = self.says(&doc)?;
+        Ok(Side::Kept(match version {
+            Some(print) => self.version(&doc, print, &now)?,
+            None => now,
+        }))
+    }
+
+    fn compared(&self, asked: &HistoryCompare) -> Result<Compared, Fault> {
+        let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
+        let (was, now) = (self.side(&asked.was)?, self.side(&asked.now)?);
+        self.going()?;
+        differences(was, now, from)
+    }
+
+    fn shown(&self, asked: &HistoryRestore) -> Result<Shown, Fault> {
+        let (id, print) = of_a_version(&asked.of)?;
+        let doc = self.doc(id, RESTORE)?;
+        let now = self.says(&doc)?;
+        let then = self.version(&doc, print, &now)?;
+        let mut session = held(self.session);
+        let coming = match earlier::returning(&mut session, &doc.file, &then) {
+            Err(why) if why.code == "versionSame" => {
+                let said = done(thing(&doc.file, None)?, Some(print_of_text(&now)));
+                return Ok(Shown::Settled { said });
+            }
+            coming => coming.map_err(refused)?,
+        };
+        self.may_change(&session, &doc.file, &coming)?;
+        drop(session);
+        self.going()?;
+        let sides = (Some(coming.now.as_bytes()), Some(coming.will.as_bytes()));
+        let over = print_of_text(&coming.now);
+        let looked = asked_whole(&over, RETURNS, Path::new(""), doc.title, sides);
+        Ok(Shown::Asks(looked))
+    }
+
+    // As docs.update judges it: a yes to going back is no yes to a rule of an assistant, nor to a file outside.
+    fn may_change(
+        &self,
+        now: &Session,
+        file: &str,
+        coming: &earlier::Returning,
+    ) -> Result<(), Fault> {
+        let kept = doc_named(&now.state, file).ok_or(Refused::Missing)?;
+        open_to_change(now, kept)?;
+        let class = policy::class_held(&now.paths.docs(), &now.state, kept);
+        stays_as_it_is(class, &coming.now, &coming.will, Ideas::AsTheyAre)
+    }
+
+    /// `over` names what the document said when the person was shown the change, and nothing is written over anything else.
+    fn restored(&self, asked: &HistoryRestore, over: &str) -> Result<(Settled, Stirred), Fault> {
+        if !holds(self.record, RESTORE) {
+            return Err(lacks::of(self.record, RESTORE).into());
+        }
+        let (id, print) = of_a_version(&asked.of)?;
+        let doc = self.doc(id, RESTORE)?;
+        let then = self.version(&doc, print, &self.says(&doc)?)?;
+        let mut session = held(self.session);
+        let coming = earlier::returning(&mut session, &doc.file, &then).map_err(refused)?;
+        self.may_change(&session, &doc.file, &coming)?;
+        if print_of_text(&coming.now) != over {
+            return Err(Refused::Changed.into());
+        }
+        let was = coming.now.clone();
+        earlier::returned(&mut session, &doc.file, coming, |writer| writer.always())
+            .map_err(refused)?;
+        let whole = docs::read(&doc.paths.docs(), &doc.file).map_err(failed)?;
+        let settled = done(thing(&doc.file, None)?, Some(print_of_text(&whole)));
+        Ok((settled, Stirred::of(&doc.file, &was, &whole)))
+    }
+}
+
+const RETURNS: &str = "returns";
+
+/// What the window is given of a version to go back to. Nothing of it reaches the plugin.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum Shown {
+    Asks(Looked),
+    Settled { said: Settled },
+}
+
+fn said<T: Serialize>(value: &T) -> Result<Value, Fault> {
+    Ok(crate::plugin_bridge::json(value)?)
+}
+
+fn done(made: Thing, print: Option<String>) -> Settled {
+    Settled {
+        answer: Outcome::Done,
+        things: vec![made],
+        print,
+        review: None,
+    }
+}
+
+fn seen(doc: &Doc, print: &str, now: &str) -> Option<String> {
+    said_then(doc.paths.data(), &doc.file, print).filter(|then| !doc.strayed && !apart(then, now))
+}
+
+fn said_then(data: &Path, file: &str, print: &str) -> Option<String> {
+    String::from_utf8(named::read(data, file, print)?).ok()
+}
+
+fn made_by(row: &history::Row) -> MadeBy {
+    let kind = match row.via.as_deref() {
+        Some(via) if from_a_plugin(via) => Maker::Plugin,
+        Some(_) => Maker::Agent,
+        None => Maker::Person,
+    };
+    MadeBy {
+        kind,
+        name: row.via.as_deref().map(hand_named),
+    }
+}
+
+/// Where a page ended, by when and which, so it holds though that version is gone by the next.
+struct Mark {
+    at: i128,
+    print: String,
+}
+
+impl Mark {
+    fn of(one: &named::Listed) -> Self {
+        Self {
+            at: one.at.as_nanosecond(),
+            print: one.print.chars().take(NAMED_IN_A_MARK).collect(),
+        }
+    }
+
+    fn read(said: &str) -> Option<Self> {
+        let (at, print) = said.split_once('.')?;
+        Some(Self {
+            at: at.parse().ok()?,
+            print: print.to_owned(),
+        })
+    }
+
+    fn before(&self, one: &named::Listed) -> bool {
+        let one = Self::of(one);
+        one.at < self.at || one.at == self.at && one.print > self.print
+    }
+}
+
+impl std::fmt::Display for Mark {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(to, "{}.{}", self.at, self.print)
+    }
+}
+
+fn from_in(after: Option<&str>) -> Result<usize, Fault> {
+    let digits = |said: &&str| said.bytes().all(|one| one.is_ascii_digit());
+    match after {
+        None => Ok(0),
+        Some(said) => Some(said)
+            .filter(digits)
+            .and_then(|said| said.parse().ok())
+            .ok_or_else(|| Fault::invalid("after")),
+    }
+}
+
+fn part(whole: &str, from: usize) -> (String, Option<String>) {
+    let mut left = whole.chars().skip(from);
+    let text: String = left.by_ref().take(LONGEST_BODY).collect();
+    let next = left.next().map(|_| (from + LONGEST_BODY).to_string());
+    (text, next)
+}
+
+fn covered(text: &str) -> (String, u32) {
+    let veils = veils_in(text);
+    let mut many = 0;
+    let lines = text.split('\n').map(|line| {
+        let bare = line.strip_suffix('\r').unwrap_or(line);
+        veils.get(bare).map_or(line, |veil| {
+            many += 1;
+            veil.as_str()
+        })
+    });
+    let whole = lines.collect::<Vec<_>>().join("\n");
+    (whole, many)
+}
+
+/// What is compared: something Tisty keeps, or words the plugin brought.
+enum Side {
+    Kept(String),
+    Loose(String),
+}
+
+fn differences(was: Side, now: Side, from: usize) -> Result<Compared, Fault> {
+    // Told apart from words the plugin brings, a covered line would say whether it guessed what it covers.
+    let as_covered = |kept: &str| {
+        let shown = veils_in(kept).into_values();
+        (
+            covered(kept).0,
+            shown.map(|one| (one.clone(), one)).collect(),
+        )
+    };
+    let (was, now, veils) = match (was, now) {
+        (Side::Kept(was), Side::Kept(now)) => {
+            let mut veils = veils_in(&was);
+            veils.extend(veils_in(&now));
+            (was, now, veils)
+        }
+        (Side::Kept(was), Side::Loose(now)) => {
+            let (was, veils) = as_covered(&was);
+            (was, now, veils)
+        }
+        (Side::Loose(was), Side::Kept(now)) => {
+            let (now, veils) = as_covered(&now);
+            (was, now, veils)
+        }
+        (Side::Loose(was), Side::Loose(now)) => (was, now, BTreeMap::new()),
+    };
+    let lines = history::by_lines(was.as_bytes(), now.as_bytes());
+    let mut out = Compared {
+        items: Vec::new(),
+        endings: lines.untold,
+        cut: lines.cut,
+        veiled: 0,
+        next: None,
+    };
+    let (mut at_was, mut at_now, mut room) = (0_u32, 0_u32, LONGEST_BODY);
+    for (at, line) in lines.lines.iter().enumerate() {
+        let change = match line.side {
+            LineSide::Same => LineChange::Same,
+            LineSide::Gone => LineChange::Removed,
+            LineSide::Came => LineChange::Added,
+        };
+        let gap = lines.left_out.filter(|gap| gap.after == at);
+        if let Some(gap) = gap {
+            at_was += u32::try_from(gap.gone).unwrap_or(u32::MAX);
+            at_now += u32::try_from(gap.came).unwrap_or(u32::MAX);
+        }
+        at_was += u32::from(change != LineChange::Added);
+        at_now += u32::from(change != LineChange::Removed);
+        if at < from {
+            continue;
+        }
+        let veil = veils.get(&line.text);
+        let text = veil.unwrap_or(&line.text);
+        let long = text.chars().count() + 1;
+        if long > LONGEST_BODY {
+            return Err(Refused::TooBig.into());
+        }
+        if long > room {
+            out.next = Some(at.to_string());
+            break;
+        }
+        room -= long;
+        out.veiled += u32::from(veil.is_some());
+        let run = out.items.last_mut();
+        match run.filter(|run| run.change == change && gap.is_none()) {
+            Some(run) => {
+                run.text.push('\n');
+                run.text.push_str(text);
+            }
+            None => out.items.push(Difference {
+                change,
+                text: text.clone(),
+                was: (change != LineChange::Added).then_some(at_was),
+                now: (change != LineChange::Removed).then_some(at_now),
+            }),
+        }
+    }
+    Ok(out)
+}
+
+/// The person said yes to the version they were shown: it is judged again, and a document that moved refuses.
+#[tauri::command]
+pub async fn plugin_history_yes(
+    window: tauri::WebviewWindow,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    args: Value,
+    over: String,
+) -> crate::Answer<Settled> {
+    use tauri::Manager;
+    crate::plugin_capture::only(&window, "main")?;
+    let app = window.app_handle().clone();
+    let record = approved
+        .record(&id)
+        .ok_or_else(|| crate::Refusal::of("gone"))?;
+    crate::elsewhere(move || {
+        let _asked = crate::UNFINISHED.after();
+        let session = app.state::<Mutex<Session>>();
+        let past = Past {
+            session: &session,
+            record: &record,
+            stopped: &|| false,
+        };
+        let (settled, stirred) = caught_up(&session)
+            .and_then(|()| past.restored(&read(&args)?, &over))
+            .map_err(|fault| fault.why)?;
+        wrote_in(&app, stirred);
+        Ok(settled)
+    })
+    .await?
+    .map_err(|why| crate::Refusal::of(crate::plugin_bridge::undone(why)))
+}
+
+#[cfg(test)]
+#[path = "history_test.rs"]
+mod tests;

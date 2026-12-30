@@ -4,6 +4,7 @@ use rusqlite::Connection;
 
 mod catching_up;
 mod headers;
+mod left_rows;
 mod plugin_rows;
 
 pub use catching_up::Reread;
@@ -17,7 +18,7 @@ use crate::{
 
 /// Tied to the event schema: an older build then misses the cache and meets the version guard.
 /// Moved on when a cache already written may hold rows the log never had, so it is built again.
-const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 63;
+const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 64;
 
 pub struct Cache {
     db: Connection,
@@ -71,6 +72,7 @@ impl Cache {
                  DROP TABLE IF EXISTS agent_note;
                  DROP TABLE IF EXISTS agent_proposal;
                  DROP TABLE IF EXISTS plugin_data;
+                 DROP TABLE IF EXISTS agent_left;
                  DROP TABLE IF EXISTS header;",
             )
         {
@@ -106,6 +108,7 @@ impl Cache {
                      sha256 TEXT NOT NULL,
                      bytes INTEGER NOT NULL);
                  CREATE TABLE IF NOT EXISTS agent_note(id TEXT PRIMARY KEY, said TEXT NOT NULL);
+                 CREATE TABLE IF NOT EXISTS agent_left(id TEXT PRIMARY KEY, said TEXT NOT NULL);
                  CREATE TABLE IF NOT EXISTS agent_proposal(id TEXT PRIMARY KEY, said TEXT NOT NULL);
                  CREATE TABLE IF NOT EXISTS plugin_data(
                      plugin TEXT NOT NULL,
@@ -307,6 +310,7 @@ impl Cache {
         state.agent_notes = self.every_agent_note()?;
         state.proposals = self.every_proposal()?;
         state.plugin_data = self.every_plugin_row()?;
+        state.agent_left = self.every_left_row()?;
         state.agents = self
             .meta("agents")
             .and_then(|said| serde_json::from_str(&said).ok())
@@ -504,6 +508,7 @@ impl Cache {
             tx.execute("DELETE FROM agent_note", [])?;
             tx.execute("DELETE FROM agent_proposal", [])?;
             plugin_rows::written(&tx, state)?;
+            left_rows::written(&tx, state)?;
             {
                 let mut task = tx.prepare("INSERT INTO task VALUES (?,?)")?;
                 let mut body = tx.prepare("INSERT INTO task_body VALUES (?,?)")?;
@@ -1230,6 +1235,7 @@ fn carried(cache: &mut Cache, state: &State, events: &[crate::Event], was: &str,
         && (!events.iter().any(|event| matches!(event.op, crate::Op::DocAsk { .. }))
             || cache.asks_up(state).is_ok())
         && cache.plugin_rows_up(state, events).is_ok()
+        && cache.left_rows_up(state, events).is_ok()
         // In the same transaction as the rows: a reader between the two would apply their tail again.
         && highest(events).is_none_or(|onward| cache.marked(&onward).is_ok())
         // Some events name no row of their own: the last key without its fingerprint would send the next reader to the whole log.

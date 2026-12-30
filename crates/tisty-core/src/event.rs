@@ -1,5 +1,6 @@
 mod draft;
 mod layer;
+mod left;
 mod names;
 mod op;
 mod own;
@@ -10,6 +11,7 @@ mod words;
 pub use crate::guarded::Guarding;
 pub use draft::{Draft, DraftFile, DraftHook, DraftId, DraftMade};
 pub use layer::{Layer, Written, written_between};
+pub use left::AgentLeft;
 pub use names::{KNOWN_OPS, RETIRED_OPS};
 pub use op::{
     ALIAS_AT_MOST, Body, DeviceKind, DocAdd, Edited, Entered, Filed, Flag, FolderAdd, Gist, Held,
@@ -220,6 +222,7 @@ impl Event {
             | Op::AgentDraft { .. }
             | Op::OwnKept { .. }
             | Op::OwnLetGo { .. }
+            | Op::AgentLeft { .. }
             | Op::RelayShow { .. } => None,
         }
     }
