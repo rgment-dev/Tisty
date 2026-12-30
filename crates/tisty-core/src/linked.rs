@@ -12,7 +12,7 @@ use tisty_platform::{Current, Facts};
 pub use book::{Book, Written};
 pub use kept::{
     Cap, KEPT_AT_MOST, Kept, Origin, drop_kept, keep, keep_within, kept, kept_from, name,
-    read_kept, said_from, say_anew, say_from, say_or_drop, shelved,
+    read_kept, said_from, say_anew, say_from, say_or_drop, shelved, shelved_too,
 };
 pub use standing::{
     Stand, emptied_up, escapes, on_disk, printed, remove, restore, stand, weigh, write, write_over,

@@ -245,6 +245,42 @@ fn cut_anywhere_the_old_round_goes_on_and_done_again_it_ends_the_same() {
 }
 
 #[test]
+fn the_copies_kept_of_each_file_go_over_with_their_number_and_time_and_the_old_ones_stay() {
+    use crate::linked::{kept, name, read_kept};
+    let mut world = world(&["claude"]);
+    let file = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    world.old_round();
+    for (was, now) in [("One.", "Two."), ("Two.", "Three.")] {
+        world.now_says(&file, was, now);
+        world.old_round();
+    }
+    let agents = crate::agents::folder(world.data.path());
+    let was = world.at(".claude/CLAUDE.md");
+    name(&agents, &was, 2, "Mine").unwrap();
+    let before = kept(&agents, &was);
+    assert_eq!(before.len(), 2);
+
+    world.sets_the_links();
+    assert!(!world.goes_over_until(Stage::Book));
+    assert!(world.goes_over_until(Stage::Over));
+    let home = world.data.path().join("mirrors");
+    let now = world
+        .at(".claude")
+        .canonicalize()
+        .unwrap()
+        .join("CLAUDE.md");
+    assert_eq!(kept(&home, &now), before);
+    assert_eq!(kept(&agents, &was), before);
+    assert_eq!(read_kept(&home, &now, 1).unwrap(), b"One.\n");
+
+    world.now_says(&file, "Three.", "Four.");
+    assert_eq!(wrote(world.new_round().into_values()), 1);
+    let after = kept(&home, &now);
+    assert_eq!((after.len(), after[0].n), (3, 3));
+    assert_eq!(read_kept(&home, &now, 3).unwrap(), b"Three.\n");
+}
+
+#[test]
 fn an_old_book_changed_while_it_went_over_is_not_written_over() {
     let mut world = world(&["claude"]);
     let one = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");

@@ -295,6 +295,41 @@ pub fn shelved(base: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Copies all that is kept of a file to another base, where the same file may be said another way: each with its number,
+/// its time, its name and where it came from. What is kept there already stays, and nothing is taken from here.
+pub fn shelved_too((base, at): (&Path, &Path), (into, said): (&Path, &Path)) -> Result<(), Fault> {
+    let (from, to) = (shelf(base, at), shelf(into, said));
+    if to.exists() || numbered(&from).is_empty() {
+        return Ok(());
+    }
+    // Whole or not at all: a shelf cut halfway would pass for all there was.
+    let making = to.with_extension("making");
+    if making.exists() {
+        std::fs::remove_dir_all(&making)?;
+    }
+    std::fs::create_dir_all(&making)?;
+    let _ = crate::paths::ours_alone(&making);
+    for one in std::fs::read_dir(&from)? {
+        let one = one?;
+        let (at, told) = (making.join(one.file_name()), one.metadata()?);
+        if !told.is_file() {
+            continue;
+        }
+        crate::store::write_atomic(&at, &std::fs::read(one.path())?)?;
+        let _ = crate::paths::ours_alone(&at);
+        // When it was kept is the time of its file, and nowhere else.
+        if let Ok(when) = told.modified() {
+            std::fs::File::options()
+                .write(true)
+                .open(&at)?
+                .set_modified(when)?;
+        }
+    }
+    crate::store::write_atomic(&making.join(WHERE), said.to_string_lossy().as_bytes())?;
+    std::fs::rename(&making, &to)?;
+    Ok(())
+}
+
 pub fn kept(base: &Path, at: &Path) -> Vec<Kept> {
     let shelf = shelf(base, at);
     numbered(&shelf)
