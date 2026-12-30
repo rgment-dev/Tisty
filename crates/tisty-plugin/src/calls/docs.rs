@@ -7,6 +7,8 @@ use super::{Call, Few, Id, Listed, Mark, Maybe, Text};
 pub mod cards;
 pub mod drawn;
 pub mod entries;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod listed;
 
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use cards::EntryNow;
@@ -18,6 +20,8 @@ pub use drawn::{DocDrawn, DrawnEntry};
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use entries::NoteHue;
 pub use entries::{DocEntries, DocEntry, DocPiece, PieceKind};
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use listed::{ApartWhy, DocAbove, DocApart, DocListed, DocsListed};
 
 pub const LONGEST_BODY: usize = 200_000;
 pub const MOST_BYTES: u64 = 500 * 1024;
@@ -50,6 +54,26 @@ pub struct DocsList {
         )
     )]
     pub folder: Maybe<Id>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Only those that meet it. Left out, all of them.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub every: Maybe<Box<super::things::Filter>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether each comes with what its headers say. Left out, without it.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fields: Maybe<bool>,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -412,7 +436,10 @@ pub struct DocsDeleteEntry {
 
 impl Call for DocsList {
     const NAME: &'static str = "docs.list";
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     type Value = Listed<DocCard>;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    type Value = DocsListed;
 }
 
 impl Call for DocsGet {
