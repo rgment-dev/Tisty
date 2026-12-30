@@ -12,6 +12,7 @@ use tisty_plugin::calls::{Fault, Refused, read};
 use super::Asked;
 use crate::plugin_bridge::json;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
+use crate::plugin_docs::told_to_agents;
 use crate::plugin_undo::{Did, Done, offer};
 use crate::to_window::wrote_in;
 
@@ -37,13 +38,6 @@ const NOT_A_PLUGINS: [&str; 10] = [
 
 fn not_a_plugins(name: &str) -> bool {
     NOT_A_PLUGINS
-        .iter()
-        .any(|one| name.eq_ignore_ascii_case(one))
-}
-
-// What an assistant is told a document is and when to read it: the person says yes to that, whoever writes it.
-fn told_to_agents(name: &str) -> bool {
-    ["name", "description"]
         .iter()
         .any(|one| name.eq_ignore_ascii_case(one))
 }

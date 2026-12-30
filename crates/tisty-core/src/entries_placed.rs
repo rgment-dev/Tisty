@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use crate::entries::{By, Entry, PieceKind, entries};
-use crate::entries_changed::{At, Lines, found, leaving, parts};
+use crate::entries_changed::{At, Lines, found, parts};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unplaced {
@@ -64,6 +64,38 @@ fn together(all: impl IntoIterator<Item = Part>) -> Vec<Part> {
     out
 }
 
+/// Where an entry of the document that comes was before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum From {
+    Here(At),
+    /// Among those taken out of it once, by its place then.
+    Back(At),
+    New,
+}
+
+type Tagged = Vec<(Part, From)>;
+
+/// The document that comes, and which of the entries before each one of it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placed {
+    pub whole: String,
+    pub from: Vec<(From, At)>,
+}
+
+impl Placed {
+    fn same(cut: &Cut<'_>) -> Self {
+        let from = cut.tagged(From::Here).into_iter().map(|(_, from)| from);
+        let at = |from: From| match from {
+            From::Here(at) | From::Back(at) => Some((from, at)),
+            From::New => None,
+        };
+        Self {
+            whole: cut.lines.body().to_owned(),
+            from: from.filter_map(at).collect(),
+        }
+    }
+}
+
 /// A document cut in its entries, each with what it is made of.
 struct Cut<'a> {
     lines: Lines<'a>,
@@ -85,17 +117,39 @@ impl<'a> Cut<'a> {
         }
     }
 
-    fn whole(&self) -> Vec<Part> {
-        together(self.parts.iter().flatten().cloned())
+    fn place(&self, entry: usize, nth: usize) -> At {
+        let headed = self.headed(entry);
+        let whole = nth < headed || (self.by == By::Notes && self.all[entry].heading.is_some());
+        At {
+            entry,
+            piece: (!whole).then(|| nth - headed),
+        }
     }
 
-    /// Whether that text is cut in just those, with the same before the first of them.
-    fn reads(&self, whole: &str, parts: Vec<Part>) -> bool {
-        let now = Cut::of(whole, self.by);
+    /// How many of its parts are its heading: one, or none.
+    fn headed(&self, entry: usize) -> usize {
+        self.parts[entry].len() - self.all[entry].pieces.len()
+    }
+
+    fn tagged_of(&self, entry: usize, from: impl Fn(At) -> From) -> Tagged {
+        let parts = self.parts[entry].iter().cloned().enumerate();
+        parts
+            .map(|(nth, one)| (one, from(self.place(entry, nth))))
+            .collect()
+    }
+
+    fn tagged(&self, from: impl Fn(At) -> From + Copy) -> Tagged {
+        let all = 0..self.all.len();
+        all.flat_map(|entry| self.tagged_of(entry, from)).collect()
+    }
+
+    /// That text, when it is cut in just those, with the same before the first of them.
+    fn reads(&self, whole: String, then: Tagged) -> Option<Placed> {
+        let now = Cut::of(&whole, self.by);
         let noted = tisty_markdown::front::noted;
-        now.whole() == together(parts)
-            && now.head() == self.head()
-            && noted(whole) == noted(self.lines.body())
+        let still = now.head() == self.head() && noted(&whole) == noted(self.lines.body());
+        let from = still.then(|| along(&then, &now)).flatten()?;
+        Some(Placed { whole, from })
     }
 
     fn head(&self) -> Vec<String> {
@@ -133,6 +187,32 @@ impl<'a> Cut<'a> {
     }
 }
 
+// Two runs of words side by side are read as one, so of those only the first is told apart.
+fn along(then: &Tagged, now: &Cut<'_>) -> Option<Vec<(From, At)>> {
+    let is = now.tagged(From::Here);
+    let whole = |all: &Tagged| together(all.iter().map(|(part, _)| part.clone()));
+    if whole(then) != whole(&is) {
+        return None;
+    }
+    let words = |one: &(Part, From)| matches!(one.0, Part::Words(_));
+    let runs = |all: &Tagged| -> Vec<Vec<From>> {
+        let runs = all.chunk_by(|one, other| words(one) && words(other));
+        runs.map(|run| run.iter().map(|(_, from)| *from).collect())
+            .collect()
+    };
+    let mut from = Vec::with_capacity(is.len());
+    for (was, now) in runs(then).into_iter().zip(runs(&is)) {
+        let alike = was.len() == now.len();
+        let pairs = was.into_iter().zip(now);
+        for (was, now) in pairs.take(if alike { usize::MAX } else { 1 }) {
+            if let From::Here(at) = now {
+                from.push((was, at));
+            }
+        }
+    }
+    Some(from)
+}
+
 /// The document with those words before that line, or at its end, and a blank line on each side of them.
 fn put(lines: &Lines<'_>, before: Option<usize>, said: &str) -> String {
     let body = lines.body();
@@ -160,11 +240,11 @@ fn put(lines: &Lines<'_>, before: Option<usize>, said: &str) -> String {
 struct Way {
     from: Range<usize>,
     before: Option<usize>,
-    then: Vec<Part>,
+    then: Tagged,
 }
 
 /// The document with that entry before the other, or after them all, and no byte of the others changed.
-pub fn moved(body: &str, by: By, at: At, before: Option<At>) -> Result<String, Unplaced> {
+pub fn moved(body: &str, by: By, at: At, before: Option<At>) -> Result<Placed, Unplaced> {
     let cut = Cut::of(body, by);
     let (entry, piece) = found(&cut.all, at).map_err(|_| Unplaced::Gone)?;
     if let Some(before) = before {
@@ -182,7 +262,7 @@ pub fn moved(body: &str, by: By, at: At, before: Option<At>) -> Result<String, U
     };
     let Way { from, before, then } = way;
     if before == Some(from.start) || before == cut.next(from.end) {
-        return Ok(body.to_owned());
+        return Ok(Placed::same(&cut));
     }
     let said = cut.lines.said(&unblank(&cut.lines, from.clone()));
     let with = put(&cut.lines, before, said);
@@ -192,10 +272,7 @@ pub fn moved(body: &str, by: By, at: At, before: Option<At>) -> Result<String, U
         _ => 0,
     };
     let whole = Lines::of(&with).without(&(from.start + shift..from.end + shift));
-    match cut.reads(&whole, then) {
-        true => Ok(whole),
-        false => Err(Unplaced::Breaks),
-    }
+    cut.reads(whole, then).ok_or(Unplaced::Breaks)
 }
 
 fn unblank(lines: &Lines<'_>, at: Range<usize>) -> Range<usize> {
@@ -222,13 +299,13 @@ fn whole_way(cut: &Cut<'_>, entry: usize, before: Option<At>) -> Result<Way, Unp
             entry
         }
     };
-    let mut then: Vec<Part> = Vec::new();
+    let mut then = Tagged::new();
     for nth in 0..=cut.all.len() {
         if nth == to {
-            then.extend(cut.parts[goes.clone()].iter().flatten().cloned());
+            then.extend(goes.clone().flat_map(|one| cut.tagged_of(one, From::Here)));
         }
         if nth < cut.all.len() && !goes.contains(&nth) {
-            then.extend(cut.parts[nth].iter().cloned());
+            then.extend(cut.tagged_of(nth, From::Here));
         }
     }
     Ok(Way {
@@ -241,7 +318,7 @@ fn whole_way(cut: &Cut<'_>, entry: usize, before: Option<At>) -> Result<Way, Unp
 // A note is moved among the pieces of the entries of its document, or to the end of the one it is in.
 fn piece_way(cut: &Cut<'_>, at: At, before: Option<At>) -> Result<Way, Unplaced> {
     let nth = at.piece.ok_or(Unplaced::Gone)?;
-    let headed = |entry: usize| cut.parts[entry].len() - cut.all[entry].pieces.len();
+    let headed = |entry: usize| cut.headed(entry);
     let (to, place, line) = match before {
         None => (
             at.entry,
@@ -258,9 +335,10 @@ fn piece_way(cut: &Cut<'_>, at: At, before: Option<At>) -> Result<Way, Unplaced>
         Some(At { piece: None, .. }) => return Err(Unplaced::Nowhere),
     };
     let gone = (at.entry, headed(at.entry) + nth);
-    let moving = cut.parts[gone.0][gone.1].clone();
-    let mut then = Vec::new();
-    for (entry, all) in cut.parts.iter().enumerate() {
+    let moving = cut.tagged_of(gone.0, From::Here).swap_remove(gone.1);
+    let mut then = Tagged::new();
+    for entry in 0..cut.all.len() {
+        let all = cut.tagged_of(entry, From::Here);
         for nth in 0..=all.len() {
             if (entry, nth) == (to, place) {
                 then.push(moving.clone());
@@ -292,7 +370,7 @@ pub fn added(
     by: By,
     new: &New<'_>,
     before: Option<At>,
-) -> Result<(String, At), Unplaced> {
+) -> Result<(Placed, At), Unplaced> {
     let cut = Cut::of(body, by);
     let to = match before {
         None => cut.all.len(),
@@ -330,22 +408,26 @@ pub fn added(
     if came == 0 || now.under(to).len() < came || (by == By::Notes && came != 1) {
         return Err(Unplaced::Breaks);
     }
-    let its = now.parts[to..to + came].iter().flatten().cloned();
-    let then = cut.parts[..to].iter().flatten().cloned();
-    let then = then
-        .chain(its)
-        .chain(cut.parts[to..].iter().flatten().cloned());
+    let here = |all: Range<usize>| all.flat_map(|one| cut.tagged_of(one, From::Here));
+    let its = (to..to + came).flat_map(|one| now.tagged_of(one, |_| From::New));
+    let then = here(0..to).chain(its).chain(here(to..cut.all.len()));
+    let then: Tagged = then.collect();
     let words = lines_in(&now, to..to + came);
     let named = by == By::Notes || now.all[to].heading.as_deref() == new.heading.map(str::trim);
-    match named && words == worded(&said) && cut.reads(&whole, then.collect()) {
-        true => Ok((whole, at)),
-        false => Err(Unplaced::Breaks),
-    }
+    let placed = (named && words == worded(&said))
+        .then(|| cut.reads(whole.clone(), then))
+        .flatten();
+    placed.map(|placed| (placed, at)).ok_or(Unplaced::Breaks)
 }
 
 fn lines_in(cut: &Cut<'_>, all: Range<usize>) -> Vec<String> {
     let lines = cut.all[all.start].lines.start..cut.end_of(all.end - 1);
     worded(cut.lines.said(&lines))
+}
+
+fn unlined(text: &str) -> String {
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    text.trim_end().trim_start_matches('\n').to_owned()
 }
 
 fn noted(new: &New<'_>) -> String {
@@ -357,7 +439,7 @@ fn noted(new: &New<'_>) -> String {
         None => "> [!IDEA]".to_owned(),
     };
     let title = new.heading.filter(|_| title.is_none());
-    let text = new.text.trim_end().trim_start_matches(['\r', '\n']);
+    let text = unlined(new.text);
     let under = title.into_iter().flat_map(str::lines).chain(text.lines());
     let quoted = under.map(|line| format!("> {line}").trim_end().to_owned());
     std::iter::once(head)
@@ -369,25 +451,38 @@ fn noted(new: &New<'_>) -> String {
 fn sectioned(new: &New<'_>, level: u8) -> String {
     let marks = "#".repeat(usize::from(level));
     let head = format!("{marks} {}", new.heading.unwrap_or_default());
-    let text = new.text.trim_end().trim_start_matches(['\r', '\n']);
+    let text = unlined(new.text);
     match text.is_empty() {
         true => head,
         false => format!("{head}\n\n{text}"),
     }
 }
 
-/// The document without those entries, each as `without` takes it out.
-pub fn taken(body: &str, by: By, all: &[At]) -> Result<String, Unplaced> {
-    let each = apart(&Cut::of(body, by), all)?;
+/// The document without those entries, and with no word that none of them named gone.
+pub fn taken(body: &str, by: By, all: &[At]) -> Result<Placed, Unplaced> {
+    let cut = Cut::of(body, by);
+    let each = apart(&cut, all)?;
     let mut whole = body.to_owned();
-    // The last first, so what is left to take out is still where it was.
+    // The last first, and each by where it was at the start: what is before it is still there.
     for at in each.iter().rev() {
-        let left = entries(&whole, by);
-        let (entry, piece) = found(&left, *at).map_err(|_| Unplaced::Gone)?;
-        let without = Lines::of(&whole).without(&leaving(entry, piece, by));
+        let (entry, piece) = found(&cut.all, *at).map_err(|_| Unplaced::Gone)?;
+        let lines = piece.map_or(&entry.lines, |one| &one.lines);
+        // Without the blanks under it, which may have gone with the one that came next.
+        let words = unblank(&cut.lines, lines.clone());
+        let without = Lines::of(&whole).without(&words);
         whole = without;
     }
-    Ok(whole)
+    let then = cut.tagged(From::Here).into_iter();
+    let then = then.filter(|(_, from)| !goes(&each, *from)).collect();
+    cut.reads(whole, then).ok_or(Unplaced::Breaks)
+}
+
+fn goes(each: &[At], from: From) -> bool {
+    let From::Here(at) = from else {
+        return false;
+    };
+    each.iter()
+        .any(|one| one.entry == at.entry && (one.piece.is_none() || one.piece == at.piece))
 }
 
 // In their order, and a day whose pieces all go as the day itself, which goes with the last of them.
@@ -427,21 +522,75 @@ fn apart(cut: &Cut<'_>, all: &[At]) -> Result<Vec<At>, Unplaced> {
 }
 
 /// The document with each of those taken out of what it was put back in its place, and those that no longer have one.
-pub fn back(was: &str, by: By, all: &[At], now: &str) -> Result<(String, Vec<At>), Unplaced> {
+/// One that is there already is not put back twice.
+pub fn back(was: &str, by: By, all: &[At], now: &str) -> Result<(Placed, Vec<At>), Unplaced> {
     let cut = Cut::of(was, by);
     let each = apart(&cut, all)?;
-    if taken(was, by, all).is_ok_and(|left| left == now) {
-        return Ok((was.to_owned(), Vec::new()));
+    if let Some(left) = taken(was, by, all).ok().filter(|left| left.whole == now) {
+        let now_at = |at: At| {
+            let mut from = left.from.iter();
+            from.find(|(from, _)| *from == From::Here(at))
+                .map(|(_, at)| *at)
+        };
+        let from = Placed::same(&cut).from.into_iter();
+        let from = from.filter_map(|(from, at)| match goes(&each, from) {
+            true => Some((From::Back(at), at)),
+            false => now_at(at).map(|left| (From::Here(left), at)),
+        });
+        let placed = Placed {
+            whole: was.to_owned(),
+            from: from.collect(),
+        };
+        return Ok((placed, Vec::new()));
     }
-    let mut whole = now.to_owned();
+    let mut placed = Placed::same(&Cut::of(now, by));
     let mut left = Vec::new();
     for at in each {
-        match returned(&cut, at, &whole) {
-            Some(with) => whole = with,
+        if there(&cut, at, &Cut::of(&placed.whole, by)) {
+            continue;
+        }
+        match returned(&cut, at, &placed.whole) {
+            Some(next) => placed = after(&placed, next),
             None => left.push(at),
         }
     }
-    Ok((whole, left))
+    Ok((placed, left))
+}
+
+fn after(before: &Placed, next: Placed) -> Placed {
+    let was = |at: At| {
+        let mut from = before.from.iter();
+        from.find(|(_, now)| *now == at).map(|(from, _)| *from)
+    };
+    let from = next.from.into_iter().filter_map(|(from, at)| match from {
+        From::Here(at_then) => was(at_then).map(|from| (from, at)),
+        from => Some((from, at)),
+    });
+    Placed {
+        from: from.collect(),
+        whole: next.whole,
+    }
+}
+
+// As many as there were when it was, so none of them is missing.
+fn there(was: &Cut<'_>, at: At, is: &Cut<'_>) -> bool {
+    let Some(piece) = at.piece else {
+        let its = &was.parts[at.entry];
+        let many = |cut: &Cut<'_>| cut.parts.iter().filter(|one| *one == its).count();
+        return many(is) >= many(was);
+    };
+    let its = &was.parts[at.entry][was.headed(at.entry) + piece];
+    let many = |parts: &[Part]| -> usize {
+        let within = |one: &Part| match (one, its) {
+            (Part::Words(has), Part::Words(its)) if !its.is_empty() => {
+                has.windows(its.len()).filter(|some| some == its).count()
+            }
+            _ => usize::from(one == its),
+        };
+        parts.iter().map(within).sum()
+    };
+    let there = same(was, at.entry, is);
+    there.is_some_and(|there| many(&is.parts[there]) >= many(&was.parts[at.entry]))
 }
 
 // Where the one that goes by the same name is, the first of several alike being the first.
@@ -466,74 +615,107 @@ fn same(of: &Cut<'_>, nth: usize, on: &Cut<'_>) -> Option<usize> {
     }
 }
 
-fn returned(was: &Cut<'_>, at: At, now: &str) -> Option<String> {
+/// Words that come back, and the ways they could: before which of the parts of an entry, and before which line.
+struct Return {
+    lines: Range<usize>,
+    its: Tagged,
+    ways: Vec<(usize, usize, Option<usize>)>,
+}
+
+fn returned(was: &Cut<'_>, at: At, now: &str) -> Option<Placed> {
     let is = Cut::of(now, was.by);
-    let opens = was.all[at.entry].heading.is_none();
-    let (lines, place, its) = match at.piece {
-        // With no words left over the first of them, all of it goes there again.
-        _ if opens && (at.piece.is_none() || is.opening().is_none()) => {
-            let lines = match at.piece {
-                None => was.all[at.entry].lines.clone(),
-                Some(piece) => was.all[at.entry].pieces[piece].lines.clone(),
-            };
-            let its = match at.piece {
-                None => was.parts[at.entry].clone(),
-                Some(piece) => vec![was.parts[at.entry][piece].clone()],
-            };
-            let line = is.all.first().map(|one| one.lines.start);
-            (lines, (0, 0, line), its)
-        }
-        None => {
-            let next = (at.entry + 1..was.all.len()).find_map(|nth| same(was, nth, &is));
-            let back = || (0..at.entry).rev().find_map(|nth| same(was, nth, &is));
-            let place = next.or_else(|| back().map(|nth| nth + 1));
-            let place = place.or_else(|| is.all.is_empty().then_some(0))?;
-            let line = is.all.get(place).map(|one| one.lines.start);
-            let entry = &was.all[at.entry];
-            let parts = was.parts[at.entry].clone();
-            (entry.lines.clone(), (place, 0, line), parts)
-        }
-        Some(piece) => {
-            let entry = same(was, at.entry, &is)?;
-            let headed = was.parts[at.entry].len() - was.all[at.entry].pieces.len();
-            let its = &was.parts[at.entry];
-            let here = &is.parts[entry];
-            let only = |one: &Part| {
-                let mut alike = here.iter().enumerate().filter(|(_, there)| *there == one);
-                alike
-                    .next()
-                    .filter(|_| alike.next().is_none())
-                    .map(|(at, _)| at)
-            };
-            let next = its[headed + piece + 1..].iter().find_map(only);
-            let back = || its[..headed + piece].iter().rev().find_map(only);
-            let place = next
-                .or_else(|| back().map(|nth| nth + 1))
-                .unwrap_or(here.len());
-            let of_piece = place.checked_sub(headed);
-            let line = of_piece
-                .and_then(|nth| is.all[entry].pieces.get(nth))
-                .map(|one| one.lines.start)
-                .or_else(|| is.next(is.end_of(entry)));
-            let lines = was.all[at.entry].pieces[piece].lines.clone();
-            (
-                lines,
-                (entry, place, line),
-                vec![its[headed + piece].clone()],
-            )
-        }
-    };
-    let (entry, nth, line) = place;
+    let Return { lines, its, ways } = returning(was, at, &is)?;
     let said = was.lines.said(&unblank(&was.lines, lines));
-    let whole = put(&is.lines, line, said);
-    let mut then: Vec<Part> = is.parts[..entry].iter().flatten().cloned().collect();
-    let there = is.parts.get(entry).map_or(&[][..], Vec::as_slice);
-    then.extend(there[..nth].iter().cloned());
-    then.extend(its);
-    then.extend(there[nth..].iter().cloned());
-    let after = is.parts.iter().skip(entry + 1);
-    then.extend(after.flatten().cloned());
-    is.reads(&whole, then).then_some(whole)
+    ways.into_iter().find_map(|(entry, nth, line)| {
+        let whole = put(&is.lines, line, said);
+        let mut then: Tagged = Tagged::new();
+        for one in 0..is.all.len().max(entry + 1) {
+            let there = match one < is.all.len() {
+                true => is.tagged_of(one, From::Here),
+                false => Tagged::new(),
+            };
+            let at = if one == entry { nth } else { there.len() };
+            then.extend(there[..at].iter().cloned());
+            if one == entry {
+                then.extend(its.iter().cloned());
+            }
+            then.extend(there[at..].iter().cloned());
+        }
+        is.reads(whole, then)
+    })
+}
+
+fn returning(was: &Cut<'_>, at: At, is: &Cut<'_>) -> Option<Return> {
+    let entry = &was.all[at.entry];
+    let its = was.tagged_of(at.entry, From::Back);
+    let headed = was.headed(at.entry);
+    let (lines, its) = match at.piece {
+        None => (entry.lines.clone(), its),
+        Some(piece) => (
+            entry.pieces[piece].lines.clone(),
+            vec![its[headed + piece].clone()],
+        ),
+    };
+    let first = is.all.first().map(|one| one.lines.start);
+    // With no words left over the first of them, all of it goes there again.
+    if entry.heading.is_none() && (at.piece.is_none() || is.opening().is_none()) {
+        let ways = vec![(0, 0, first)];
+        return Some(Return { lines, its, ways });
+    }
+    let Some(piece) = at.piece else {
+        // A day begun again is one day, so what it said goes in it.
+        let begun = (was.by == By::Days)
+            .then(|| begun(was, at.entry, is))
+            .flatten();
+        if let Some(there) = begun {
+            let its = its[headed..].to_vec();
+            let end = is.next(is.end_of(there));
+            let start = is.all[there].pieces.first().map(|one| one.lines.start);
+            let ways = vec![
+                (there, is.parts[there].len(), end),
+                (there, is.headed(there), start),
+            ];
+            let lines = entry.words..entry.lines.end;
+            return Some(Return { lines, its, ways });
+        }
+        let next = (at.entry + 1..was.all.len()).find_map(|nth| same(was, nth, is));
+        let back = || (0..at.entry).rev().find_map(|nth| same(was, nth, is));
+        let place = next.or_else(|| back().map(|nth| nth + 1));
+        let place = place.or_else(|| is.all.is_empty().then_some(0))?;
+        let line = is.all.get(place).map(|one| one.lines.start);
+        let ways = vec![(place, 0, line)];
+        return Some(Return { lines, its, ways });
+    };
+    let there = same(was, at.entry, is)?;
+    let had = &was.parts[at.entry];
+    let here = &is.parts[there];
+    let only = |one: &Part| {
+        let mut alike = here.iter().enumerate().filter(|(_, there)| *there == one);
+        alike
+            .next()
+            .filter(|_| alike.next().is_none())
+            .map(|(at, _)| at)
+    };
+    let next = had[headed + piece + 1..].iter().find_map(only);
+    let back = || had[headed..headed + piece].iter().rev().find_map(only);
+    let place = next
+        .or_else(|| back().map(|nth| nth + 1))
+        .unwrap_or(here.len());
+    let line = place
+        .checked_sub(is.headed(there))
+        .and_then(|nth| is.all[there].pieces.get(nth))
+        .map(|one| one.lines.start)
+        .or_else(|| is.next(is.end_of(there)));
+    let ways = vec![(there, place, line)];
+    Some(Return { lines, its, ways })
+}
+
+fn begun(was: &Cut<'_>, entry: usize, is: &Cut<'_>) -> Option<usize> {
+    let day = Some(was.all[entry].day?);
+    let many = |cut: &Cut<'_>| cut.all.iter().filter(|one| one.day == day).count();
+    // With fewer than there were, it is only another of the same day.
+    let again = many(is) >= many(was);
+    again.then(|| is.all.iter().position(|one| one.day == day))?
 }
 
 #[cfg(test)]

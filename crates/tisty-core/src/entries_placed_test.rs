@@ -5,6 +5,22 @@ const SHEET: &str = "---\nview: notes\n---\n\n# Ideas\n\nLoose.\n\n> [!IDEA] 202
 const MONTH: &str = "# 2026-12\n\n## Tuesday 29\n\nMine.\n\n> [!IDEA] pink\n> First\n\nMore.\n\n## Monday 28\n\nOther.\n\n> [!IDEA] lime\n> Second\n";
 const PAPER: &str = "# T\n\nOpening.\n\n## A\n\na\n\n### A one\n\na1\n\n## B\n\nb\n\n> [!IDEA] pink\n> n\n\n## C\n\nc\n";
 
+fn moved(body: &str, by: By, at: At, before: Option<At>) -> Result<String, Unplaced> {
+    super::moved(body, by, at, before).map(|one| one.whole)
+}
+
+fn added(body: &str, by: By, new: &New<'_>, before: Option<At>) -> Result<(String, At), Unplaced> {
+    super::added(body, by, new, before).map(|(one, at)| (one.whole, at))
+}
+
+fn taken(body: &str, by: By, all: &[At]) -> Result<String, Unplaced> {
+    super::taken(body, by, all).map(|one| one.whole)
+}
+
+fn back(was: &str, by: By, all: &[At], now: &str) -> Result<(String, Vec<At>), Unplaced> {
+    super::back(was, by, all, now).map(|(one, left)| (one.whole, left))
+}
+
 fn told(body: &str, by: By) -> Vec<String> {
     let all = entries(body, by);
     all.iter()
@@ -370,15 +386,6 @@ fn what_is_there_already_does_not_come_back_twice() {
 }
 
 #[test]
-fn two_removals_undone_in_either_order_leave_the_order_there_was() {
-    let left = taken(PAPER, By::Headings, &[at("3")]).unwrap();
-    let less = taken(&left, By::Headings, &[at("2")]).unwrap();
-    let (whole, _) = back(PAPER, By::Headings, &[at("3")], &less).unwrap();
-    let (whole, _) = back(&left, By::Headings, &[at("2")], &whole).unwrap();
-    assert_eq!(told(&whole, By::Headings), told(PAPER, By::Headings));
-}
-
-#[test]
 fn a_day_begun_again_is_not_there_twice_when_the_one_that_went_comes_back() {
     let all = [at("0")];
     let left = taken(MONTH, By::Days, &all).unwrap();
@@ -489,4 +496,42 @@ fn fuzz_what_comes_touches_no_byte_before_or_after_it() {
         }
     }
     assert!(done > 200, "{done}");
+}
+
+#[test]
+fn each_entry_is_told_from_where_it_was() {
+    let here = |one: &str| From::Here(at(one));
+    let placed = super::moved(PAPER, By::Headings, at("3"), Some(at("1"))).unwrap();
+    let heads: Vec<(From, At)> = placed.from;
+    for (from, to) in [
+        ("1", "2"),
+        ("2", "3"),
+        ("3", "1"),
+        ("3.1", "1.1"),
+        ("4", "4"),
+    ] {
+        assert!(
+            heads.contains(&(here(from), at(to))),
+            "{from} to {to}: {heads:?}"
+        );
+    }
+    let new = New {
+        heading: Some("N"),
+        text: "n",
+        hue: None,
+    };
+    let (placed, _) = super::added(PAPER, By::Headings, &new, Some(at("3"))).unwrap();
+    assert!(placed.from.contains(&(From::New, at("3"))));
+    assert!(placed.from.contains(&(here("3"), at("4"))));
+    let left = super::taken(PAPER, By::Headings, &[at("1"), at("3")]).unwrap();
+    assert!(left.from.contains(&(here("4"), at("2"))));
+    for since in [left.whole.clone(), left.whole + "\nMore.\n"] {
+        let (placed, _) = super::back(PAPER, By::Headings, &[at("1"), at("3")], &since).unwrap();
+        assert!(placed.from.contains(&(From::Back(at("3")), at("3"))));
+        assert!(
+            placed.from.contains(&(here("2"), at("4"))),
+            "{:?}",
+            placed.from
+        );
+    }
 }

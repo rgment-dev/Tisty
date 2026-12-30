@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use serde_json::Value;
-use tisty_core::api::documents::entries::{self, At, By, New, Unplaced};
+use tisty_core::api::documents::entries::{self, At, By, Known, New, Placed, Unplaced};
 use tisty_core::api::documents::{docs, policy};
 use tisty_core::api::links::brainstorm;
 use tisty_core::event::Idea;
@@ -14,7 +14,6 @@ use tisty_plugin::record::Installed;
 
 use super::entries::{Of, named, names_by_id, placed};
 use super::{Asked, Hand, Ideas, Keeps, PERMISSION, Refused, Written, body, refused, shown_as};
-use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::plugin_bridge::{admitted, caught_up, doc_named, doc_within, json};
 use crate::viewing::Stirred;
@@ -58,6 +57,18 @@ pub(super) enum Into<'a> {
 pub(super) enum Way<'a> {
     Heading(&'a str),
     Entry(&'a str),
+}
+
+/// One made for 1.0 that leaves out both is told the one it was told of.
+pub(super) fn entry_asked(record: &Installed, args: &Value) -> Result<DocsAddEntry, Fault> {
+    let left_out = |key: &str| args.get(key).is_none();
+    read(args).map_err(|why| {
+        let of_words = why == Fault::invalid("text") && left_out("text");
+        match of_words && left_out("kind") && !record.speaks_next() {
+            true => Fault::invalid("kind"),
+            false => why,
+        }
+    })
 }
 
 fn unplaced(why: Unplaced) -> Fault {
@@ -221,14 +232,16 @@ impl Asked<'_> {
             };
             let kept = doc_named(&now.state, doc);
             let before = before(&now, kept, (was, by), goes_before(&asked.before))?;
-            let (whole, at) = entries::added(was, by, &new, before).map_err(unplaced)?;
-            to = Some((by, at));
+            let (placed, at) = entries::added(was, by, &new, before).map_err(unplaced)?;
+            let whole = placed.whole.clone();
+            to = Some((by, at, placed));
             Ok(whole)
         })?;
-        let (by, at) = to.ok_or(Refused::Failed)?;
+        let (by, at, placed) = to.ok_or(Refused::Failed)?;
+        let known = knowing(&mut now, &change.file, &change.was, by, &placed, &[]);
         let whose = self.whose(shown_as(change.class, &change.was));
         let file = change.file.clone();
-        let mut written = self.put(&mut now, alone, change, whose)?;
+        let mut written = now.knowing(known, |now| self.put(now, alone, change, whose))?;
         let whole = docs::read(&now.paths.docs(), &file).unwrap_or_default();
         written.said["entry"] = json(&entry_now(&now, &file, &whole, by, at))?;
         Ok(written)
@@ -246,6 +259,7 @@ impl Asked<'_> {
             self.only_next(&[
                 (entry.is_some(), "entry"),
                 (before, "before"),
+                (heading.is_none(), "heading"),
                 (asked.kind.0.is_none(), "kind"),
             ])?;
         }
@@ -288,15 +302,20 @@ impl Asked<'_> {
                 one.map(|one| one.id.clone())
             });
             let before = before(&now, kept, (was, by), goes_before(&asked.before))?;
-            read_by = Some((by, id));
-            entries::moved(was, by, at, before).map_err(unplaced)
+            let placed = entries::moved(was, by, at, before).map_err(unplaced)?;
+            let whole = placed.whole.clone();
+            read_by = Some((by, id, placed));
+            Ok(whole)
         })?;
-        let (by, id) = read_by.ok_or(Refused::Failed)?;
+        let (by, id, placed) = read_by.ok_or(Refused::Failed)?;
+        let known = knowing(&mut now, &change.file, &change.was, by, &placed, &[]);
         let whose = self.whose(shown_as(change.class, &change.was));
         let (file, will) = (change.file.clone(), change.will.clone());
         let mut written = match change.was == change.will {
             true => super::written(&file, &change.was, &change.was, whose.told())?,
-            false => self.rewrite(&mut now, &alone, change, whose, Keeps::AsAlways)?,
+            false => now.knowing(known, |now| {
+                self.rewrite(now, &alone, change, whose, Keeps::AsAlways)
+            })?,
         };
         let whole = docs::read(&now.paths.docs(), &file).unwrap_or(will);
         let entry = doc_named(&now.state, &file).and_then(|kept| {
@@ -338,28 +357,57 @@ impl Asked<'_> {
             if all.is_empty() {
                 return Err(Fault::invalid("entries"));
             }
-            let whole = entries::taken(was, by, &all).map_err(|why| match why {
+            let placed = entries::taken(was, by, &all).map_err(|why| match why {
                 Unplaced::Nowhere => Fault::invalid("entries"),
                 why => unplaced(why),
             })?;
-            cut = Some((by, all));
+            let whole = placed.whole.clone();
+            cut = Some((by, all, placed));
             Ok(whole)
         })?;
-        let (by, all) = cut.ok_or(Refused::Failed)?;
+        let (by, all, placed) = cut.ok_or(Refused::Failed)?;
+        let known = knowing(&mut now, &change.file, &change.was, by, &placed, &[]);
+        let ids = doc_named(&now.state, &change.file).map(|kept| {
+            let read = now.entries_as_they_are(kept, &change.was, by);
+            let ids = read.named.into_iter().map(|one| (one.at, one.ids));
+            ids.collect()
+        });
         let whose = self.whose(shown_as(change.class, &change.was));
         let (file, was) = (change.file.clone(), change.was.clone());
-        let written = self.rewrite(&mut now, &alone, change, whose, Keeps::EveryOne)?;
+        let written = now.knowing(known, |now| {
+            self.rewrite(now, &alone, change, whose, Keeps::EveryOne)
+        })?;
         let whole = docs::read(&now.paths.docs(), &file).map_err(|_| Refused::Failed)?;
         let taken = Taken {
             title: docs::titled(&was),
             file,
             was,
             by,
+            left: placed.whole,
             whole: Some(whole),
             all,
+            ids: ids.unwrap_or_default(),
         };
         Ok((written, taken))
     }
+}
+
+/// Which entry of what comes each one was, once the ids of what is there are told.
+fn knowing(
+    now: &mut Session,
+    file: &str,
+    was: &str,
+    by: By,
+    placed: &Placed,
+    ids: &[(At, Vec<String>)],
+) -> Known {
+    let _ = now.entries_named(file, was, by);
+    let whole = docs::settled(&placed.whole);
+    let placed = Placed {
+        whole,
+        from: placed.from.clone(),
+    };
+    Known::of(was, by, &placed, ids)
 }
 
 /// What went from a document, and all it takes to put it back.
@@ -369,9 +417,12 @@ pub struct Taken {
     pub title: String,
     was: String,
     by: By,
-    /// What it said without them, until any of them is back.
+    /// What it said without them, as it was cut and as it was written, until any of them is back.
+    left: String,
     whole: Option<String>,
     all: Vec<At>,
+    /// The ids each entry went by, to go by them again.
+    ids: Vec<(At, Vec<String>)>,
 }
 
 impl Taken {
@@ -414,7 +465,7 @@ pub fn returned(session: &Mutex<Session>, taken: &Mutex<Taken>) -> Back {
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     match put_back(session, &mut taken) {
         Ok((stirred, all)) => Back {
-            stirred: Some(stirred),
+            stirred,
             ended: match all {
                 true => Ok(()),
                 false => Err(Refusal::of("undoSome")),
@@ -427,20 +478,30 @@ pub fn returned(session: &Mutex<Session>, taken: &Mutex<Taken>) -> Back {
     }
 }
 
-fn put_back(session: &Mutex<Session>, taken: &mut Taken) -> Answer<(Stirred, bool)> {
+fn put_back(session: &Mutex<Session>, taken: &mut Taken) -> Answer<(Option<Stirred>, bool)> {
     let mut now = crate::held(session);
     now.reload()?;
-    let is = docs::read(&now.paths.docs(), &taken.file).map_err(|_| Refusal::of("undoChanged"))?;
-    let (will, left) = match taken.whole.as_ref() == Some(&is) {
-        true => (taken.was.clone(), Vec::new()),
-        false => entries::back(&taken.was, taken.by, &taken.all, &is)
-            .map_err(|_| Refusal::of("undoChanged"))?,
-    };
-    if will == is {
+    let gone = || Refusal::of("undoChanged");
+    let is = docs::read(&now.paths.docs(), &taken.file).map_err(|_| gone())?;
+    let (placed, left) = match taken.whole.as_ref() == Some(&is) {
+        true => entries::back(&taken.was, taken.by, &taken.all, &taken.left),
+        false => entries::back(&taken.was, taken.by, &taken.all, &is),
+    }
+    .map_err(|_| gone())?;
+    let nothing = placed.whole == is;
+    if nothing && !left.is_empty() {
         return Err(Refusal::of("undoNoPlace"));
     }
-    earlier::put_back(&mut now, &taken.file, &will)?;
+    let stirred = Stirred::of(&taken.file, &is, &placed.whole);
+    if !nothing {
+        let (file, by) = (taken.file.as_str(), taken.by);
+        let known = knowing(&mut now, file, &is, by, &placed, &taken.ids);
+        // Nothing is taken out of what an assistant reads, so in one of those now nobody approved it.
+        now.knowing(known, |now| {
+            super::many::put_back(now, file, &placed.whole, false)
+        })?;
+    }
     taken.all = left;
     taken.whole = None;
-    Ok((Stirred::of(&taken.file, &is, &will), taken.all.is_empty()))
+    Ok(((!nothing).then_some(stirred), taken.all.is_empty()))
 }

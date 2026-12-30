@@ -690,3 +690,21 @@ fn nothing_written_in_the_diary_changes_without_a_hand() {
         assert_eq!(room.body(&page), month);
     }
 }
+
+#[test]
+fn nothing_is_taken_out_of_what_an_assistant_reads() {
+    let room = room();
+    let agents = room.folder("AGENTS", Some("robot"));
+    let who = holds(&[
+        ("docs.write", Reach::Root(Root::Agents)),
+        ("docs.add", Reach::Root(Root::Agents)),
+        ("docs.organize", Reach::Root(Root::Agents)),
+        ("docs.read", Reach::Everything),
+    ]);
+    let whole = [CARD, "\nMine.\n\n## One\n\na\n"].concat();
+    let doc = room.doc_in(&whole, Some(agents));
+    let one = listed(&room, &who, &doc)["items"][1].clone();
+    let refused = takes(&room, &who, &doc, &[&one], &Hand::default());
+    assert_eq!(refused.unwrap_err().why, Refused::Unfit);
+    assert_eq!(room.body(&doc), whole);
+}

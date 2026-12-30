@@ -136,6 +136,9 @@ pub fn call(
     let mut written = match method {
         Method::DocsUpdate => said.rewritten(&read(args)?),
         Method::DocsAppend => said.appended(&read(args)?),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        Method::DocsAddEntry => said.added(&placed::entry_asked(record, args)?),
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
         Method::DocsAddEntry => said.added(&read(args)?),
         Method::DocsCreate => said.created(&read(args)?),
         Method::DocsUnflag => said.unflagged(read(args)?),
@@ -306,6 +309,22 @@ fn taken_alike(was: &str, will: &str) -> bool {
     }
 }
 
+/// What an assistant is told a document is and when to read it, in whichever of its headers.
+fn told_of_it(body: &str) -> Vec<(String, Vec<String>)> {
+    let inner = front::inner(body).map_or("", |at| &body[at..]);
+    let all = front::fields(body).into_iter().chain(front::fields(inner));
+    all.filter(|one| told_to_agents(&one.key))
+        .map(|one| (one.key.to_ascii_lowercase(), one.values))
+        .collect()
+}
+
+/// The person says yes to these, whoever writes them.
+pub(crate) fn told_to_agents(name: &str) -> bool {
+    [front::AGENT, "name", "description"]
+        .iter()
+        .any(|one| name.eq_ignore_ascii_case(one))
+}
+
 /// What the history does with what the document said before.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Keeps {
@@ -408,6 +427,9 @@ impl Asked<'_> {
             return Err(Refused::TooBig.into());
         }
         stays_as_it_is(opened, class, (&was, &will), ideas)?;
+        if opened == Opened::ForAgents && told_of_it(&was) != told_of_it(&will) {
+            return Err(Refused::Unfit.into());
+        }
         let declared = kinds::declared(class);
         let most = declared.and_then(|one| Some(one.entries.as_ref()?.at_most));
         if most.is_some_and(|most| longer(&was, &will, most)) {

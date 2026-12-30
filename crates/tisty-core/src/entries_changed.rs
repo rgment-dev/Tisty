@@ -186,7 +186,7 @@ fn worded(all: &[Entry], entry: usize) -> Result<&Entry, Unchanged> {
     }
 }
 
-pub(crate) fn leaving(entry: &Entry, piece: Option<&Piece>, by: By) -> Range<usize> {
+fn leaving(entry: &Entry, piece: Option<&Piece>, by: By) -> Range<usize> {
     match piece {
         Some(piece) if by == By::Headings || entry.pieces.len() > 1 => piece.lines.clone(),
         _ => entry.lines.clone(),
@@ -501,9 +501,9 @@ impl<'a> Lines<'a> {
 
     // How the lines there end, which may not be how the others of the document do.
     pub(crate) fn ending(&self, at: usize) -> &'a str {
-        let near = [Some(at), at.checked_sub(1)];
-        near.into_iter()
-            .flatten()
+        // The last line may have none, and then it is the one before it that tells.
+        (0..=at)
+            .rev()
             .filter_map(|one| self.each.get(one))
             .map(|one| one.ending)
             .find(|one| !one.is_empty())
