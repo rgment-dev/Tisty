@@ -1,11 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { PluginTree, TreeRow } from "tisty-api";
+import type { TreeRow } from "tisty-api";
+import type { Stands } from "../plugins/stands";
 
-/** The rows a plugin last said for a folder of Tisty's own, left with what it may read now. */
+/** The rows a plugin last said for a folder it shows, left with what it may read now. */
 export interface TreeStanding {
   readonly plugin: string;
   readonly tree: string;
-  readonly root: PluginTree["root"];
+  readonly root: Stands;
+  /** The folder of the person's they are of, or none for the one of the agents. */
+  readonly folder?: string;
   readonly rows: readonly TreeRow[];
   readonly unsure: readonly string[];
 }

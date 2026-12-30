@@ -68,12 +68,21 @@ pub struct Day {
     pub bytes: usize,
 }
 
+/// When and where something was last let go.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Gone {
+    pub at: Timestamp,
+    pub by: DeviceId,
+}
+
 /// What plugins keep in the log, which travels to the person's other computers. The last word on a key stands, so two
 /// computers that write different keys keep both.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PluginData {
     pub(crate) drawers: BTreeMap<(Whose, String), Drawer>,
     pub(crate) spent: BTreeMap<Writer, Day>,
+    /// Of Tisty's own drawers alone: a yes given to what one held ends when it is let go, though it comes back the same.
+    pub(crate) gone: BTreeMap<(Whose, String), BTreeMap<Slot, Gone>>,
 }
 
 fn weight(value: &Value) -> usize {
@@ -118,11 +127,15 @@ impl PluginData {
             key: d.key.clone(),
         };
         let Some(value) = &d.value else {
-            if let Some(all) = self.drawers.get_mut(&at) {
-                all.remove(&slot);
-                if all.is_empty() {
-                    self.drawers.remove(&at);
-                }
+            let Some(all) = self.drawers.get_mut(&at) else {
+                return;
+            };
+            let was = all.remove(&slot).is_some();
+            if all.is_empty() {
+                self.drawers.remove(&at);
+            }
+            if was {
+                self.left(event, at, [slot]);
             }
             return;
         };
@@ -153,24 +166,54 @@ impl PluginData {
         day.bytes = day.bytes.saturating_add(bytes.saturating_add(LINE));
     }
 
-    fn let_go(&mut self, d: &OwnLetGo) {
-        self.drawers.retain(|(whose, drawer), _| {
-            *whose != d.whose || d.drawer.as_ref().is_some_and(|one| one != drawer)
-        });
+    fn let_go(&mut self, event: &Event, d: &OwnLetGo) {
+        let named = |(whose, drawer): &(Whose, String)| {
+            *whose == d.whose && d.drawer.as_ref().is_none_or(|one| one == drawer)
+        };
+        let going: Vec<_> = self
+            .drawers
+            .keys()
+            .filter(|at| named(at))
+            .cloned()
+            .collect();
+        for at in going {
+            let slots = self.drawers.remove(&at).unwrap_or_default();
+            self.left(event, at, slots.into_keys());
+        }
+    }
+
+    fn left(&mut self, event: &Event, at: (Whose, String), slots: impl IntoIterator<Item = Slot>) {
+        if at.1 == OWN {
+            return;
+        }
+        let gone = Gone {
+            at: event.timestamp,
+            by: event.device.clone(),
+        };
+        let slots = slots.into_iter().map(|slot| (slot, gone.clone()));
+        self.gone.entry(at).or_default().extend(slots);
+    }
+
+    pub fn last_gone(&self, whose: &Whose, drawer: &str, slot: &Slot) -> Option<&Gone> {
+        self.gone
+            .get(&(whose.clone(), drawer.to_owned()))?
+            .get(slot)
     }
 
     /// What hung from something deleted goes with it, whichever delete took it along.
     pub(crate) fn follow(&mut self, erased: impl Fn(Ulid) -> bool) {
+        let stays = |slot: &Slot| {
+            let anchor = slot.of.as_ref().and_then(Thing::anchor);
+            !anchor.is_some_and(&erased)
+        };
         for all in self.drawers.values_mut() {
-            all.retain(|slot, _| {
-                !slot
-                    .of
-                    .as_ref()
-                    .and_then(Thing::anchor)
-                    .is_some_and(&erased)
-            });
+            all.retain(|slot, _| stays(slot));
         }
         self.drawers.retain(|_, all| !all.is_empty());
+        for all in self.gone.values_mut() {
+            all.retain(|slot, _| stays(slot));
+        }
+        self.gone.retain(|_, all| !all.is_empty());
     }
 }
 
@@ -188,7 +231,7 @@ pub(crate) fn applied(state: &mut State, event: &Event) {
                 state.plugin_data.put(event, d);
             }
         }
-        Op::OwnLetGo { d } => state.plugin_data.let_go(d),
+        Op::OwnLetGo { d } => state.plugin_data.let_go(event, d),
         _ => {}
     }
 }

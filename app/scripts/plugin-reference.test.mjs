@@ -120,6 +120,23 @@ test("every call has its card, with its permission, its example and its limits",
   assert.match(drawn.pages.get("api-events"), /Tisty makes this call\. The plugin receives it with `onCommands`/);
 });
 
+test("what is replaced says so in its card, in its permission and in the list of what changed, with links to what to use", () => {
+  const deprecated = {
+    calls: { "tasks.get": { since: "1.1", instead: "tasks.list and docs.get, with try" } },
+    permissions: { "links.read": { since: "1.1", instead: "docs.read" } },
+  };
+  const { pages, marks } = referenceOf({ ...sources, rules: { ...rules, deprecated }, words: wordsFor(), code: "es" });
+  const [, card] = pages.get("api-tareas").split("\n## tasks.get\n");
+  assert.match(card, /^\n\*\*Reemplazada desde la API 1\.1\. Usa \[`tasks\.list`\]\(#taskslist\), \[`docs\.get`\]\(api-documentos\.md#docsget\)\.\*\*\n/);
+  assert.match(marks.permissions, /Allows links\.read\. Reemplazado desde la API 1\.1 por `docs\.read`\./);
+  assert.ok(marks.replaced.includes("| [`tasks.get`](api-tareas.md#tasksget) | [`tasks.list`](api-tareas.md#taskslist), [`docs.get`](api-documentos.md#docsget) |"));
+  assert.ok(marks.replaced.includes("| `links.read` | `docs.read` |"));
+  const lost = { calls: { "tasks.get": { since: "1.1", instead: "tasks.burn" } }, permissions: {} };
+  assert.throws(() => referenceOf({ ...sources, rules: { ...rules, deprecated: lost }, words: wordsFor(), code: "en" }), /names tasks\.burn to use instead/);
+  const none = { calls: {}, permissions: {} };
+  assert.equal(referenceOf({ ...sources, rules: { ...rules, deprecated: none }, words: wordsFor(), code: "en" }).marks.replaced, "Nothing is replaced.");
+});
+
 test("the topics hold every area once, every limit is told, and every call Tisty makes has its handler", () => {
   const areas = TOPICS.flatMap((one) => one.areas);
   assert.deepEqual(areas.toSorted(), [...new Set([...api.calls.keys()].map((call) => call.split(".")[0]))].sort());
