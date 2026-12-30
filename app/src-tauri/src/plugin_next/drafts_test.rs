@@ -1038,5 +1038,89 @@ fn what_is_typed_while_a_new_entry_goes_in_does_not_say_it_twice_by_itself() {
     assert_eq!(room.texts(&who), ["abc def"]);
 }
 
+#[test]
+fn what_is_typed_while_the_page_writes_its_block_itself_stays_in_one_draft() {
+    let room = room();
+    let who = drawer();
+    let doc = room.doc(BOARD);
+    let page = Page::over("page", &doc, 1);
+    let hold = |text: &str, draft: Option<&Value>| {
+        let mut args = said!({ "to": { "block": "open" }, "text": text, "whenClosed": "ask" });
+        if let Some(draft) = draft {
+            args["draft"] = draft.clone();
+        }
+        room.call(&who, page, "drafts.hold", args).unwrap()["draft"].clone()
+    };
+    let left = || -> Vec<String> {
+        let all = room.items(&who, page);
+        let text = |one: &Value| one["text"].as_str().unwrap().to_owned();
+        all.iter().map(text).collect()
+    };
+    let one = hold("two\nmine\n", None);
+    let one = hold("two\nmine\nlater\n", Some(&one));
+    room.else_writes(&doc, &BOARD.replace("two", "two\nmine"));
+    let one = hold("two\nmine\nlater on\n", Some(&one));
+    assert_eq!(left(), ["two\nmine\nlater on\n"]);
+    let named = said!({ "draft": one });
+    room.call(&who, page, "drafts.drop", named).unwrap();
+    assert!(left().is_empty(), "{:?}", left());
+}
+
+#[test]
+fn a_page_that_writes_its_block_itself_saves_the_rest_and_one_written_by_somebody_else_waits() {
+    for (holds_after, theirs) in [(true, false), (false, false), (true, true), (false, true)] {
+        let room = room();
+        let who = drawer();
+        let doc = room.doc(BOARD);
+        let page = Page::over("page", &doc, 1);
+        let hold = |text: &str, draft: Option<&Value>| {
+            let mut args = said!({ "to": { "block": "open" }, "text": text });
+            if let Some(draft) = draft {
+                args["draft"] = draft.clone();
+            }
+            room.call(&who, page, "drafts.hold", args).unwrap()["draft"].clone()
+        };
+        // A page may leave the last line with no end, though a block always has one.
+        let one = hold("two\nmine", None);
+        let one = hold("two\nmine\nlater\n", Some(&one));
+        let put = if theirs { "two\ntheirs" } else { "two\nmine" };
+        room.else_writes(&doc, &BOARD.replace("two", put));
+        let one = match holds_after {
+            true => hold("two\nmine\nlater\n", Some(&one)),
+            false => one,
+        };
+        let saved = room.call(&who, page, "drafts.save", said!({ "draft": one }));
+        let (answer, says) = match theirs {
+            true => ("waiting", "two\ntheirs"),
+            false => ("done", "two\nmine\nlater"),
+        };
+        assert_eq!(saved.unwrap()["answer"], answer, "{holds_after}");
+        assert_eq!(room.body(&doc), BOARD.replace("two", says));
+        assert_eq!(room.items(&who, page).len(), usize::from(theirs));
+    }
+}
+
+#[test]
+fn words_a_page_says_were_there_are_under_its_draft_only_if_the_block_says_them() {
+    let room = room();
+    let who = drawer();
+    let doc = room.doc(BOARD);
+    let to = said!({ "block": "open" });
+    let first = said!({ "to": to, "text": "two\nleft\n" });
+    let left = room.call(&who, Page::over("before", &doc, 1), "drafts.hold", first);
+    let draft = left.unwrap()["draft"].clone();
+    let page = Page::over("page", &doc, 1);
+    room.items(&who, page);
+    for text in ["two\nleft, more\n", "two\nleft\n", "two\nleft again\n"] {
+        let args = said!({ "to": to, "text": text, "draft": draft, "was": "two\nleft\n" });
+        let held = room.call(&who, page, "drafts.hold", args).unwrap();
+        assert_eq!(held["draft"], draft);
+        assert_eq!(held["state"], "same", "{text}");
+    }
+    let saved = room.call(&who, page, "drafts.save", said!({ "draft": draft }));
+    assert_eq!(saved.unwrap()["answer"], "done");
+    assert_eq!(room.body(&doc), BOARD.replace("two", "two\nleft again"));
+}
+
 #[path = "drafts_attack_test.rs"]
 mod attack;

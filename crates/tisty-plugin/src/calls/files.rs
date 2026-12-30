@@ -94,7 +94,7 @@ pub enum PlaceState {
     Ready,
     /// It was chosen, and it is not there now.
     Missing,
-    /// It was chosen on another computer, and nobody said where it goes on this one.
+    /// Where it goes on this computer is not known, as when its Linux distribution is gone.
     Unset,
     /// The person said it does not go on this computer.
     NotHere,

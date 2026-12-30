@@ -96,6 +96,29 @@ fn left_in(scratch: &Path) -> usize {
 }
 
 #[test]
+fn what_is_asked_of_a_plugin_that_talked_is_the_script_that_runs() {
+    let Some(ending) = ending() else { return };
+    let name = format!("a.{ending}");
+    let who = plugin("asked-apart");
+    let args = json!({"name": name, "script": "echo hi\n", "timeoutMs": 7_000});
+    let looked = look(&who, asked(&args).unwrap()).unwrap();
+
+    let shown = leaving(&who.id, &looked.ticket).unwrap().leaving();
+
+    assert!(matches!(shown.to, To::Script { name: said, seconds: 7, .. } if said == name));
+    let [script] = &shown.items[..] else { panic!() };
+    assert_eq!(
+        (script.what, &*script.bytes),
+        (What::Script, &b"echo hi\n"[..])
+    );
+    assert_eq!(leaving(&who.id, "another").err(), Some(Refused::Missing));
+    assert_eq!(
+        leaving("another", &looked.ticket).err(),
+        Some(Refused::Missing)
+    );
+}
+
+#[test]
 fn a_script_with_a_name_comes_with_seconds_that_default_to_sixty() {
     let asked_ok = asked(&script("a.sh", "echo hi\n"));
 

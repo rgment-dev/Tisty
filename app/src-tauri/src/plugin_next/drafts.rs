@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -12,7 +12,7 @@ use tisty_core::api::programs::held_drafts::{
     self, Base, By, Draft, HeldDrafts, Holding, Landing, Sent, Stands, To, Twin,
 };
 use tisty_core::model::Kept;
-use tisty_markdown::diagrams::{Place, Seek, sought_in, still_sought};
+use tisty_markdown::diagrams::{Place, Seek, as_read, sought_in, still_sought};
 use tisty_plugin::calls::drafts::{
     DraftCard, DraftFor, DraftState, DraftsDrop, DraftsGet, DraftsHold, DraftsSave, LONGEST_HELD,
     TheBlock, WhenClosed,
@@ -44,6 +44,8 @@ pub struct Drafts {
     saves: Mutex<()>,
     /// Those whose drafts of the run before were looked at.
     begun: Mutex<BTreeSet<String>>,
+    /// The windows the person closed without saving, with the plugins whose words went: one still on its way goes too.
+    unsaved: Mutex<BTreeMap<String, BTreeSet<String>>>,
 }
 
 impl Drafts {
@@ -53,7 +55,36 @@ impl Drafts {
             held: HeldDrafts::at(paths),
             saves: Mutex::default(),
             begun: Mutex::default(),
+            unsaved: Mutex::default(),
         }
+    }
+
+    fn unwanted(&self, label: &str) -> Vec<String> {
+        let of = writer(label, None);
+        let went = self.held.unwanted(|page| page.starts_with(&of));
+        went.unwrap_or_else(|why| {
+            untold("words the person let go of are still held", Some(why));
+            Vec::new()
+        })
+    }
+
+    fn left_unsaved(&self, label: &str) {
+        let went = self.unwanted(label);
+        let mut unsaved = self.unsaved.lock().unwrap_or_else(PoisonError::into_inner);
+        unsaved.entry(label.to_owned()).or_default().extend(went);
+    }
+
+    /// Whose words went with that window, once it is gone and says nothing more.
+    fn let_go(&self, label: &str) -> BTreeSet<String> {
+        let taken = {
+            let mut unsaved = self.unsaved.lock().unwrap_or_else(PoisonError::into_inner);
+            unsaved.get_mut(label).map(std::mem::take)
+        };
+        let Some(mut went) = taken else {
+            return BTreeSet::new();
+        };
+        went.extend(self.unwanted(label));
+        went
     }
 
     /// Tisty is about to close, and its pages with it. What does not fit in that while is saved at the next start.
@@ -223,10 +254,10 @@ impl Desk<'_> {
             }
             (placed, None) => placed?,
         };
+        let over = was.0.as_deref().map(docs::print_of_text);
         let print = print.0.as_deref();
         if let Some(now) = now.as_deref().filter(|_| matches!(to, To::Doc { .. })) {
             let now = docs::print_of_text(now);
-            let over = was.0.as_deref().map(docs::print_of_text);
             if over.as_deref().or(print) == Some(&now) {
                 self.drafts.undone(&self.key, self.writer, &to, &now);
             }
@@ -248,11 +279,18 @@ impl Desk<'_> {
             _ => None,
         };
         let base = base.map(|base| self.with_twin(base));
+        // What the page says was there may be words of its own that never got to the block.
+        let there = |base: &&Base| now.as_deref().map(as_read) == Some(as_read(&base.text));
+        let says = base.as_ref().filter(there);
+        if let (Some(id), To::Block { .. }, None, Some(says)) = (&draft, &to, print, says) {
+            let put = self.drafts.put_by(&self.key, self.writer, id, says);
+            put.map_err(refused)?;
+        }
         let said = Holding {
             draft: draft.as_deref(),
             to: &to,
             text: &text,
-            print,
+            print: print.or(over.as_deref()),
             base: base.as_ref(),
             closed: closing(when_closed.0.unwrap_or_default()),
             by: By {
@@ -543,6 +581,15 @@ impl Desk<'_> {
             return Ok(Saved { settled, did: None });
         }
         let (draft, now) = self.found(name)?;
+        let draft = match (&draft.to, &now) {
+            (To::Block { .. }, Some(now)) => {
+                let now = self.with_twin(Base::of(now));
+                let put = self.drafts.put_by(&self.key, self.writer, name, &now);
+                put.map_err(refused)?;
+                self.drafts.one(&self.key, name).map_err(refused)?
+            }
+            _ => draft,
+        };
         match &draft.to {
             To::Doc { doc } => {
                 let saved = self.in_doc(&draft, doc, now)?;
@@ -1036,6 +1083,13 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     Ok(value)
 }
 
+/// The person was told that the words of a window were not saved, and closed it all the same.
+pub fn left_unsaved<R: tauri::Runtime>(app: &AppHandle<R>, label: &str) {
+    if let Some(drafts) = app.try_state::<Drafts>() {
+        drafts.left_unsaved(label);
+    }
+}
+
 /// Pages that are gone: each draft no other page has open does what its last one said.
 fn gone(app: &AppHandle, pages: impl Fn(&str) -> bool) {
     let _asked = crate::UNFINISHED.after();
@@ -1082,8 +1136,14 @@ pub fn plugin_page_read(
 
 /// A window went with all its pages, which had no time to say so. Told on the thread of the windows, which never waits.
 pub fn window_gone(app: &AppHandle, label: &str) {
-    let (app, label) = (app.clone(), writer(label, None));
-    std::thread::spawn(move || gone(&app, |one| one.starts_with(&label)));
+    let (app, window, label) = (app.clone(), label.to_owned(), writer(label, None));
+    std::thread::spawn(move || {
+        for key in app.state::<Drafts>().let_go(&window) {
+            let id = key.strip_suffix(LOOSE).unwrap_or(&key);
+            super::live::moved(&app, AREA, Some(id));
+        }
+        gone(&app, |one| one.starts_with(&label));
+    });
 }
 
 /// What the run before left of the plugins that are open, whether or not they ask for it.

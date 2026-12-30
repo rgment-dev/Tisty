@@ -58,6 +58,8 @@ pub(super) struct Read {
     pub draft: Draft,
     pub lines: usize,
     pub bytes: u64,
+    /// Those of the draft as it was last written whole.
+    pub whole: u64,
     /// Every byte was understood, so one more line can follow.
     pub clean: bool,
 }
@@ -82,6 +84,38 @@ pub(super) fn ids(home: &Path) -> Result<Vec<String>> {
         }
     }
     Ok(all)
+}
+
+/// What the drafts of a plugin take on the disk, all that was typed in them since they were last written whole included.
+#[derive(Debug, Default)]
+pub(super) struct Taken {
+    /// How many there are but that one.
+    pub others: usize,
+    pub by_others: u64,
+    pub by_it: u64,
+}
+
+pub(super) fn taken(home: &Path, id: &str) -> Result<Taken> {
+    let files = match std::fs::read_dir(home) {
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Taken::default()),
+        files => files?,
+    };
+    let (mut taken, own) = (Taken::default(), named(home, id));
+    for one in files {
+        let one = one?;
+        let path = one.path();
+        if path.extension().is_none_or(|ext| ext != EXT) {
+            continue;
+        }
+        let bytes = one.metadata().map_or(0, |about| about.len());
+        if path == own {
+            taken.by_it = bytes;
+        } else {
+            taken.others += 1;
+            taken.by_others += bytes;
+        }
+    }
+    Ok(taken)
 }
 
 pub(super) fn homes(folder: &Path) -> Result<Vec<PathBuf>> {
@@ -151,6 +185,7 @@ fn understood(bytes: &[u8]) -> Option<Read> {
         draft,
         lines,
         bytes: bytes.len() as u64,
+        whole: first as u64 + 1,
         clean: rest.is_empty(),
     })
 }
@@ -184,8 +219,10 @@ fn followed(draft: &mut Draft, line: Line) -> Option<()> {
 }
 
 pub(super) fn whole(home: &Path, draft: &Draft) -> Result<Read> {
-    std::fs::create_dir_all(home)?;
-    let _ = crate::paths::ours_alone(home);
+    put(home, draft, &headed(draft)?)
+}
+
+pub(super) fn headed(draft: &Draft) -> Result<Vec<u8>> {
     let head = Head {
         v: VERSION,
         id: draft.id.clone(),
@@ -204,11 +241,18 @@ pub(super) fn whole(home: &Path, draft: &Draft) -> Result<Read> {
         serde_json::from_slice::<serde_json::Value>(&bytes)?;
     }
     bytes.push(b'\n');
-    crate::store::write_atomic(&named(home, &draft.id), &bytes)?;
+    Ok(bytes)
+}
+
+pub(super) fn put(home: &Path, draft: &Draft, bytes: &[u8]) -> Result<Read> {
+    std::fs::create_dir_all(home)?;
+    let _ = crate::paths::ours_alone(home);
+    crate::store::write_atomic(&named(home, &draft.id), bytes)?;
     Ok(Read {
         draft: draft.clone(),
         lines: 0,
         bytes: bytes.len() as u64,
+        whole: bytes.len() as u64,
         clean: true,
     })
 }

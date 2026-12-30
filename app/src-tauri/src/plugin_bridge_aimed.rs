@@ -18,7 +18,7 @@ use super::entries::reached;
 use super::words::Words;
 use super::{Approved, admitted, caught_up, doc_named, doc_reached, lacks, read_whole, why};
 use crate::plugin_sends::{Answered, Door, Heard, Leaves, Leaving, Link, To};
-use crate::{Session, held, plugin_sends, plugin_sites};
+use crate::{Session, held, plugin_letting, plugin_sends, plugin_sites};
 
 const OPENS: &str = "ui.open";
 
@@ -78,18 +78,23 @@ fn led<'a>(
 /// The page of a task opens with the words of the task, which anyone may have written.
 fn by_the_person(kept: &Kept, whole: &str) -> bool {
     !kept.guest
+        && !kept.talked
         && kept.task_of.is_none()
         && kept.step_of.is_none()
         && kept.print.as_deref() == Some(print_of_text(whole).as_str())
         && kept.hands.is_empty()
 }
 
-struct Opening(Url);
+/// `always`: whether the person may let every link to that site through, which one that talked with an agent never gets.
+struct Opening {
+    to: Url,
+    always: bool,
+}
 
 impl Leaves for Opening {
     fn leaving(&self) -> Leaving {
         Leaving {
-            to: To::browser(&self.0),
+            to: To::browser(&self.to),
             items: Vec::new(),
             with_key: None,
         }
@@ -97,14 +102,17 @@ impl Leaves for Opening {
 
     fn link(&self) -> Option<Link> {
         Some(Link {
-            site: plugin_sites::plain(&self.0),
+            site: plugin_sites::plain(&self.to).filter(|_| self.always),
         })
     }
 }
 
-/// What the person already let through, or the address they are to see first.
-fn let_through(private: &Path, id: &str, to: &Url) -> bool {
-    plugin_sites::plain(to).is_some_and(|site| plugin_sites::always(private, id).contains(&site))
+/// What the person already let through, or the address they are to see first. One that talked with an agent could write
+/// what it was told into the address, so of it each one is seen.
+fn let_through(private: &Path, id: &str, to: &Url, talks: bool) -> bool {
+    !talks
+        && plugin_sites::plain(to)
+            .is_some_and(|site| plugin_sites::always(private, id).contains(&site))
         && !plugin_sends::holds_a_key(&To::browser(to))
 }
 
@@ -195,18 +203,31 @@ fn followed(
         return Ok(());
     }
     let to = Url::parse(to.trim()).map_err(|_| Refused::Failed)?;
-    if !theirs && !let_through(&private, &record.id, &to) {
+    let talks = plugin_letting::allowed_now(&session, record)?;
+    if !theirs && !let_through(&private, &record.id, &to, talks) {
         let who = crate::answers::plugins::who(record);
         let heard = Heard {
             tell: &|| plugin_sends::tell(app),
-            stopped: &|| left() || !approved.stands(record, Method::DocsGet),
+            stopped: &|| {
+                left()
+                    || !approved.stands(record, Method::DocsGet)
+                    || plugin_letting::allowed_now(&session, record).is_err()
+            },
         };
         let door = app.state::<Door>();
-        match door.out(who, true, Opening(to.clone()), heard)? {
+        match door.out(
+            who,
+            true,
+            Opening {
+                to: to.clone(),
+                always: !talks,
+            },
+            heard,
+        )? {
             Answered::Declined => return Ok(()),
             Answered::Let(pass) => {
                 let always = pass.always();
-                let Opening(to) = pass.spent();
+                let Opening { to, .. } = pass.spent();
                 if let Some(site) = plugin_sites::plain(&to).filter(|_| always)
                     && let Err(why) = plugin_sites::keep(&private, &record.id, &site)
                 {

@@ -20,7 +20,7 @@ mod files;
 mod filing;
 pub mod history;
 pub mod live;
-mod mirror;
+pub mod mirror;
 mod network;
 pub mod reviews;
 mod scripts;
