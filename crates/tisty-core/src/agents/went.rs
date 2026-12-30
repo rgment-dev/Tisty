@@ -150,7 +150,8 @@ pub fn arrive(
         return Some(BTreeSet::new());
     }
     let mut went = Went::open(data, here)?;
-    if went.lacks(old.rooms) {
+    let book = Book::open(home, here).ok()?;
+    if went.lacks(old, state, opened, &book) {
         let before = went.links.clone();
         let laid = Book::change(home, here, |book| {
             went.agree(old.ledger, old.rooms, (state, old.whose), book);
@@ -226,9 +227,23 @@ impl Went {
         Ok(())
     }
 
-    /// Whether some place that is here now did not go over yet.
-    pub fn lacks(&self, rooms: &[Room<'_>]) -> bool {
-        rooms.iter().any(|one| !self.copied.contains(one.place))
+    /// Whether some place that opens now is still to go. One whose links the person took away has nothing to say.
+    fn lacks(&self, old: &Old<'_>, state: &State, opened: &BTreeSet<String>, book: &Book) -> bool {
+        let links = links();
+        let its = state.mirrors().filter(|set| set.whose == old.whose);
+        let goes = its.filter(|set| {
+            let same = links.mirrors.get(set.key) == set.union.as_ref();
+            let free = !taken_away(state, old.whose, set.key) && !self.links.contains(set.key);
+            book.granted(&set.name(), &set.print()).is_some() || (same && free)
+        });
+        let to: BTreeSet<String> = goes
+            .filter_map(|set| set.union)
+            .flat_map(|union| union.to.into_iter().map(|to| to.place))
+            .collect();
+        old.rooms.iter().any(|one| {
+            let left = !self.copied.contains(one.place) && opened.contains(one.place);
+            left && to.contains(one.place)
+        })
     }
 
     /// The copies of every file in a place, which the mirrors may spell another way. Also of one nobody writes now: turned

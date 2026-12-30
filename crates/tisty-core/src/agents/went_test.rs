@@ -328,7 +328,8 @@ fn the_copies_of_what_is_not_written_here_go_over_too_and_those_of_no_place_stay
 
 /// The places that could not go over yet, once those that can do.
 fn arrives(world: &mut World) -> BTreeSet<String> {
-    arrives_with(world, &[])
+    let opened = world.places.clone();
+    arrives_with(world, &opened)
 }
 
 fn arrives_with(world: &mut World, opened: &[&str]) -> BTreeSet<String> {
@@ -408,6 +409,35 @@ fn what_never_went_over_waits_for_no_folder_and_neither_does_one_the_old_round_d
     assert!(world.goes_over_until(Stage::Over));
     let left = arrives_with(&mut world, &["claude", "codex"]);
     assert!(left.contains("kiro") && !left.contains("codex"), "{left:?}");
+}
+
+#[test]
+fn a_place_whose_links_the_person_took_away_is_not_gone_through_each_time() {
+    let mut world = world(&["claude"]);
+    world.ledger.keep(world.data.path()).unwrap();
+    world.sets_the_links();
+    assert!(world.goes_over_until(Stage::Over));
+    let codex = world.at(".codex");
+    std::fs::create_dir_all(codex).unwrap();
+    world.places.push("codex");
+    world.sets_the_links();
+    for key in ["codex-main", "codex-override"] {
+        world.takes_away(key);
+    }
+    let (data, home) = (world.data.path(), world.data.path().join("mirrors"));
+    let (gate, roots) = (world.gate(), world.roots());
+    let (targets, rooms) = (world.targets(&gate), rooms(&roots));
+    let old = Old {
+        whose: &whose(),
+        ledger: &world.ledger,
+        gate: &gate,
+        targets: &targets,
+        rooms: &rooms,
+    };
+    let opened = ["claude", "codex"].map(str::to_owned).into();
+    let lay = |_: &Book| panic!("nothing is looked at");
+    let at = (data, home.as_path(), SAID);
+    assert!(arrive(&old, &world.state, at, &lay, &opened).is_some());
 }
 
 #[test]
