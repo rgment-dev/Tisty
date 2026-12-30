@@ -400,9 +400,15 @@ impl Laid {
         all.collect::<BTreeSet<_>>().len()
     }
 
-    /// The folder a place led to, whichever of the unions names it.
-    pub(crate) fn led(&self, place: &str) -> Option<&Path> {
-        let of = |from: &str| from.rsplit_once('/').is_some_and(|(_, one)| one == place);
+    /// The folder a place of that plugin led to, whichever of its unions names it.
+    pub(crate) fn led(&self, whose: &Whose, place: &str) -> Option<&Path> {
+        let its = named(whose, "");
+        let of = |from: &str| {
+            let rest = from
+                .strip_prefix(&its)
+                .and_then(|rest| rest.split_once('/'));
+            rest.is_some_and(|(_, one)| one == place)
+        };
         let mut all = self.looked.iter();
         all.find(|(from, _)| of(from)).map(|(_, root)| &**root)
     }

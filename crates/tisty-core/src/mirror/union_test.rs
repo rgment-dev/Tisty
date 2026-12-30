@@ -1743,3 +1743,25 @@ fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
     );
     assert_eq!(read(said), parted);
 }
+
+#[test]
+fn a_place_is_where_it_led_its_own_plugin_and_not_another_with_that_name() {
+    let of = |plugin: &str| Whose {
+        plugin: plugin.into(),
+        loose: false,
+    };
+    let led = |plugin: &str, at: &str| {
+        let mirror = named(&of(plugin), "notes");
+        (signed(&mirror, "claude"), PathBuf::from(at))
+    };
+    let laid = Laid {
+        looked: [led("a.example", "other"), led("one.example", "mine")].into(),
+        ..Laid::default()
+    };
+    assert_eq!(
+        laid.led(&of("one.example"), "claude"),
+        Some(Path::new("mine"))
+    );
+    assert_eq!(laid.led(&of("one.example"), "codex"), None);
+    assert_eq!(laid.led(&of("b.example"), "claude"), None);
+}

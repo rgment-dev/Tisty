@@ -328,6 +328,10 @@ fn the_copies_of_what_is_not_written_here_go_over_too_and_those_of_no_place_stay
 
 /// The places that could not go over yet, once those that can do.
 fn arrives(world: &mut World) -> BTreeSet<String> {
+    arrives_with(world, &[])
+}
+
+fn arrives_with(world: &mut World, opened: &[&str]) -> BTreeSet<String> {
     world.sets_the_links();
     let (data, home) = (world.data.path(), world.data.path().join("mirrors"));
     world.book.keep(&home).unwrap();
@@ -341,7 +345,9 @@ fn arrives(world: &mut World) -> BTreeSet<String> {
         rooms: &rooms,
     };
     let lay = |book: &Book| world.laid_by(book);
-    let left = arrive(&old, &world.state, (data, &home, SAID), &lay).unwrap();
+    let opened = opened.iter().map(|one| one.to_string()).collect();
+    let at = (data, home.as_path(), SAID);
+    let left = arrive(&old, &world.state, at, &lay, &opened).unwrap();
     world.book = Book::open(&home, SAID).unwrap();
     let place = |one: &String| one.rsplit_once('/').unwrap().1.to_owned();
     left.iter().map(place).collect()
@@ -389,6 +395,56 @@ fn a_folder_that_was_away_ends_going_over_once_it_is_back_and_before_anything_is
     }
     arrives(&mut world);
     assert_eq!(kept(&home, &now), [], "what the person threw away stays so");
+}
+
+#[test]
+fn what_never_went_over_waits_for_no_folder_and_neither_does_one_the_old_round_did_not_know() {
+    let mut world = world(&["claude"]);
+    world.ledger.consent(false);
+    assert_eq!(arrives(&mut world), BTreeSet::new());
+    world.ledger.consent(true);
+    world.ledger.keep(world.data.path()).unwrap();
+    world.sets_the_links();
+    assert!(world.goes_over_until(Stage::Over));
+    let left = arrives_with(&mut world, &["claude", "codex"]);
+    assert!(left.contains("kiro") && !left.contains("codex"), "{left:?}");
+}
+
+#[test]
+fn a_copy_the_old_round_kept_between_two_tries_goes_over_with_the_rest() {
+    use crate::linked::kept;
+    let mut world = world(&["claude"]);
+    let file = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    world.old_round();
+    world.now_says(&file, "One.", "Two.");
+    world.old_round();
+    world.ledger.keep(world.data.path()).unwrap();
+    world.sets_the_links();
+    assert!(!world.goes_over_until(Stage::Went));
+    world.now_says(&file, "Two.", "Three.");
+    world.old_round();
+    assert!(world.goes_over_until(Stage::Over));
+    let agents = crate::agents::folder(world.data.path());
+    let was = kept(&agents, &world.at(".claude/CLAUDE.md"));
+    let now = world.at(".claude").canonicalize().unwrap();
+    let now = kept(&world.data.path().join("mirrors"), &now.join("CLAUDE.md"));
+    assert_eq!((was.len(), now), (2, was));
+}
+
+#[test]
+fn what_the_person_resumed_is_not_paused_again_while_a_folder_is_still_to_go() {
+    let mut world = world(&["claude"]);
+    let one = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    world.ledger.keep(world.data.path()).unwrap();
+    world.sets_the_links();
+    assert!(world.goes_over_until(Stage::Over));
+    // What was paused on the new side is told to the old book, which never takes it back.
+    world.ledger.refuse(&one);
+    let codex = world.at(".codex");
+    std::fs::create_dir_all(codex).unwrap();
+    world.places.push("codex");
+    arrives(&mut world);
+    assert_eq!(wrote(world.new_round().into_values()), 1);
 }
 
 #[test]

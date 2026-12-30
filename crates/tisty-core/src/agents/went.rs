@@ -109,6 +109,8 @@ fn over(
     if !old.ledger.consented() {
         return None;
     }
+    // Until it is over the old round writes, and what it keeps of each file goes along too.
+    went.copied.clear();
     reaches(Stage::Book)?;
     let carried = Book::change(home, here, |book| {
         went.agree(old.ledger, old.rooms, (state, old.whose), book);
@@ -118,7 +120,7 @@ fn over(
     });
     let laid = carried.ok()??;
     for one in old.rooms {
-        went.copy(&agents, home, one, &laid).ok()?;
+        went.copy((&agents, home), one, (&laid, old.whose)).ok()?;
     }
     reaches(Stage::Went)?;
     went.keep(data).ok()?;
@@ -135,24 +137,32 @@ fn over(
 /// Ends, in each place that could not be opened the day it went over, what was left to do there: its yes, what each file
 /// said, what was off and its copies. Each place goes once, the first time it can, and nothing the person changed since is
 /// said again. Gives back what signs the files of those still to go, which no round may write before. `None` when nobody
-/// can tell which went.
+/// can tell which went. `opened` are the places that open now, looked at before `old.rooms` were: one that opens and has
+/// no room is none the old round knew, so nothing of it is waited for.
 pub fn arrive(
     old: &Old<'_>,
     state: &State,
     (data, home, here): (&Path, &Path, &str),
     lay: &dyn Fn(&Book) -> Laid,
+    opened: &BTreeSet<String>,
 ) -> Option<BTreeSet<String>> {
+    if !old.ledger.consented() || !old.ledger.went_over() {
+        return Some(BTreeSet::new());
+    }
     let mut went = Went::open(data, here)?;
     if went.lacks(old.rooms) {
+        let before = went.links.clone();
         let laid = Book::change(home, here, |book| {
             went.agree(old.ledger, old.rooms, (state, old.whose), book);
+            let agreed = went.links.difference(&before);
+            let agreed = agreed.map(|key| named(old.whose, key)).collect();
             let laid = lay(book);
             let new = old.rooms.iter().map(|one| one.place);
             let new = new.filter(|place| !went.copied.contains(*place));
-            let new = new.filter_map(|place| Some((place, laid.led(place)?)));
+            let new = new.filter_map(|place| Some((place, laid.led(old.whose, place)?)));
             let new = new.collect();
             let mut all = carried(old, state, &laid)?;
-            all.only(&new, book);
+            all.only(&new, &agreed);
             all.refused.retain(|one| !went.paused.contains(one));
             all.unsaid.retain(|one| !went.paused.contains(one));
             went.paused
@@ -163,17 +173,25 @@ pub fn arrive(
         let laid = laid.ok()??;
         for one in old.rooms {
             // One whose copies cannot be read now is still to go, and holds back no other.
-            let _ = went.copy(&super::folder(data), home, one, &laid);
+            let _ = went.copy((&super::folder(data), home), one, (&laid, old.whose));
         }
         went.keep(data).ok()?;
     }
-    let links = links();
-    let all = links.mirrors.iter().flat_map(|(key, link)| {
+    let waits = |place: &str| {
+        let known = !opened.contains(place) || room(old.rooms, place).is_some();
+        known && !went.copied.contains(place)
+    };
+    let mut left = BTreeSet::new();
+    for (key, link) in &links().mirrors {
         let mirror = named(old.whose, key);
-        let left = (link.to.iter()).filter(|to| !went.copied.contains(&to.place));
-        left.map(move |to| signed(&mirror, &to.place))
-    });
-    Some(all.collect())
+        let places = link.to.iter().map(|to| to.place.as_str());
+        left.extend(
+            places
+                .filter(|one| waits(one))
+                .map(|one| signed(&mirror, one)),
+        );
+    }
+    Some(left)
 }
 
 impl Went {
@@ -217,13 +235,12 @@ impl Went {
     /// on again, or taken by another document, they are still there. A place that cannot be opened keeps them for later.
     fn copy(
         &mut self,
-        agents: &Path,
-        home: &Path,
+        (agents, home): (&Path, &Path),
         room: &Room<'_>,
-        laid: &Laid,
+        (laid, whose): (&Laid, &Whose),
     ) -> Result<(), Fault> {
         let Some(root) = laid
-            .led(room.place)
+            .led(whose, room.place)
             .filter(|_| !self.copied.contains(room.place))
         else {
             return Ok(());

@@ -254,16 +254,15 @@ impl Carried {
         }
     }
 
-    /// Leaves only what is of these places, by their folder. A document stopped whole is so only where the new book never
-    /// had it.
-    pub(super) fn only(&mut self, places: &BTreeMap<&str, &Path>, book: &Book) {
+    /// Leaves only what is of these places, by their folder. A document stopped whole is so only for the links that get
+    /// their yes now: for the others it was already said, and the person may have resumed it.
+    pub(super) fn only(&mut self, places: &BTreeMap<&str, &Path>, links: &BTreeSet<String>) {
         let there = |at: &Path| places.values().any(|root| at.starts_with(root));
         self.known.retain(|one| there(&one.at));
         self.chosen.retain(|(at, _, _)| there(at));
         let is_new = |one: &Pause| match (&one.place, &one.doc) {
             (Some(place), _) => places.contains_key(place.as_str()),
-            (None, Some(doc)) => !book.been(&one.mirror, doc),
-            (None, None) => false,
+            (None, doc) => doc.is_some() && links.contains(&one.mirror),
         };
         self.refused.retain(is_new);
         self.unsaid.retain(is_new);

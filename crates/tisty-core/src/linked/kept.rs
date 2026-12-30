@@ -296,10 +296,24 @@ pub fn shelved(base: &Path) -> Vec<PathBuf> {
 }
 
 /// Copies all that is kept of a file to another base, where the same file may be said another way: each with its number,
-/// its time, its name and where it came from. What is kept there already stays, and nothing is taken from here.
+/// its time, its name and where it came from. Where some is kept already, only what came after it goes. Nothing is taken
+/// from here.
 pub fn shelved_too((base, at): (&Path, &Path), (into, said): (&Path, &Path)) -> Result<(), Fault> {
     let (from, to) = (shelf(base, at), shelf(into, said));
-    if to.exists() || numbered(&from).is_empty() {
+    let all = numbered(&from);
+    if all.is_empty() {
+        return Ok(());
+    }
+    if to.exists() {
+        let last = highest(&to).max(numbered(&to).last().copied().unwrap_or_default());
+        for n in all.into_iter().filter(|n| *n > last) {
+            // The note goes first: with no copy it speaks of nothing, and a copy without it has nobody to tell.
+            let note = note_of(&from, n);
+            if note.is_file() {
+                copied(&note, &note_of(&to, n))?;
+            }
+            copied(&copy_of(&from, n), &copy_of(&to, n))?;
+        }
         return Ok(());
     }
     // Whole or not at all: a shelf cut halfway would pass for all there was.
@@ -311,22 +325,23 @@ pub fn shelved_too((base, at): (&Path, &Path), (into, said): (&Path, &Path)) -> 
     let _ = crate::paths::ours_alone(&making);
     for one in std::fs::read_dir(&from)? {
         let one = one?;
-        let (at, told) = (making.join(one.file_name()), one.metadata()?);
-        if !told.is_file() {
-            continue;
-        }
-        crate::store::write_atomic(&at, &std::fs::read(one.path())?)?;
-        let _ = crate::paths::ours_alone(&at);
-        // When it was kept is the time of its file, and nowhere else.
-        if let Ok(when) = told.modified() {
-            std::fs::File::options()
-                .write(true)
-                .open(&at)?
-                .set_modified(when)?;
+        if one.metadata()?.is_file() {
+            copied(&one.path(), &making.join(one.file_name()))?;
         }
     }
     crate::store::write_atomic(&making.join(WHERE), said.to_string_lossy().as_bytes())?;
     std::fs::rename(&making, &to)?;
+    Ok(())
+}
+
+// When it was kept is the time of its file, and nowhere else.
+fn copied(from: &Path, to: &Path) -> Result<(), Fault> {
+    crate::store::write_atomic(to, &std::fs::read(from)?)?;
+    let _ = crate::paths::ours_alone(to);
+    if let Ok(when) = std::fs::metadata(from)?.modified() {
+        let one = std::fs::File::options().write(true).open(to)?;
+        one.set_modified(when)?;
+    }
     Ok(())
 }
 
