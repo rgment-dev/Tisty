@@ -196,3 +196,49 @@ fn a_record_that_was_not_written_leaves_the_answers_of_the_one_on_disk() {
     beside(cache, &new, || write(&new)).unwrap();
     assert_eq!(now(&old), Some(Answers::to(&new)));
 }
+
+#[test]
+fn what_the_person_took_away_in_an_older_tisty_takes_with_it_what_came_from_there() {
+    let given = ["agents.write", "docs.add", "tasks.close"];
+    let asked = |id: &str| grant(id);
+    let next = Installed {
+        declared: given.iter().map(|id| asked(id)).collect(),
+        ..record(&given)
+    };
+    let answers = Answers::to(&next);
+    let older = |granted: &[&str]| Installed {
+        api: "1.0.0".to_owned(),
+        print: "older".to_owned(),
+        declared: vec![asked("agents.write")],
+        ..record(granted)
+    };
+    let said = |now: &Installed, id: &str| answers.of(now, &next.print, &asked(id)).unwrap();
+    for id in given {
+        assert!(said(&older(&["agents.write"]), id).is_some(), "{id}");
+    }
+    let off = older(&[]);
+    assert_eq!(said(&off, "agents.write"), None);
+    assert_eq!(said(&off, "docs.add"), None);
+    assert!(said(&off, "tasks.close").is_some());
+
+    // It was off already when they gave the other, so nothing was taken away since.
+    let apart = Installed {
+        granted: vec![asked("docs.add")],
+        ..next.clone()
+    };
+    let answers = Answers::to(&apart);
+    let kept = answers.of(&off, &next.print, &asked("docs.add")).unwrap();
+    assert!(kept.is_some());
+
+    // The same package, which the older Tisty left with only what it knows.
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    keep(cache, &next).unwrap();
+    let mut left = Installed {
+        granted: Vec::new(),
+        ..next.clone()
+    };
+    assert!(put_back(cache, &mut left));
+    let back: Vec<&str> = left.granted.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(back, ["tasks.close"]);
+}

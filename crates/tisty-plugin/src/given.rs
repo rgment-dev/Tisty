@@ -40,13 +40,24 @@ impl Answers {
         }
     }
 
+    // The last word is the person's, wherever they said it: what they took away in an older Tisty takes with it what came from there.
+    fn taken_since(&self, now: &Installed, asked: &Grant) -> bool {
+        let itself = (!is_newer(asked)).then_some(asked.id.as_str());
+        covering::came_from(&asked.id).chain(itself).any(|id| {
+            let mut declared = now.declared.iter().filter(|one| one.id == id);
+            declared.any(|one| !now.has_granted(one))
+                && !self.refused.iter().any(|one| one.id == id)
+        })
+    }
+
     /// What they said of that one, in the very same package: given, with the place they chose for it, or refused.
-    pub(crate) fn of(&self, print: &str, asked: &Grant) -> Option<Option<Grant>> {
+    pub(crate) fn of(&self, now: &Installed, print: &str, asked: &Grant) -> Option<Option<Grant>> {
         let same = |all: &[Grant]| all.iter().find(|one| one.same_reach(asked)).cloned();
         if self.print != print {
             return None;
         }
         match same(&self.granted) {
+            Some(_) if self.taken_since(now, asked) => Some(None),
             Some(given) => Some(Some(Grant {
                 required: asked.required,
                 ..given
@@ -156,14 +167,16 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
     let Some(given) = of_this_package(cache, record) else {
         return false;
     };
-    let gone: Vec<Grant> = given
-        .answers
-        .granted
-        .into_iter()
-        .filter(|one| is_newer(one) && record.has_declared(one) && !record.has_granted(one))
-        .collect();
-    record.granted.extend(gone.iter().cloned());
-    !gone.is_empty()
+    let lost = |one: &&Grant| {
+        is_newer(one)
+            && record.has_declared(one)
+            && !record.has_granted(one)
+            && !given.answers.taken_since(record, one)
+    };
+    let gone: Vec<Grant> = given.answers.granted.iter().filter(lost).cloned().collect();
+    let any = !gone.is_empty();
+    record.granted.extend(gone);
+    any
 }
 
 /// The record with what only this file says of it.

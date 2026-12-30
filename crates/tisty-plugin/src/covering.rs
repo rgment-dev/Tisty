@@ -80,11 +80,15 @@ pub(crate) fn answered(installed: &Installed, api: &Version, asked: &Grant) -> A
 
 /// Whether one it had may cover that id, which only the package tells for sure.
 pub(crate) fn may_cover(installed: &Installed, asked: &str) -> bool {
-    let had = |was: &str| installed.declared.iter().any(|one| one.id == was);
-    let covers = |one: &Covering| {
-        (one.in_agents.contains(&asked) || one.whole.contains(&asked)) && had(one.was)
-    };
-    COVERINGS.iter().any(covers)
+    came_from(asked).any(|was| installed.declared.iter().any(|one| one.id == was))
+}
+
+/// The permissions of 1.0 that already gave what that one names.
+pub(crate) fn came_from(asked: &str) -> impl Iterator<Item = &str> {
+    COVERINGS
+        .iter()
+        .filter(move |one| one.in_agents.contains(&asked) || one.whole.contains(&asked))
+        .map(|one| one.was)
 }
 
 fn is_next(api: &Version) -> bool {

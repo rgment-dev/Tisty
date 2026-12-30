@@ -53,7 +53,7 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
     // returns: what they answered to that very package holds. Any other asks as it comes, and may be new after a removal.
     let last = given::answers(installed);
     let said = |grant: &Grant| match incoming.came_with_tisty() {
-        true => last.as_ref()?.of(incoming.print(), grant),
+        true => last.as_ref()?.of(installed, incoming.print(), grant),
         false => None,
     };
     let mut kept = Vec::new();

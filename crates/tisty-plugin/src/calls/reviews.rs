@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::things::{MadeBy, Opened, Settled, Thing};
 use super::{Call, Line, Listed, Maybe, Text};
-use crate::family::{Family, asks, narrowed, permission, reads, writes};
+use crate::family::{Family, asks, narrowed, reads, writes};
 use crate::permission::{Class, Narrowing};
 
 pub const LONGEST_REVIEW: usize = 64;
@@ -16,7 +16,7 @@ const PROPOSE: &str = "reviews.propose";
 pub const FAMILY: Family = Family {
     permissions: &[
         narrowed(READ, Class::Medium, Narrowing::OptionalFolder),
-        permission(PROPOSE, Class::Minimal),
+        narrowed(PROPOSE, Class::Minimal, Narrowing::OptionalFolder),
     ],
     doors: &[
         writes("reviews.propose", &[PROPOSE]),

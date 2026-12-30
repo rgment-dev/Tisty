@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::family;
 use crate::package::Package;
 use crate::permission::{Narrowing, all, rule_of};
 use crate::trust::Provenance;
@@ -153,24 +154,60 @@ fn a_permission_that_was_there_already_is_never_turned_on_by_another() {
     assert_eq!(now, (vec![], vec![]));
 }
 
-/// Those given over all of Tisty with no question, each with why that is no more than the person had given.
-const GIVEN_WHOLE: &[(&str, &str)] = &[
-    ("store.own", "It holds only what the plugin itself keeps."),
-    ("mirror.out", NO_PLACE),
-    ("mirror.obeyed", NO_PLACE),
-    ("mirror.runnable", NO_PLACE),
-    ("mirror.in", NO_PLACE),
-    ("files.read", NO_PLACE),
-    (
-        "processes.keep",
-        "Each script is read whole by the person before.",
-    ),
-    (
-        "files.attached",
-        "It tells of the files links.getFile told of, and never what they hold.",
-    ),
+/// One given over all of Tisty with no question, and why that is no more than the person had given.
+struct Whole {
+    id: &'static str,
+    why: &'static str,
+    /// The calls that have to prove it. None is there yet: whoever answers the first one proves it, or it leaves the table.
+    proved_by: &'static [&'static str],
+}
+
+const PLACES: &str = "Without a place it reaches nothing. Each place was chosen by the person for that use, or comes from \
+    those Tisty used: only what they allowed and used on that computer, in sight in Settings, where once taken away it \
+    never returns, and given on one computer it is worth nothing on another, not even with the book copied.";
+
+const GIVEN_WHOLE: &[Whole] = &[
+    Whole {
+        id: "store.own",
+        why: "It holds only what the plugin itself keeps.",
+        proved_by: &[],
+    },
+    Whole {
+        id: "mirror.out",
+        why: PLACES,
+        proved_by: &["mirror.set", "mirror.run"],
+    },
+    Whole {
+        id: "mirror.obeyed",
+        why: PLACES,
+        proved_by: &["mirror.set", "mirror.run"],
+    },
+    Whole {
+        id: "mirror.runnable",
+        why: PLACES,
+        proved_by: &["mirror.set", "mirror.run"],
+    },
+    Whole {
+        id: "mirror.in",
+        why: PLACES,
+        proved_by: &["mirror.set", "mirror.run"],
+    },
+    Whole {
+        id: "files.read",
+        why: PLACES,
+        proved_by: &["files.list", "files.read"],
+    },
+    Whole {
+        id: "processes.keep",
+        why: "It approves no script: each is shown whole and waits for a yes, and once more when it changes.",
+        proved_by: &["processes.keep"],
+    },
+    Whole {
+        id: "files.attached",
+        why: "It reaches the files links.getFile and links.getPreview already told of, and never all they hold.",
+        proved_by: &["files.list", "files.read"],
+    },
 ];
-const NO_PLACE: &str = "It reaches nothing without a place, and each new place is asked for.";
 
 #[test]
 fn what_is_given_with_no_question_is_held_to_a_folder_or_says_why_not() {
@@ -183,27 +220,49 @@ fn what_is_given_with_no_question_is_held_to_a_folder_or_says_why_not() {
             }
         }
     }
-    let said = |id: &str| GIVEN_WHOLE.iter().any(|(one, _)| *one == id);
-    let unsaid: Vec<&str> = whole.iter().copied().filter(|id| !said(id)).collect();
+    let said: Vec<&str> = GIVEN_WHOLE.iter().map(|one| one.id).collect();
+    let unsaid: Vec<&&str> = whole.iter().filter(|id| !said.contains(id)).collect();
     assert!(unsaid.is_empty(), "given whole with no reason: {unsaid:?}");
-    let stale = GIVEN_WHOLE.iter().find(|(id, _)| !whole.contains(id));
-    assert!(stale.is_none(), "no longer given whole: {stale:?}");
+    let stale: Vec<&&str> = said.iter().filter(|id| !whole.contains(id)).collect();
+    assert!(stale.is_empty(), "no longer given whole: {stale:?}");
 }
 
 #[test]
-fn a_yes_never_grows_into_a_riskier_one_with_no_reason_said() {
+fn a_reason_nobody_could_prove_yet_is_proved_with_the_first_call_that_can() {
+    for one in GIVEN_WHOLE {
+        for name in one.proved_by {
+            let door = family::door(name).unwrap_or_else(|| panic!("{name} is no call"));
+            assert!(
+                !door.ready,
+                "{name} answers now, so a test has to prove this of {}, and then it leaves proved_by: {}",
+                one.id, one.why
+            );
+        }
+    }
+}
+
+/// Those that come with more risk than the one they were given with. Each has its reason in `GIVEN_WHOLE`.
+const RISKIER: &[(&str, &str)] = &[
+    ("agents.write", "mirror.obeyed"),
+    ("agents.hooks", "mirror.runnable"),
+    ("agents.import", "mirror.in"),
+    ("agents.import", "files.read"),
+    ("links.read", "files.attached"),
+];
+
+#[test]
+fn a_yes_never_grows_into_a_riskier_one_but_for_those_agreed() {
     let mut grown = Vec::new();
     for covering in COVERINGS {
         let was = rule_of(covering.was).unwrap().class;
         for id in covering.in_agents.iter().chain(covering.whole) {
             let now = rule_of(id).unwrap();
-            let riskier = now.class > was || now.optional_only;
-            if riskier && !GIVEN_WHOLE.iter().any(|(one, _)| one == id) {
+            if now.class > was || now.optional_only {
                 grown.push((covering.was, *id));
             }
         }
     }
-    assert!(grown.is_empty(), "{grown:?}");
+    assert_eq!(grown, RISKIER);
 }
 
 #[test]
