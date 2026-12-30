@@ -1,4 +1,3 @@
-import { open } from "@tauri-apps/plugin-dialog";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   type Field,
@@ -7,6 +6,7 @@ import {
   type TalkAgent,
   TalkAgentRefused,
   type Tried,
+  talkAgentFolder,
   talkAgentKeep,
   talkAgentRemove,
   talkAgentTry,
@@ -167,8 +167,8 @@ export default function AgentsProtocolForm({ agent, talkers, onClose, onKept }: 
     }
   };
   const choose = async () => {
-    const at = await open({ directory: true });
-    if (typeof at !== "string") return;
+    const at = await talkAgentFolder();
+    if (at === null) return;
     setFolder(at);
     put({ works: { in: at } });
   };
