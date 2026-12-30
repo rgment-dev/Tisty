@@ -13,7 +13,7 @@ use tisty_plugin::fences;
 use tisty_plugin::health::Marks;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::{Manifest, Reach};
-use tisty_plugin::permission::EVENTS;
+use tisty_plugin::permission::{EVENTS, told_by};
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS, Standing};
 use tisty_plugin::theme::{Mode, Theme};
 
@@ -288,7 +288,14 @@ fn drawn_by_one(
 }
 
 // To hear that something changed, and nothing else of it, would still tell when the person writes.
+fn hearable(record: &Installed, kind: &str) -> bool {
+    EVENTS.contains(&kind) || (record.speaks_next() && told_by(kind).is_some())
+}
+
 fn may_read(record: &Installed, kind: &str) -> bool {
+    if let Some(door) = told_by(kind).and_then(tisty_plugin::family::door) {
+        return door.any.is_empty() || door.any.iter().any(|one| holds(record, one));
+    }
     let reads: &[&str] = match kind {
         "tasks" => &["tasks.read"],
         "docs" => &["docs.read", PRIVATE],
@@ -311,7 +318,7 @@ pub(crate) fn heard(record: &Installed) -> Vec<String> {
         .iter()
         .filter(|grant| grant.id == HEAR && record.within_ceiling(grant))
         .filter_map(|grant| match &grant.reach {
-            Reach::Event(kind) if EVENTS.contains(&kind.as_str()) && may_read(record, kind) => {
+            Reach::Event(kind) if hearable(record, kind) && may_read(record, kind) => {
                 Some(kind.clone())
             }
             _ => None,

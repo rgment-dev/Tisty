@@ -2,8 +2,8 @@ use semver::Version;
 
 use crate::Refusal;
 use crate::contributes::Contributes;
-use crate::manifest::Permission;
-use crate::permission::{Rule, TABLE};
+use crate::manifest::{Permission, Reach};
+use crate::permission::{Rule, TABLE, told_by};
 use crate::stands::Stands;
 
 /// The minor that brought all this.
@@ -28,8 +28,13 @@ pub(crate) fn asked_for(
         .iter()
         .find(|one| brought(one.rule).is_some())
         .map(|one| one.rule.id);
+    let hears = permissions.iter().any(|one| match &one.reach {
+        Reach::Event(kind) => told_by(kind).is_some(),
+        _ => false,
+    });
     let chosen = |root: &Stands| *root == Stands::Chosen;
     let what = permission
+        .or_else(|| hears.then_some("a kind of notice"))
         .or_else(|| (contributes.trees.len() > 1).then_some("a second tree"))
         .or_else(|| {
             let mut trees = contributes.trees.iter().map(|one| &one.root);

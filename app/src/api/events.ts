@@ -22,7 +22,7 @@ export interface Up {
 export interface Saved {
   kinds: string[];
   tasks: Record<string, Changes>;
-  docs: string[];
+  docs: Record<string, Changes>;
 }
 
 export interface Bringing {

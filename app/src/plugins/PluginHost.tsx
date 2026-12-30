@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LinkGroup, SettingsSection } from "tisty-api";
+import type { LinkGroup } from "tisty-api";
 import { onFocused, onTold, tellWindows } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
@@ -54,6 +54,7 @@ import {
 import {
   type Found,
   opens,
+  type Section,
   setOpener,
   setSectionOpener,
   setViewOpener,
@@ -89,7 +90,7 @@ interface Props {
   readonly onOpen?: (asked: Thing) => Found | undefined;
   readonly onView?: (plugin: string, view: string, beside?: boolean) => void;
   readonly onFolder?: (root: FolderPlace) => void;
-  readonly onSettings?: (section: SettingsSection) => void;
+  readonly onSettings?: (section: Section) => void;
   readonly groups?: () => readonly LinkGroup[];
 }
 

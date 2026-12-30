@@ -4,6 +4,8 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
 use tisty_core::api::documents::docs;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::api::documents::entries::By;
 use tisty_core::api::documents::policy;
 use tisty_core::api::syncing::holes;
 use tisty_core::model::Kept;
@@ -11,6 +13,8 @@ use tisty_core::{Paths, State};
 use tisty_markdown::front;
 use tisty_plugin::bridge::unlocks;
 use tisty_plugin::calls::sheets::SheetChanged as Told;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::sheets::SheetParent;
 use tisty_plugin::keeping::{
     CHOSEN, Chosen, FOLDER, Offer, folder_kept_by, holder, may_keep_folder,
 };
@@ -203,6 +207,10 @@ impl Sheets {
         let above = kept.page_of.and_then(|up| state.docs.get(&up));
         let book = above.filter(|up| doc_reached(state, &record, up));
         let writable = !shut && doc_writable(state, &record, kept);
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let next = record.speaks_next();
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let current = (next && By::of(&sheet.kind, "") == By::Days).then(|| today.to_string());
         Some(Mounted {
             plugin: record.id,
             kind: sheet.kind,
@@ -211,6 +219,13 @@ impl Sheets {
                 doc: kept.file.clone(),
                 title: kept.title.clone(),
                 page_of_title: book.and_then(|up| up.title.clone()),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                parent: book.filter(|_| next).map(|up| SheetParent {
+                    id: up.file.clone(),
+                    title: up.title.clone(),
+                }),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                current,
                 today: today.to_string(),
                 writable,
             },

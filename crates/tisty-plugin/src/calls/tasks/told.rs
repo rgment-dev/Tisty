@@ -350,6 +350,8 @@ impl Described for TasksListRecords {
                 id: NOTE.to_owned(),
                 kind: RecordKind::Pr,
                 stage: RecordStage::Open,
+                #[cfg(tisty_flag = "plugin_api_next")]
+                r#type: "pr".to_owned(),
                 title: "fix: open the calendar at nine".to_owned(),
                 url: Some("https://github.com/you/calendar/pull/7".to_owned()),
                 repo: Some("github.com/you/calendar".to_owned()),

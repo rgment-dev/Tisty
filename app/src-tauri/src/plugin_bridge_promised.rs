@@ -44,6 +44,11 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
             }
         }
         Method::TasksGet => without(&mut said, &["reminders", "references"]),
+        Method::TasksListRecords => {
+            for one in each(&mut said, "items") {
+                without(one, &["type"]);
+            }
+        }
         Method::LinksGetCard => without(&mut said, &["relations"]),
         Method::DocsSearch => {
             for one in each(&mut said, "items") {

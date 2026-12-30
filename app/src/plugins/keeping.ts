@@ -78,6 +78,8 @@ const HEARD: Record<string, Word> = {
   docs: "pluginHearDocs",
   links: "pluginHearLinks",
   sync: "pluginHearSync",
+  mirrors: "pluginHearMirrors",
+  reviews: "pluginHearReviews",
 };
 
 const ABOUT_A_PERMISSION = new Set(["overCeiling", "notOffered", "warningUnread", "notYet"]);

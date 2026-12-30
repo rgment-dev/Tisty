@@ -12,7 +12,7 @@ use crate::contributes::{self, Contributes, ICONS, MAIN_ENTRY, SaidContributes, 
 use crate::documents::{self, DocumentType, SaidDocument};
 use crate::libraries::{self, Bundled, Library, SHARED, SaidBundled};
 use crate::license;
-use crate::permission::{EVENTS, Narrowing, Rule, rule_of};
+use crate::permission::{Narrowing, Rule, events, rule_of};
 use crate::runs::{Here, Platform, Stated};
 use crate::share;
 use crate::targets;
@@ -291,7 +291,7 @@ fn judged(
     let uses = libraries::uses(said.uses, shared)?;
     let bundles = libraries::bundles(said.bundles, &permissions)?;
     let theme = said.theme.map(themed).transpose()?.flatten();
-    let documents = documents::read(said.documents, &id)?;
+    let documents = documents::read(said.documents, &id, &api)?;
     let contributes = contributes::read(contributes, &id, &permissions, &documents)?;
     brought::asked_for(&api, &permissions, &contributes)?;
     libraries::lent(&api, &uses, &bundles, &contributes.blocks, shared)?;
@@ -547,8 +547,8 @@ fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
         Narrowing::RequiredEvent => said
             .event
             .as_deref()
-            .and_then(|on| EVENTS.iter().find(|one| **one == on))
-            .map(|on| Reach::Event((*on).to_owned()))
+            .filter(|on| events().contains(on))
+            .map(|on| Reach::Event(on.to_owned()))
             .ok_or_else(|| unfitting("event")),
         Narrowing::RequiredType => said
             .kind

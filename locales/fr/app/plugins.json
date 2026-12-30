@@ -143,6 +143,8 @@
   "pluginHearDocs": "quand tu enregistres des documents",
   "pluginHearLinks": "quand les liens changent",
   "pluginHearSync": "quand une synchronisation apporte des changements",
+  "pluginHearMirrors": "quand change un fichier qu'il garde identique à un document",
+  "pluginHearReviews": "quand change ce qui attend ta réponse",
   "pluginAllowTitle": "Autoriser {{name}} à {{other}} ?",
   "pluginAllow": "Autoriser",
   "pluginCanTasksRead": "Lire tes tâches",

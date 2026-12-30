@@ -9,14 +9,21 @@ fn read(api: &str, permissions: &[&str], contributes: Value) -> Result<Manifest,
         .iter()
         .map(|id| json!({"id": id, "why": "It needs it.", "required": false}))
         .collect();
-    let said = json!({
+    manifest::read(
+        said_with(api, json!(asked), contributes)
+            .to_string()
+            .as_bytes(),
+    )
+}
+
+fn said_with(api: &str, asked: Value, contributes: Value) -> Value {
+    json!({
         "id": "helpers", "name": "Helpers", "version": "1.0.0", "api": api,
         "description": "Rows.",
         "author": {"name": "Ana", "url": "https://example.com"},
         "repository": "https://example.com/helpers", "license": "MIT", "tisty": ">=1.62.0",
         "platforms": ["windows"], "permissions": asked, "contributes": contributes,
-    });
-    manifest::read(said.to_string().as_bytes())
+    })
 }
 
 fn behind(got: Result<Manifest, Refusal>) -> &'static str {
@@ -64,4 +71,45 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
     }
     let first = json!({"trees": [tree("agents", "agents")]});
     assert!(read("1.0.0", &["ui.trees"], first).is_ok());
+}
+
+#[test]
+fn a_kind_of_notice_of_the_next_minor_asks_for_it_and_none_of_the_first_does() {
+    let hears = |api: &str, kind: &str| {
+        let asked =
+            json!([{"id": "events.hear", "why": "It needs it.", "required": false, "event": kind}]);
+        manifest::read(said_with(api, asked, json!({})).to_string().as_bytes())
+    };
+    for (kind, _) in crate::permission::LATER_EVENTS {
+        assert_eq!(behind(hears("1.0.0", kind)), "a kind of notice");
+        assert!(hears("1.1.0", kind).is_ok(), "{kind}");
+    }
+    for kind in crate::permission::EVENTS {
+        assert!(hears("1.0.0", kind).is_ok(), "{kind}");
+    }
+    assert!(hears("1.1.0", "letters").is_err());
+}
+
+#[test]
+fn the_index_called_map_is_the_one_called_brain_for_who_asks_for_the_next_minor() {
+    let read = |api: &str, indices: Value| {
+        let mut said = said_with(api, json!([]), json!({}));
+        said["documents"] = json!([{
+            "kind": "helpers/recipe",
+            "marker": {"field": "kind", "value": "helpers/recipe"},
+            "madeBy": "person",
+            "write": {"mode": "free", "signed": false, "rewrite": "yes", "attach": true},
+            "policy": {"indices": indices},
+        }]);
+        manifest::read(said.to_string().as_bytes())
+    };
+    let counted = |api: &str, indices: Value| {
+        let read = read(api, indices).unwrap();
+        read.documents[0].policy.indices.clone()
+    };
+    let brain = Some(vec!["review".to_owned(), "brain".to_owned()]);
+    assert_eq!(counted("1.1.0", json!(["review", "map"])), brain);
+    assert_eq!(counted("1.0.0", json!(["review", "brain"])), brain);
+    assert_eq!(behind(read("1.0.0", json!(["map"]))), "the index map");
+    assert!(read("1.1.0", json!(["map", "brain"])).is_err());
 }

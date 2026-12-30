@@ -133,6 +133,15 @@ pub struct TaskRecord {
     pub kind: RecordKind,
     #[cfg_attr(feature = "contract", schemars(description = "Where it stands."))]
     pub stage: RecordStage,
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What it is, in a word: pr, issue or pending today, and others later.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub r#type: String,
     #[cfg_attr(feature = "contract", schemars(description = "Its title."))]
     pub title: String,
     #[cfg_attr(feature = "contract", schemars(description = "Its address, or null."))]

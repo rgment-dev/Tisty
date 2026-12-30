@@ -143,6 +143,8 @@
   "pluginHearDocs": "when you save documents",
   "pluginHearLinks": "when links change",
   "pluginHearSync": "when a sync brings changes",
+  "pluginHearMirrors": "when a file it keeps the same as a document changes state",
+  "pluginHearReviews": "when what waits for your yes changes",
   "pluginAllowTitle": "Allow {{name}} to {{other}}?",
   "pluginAllow": "Allow",
   "pluginCanTasksRead": "Read your tasks",

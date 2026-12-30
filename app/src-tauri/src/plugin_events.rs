@@ -174,6 +174,54 @@ fn papers_told(record: &Installed, written: &Written, was: &State, now: &State) 
         || put_away_with(record, &written.folders, was, now)
 }
 
+/// Which of them changed, for a plugin that takes their names. One that changed out of its reach is not even counted.
+fn docs_told(
+    record: &Installed,
+    written: &Written,
+    was: &State,
+    now: &State,
+) -> Option<Partly<TaskChange>> {
+    if !papers_told(record, written, was, now) {
+        return None;
+    }
+    let unsaid = Partly {
+        items: Vec::new(),
+        more: true,
+    };
+    let moved = put_away_with(record, &written.folders, was, now);
+    if !record.speaks_next() || written.unread || moved {
+        return Some(unsaid);
+    }
+    let within = |state: &State, id: &DocId| {
+        let kept = state.docs.get(id)?;
+        paper_reached(state, record, kept).then(|| kept.file.clone())
+    };
+    let one = |id: &DocId| {
+        let (before, after) = (within(was, id), within(now, id));
+        let change = match (&before, &after) {
+            (None, None) => return None,
+            (None, Some(_)) => Became::Created,
+            (Some(_), None) => Became::Removed,
+            (Some(_), Some(_)) => Became::Changed,
+        };
+        let id = after.or(before)?;
+        Some(TaskChange { id, change })
+    };
+    let items: Vec<TaskChange> = written.docs.iter().filter_map(one).collect();
+    // What it reaches of a folder changed too, and folders are not named.
+    let folders = written.folders.iter().any(|id| {
+        let told =
+            |state: &State| state.folders.contains_key(id) && folder_reached(state, record, *id);
+        told(was) || told(now)
+    });
+    Some(
+        match folders || items.is_empty() || items.len() > MOST_CHANGES {
+            true => unsaid,
+            false => Partly { items, more: false },
+        },
+    )
+}
+
 // A folder is archived, and brought back, with all that stands below it, which says nothing of its own.
 fn put_away_with(
     record: &Installed,
@@ -326,8 +374,10 @@ pub(crate) fn news(
         saved.docs = approved
             .hearing(Layer::Docs.name())
             .into_iter()
-            .filter(|record| papers_told(record, written, was, state))
-            .map(|record| record.id)
+            .filter_map(|record| {
+                let told = docs_told(&record, written, was, state)?;
+                Some((record.id, told))
+            })
             .collect();
     }
     Ok(Some(saved))

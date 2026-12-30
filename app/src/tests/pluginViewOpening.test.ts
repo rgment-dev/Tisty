@@ -13,9 +13,17 @@ vi.mock("../api/app", () => ({ copied: vi.fn(), openLink: vi.fn() }));
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
 import type { OpenPlugin } from "../api/pluginOpened";
+import { pluginCall, pluginSees } from "../api/plugins";
 import { type Hand, handOf, oneGesture } from "../plugins/gesture";
 import { setOpen } from "../plugins/host";
-import { askedOf, OPEN_METHOD, opens, setViewOpener } from "../plugins/opening";
+import {
+  askedOf,
+  OPEN_METHOD,
+  opens,
+  setSectionOpener,
+  setViewOpener,
+  withinReach,
+} from "../plugins/opening";
 
 const view = (id: string) => ({ id, title: id, icon: "puzzle", entry: "ui/view.html" });
 
@@ -134,5 +142,111 @@ describe("ui.open with one of its own views", () => {
       data: { lacks: { permission: "ui.views" } },
     });
     expect(viewed).not.toHaveBeenCalled();
+  });
+});
+
+describe("ui.open with a page of the settings of Tisty", () => {
+  const section = vi.fn();
+  beforeEach(() => {
+    section.mockReset();
+    setSectionOpener(section);
+  });
+  afterEach(() => setSectionOpener(null));
+
+  it.each(["agents", "window", "notices", "writing", "storage"])(
+    "opens %s after a press",
+    async (at) => {
+      const asked = { kind: "settings", section: at };
+      await expect(run(asked, oneGesture())).resolves.toBeNull();
+      expect(section).not.toHaveBeenCalled();
+      await expect(run(asked)).resolves.toBeNull();
+      expect(section).toHaveBeenCalledExactlyOnceWith(at);
+    },
+  );
+
+  it.each(["security", "sync", "copies", "plugins", "about", "health", "summary"])(
+    "never opens %s",
+    async (at) => {
+      await expect(run({ kind: "settings", section: at })).rejects.toMatchObject({
+        code: "invalid",
+      });
+      expect(section).not.toHaveBeenCalled();
+    },
+  );
+
+  it("knows only that of the agents for a plugin made for 1.0, as it did then", async () => {
+    setOpen([plugin("viewer", ["main"], ["ui.open"], false)]);
+    const later = { kind: "settings", section: "window" };
+    await expect(run(later)).rejects.toMatchObject({ code: "invalid" });
+    expect(section).not.toHaveBeenCalled();
+    await run({ kind: "settings", section: "agents" });
+    expect(section).toHaveBeenCalledExactlyOnceWith("agents");
+  });
+});
+
+describe("the folder a command is run under", () => {
+  const recipes = {
+    id: "F1",
+    name: "Recipes",
+    parent: null,
+    icon: null,
+    color: "teal",
+    shown: true,
+  };
+  const answers = (all: Record<string, unknown>) =>
+    vi.mocked(pluginCall).mockImplementation(async (_, method) => {
+      if (method in all) return all[method];
+      throw { code: 1, message: "denied" };
+    });
+  const listed = { items: [recipes], next: null };
+  beforeEach(() => {
+    vi.mocked(pluginCall).mockReset();
+    vi.mocked(pluginSees)
+      .mockReset()
+      .mockResolvedValue({ locked: false, archived: false, by: { viewer: null } });
+  });
+
+  it("is told as the plugin's own list tells it, of a folder or of what holds a document", async () => {
+    answers({ "docs.get": { id: "D", folder: "F1" }, "docs.listFolders": listed });
+    expect(await withinReach("viewer", { command: "c", folder: "F1" })).toEqual({
+      command: "c",
+      folder: "F1",
+      under: recipes,
+    });
+    expect(await withinReach("viewer", { command: "c", doc: "D" })).toEqual({
+      command: "c",
+      doc: "D",
+      under: recipes,
+    });
+  });
+
+  it("is left out when the list does not name it, cannot be read, or there is none", async () => {
+    answers({ "docs.get": { id: "D", folder: "F9" }, "docs.listFolders": listed });
+    expect(await withinReach("viewer", { command: "c", doc: "D" })).toEqual({
+      command: "c",
+      doc: "D",
+    });
+    answers({ "docs.get": { id: "D", folder: "F1" } });
+    expect(await withinReach("viewer", { command: "c", doc: "D" })).toEqual({
+      command: "c",
+      doc: "D",
+    });
+    answers({ "docs.get": { id: "D", folder: null }, "docs.listFolders": listed });
+    expect(await withinReach("viewer", { command: "c", doc: "D" })).toEqual({
+      command: "c",
+      doc: "D",
+    });
+    answers({ "docs.listFolders": listed });
+    expect(await withinReach("viewer", { command: "c", doc: "D" })).toEqual({ command: "c" });
+  });
+
+  it("is never told to a plugin made for 1.0", async () => {
+    setOpen([plugin("viewer", ["main"], ["ui.open"], false)]);
+    answers({ "docs.get": { id: "D", folder: "F1" }, "docs.listFolders": listed });
+    expect(await withinReach("viewer", { command: "c", doc: "D" })).toEqual({
+      command: "c",
+      doc: "D",
+    });
+    expect(pluginCall).toHaveBeenCalledExactlyOnceWith("viewer", "docs.get", { id: "D" });
   });
 });

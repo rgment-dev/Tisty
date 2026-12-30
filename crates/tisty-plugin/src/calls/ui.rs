@@ -60,6 +60,20 @@ pub enum SettingsSection {
         description = "What Tisty writes for the agents of this computer, and in whose folders."
     )]
     Agents,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(description = "How Tisty looks, and its language. Since 1.1.")]
+    Window,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(description = "When and how Tisty tells the person of something. Since 1.1.")]
+    Notices,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(description = "How documents are written and signed. Since 1.1.")]
+    Writing,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[schemars(
+        description = "What Tisty keeps on this computer, and how much it weighs. Since 1.1."
+    )]
+    Storage,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
