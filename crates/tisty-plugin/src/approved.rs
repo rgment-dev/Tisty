@@ -71,12 +71,23 @@ pub(crate) fn names_a_file(id: &str) -> bool {
 
 /// What the person approved of one plugin, or none when it is not installed here.
 pub fn record(cache: &Path, id: &str) -> Option<Installed> {
+    looked_for(cache, id).ok().flatten()
+}
+
+/// As `record`, telling one that is not installed from one that does not read now.
+pub fn looked_for(cache: &Path, id: &str) -> io::Result<Option<Installed>> {
     if !names_a_file(id) {
-        return None;
+        return Ok(None);
     }
-    let bytes = std::fs::read(cache.join(RECORDS).join(format!("{id}.json"))).ok()?;
-    let record = Installed::read(&bytes)?;
-    (record.id == id).then(|| given::told(cache, record))
+    let bytes = match std::fs::read(cache.join(RECORDS).join(format!("{id}.json"))) {
+        Ok(bytes) => bytes,
+        Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(why) => return Err(why),
+    };
+    match Installed::read(&bytes).filter(|record| record.id == id) {
+        Some(record) => Ok(Some(given::told(cache, record))),
+        None => Err(not_a_package()),
+    }
 }
 
 /// As `record`, from what was just read of it.

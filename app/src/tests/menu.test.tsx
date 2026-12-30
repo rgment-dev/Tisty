@@ -27,6 +27,14 @@ const Shown = ({ typed, field }: { typed: boolean; field: HTMLInputElement }) =>
   ) : null;
 };
 
+describe("the glyph of a choice", () => {
+  it("draws the line a plugin draws by itself", () => {
+    const own = { key: "own", label: "Own", glyph: "path:M3 3h18v18", onPick: vi.fn() };
+    render(<Menu at={{ x: 20, y: 30 }} choices={[own]} label="Opciones" onClose={vi.fn()} />);
+    expect(screen.getByRole("menu").querySelector('path[d="M3 3h18v18"]')).toBeTruthy();
+  });
+});
+
 describe("where the menu hangs", () => {
   it("mounts on the body, out of reach of any ancestor that clips or contains", () => {
     const { container } = render(

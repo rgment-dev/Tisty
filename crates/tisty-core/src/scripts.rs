@@ -13,19 +13,28 @@ use crate::processes::{self, Ends, Held, NotRan, Output, Ran, Sink};
 use crate::store::write_atomic;
 use distro::There;
 
+pub mod answers;
 mod calling;
 mod distro;
+pub mod heard;
+pub mod manner;
+mod shells;
 mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
 pub use distro::Distro;
+pub use manner::{Line, Manner};
+pub use shells::{Written, written as written_for_shells};
 pub use standing::{Standing, State, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";
 const RECORD: &str = "json";
+const PAUSED: &str = "paused";
+/// The command of Tisty that others call an approved script with.
+pub const RUNS: &str = "run-script";
 const VERSION: u32 = 1;
-const RECORD_AT_MOST: usize = 64 * 1024;
+const RECORD_AT_MOST: usize = 1024 * 1024;
 const PRINT_CHARS: usize = 12;
 const LONGEST_OWNER: usize = 64;
 const CLEARED_WITHIN: Duration = Duration::from_secs(1);
@@ -45,7 +54,7 @@ const BYTE_MARK: &str = "\u{feff}";
 const OWNER_VAR: &str = "TISTY_PLUGIN";
 const WITHIN_VAR: &str = "TISTY_SCRIPTS";
 
-pub const SCRIPT_AT_MOST: usize = 64 * 1024;
+pub const SCRIPT_AT_MOST: usize = 1024 * 1024;
 pub const LONGEST_SECONDS: u32 = 600;
 
 /// A folder the person let whoever asks work in, by the name of that yes and by what it led to.
@@ -92,6 +101,7 @@ pub struct Wanted {
     /// The Linux distro it runs in; none runs it on this computer's own system.
     pub distro: Option<Distro>,
     pub seconds: u32,
+    pub manner: Manner,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,8 +109,28 @@ pub struct Wanted {
 pub enum Rest {
     /// The person stopped it, and nothing is amiss.
     Paused,
+    /// The person stopped it with its owner, and it goes on when that does.
+    Off,
     /// The person took back the folder it runs in.
     PlaceTaken,
+}
+
+/// The program of this computer that runs a script, and what it is told before the script.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Runner {
+    pub program: PathBuf,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+}
+
+impl Runner {
+    /// The one found now for a script of that name. None for one that runs in a distro, which has its own.
+    pub fn of(name: &str, distro: Option<&Distro>) -> Option<Self> {
+        let ending = extension(name).filter(|_| distro.is_none())?;
+        let (program, args) = hook_run::interpreter(ending).ok()?;
+        Some(Self { program, args })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,10 +143,15 @@ pub struct Approval {
     pub place: Option<Place>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distro: Option<Distro>,
+    /// What ran that kind of script here when the person approved it: whoever calls it finds no other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runner: Option<Runner>,
     pub seconds: u32,
     pub at: jiff::Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest: Option<Rest>,
+    #[serde(default, skip_serializing_if = "Manner::plain")]
+    pub manner: Manner,
 }
 
 impl Approval {
@@ -127,10 +162,40 @@ impl Approval {
             && self.place == wanted.place
             && self.distro.as_ref().map(Distro::apart) == wanted.distro.as_ref().map(Distro::apart)
             && self.seconds == wanted.seconds
+            && self.manner == wanted.manner
     }
 
     pub fn key(&self) -> String {
         key(&self.owner, &self.name)
+    }
+
+    /// The line of that name, or the only one there is when it has none of its own. None is no line of this yes.
+    pub fn line(&self, name: Option<&str>) -> Option<Line> {
+        match name {
+            None if self.manner.lines.is_empty() => Some(Line {
+                name: String::new(),
+                vars: Default::default(),
+                answers: Vec::new(),
+            }),
+            None => None,
+            Some(name) => self
+                .manner
+                .lines
+                .iter()
+                .find(|one| one.name == name)
+                .cloned(),
+        }
+    }
+
+    /// How each of its lines is named by whoever calls it.
+    pub fn keys(&self) -> Vec<String> {
+        match self.manner.lines.as_slice() {
+            [] => vec![self.key()],
+            lines => {
+                let of = |one: &Line| format!("{}:{}", self.key(), one.name);
+                lines.iter().map(of).collect()
+            }
+        }
     }
 }
 
@@ -143,6 +208,7 @@ pub enum Unfit {
     Distro,
     /// A folder of the distro for a script that runs out of it, or the other way round.
     Place,
+    Manner,
     Io(String),
 }
 
@@ -191,6 +257,16 @@ pub fn named(key: &str) -> Option<(&str, &str)> {
         .filter(|(owner, name)| fits_owner(owner) && fits_name(name))
 }
 
+/// As `named`, with the name of the line when it says one.
+pub fn called(key: &str) -> Option<(&str, &str, Option<&str>)> {
+    let whole = named(key).map(|(owner, name)| (owner, name, None));
+    whole.or_else(|| {
+        let (rest, line) = key.rsplit_once(':')?;
+        let (owner, name) = named(rest)?;
+        manner::fits_line(line).then_some((owner, name, Some(line)))
+    })
+}
+
 fn fits_owner(owner: &str) -> bool {
     let plain = |one: u8| one.is_ascii_lowercase() || one.is_ascii_digit() || one == b'-';
     (1..=LONGEST_OWNER).contains(&owner.len())
@@ -218,8 +294,8 @@ fn copy(home: &Path, approval: &Approval) -> PathBuf {
     folder(home, &approval.owner).join(format!("{}.{short}", approval.name))
 }
 
-/// Keeps the person's yes to exactly this, in place of the one there was.
-pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Approval, Unfit> {
+/// Whether this could be approved at all, before anybody is asked.
+pub fn fits(wanted: &Wanted) -> Result<(), Unfit> {
     if !fits_owner(&wanted.owner) {
         return Err(Unfit::Owner);
     }
@@ -243,33 +319,94 @@ pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Appr
     {
         return Err(Unfit::Place);
     }
-    let approval = Approval {
+    if !wanted.manner.fits() || (wanted.manner.where_called && wanted.place.is_some()) {
+        return Err(Unfit::Manner);
+    }
+    said(&approved(wanted, jiff::Timestamp::UNIX_EPOCH)).map(|_| ())
+}
+
+fn approved(wanted: &Wanted, at: jiff::Timestamp) -> Approval {
+    Approval {
         v: VERSION,
         owner: wanted.owner.clone(),
         name: wanted.name.clone(),
         print: crate::attach::printed(wanted.script.as_bytes()),
         place: wanted.place.clone(),
         distro: wanted.distro.clone(),
+        runner: Runner::of(&wanted.name, wanted.distro.as_ref()),
         seconds: wanted.seconds,
         at,
         rest: None,
-    };
-    let folder = folder(home, &wanted.owner);
-    std::fs::create_dir_all(&folder)?;
-    let _ = crate::paths::ours_alone(&folder);
-    write_atomic(&copy(home, &approval), wanted.script.as_bytes())?;
-    written(home, &approval)?;
-    for stale in copies(home, &wanted.owner, &wanted.name) {
-        if stale != copy(home, &approval) {
-            let _ = std::fs::remove_file(stale);
+        manner: wanted.manner.clone(),
+    }
+}
+
+/// Keeps the person's yes to exactly this, in place of the one there was.
+pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Approval, Unfit> {
+    let mut all = approve_all(home, std::slice::from_ref(wanted), at)?;
+    all.pop().ok_or(Unfit::Name)
+}
+
+/// One yes to several: when one of them cannot be kept, all stay as they were.
+pub fn approve_all(
+    home: &Path,
+    wanted: &[Wanted],
+    at: jiff::Timestamp,
+) -> Result<Vec<Approval>, Unfit> {
+    wanted.iter().try_for_each(fits)?;
+    let all: Vec<Approval> = wanted.iter().map(|one| approved(one, at)).collect();
+    for (one, approval) in wanted.iter().zip(&all) {
+        let folder = folder(home, &one.owner);
+        std::fs::create_dir_all(&folder)?;
+        let _ = crate::paths::ours_alone(&folder);
+        write_atomic(&copy(home, approval), one.script.as_bytes())?;
+    }
+    let mut before: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
+    for approval in &all {
+        let at = record(home, &approval.owner, &approval.name);
+        let kept = match std::fs::read(&at) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(why) => Err(Unfit::from(why)),
+        };
+        let kept = kept.and_then(|bytes| written(home, approval).map(|()| bytes));
+        match kept {
+            Ok(bytes) => before.push((at, bytes)),
+            Err(why) => {
+                for (at, bytes) in before {
+                    let _ = match bytes {
+                        Some(bytes) => write_atomic(&at, &bytes),
+                        None => std::fs::remove_file(&at).map_err(Into::into),
+                    };
+                }
+                return Err(why);
+            }
         }
     }
-    Ok(approval)
+    for approval in &all {
+        for stale in copies(home, &approval.owner, &approval.name) {
+            if stale != copy(home, approval) {
+                let _ = std::fs::remove_file(stale);
+            }
+        }
+        let _ = std::fs::remove_file(paused_mark(home, &approval.owner, &approval.name));
+    }
+    Ok(all)
+}
+
+fn said(approval: &Approval) -> Result<Vec<u8>, Unfit> {
+    let said = serde_json::to_vec(approval).map_err(|why| Unfit::Io(why.to_string()))?;
+    match said.len() > RECORD_AT_MOST {
+        true => Err(Unfit::Manner),
+        false => Ok(said),
+    }
 }
 
 fn written(home: &Path, approval: &Approval) -> Result<(), Unfit> {
-    let said = serde_json::to_vec(approval).map_err(|why| Unfit::Io(why.to_string()))?;
-    write_atomic(&record(home, &approval.owner, &approval.name), &said)?;
+    write_atomic(
+        &record(home, &approval.owner, &approval.name),
+        &said(approval)?,
+    )?;
     Ok(())
 }
 
@@ -365,12 +502,57 @@ pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Res
     Ok(true)
 }
 
+/// Stops with its owner every script of theirs that goes on, or lets go on those stopped that way.
+pub fn off_all(home: &Path, owner: &str, off: bool) -> Result<(), Unfit> {
+    let (from, to) = match off {
+        true => (None, Some(Rest::Off)),
+        false => (Some(Rest::Off), None),
+    };
+    for name in names(home, owner) {
+        if matches!(kept(home, owner, &name), Kept::Here(one) if one.rest == from) {
+            set_rest(home, owner, &name, to)?;
+        }
+    }
+    Ok(())
+}
+
 /// Takes the yes back, one this Tisty cannot read too. Whether there was one.
 // The record goes first: with no yes, a copy left behind runs for nobody.
 pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     if !fits_owner(owner) || !fits_name(name) {
         return Ok(false);
     }
+    gone(std::fs::remove_file(paused_mark(home, owner, name)))?;
+    let_go(home, owner, name)
+}
+
+/// The same, asked for by its owner: one the person had paused is remembered, to tell them if it asks for it again.
+pub fn dropped(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
+    if matches!(kept(home, owner, name), Kept::Here(one) if one.rest == Some(Rest::Paused)) {
+        std::fs::write(paused_mark(home, owner, name), "")?;
+    }
+    match fits_owner(owner) && fits_name(name) {
+        true => let_go(home, owner, name),
+        false => Ok(false),
+    }
+}
+
+/// Whether the person had it paused, also when its owner dropped it since.
+pub fn was_paused(home: &Path, owner: &str, name: &str) -> bool {
+    match kept(home, owner, name) {
+        Kept::Here(one) => one.rest == Some(Rest::Paused),
+        Kept::Absent => {
+            fits_owner(owner) && fits_name(name) && paused_mark(home, owner, name).exists()
+        }
+        Kept::Unread => false,
+    }
+}
+
+fn paused_mark(home: &Path, owner: &str, name: &str) -> PathBuf {
+    folder(home, owner).join(format!("{name}.{PAUSED}"))
+}
+
+fn let_go(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     let there_was = gone(std::fs::remove_file(record(home, owner, name)))?;
     for at in copies(home, owner, name) {
         let _ = std::fs::remove_file(at);
@@ -438,7 +620,7 @@ struct Checked {
 // The one answer to whether it would run, for whoever runs it and for whoever lists it.
 fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
     match approval.rest {
-        Some(Rest::Paused) => return Err(NotRun::Paused),
+        Some(Rest::Paused | Rest::Off) => return Err(NotRun::Paused),
         Some(Rest::PlaceTaken) => return Err(NotRun::Place),
         None => {}
     }
@@ -451,7 +633,11 @@ fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
     }
     let ending = extension(&approval.name).ok_or(NotRun::NoInterpreter)?;
     let here = match &approval.distro {
-        None => Some(hook_run::interpreter(ending).map_err(|_| NotRun::NoInterpreter)?),
+        None => {
+            let runner = approval.runner.clone().filter(|one| one.program.is_file());
+            let Runner { program, args } = runner.ok_or(NotRun::NoInterpreter)?;
+            Some((program, args))
+        }
         Some(distro) => {
             distro.called_now().ok_or(NotRun::Distro)?;
             None
@@ -465,7 +651,7 @@ fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
 }
 
 /// What the person approved, and nothing that changed since: its text, its folder and its time.
-pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, NotRun> {
+pub fn ready(home: &Path, cache: &Path, approval: &Approval, line: &Line) -> Result<Ready, NotRun> {
     let above = std::env::var(WITHIN_VAR).unwrap_or_default();
     let key = approval.key();
     if above.split(' ').any(|one| one == key) {
@@ -476,10 +662,12 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, No
         script,
         here,
     } = checked(home, approval)?;
-    let vars = [
-        (OWNER_VAR, approval.owner.clone()),
-        (WITHIN_VAR, format!("{above} {key}").trim().to_string()),
-    ];
+    let mut vars = line.vars.clone();
+    vars.insert(OWNER_VAR.to_string(), approval.owner.clone());
+    vars.insert(
+        WITHIN_VAR.to_string(),
+        format!("{above} {key}").trim().to_string(),
+    );
     let Some((program, args)) = here else {
         let distro = approval.distro.as_ref().ok_or(NotRun::Distro)?;
         return Ok(Ready {
@@ -491,13 +679,14 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval) -> Result<Ready, No
     let laid = room.0.join(&approval.name);
     std::fs::write(&laid, spelled(ending, &script)).map_err(io)?;
     let mut command = Command::new(program);
-    command
-        .args(args)
-        .arg(&laid)
-        .current_dir(&room.0)
-        .envs(vars);
+    command.args(args).arg(&laid).envs(vars);
+    if !approval.manner.where_called {
+        command.current_dir(&room.0);
+    }
     for named in LOADS_MORE {
-        command.env_remove(named);
+        if !approval.manner.keeps.contains(named) {
+            command.env_remove(named);
+        }
     }
     let (command, kept) = match &approval.place {
         Some(place) => Current
@@ -543,10 +732,19 @@ fn swept(rooms: &Path, now: SystemTime) {
     }
 }
 
+/// Whether its line ends are changed to run it. The copy kept stays as it was approved.
+pub fn changes_line_ends(wanted: &Wanted) -> bool {
+    let bash = wanted.name.ends_with(".sh") || wanted.distro.is_some();
+    bash && wanted.script.contains("\r\n")
+}
+
 // Windows PowerShell reads a script with no mark in the system's own code page, where a dash or an accent can close a
 // string, and Python in whichever one a comment of the script names, where a comment can hold code. With the mark both
-// read the very text the person was shown, or refuse to.
+// read the very text the person was shown, or refuse to. Bash takes the end of a line of Windows for a letter more.
 fn spelled(ending: &str, script: &[u8]) -> Vec<u8> {
+    if ending == "sh" {
+        return crate::agents::for_linux(script.to_vec());
+    }
     let misread = match ending {
         "ps1" => !script.is_ascii(),
         "py" => true,
