@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
-import type { Settled } from "../plugins/next/types";
+import type { Opened, Settled } from "../plugins/next/types";
 import type { Official } from "../plugins/went";
 import type { Asked } from "./pluginKeeping";
 import type { OpenPlugin } from "./pluginOpened";
@@ -99,6 +99,14 @@ export const pluginLink = (id: string, args: unknown): Promise<Aimed> =>
 /** Opens in the browser the link a plugin names, once the person saw its whole address or if they wrote it. */
 export const pluginFollow = (id: string, args: unknown, call: string): Promise<void> =>
   invoke("plugin_follow", { id, args: args ?? null, call });
+
+/** Where a link of a text the plugin drew leads: for this window alone. */
+export const pluginTextLink = (id: string, args: unknown): Promise<string> =>
+  invoke("plugin_text_link", { id, args: args ?? null });
+
+/** Opens in the browser a link of such a text, once the person saw its whole address, and says whether it did. */
+export const pluginTextFollow = (id: string, args: unknown, call: string): Promise<Opened> =>
+  invoke("plugin_text_follow", { id, args: args ?? null, call });
 
 /** The sites the person lets that plugin open without asking. */
 export const pluginSites = (id: string): Promise<readonly string[]> =>
@@ -454,6 +462,8 @@ export interface PluginSend {
   readonly withKey: string | null;
   /** Whether it opens a link the person pressed, and the site they may let through from now on. */
   readonly link: boolean;
+  /** Whether the plugin gave the words it is in, which no document says. */
+  readonly ownWords: boolean;
   readonly site: string | null;
 }
 

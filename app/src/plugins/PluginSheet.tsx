@@ -9,6 +9,7 @@ import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
 import { useHosted } from "./host";
 import { reads, typedIn, WRITES } from "./methods";
+import { textLinks } from "./next";
 import { copies, opens, wentBy } from "./opening";
 import { usePageHeld } from "./pageHeld";
 import { picturesBrought } from "./picturesBrought";
@@ -140,6 +141,7 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
       methods,
       deletesEntries(owner, kind, hand),
       opens(owner.id, () => here, hand, went),
+      textLinks(owner, hand, () => here),
       copies(owner.id, () => here, hand),
     );
     const permission = sheetPermission(owner.id, kind);

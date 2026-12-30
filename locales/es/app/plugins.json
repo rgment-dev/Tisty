@@ -471,6 +471,8 @@
   "pluginLinkGoneTitle": "{{name}} ya no pide abrir este enlace",
   "pluginLinkGone": "No se abrió nada.",
   "pluginLinkWhy": "Está en un documento, y Tisty no puede asegurar que lo escribieras tú.",
+  "pluginLinkOwnWords": "Está en un texto del complemento, no en un documento tuyo.",
+  "pluginLinkUnread": "Llega al final de la dirección para poder abrirla.",
   "pluginLinkSite": "Al abrirlo, el sitio recibe la dirección completa.",
   "pluginLinkMail": "Se abrirá en tu programa de correo, con lo que dice la dirección.",
   "pluginLinkMore": "Lleva datos agregados: lo que sigue a «?» o «#». Revisa que no haya nada tuyo ahí.",
