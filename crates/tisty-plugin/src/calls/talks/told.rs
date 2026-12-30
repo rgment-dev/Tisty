@@ -31,8 +31,8 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 
 impl Described for TalksCheck {
     const TEXT: Text = Text {
-        summary: "Tells the agents the person connected, and what each one takes.",
-        description: "Tisty starts each one to know, so it needs a click.",
+        summary: "Tells the agents the person lets the plugin talk with, and what each one takes.",
+        description: "The person adds each one in Settings and says there which plugins may have it: a new plugin has none. No plugin is told what runs. Tisty starts each one to know, so it needs a click. Only a plugin Tisty reviewed has any of these calls: to any other they come off, unless the person turned them on in Settings for one they are making.",
         result: "agents",
         refusals: &[NO_CLICK, INVALID, OFF],
         limits: &[],
@@ -66,7 +66,10 @@ impl Described for TalksOpen {
             MISSING,
             OFF,
             (Refused::Absent, "The agent does not take that."),
-            (Refused::Unfit, "The person did not sign in to the agent."),
+            (
+                Refused::Unfit,
+                "The person has not signed in to the agent. They do in its own program, and Tisty shows how.",
+            ),
             (Refused::NotRunning, "The agent could not be started."),
             (Refused::Full, "Too many conversations are open."),
         ],
@@ -106,6 +109,7 @@ impl Described for TalksList {
                 title: Some("Plan the trip".to_owned()),
                 of: Some(thing(json!({ "task": ID }))),
                 state: TalkState::Resting,
+                asks: true,
                 resumes: true,
                 at: AT.to_owned(),
             }]),
@@ -191,11 +195,13 @@ impl Described for TalksGet {
             value: TalkRead {
                 talk: id(),
                 state: TalkState::Working,
+                asks: true,
                 items: vec![
                     TalkPiece::Sent {
                         id: "1".to_owned(),
                         text: "What changed here?".to_owned(),
                         mine: false,
+                        things: 0,
                     },
                     TalkPiece::Tool {
                         id: "2".to_owned(),
