@@ -19,7 +19,8 @@ import { hearsKeys } from "./keyed";
 import { keysKept, walks } from "./keysKept";
 import { follows, GESTURE, onChange, tellsLacking } from "./lacking";
 import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
-import { writes } from "./methods";
+import { HOLD_METHOD, writes } from "./methods";
+import { holdsWords } from "./next/drafts";
 import { WATCH_METHOD, watches } from "./next/live";
 import { asksPermissions } from "./permissions";
 import { hasPlayer } from "./players";
@@ -105,11 +106,18 @@ export function mountPlugin(
   const who = { id: plugin.id, name: from?.name ?? plugin.id };
   const live =
     WATCH_METHOD in wiring.methods ? watches(plugin.id, wiring, () => bridge) : undefined;
+  const words = HOLD_METHOD in wiring.methods ? holdsWords(plugin.id, wiring) : undefined;
   const bridge: Bridge = openBridge(channel.port1, {
     ...wiring,
-    methods: { ...wiring.methods, ...asksPermissions(plugin.id, wiring), ...live?.methods },
+    methods: {
+      ...wiring.methods,
+      ...asksPermissions(plugin.id, wiring),
+      ...live?.methods,
+      ...words?.methods,
+    },
     full: () => fullOf(plugin.id),
     onLined: (work, method, args) => {
+      words?.lined(work, method);
       if (writes(method)) {
         writing(plugin.id, method, args, work);
         work.then(
@@ -134,6 +142,8 @@ export function mountPlugin(
     onStopped: (fault) => {
       failing = fault !== undefined;
       live?.stop();
+      // Whoever opens the document next waits for what was held for it too.
+      if (words) wiring.onLined?.(words.stop(), HOLD_METHOD, {});
       unwatch();
       letGo();
       unpinged();

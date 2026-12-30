@@ -286,6 +286,7 @@ fn typed(who: &Installed, kind: &str) -> Hand {
         sheet: Some(kind.to_owned()),
         chosen: tisty_plugin::sheets::may_show(who, kind),
         captured: None,
+        talked: false,
     }
 }
 

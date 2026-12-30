@@ -1195,6 +1195,7 @@ pub async fn plugin_call(
     method: String,
     args: Value,
     hand: Option<String>,
+    page: Option<String>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
     let record = window
@@ -1207,19 +1208,20 @@ pub async fn plugin_call(
     }
     let until = calls::patience(method);
     let app = window.app_handle();
-    let (record, asked) = (Arc::new(record), Arc::new((args, hand)));
+    let (record, asked) = (Arc::new(record), Arc::new((args, hand, page)));
     calls::until_free(&calls, (&id, &call), until, |ticket| {
         let (app, label) = (app.clone(), window.label().to_owned());
         let (record, asked) = (Arc::clone(&record), Arc::clone(&asked));
         // Off the async runtime: a plugin keeping its calls busy never holds a thread the window needs.
         let work = tauri::async_runtime::spawn_blocking(move || {
-            let (args, hand) = &*asked;
+            let (args, hand, page) = &*asked;
             crate::UNFINISHED.of_window(&label, || {
                 answered(
                     &app,
                     &label,
                     &record,
-                    (method, args, hand.as_deref()),
+                    (method, args),
+                    (hand.as_deref(), page.as_deref()),
                     &ticket,
                 )
             })
@@ -1233,7 +1235,8 @@ pub(crate) fn answered(
     app: &tauri::AppHandle,
     label: &str,
     record: &Installed,
-    (method, args, hand): (Method, &Value, Option<&str>),
+    (method, args): (Method, &Value),
+    (hand, _page): (Option<&str>, Option<&str>),
     ticket: &Ticket,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -1255,6 +1258,8 @@ pub(crate) fn answered(
             record,
             door,
             args,
+            page: _page,
+            hand,
             stopped: &stopped,
         };
         return crate::plugin_next::answered(&asked).map_err(ended);

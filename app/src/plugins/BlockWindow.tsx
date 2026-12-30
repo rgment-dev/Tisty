@@ -19,6 +19,7 @@ import { COMMAND_METHOD, grantsOf, spokenAs } from "./host";
 import { forgetItems, readItems } from "./items";
 import { givesTheKeys } from "./keysKept";
 import { checks, reads } from "./methods";
+import { holdsBlock } from "./next/drafts";
 import { copies } from "./opening";
 import { namedAfter, saves } from "./saving";
 import { nameless, notDone, notWritten } from "./saying";
@@ -291,6 +292,7 @@ export default function BlockWindow({ shown, onAgain }: Props) {
         acting: () => here && (running > 0 || gesture.recent()),
         hand,
         onActed: gesture.made,
+        onHeld: holdsBlock({ holding, landed: written }),
         onStopped: () => {
           // With no other copy of them, the window still asks before it closes over the words.
           if (!here || endedWith(words)) letGo();

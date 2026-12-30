@@ -15,6 +15,9 @@ export interface Unlanded {
 // A value of the plugin itself, or words that are still where they were.
 const SAYS_NOTHING = /^(?:store\.|docs\.(?:moveEntry|unflag)$)/;
 
+// Tisty still holds the words, whatever became of these.
+const STAYS_HELD = /^drafts\.(?:save|drop)$/;
+
 const isUnlanded = (one: unknown): one is Unlanded => {
   const { plugin, name, words, over } = (one ?? {}) as Record<string, unknown>;
   return (
@@ -40,6 +43,7 @@ const wordsIn = (args: Record<string, unknown>): string | null => {
 
 const overWhat = (method: string, args: Record<string, unknown>): string | null => {
   if (method === "docs.update") return `doc ${args.id}`;
+  if (method === "drafts.hold") return `draft ${JSON.stringify(args.to)}`;
   return method.startsWith("store.") ? `store ${args.key}` : null;
 };
 
@@ -71,7 +75,7 @@ export function unlanded(
   why: unknown,
   failed = false,
 ): void {
-  if (codeOf(why) === "timeout") return;
+  if (codeOf(why) === "timeout" || STAYS_HELD.test(method)) return;
   const said = argsOf(args);
   // The sheet still holds newer words of that document, and lands them or keeps them aside itself.
   if (method === "docs.update" && holdsWordsOf(plugin, String(said.id))) return;

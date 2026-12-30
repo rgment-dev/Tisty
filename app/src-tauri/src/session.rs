@@ -1148,6 +1148,8 @@ impl Session {
                 (None, None) => {}
             }
             said.forget(file);
+            #[cfg(tisty_flag = "plugin_api_next")]
+            crate::plugin_next::drafts::purged(&self.paths, file);
             docs::forget_carried(self.paths.data(), file);
             history::forget(self.paths.data(), file);
             let _ = crate::answers::drafting::dropped_in(&self.paths.drafts(), file);

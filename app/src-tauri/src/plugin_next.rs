@@ -7,7 +7,7 @@ use tisty_plugin::record::Installed;
 mod activity;
 mod clock;
 mod device;
-mod drafts;
+pub mod drafts;
 mod files;
 mod filing;
 mod history;
@@ -30,6 +30,10 @@ pub struct Asked<'a> {
     pub record: &'a Installed,
     pub door: &'static Door,
     pub args: &'a Value,
+    /// The page of that window, one from another of the same plugin.
+    pub page: Option<&'a str>,
+    /// The type of the sheet the person was pressing or typing in right then, if they were.
+    pub hand: Option<&'a str>,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
     pub stopped: &'a dyn Fn() -> bool,
 }

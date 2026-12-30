@@ -35,6 +35,7 @@ export const pluginCall = (
   args: unknown,
   call: string = callToken(),
   sheet?: string,
+  page?: string,
 ) =>
   invoke<unknown>("plugin_call", {
     id,
@@ -42,7 +43,11 @@ export const pluginCall = (
     method,
     args: args ?? null,
     ...(sheet && { hand: sheet }),
+    ...(page && { page }),
   });
+
+/** That page of this window asks nothing more: what Tisty held for it is saved or kept, as the page said. */
+export const pluginPageGone = (page: string): Promise<void> => invoke("plugin_page_gone", { page });
 
 export interface Watched {
   readonly kind: "whole" | "more";

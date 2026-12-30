@@ -363,7 +363,7 @@ pub async fn plugin_watched(
         let (record, kept) = (Arc::clone(&record), Arc::clone(&kept));
         let work = tauri::async_runtime::spawn_blocking(move || {
             let one = |method: Method, args: &Value| {
-                answered(&app, &label, &record, (method, args, None), &ticket)
+                answered(&app, &label, &record, (method, args), (None, None), &ticket)
             };
             let session = app.state::<Mutex<Session>>();
             let now = || Arc::clone(&held(&session).state);
