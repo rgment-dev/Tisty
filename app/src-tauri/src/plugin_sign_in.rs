@@ -350,7 +350,7 @@ pub async fn plugin_account_open(
 }
 
 /// The person gives it up while their browser is open.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn plugin_account_leave(
     window: tauri::WebviewWindow,
     signing: tauri::State<'_, Signing>,
