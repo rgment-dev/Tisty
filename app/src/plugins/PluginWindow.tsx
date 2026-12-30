@@ -16,6 +16,7 @@ import {
   pluginRemove,
   pluginTurnOn,
 } from "../api/pluginKeeping";
+import { pluginMirrorPause } from "../api/pluginMirrors";
 import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginsResume } from "../api/pluginStart";
 import { pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
@@ -28,6 +29,7 @@ import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginGivenSites from "../ui/PluginGivenSites";
 import PluginInstall from "../ui/PluginInstall";
+import PluginMirrorsKept from "../ui/PluginMirrorsKept";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
 import PluginPlaced from "../ui/PluginPlaced";
 import { useRemoving } from "../ui/PluginRemoving";
@@ -117,10 +119,13 @@ export default function PluginWindow({ id, permission }: Props) {
     return () => void heard.then((off) => off()).catch(() => undefined);
   }, []);
 
-  const doing = (work: Promise<unknown>, said = t("settingsKept")) => {
+  const doing = <T,>(
+    work: Promise<T>,
+    said: string | ((came: T) => string) = t("settingsKept"),
+  ) => {
     setWorking(true);
     void work
-      .then(() => setNote({ text: said, bad: false }))
+      .then((came) => setNote({ text: typeof said === "string" ? said : said(came), bad: false }))
       .catch(failed)
       .finally(() => {
         setWorking(false);
@@ -218,6 +223,19 @@ export default function PluginWindow({ id, permission }: Props) {
               working={working}
               onTake={(place) =>
                 doing(pluginPlacedForget(id, place), fill("pluginApprovedTaken", name))
+              }
+            />
+          )}
+          {PLUGIN_API_NEXT && (
+            <PluginMirrorsKept
+              id={id}
+              kept={kept}
+              working={working}
+              onPause={(what, paused) =>
+                doing(pluginMirrorPause(id, what, paused), (goes) => {
+                  if (paused) return t("pluginMirrorsPaused");
+                  return t(goes ? "pluginMirrorsGoing" : "pluginMirrorsStill");
+                })
               }
             />
           )}

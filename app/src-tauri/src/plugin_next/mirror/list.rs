@@ -65,10 +65,14 @@ impl Looked {
         Book::open(&self.home(), machine).map_err(|_| Refused::Failed)
     }
 
+    pub fn wanted(&self) -> Vec<Installed> {
+        crate::plugin_open::all_wanted(&self.paths.plugins(), self.community)
+    }
+
     /// Every plugin the person wants on, since two of them may name one file. The one that asks counts as it is let in
     /// now.
     pub fn records(&self, record: &Installed) -> Vec<Installed> {
-        let mut all = crate::plugin_open::all_wanted(&self.paths.plugins(), self.community);
+        let mut all = self.wanted();
         all.retain(|one| one.id != record.id);
         all.push(record.clone());
         all
@@ -184,7 +188,7 @@ struct End {
     short: Ways,
 }
 
-type Stands = (MirrorState, &'static str);
+pub type Stands = (MirrorState, &'static str);
 
 pub fn cards(
     looked: &Looked,
@@ -584,7 +588,7 @@ pub fn standing_of(act: Act) -> &'static str {
 /// later, a plugin that only writes there could guess at it.
 const GOES: Stands = (MirrorState::ToWrite, "goes");
 
-fn stands(act: Act) -> Stands {
+pub fn stands(act: Act) -> Stands {
     use MirrorState as State;
     let why = match act {
         Act::Rest | Act::Note => return (State::InStep, "inStep"),
@@ -629,7 +633,7 @@ fn stands(act: Act) -> Stands {
 }
 
 /// Which one is told of a thing with several files.
-fn weight(state: MirrorState) -> usize {
+pub fn weight(state: MirrorState) -> usize {
     use MirrorState as State;
     match state {
         State::InStep | State::Unjoined => 0,
