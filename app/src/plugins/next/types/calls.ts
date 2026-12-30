@@ -152,7 +152,8 @@ export interface TistyMethods
    * thing, and what is not known is null, never zero. One that is not there or is out of reach
    * comes with a null activity, and any other refusal is of the whole call. Permission
    * `activity.read` (medium). Part of it needs `docs.read` (minimal) and `docs.private` (risky) and
-   * `tasks.read` (minimal) and `tasks.journal` (medium) and `history.read` (risky) too. Since 1.1.
+   * `tasks.read` (minimal) and `tasks.journal` (medium) and `history.read` (risky) and
+   * `platform.wsl` (critical) too. Since 1.1.
    */
   "activity.get": { args: ActivityGetArgs; value: Activities };
   /**

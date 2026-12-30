@@ -29,6 +29,7 @@ pub const FAMILY: Family = Family {
             "tasks.read",
             "tasks.journal",
             "history.read",
+            "platform.wsl",
         ])
         .ready()],
 };
@@ -236,7 +237,7 @@ pub struct Activity {
     pub who: Vec<ActivityShare>,
     /// What it was called for, the same way.
     pub about: Vec<ActivityShare>,
-    /// Where it ran, the same way: the name of each Linux distro, and null for this computer itself.
+    /// Where it ran, the same way: the name of each Linux distro, and null for this computer itself. Empty without platform.wsl.
     pub places: Vec<ActivityShare>,
     /// Which agents are at it now. Only of a task.
     pub now: Vec<MadeBy>,

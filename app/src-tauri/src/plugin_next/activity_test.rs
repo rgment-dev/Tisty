@@ -1044,8 +1044,33 @@ mod of_agents {
         };
         assert_eq!(said.who, [share(Some("Claude Code"), Some(Maker::Agent))]);
         assert_eq!(said.about, [share(None, None)]);
-        assert_eq!(said.places, [share(None, None)]);
+        assert!(said.places.is_empty());
         assert_eq!(said.slowest.len(), 2);
+    }
+
+    #[test]
+    fn where_it_ran_is_told_only_to_who_may_know_the_distros() {
+        let mut desk = desk(|_| {});
+        let page = hook(&desk, None);
+        later(&mut desk, 2);
+        call(&desk, 5, Outcome::Ran);
+        let at = Timestamp::from_second(desk.room.now.as_second() - 60).unwrap();
+        let mut run = hook_runs::Run::asked(at, "guard.sh", "claude-code", "before-tool");
+        run.outcome = Outcome::Ran;
+        run.distro = Some("a-distro-of-theirs".to_owned());
+        let cache = held(&desk.room.session).paths.cache().to_path_buf();
+        assert!(hook_runs::kept(&cache, &run));
+        let without = desk.room.of(&in_agents(), &page).unwrap();
+        assert!(without.places.is_empty());
+        let said = serde_json::to_string(&without).unwrap();
+        assert!(!said.contains("a-distro-of-theirs"), "{said}");
+        let mut granted = in_agents().granted;
+        granted.push(grant("platform.wsl", Reach::Everything));
+        let with = desk.room.of(&holding(granted), &page).unwrap();
+        let mut named: Vec<_> = with.places.into_iter().map(|one| one.name).collect();
+        named.sort();
+        assert_eq!(named, [None, Some("a-distro-of-theirs".to_owned())]);
+        assert_eq!(runs(&without), Some(2));
     }
 
     #[test]

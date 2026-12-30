@@ -51,6 +51,7 @@ const READ: &str = "activity.read";
 const TASKS: &str = "tasks.read";
 const JOURNAL: &str = "tasks.journal";
 const HISTORY: &str = "history.read";
+const DISTROS: &str = "platform.wsl";
 
 const DAYS_BACK: i64 = 30;
 const KINDS: [Maker; 4] = [Maker::Person, Maker::Agent, Maker::Plugin, Maker::Outside];
@@ -207,7 +208,13 @@ impl Looked<'_> {
         for of in things {
             self.going()?;
             let activity = match self.of_one(&of, &window) {
-                Ok(facts) => Some(laid_out(facts, &window, self.now, latest)),
+                Ok(facts) => {
+                    let mut said = laid_out(facts, &window, self.now, latest);
+                    if !holds(self.record, DISTROS) {
+                        said.places.clear();
+                    }
+                    Some(said)
+                }
                 Err(fault) if fault.why == Refused::Missing => None,
                 Err(fault) => return Err(fault),
             };

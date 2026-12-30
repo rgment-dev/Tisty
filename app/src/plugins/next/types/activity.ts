@@ -56,6 +56,7 @@ export interface Activity {
   readonly parts: readonly ScorePart[];
   /**
    * Where it ran, the same way: the name of each Linux distro, and null for this computer itself.
+   * Empty without platform.wsl.
    */
   readonly places: readonly ActivityShare[];
   /**
