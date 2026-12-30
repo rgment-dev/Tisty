@@ -1305,13 +1305,14 @@ Plugins you see those permissions, take any of them back, and remove the
 plugins you do not use; they have no switch to turn them off. Removing one
 deletes what it had saved on this computer, never your tasks or documents, and
 an update does not bring it back. One you install again shows you its
-permissions first, with the optional ones left for you to mark. If a new
-version of one asks for a new permission, even an optional one, it stays closed
-until you answer. The one exception is the first time an installer brings one
+permissions first, with the optional ones left for you to mark. If a new version
+of one asks for a new permission it cannot work without, it stays closed until
+you answer. An optional one comes turned off, and you are asked the first time
+the plugin needs it. The one exception is the first time an installer brings one
 you already had: its new permissions come given, once, and what you had turned
 off stays off until you turn it on. Plugins made by others stay out until you
-turn on **Allow community plugins**, which is off by default. What follows
-holds for Tisty's own and for theirs.
+turn on **Allow community plugins**, which is off by default. What follows holds
+for Tisty's own and for theirs.
 
 - **A plugin reaches only the servers you approved.** It runs in a frame of its
   own, under a policy that lets it load and fetch nothing but its own package's
@@ -1369,6 +1370,47 @@ holds for Tisty's own and for theirs.
   it is synced or put in a backup. **Sign out**, in the plugin's settings, or
   removing the plugin erases the key from this computer. To take the permission
   away in the service too, do it on its own page.
+- **Files and folders you choose for a plugin.** With `files.pick`, a plugin may
+  open a file you choose, that once: it is forgotten when its page closes. With
+  `files.read`, it reads all there is in a folder you choose, and what shows up
+  there later, until you take the folder back in the plugin's settings. It
+  learns a name for each, never where it is, and your yes counts for this
+  computer alone. Tisty always leaves out the folders of passwords and keys it
+  knows of, and what a link leads out to.
+  The files you keep inside Tisty are apart: with `files.attached`, a plugin
+  sees which there are in your documents and tasks, with a preview, and with
+  `files.attached-content` it reads them in full. One that something you hid
+  from plugins uses too is hidden with it.
+  Tisty covers the passwords and keys it recognizes in what it hands over, but
+  not one written in another way. With `secrets.pass`, it asks you what to do
+  with them. What you chose stays in `private/addon-places/` on this computer,
+  never synced, and goes when you remove the plugin.
+- **Recording for a plugin.** With `device.record`, a plugin may ask you to
+  record sound, for an hour at most, or to take a photo. A window of Tisty does
+  it: it says which plugin asks, shows a sign while it goes on, and is the only
+  one that gets the microphone or the camera. Until you accept it, what it has
+  stays in that window's memory, and closing it throws it away. What you accept
+  is kept inside Tisty like any other file you attach, so it goes where they go
+  when you sync and back up, and only then does the plugin learn of it.
+- **Scripts you approve for other programs.** With `processes.keep`, a plugin
+  may ask you to approve a script once. Tisty shows it whole, with where it
+  works and what it answers. From your yes on, any program on this computer can
+  run it whenever it wants and with your own permissions: it can read and change
+  what you can, and send it anywhere, without Tisty knowing. If any of what you
+  read changes, you are asked again. It goes on while the plugin is off, unless
+  you stop it too, and you take it back in the plugin's settings.
+  What you approved stays in `private/plugins/addon-scripts/` on this computer,
+  never synced, and whoever can read that folder reads any key written in the
+  script. Of each call Tisty notes, in its cache on this computer and for up to
+  30 days, when it was, how it ended and how long it took, never what it was
+  sent or what it answered.
+- **What happened to your things.** With `activity.read`, a plugin sees, day by
+  day, how often each document or task it may read changed and who changed it:
+  you, an agent by its name or another plugin. It also sees how often your
+  assistants used the skills and hooks it may read, and how the scripts you
+  approved for it went. All of it comes from what Tisty already notes: the log
+  of your store and, on this computer alone, the calls of the last 30 days. It
+  is told nothing of the time it could not have read that thing.
 - **Files a plugin keeps in step.** With `mirror.out` and `mirror.in`, a plugin
   may ask Tisty to keep documents of yours as files in a folder you choose, to
   bring files from there into Tisty, or both. Before anything moves, a dialog of

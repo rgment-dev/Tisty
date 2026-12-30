@@ -79,6 +79,7 @@ None of the five asks to connect to the internet.
 **If a new version asks for new permissions**
 
 Its card says **Paused** and the plugin does not open until you answer, even if what is new is optional.
+Tisty's five do not pause for an optional one: it comes turned off, and Tisty asks you the first time the plugin needs it.
 Meanwhile, Tisty does the same without it.
 Press **See what it asks for**, on that card: you see what is new first and, below, the permissions it already has. Mark the optional ones you want to give it and press **Update**.
 If the new version only stops asking for something, Tisty does not ask you.

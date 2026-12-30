@@ -79,6 +79,7 @@ Ninguno de los cinco pide conectarse a internet.
 **Si una versión nueva pide permisos nuevos**
 
 Su tarjeta dice **En pausa** y el complemento no se abre hasta que respondas, aunque lo nuevo sea opcional.
+Los cinco de Tisty no se pausan por uno opcional: llega apagado, y Tisty te pregunta la primera vez que el complemento lo necesite.
 Mientras tanto, Tisty hace lo mismo sin él.
 Presiona **Ver qué pide**, en esa tarjeta: verás primero lo nuevo y, debajo, los permisos que ya tiene. Marca lo opcional que quieras darle y presiona **Actualizar**.
 Si la versión nueva solo deja de pedir algo, Tisty no te pregunta.
