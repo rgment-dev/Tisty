@@ -67,6 +67,7 @@ const sending = (over: Partial<PluginSend> = {}): PluginSend => ({
   keysMore: 0,
   withKey: null,
   link: false,
+  ownWords: false,
   site: null,
   ...over,
 });
@@ -904,6 +905,23 @@ describe("a link a plugin asks to open", () => {
     expect(dialog.textContent).not.toContain(t("pluginSendCheck"));
   });
 
+  it("opens nothing until the end of the address was on screen", async () => {
+    const { dialog } = await linked();
+    await settle();
+    expect(opens().disabled).toBe(true);
+    expect(dialog.textContent).toContain(t("pluginLinkUnread"));
+
+    scrollToEnd();
+    expect(opens().disabled).toBe(false);
+    expect(dialog.textContent).not.toContain(t("pluginLinkUnread"));
+  });
+
+  it("says when the link is in words of the plugin, and not in a document", async () => {
+    const { dialog } = await linked({ ownWords: true });
+    expect(dialog.textContent).toContain(t("pluginLinkOwnWords"));
+    expect(dialog.textContent).not.toContain(t("pluginLinkWhy"));
+  });
+
   it("says that a mail opens in the mail program, with no site to let through", async () => {
     const address = "mailto:ana@example.com?subject=Hi";
     const { dialog } = await linked({
@@ -919,6 +937,7 @@ describe("a link a plugin asks to open", () => {
   it("opens it once, or from now on when the person marks it so", async () => {
     await linked();
     await settle();
+    scrollToEnd();
     fireEvent.click(opens());
     expect(answered.mock.calls).toEqual([["T1", "yes"]]);
 
@@ -926,6 +945,7 @@ describe("a link a plugin asks to open", () => {
     answered.mockClear();
     await linked();
     await settle();
+    scrollToEnd();
     const always = screen.getByRole("checkbox") as HTMLInputElement;
     expect(always.checked).toBe(false);
     fireEvent.click(always);

@@ -406,20 +406,17 @@ fn one_that_talked_has_each_link_seen_and_no_site_let_through_for_good() {
     let room = tempfile::tempdir().unwrap();
     plugin_sites::keep(room.path(), "one", "a.example").unwrap();
     let to = Url::parse(WEB).unwrap();
-    assert!(let_through(room.path(), "one", &to, false));
-    assert!(!let_through(room.path(), "one", &to, true));
+    for own_words in [false, true] {
+        let shown = |id: &str, talks| {
+            to_show(room.path(), id, (&to, own_words), talks).map(|one| one.link().unwrap())
+        };
+        assert!(shown("one", false).is_none());
 
-    let offered = |always| {
-        Opening {
-            to: to.clone(),
-            always,
-        }
-        .link()
-        .unwrap()
-        .site
-    };
-    assert_eq!(offered(true).as_deref(), Some("a.example"));
-    assert_eq!(offered(false), None);
+        let talked = shown("one", true).unwrap();
+        assert_eq!((talked.site, talked.own_words), (None, own_words));
+        let other = shown("two", false).unwrap();
+        assert_eq!(other.site.as_deref(), Some("a.example"));
+    }
 }
 
 #[test]

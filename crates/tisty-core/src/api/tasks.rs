@@ -84,7 +84,7 @@ pub mod shape {
 }
 
 pub mod sourced {
-    pub use crate::sourced::{alike, already, kept, page};
+    pub use crate::sourced::{alike, already, already_among, kept, made_through, page};
 }
 
 pub mod tagging {

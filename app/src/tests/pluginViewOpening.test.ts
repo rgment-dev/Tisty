@@ -19,11 +19,17 @@ import { askedOf, OPEN_METHOD, opens, setViewOpener } from "../plugins/opening";
 
 const view = (id: string) => ({ id, title: id, icon: "puzzle", entry: "ui/view.html" });
 
-const plugin = (id: string, views: string[], granted = ["ui.open", "ui.views"]): OpenPlugin => ({
+const plugin = (
+  id: string,
+  views: string[],
+  granted = ["ui.open", "ui.views"],
+  next = true,
+): OpenPlugin => ({
   id,
   name: id,
   contributes: { commands: [], views: views.map(view), bars: [], blocks: [] },
   granted,
+  ...(next && { speaksNext: true }),
 });
 
 const viewed = vi.fn();
@@ -106,6 +112,17 @@ describe("ui.open with one of its own views", () => {
 
   it("opens nothing for a page that is gone and still answers null", async () => {
     await expect(run({ kind: "view", id: "main" }, pressed(), () => false)).resolves.toBeNull();
+    expect(viewed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a view", { kind: "view", id: "main" }, ["ui.open", "ui.views"]],
+    ["a view beside", { kind: "view", id: "main", beside: true }, ["ui.open", "ui.views"]],
+    ["a view it may not show", { kind: "view", id: "main", beside: true }, ["ui.open"]],
+  ])("refuses %s to a plugin made for 1.0, as invalid as it was then", async (_, args, granted) => {
+    setOpen([plugin("viewer", ["main"], granted, false)]);
+
+    await expect(run(args)).rejects.toMatchObject({ code: "invalid" });
     expect(viewed).not.toHaveBeenCalled();
   });
 

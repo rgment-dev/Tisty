@@ -17,6 +17,7 @@ import PluginFrom from "./PluginFrom";
 import { mild, risky, strong } from "./Rows";
 import { useChromeOver, useRestInert } from "./restInert";
 import SendSeen, { type Spot } from "./SendSeen";
+import { useSeenToEnd } from "./seenToEnd";
 import { useSettled } from "./settled";
 import { plainToSee } from "./unseen";
 
@@ -64,7 +65,13 @@ const aboutOf = ({ what, kind, label, weighs, lines }: SendItem): string =>
     .filter(Boolean)
     .join(" · ");
 
-function Where({ to, address }: { to: SendTo; address: RefObject<HTMLDivElement | null> }) {
+interface WhereProps {
+  readonly to: SendTo;
+  readonly address: RefObject<HTMLDivElement | null>;
+  readonly end: RefObject<HTMLSpanElement | null>;
+}
+
+function Where({ to, address, end }: WhereProps) {
   if (to.kind === "script")
     return (
       <>
@@ -94,11 +101,13 @@ function Where({ to, address }: { to: SendTo; address: RefObject<HTMLDivElement 
       <div
         ref={address}
         data-send-address
-        tabIndex={-1}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the keys scroll a long address, so Tab has to reach it
+        tabIndex={0}
         className="mt-1 max-h-[20vh] overflow-auto rounded-[10px] border border-hair focus:border-urgent focus:outline-none px-3 py-2 text-[12.5px] leading-relaxed text-ink"
       >
         {to.kind === "site" && <span className="mr-2 text-faint">{plainToSee(to.verb)}</span>}
         <PathSaid at={said} />
+        <span ref={end} className="block h-px" />
       </div>
     </section>
   );
@@ -205,11 +214,13 @@ const carriesMore = (to: SendTo): boolean => to.kind === "browser" && /[?#]/.tes
 
 function Link({
   to,
+  ownWords,
   site,
   always,
   onAlways,
 }: {
   to: SendTo;
+  ownWords: boolean;
   site: string | null;
   always: boolean;
   onAlways: (on: boolean) => void;
@@ -217,7 +228,8 @@ function Link({
   return (
     <>
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">
-        {t("pluginLinkWhy")} {t(toMail(to) ? "pluginLinkMail" : "pluginLinkSite")}
+        {t(ownWords ? "pluginLinkOwnWords" : "pluginLinkWhy")}{" "}
+        {t(toMail(to) ? "pluginLinkMail" : "pluginLinkSite")}
       </p>
       {carriesMore(to) && (
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-hue-amber">{t("pluginLinkMore")}</p>
@@ -241,11 +253,13 @@ function Link({
 }
 
 function Sending({ sending }: { sending: PluginSend }) {
-  const { ticket, to, items, keys, keysMore, withKey, withdrawn, link, site } = sending;
+  const { ticket, to, items, keys, keysMore, withKey, withdrawn, link, ownWords, site } = sending;
   const no = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const from = useRef<HTMLButtonElement>(null);
   const address = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLSpanElement>(null);
+  const toEnd = useSeenToEnd(end, to);
   const settled = useSettled(withdrawn);
   const [busy, setBusy] = useState(false);
   const [always, setAlways] = useState(false);
@@ -286,7 +300,9 @@ function Sending({ sending }: { sending: PluginSend }) {
   }, [spot]);
 
   const runs = to.kind === "script";
-  const unread = items.some((one, n) => one.what === "script" && !isWhole(parts.get(n)));
+  // Who wrote the address may have left for its end what they would rather nobody read.
+  const unread =
+    (link && !toEnd) || items.some((one, n) => one.what === "script" && !isWhole(parts.get(n)));
   const inParts = [...parts.values()].some((one) => one.of > 1);
   const onRead = useCallback(
     (part: number, of: number) => {
@@ -311,6 +327,11 @@ function Sending({ sending }: { sending: PluginSend }) {
               {t(!unread ? "pluginRunSeen" : inParts ? "pluginSendUnreadParts" : "pluginRunUnseen")}
             </p>
           )}
+          {link && !withdrawn && (
+            <p id={why} role="status" className="min-w-0 flex-1 text-[11.5px] text-faint">
+              {unread && t("pluginLinkUnread")}
+            </p>
+          )}
           <button
             ref={no}
             type="button"
@@ -325,7 +346,7 @@ function Sending({ sending }: { sending: PluginSend }) {
               type="button"
               className={keyed ? risky : strong}
               disabled={!settled || busy || unread}
-              aria-describedby={runs ? why : undefined}
+              aria-describedby={runs || link ? why : undefined}
               onClick={() => answer(true)}
             >
               {t(runs ? "pluginRunYes" : link ? "pluginLinkYes" : "pluginSendYes")}
@@ -366,9 +387,9 @@ function Sending({ sending }: { sending: PluginSend }) {
               }}
             />
           )}
-          <Where to={to} address={address} />
+          <Where to={to} address={address} end={end} />
           {link ? (
-            <Link to={to} site={site} always={always} onAlways={setAlways} />
+            <Link to={to} ownWords={ownWords} site={site} always={always} onAlways={setAlways} />
           ) : (
             <>
               <section className="mt-3">

@@ -20,6 +20,7 @@ pub const FAMILIES: &[Family] = &[
     #[cfg(tisty_flag = "plugin_talks")]
     calls::talks::FAMILY,
     calls::tending::FAMILY,
+    calls::texts::FAMILY,
     calls::views::FAMILY,
 ];
 
