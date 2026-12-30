@@ -30,6 +30,7 @@ impl World {
         );
         let all = self.told().unwrap();
         went.carry(all, &mut self.book);
+        (went.copied).extend(rooms.iter().map(|one| one.place.to_owned()));
         self.ledger.go_over();
     }
 
@@ -323,6 +324,99 @@ fn the_copies_of_what_is_not_written_here_go_over_too_and_those_of_no_place_stay
             false => assert_eq!(went, kept(&agents, at), "{at:?}"),
         }
     }
+}
+
+/// The places that could not go over yet, once those that can do.
+fn arrives(world: &mut World) -> BTreeSet<String> {
+    world.sets_the_links();
+    let (data, home) = (world.data.path(), world.data.path().join("mirrors"));
+    world.book.keep(&home).unwrap();
+    let (gate, roots) = (world.gate(), world.roots());
+    let (targets, rooms) = (world.targets(&gate), rooms(&roots));
+    let old = Old {
+        whose: &whose(),
+        ledger: &world.ledger,
+        gate: &gate,
+        targets: &targets,
+        rooms: &rooms,
+    };
+    let lay = |book: &Book| world.laid_by(book);
+    let left = arrive(&old, &world.state, (data, &home, SAID), &lay).unwrap();
+    world.book = Book::open(&home, SAID).unwrap();
+    let place = |one: &String| one.rsplit_once('/').unwrap().1.to_owned();
+    left.iter().map(place).collect()
+}
+
+#[test]
+fn a_folder_that_was_away_ends_going_over_once_it_is_back_and_before_anything_is_written() {
+    use crate::linked::{drop_kept, kept, read_kept};
+    let mut world = world(&["claude", "codex"]);
+    world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    let file = world.doc(HERE, "codex/rule/AGENTS.md", "One.\n");
+    world.old_round();
+    world.now_says(&file, "One.", "Two.");
+    world.old_round();
+    world.ledger.keep(world.data.path()).unwrap();
+    let home = world.data.path().join("mirrors");
+    let now = world.at(".codex").canonicalize().unwrap().join("AGENTS.md");
+
+    world.places.retain(|one| *one != "codex");
+    world.sets_the_links();
+    assert!(world.goes_over_until(Stage::Over));
+    let away = arrives(&mut world);
+    assert!(
+        away.contains("codex") && !away.contains("claude"),
+        "{away:?}"
+    );
+    assert_eq!(kept(&home, &now), []);
+
+    world.places.push("codex");
+    assert!(!arrives(&mut world).contains("codex"));
+    let agents = crate::agents::folder(world.data.path());
+    let was = kept(&agents, &world.at(".codex/AGENTS.md"));
+    assert_eq!((was.len(), kept(&home, &now)), (1, was));
+
+    world.now_says(&file, "Two.", "Three.");
+    assert_eq!(
+        wrote(world.new_round().into_values()),
+        1,
+        "and asks nothing"
+    );
+    assert_eq!(read_kept(&home, &now, 1).unwrap(), b"One.\n");
+    assert_eq!(read_kept(&home, &now, 2).unwrap(), b"Two.\n");
+    for n in [1, 2] {
+        drop_kept(&home, &now, n).unwrap();
+    }
+    arrives(&mut world);
+    assert_eq!(kept(&home, &now), [], "what the person threw away stays so");
+}
+
+#[test]
+fn what_was_off_in_a_folder_that_was_away_stays_off_and_what_was_resumed_since_goes_on() {
+    let mut world = world(&["claude", "codex"]);
+    let mine = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    let off = world.doc(HERE, "codex/rule/AGENTS.md", "One.\n");
+    world.old_round();
+    world.ledger.refuse(&mine);
+    world.ledger.turn("codex", false);
+    world.ledger.keep(world.data.path()).unwrap();
+    world.places.retain(|one| *one != "codex");
+    world.sets_the_links();
+    assert!(world.goes_over_until(Stage::Over));
+    let doc = Some(world.id(&mine).to_string());
+    world
+        .book
+        .pause(pause("claude-rules", doc.clone(), None), false);
+    world.book.pause(pause("claude-main", doc, None), false);
+
+    world.places.push("codex");
+    arrives(&mut world);
+    world.now_says(&mine, "One.", "Two.");
+    world.now_says(&off, "One.", "Two.");
+    world.new_round();
+    let files = world.files();
+    assert!(files[".claude/CLAUDE.md"].contains("Two."));
+    assert!(files[".codex/AGENTS.md"].contains("One."));
 }
 
 #[test]

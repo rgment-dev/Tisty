@@ -254,6 +254,23 @@ impl Carried {
         }
     }
 
+    /// Leaves only what is of these places, by their folder. A document stopped whole is so only where the new book never
+    /// had it.
+    pub(super) fn only(&mut self, places: &BTreeMap<&str, &Path>, book: &Book) {
+        let there = |at: &Path| places.values().any(|root| at.starts_with(root));
+        self.known.retain(|one| there(&one.at));
+        self.chosen.retain(|(at, _, _)| there(at));
+        let is_new = |one: &Pause| match (&one.place, &one.doc) {
+            (Some(place), _) => places.contains_key(place.as_str()),
+            (None, Some(doc)) => !book.been(&one.mirror, doc),
+            (None, None) => false,
+        };
+        self.refused.retain(is_new);
+        self.unsaid.retain(is_new);
+        self.for_all.clear();
+        self.taken.clear();
+    }
+
     /// Nothing the new book knows is let go: the person may have been back in an earlier Tisty and come again.
     pub fn into(self, book: &mut Book) {
         let mut wrote_last = BTreeSet::new();

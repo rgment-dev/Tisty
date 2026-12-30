@@ -12,8 +12,8 @@ use super::homes::KNOWN;
 use super::{Ledger, Refused};
 use crate::State;
 use crate::event::Whose;
-use crate::linked::{shelved, shelved_too};
-use crate::mirror::{Book, DRAWER, Grant, Laid, Pause, Union, Why, named};
+use crate::linked::{Fault, shelved, shelved_too};
+use crate::mirror::{Book, DRAWER, Grant, Laid, Pause, Union, Why, named, signed};
 use crate::plugin_data::Slot;
 
 const NAMED: &str = "went.json";
@@ -29,6 +29,9 @@ pub struct Went {
     paused: BTreeSet<Pause>,
     /// The rules for every assistant the person had let out in the old book by then.
     let_out: BTreeSet<Pause>,
+    /// The places that went over, with their copies: each once, so what the person throws away later does not come back.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    copied: BTreeSet<String>,
 }
 
 /// The links that are not set yet, of those with a folder on this computer. One the person took away is not set again,
@@ -111,10 +114,11 @@ fn over(
         went.agree(old.ledger, old.rooms, (state, old.whose), book);
         let laid = lay(book);
         went.carry(carried(old, state, &laid)?, book);
-        Some(both_ways(&agents, old.rooms, &laid))
+        Some(laid)
     });
-    for (was, now) in carried.ok()?? {
-        shelved_too((&agents, &was), (home, &now)).ok()?;
+    let laid = carried.ok()??;
+    for one in old.rooms {
+        went.copy(&agents, home, one, &laid).ok()?;
     }
     reaches(Stage::Went)?;
     went.keep(data).ok()?;
@@ -128,20 +132,48 @@ fn over(
     Some(ledger)
 }
 
-/// Each file with copies kept, as the old round names it and as the mirrors do, which may spell its folder another way.
-/// Also one nobody writes now: turned on again, or taken by another document, its copies are still there.
-fn both_ways(agents: &Path, rooms: &[Room<'_>], laid: &Laid) -> Vec<(PathBuf, PathBuf)> {
-    let now = |was: &Path| {
-        let there = rooms.iter().filter_map(|one| {
-            let inside = was.strip_prefix(one.root).ok()?;
-            Some((inside, laid.led(one.place)?))
+/// Ends, in each place that could not be opened the day it went over, what was left to do there: its yes, what each file
+/// said, what was off and its copies. Each place goes once, the first time it can, and nothing the person changed since is
+/// said again. Gives back what signs the files of those still to go, which no round may write before. `None` when nobody
+/// can tell which went.
+pub fn arrive(
+    old: &Old<'_>,
+    state: &State,
+    (data, home, here): (&Path, &Path, &str),
+    lay: &dyn Fn(&Book) -> Laid,
+) -> Option<BTreeSet<String>> {
+    let mut went = Went::open(data, here)?;
+    if went.lacks(old.rooms) {
+        let laid = Book::change(home, here, |book| {
+            went.agree(old.ledger, old.rooms, (state, old.whose), book);
+            let laid = lay(book);
+            let new = old.rooms.iter().map(|one| one.place);
+            let new = new.filter(|place| !went.copied.contains(*place));
+            let new = new.filter_map(|place| Some((place, laid.led(place)?)));
+            let new = new.collect();
+            let mut all = carried(old, state, &laid)?;
+            all.only(&new, book);
+            all.refused.retain(|one| !went.paused.contains(one));
+            all.unsaid.retain(|one| !went.paused.contains(one));
+            went.paused
+                .extend(all.refused.iter().chain(&all.unsaid).cloned());
+            all.into(book);
+            Some(laid)
         });
-        let (inside, root) = there.min_by_key(|(inside, _)| inside.components().count())?;
-        Some(root.join(inside.components().collect::<PathBuf>()))
-    };
-    let all = shelved(agents).into_iter();
-    all.filter_map(|was| now(&was).map(|now| (was, now)))
-        .collect()
+        let laid = laid.ok()??;
+        for one in old.rooms {
+            // One whose copies cannot be read now is still to go, and holds back no other.
+            let _ = went.copy(&super::folder(data), home, one, &laid);
+        }
+        went.keep(data).ok()?;
+    }
+    let links = links();
+    let all = links.mirrors.iter().flat_map(|(key, link)| {
+        let mirror = named(old.whose, key);
+        let left = (link.to.iter()).filter(|to| !went.copied.contains(&to.place));
+        left.map(move |to| signed(&mirror, &to.place))
+    });
+    Some(all.collect())
 }
 
 impl Went {
@@ -173,6 +205,36 @@ impl Went {
         let at = folder.join(NAMED);
         crate::store::write_atomic(&at, &said)?;
         let _ = crate::paths::ours_alone(&at);
+        Ok(())
+    }
+
+    /// Whether some place that is here now did not go over yet.
+    pub fn lacks(&self, rooms: &[Room<'_>]) -> bool {
+        rooms.iter().any(|one| !self.copied.contains(one.place))
+    }
+
+    /// The copies of every file in a place, which the mirrors may spell another way. Also of one nobody writes now: turned
+    /// on again, or taken by another document, they are still there. A place that cannot be opened keeps them for later.
+    fn copy(
+        &mut self,
+        agents: &Path,
+        home: &Path,
+        room: &Room<'_>,
+        laid: &Laid,
+    ) -> Result<(), Fault> {
+        let Some(root) = laid
+            .led(room.place)
+            .filter(|_| !self.copied.contains(room.place))
+        else {
+            return Ok(());
+        };
+        for was in shelved(agents) {
+            if let Ok(inside) = was.strip_prefix(room.root) {
+                let now = root.join(inside.components().collect::<PathBuf>());
+                shelved_too((agents, &was), (home, &now))?;
+            }
+        }
+        self.copied.insert(room.place.to_owned());
         Ok(())
     }
 
@@ -254,7 +316,8 @@ impl Went {
             let went = self.links.contains(*key);
             let given_up = !agreed && (went || taken_away(state, whose, key));
             // No document has an empty name, so only a pause of the whole place answers to one.
-            if given_up || (went && taken) || book.paused(mirror, "", place) {
+            if given_up || (self.copied.contains(*place) && taken) || book.paused(mirror, "", place)
+            {
                 shut(ledger, rooms, key, place);
             }
             for place in [None, Some((*place).to_owned())] {
