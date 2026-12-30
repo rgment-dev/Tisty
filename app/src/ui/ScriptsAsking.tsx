@@ -303,7 +303,7 @@ export default function ScriptsAsking({ asked, question }: Asking<ScriptsAsked>)
       <Answers
         answer={answer}
         yes={t("pluginScriptsYes")}
-        no="pluginScriptsNo"
+        no={t("pluginScriptsNo")}
         reads={why}
         unread={!seen}
       />

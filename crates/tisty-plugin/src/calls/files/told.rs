@@ -5,6 +5,20 @@ use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
 use crate::calls::things::told::{AT, BARRED, DENIED, DOC, FULL, INVALID, MISSING, NEXT, NO_CLICK};
 
+const UNAPPROVED: (Refused, &str) = (
+    Refused::Unapproved,
+    "The person gave that place for something else, and not to be read.",
+);
+const STOPPED: (Refused, &str) = (
+    Refused::NotRunning,
+    "It is in a Linux distribution that is not running, and Tisty does not start it.",
+);
+
+const SWAPPED: (Refused, &str) = (
+    Refused::Changed,
+    "It, or what the person lets the plugin read there, changed while it was looked at.",
+);
+
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
 }
@@ -17,6 +31,11 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<FilesAdd>()?;
     Ok(())
 }
+
+const UNLOOKED: (Refused, &str) = (
+    Refused::Busy,
+    "Tisty has not yet looked at what each document uses. Ask again in a few seconds.",
+);
 
 impl Described for PlacesAsk {
     const TEXT: Text = Text {
@@ -99,13 +118,17 @@ impl Described for PlacesList {
 impl Described for FilesList {
     const TEXT: Text = Text {
         summary: "Lists the files of a place, a document, a task or a folder.",
-        description: "Those of a place need files.read, and those kept inside Tisty need files.attached. Sizes, dates and types come in the person's language too.",
+        description: "Those of a place need files.read, or files.pick when it was chosen for once, and those kept inside Tisty need files.attached. What a link leads out to, what keeps passwords or keys and what the system asks the person about are left out. A page may come with fewer files, even none, and still have a next. A file kept inside Tisty that is also used by something the person hid from plugins, a locked document or a private one without its permission, is hidden with it. A file just put in a document takes a few seconds to be told. Sizes, dates and types come in the person's language too.",
         result: "files",
         refusals: &[
             DENIED,
             INVALID,
+            UNAPPROVED,
             MISSING,
             BARRED,
+            STOPPED,
+            SWAPPED,
+            UNLOOKED,
             (
                 Refused::Unfit,
                 "It is where a program keeps passwords or keys, or it lies outside the place by a link.",
@@ -120,14 +143,14 @@ impl Described for FilesList {
             name: "The files of a document",
             args: json!({ "of": { "doc": DOC } }),
             value: Listed::whole(vec![FileCard {
-                of: thing(json!({ "attached": "files/map.png" })),
+                of: thing(json!({ "attached": "attachments/map-1a2b3c4d.png" })),
                 name: "map.png".to_owned(),
                 media: "image/png".to_owned(),
                 media_said: "PNG image".to_owned(),
                 bytes: 48_211,
                 size_said: "48 KB".to_owned(),
-                changed_at: AT.to_owned(),
-                changed_said: "Today, 09:30".to_owned(),
+                changed_at: Some(AT.to_owned()),
+                changed_said: Some("today 09:30".to_owned()),
             }]),
         }]
     }
@@ -136,22 +159,29 @@ impl Described for FilesList {
 impl Described for FilesRead {
     const TEXT: Text = Text {
         summary: "Reads a file, in the form the plugin asks for.",
-        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do with them.",
+        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest, and is hidden with anything that uses it and the person hid from plugins. Passwords and keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers what it knows, and a password made of common words may still show. The name of a file kept inside Tisty holds a short print of all it says, so a very weak password that is the only thing covered could be guessed from it. The print tells whether that file changed on this computer, and serves for nothing else. Bytes that read as text come covered too, and a file that mixes two ways to write letters is refused when one of them would uncover something.",
         result: "file",
         refusals: &[
             DENIED,
             INVALID,
+            UNAPPROVED,
             MISSING,
             BARRED,
+            STOPPED,
+            (
+                Refused::Behind,
+                "It is only in a cloud, and has not come down to this computer.",
+            ),
             (
                 Refused::Unfit,
-                "It does not come in that form, or it is where a program keeps passwords or keys.",
+                "It does not come in that form, it is where a program keeps passwords or keys, or it lies outside the place by a link.",
             ),
             (
                 Refused::TooBig,
-                "It is larger than Tisty reads in that form.",
+                "It is larger than Tisty reads in that form, or it would open into far more than it is.",
             ),
-            (Refused::Changed, "It changed while it was read in parts."),
+            SWAPPED,
+            UNLOOKED,
         ],
         limits: &[("bytesCharacters", LONGEST_BYTES as u64)],
         ..NEXT

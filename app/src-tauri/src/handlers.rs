@@ -130,6 +130,22 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_linked_withdraw,
         answers::plugins::sites::plugin_sites,
         answers::plugins::sites::plugin_site_withdraw,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_given_sites::plugin_site_look,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_given_sites::plugin_site_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_given_sites::plugin_given_sites,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_given_sites::plugin_given_site_forget,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_sign_in::plugin_account_open,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_sign_in::plugin_account_leave,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_sign_in::plugin_accounts,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_sign_in::plugin_account_forget,
         plugin_bridge::agents::plugin_linked_yes,
         plugin_bridge::agents::plugin_agents_yes,
         plugin_bridge::agents::plugin_agents_write,
@@ -164,6 +180,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::clock::plugin_alarms,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::clock::plugin_alarm_turn,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::noticed::plugin_places_heard,
         plugin_written::plugin_capture_written,
         plugin_create::plugin_start,
         plugin_health::plugin_answered,
@@ -180,6 +198,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_bridge::aimed::plugin_cites,
         plugin_bridge::aimed::plugin_follow,
         plugin_bridge::aimed::plugin_link,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::texts::plugin_text_follow,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::texts::plugin_text_link,
         plugin_rounds::plugin_round,
         plugin_rounds::plugin_round_held,
         plugin_launch::plugin_loading,
@@ -192,6 +214,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_open::plugins_open,
         plugin_open::plugins_in_force,
         plugin_save::plugin_save,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        plugin_save::plugin_save_made,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::scripts::plugin_scripts,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -210,6 +234,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::scripts::plugin_script_pause,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_mirroring::plugin_mirrors_stuck,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::setting::plugin_mirrored_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed,
         #[cfg(tisty_flag = "plugin_api_next")]

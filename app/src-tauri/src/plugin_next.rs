@@ -22,6 +22,7 @@ pub mod history;
 pub mod live;
 pub mod mirror;
 mod network;
+pub(crate) mod noticed;
 pub mod reviews;
 pub mod running;
 pub mod scripts;
@@ -30,6 +31,7 @@ pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
 mod tending;
+pub mod texts;
 
 const DOCS: &str = "docs.read";
 
@@ -81,6 +83,7 @@ fn answers(name: &str) -> Option<Answers> {
             "store" => store::answer,
             #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,
+            "texts" => texts::answer,
             _ => return None,
         },
     })

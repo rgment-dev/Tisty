@@ -76,3 +76,45 @@ fn a_path_is_shut_by_any_folder_on_the_way() {
     assert_eq!(at("/", true), None);
     assert_eq!(at("/", false), None);
 }
+
+#[test]
+fn a_stream_of_a_file_of_keys_is_as_shut_as_the_file() {
+    for one in [
+        "credentials::$DATA",
+        "id_rsa:Zone.Identifier",
+        "Login Data::$DATA",
+    ] {
+        assert_eq!(file(one), Some(Shut::Keys), "{one}");
+    }
+    assert_eq!(folder(".ssh::$INDEX_ALLOCATION"), Some(Shut::Keys));
+    assert_eq!(file("notes.txt:Zone.Identifier"), None);
+}
+
+#[test]
+fn what_is_obeyed_is_told_by_its_name_or_by_a_folder_under_a_dot() {
+    for one in [
+        "/home/me/code/AGENTS.md",
+        "/home/me/code/AGENTS.override.md",
+        "/home/me/notes/SKILL.md",
+        "/home/me/notes/\u{17f}kill.md",
+        "/home/me/notes/style.mdc",
+        "/home/me/notes/rust.instructions.md",
+        "/home/me/notes/ship.prompt.md",
+        "/home/me/notes/judge.agent.md",
+        "/home/me/code/.cursorrules",
+        "/home/me/.claude/rules/mine/notes.md",
+        "/home/me/.codex/prompts/ship.markdown",
+    ] {
+        assert_eq!(at(one, false), Some(Shut::Obeys), "{one}");
+    }
+    for one in [
+        "/home/me/notes/trip.md",
+        "/home/me/.config/app/data.csv",
+        "/home/me/notes/.trip.md",
+    ] {
+        assert_eq!(at(one, false), None, "{one}");
+    }
+    assert_eq!(at("/home/me/.claude/rules", true), None);
+    assert_eq!(at("/home/me/.vscode/AGENTS.md", false), Some(Shut::Runs));
+    assert_eq!(at("/home/me/.ssh/AGENTS.md", false), Some(Shut::Keys));
+}

@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 
 use super::things::Outcome;
 use super::{Call, Few, Line, Maybe, Text};
-use crate::family::{Family, asks, delicate, permission};
-use crate::permission::Class;
+pub use crate::accounts::SIGN_IN;
+use crate::family::{Family, asks, delicate, narrowed, permission};
+use crate::permission::{Class, Narrowing};
 
 pub const LONGEST_ADDRESS: usize = 2_000;
 pub const LONGEST_WHY: usize = 200;
@@ -11,19 +12,18 @@ pub const LONGEST_CLIENT: usize = 300;
 pub const LONGEST_SCOPE: usize = 300;
 pub const MOST_SCOPES: usize = 20;
 
-const SITE: &str = "network.site";
-const LOCAL: &str = "network.local";
-const SIGN_IN: &str = "network.signIn";
+pub const SITE: &str = "network.site";
+pub const LOCAL: &str = "network.local";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(SITE, Class::Risky),
-        delicate(LOCAL, Class::Risky),
-        permission(SIGN_IN, Class::Risky),
+        permission(SITE, Class::Risky).ready(),
+        delicate(LOCAL, Class::Risky).ready(),
+        narrowed(SIGN_IN, Class::Risky, Narrowing::RequiredAccounts).ready(),
     ],
     doors: &[
-        asks("network.askSite", &[SITE, LOCAL]),
-        asks("network.signIn", &[SIGN_IN]),
+        asks("network.askSite", &[SITE, LOCAL]).ready(),
+        asks("network.signIn", &[SIGN_IN]).ready(),
     ],
 };
 
@@ -44,7 +44,7 @@ pub struct NetworkAskSite {
 pub struct SiteGiven {
     /// How it ended.
     pub answer: Outcome,
-    /// The address, for network.fetch, or null when they said no.
+    /// The address, for network.fetch, or null when they said no. Every page of its site is given with it, on that very port.
     pub address: Option<String>,
     /// Whether it is this computer or the person's own network.
     pub local: bool,
@@ -54,10 +54,8 @@ pub struct SiteGiven {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NetworkSignIn {
-    /// Where the person signs in, an https address of the service.
+    /// Which of the accounts in the manifest: its own signInAt.
     pub sign_in_at: Text<LONGEST_ADDRESS>,
-    /// Where Tisty then asks for the key, an https address of the service.
-    pub key_from: Text<LONGEST_ADDRESS>,
     /// The name the service gave the author for the plugin. Never a secret.
     pub client: Text<LONGEST_CLIENT>,
     /// What to ask the service for, in its own words.

@@ -47,6 +47,9 @@ pub struct Opened {
     pub lent_everywhere: bool,
     // Its page out of sight closes while nobody uses it, unless its manifest keeps it awake.
     pub sleeps: bool,
+    // It asks for 1.1, so what came with it is answered. One made for 1.0 is refused that, as it was promised.
+    #[serde(rename = "speaksNext", skip_serializing_if = "std::ops::Not::not")]
+    pub speaks_next: bool,
     // Tisty's own: their frames share an address, and with it a process, until one of them hangs.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub together: bool,
@@ -137,6 +140,15 @@ pub(crate) fn wanted(cache: &Path, community: bool, id: &str) -> Option<Installe
     record(cache, id).filter(|record| still_wanted(cache, &marks, community, record))
 }
 
+/// Every plugin the person wants on, as they approved it.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn all_wanted(cache: &Path, community: bool) -> Vec<Installed> {
+    let marks = crate::plugin_health::marks(cache);
+    let mut all = records(cache);
+    all.retain(|record| still_wanted(cache, &marks, community, record));
+    all
+}
+
 /// Of what the person picked for each `plugin/mode`, only that of the plugins they want on.
 pub(crate) fn left_on(
     session: &Session,
@@ -218,6 +230,7 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
         granted,
         off: record.off().iter().map(|one| one.id.clone()).collect(),
         sleeps: !manifest.awake,
+        speaks_next: record.speaks_next(),
         hears: heard(record),
         theme: manifest.theme.as_ref().map(painted),
         uses: manifest.uses,

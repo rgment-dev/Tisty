@@ -1,5 +1,5 @@
 //! What of the person's computer stays shut, and why: where a program keeps passwords or keys is never read, and
-//! what another program runs or obeys is only written by who may.
+//! what another program runs or obeys is only written by who may. The one list of each: no other file keeps one.
 
 use std::path::Path;
 
@@ -7,6 +7,8 @@ use crate::targets::{Case, denied, folder_denied};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shut {
+    /// Words that who writes for the person takes as orders. The names known are never all there are.
+    Obeys,
     Runs,
     Keys,
 }
@@ -49,6 +51,22 @@ const KEY_FILES: &[&str] = &[
     "web data",
     "cookies",
 ];
+
+const ORDERS: &[&str] = &[
+    "agents.md",
+    "agents.override.md",
+    "agent.md",
+    "claude.md",
+    "claude.local.md",
+    "gemini.md",
+    "skill.md",
+    "copilot-instructions.md",
+    ".cursorrules",
+    ".windsurfrules",
+    ".clinerules",
+];
+
+const ORDER_ENDINGS: &[&str] = &[".mdc", ".instructions.md", ".prompt.md", ".agent.md"];
 
 const KEY_ENDINGS: &[&str] = &[
     "kdbx",
@@ -130,20 +148,36 @@ fn wide(name: &str) -> String {
     name.to_uppercase().to_lowercase()
 }
 
+// Windows takes `credentials::$DATA` for credentials.
+fn itself(name: &str) -> &str {
+    name.split_once(':').map_or(name, |(name, _)| name)
+}
+
 pub fn file(name: &str) -> Option<Shut> {
-    let quiet = wide(name);
+    let quiet = wide(itself(name));
     let ending = quiet.rsplit_once('.').map_or("", |(_, ending)| ending);
     let keys = KEY_FILES.contains(&quiet.as_str())
         || KEY_ENDINGS.contains(&ending)
         || (quiet.starts_with("id_") && !quiet.contains('.'));
     match keys {
         true => Some(Shut::Keys),
-        false => denied(name, Case::Folded).then_some(Shut::Runs),
+        false if denied(name, Case::Folded) => Some(Shut::Runs),
+        false => orders(&quiet).then_some(Shut::Obeys),
     }
 }
 
+fn orders(quiet: &str) -> bool {
+    ORDERS.contains(&quiet) || ORDER_ENDINGS.iter().any(|one| quiet.ends_with(one))
+}
+
+// Those programs keep what they obey in a folder of their own, under a dot, by whatever name.
+fn told_apart(folders: &[String], file: &str) -> bool {
+    let markdown = [".md", ".markdown"].iter().any(|one| file.ends_with(one));
+    markdown && folders.iter().any(|one| one.starts_with('.'))
+}
+
 pub fn folder(name: &str) -> Option<Shut> {
-    match KEY_FOLDERS.contains(&wide(name).as_str()) {
+    match KEY_FOLDERS.contains(&wide(itself(name)).as_str()) {
         true => Some(Shut::Keys),
         false => folder_denied(name, Case::Folded).then_some(Shut::Runs),
     }
@@ -169,7 +203,10 @@ pub fn path(at: &Path, is_folder: bool) -> Option<Shut> {
     let folders = names.len() - usize::from(!is_folder && !names.is_empty());
     let above = names[..folders].iter().filter_map(|one| folder(one)).max();
     let own = names[folders..].iter().filter_map(|one| file(one)).max();
-    above.max(own)
+    let told = names[folders..]
+        .iter()
+        .any(|one| told_apart(&names[..folders], one));
+    above.max(own).max(told.then_some(Shut::Obeys))
 }
 
 #[cfg(test)]

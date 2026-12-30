@@ -205,8 +205,7 @@ describe("in the window of a block", () => {
     const holding = vi.fn(async (_: string | null) => undefined);
     const lacks = vi.fn();
     const landed = vi.fn();
-    const onHeld = holdsBlock({ holding, lacks, landed });
-    return { holding, lacks, landed, onHeld };
+    return { holding, lacks, landed, ...holdsBlock({ holding, lacks, landed }) };
   };
 
   it("what is held is not saved yet, and only what waits for the person asks before closing", async () => {
@@ -245,6 +244,81 @@ describe("in the window of a block", () => {
     expect(holding.mock.calls).toEqual([["one"], [null]]);
     expect(landed).not.toHaveBeenCalled();
     expect(lacks).toHaveBeenLastCalledWith(false);
+  });
+
+  it("what Tisty would not hold asks before closing, until it is held, let go of or in the block", async () => {
+    const { holding, lacks, onHeld, onUnheld, wrote } = block();
+    const refused = { to: { block: "open" }, text: "one" };
+    await onUnheld("drafts.hold", refused);
+    expect(holding.mock.calls).toEqual([["one"]]);
+    expect(lacks).toHaveBeenLastCalledWith(true);
+    await wrote("another");
+    expect(holding).toHaveBeenCalledTimes(1);
+    await wrote("one");
+    expect(holding).toHaveBeenLastCalledWith(null);
+    expect(lacks).toHaveBeenLastCalledWith(false);
+
+    await onUnheld("drafts.hold", refused);
+    await onHeld("drafts.hold", {}, card("a", "one"));
+    expect(holding.mock.calls).toEqual([["one"], [null], ["one"], [null]]);
+
+    await onUnheld("drafts.hold", { to: TO, text: "one" });
+    await onUnheld("drafts.save", { draft: "a" });
+    expect(holding).toHaveBeenCalledTimes(4);
+  });
+
+  it("goes on asking about what it would not hold though an older draft is saved", async () => {
+    const { holding, lacks, onHeld, onUnheld } = block();
+    await onHeld("drafts.hold", {}, card("a", "one"));
+    await onUnheld("drafts.hold", { to: { block: "open" }, text: "one, and more" });
+    await onHeld("drafts.save", { draft: "a" }, { answer: "done" });
+    expect(holding).toHaveBeenLastCalledWith("one, and more");
+    expect(lacks).toHaveBeenLastCalledWith(true);
+
+    await onHeld("drafts.hold", {}, card("a", "one"));
+    await onUnheld("drafts.hold", { to: { block: "open" }, text: "one, and more" });
+    await onHeld("drafts.drop", { draft: "a" }, { answer: "done" });
+    expect(holding).toHaveBeenLastCalledWith(null);
+    expect(lacks).toHaveBeenLastCalledWith(false);
+  });
+
+  it("says from the start whether anything waits for it, and nothing of a part it asked for", async () => {
+    const { holding, lacks, onHeld, onUnheld } = block();
+    await onHeld("drafts.get", {}, { items: [], next: null });
+    await onHeld("drafts.get", { of: { doc: "d" } }, { items: [], next: null });
+    await onHeld("drafts.get", {}, { items: [card("a", "one")], next: null });
+    expect(lacks.mock.calls).toEqual([[false], [true]]);
+    expect(holding).not.toHaveBeenCalled();
+    await onUnheld("drafts.hold", { to: { block: "open" }, text: "one" });
+    await onHeld("drafts.get", {}, { items: [], next: null });
+    expect(lacks).toHaveBeenLastCalledWith(true);
+  });
+
+  it("one left from another time is saved or let go of like one held here", async () => {
+    for (const [method, value] of [
+      ["drafts.save", { answer: "done" }],
+      ["drafts.drop", { answer: "done" }],
+    ] as const) {
+      const { holding, lacks, landed, onHeld } = block();
+      await onHeld("drafts.get", {}, { items: [card("a", "one")], next: null });
+      await onHeld(method, { draft: "a" }, value);
+      expect(lacks.mock.calls).toEqual([[true], [false]]);
+      expect(landed.mock.calls).toEqual(method === "drafts.save" ? [["one"]] : []);
+      expect(holding).not.toHaveBeenCalled();
+    }
+  });
+
+  it("hears that words were refused before the page does, and not once its page was stopped", async () => {
+    const said: string[] = [];
+    const onUnheld = async (method: string) => void said.push(method);
+    const page = holdsWords("acme", { methods: reads("acme"), onUnheld });
+    const args = { to: { block: "open" }, text: "one" };
+    call.mockRejectedValueOnce({ code: 6, message: "full" });
+    await expect(page.methods["drafts.hold"].run(args)).rejects.toMatchObject({ code: "full" });
+    expect(said).toEqual(["drafts.hold"]);
+    call.mockRejectedValueOnce({ code: 4, message: "stopped" });
+    await expect(page.methods["drafts.hold"].run(args)).rejects.toMatchObject({ code: "stopped" });
+    expect(said).toEqual(["drafts.hold"]);
   });
 });
 

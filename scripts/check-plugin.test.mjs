@@ -2046,18 +2046,41 @@ test("the kit of the next minor", async (t) => {
     await Promise.all([...kept, held]);
   });
 
+  await t.test("what waits for the person to let it out keeps no reading waiting, and only two go at once", async () => {
+    const names = ["line.ts", "patience.ts", "does.ts"];
+    const alone = write(mkdtempSync(join(scratch, "sent-")), Object.fromEntries(names.map((name) => [name, readFileSync(join(folder, name), "utf8")])));
+    const [{ isRead, openLine }, { patienceFor }] = await Promise.all(names.map((name) => import(pathToFileURL(join(alone, name)).href)));
+    assert.deepEqual([isRead("network.fetch"), patienceFor("network.fetch")], [false, null]);
+    const { methods } = JSON.parse(readFileSync(join(folder, "rules.json"), "utf8"));
+    assert.deepEqual(Object.keys(methods).filter((name) => isRead(name) && patienceFor(name) === null), []);
+
+    const line = openLine(() => false);
+    const lets = [];
+    const sent = Array.from({ length: 3 }, () => line("network.fetch", () => new Promise((letOut) => lets.push(letOut))));
+    assert.equal(await line("tasks.list", async () => "read"), "read");
+    assert.equal(lets.length, 2);
+    lets[0]();
+    await sent[0];
+    await new Promise((soon) => setTimeout(soon));
+    assert.equal(lets.length, 3);
+    for (const letOut of lets) letOut();
+    await Promise.all(sent);
+  });
+
   await t.test("says what a plugin uses of a later API than the one it asks for", async () => {
     const { behind, read: readNext } = await its("reading.mjs");
     const wide = { id: "all", root: "chosen" };
     const uses = {
       permissions: [{ id: "tasks.read" }, { id: "clock.own" }],
       uses: ["mermaid@13"],
+      icon: "path:M3 3h18v18",
       contributes: { trees: [{ id: "one" }, wide], cards: [wide] },
     };
     const told = (api, calls) => behind({ api, ...uses }, calls).map((one) => /^the plugin uses (.+), which came with the API 1\.1, and manifest\.json asks for 1\.0\.0: say "api": "1\.1\.0" and "tisty": ">=1\.62\.0"$/.exec(one)?.[1] ?? one);
     assert.deepEqual(told("1.0.0", new Set(["tasks.list", "store.getAll"])), [
       "clock.own",
       "a second tree",
+      "an icon of its own",
       "trees over the folders the person chooses",
       "cards over the folders the person chooses",
       "mermaid@13 and draws none of its blocks",
@@ -2068,6 +2091,12 @@ test("the kit of the next minor", async (t) => {
     const built = (api) => packageOf(`it says it is of ${api}/package`, { files: { "view.html": page() }, manifest: { api, tisty: ">=1.62.0", permissions: asks("ui.views", "clock.own") } });
     const ofLater = (api) => (readNext(built(api)).refused ?? []).filter((one) => one.includes("came with the API"));
     assert.deepEqual([ofLater("1.0.0").length, ofLater("1.1.0").length], [1, 0]);
+    const drawn = (name, icon) => packageOf(`it draws ${name}/package`, { files: view(), manifest: { api: "1.1.0", tisty: ">=1.62.0", contributes: { views: [{ id: "open", title: "Open", icon, entry: "view.html" }] } } });
+    assert.deepEqual(readNext(drawn("its own icon", "path:M3 3h18v18")).refused ?? [], []);
+    assert.match((readNext(drawn("a link for an icon", "path:url(#a)")).refused ?? []).join("\n"), /is "path:url\(#a\)", which is none of manifest\.icons/);
+    const { isDrawn } = await its("reading.mjs");
+    for (const icon of ["path:M3 3 21 21", "path:M18 12a6 6 0 01-12 0", "path:M.5.5l-1-1"]) assert.ok(isDrawn(icon), icon);
+    for (const icon of ["path:M3 3", "path:M3 3h", "path:M3 3l5", "path:M99 99h1", "path:M0 0h99999", "path:M3 3\u017f1 1 1 1", `path:M0 0${"h1".repeat(512)}`]) assert.ok(!isDrawn(icon), icon);
   });
 
   await t.test("a watch misses nothing said before its name, joins what comes after and hears no more once stopped", async () => {
@@ -2405,9 +2434,11 @@ document.body.append(old, well);`;
       assert.deepEqual(await told(), ["ended"]);
     }));
 
-  await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm", async () => {
+  await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm or a folder", async () => {
     assert.deepEqual((await its("testing.mjs")).oneWay(calling("live.drop"), { permissions: [], methods: { "live.drop": [] } }, []), []);
-    const built = packageOf("an alarm nobody hears", { manifest: { permissions: asks("ui.views", "clock.own") }, without: ["index.html"] });
-    assert.match((await its("reading.mjs")).read(built).refused.join("\n"), /has no index\.html, which Tisty opens/);
+    for (const [name, asked] of [["an alarm nobody hears", "clock.own"], ["a folder nobody hears", "files.hear"]]) {
+      const built = packageOf(name, { manifest: { permissions: asks("ui.views", asked) }, without: ["index.html"] });
+      assert.match((await its("reading.mjs")).read(built).refused.join("\n"), /has no index\.html, which Tisty opens/, asked);
+    }
   });
 });

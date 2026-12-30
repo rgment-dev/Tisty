@@ -147,6 +147,9 @@ pub struct Card {
     pub locales: Locales,
     /// The version it takes the place of: then what is asked and told is only what is new.
     pub replaces: Option<String>,
+    /// With `ui.open`, given now or before, it opens the links of texts it writes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub own_links: bool,
 }
 
 #[derive(PartialEq, Eq, Serialize)]
@@ -520,6 +523,7 @@ fn card_of(admission: &Admission) -> Card {
         documents: manifest.documents.iter().map(typed).collect(),
         locales: locales.clone(),
         replaces: None,
+        own_links: manifest.speaks_next(),
     }
 }
 
@@ -772,7 +776,11 @@ fn laid_down(
     crate::plugin_next::drafts::left_behind(private, &record.id);
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(private, &record.id)?;
-    written(cache, record, judged)
+    written(cache, record, judged)?;
+    // A yes to the one before, given while this one came in, is not this one's.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let _ = crate::plugin_given_sites::forget(private, &record.id);
+    Ok(())
 }
 
 fn taken_back(record: &Installed, judged: &Judged, keyring: &Keyring) -> bool {

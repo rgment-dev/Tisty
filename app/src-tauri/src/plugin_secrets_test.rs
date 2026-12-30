@@ -257,3 +257,82 @@ fn an_index_that_cannot_be_read_stops_the_call_and_one_that_says_nothing_does_no
     forget(room.path(), "weather").unwrap();
     assert!(!broken.exists());
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod of_accounts {
+    use super::*;
+    use crate::plugin_accounts::{self as accounts, Account, Keyless, Keys};
+
+    fn signed_in(private: &Path, id: &str) -> String {
+        let account = Account {
+            at: url::Url::parse("https://accounts.example.com/authorize").unwrap(),
+            client: "calendar".to_owned(),
+            key_from: "https://accounts.example.com/token".parse().unwrap(),
+            sites: vec![HOST.to_owned()],
+        };
+        let keys = Keys {
+            access: TOKEN.to_owned(),
+            refresh: None,
+            until: None,
+        };
+        accounts::keep(private, id, account, &keys).unwrap()
+    }
+
+    fn key_of(private: &Path, id: &str, name: &str) -> Result<String, Keyless> {
+        accounts::told(private, id, name, 0, &|_, _| Err(Keyless::Failed))
+            .map(|key| key.to_string())
+    }
+
+    fn noted_of(private: &Path) -> Vec<String> {
+        let mut all = accounts::whose(private);
+        all.sort_unstable();
+        all
+    }
+
+    #[test]
+    fn forgetting_a_plugin_takes_its_accounts_with_or_without_secrets() {
+        let room = tempfile::tempdir().unwrap();
+        keep(room.path(), "kanban", "token", HOST, TOKEN).unwrap();
+        for id in ["kanban", "weather", "calendar"] {
+            signed_in(room.path(), id);
+        }
+
+        forget(room.path(), "kanban").unwrap();
+        forget(room.path(), "weather").unwrap();
+
+        assert_eq!(noted_of(room.path()), ["calendar"]);
+        assert_eq!(key_of(room.path(), "kanban", "a-1"), Err(Keyless::Gone));
+        assert_eq!(key_of(room.path(), "calendar", "a-1").as_deref(), Ok(TOKEN));
+    }
+
+    #[test]
+    fn leaving_takes_the_accounts_of_every_plugin() {
+        let room = tempfile::tempdir().unwrap();
+        keep(room.path(), "kanban", "token", HOST, TOKEN).unwrap();
+        for id in ["kanban", "weather"] {
+            signed_in(room.path(), id);
+        }
+
+        forget_all(room.path());
+
+        assert!(noted_of(room.path()).is_empty());
+        assert!(!plugin_secrets_noted(room.path()).exists());
+    }
+
+    #[test]
+    fn the_accounts_of_a_plugin_no_longer_installed_go_and_the_others_stay() {
+        let room = tempfile::tempdir().unwrap();
+        let plugins = room.path().join("plugins");
+        let records = plugins.join(tisty_plugin::record::RECORDS);
+        std::fs::create_dir_all(&records).unwrap();
+        std::fs::write(records.join("kanban.json"), b"{}").unwrap();
+        for id in ["kanban", "weather"] {
+            signed_in(room.path(), id);
+        }
+
+        forget_removed(room.path(), &plugins);
+
+        assert_eq!(noted_of(room.path()), ["kanban"]);
+        assert_eq!(key_of(room.path(), "kanban", "a-1").as_deref(), Ok(TOKEN));
+    }
+}

@@ -108,6 +108,7 @@ const NEXT_STAYS: &[&str] = &[
     "live.drop",
     "network.askSite",
     "places.ask",
+    "processes.drop",
     "reviews.drop",
     "reviews.open",
     "reviews.propose",
@@ -121,6 +122,7 @@ const NEXT_STAYS: &[&str] = &[
     "talks.stop",
     "tasks.close",
     "tasks.update",
+    "texts.openLink",
 ];
 
 #[cfg(tisty_flag = "plugin_api_next")]

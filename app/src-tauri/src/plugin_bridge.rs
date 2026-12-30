@@ -56,6 +56,9 @@ mod entries;
 mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_hidden.rs"]
+pub mod hidden;
 #[path = "plugin_bridge_lacks.rs"]
 pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
@@ -64,11 +67,14 @@ mod led;
 mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_listing.rs"]
+mod listing;
 // What a plugin sends off this computer, kept here so only the bridge can call it.
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
 #[path = "plugin_bridge_net.rs"]
-mod net;
+pub(crate) mod net;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]
@@ -207,6 +213,11 @@ impl Approved {
             Method::Next(_) => record.granted.iter().all(|one| now.granted.contains(one)),
             _ => of(now) == of(record),
         };
+        // What more it reads of came only with these: one given meanwhile ends nothing, and one taken back does.
+        let read = |now: &Installed| {
+            let mut all = record.granted.iter();
+            all.all(|one| !tells_of(method).contains(&one.id.as_str()) || now.granted.contains(one))
+        };
         // A file approved meanwhile ends nothing; one taken back does.
         let files = |now: &Installed| {
             !method.permission().starts_with("linked.")
@@ -216,7 +227,7 @@ impl Approved {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&record.id)
-            .is_some_and(|now| now.print == record.print && given(now) && files(now))
+            .is_some_and(|now| now.print == record.print && given(now) && read(now) && files(now))
     }
 
     // What changed in Settings while the packages were being read stands over what was read before. Read with the lock
@@ -512,7 +523,7 @@ pub struct Sight {
 
 // An index a step behind may still hold a task or document gone from the state: only a tag or a file passes unknown.
 impl Sight {
-    fn shows(&self, id: &str) -> bool {
+    pub(crate) fn shows(&self, id: &str) -> bool {
         self.shown.contains(id)
             || (!self.known.contains(id) && (id.starts_with('#') || id.contains('/')))
     }
@@ -631,6 +642,26 @@ pub fn plan_until(
     Ok(planned)
 }
 
+/// The permissions that put something in its answer without being asked for to make the call.
+fn tells_of(method: Method) -> &'static [&'static str] {
+    use tisty_plugin::bridge::{LOCKED, PRIVATE};
+    match method {
+        Method::TasksGet | Method::TasksSearch => &["docs.read", PRIVATE, LOCKED],
+        Method::LinksGetNetwork
+        | Method::LinksGetCard
+        | Method::LinksGetFile
+        | Method::LinksGetPreview => &["tasks.read", "docs.read", PRIVATE, LOCKED],
+        _ if matches!(
+            method.permission(),
+            "docs.read" | "agents.read" | "agents.resolve"
+        ) =>
+        {
+            &[LOCKED]
+        }
+        _ => &[],
+    }
+}
+
 fn linked_change(
     args: &Value,
     one: fn(&Value) -> Result<proposed::Asked, Refused>,
@@ -707,7 +738,7 @@ fn planned(
             Ok(Planned::Sessions(asked))
         }
         Method::DocsList => {
-            let DocsList { folder, after } = tisty_plugin::calls::read(args)?;
+            let DocsList { folder, after, .. } = tisty_plugin::calls::read(args)?;
             let folder = folder.0.map(|one| one.0.to_string());
             let after = after
                 .0
@@ -1147,6 +1178,10 @@ pub fn call_until(
     }
     if crate::plugin_tasks::answers(method) {
         return Ok(crate::plugin_tasks::call(session, record, method, args, stopped)?.said);
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(said) = listing::answered(session, record, method, args, stopped) {
+        return said;
     }
     // Held until the answer is made, whichever way this ends.
     let _turn = match search::paced(method) {

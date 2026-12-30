@@ -66,6 +66,8 @@ pub mod mirror;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod network;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub mod noticed;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub mod reviews;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod scripts;
@@ -77,6 +79,8 @@ pub mod store;
 pub mod talks;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod tending;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod texts;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod things;
 #[cfg(tisty_flag = "plugin_api_next")]

@@ -4,7 +4,8 @@ use serde_json::Map;
 use crate::Refusal;
 use crate::ahead::{self, Ahead, Fits, SaidAhead, fits};
 use crate::calls::{Call, agents, computer, docs, links, own, tasks};
-use crate::contributes::{ICONS, MOST_VIEWS, bad, entry, keyed, title};
+use crate::contributes::{MOST_VIEWS, bad, entry, keyed, title};
+use crate::icons;
 use crate::manifest::Permission;
 
 pub(crate) const PERMISSION: &str = "ui.views";
@@ -76,6 +77,10 @@ fn is_usual<T: Default + PartialEq>(said: &T) -> bool {
 pub(crate) struct SaidView {
     id: String,
     title: String,
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     icon: String,
     entry: String,
     #[serde(default)]
@@ -105,7 +110,7 @@ fn named<T: Copy + Default>(all: &[(&str, T)], said: Option<&str>) -> Option<T> 
 pub(crate) fn read(said: Vec<SaidView>, permissions: &[Permission]) -> Result<Vec<View>, Refusal> {
     keyed(said, KIND, MOST_VIEWS, |one| {
         let wrong = |why| bad(KIND, &one.id, why);
-        if !ICONS.contains(&one.icon.as_str()) {
+        if !icons::fits(&one.icon) {
             return Err(wrong("its icon is not one Tisty draws"));
         }
         let title = title(one.title, KIND, &one.id)?;

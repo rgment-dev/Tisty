@@ -45,6 +45,8 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_accounts;
 mod plugin_agents;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_aside;
@@ -57,8 +59,12 @@ mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_files;
 mod plugin_folders;
 mod plugin_frame;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_given_sites;
 mod plugin_health;
 mod plugin_items;
 mod plugin_journal;
@@ -87,6 +93,8 @@ mod plugin_sends;
 mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_sign_in;
 mod plugin_sites;
 mod plugin_swap;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -842,6 +850,8 @@ pub(crate) fn opened(
     let _ = std::fs::create_dir_all(&drawn_at);
     drawn::swept(session.paths.cache(), &attachments);
     skill_runs::swept(session.paths.cache(), jiff::Timestamp::now());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::reviews::swept(&session);
     app.asset_protocol_scope()
         .allow_directory(as_asked_for(&drawn_at), true)?;
     let pictured_at = answers::helping::folder(session.paths.cache());
@@ -910,6 +920,8 @@ pub(crate) fn opened(
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
     #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::noticed::listen(app.clone());
+    #[cfg(tisty_flag = "plugin_api_next")]
     plugin_mirroring::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
@@ -925,6 +937,12 @@ pub(crate) fn opened(
     app.manage(Perched(perched));
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_placed::Placing::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_next::mirror::setting::Setting::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_given_sites::Giving::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_sign_in::Signing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 

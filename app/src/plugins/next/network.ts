@@ -1,3 +1,130 @@
+import { type AccountShown, pluginAccountLeave, pluginAccountOpen } from "../../api/pluginAccounts";
+import { pluginSiteLook, pluginSiteYes, type SiteShown } from "../../api/pluginGivenSites";
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { askPerson, oneAtATime } from "../asking";
+import type { Waiting } from "../bridge";
+import { type Hand, handless } from "../gesture";
+import { called } from "../methods";
+import { saidEnough, saidNo, saidYes } from "../noes";
+import { DOORS } from "../served";
 import type { Family } from "./family";
+import type { SignedIn, SiteGiven } from "./types";
 
-export const network: Family = () => ({});
+export const ASK_SITE = "network.askSite";
+export const SIGN_IN = "network.signIn";
+
+const DECLINED: SiteGiven = { answer: "declined", address: null, local: false };
+const UNSIGNED: SignedIn = { answer: "declined", account: null };
+
+async function askedSite(
+  plugin: OpenPlugin,
+  hand: Hand,
+  args: unknown,
+  signal?: AbortSignal,
+  waiting: Waiting = (asked) => asked,
+): Promise<SiteGiven> {
+  if (!(await hand.claimToAsk())?.()) throw handless();
+  if (saidEnough(plugin)) return DECLINED;
+  const { sheet, address, why, had, asks } = (await called(
+    plugin.id,
+    ASK_SITE,
+    args,
+    signal,
+  )) as SiteShown;
+  if (had) return had;
+  let given = DECLINED;
+  const yes = await waiting(
+    askPerson(
+      {
+        kind: "site",
+        plugin: plugin.name,
+        from: plugin,
+        address,
+        why,
+        asks,
+        look: (said) => pluginSiteLook(plugin.id, sheet, said),
+      },
+      async ([ticket = ""]) => {
+        given = await pluginSiteYes(plugin.id, sheet, ticket);
+      },
+      signal,
+    ),
+  );
+  if (!yes) {
+    if (!signal?.aborted) {
+      saidNo(plugin, []);
+      hand.refused();
+    }
+    return DECLINED;
+  }
+  saidYes(plugin);
+  hand.agreed();
+  return given;
+}
+
+async function askedAccount(
+  plugin: OpenPlugin,
+  hand: Hand,
+  args: unknown,
+  signal?: AbortSignal,
+  waiting: Waiting = (asked) => asked,
+): Promise<SignedIn> {
+  if (!(await hand.claimToAsk())?.()) throw handless();
+  if (saidEnough(plugin)) return UNSIGNED;
+  const { sheet, service, sites, scopes, asks } = (await called(
+    plugin.id,
+    SIGN_IN,
+    args,
+    signal,
+  )) as AccountShown;
+  let signed = UNSIGNED;
+  const leave = () => pluginAccountLeave(plugin.id, sheet);
+  const gone = () => void leave().catch(() => undefined);
+  signal?.addEventListener("abort", gone, { once: true });
+  const yes = await waiting(
+    askPerson(
+      {
+        kind: "account",
+        plugin: plugin.name,
+        from: plugin,
+        service,
+        sites,
+        scopes,
+        asks,
+        leave,
+      },
+      async () => {
+        signed = await pluginAccountOpen(plugin.id, sheet);
+      },
+      signal,
+    ),
+  ).finally(() => signal?.removeEventListener("abort", gone));
+  if (!yes || signed.answer === "declined") {
+    if (!signal?.aborted) {
+      saidNo(plugin, []);
+      hand.refused();
+    }
+    return UNSIGNED;
+  }
+  saidYes(plugin);
+  hand.agreed();
+  return signed;
+}
+
+const opens = (name: string) => {
+  const [permission = "", ...beside] = DOORS[name]?.any ?? [];
+  return { permission, beside, patient: true as const };
+};
+
+export const network: Family = (plugin, hand) => ({
+  [ASK_SITE]: {
+    ...opens(ASK_SITE),
+    run: (args, signal, waiting) =>
+      oneAtATime(plugin.id, () => askedSite(plugin, hand, args, signal, waiting)),
+  },
+  [SIGN_IN]: {
+    ...opens(SIGN_IN),
+    run: (args, signal, waiting) =>
+      oneAtATime(plugin.id, () => askedAccount(plugin, hand, args, signal, waiting)),
+  },
+});

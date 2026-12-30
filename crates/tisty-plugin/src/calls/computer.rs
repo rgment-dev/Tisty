@@ -10,6 +10,8 @@ pub const LONGEST_SENT: usize = 500_000;
 pub const MOST_HEADERS: usize = 32;
 const LONGEST_SETTING: usize = 40;
 const LONGEST_NAME: usize = 200;
+#[cfg(tisty_flag = "plugin_api_next")]
+const LONGEST_ACCOUNT: usize = 40;
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -204,9 +206,15 @@ pub enum SecretSent {
 #[serde(deny_unknown_fields)]
 pub struct NetworkFetch {
     #[cfg_attr(
-        feature = "contract",
+        all(feature = "contract", not(tisty_flag = "plugin_api_next")),
         schemars(
             description = "An https address, on its own port and with no user in it, of a host the person approved."
+        )
+    )]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(
+            description = "An https address, on its own port and with no user in it, of a host the person approved, or any address of a site they gave with network.askSite."
         )
     )]
     pub url: Text<LONGEST_URL>,
@@ -238,6 +246,16 @@ pub struct NetworkFetch {
         )
     )]
     pub secret: Maybe<SecretSent>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "The account to send it with, as network.signIn named it. With the permission network.signIn alone. Its key goes in authorization, only to the hosts of that account in the manifest, and never beside a secret. Any redirect is the answer."
+        )
+    )]
+    pub account: Maybe<Text<LONGEST_ACCOUNT>>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]

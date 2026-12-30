@@ -1,7 +1,8 @@
+use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -49,10 +50,23 @@ impl From<std::io::Error> for Ended {
     }
 }
 
+static LISTENED: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
+
+/// Whether a sign-in of Tisty's is waiting at that port of this computer now.
+pub fn listens_at(port: u16) -> bool {
+    listened().contains(&port)
+}
+
+fn listened() -> MutexGuard<'static, BTreeSet<u16>> {
+    LISTENED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 pub struct Loopback {
     pub state: String,
     pub port: u16,
     who: &'static str,
+    /// The host whose codes it takes, when the answer says who gave it.
+    by: Option<String>,
     listeners: Vec<TcpListener>,
     dropped: Arc<AtomicBool>,
 }
@@ -64,10 +78,13 @@ impl Loopback {
             true => paired()?,
             false => alone()?,
         };
+        let state = random_text(24)?;
+        listened().insert(port);
         Ok(Self {
-            state: random_text(24)?,
+            state,
             port,
             who,
+            by: None,
             listeners,
             dropped: Arc::default(),
         })
@@ -117,12 +134,24 @@ impl Loopback {
                 answer(&mut stream, "404 Not Found", "");
                 Heard::Elsewhere
             }
+            Some(Ok(_)) if self.by.as_deref().is_some_and(|by| by_another(&query, by)) => {
+                answer(&mut stream, "200 OK", NOT_CONNECTED);
+                Heard::Refused(Hitch::Broke("another service gave the code".into()))
+            }
             Some(Ok(code)) => Heard::Code(code, stream),
             Some(Err(refused)) => {
                 answer(&mut stream, "200 OK", NOT_CONNECTED);
                 Heard::Refused(refused)
             }
         }
+    }
+}
+
+impl Drop for Loopback {
+    fn drop(&mut self) {
+        let mut listened = listened();
+        self.listeners.clear();
+        listened.remove(&self.port);
     }
 }
 
@@ -141,6 +170,23 @@ pub fn said_in(query: &str, state: &str, who: &str) -> Option<Result<String, Hit
         (_, Some(error)) => Err(Hitch::Broke(format!("{who} refused the sign-in: {error}"))),
         (None, None) => Err(Hitch::Broke("the sign-in came back without a code".into())),
     })
+}
+
+/// Whether the answer names who gave the code and it is none of the service at `host`: a page may send whoever signs in on
+/// to another service, with this sign-in's own state, to have its code brought here.
+fn by_another(query: &str, host: &str) -> bool {
+    let mut said = url::form_urlencoded::parse(query.as_bytes());
+    let Some((_, issuer)) = said.find(|(name, _)| name == "iss") else {
+        return false;
+    };
+    let under = |one: &str, other: &str| {
+        one.strip_suffix(other)
+            .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+    };
+    !url::Url::parse(&issuer)
+        .ok()
+        .and_then(|issuer| issuer.host_str().map(str::to_owned))
+        .is_some_and(|issuer| under(&issuer, host) || under(host, &issuer))
 }
 
 /// The consent page's address: PKCE with S256 and a state, so only the one who began it can finish it.
@@ -208,6 +254,12 @@ impl Asking {
             redirect,
             loopback,
         })
+    }
+
+    /// Takes no code that says another service than the one at `host` gave it.
+    pub fn given_by(mut self, host: &str) -> Self {
+        self.loopback.by = Some(host.to_owned());
+        self
     }
 
     pub fn dropping(&self) -> Arc<AtomicBool> {

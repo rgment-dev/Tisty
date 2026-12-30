@@ -13,6 +13,7 @@ import { handless, handWhile, oneGesture } from "./gesture";
 import { ownPlace } from "./homes";
 import { blocksOf, grantsOf, MERMAID, openPlugins, type Shown } from "./host";
 import { checks, reads } from "./methods";
+import { textLinks } from "./next";
 import { copies, opens } from "./opening";
 import { type Live, pictureBlock, type Told } from "./pictureBlock";
 import { type Picture, pages, pictured } from "./pictures";
@@ -267,6 +268,7 @@ export function pluginBlocks(
         ...reads(plugin.id, hand),
         ...checks(plugin),
         ...opens(plugin.id, () => here, hand),
+        ...textLinks(plugin, hand, () => here),
         ...copies(plugin.id, () => here, hand),
         ...saves(
           plugin.id,
