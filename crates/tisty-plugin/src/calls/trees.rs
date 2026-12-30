@@ -143,7 +143,7 @@ pub struct TreeNoteOf {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TreeDocs {
-    /// Which ones, among those of the folder that the plugin may read. With head, the one it tells goes before the others of its group.
+    /// Which ones, among those of the folder that the plugin may read. A page of a document is no row, so parent is refused. With head, the one it tells goes before the others of its group.
     #[serde(rename = "where")]
     #[cfg_attr(feature = "contract", schemars(with = "Filter"))]
     pub filter: Value,
@@ -494,7 +494,8 @@ impl TreeDocs {
                 note.from.is_some() == takes_a_name(&one.title).unwrap_or_default()
             }) && note.from.iter().all(said)
         };
-        serde_json::from_value::<Filter>(self.filter.clone()).is_ok()
+        serde_json::from_value::<Filter>(self.filter.clone())
+            .is_ok_and(|filter| filter.parent.0.is_none())
             && self.by.len() <= MOST_BY
             && self.first.len() <= MOST_NAMED
             && self.names.len() <= MOST_NAMED

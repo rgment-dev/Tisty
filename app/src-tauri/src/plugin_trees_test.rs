@@ -853,10 +853,8 @@ mod given {
 
             let hers = place.doc_saying(&card("secret", "zoe"), Some(work));
             hide_from_plugins(&mut place.room, &hers);
-            let named = json!({ "kind": "docs", "where": { "parent": hers } });
-            assert_eq!(asks(&place, work, named), json!([]));
-            let nobody = json!({ "kind": "docs", "where": { "parent": "gone-1" } });
-            assert_eq!(asks(&place, work, nobody), json!([]));
+            let every = json!({ "kind": "docs", "where": {} });
+            assert_eq!(asks(&place, work, every), json!([]));
         }
 
         #[test]
@@ -944,6 +942,10 @@ mod given {
             );
             let many: Vec<Value> = vec![json!({ "kind": "docs", "where": {} }); 51];
             for (rows, why) in [
+                (
+                    json!([{ "kind": "docs", "where": { "parent": "gone-1" } }]),
+                    Refused::Invalid,
+                ),
                 (json!([{ "kind": "docs" }]), Refused::Invalid),
                 (
                     json!([{ "kind": "docs", "where": { "fields": { "a": "{" } } }]),

@@ -120,8 +120,8 @@ export type TreeRow =
   | {
       readonly kind: "docs";
       /**
-       * Which ones, among those of the folder that the plugin may read. With head, the one it tells
-       * goes before the others of its group.
+       * Which ones, among those of the folder that the plugin may read. A page of a document is no
+       * row, so parent is refused. With head, the one it tells goes before the others of its group.
        */
       readonly where: Filter;
       /**

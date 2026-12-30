@@ -4,32 +4,26 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use tisty_core::DeviceId;
-use tisty_core::api::documents::selecting::{self, Picked, Selection};
+use tisty_core::api::documents::selecting::{self, Headers, Picked, Selection};
 use tisty_core::cache::Cache;
 use tisty_core::model::{DocId, Kept};
 use tisty_core::text::folded;
+use tisty_core::{DeviceId, State};
 use tisty_markdown::front;
+use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::trees::{
     MOST_ROWS, TreeDocs, TreeNote, TreeNoteOf, TreeRow, TreeSort, as_a_name,
 };
-use tisty_plugin::calls::{Fault, Refused};
 
 use super::{Ground, ROWS, Sight};
 use crate::plugin_next::selected::selection;
 
-/// Whether every one asks for something Tisty can look for. That what it names is not there is told to nobody.
-pub fn fits(sight: &Sight<'_>, rows: &[TreeRow]) -> Result<(), Fault> {
-    for row in rows {
-        match row {
-            TreeRow::Docs(docs) => match looked_for(sight, docs) {
-                Err(why) if why.why != Refused::Missing => return Err(why),
-                _ => {}
-            },
-            row => fits(sight, row.rows())?,
-        }
-    }
-    Ok(())
+/// Whether every one asks for something Tisty can look for.
+pub fn fits(rows: &[TreeRow]) -> Result<(), Fault> {
+    rows.iter().try_for_each(|row| match row {
+        TreeRow::Docs(docs) => looked_for(docs).map(|_| ()),
+        row => fits(row.rows()),
+    })
 }
 
 /// The rows an earlier Tisty knows.
@@ -45,10 +39,10 @@ pub fn any(rows: &[TreeRow]) -> bool {
         .any(|row| matches!(row, TreeRow::Docs(_)) || any(row.rows()))
 }
 
-fn looked_for(sight: &Sight<'_>, docs: &TreeDocs) -> Result<Selection, Fault> {
+fn looked_for(docs: &TreeDocs) -> Result<Selection, Fault> {
     let filter = serde_json::from_value(docs.filter.clone()).map_err(|_| Fault::invalid(ROWS))?;
-    let finds = |id: &str| Some(sight.doc(id)?.id);
-    selection(filter, &finds, ROWS)
+    // Only the document whose pages are asked for is looked up, and a row asks for none.
+    selection(filter, &|_| None, ROWS)
 }
 
 /// The rows with each document once: where a row names it, and otherwise in the first that asks for it.
@@ -62,8 +56,12 @@ pub fn answered(
     }
     let mut named = BTreeSet::new();
     let many = counted(&rows, &mut named);
+    let state = sight.state;
+    let reached = state.papers().filter(|kept| sight.sees(kept));
     let mut answering = Answering {
-        sight,
+        state,
+        reached: reached.map(|kept| kept.id).collect(),
+        headers: Headers::default(),
         docs: &paths.docs(),
         // Without it each header is read from its file.
         cache: Cache::open(paths.cache()).ok().flatten(),
@@ -86,7 +84,9 @@ fn counted(rows: &[TreeRow], named: &mut BTreeSet<String>) -> usize {
 }
 
 struct Answering<'a> {
-    sight: &'a Sight<'a>,
+    state: &'a State,
+    reached: BTreeSet<DocId>,
+    headers: Headers,
     docs: &'a Path,
     cache: Option<Cache>,
     computer: &'a DeviceId,
@@ -115,22 +115,26 @@ impl Answering<'_> {
     }
 
     fn docs(&mut self, docs: &TreeDocs) -> Vec<TreeRow> {
-        let Ok(wanted) = looked_for(self.sight, docs) else {
+        let Ok(wanted) = looked_for(docs) else {
             return Vec::new();
         };
-        let selected = wanted.over(&selecting::Sight {
-            state: self.sight.state,
+        let reached = &self.reached;
+        let sight = selecting::Sight {
+            state: self.state,
             root: self.docs,
             cache: self.cache.as_ref(),
             computer: self.computer,
-            reaches: &|kept| self.sight.sees(kept),
-        });
-        let mut picked = selected.picked;
+            reaches: &|kept| reached.contains(&kept.id),
+        };
+        let mut picked = wanted.over_read(&sight, &mut self.headers).picked;
         picked.retain(|one| !self.taken.contains(&one.kept.file));
-        let headers = self.headers(docs, &picked);
+        if !docs.by.is_empty() || docs.state.is_some() || docs.note.is_some() {
+            let kept: Vec<&Kept> = picked.iter().map(|one| one.kept).collect();
+            (self.headers).read(self.docs, self.cache.as_ref(), &kept);
+        }
         let mut groups: BTreeMap<Place, (String, Vec<Entry<'_>>)> = BTreeMap::new();
         for one in &picked {
-            let said = Said::of(one, &headers);
+            let said = Said::of(one, &self.headers);
             let Some((place, name)) = placed(docs, &said) else {
                 continue;
             };
@@ -174,20 +178,6 @@ impl Answering<'_> {
             }],
         }
     }
-
-    // Only what was judged by its header brings it, and a group, a note or a state may ask for a field nobody judged.
-    fn headers(&self, docs: &TreeDocs, picked: &[Picked<'_>]) -> BTreeMap<DocId, String> {
-        let from = docs.note.iter().filter_map(|note| note.from.as_ref());
-        let asked: Vec<&String> = docs.by.iter().chain(&docs.state).chain(from).collect();
-        let lacks = |one: &Picked<'_>| {
-            one.header.is_none() && !asked.iter().all(|name| one.parts.contains_key(*name))
-        };
-        let kept: Vec<&Kept> = (picked.iter())
-            .filter(|one| lacks(one))
-            .map(|one| one.kept)
-            .collect();
-        selecting::headers(self.docs, self.cache.as_ref(), &kept)
-    }
 }
 
 /// What a document says by the name of a part or of a field, the part first.
@@ -197,11 +187,11 @@ struct Said<'a> {
 }
 
 impl<'a> Said<'a> {
-    fn of(one: &'a Picked<'_>, headers: &BTreeMap<DocId, String>) -> Self {
-        let header = one.header.as_ref().or_else(|| headers.get(&one.kept.id));
+    fn of(one: &'a Picked<'_>, headers: &Headers) -> Self {
+        let header = headers.of(one.kept.id);
         Self {
             parts: &one.parts,
-            fields: header.map(|one| front::fields(one)).unwrap_or_default(),
+            fields: header.map(front::fields).unwrap_or_default(),
         }
     }
 

@@ -402,7 +402,7 @@ fn show(
         spot,
     };
     #[cfg(tisty_flag = "plugin_api_next")]
-    asked::fits(&sight, &asked.rows)?;
+    asked::fits(&asked.rows)?;
     let rows = sight.within(asked.rows);
     let shown = Shown {
         root: tree.root,
