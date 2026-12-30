@@ -353,7 +353,6 @@ fn theirs(kept: &Kept) -> bool {
 #[test]
 fn a_document_that_may_hold_what_an_agent_told_a_plugin_is_not_the_persons() {
     let mut kept = kept();
-    kept.hands.insert(Hand::Sheet("diary".to_owned()));
     assert!(theirs(&kept));
     kept.talked = true;
     assert!(!theirs(&kept));

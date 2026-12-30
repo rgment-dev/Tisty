@@ -281,6 +281,7 @@ fn a_move_is_the_persons_only_out_of_the_document_in_view() {
             let (sheet, there) = (room.sheet(SHEET), room.doc(OLD));
             let hand = Hand {
                 doc: Some(if seen { &sheet } else { &there }.file.clone()),
+                chosen: true,
                 ..typed(&who, "ideas")
             };
             let mut args = json!({
