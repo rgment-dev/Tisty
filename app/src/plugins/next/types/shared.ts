@@ -1,4 +1,14 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type * as Before from "tisty-api";
+
+export interface Hello extends Before.Hello {
+  /**
+   * That the view stands beside what the person has open, under a bar of Tisty's own with its title
+   * and the button that closes it. Only there.
+   */
+  readonly beside?: true;
+}
+
 /** A path from where it starts, with /. It goes neither up nor elsewhere. */
 export type Inside = string;
 

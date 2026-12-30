@@ -20,6 +20,7 @@ import { keysKept, walks } from "./keysKept";
 import { follows, GESTURE, onChange, tellsLacking } from "./lacking";
 import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
 import { writes } from "./methods";
+import type { Hello as NextHello } from "./next/types";
 import { asksPermissions } from "./permissions";
 import { hasPlayer } from "./players";
 import { API_VERSION } from "./served";
@@ -65,6 +66,8 @@ export function mountPlugin(
     entry?: string;
     hears?: readonly string[];
     near?: string;
+    /** What a view that stands beside has next to it, asked for as the page is told: the person may have gone on by then. */
+    beside?: () => string | undefined;
     sheet?: SheetChangedArgs;
     card?: CardChangedArgs;
     /** Asked for as the page is told, so what it is to open at is given once and to a page that is there. */
@@ -178,14 +181,16 @@ export function mountPlugin(
     loads += 1;
     // A later load means the frame navigated: it never gets another port, and the first one carries only this plugin's grants.
     if (loads > 1) return bridge.stop("navigated");
+    const near = plugin.beside ? plugin.beside() : plugin.near;
     // A frame held to scripts alone has an opaque origin, so "*" is the only target that reaches it; the hello carries only the look and its port.
-    const hello: Hello = {
+    const hello: Hello & Pick<NextHello, "beside"> = {
       kind: "hello",
       api: API_VERSION,
       page: plugin.page,
       permissions: [...wiring.grants.keys()],
       look: lookNow(lookFrom),
-      ...(plugin.near === undefined ? {} : { near: plugin.near }),
+      ...(near === undefined ? {} : { near }),
+      ...(plugin.beside && { beside: true }),
       ...(plugin.sheet === undefined ? {} : { sheet: plugin.sheet }),
       ...(plugin.card === undefined ? {} : { card: plugin.card }),
       ...(plugin.folder === undefined ? {} : { folder: plugin.folder() }),

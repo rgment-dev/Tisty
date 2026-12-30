@@ -33,7 +33,7 @@ import { saidPlainly } from "./refusal";
 import { taskChoices } from "./taskMenus";
 import type { Choice } from "./ui/Menu";
 import type { Chosen } from "./views";
-import type { Mode, useWindow } from "./windowing";
+import type { Companion, Mode, useWindow } from "./windowing";
 
 type State = ReturnType<typeof useWindow>;
 
@@ -83,6 +83,7 @@ export function deskOf(state: State, data: Snapshot) {
     setRenaming,
     setEditingList,
     docRoom,
+    setCompanion,
     noted,
     afootNow,
     setMenu,
@@ -382,10 +383,18 @@ export function deskOf(state: State, data: Snapshot) {
     setCameFrom(null);
   };
 
+  const near = selected ?? (chosen.named === "docs" ? chosen.doc : undefined);
+
+  const leaveView = () => {
+    setChosen(chosen.before ?? { named: "tasks" });
+    if (chosen.besideTask) setSelected(chosen.besideTask);
+  };
+
   const besideThis = (view: Chosen) => {
+    setCompanion((was) => (was?.plugin === view.plugin && was?.view === view.view ? null : was));
     goTo({
       ...view,
-      near: selected ?? (chosen.named === "docs" ? chosen.doc : undefined),
+      near,
       besideTask: selected,
       before: chosen,
     });
@@ -394,6 +403,14 @@ export function deskOf(state: State, data: Snapshot) {
   const toPlugin = (next: Chosen) => {
     const there = chosen.named === "plugin" && chosen.plugin === next.plugin;
     if (!there || chosen.view !== next.view) besideThis(next);
+  };
+
+  // Asked for from its own page in front, it leaves the front for the side.
+  const accompany = (next: Companion) => {
+    const front =
+      chosen.named === "plugin" && chosen.plugin === next.plugin && chosen.view === next.view;
+    setCompanion((was) => (was?.plugin === next.plugin && was.view === next.view ? was : next));
+    if (front) leaveView();
   };
 
   // Ideas, the diary and Agents hold no common document, so what is made while one of theirs is open goes in no folder.
@@ -458,6 +475,9 @@ export function deskOf(state: State, data: Snapshot) {
     detailing,
     opening,
     choose,
+    near,
+    leaveView,
+    accompany,
     toFolder,
     toRow,
   };

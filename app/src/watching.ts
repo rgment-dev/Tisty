@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold } from "./api/events";
+import { useCompanionRoom } from "./breadth";
 import { type Ready, type Underway, updateAloneDue, updateReady } from "./core";
 import { useFleetingHeld } from "./fleeting";
 import { noticeBehind } from "./refusal";
@@ -78,14 +79,19 @@ export function useAloneOffer(looked: unknown) {
   return { alone, settleAlone };
 }
 
-export function useTight() {
-  const [tight, setTight] = useState(() => window.innerWidth < TIGHT);
+export function useAcross() {
+  const [across, setAcross] = useState(() => window.innerWidth);
   useEffect(() => {
-    const look = () => setTight(window.innerWidth < TIGHT);
+    const look = () => setAcross(window.innerWidth);
     window.addEventListener("resize", look);
     return () => window.removeEventListener("resize", look);
   }, []);
-  return tight;
+  return across;
+}
+
+export function useTight() {
+  const taken = useCompanionRoom();
+  return useAcross() - taken < TIGHT;
 }
 
 export function useAloud() {

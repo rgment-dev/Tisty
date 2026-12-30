@@ -10,6 +10,7 @@ import {
   sideWidth,
   useBreadth,
   useChosenBreadth,
+  useCompanionRoom,
   useMeasure,
   WIDE_WINDOW,
 } from "../breadth";
@@ -77,6 +78,7 @@ import { useStored } from "../stored";
 import { sure } from "../sure";
 import { chooseTongue, datedAll, dressAll, tonguesOf, twinOf } from "../tongues";
 import type { Paging } from "../usePapers";
+import { useAcross } from "../watching";
 import { type Clash, opening, type Read, remembered } from "../weaving";
 import { useDress } from "../windowLook";
 import { changedIn, MARK_FADES } from "./anchoring";
@@ -288,13 +290,14 @@ export default function Docs({
   const cardedIn = useRef((_: Filed): boolean => false);
   const askedNow = useRef(asked);
   askedNow.current = asked;
-  const [room, setRoom] = useState(() => window.innerWidth);
+  const room = useAcross();
   const [shown, setShown] = useState<boolean | null>(null);
   const side = useDress().rightBar;
   const aside = asideRoom(side);
   const wide = room >= WIDE_WINDOW;
   const breadth = useBreadth();
-  const spare = room - sideWidth(breadth, wide) - GUTTER;
+  const taken = useCompanionRoom();
+  const spare = room - sideWidth(breadth, wide) - GUTTER - taken;
   const chosenBreadth = useChosenBreadth();
   const [heads, setHeads] = useState<Head[]>([]);
   const sized = useStored(sizedPapers);
@@ -306,12 +309,6 @@ export default function Docs({
   const paged = useRef(onPaging);
   paged.current = onPaging;
   const ordering = useRef<((file: string, before: string | null) => Moved) | null>(null);
-
-  useEffect(() => {
-    const look = () => setRoom(window.innerWidth);
-    window.addEventListener("resize", look);
-    return () => window.removeEventListener("resize", look);
-  }, []);
 
   const [backable, setBackable] = useState(false);
   const marked = filed(known, open?.file)?.compacted;
@@ -800,13 +797,15 @@ export default function Docs({
   const landscape = Boolean(open) && laid.landscape;
   const across = acrossOf(leaf, landscape);
   const least = sheets ? Math.max(MIDDLE_FROM, across + 48) : MIDDLE_FROM;
-  const fits = leavesRoom(room, least + aside, chosenBreadth);
+  const fits = leavesRoom(room, least + aside + taken, chosenBreadth);
+  // A view that stands beside takes the place of this column, so the words under it stay where they are.
+  const stays = fits && taken === 0;
   useEffect(() => {
-    if (fits && shown === true) setShown(null);
-  }, [fits, shown]);
+    if (stays && shown === true) setShown(null);
+  }, [stays, shown]);
 
-  const beside = Boolean(open) && panelled && !focused && (shown ?? fits);
-  const forced = Math.max(least, Math.min(least + aside, room - RAIL - GUTTER));
+  const beside = Boolean(open) && panelled && !focused && (shown ?? stays);
+  const forced = Math.max(least, Math.min(least + aside, room - RAIL - GUTTER - taken));
   const need = !open ? 0 : beside ? (fits ? least + aside : forced) : least;
   useLayoutEffect(() => onRoom?.(need), [need, onRoom]);
   const [markdownOf, setMarkdownOf] = useState<string | null>(null);

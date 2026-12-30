@@ -19,6 +19,7 @@ pub const FAMILIES: &[Family] = &[
     calls::store::FAMILY,
     calls::talks::FAMILY,
     calls::tending::FAMILY,
+    calls::views::FAMILY,
 ];
 
 const fn door(name: &'static str, does: Does, any: &'static [&'static str]) -> Door {

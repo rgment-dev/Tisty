@@ -3,7 +3,7 @@ import { movedOnceSure } from "./agentsMoving";
 import { folderShown, inAgents } from "./agentsSync";
 import { docPlace } from "./api/documents";
 import { brainGroups } from "./brainGroups";
-import { chosenWidth, railed, useBreadth } from "./breadth";
+import { chosenWidth, railed, useAccompanied, useBreadth, useCompanionRoom } from "./breadth";
 import { docAway, docFile, type Filed, folderFile } from "./core";
 import { DeskActsProvider, DeskProvider, deskOf, useDeskActsHeld } from "./desk";
 import { deleteKey, hereChoices, NEW_DOC_KEY, newDocAt } from "./docMenus";
@@ -23,6 +23,7 @@ import AgentsDropping from "./ui/AgentsDropping";
 import AgentsKeeper from "./ui/AgentsKeeper";
 import { WEEK } from "./ui/Ahead";
 import Calendars from "./ui/Calendars";
+import Companion from "./ui/Companion";
 import CornerStack from "./ui/CornerStack";
 import DropUndo from "./ui/DropUndo";
 import { FocusSaid } from "./ui/Focusing";
@@ -45,6 +46,9 @@ import WindowChrome from "./ui/WindowChrome";
 import { TextSizeKeys } from "./ui/wholeKeys";
 import { useWindow } from "./windowing";
 
+const SIDE_COLUMN = "calc(var(--tisty-side-live,var(--tisty-side)) + var(--look-gap))";
+const TURN_ROOM = 12;
+
 // Words are read from the language at hand, not from props, so memoized drawing is drawn anew when it changes.
 export default function App() {
   const held = useWindow();
@@ -61,7 +65,9 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
   const kept = useBreadth();
   const focused = useFocused();
   const filled = useFilled();
-  const { data, error } = held;
+  const { data, error, companion } = held;
+  useAccompanied(companion !== null && !focused);
+  const taken = useCompanionRoom();
   const shown = data ? deskOf(held, data) : null;
   const acting = useDeskActsHeld(held, shown);
   const agentsWork = useAgentsWork();
@@ -108,7 +114,11 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     toRow,
   } = desk;
   const side = chosenWidth(railed(kept, chosen.named === "keeping"));
-  const columns = focused ? { gridTemplateColumns: "minmax(0,1fr)" } : undefined;
+  const columns = focused
+    ? { gridTemplateColumns: "minmax(0,1fr)" }
+    : taken > 0
+      ? { gridTemplateColumns: `${SIDE_COLUMN} minmax(0,1fr) ${taken}px` }
+      : undefined;
   const standing = papers.folders.find((one) => one.id === makesIn);
   // One at a time, so each lands against what the one before it left.
   const eachOf = (docs: Filed[], one: (doc: Filed) => Promise<unknown>) =>
@@ -201,7 +211,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
         <div
           data-shell=""
           data-focused={focused ? "" : undefined}
-          className={`grid h-full font-sans transition-[grid-template-columns] duration-200 ease-out [grid-template-columns:calc(var(--tisty-side-live,var(--tisty-side))_+_var(--look-gap))_minmax(0,1fr)] [--tisty-side:304px] motion-reduce:transition-none min-[1440px]:[--tisty-side:316px] [html[data-resizing]_&]:transition-none ${focused ? "[&>aside]:hidden" : ""}`}
+          className={`grid h-full font-sans transition-[grid-template-columns] duration-200 ease-out [grid-template-columns:calc(var(--tisty-side-live,var(--tisty-side))_+_var(--look-gap))_minmax(0,1fr)] [--tisty-side:304px] motion-reduce:transition-none min-[1440px]:[--tisty-side:316px] [html[data-resizing]_&]:transition-none ${focused ? "[&>[data-companion]]:hidden [&>aside]:hidden" : ""}`}
           style={
             side === null
               ? columns
@@ -220,7 +230,11 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
               onOpen={findAsked}
               onFolder={desk.toFolder}
               onSettings={(section) => choose(landedOn(SECTIONS[section]))}
-              onView={(plugin, view) => choose({ named: "plugin", plugin, view })}
+              onView={(plugin, view, beside) =>
+                beside
+                  ? desk.accompany({ plugin, view })
+                  : choose({ named: "plugin", plugin, view })
+              }
               groups={() => brainGroups(papers.folders, data.every ?? data.lists)}
             />
           </CornerStack>
@@ -295,6 +309,11 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
 
           <div
             data-pane=""
+            style={
+              taken > 0
+                ? ({ "--turn-right": `${taken + TURN_ROOM}px` } as React.CSSProperties)
+                : undefined
+            }
             className={`@container flex min-w-0 flex-col overflow-hidden ${papered ? "bg-desk" : "bg-bg"}`}
           >
             <div className="relative flex min-h-0 w-full min-w-0 flex-1 overflow-hidden">
@@ -318,6 +337,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
               </div>
             )}
           </div>
+          <Companion />
           <LinkQuestions />
         </div>
       </DeskActsProvider>
