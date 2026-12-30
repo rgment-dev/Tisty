@@ -88,6 +88,7 @@ Si el trabajo toma más tiempo, responde primero y continúa después. `oneAtATi
 Algunas llamadas, como `mirror.set` o `processes.run`, abren una ventana de Tisty para que la persona decida. La referencia lo indica en cada una.
 
 - Haz la llamada en el segundo siguiente a un clic o una tecla en la vista. La mayoría se admite también mientras se ejecuta un comando del plugin: la referencia lo indica. En cualquier otro caso, Tisty la rechaza con `denied`.
+- Cada clic permite una pregunta. Si la persona acepta, puedes hacer otra enseguida: por ejemplo, `mirror.set` después de que elija una carpeta con `places.ask`.
 - Si la persona no acepta, la llamada responde `declined`. No es un error. La excepción es `permissions.ask`, que devuelve los permisos que siguen sin autorizar.
 - Si la persona rechaza un cambio en un archivo, un cambio en sus agentes o un script, Tisty no vuelve a preguntar por ese mismo. Después de tres rechazos seguidos, responde `declined` sin preguntar hasta que se reinicie Tisty.
 

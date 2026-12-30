@@ -68,7 +68,7 @@ La persona ve los cambios y decide. El plugin no recibe su respuesta: lo que ya 
 
 Un espejo (`mirror.*`) vigila los dos lados por ti: no hace falta leer la carpeta cada cierto tiempo ni comparar archivos. Va en un sentido o en ambos, y no exige historial ni ningún otro permiso, salvo que elijas los documentos por su tipo, sus etiquetas o sus campos, que necesita `docs.read`.
 
-El nombre de un archivo puede decir lo que hay en un documento. Por eso `mirror.list` solo se lo da a un plugin con `docs.read`: pídelo como opcional y, sin él, muestra cuántos documentos hay.
+El nombre de un archivo puede decir lo que hay en un documento. Por eso `mirror.list` solo se lo da a un plugin con `docs.read`: pídelo como opcional y, sin él, muestra cuántos documentos hay. En cada tarjeta, el `to` de sus `ends` trae entonces `place` y no `file`.
 
 Lo que entra como documento puede tener hasta 500 KB. Un archivo más largo queda en espera, así que al responder `mirror.shape` deja fuera lo que la persona no necesita leer.
 
@@ -89,7 +89,7 @@ await call("mirror.set", {
 });
 ```
 
-`folder` es el id de un [ajuste](que-puede-agregar.md#ajustes) de tipo `folder`, y `place`, lo que te dio `places.ask` con `uses: ["in", "out"]`. El nombre en `mirror` es tuyo: si vuelves a llamar con el mismo, cambias ese espejo.
+`folder` es el id de la carpeta de Tisty: el valor que da `settings.get` en un [ajuste](que-puede-agregar.md#ajustes) de tipo `folder`. `place` es lo que te dio `places.ask` con `uses: ["in", "out"]`. El nombre en `mirror` es tuyo: si vuelves a llamar con el mismo, cambias ese espejo.
 
 - Sigue a los documentos que ya están en Tisty y a los que lleguen a esa carpeta. Un archivo sin documento no entra.
 - Si el archivo ya estaba y dice otra cosa, o cambiaron los dos lados, Tisty espera a que la persona elija.

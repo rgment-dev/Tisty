@@ -68,7 +68,7 @@ The person sees the changes and decides. The plugin does not get their answer: w
 
 A mirror (`mirror.*`) watches both sides for you: there is no need to read the folder every so often or to compare files. It goes one way or both, and it requires neither versions nor any other permission, unless you choose the documents by their type, their tags or their fields, which needs `docs.read`.
 
-The name of a file may say what is in a document. That is why `mirror.list` gives it only to a plugin with `docs.read`: ask for it as optional, and without it show how many documents there are.
+The name of a file may say what is in a document. That is why `mirror.list` gives it only to a plugin with `docs.read`: ask for it as optional, and without it show how many documents there are. In each card, the `to` of its `ends` then has `place` and no `file`.
 
 What comes in as a document can hold up to 500 KB. A longer file waits, so when you answer `mirror.shape` leave out what the person does not need to read.
 
@@ -89,7 +89,7 @@ await call("mirror.set", {
 });
 ```
 
-`folder` is the id of a [setting](what-it-can-add.md#settings) of kind `folder`, and `place`, what `places.ask` gave you with `uses: ["in", "out"]`. The name in `mirror` is yours: calling again with the same one changes that mirror.
+`folder` is the id of the folder of Tisty: the value `settings.get` gives for a [setting](what-it-can-add.md#settings) of kind `folder`. `place` is what `places.ask` gave you with `uses: ["in", "out"]`. The name in `mirror` is yours: calling again with the same one changes that mirror.
 
 - It follows the documents that are already in Tisty and those that come to that folder. A file with no document does not come in.
 - If the file was already there and says something else, or both sides changed, Tisty waits until the person chooses.
