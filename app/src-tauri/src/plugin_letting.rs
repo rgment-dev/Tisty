@@ -60,7 +60,12 @@ pub fn goes_beyond(method: Method) -> bool {
 pub fn next_goes_beyond(name: &str) -> bool {
     matches!(
         name,
-        "mirror.set" | "mirror.run" | "mirror.drop" | "network.signIn" | "processes.keep"
+        "mirror.set"
+            | "mirror.run"
+            | "mirror.pause"
+            | "mirror.drop"
+            | "network.signIn"
+            | "processes.keep"
     )
 }
 

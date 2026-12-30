@@ -725,6 +725,36 @@ fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
 }
 
 #[test]
+fn each_computer_marks_what_it_sends_though_another_did_before() {
+    let room = Room::new();
+    let both = board(BOTH);
+    crate::plugin_talked::keep(&room.private(), &both.id).unwrap();
+    let marks = || {
+        let paths = held(&room.session).paths.clone();
+        let all = tisty_core::store::read_all(paths.store()).unwrap();
+        let of = |op: &Op| matches!(op, Op::OwnKept { d } if d.drawer == "talked");
+        all.iter().filter(|one| of(&one.op)).count()
+    };
+    let set = |value: i32| {
+        room.set(&both, json!({"key": "said", "value": value, "sync": true}))
+            .unwrap();
+    };
+    room.commit(Op::OwnKept {
+        d: OwnKept {
+            whose: whose(&both),
+            drawer: "talked".to_owned(),
+            of: None,
+            key: "talked".to_owned(),
+            value: Some(json!("another computer")),
+        },
+    });
+    set(1);
+    assert_eq!(marks(), 2);
+    set(2);
+    assert_eq!(marks(), 2);
+}
+
+#[test]
 fn what_one_that_talked_sent_keeps_its_mark_once_it_may_no_longer_send() {
     let room = Room::new();
     let (both, own) = (board(BOTH), board(OWN_ONLY));

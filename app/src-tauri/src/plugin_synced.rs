@@ -50,20 +50,22 @@ pub fn mark() -> Slot {
     }
 }
 
-/// What marks in the log that what this plugin keeps for every computer may be what an agent told it.
+/// What marks in the log that what this plugin keeps for every computer may be what an agent told it. Each computer marks
+/// its own writes: a third one may get them before those of the first.
 pub fn marking(
     session: &Session,
     record: &Installed,
     now: Timestamp,
 ) -> Result<Vec<Op>, plugin_data::Refused> {
     match crate::plugin_talked::talks(&session.paths.private(), record) {
-        true => session.state.keeping(
-            session.store.device(),
-            now,
-            &whose(record),
-            TALKED,
-            vec![(mark(), Some(true.into()))],
-        ),
+        true => {
+            let by = session.store.device();
+            let said = Some(by.0.clone().into());
+            let whose = whose(record);
+            session
+                .state
+                .keeping(by, now, &whose, TALKED, vec![(mark(), said)])
+        }
         false => Ok(Vec::new()),
     }
 }

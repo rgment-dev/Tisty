@@ -78,6 +78,7 @@ fn led<'a>(
 /// The page of a task opens with the words of the task, which anyone may have written.
 fn by_the_person(kept: &Kept, whole: &str, theirs: &dyn Fn(&Hand) -> bool) -> bool {
     !kept.guest
+        && !kept.talked
         && kept.task_of.is_none()
         && kept.step_of.is_none()
         && kept.print.as_deref() == Some(print_of_text(whole).as_str())

@@ -105,7 +105,6 @@ const NEXT_STAYS: &[&str] = &[
     "history.keep",
     "history.restore",
     "live.drop",
-    "mirror.pause",
     "network.askSite",
     "places.ask",
     "reviews.drop",
