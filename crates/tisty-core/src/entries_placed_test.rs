@@ -296,3 +296,197 @@ fn fuzz_what_is_taken_out_comes_back_beside_what_was_written_since() {
     );
     assert!(done > lost, "{done} back, {lost} not");
 }
+
+#[test]
+fn words_nobody_named_stay_when_the_ones_before_them_go() {
+    let signed = "# 2026-12\n\n## Tuesday 29\n\n**2026-12-29 11:30** · Helper\n\nTheirs.\n\n> [!IDEA] pink\n> First\n\nMore.\n";
+    let paper = "# T\n\n## A\n\nfirst\n\n> [!IDEA] pink\n> n\n\nMore.\n\n## B\n\nb\n";
+    let opening = "# T\n\nfirst\n\n> [!IDEA] pink\n> n\n\nMore.\n\n## B\n\nb\n";
+    let mut lost = Vec::new();
+    for (body, by) in [
+        (MONTH, By::Days),
+        (signed, By::Days),
+        (paper, By::Headings),
+        (opening, By::Headings),
+    ] {
+        let left = taken(body, by, &[at("0.0"), at("0.1")]).unwrap();
+        if !left.contains("More.") {
+            lost.push(left);
+        }
+    }
+    assert_eq!(lost, Vec::<String>::new());
+}
+
+#[test]
+fn fuzz_only_what_was_named_goes() {
+    let mut roll = rolls(99);
+    let mut wrong = Vec::new();
+    for _ in 0..600 {
+        let (_, body) = made_up(&mut roll);
+        for by in [By::Notes, By::Headings, By::Days] {
+            let all = entries(&body, by);
+            let places = places(&all);
+            if places.is_empty() {
+                continue;
+            }
+            let mut some: Vec<At> = (0..=roll(3)).map(|_| places[roll(places.len())]).collect();
+            some.sort_by_key(|one| (one.entry, one.piece));
+            some.dedup();
+            let Ok(left) = taken(&body, by, &some) else {
+                continue;
+            };
+            let named = |line: usize| {
+                some.iter().any(|at| {
+                    let one = &all[at.entry];
+                    let piece = at
+                        .piece
+                        .filter(|_| by != By::Notes || one.heading.is_none());
+                    let its = piece.map_or(&one.lines, |nth| &one.pieces[nth].lines);
+                    // A day goes with the last of its pieces.
+                    its.contains(&line) || (by == By::Days && line == one.lines.start)
+                })
+            };
+            let has = lines_of(&left);
+            let mut stay = body.lines().enumerate().filter(|(nth, _)| !named(*nth));
+            if stay.any(|(_, one)| !one.trim().is_empty() && !has.contains(&one)) {
+                wrong.push(format!("{body:?} {by:?} {some:?} -> {left:?}"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} {:#?}",
+        wrong.len(),
+        &wrong[..wrong.len().min(3)]
+    );
+}
+
+#[test]
+fn what_is_there_already_does_not_come_back_twice() {
+    for (body, by, one) in [(SHEET, By::Notes, "2"), (PAPER, By::Headings, "1")] {
+        let (whole, _) = back(body, by, &[at(one)], body).unwrap();
+        assert_eq!(whole, body);
+    }
+}
+
+#[test]
+fn two_removals_undone_in_either_order_leave_the_order_there_was() {
+    let left = taken(PAPER, By::Headings, &[at("3")]).unwrap();
+    let less = taken(&left, By::Headings, &[at("2")]).unwrap();
+    let (whole, _) = back(PAPER, By::Headings, &[at("3")], &less).unwrap();
+    let (whole, _) = back(&left, By::Headings, &[at("2")], &whole).unwrap();
+    assert_eq!(told(&whole, By::Headings), told(PAPER, By::Headings));
+}
+
+#[test]
+fn a_day_begun_again_is_not_there_twice_when_the_one_that_went_comes_back() {
+    let all = [at("0")];
+    let left = taken(MONTH, By::Days, &all).unwrap();
+    let since = left.replace("## Monday 28", "## Tuesday 29\n\nAnew.\n\n## Monday 28");
+    let (whole, _) = back(MONTH, By::Days, &all, &since).unwrap();
+    assert!(whole.contains("Anew.") && whole.contains("Mine."));
+    assert_eq!(whole.matches("## Tuesday 29").count(), 1, "{whole:?}");
+}
+
+#[test]
+fn what_stays_when_another_goes_is_still_what_it_was() {
+    let signed = "# 2026-12\n\n## Tuesday 29\n\n**2026-12-29 11:30** · Helper\n\nTheirs.\n\n> [!IDEA] pink\n> First\n\nMine.\n";
+    let mut wrong = Vec::new();
+    for (body, by, one, stays) in [
+        (signed, By::Days, "0.1", "Mine."),
+        ("## A\n\na\n\n# Big\n\nb\n", By::Headings, "0", "b"),
+        (
+            "> [!IDEA] pink\n> n\n\n---\nstatus: open\n---\n\nb\n",
+            By::Headings,
+            "0.0",
+            "b",
+        ),
+    ] {
+        let heading = |body: &str| {
+            let all = entries(body, by);
+            let mut its = all
+                .iter()
+                .flat_map(|one| one.pieces.iter().map(move |piece| (&one.heading, piece)));
+            let found = its.find(|(_, piece)| piece.text == stays);
+            found.map(|(heading, piece)| (heading.clone(), piece.via.clone()))
+        };
+        let left = taken(body, by, &[at(one)]).unwrap_or_else(|_| body.to_owned());
+        if heading(&left) != heading(body) {
+            wrong.push(left);
+        }
+    }
+    assert_eq!(wrong, Vec::<String>::new());
+}
+
+#[test]
+fn a_note_that_comes_holds_all_of_its_words_whatever_parts_its_lines() {
+    let new = New {
+        heading: Some("Shop"),
+        text: "one\r\rtwo",
+        hue: None,
+    };
+    let (whole, _) = added("---\nview: notes\n---\n", By::Notes, &new, None).unwrap();
+    let drawn = tisty_markdown::read(&whole);
+    assert_eq!(drawn.blocks().len(), 2, "{whole:?}");
+}
+
+#[test]
+fn a_document_with_no_last_line_end_keeps_the_ones_it_has() {
+    let body = "# T\r\n\r\n## A\r\n\r\na\r\n\r\n## B\r\n\r\nb";
+    let new = New {
+        heading: Some("N"),
+        text: "one\ntwo",
+        hue: None,
+    };
+    let (whole, _) = added(body, By::Headings, &new, None).unwrap();
+    let last = moved(body, By::Headings, at("0"), None).unwrap();
+    let mixed = |one: &str| one.replace("\r\n", "").contains('\n');
+    assert_eq!((mixed(&whole), mixed(&last)), (false, false), "{whole:?}");
+}
+
+#[test]
+fn fuzz_what_comes_touches_no_byte_before_or_after_it() {
+    let texts = [
+        "x",
+        "one\n\n- two",
+        "\tcode",
+        "> q",
+        "```\nf\n```",
+        "```\nopen",
+        "### Sub\n\ns",
+        "<!-- open",
+        "***",
+        "> [!IDEA] pink\n> in",
+        "words\n---",
+        "[a]: b",
+    ];
+    let headings = [None, Some("New"), Some("Same"), Some("teal"), Some("C#")];
+    let mut roll = rolls(31);
+    let mut done = 0;
+    for _ in 0..300 {
+        let (_, body) = made_up(&mut roll);
+        for by in [By::Notes, By::Headings] {
+            let all = entries(&body, by);
+            let before = (roll(3) > 0 && !all.is_empty()).then(|| At {
+                entry: roll(all.len()),
+                piece: None,
+            });
+            let new = New {
+                heading: headings[roll(headings.len())],
+                text: texts[roll(texts.len())],
+                hue: None,
+            };
+            let Ok((whole, _)) = added(&body, by, &new, before) else {
+                continue;
+            };
+            done += 1;
+            let line = before.map(|at| all[at.entry].lines.start);
+            let from = line.map_or(body.len(), |line| Lines::of(&body).begins(line));
+            assert!(
+                whole.starts_with(body[..from].trim_end()) && whole.ends_with(&body[from..]),
+                "{body:?} {before:?} {new:?} -> {whole:?}"
+            );
+        }
+    }
+    assert!(done > 200, "{done}");
+}
