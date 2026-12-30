@@ -33,7 +33,7 @@ import {
   WRITES,
 } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
-import { drawnHere } from "../plugins/pictured";
+import { drawnHere, fileDrawn } from "../plugins/pictured";
 import { DOORS, NUMBERS } from "../plugins/served";
 import { dismissed, useWrote, type Wrote } from "../plugins/wrote";
 import { above } from "./above";
@@ -643,6 +643,33 @@ describe("a picture Rust cannot draw", () => {
     size = [0, 0];
     await drawnHere({ image: svg });
     expect(drawnAt()).toEqual([640, 640]);
+  });
+
+  it("draws a file read as a preview, and never hands over the file itself", async () => {
+    const [, bytes = ""] = svg.split(",");
+    const content = {
+      form: "preview",
+      bytes,
+      media: "image/svg+xml",
+      width: 0,
+      height: 0,
+    } as const;
+    const read = {
+      of: { place: "a" },
+      content,
+      print: "p",
+      veiled: 0,
+      unchecked: true,
+      next: null,
+    };
+    const drawn = await fileDrawn(read);
+    expect(drawn.content).toMatchObject({ media: "image/png", width: 640, height: 320 });
+    expect(JSON.stringify(drawn)).not.toContain(bytes);
+    const avif = { ...read, content: { ...content, media: "image/avif" } };
+    size = [100_000, 50_000];
+    await expect(fileDrawn(avif)).rejects.toMatchObject({ code: "unfit" });
+    const photo = { ...read, content: { ...content, media: "image/jpeg" } };
+    await expect(fileDrawn(photo)).resolves.toBe(photo);
   });
 
   it("leaves what Rust drew, a null and other calls as they were", async () => {

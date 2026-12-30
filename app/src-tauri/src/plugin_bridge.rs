@@ -57,6 +57,9 @@ mod entries;
 mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_hidden.rs"]
+pub mod hidden;
 #[path = "plugin_bridge_lacks.rs"]
 pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
@@ -72,7 +75,7 @@ mod listing;
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
 #[path = "plugin_bridge_net.rs"]
-mod net;
+pub(crate) mod net;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]
@@ -211,6 +214,11 @@ impl Approved {
             Method::Next(_) => record.granted.iter().all(|one| now.granted.contains(one)),
             _ => of(now) == of(record),
         };
+        // What more it reads of came only with these: one given meanwhile ends nothing, and one taken back does.
+        let read = |now: &Installed| {
+            let mut all = record.granted.iter();
+            all.all(|one| !tells_of(method).contains(&one.id.as_str()) || now.granted.contains(one))
+        };
         // A file approved meanwhile ends nothing; one taken back does.
         let files = |now: &Installed| {
             !method.permission().starts_with("linked.")
@@ -220,7 +228,7 @@ impl Approved {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&record.id)
-            .is_some_and(|now| now.print == record.print && given(now) && files(now))
+            .is_some_and(|now| now.print == record.print && given(now) && read(now) && files(now))
     }
 
     // What changed in Settings while the packages were being read stands over what was read before. Read with the lock
@@ -516,7 +524,7 @@ pub struct Sight {
 
 // An index a step behind may still hold a task or document gone from the state: only a tag or a file passes unknown.
 impl Sight {
-    fn shows(&self, id: &str) -> bool {
+    pub(crate) fn shows(&self, id: &str) -> bool {
         self.shown.contains(id)
             || (!self.known.contains(id) && (id.starts_with('#') || id.contains('/')))
     }
@@ -633,6 +641,26 @@ pub fn plan_until(
         return Err(Refused::Cancelled.into());
     }
     Ok(planned)
+}
+
+/// The permissions that put something in its answer without being asked for to make the call.
+fn tells_of(method: Method) -> &'static [&'static str] {
+    use tisty_plugin::bridge::{LOCKED, PRIVATE};
+    match method {
+        Method::TasksGet | Method::TasksSearch => &["docs.read", PRIVATE, LOCKED],
+        Method::LinksGetNetwork
+        | Method::LinksGetCard
+        | Method::LinksGetFile
+        | Method::LinksGetPreview => &["tasks.read", "docs.read", PRIVATE, LOCKED],
+        _ if matches!(
+            method.permission(),
+            "docs.read" | "agents.read" | "agents.resolve"
+        ) =>
+        {
+            &[LOCKED]
+        }
+        _ => &[],
+    }
 }
 
 fn linked_change(
@@ -1320,7 +1348,7 @@ pub async fn plugin_standing(
         Ok::<_, Refused>(said.or_else(|| match method {
             Method::LinksGetPreview => files::shared_shut(&private, shared.as_deref()),
             _ if notices::answers(method) => notices::lacking_now(&app),
-            _ => None,
+            _ => plugin_letting::lacking(&private, &record, method),
         }))
     });
     Ok(said.await.map_err(|_| Refused::Failed)??)

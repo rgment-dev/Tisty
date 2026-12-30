@@ -1,8 +1,20 @@
 diff --git a/README.md b/README.md
-index 42dad85..610eee6 100644
+index 42dad85..f57886f 100644
 --- a/README.md
 +++ b/README.md
-@@ -162,7 +162,7 @@ changes with none of them open: without it, only an open view hears.
+@@ -43,7 +43,10 @@ Choose first where the person will find it. Each one goes in `contributes`, in
+ | `cards`, `trees` | Only over the documents of the AGENTS folder, and in its rows of the sidebar, once the person chooses your plugin to show it | `hello` and `card.changed`; `tree.show` draws the rows, and with `page` in `trees` the page of the folder is told with `folder.changed` | `ui.cards` and `docs.read`; `ui.trees` |
+ 
+ `PluginManifest`, in `api.d.ts`, names the type of each, with the rest it takes.
+-The icons are in `rules.json`, under `manifest`.
++The icons are in `rules.json`, under `manifest`. From the API 1.1 on, an icon can
++also be a drawing of your own: `path:` and the `d` of one SVG path, on a square
++of 24 and up to 1024 characters, as in `path:M3 3h18v18`. Tisty draws its line as
++wide as that of any other icon and in the same colour, with no fill.
+ 
+ - **Which task or document is open is told only as a view opens or a command
+   runs**, and only when your plugin may read it: a view gets it in `near`, and a
+@@ -162,7 +165,7 @@ changes with none of them open: without it, only an open view hears.
  | :-- | :-- | :-- |
  | the pages | Join the rest, and hold no work of their own | all of them, and `sdk/` |
  | `handlers/` | One file for each thing Tisty asks | `api/`, `core/`, `words/`, `sdk/` |
@@ -11,7 +23,7 @@ index 42dad85..610eee6 100644
  | `api/` | The calls to Tisty, by name, and what one needs over time, as a pause or a second try. What the person wrote waits in `unsaved.ts` until Tisty takes it | `core/`, `sdk/` |
  | `core/` | Your rules: a value in, a value out, and nothing of the screen | a library that computes |
  | `words/` | What your pages say, a file for each language | nothing |
-@@ -309,6 +309,20 @@ A shortcut asks `sdk/keys.ts`: `modKey(event)` is Command on a Mac and Ctrl
+@@ -309,6 +312,20 @@ A shortcut asks `sdk/keys.ts`: `modKey(event)` is Command on a Mac and Ctrl
  elsewhere, `letterOf(event)` is its letter on any keyboard, and `onMac()` tells
  which one to write.
  
@@ -32,7 +44,7 @@ index 42dad85..610eee6 100644
  When `place` takes out what holds the focus, Windows tells `blur` and macOS does
  not. If you save on `blur`, do nothing while `isPlacing()` is true: the person did
  not leave.
-@@ -522,6 +536,7 @@ These go in your package:
+@@ -522,6 +539,7 @@ These go in your package:
  - `words.css`: how what `docs.draw` gives looks, inside an element of class
    `tisty-words`.
  - `draw.ts`: how it draws again without losing the focus.
@@ -686,10 +698,81 @@ index f8daf17..2709d70 100644
    color: var(--tisty-urgent, currentColor);
  }
 diff --git a/reading.mjs b/reading.mjs
-index 4c75fde..7df4126 100644
+index 4c75fde..c248330 100644
 --- a/reading.mjs
 +++ b/reading.mjs
-@@ -208,6 +208,44 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
+@@ -132,6 +132,60 @@ export function unfiled({ categories = [] }, known = RULES.categories) {
+     .map((one) => `manifest.json says "${one}" among its categories, which is none of Tisty's: say ${among}, and keep words of your own for keywords`);
+ }
+ 
++const DRAWN = "path:";
++const LONGEST_DRAWN = 1024;
++const MOST_DIGITS = 4;
++const TOLD = { H: 1, V: 1, M: 2, L: 2, T: 2, S: 4, Q: 4, C: 6, A: 7 };
++
++/// Whether it is a drawing of its own as Tisty takes one: the `d` of one SVG path, some of it on the square of 24.
++export function isDrawn(icon) {
++  if (typeof icon !== "string" || !icon.startsWith(DRAWN)) return false;
++  const line = icon.slice(DRAWN.length);
++  if (line.length > LONGEST_DRAWN || !/^[Mm]/.test(line)) return false;
++  let read = 0;
++  const next = (pattern) => {
++    pattern.lastIndex = read;
++    const found = pattern.exec(line);
++    if (found) read = pattern.lastIndex;
++    return found;
++  };
++  const number = () => {
++    const [said, whole, part] = next(/[+-]?(\d*)(\.\d*)?/y);
++    return whole.length > MOST_DIGITS || part === "." || !/\d/.test(said) ? undefined : Number(said);
++  };
++  const flag = () => next(/[01]/y)?.[0];
++  const isOn = (point) => point.every((one) => one >= 0 && one <= 24);
++  let [at, begun, shows] = [[0, 0], [0, 0], false];
++  while (read < line.length) {
++    const said = line[read++];
++    if (said === " ") continue;
++    const command = said.toUpperCase();
++    if (command === "Z") {
++      at = begun;
++      continue;
++    }
++    if (!/[A-Za-z]/.test(said) || !Object.hasOwn(TOLD, command)) return false;
++    next(/ */y);
++    let moves = command === "M";
++    do {
++      const told = [];
++      for (let n = 0; n < TOLD[command]; n++) {
++        if (n > 0) next(/ *,? */y);
++        told.push(command === "A" && (n === 3 || n === 4) ? flag() : number());
++      }
++      if (told.includes(undefined)) return false;
++      const from = said === command ? [0, 0] : at;
++      const last = told.at(-1);
++      const to = command === "H" ? [from[0] + last, at[1]] : command === "V" ? [at[0], from[1] + last] : [from[0] + told.at(-2), from[1] + last];
++      if (moves) begun = to;
++      else shows ||= isOn(at) || isOn(to);
++      at = to;
++      moves = false;
++    } while (next(/ *,? *(?=[\d+.-])/y));
++  }
++  return shows;
++}
++
+ /// What the manifest says past what Tisty takes, and each name in it that is none of Tisty's.
+ export function misfit(said) {
+   const { limits, ...names } = RULES.manifest;
+@@ -142,7 +196,8 @@ export function misfit(said) {
+   };
+   const worded = (what, text, most) => wrong.push(...over(what, text, most));
+   const drawn = (what, name, list) => {
+-    if (typeof name === "string" && !names[list].includes(name)) wrong.push(`${what} is "${name}", which is none of manifest.${list} in sdk/rules.json`);
++    const isOwn = list === "icons" && isDrawn(name);
++    if (typeof name === "string" && !isOwn && !names[list].includes(name)) wrong.push(`${what} is "${name}", which is none of manifest.${list} in sdk/rules.json`);
+   };
+   worded("its id", said.id, limits.idCharacters);
+   worded("its name", said.name, limits.nameCharacters);
+@@ -208,6 +263,51 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
    return [`manifest.json says "${tisty}" as its tisty, and the first that has the API ${api} is ${first}: an older one would install the plugin and lack its calls, so say ">=${first}"`];
  }
  
@@ -699,13 +782,20 @@ index 4c75fde..7df4126 100644
 +};
 +
 +/// What it uses of a later API than the one it asks for: an older Tisty would take the plugin, and lack that.
-+export function behind({ api, permissions = [], uses = [], contributes = {} }, calls = []) {
++export function behind({ api, icon, permissions = [], uses = [], contributes = {} }, calls = []) {
 +  const came = new Map(RULES.permissions.map((one) => [one.id, one.came]));
 +  const draws = (fence) => added(contributes, "blocks").some(({ language }) => language === fence);
 +  const isChosen = (kind) => added(contributes, kind).some(({ root }) => root === "chosen");
++  const icons = [
++    icon,
++    ...["bars", "views", "captures"].flatMap((kind) => added(contributes, kind).map((one) => one.icon)),
++    ...added(contributes, "sheets").map(({ row }) => row?.icon),
++    ...added(contributes, "trees").flatMap(({ sections = [] }) => sections.map((one) => one.icon)),
++  ];
 +  const used = [
 +    ...permissions.map(({ id }) => [id, came.get(id)]),
 +    ...(added(contributes, "trees").length > 1 ? [["a second tree", "1.1"]] : []),
++    ...(icons.some(isDrawn) ? [["an icon of its own", "1.1"]] : []),
 +    ...["trees", "cards"].filter(isChosen).map((kind) => [`${kind} over the folders the person chooses`, "1.1"]),
 +    ...uses.flatMap((one) => (RULES.lent?.[one] && !draws(RULES.lent[one].draws) ? [[`${one} and draws none of its blocks`, RULES.lent[one].since]] : [])),
 +    ...[...calls].map((name) => [name, RULES.came?.[name]]),
@@ -734,7 +824,7 @@ index 4c75fde..7df4126 100644
  export function read(built) {
    const refused = [];
    const names = filesIn(built);
-@@ -233,10 +271,10 @@ export function read(built) {
+@@ -233,10 +333,10 @@ export function read(built) {
    for (const { id, required } of said.permissions) {
      if (required && known.get(id)?.optional_only) refused.push(`${id} is one the person may always refuse: ask for it with "required": false`);
    }
@@ -743,7 +833,7 @@ index 4c75fde..7df4126 100644
    const contributes = { commands: [], views: [], bars: [], blocks: [], settings: [], ...said.contributes };
    const entries = new Set([
 -    ...(contributes.commands.length > 0 || added(contributes, "captures").length > 0 || added(contributes, "trees").length > 0 || said.awake || asks.has("share.provider") || (asks.has("events.hear") && contributes.views.length === 0) ? [MAIN] : []),
-+    ...(contributes.commands.length > 0 || added(contributes, "captures").length > 0 || added(contributes, "trees").length > 0 || said.awake || asks.has("share.provider") || asks.has("clock.own") || (asks.has("events.hear") && contributes.views.length === 0) ? [MAIN] : []),
++    ...(contributes.commands.length > 0 || added(contributes, "captures").length > 0 || added(contributes, "trees").length > 0 || said.awake || asks.has("share.provider") || asks.has("clock.own") || asks.has("files.hear") || (asks.has("events.hear") && contributes.views.length === 0) ? [MAIN] : []),
      ...contributes.views.map((one) => one.entry),
      ...added(contributes, "sheets").map((one) => one.entry),
      ...added(contributes, "cards").map((one) => one.entry),
@@ -777,7 +867,7 @@ index 5316d8d..ce2755e 100644
    command(id: string, on?: Omit<PluginMethods["command.run"]["args"], "command">): Promise<boolean>;
  }
 diff --git a/simulated.mjs b/simulated.mjs
-index 1414658..0de3967 100644
+index 1414658..1d056a0 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
 @@ -61,7 +61,7 @@ export const ANSWERS = {

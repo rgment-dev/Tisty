@@ -29,6 +29,13 @@ pub struct Asked {
     /// The same by language, where its package says it: the window shows it in the one it speaks.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     whys: BTreeMap<String, String>,
+    /// With it a plugin opens the links of texts it writes, and not only those of a document.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    own_links: bool,
+}
+
+fn own_links(id: &str, speaks_next: bool) -> bool {
+    speaks_next && id == "ui.open"
 }
 
 pub(super) fn chosen_as(id: &str, reach: &Reach) -> Option<&'static str> {
@@ -40,6 +47,7 @@ pub(super) fn chosen_as(id: &str, reach: &Reach) -> Option<&'static str> {
         Narrowing::OptionalFolder => Some("folder"),
         Narrowing::Nothing
         | Narrowing::RequiredHosts
+        | Narrowing::RequiredAccounts
         | Narrowing::RequiredEvent
         | Narrowing::RequiredType => None,
     }
@@ -65,10 +73,11 @@ pub(super) fn asked(permission: &Permission, manifest: &Manifest, locales: &Loca
         unasked: false,
         why: Some(permission.why.clone()),
         whys: locale::whys(locales, id, reach, manifest.asks_once(id)),
+        own_links: own_links(id, manifest.speaks_next()),
     }
 }
 
-pub(super) fn granted(grant: &Grant) -> Asked {
+pub(super) fn granted(grant: &Grant, record: &Installed) -> Asked {
     let rule = rule_of(&grant.id);
     Asked {
         key: key_of(&grant.id, &grant.reach),
@@ -83,15 +92,17 @@ pub(super) fn granted(grant: &Grant) -> Asked {
         unasked: false,
         why: None,
         whys: BTreeMap::new(),
+        own_links: own_links(&grant.id, record.speaks_next()),
     }
 }
 
 pub(super) fn offered(grant: &Grant, record: &Installed, locales: &Locales) -> Asked {
-    let once = record.stated.asks_once(&grant.id);
+    let stated = &record.stated;
+    let once = stated.asks_once(&grant.id);
     Asked {
         unasked: record.is_unasked(grant),
-        why: record.stated.why(grant).map(str::to_owned),
+        why: stated.why(grant).map(str::to_owned),
         whys: locale::whys(locales, &grant.id, &grant.reach, once),
-        ..granted(grant)
+        ..granted(grant, record)
     }
 }

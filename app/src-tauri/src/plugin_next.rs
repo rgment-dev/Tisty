@@ -22,9 +22,10 @@ pub mod history;
 pub mod live;
 pub mod mirror;
 mod network;
+pub(crate) mod noticed;
 pub mod one_permission;
 pub mod reviews;
-mod scripts;
+pub mod scripts;
 pub mod selected;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
@@ -68,7 +69,7 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "network.askSite" | "network.signIn" => network::answer,
-        "processes.keep" => scripts::answer,
+        "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "clock" => clock::answer,
@@ -105,10 +106,11 @@ fn moves(door: &Door) -> Option<&'static str> {
     (door.does == Does::Writes && ![TASKS, WORDS, DRAFTS].contains(&area)).then_some(area)
 }
 
-/// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
+/// The same, counted from end to end when it writes. One that asks waits on the person, and Tisty never waits for that to
+/// close: it counts what it writes by itself, from their yes. What something says is told only to who may still have it; what is
 /// done is told as done.
 pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let writes = asked.door.does != Does::Reads;
+    let writes = asked.door.does == Does::Writes;
     let _asked = writes.then(|| crate::UNFINISHED.after());
     let said = answer(asked)?;
     match asked.door.gives && (asked.stopped)() {

@@ -3,15 +3,20 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
+use tisty_core::api::syncing::mirror::Book;
+use tisty_core::event::Whose;
+use tisty_platform::{Current, FolderNotices};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::{
     PlaceCard, PlaceKind, PlaceState, PlaceTitle, PlaceUse, PlacesAsk, Suggest,
 };
+use tisty_plugin::calls::noticed::HEAR;
 use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
@@ -30,6 +35,8 @@ use standing::{Here, on_this_computer};
 
 /// As `Paths::plugin_places` has it.
 const KEPT: &str = "addon-places";
+/// As `Paths::mirrors` has it.
+const MIRRORS: &str = "mirrors";
 const WSL: &str = "platform.wsl";
 /// How many folders one suggestion with a wildcard may offer.
 const MOST_FOUND: usize = 50;
@@ -49,11 +56,35 @@ pub struct Placing {
 
 impl Placing {
     pub fn closed(&self, window: &str) {
-        locked(&self.once).retain(|(_, at), _| at != window);
+        let mut all = locked(&self.once);
+        all.retain(|(_, at), _| at != window);
+        locked(&self.sheets).retain(|_, one| one.window != window);
     }
 
+    // What it asked goes too: a yes on its way would be kept for the next page of the plugin.
     fn page_closed(&self, plugin: &str, window: &str) {
-        locked(&self.once).remove(&(plugin.to_owned(), window.to_owned()));
+        let mut all = locked(&self.once);
+        all.remove(&(plugin.to_owned(), window.to_owned()));
+        locked(&self.sheets).retain(|id, one| id != plugin || one.window != window);
+    }
+
+    fn keep_once(
+        &self,
+        plugin: &str,
+        asked: &Sheet,
+        chosen: Vec<Placed>,
+    ) -> Result<Vec<Placed>, Refused> {
+        let mut all = locked(&self.once);
+        let stands = locked(&self.sheets)
+            .get(plugin)
+            .is_some_and(|one| one.ticket == asked.ticket);
+        if !stands {
+            return Err(Refused::Cancelled);
+        }
+        let mine = all
+            .entry((plugin.to_owned(), asked.window.clone()))
+            .or_default();
+        kept(mine, chosen)
     }
 
     fn for_once(&self, plugin: &str, window: &str) -> Places {
@@ -118,6 +149,8 @@ pub struct Shown {
     offers: Vec<Offer>,
     /// The distributions that are not running, so nobody looked in them.
     stopped: BTreeSet<String>,
+    /// Whether the folders above keep their name while it listens to these.
+    held: bool,
     /// All it asks for was given before, so there is nothing to ask. Told without a look at anything else: whether
     /// the person is asked must say nothing of what is on their disk.
     whole: bool,
@@ -129,6 +162,12 @@ fn file(private: &Path, id: &str) -> PathBuf {
 }
 
 static WRITING: Mutex<()> = Mutex::new(());
+static TURNS: AtomicU64 = AtomicU64::new(0);
+
+/// Goes up each time what the person gives or takes back changes, so whoever listens to a folder lets go at once.
+pub fn turns() -> u64 {
+    TURNS.load(Ordering::Acquire)
+}
 
 // One that is there and cannot be read is never taken for an empty one: what the person chose would be written over.
 pub(crate) fn read(private: &Path, id: &str) -> Result<Places, Refused> {
@@ -155,16 +194,41 @@ fn changed<T>(
         tisty_core::store::write_atomic(&at, &serde_json::to_vec(&all)?)
     };
     written().map_err(|_| Refused::Failed)?;
+    TURNS.fetch_add(1, Ordering::AcqRel);
     Ok(told)
 }
 
-/// A removed plugin takes with it what the person chose for it: another one with its id finds nothing.
+/// A removed plugin takes with it what the person chose for it, and their yes to what it kept there: another one with its
+/// id finds nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    ungranted(private, id, None)?;
     let _one = locked(&WRITING);
+    TURNS.fetch_add(1, Ordering::AcqRel);
     match std::fs::remove_file(file(private, id)) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),
     }
+}
+
+/// Takes back the yes to the mirrors of a plugin, or to one place of theirs. By its id alone, whoever vouches for it.
+fn ungranted(private: &Path, id: &str, place: Option<&str>) -> std::io::Result<()> {
+    // With no name for this computer no yes was ever kept on it.
+    let Some(here) = tisty_core::machine::here() else {
+        return Ok(());
+    };
+    let of = |loose| Whose {
+        plugin: id.to_owned(),
+        loose,
+    };
+    Book::take_back(&private.join(MIRRORS), &here, |book| {
+        for whose in [of(false), of(true)] {
+            match place {
+                Some(place) => book.ungrant_place(&whose, place),
+                None => book.ungrant_all(&whose),
+            }
+        }
+    })
+    .map_err(|why| std::io::Error::other(format!("{why:?}")))
 }
 
 fn permission(one: PlaceUse, kind: PlaceKind, once: bool) -> &'static [&'static str] {
@@ -228,15 +292,18 @@ struct Look<'a> {
 
 impl Look<'_> {
     fn placed(&self, id: String, at: PathBuf, home: &Path) -> Option<Placed> {
+        let real = self.here.reaches(&at, self.kind)?;
+        // A drive of the network may be one of its folders, and only where it leads says so.
+        let into = self.here.into(&real).ok()?;
         Some(Placed {
             id,
             title: title_of(&at, home, self.called),
             kind: self.kind,
             uses: self.uses.to_vec(),
-            real: self.here.reaches(&at, self.kind)?,
+            distro: into.map(|(one, _)| tied_to(one)),
+            real,
             at,
             suggested: None,
-            distro: None,
         })
     }
 
@@ -308,8 +375,11 @@ impl Look<'_> {
                         at: said.to_owned(),
                         inside: inside.is_some(),
                     }),
-                    distro: distro.clone(),
                     ..new
+                })
+                .map(|one| Placed {
+                    distro: distro.clone().or_else(|| one.distro.clone()),
+                    ..one
                 })
             })
             .take(MOST_FOUND)
@@ -467,6 +537,8 @@ fn sheet(
         shown.push(offer);
         offers.insert(key, one);
     }
+    let heard = !once && asked.kind == PlaceKind::Folder && uses.contains(&PlaceUse::Read);
+    let held = heard && Current::HOLDS_THOSE_ABOVE && holds(record, HEAR);
     let shown = Shown {
         sheet: ticket.clone(),
         kind: asked.kind,
@@ -475,6 +547,7 @@ fn sheet(
         again: again.as_ref().map(Named::of),
         offers: shown,
         stopped,
+        held,
         whole,
         had,
     };
@@ -567,6 +640,41 @@ pub fn list(
             .collect()
     });
     Ok(Listed::whole(all.ok_or(Refused::Failed)?))
+}
+
+/// The place of that name the person let the plugin read, for good or for this time.
+pub fn to_read(
+    app: &tauri::AppHandle,
+    window: &str,
+    record: &Installed,
+    place: &str,
+) -> Result<Placed, Refused> {
+    let (private, _) = session_of(app);
+    let (kept, for_once) = all_of(app, &private, &record.id, window)?;
+    readable(record, &kept, &for_once, place)
+}
+
+fn readable(
+    record: &Installed,
+    kept: &Places,
+    for_once: &Places,
+    place: &str,
+) -> Result<Placed, Refused> {
+    let mut why = Refused::Missing;
+    for (all, once) in [(kept, false), (for_once, true)] {
+        let Some(one) = all.get(place) else {
+            continue;
+        };
+        if !one.uses.contains(&PlaceUse::Read) {
+            why = Refused::Unapproved;
+            continue;
+        }
+        match may(record, &[PlaceUse::Read], one.kind, once) {
+            Ok(()) => return Ok(one.clone()),
+            Err(lacks) => why = lacks,
+        }
+    }
+    Err(why)
 }
 
 fn asked_now(
@@ -713,19 +821,15 @@ pub fn plugin_placed_yes(
     };
     let chosen = if asked.once {
         // Asked before the lock, which the window's thread takes: the answer may wait for the disk.
-        still().and_then(|()| {
-            let mut all = locked(&placing.once);
-            let mine = all
-                .entry((id.clone(), window.label().to_owned()))
-                .or_default();
-            kept(mine, chosen)
-        })
+        still().and_then(|()| placing.keep_once(&id, &asked, chosen))
     } else {
         changed(&private, &id, |all| {
             still().and_then(|()| kept(all, chosen))
         })
     }
     .map_err(told)?;
+    // What waited for a folder goes to it now.
+    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     locked(&placing.sheets).remove(&id);
     live::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
@@ -735,6 +839,64 @@ pub fn plugin_placed_yes(
             .collect()
     })
     .ok_or_else(|| Refusal::of("unwritable"))
+}
+
+/// A folder the person already let a plugin work in, before places had names.
+pub struct Used<'a> {
+    pub name: &'a str,
+    /// What the plugin suggests it by.
+    pub at: &'a str,
+    pub real: &'a Path,
+    pub uses: &'a [PlaceUse],
+}
+
+/// Keeps those as the places they would be had the person been asked, and says the names it kept. It asks nobody, so
+/// it is for what Tisty itself carries over, and no call of a plugin nor of the window leads here.
+#[expect(dead_code, reason = "what carries over the folders of before calls it")]
+pub fn keep_used(
+    app: &tauri::AppHandle,
+    record: &Installed,
+    used: &[Used<'_>],
+) -> Result<Vec<String>, Refused> {
+    let (private, called) = session_of(app);
+    on_this_computer(|here| used_here(here, record, (&private, called), used))
+        .ok_or(Refused::Failed)?
+}
+
+fn used_here(
+    here: &Here<'_>,
+    record: &Installed,
+    (private, called): (&Path, Called<'_>),
+    used: &[Used<'_>],
+) -> Result<Vec<String>, Refused> {
+    let mut new = Vec::new();
+    for one in used {
+        may(record, one.uses, PlaceKind::Folder, false)?;
+        let look = Look {
+            here,
+            called,
+            kind: PlaceKind::Folder,
+            uses: one.uses,
+        };
+        let Ok(real) = one.real.canonicalize() else {
+            continue;
+        };
+        new.extend(
+            look.suggested((one.name, one.at, None), None, &mut BTreeSet::new())
+                .into_iter()
+                .find(|led| led.at.is_dir() && standing::same(&led.real, &real)),
+        );
+    }
+    let had = read(private, &record.id)?;
+    // What the person chose under that name since then is what stands.
+    new.retain(|one| had.get(&one.id).is_none());
+    if new.is_empty() {
+        return Ok(Vec::new());
+    }
+    changed(private, &record.id, |all| {
+        new.retain(|one| all.get(&one.id).is_none());
+        Ok(kept(all, new)?.into_iter().map(|one| one.id).collect())
+    })
 }
 
 fn kept(all: &mut Places, chosen: Vec<Placed>) -> Result<Vec<Placed>, Refused> {
@@ -864,15 +1026,21 @@ pub fn plugin_placed(app: tauri::AppHandle, id: String) -> Answer<Vec<Seen>> {
     .ok_or_else(|| Refusal::of("unwritable"))
 }
 
+/// The yes goes first: cut in between, nothing is written there and the place is still in sight to take away.
+fn taken_away(private: &Path, id: &str, place: &str) -> Result<(), Refused> {
+    ungranted(private, id, Some(place)).map_err(|_| Refused::Failed)?;
+    changed(private, id, |all| {
+        all.forget(place);
+        Ok(())
+    })
+}
+
 /// Taken back from the next call on, whether the plugin is open or not.
 #[tauri::command(async)]
 pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) -> Answer<()> {
     let (private, _) = session_of(&app);
-    changed(&private, &id, |all| {
-        all.forget(&place);
-        Ok(())
-    })
-    .map_err(|_| Refusal::of("unwritable"))?;
+    taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     live::moved(&app, PLACES, Some(&id));
     Ok(())
 }

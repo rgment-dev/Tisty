@@ -147,6 +147,9 @@ pub struct Card {
     pub locales: Locales,
     /// The version it takes the place of: then what is asked and told is only what is new.
     pub replaces: Option<String>,
+    /// With `ui.open`, given now or before, it opens the links of texts it writes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub own_links: bool,
 }
 
 #[derive(PartialEq, Eq, Serialize)]
@@ -521,6 +524,7 @@ fn card_of(admission: &Admission) -> Card {
         documents: manifest.documents.iter().map(typed).collect(),
         locales: locales.clone(),
         replaces: None,
+        own_links: manifest.speaks_next(),
     }
 }
 
@@ -764,6 +768,7 @@ fn laid_down(
     judged: &Judged,
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
+    tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugin_sites::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(private, &record.id)?;
@@ -805,8 +810,13 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
     std::fs::create_dir_all(&records)?;
     let said = serde_json::to_vec_pretty(record)?;
     given::beside(cache, record, || {
-        std::fs::write(records.join(format!("{}.json", record.id)), said)
+        in_one(&records.join(format!("{}.json", record.id)), &said)
     })
+}
+
+// A script that runs reads it meanwhile, and half of it would say that the plugin is gone.
+fn in_one(at: &Path, said: &[u8]) -> std::io::Result<()> {
+    tisty_core::store::write_atomic(at, said).map_err(std::io::Error::other)
 }
 
 /// Closing the dialog without installing lets go of what it judged.
@@ -1105,6 +1115,8 @@ pub(crate) fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
 pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io::Result<()> {
     let cache = &paths.plugins();
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
+    // Another plugin installed under its id would find what the person approved for this one.
+    tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -1347,7 +1359,7 @@ pub(crate) fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
     let unwritable = || Refusal::of("unwritable");
     let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
     let at = records_at(cache).join(format!("{}.json", record.id));
-    given::beside(cache, &record, || std::fs::write(at, said)).map_err(|_| unwritable())?;
+    given::beside(cache, &record, || in_one(&at, &said)).map_err(|_| unwritable())?;
     Ok(record)
 }
 

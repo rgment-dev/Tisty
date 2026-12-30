@@ -27,6 +27,7 @@ const ipc = vi.hoisted(() => ({
   renewed: null as unknown,
   updating: null as unknown,
   heard: new Map<string, () => void>(),
+  scripts: null as unknown,
 }));
 
 vi.mock("@tauri-apps/api/event", () => ({
@@ -37,12 +38,15 @@ vi.mock("@tauri-apps/api/event", () => ({
   emit: () => Promise.resolve(),
 }));
 
-const flags = vi.hoisted(() => ({ community: true }));
+const flags = vi.hoisted(() => ({ community: true, next: false }));
 vi.mock("../featureFlags", async (real) => ({
   ...(await real<typeof import("../featureFlags")>()),
   PLUGINS: true,
   get COMMUNITY_PLUGINS() {
     return flags.community;
+  },
+  get PLUGIN_API_NEXT() {
+    return flags.next;
   },
 }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -50,6 +54,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     ipc.calls.push({ cmd, args: args ?? {} });
     if (cmd === "plugins_listed") return ipc.listing?.() ?? Promise.resolve(ipc.listed);
     if (cmd === "plugin_places") return Promise.resolve(ipc.places);
+    if (cmd === "plugin_scripts") return Promise.resolve(ipc.scripts);
     if (cmd === "plugins_away") return Promise.resolve(ipc.away);
     if (cmd === "plugin_look" || cmd === "plugin_look_own") return Promise.resolve(ipc.looked);
     if (cmd === "plugins_community") return Promise.resolve(ipc.stopped);
@@ -238,6 +243,13 @@ describe("Settings > Plugins", () => {
     expect(icon("diary")).not.toBe(icon("acme.tidy"));
   });
 
+  it("wears on its card the line a plugin draws by itself", async () => {
+    const says = { description: "", author: "Ana", icon: "path:M3 3h18v18" };
+    await mount(listing([row({ says })]));
+    const card = document.querySelector('[data-plugin="acme.tidy"]');
+    expect(card?.querySelector('svg.glyph path[d="M3 3h18v18"]')).toBeTruthy();
+  });
+
   it("turns one off and on again with its switch", async () => {
     await mount(listing([row(), row({ id: "acme.off", name: "Resting", turnedOff: true })]));
 
@@ -251,6 +263,38 @@ describe("Settings > Plugins", () => {
     await userEvent.click(resting);
     await waitFor(() => expect(called("plugin_turn_on")).toHaveLength(1));
     expect(called("plugin_turn_on")[0].args).toEqual({ id: "acme.off" });
+  });
+
+  it("asks whether to stop too the scripts of one turned off that other programs still run", async () => {
+    const asked = vi.fn(async (_said: string) => true);
+    asksSure(asked);
+    flags.next = true;
+    const script = (state: string, allowed = true) => ({
+      name: `${state}.sh`,
+      state,
+      allowed,
+      at: null,
+      distro: null,
+    });
+    try {
+      ipc.scripts = [script("paused"), script("unreadable"), script("ready", false)];
+      await mount(listing([row(), row({ id: "acme.two", name: "Second" })]));
+      await userEvent.click(plugin("acme.tidy").getByRole("switch"));
+      await waitFor(() => expect(called("plugin_scripts")).toHaveLength(1));
+      expect(asked).not.toHaveBeenCalled();
+
+      ipc.scripts = [script("ready"), script("no-program"), script("paused")];
+      const second = plugin("acme.two").getByRole("switch");
+      await waitFor(() => expect(second.hasAttribute("disabled")).toBe(false));
+      await userEvent.click(second);
+      await waitFor(() => expect(called("plugin_scripts_off")).toHaveLength(1));
+      expect(called("plugin_scripts_off")[0].args).toEqual({ id: "acme.two" });
+      expect(asked.mock.calls[0]?.[0]).toBe(fill("pluginScriptsGoOn", "Second", "2"));
+    } finally {
+      flags.next = false;
+      ipc.scripts = null;
+      asksSure(null);
+    }
   });
 
   it("removes any of them from its menu, and says that one of Tisty's own can be installed again", async () => {
