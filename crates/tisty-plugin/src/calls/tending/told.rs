@@ -26,6 +26,10 @@ impl Described for TasksUpdate {
             INVALID,
             MISSING,
             (Refused::Locked, "The task is closed."),
+            (
+                Refused::Unfit,
+                "An agent said it is done and the person has not answered, or the step to take out holds notes, records or a page.",
+            ),
             BEHIND,
             OFF,
         ],
@@ -50,9 +54,19 @@ impl Described for TasksUpdate {
 impl Described for TasksClose {
     const TEXT: Text = Text {
         summary: "Closes a task as done, or opens it again.",
-        description: "One that repeats goes on to its next day. The person is told, with a way to undo it, unless they did it with a click right before.",
+        description: "One that repeats goes on to its next day, and that one comes back too. The person is told, with a way to undo it, unless they did it with a click right before.",
         result: "closed",
-        refusals: &[DENIED, INVALID, MISSING, BEHIND, OFF],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "It waits for the person: an agent said it is done or asked to open it again, parts of it are open, or it repeats and a later turn is already there.",
+            ),
+            BEHIND,
+            OFF,
+        ],
         limits: &[],
         ..NEXT
     };

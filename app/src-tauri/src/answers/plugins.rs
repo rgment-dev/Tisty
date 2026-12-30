@@ -1234,6 +1234,8 @@ pub fn plugin_grant(
     #[cfg(tisty_flag = "plugin_api_next")]
     let changed = record.clone();
     app.state::<crate::plugin_bridge::Approved>().renew(record);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::live::moved(app, tisty_plugin::watching::REACH, Some(&id));
     drop(now);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::history::heard(&session, &changed);

@@ -5,7 +5,6 @@ use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::documents::diary;
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
-use tisty_core::api::documents::entries::{self, At, By, Unchanged};
 use tisty_core::api::documents::history;
 use tisty_core::api::documents::kinds::{self, Mode, Rewrite};
 use tisty_core::api::documents::places::Making;
@@ -19,10 +18,10 @@ use tisty_core::model::{Kept, TaskId};
 use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind, Method, Seen, Target, reaches};
 use tisty_plugin::calls::docs::{
-    DocWritten, DocsAddEntry, DocsAppend, DocsCreate, DocsDeleteEntry, DocsMoveEntry, DocsUnflag,
-    DocsUpdate, DocsUpdateEntry, EntryGoes, EntryMoved,
+    DocWritten, DocsAddEntry, DocsAppend, DocsCreate, DocsMoveEntry, DocsUnflag, DocsUpdate,
+    EntryGoes, EntryMoved,
 };
-use tisty_plugin::calls::{Fault, Lacks, read};
+use tisty_plugin::calls::{Fault, read};
 use tisty_plugin::keeping::Chosen;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
@@ -30,7 +29,6 @@ use tisty_plugin::record::Installed;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, made_with, named_anew, unwritten, writable};
 use crate::plugin_bridge::Approved;
-use crate::plugin_bridge::proposed::{Looked, asked_in_part};
 use crate::plugin_bridge::why::{because, told, unread};
 use crate::plugin_bridge::{
     Refused, admitted, caught_up, class_kept, doc_judged, doc_named, doc_within, doc_writable,
@@ -42,9 +40,13 @@ use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};
 
+#[path = "plugin_docs_entries.rs"]
+mod entries;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_docs_many.rs"]
 pub mod many;
+
+pub use entries::leaving;
 
 pub const PERMISSION: &str = "docs.write";
 
@@ -124,7 +126,8 @@ pub fn call(
         hand,
         stopped,
     };
-    let written = match method {
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
+    let mut written = match method {
         Method::DocsUpdate => said.rewritten(&read(args)?),
         Method::DocsAppend => said.appended(&read(args)?),
         Method::DocsAddEntry => said.added(&read(args)?),
@@ -135,40 +138,12 @@ pub fn call(
         Method::DocsDeleteEntry => said.deleted(&read(args)?),
         _ => Err(Refused::Unknown.into()),
     }?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        written.said = crate::plugin_bridge::promised::to(record, method, written.said);
+    }
     let _ = caught_up(session);
     Ok(written)
-}
-
-/// The lines of an entry the person is asked to take out: nothing goes until `call` is made with their yes.
-pub fn leaving(
-    session: &Mutex<Session>,
-    record: &Installed,
-    args: &Value,
-    hand: &Hand,
-    stopped: &dyn Fn() -> bool,
-) -> Result<Looked, Fault> {
-    admitted(record, Method::DocsDeleteEntry)?;
-    caught_up(session)?;
-    let said = Asked {
-        session,
-        record,
-        opens: PERMISSION,
-        hand,
-        stopped,
-    };
-    said.shown(&read(args)?)
-}
-
-fn keeps_notes(asked: &DocsDeleteEntry) -> bool {
-    asked.keep_notes.0 == Some(true)
-}
-
-fn whole_when_notes_stay(asked: &DocsDeleteEntry) -> Result<(), Fault> {
-    let piece = At::read(asked.entry.as_str()).is_some_and(|at| at.piece.is_some());
-    match keeps_notes(asked) && piece {
-        true => Err(Fault::invalid("keepNotes")),
-        false => Ok(()),
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -364,90 +339,6 @@ impl Asked<'_> {
         let change = self.judged(&now, id, Ideas::AsTheyAre, make)?;
         let whose = self.whose(shown_as(change.class, &change.was));
         self.put(&mut now, alone, change, whose)
-    }
-
-    fn corrected(&self, asked: &DocsUpdateEntry) -> Result<Written, Fault> {
-        let said = body(&asked.text)?;
-        self.in_place(
-            (asked.id.as_str(), &asked.print, asked.entry.as_str()),
-            Keeps::AsAlways,
-            |was, by, at| entries::corrected(was, by, at, said),
-        )
-    }
-
-    fn deleted(&self, asked: &DocsDeleteEntry) -> Result<Written, Fault> {
-        whole_when_notes_stay(asked)?;
-        self.in_place(
-            (asked.id.as_str(), &asked.print, asked.entry.as_str()),
-            Keeps::EveryOne,
-            |was, by, at| match keeps_notes(asked) {
-                true => entries::without_words(was, by, at.entry),
-                false => entries::without(was, by, at),
-            },
-        )
-    }
-
-    fn in_place(
-        &self,
-        asked: (&str, &str, &str),
-        keeps: Keeps,
-        make: impl FnOnce(&str, By, At) -> Result<String, Unchanged>,
-    ) -> Result<Written, Fault> {
-        let (mut now, alone) = held_alone(self.session).map_err(refused)?;
-        let change = self.changing(&now, asked, make)?;
-        let whose = self.whose(shown_as(change.class, &change.was));
-        self.rewrite(&mut now, &alone, change, whose, keeps)
-    }
-
-    fn changing(
-        &self,
-        now: &Session,
-        (id, print, entry): (&str, &str, &str),
-        make: impl FnOnce(&str, By, At) -> Result<String, Unchanged>,
-    ) -> Result<Change, Fault> {
-        if self.hand.sheet.is_none() {
-            return Err(Refused::Lacks(Lacks::GESTURE).into());
-        }
-        let at = At::read(entry).ok_or_else(|| Fault::invalid("entry"))?;
-        let kept = doc_named(&now.state, id);
-        let class = kept.map_or(policy::DOC, |kept| policy::class_unread(&now.state, kept));
-        // The page of a year only holds its months.
-        if class == policy::DIARY && kept.is_some_and(|kept| kept.page_of.is_none()) {
-            return Err(Refused::Unfit.into());
-        }
-        self.judged(now, id, Ideas::InPlace, |was| {
-            let said = docs::print_of_text(was);
-            if said != print {
-                return Err(Fault::changed(said));
-            }
-            make(was, By::of(class, was), at).map_err(|why| match why {
-                Unchanged::Gone => Refused::Missing.into(),
-                Unchanged::Breaks => Refused::Unfit.into(),
-                Unchanged::Whole => Fault::invalid("keepNotes"),
-            })
-        })
-    }
-
-    fn shown(&self, asked: &DocsDeleteEntry) -> Result<Looked, Fault> {
-        whole_when_notes_stay(asked)?;
-        let now = crate::held(self.session);
-        let id = asked.id.as_str();
-        let mut goes = String::new();
-        self.changing(
-            &now,
-            (id, &asked.print, asked.entry.as_str()),
-            |was, by, at| {
-                if keeps_notes(asked) {
-                    goes = entries::shown_words(was, by, at.entry)?;
-                    return entries::without_words(was, by, at.entry);
-                }
-                goes = entries::shown(was, by, at)?;
-                entries::without(was, by, at)
-            },
-        )?;
-        let title = doc_named(&now.state, id).and_then(|kept| kept.title.clone());
-        let sides = (Some(goes.as_bytes()), None);
-        Ok(asked_in_part("", "strikes", Path::new(""), title, sides))
     }
 
     fn judged(
@@ -920,6 +811,8 @@ fn written(file: &str, was: &str, whole: &str, told: bool) -> Result<Written, Fa
     let said = DocWritten {
         id: file.to_owned(),
         print: docs::print_of_text(whole),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        entry: None,
     };
     Ok(Written {
         said: json(&said)?,
