@@ -166,6 +166,15 @@ fn picked(from: &[&'static str], last: Option<&str>, roll: u32) -> &'static str 
     from[at]
 }
 
+/// All the words of an idea, for where its first line does not go: what that line says is one of them, but for its
+/// colour, its side and its date.
+pub fn words_of(idea: &Idea) -> String {
+    let parts = idea.heading.split(" · ").map(str::trim);
+    let title = parts.filter(|part| !tisty_markdown::idea_parts(part).says_any());
+    let title = title.collect::<Vec<_>>().join(" · ");
+    format!("{title}\n{}", idea.text).trim().to_owned()
+}
+
 pub fn filed(idea: &str, heading: &str) -> String {
     let heading = heading.trim();
     let head = match tisty_markdown::idea_parts(heading).side {

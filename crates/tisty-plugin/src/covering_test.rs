@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::family;
 use crate::package::Package;
-use crate::permission::all;
+use crate::permission::{Narrowing, all, rule_of};
 use crate::trust::Provenance;
 use crate::update::{Update, update};
 use crate::{Admission, admit};
@@ -67,10 +68,11 @@ fn to_next(was: &Installed, asked: &Grant) -> Answered {
 #[test]
 fn what_an_older_permission_gave_is_given_and_what_was_refused_stays_refused() {
     for covering in COVERINGS {
-        for id in covering.now {
-            let reach = match rule_of(id).unwrap().narrowing {
-                Narrowing::Nothing => Reach::Everything,
-                _ => Reach::Root(Root::Agents),
+        let held = covering.in_agents.iter().map(|id| (id, true));
+        for (id, held) in held.chain(covering.whole.iter().map(|id| (id, false))) {
+            let reach = match held {
+                false => Reach::Everything,
+                true => Reach::Root(Root::Agents),
             };
             let asked = grant(id, false, reach);
             let gave = to_next(&before(&[covering.was], &[]), &asked);
@@ -82,10 +84,54 @@ fn what_an_older_permission_gave_is_given_and_what_was_refused_stays_refused() {
 }
 
 #[test]
+fn who_answered_what_waited_among_agents_is_never_let_see_what_waits_everywhere() {
+    let was = before(&["agents.resolve"], &[]);
+    let everywhere = grant("reviews.read", false, Reach::Everything);
+    assert_eq!(to_next(&was, &everywhere), Answered::Never);
+    let there = grant("reviews.read", false, Reach::Root(Root::Agents));
+    assert_eq!(to_next(&was, &there), Answered::Given);
+}
+
+#[test]
 fn one_it_now_needs_and_was_refused_is_asked_for() {
     let was = before(&[], &["agents.import"]);
     let needed = grant("files.read", true, Reach::Everything);
     assert_eq!(to_next(&was, &needed), Answered::Never);
+}
+
+#[test]
+fn who_refused_to_bring_files_may_settle_a_change_and_still_has_none_read() {
+    let was = before(&["agents.resolve"], &["agents.import"]);
+    for required in [false, true] {
+        let comes = grant("mirror.in", required, Reach::Everything);
+        assert_eq!(to_next(&was, &comes), Answered::Given);
+    }
+    let read = |required| to_next(&was, &grant("files.read", required, Reach::Everything));
+    assert_eq!(read(false), Answered::Refused);
+    assert_eq!(read(true), Answered::Never);
+}
+
+#[test]
+fn writing_to_the_files_lets_nothing_come_from_them() {
+    let was = before(&["agents.write"], &["agents.resolve", "agents.import"]);
+    for id in ["mirror.in", "files.read"] {
+        let asked = grant(id, false, Reach::Everything);
+        assert_eq!(to_next(&was, &asked), Answered::Refused, "{id}");
+    }
+}
+
+#[test]
+fn no_mirror_names_a_file_it_does_not_keep_without_files_read() {
+    for name in ["mirror.set", "mirror.list"] {
+        let door = family::door(name).unwrap();
+        assert!(door.may.contains(&"files.read"), "{name}");
+        assert!(!door.any.contains(&"files.read"), "{name}");
+    }
+}
+
+#[test]
+fn nothing_comes_in_before_the_person_is_asked() {
+    assert_eq!(family::door("mirror.set").unwrap().does, family::Does::Asks);
 }
 
 #[test]
@@ -112,7 +158,11 @@ fn it_holds_once_as_a_plugin_goes_from_the_first_minor_to_the_next() {
 fn nobody_is_given_what_no_older_one_gave() {
     let every: Vec<&str> = COVERINGS.iter().map(|one| one.was).collect();
     let was = before(&every, &[]);
-    let covered = |id: &str| COVERINGS.iter().any(|one| one.now.contains(&id));
+    let covered = |id: &str| {
+        COVERINGS
+            .iter()
+            .any(|one| one.in_agents.contains(&id) || one.whole.contains(&id))
+    };
     let delicate = [
         "secrets.pass",
         "sends.confirmed",
@@ -146,4 +196,155 @@ fn a_permission_that_was_there_already_is_never_turned_on_by_another() {
     let was = before(&["agents.read"], &["store.own"]);
     let now = after(&was, "1.1.0", &[asks("store.own", "")]);
     assert_eq!(now, (vec![], vec![]));
+}
+
+/// One given over all of Tisty with no question, and why that is no more than the person had given.
+struct Whole {
+    id: &'static str,
+    why: &'static str,
+    /// The calls that have to prove it. None is there yet: whoever answers the first one proves it, or it leaves the table.
+    proved_by: &'static [&'static str],
+}
+
+const PLACES: &str = "Without a place it reaches nothing. Each place was chosen by the person for that use, or comes from \
+    those Tisty used: only what they allowed and used on that computer, in sight in Settings, where once taken away it \
+    never returns, and given on one computer it is worth nothing on another, not even with the book copied.";
+
+const COMES_IN: &str = "What agents.resolve let in, one yes at a time, or what agents.import brought. Without a place it \
+    reaches nothing, and nothing comes from one before the person says yes to the mirror, told which way it goes.";
+
+const GIVEN_WHOLE: &[Whole] = &[
+    Whole {
+        id: "store.own",
+        why: "It holds only what the plugin itself keeps.",
+        proved_by: &[],
+    },
+    Whole {
+        id: "mirror.out",
+        why: PLACES,
+        proved_by: &["mirror.set", "mirror.run"],
+    },
+    Whole {
+        id: "mirror.obeyed",
+        why: PLACES,
+        proved_by: &["mirror.set", "mirror.run"],
+    },
+    Whole {
+        id: "mirror.runnable",
+        why: PLACES,
+        proved_by: &["mirror.set", "mirror.run"],
+    },
+    Whole {
+        id: "mirror.in",
+        why: COMES_IN,
+        proved_by: &["mirror.set", "mirror.run"],
+    },
+    Whole {
+        id: "files.read",
+        why: PLACES,
+        proved_by: &["files.list", "files.read"],
+    },
+    Whole {
+        id: "processes.keep",
+        why: "It approves no script: each is shown whole and waits for a yes, and once more when it changes.",
+        proved_by: &["processes.keep"],
+    },
+    Whole {
+        id: "files.attached",
+        why: "It reaches the files links.getFile and links.getPreview already told of, and never all they hold: nothing \
+            of a document it may not read, and nothing of a task to who only had links.read.",
+        proved_by: &["files.list", "files.read"],
+    },
+];
+
+#[test]
+fn what_is_given_with_no_question_is_held_to_a_folder_or_says_why_not() {
+    let mut whole = Vec::new();
+    for covering in COVERINGS {
+        for id in covering.in_agents.iter().chain(covering.whole) {
+            let asked = grant(id, false, Reach::Everything);
+            if to_next(&before(&[covering.was], &[]), &asked) == Answered::Given {
+                whole.push(*id);
+            }
+        }
+    }
+    let said: Vec<&str> = GIVEN_WHOLE.iter().map(|one| one.id).collect();
+    let unsaid: Vec<&&str> = whole.iter().filter(|id| !said.contains(id)).collect();
+    assert!(unsaid.is_empty(), "given whole with no reason: {unsaid:?}");
+    let stale: Vec<&&str> = said.iter().filter(|id| !whole.contains(id)).collect();
+    assert!(stale.is_empty(), "no longer given whole: {stale:?}");
+}
+
+#[test]
+fn a_reason_nobody_could_prove_yet_is_proved_with_the_first_call_that_can() {
+    for one in GIVEN_WHOLE {
+        for name in one.proved_by {
+            let door = family::door(name).unwrap_or_else(|| panic!("{name} is no call"));
+            assert!(
+                !door.ready,
+                "{name} answers now, so a test has to prove this of {}, and then it leaves proved_by: {}",
+                one.id, one.why
+            );
+        }
+    }
+}
+
+/// Those that come with more risk than the one they were given with. Each has its reason in `GIVEN_WHOLE`.
+const RISKIER: &[(&str, &str)] = &[
+    ("agents.write", "mirror.obeyed"),
+    ("agents.hooks", "mirror.runnable"),
+    ("agents.import", "mirror.in"),
+    ("agents.import", "files.read"),
+    ("links.read", "files.attached"),
+];
+
+#[test]
+fn a_yes_never_grows_into_a_riskier_one_but_for_those_agreed() {
+    let mut grown = Vec::new();
+    for covering in COVERINGS {
+        let was = rule_of(covering.was).unwrap().class;
+        for id in covering.in_agents.iter().chain(covering.whole) {
+            let now = rule_of(id).unwrap();
+            if now.class > was || now.optional_only {
+                grown.push((covering.was, *id));
+            }
+        }
+    }
+    assert_eq!(grown, RISKIER);
+}
+
+#[test]
+fn going_back_a_minor_never_brings_back_what_the_person_took_away() {
+    let was = before(&["agents.read"], &[]);
+    let both = [asks("agents.read", ""), asks("store.own", "")];
+    let step = |was: &Installed, version: &str, api: &str, all: &[String]| match update(
+        was,
+        &package(version, api, all),
+    )
+    .unwrap()
+    {
+        Update::Ready(record) => (record, Vec::new()),
+        Update::Paused(paused) => (paused.record, paused.asks),
+    };
+    let (mut next, asked) = step(&was, "2.0.0", "1.1.0", &both);
+    assert!(asked.is_empty() && next.granted.iter().any(|one| one.id == "store.own"));
+    next.granted.retain(|one| one.id != "store.own");
+
+    let (still, _) = step(&next, "3.0.0", "1.1.0", &both);
+    assert!(!still.granted.iter().any(|one| one.id == "store.own"));
+
+    let (back, asked) = step(&next, "3.0.0", "1.0.0", &both[..1]);
+    assert!(asked.is_empty());
+    let (again, asked) = step(&back, "4.0.0", "1.1.0", &both);
+    let given = again.granted.iter().any(|one| one.id == "store.own");
+    assert!(!given, "given back with no question; asked: {asked:?}");
+}
+
+#[test]
+fn what_is_held_to_the_agents_folder_may_be_asked_for_there() {
+    let next = ["history.read", "history.restore"];
+    for id in COVERINGS.iter().flat_map(|one| one.in_agents) {
+        let folder = rule_of(id).unwrap().narrowing == Narrowing::OptionalFolder;
+        assert!(folder || next.contains(id), "{id}");
+    }
 }

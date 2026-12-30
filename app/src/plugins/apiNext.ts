@@ -42,21 +42,55 @@ export interface Door {
 export const DOORS: Readonly<Record<string, Door>> = {
   // activity
   // clock
+  "clock.list": { any: ["clock.own"], does: "reads" },
+  "clock.set": { any: ["clock.own"], does: "writes" },
   // device
   // docs
+  "docs.createFolder": { any: ["docs.organize"], does: "writes" },
+  "docs.move": { any: ["docs.organize"], does: "writes" },
+  "docs.setFields": { any: ["docs.organize"], does: "writes" },
   // drafts
+  "drafts.drop": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.get": { any: ["docs.add", "docs.write", "blocks.write"], does: "reads" },
+  "drafts.hold": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
   // history
+  "history.compare": { any: [], does: "asks" },
+  "history.get": { any: ["history.read"], does: "asks" },
+  "history.keep": { any: ["history.keep"], does: "writes" },
+  "history.list": { any: ["history.read"], does: "reads" },
+  "history.restore": { any: ["history.restore"], does: "asks" },
   // live
+  "live.drop": { any: [], does: "reads" },
+  "live.watch": { any: [], does: "reads" },
   // mirror
   // network
   // places
+  "places.ask": {
+    any: [
+      "files.pick",
+      "files.read",
+      "mirror.in",
+      "mirror.out",
+      "mirror.obeyed",
+      "mirror.runnable",
+    ],
+    does: "asks",
+  },
+  "places.list": { any: [], does: "reads" },
   // processes
   // reviews
+  "reviews.drop": { any: ["reviews.propose"], does: "writes" },
+  "reviews.list": { any: ["reviews.read"], does: "reads" },
+  "reviews.open": { any: ["reviews.read"], does: "asks" },
+  "reviews.propose": { any: ["reviews.propose"], does: "writes" },
   // store
   "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },
   // talks
   // tasks
+  "tasks.close": { any: ["tasks.close"], does: "writes" },
+  "tasks.update": { any: ["tasks.change"], does: "writes" },
   // texts
   "texts.draw": { any: [], does: "reads" },
   "texts.openLink": { any: ["ui.open"], does: "asks" },

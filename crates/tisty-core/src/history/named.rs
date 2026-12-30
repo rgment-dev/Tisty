@@ -17,6 +17,8 @@ pub const EACH_APART: jiff::SignedDuration = jiff::SignedDuration::from_mins(1);
 pub const EACH_AT_MOST: usize = 100;
 pub const EACH_WEIGHS_AT_MOST: u64 = 16 * 1024 * 1024;
 pub const NAMED_AT_MOST: usize = 500;
+/// All that one asker may have kept, of every document together.
+pub const ONE_WEIGHS_AT_MOST: u64 = 64 * 1024 * 1024;
 
 /// Somebody who asked for a version to be kept; one with a name outlives any limit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,19 +141,16 @@ impl Keeps {
     }
 
     // Only what this one asked for makes room, and never the body just asked for, whatever the clock said before.
-    fn rotated(&mut self, asked: &Path, by: &str, latest: &str) {
-        let weighs = |print: &str| {
-            let at = leaf(asked, print).ok()?;
-            Some(std::fs::metadata(at).ok()?.len())
-        };
+    fn rotated(&mut self, asked: &Path, by: &str, latest: &str, most: u64) {
+        let weighs = |print: &str| weight(asked, print);
         let mut all = Vec::new();
         for (_, print) in self.unnamed(by) {
-            all.push((weighs(&print).unwrap_or_default(), print));
+            all.push((weighs(&print), print));
         }
         let mut weigh: u64 = all.iter().map(|(bytes, _)| bytes).sum();
         let mut count = all.len();
         for (bytes, print) in all.iter().filter(|(_, print)| print != latest) {
-            if count <= EACH_AT_MOST && weigh <= EACH_WEIGHS_AT_MOST {
+            if count <= EACH_AT_MOST && weigh <= most {
                 break;
             }
             self.lets_go(print, |one| one.by == by);
@@ -164,6 +163,12 @@ impl Keeps {
         let last = self.unnamed(by).pop();
         last.is_none_or(|(last, _)| at.duration_since(last).abs() >= EACH_APART)
     }
+}
+
+fn weight(asked: &Path, print: &str) -> u64 {
+    leaf(asked, print)
+        .and_then(|at| Ok(std::fs::metadata(at)?))
+        .map_or(0, |told| told.len())
 }
 
 fn taken_out(asked: &Path, print: &str) -> bool {
@@ -215,18 +220,25 @@ pub fn keep(door: &(impl Door + ?Sized), data: &Path, id: &str, ask: &Asked<'_>)
     if crowded || weighs && body.len() as u64 > ask.room {
         return Ok(Kept::Full);
     }
-    keeps.laid(&asked, &print, &body, ask)?;
+    keeps.laid(&asked, &print, &body, ask, EACH_WEIGHS_AT_MOST)?;
     Ok(Kept::As(print))
 }
 
 impl Keeps {
-    fn laid(&mut self, asked: &Path, print: &str, body: &[u8], ask: &Asked<'_>) -> Result<()> {
+    fn laid(
+        &mut self,
+        asked: &Path,
+        print: &str,
+        body: &[u8],
+        ask: &Asked<'_>,
+        most: u64,
+    ) -> Result<()> {
         let before = self.clone();
         if !stands(asked, print) {
             kept(asked, print, body, ask.at)?;
         }
         self.asks(print, ask.by, ask.name, ask.at);
-        self.rotated(asked, ask.by, print);
+        self.rotated(asked, ask.by, print, most);
         let done = self.settled(asked, &before);
         if done.is_err() && !before.held.contains_key(print) {
             taken_out(asked, print);
@@ -252,6 +264,20 @@ pub(super) fn passed(shelf: &Path, id: &str, print: &str, was: &[u8], at: jiff::
             .map(|(by, _)| by.clone())
             .collect();
         for by in &asking {
+            let here: u64 = keeps
+                .unnamed(by)
+                .iter()
+                .map(|(_, print)| weight(&asked, print))
+                .sum();
+            // What it has here makes room for this one; what it has elsewhere does not.
+            let elsewhere = shelf
+                .parent()
+                .map_or(0, |all| kept_by(all, by))
+                .saturating_sub(here);
+            let most = ONE_WEIGHS_AT_MOST.saturating_sub(elsewhere);
+            if was.len() as u64 > most {
+                continue;
+            }
             let ask = Asked {
                 by,
                 name: None,
@@ -259,7 +285,7 @@ pub(super) fn passed(shelf: &Path, id: &str, print: &str, was: &[u8], at: jiff::
                 at,
                 room: u64::MAX,
             };
-            keeps.laid(&asked, print, was, &ask)?;
+            keeps.laid(&asked, print, was, &ask, most.min(EACH_WEIGHS_AT_MOST))?;
         }
         Ok(())
     };
@@ -366,8 +392,25 @@ pub fn kept_for(data: &Path, by: &str) -> Vec<Asking> {
     all
 }
 
+/// How much `by` has kept, of every document.
+pub fn weighs(data: &Path, by: &str) -> u64 {
+    kept_by(&data.join(FOLDER), by)
+}
+
+fn kept_by(shelves: &Path, by: &str) -> u64 {
+    let of_one = |(_, asked): (String, PathBuf)| -> u64 {
+        let keeps = Keeps::read(&asked).unwrap_or_default();
+        keeps.by(by).map(|(print, _)| weight(&asked, print)).sum()
+    };
+    askings_in(shelves).map(of_one).sum()
+}
+
 fn askings(data: &Path) -> impl Iterator<Item = (String, PathBuf)> {
-    std::fs::read_dir(data.join(FOLDER))
+    askings_in(&data.join(FOLDER))
+}
+
+fn askings_in(shelves: &Path) -> impl Iterator<Item = (String, PathBuf)> + use<> {
+    std::fs::read_dir(shelves)
         .into_iter()
         .flatten()
         .flatten()
@@ -395,15 +438,54 @@ pub fn let_go(
 
 /// Whoever asked is gone: what it named stays, and the rest it asked for goes with it.
 pub fn disowned(door: &(impl Door + ?Sized), data: &Path, by: &str) -> Result<()> {
+    of_all(door, data, by, |_, keeps| {
+        keeps.each.remove(by);
+        for (_, print) in keeps.unnamed(by) {
+            keeps.lets_go(&print, |one| one.by == by);
+        }
+    })
+}
+
+/// The documents `by` has each change of kept.
+pub fn asked_each(data: &Path, by: &str) -> Vec<String> {
+    let asks = |asked: &Path| Keeps::read(asked).is_ok_and(|keeps| keeps.each.contains_key(by));
+    askings(data)
+        .filter(|(_, asked)| asks(asked))
+        .map(|(id, _)| id)
+        .collect()
+}
+
+/// Nothing more is kept on each change for `by`, but of the documents that `still` names; what it has kept stays.
+pub fn stopped(
+    door: &(impl Door + ?Sized),
+    data: &Path,
+    by: &str,
+    still: impl Fn(&str) -> bool,
+) -> Result<()> {
+    of_all(door, data, by, |id, keeps| {
+        if keeps.each.contains_key(by) && !still(id) {
+            keeps.each.remove(by);
+        }
+    })
+}
+
+fn of_all(
+    door: &(impl Door + ?Sized),
+    data: &Path,
+    by: &str,
+    settle: impl Fn(&str, &mut Keeps),
+) -> Result<()> {
+    // The lock leaves a file behind, and with nothing asked there is nothing to hold it for.
+    let asks = |keeps: Keeps| keeps.each.contains_key(by) || keeps.by(by).next().is_some();
+    if !askings(data).any(|(_, asked)| Keeps::read(&asked).map_or(true, asks)) {
+        return Ok(());
+    }
     let _held = door.taken()?;
     let mut whole = Ok(());
-    for (_, asked) in askings(data) {
+    for (id, asked) in askings(data) {
         let settled = Keeps::read(&asked).and_then(|before| {
             let mut keeps = before.clone();
-            keeps.each.remove(by);
-            for (_, print) in before.unnamed(by) {
-                keeps.lets_go(&print, |one| one.by == by);
-            }
+            settle(&id, &mut keeps);
             keeps.settled(&asked, &before)
         });
         // One that cannot be settled does not leave the rest with somebody who is gone.

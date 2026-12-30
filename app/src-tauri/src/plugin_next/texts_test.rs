@@ -98,3 +98,23 @@ fn a_text_past_the_limit_an_empty_one_or_one_with_more_beside_it_is_refused() {
     }
     assert!(drawn(&json!({ "text": "a".repeat(LONGEST_LOOSE) })).is_ok());
 }
+
+#[test]
+fn only_an_address_of_the_web_or_of_mail_goes_to_the_browser() {
+    for to in [
+        "https://example.org/a?b=c",
+        "http://example.org",
+        "mailto:ana@example.org",
+    ] {
+        assert!(web(to).is_some(), "{to}");
+    }
+    for to in [
+        "tisty://doc?id=pc-1",
+        "tisty:doc/pc-1",
+        "file:///C:/a",
+        "javascript:go()",
+        "attachments/a.pdf",
+    ] {
+        assert!(web(to).is_none(), "{to}");
+    }
+}

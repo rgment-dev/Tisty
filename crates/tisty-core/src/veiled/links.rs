@@ -32,10 +32,9 @@ fn passwords(text: &str, hide: &mut impl FnMut(Range<usize>, &str)) {
         let scheme = &text[at - long..at];
         let from = at + mark.len();
         let rest = &text[from..text.floor_char_boundary(from + LONGEST_HOST)];
-        let ends = |one: char| {
-            one.is_whitespace() || matches!(one, '"' | '\'' | '`' | '<' | '>' | '|' | '\u{2}')
-        };
-        let link = &rest[..rest.find(ends).unwrap_or(rest.len())];
+        let ends =
+            |one: char| one.is_whitespace() || matches!(one, '"' | '<' | '>' | '|' | '\u{2}');
+        let link = address(&rest[..rest.find(ends).unwrap_or(rest.len())]);
         let host = &link[..link.find(['/', '?', '#']).unwrap_or(link.len())];
         // Before the first slash there is a port, unless what is there is a password that holds one.
         let port = host
@@ -57,6 +56,21 @@ fn passwords(text: &str, hide: &mut impl FnMut(Range<usize>, &str)) {
             _ => {}
         }
     }
+}
+
+// A quote closes an address, unless it stands inside its password.
+fn address(said: &str) -> &str {
+    let Some(quote) = said.find(['\'', '`']) else {
+        return said;
+    };
+    let inside = said.rfind('@').is_some_and(|at| {
+        let mut quotes = said[..at].match_indices(['\'', '`']);
+        quotes.all(|(quote, _)| {
+            said[..quote].ends_with(char::is_alphanumeric)
+                && said[quote + 1..].starts_with(char::is_alphanumeric)
+        })
+    });
+    if inside { said } else { &said[..quote] }
 }
 
 // An address that is a key itself: whoever has it can write there.
@@ -98,9 +112,23 @@ fn of_a_word(one: u8) -> bool {
     one.is_ascii_alphanumeric() || matches!(one, b'_' | b'-' | b'.')
 }
 
+// The signs of base64, which some have in the middle and where others would have ended.
+fn of_its_tail(one: u8) -> bool {
+    of_a_word(one) || matches!(one, b'+' | b'/' | b'=')
+}
+
+const WITH_ANY_SIGN: &[&str] = &["sntrys_", "whsec_"];
+
+fn with_signs(word: &str) -> Option<&'static str> {
+    let named = WITH_ANY_SIGN.iter().find(|one| word.starts_with(**one))?;
+    let said = value::mixes(word);
+    (word.len() >= SHORTEST_KNOWN && said.digit && said.upper).then_some(*named)
+}
+
 fn keys(text: &str, hide: &mut impl FnMut(Range<usize>, &str)) {
     let bytes = text.as_bytes();
-    let mut at = 0;
+    // Where what those signs join ends, the same for each word in it.
+    let (mut at, mut joined) = (0, 0);
     while at < bytes.len() {
         if !of_a_word(bytes[at]) {
             at += 1;
@@ -112,9 +140,14 @@ fn keys(text: &str, hide: &mut impl FnMut(Range<usize>, &str)) {
             .count();
         let whole = &text[at..at + long];
         let word = whole.trim_end_matches(['.', '-']);
+        if at >= joined {
+            let run = bytes[at..].iter().take_while(|one| of_its_tail(**one));
+            joined = at + run.count();
+        }
+        let tail = joined - at - long;
         for start in 0..word.len() {
             let left = word.len() - start;
-            if left < SHORTEST_KNOWN {
+            if left + tail < SHORTEST_KNOWN {
                 break;
             }
             let bounded = start == 0 || !word.as_bytes()[start - 1].is_ascii_alphanumeric();
@@ -122,11 +155,20 @@ fn keys(text: &str, hide: &mut impl FnMut(Range<usize>, &str)) {
                 continue;
             }
             let said = &word[start..start + left.min(JUDGED)];
+            let signed = &text[at + start..text.floor_char_boundary(at + start + JUDGED)];
+            let signed = &signed[..signed.len().min(long - start + tail)];
             let named = a_key_named(said)
-                .filter(|one| is_a_key(one, said))
-                .or_else(|| another_key(said));
+                .filter(|one| left >= SHORTEST_KNOWN && is_a_key(one, said))
+                .or_else(|| another_key(said).filter(|_| left >= SHORTEST_KNOWN))
+                .or_else(|| with_signs(signed));
             if let Some(named) = named {
-                hide(at + start..at + word.len(), named);
+                // What follows with no space may still be of it.
+                let ends = match tail {
+                    0 => at + word.len(),
+                    _ => at + long + tail,
+                };
+                hide(at + start..ends, named);
+                at += tail;
                 break;
             }
         }
@@ -186,12 +228,14 @@ const MORE_STARTS: &[&str] = &[
     "bearer_",
 ];
 // A whole private key, written in base64 as a cluster keeps it.
-const WRAPPED_KEYS: &[&str] = &[
+pub(super) const WRAPPED_KEYS: &[&str] = &[
     "LS0tLS1CRUdJTiBQUklW",
     "LS0tLS1CRUdJTiBSU0Eg",
     "LS0tLS1CRUdJTiBPUEVO",
     "LS0tLS1CRUdJTiBFQyBQ",
     "LS0tLS1CRUdJTiBFTkNS",
+    "LS0tLS1CRUdJTiBEU0Eg",
+    "LS0tLS1CRUdJTiBQR1AgUFJJ",
 ];
 
 fn another_key(word: &str) -> Option<&'static str> {

@@ -7,11 +7,14 @@ pub mod around;
 pub mod backing;
 pub mod bars;
 pub mod bridge;
+pub mod brought;
 pub mod bundled;
 pub mod calls;
 pub mod capture;
 pub mod cards;
 pub mod classified;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod closed;
 pub mod compiled;
 pub mod contributes;
 mod covering;
@@ -37,6 +40,8 @@ pub mod names;
 pub mod own;
 pub mod package;
 pub mod permission;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod placed;
 pub mod published;
 pub mod record;
 pub mod runs;
@@ -58,6 +63,8 @@ pub mod trust;
 pub mod untouchable;
 pub mod update;
 pub mod views;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod watching;
 
 use std::collections::BTreeMap;
 
@@ -131,6 +138,10 @@ pub enum Refusal {
     ApiMajor(Version),
     #[error("the api {0} is newer than this Tisty")]
     ApiAhead(Version),
+    #[error(
+        "the plugin uses {what}, which came with the api {api}: its manifest asks for an older one"
+    )]
+    ApiBehind { what: &'static str, api: Version },
     #[error("the plugin runs on Tisty {0} or newer, and this one is older")]
     OtherTisty(String),
     #[error(

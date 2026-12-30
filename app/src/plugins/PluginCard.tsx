@@ -3,7 +3,9 @@ import type { CardChangedArgs, CardThing, PluginCardAhead } from "tisty-api";
 import { AGENTS_CHANGED } from "../agentsSync";
 import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
+import { pluginPlacedAt } from "../api/pluginPlaces";
 import { pluginCopy } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import type { Anchor } from "../ui/menuKeys";
 import { marksHooks } from "./agentsMarking";
 import { writesAgents, writesHooks } from "./agentsProposing";
@@ -69,6 +71,20 @@ const pathAsked = (args: unknown): string => {
   const { kind, path } = (args ?? {}) as { kind?: unknown; path?: unknown };
   if (kind !== AGENT_PLACE || typeof path !== "string") throw new BridgeRefusal("invalid");
   return path;
+};
+
+type Pointed = { readonly path: string } | { readonly place: string; readonly file: string | null };
+
+const THE_PLACE_ITSELF = ".";
+
+/** What to copy: a place of the document, or what is in one the person chose for the plugin. */
+const pointedAt = (args: unknown): Pointed => {
+  const { kind, path, place = null } = (args ?? {}) as Record<string, unknown>;
+  const chosen = PLUGIN_API_NEXT && kind === "place";
+  if (!chosen && place === null) return { path: pathAsked(args) };
+  if (!chosen || typeof place !== "string" || typeof path !== "string")
+    throw new BridgeRefusal("invalid");
+  return { place, file: path === THE_PLACE_ITSELF ? null : path };
 };
 
 const editingAsked = (args: unknown): boolean => {
@@ -187,10 +203,13 @@ export default function PluginCard(props: Props) {
         return sized;
       },
     };
-    const pressed = async (at: string): Promise<string> => {
+    const passedOn = (error: unknown): never => {
+      throw saidBy(error);
+    };
+    const pressed = async (find: () => Promise<string | null>): Promise<string> => {
       const claim = await hand.claim();
       if (!claim) throw handless();
-      const place = await pluginCardPlace(at, now.current.places);
+      const place = await find();
       if (place === null) throw new BridgeRefusal("missing");
       if (!claim()) throw handless();
       return place;
@@ -198,13 +217,15 @@ export default function PluginCard(props: Props) {
     methods[CARD_COPY_PATH] = {
       permission: CARDS,
       run: async (args) => {
-        const asked = pathAsked(args);
+        const asked = pointedAt(args);
         if (!grants.has(COPY_METHOD))
           throw new BridgeRefusal("denied", { data: { lacks: ungranted(COPY_METHOD, owner.off) } });
-        const place = await pressed(asked);
-        await pluginCopy(owner.id, { text: place }).catch((error: unknown) => {
-          throw saidBy(error);
-        });
+        const place = await pressed(() =>
+          "path" in asked
+            ? pluginCardPlace(asked.path, now.current.places)
+            : pluginPlacedAt(owner.id, asked.place, asked.file).catch(passedOn),
+        );
+        await pluginCopy(owner.id, { text: place }).catch(passedOn);
         return null;
       },
     };
@@ -212,7 +233,7 @@ export default function PluginCard(props: Props) {
       permission: CARDS,
       run: async (args) => {
         const { path, x, y } = menuAsked(args);
-        const place = await pressed(path);
+        const place = await pressed(() => pluginCardPlace(path, now.current.places));
         now.current.onMenu(place, pointIn(mount.frame, x, y));
         return null;
       },

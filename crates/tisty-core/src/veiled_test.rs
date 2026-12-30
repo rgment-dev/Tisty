@@ -657,6 +657,10 @@ fn a_line_made_to_take_long_does_not() {
         "\"name\":\"password\",",
         "curl -u a:",
         "https://a?token=",
+        "password: ''' ",
+        "password #",
+        "password *",
+        "# password ",
     ] {
         let took = |size: usize| {
             let text = format!("{{\"a\":\"{}", piece.repeat(size / piece.len()));
@@ -863,6 +867,57 @@ const IN_SIGHT: &[&str] = &[
     "https://api.telegram.org/bot12345678:AAT/send",
     "https://discordapp.com/api/webhooks/123/{T}",
     "\u{feff}password={T}",
+    "tool --go \\\n  --password \\\n  {T}\n",
+    "curl -u me:first -x proxy --proxy-user me:{T}",
+    "subprocess.run(['curl', '-u', 'me:{T}'])",
+    "Password (prod):\u{a0}{T}",
+    "contrase&ntilde;a: {T}",
+    "curl https://example.com \\\n  -d '{\n  \"a\": 1\n}' \\\n  -u me:{T}\n",
+    "curl -d '{\n  \"a\": 1\n}' -u me:{T}\n",
+    "curl https://example.com `\n  -u me:{T}\n",
+    "passwords: [\n  one:{T},\n  two:{T}\n]\n",
+    "mysql -p'abc123\n{T}' shop\n",
+    "Password:\n```\n{T}\n```\n",
+    "Password:\n\n```text\n{T}\n```\n",
+    "password:\n  # the shop\n  {T}\n",
+    "postgres://me:p@s'{T}@db/shop",
+    "> password:\n> {T}\n",
+    "> > **Password:**\n> > {T}\n",
+    "> password: |\n>   {T}\n",
+    "**password**:\n{T}\n",
+    "- **Password**:\n  {T}\n",
+    "# password\n\n{T}\n",
+    "## The wifi password\n\n{T}\n",
+    "**Password**\n{T}\n",
+    "password:\\\n{T}\n",
+    "Password\n--------\n\n{T}\n",
+    "user\nme\npassword\n{T}\n",
+    "Quokka password:\n{T}\n",
+    "Quokka password:\n  - {T}\n  - {T}\n",
+    "Quokka password: \"\"\"\n{T}\n\"\"\"\n",
+    "said = \"\"\"\nwords\n\"\"\"\nQuokka password: '''\n{T}\n'''\n",
+    "password:\n  a {T}\n",
+    "password:\n  {T}\n  {T}\nuser: me\n",
+    "contrase\u{c3}\u{b1}a_bd={T}",
+    "password：{T}",
+    "password ： {T}",
+    "contraseña：\n{T}\n",
+    "La clave es:\n{T}\n",
+    "La clave del wifi es:\n\n{T}\n",
+    "The password for the shop is:\n```\n{T}\n```\n",
+    "**La contraseña es:**\n{T}\n",
+    "password -> {T}",
+    "- clave → {T}",
+    "DB_PASSWORD -> {T}, y ya",
+    "<password>\n{T}\n</password>\n",
+    "  <password>\n    {T}\n  </password>\n  <user>me</user>\n",
+    "<string name=\"password\">{T}</string>",
+    "<entry key=\"db.password\">{T}</entry>",
+    "\"password\"\t\"{T}\"",
+    "\"user\"\t\"me\"\n\"password\"\t\"{T}\"\n",
+    "\"password\"\t\"location\"\n\"{T}\"\t\"home\"\n",
+    "The shop password -> {T}",
+    "«password\"\t\"\nDB_PASSWORD={T}\n",
 ];
 
 #[test]
@@ -891,6 +946,9 @@ fn what_people_write_every_day_is_hidden_too() {
 #[test]
 fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
     for text in [
+        "password:\ncorrecthorse\n",
+        "password:\n84719263\n",
+        "password:\n  correct horse battery staple\n",
         "password: correcthorse",
         "password: 84719263",
         "\"password\": \"correcthorse\"",
@@ -898,6 +956,10 @@ fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
         "&& PGPASSWORD=correcthorse psql",
         "docker run -e DB_PASSWORD=correcthorse shop",
         "\u{feff}password: correcthorse",
+        "password：correcthorse",
+        "<password>\ncorrecthorse\n</password>",
+        "<string name=\"password\">correcthorse</string>",
+        "\"password\"\t\"correcthorse\"",
         "password = \"correct horse battery staple\"",
         "postgres://me:84719263@db/shop",
         "tool --password=correcthorse",
@@ -914,6 +976,7 @@ fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
 
 #[test]
 fn what_opens_nothing_hides_nothing_after_it() {
+    let mut left = Vec::new();
     for (text, kept) in [
         (
             "prompt = \"\"\"\nEnter your password: \"\"\"\nimport os\nrun()\n",
@@ -935,10 +998,165 @@ fn what_opens_nothing_hides_nothing_after_it() {
             "user, password, host\nthe three of them, as always, are needed\n",
             "as always",
         ),
+        (
+            "a = \"\"\"\nThe password: \"\"\"\nimport os2\nrun()\n",
+            "import os2\nrun()",
+        ),
+        (
+            "## Passwords\n\ndeprecated\n\nThey are chosen once.\n",
+            "deprecated\n\nThey are",
+        ),
+        (
+            "The last pass:\n\n```markdown\nwords of it\n```\n",
+            "```markdown\nwords of it",
+        ),
+        (
+            "# Contraseñas\n\nCada persona elige la suya.\n\n## Contraseña\n\nObligatoria desde 2024.\n",
+            "Cada persona elige la suya.\n\n## Contraseña\n\nObligatoria desde 2024.",
+        ),
+        (
+            "## Cambiar la contraseña\n\n1. Abre Ajustes.\n2. Escribe la nueva dos veces.\n",
+            "1. Abre Ajustes.\n2. Escribe la nueva dos veces.",
+        ),
+        (
+            "## Contraseña\n\n- Mínimo 12 letras\n- Sin espacios\n",
+            "- Mínimo 12 letras\n- Sin espacios",
+        ),
+        (
+            "**Contraseña**\nLa que usas para entrar.\n",
+            "La que usas para entrar.",
+        ),
+        (
+            "Sobre la contraseña:\n\nNo la compartas con nadie.\n",
+            "No la compartas con nadie.",
+        ),
+        (
+            "> Olvidé mi contraseña:\n> escribe a soporte y espera 24 horas\n",
+            "escribe a soporte y espera 24 horas",
+        ),
+        (
+            "| Campo | Contraseña | Nota |\n|---|---|---|\n| Largo | mínimo doce | obligatorio |\n\nTras la tabla, lo demás sigue igual.\n",
+            "Tras la tabla, lo demás sigue igual.",
+        ),
+        (
+            "| Paso | Qué hace |\n|---|---|\n| Contraseña | la pide 2 veces |\n| Correo | lo confirma |\n",
+            "la pide 2 veces |\n| Correo | lo confirma",
+        ),
+        (
+            "## Contraseña\n\n| Regla | Valor |\n|---|---|\n| Largo | 12 |\n",
+            "| Regla | Valor |\n|---|---|\n| Largo | 12 |",
+        ),
+        (
+            "## Contraseña\n\n![Pantalla](files/pantalla-2.png)\n",
+            "![Pantalla](files/pantalla-2.png)",
+        ),
+        (
+            "## Contraseña\n\n### Requisitos\n\nVer https://example.com/ayuda2 antes.\n",
+            "### Requisitos\n\nVer https://example.com/ayuda2 antes.",
+        ),
+        (
+            "Requisitos de la contraseña:\n\n```sh\npnpm install\n```\n",
+            "pnpm install",
+        ),
+        (
+            "Usuario y contraseña:\nPendiente\n\nContraseña:\n\nObligatoria\n",
+            "Pendiente\n\nContraseña:\n\nObligatoria",
+        ),
+        (
+            "La contraseña:\n- debe tener 12 letras\n- no lleva espacios\n",
+            "- debe tener 12 letras\n- no lleva espacios",
+        ),
+        (
+            "Contraseña:\n\n- [Guía](https://example.com/guia2)\n- https://example.com/ayuda2\n",
+            "- [Guía](https://example.com/guia2)\n- https://example.com/ayuda2",
+        ),
+        (
+            "All tests pass:\ncrates/tisty-core/src/lib2.rs\n",
+            "crates/tisty-core/src/lib2.rs",
+        ),
+        ("# pass\n\nv1.61.1\n", "v1.61.1"),
+        (
+            "case password:\n    return value2\nif password:\n    login2(user)\n",
+            "    return value2\nif password:\n    login2(user)",
+        ),
+        (
+            "- Password:\n- User2name:\n- Shop\n",
+            "- User2name:\n- Shop",
+        ),
+        (
+            "Usa curl 'con comillas\nsin cerrar -u y luego: sigue el texto\n",
+            "sin cerrar -u y luego: sigue el texto",
+        ),
+        (
+            "Enter your password:\nit has at least 8 letters\n",
+            "it has at least 8 letters",
+        ),
+        (
+            "read -p \"Password: \"\nPORT=3000\necho \"done\"\n",
+            "PORT=3000\necho \"done\"",
+        ),
+        (
+            "fn open(password: &'a str,\n    host: &'a str) {\n",
+            "host: &'a str",
+        ),
+        (
+            "url,username,password\nx,me,abc12345\n\nThe rest of it is as it was, said once.\n",
+            "as it was, said once",
+        ),
+        (
+            "pub password: &'static str,\npub port: u16,\nrun(1, 2, 3)\n",
+            "pub port: u16,\nrun(1, 2, 3)",
+        ),
+        (
+            "La clave es:\n\nConfiar en el equipo.\n",
+            "Confiar en el equipo.",
+        ),
+        (
+            "La clave del éxito es:\n- probar 2 veces\n- no correr\n",
+            "- probar 2 veces\n- no correr",
+        ),
+        (
+            "The password is:\n\n- at least 12 letters\n- never the same\n",
+            "- at least 12 letters\n- never the same",
+        ),
+        ("All tests pass -> phase2 starts\n", "-> phase2 starts"),
+        ("Contraseña -> Ajustes -> Cuenta\n", "-> Ajustes -> Cuenta"),
+        (
+            "match name {\n    Password -> check2(one)\n}\n",
+            "-> check2(one)",
+        ),
+        (
+            "fn password(&self) -> Option<String2> {\n",
+            "-> Option<String2> {",
+        ),
+        (
+            "<string name=\"password_short\">escribe otra vez algo largo</string>\n",
+            "escribe otra vez algo largo",
+        ),
+        (
+            "<string name=\"password\">Contraseña</string>\n<label id=\"password\">Escribe la nueva</label>\n",
+            ">Contraseña</string>\n<label id=\"password\">Escribe la nueva<",
+        ),
+        (
+            "<Password>\n  <Field />\n</Password>\nrun2()\n",
+            "<Field />\n</Password>\nrun2()",
+        ),
+        ("\"password\"\t\"note\"\t\"totp2\"\n", "\"note\"\t\"totp2\""),
+        (
+            "Rotar `DB_PASSWORD=` en el .env\nluego, abc12345, y ya\n",
+            "luego, abc12345, y ya",
+        ),
+        (
+            "\"user\", \"password\",\none\ntwo\nthree\nfour\nfive\nrun(one, abc12345, two)\n",
+            "run(one, abc12345, two)",
+        ),
     ] {
         let said = hid(text);
-        assert!(said.text.contains(kept), "{}", said.text);
+        if !said.text.contains(kept) {
+            left.push(said.text);
+        }
     }
+    assert!(left.is_empty(), "{}", left.join("\n---\n"));
     let inside =
         serde_json::json!({ "said": "DB_PASSWORD=Tr0ub4dor3xK\nPORT=3000\nDB_HOST=localhost" });
     let said = hid(&inside.to_string());
@@ -1052,4 +1270,514 @@ fn a_line_of_a_list_may_hold_several_and_a_name_ends_it() {
     );
     let open = hid("\"passwords\": [\n\"build\": \"abc12345\"\n\"other\": \"xyz98765\"\n");
     assert!(open.found.is_empty(), "{}", open.text);
+}
+
+// Each text with what must not be left of it: all that is left in any of them, not only in the first.
+fn still_there(cases: &[(&str, &str)]) {
+    let left: Vec<(&str, String)> = cases
+        .iter()
+        .map(|(text, gone)| (*gone, hid(text).text))
+        .filter(|(gone, said)| said.contains(gone))
+        .collect();
+    assert!(
+        left.is_empty(),
+        "{} of {}: {left:#?}",
+        left.len(),
+        cases.len()
+    );
+}
+
+#[test]
+fn a_line_looked_at_as_many_times_as_it_may_be_keeps_what_was_found() {
+    let nested = format!(
+        r#"password="to password='to password="to password='to password="to a'b password=Tro"ub4dor3xK zz9zz" zz9zz' zz9zz" zz9zz' zz9zz" {TOKEN}"#
+    );
+    still_there(&[(&nested, TOKEN)]);
+}
+
+#[test]
+fn a_row_of_another_shape_does_not_uncover_the_ones_after_it() {
+    let table = |between: &str| {
+        format!(
+            "name,url,username,password,note\n{between}\nBank,https://b.example,me,h4nsel4ndGretel,\n"
+        )
+    };
+    let two_lines = table("Shop,https://a.example,me,Tr0ub4dor3xK,\"one\ntwo\"");
+    still_there(&[
+        (&two_lines, "h4nsel4ndGretel"),
+        (&table(""), "h4nsel4ndGretel"),
+        (&table("note"), "h4nsel4ndGretel"),
+        (&format!("password=\"\n{two_lines}"), "h4nsel4ndGretel"),
+        (
+            &table("A,https://a.example,me,x9x9,5\" wide"),
+            "h4nsel4ndGretel",
+        ),
+    ]);
+}
+
+#[test]
+fn a_table_goes_on_while_its_rows_do_and_no_longer() {
+    let row = "me,h4nsel4ndGretel,\n";
+    let trailing = format!("user,password\n{}", row.repeat(40));
+    let rows = "Bank,https://b.example,me,h4nsel4ndGretel,\n".repeat(9);
+    let note = "Shop,https://a.example,me,x9x9,\"one\nuser, password\nmore\"\n";
+    let within = format!("name,url,username,password,note\n{note}{rows}");
+    still_there(&[(&trailing, "h4nsel4ndGretel"), (&within, "h4nsel4ndGretel")]);
+
+    let words = "then, as it was9said, nothing\n";
+    let open = "name,url,username,password,note\nShop,https://a.example,me,Tr0ub4dor3xK,\"one\n";
+    let said = hid(&format!("{open}{}", words.repeat(120))).text;
+    assert!(said.ends_with(&words.repeat(40)), "{said}");
+}
+
+#[test]
+fn a_command_that_goes_on_in_the_next_line_is_one_command() {
+    still_there(&[
+        ("curl https://example.com \\\n  -u admin:Tr0ub4dor3xK\n", T),
+        ("mysql \\\n  -pTr0ub4dor3xK shop\n", T),
+        ("docker login \\\n  -p Tr0ub4dor3xK\n", T),
+        ("sshpass \\\n  -p Tr0ub4dor3xK ssh me@host\n", T),
+    ]);
+}
+
+#[test]
+fn a_wrapped_private_key_is_hidden_past_its_first_line() {
+    let first = format!("LS0tLS1CRUdJTiBSU0Eg{}", "QUJD".repeat(14));
+    let dated = "2026-12-29 12:00:01 INFO ";
+    let logged = format!("{dated}{first}\n{dated}{ROW}\n{dated}QUJDRA==\n");
+    still_there(&[
+        (&format!("{first}\n{ROW}\n{ROW}\n"), ROW),
+        (&logged, ROW),
+        (&logged, "QUJDRA"),
+    ]);
+}
+
+#[test]
+fn a_password_between_quotes_in_a_command_goes_whole() {
+    still_there(&[
+        ("curl -u 'admin:Tr0|ub4dor3xK' https://x", "ub4dor3xK"),
+        ("mysql -p'Tr0ub4 dor3xK' shop", "dor3xK"),
+        ("curl don't -u me:Tr0ub4dor3xK don't", T),
+    ]);
+}
+
+#[test]
+fn a_hard_space_is_a_space() {
+    still_there(&[
+        ("password:\u{a0}Tr0ub4dor3xK", T),
+        ("password\u{a0}: Tr0ub4dor3xK", T),
+    ]);
+}
+
+#[test]
+fn contrasena_is_read_however_its_letter_was_written() {
+    still_there(&[
+        (&words(b"Contrase\xf1a: Tr0ub4dor3xK"), T),
+        ("Contrasen\u{303}a: Tr0ub4dor3xK", T),
+    ]);
+}
+
+#[test]
+fn a_token_with_the_signs_of_base64_goes_whole() {
+    still_there(&[(
+        "sntrys_eyJpYXQiOjE2ODczMzY1NDN9==_Zm9vYmFyYmF6cXV4MTIzNDU2",
+        "Zm9vYmFy",
+    )]);
+}
+
+#[test]
+fn a_value_of_two_lines_between_quotes_goes_whole() {
+    still_there(&[
+        ("export DB_PASSWORD=\"abc123\nTr0ub4dor3xK\"\n", T),
+        ("\"password\": \"first\nTr0ub4dor3xK\"\n", T),
+    ]);
+}
+
+#[test]
+fn a_value_that_goes_on_past_a_backslash_goes_whole() {
+    still_there(&[("DB_PASSWORD=abc123\\\nTr0ub4dor3xK\n", T)]);
+}
+
+#[test]
+fn the_short_last_row_of_a_key_behind_a_prefix_is_hidden() {
+    let open = dashed("BEGIN PRIVATE KEY");
+    let text = format!("// {open}\n// {ROW}\n// abcDEF123xyz=\n");
+    still_there(&[(&text, "abcDEF123xyz=")]);
+}
+
+#[test]
+fn a_colour_inside_a_token_does_not_uncover_it() {
+    let text = "\u{1b}[31mghp_\u{1b}[mFAKEsecretTOKEN1234567890abcdefgh";
+    still_there(&[(text, "FAKEsecretTOKEN")]);
+}
+
+#[test]
+fn a_quote_in_the_password_of_an_address_does_not_uncover_it() {
+    still_there(&[("postgres://me:Tr0'ub4dor3xK@db/shop", "ub4dor3xK")]);
+}
+
+#[test]
+fn every_value_of_an_env_goes_whatever_ends_its_lines() {
+    let every = |text: &str| veiled(text, Hides::Every, &seal()).text;
+    let returns = every("# shop\rNAME=secretword\n");
+    let quoted = every("#P=\"first\n#second horse\"\n");
+    let left = [
+        returns.contains("secretword"),
+        quoted.contains("second horse"),
+    ];
+    assert_eq!(left, [false; 2], "{returns:?} {quoted:?}");
+}
+
+#[test]
+fn a_key_between_quotes_in_an_env_does_not_swallow_what_follows() {
+    let text = format!(
+        "A=\"{}\n{ROW}\n{}\"\nB=1\nC=2\n",
+        dashed("BEGIN PRIVATE KEY"),
+        dashed("END PRIVATE KEY")
+    );
+    let said = veiled(&text, Hides::Every, &seal());
+    assert_eq!(names(&said), ["A", "B", "C"]);
+}
+
+#[test]
+fn what_stands_under_a_name_is_hidden_by_itself_and_as_far_as_it_goes() {
+    let list = "passwords:\n  - password\n  - correcthorse\n";
+    still_there(&[
+        (
+            "password: |\n  first1234\n  >Tr0ub4dor3xK\n  h4nsel4ndGretel\n",
+            T,
+        ),
+        (
+            "password: |\n  first1234\n  >Tr0ub4dor3xK\n  h4nsel4ndGretel\n",
+            "h4nsel4ndGretel",
+        ),
+        ("passwords:\n\n  - correcthorse\n", "correcthorse"),
+        ("password:\n\n  correcthorse\n", "correcthorse"),
+        (list, "correcthorse"),
+        ("password:\n  Tr0ub](4dor3xK\n", "4dor3xK"),
+        ("curl https://example.com -u \"\nme:Tr0ub4dor3xK\"\n", T),
+        (
+            "mysql -p'\nTr0ub4dor3xK\nh4nsel4ndGretel' shop\n",
+            "h4nsel4ndGretel",
+        ),
+    ]);
+    let said = hid("password:\n  Tr0ub4dor3xK\n  username: me\n  host: db\n").text;
+    assert!(said.ends_with("\n  username: me\n  host: db\n"), "{said}");
+}
+
+#[test]
+fn a_text_cut_anywhere_is_still_read() {
+    for form in IN_SIGHT {
+        let whole = form.replace("{T}", T);
+        let once = serde_json::Value::from(whole.clone()).to_string();
+        let twice = serde_json::Value::from(once.clone()).to_string();
+        for text in [whole, once, twice] {
+            for (at, _) in text.char_indices() {
+                hid(&text[..at]);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_day_a_setting_or_a_test_under_a_name_is_none_of_its_own() {
+    for text in [
+        "Password:\n2026-12-30",
+        "## Token\n\n```\nTISTY_FLAGS=plugin_api_next2\n```",
+        "tests that pass:\ntest_login2",
+        "The tests that pass:\n- test_login2\n- test_logout3",
+        "## Checks that must pass\n\nbuild_x64",
+    ] {
+        assert_eq!(hid(text).text, text);
+    }
+    for (text, secret) in [
+        ("password:\n  2026-12-30", "2026-12-30"),
+        ("## Password\n\nDB_PASSWORD=hunter2x", "hunter2x"),
+        ("## Contraseña\n\nWIFI_CASA=hunter2x9", "hunter2x9"),
+        ("## Token\n\nGITHUB_PROD=aB3dE6gH9jK2", "aB3dE6gH9jK2"),
+        (
+            "## Token\n\nGITHUB_PROD=4f9d2c7ab1e84d60",
+            "4f9d2c7ab1e84d60",
+        ),
+        ("## Token\n\nabcDEF123456==", "abcDEF123456"),
+        ("The wifi pass:\nhunter2x9", "hunter2x9"),
+        ("pass:\nhunter2x9", "hunter2x9"),
+    ] {
+        assert!(!hid(text).text.contains(secret), "{text:?}");
+    }
+}
+
+#[test]
+fn what_lines_up_with_a_wrapped_key_is_no_part_of_it() {
+    let first = format!("LS0tLS1CRUdJTiBSU0Eg{}", "QUJD".repeat(14));
+    let said = hid(&format!("  tls.key: {first}\n  app.env: prod\n")).text;
+    assert!(said.ends_with("\n  app.env: prod\n"), "{said}");
+}
+
+#[test]
+fn a_command_whose_quote_never_closes_is_hidden_the_same_twice() {
+    let once = hid(&format!(
+        "mysql -p'abc12345\n{}",
+        "a line of it\n".repeat(40)
+    ))
+    .text;
+    assert!(once.ends_with(&"a line of it\n".repeat(20)), "{once}");
+    assert_eq!(hid(&once).text, once);
+}
+
+#[test]
+fn a_long_run_of_spaces_costs_as_much_as_it_is_long() {
+    let took = |size: usize| {
+        let text = format!(
+            "{}{}{}",
+            " ".repeat(size / 2),
+            "password=a password ".repeat(size / 40),
+            " ".repeat(size / 2)
+        );
+        let once = || {
+            let began = std::time::Instant::now();
+            hid(&text);
+            began.elapsed()
+        };
+        (0..3).map(|_| once()).min().unwrap()
+    };
+    let (short, long) = (took(16 * 1024), took(64 * 1024));
+    assert!(
+        long < short * 10 || long.as_millis() < 50,
+        "{short:?} {long:?}"
+    );
+}
+
+#[test]
+fn a_mark_stays_one_when_json_spells_its_dots() {
+    let said = hid(&format!("a {TOKEN}")).text;
+    assert!(holds_a_mark(&said.replace('•', "\\u2022")));
+}
+
+struct Drawn(u64);
+
+impl Drawn {
+    fn next(&mut self, most: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(self.0 >> 33).unwrap() % most
+    }
+
+    fn one<'a>(&mut self, all: &[&'a str]) -> &'a str {
+        all[self.next(all.len())]
+    }
+
+    fn word(&mut self, of: &str, long: usize) -> String {
+        let of: Vec<char> = of.chars().collect();
+        (0..long).map(|_| of[self.next(of.len())]).collect()
+    }
+
+    // Upper, lower and a digit in every eight, so any piece of it reads as part of one.
+    fn mixed(&mut self, long: usize) -> String {
+        let of = [
+            "ABCDEFGHJKLMNPQRSTUVWXYZ",
+            "abcdefghijkmnpqrstuvwxyz",
+            "23456789",
+        ];
+        (0..long).map(|nth| self.word(of[nth % 3], 1)).collect()
+    }
+
+    fn noise(&mut self, most: usize) -> String {
+        let many = self.next(most);
+        (0..many).map(|_| self.one(PIECES)).collect()
+    }
+}
+
+// Four letters in a row of it that what surrounds it did not have.
+fn left_of(secret: &str, around: &str, said: &str) -> Option<String> {
+    let all: Vec<char> = secret.chars().collect();
+    all.windows(4)
+        .map(|four| four.iter().collect::<String>())
+        .find(|four| said.contains(four.as_str()) && !around.contains(four.as_str()))
+}
+
+const NAMES: &[&str] = &[
+    "password",
+    "DB_PASSWORD",
+    "smtpPassword",
+    "Contraseña",
+    "Contrasen\u{303}a",
+    "mot_de_passe_password",
+    "PGPASSWORD",
+    "app.password",
+    "db-passwd",
+    "API_SECRET",
+    "client_secret",
+    "apiKey",
+    "ACCESS_TOKEN",
+];
+// How a value is given to its name, {N} and {S}.
+const GIVEN: &[&str] = &[
+    "{N}={S}",
+    "{N} = {S}",
+    "{N}: {S}",
+    "{N}:{S}",
+    "{N}:\t{S}",
+    "{N}:\u{a0}{S}",
+    "{N}\u{a0}: {S}",
+    "{N}:\u{2003}{S}",
+    "{N}=\"{S}\"",
+    "{N} = '{S}'",
+    "\"{N}\": \"{S}\"",
+    "'{N}' => '{S}',",
+    "{N} := \"{S}\"",
+    "export {N}={S}",
+    "export {N}='{S}'",
+    "- {N}: {S}",
+    "> {N}: {S}",
+    "    {N}: \"{S}\"",
+    "{N}: |\n  {S}\nafter: 1",
+    "{N}=\"first\n{S}\"",
+    "{N}='first\n{S}\nthird'",
+    "\"{N}\": \"first\n{S}\"",
+    "<{N}>{S}</{N}>",
+    "tool --{N} {S} --go",
+    "tool --{N}={S}",
+    "\u{1b}[31m{N}\u{1b}[0m={S}",
+    "{N}=\u{1b}[31m{S}\u{1b}[0m",
+    "\u{200b}{N}: {S}",
+    "{\"name\":\"{N}\",\"value\":\"{S}\"}",
+];
+// A secret where no name stands beside it.
+const PLACED: &[&str] = &[
+    "curl -u me:{S} https://example.com",
+    "curl https://example.com -u 'me:{S}'",
+    "curl \\\n  https://example.com \\\n  -u me:{S}",
+    "curl https://example.com -u \\\n  \"me:{S}\"",
+    "mysql -u root -p{S} shop",
+    "mysql -p'{S}' shop",
+    "mysql -u root \\\n -p{S} \\\n shop",
+    "sshpass -p '{S}' ssh me@example.com",
+    "docker login -u me \\\n -p {S}",
+    "redis-cli -a {S} ping",
+    "postgres://me:{S}@db/shop",
+    "https://me:{S}@example.com/x?y=1",
+    "name,url,username,password,note\nShop,https://a.example,me,{S},one",
+    "name,url,username,password,note\nA,https://a.example,me,x9x9,\"one\ntwo\"\nB,https://b.example,me,{S},",
+    "name,url,username,password,note\nA,https://a.example,me,x9x9,5\" wide\nB,https://b.example,me,{S},",
+    "name,url,username,password\n\nB,https://b.example,me,{S}",
+    "url,username,password\na,b,c,\na,b,c,\na,b,c,\na,b,c,\na,b,c,\nhttps://b.example,me,{S},",
+    "url,username,password,note\na,b,c,\"one\nuser, password\n\"\na,b,c,\na,b,c,\na,b,c,\na,b,c,\na,b,{S},",
+    "name,url,username,password\nB, and C,https://b.example,me,{S}",
+    "| user | password |\n|---|---|\n| a\\|b | x9x9 |\n| me | {S} |",
+    "| user | password |\n|---|---|\n| a|b | {S} |",
+];
+
+#[test]
+fn a_secret_drawn_at_random_never_shows() {
+    let mut drawn = Drawn(11);
+    let mut left = Vec::new();
+    for round in 0..5_000 {
+        let long = 8 + drawn.next(24);
+        let mut secret = drawn.mixed(long);
+        let line = if round % 3 == 0 {
+            // What gives itself away does so with anything beside it.
+            let start = drawn.one(&["ghp_", "glpat-", "xoxb-", "sk_live_", "AKIA", "npm_"]);
+            secret = drawn.mixed(36);
+            let before = drawn.one(&[
+                " ", "\"", "'", "=", ":", "(", "\n", "\t", "/", "|", "\\n", ",",
+            ]);
+            let after = drawn.one(&[
+                "",
+                " ",
+                "\"",
+                "'",
+                ")",
+                "\n",
+                "|",
+                "\\",
+                "\\n",
+                ",",
+                "\u{1b}[0m",
+            ]);
+            let (one, other) = (drawn.noise(8), drawn.noise(8));
+            format!("{one}{before}{start}{secret}{after}{other}")
+        } else {
+            let one = if round % 3 == 1 { GIVEN } else { PLACED };
+            let written = drawn.one(one);
+            // A sign in the middle, as those a person makes up have; between quotes, any of them.
+            let mut signs = vec![
+                "", "!", "@", "#", "$", "%", "+", "/", ".", "-", "_", "~", "^", "*",
+            ];
+            if ["'{S}'", "\"{S}\"", ":{S}'", ":{S}\""]
+                .iter()
+                .any(|one| written.contains(one))
+            {
+                signs.extend(["|", ";", "&", ",", ")", "]", "}", "=", ":", "<", ">", "?"]);
+            }
+            let sign = drawn.one(&signs);
+            let middle = 4 + drawn.next(long - 7);
+            secret.insert_str(middle, sign);
+            let name = drawn.one(NAMES);
+            written.replace("{N}", name).replace("{S}", &secret)
+        };
+        let text = format!("{}\n{line}\n{}", drawn.noise(12), drawn.noise(12));
+        let around = text.replace(&secret, " ");
+        let inside = serde_json::json!({ "said": text, "kept": "w" }).to_string();
+        let deeper = serde_json::json!({ "said": inside, "kept": "w" }).to_string();
+        for text in [&text, &inside, &deeper] {
+            let said = hid(text).text;
+            if let Some(four) = left_of(&secret, &around, &said) {
+                left.push(format!("{secret} ({four}) {text:?}\n  -> {said:?}"));
+                break;
+            }
+        }
+    }
+    let shown = left.iter().take(12).cloned().collect::<Vec<_>>().join("\n");
+    assert!(left.is_empty(), "{}:\n{shown}", left.len());
+}
+
+#[test]
+fn a_private_key_drawn_at_random_never_shows() {
+    let mut drawn = Drawn(13);
+    let mut left = Vec::new();
+    for _ in 0..2_000 {
+        let long = drawn.one(&["64", "76", "48"]).parse().unwrap();
+        let rows: Vec<String> = (0..2 + drawn.next(4)).map(|_| drawn.mixed(long)).collect();
+        let few = 4 + drawn.next(40);
+        let last = format!("{}{}", drawn.mixed(few), drawn.one(&["", "=", "=="]));
+        let kind = drawn.one(&["", "RSA ", "EC ", "OPENSSH ", "ENCRYPTED "]);
+        let wrapped = drawn.next(4) == 0;
+        let head = match wrapped {
+            true => format!("LS0tLS1CRUdJTiBSU0Eg{}", drawn.mixed(56)),
+            false => dashed(&format!("BEGIN {kind}PRIVATE KEY")),
+        };
+        let mut lines = vec![head];
+        lines.extend(rows.iter().cloned());
+        lines.push(last.clone());
+        if !wrapped && drawn.next(2) == 0 {
+            lines.push(dashed(&format!("END {kind}PRIVATE KEY")));
+        }
+        let before = match wrapped {
+            true => drawn.one(&["", "  ", "> "]),
+            false => drawn.one(&["", "    ", "// ", "# ", "> ", "10:42:07 shop ", " * ", "| "]),
+        };
+        let ends = drawn.one(&["\n", "\r\n"]);
+        let said: String = lines
+            .iter()
+            .map(|one| format!("{before}{one}{ends}"))
+            .collect();
+        let text = format!("{}\n{said}after all\n{}", drawn.noise(8), drawn.noise(8));
+        let inside = serde_json::json!({ "said": text, "kept": "w" }).to_string();
+        for text in [&text, &inside] {
+            let said = hid(text).text;
+            let shows = rows
+                .iter()
+                .chain([&last])
+                .find(|one| said.contains(one.as_str()));
+            if let Some(one) = shows {
+                left.push(format!("{one} {text:?}\n  -> {said:?}"));
+                break;
+            }
+        }
+    }
+    let shown = left.iter().take(8).cloned().collect::<Vec<_>>().join("\n");
+    assert!(left.is_empty(), "{}:\n{shown}", left.len());
 }

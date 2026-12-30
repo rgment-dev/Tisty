@@ -48,7 +48,7 @@ impl Described for TextsDraw {
 impl Described for TextsOpenLink {
     const TEXT: Text = Text {
         summary: "Opens one link of a text texts.draw drew, by its number.",
-        description: "Once for a click or a key in the frame that asks, within a second. An address of the internet or of mail is shown whole to the person first, who says whether it opens. A document, a task or a file opens only when the plugin already reaches it, and the answer is the same when it does not.",
+        description: "Once for a click or a key in the frame that asks, within a second. An address of the internet or of mail is shown whole to the person first, who says whether it opens, unless they already let the plugin open the plain pages of that site. A document, a task or a file opens only when the plugin already reaches it, and the answer is the same when it does not.",
         who: Who::Window,
         result: "opened",
         refusals: &[

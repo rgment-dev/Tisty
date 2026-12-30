@@ -2,26 +2,95 @@
 
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
 use crate::api::NEXT;
-use crate::approved::names_a_file;
+use crate::approved::{self, names_a_file};
+use crate::covering;
 use crate::permission::TABLE;
-use crate::record::{Grant, Installed};
+use crate::record::{Grant, Installed, REMOVED};
 use crate::trust::Provenance;
 
 /// One file per plugin, beside the records and as closed to plugins as they are.
 pub const GIVEN: &str = "addon-given";
 
-#[derive(Debug, Default, Serialize, Deserialize)]
-struct Given {
-    /// The package it was given to: another one is another plugin's code.
+/// What the person answered to a package of 1.1.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answers {
+    /// The package it was: another one is another plugin's code.
     print: String,
     #[serde(default)]
     granted: Vec<Grant>,
     #[serde(default)]
+    refused: Vec<Grant>,
+}
+
+fn is_newer(one: &Grant) -> bool {
+    !TABLE.iter().any(|rule| rule.id == one.id)
+}
+
+impl Answers {
+    fn to(record: &Installed) -> Self {
+        let refused = |one: &&Grant| !record.has_granted(one);
+        Self {
+            print: record.print.clone(),
+            granted: record.granted.clone(),
+            refused: record.declared.iter().filter(refused).cloned().collect(),
+        }
+    }
+
+    // The last word is the person's, wherever they said it: what they took away in an older Tisty takes with it what came from there.
+    fn taken_since(&self, now: &Installed, asked: &Grant) -> bool {
+        let taken = |id: &str| {
+            let mut declared = now.declared.iter().filter(|one| one.id == id);
+            declared.any(|one| !now.has_granted(one))
+                && !self.refused.iter().any(|one| one.id == id)
+        };
+        // What came from several stays while one of them is still on.
+        let still = |id: &str| now.granted.iter().any(|one| one.id == id);
+        let from = || covering::came_from(&asked.id);
+        (!is_newer(asked) && taken(&asked.id)) || (!from().any(still) && from().any(taken))
+    }
+
+    /// What they said of that one, in the very same package: given, with the place they chose for it, or refused.
+    pub(crate) fn of(&self, now: &Installed, print: &str, asked: &Grant) -> Option<Option<Grant>> {
+        let same = |all: &[Grant]| all.iter().find(|one| one.same_reach(asked)).cloned();
+        if self.print != print {
+            return None;
+        }
+        match same(&self.granted) {
+            Some(_) if self.taken_since(now, asked) => Some(None),
+            Some(given) => Some(Some(Grant {
+                required: asked.required,
+                ..given
+            })),
+            None => same(&self.refused).map(|_| None),
+        }
+    }
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Given {
+    #[serde(flatten)]
+    answers: Answers,
+    #[serde(default)]
     tried: bool,
+    /// Of the plugin and not of one package of it.
+    #[serde(default)]
+    went_over: bool,
+    /// The date of the last removal there was by then.
+    #[serde(default)]
+    last_removal: Option<u64>,
+}
+
+/// What was answered to the last version of it that was of 1.1, if any was.
+pub(crate) fn answers(record: &Installed) -> Option<Answers> {
+    match covering::of_the_next(record) {
+        true => Some(Answers::to(record)),
+        false => record.stated.answers.clone(),
+    }
 }
 
 fn at(cache: &Path, id: &str) -> io::Result<PathBuf> {
@@ -32,25 +101,58 @@ fn at(cache: &Path, id: &str) -> io::Result<PathBuf> {
 }
 
 fn read(cache: &Path, record: &Installed) -> Option<Given> {
-    let bytes = std::fs::read(at(cache, &record.id).ok()?).ok()?;
-    let given: Given = serde_json::from_slice(&bytes).ok()?;
-    (given.print == record.print).then_some(given)
+    let at = at(cache, &record.id).ok()?;
+    let bytes = match std::fs::read(at) {
+        Ok(bytes) => bytes,
+        Err(why) if why.kind() == ErrorKind::NotFound => return None,
+        Err(_) => Vec::new(),
+    };
+    // One that does not read gives nothing, and what 1.0 had is not given again over it either.
+    Some(serde_json::from_slice(&bytes).unwrap_or(Given {
+        went_over: true,
+        ..Given::default()
+    }))
 }
 
-/// Written before the record it goes with, so that nothing taken back is ever brought back.
-pub fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
+fn of_this_package(cache: &Path, record: &Installed) -> Option<Given> {
+    read(cache, record).filter(|given| given.answers.print == record.print)
+}
+
+/// Writes a record with this file before it, so that nothing taken back is ever brought back. When the record is not written,
+/// the file goes back to what the one on disk says, so nothing the person was told is not saved counts as answered.
+pub fn beside<E: From<io::Error>>(
+    cache: &Path,
+    record: &Installed,
+    write: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    let was = approved::record(cache, &record.id);
+    keep(cache, record)?;
+    write().inspect_err(|_| {
+        let _ = match was {
+            Some(was) => keep(cache, &was),
+            None => forget(cache, &record.id),
+        };
+    })
+}
+
+fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
     if !NEXT {
         return Ok(());
     }
-    let newer = |one: &&Grant| !TABLE.iter().any(|rule| rule.id == one.id);
-    let given = Given {
-        print: record.print.clone(),
-        granted: record.granted.iter().filter(newer).cloned().collect(),
-        tried: record.stated.tried,
+    let last = answers(record);
+    let (went_over, tried) = (last.is_some(), record.stated.tried);
+    let own = covering::of_the_next(record) || record.granted.iter().any(is_newer) || tried;
+    let answers = match (own, last) {
+        (true, _) => Answers::to(record),
+        (false, Some(last)) => last,
+        (false, None) => return forget(cache, &record.id),
     };
-    if given.granted.is_empty() && !given.tried {
-        return forget(cache, &record.id);
-    }
+    let given = Given {
+        answers,
+        tried,
+        went_over,
+        last_removal: last_removal(cache),
+    };
     let at = at(cache, &record.id)?;
     let written = at.with_extension("incoming");
     std::fs::create_dir_all(cache.join(GIVEN))?;
@@ -70,23 +172,40 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
     if !NEXT {
         return false;
     }
-    let Some(given) = read(cache, record) else {
+    let Some(given) = of_this_package(cache, record) else {
         return false;
     };
-    let gone: Vec<Grant> = given
-        .granted
-        .into_iter()
-        .filter(|one| record.has_declared(one) && !record.has_granted(one))
-        .collect();
-    record.granted.extend(gone.iter().cloned());
-    !gone.is_empty()
+    let lost = |one: &&Grant| {
+        is_newer(one)
+            && record.has_declared(one)
+            && !record.has_granted(one)
+            && !given.answers.taken_since(record, one)
+    };
+    let gone: Vec<Grant> = given.answers.granted.iter().filter(lost).cloned().collect();
+    let any = !gone.is_empty();
+    record.granted.extend(gone);
+    any
+}
+
+// An older Tisty that takes one of Tisty's own away leaves this file, and a mark in that folder. Whichever it took, what was
+// answered before is asked again. Its date is told apart and never put in order, so a clock set ahead changes nothing.
+fn last_removal(cache: &Path) -> Option<u64> {
+    let folder = std::fs::metadata(cache.join(REMOVED)).ok()?;
+    let since = folder.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    u64::try_from(since.as_nanos()).ok()
 }
 
 /// The record with what only this file says of it.
 pub(crate) fn told(cache: &Path, mut record: Installed) -> Installed {
-    record.stated.tried = NEXT
-        && record.provenance == Provenance::Loose
-        && read(cache, &record).is_some_and(|given| given.tried);
+    if NEXT && let Some(given) = read(cache, &record) {
+        let same = given.answers.print == record.print;
+        record.stated.tried = given.tried && same && record.provenance == Provenance::Loose;
+        let removed_since = given.last_removal != last_removal(cache);
+        record.stated.answers = given.went_over.then(|| match removed_since {
+            true => Answers::default(),
+            false => given.answers,
+        });
+    }
     record
 }
 

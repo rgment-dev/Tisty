@@ -10,7 +10,7 @@ impl OwnFolders {
     fn of(named: Vec<PathBuf>) -> Self {
         Self {
             all: OnceCell::from(with_the_real(named)),
-            seen: RefCell::default(),
+            ..Self::default()
         }
     }
 }
@@ -148,5 +148,25 @@ fn the_storage_of_the_window_is_tistys_under_the_name_the_app_is_built_with() {
     for at in Current.window_homes(APP) {
         assert!(own.hold(&at), "{at:?}");
         assert!(own.hold(&at.join("EBWebView").join("a")), "{at:?}");
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_of_them_shared_by_this_same_computer_is_still_one_of_them() {
+    let own = tempfile::tempdir().unwrap();
+    let inner = own.path().join("private");
+    std::fs::create_dir(&inner).unwrap();
+    let folders = OwnFolders::of(vec![own.path().to_owned()]);
+    assert!(folders.are(&inner) && !folders.are(own.path().parent().unwrap()));
+
+    let said = inner.to_string_lossy().into_owned();
+    if let Some((drive, rest)) = said.split_once(':') {
+        let shared =
+            PathBuf::from(format!(r"\\localhost\{drive}$")).join(rest.trim_start_matches('\\'));
+        // Only who runs the computer reaches a drive this way.
+        if shared.exists() {
+            assert!(folders.are(&shared), "{shared:?}");
+        }
     }
 }

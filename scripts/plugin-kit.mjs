@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
-import { doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { doingOf, doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
 import { judged } from "./plugin-contract-version.mjs";
 import { wordsIn } from "./plugin-words.mjs";
 
@@ -68,6 +68,8 @@ export function packageOf(types, contract, license) {
 }
 
 const FLAG = "plugin_api_next";
+// The window knows the calls to talk even while they are held back; whoever writes a plugin is told of them once they are not.
+const WHOLE = `${FLAG},plugin_talks`;
 
 function told(what, flags = `-${FLAG}`) {
   const ran = spawnSync("cargo", ["run", "-q", "-p", "tisty-check-plugin", "--", what], {
@@ -106,6 +108,8 @@ function kitOf(contract, rules) {
     "seal.js": readFileSync(join(ROOT, "app/src-tauri/src/plugin_seal.js"), "utf8").replaceAll("\r\n", "\n"),
     "words.css": wordsIn(ROOT),
   };
+  const doing = doingOf(contract);
+  if (doing) kit["does.ts"] = doing;
   kit[LIST] = listOf(contract, printsOf(KIT, kit));
   return kit;
 }
@@ -113,7 +117,7 @@ function kitOf(contract, rules) {
 function made() {
   const src = join(API, "src");
   // Asked first, so what cargo leaves built is the one that ships.
-  const ahead = JSON.parse(told("--contract", FLAG));
+  const ahead = JSON.parse(told("--contract", WHOLE));
   const said = told("--contract");
   const contract = JSON.parse(said);
   const wrong = judged(contract, ahead);
@@ -169,6 +173,8 @@ function writeNext(folder) {
   if (existsSync(folder) && readdirSync(folder).length > 0 && !existsSync(join(folder, LIST))) throw new Error(`${folder} holds something that is not a kit`);
   const contract = JSON.parse(told("--contract", FLAG));
   const { [LIST]: _, ...kit } = kitOf(contract, told("--rules", FLAG));
+  // The patch brings files of its own, and does not go over those of an older kit.
+  rmSync(folder, { recursive: true, force: true });
   cpSync(KIT, folder, { recursive: true });
   for (const [name, text] of Object.entries(kit)) writeFileSync(join(folder, name), text);
   patched(folder);

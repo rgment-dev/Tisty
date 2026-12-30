@@ -2,11 +2,14 @@ use serde_json::Value;
 use tisty_markdown::Stretch;
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::texts::{MOST_DRAWN_CHARACTERS, TextDrawn, TextsDraw, TextsOpenLink};
+use tisty_plugin::calls::things::{Opened, Outcome};
 use tisty_plugin::calls::{Call, Fault, Refused, read};
 use tisty_plugin::record::Installed;
+use url::Url;
 
 use super::Asked;
-use crate::plugin_bridge::{Approved, admitted, json, why};
+use crate::plugin_bridge::aimed::{at_ease, shown_first};
+use crate::plugin_bridge::{Approved, Calls, admitted, json, why};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
@@ -49,6 +52,42 @@ pub fn plugin_text_link(
 ) -> Result<String, Fault> {
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     led(&record, &args).map_err(why::told_out)
+}
+
+/// Opens in the browser a link of a text of the plugin, which the person sees whole first: they never wrote it.
+#[tauri::command]
+pub async fn plugin_text_follow(
+    app: tauri::AppHandle,
+    calls: tauri::State<'_, Calls>,
+    id: String,
+    call: String,
+    args: Value,
+) -> Result<Opened, Fault> {
+    at_ease(app, &calls, (&id, &call), args, followed).await
+}
+
+fn followed(
+    app: &tauri::AppHandle,
+    record: &Installed,
+    args: &Value,
+    left: &dyn Fn() -> bool,
+) -> Result<Opened, Fault> {
+    use tauri::Manager;
+    let to = web(&led(record, args)?).ok_or(Refused::Missing)?;
+    let approved = app.state::<Approved>();
+    let method = Method::named(TextsOpenLink::NAME).ok_or(Refused::Unknown)?;
+    let gone = || left() || !approved.stands(record, method);
+    let answer = match shown_first(app, record, (to, true), &gone)? {
+        true => Outcome::Done,
+        false => Outcome::Declined,
+    };
+    Ok(Opened { answer })
+}
+
+// An address of Tisty is one more way to name a document, never one to hand to the browser.
+fn web(to: &str) -> Option<Url> {
+    let to = Url::parse(to.trim()).ok()?;
+    matches!(to.scheme(), "http" | "https" | "mailto").then_some(to)
 }
 
 #[cfg(test)]

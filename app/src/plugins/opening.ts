@@ -1,8 +1,15 @@
 import type { CommandRunArgs, SettingsSection, TistyMethods, UiCopyArgs } from "tisty-api";
-import { copied, openLink } from "../api/app";
+import { copied } from "../api/app";
 import { viewPiece } from "../api/documents";
 import { pluginConfigure } from "../api/pluginKeeping";
-import { pluginCall, pluginCopy, pluginLink, pluginSees } from "../api/plugins";
+import {
+  callToken,
+  pluginCall,
+  pluginCopy,
+  pluginFollow,
+  pluginLink,
+  pluginSees,
+} from "../api/plugins";
 import { argued } from "./argued";
 import { BridgeRefusal, type Method, type Methods } from "./bridge";
 import { declaresPage, openPage } from "./folders";
@@ -217,6 +224,18 @@ export function opens(
   };
 }
 
+// A page gives a call up long before a person reads an address, so past this it hears what it would hear for a no.
+const ANSWERS_WITHIN_MS = 5_000;
+
+async function followed(plugin: string, args: unknown): Promise<null> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const asked = new Promise<null>((done) => {
+    late = setTimeout(() => done(null), ANSWERS_WITHIN_MS);
+  });
+  const opened = pluginFollow(plugin, args, callToken()).then(() => null, refused);
+  return Promise.race([opened, asked]).finally(() => clearTimeout(late));
+}
+
 // The plugin names a link of a document it reads and never where it leads: Rust reads that, once the person pressed.
 function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
   return {
@@ -236,11 +255,8 @@ function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
         const led = ledTo(aimed.to);
         if (!led) throw new BridgeRefusal("missing");
         if (!allowed()) throw new BridgeRefusal("stopped");
-        if (led.kind !== "web") finder?.(led)?.open();
-        else
-          await openLink(led.href).catch(() => {
-            throw new BridgeRefusal("failed");
-          });
+        if (led.kind === "web") return followed(plugin, args);
+        finder?.(led)?.open();
         return null;
       },
     },

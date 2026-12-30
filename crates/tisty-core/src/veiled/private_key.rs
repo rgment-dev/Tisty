@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use super::links::WRAPPED_KEYS;
 use super::view::{NOTHING, View};
 use super::{HIDDEN, Hidden};
 
@@ -19,6 +20,10 @@ pub(super) struct Open {
     // Right under a row of its own the last one may be short.
     beside: bool,
     headers: usize,
+    // How far in its last row starts, behind whatever a log or a listing puts there.
+    inset: usize,
+    // It is written in base64 as a whole, so nothing but rows of its own is part of it.
+    wrapped: bool,
 }
 
 pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>) {
@@ -53,6 +58,7 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
                 let until = heads.peek().map_or(ends, |one| one.start.min(ends));
                 let after = &text[at + head.end..until];
                 let quiet = head.is_empty();
+                let wrapped = is_wrapped(&rest[head.clone()]);
                 let more = match quiet {
                     true => after.trim().is_empty(),
                     false => {
@@ -67,7 +73,15 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
                     *open = Some(Open {
                         marked: !quiet,
                         // Its rows start right there, with nothing written above them.
-                        headers: if quiet { MOST_HEADERS } else { 0 },
+                        headers: if quiet || wrapped { MOST_HEADERS } else { 0 },
+                        // Under a name what starts in that column is the value of another.
+                        inset: match text[from..at + head.start].trim_end() {
+                            said if wrapped && !said.ends_with([':', '=']) => {
+                                at + head.start - from
+                            }
+                            _ => 0,
+                        },
+                        wrapped,
                         ..Open::default()
                     });
                 }
@@ -78,6 +92,14 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
             let told = match shut(&rest[..next]) {
                 Some(shut) => Some((shut, true)),
                 None => row(&rest[..next], key.beside && next == rest.len())
+                    .filter(|row| {
+                        let inset = at == from && row.start == key.inset;
+                        !key.wrapped || inset || row.start <= skipped(rest)
+                    })
+                    .or_else(|| {
+                        let whole = at == from && next == rest.len();
+                        whole.then(|| last_row(rest, key.inset))?
+                    })
                     .map(|row| (row.clone(), !is_blank(&rest[row.end..next])))
                     .or_else(|| {
                         let head = !key.begun && key.headers < MOST_HEADERS;
@@ -101,6 +123,9 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
             key.marked = true;
             key.begun |= !is_a_header(rest);
             key.beside = true;
+            if at == from {
+                key.inset = said.start;
+            }
             if last {
                 *open = None;
                 here = false;
@@ -156,7 +181,12 @@ fn heads(text: &str) -> Vec<Range<usize>> {
             .count();
         from + many..from + many
     });
-    let mut all: Vec<_> = pem.chain(putty).collect();
+    let wrapped = WRAPPED_KEYS.iter().flat_map(|one| {
+        text.match_indices(one)
+            .filter(|(at, _)| !text[..*at].ends_with(|one: char| one.is_ascii_alphanumeric()))
+            .map(|(at, word)| at..at + word.len())
+    });
+    let mut all: Vec<_> = pem.chain(putty).chain(wrapped).collect();
     all.sort_by_key(|one| one.start);
     // The dashes between two that touch belong to the first.
     let mut last = 0;
@@ -166,6 +196,18 @@ fn heads(text: &str) -> Vec<Range<usize>> {
         last = one.end;
     }
     all
+}
+
+fn is_wrapped(head: &str) -> bool {
+    WRAPPED_KEYS.contains(&head)
+}
+
+// A short one, known by starting where the one before it did.
+fn last_row(text: &str, inset: usize) -> Option<Range<usize>> {
+    let said = text.get(inset..).filter(|_| inset > 0)?;
+    let long = run(said);
+    let stands = text[..inset].ends_with(|one: char| !one.is_ascii() || !of_a_key(one as u8));
+    (long > 0 && stands && is_blank(&said[long..])).then_some(inset..inset + long)
 }
 
 // From where the key goes on to the end of the line that closes it.

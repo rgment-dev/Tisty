@@ -1,6 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 export type * from "./activity";
 export type * from "./calls";
+export type * from "./card";
 export type * from "./clock";
 export type * from "./device";
 export type * from "./docs";

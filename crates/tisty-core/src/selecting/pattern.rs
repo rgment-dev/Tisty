@@ -32,6 +32,8 @@ pub enum Unfit {
     TooManyFields,
     #[error("a field takes 1 to 20 patterns, and all of them name the same parts")]
     Ways,
+    #[error("a field takes at most 20 other patterns beside what is asked of it")]
+    Beside,
     #[error("a mark names a field and says the computer once, as on-{{computer}}")]
     Mark,
 }
@@ -193,11 +195,22 @@ impl Ways {
             && self.all().iter().all(|one| one.parts.len() == names.len())
     }
 
-    /// Whole words hold by any value of the field. Parts are taken only when one value alone fits, so nobody has to
-    /// guess which one was meant.
+    // Whole words said beside each other are all meant.
+    fn many(&self, values: &[&str]) -> bool {
+        let fits = |value: &&&str| {
+            let mut all = self.all().iter();
+            all.any(|one| one.caught(value).is_some_and(|taken| !taken.is_empty()))
+        };
+        values.iter().filter(fits).collect::<BTreeSet<_>>().len() > 1
+    }
+
+    /// Whole words hold by any value of the field. Parts are taken only when one value alone fits, however many times it
+    /// is said, so nobody has to guess which one was meant.
     fn caught<'a>(&'a self, values: &[&'a str]) -> Option<Vec<(&'a str, &'a str)>> {
+        let mut seen = BTreeSet::new();
         let mut fitting = values
             .iter()
+            .filter(|value| seen.insert(**value))
             .filter_map(|value| self.all().iter().find_map(|one| one.caught(value)));
         let first = fitting.next()?;
         (first.is_empty() || fitting.next().is_none()).then_some(first)
@@ -218,6 +231,17 @@ impl Wanted {
         self.0.values().flat_map(Ways::names)
     }
 
+    /// Whether each field says what is asked of it, be it once or several times.
+    pub(super) fn said_by(&self, fields: &[Field]) -> bool {
+        self.0.iter().all(|(key, ways)| {
+            let mut there = fields
+                .iter()
+                .filter(|one| one.key.eq_ignore_ascii_case(key))
+                .flat_map(|one| &one.values);
+            there.any(|value| ways.all().iter().any(|one| one.caught(value).is_some()))
+        })
+    }
+
     /// Every part by its name, or nothing when a field is missing or says something else.
     pub fn caught(&self, fields: &[Field]) -> Option<BTreeMap<String, String>> {
         let mut all = BTreeMap::new();
@@ -235,6 +259,85 @@ impl Wanted {
         }
         Some(all)
     }
+}
+
+/// What else some fields may say beside what is asked of them. Any other word in one of them is one nobody here knows,
+/// as a later Tisty or plugin may write.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    try_from = "BTreeMap<String, Vec<Pattern>>",
+    into = "BTreeMap<String, Vec<Pattern>>"
+)]
+pub struct Beside(BTreeMap<String, Vec<Pattern>>);
+
+impl Beside {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether one of its fields says twice, and not alike, what is asked of it. Nobody can tell which was meant.
+    pub(super) fn torn(&self, wanted: &Wanted, fields: &[Field]) -> bool {
+        wanted.0.iter().any(|(key, ways)| {
+            let there = fields
+                .iter()
+                .filter(|field| field.key.eq_ignore_ascii_case(key));
+            let values: Vec<&str> = there
+                .flat_map(|field| field.values.iter().map(String::as_str))
+                .collect();
+            self.names(key) && ways.many(&values)
+        })
+    }
+
+    pub(super) fn names(&self, field: &str) -> bool {
+        self.0.keys().any(|key| key.eq_ignore_ascii_case(field))
+    }
+
+    /// Whether one of its fields says something that is neither asked for nor allowed.
+    pub(super) fn strange(&self, wanted: &Wanted, fields: &[Field]) -> bool {
+        fields.iter().any(|field| {
+            let same = |key: &String| field.key.eq_ignore_ascii_case(key);
+            let Some((_, others)) = self.0.iter().find(|(key, _)| same(key)) else {
+                return false;
+            };
+            let asked = wanted.0.iter().find(|(key, _)| same(key));
+            let known: Vec<&Pattern> = asked
+                .into_iter()
+                .flat_map(|(_, ways)| ways.all())
+                .chain(others)
+                .collect();
+            let is_known = |value: &String| known.iter().any(|one| one.caught(value).is_some());
+            !field.values.iter().all(is_known)
+        })
+    }
+}
+
+impl TryFrom<BTreeMap<String, Vec<Pattern>>> for Beside {
+    type Error = Unfit;
+
+    fn try_from(said: BTreeMap<String, Vec<Pattern>>) -> Result<Self, Unfit> {
+        if said.len() > MOST_FIELDS {
+            return Err(Unfit::TooManyFields);
+        }
+        if said.values().any(|all| all.len() > MOST_WAYS) {
+            return Err(Unfit::Beside);
+        }
+        match apart(said.keys()) {
+            true => Ok(Self(said)),
+            false => Err(Unfit::Repeated),
+        }
+    }
+}
+
+impl From<Beside> for BTreeMap<String, Vec<Pattern>> {
+    fn from(one: Beside) -> Self {
+        one.0
+    }
+}
+
+// A header reads its fields whatever their case, so two that differ only in it are one.
+fn apart<'a>(mut keys: impl Iterator<Item = &'a String>) -> bool {
+    let mut seen = BTreeSet::new();
+    keys.all(|key| seen.insert(key.to_ascii_lowercase()))
 }
 
 /// Which field of a header names a computer, and how: `on-{computer}`.
@@ -263,20 +366,44 @@ impl ComputerMark {
         }
     }
 
+    pub(super) fn is_in(&self, fields: &[Field]) -> bool {
+        let mut keys = fields.iter().map(|one| &one.key);
+        keys.any(|key| key.eq_ignore_ascii_case(&self.field))
+    }
+
+    pub(super) fn field(&self) -> &str {
+        &self.field
+    }
+
+    fn computers<'a>(&'a self, values: &[&'a str]) -> BTreeSet<&'a str> {
+        let taken = values.iter().filter_map(|value| self.says.caught(value));
+        taken.flatten().map(|(_, computer)| computer).collect()
+    }
+
+    /// Whether a header names several computers, and the one of the folder is one of them or none.
+    pub(super) fn torn(&self, fields: &[Field], folder: Option<&DeviceId>) -> bool {
+        let there = fields
+            .iter()
+            .filter(|one| one.key.eq_ignore_ascii_case(&self.field));
+        let values: Vec<&str> = there
+            .flat_map(|one| one.values.iter().map(String::as_str))
+            .collect();
+        let said = self.computers(&values);
+        said.len() > 1 && folder.is_none_or(|one| said.contains(one.0.as_str()))
+    }
+
     /// Whether a header and the folder of its document say the same computer. One without the field goes as its folder.
     pub(super) fn agrees(&self, fields: &[Field], folder: Option<&DeviceId>) -> bool {
-        let mut there = fields
-            .iter()
-            .filter(|one| one.key.eq_ignore_ascii_case(&self.field))
-            .peekable();
-        if there.peek().is_none() {
+        if !self.is_in(fields) {
             return true;
         }
-        let said: BTreeSet<&str> = there
-            .flat_map(|one| &one.values)
-            .filter_map(|value| self.says.caught(value)?.first().map(|(_, taken)| *taken))
+        let there = fields
+            .iter()
+            .filter(|one| one.key.eq_ignore_ascii_case(&self.field));
+        let values: Vec<&str> = there
+            .flat_map(|one| one.values.iter().map(String::as_str))
             .collect();
-        said == folder.iter().map(|one| one.0.as_str()).collect()
+        self.computers(&values) == folder.iter().map(|one| one.0.as_str()).collect()
     }
 }
 
@@ -305,12 +432,11 @@ impl TryFrom<BTreeMap<String, Ways>> for Wanted {
             return Err(Unfit::Ways);
         }
         let mut seen = BTreeSet::new();
-        let mut keys = BTreeSet::new();
         let once = said
             .values()
             .flat_map(Ways::names)
             .all(|one| seen.insert(one))
-            && said.keys().all(|key| keys.insert(key.to_ascii_lowercase()));
+            && apart(said.keys());
         match once {
             true => Ok(Self(said)),
             false => Err(Unfit::Repeated),

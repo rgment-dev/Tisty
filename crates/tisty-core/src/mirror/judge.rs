@@ -49,7 +49,7 @@ pub fn weigh(base: Option<&Row>, here: &str, now: Option<Vec<u8>>) -> Drift {
         (true, true) => Drift::Same,
         _ if here == there => Drift::Agreed,
         (false, true) => Drift::Doc,
-        _ if base.before.as_ref() == Some(&there) => Drift::Older { now },
+        _ if base.before.contains(&there) => Drift::Older { now },
         (true, false) => Drift::File { now },
         (false, false) => Drift::Both { now },
     }
@@ -80,8 +80,12 @@ pub enum Side {
 pub struct Answer {
     pub keep: Side,
     pub here: String,
+    /// What the file said, or `None` where there was none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub there: Option<String>,
+    /// They were told that none of the files of its folder is there, as when a disk is away, and said to make it all the same.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub anew: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -93,8 +97,12 @@ pub struct Case<'a> {
     pub others: bool,
     /// Its words were last the person's on another computer, and here they wait each time.
     pub elsewhere: bool,
+    /// Its union never took it anywhere on this computer, and the first time waits.
+    pub first: bool,
     /// The document leaves no word in the file.
     pub blank: bool,
+    /// The print of what the file says now.
+    pub seen: Option<&'a str>,
     pub answer: Option<&'a Answer>,
 }
 
@@ -128,8 +136,12 @@ pub enum Why {
     /// The document was left with no words, and would empty its file or make one with none.
     Blank,
     Elsewhere,
+    /// Its union would take it out for the first time on this computer.
+    First,
     /// Another document goes to the same file.
     Two,
+    /// It holds a password or a key under a mark, which would take the place of the real one.
+    Covered,
     /// The folder is not here: a disk away, not files thrown away.
     NoPlace,
     /// In the cloud and not brought down.
@@ -143,6 +155,8 @@ pub enum Why {
     /// Something wrote it while it was being looked at.
     Moving,
     Paused,
+    /// The person put the document away, so its file stays as it was until they take it out.
+    Archived,
     /// The document goes to another file now, and somebody wrote in this one since.
     Behind,
     /// Said by a later Tisty, in words this one does not know.
@@ -159,25 +173,28 @@ pub enum Why {
     NotHere,
     /// The system lets nobody into the place.
     Shut,
+    /// The piece is more than once in its file, or another one that comes later takes its place.
+    Repeated,
+    /// It would touch what connects a program to an agent, and no yes allows it.
+    Connects,
     Failed,
 }
 
 pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
-    let there = match drift {
-        Drift::Same => return Act::Rest,
-        Drift::Agreed => return Act::Note,
-        Drift::File { now }
-        | Drift::Both { now }
-        | Drift::Stranger { now }
-        | Drift::Older { now } => Some(printed(now)),
-        Drift::New | Drift::Doc | Drift::Gone => None,
-    };
+    let first = case.first && case.ways.out;
+    match drift {
+        Drift::Same if !first => return Act::Rest,
+        Drift::Agreed if !first => return Act::Note,
+        _ => {}
+    }
     let told = case
         .answer
-        .filter(|one| one.here == here && (there.is_none() || one.there == there));
+        .filter(|one| one.here == here && one.there.as_deref() == case.seen);
     match told.map(|one| one.keep) {
+        Some(_) if *drift == Drift::Same => return Act::Rest,
+        Some(_) if *drift == Drift::Agreed => return Act::Note,
         Some(Side::Doc) if case.ways.out => return Act::Write,
-        Some(Side::File) if case.ways.back && there.is_some() => return Act::Bring,
+        Some(Side::File) if case.ways.back && moved(drift) => return Act::Bring,
         _ => {}
     }
     match drift {
@@ -185,6 +202,7 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
         Drift::New | Drift::Doc if case.blank => Act::Wait(Why::Blank),
         Drift::New | Drift::Doc if case.others => Act::Wait(Why::Others),
         Drift::New | Drift::Doc if case.elsewhere => Act::Wait(Why::Elsewhere),
+        Drift::New | Drift::Doc | Drift::Same | Drift::Agreed if first => Act::Wait(Why::First),
         Drift::New | Drift::Doc if case.asks.out => Act::Wait(Why::Asks),
         Drift::New | Drift::Doc => Act::Write,
         Drift::File { .. } if !case.ways.back => Act::Wait(Why::OnlyOut),
@@ -196,13 +214,18 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
         Drift::Stranger { .. } => Act::Wait(Why::Stranger),
         Drift::Older { .. } => Act::Wait(Why::Older),
         Drift::Gone => Act::Wait(Why::Gone),
-        Drift::Same | Drift::Agreed => Act::Rest,
+        Drift::Same => Act::Rest,
+        Drift::Agreed => Act::Note,
     }
+}
+
+fn moved(drift: &Drift) -> bool {
+    !matches!(drift, Drift::New | Drift::Doc | Drift::Gone)
 }
 
 // Joining writes both sides, so it needs all that each way needs on its own.
 fn joins(case: &Case<'_>) -> bool {
-    let free = case.asks.none() && !(case.others || case.elsewhere || case.blank);
+    let free = case.asks.none() && !(case.others || case.elsewhere || case.first || case.blank);
     case.ways.out && case.ways.back && free
 }
 

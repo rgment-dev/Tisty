@@ -71,7 +71,7 @@ jobs:
             part: clippy
           - os: windows-latest
             part: flags
-            flags: relay,phone,community_plugins,plugin_api_next
+            flags: relay,phone,community_plugins,plugin_api_next,plugin_talks
           - os: windows-latest
             part: no community
             flags: -community_plugins
@@ -114,7 +114,7 @@ jobs:
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
       - if: matrix.part != 'clippy' && !matrix.flags
         run: cargo nextest run --workspace --no-tests=pass ${{ matrix.part && format('--partition count:{0}', matrix.part) || '' }}
-      # features.toml ships relay, phone and plugin_api_next off and community_plugins on; TISTY_FLAGS builds the other side of each here, so it does not rot.
+      # features.toml ships relay, phone, plugin_api_next and plugin_talks off and community_plugins on; TISTY_FLAGS builds the other side of each here, so it does not rot.
       - name: The build with these flags still builds
         if: matrix.flags
         env:
@@ -167,17 +167,17 @@ jobs:
       - run: cargo nextest run --workspace --no-tests=pass
       - name: The build with every flag on still builds
         env:
-          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin -p tisty-gui --all-targets -- -D warnings
       # Built with the probe, so the step after this one compiles nothing again.
       - name: Every GUI test passes with every flag on
         env:
-          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
         run: cargo nextest run -p tisty-gui --features isolation-probe --no-fail-fast
       - name: WebKit holds a plugin's frame apart from the window
         timeout-minutes: 15
         env:
-          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
           TISTY_ISOLATION_PROBE: 1
         run: cargo test -p tisty-gui --features isolation-probe --test isolation_macos
 
@@ -225,7 +225,7 @@ jobs:
       - name: Every test of the crates that read the flags passes with every flag on
         if: needs.changes.outputs.rust == 'true'
         env:
-          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
         run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin
       - name: Every test of the crates that read the flags passes with community plugins off
         if: needs.changes.outputs.rust == 'true'
@@ -486,7 +486,7 @@ jobs:
       matrix:
         include:
           - named: every flag on
-            flags: relay,phone,community_plugins,plugin_api_next
+            flags: relay,phone,community_plugins,plugin_api_next,plugin_talks
           - named: community plugins off
             flags: -community_plugins
     defaults:
@@ -1151,6 +1151,35 @@ jobs:
       - run: node npm/create-plugin/create.mjs target/pull-requests --example pull-requests --author Ana --github ana
       - run: node scripts/check-plugin.mjs target/pull-requests
 
+  # What the samples show has to work: each one is checked as its author would, over the kit of the next minor.
+  plugin-samples:
+    name: the plugin samples
+    needs: changes
+    if: needs.changes.outputs.template == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v1-rust
+          shared-key: crates-on-linux
+          save-if: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/browsers
+        with:
+          engines: chromium
+      - run: node scripts/check-samples.mjs
+
   # The same template in the hands of someone with no clone of Tisty and no Rust, on the systems a plugin is written for; the owner's own pull requests leave macOS to main.
   plugin-template-away:
     name: the plugin template on its own / ${{ matrix.os }}
@@ -1421,7 +1450,7 @@ jobs:
   gate:
     name: CI / gate
     if: always()
-    needs: [changes, tests, lint, window, window-by-flags, engines-summed, engines-edge, pace, guide, plugin-template, plugin-template-away, prose, audit]
+    needs: [changes, tests, lint, window, window-by-flags, engines-summed, engines-edge, pace, guide, plugin-template, plugin-template-away, plugin-samples, prose, audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1438,6 +1467,7 @@ jobs:
           GUIDE: ${{ needs.guide.result }}
           TEMPLATE: ${{ needs.plugin-template.result }}
           TEMPLATE_AWAY: ${{ needs.plugin-template-away.result }}
+          SAMPLES: ${{ needs.plugin-samples.result }}
           PROSE: ${{ needs.prose.result }}
           AUDIT: ${{ needs.audit.result }}
           NEED_FMT: ${{ needs.changes.outputs.rust_fmt }}
@@ -1494,6 +1524,7 @@ jobs:
           check_when "guide" "$need_guide" "$GUIDE"
           check_when "the plugin template" "$NEED_TEMPLATE" "$TEMPLATE"
           check_when "the plugin template on its own" "$NEED_TEMPLATE" "$TEMPLATE_AWAY"
+          check_when "the plugin samples" "$NEED_TEMPLATE" "$SAMPLES"
           check_when "markdown" "$NEED_MARKDOWN" "$PROSE"
           check_when "advisories + licences" "$NEED_DEPS_RUST" "$AUDIT"
           echo "all enabled CI domains succeeded"

@@ -66,6 +66,9 @@ const sending = (over: Partial<PluginSend> = {}): PluginSend => ({
   keys: [],
   keysMore: 0,
   withKey: null,
+  link: false,
+  ownWords: false,
+  site: null,
   ...over,
 });
 
@@ -221,7 +224,7 @@ describe("what a plugin would send waits for the person", () => {
     expect(answered).not.toHaveBeenCalled();
     await settle();
     await userEvent.keyboard("{Enter}");
-    expect(answered.mock.calls).toEqual([["T1", false]]);
+    expect(answered.mock.calls).toEqual([["T1", "no"]]);
   });
 
   it("takes neither a yes nor a no before the person could see the question", async () => {
@@ -252,7 +255,7 @@ describe("what a plugin would send waits for the person", () => {
     await ask();
     await settle();
     await press();
-    expect(answered.mock.calls).toEqual([["T1", false]]);
+    expect(answered.mock.calls).toEqual([["T1", "no"]]);
   });
 
   it("sends yes for exactly the ticket shown, and only once", async () => {
@@ -262,7 +265,7 @@ describe("what a plugin would send waits for the person", () => {
     await userEvent.dblClick(yes());
     await userEvent.click(yes());
     await userEvent.keyboard("{Escape}");
-    expect(answered.mock.calls).toEqual([["01SHOWN", true]]);
+    expect(answered.mock.calls).toEqual([["01SHOWN", "yes"]]);
   });
 
   it("waits anew for another question, and answers that one by its own ticket", async () => {
@@ -272,7 +275,7 @@ describe("what a plugin would send waits for the person", () => {
     expect(yes().disabled).toBe(true);
     await settle();
     await userEvent.click(yes());
-    expect(answered.mock.calls).toEqual([["T2", true]]);
+    expect(answered.mock.calls).toEqual([["T2", "yes"]]);
   });
 
   it.each(["closing", "withdrawn"])(
@@ -281,7 +284,7 @@ describe("what a plugin would send waits for the person", () => {
       await ask();
       await flush();
       act(() => tell(word));
-      expect(answered.mock.calls).toEqual([["T1", false]]);
+      expect(answered.mock.calls).toEqual([["T1", "no"]]);
     },
   );
 
@@ -306,7 +309,7 @@ describe("what a plugin would send waits for the person", () => {
     });
     await userEvent.click(button(t("close")));
     await flush();
-    expect(answered.mock.calls).toEqual([["T1", false]]);
+    expect(answered.mock.calls).toEqual([["T1", "no"]]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -434,7 +437,7 @@ describe("a script is run by whoever read it to the end", () => {
     expect(run().disabled).toBe(false);
     await userEvent.click(button(t("pluginSendBack")));
     await userEvent.click(run());
-    expect(answered.mock.calls).toEqual([["T1", true]]);
+    expect(answered.mock.calls).toEqual([["T1", "yes"]]);
   });
 
   it("is to be read again for another question", async () => {
@@ -849,5 +852,110 @@ describe("nothing a plugin says or shows hides the question or bends it", () => 
     const rules = readFileSync("src/index.css", "utf8");
     expect(rules).toContain("html[data-sending] [data-chrome]");
     expect(rules.match(/(?:^|[\s,}])(?:html|body|:root)[^\s,{]*:has\(/g)).toBeNull();
+  });
+});
+
+describe("a link a plugin asks to open", () => {
+  const LINK = "https://docs.example.com/guide";
+  const linked = (over: Partial<PluginSend> = {}, address = LINK) =>
+    ask({
+      to: { kind: "browser", host: "docs.example.com", address },
+      items: [],
+      link: true,
+      site: "docs.example.com",
+      ...over,
+    });
+  const opens = () => button(t("pluginLinkYes"));
+
+  it("shows the whole address and says what opening it gives away", async () => {
+    const { dialog } = await linked();
+
+    expect(screen.getByText(fill("pluginLinkTitle", "Acme", "docs.example.com"))).toBeTruthy();
+    expect(dialog.querySelector("[data-send-address]")?.textContent).toBe(LINK);
+    expect(dialog.textContent).toContain(t("pluginLinkWhy"));
+    expect(dialog.textContent).not.toContain(t("pluginLinkMore"));
+    expect(dialog.textContent).not.toContain(t("pluginSendCheck"));
+  });
+
+  it("opens nothing until the end of the address was on screen", async () => {
+    const { dialog } = await linked();
+    await settle();
+    expect(opens().disabled).toBe(true);
+    expect(dialog.textContent).toContain(t("pluginLinkUnread"));
+
+    scrollToEnd();
+    expect(opens().disabled).toBe(false);
+    expect(dialog.textContent).not.toContain(t("pluginLinkUnread"));
+  });
+
+  it("says when the link is in words of the plugin, and not in a document", async () => {
+    const { dialog } = await linked({ ownWords: true });
+    expect(dialog.textContent).toContain(t("pluginLinkOwnWords"));
+    expect(dialog.textContent).not.toContain(t("pluginLinkWhy"));
+  });
+
+  it("says that a mail opens in the mail program, with no site to let through", async () => {
+    const address = "mailto:ana@example.com?subject=Hi";
+    const { dialog } = await linked({
+      to: { kind: "browser", host: "", address },
+      site: null,
+    });
+
+    expect(screen.getByText(fill("pluginLinkBareTitle", "Acme"))).toBeTruthy();
+    expect(dialog.textContent).toContain(t("pluginLinkMail"));
+    expect(dialog.textContent).not.toContain(t("pluginLinkSite"));
+  });
+
+  it("opens it once, or from now on when the person marks it so", async () => {
+    await linked();
+    await settle();
+    scrollToEnd();
+    fireEvent.click(opens());
+    expect(answered.mock.calls).toEqual([["T1", "yes"]]);
+
+    cleanup();
+    answered.mockClear();
+    await linked();
+    await settle();
+    scrollToEnd();
+    const always = screen.getByRole("checkbox") as HTMLInputElement;
+    expect(always.checked).toBe(false);
+    fireEvent.click(always);
+    fireEvent.click(opens());
+    expect(answered.mock.calls).toEqual([["T1", "always"]]);
+  });
+
+  it("opens nothing and keeps nothing when the person says no with the box marked", async () => {
+    await linked();
+    await settle();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(button(t("pluginLinkNo")));
+
+    expect(answered.mock.calls).toEqual([["T1", "no"]]);
+  });
+
+  it.each([`${LINK}?note=all%20of%20it`, `${LINK}#all`])(
+    "warns of added data, and offers no always: %s",
+    async (address) => {
+      const { dialog } = await linked({ site: null }, address);
+
+      expect(dialog.textContent).toContain(t("pluginLinkMore"));
+      expect(screen.queryByRole("checkbox")).toBeNull();
+    },
+  );
+
+  it("stands out the button that opens nothing when the address holds a key", async () => {
+    await linked({ site: null, keys: [{ item: null, line: null, named: "TOKEN" }] });
+
+    expect(button(t("pluginLinkNo")).className).toBe(strong);
+    expect(opens().className).toBe(risky);
+  });
+
+  it("says that nothing was opened once the plugin asks no more", async () => {
+    const { dialog } = await linked({ withdrawn: true });
+
+    expect(screen.getByText(fill("pluginLinkGoneTitle", "Acme"))).toBeTruthy();
+    expect(dialog.textContent).toContain(t("pluginLinkGone"));
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });

@@ -4,12 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
 vi.mock("../api/plugins", () => ({
+  callToken: () => "call-1",
   pluginCall: vi.fn(),
+  pluginCancel: vi.fn(async () => undefined),
   pluginLink: vi.fn(),
   pluginSees: vi.fn(),
+  pluginTextFollow: vi.fn(),
   pluginTextLink: vi.fn(),
 }));
-vi.mock("../api/app", () => ({ copied: vi.fn(), openLink: vi.fn() }));
+vi.mock("../api/app", () => ({ copied: vi.fn() }));
 vi.mock("../plugins/served", async (real) => ({
   ...(await real<typeof import("../plugins/served")>()),
   DOORS: {
@@ -17,14 +20,14 @@ vi.mock("../plugins/served", async (real) => ({
     "texts.openLink": { any: ["ui.open"], does: "asks" },
   },
 }));
-vi.mock("../plugins/asking", async (real) => ({
-  ...(await real<typeof import("../plugins/asking")>()),
-  askPerson: vi.fn(),
-}));
 
-import { openLink } from "../api/app";
-import { pluginCall, pluginSees, pluginTextLink } from "../api/plugins";
-import { askPerson } from "../plugins/asking";
+import {
+  pluginCall,
+  pluginCancel,
+  pluginSees,
+  pluginTextFollow,
+  pluginTextLink,
+} from "../api/plugins";
 import { oneGesture } from "../plugins/gesture";
 import { reads as readsOf } from "../plugins/methods";
 import { textLinks } from "../plugins/next";
@@ -32,27 +35,23 @@ import { type Found, setOpener, type Thing } from "../plugins/opening";
 import { readsToDraw } from "../plugins/pictures";
 
 const led = vi.mocked(pluginTextLink);
-const asks = vi.mocked(askPerson);
-const browsed = vi.mocked(openLink);
+const goes = vi.mocked(pluginTextFollow);
 const reads = vi.mocked(pluginCall);
 const opened = vi.fn();
 const TALKER = { id: "talker", name: "Talker", provenance: "loose" } as unknown as OpenPlugin;
 const ASKED = { text: "[a](b)", link: 0 };
 
-const pressed = (press = true) => {
+const pressed = (press = true, signal?: AbortSignal) => {
   const hand = oneGesture();
   if (press) hand.made();
-  return textLinks(TALKER, hand, () => true)["texts.openLink"].run(ASKED);
+  return textLinks(TALKER, hand, () => true)["texts.openLink"].run(ASKED, signal);
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   reads.mockResolvedValue({});
   vi.mocked(pluginSees).mockResolvedValue({ by: {} } as never);
-  asks.mockImplementation(async (_, act) => {
-    await act([]);
-    return [];
-  });
+  goes.mockResolvedValue({ answer: "done" });
   setOpener(
     (asked: Thing): Found => ({
       read: [asked.kind === "task" ? "tasks.get" : "docs.get", asked.id],
@@ -63,30 +62,38 @@ beforeEach(() => {
 afterEach(() => setOpener(null));
 
 describe("a link of a text the plugin wrote", () => {
-  it("shows the whole address, as the browser takes it, before it opens", async () => {
-    led.mockResolvedValue("https://bücher.example/a?said=what she wrote");
-    await expect(pressed()).rejects.toMatchObject({ code: "missing" });
-
-    led.mockResolvedValue("https://bücher.example/a?said=secret");
+  it("hands an address to Tisty's own window by its text and number, never by where it leads", async () => {
+    led.mockResolvedValue("https://a.example/x?said=secret");
     await expect(pressed()).resolves.toEqual({ answer: "done" });
+    expect(goes).toHaveBeenCalledExactlyOnceWith("talker", ASKED, "call-1");
 
-    const address = "https://xn--bcher-kva.example/a?said=secret";
-    expect(asks.mock.calls[0][0]).toMatchObject({ kind: "address", plugin: "Talker", address });
-    expect(browsed).toHaveBeenCalledExactlyOnceWith(address);
+    goes.mockResolvedValue({ answer: "declined" });
+    await expect(pressed()).resolves.toEqual({ answer: "declined" });
   });
 
-  it("opens nothing when the person says no", async () => {
+  it("asks no more once its page is gone", async () => {
     led.mockResolvedValue("https://a.example/x");
-    asks.mockResolvedValue(null);
-    await expect(pressed()).resolves.toEqual({ answer: "declined" });
-    expect(browsed).not.toHaveBeenCalled();
+    let answer: (said: { answer: "declined" }) => void = () => {};
+    goes.mockReturnValue(
+      new Promise((done) => {
+        answer = done;
+      }),
+    );
+    const page = new AbortController();
+    const asked = pressed(true, page.signal);
+    await vi.waitFor(() => expect(goes).toHaveBeenCalled());
+    expect(pluginCancel).not.toHaveBeenCalled();
+    page.abort();
+    expect(pluginCancel).toHaveBeenCalledExactlyOnceWith("talker", "call-1");
+    answer({ answer: "declined" });
+    await asked;
   });
 
   it("asks and opens nothing without a press", async () => {
     led.mockResolvedValue("https://a.example/x");
     await expect(pressed(false)).rejects.toMatchObject({ code: "denied" });
     expect(led).not.toHaveBeenCalled();
-    expect(asks).not.toHaveBeenCalled();
+    expect(goes).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -103,13 +110,13 @@ describe("a link of a text the plugin wrote", () => {
     reads.mockRejectedValue({ code: 8, message: "missing" });
     await expect(pressed()).resolves.toEqual({ answer: "done" });
     expect(opened).not.toHaveBeenCalled();
-    expect(asks).not.toHaveBeenCalled();
+    expect(goes).not.toHaveBeenCalled();
   });
 
   it("says missing for what no page would open", async () => {
     led.mockResolvedValue("javascript:alert(1)");
     await expect(pressed()).rejects.toMatchObject({ code: "missing" });
-    expect(asks).not.toHaveBeenCalled();
+    expect(goes).not.toHaveBeenCalled();
   });
 });
 

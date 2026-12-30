@@ -8,9 +8,10 @@ fn row(at: &Path, words: &str) -> Row {
         doc: "d".into(),
         said: print.clone(),
         file: print.clone(),
-        before: None,
+        before: Vec::new(),
         words: print,
         finish: Finish::default(),
+        part: None,
     }
 }
 
@@ -20,7 +21,7 @@ fn it_comes_back_as_it_was_kept_with_the_words_both_sides_said() {
     let at = home.path().join("a.md");
     let mut book = Book::open(home.path(), "dev_here").unwrap();
     book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
-    book.choose(&at, "d");
+    book.choose(&at, "d", []);
     book.pause(
         Pause {
             mirror: "m".into(),
@@ -85,9 +86,9 @@ fn going_back_to_a_backup_forgets_what_was_said_and_keeps_what_the_person_chose(
         place: Some("p".into()),
     };
     book.pause(pause.clone(), true);
-    book.choose(&at, "d");
+    book.choose(&at, "d", []);
     book.forget_bases();
-    assert!(book.row(&at).is_none() && book.chosen(&at) == Some("d"));
+    assert!(book.row(&at).is_none() && book.chosen(&at, []) == Some("d"));
     assert!(book.paused("m", "x", "p") && !book.paused("m", "x", "q"));
     book.pause(pause, false);
     assert!(!book.paused("m", "x", "p"));
@@ -107,4 +108,39 @@ fn a_book_of_another_computer_says_yes_to_nothing_here() {
     assert!(again.granted("one/m", "print").is_some());
     let copied = Book::open(home.path(), "dev_other").unwrap();
     assert_eq!(copied, Book::fresh("dev_other"));
+}
+
+#[test]
+fn a_yes_from_before_is_given_once_and_never_after_it_was_taken_back() {
+    let home = tempfile::tempdir().unwrap();
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
+    let grant = || Grant {
+        said: "print".into(),
+        ..Grant::default()
+    };
+    assert!(book.began("one/m", grant()));
+    assert!(book.granted("one/m", "print").is_some());
+    book.grant("one/m", None);
+    book.keep(home.path()).unwrap();
+    let mut again = Book::open(home.path(), "dev_here").unwrap();
+    assert!(!again.began("one/m", grant()));
+    assert!(again.granted("one/m", "print").is_none());
+    assert!(again.began("one/other", grant()));
+    let mut other = Book::open(home.path(), "dev_other").unwrap();
+    assert!(other.began("one/m", grant()), "each computer has its own");
+}
+
+#[test]
+fn a_book_of_whole_files_says_nothing_of_pieces() {
+    let home = tempfile::tempdir().unwrap();
+    let at = home.path().join("a.md");
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
+    book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
+    book.keep(home.path()).unwrap();
+    let said = std::fs::read(home.path().join(NAME)).unwrap();
+    let said: serde_json::Value = serde_json::from_slice(&said).unwrap();
+    assert!(said.get("begun").is_none(), "{said}");
+    for one in said["rows"].as_object().unwrap().values() {
+        assert!(one.get("part").is_none(), "{one}");
+    }
 }

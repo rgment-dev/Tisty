@@ -64,10 +64,10 @@ impl Described for HistoryList {
                 name: Some("Before the cut".to_owned()),
                 at: AT.to_owned(),
                 bytes: 1_204,
-                by: MadeBy {
+                by: Some(MadeBy {
                     kind: Maker::Person,
                     name: None,
-                },
+                }),
             }]),
         }]
     }
@@ -136,6 +136,8 @@ impl Described for HistoryCompare {
                     was: None,
                     now: Some(4),
                 }],
+                endings: false,
+                cut: false,
                 veiled: 0,
                 next: None,
             },

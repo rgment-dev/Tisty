@@ -20,7 +20,6 @@ vi.mock("../api/events", () => ({
 
 import { pluginCall, pluginLinkedApprove } from "../api/plugins";
 import { fill, t } from "../locales";
-import { askPerson } from "../plugins/asking";
 import { granted, openBridge } from "../plugins/bridge";
 import { handOf } from "../plugins/gesture";
 import { ASK_METHOD, asksTargets, forgetDeclined, takenBack } from "../plugins/linkedAsking";
@@ -511,65 +510,5 @@ describe("a plugin asks for files outside Tisty", () => {
     expect(asked(["linked.resolve"]).permission).toBe("linked.resolve");
     expect(asked([]).permission).toBe("linked.status");
     expect(asked(["linked.read"]).patient).toBe(true);
-  });
-});
-
-describe("an address a plugin wrote", () => {
-  const ADDRESS = "https://a.example/x?said=all%20of%20it";
-  const put = (open: () => Promise<void>) =>
-    askPerson(
-      {
-        kind: "address",
-        plugin: "Acme",
-        from: { id: "acme", provenance: "loose" },
-        address: ADDRESS,
-      },
-      open,
-    );
-
-  let reached: () => void = () => undefined;
-  class Watching {
-    constructor(told: (all: object[]) => void) {
-      reached = () => told([{ isIntersecting: true, intersectionRatio: 1 }]);
-    }
-    observe() {}
-    disconnect() {}
-  }
-  beforeEach(() => void vi.stubGlobal("IntersectionObserver", Watching));
-  afterEach(() => void vi.unstubAllGlobals());
-
-  const shown = () => {
-    const open = vi.fn(async () => undefined);
-    render(<PluginAsking />);
-    const held: { said?: Promise<unknown> } = {};
-    act(() => {
-      held.said = put(open);
-    });
-    const dialog = screen.getByRole("dialog", { name: fill("pluginAddressTitle", "Acme") });
-    const button = (name: "pluginAddressYes" | "pluginAddressNo") =>
-      within(dialog).getByRole("button", { name: t(name) }) as HTMLButtonElement;
-    return { open, held, dialog, button };
-  };
-
-  it("opens only once its end was on screen", async () => {
-    const { open, held, dialog, button } = shown();
-    expect(dialog.textContent).toContain(ADDRESS);
-    await settle();
-    expect(button("pluginAddressYes").disabled).toBe(true);
-    expect(dialog.textContent).toContain(t("pluginAddressUnseen"));
-
-    act(() => reached());
-    expect(dialog.textContent).not.toContain(t("pluginAddressUnseen"));
-    await userEvent.click(button("pluginAddressYes"));
-    await expect(held.said).resolves.toEqual([]);
-    expect(open).toHaveBeenCalledOnce();
-  });
-
-  it("opens nothing with a no", async () => {
-    const { open, held, button } = shown();
-    await settle();
-    await userEvent.click(button("pluginAddressNo"));
-    await expect(held.said).resolves.toBeNull();
-    expect(open).not.toHaveBeenCalled();
   });
 });

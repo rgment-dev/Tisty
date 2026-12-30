@@ -149,13 +149,39 @@ impl Leaving {
 /// What a plugin would send. It says of itself everything that leaves with it, so what is shown is what goes.
 pub trait Leaves {
     fn leaving(&self) -> Leaving;
+
+    /// The link the person pressed, if this only opens one: a no to it is about that link, and tires nobody of the plugin.
+    fn link(&self) -> Option<Link> {
+        None
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Link {
+    /// The site the person may let it open from now on.
+    pub site: Option<String>,
+    /// It is in words the plugin gave, and in no document.
+    pub own_words: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Word {
+    No,
+    Yes,
+    /// Taken as a yes where no site was offered.
+    Always,
 }
 
 /// The person let this very thing out, once. Only this door makes one.
 #[derive(Debug)]
-pub struct Pass<T>(T);
+pub struct Pass<T>(T, Word);
 
 impl<T> Pass<T> {
+    pub fn always(&self) -> bool {
+        self.1 == Word::Always
+    }
+
     pub fn spent(self) -> T {
         self.0
     }
@@ -209,6 +235,10 @@ pub struct Shown {
     keys: Vec<KeyShown>,
     keys_more: usize,
     with_key: Option<String>,
+    /// Whether it opens a link the person pressed, and the site they may let through from now on.
+    link: bool,
+    own_words: bool,
+    site: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -216,7 +246,7 @@ enum Stage {
     Waiting,
     /// The call that asked ended, and only the person closes what it left up.
     Withdrawn,
-    Said(bool),
+    Said(Word),
 }
 
 struct Asked {
@@ -275,11 +305,12 @@ impl Door {
         heard: Heard<'_>,
     ) -> Result<Answered<T>, Refused> {
         if !talked {
-            return Ok(Answered::Let(Pass(what)));
+            return Ok(Answered::Let(Pass(what, Word::Yes)));
         }
+        let link = what.link();
         let preparing = {
             let mut kept = self.kept();
-            if kept.enough(&who.id) {
+            if link.is_none() && kept.enough(&who.id) {
                 return Ok(Answered::Declined);
             }
             if kept.asked.is_some() || kept.preparing {
@@ -292,7 +323,7 @@ impl Door {
         if !leaving.fits() {
             return Err(Refused::TooBig);
         }
-        let asked = asked(who, leaving);
+        let asked = asked(who, leaving, link);
         let ticket = asked.shown.ticket.clone();
         if (heard.stopped)() {
             return Err(Refused::Cancelled);
@@ -301,8 +332,8 @@ impl Door {
         drop(preparing);
         (heard.tell)();
         match self.waited(&ticket, heard)? {
-            true => Ok(Answered::Let(Pass(what))),
-            false => Ok(Answered::Declined),
+            Word::No => Ok(Answered::Declined),
+            word => Ok(Answered::Let(Pass(what, word))),
         }
     }
 
@@ -316,27 +347,32 @@ impl Door {
 
     /// Whether it still counted. Closing one that was withdrawn is a no as well: asking and taking it back over and
     /// over would otherwise never tire the plugin.
-    pub fn answer(&self, ticket: &str, yes: bool) -> bool {
+    pub fn answer(&self, ticket: &str, word: Word) -> bool {
         let mut kept = self.kept();
         let Some(asked) = kept.of(ticket) else {
             return false;
         };
         let plugin = asked.shown.plugin.id.clone();
+        let link = asked.shown.link;
+        let word = match word {
+            Word::Always if asked.shown.site.is_none() => Word::Yes,
+            word => word,
+        };
         let counted = match asked.stage {
             Stage::Waiting => {
-                asked.stage = Stage::Said(yes);
+                asked.stage = Stage::Said(word);
                 true
             }
-            Stage::Withdrawn if !yes => {
+            Stage::Withdrawn if word == Word::No => {
                 kept.asked = None;
                 true
             }
             Stage::Withdrawn | Stage::Said(_) => false,
         };
-        if counted {
-            match yes {
-                true => drop(kept.noes.remove(&plugin)),
-                false => *kept.noes.entry(plugin).or_default() += 1,
+        if counted && !link {
+            match word {
+                Word::Yes | Word::Always => drop(kept.noes.remove(&plugin)),
+                Word::No => *kept.noes.entry(plugin).or_default() += 1,
             }
         }
         drop(kept);
@@ -348,7 +384,7 @@ impl Door {
         self.kept().of(ticket).map(|one| Arc::clone(&one.held))
     }
 
-    fn waited(&self, ticket: &str, heard: Heard<'_>) -> Result<bool, Refused> {
+    fn waited(&self, ticket: &str, heard: Heard<'_>) -> Result<Word, Refused> {
         let mut kept = self.kept();
         loop {
             // Asked without the lock: whoever says it may be looking at the question too.
@@ -358,13 +394,13 @@ impl Door {
             let Some(asked) = kept.of(ticket) else {
                 return Err(Refused::Cancelled);
             };
-            if let Stage::Said(yes) = asked.stage {
+            if let Stage::Said(word) = asked.stage {
                 kept.asked = None;
                 drop(kept);
                 (heard.tell)();
                 return match stopped {
                     true => Err(Refused::Cancelled),
-                    false => Ok(yes),
+                    false => Ok(word),
                 };
             }
             if stopped {
@@ -391,7 +427,7 @@ impl Door {
     }
 }
 
-fn asked(who: Who, leaving: Leaving) -> Asked {
+fn asked(who: Who, leaving: Leaving, link: Option<Link>) -> Asked {
     let Leaving {
         to,
         items,
@@ -449,8 +485,15 @@ fn asked(who: Who, leaving: Leaving) -> Asked {
             to,
             items: shown,
             keys_more: in_all - keys.len(),
+            // What looks like a key is shown every time, wherever it goes.
+            site: match keys.is_empty() {
+                true => link.as_ref().and_then(|one| one.site.clone()),
+                false => None,
+            },
             keys,
             with_key,
+            link: link.is_some(),
+            own_words: link.is_some_and(|one| one.own_words),
         },
         held: Arc::new(held),
         stage: Stage::Waiting,
@@ -465,6 +508,12 @@ pub fn tell(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window(ASKED_IN).filter(|_| waits) {
         crate::viewing::fronted(&window);
     }
+}
+
+pub fn holds_a_key(to: &To) -> bool {
+    to.decoded()
+        .iter()
+        .any(|one| !keys::told(one.as_bytes()).is_empty())
 }
 
 fn gone() -> Refusal {
@@ -486,10 +535,10 @@ pub fn plugin_send_answer(
     window: tauri::WebviewWindow,
     door: tauri::State<'_, Door>,
     ticket: String,
-    yes: bool,
+    word: Word,
 ) -> Answer<()> {
     only(&window, ASKED_IN)?;
-    let counted = door.answer(&ticket, yes);
+    let counted = door.answer(&ticket, word);
     // Counted or not, what the window shows is no longer what stands.
     tell(&app);
     counted.then_some(()).ok_or_else(gone)

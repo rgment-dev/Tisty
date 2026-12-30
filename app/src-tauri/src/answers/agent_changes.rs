@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+pub(crate) use tisty_core::api::mcp::agent::veiled_text;
 use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::mcp::hook_meter::Signal;
 use tisty_core::api::syncing::agents::{self, Hand};
@@ -74,19 +75,6 @@ pub(crate) fn veiled(mut lines: Vec<Line>) -> (Vec<Line>, bool) {
         }
     }
     (lines, any)
-}
-
-/// A whole text with the same veil, one line under another.
-pub(crate) fn veiled_text(text: &str) -> String {
-    let veils = veils_in(text);
-    if veils.is_empty() {
-        return text.to_string();
-    }
-    let lines = text.split('\n').map(|line| {
-        let bare = line.strip_suffix('\r').unwrap_or(line);
-        veils.get(bare).map_or(line, String::as_str)
-    });
-    lines.collect::<Vec<_>>().join("\n")
 }
 
 struct Read {

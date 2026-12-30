@@ -66,10 +66,18 @@ impl<'de, const MOST: usize> Deserialize<'de> for Line<MOST> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// As it was sent, blank ends and all.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Sought<const MOST: usize>(String);
 
+/// Words that are compared with others, where a line more or less counts.
+pub type Words<const MOST: usize> = Sought<MOST>;
+
 impl<const MOST: usize> Sought<MOST> {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
     pub fn into_string(self) -> String {
         self.0
     }
@@ -85,7 +93,7 @@ impl<'de, const MOST: usize> Deserialize<'de> for Sought<MOST> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 pub struct Count<const MOST: usize>(pub usize);
 
 impl<'de, const MOST: usize> Deserialize<'de> for Count<MOST> {

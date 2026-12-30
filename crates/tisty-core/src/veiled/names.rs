@@ -1,5 +1,7 @@
 //! What a name promises about the value beside it.
 
+use std::borrow::Cow;
+
 use super::value::Name;
 use crate::agent::{sounds_like_a_credential, words_of};
 
@@ -32,6 +34,7 @@ const PASSWORDS: &[&str] = &[
     "PASSWORT",
     "CONTRASEÑA",
     "CONTRASENA",
+    "CONTRASEA",
     "SENHA",
     "MNEMONIC",
     "SEEDPHRASE",
@@ -165,8 +168,39 @@ fn said_in_the_open(loud: &str) -> bool {
         && !loud.contains("PASS")
 }
 
+/// What is left of a letter that was written in two, or that could not be read.
+pub(super) fn is_lost(one: char) -> bool {
+    matches!(one, '\u{300}'..='\u{36f}' | '\u{fffd}')
+}
+
+// The letter of contraseña read in another way than it was written, or as an address writes it.
+const MISREAD: &[&str] = &["Ã±", "Ã‘", "&ntilde;", "&Ntilde;"];
+
+/// How far a name goes when the signs of a letter that was read wrong cut it.
+pub(super) fn past_a_misread(text: &str, start: usize, end: usize) -> usize {
+    const BEFORE: &str = "contrase";
+    let ends = start + BEFORE.len();
+    let starts = text
+        .get(start..end)
+        .and_then(|name| name.to_ascii_lowercase().find(BEFORE))
+        .map(|at| at + ends);
+    starts
+        .and_then(|at| {
+            let long = MISREAD.iter().find(|one| text[at..].starts_with(**one))?;
+            Some((at + long.len()).max(end))
+        })
+        .unwrap_or(end)
+}
+
 pub(super) fn of(name: &str, before: &str) -> Option<Name> {
-    let alone = name.trim_matches(['-', '.', '_']);
+    let mut whole: Cow<'_, str> = match name.contains(is_lost) {
+        true => name.replace(is_lost, "").into(),
+        false => name.into(),
+    };
+    if let Some(one) = MISREAD.iter().find(|one| whole.contains(**one)) {
+        whole = whole.replace(one, "ñ").into();
+    }
+    let alone = whole.trim_matches(['-', '.', '_']);
     if alone.is_empty() || !may_say_it(alone) {
         return None;
     }

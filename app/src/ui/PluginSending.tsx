@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { onTold } from "../api/events";
 import {
@@ -17,6 +25,7 @@ import PluginFrom from "./PluginFrom";
 import { mild, risky, strong } from "./Rows";
 import { useRestInert } from "./restInert";
 import SendSeen, { type Spot } from "./SendSeen";
+import { useSeenToEnd } from "./seenToEnd";
 import { useSettled } from "./settled";
 import { plainToSee } from "./unseen";
 
@@ -30,9 +39,13 @@ interface PartsRead {
 
 const isWhole = (parts?: PartsRead) => parts !== undefined && parts.read.size === parts.of;
 
-const titleOf = ({ plugin, to, items, withdrawn }: PluginSend): string => {
+const titleOf = ({ plugin, to, items, withdrawn, link }: PluginSend): string => {
   const name = plainToSee(plugin.name);
-  if (withdrawn) return fill("pluginSendGoneTitle", name);
+  if (withdrawn) return fill(link ? "pluginLinkGoneTitle" : "pluginSendGoneTitle", name);
+  if (link && to.kind === "browser")
+    return to.host
+      ? fill("pluginLinkTitle", name, plainToSee(to.host))
+      : fill("pluginLinkBareTitle", name);
   if (to.kind === "browser")
     return to.host
       ? fill("pluginSendOpensAtTitle", name, plainToSee(to.host))
@@ -59,7 +72,7 @@ const aboutOf = ({ what, kind, label, weighs, lines }: SendItem): string =>
     .filter(Boolean)
     .join(" · ");
 
-function Where({ to }: { to: SendTo }) {
+function Where({ to, end }: { to: SendTo; end: RefObject<HTMLSpanElement | null> }) {
   if (to.kind === "script")
     return (
       <>
@@ -88,10 +101,13 @@ function Where({ to }: { to: SendTo }) {
       )}
       <div
         data-send-address
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the keys scroll a long address, so Tab has to reach it
+        tabIndex={0}
         className="mt-1 max-h-[20vh] overflow-auto rounded-[10px] border border-hair px-3 py-2 text-[12.5px] leading-relaxed text-ink"
       >
         {to.kind === "site" && <span className="mr-2 text-faint">{plainToSee(to.verb)}</span>}
         <PathSaid at={said} />
+        <span ref={end} className="block h-px" />
       </div>
     </section>
   );
@@ -188,13 +204,60 @@ function Keys({
   );
 }
 
+const toMail = (to: SendTo): boolean => to.kind === "browser" && /^mailto:/i.test(to.address);
+
+const carriesMore = (to: SendTo): boolean => to.kind === "browser" && /[?#]/.test(to.address);
+
+function Link({
+  to,
+  ownWords,
+  site,
+  always,
+  onAlways,
+}: {
+  to: SendTo;
+  ownWords: boolean;
+  site: string | null;
+  always: boolean;
+  onAlways: (on: boolean) => void;
+}) {
+  return (
+    <>
+      <p className="mt-3 text-[12.5px] leading-relaxed text-soft">
+        {t(ownWords ? "pluginLinkOwnWords" : "pluginLinkWhy")}{" "}
+        {t(toMail(to) ? "pluginLinkMail" : "pluginLinkSite")}
+      </p>
+      {carriesMore(to) && (
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-hue-amber">{t("pluginLinkMore")}</p>
+      )}
+      {site && (
+        <label className="mt-3 flex items-start gap-2 text-[12.5px] leading-relaxed text-ink">
+          <input
+            type="checkbox"
+            className="mt-[3px]"
+            checked={always}
+            onChange={(event) => onAlways(event.target.checked)}
+          />
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {fill("pluginLinkAlways", plainToSee(site))}
+            <span className="block text-[11.5px] text-faint">{t("pluginLinkAlwaysWhy")}</span>
+          </span>
+        </label>
+      )}
+    </>
+  );
+}
+
 function Sending({ sending }: { sending: PluginSend }) {
-  const { ticket, to, items, keys, keysMore, withKey, withdrawn } = sending;
+  const { ticket, to, items, keys, keysMore, withKey, withdrawn, link, ownWords, site } = sending;
   const no = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const from = useRef<HTMLButtonElement>(null);
+  const end = useRef<HTMLSpanElement>(null);
+  const toEnd = useSeenToEnd(end, to);
   const settled = useSettled(withdrawn);
   const [busy, setBusy] = useState(false);
+  const [always, setAlways] = useState(false);
   const [spot, setSpot] = useState<Spot>();
   const at = spot?.item;
   // A script is run by whoever read it whole, here as wherever a plugin asks to run one.
@@ -204,7 +267,7 @@ function Sending({ sending }: { sending: PluginSend }) {
   const answer = (yes: boolean) => {
     if (!settled || busy || (yes && unread)) return;
     setBusy(true);
-    void pluginSendAnswer(ticket, yes)
+    void pluginSendAnswer(ticket, !yes ? "no" : always ? "always" : "yes")
       .catch(() => undefined)
       .finally(() => setBusy(false));
   };
@@ -212,7 +275,7 @@ function Sending({ sending }: { sending: PluginSend }) {
 
   // Closing the window is a no, whether Tisty asks what closing means or goes to the tray.
   useEffect(() => {
-    const shut = () => void pluginSendAnswer(ticket, false).catch(() => undefined);
+    const shut = () => void pluginSendAnswer(ticket, "no").catch(() => undefined);
     const off = [onTold("closing", shut), onTold("withdrawn", shut)];
     return () => {
       for (const one of off) void one.then((stop) => stop()).catch(() => undefined);
@@ -232,7 +295,9 @@ function Sending({ sending }: { sending: PluginSend }) {
   }, [spot]);
 
   const runs = to.kind === "script";
-  const unread = items.some((one, n) => one.what === "script" && !isWhole(parts.get(n)));
+  // Who wrote the address may have left for its end what they would rather nobody read.
+  const unread =
+    (link && !toEnd) || items.some((one, n) => one.what === "script" && !isWhole(parts.get(n)));
   const inParts = [...parts.values()].some((one) => one.of > 1);
   const onRead = useCallback(
     (part: number, of: number) => {
@@ -257,6 +322,11 @@ function Sending({ sending }: { sending: PluginSend }) {
               {t(!unread ? "pluginRunSeen" : inParts ? "pluginSendUnreadParts" : "pluginRunUnseen")}
             </p>
           )}
+          {link && !withdrawn && (
+            <p id={why} role="status" className="min-w-0 flex-1 text-[11.5px] text-faint">
+              {unread && t("pluginLinkUnread")}
+            </p>
+          )}
           <button
             ref={no}
             type="button"
@@ -264,17 +334,17 @@ function Sending({ sending }: { sending: PluginSend }) {
             disabled={busy}
             onClick={refuse}
           >
-            {t(withdrawn ? "close" : runs ? "pluginRunNo" : "pluginSendNo")}
+            {t(withdrawn ? "close" : runs ? "pluginRunNo" : link ? "pluginLinkNo" : "pluginSendNo")}
           </button>
           {!withdrawn && (
             <button
               type="button"
               className={keyed ? risky : strong}
               disabled={!settled || busy || unread}
-              aria-describedby={runs ? why : undefined}
+              aria-describedby={runs || link ? why : undefined}
               onClick={() => answer(true)}
             >
-              {t(runs ? "pluginRunYes" : "pluginSendYes")}
+              {t(runs ? "pluginRunYes" : link ? "pluginLinkYes" : "pluginSendYes")}
             </button>
           )}
         </div>
@@ -282,7 +352,7 @@ function Sending({ sending }: { sending: PluginSend }) {
     >
       {withdrawn && (
         <p role="status" className="text-[13px] text-ink">
-          {t("pluginSendGone")}
+          {t(link ? "pluginLinkGone" : "pluginSendGone")}
         </p>
       )}
       {open && spot && (
@@ -301,25 +371,37 @@ function Sending({ sending }: { sending: PluginSend }) {
         // Hidden and not taken away, so the button that opened a part is there to get the focus back.
         <div hidden={open !== undefined}>
           {keyed && <Keys keys={keys} more={keysMore} items={items} onSee={see} />}
-          <Where to={to} />
-          <section className="mt-3">
-            <h3 className="text-[11.5px] text-faint">
-              {[t(runs ? "pluginRunScript" : "pluginSendWhat"), items.length > 1 && items.length]
-                .filter(Boolean)
-                .join(" · ")}
-            </h3>
-            {items.length > 0 ? (
-              <Items items={items} onSee={(item, button) => see({ item, line: null }, button)} />
-            ) : (
-              <p className="mt-0.5 text-[12.5px] text-ink">{t("pluginSendBare")}</p>
-            )}
-            {withKey && (
-              <p className="mt-1.5 text-[12.5px] text-ink">
-                {fill("pluginSendWithKey", plainToSee(withKey))}
-              </p>
-            )}
-          </section>
-          <p className="mt-4 text-[12.5px] leading-relaxed text-soft">{t("pluginSendCheck")}</p>
+          <Where to={to} end={end} />
+          {link ? (
+            <Link to={to} ownWords={ownWords} site={site} always={always} onAlways={setAlways} />
+          ) : (
+            <>
+              <section className="mt-3">
+                <h3 className="text-[11.5px] text-faint">
+                  {[
+                    t(runs ? "pluginRunScript" : "pluginSendWhat"),
+                    items.length > 1 && items.length,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </h3>
+                {items.length > 0 ? (
+                  <Items
+                    items={items}
+                    onSee={(item, button) => see({ item, line: null }, button)}
+                  />
+                ) : (
+                  <p className="mt-0.5 text-[12.5px] text-ink">{t("pluginSendBare")}</p>
+                )}
+                {withKey && (
+                  <p className="mt-1.5 text-[12.5px] text-ink">
+                    {fill("pluginSendWithKey", plainToSee(withKey))}
+                  </p>
+                )}
+              </section>
+              <p className="mt-4 text-[12.5px] leading-relaxed text-soft">{t("pluginSendCheck")}</p>
+            </>
+          )}
         </div>
       )}
     </Modal>
