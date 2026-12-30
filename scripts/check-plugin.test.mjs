@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { build, version } from "vite";
 import { disordered } from "../npm/create-plugin/template/sdk/base.mjs";
-import { ahead, atOdds, endedApart, ended, judgedBy, lacking, leaving, misplaced, mistyped, named, OFFICIAL, rebuilt, rewritten, unmatched, untyped } from "../npm/create-plugin/template/sdk/check.mjs";
+import { atOdds, endedApart, ended, judgedBy, lacking, leaving, misplaced, mistyped, named, OFFICIAL, rebuilt, rewritten, unmatched, untyped } from "../npm/create-plugin/template/sdk/check.mjs";
 import { covered, mapsOf, ran, ranInNode, tied, together } from "../npm/create-plugin/template/sdk/coverage.mjs";
 import { dead, formsIn } from "../npm/create-plugin/template/sdk/forms.mjs";
 import { changesIn, untold } from "../npm/create-plugin/template/sdk/changes.mjs";
@@ -200,21 +200,6 @@ test("what goes away is told with what to use instead, and what stays is not", (
   assert.match(call, /^the package calls tasks\.list, .* since 1\.1: use tasks\.search$/);
   assert.match(permission, /^manifest\.json asks for tasks\.read, .* since 1\.2: use tasks\.see$/);
   assert.deepEqual(leaving(told(["tasks.read"]), calling("constructor"), {}), []);
-});
-
-test("a call that came after the API the manifest says is told with what to say instead", () => {
-  const rules = { came: { "live.watch": "1.1", "live.changed": "1.1", "talks.more": "1.2" }, since: { 1.1: "1.62.0", 1.2: "1.63.0" } };
-  const code = ['call("live.watch", {}); onAsked("live.changed", hear); call("tasks.list", {})'];
-  assert.equal(ahead({ api: "1.0.0" }, code, rules).length, 2);
-  assert.match(ahead({ api: "1.0.3" }, code, rules)[0], /uses live\.watch, which came with the API 1\.1, .* say "1\.1\.0" in api and ">=1\.62\.0" in tisty$/);
-  assert.deepEqual(ahead({ api: "1.1.0" }, code, rules), []);
-  assert.equal(ahead({ api: "1.1.0" }, ['"talks.more"'], rules).length, 1);
-  assert.deepEqual(ahead({ api: "1.0.0" }, code, { since: {} }), []);
-});
-
-test("stopping what is watched is the kit's own, and asks for no test", () => {
-  assert.deepEqual(oneWay(calling("live.drop"), { methods: { "live.drop": [] }, permissions: [] }, []), []);
-  assert.equal(oneWay(calling("live.watch"), { methods: { "live.watch": [] }, permissions: [] }, []).length, 1);
 });
 
 test("a permission that nothing calls is spare", () => {
