@@ -877,8 +877,7 @@ pub(crate) fn opened(
         plugin_swap::mended(&home);
         answers::plugins::given_again(&home);
         let (private, plugins) = (session.paths.private(), home.clone());
-        #[cfg(tisty_flag = "plugin_api_next")]
-        plugin_next::talks::kept::remembered(&private);
+        plugin_talked::remembered(&private);
         std::thread::spawn(move || plugin_secrets::forget_removed(&private, &plugins));
         let community = answers::plugins::community_waits(&session);
         app.state::<plugin_launch::Launch>().begin(&home, community);

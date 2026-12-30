@@ -226,7 +226,7 @@ fn taking_back_the_leave_to_open_ends_it_midway_with_all_it_started() {
     let last = beat();
     std::thread::sleep(Duration::from_millis(400));
     assert_eq!(beat(), last, "its server goes on");
-    assert!(kept::talked("one"));
+    assert!(crate::plugin_talked::ever(&trial.places.private, "one"));
 }
 
 #[test]

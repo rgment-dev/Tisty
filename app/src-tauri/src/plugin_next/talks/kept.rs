@@ -1,6 +1,5 @@
-//! What stays on this computer of the conversations of a plugin: that it talked, and those it can go on with.
+//! What stays on this computer of the conversations of a plugin: those it can go on with.
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -56,34 +55,6 @@ fn write(private: &Path, plugin: &str, with: impl FnOnce(&mut Kept)) -> std::io:
     tisty_core::store::write_atomic(&file(private, plugin), &bytes).map_err(std::io::Error::other)
 }
 
-// Known without going to disk, for every write of a plugin asks.
-static TALKED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
-
-fn known() -> std::sync::MutexGuard<'static, BTreeSet<String>> {
-    TALKED.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Whether it ever talked with an agent here, though it may do so no more: what it learned then it still has.
-pub fn talked(plugin: &str) -> bool {
-    known().contains(plugin)
-}
-
-/// As Tisty starts. A file being there is what says it, even one nobody can read any more.
-pub fn remembered(private: &Path) {
-    let all = std::fs::read_dir(private.join(FOLDER));
-    let names = all.into_iter().flatten().flatten().filter_map(|one| {
-        let name = one.file_name().into_string().ok()?;
-        name.strip_suffix(".json").map(str::to_owned)
-    });
-    known().extend(names);
-}
-
-/// Said before it talks, so what it learns can never be ahead of what is known of it.
-pub fn talks(private: &Path, plugin: &str) -> std::io::Result<()> {
-    known().insert(plugin.to_owned());
-    write(private, plugin, |_| {})
-}
-
 pub fn earlier(private: &Path, plugin: &str) -> Vec<Earlier> {
     read(private, plugin).unwrap_or_default().earlier
 }
@@ -101,13 +72,6 @@ pub fn forget(private: &Path, plugin: &str) -> std::io::Result<()> {
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     match std::fs::remove_file(file(private, plugin)) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
-        _ => {
-            known().remove(plugin);
-            Ok(())
-        }
+        _ => Ok(()),
     }
 }
-
-#[cfg(test)]
-#[path = "kept_test.rs"]
-mod tests;
