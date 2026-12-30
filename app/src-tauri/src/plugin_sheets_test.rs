@@ -881,6 +881,34 @@ fn the_official_diary_whose_write_is_taken_back_still_opens_the_diary_unasked_an
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
+fn another_official_that_only_reads_does_not_take_the_diary_unasked() {
+    let room = room();
+    let page = room.diary();
+    let mut other = showing(
+        "ideas",
+        Provenance::ReviewedToChangeTisty,
+        "diary",
+        docs_for("ideas", "diary", true, false),
+    );
+    other.0.api = "1.1.0".to_owned();
+    let (sheets, approved) = kept_in(&[other]);
+    let chosen = Chosen {
+        kinds: [("diary".to_owned(), Some("ideas".to_owned()))].into(),
+        ..Chosen::default()
+    };
+
+    let unasked = room.mounted(&sheets, &approved, page);
+    let now = held(&room.session);
+    let (root, kept) = (now.paths.docs(), &now.state.docs[&page]);
+    let today = jiff::civil::date(2026, 12, 21);
+    let asked = sheets.for_doc(&approved, &chosen, &root, &now.state, kept, today);
+
+    assert!(unasked.is_none());
+    assert!(!asked.unwrap().sheet.writable);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
 fn one_made_for_the_first_api_still_needs_to_write_in_the_type_of_another() {
     let room = room();
 
