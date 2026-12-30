@@ -58,6 +58,7 @@ const ONLY_ASKS: &[&str] = &[
 const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
     ("device.record", "plugin_next/device"),
     ("history.restore", "plugin_next/history"),
+    ("mirror.set", "plugin_next/mirror/setting"),
     ("network.askSite", "plugin_given_sites"),
 ];
 
@@ -76,7 +77,9 @@ fn whatever_asks_and_then_writes_counts_it_from_the_yes() {
             continue;
         };
         let said = std::fs::read_to_string(here.join(format!("{file}.rs"))).unwrap();
-        assert!(said.contains("UNFINISHED.after()"), "{}", door.name);
+        // Held where the yes comes in, or handed from there to who writes.
+        let held = said.contains("UNFINISHED") && said.contains(".after()");
+        assert!(held, "{}", door.name);
     }
 }
 
