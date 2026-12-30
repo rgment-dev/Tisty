@@ -101,7 +101,7 @@ pub struct Body {
     pub cut: bool,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(
     feature = "contract",
     derive(schemars::JsonSchema),
@@ -206,6 +206,24 @@ pub struct IdeaInstead {
         schemars(description = "The heading of the idea in that document, or null for all of it.")
     )]
     pub heading: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What it is called, or null when it has no title, is gone or is out of reach.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub title: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether it is there no longer.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub gone: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -345,6 +363,26 @@ pub struct DocWritten {
         feature = "contract",
         schemars(description = "Names what it says now, to send to docs.update.")
     )]
+    pub print: String,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The entry that was written, or null when the call names none by an id that lasts.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub entry: Option<EntryNow>,
+}
+
+/// An entry as it is after a write.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct EntryNow {
+    /// What names it, as docs.listEntries does.
+    pub entry: String,
+    /// Names what it says now.
     pub print: String,
 }
 

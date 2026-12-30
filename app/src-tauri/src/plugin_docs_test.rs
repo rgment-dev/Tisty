@@ -25,6 +25,9 @@ mod entry;
 mod fields;
 #[path = "plugin_docs_hands_test.rs"]
 mod hands;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_ids_test.rs"]
+mod ids;
 #[path = "plugin_docs_move_test.rs"]
 mod moves;
 

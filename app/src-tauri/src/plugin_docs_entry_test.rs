@@ -1,4 +1,5 @@
 use super::*;
+use tisty_plugin::calls::Lacks;
 
 const MONTH: &str = "Words of mine.\n\n> [!IDEA] 2026-12-26 10:11 · pink\n> Buy stamps\n\n**2026-12-26 11:30** · Helper\n\nWhat it did.";
 

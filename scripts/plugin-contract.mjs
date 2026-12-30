@@ -292,6 +292,8 @@ const membersOf = (code) => {
   return body.split(/(?<=;\n)(?= {2}(?:\/\*\*|readonly |"))/).filter((one) => one.trim());
 };
 
+const memberName = (code) => bare(code).match(/^(?:readonly )?"?([^"?:]+)"?\??:/)?.[1];
+
 /** The area of the calls each shape is of, for those that only one area uses. */
 function areasOf({ methods, components: { schemas } }) {
   const areas = {};
@@ -307,19 +309,45 @@ function areasOf({ methods, components: { schemas } }) {
   return (name) => (areas[name]?.size === 1 ? [...areas[name]][0] : "shared");
 }
 
-function gainedBy(contract, was, is) {
+/** The shapes the minor before has that say something else now, with those that hold one of them however deep. */
+function changedIn(was, is) {
+  const changed = new Set([...is].filter(([name, code]) => was.has(name) && bare(was.get(name)) !== bare(code)).map(([name]) => name));
+  for (let before = -1; before !== changed.size; ) {
+    before = changed.size;
+    for (const [name, code] of is) if (was.has(name) && mentions(code, changed)) changed.add(name);
+  }
+  return changed;
+}
+
+const headOf = (name, gone) => {
+  if (gone.length === 0) return `export interface ${name} extends Before.${name}`;
+  const flat = `export interface ${name} extends Omit<Before.${name}, ${gone.join(" | ")}>`;
+  if (flat.length + " {".length <= LONGEST_LINE) return flat;
+  return `export interface ${name}\n  extends Omit<\n    Before.${name},\n${gone.map((one) => `    | ${one}\n`).join("")}  >`;
+};
+
+// As the formatter sorts what is imported.
+const byName = (a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
+
+const mentions = (code, names) => [...wordsIn(bare(code))].some((one) => names.has(one));
+
+function gainedBy(was, is) {
   const gained = [];
+  const changed = changedIn(was, is);
   for (const [name, code] of is) {
-    if (name === "TistyCall" || (was.has(name) && bare(was.get(name)) === bare(code))) continue;
+    if (name === "TistyCall" || (was.has(name) && !changed.has(name))) continue;
     if (!was.has(name) || !/^export interface /m.test(code)) {
       gained.push([name, code]);
       continue;
     }
     const old = new Set(membersOf(was.get(name)).map(bare));
     const all = membersOf(code);
-    const fresh = all.filter((one) => !old.has(bare(one)));
-    if (all.length - fresh.length !== old.size) throw new Error(`${name} no longer says what the minor before it does`);
-    gained.push([name, `export interface ${name} extends Before.${name} {\n${fresh.join("")}}\n`]);
+    const fresh = all.filter((one) => !old.has(bare(one)) || mentions(one, changed));
+    const names = new Set(fresh.map(memberName));
+    const stay = new Set(all.filter((one) => !fresh.includes(one)).map(bare));
+    const gone = [...old].filter((one) => !stay.has(one)).map(memberName);
+    if (gone.some((one) => !names.has(one))) throw new Error(`${name} no longer says what the minor before it does`);
+    gained.push([name, `${headOf(name, gone.map((one) => JSON.stringify(one)))} {\n${fresh.join("")}}\n`]);
   }
   return gained;
 }
@@ -329,7 +357,7 @@ const WHOLE = new Set(["PluginMethods", "Refusal", "RefusalData", "TistyMethods"
 /** What one minor says that the one before does not, over the types of that one and by area: a shape that only gained is the old one and what it gained. */
 export function gainedOf(before, contract) {
   const was = declaredIn(typesOf(before));
-  const gained = gainedBy(contract, was, declaredIn(typesOf(contract)));
+  const gained = gainedBy(was, declaredIn(typesOf(contract)));
   const own = new Set(gained.map(([name]) => name));
   const areaOf = areasOf(contract);
   const files = {};
@@ -337,7 +365,7 @@ export function gainedOf(before, contract) {
     const file = WHOLE.has(one[0]) ? "calls" : areaOf(one[0]);
     files[file] = [...(files[file] ?? []), one];
   }
-  const old = [...was.keys()].filter((name) => !own.has(name)).sort();
+  const old = [...was.keys()].filter((name) => !own.has(name)).sort(byName);
   const written = Object.entries(files).map(([file, some]) => {
     const body = some.map(([, code]) => code).join("\n");
     const words = wordsIn(body);
@@ -345,7 +373,7 @@ export function gainedOf(before, contract) {
     if (stale) throw new Error(`${stale} is taken as it was, over a shape that changed`);
     const beside = Object.keys(files).filter((one) => one !== file).sort();
     const whole = words.has("Before") ? 'import type * as Before from "tisty-api";\n' : "";
-    const imports = whole + taken(body, { "": old }).replace('"./"', '"tisty-api"') + taken(body, Object.fromEntries(beside.map((one) => [one, files[one].map(([name]) => name).sort()])));
+    const imports = whole + taken(body, { "": old }).replace('"./"', '"tisty-api"') + taken(body, Object.fromEntries(beside.map((one) => [one, files[one].map(([name]) => name).sort(byName)])));
     return [`${file}.ts`, `${CONTRACT_HEAD}\n${imports}${imports && "\n"}${body}`];
   });
   const index = Object.keys(files).sort().map((file) => `export type * from "./${file}";\n`);

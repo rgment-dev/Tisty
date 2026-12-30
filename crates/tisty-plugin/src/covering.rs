@@ -1,5 +1,6 @@
 use semver::Version;
 
+use crate::api::is_next;
 use crate::manifest::{Reach, Root};
 use crate::permission::{Narrowing, rule_of};
 use crate::record::{Grant, Installed};
@@ -79,8 +80,7 @@ pub(crate) fn may_cover(installed: &Installed, asked: &str) -> bool {
 }
 
 fn crosses(installed: &Installed, api: &Version) -> bool {
-    let next = |one: &Version| (one.major, one.minor) >= (1, 1);
-    Version::parse(&installed.api).is_ok_and(|was| was.major == 1 && !next(&was)) && next(api)
+    Version::parse(&installed.api).is_ok_and(|was| was.major == 1 && !is_next(&was)) && is_next(api)
 }
 
 fn covers(was: &Grant, asked: &Grant) -> bool {

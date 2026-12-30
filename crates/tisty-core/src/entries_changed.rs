@@ -41,7 +41,7 @@ pub enum Unchanged {
     Breaks,
     /// It has no words apart from its notes, or no notes to stay.
     Whole,
-    /// Only a note marked as a quote has a colour to change.
+    /// Only a note marked as a quote has a colour to change, and only a note may be left with no words.
     NotANote,
 }
 
@@ -84,6 +84,7 @@ pub fn changed(body: &str, by: By, at: At, to: &Changed<'_>) -> Result<String, U
     }
     let said = match (to.hue, said) {
         (Some(_), _) => return Err(Unchanged::NotANote),
+        (None, Some(said)) if said.trim().is_empty() => return Err(Unchanged::NotANote),
         (None, Some(said)) => said,
         (None, None) => return Ok(body.to_owned()),
     };

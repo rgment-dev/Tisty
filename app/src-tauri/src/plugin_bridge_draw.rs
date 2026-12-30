@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::documents::docs::print_of_text;
-use tisty_core::api::documents::entries::{self, By, Entry, Piece, PieceKind};
+use tisty_core::api::documents::entries::{self, At, By, Entry, Piece, PieceKind};
 use tisty_markdown::{Doc, Stretch};
 use tisty_plugin::calls::docs::{
     DocDrawn, DocsDraw, DrawnEntry, MOST_DRAWN, MOST_DRAWN_CHARACTERS,
@@ -12,7 +12,8 @@ use tisty_plugin::calls::docs::{
 use tisty_plugin::calls::{Fault, Mark, Text};
 use tisty_plugin::record::Installed;
 
-use super::{Refused, Words, entries::reached, json, read_whole};
+use super::entries::{Names, reached};
+use super::{Refused, Words, json, read_whole};
 
 // Of the 30 seconds the call may last, what is left is the window's, for what only it can draw.
 const NEW_ENTRIES_WITHIN: Duration = Duration::from_secs(6);
@@ -21,9 +22,10 @@ const NEW_ENTRIES_WITHIN: Duration = Duration::from_secs(6);
 pub struct Asked {
     file: String,
     class: &'static str,
-    print: String,
+    print: Option<String>,
     entries: Option<Vec<String>>,
     from: usize,
+    lasting: bool,
 }
 
 pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, Fault> {
@@ -40,9 +42,13 @@ pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, F
     Ok(Asked {
         file: kept.file.clone(),
         class,
-        print,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        print: print.0,
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
+        print: Some(print),
         entries: entries.0.map(named),
         from: after.0.map_or(0, |after| after.0),
+        lasting: record.speaks_next(),
     })
 }
 
@@ -54,12 +60,14 @@ pub fn found(
 ) -> Result<Value, Fault> {
     let begun = Instant::now();
     let whole = read_whole(docs, &asked.file, words)?;
-    if print_of_text(&whole) != asked.print {
+    let print = print_of_text(&whole);
+    if asked.print.as_ref().is_some_and(|asked| *asked != print) {
         return Err(Refused::Changed.into());
     }
     let by = By::of(asked.class, &whole);
     let sheet = Sheet {
         all: entries::entries(&whole, by),
+        names: Names::of(asked.lasting, &asked.file, &whole, by, words),
         by,
         doc: tisty_markdown::read(&whole),
         whole: &whole,
@@ -71,7 +79,7 @@ pub fn found(
             .collect::<Option<Vec<_>>>()
             .ok_or_else(|| Fault::invalid("entries"))?,
         None => (0..sheet.all.len())
-            .map(|nth| (nth.to_string(), sheet.pieces(nth)))
+            .map(|nth| (sheet.names.name(whole_of(nth)), sheet.pieces(nth)))
             .collect(),
     };
     let mut items: Vec<DrawnEntry> = Vec::new();
@@ -95,7 +103,16 @@ pub fn found(
         left = left.saturating_sub(html.len());
         items.push(DrawnEntry { entry, html });
     }
-    Ok(json(&DocDrawn { items, next })?)
+    Ok(json(&DocDrawn {
+        items,
+        next,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        print,
+    })?)
+}
+
+fn whole_of(entry: usize) -> At {
+    At { entry, piece: None }
 }
 
 type Named<'a> = (String, &'a Piece);
@@ -104,6 +121,7 @@ struct Sheet<'a> {
     whole: &'a str,
     doc: Doc,
     all: Vec<Entry>,
+    names: Names,
     by: By,
 }
 
@@ -111,23 +129,19 @@ impl Sheet<'_> {
     fn pieces(&self, entry: usize) -> Vec<Named<'_>> {
         let pieces = self.all[entry].pieces.iter().enumerate();
         pieces
-            .map(|(nth, one)| (format!("{entry}.{nth}"), one))
+            .map(|(nth, one)| {
+                let piece = Some(nth);
+                (self.names.name(At { entry, piece }), one)
+            })
             .collect()
     }
 
     fn named(&self, id: &str) -> Option<Vec<Named<'_>>> {
-        let (entry, piece) = match id.split_once('.') {
-            Some((entry, piece)) => (entry, Some(piece)),
-            None => (id, None),
-        };
-        let nth = (0..self.all.len()).find(|nth| nth.to_string() == entry)?;
-        let pieces = self.pieces(nth);
-        match piece {
+        let at = self.names.place(id)?;
+        let mut pieces = (at.entry < self.all.len()).then(|| self.pieces(at.entry))?;
+        match at.piece {
             None => Some(pieces),
-            Some(_) => pieces
-                .into_iter()
-                .find(|(named, _)| named == id)
-                .map(|one| vec![one]),
+            Some(nth) => (nth < pieces.len()).then(|| vec![pieces.swap_remove(nth)]),
         }
     }
 

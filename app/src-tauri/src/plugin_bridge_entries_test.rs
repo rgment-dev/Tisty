@@ -96,11 +96,23 @@ fn diarist() -> Installed {
     holding(&[("docs.private", Reach::Type("diary".to_owned()))])
 }
 
+// What came with 1.1 is only more beside what 1.0 promised.
+fn as_in_the_first_api(mut said: Value) -> Value {
+    for item in said["items"].as_array_mut().unwrap() {
+        item.as_object_mut().unwrap().remove("print");
+        for piece in item["pieces"].as_array_mut().unwrap() {
+            let piece = piece.as_object_mut().unwrap();
+            piece.retain(|name, _| !["print", "title", "hue", "mark"].contains(&name.as_str()));
+        }
+    }
+    said
+}
+
 #[test]
 fn a_month_of_the_diary_comes_by_days_with_who_wrote_each_piece() {
     let mut room = Room::new();
     let (_, page) = room.diary("Diary 2026", DECEMBER);
-    let said = room.entries(&diarist(), &page).unwrap();
+    let said = as_in_the_first_api(room.entries(&diarist(), &page).unwrap());
     let text = |text: &str| json!({ "text": text, "cut": false });
     assert_eq!(
         said,
