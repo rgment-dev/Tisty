@@ -184,6 +184,7 @@
   "pluginAlarms": "Cuándo se activa",
   "pluginAlarmNext": "próxima vez: {{name}}",
   "pluginAlarmOff": "apagada",
+  "pluginAlarmsLost": "Tisty no pudo leer algunas de sus alarmas y no sonarán. Si habías apagado alguna, revisa que siga apagada.",
   "pluginCanStoreSynced": "Llevar sus propios datos a tus otros equipos",
   "pluginCanNetworkSite": "Conectarse a la dirección de internet que tú escribas o aceptes",
   "pluginCanNetworkLocal": "Conectarse a un programa de este equipo o de tu red de casa",

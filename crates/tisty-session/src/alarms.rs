@@ -1,6 +1,6 @@
 //! When somebody asked to be woken. Each ring is a numbered turn, so no change of clock, zone or start rings it twice.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use jiff::civil::{Date, DateTime};
@@ -87,7 +87,7 @@ struct Alarm {
     came: Option<i64>,
     /// The turn nobody answered yet.
     owed: Option<i64>,
-    /// The furthest one told before the clock went back: put right, it is not told again.
+    /// The furthest one answered: when a clock that went back is put right, it is not told again.
     #[serde(default)]
     told: Option<i64>,
     #[serde(default)]
@@ -161,9 +161,6 @@ impl Alarm {
     fn comes(&mut self, now: Timestamp, here: &TimeZone) -> bool {
         let latest = self.latest(now, here);
         if self.came_too_far(now, here) {
-            if self.owed != self.came {
-                self.told = self.told.max(self.came);
-            }
             self.came = latest;
         }
         if latest <= self.came {
@@ -327,9 +324,12 @@ impl Alarms {
 
     fn answered(&mut self, ring: &Ring) {
         if let Some(one) = self.all.get_mut(&ring.alarm)
-            && (one.asked, one.owed) == (ring.asked, Some(ring.turn))
+            && one.asked == ring.asked
         {
-            one.owed = None;
+            one.told = one.told.max(Some(ring.turn));
+            if one.owed == Some(ring.turn) {
+                one.owed = None;
+            }
         }
         self.all.retain(|_, one| !one.spent());
     }
@@ -355,6 +355,8 @@ type Key = (String, String, Timestamp);
 pub struct Book {
     folder: PathBuf,
     all: BTreeMap<String, Alarms>,
+    /// Whose file says something this version cannot read: it is put apart before anything is written.
+    unread: BTreeSet<String>,
     /// Handed over and not answered; with a time, nobody heard it and it waits until then.
     handed: HashMap<Key, Option<Timestamp>>,
 }
@@ -376,6 +378,7 @@ impl Book {
         let mut book = Self {
             folder,
             all: BTreeMap::new(),
+            unread: BTreeSet::new(),
             handed: HashMap::new(),
         };
         let owners: Vec<String> = std::fs::read_dir(&book.folder)
@@ -401,12 +404,15 @@ impl Book {
     }
 
     // One that is there and cannot be read is never taken for an empty one: it would be written over.
-    fn kept(&self, owner: &str) -> Result<Alarms, Refused> {
+    fn kept(&mut self, owner: &str) -> Result<Alarms, Refused> {
         if let Some(alarms) = self.all.get(owner) {
             return Ok(alarms.clone());
         }
         match std::fs::read(self.file(owner)) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| Refused::Failed),
+            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+                self.unread.insert(owner.to_owned());
+                understood(&bytes)
+            })),
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Alarms::default()),
             Err(_) => Err(Refused::Failed),
         }
@@ -421,10 +427,26 @@ impl Book {
         let mut alarms = before.clone();
         let said = what(&mut alarms)?;
         if alarms != before {
-            written(&self.file(owner), &alarms)?;
+            self.writes(owner, &alarms)?;
         }
         self.all.insert(owner.to_owned(), alarms);
         Ok(said)
+    }
+
+    fn writes(&mut self, owner: &str, alarms: &Alarms) -> Result<(), Refused> {
+        let at = self.file(owner);
+        // Copied, not moved: if what follows cannot be written, the one there still says what could be read.
+        if self.unread.contains(owner) {
+            std::fs::copy(&at, apart(&at)).map_err(|_| Refused::Failed)?;
+        }
+        written(&at, alarms)?;
+        self.unread.remove(owner);
+        Ok(())
+    }
+
+    /// Whether some of its alarms could not be read, now or before: they do not ring, and the person is told.
+    pub fn lost(&self, owner: &str) -> bool {
+        self.unread.contains(owner) || apart(&self.file(owner)).exists()
     }
 
     pub fn set(
@@ -505,10 +527,11 @@ impl Book {
         };
         let before = all.clone();
         all.answered(&wake.ring);
-        match *all == before {
-            true => Ok(()),
-            false => written(&self.folder.join(named(&wake.owner)), all),
+        if *all == before {
+            return Ok(());
         }
+        let now = all.clone();
+        self.writes(&wake.owner, &now)
     }
 
     /// There was no page to hear it, so it is handed over again in a while.
@@ -518,10 +541,14 @@ impl Book {
     }
 
     pub fn forget(&mut self, owner: &str) -> std::io::Result<()> {
-        match std::fs::remove_file(self.file(owner)) {
-            Err(why) if why.kind() != std::io::ErrorKind::NotFound => return Err(why),
-            _ => {}
+        let at = self.file(owner);
+        for one in [apart(&at), at] {
+            match std::fs::remove_file(one) {
+                Err(why) if why.kind() != std::io::ErrorKind::NotFound => return Err(why),
+                _ => {}
+            }
         }
+        self.unread.remove(owner);
         self.all.remove(owner);
         self.handed.retain(|(whose, ..), _| whose != owner);
         Ok(())
@@ -531,6 +558,24 @@ impl Book {
 /// Whoever holds the book says what may be an owner: here it is a file's name.
 fn named(owner: &str) -> String {
     format!("{owner}.json")
+}
+
+/// Where a file that could not be read waits, as it was.
+fn apart(at: &Path) -> PathBuf {
+    at.with_extension("kept-unread")
+}
+
+/// The alarms of a file that can be read, when others in it cannot.
+fn understood(bytes: &[u8]) -> Alarms {
+    let said: serde_json::Value = serde_json::from_slice(bytes).unwrap_or_default();
+    let all = said["all"].as_object().into_iter().flatten();
+    let one = |(name, one): (&String, &serde_json::Value)| {
+        Some((name.clone(), serde_json::from_value(one.clone()).ok()?))
+    };
+    Alarms {
+        all: all.filter_map(one).collect(),
+        ..Alarms::default()
+    }
 }
 
 // Further ahead than it was ever put, the clock went back meanwhile.

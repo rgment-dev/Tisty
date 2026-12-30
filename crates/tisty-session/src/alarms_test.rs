@@ -486,28 +486,51 @@ fn every_unit_finds_the_turn_whose_time_is_here() {
 }
 
 #[test]
-fn a_file_of_a_later_version_is_neither_taken_for_empty_nor_written_over() {
+fn what_cannot_be_read_is_put_apart_whole_and_the_rest_goes_on() {
     let mut room = Room::new();
-    room.set(
-        "2026-12-29T08:00",
-        "tea",
-        "2026-12-29T09:00",
-        every(1, Unit::Day),
-    );
     let now = when("2026-12-29T08:01", &room.here);
     let here = room.here.clone();
-    room.book.turn("one", "tea", true, now, &here).unwrap();
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-29T08:00", "tea", "2026-12-29T09:00", daily);
+    room.set("2026-12-29T08:00", "bath", "2026-12-29T09:30", daily);
+    room.book.turn("one", "bath", true, now, &here).unwrap();
+    let weekly = every(1, Unit::Week);
+    room.set("2026-12-29T08:00", "rent", "2026-12-29T09:45", weekly);
     let file = room.kept.path().join("alarms/one.json");
-    let read = || std::fs::read_to_string(&file).unwrap();
-    let later = read().replace("\"day\"}", "\"year\"}");
-    assert_ne!(later, read());
+    let aside = file.with_extension("kept-unread");
+    let later = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("\"week\"", "\"year\"");
     std::fs::write(&file, &later).unwrap();
     room.restarts();
+    assert!(room.book.lost("one"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), later);
 
-    let other = room.asks("2026-12-29T08:02", "other", "2026-12-29T10:00", None);
-    assert_eq!(other, Err(Refused::Failed));
-    assert!(room.wakes("2026-12-29T10:00").is_empty());
-    assert_eq!(read(), later);
+    let bath = room.set("2026-12-29T08:02", "bath", "2026-12-29T09:10", None);
+    assert_eq!(bath, Set::Declined);
+    assert_eq!(room.rings("2026-12-29T10:00").len(), 1);
+    assert_eq!(std::fs::read_to_string(&aside).unwrap(), later);
+    room.restarts();
+    assert!(room.book.lost("one"));
+    assert_eq!(room.next("2026-12-29T10:01").len(), 2);
+
+    room.book.forget("one").unwrap();
+    assert!(!room.book.lost("one") && !aside.exists());
+}
+
+#[test]
+fn a_broken_file_is_put_apart_and_the_owner_may_ask_again() {
+    let mut room = Room::new();
+    let file = room.kept.path().join("alarms/one.json");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "\"all\":").unwrap();
+    room.restarts();
+    assert!(room.book.lost("one"));
+    let set = room.set("2026-12-29T08:00", "tea", "2026-12-29T09:00", None);
+    assert_eq!(set, Set::Done);
+    let aside = file.with_extension("kept-unread");
+    assert_eq!(std::fs::read_to_string(aside).unwrap(), "\"all\":");
+    assert_eq!(room.rings("2026-12-29T09:00").len(), 1);
 }
 
 #[test]
@@ -535,4 +558,30 @@ fn a_late_answer_to_one_set_anew_since_does_not_end_the_new_one() {
     room.book.unheard(&new, now);
     assert_eq!(room.rings("2026-12-29T10:26:30").len(), 1);
     assert!(room.rings("2026-12-29T10:30").is_empty());
+}
+
+#[test]
+fn a_turn_answered_once_the_clock_went_back_does_not_ring_when_it_is_put_right() {
+    let mut room = Room::new();
+    let often = every(15, Unit::Minute);
+    room.set("2026-12-29T08:00", "often", "2026-12-29T08:15", often);
+    let noon = room.wakes("2026-12-29T12:00").remove(0);
+    assert!(room.wakes("2026-12-29T09:00").is_empty());
+    room.book.answered(&noon).unwrap();
+    assert!(room.rings("2026-12-29T12:05").is_empty());
+    assert_eq!(room.rings("2026-12-29T12:15").len(), 1);
+}
+
+#[test]
+fn a_file_it_cannot_put_apart_stays_whole_where_it_was() {
+    let mut room = Room::new();
+    let file = room.kept.path().join("alarms/one.json");
+    // A folder in the way of the copy: nothing may be written after it.
+    std::fs::create_dir_all(file.with_extension("kept-unread")).unwrap();
+    std::fs::write(&file, "{").unwrap();
+    room.restarts();
+    let set = room.asks("2026-12-29T08:00", "tea", "2026-12-29T09:00", None);
+    assert_eq!(set, Err(Refused::Failed));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "{");
+    assert!(room.book.lost("one"));
 }

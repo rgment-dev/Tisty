@@ -41,6 +41,13 @@ pub struct Shown {
     pub off: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Listing {
+    pub alarms: Vec<Shown>,
+    /// Some could not be read, and will not ring.
+    pub lost: bool,
+}
+
 impl From<Standing> for Shown {
     fn from(one: Standing) -> Self {
         Self {
@@ -272,11 +279,12 @@ pub fn plugin_rang(
     Ok(())
 }
 
-fn shown(book: &Book, id: &str) -> Vec<Shown> {
-    book.standing(id, Timestamp::now(), &TimeZone::system())
-        .into_iter()
-        .map(Shown::from)
-        .collect()
+fn shown(book: &Book, id: &str) -> Listing {
+    let all = book.standing(id, Timestamp::now(), &TimeZone::system());
+    Listing {
+        alarms: all.into_iter().map(Shown::from).collect(),
+        lost: book.lost(id),
+    }
 }
 
 #[tauri::command(async)]
@@ -284,7 +292,7 @@ pub fn plugin_alarms(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     id: String,
-) -> Answer<Vec<Shown>> {
+) -> Answer<Listing> {
     plugin_setup::main_or_its_own(&window, &id)?;
     Ok(with(&app, |kept| shown(&kept.book, &id)))
 }
@@ -296,7 +304,7 @@ pub fn plugin_alarm_turn(
     id: String,
     alarm: String,
     off: bool,
-) -> Answer<Vec<Shown>> {
+) -> Answer<Listing> {
     plugin_setup::main_or_its_own(&window, &id)?;
     with(&app, |kept| {
         let (now, here) = (Timestamp::now(), TimeZone::system());

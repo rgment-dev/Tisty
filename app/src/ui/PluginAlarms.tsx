@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { type PluginAlarm, pluginAlarms, pluginAlarmTurn } from "../api/pluginAlarms";
+import {
+  type PluginAlarm,
+  type PluginAlarmList,
+  pluginAlarms,
+  pluginAlarmTurn,
+} from "../api/pluginAlarms";
 import type { Kept } from "../api/pluginKeeping";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { everySo, shortStamp } from "../format";
@@ -13,6 +18,8 @@ interface Props {
   readonly onFailed: (problem: unknown) => void;
 }
 
+const NONE: PluginAlarmList = { alarms: [], lost: false };
+
 const whenOf = ({ off, every, next }: PluginAlarm): string =>
   [
     every && everySo(every.count, every.unit),
@@ -23,31 +30,36 @@ const whenOf = ({ off, every, next }: PluginAlarm): string =>
 
 /** When a plugin asked Tisty to wake it, each with its switch. */
 export default function PluginAlarms({ id, kept, working, onFailed }: Props) {
-  const [alarms, setAlarms] = useState<readonly PluginAlarm[]>([]);
+  const [{ alarms, lost }, setListed] = useState<PluginAlarmList>(NONE);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!PLUGIN_API_NEXT) return;
     let here = true;
     pluginAlarms(id)
-      .then((all) => here && setAlarms(all))
-      .catch(() => here && setAlarms([]));
+      .then((all) => here && setListed(all))
+      .catch(() => here && setListed(NONE));
     return () => {
       here = false;
     };
   }, [id, kept]);
 
   const may = kept.row.granted.some((one) => one.id === "clock.own");
-  if (!may || alarms.length === 0) return null;
+  if (!may || (alarms.length === 0 && !lost)) return null;
   const turn = (one: PluginAlarm) => {
     setBusy(true);
     void pluginAlarmTurn(id, one.alarm, !one.off)
-      .then(setAlarms)
+      .then(setListed)
       .catch(onFailed)
       .finally(() => setBusy(false));
   };
   return (
     <>
       <Group as="h4" label={t("pluginAlarms")} />
+      {lost && (
+        <p role="status" className="pt-2 text-[11.5px] leading-relaxed text-hue-amber">
+          {t("pluginAlarmsLost")}
+        </p>
+      )}
       <ul data-alarms>
         {alarms.map((one) => (
           <li key={one.alarm} className="flex items-center gap-3 border-b border-hair py-2">

@@ -184,6 +184,7 @@
   "pluginAlarms": "When it wakes",
   "pluginAlarmNext": "next {{name}}",
   "pluginAlarmOff": "turned off",
+  "pluginAlarmsLost": "Tisty could not read some of its alarms, and they will not go off. If you had turned one off, check that it still is.",
   "pluginCanStoreSynced": "Take its own data to your other computers",
   "pluginCanNetworkSite": "Connect to the internet address you write or accept",
   "pluginCanNetworkLocal": "Connect to a program on this computer or on your home network",

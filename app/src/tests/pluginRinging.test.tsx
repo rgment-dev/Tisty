@@ -17,8 +17,8 @@ vi.mock("../featureFlags", async (original) => ({
 }));
 vi.mock("../api/pluginAlarms", () => ({
   pluginRang: vi.fn(async () => undefined),
-  pluginAlarms: vi.fn(async () => []),
-  pluginAlarmTurn: vi.fn(async () => []),
+  pluginAlarms: vi.fn(async () => ({ alarms: [], lost: false })),
+  pluginAlarmTurn: vi.fn(async () => ({ alarms: [], lost: false })),
 }));
 vi.mock("../api/plugins", () => ({
   pluginItems: () => Promise.resolve([]),
@@ -148,6 +148,7 @@ describe("the alarms of a plugin in Settings", () => {
     next: "2026-12-21T09:30",
     off: false,
   };
+  const listed = (alarms: PluginAlarm[], lost = false) => ({ alarms, lost });
   const show = async (granted: readonly string[] = ["clock.own"]) => {
     const kept = { row: { granted: granted.map((id) => ({ id })) } } as unknown as Kept;
     const failed = vi.fn();
@@ -157,8 +158,8 @@ describe("the alarms of a plugin in Settings", () => {
   };
 
   it("say how often and when next, and the person turns each off", async () => {
-    vi.mocked(pluginAlarms).mockResolvedValue([water]);
-    vi.mocked(pluginAlarmTurn).mockResolvedValue([{ ...water, off: true }]);
+    vi.mocked(pluginAlarms).mockResolvedValue(listed([water]));
+    vi.mocked(pluginAlarmTurn).mockResolvedValue(listed([{ ...water, off: true }]));
     await show();
     expect(screen.getByText(new RegExp(everySo(3, "day")))).toBeTruthy();
 
@@ -171,18 +172,24 @@ describe("the alarms of a plugin in Settings", () => {
   });
 
   it("are not announced once the plugin may not wake", async () => {
-    vi.mocked(pluginAlarms).mockResolvedValue([water]);
+    vi.mocked(pluginAlarms).mockResolvedValue(listed([water]));
     await show([]);
     expect(screen.queryByText("water")).toBeNull();
   });
 
+  it("say that some could not be read, even with none left", async () => {
+    vi.mocked(pluginAlarms).mockResolvedValue(listed([], true));
+    await show();
+    expect(screen.getByRole("status").textContent).toBe(t("pluginAlarmsLost"));
+  });
+
   it("are not named when there are none, and one that could not be turned is left as it was", async () => {
-    vi.mocked(pluginAlarms).mockResolvedValue([]);
+    vi.mocked(pluginAlarms).mockResolvedValue(listed([]));
     await show();
     expect(screen.queryByText(t("pluginAlarms"))).toBeNull();
     cleanup();
 
-    vi.mocked(pluginAlarms).mockResolvedValue([water]);
+    vi.mocked(pluginAlarms).mockResolvedValue(listed([water]));
     vi.mocked(pluginAlarmTurn).mockRejectedValue({ code: "unwritable" });
     const failed = await show();
     fireEvent.click(screen.getByRole("switch"));

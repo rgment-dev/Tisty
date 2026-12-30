@@ -22,15 +22,21 @@ export interface PluginAlarm {
   readonly off: boolean;
 }
 
+export interface PluginAlarmList {
+  readonly alarms: readonly PluginAlarm[];
+  /** Some could not be read, and will not ring. */
+  readonly lost: boolean;
+}
+
 /** Whether the plugin's page could hear it. If not, it is told again in a while. */
 export const pluginRang = (ticket: string, heard: boolean): Promise<void> =>
   invoke("plugin_rang", { ticket, heard });
 
-export const pluginAlarms = (id: string): Promise<readonly PluginAlarm[]> =>
+export const pluginAlarms = (id: string): Promise<PluginAlarmList> =>
   invoke("plugin_alarms", { id });
 
 export const pluginAlarmTurn = (
   id: string,
   alarm: string,
   off: boolean,
-): Promise<readonly PluginAlarm[]> => invoke("plugin_alarm_turn", { id, alarm, off });
+): Promise<PluginAlarmList> => invoke("plugin_alarm_turn", { id, alarm, off });
