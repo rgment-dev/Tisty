@@ -6,9 +6,11 @@ vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn(),
   pluginCancel: vi.fn(async () => undefined),
   pluginStanding: vi.fn(),
+  pluginAssistants: vi.fn(async () => null),
 }));
 
 import { pluginCall, pluginStanding } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { BridgeRefusal, type Methods, openBridge, type Wiring } from "../plugins/bridge";
 import { reads } from "../plugins/methods";
 import { asksPermissions, CHECK_METHOD } from "../plugins/permissions";
@@ -104,6 +106,7 @@ describe("a call refused for a permission", () => {
 });
 
 describe("permissions.check", () => {
+  const untold = PLUGIN_API_NEXT ? { assistants: null } : {};
   const asked = (args: unknown, granted: readonly string[] = [], off?: readonly string[]) =>
     asksPermissions("p", wired({ ...reads("p"), ...inWindow }, granted, off))[CHECK_METHOD].run(
       args,
@@ -113,7 +116,7 @@ describe("permissions.check", () => {
     standing.mockResolvedValue(null);
     const methods = asksPermissions("p", wired(reads("p"), []));
     expect(await heard(wired(methods, []), CHECK_METHOD, { method: "tasks.list" })).toEqual(
-      answered({ lacks: null }),
+      answered({ lacks: null, ...untold }),
     );
   });
 
@@ -122,6 +125,7 @@ describe("permissions.check", () => {
     const path = "{home}/Documents/notes/a.md";
     expect(await asked({ method: "linked.get", path }, ["linked.read"])).toEqual({
       lacks: FOLDERS,
+      ...untold,
     });
     expect(standing).toHaveBeenCalledWith("p", "linked.get", path);
     expect(call).not.toHaveBeenCalled();
@@ -129,9 +133,10 @@ describe("permissions.check", () => {
 
   it("answers for the methods only the window knows", async () => {
     standing.mockRejectedValue({ code: -32601, message: "unknown" });
-    expect(await asked({ method: "sync.run" }, ["sync.run"])).toEqual({ lacks: null });
+    expect(await asked({ method: "sync.run" }, ["sync.run"])).toEqual({ lacks: null, ...untold });
     expect(await asked({ method: "sync.run" }, [], ["sync.run"])).toEqual({
       lacks: { by: "person", permission: "sync.run", ask: "settings" },
+      ...untold,
     });
   });
 

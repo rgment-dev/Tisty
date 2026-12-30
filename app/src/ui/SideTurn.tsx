@@ -1,12 +1,20 @@
 import { platform } from "tisty-platform";
 import { t } from "../locales";
 
-export type Turning = "show" | "hide" | "close";
+export type Turning = "show" | "hide" | "close" | "shut";
 
-const SAID = { show: "asideShow", hide: "asideHide", close: "closePanel" } as const;
+const SAID = {
+  show: "asideShow",
+  hide: "asideHide",
+  close: "closePanel",
+  shut: "pluginBesideClose",
+} as const;
 
-// Laid by the window as its own buttons are, beside them where they sit at the top right.
-const PLACED = platform.chrome.buttons === "caption" ? "right-[124px]" : "right-5";
+// Laid by the window as its own buttons are, beside them where they sit at the top right, unless a view stands there.
+const PLACED =
+  platform.chrome.buttons === "caption"
+    ? "right-[var(--turn-right,124px)]"
+    : "right-[var(--turn-right,20px)]";
 
 export default function SideTurn({
   does,
