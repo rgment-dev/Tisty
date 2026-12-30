@@ -1347,7 +1347,7 @@ pub async fn plugin_standing(
         Ok::<_, Refused>(said.or_else(|| match method {
             Method::LinksGetPreview => files::shared_shut(&private, shared.as_deref()),
             _ if notices::answers(method) => notices::lacking_now(&app),
-            _ => None,
+            _ => plugin_letting::lacking(&private, &record, method),
         }))
     });
     Ok(said.await.map_err(|_| Refused::Failed)??)
