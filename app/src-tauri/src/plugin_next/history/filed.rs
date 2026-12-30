@@ -23,6 +23,8 @@ pub(super) struct Filed<'a> {
     pub given: &'a dyn Fn(&Origin) -> bool,
     /// Why its place does not open now, if it does not. The copies are Tisty's and are given all the same.
     pub away: Option<Refused>,
+    /// How the plugin names one: what it is and how many copies went before would say more than it is told.
+    pub called: &'a dyn Fn(u64, Option<&Told>) -> String,
     /// What it says now, or none when it is not there.
     pub says: &'a dyn Fn() -> Result<Option<Vec<u8>>, Refused>,
 }
@@ -53,70 +55,93 @@ impl Coming {
 }
 
 impl Filed<'_> {
-    pub fn thing(&self, copy: Option<u64>) -> Result<Thing, Fault> {
-        let mut said = json!({ "place": self.place });
+    fn thing(&self, version: &str) -> Result<Thing, Fault> {
+        let mut said = json!({ "place": self.place, "version": version });
         if let Some(file) = self.file {
             said["file"] = json!(file);
-        }
-        if let Some(copy) = copy {
-            said["version"] = json!(copy.to_string());
         }
         serde_json::from_value(said).map_err(|_| Refused::Failed.into())
     }
 
-    fn copies(&self) -> Vec<Kept> {
-        let mut all = linked::kept(self.home, self.at);
-        all.retain(|one| self.copy(one.n).is_ok());
+    /// Those it is told of, the latest first. Two that read the same once covered are one, dated as the first and
+    /// saying what the last does: told apart, who writes there would learn whether it guessed what is covered.
+    fn copies(&self) -> Vec<Copy> {
+        let mut all: Vec<Copy> = Vec::new();
+        for kept in linked::kept(self.home, self.at).into_iter().rev() {
+            let Ok(copy) = self.copy(kept) else { continue };
+            match all.iter_mut().find(|one| one.version == copy.version) {
+                Some(first) => {
+                    first.names.extend(copy.names);
+                    (first.n, first.bytes, first.from) = (copy.n, copy.bytes, copy.from);
+                }
+                None => all.push(copy),
+            }
+        }
+        all.reverse();
         all
     }
 
     pub fn listed(&self, after: Option<&str>) -> Result<Listed<VersionCard>, Fault> {
-        let before = match after {
-            Some(said) => numbered(said).ok_or_else(|| Fault::invalid("after"))?,
-            None => u64::MAX,
-        };
         let copies = self.copies();
         // With none to give, an empty list would say that Tisty never wrote there.
         if let Some(why) = self.away.filter(|_| copies.is_empty()) {
             return Err(why.into());
         }
-        let mut left = copies.into_iter().filter(|one| one.n < before);
-        let page: Vec<Kept> = left.by_ref().take(A_PAGE).collect();
-        let next = page.last().filter(|_| left.next().is_some());
-        let next = next.map(|last| last.n.to_string());
-        let items = page.into_iter().map(|one| {
+        let from = match after {
+            Some(said) => Mark::read(said)
+                .ok_or_else(|| Fault::invalid("after"))?
+                .from(&copies),
+            None => 0,
+        };
+        let page = copies.iter().skip(from).take(A_PAGE);
+        let next = page.clone().last().map(|last| Mark::of(last).to_string());
+        let items = page.map(|one| {
             Ok(VersionCard {
-                of: self.thing(Some(one.n))?,
+                of: self.thing(&one.version)?,
                 // Whoever gave it one may be another plugin.
                 name: None,
-                at: one.at.unwrap_or_default().to_string(),
-                bytes: one.bytes,
+                at: one.at.to_string(),
+                bytes: one.weighs,
                 first: one.pinned,
                 by: None,
             })
         });
         Ok(Listed {
             items: items.collect::<Result<_, Fault>>()?,
-            next,
+            next: next.filter(|_| copies.len() > from + A_PAGE),
         })
     }
 
     /// One it may not be told of is answered as one that is not there.
-    fn copy(&self, n: u64) -> Result<(Vec<u8>, Origin), Fault> {
-        let copy = linked::read_kept(self.home, self.at, n).map_err(|_| Refused::Missing)?;
-        let from = linked::kept_from(self.home, self.at, n, &copy);
-        match (self.given)(&from) {
-            true => Ok((copy, from)),
-            false => Err(Refused::Missing.into()),
+    fn copy(&self, kept: Kept) -> Result<Copy, Fault> {
+        let bytes = linked::read_kept(self.home, self.at, kept.n).map_err(|_| Refused::Missing)?;
+        let from = linked::kept_from(self.home, self.at, kept.n, &bytes);
+        if !(self.given)(&from) {
+            return Err(Refused::Missing.into());
         }
+        let told = (self.words)(&bytes).ok();
+        let hides = told.as_ref().filter(|told| told.veiled > 0);
+        Ok(Copy {
+            version: (self.called)(kept.n, told.as_ref()),
+            at: kept.at.unwrap_or_default(),
+            // How much it weighs whole would say how long what is covered is.
+            weighs: hides.map_or(kept.bytes, |told| told.covered.len() as u64),
+            pinned: kept.pinned,
+            names: kept.name.into_iter().collect(),
+            n: kept.n,
+            bytes,
+            from,
+        })
     }
 
-    fn named(&self, version: &str) -> Result<(Vec<u8>, Origin), Fault> {
-        self.copy(numbered(version).ok_or(Refused::Missing)?)
+    fn named(&self, version: &str) -> Result<Copy, Fault> {
+        let mut all = self.copies().into_iter();
+        let one = all.find(|one| one.version == version);
+        one.ok_or_else(|| Refused::Missing.into())
     }
 
     pub fn then(&self, version: &str) -> Result<Told, Fault> {
-        Ok((self.words)(&self.named(version)?.0)?)
+        Ok((self.words)(&self.named(version)?.bytes)?)
     }
 
     /// Only words: the person has to see what they say yes to, on each side.
@@ -125,7 +150,9 @@ impl Filed<'_> {
             return Err(why.into());
         }
         let was = (self.says)()?;
-        let (will, from) = self.named(version)?;
+        let Copy {
+            bytes: will, from, ..
+        } = self.named(version)?;
         if let Some(was) = &was {
             (self.words)(was)?;
         }
@@ -143,11 +170,10 @@ impl Filed<'_> {
         // Also those it is not told of: they take room, and one may have the name of somebody else.
         let all = linked::kept(self.home, self.at);
         let failed = |_| Fault::from(Refused::Failed);
-        let copy = match version {
+        let (version, n, names) = match version {
             Some(version) => {
-                let copy = numbered(version).ok_or(Refused::Missing)?;
-                self.copy(copy)?;
-                copy
+                let copy = self.named(version)?;
+                (copy.version, copy.n, copy.names)
             }
             None => {
                 let from = linked::said_from(self.home, self.at);
@@ -157,24 +183,30 @@ impl Filed<'_> {
                     return Err(Refused::Missing.into());
                 }
                 let now = (self.says)()?.ok_or(Refused::Missing)?;
-                (self.words)(&now)?;
+                let says = (self.words)(&now)?;
                 if name.is_some() && named(&all) >= linked::KEPT_AT_MOST {
                     return Err(Refused::Full.into());
                 }
-                linked::keep(self.home, self.at, &now, from.as_ref()).map_err(failed)?
+                let n = linked::keep(self.home, self.at, &now, from.as_ref()).map_err(failed)?;
+                let version = (self.called)(n, Some(&says));
+                // The same words may be in a copy it is not told of, whose name still stands.
+                let had = all.iter().find(|one| one.n == n);
+                let mut names: Vec<String> =
+                    had.and_then(|one| one.name.clone()).into_iter().collect();
+                names.extend(self.named(&version).into_iter().flat_map(|one| one.names));
+                (version, n, names)
             }
         };
         if let Some(name) = name {
-            let had = all.iter().find(|one| one.n == copy);
-            match had.and_then(|one| one.name.as_deref()) {
-                Some(had) if had == name => return self.thing(Some(copy)),
+            match names.is_empty() {
+                false if names.iter().any(|had| had == name) => {}
                 // Whoever gave it that one may be another plugin, or the person.
-                Some(_) => return Err(Refused::Unfit.into()),
-                None if named(&all) >= linked::KEPT_AT_MOST => return Err(Refused::Full.into()),
-                None => linked::name(self.home, self.at, copy, name).map_err(failed)?,
+                false => return Err(Refused::Unfit.into()),
+                true if named(&all) >= linked::KEPT_AT_MOST => return Err(Refused::Full.into()),
+                true => linked::name(self.home, self.at, n, name).map_err(failed)?,
             }
         }
-        self.thing(Some(copy))
+        self.thing(&version)
     }
 
     pub fn now(&self) -> Result<Told, Fault> {
@@ -187,11 +219,51 @@ fn named(all: &[Kept]) -> usize {
     all.iter().filter(|one| one.name.is_some()).count()
 }
 
-// A number has one way to be written, so one copy has one name.
-fn numbered(said: &str) -> Option<u64> {
-    said.parse()
-        .ok()
-        .filter(|copy: &u64| copy.to_string() == said)
+/// One of its copies, or several that read the same once covered.
+struct Copy {
+    version: String,
+    at: jiff::Timestamp,
+    weighs: u64,
+    pinned: bool,
+    names: Vec<String>,
+    n: u64,
+    bytes: Vec<u8>,
+    from: Origin,
+}
+
+/// Where a page ended, which holds though that copy is gone by the next.
+struct Mark {
+    at: i128,
+    version: String,
+}
+
+impl Mark {
+    fn of(one: &Copy) -> Self {
+        Self {
+            at: one.at.as_nanosecond(),
+            version: one.version.clone(),
+        }
+    }
+
+    fn read(said: &str) -> Option<Self> {
+        let (at, version) = said.split_once('.')?;
+        Some(Self {
+            at: at.parse().ok()?,
+            version: version.to_owned(),
+        })
+    }
+
+    fn from(&self, all: &[Copy]) -> usize {
+        let named = all.iter().position(|one| one.version == self.version);
+        let older = || all.iter().position(|one| one.at.as_nanosecond() < self.at);
+        named.map(|at| at + 1).or_else(older).unwrap_or(all.len())
+    }
+}
+
+impl std::fmt::Display for Mark {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(to, "{}.{}", self.at, self.version)
+    }
 }
 
 #[cfg(test)]

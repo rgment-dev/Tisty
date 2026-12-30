@@ -103,7 +103,7 @@ pub struct VersionCard {
     pub name: Option<String>,
     /// When it was kept, in UTC.
     pub at: String,
-    /// How many bytes it holds.
+    /// How many bytes it holds, with each password and key as short as its mark.
     pub bytes: u64,
     /// Whether it is the first one of a file, which stays however many come after. False for a document.
     pub first: bool,

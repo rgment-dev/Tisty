@@ -75,7 +75,7 @@ impl Described for HistoryKeep {
 impl Described for HistoryList {
     const TEXT: Text = Text {
         summary: "Lists the versions there are of a document or of a file of a place, the latest first.",
-        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin keeps now. None that came from a document whose history it may not see. Those left out are not told of, though the names of those that are may show that there are more. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
+        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin keeps now. None that came from a document whose history it may not see. Those left out are not told of. Versions that read the same once their passwords and keys are covered are told as one. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
         result: "versions",
         refusals: &[
             DENIED,
@@ -151,7 +151,7 @@ impl Described for HistoryGet {
 impl Described for HistoryCompare {
     const TEXT: Text = Text {
         summary: "Tells how two documents, files, versions or texts differ, line by line.",
-        description: "Documents, files of a place, versions of them, what is proposed or loose words, in any mix. It needs what reading each of them needs; something proposed, that the plugin proposed it itself or reviews.read. A file outside Tisty and what is proposed are compared with their passwords and keys covered, so one that changed is not told.",
+        description: "Documents, files of a place, versions of them, what is proposed or loose words, in any mix. It needs what reading each of them needs; something proposed, that the plugin proposed it itself or reviews.read. All but loose words are compared with their passwords and keys covered, so one that changed is not told.",
         result: "differences",
         refusals: &[
             (Refused::Denied, "The plugin may not read one of them."),

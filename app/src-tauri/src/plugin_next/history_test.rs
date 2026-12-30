@@ -89,6 +89,12 @@ fn then(page: &Page, text: &str) -> Value {
     json!({ "doc": page.file, "version": print_of_text(text) })
 }
 
+/// The same as a plugin names it, which for one that hides something is not its print.
+fn then_as(room: &Room, who: &Installed, page: &Page, text: &str) -> Value {
+    let doc = room.past(who).doc(&page.file, READ).unwrap();
+    json!({ "doc": page.file, "version": doc.names.call(text).version })
+}
+
 fn words(text: &str) -> Value {
     json!({ "text": text })
 }
@@ -640,12 +646,16 @@ fn a_key_in_a_version_is_covered_and_counted() {
         let body = format!("first{end}token: {TOKEN}{end}again {TOKEN}{end}last{end}");
         room.was(&page, &who, &body, UNO);
 
-        let said = room.ok(&who, "history.get", json!({ "of": then(&page, &body) }));
+        let said = room.ok(
+            &who,
+            "history.get",
+            json!({ "of": then_as(&room, &who, &page, &body) }),
+        );
 
         assert!(!said["text"].as_str().unwrap().contains(TOKEN), "{said}");
         assert_eq!(said["veiled"], 2, "{said}");
 
-        let args = json!({ "was": then(&page, &body), "now": words("first\n") });
+        let args = json!({ "was": then_as(&room, &who, &page, &body), "now": words("first\n") });
         let compared = room.ok(&who, "history.compare", args);
         assert!(!compared.to_string().contains(TOKEN), "{compared}");
         assert_eq!(compared["veiled"], 2, "{compared}");
@@ -660,7 +670,11 @@ fn a_version_is_given_with_the_marks_of_its_document_alone() {
     for page in [room.page(UNO), room.page(UNO)] {
         let body = format!("first\ntoken: {TOKEN}\n");
         room.was(&page, &who, &body, UNO);
-        let said = room.ok(&who, "history.get", json!({ "of": then(&page, &body) }));
+        let said = room.ok(
+            &who,
+            "history.get",
+            json!({ "of": then_as(&room, &who, &page, &body) }),
+        );
         let text = said["text"].as_str().unwrap().to_owned();
         assert!(holds_a_mark(&text), "{text}");
         given.push(text);
@@ -677,9 +691,12 @@ fn a_secret_that_goes_on_in_the_next_line_is_covered_in_both() {
     let body = format!("password = \"{one}\" +\n  \"{other}\"\nlast\n");
     room.was(&page, &who, &body, UNO);
 
-    let args = json!({ "was": then(&page, &body), "now": of(&page) });
+    let args = json!({ "was": then_as(&room, &who, &page, &body), "now": of(&page) });
     for (name, args) in [
-        ("history.get", json!({ "of": then(&page, &body) })),
+        (
+            "history.get",
+            json!({ "of": then_as(&room, &who, &page, &body) }),
+        ),
         ("history.compare", args),
     ] {
         let said = room.ok(&who, name, args).to_string();
@@ -1220,8 +1237,8 @@ fn a_right_guess_of_a_covered_line_is_told_as_different_as_a_wrong_one() {
 
     for guess in [&body, &wrong] {
         for (was, now) in [
-            (then(&page, &body), words(guess)),
-            (words(guess), then(&page, &body)),
+            (then_as(&room, &who, &page, &body), words(guess)),
+            (words(guess), then_as(&room, &who, &page, &body)),
         ] {
             let said = room.ok(&who, "history.compare", json!({ "was": was, "now": now }));
             assert_eq!(
@@ -1296,7 +1313,7 @@ fn a_right_guess_put_in_a_proposal_is_told_as_different_as_a_wrong_one() {
 }
 
 #[test]
-fn two_versions_tell_a_key_that_stayed_from_one_that_changed() {
+fn two_versions_with_a_key_read_the_same_whether_it_stayed_or_changed() {
     let room = room();
     let who = all_of_it();
     let page = room.page(UNO);
@@ -1306,21 +1323,61 @@ fn two_versions_tell_a_key_that_stayed_from_one_that_changed() {
         holding(TOKEN, "one"),
         holding(TOKEN, "two"),
         holding(&other, "one"),
+        holding(&other, "two"),
     ];
-    for body in &bodies {
+    for (turn, body) in bodies.iter().enumerate() {
         room.file_says(&page, body);
-        room.asked_at(&page, &who.id, None, 0);
+        room.asked_at(&page, &who.id, None, turn as i64);
     }
     let compared = |was: &str, now: &str| {
-        let args = json!({ "was": then(&page, was), "now": then(&page, now) });
+        let named = |text| then_as(&room, &who, &page, text);
+        let args = json!({ "was": named(was), "now": named(now) });
         room.ok(&who, "history.compare", args)
     };
 
     let kept = compared(&bodies[0], &bodies[1]);
     assert_eq!(changes(&kept), ["same", "removed", "added"], "{kept}");
+    assert_eq!(kept, compared(&bodies[0], &bodies[3]));
     let changed = compared(&bodies[0], &bodies[2]);
-    assert_eq!(changes(&changed), ["removed", "added", "same"], "{changed}");
+    assert_eq!(changes(&changed), ["same"], "{changed}");
     assert!(!changed.to_string().contains(TOKEN) && !changed.to_string().contains(&other));
+}
+
+/// All that a plugin is told once it writes a document with a guess of the key it had, and has it kept.
+fn told_after_guessing(guess: &str) -> String {
+    let room = room();
+    let who = all_of_it();
+    let page = room.page(UNO);
+    let says = |pin: &str| format!("uno\npassword: {pin}\ndos\n");
+    for (turn, body) in ["first\n", &says("4821"), "between\n"].iter().enumerate() {
+        room.file_says(&page, body);
+        room.asked_at(&page, "another", None, turn as i64 - 100_000_000);
+    }
+    let had = items(&room.ok(&who, "history.list", json!({ "of": of(&page) })))[0]["of"].clone();
+    room.file_says(&page, &says(guess));
+
+    let kept = room.ok(&who, KEEP, json!({ "of": of(&page) }));
+    assert_eq!(kept["things"][0], had);
+    let named = room.ok(&who, KEEP, json!({ "of": had, "name": "mine" }));
+    let mut listed = room.ok(&who, "history.list", json!({ "of": of(&page) }));
+    for one in listed["items"].as_array_mut().unwrap() {
+        one["at"] = Value::Null;
+    }
+    let mut got = room.ok(&who, "history.get", json!({ "of": had }));
+    got["text"] = json!(unnumbered(got["text"].as_str().unwrap()));
+    let args = json!({ "was": had, "now": of(&page) });
+    let compared = room.ok(&who, "history.compare", args);
+    assert_eq!(changes(&compared), ["same"], "{compared}");
+    assert_eq!(compared["veiled"], 1, "{compared}");
+    let said = json!([kept, named, listed, got, compared]).to_string();
+    assert!(!said.contains("4821") && !said.contains(guess), "{said}");
+    said.replace(had["version"].as_str().unwrap(), "had")
+        .replace(&page.file, "page")
+}
+
+#[test]
+fn nothing_of_a_document_tells_whether_its_key_was_guessed() {
+    assert_eq!(told_after_guessing("4821"), told_after_guessing("4822"));
 }
 
 #[test]

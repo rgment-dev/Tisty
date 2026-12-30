@@ -138,6 +138,40 @@ struct Doc {
     strayed: bool,
     /// Whether it may read it. Without it, it is told nothing that depends on what it says.
     read: bool,
+    names: Names,
+}
+
+/// How a plugin names what a document said: by its print, or by what is left in sight of it when something is covered.
+/// Named by its print then, a plugin that knows the rest would try one secret after another.
+struct Names {
+    key: VeilKey,
+    of: String,
+}
+
+/// Words as a plugin is told of them.
+struct Called {
+    version: String,
+    /// What it weighs, with what is covered as short as its mark.
+    weighs: u64,
+    hides: bool,
+}
+
+impl Names {
+    fn call(&self, text: &str) -> Called {
+        let shown = veiled(text, Hides::Known, &self.key.seal(&self.of));
+        let hides = !shown.found.is_empty();
+        Called {
+            version: match hides {
+                true => self.key.print(&self.of, unnumbered(&shown.text).as_bytes()),
+                false => print_of_text(text),
+            },
+            weighs: match hides {
+                true => shown.text.len() as u64,
+                false => text.len() as u64,
+            },
+            hides,
+        }
+    }
 }
 
 fn thing(file: &str, version: Option<&str>) -> Result<Thing, Fault> {
@@ -214,6 +248,10 @@ impl Past<'_> {
             paths: now.paths.clone(),
             strayed: strayed(&now, self.record, kept, permission),
             read: read_through(&now, self.record, kept, permission),
+            names: Names {
+                key: VeilKey::here(&now.paths.private()).map_err(|_| Refused::Failed)?,
+                of: format!("{}\0{}", self.record.id, kept.file),
+            },
         })
     }
 
@@ -222,8 +260,19 @@ impl Past<'_> {
         tisty_session::reading::doc(&doc.paths.docs(), &doc.file, coming).map_err(told)
     }
 
-    fn version(&self, doc: &Doc, print: &str, now: &str) -> Result<String, Fault> {
-        seen(doc, print, now).ok_or_else(|| Refused::Missing.into())
+    /// The print of the version a plugin names so, and what it says.
+    fn version(&self, doc: &Doc, version: &str, now: &str) -> Result<(String, String), Fault> {
+        let is = |then: &String| doc.names.call(then).version == version;
+        if let Some(then) = seen(doc, version, now).filter(is) {
+            return Ok((version.to_owned(), then));
+        }
+        for one in named::all(doc.paths.data(), &doc.file).map_err(failed)? {
+            self.going()?;
+            if let Some(then) = seen(doc, &one.print, now).filter(is) {
+                return Ok((one.print, then));
+            }
+        }
+        Err(Refused::Missing.into())
     }
 
     fn kept(&self, asked: &HistoryKeep) -> Result<Settled, Fault> {
@@ -255,9 +304,11 @@ impl Past<'_> {
             return Err(lacks::of(self.record, DOCS).into());
         }
         let now = self.says(&doc)?;
-        if let Some(print) = version {
-            self.version(&doc, print, &now)?;
-        }
+        let of = match version {
+            Some(version) => Some(self.version(&doc, version, &now)?),
+            None => None,
+        };
+        let says = doc.names.call(of.as_ref().map_or(&now, |(_, then)| then));
         let (data, by) = (doc.paths.data(), self.record.id.as_str());
         let (session, alone) = held_alone(self.session).map_err(refused)?;
         self.going()?;
@@ -270,13 +321,15 @@ impl Past<'_> {
                 let ask = named::Asked {
                     by,
                     name,
-                    version,
+                    version: of.as_ref().map(|(print, _)| print.as_str()),
                     at: jiff::Timestamp::now(),
                     room: named::ONE_WEIGHS_AT_MOST.saturating_sub(named::weighs(data, by)),
-                    blind: !doc.read,
+                    blind: !doc.read || says.hides,
                 };
                 match named::keep(&alone, data, &doc.file, &ask).map_err(failed)? {
-                    named::Kept::As(print) => thing(&doc.file, doc.read.then_some(print.as_str()))?,
+                    named::Kept::As(_) => {
+                        thing(&doc.file, doc.read.then_some(says.version.as_str()))?
+                    }
                     named::Kept::NotHere => return Err(Refused::Missing.into()),
                     named::Kept::Full => return Err(Refused::Full.into()),
                 }
@@ -387,24 +440,51 @@ impl Past<'_> {
         let rows = earlier::listed(&of, &log, &doc.file, jiff::Timestamp::now()).map_err(told)?;
         let rows: BTreeMap<&str, &history::Row> =
             rows.iter().map(|one| (one.print.as_str(), one)).collect();
-        let (data, me, says) = (doc.paths.data(), &self.record.id, print_of_text(&now));
-        let mut left = named::all(data, &doc.file)
-            .map_err(failed)?
-            .into_iter()
-            .filter(|one| one.print != says || one.keeps.iter().any(|keep| keep.by == *me))
-            .filter(|one| after.as_ref().is_none_or(|after| after.before(one)))
-            .filter(|one| (self.stopped)() || seen(&doc, &one.print, &now).is_some());
+        let (me, says) = (&self.record.id, doc.names.call(&now).version);
+        let mut all = named::all(doc.paths.data(), &doc.file).map_err(failed)?;
+        let called =
+            |one: &named::Listed| seen(&doc, &one.print, &now).map(|then| doc.names.call(&then));
+        // Those that read the same once covered are told as one, so what it kept of any is of all of them.
+        let mut own: BTreeMap<String, named::Keep> = BTreeMap::new();
+        for one in &all {
+            let Some(keep) = one.keeps.iter().find(|keep| keep.by == *me) else {
+                continue;
+            };
+            self.going()?;
+            let version = called(one).map(|one| one.version);
+            let was = version.as_ref().and_then(|version| own.get(version));
+            if was.is_none_or(|was| was.at < keep.at) {
+                own.extend(version.map(|version| (version, keep.clone())));
+            }
+        }
+        for tied in all
+            .chunk_by_mut(|a, b| a.at == b.at)
+            .filter(|all| all.len() > 1)
+        {
+            tied.sort_by_cached_key(|one| called(one).map(|one| one.version));
+        }
+        let mut told = BTreeSet::new();
+        let mut left = all.into_iter().filter_map(|one| {
+            if (self.stopped)() {
+                return None;
+            }
+            let called = called(&one)?;
+            let once = told.insert(called.version.clone());
+            let past = called.version != says || own.contains_key(&called.version);
+            let mark = Mark::of(&one, &called);
+            let further = after.as_ref().is_none_or(|after| after.before(&mark));
+            (once && past && further).then_some((one, called, mark))
+        });
         let mut items = Vec::new();
         let mut last = None;
-        for one in left.by_ref().take(A_PAGE) {
+        for (one, called, mark) in left.by_ref().take(A_PAGE) {
             self.going()?;
-            last = Some(Mark::of(&one));
-            let own = one.keeps.iter().find(|keep| keep.by == *me);
+            last = Some(mark);
             items.push(VersionCard {
-                of: thing(&doc.file, Some(&one.print))?,
-                name: own.and_then(|keep| keep.name.clone()),
+                of: thing(&doc.file, Some(&called.version))?,
+                name: own.get(&called.version).and_then(|keep| keep.name.clone()),
                 at: one.at.to_string(),
-                bytes: one.bytes,
+                bytes: called.weighs,
                 first: false,
                 by: rows.get(one.print.as_str()).map(|row| made_by(row)),
             });
@@ -433,19 +513,16 @@ impl Past<'_> {
                 next,
             });
         }
-        let (id, print) = of_a_version(&asked.of)?;
+        let (id, version) = of_a_version(&asked.of)?;
         let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
         let doc = self.doc(id, READ)?;
-        let then = self.version(&doc, print, &self.says(&doc)?)?;
-        let private = held(self.session).paths.private();
-        let key = VeilKey::here(&private).map_err(|_| Refused::Failed)?;
-        let seal = key.seal(format!("{}\0{}", self.record.id, doc.file));
-        let covered = veiled(&then, Hides::Known, &seal);
+        let (_, then) = self.version(&doc, version, &self.says(&doc)?)?;
+        let covered = veiled(&then, Hides::Known, &doc.names.key.seal(&doc.names.of));
         let (text, next) = part(&covered.text, from);
         Ok(ThingRead {
-            of: thing(&doc.file, Some(print))?,
+            of: thing(&doc.file, Some(version))?,
             text,
-            print: print.to_owned(),
+            print: version.to_owned(),
             veiled: u32::try_from(covered.found.len()).unwrap_or(u32::MAX),
             next,
         })
@@ -482,7 +559,7 @@ impl Past<'_> {
         let doc = self.doc(id, needs)?;
         let now = self.says(&doc)?;
         Ok(Side::Kept(match version {
-            Some(print) => self.version(&doc, print, &now)?,
+            Some(version) => self.version(&doc, version, &now)?.1,
             None => now,
         }))
     }
@@ -504,10 +581,10 @@ impl Past<'_> {
             let looked = asked_whole(&coming.over(), RESTORES, &coming.at, None, sides);
             return Ok(Shown::Asks(looked.with_veils()));
         }
-        let (id, print) = of_a_version(&asked.of)?;
+        let (id, version) = of_a_version(&asked.of)?;
         let doc = self.doc(id, RESTORE)?;
         let now = self.says(&doc)?;
-        let then = self.version(&doc, print, &now)?;
+        let (_, then) = self.version(&doc, version, &now)?;
         let mut session = held(self.session);
         let coming = match earlier::returning(&mut session, &doc.file, &then) {
             Err(why) if why.code == "versionSame" => {
@@ -548,9 +625,9 @@ impl Past<'_> {
         if !holds(self.record, RESTORE) {
             return Err(lacks::of(self.record, RESTORE).into());
         }
-        let (id, print) = of_a_version(&asked.of)?;
+        let (id, version) = of_a_version(&asked.of)?;
         let doc = self.doc(id, RESTORE)?;
-        let then = self.version(&doc, print, &self.says(&doc)?)?;
+        let (_, then) = self.version(&doc, version, &self.says(&doc)?)?;
         let mut session = held(self.session);
         let coming = earlier::returning(&mut session, &doc.file, &then).map_err(refused)?;
         self.may_change(&session, &doc.file, &coming)?;
@@ -638,34 +715,33 @@ fn made_by(row: &history::Row) -> MadeBy {
 /// Where a page ended, by when and which, so it holds though that version is gone by the next.
 struct Mark {
     at: i128,
-    print: String,
+    version: String,
 }
 
 impl Mark {
-    fn of(one: &named::Listed) -> Self {
+    fn of(one: &named::Listed, called: &Called) -> Self {
         Self {
             at: one.at.as_nanosecond(),
-            print: one.print.chars().take(NAMED_IN_A_MARK).collect(),
+            version: called.version.chars().take(NAMED_IN_A_MARK).collect(),
         }
     }
 
     fn read(said: &str) -> Option<Self> {
-        let (at, print) = said.split_once('.')?;
+        let (at, version) = said.split_once('.')?;
         Some(Self {
             at: at.parse().ok()?,
-            print: print.to_owned(),
+            version: version.to_owned(),
         })
     }
 
-    fn before(&self, one: &named::Listed) -> bool {
-        let one = Self::of(one);
-        one.at < self.at || one.at == self.at && one.print > self.print
+    fn before(&self, one: &Self) -> bool {
+        one.at < self.at || one.at == self.at && one.version > self.version
     }
 }
 
 impl std::fmt::Display for Mark {
     fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(to, "{}.{}", self.at, self.print)
+        write!(to, "{}.{}", self.at, self.version)
     }
 }
 
@@ -712,8 +788,8 @@ fn without_numbers(text: &str) -> (String, BTreeMap<String, String>) {
     (unnumbered(text), veils.collect())
 }
 
-/// What a document says, to be told apart from what the plugin brings or may have written: a covered line would say
-/// whether it guessed what it covers. Next to a file outside, it is covered as the file is.
+/// What a document says or said, with what it hides covered before it is told apart from anything: a line that moves for
+/// what is under its mark would say whether it was guessed. Next to a file outside, it is covered as the file is.
 fn as_covered(kept: &str, outside: bool) -> (String, BTreeMap<String, String>) {
     let first = match outside {
         true => veiled(kept, Hides::Known, &Seal::new([0; 32], "")).text,
@@ -727,11 +803,6 @@ fn as_covered(kept: &str, outside: bool) -> (String, BTreeMap<String, String>) {
 
 fn differences(was: Side, now: Side, from: usize) -> Result<Compared, Fault> {
     let (was, now, veils) = match (was, now) {
-        (Side::Kept(was), Side::Kept(now)) => {
-            let mut veils = veils_in(&was);
-            veils.extend(veils_in(&now));
-            (was, now, veils)
-        }
         (Side::Loose(was), Side::Loose(now)) => (was, now, BTreeMap::new()),
         (was, now) => {
             let outside = [&was, &now].iter().any(|one| matches!(one, Side::File(_)));

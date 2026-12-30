@@ -78,6 +78,21 @@ impl Lab {
         linked::write_over(&self.room.paths().mirrors(), &at, says.as_bytes(), None).unwrap();
     }
 
+    /// A copy as a plugin names it.
+    fn then(&self, n: &str) -> Value {
+        self.named(FILE, n)
+    }
+
+    fn named(&self, file: &str, n: &str) -> Value {
+        let (at, n) = (self.root_of(file), n.parse().unwrap());
+        let key = VeilKey::here(&self.room.paths().private()).unwrap();
+        let of = format!("scribe\0agents\0{file}");
+        let bytes = linked::read_kept(&self.room.paths().mirrors(), &at, n).unwrap_or_default();
+        let told = told_of(&key, &of, file.rsplit('/').next().unwrap(), &bytes).ok();
+        let version = called(&key, &of, n, told.as_ref());
+        json!({ "place": "agents", "file": file, "version": version })
+    }
+
     fn call(&self, name: &str, args: Value) -> Result<Value, Fault> {
         self.room.call(&reader(), name, args)
     }
@@ -102,10 +117,6 @@ fn now(file: &str) -> Value {
     json!({ "place": "agents", "file": file })
 }
 
-fn then(version: &str) -> Value {
-    json!({ "place": "agents", "file": FILE, "version": version })
-}
-
 #[test]
 fn a_file_of_a_place_has_the_copies_kept_each_time_it_was_written_over() {
     let lab = Lab::new();
@@ -115,7 +126,7 @@ fn a_file_of_a_place_has_the_copies_kept_each_time_it_was_written_over() {
 
     let copies = lab.copies();
     assert_eq!(copies.len(), 2);
-    assert_eq!(copies[1]["of"], then("1"));
+    assert_eq!(copies[1]["of"], lab.then("1"));
     assert_eq!(copies[1]["bytes"], 4);
     let got = lab
         .call("history.get", json!({ "of": copies[1]["of"] }))
@@ -125,7 +136,7 @@ fn a_file_of_a_place_has_the_copies_kept_each_time_it_was_written_over() {
     let told = lab
         .call(
             "history.compare",
-            json!({ "was": then("1"), "now": now(FILE) }),
+            json!({ "was": lab.then("1"), "now": now(FILE) }),
         )
         .unwrap();
     let changes: Vec<_> = told["items"]
@@ -144,14 +155,14 @@ fn nothing_told_of_a_file_says_where_it_is_or_a_key_it_holds() {
     lab.writes(FILE, "uno\n");
     let calls = [
         ("history.list", json!({ "of": now(FILE) })),
-        ("history.get", json!({ "of": then("1") })),
+        ("history.get", json!({ "of": lab.then("1") })),
         (
             "history.compare",
-            json!({ "was": then("1"), "now": now(FILE) }),
+            json!({ "was": lab.then("1"), "now": now(FILE) }),
         ),
         (
             "history.compare",
-            json!({ "was": { "text": "uno" }, "now": then("1") }),
+            json!({ "was": { "text": "uno" }, "now": lab.then("1") }),
         ),
     ];
     let folder = standing::shown(&lab.folder().canonicalize().unwrap());
@@ -166,7 +177,9 @@ fn nothing_told_of_a_file_says_where_it_is_or_a_key_it_holds() {
             "{name}: {said}"
         );
     }
-    let got = lab.call("history.get", json!({ "of": then("1") })).unwrap();
+    let got = lab
+        .call("history.get", json!({ "of": lab.then("1") }))
+        .unwrap();
     assert_eq!(got["veiled"], 1);
 }
 
@@ -214,12 +227,13 @@ fn a_folder_that_is_away_gives_the_copies_and_nothing_of_the_file() {
     let lab = Lab::new();
     lab.writes(FILE, "one\n");
     lab.writes(FILE, "two\n");
+    let first = lab.then("1");
     std::fs::remove_dir_all(lab.folder()).unwrap();
 
     assert_eq!(lab.copies().len(), 1);
-    let got = lab.call("history.get", json!({ "of": then("1") })).unwrap();
+    let got = lab.call("history.get", json!({ "of": first })).unwrap();
     assert_eq!(got["text"], "one\n");
-    let compared = json!({ "was": then("1"), "now": now(FILE) });
+    let compared = json!({ "was": first, "now": now(FILE) });
     assert_eq!(lab.no("history.compare", compared), Refused::Missing);
     let never = json!({ "of": now("rules/never.txt") });
     assert_eq!(lab.no("history.list", never), Refused::Missing);
@@ -271,7 +285,7 @@ fn a_file_behind_a_link_is_not_followed() {
 fn a_version_is_named_where_one_is_needed_and_nowhere_else() {
     let lab = Lab::new();
     lab.writes(FILE, "one\n");
-    for (name, of) in [("history.list", then("1")), ("history.get", now(FILE))] {
+    for (name, of) in [("history.list", lab.then("1")), ("history.get", now(FILE))] {
         assert_eq!(
             lab.no(name, json!({ "of": of })),
             Refused::Invalid,
@@ -308,8 +322,9 @@ impl Lab {
             .call(who, "history.list", json!({ "of": now(FILE) }));
         let said = said.unwrap();
         let all = said["items"].as_array().unwrap().iter();
-        all.map(|one| one["of"]["version"].as_str().unwrap().to_owned())
-            .collect()
+        let kept: Vec<String> = (1..=20).map(|n| n.to_string()).collect();
+        let number = |of: &Value| kept.iter().find(|n| self.then(n) == *of).unwrap().clone();
+        all.map(|one| number(&one["of"])).collect()
     }
 
     /// Its five first copies come from: nobody knows, the folder, elsewhere, both and the folder.
@@ -352,15 +367,15 @@ fn a_permission_held_to_a_folder_gives_the_copies_that_came_from_its_documents()
         assert_eq!(lab.versions(&who), ["5", "2", "1"]);
         let get = |version| {
             lab.room
-                .call(&who, "history.get", json!({ "of": then(version) }))
+                .call(&who, "history.get", json!({ "of": lab.then(version) }))
         };
         assert_eq!(get("2").unwrap()["text"], "one\n");
         for hidden in ["3", "4", "6"] {
             assert_eq!(get(hidden).unwrap_err().why, Refused::Missing, "{hidden}");
-            let back = asks(&lab, &who, then(hidden)).unwrap_err();
+            let back = asks(&lab, &who, lab.then(hidden)).unwrap_err();
             assert_eq!(back.why, Refused::Missing, "{hidden}");
         }
-        asks(&lab, &who, then("2")).unwrap();
+        asks(&lab, &who, lab.then("2")).unwrap();
     }
     assert_eq!(lab.versions(&reader()), ["1"], "it reads no document");
     let whole = holding(&["history.read", "files.read", "docs.read"]);
@@ -377,8 +392,14 @@ fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
         "docs.read",
         "mirror.out",
     ]);
-    let looked = asks(&lab, &back, then("2")).unwrap();
-    says_yes(&lab, &back, then("2"), looked["ticket"].as_str().unwrap()).unwrap();
+    let looked = asks(&lab, &back, lab.then("2")).unwrap();
+    says_yes(
+        &lab,
+        &back,
+        lab.then("2"),
+        looked["ticket"].as_str().unwrap(),
+    )
+    .unwrap();
     assert_eq!(lab.says(FILE), "one\n");
 
     let all = ["files.read", "docs.read"].map(|id| grant(id, Reach::Everything));
@@ -491,7 +512,7 @@ fn what_the_older_permissions_turn_into_gives_the_copies_of_the_folder_of_agents
     assert_eq!(lab.versions(&who), ["1"]);
     let told = |version| {
         lab.room
-            .call(&who, "history.get", json!({ "of": then(version) }))
+            .call(&who, "history.get", json!({ "of": lab.then(version) }))
     };
     assert_eq!(told("1").unwrap()["text"], "one");
     assert_eq!(told("2").unwrap_err().why, Refused::Missing);
@@ -598,9 +619,9 @@ fn what_is_done_with_a_copy_takes_being_told_of_it() {
         "mirror.out",
     ];
     let does = |who: &Installed, version: &str| {
-        let keeps = json!({ "of": then(version) });
+        let keeps = json!({ "of": lab.then(version) });
         let kept = lab.room.call(who, "history.keep", keeps);
-        [kept, asks(&lab, who, then(version))].map(|one| one.map(|_| ()).map_err(|one| one.why))
+        [kept, asks(&lab, who, lab.then(version))].map(|one| one.map(|_| ()).map_err(|one| one.why))
     };
     assert_eq!(does(&holding(&all), "2"), [Err(Refused::Denied); 2]);
     let mut narrow = holding(&[&["history.read"][..], &all].concat());
@@ -749,7 +770,7 @@ impl Lab {
 fn going_back_to_a_copy_is_shown_first_and_keeps_what_the_file_said() {
     let lab = Lab::written_twice(WRITES);
 
-    let looked = asks(&lab, &writer(), then("1")).unwrap();
+    let looked = asks(&lab, &writer(), lab.then("1")).unwrap();
     assert_eq!(
         (&looked["kind"], &looked["does"]),
         (&json!("ask"), &json!("restores"))
@@ -758,22 +779,24 @@ fn going_back_to_a_copy_is_shown_first_and_keeps_what_the_file_said() {
     assert_eq!(lab.says(FILE), "two\n");
 
     let over = looked["ticket"].as_str().unwrap();
-    let said = says_yes(&lab, &writer(), then("1"), over).unwrap();
+    let said = says_yes(&lab, &writer(), lab.then("1"), over).unwrap();
     assert_eq!(said["answer"], "done");
     assert_eq!(said["things"], json!([now(FILE)]));
     assert_eq!(lab.says(FILE), "one\n");
-    let kept = lab.call("history.get", json!({ "of": then("2") })).unwrap();
+    let kept = lab
+        .call("history.get", json!({ "of": lab.then("2") }))
+        .unwrap();
     assert_eq!(kept["text"], "two\n");
 }
 
 #[test]
 fn a_file_that_changed_after_it_was_shown_is_not_written_over() {
     let lab = Lab::written_twice(WRITES);
-    let looked = asks(&lab, &writer(), then("1")).unwrap();
+    let looked = asks(&lab, &writer(), lab.then("1")).unwrap();
     std::fs::write(lab.folder().join(FILE), "mine\n").unwrap();
 
     let over = looked["ticket"].as_str().unwrap();
-    let said = says_yes(&lab, &writer(), then("1"), over);
+    let said = says_yes(&lab, &writer(), lab.then("1"), over);
     assert_eq!(said.unwrap_err(), Refused::Changed);
     assert_eq!(lab.says(FILE), "mine\n");
 }
@@ -783,31 +806,31 @@ fn a_file_that_is_gone_comes_back_and_one_that_says_it_already_asks_nothing() {
     let lab = Lab::written_twice(WRITES);
     std::fs::remove_file(lab.folder().join(FILE)).unwrap();
 
-    let looked = asks(&lab, &writer(), then("1")).unwrap();
+    let looked = asks(&lab, &writer(), lab.then("1")).unwrap();
     says_yes(
         &lab,
         &writer(),
-        then("1"),
+        lab.then("1"),
         looked["ticket"].as_str().unwrap(),
     )
     .unwrap();
     assert_eq!(lab.says(FILE), "one\n");
 
-    let said = asks(&lab, &writer(), then("1")).unwrap();
+    let said = asks(&lab, &writer(), lab.then("1")).unwrap();
     assert_eq!(said["said"]["answer"], "done", "{said}");
 }
 
 #[test]
 fn going_back_takes_a_place_given_to_write_in_and_its_permission() {
     let only_read = Lab::written_twice(READS);
-    let said = asks(&only_read, &writer(), then("1")).unwrap_err();
+    let said = asks(&only_read, &writer(), only_read.then("1")).unwrap_err();
     assert_eq!(said.why, Refused::Unapproved);
 
     let lab = Lab::written_twice(WRITES);
-    let said = asks(&lab, &reader(), then("1")).unwrap_err();
+    let said = asks(&lab, &reader(), lab.then("1")).unwrap_err();
     assert_eq!(said.data.unwrap()["lacks"]["permission"], "mirror.out");
-    let over = asks(&lab, &writer(), then("1")).unwrap()["ticket"].clone();
-    let said = says_yes(&lab, &reader(), then("1"), over.as_str().unwrap());
+    let over = asks(&lab, &writer(), lab.then("1")).unwrap()["ticket"].clone();
+    let said = says_yes(&lab, &reader(), lab.then("1"), over.as_str().unwrap());
     assert_eq!(said.unwrap_err(), Refused::Denied);
     assert_eq!(lab.says(FILE), "two\n");
 }
@@ -822,14 +845,14 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own() {
             PlaceUse::Runnable,
         ),
     ] {
-        let of = json!({ "place": "agents", "file": file, "version": "1" });
         let lab = |uses: &[PlaceUse]| {
             let lab = Lab::with(PlaceKind::Folder, uses);
             lab.writes(file, "one\n");
             lab.writes(file, "two\n");
             lab
         };
-        let said = asks(&lab(WRITES), &writer(), of.clone()).unwrap_err();
+        let asked = |lab: Lab, who: &Installed| asks(&lab, who, lab.named(file, "1"));
+        let said = asked(lab(WRITES), &writer()).unwrap_err();
         assert_eq!(said.data.unwrap()["lacks"]["permission"], permission);
 
         let all = [
@@ -839,10 +862,10 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own() {
             "mirror.out",
         ];
         let who = holding(&[&all[..], &[permission]].concat());
-        let said = asks(&lab(WRITES), &who, of.clone()).unwrap_err();
+        let said = asked(lab(WRITES), &who).unwrap_err();
         assert_eq!(said.why, Refused::Unapproved, "{file}");
         let given = lab(&[PlaceUse::Read, PlaceUse::Out, takes]);
-        assert_eq!(asks(&given, &who, of).unwrap()["kind"], "ask", "{file}");
+        assert_eq!(asked(given, &who).unwrap()["kind"], "ask", "{file}");
     }
 }
 
@@ -854,7 +877,7 @@ fn a_key_is_covered_on_both_sides_of_what_the_person_is_shown() {
         lab.writes(FILE, &format!("uno\ntoken: {key}\n"));
     }
 
-    let looked = asks(&lab, &writer(), then("1")).unwrap();
+    let looked = asks(&lab, &writer(), lab.then("1")).unwrap();
     let said = looked.to_string();
     assert!(!said.contains(KEY) && !said.contains(&other), "{said}");
     assert_eq!(looked["veiled"], true);
@@ -863,12 +886,13 @@ fn a_key_is_covered_on_both_sides_of_what_the_person_is_shown() {
 #[test]
 fn going_back_is_of_words_alone_and_of_a_place_that_opens() {
     let lab = Lab::written_twice(WRITES);
+    let first = lab.then("1");
     std::fs::write(lab.folder().join(FILE), [0, 159, 146, 150, 0, 1]).unwrap();
-    let said = asks(&lab, &writer(), then("1")).unwrap_err();
+    let said = asks(&lab, &writer(), first.clone()).unwrap_err();
     assert_eq!(said.why, Refused::Unfit);
 
     std::fs::remove_dir_all(lab.folder()).unwrap();
-    let said = asks(&lab, &writer(), then("1")).unwrap_err();
+    let said = asks(&lab, &writer(), first).unwrap_err();
     assert_eq!(said.why, Refused::Missing);
 }
 
@@ -878,9 +902,9 @@ fn a_version_of_a_file_is_kept_now_and_named_once() {
     let keeps = |args: Value| lab.room.call(&writer(), "history.keep", args);
 
     let said = keeps(json!({ "of": now(FILE), "name": "Before" })).unwrap();
-    assert_eq!(said["things"], json!([then("2")]));
-    keeps(json!({ "of": then("2"), "name": "Before" })).unwrap();
-    let other = keeps(json!({ "of": then("2"), "name": "Mine" }));
+    assert_eq!(said["things"], json!([lab.then("2")]));
+    keeps(json!({ "of": lab.then("2"), "name": "Before" })).unwrap();
+    let other = keeps(json!({ "of": lab.then("2"), "name": "Mine" }));
     assert_eq!(other.unwrap_err().why, Refused::Unfit);
     let always = keeps(json!({ "of": now(FILE), "when": "always" }));
     assert_eq!(always.unwrap_err().why, Refused::Unfit);
@@ -902,4 +926,48 @@ fn the_versions_of_a_file_with_a_name_are_so_many() {
         keeps(nth).unwrap();
     }
     assert_eq!(keeps(linked::KEPT_AT_MOST).unwrap_err().why, Refused::Full);
+}
+
+/// All that a plugin is told once it writes a file with a guess of the key it had, and has it kept.
+fn told_after_guessing(guess: &str) -> String {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::Read, PlaceUse::Out]);
+    let says = |pin: &str| format!("uno\npassword: {pin}\ndos\n");
+    lab.writes(FILE, "first\n");
+    lab.writes(FILE, &says("4821"));
+    lab.writes(FILE, "between\n");
+    let had = lab.copies()[0]["of"].clone();
+    std::fs::write(lab.root_of(FILE), says(guess)).unwrap();
+
+    let who = writer();
+    let ok = |name: &str, args: Value| lab.room.call(&who, name, args).unwrap();
+    let kept = ok("history.keep", json!({ "of": now(FILE) }));
+    let copy = kept["things"][0].clone();
+    assert_eq!(copy, had);
+    let named = ok("history.keep", json!({ "of": copy, "name": "mine" }));
+    let mut listed = ok("history.list", json!({ "of": now(FILE) }));
+    let at = listed["items"][0]["at"].clone();
+    for one in listed["items"].as_array_mut().unwrap() {
+        one["at"] = Value::Null;
+    }
+    let mut got = ok("history.get", json!({ "of": copy }));
+    got["text"] = json!(unnumbered(got["text"].as_str().unwrap()));
+    let compared = ok("history.compare", json!({ "was": had, "now": now(FILE) }));
+    assert_eq!(compared["items"].as_array().unwrap().len(), 1, "{compared}");
+    assert_eq!(compared["veiled"], 1, "{compared}");
+    std::fs::write(lab.root_of(FILE), "after\n").unwrap();
+    ok("history.keep", json!({ "of": now(FILE) }));
+    let later = ok("history.list", json!({ "of": now(FILE) }));
+    let last = later["items"].as_array().unwrap().last().unwrap();
+    assert_eq!(later["items"][1]["at"], at);
+    let said = json!([named, listed, got, compared, last["bytes"], later["next"]]).to_string();
+    assert!(!said.contains("4821") && !said.contains(guess), "{said}");
+    let key = |of: &Value| of["version"].as_str().unwrap().to_owned();
+    let mut said = said.replace(&key(&had), "had");
+    said = said.replace(&key(&last["of"]), "first");
+    said.replace(got["print"].as_str().unwrap(), "print")
+}
+
+#[test]
+fn nothing_of_a_file_tells_whether_its_key_was_guessed() {
+    assert_eq!(told_after_guessing("4821"), told_after_guessing("4822"));
 }

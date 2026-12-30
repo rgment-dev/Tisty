@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tisty_core::api::sharing::veiled::VeilKey;
+use tisty_core::api::sharing::veiled::{VeilKey, unnumbered};
 use tisty_core::api::syncing::linked::{self, Origin};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
@@ -175,14 +175,8 @@ impl Outside<'_> {
             one.judged()?;
             let at = self.shelved_as(&one.at(), place);
             let name = at.file_name().unwrap_or_default().to_string_lossy();
-            let words = |bytes: &[u8]| {
-                let (covered, many) = plugin_files::covered(&name, bytes, &key.seal(&of))?;
-                Ok(Told {
-                    print: key.print(&of, bytes),
-                    covered,
-                    veiled: u32::try_from(many).unwrap_or(u32::MAX),
-                })
-            };
+            let words = |bytes: &[u8]| told_of(&key, &of, &name, bytes);
+            let called = |n: u64, told: Option<&Told>| called(&key, &of, n, told);
             // Asked again right before anything is given or written: it may have been taken back meanwhile.
             let still = || match given()? == as_given {
                 true => Ok(one.judged()?),
@@ -204,6 +198,7 @@ impl Outside<'_> {
                 place: named.place,
                 file: named.file,
                 given: &given,
+                called: &called,
                 away: one.away(),
                 words: &words,
                 says: &|| one.says(),
@@ -240,6 +235,26 @@ fn unwritten(why: linked::Fault) -> Refused {
         linked::Fault::NoSuchBackup => Refused::Missing,
         linked::Fault::Io(_) => Refused::Failed,
     }
+}
+
+/// What some bytes of a file say, covered, and a print that says nothing of what is.
+fn told_of(key: &VeilKey, of: &str, name: &str, bytes: &[u8]) -> Result<Told, Refused> {
+    let (covered, many) = plugin_files::covered(name, bytes, &key.seal(of))?;
+    Ok(Told {
+        print: match many {
+            0 => key.print(of, bytes),
+            _ => key.print(of, unnumbered(&covered).as_bytes()),
+        },
+        covered,
+        veiled: u32::try_from(many).unwrap_or(u32::MAX),
+    })
+}
+
+/// Its number would say how many copies there are, so none is named by it.
+fn called(key: &VeilKey, of: &str, n: u64, told: Option<&Told>) -> String {
+    let says = told.filter(|told| told.veiled > 0);
+    let one = says.map_or_else(|| format!("#{n}"), |told| unnumbered(&told.covered));
+    key.print(&format!("{of}\0version"), one.as_bytes())
 }
 
 #[cfg(test)]
