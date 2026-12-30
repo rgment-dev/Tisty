@@ -46,6 +46,8 @@ export interface OpenPlugin {
   // Its page out of sight closes when nobody has used it for a while, and opens again when it is needed. One that does
   // not has it open all along, whatever it adds.
   readonly sleeps?: boolean;
+  // It asks for 1.1. One made for 1.0 is refused what came later, as it was then.
+  readonly speaksNext?: boolean;
   // Its colours, checked by Tisty: by mode, each token to its #hex. A mode it leaves out stays Tisty's.
   readonly theme?: PluginTheme;
 }
