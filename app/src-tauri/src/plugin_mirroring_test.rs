@@ -1,3 +1,4 @@
+use super::turn::tests::{BOTH, OUT_ALONE, Room};
 use super::*;
 
 const QUICK: Pace = Pace {
@@ -101,4 +102,72 @@ fn a_file_of_a_mirror_written_outside_is_heard_and_another_is_not() {
     assert!(within(4).is_err());
     std::fs::write(root.join("a.md"), "x").unwrap();
     assert_eq!(within(60), Ok(Wake::Look));
+}
+
+#[test]
+fn a_file_goes_both_ways_while_tisty_is_open_and_nobody_asks_for_it() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    let pace = Pace {
+        slowest: Duration::from_secs(120),
+        ..QUICK
+    };
+    let around = Around {
+        session: &room.session,
+        pace: &pace,
+        round: &|| room.goes(),
+        stands: &|now| assert_eq!(now, None),
+        noted: &|| (),
+        moved: &|_| (),
+    };
+    let (says, hears) = mpsc::channel();
+    let mut going = Going::began(&pace);
+    let mut until = |there: &dyn Fn() -> bool| {
+        let began = Instant::now();
+        while !there() {
+            assert!(going.on(&around, &hears, &says));
+        }
+        // Later than that it would be its time that came, and not the file that was heard.
+        assert!(began.elapsed() < Duration::from_secs(100));
+    };
+    says.send(Wake::Stirred).unwrap();
+    until(&|| room.says("One.md").is_some());
+
+    room.types(id, "# One\n\nSecond.\n");
+    says.send(Wake::Stirred).unwrap();
+    until(&|| room.says("One.md").unwrap() == "# One\n\nSecond.\n");
+
+    room.writes("One.md", "# One\n\nThird.\n");
+    until(&|| room.body(id) == "# One\n\nThird.\n");
+}
+
+#[test]
+fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let told = std::cell::RefCell::new(Vec::new());
+    let around = Around {
+        session: &room.session,
+        pace: &QUICK,
+        round: &|| room.goes(),
+        stands: &|now| assert_eq!(now, None),
+        noted: &|| (),
+        moved: &|plugin| told.borrow_mut().push(plugin.to_owned()),
+    };
+    let (says, _hears) = mpsc::channel();
+    let mut going = Going::began(&QUICK);
+    let mut turns = || {
+        going.due.whole = true;
+        going.turn(&around, &says);
+        told.take().len()
+    };
+
+    assert_eq!(turns(), 1, "written");
+    assert_eq!((turns(), turns()), (0, 0));
+    room.writes("One.md", "# One\n\nMine.\n");
+    assert_eq!(turns(), 1, "it waits, with nothing written");
+    assert_eq!((turns(), turns()), (0, 0));
+    room.writes("One.md", "# One\n\nFirst.\n");
+    assert_eq!(turns(), 1, "it waits no more");
+    assert_eq!(turns(), 0);
 }

@@ -561,6 +561,10 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     continue;
                 }
             };
+            if !grant.reaches(place, &root) {
+                laid.held.push(held(Some(place), None, Why::Unagreed));
+                continue;
+            }
             let from = signed(&mirror, place);
             let sign = Hand::Mirror(from.clone());
             laid.looked.insert(from.clone(), root.clone());

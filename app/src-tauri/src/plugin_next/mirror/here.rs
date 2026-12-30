@@ -104,8 +104,6 @@ impl<'a> Ground<'a> {
 
     /// Asked again right before a file is written, taken away or brought, of a `Ground` made then: this one tells of the
     /// places as they were when it was made. `from` is what signs the file, and `ways` those it was to go.
-    // The round of the app is who asks it, and it is not here yet.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn stands(&self, state: &State, from: &str, at: &Path, ways: Ways) -> Result<(), Why> {
         let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
         let mut all = state.mirrors();
