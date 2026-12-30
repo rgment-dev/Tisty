@@ -1,8 +1,10 @@
 import { t, type Word } from "../../locales";
+import { oneAtATime } from "../asking";
 import type { Method } from "../bridge";
 import { handless } from "../gesture";
 import { called } from "../methods";
 import type { Family } from "./family";
+import { opensTalk } from "./talkOpening";
 
 // What Rust knows by a word and only the window says in the person's language.
 const NOTICES: Readonly<Record<string, Word>> = {
@@ -51,5 +53,11 @@ export const talks: Family = (plugin, hand) => {
       return worded(await called(plugin.id, "talks.check", args, signal), STANDINGS, "said");
     },
   };
-  return { "talks.get": get, "talks.check": check };
+  const open: Method = {
+    permission: "talks.open",
+    patient: true,
+    run: (args, signal, waiting = (asked) => asked) =>
+      oneAtATime(plugin.id, () => opensTalk(plugin, hand, args, signal, waiting)),
+  };
+  return { "talks.get": get, "talks.check": check, "talks.open": open };
 };

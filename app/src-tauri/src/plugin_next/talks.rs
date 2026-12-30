@@ -25,6 +25,7 @@ use crate::platform::{Current, Lead};
 use crate::plugin_bridge::Approved;
 use crate::wiring::talkers::found;
 
+mod about;
 pub mod added;
 mod covering;
 mod held;

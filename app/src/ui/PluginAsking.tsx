@@ -46,6 +46,7 @@ import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
 import { useRestInert } from "./restInert";
 import { useSeenToEnd } from "./seenToEnd";
+import TalkAsking from "./TalkAsking";
 import { plainToSee } from "./unseen";
 import WholeScript from "./WholeScript";
 
@@ -477,6 +478,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
+  if (asked.kind === "talk") return <TalkAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }
 

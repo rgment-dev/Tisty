@@ -16,7 +16,6 @@ vi.mock("../plugins/served", async (real) => ({
   DOORS: {
     "talks.get": { any: ["talks.open"], does: "reads" },
     "talks.check": { any: ["talks.open"], does: "asks" },
-    "talks.open": { any: ["talks.open"], does: "asks" },
   },
 }));
 
@@ -53,6 +52,6 @@ it("starts no agent to look at it unless the person pressed something", async ()
   expect(called).not.toHaveBeenCalled();
 });
 
-it("asks the person for nothing by a call whose window is not there yet", () => {
+it("leaves out a call that Tisty does not answer yet", () => {
   expect(methods(true)).not.toHaveProperty(["talks.open"]);
 });

@@ -10,9 +10,11 @@ use tauri::Manager;
 use tisty_plugin::calls::talks::{TalkOpened, TalksOpen};
 use tisty_plugin::calls::things::{Outcome, Thing};
 use tisty_plugin::calls::{Fault, Refused, read};
+use tisty_plugin::record::Installed;
 use tisty_talks::agents::FAMILIAR;
 use tisty_talks::open::Patience;
 
+use super::about::{self, About};
 use super::added::{self, Added, All, Works};
 use super::held::{Asked, Rights};
 use super::kept::{self, Earlier};
@@ -44,7 +46,7 @@ pub struct Choice {
 pub struct Looked {
     ticket: String,
     agents: Vec<Choice>,
-    of: Option<Thing>,
+    about: Option<About>,
     /// Whether it goes on with one, all of which the plugin will hear.
     again: bool,
 }
@@ -74,22 +76,23 @@ pub async fn plugin_talk_look(
         .map_err(|_| Refused::Failed)?
 }
 
-fn allowed(app: &tauri::AppHandle, id: &str) -> Result<(), Refused> {
+fn allowed(app: &tauri::AppHandle, id: &str) -> Result<Installed, Refused> {
     let record = app.state::<Approved>().record(id).ok_or(Refused::Stopped)?;
     match Rights::of(&record).open {
-        true => Ok(()),
+        true => Ok(record),
         false => Err(Refused::Off),
     }
 }
 
 fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault> {
-    allowed(app, id)?;
+    let record = allowed(app, id)?;
     let asked: TalksOpen = read(args)?;
     // No place outside Tisty is known here yet.
     if asked.place.0.is_some() {
         return Err(Refused::Missing.into());
     }
-    let private = held(&app.state::<Mutex<Session>>()).paths.private();
+    let session = app.state::<Mutex<Session>>();
+    let private = held(&session).paths.private();
     let earlier = match asked.resume.0 {
         None => None,
         Some(Thing::Talk { talk }) => {
@@ -102,6 +105,8 @@ fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault>
     let wanted = wanted.or_else(|| asked.agent.0.map(|one| one.as_str().to_owned()));
     let all = added::all(&private).map_err(|_| Refused::Failed)?;
     let found = to_open(&all, id, wanted.as_deref())?;
+    let told = |of: &Thing| about::told(&held(&session).state, &record, of);
+    let (about, of) = now_about(asked.of.0, earlier.as_ref(), told)?.unzip();
     let ticket = ulid::Ulid::generate().to_string();
     let goes_on_in = earlier.as_ref().map(|one| Works::In(one.folder.clone()));
     let looked = Looked {
@@ -117,7 +122,7 @@ fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault>
                 asks: one.asks(program),
             })
             .collect(),
-        of: about(asked.of.0.clone(), earlier.as_ref()),
+        about,
         again: earlier.is_some(),
     };
     let shown = found
@@ -125,7 +130,7 @@ fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault>
         .map(|(one, program)| (one.id.clone(), shown(one, program)));
     let waiting = Waiting {
         ticket,
-        of: asked.of.0,
+        of,
         earlier,
         shown: shown.collect(),
     };
@@ -154,6 +159,19 @@ fn found_program(one: &Added) -> Option<PathBuf> {
     crate::wiring::talkers::found(&one.command)
 }
 
+/// One gone on with is still about what it was, when nothing else is said and the plugin may still read that.
+fn now_about(
+    now: Option<Thing>,
+    earlier: Option<&Earlier>,
+    told: impl Fn(&Thing) -> Result<About, Fault>,
+) -> Result<Option<(About, Thing)>, Fault> {
+    if let Some(of) = now {
+        return Ok(Some((told(&of)?, of)));
+    }
+    let was = earlier.and_then(|one| one.of.clone());
+    Ok(was.and_then(|of| Some((told(&of).ok()?, of))))
+}
+
 /// All that was read of it before the yes: what runs and where it writes.
 fn shown(one: &Added, program: &Path) -> String {
     format!("{} {:?}", one.print(program), one.works)
@@ -179,11 +197,6 @@ pub async fn plugin_talk_yes(
         .map_err(|_| Refused::Failed)?
 }
 
-/// One gone on with is still about what it was, when nothing else is said.
-fn about(now: Option<Thing>, earlier: Option<&Earlier>) -> Option<Thing> {
-    now.or_else(|| earlier?.of.clone())
-}
-
 fn yes(
     app: &tauri::AppHandle,
     id: &str,
@@ -192,14 +205,21 @@ fn yes(
     folder: Option<PathBuf>,
 ) -> Result<TalkOpened, Fault> {
     // The yes comes later than the call, so it is asked again, in the same place.
-    allowed(app, id)?;
+    let record = allowed(app, id)?;
     let said = waiting()
         .remove(id)
         .filter(|one| one.ticket == ticket)
         .ok_or(Refused::Missing)?;
     let read = said.shown.iter().find(|(one, _)| one == agent);
     let (_, read) = read.ok_or(Refused::Missing)?;
-    let places = places(&held(&app.state::<Mutex<Session>>()));
+    let places = {
+        let session = app.state::<Mutex<Session>>();
+        let now = held(&session);
+        if let Some(of) = &said.of {
+            about::told(&now.state, &record, of)?;
+        }
+        places(&now)
+    };
     let all = added::all(&places.private).map_err(|_| Refused::Failed)?;
     let one = all.open_to(id).find(|one| one.id == agent);
     let one = one.ok_or(Refused::NotRunning)?;
@@ -218,7 +238,7 @@ fn yes(
         program,
         knows: &FAMILIAR,
         title: said.earlier.as_ref().and_then(|one| one.title.clone()),
-        of: about(said.of, said.earlier.as_ref()),
+        of: said.of,
         earlier: said.earlier,
         folder,
         patience: Patience::default(),
@@ -337,7 +357,7 @@ mod tests {
     }
 
     #[test]
-    fn one_gone_on_with_is_still_about_what_it_was() {
+    fn one_gone_on_with_is_still_about_what_it_was_when_that_may_be_read() {
         let thing = |id: &str| serde_json::from_value(serde_json::json!({ "folder": id })).unwrap();
         let (was, now): (Thing, Thing) = (
             thing("01MAX005P6GG9NXKKNM7F1943Q"),
@@ -347,8 +367,28 @@ mod tests {
             "session": "s", "folder": "f", "title": null, "of": was, "at": "" });
         let earlier: Earlier = serde_json::from_value(earlier).unwrap();
 
-        assert_eq!(about(None, Some(&earlier)), Some(was));
-        assert_eq!(about(Some(now.clone()), Some(&earlier)), Some(now));
-        assert_eq!(about(None, None), None);
+        let reads = |thing: &Thing| match *thing == was || *thing == now {
+            true => Ok(About {
+                kind: about::Kind::Folder,
+                title: "Shop".to_owned(),
+            }),
+            false => Err(Refused::Missing.into()),
+        };
+        let nothing = |_: &Thing| Err(Refused::Missing.into());
+        let of = |said, earlier, reads: &dyn Fn(&Thing) -> Result<About, Fault>| {
+            now_about(said, earlier, reads).map(|one| one.map(|(_, of)| of))
+        };
+        let earlier = Some(&earlier);
+        assert_eq!(of(None, earlier, &reads), Ok(Some(was.clone())));
+        assert_eq!(
+            of(Some(now.clone()), earlier, &reads),
+            Ok(Some(now.clone()))
+        );
+        assert_eq!(of(None, None, &reads), Ok(None));
+        assert_eq!(of(None, earlier, &nothing), Ok(None));
+        assert_eq!(
+            of(Some(now.clone()), earlier, &nothing).unwrap_err().why,
+            Refused::Missing
+        );
     }
 }

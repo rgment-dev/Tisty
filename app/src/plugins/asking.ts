@@ -11,6 +11,7 @@ import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ReviewShown } from "../api/reviews";
+import type { TalkLooked } from "../api/talkOpening";
 import { BridgeRefusal } from "./bridge";
 import type { ReviewLeaning } from "./next/types";
 
@@ -40,6 +41,13 @@ export interface PlacesAsked {
   readonly plugin: string;
   readonly shown: PlacesShown;
   pick(): Promise<readonly PlaceOffer[]>;
+}
+
+/** An agent of the person's that a plugin wants to talk with. The yes names the agent, and the folder when they chose one. */
+export interface TalkAsked {
+  readonly kind: "talk";
+  readonly plugin: string;
+  readonly shown: TalkLooked;
 }
 
 // A file as it stands and as it would be left, for the person to see before it changes.
@@ -253,6 +261,7 @@ export type Asked = AskedBy &
   (
     | TargetsAsked
     | PlacesAsked
+    | TalkAsked
     | WriteAsked
     | ProcessAsked
     | TogetherAsked
