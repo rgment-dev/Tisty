@@ -2209,3 +2209,148 @@ fn a_private_key_kept_in_binary_is_told_whatever_its_size_and_kind() {
         assert_eq!(told(head).len(), 1, "{what}");
     }
 }
+
+fn words_in_rows() -> String {
+    let before = "ajar\topen\nalba\tdawn\nalero\teaves\nalfiler\tpin\n".repeat(8);
+    let after =
+        "caminata\tstroll\nclave\tkey\ncontrasena\taccess\nventanal\twindow\nzaguan\tisn't\n";
+    format!("{before}alumbrado\tpass\n{after}")
+}
+
+#[test]
+fn a_row_of_words_that_says_pass_is_no_title_of_a_column() {
+    let rows = words_in_rows();
+    let quoted = serde_json::json!({ "said": rows }).to_string();
+    let listed: String = rows
+        .lines()
+        .enumerate()
+        .map(|(nth, line)| format!("{}\t{line}\n", nth + 40))
+        .collect();
+    for text in [&rows, &quoted, &listed] {
+        assert_eq!(&hid(text).text, text);
+    }
+}
+
+#[test]
+fn a_column_of_names_or_of_checks_is_left_as_it_is() {
+    for text in [
+        "| Clave | es |\n| :-- | :-- |\n| `openTheDoor` | Abrir |\n| `save` | Guardar |\n",
+        "| Clave | Valor |\n| :-- | :-- |\n| closeEveryWindow | Cerrar |\n",
+        "| Check | Pass |\n| :-- | :-- |\n| lint | yellow |\n| unit | Green |\n",
+        "each row is identified by their title\n",
+        "Rows are identified by title and not by place.\n",
+    ] {
+        assert_eq!(hid(text).text, text);
+    }
+}
+
+#[test]
+fn a_password_under_the_same_titles_is_still_hidden() {
+    let rows = |titles: &str, row: &str| format!("{}{titles}\n{row}\n", words_in_rows());
+    let after = [
+        (rows("alumbrado\tpass", "router\thunter2x9"), "hunter2x9"),
+        (
+            rows("router\tpass", "salon\tcorrect-horse"),
+            "correct-horse",
+        ),
+        (rows("user\tpassword", "me\tcorrecthorse"), "correcthorse"),
+        (rows("usuario\tclave", "ana\topenTheDoor"), "openTheDoor"),
+        (rows("equipo\tpass", "salon\tcorrecthorse"), "correcthorse"),
+        (
+            rows("one\tpass\tnote", "me\tcorrecthorse\thome"),
+            "correcthorse",
+        ),
+    ];
+    for (text, gone) in &after {
+        assert!(!hid(text).text.contains(gone), "{text}");
+    }
+    let second_table = format!(
+        "{}cosa\tpassword\ncaja\tcorrecthorse\n",
+        "uno\tdos\n".repeat(20)
+    );
+    still_there(&[
+        ("equipo\tpass\nrouter\tcorrecthorse\n", "correcthorse"),
+        (
+            "a\tb\nc\td\nsitio\tpass\nrouter\tcorrecthorse\n",
+            "correcthorse",
+        ),
+        (
+            "| Usuario | Clave |\n|---|---|\n| ana | openTheDoor |\n",
+            "openTheDoor",
+        ),
+        (
+            "| Red | Clave |\n|---|---|\n| casa | openTheDoor |\n",
+            "openTheDoor",
+        ),
+        ("| Clave |\n|---|\n| openTheDoor |\n", "openTheDoor"),
+        (
+            "| Clave | Lugar de uso |\n|---|---|\n| correcthorse | casa |\n",
+            "correcthorse",
+        ),
+        (
+            "| Descripción | Clave |\n|---|---|\n| la de casa | correcthorse |\n",
+            "correcthorse",
+        ),
+        (
+            "| Tipo | Clave |\n|---|---|\n| casa | correcthorse |\n",
+            "correcthorse",
+        ),
+        (
+            "| Test | Clave |\n|---|---|\n| casa | correcthorse |\n",
+            "correcthorse",
+        ),
+        (&second_table, "correcthorse"),
+        (
+            "| Clave | es |\n|---|---|\n| hunter2x9 | casa |\n",
+            "hunter2x9",
+        ),
+        (
+            "| Clave | es |\n|---|---|\n| XkQvBnTr | casa |\n",
+            "XkQvBnTr",
+        ),
+        (
+            "| Host | Pass | Check |\n|---|---|---|\n| db | yellow | ok |\n",
+            "yellow",
+        ),
+        (
+            "| Check | Pass |\n|---|---|\n| db | hunter2x9 |\n",
+            "hunter2x9",
+        ),
+        (
+            "| Check | Password |\n|---|---|\n| db | yellowstone |\n",
+            "yellowstone",
+        ),
+        ("create user me identified by tiger;\n", "tiger"),
+        (
+            "create user me identified by tiger default tablespace users\n",
+            "tiger",
+        ),
+        ("identified by tiger\n", "tiger"),
+        ("identified by tiger account unlock\n", "tiger"),
+        ("identified by 'tiger' somewhere\n", "tiger"),
+        ("identified by t1ger99 somewhere\n", "t1ger99"),
+        ("CREATE USER me IDENTIFIED BY tiger somewhere\n", "tiger"),
+    ]);
+}
+
+#[test]
+fn a_table_taken_up_later_reads_the_same_as_whole() {
+    let text = words_in_rows().repeat(2);
+    let whole = hid(&text).text;
+    let mut said = String::new();
+    let mut rest = Veiler::new(Hides::Known, seal()).rest().unwrap();
+    for line in text.split_inclusive('\n') {
+        let mut veiler = Veiler::after(rest, Hides::Known, seal());
+        said.push_str(&veiler.part(line).text);
+        let Some(next) = veiler.rest() else {
+            break;
+        };
+        let kept = serde_json::to_string(&next).unwrap();
+        rest = serde_json::from_str(&kept).unwrap();
+        assert_eq!(rest, next);
+    }
+    assert!(
+        whole.starts_with(&said) && said.lines().count() >= 32,
+        "{said}"
+    );
+}

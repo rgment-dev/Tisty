@@ -5,7 +5,7 @@ use std::ops::Range;
 use super::open::{
     Left, MOST_QUOTED, Open, THREE_QUOTES, goes_on, indent_of, quotes_after, undecorated,
 };
-use super::table::Table;
+use super::table::{Rows, Table};
 use super::value::{self, Name, Written};
 use super::view::{NOTHING, View};
 use super::{HIDDEN, Hidden, names};
@@ -66,6 +66,7 @@ pub(super) fn find(view: &View, found: &mut Vec<Hidden>, left: &mut Left) {
         done = line.names(done.max(from), found, left).max(done);
         if within {
             left.quotes = quotes_after(left.quotes, &whole[from..ends]);
+            left.rows.past(&whole[begins.min(ends)..ends]);
         }
         if ends == whole.len() {
             return;
@@ -130,7 +131,7 @@ impl Line<'_> {
                 .strip_prefix(is_quote)
                 .is_some_and(|one| one.starts_with('\t'))
                 && told.is_some()
-                && let Some(table) = reading.names_a_column()
+                && let Some(table) = reading.names_a_column(left.rows)
             {
                 left.leave_a_table(table);
             }
@@ -156,7 +157,7 @@ impl Line<'_> {
                     if !holds && let Some(next) = reading.left_for_later() {
                         left.leave(next);
                     }
-                    if let Some(table) = reading.names_a_column() {
+                    if let Some(table) = reading.names_a_column(left.rows) {
                         left.leave_a_table(table);
                     }
                 }
@@ -925,7 +926,7 @@ impl Reading<'_> {
     }
 
     // A column of a table has nothing else in its cell.
-    fn names_a_column(&self) -> Option<Table> {
+    fn names_a_column(&self, before: Rows) -> Option<Table> {
         let sep = [',', ';', '\t', '|'];
         let begins = self.line.begins.min(self.start);
         let left =
@@ -938,7 +939,7 @@ impl Reading<'_> {
         {
             return None;
         }
-        Table::named(undecorated(&self.text[begins..]), self.name())
+        Table::named(undecorated(&self.text[begins..]), self.name(), before)
     }
 
     fn is_the_value_of_a_name(&self) -> bool {

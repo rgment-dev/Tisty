@@ -34,6 +34,20 @@ const COMMANDS: &[(&str, Flag)] = &[
     ("identified by", Flag::Next("")),
 ];
 
+// What a statement goes on with past the password it gives.
+const AFTER_A_PASSWORD: &[&str] = &[
+    "account",
+    "container",
+    "default",
+    "password",
+    "profile",
+    "quota",
+    "replace",
+    "require",
+    "temporary",
+    "with",
+];
+
 /// A command that goes on in the next line, and whether what it last said is still to come.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Going {
@@ -165,6 +179,9 @@ fn said_by(
         let Some(said) = said else {
             break;
         };
+        if *command == "identified by" && is_a_sentence(text, from, &said) {
+            break;
+        }
         found.push(Hidden::new(view.span(said.clone()), command));
         at = said.end;
         last = Some(said);
@@ -194,6 +211,27 @@ fn said_by(
         Going { nth, due, quoted }.join(going);
     }
     at
+}
+
+// identified by their title, and not create user me identified by tiger: a sentence that goes on past a word like others.
+fn is_a_sentence(text: &str, from: usize, said: &Range<usize>) -> bool {
+    let after = text[said.end..].strip_prefix(' ').unwrap_or_default();
+    let next: String = after
+        .chars()
+        .take_while(|one| one.is_alphabetic())
+        .take(FARTHEST)
+        .collect();
+    if text[from..said.start].contains(is_quote)
+        || !text[said.clone()].chars().all(char::is_lowercase)
+        || next.is_empty()
+        || AFTER_A_PASSWORD.contains(&next.to_lowercase().as_str())
+    {
+        return false;
+    }
+    let near = &text[text.floor_char_boundary(from.saturating_sub(FARTHEST))..from];
+    let line = near.rsplit('\n').next().unwrap_or_default().to_lowercase();
+    let mut words = line.split_whitespace();
+    !words.any(|one| ["create", "alter", "grant"].contains(&one))
 }
 
 // How far a command may go: the string it is in, or as much as is looked at.

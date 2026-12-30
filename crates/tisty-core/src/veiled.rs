@@ -26,6 +26,7 @@ mod view;
 pub use reading::{says_more, text_of};
 
 use open::Left;
+use table::Rows;
 use view::View;
 
 const DOT: char = '•';
@@ -385,6 +386,9 @@ pub struct Rest {
     /// Three quotes that nothing closed yet, by the one they repeat. They may stay so to the end of a file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quotes: Option<char>,
+    /// The rows of a table that came right before.
+    #[serde(default, skip_serializing_if = "Rows::none")]
+    rows: Rows,
 }
 
 impl Veiler {
@@ -393,6 +397,7 @@ impl Veiler {
             given: 0,
             line: 0,
             quotes: None,
+            rows: Rows::default(),
         };
         Self::after(start, hides, seal)
     }
@@ -402,7 +407,7 @@ impl Veiler {
             hides,
             seal,
             key: None,
-            left: Left::within(rest.quotes.and_then(open::three)),
+            left: Left::after(rest.quotes.and_then(open::three), rest.rows),
             variable: None,
             joined: None,
             given: rest.given,
@@ -422,6 +427,7 @@ impl Veiler {
             given: self.given,
             line: self.line,
             quotes: self.left.quotes.and_then(|with| with.chars().next()),
+            rows: self.left.rows,
         })
     }
 
@@ -483,6 +489,7 @@ impl Veiler {
         let quotes = self.left.quotes;
         let mut new = self.first_look(&bare);
         self.left.quotes = open::quotes_after(quotes, &bare);
+        self.left.rows.past(&bare);
         let before = self.joined.take();
         self.joined = look_joined(&bare, before, &mut new);
         // With one thing hidden the rest may read another way, so it is looked at until nothing new shows.
