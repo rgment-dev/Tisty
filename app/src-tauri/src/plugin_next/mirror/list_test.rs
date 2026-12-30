@@ -298,8 +298,26 @@ fn who_paused_it_is_told_in_words() {
     };
     room.book.pause_aside(all.clone(), true);
     let its = said(&room);
-    room.book.pause(all, true);
+    let tells = |room: &Room| json!(told(room, &record)[0].paused);
+    let whole = |by: &str| json!({ "of": null, "place": null, "by": by });
+    assert_eq!(tells(&room), json!([whole("plugin")]));
+    room.book.pause(all.clone(), true);
     assert_ne!(said(&room), its);
+    assert_eq!(tells(&room), json!([whole("person")]));
+
+    let id = room.now().0.docs.values().next().unwrap().id.to_string();
+    let one = |doc: Option<String>, place: Option<&str>| Pause {
+        doc,
+        place: place.map(str::to_owned),
+        ..all.clone()
+    };
+    room.book.pause(all.clone(), false);
+    room.book.pause_aside(one(Some(id), Some("notes")), true);
+    room.book.pause_aside(one(Some("other".into()), None), true);
+    room.book.pause_aside(one(None, Some("notes")), true);
+    let place = json!({ "of": null, "place": "notes", "by": "plugin" });
+    let thing = json!({ "of": { "doc": doc }, "place": "notes", "by": "plugin" });
+    assert_eq!(tells(&room), json!([place, thing]), "not those of another");
 }
 
 #[test]

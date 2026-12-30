@@ -8,12 +8,12 @@ use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee};
-use tisty_core::api::syncing::mirror::{Thing as Kept, unsigned};
+use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::DocId;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
-    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorState, MirrorWay,
+    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorPaused, MirrorState, MirrorWay, PausedBy,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused};
@@ -214,6 +214,7 @@ pub fn cards(
     }
     let teller = Teller {
         looked,
+        book,
         record,
         rivals,
     };
@@ -398,6 +399,7 @@ fn rivals(laid: &Laid) -> Rivals {
 
 struct Teller<'a> {
     looked: &'a Looked,
+    book: &'a Book,
     record: &'a Installed,
     rivals: Rivals,
 }
@@ -419,6 +421,7 @@ impl Teller<'_> {
             state,
             said: self.says(key),
             may: may(state),
+            paused: self.paused(mirror, None),
             review: None,
             ends: Vec::new(),
             new: false,
@@ -447,10 +450,26 @@ impl Teller<'_> {
             state,
             said: self.says(key),
             may: may(state),
+            paused: self.paused(mirror, doc),
             review: None,
             ends,
             new: false,
         })
+    }
+
+    /// Those of the whole mirror, and with a document those of it too.
+    fn paused(&self, mirror: &str, doc: Option<&str>) -> Vec<MirrorPaused> {
+        let all = self.book.pauses_of(&mirror_of(&whose(self.record), mirror));
+        let its = all.filter(|(one, _)| one.doc.is_none() || one.doc.as_deref() == doc);
+        its.map(|(one, person)| MirrorPaused {
+            of: one.doc.as_deref().and_then(|doc| self.thing(doc)),
+            place: one.place.clone(),
+            by: match person {
+                true => PausedBy::Person,
+                false => PausedBy::Plugin,
+            },
+        })
+        .collect()
     }
 
     fn gone(&self, doc: &str) -> bool {

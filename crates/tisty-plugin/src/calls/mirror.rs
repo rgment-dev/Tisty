@@ -372,6 +372,29 @@ pub struct MirrorEnd {
     pub said: String,
 }
 
+/// Who said that something stands still.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum PausedBy {
+    /// The person, and only they let it go on.
+    Person,
+    /// The plugin.
+    Plugin,
+}
+
+/// One pause, as mirror.pause takes it to let it go on.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct MirrorPaused {
+    /// The thing alone that stands still, or null when it is all the mirror keeps.
+    pub of: Option<Thing>,
+    /// The place alone where it does, or null when it is in all of them.
+    pub place: Option<String>,
+    /// Who said it.
+    pub by: PausedBy,
+}
+
 /// One thing a mirror keeps in step, or the mirror itself while it has none.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -388,6 +411,8 @@ pub struct MirrorCard {
     pub said: String,
     /// What can be done.
     pub may: Vec<MirrorMay>,
+    /// Each pause that holds it, or a part of it. Empty when none does.
+    pub paused: Vec<MirrorPaused>,
     /// What reviews.open takes to show it, or null when nothing waits.
     pub review: Option<String>,
     /// Each file it is kept in. Without docs.read, each place once.

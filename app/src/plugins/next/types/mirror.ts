@@ -173,6 +173,8 @@ export interface MirrorCard {
    * it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
    */
   readonly of: Thing | null;
+  /** Each pause that holds it, or a part of it. Empty when none does. */
+  readonly paused: readonly MirrorPaused[];
   /** What reviews.open takes to show it, or null when nothing waits. */
   readonly review: string | null;
   /** How it stands and why, in the person's language. */
@@ -282,6 +284,16 @@ export type MirrorMay =
   | "place"
   /** Undo it, with mirror.drop. */
   | "drop";
+
+/** One pause, as mirror.pause takes it to let it go on. */
+export interface MirrorPaused {
+  /** Who said it. */
+  readonly by: PausedBy;
+  /** The thing alone that stands still, or null when it is all the mirror keeps. */
+  readonly of: Thing | null;
+  /** The place alone where it does, or null when it is in all of them. */
+  readonly place: string | null;
+}
 
 /** What a round of the mirrors did. */
 export interface MirrorRan {
@@ -420,6 +432,13 @@ export type PartKind =
    * One item of a list, in a JSON file. Tisty knows its own, and never touches those of the person.
    */
   | "item";
+
+/** Who said that something stands still. */
+export type PausedBy =
+  /** The person, and only they let it go on. */
+  | "person"
+  /** The plugin. */
+  | "plugin";
 
 /** What a piece is to be turned into. */
 export type ShapeInto =

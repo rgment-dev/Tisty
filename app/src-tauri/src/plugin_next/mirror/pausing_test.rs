@@ -94,7 +94,7 @@ fn what_the_person_paused_no_plugin_lets_go_on() {
 }
 
 #[test]
-fn to_go_on_takes_all_that_was_paused_in_it_and_no_part_of_what_is_paused_whole() {
+fn to_go_on_takes_back_that_pause_alone_and_no_part_of_what_is_paused_whole() {
     let (room, record, doc) = set();
     let one = |paused: bool| json!({ "of": { "doc": doc.clone() }, "paused": paused });
     let all = |paused: bool| json!({ "mirror": "notes", "paused": paused });
@@ -107,24 +107,22 @@ fn to_go_on_takes_all_that_was_paused_in_it_and_no_part_of_what_is_paused_whole(
         let name = state.mirrors().next().unwrap().name();
         book.paused(&name, &id, "notes")
     };
-    plugin(one(true)).unwrap();
-    assert_eq!(plugin(all(false)), Ok(Outcome::Done));
-    assert!(!still());
+    for who in [Who::Plugin, Who::Person] {
+        says(&room, &record, who, one(true)).unwrap();
+        plugin(all(true)).unwrap();
+        assert_eq!(plugin(json!({ "paused": false })), Ok(Outcome::Done));
+        assert!(!stands_still(&room, &record));
+        assert!(still(), "what was said of one thing stands");
+        says(&room, &record, who, one(false)).unwrap();
+        assert!(!still());
+    }
 
     plugin(all(true)).unwrap();
     assert_eq!(plugin(one(false)), Err(Refused::Unfit));
     assert!(still());
-    assert_eq!(person(all(false)), Ok(Outcome::Done));
-
-    person(one(true)).unwrap();
-    assert_eq!(
-        plugin(all(false)),
-        Ok(Outcome::Waiting),
-        "one of them is the person's"
-    );
-    assert!(still());
     person(all(true)).unwrap();
     assert_eq!(plugin(one(false)), Ok(Outcome::Waiting));
+    assert_eq!(plugin(all(false)), Ok(Outcome::Waiting));
     assert_eq!(person(all(false)), Ok(Outcome::Done));
     assert!(!still());
 }

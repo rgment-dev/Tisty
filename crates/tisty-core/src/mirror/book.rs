@@ -775,26 +775,34 @@ impl Book {
         self.paused.iter().chain(&self.aside)
     }
 
-    /// The person's word. To go on takes with it all that was paused in it, whoever paused it.
+    /// The person's word, over what a plugin said of the very same. Any other pause of a part of it, or of more, stays.
     pub fn pause(&mut self, what: Pause, on: bool) {
-        self.pause_aside(what.clone(), false);
+        self.aside.remove(&what);
         match on {
-            true => drop(self.paused.insert(what)),
-            false => self.paused.retain(|one| !what.covers(one)),
-        }
+            true => self.paused.insert(what),
+            false => self.paused.remove(&what),
+        };
     }
 
     pub fn pause_aside(&mut self, what: Pause, on: bool) {
         match on {
-            true => drop(self.aside.insert(what)),
-            false => self.aside.retain(|one| !what.covers(one)),
-        }
+            true => self.aside.insert(what),
+            false => self.aside.remove(&what),
+        };
     }
 
-    /// Whether the person paused any of it, or all it is in.
+    /// Whether it stands still because the person said so, of it or of all it is in.
     pub fn paused_by_person(&self, what: &Pause) -> bool {
-        let mut all = self.paused.iter();
-        all.any(|one| one.covers(what) || what.covers(one))
+        self.paused.iter().any(|one| one.covers(what))
+    }
+
+    /// Each pause of a mirror, and whether it is the person's.
+    pub fn pauses_of(&self, mirror: &str) -> impl Iterator<Item = (&Pause, bool)> {
+        let theirs = self.paused.iter().map(|one| (one, true));
+        let its = self.aside.iter().map(|one| (one, false));
+        theirs
+            .chain(its)
+            .filter(move |(one, _)| one.mirror == mirror)
     }
 
     /// Whether all of it stands still.
