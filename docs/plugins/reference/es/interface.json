@@ -402,7 +402,7 @@
         "Una fila que nombra algo que el plugin no puede leer, o que está fuera de la carpeta, se omite sin dar error. Los documentos que ninguna fila nombra aparecen al final, para que no quede ninguno oculto.",
         "Una fila `action` aparece solo mientras el plugin tiene el permiso `ui.commands`.",
         "Tisty guarda las últimas filas en este equipo y las muestra al abrirse, hasta que el plugin se desactiva, se elimina o se actualiza.",
-        "Solo un plugin dibuja una carpeta a la vez: primero el propio de Tisty y, si no, el primero por su identificador.",
+        "Solo un plugin dibuja una carpeta a la vez. En la de agentes, primero el propio de Tisty y, si no, el primero por su identificador; en una que eligió la persona, el plugin al que se la dio.",
         "Una fila `docs` muestra los documentos que cumplen un filtro. Tisty los busca de nuevo cada vez que uno cambia, también con todas las páginas del plugin cerradas. Pueden pedirlo hasta 50 filas de un árbol."
       ],
       "params": {
@@ -412,8 +412,8 @@
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.trees`.",
-        "missing": "El manifiesto no declara ese identificador en `trees`.",
-        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, o un nombre no cabe en una línea. También si hay más de 50 filas de tipo `docs`, o una de ellas filtra por `parent`.",
+        "missing": "El manifiesto no declara ese identificador en `trees`, o `folder` no es una que la persona le dio al plugin o está fuera de su alcance.",
+        "invalid": "Una fila usa algo que el manifiesto no declara, un documento o una carpeta aparece dos veces, una fila `action` se repite en un mismo nivel, o un nombre no cabe en una línea. También si hay más de 50 filas de tipo `docs`, una de ellas filtra por `parent`, o `folder` falta en un árbol que lo necesita o se envía a uno que no.",
         "too-big": "Hay demasiadas filas o niveles, o los datos ocupan demasiado.",
         "busy": "Se hicieron demasiadas llamadas en un segundo."
       }

@@ -175,14 +175,14 @@
       ],
       "params": {
         "key": "Nombre del dato, que elige el plugin. Máximo 128 caracteres, sin caracteres de control. No es una ruta de archivo.",
-        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito.",
+        "value": "Cualquier valor JSON. Hasta 64 KB una vez escrito, o 16 KB si se sincroniza.",
         "of": "De qué depende el dato: una tarea, un documento, una entrada o una carpeta que el plugin pueda leer. Cuando eso se elimina para siempre, el dato se elimina también. Desde la API 1.1.",
         "sync": "Con `true`, sincroniza el dato con los demás equipos de la persona y requiere `store.synced`. Con `false`, lo deja solo en este y lo quita de los demás. Si se omite, queda como estaba; un dato nuevo se queda en este equipo, salvo que el plugin tenga solo `store.synced`. Desde la API 1.1."
       },
       "errors": {
-        "denied": "El plugin no tiene `store.own` ni `store.synced`, o pidió sincronizar sin `store.synced`.",
+        "denied": "El plugin no tiene `store.own` ni `store.synced`, o le falta el que requiere `sync`.",
         "invalid": "El nombre falta o no es válido, falta el valor, o nada puede depender de lo que indica `of`.",
-        "too-big": "El valor supera los 64 KB.",
+        "too-big": "El valor supera los 64 KB, o los 16 KB si se sincroniza.",
         "full": "El plugin tendría demasiados nombres o demasiados datos, o alcanzó lo que puede guardar en un día. En ese caso, `data.kind` es `quota` y `data.untilAt` indica cuándo puede volver a guardar.",
         "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin."
       }
@@ -471,7 +471,7 @@
       "does": "Cambia una tarea: su título, lista, días, prioridad, recordatorios, etiquetas y pasos.",
       "notes": [
         "Lo que se omite queda como estaba.",
-        "La persona recibe un aviso y puede deshacer el cambio, salvo que lo haya hecho con un clic justo antes."
+        "La persona recibe un aviso y puede deshacer el cambio."
       ],
       "params": {
         "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
@@ -480,7 +480,7 @@
         "day": "Día previsto, como `2026-12-21` o `2026-12-21T09:30`, o `null` para ninguno.",
         "deadline": "Fecha límite, con el mismo formato, o `null` para ninguna.",
         "priority": "Prioridad, o `null` para ninguna.",
-        "reminders": "Cuándo debe sonar, en la hora local de la persona. Reemplazan a los que tenía.",
+        "reminders": "Cuándo debe sonar, en la hora local de la persona, como `2026-12-21T09:30`. Hasta 10, cada uno con su hora. Reemplazan los que tenía.",
         "addTags": "Etiquetas que se agregan, sin `#`.",
         "removeTags": "Etiquetas que se quitan, sin `#`.",
         "steps": "Pasos que se agregan, cambian o quitan. Los demás se mantienen."
@@ -498,8 +498,8 @@
     "tasks.close": {
       "does": "Completa una tarea o la vuelve a abrir.",
       "notes": [
-        "Una tarea que se repite pasa a su día siguiente.",
-        "La persona recibe un aviso y puede deshacerlo, salvo que lo haya hecho con un clic justo antes."
+        "Una tarea que se repite pasa a su siguiente día, y `things` trae también esa.",
+        "La persona recibe un aviso y puede deshacer el cambio. Si la tarea ya estaba así, responde `done` y nada cambia."
       ],
       "params": {
         "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
@@ -768,7 +768,7 @@
       }
     },
     "StoreListArgs": {
-      "is": "`store.list` no lleva parámetros.",
+      "is": "Parámetros de `store.list`.",
       "fields": {
         "of": "Solo los nombres de lo que depende de esto. Si se omite, los que no dependen de nada. Desde la API 1.1.",
         "synced": "Con `true`, solo los que se sincronizan con los demás equipos de la persona; con `false`, solo los que se quedan en este. Si se omite, todos. Desde la API 1.1."

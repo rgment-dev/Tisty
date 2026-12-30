@@ -21,15 +21,16 @@
     "drafts.hold": {
       "does": "Holds what the person is writing, so that nothing is lost before it is saved.",
       "notes": [
-        "It works for a document, an entry, the block a window has open, or an entry that does not exist yet. Each place needs its own permission: `docs.write` for a document or an entry, `blocks.write` for a block and `docs.add` for what does not exist yet.",
+        "It works for a document, the block a window has open, or an entry that does not exist yet. Each place needs its own permission: `docs.write` for a document, `blocks.write` for a block and `docs.add` for what does not exist yet. An entry that is already there answers `unfit`: hold its document.",
         "Tisty shares the draft between windows: what two of them type is put together where it fits, and is two drafts where it does not.",
-        "Once the page closes, Tisty does what `whenClosed` says."
+        "Once the page closes, Tisty does what `whenClosed` says.",
+        "It answers `unfit` for a document that belongs to an agent, is also written to a file outside Tisty or would change type."
       ],
       "params": {
-        "text": "Everything written so far.",
+        "text": "Everything written so far, up to 200,000 characters.",
         "to": "Where it goes once it is saved.",
         "draft": "Id of a draft already held, to continue it. If omitted, a new one is created.",
-        "print": "Fingerprint of the last text this page took: of what was there when the person started writing, or of a draft it goes on with. Typing does not change it. What does not exist yet has none.",
+        "print": "Fingerprint of the last text this page took: of what was there when the person started writing, or of a draft it goes on with. Typing does not change it. To start a draft of an existing document, this or `was` is required, never both. What does not exist yet has none.",
         "was": "All of what was there when the person started writing, instead of its fingerprint, for whoever kept the text and not the fingerprint.",
         "whenClosed": "What Tisty does with it once this page closes. If omitted, `save`. With several pages, the most careful of what they said."
       },
@@ -45,13 +46,14 @@
     "drafts.get": {
       "does": "Lists what the plugin holds and has not saved.",
       "notes": [
-        "It also includes the drafts whose document or entry is no longer there."
+        "It also includes the drafts whose document or entry is no longer there.",
+        "The last one written goes last. Those of a place the plugin may no longer write in are left out, and that of a block is given only to the window that has it open."
       ],
       "params": {
         "of": "A document, to list only its drafts. If omitted, all the plugin's drafts."
       },
       "errors": {
-        "denied": "The plugin has neither `docs.add` nor `docs.write`.",
+        "denied": "The plugin has none of `docs.add`, `docs.write` and `blocks.write`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach."
       }
@@ -59,13 +61,13 @@
     "drafts.save": {
       "does": "Saves a draft.",
       "notes": [
-        "If someone else wrote in the meantime, Tisty merges both. When it cannot, it answers `waiting` and the person decides."
+        "If someone else wrote in the meantime, Tisty merges both. When it cannot, it answers `waiting` and the draft stays held. Nobody asks the person and `reviews.list` does not show it: show them both texts and hold the one they want."
       ],
       "params": {
         "draft": "Id of the draft, as returned by `drafts.hold`."
       },
       "errors": {
-        "denied": "The plugin has neither `docs.add` nor `docs.write`.",
+        "denied": "The plugin has none of `docs.add`, `docs.write` and `blocks.write`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
@@ -78,18 +80,20 @@
         "draft": "Id of the draft, as returned by `drafts.hold`."
       },
       "errors": {
-        "denied": "The plugin has neither `docs.add` nor `docs.write`.",
+        "denied": "The plugin has none of `docs.add`, `docs.write` and `blocks.write`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach."
       }
     },
     "history.keep": {
-      "does": "Keeps a version of a document, a file or the plugin's own data.",
+      "does": "Keeps a version of a document.",
       "notes": [
-        "The person sees what is kept in Settings and can delete it there. The versions of a file stay on this computer."
+        "A plugin keeps up to 64 MB, and a document up to 500 versions with a name. Beyond that it answers `full`.",
+        "With `version` in `of`, it keeps that version, or gives it a name.",
+        "A file, an entry or the plugin's own data answers `unfit`."
       ],
       "params": {
-        "of": "What to keep a version of: a document, a file or the plugin's own data.",
+        "of": "The document to keep a version of.",
         "name": "Name for the version, so the person can find it later. Only for a version kept now.",
         "when": "When to keep it. If omitted, now."
       },
@@ -103,12 +107,13 @@
       }
     },
     "history.list": {
-      "does": "Lists the versions of something, newest first.",
+      "does": "Lists the versions of a document, newest first.",
       "notes": [
-        "It requires the same access as reading the item. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type."
+        "It requires the same access as reading the item. A document of a type that is kept apart, such as the diary, also needs `docs.private` for that type.",
+        "The version that says the same as the document now is left out, unless this plugin kept it."
       ],
       "params": {
-        "of": "The item whose versions are listed.",
+        "of": "The document whose versions are listed.",
         "after": "Value of `next` from the previous response. Used to get the following page."
       },
       "errors": {
@@ -119,13 +124,13 @@
       }
     },
     "history.get": {
-      "does": "Reads what something said in one of its versions.",
+      "does": "Reads what a document said in one of its versions.",
       "notes": [
         "It requires the same access as reading the item.",
-        "If the version is of a file outside Tisty, passwords and keys come covered. Receiving those passwords and keys also needs `secrets.pass`."
+        "Passwords and keys always come covered."
       ],
       "params": {
-        "of": "The item and the version.",
+        "of": "The document and the version.",
         "after": "Value of `next` from the previous response. Used to get the following part."
       },
       "errors": {
@@ -139,7 +144,7 @@
     "history.compare": {
       "does": "Tells how two things differ, line by line.",
       "notes": [
-        "Versions, documents, files, the plugin's own data and loose text can be compared, in any combination.",
+        "Versions, documents and loose text can be compared, in any combination. Anything else answers `unfit`.",
         "It requires the same access as reading each of them."
       ],
       "params": {
@@ -153,7 +158,7 @@
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
         "barred": "The operating system does not give Tisty access.",
-        "too-big": "One of the two is larger than Tisty can compare.",
+        "too-big": "One of the two has a line longer than 200,000 characters.",
         "unfit": "One of the two is not text."
       }
     },
@@ -161,10 +166,11 @@
       "does": "Proposes going back to a version.",
       "notes": [
         "It requires the same access as reading the item.",
-        "Tisty shows the person the differences, and they decide. The current content is kept as one more version."
+        "Tisty shows the person the differences, and they decide. The current content is kept as one more version. If the document already says that, it answers `done` without asking.",
+        "After the person says no three times in a row, it answers `declined` without asking until Tisty is opened again."
       ],
       "params": {
-        "of": "The item and the version to go back to."
+        "of": "The document and the version to go back to."
       },
       "errors": {
         "denied": "The plugin does not have the permission `history.restore`, or there was no click or key press right before.",
@@ -173,7 +179,7 @@
         "locked": "The item is locked, archived or closed.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
         "barred": "The operating system does not give Tisty access.",
-        "changed": "The content changed since the plugin read it. Nothing was written."
+        "changed": "The document changed while the person was deciding. Nothing was written."
       }
     },
     "reviews.propose": {
@@ -181,12 +187,13 @@
       "notes": [
         "The proposal waits until the person accepts or rejects it, on the computer where it was proposed.",
         "It answers `done`, and nothing waits, when the document already says so.",
-        "Without `docs.read` it always answers `waiting`, so it tells nothing about the document, and the person can only reject one that cannot be accepted."
+        "Without `docs.read` it always answers `waiting`, so it tells nothing about the document, and the person can only reject one that cannot be accepted.",
+        "A plugin has up to 500 proposals waiting, and 32 MB. Proposing the same again returns the one that already waits."
       ],
       "params": {
-        "text": "The whole proposed content, in Markdown.",
-        "of": "What it is about: a document or an entry to change, or the folder for a new document. If omitted, a new document with no folder.",
-        "print": "Fingerprint of the content when the plugin read it. Required to change something.",
+        "text": "The whole proposed content, in Markdown, up to 200,000 characters.",
+        "of": "What it is about: a document to change, or the folder for a new document. If omitted, a new document with no folder.",
+        "print": "Fingerprint of the content when the plugin read it. Required to change a document, and refused for a new one.",
         "why": "Reason for the proposal, on one line. The person reads it."
       },
       "errors": {
@@ -198,7 +205,7 @@
         "changed": "The content changed since the plugin read it. Nothing was written.",
         "full": "The plugin reached the limit of what it can save or do in a period.",
         "too-big": "The text is longer than a Tisty document can be.",
-        "unfit": "It cannot be proposed there, or it would change what the document is: its type, or what an agent takes it for."
+        "unfit": "It cannot be proposed there, as for an entry, or it would change what the document is: its type, or what an agent takes it for."
       }
     },
     "reviews.list": {
@@ -208,7 +215,7 @@
         "The newest come first. What the plugin proposed itself is included too."
       ],
       "params": {
-        "of": "What it is about, or a folder for everything in it. If omitted, everything.",
+        "of": "A document, or a folder for everything in it. If omitted, everything.",
         "after": "Value of `next` from the previous response. Used to get the following page.",
         "kinds": "Only these kinds. If omitted, all."
       },
@@ -222,7 +229,8 @@
       "does": "Opens the window where the person decides.",
       "notes": [
         "The plugin can have one answer marked to start with, but the person decides.",
-        "The call does not tell what the person chose. Once they have decided, `reviews.list` no longer returns that item."
+        "The call does not tell what the person chose. Once they have decided, `reviews.list` no longer returns that item.",
+        "After the person says no three times in a row, it answers `declined` without asking until Tisty is opened again."
       ],
       "params": {
         "review": "Id of the pending item, as returned by `reviews.list` or by a call that answered `waiting`.",
@@ -512,9 +520,9 @@
       "is": "A version.",
       "fields": {
         "at": "When it was kept, in UTC.",
-        "by": "Who made it.",
+        "by": "Who made it, or `null` if Tisty does not know.",
         "bytes": "Its size in bytes.",
-        "name": "Name given to it, or `null`.",
+        "name": "Name this plugin gave it, or `null`.",
         "of": "The item with that version, to use in other calls."
       }
     },

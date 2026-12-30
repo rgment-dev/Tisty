@@ -5,14 +5,16 @@
       "notes": [
         "Choosing grants access: there is no second question. The picker says what the plugin will do there.",
         "The plugin receives a name for each place, never its location.",
-        "It requires a click or a key press right before the call."
+        "It requires a click or a key press right before the call.",
+        "After the person says no three times in a row, it answers `declined` without asking until Tisty is opened again.",
+        "If the person already gave all it asks for, it answers `done` without asking."
       ],
       "params": {
         "kind": "Whether the person chooses files or a folder.",
         "uses": "Everything the plugin will do there. The picker tells the person.",
         "endings": "File extensions the plugin accepts, without the dot. If omitted, any.",
         "once": "With `true`, the choice is for this time only: it is forgotten when the page closes. If omitted, it is permanent.",
-        "place": "A place the plugin already has, to do more there or to say where it goes on this computer.",
+        "place": "A place the plugin already has, to do more there. It keeps its `kind`, and does not go with `suggest`.",
         "suggest": "Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are.",
         "distros": "With `true`, also looks for what it suggests in each Linux distribution on this computer. It needs `platform.wsl`."
       },
@@ -27,7 +29,7 @@
     "places.list": {
       "does": "Lists the places outside Tisty that the person chose for the plugin.",
       "notes": [
-        "Places chosen on another computer are included too. Their `state` is `unset` while nobody has said where they go on this one."
+        "A place is only of the computer where the person chose it."
       ],
       "params": {},
       "errors": {
@@ -37,7 +39,7 @@
     "files.list": {
       "does": "Lists the files of a place, a document, a task or a folder.",
       "notes": [
-        "The files of a place need `files.read`. Those kept inside Tisty need `files.attached`.",
+        "The files of a place need `files.read`, or `files.pick` if the person chose files for once. Those kept inside Tisty need `files.attached`.",
         "Sizes, dates and types also come written in the person's language."
       ],
       "params": {
@@ -58,8 +60,8 @@
       "does": "Reads a file, in the form the plugin asks for.",
       "notes": [
         "Tisty knows the formats and converts the file, so the plugin does not have to.",
-        "A file of a place needs `files.read`, or `files.pick` if the place was chosen for once. A file kept inside Tisty needs `files.attached` for a preview and `files.attached-content` for the other forms.",
-        "Passwords and keys arrive covered, and `veiled` counts them. With `secrets.pass`, Tisty asks the person what to do with them."
+        "A file of a place needs `files.read`, or `files.pick` if the person chose files, not a folder, for once. A file kept inside Tisty needs `files.attached` for a preview and `files.attached-content` for the other forms.",
+        "Passwords and keys arrive covered, and `veiled` counts them."
       ],
       "params": {
         "form": "Form in which to receive the file.",
@@ -122,7 +124,7 @@
     "PlaceUse": {
       "is": "What a plugin does in a place.",
       "values": {
-        "read": "Reads what is there. It needs `files.read`, or `files.pick` when the place is for once.",
+        "read": "Reads what is there. It needs `files.read`, or `files.pick` for files chosen for once.",
         "in": "Brings what is there into Tisty. It needs `mirror.in`.",
         "out": "Writes there. It needs `mirror.out`.",
         "runnable": "Writes there what another program runs, and its settings. It needs `mirror.runnable`.",
@@ -154,8 +156,8 @@
       "values": {
         "ready": "It is there.",
         "missing": "It was chosen, but it is not there now.",
-        "unset": "It was chosen on another computer, and nobody has said where it goes on this one.",
-        "not-here": "The person said it does not go on this computer.",
+        "unset": "It was in a Linux distribution that is no longer on this computer.",
+        "not-here": "Tisty does not answer it yet.",
         "barred": "The operating system does not let Tisty in.",
         "moved": "What it was suggested by leads somewhere else now. It is read as before, and nothing is written there until the person chooses again.",
         "stopped": "It is in a Linux distribution that is not running. Tisty does not start it."
@@ -226,7 +228,7 @@
         "content": "Content of the file.",
         "next": "Value to send in `after` to read the following part. It is `null` on the last one.",
         "of": "The file.",
-        "print": "Fingerprint of the content, whatever the form.",
+        "print": "Fingerprint of the content, whatever the form. It only tells whether that file changed on this computer.",
         "unchecked": "`true` if Tisty could not look for passwords or keys in it, because it is not text.",
         "veiled": "Number of passwords or keys that are covered."
       }
@@ -241,15 +243,15 @@
         "media": "Type of the image, such as `image/png`. Only with `preview`.",
         "width": "Width of the image, in pixels. Only with `preview`.",
         "rows": "Rows, each with the text of its cells. The first one names the columns if the file does. Only with `table`.",
-        "items": "Events. One that repeats appears once for each day it falls on. Only with `events`.",
+        "items": "Events. One that repeats appears once for each day it falls on, from a year ago to a year from now. Only with `events`.",
         "value": "The value, as JSON would write it. Only with `data`."
       }
     },
     "FileEvent": {
       "is": "An event of a calendar.",
       "fields": {
-        "endsAt": "When it ends, in the same format as `startsAt`, or `null`.",
-        "id": "Id the calendar gives it. It is the same on every read.",
+        "endsAt": "The last day it takes, or the time it ends, in the same format as `startsAt`, or `null`.",
+        "id": "Id of the event. It is the same on every read, and each day of one that repeats has its own.",
         "location": "Where it takes place, or `null`.",
         "startsAt": "When it starts: `2026-12-21` for a whole day, or `2026-12-21T09:30` in the person's local time.",
         "text": "Other text of the event, or `null`.",

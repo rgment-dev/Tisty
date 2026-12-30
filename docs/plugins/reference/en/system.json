@@ -62,7 +62,7 @@
       "notes": [
         "The person reads the whole script and sees where it runs. If either changes, Tisty asks again, and the approved one keeps running in the meantime.",
         "Any program on the computer can use the returned line.",
-        "If the plugin is off or removed, the line does nothing and ends without error.",
+        "The script keeps running while the plugin is off, unless the person stops it too. Without the permission, or once the plugin is removed, the line does nothing and ends without error.",
         "It requires a click or a key press right before the call."
       ],
       "params": {

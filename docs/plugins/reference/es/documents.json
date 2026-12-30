@@ -488,7 +488,7 @@
       "errors": {
         "denied": "El plugin no tiene `docs.write`, o la persona no hizo clic ni presionó una tecla en la hoja del plugin en el último segundo.",
         "missing": "El documento no existe, está fuera del alcance del plugin o no tiene esa entrada.",
-        "invalid": "El texto contiene caracteres de control, supera la longitud permitida para una entrada de ese tipo o deja vacío algo que no es una nota; se envía un color o una marca para algo que no es una nota; no cambiaría nada; o `entry` no se nombra como lo hace `docs.listEntries`.",
+        "invalid": "El texto contiene caracteres de control, supera la longitud permitida para una entrada de ese tipo o deja vacío algo que no es una nota; se envía un color o una marca para algo que no es una nota; no se envía ninguno de `text`, `hue` y `mark`; o `entry` no se nombra como lo hace `docs.listEntries`.",
         "changed": "La entrada o el documento dice algo distinto de lo que nombra `print`. La huella actual llega en `data.print`.",
         "locked": "El documento, o el elemento que lo contiene, está bloqueado o archivado.",
         "too-big": "El documento superaría los 500 KB.",
@@ -507,7 +507,7 @@
       ],
       "params": {
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
-        "print": "Huella del contenido actual del documento. La devuelven `docs.listEntries` y cada llamada que escribe en él.",
+        "print": "Huella de la entrada, en un plugin hecho para la API 1.1, o del documento, como la devolvió `docs.listEntries` o la última escritura.",
         "entry": "Identificador de la entrada o de la parte, como lo devuelve `docs.listEntries`.",
         "keepNotes": "Si es `true`, se quitan solo las palabras de la entrada, y quedan su encabezado y sus notas. Solo para una entrada entera que tenga palabras y notas. Si se omite, también se quitan."
       },
@@ -530,7 +530,7 @@
         "Un plugin no puede cambiar los campos que dicen qué es un documento, como `kind`. Las etiquetas se cambian con `addTags` y `removeTags`."
       ],
       "params": {
-        "items": "Los documentos y lo que cambia en cada uno. Cambian todos o ninguno.",
+        "items": "Los documentos y lo que cambia en cada uno. Hasta 50, cada uno una sola vez. Cambian todos o ninguno.",
         "try": "Con `true`, solo indica si se puede hacer, sin escribir nada."
       },
       "errors": {
@@ -548,12 +548,13 @@
       "does": "Mueve documentos a una carpeta, cambia su orden o los archiva.",
       "notes": [
         "Cambian todos o ninguno.",
-        "La persona recibe un solo aviso y puede deshacer el cambio."
+        "La persona recibe un solo aviso y puede deshacer el cambio.",
+        "Las traducciones de un documento van con él."
       ],
       "params": {
-        "ids": "Identificadores de los documentos, como los devuelve `docs.list`.",
+        "ids": "Identificadores de los documentos, como los devuelve `docs.list`. Hasta 50, cada uno una sola vez.",
         "folder": "Identificador de la carpeta a la que van, o `null` para ninguna. Si se omite, se quedan donde están.",
-        "before": "Identificador del documento justo antes del cual quedan, en el orden que ve la persona. Si se omite, su orden no cambia.",
+        "before": "Identificador del documento delante del que van, en el orden que ve la persona. Tiene que estar en la carpeta donde quedan, sin archivar, y no ser uno de `ids`. Si se omite, su orden no cambia.",
         "archived": "Con `true`, los archiva; con `false`, los saca del archivo. Si se omite, ni una cosa ni la otra."
       },
       "errors": {
@@ -563,7 +564,7 @@
         "locked": "El elemento está bloqueado, archivado o cerrado.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
         "off": "La persona desactivó en Configuración algo que esta llamada necesita.",
-        "unfit": "Un documento no puede ir ahí, o ahí quedaría al alcance de un permiso que no lo alcanza donde está ahora."
+        "unfit": "Un documento no puede ir ahí, o ahí quedaría al alcance de un permiso que no lo alcanza donde está ahora. También si es una página de otro documento, o es de una tarea o de un agente."
       }
     },
     "docs.createFolder": {

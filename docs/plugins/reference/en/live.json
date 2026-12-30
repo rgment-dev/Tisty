@@ -4,7 +4,8 @@
       "does": "Asks Tisty to wake the plugin at a time, once or repeatedly, or to stop doing so.",
       "notes": [
         "Tisty calls `clock.rang` when the time comes.",
-        "The person sees the alarm in Settings."
+        "The person sees the alarm in Settings and can turn it off there. From then on, asking for it under that name answers `declined`, and only they can turn it on again.",
+        "A plugin has up to 20 alarms, counting those turned off, and each rings at least 15 minutes apart. All together they ring up to 100 times a day; what does not fit arrives once the next day."
       ],
       "params": {
         "alarm": "Name the plugin gives the alarm. Using it again replaces the previous one.",
@@ -20,12 +21,13 @@
     "live.watch": {
       "does": "Watches something Tisty holds and tells the plugin each time it changes.",
       "notes": [
-        "It works with any call that reads what Tisty already knows, and needs the permission of that call.",
+        "It works with `store.get`, `store.list`, `settings.get`, `sync.check`, `links.getNetwork`, `links.getCard`, the calls that read tasks and those that read documents, except their files. Of those of the API 1.1, with the ones that list, `drafts.get` and `store.getAll`. It needs the permission of that call.",
         "`live.changed` delivers the result the first time and again on each change, without pages, without repeats and without outdated data.",
         "Watching ends when the page closes.",
         "Neither the network nor a program can be watched.",
         "`docs.draw` always draws what the document says now, whatever its `print`.",
-        "A page watches up to 16 things."
+        "A page watches up to 16 things, and all those of a plugin up to 64.",
+        "It can also answer the errors of the watched call."
       ],
       "params": {
         "method": "Name of a call that reads what Tisty holds, such as `tasks.list`.",
@@ -56,12 +58,13 @@
       "notes": [
         "Tisty makes this call. The plugin receives it and must answer within 10 seconds.",
         "If no page is open, Tisty opens the background page.",
-        "What came due while Tisty was closed arrives when it opens."
+        "What came due while Tisty was closed arrives when it opens.",
+        "If no page could hear it, Tisty calls again a little later."
       ],
       "params": {
         "alarm": "Name of the alarm, as given in `clock.set`.",
         "at": "Time it was set for, in the person's local time.",
-        "late": "`true` if that time passed while Tisty was closed. However many times passed, it arrives once."
+        "late": "`true` if it arrives more than a minute after its time, because Tisty was closed or the computer was asleep. However many times passed, it arrives once."
       }
     },
     "live.changed": {
@@ -72,7 +75,7 @@
       ],
       "params": {
         "kind": "How to read `value`.",
-        "value": "What the watched call answers now, with all its pages. It is `null` when watching is over.",
+        "value": "What the watched call answers now, with all its pages. When `kind` is `more`, only what is new or changed. It is `null` when watching is over.",
         "watch": "Name of what is being watched, as returned by `live.watch`."
       }
     }
@@ -119,7 +122,7 @@
       "is": "How a write or a question to the person ended. None of these is an error.",
       "values": {
         "done": "It is done.",
-        "waiting": "It is kept, and nothing changes until the person decides. `reviews.list` shows it.",
+        "waiting": "It is kept, and nothing changes until the person decides. `reviews.list` shows it, except a draft that `drafts.save` could not save.",
         "declined": "The person said no."
       }
     },

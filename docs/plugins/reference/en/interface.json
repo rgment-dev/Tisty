@@ -402,7 +402,7 @@
         "A row that names something the plugin cannot read, or something outside the folder, is left out without an error. Documents that no row names appear at the end, so that none is hidden.",
         "An `action` row appears only while the plugin has the permission `ui.commands`.",
         "Tisty keeps the last rows on this computer and shows them when it opens, until the plugin is turned off, removed or updated.",
-        "Only one plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id.",
+        "Only one plugin draws a folder at a time. In the agents folder, Tisty's own first, and otherwise the first by its id; in one the person chose, the plugin they gave it to.",
         "A `docs` row shows the documents that meet a filter. Tisty looks for them again each time one changes, also with every page of the plugin closed. Up to 50 rows of a tree may ask."
       ],
       "params": {
@@ -412,8 +412,8 @@
       },
       "errors": {
         "denied": "The plugin does not have the `ui.trees` permission.",
-        "missing": "The manifest does not declare that id under `trees`.",
-        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, or a name does not fit on one line. Also if more than 50 rows are of the `docs` kind, or one of them asks by `parent`.",
+        "missing": "The manifest does not declare that id under `trees`, or `folder` is not one the person gave the plugin or is outside its reach.",
+        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, or a name does not fit on one line. Also if more than 50 rows are of the `docs` kind, one of them asks by `parent`, or `folder` is missing in a tree that needs it or sent to one that does not.",
         "too-big": "There are too many rows or levels, or the data is too large.",
         "busy": "Too many calls were made in one second."
       }

@@ -488,7 +488,7 @@
       "errors": {
         "denied": "The plugin does not have `docs.write`, or the person did not click or press a key in the plugin's sheet in the last second.",
         "missing": "The document does not exist, is outside the plugin's reach or does not have that entry.",
-        "invalid": "The text has control characters, is too long for an entry of that type or leaves something that is not a note empty; a color or a mark is sent for something that is not a note; nothing would change; or `entry` is not named as `docs.listEntries` names it.",
+        "invalid": "The text has control characters, is too long for an entry of that type or leaves something that is not a note empty; a color or a mark is sent for something that is not a note; none of `text`, `hue` and `mark` is sent; or `entry` is not named as `docs.listEntries` names it.",
         "changed": "The entry or the document says something else than what `print` names. The current fingerprint is in `data.print`.",
         "locked": "The document, or the item that contains it, is locked or archived.",
         "too-big": "The document would exceed 500 KB.",
@@ -507,7 +507,7 @@
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
+        "print": "Fingerprint of the entry, in a plugin made for API 1.1, or of the document, as returned by `docs.listEntries` or the last write.",
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
         "keepNotes": "If `true`, only the words of the entry are removed, and its heading and its notes stay. Only for a whole entry that has both words and notes. If omitted, they are removed too."
       },
@@ -530,7 +530,7 @@
         "A plugin cannot change the fields that say what a document is, such as `kind`. Tags are changed with `addTags` and `removeTags`."
       ],
       "params": {
-        "items": "The documents and what changes in each one. Either all of them change or none does.",
+        "items": "The documents and what changes in each one. Up to 50, each once. Either all of them change or none does.",
         "try": "With `true`, only tells whether it can be done, without writing anything."
       },
       "errors": {
@@ -548,12 +548,13 @@
       "does": "Moves documents to a folder, changes their order or archives them.",
       "notes": [
         "Either all of them change or none does.",
-        "The person is told once and can undo it."
+        "The person is told once and can undo it.",
+        "The translations of a document go with it."
       ],
       "params": {
-        "ids": "Ids of the documents, as returned by `docs.list`.",
+        "ids": "Ids of the documents, as returned by `docs.list`. Up to 50, each once.",
         "folder": "Id of the folder they go in, or `null` for none. If omitted, they stay where they are.",
-        "before": "Id of the document they go right before, in the order the person sees. If omitted, their order does not change.",
+        "before": "Id of the document they go right before, in the order the person sees. It has to be in the folder they end up in, not archived, and not be one of `ids`. If omitted, their order does not change.",
         "archived": "With `true`, archives them; with `false`, takes them out of the archive. If omitted, neither."
       },
       "errors": {
@@ -563,7 +564,7 @@
         "locked": "The item is locked, archived or closed.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
         "off": "The person turned off in Settings something this call needs.",
-        "unfit": "A document cannot go there, or there it would fall within a permission that does not reach it where it is now."
+        "unfit": "A document cannot go there, or there it would fall within a permission that does not reach it where it is now. Also if it is a page of another document, or belongs to a task or an agent."
       }
     },
     "docs.createFolder": {

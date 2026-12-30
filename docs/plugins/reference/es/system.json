@@ -62,7 +62,7 @@
       "notes": [
         "La persona lee el script completo y ve dónde se ejecuta. Si cambia cualquiera de los dos, Tisty vuelve a preguntar, y mientras tanto sigue funcionando el aprobado.",
         "Cualquier programa del equipo puede usar la línea que devuelve.",
-        "Si el plugin está apagado o se eliminó, la línea no hace nada y termina sin error.",
+        "El script sigue funcionando con el plugin apagado, salvo que la persona también lo detenga. Sin el permiso, o cuando el plugin se elimina, la línea no hace nada y termina sin error.",
         "Requiere un clic o una tecla justo antes de la llamada."
       ],
       "params": {

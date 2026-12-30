@@ -175,14 +175,14 @@
       ],
       "params": {
         "key": "Name of the value, chosen by the plugin. Up to 128 characters, with no control characters. It is not a file path.",
-        "value": "Any JSON value. Up to 64 KB once written.",
+        "value": "Any JSON value. Up to 64 KB once written, or 16 KB if it is synced.",
         "of": "What the value hangs from: a task, a document, an entry or a folder the plugin can read. When that is deleted for good, the value is deleted with it. Since the API 1.1.",
         "sync": "With `true`, syncs the value with the person's other computers, and requires `store.synced`. With `false`, keeps it only on this one and removes it from the others. If omitted, it stays as it was; a new value stays on this computer, unless the plugin has only `store.synced`. Since the API 1.1."
       },
       "errors": {
-        "denied": "The plugin has neither `store.own` nor `store.synced`, or it asked to sync without `store.synced`.",
+        "denied": "The plugin has neither `store.own` nor `store.synced`, or lacks the one that `sync` asks for.",
         "invalid": "The name is missing or not valid, the value is missing, or nothing can hang from what `of` names.",
-        "too-big": "The value exceeds 64 KB.",
+        "too-big": "The value exceeds 64 KB, or 16 KB if it is synced.",
         "full": "The plugin would hold too many names or too much data, or it reached what it can save in a day. In that case `data.kind` is `quota` and `data.untilAt` says when it can save again.",
         "missing": "What the data hangs from does not exist or is outside the plugin's reach."
       }
@@ -471,7 +471,7 @@
       "does": "Changes a task: its title, list, days, priority, reminders, tags and steps.",
       "notes": [
         "What is omitted stays as it was.",
-        "The person is told and can undo it, unless they made the change with a click right before."
+        "The person is told and can undo it."
       ],
       "params": {
         "id": "Id of the task, as returned by `tasks.list`.",
@@ -480,7 +480,7 @@
         "day": "Planned day, such as `2026-12-21` or `2026-12-21T09:30`, or `null` for none.",
         "deadline": "Deadline, in the same format, or `null` for none.",
         "priority": "Priority, or `null` for none.",
-        "reminders": "When it should ring, in the person's local time. They replace the ones it had.",
+        "reminders": "When it should ring, in the person's local time, such as `2026-12-21T09:30`. Up to 10, each with its time. They replace the ones it had.",
         "addTags": "Tags to add, without `#`.",
         "removeTags": "Tags to remove, without `#`.",
         "steps": "Steps to add, change or remove. The others stay."
@@ -498,8 +498,8 @@
     "tasks.close": {
       "does": "Completes a task, or opens it again.",
       "notes": [
-        "A repeating task moves on to its next day.",
-        "The person is told and can undo it, unless they did it with a click right before."
+        "A repeating task moves on to its next day, and `things` brings that one too.",
+        "The person is told and can undo it. If the task was already so, it answers `done` and nothing changes."
       ],
       "params": {
         "id": "Id of the task, as returned by `tasks.list`.",
@@ -768,7 +768,7 @@
       }
     },
     "StoreListArgs": {
-      "is": "`store.list` takes no parameters.",
+      "is": "Parameters of `store.list`.",
       "fields": {
         "of": "Only the names of what hangs from this. If omitted, those that hang from nothing. Since the API 1.1.",
         "synced": "With `true`, only those synced with the person's other computers; with `false`, only those that stay on this one. If omitted, both. Since the API 1.1."
