@@ -12,10 +12,12 @@ mod names;
 mod open;
 mod pairs;
 mod private_key;
+mod table;
 mod value;
 mod variables;
 mod view;
 
+use open::Left;
 use view::View;
 
 const DOT: char = '•';
@@ -78,14 +80,17 @@ fn marks_in(text: &str) -> impl Iterator<Item = Range<usize>> {
         let at = from.checked_sub(DOTS.len())?;
         let number = text.get(from..from + NUMBER)?;
         let ends = from + NUMBER + CHECK;
-        (text.get(at..from)? == DOTS && text.get(from + NUMBER..ends)? == check_of(number))
-            .then_some(at..ends)
+        let check = text.get(from + NUMBER..ends)?;
+        (text.get(at..from)? == DOTS
+            && check.eq_ignore_ascii_case(&check_of(&number.to_ascii_lowercase())))
+        .then_some(at..ends)
     })
 }
 
-/// Whether the text holds a mark Tisty gave. Dots typed by hand are only dots.
+/// Whether the text holds a mark Tisty gave, its dots escaped or not. Dots typed by hand are only dots.
 pub fn holds_a_mark(text: &str) -> bool {
-    marks_in(text).next().is_some()
+    let escaped = ["\\u2022", "&#"].iter().any(|one| text.contains(one));
+    marks_in(text).next().is_some() || (escaped && marks_in(&View::of(text).text).next().is_some())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,7 +180,7 @@ pub fn words(bytes: &[u8]) -> Cow<'_, str> {
         Cow::Owned(String::from_utf16_lossy(&all))
     };
     match bytes {
-        [0xef, 0xbb, 0xbf, rest @ ..] => String::from_utf8_lossy(rest),
+        [0xef, 0xbb, 0xbf, rest @ ..] => letters(rest),
         [0xff, 0xfe, rest @ ..] => two(rest, u16::from_le_bytes),
         [0xfe, 0xff, rest @ ..] => two(rest, u16::from_be_bytes),
         _ => {
@@ -190,13 +195,35 @@ pub fn words(bytes: &[u8]) -> Cow<'_, str> {
             };
             let (first, second) = (empty(0), empty(1));
             match near.len() / 4 {
-                0 => String::from_utf8_lossy(bytes),
+                0 => letters(bytes),
                 few if second > few && first < few => two(bytes, u16::from_le_bytes),
                 few if first > few && second < few => two(bytes, u16::from_be_bytes),
-                _ => String::from_utf8_lossy(bytes),
+                _ => letters(bytes),
             }
         }
     }
+}
+
+const OF_WINDOWS: [char; 32] = [
+    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}',
+    '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
+];
+
+// A byte that is no letter by itself is one of the old way of Windows, or the name it is in would not be read.
+fn letters(bytes: &[u8]) -> Cow<'_, str> {
+    if let Ok(text) = str::from_utf8(bytes) {
+        return Cow::Borrowed(text);
+    }
+    let old = |one: &u8| match one {
+        0x80..=0x9f => OF_WINDOWS[usize::from(one - 0x80)],
+        _ => char::from(*one),
+    };
+    let mut text = String::with_capacity(bytes.len());
+    for piece in bytes.utf8_chunks() {
+        text.push_str(piece.valid());
+        text.extend(piece.invalid().iter().map(old));
+    }
+    Cow::Owned(text)
 }
 
 /// Hides the secrets of a text that arrives in parts. Each line is judged by itself and by what the ones before it left
@@ -205,7 +232,7 @@ pub struct Veiler {
     hides: Hides,
     seal: Seal,
     key: Option<private_key::Open>,
-    pair: Option<open::Open>,
+    left: Left,
     variable: Option<variables::Open>,
     given: usize,
     line: usize,
@@ -217,7 +244,7 @@ impl Veiler {
             hides,
             seal,
             key: None,
-            pair: None,
+            left: Left::default(),
             variable: None,
             given: 0,
             line: 0,
@@ -230,7 +257,7 @@ impl Veiler {
             text: String::with_capacity(lines.len()),
             found: Vec::new(),
         };
-        for line in lines.split_inclusive('\n') {
+        for line in lines.split_inclusive('\n').flat_map(returned) {
             self.line += 1;
             let body = line.trim_end_matches(['\n', '\r']);
             let hidden = self.hidden(body);
@@ -262,12 +289,11 @@ impl Veiler {
             if self.hides == Hides::Every {
                 variables::find(&bare, &mut None, &mut new);
             }
-            look(&bare, &mut new, &mut None);
+            look(&bare, &mut new, &mut Left::default());
         }
-        new.truncate(1);
-        new.into_iter()
-            .map(|one| Hidden::new(0..body.len(), &one.named))
-            .collect()
+        // Past that nobody knows what is left of it, so it goes whole.
+        let named = all.first().map_or("", |one| one.named.as_str());
+        vec![Hidden::new(0..body.len(), named)]
     }
 
     fn first_look(&mut self, bare: &str) -> Vec<Hidden> {
@@ -275,25 +301,28 @@ impl Veiler {
         let within = self.key.is_some();
         private_key::find(&View::of(bare), &mut self.key, &mut found);
         let of_the_key = within && !found.is_empty();
-        if self.pair.is_some() {
-            open::goes_on(
-                &View::plain(bare),
-                0..bare.len(),
-                &mut self.pair,
-                &mut found,
-            );
-        }
+        open::goes_on(
+            &View::plain(bare),
+            0..bare.len(),
+            &mut self.left,
+            &mut found,
+        );
         if self.hides == Hides::Every {
-            match of_the_key {
-                true => found.push(Hidden {
+            if of_the_key {
+                found.push(Hidden {
                     at: 0..bare.len(),
                     named: private_key::NAMED.into(),
                     more: true,
-                }),
-                false => variables::find(bare, &mut self.variable, &mut found),
+                });
+                // The quote around the key closes in its last line.
+                if self.variable.is_some() {
+                    variables::find(bare, &mut self.variable, &mut Vec::new());
+                }
+            } else {
+                variables::find(bare, &mut self.variable, &mut found);
             }
         }
-        look(bare, &mut found, &mut self.pair);
+        look(bare, &mut found, &mut self.left);
         found
     }
 
@@ -334,21 +363,46 @@ fn is_hidden(text: &str) -> bool {
 }
 
 // As it is written and as it would be read: a secret can show in only one of them.
-fn look(bare: &str, found: &mut Vec<Hidden>, open: &mut Option<open::Open>) {
+fn look(bare: &str, found: &mut Vec<Hidden>, left: &mut Left) {
     let read = View::of(bare);
     let written = View::plain(bare);
+    let before = std::mem::take(&mut left.commands);
     // What a string with its own lines opens is told by reading it.
     match read.holds_lines() && read.is_an_object() {
-        true => pairs::find(&written, found, &mut None),
-        false => pairs::find(&written, found, open),
+        true => pairs::find(&written, found, &mut Left::default()),
+        false => pairs::find(&written, found, left),
     }
     links::find(&written, found);
-    commands::find(&written, found);
+    left.commands = commands::find(&written, found, &before);
     if read.escapes() {
-        pairs::find(&read, found, open);
+        pairs::find(&read, found, left);
         links::find(&read, found);
-        commands::find(&read, found);
+        left.also(commands::find(&read, found, &before));
     }
+    // A colour in the middle of a word cuts it for a program, never for who reads it.
+    if read.holds_unseen() {
+        let joined = View::joined(bare);
+        pairs::find(&joined, found, &mut Left::default());
+        links::find(&joined, found);
+        commands::find(&joined, found, &before);
+    }
+}
+
+// The lines of an old computer end with only half of what others put.
+fn returned(line: &str) -> impl Iterator<Item = &str> {
+    let long = line.trim_end_matches(['\n', '\r']).len();
+    let mut from = 0;
+    std::iter::from_fn(move || {
+        (from < line.len()).then(|| {
+            let to = match line[from..long].find('\r') {
+                Some(at) => from + at + 1,
+                None => line.len(),
+            };
+            let one = &line[from..to];
+            from = to;
+            one
+        })
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

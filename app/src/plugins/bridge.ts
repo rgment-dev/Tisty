@@ -79,6 +79,8 @@ export interface Method {
   line?: string | undefined;
   // Written however long it takes: a page told it failed, when it lands later, would write it twice.
   lasting?: true;
+  // Held until there is room for it, where any other past the most at once is told busy.
+  waits?: true;
   longestAnswer?: number;
   /** How long it may take, when its work is longer than any other call's. */
   within?: number;
@@ -273,6 +275,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
   const owed = () => owedMs + (owing > 0 ? performance.now() - owingSince : 0);
   const halting = new Set<AbortController>();
   let running = 0;
+  const lined: (() => void)[] = [];
   let asked = 0;
   let stopped = false;
   let heard = false;
@@ -339,7 +342,8 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
         ? wiring.methods[name]
         : undefined;
     // What lasts has a room of its own, so no reading of the page takes the place of what it writes.
-    if (running >= mostPending && !(method?.lasting && wiring.full)) return no("busy");
+    const crowded = running >= mostPending;
+    if (crowded && !method?.waits && !(method?.lasting && wiring.full)) return no("busy");
     if (!method) return no("unknown");
     if (!isRecord(params)) return no("invalid");
     if (!method.free) {
@@ -353,7 +357,10 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       if (!allowed(method, grant, params)) return no("missing");
     }
     if (method.lasting && wiring.full?.()) return no("busy");
-    running += 1;
+    // One of a line has its turn there: held for room too, it would stop what is behind it, which may be what fills it.
+    const held = crowded && method.waits && !method.line;
+    const room = held ? new Promise<void>((free) => lined.push(free)) : undefined;
+    if (!room) running += 1;
     const owes = !method.patient;
     if (owes && owing === 0) owingSince = performance.now();
     if (owes) owing += 1;
@@ -367,8 +374,9 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
         })
       : undefined;
     const run = async () => {
+      await room;
       // Given up while it waited, it was already told so, and is never sent; what the page left behind still is.
-      if (halt.signal.aborted && halt.signal.reason !== PAGE_GONE)
+      if (halt.signal.aborted && (method.waits || halt.signal.reason !== PAGE_GONE))
         throw new BridgeRefusal("stopped");
       begun();
       return method.run(params, halt.signal, onPerson, hand);
@@ -379,6 +387,11 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     if (method.lasting) void onPerson(work).catch(() => undefined);
     const release = () => {
       running -= 1;
+      const next = running < mostPending ? lined.shift() : undefined;
+      if (next) {
+        running += 1;
+        next();
+      }
       lastUsed = performance.now();
       halting.delete(halt);
     };

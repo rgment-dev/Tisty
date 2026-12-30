@@ -12,7 +12,7 @@ use tisty_plugin::contributes::Contributes;
 use tisty_plugin::fences;
 use tisty_plugin::health::Marks;
 use tisty_plugin::locale::{self, Locales};
-use tisty_plugin::manifest::{Manifest, Reach, id_well_formed};
+use tisty_plugin::manifest::{Manifest, Reach};
 use tisty_plugin::permission::EVENTS;
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS, Standing};
 use tisty_plugin::theme::{Mode, Theme};
@@ -92,12 +92,7 @@ fn painted(theme: &Theme) -> Painted {
 }
 
 fn record(cache: &Path, id: &str) -> Option<Installed> {
-    if !id_well_formed(id) {
-        return None;
-    }
-    let at = cache.join(RECORDS).join(format!("{id}.json"));
-    let record = Installed::read(&std::fs::read(at).ok()?)?;
-    (record.id == id && record.standing(SERVED) == Standing::Ready).then_some(record)
+    approved::record(cache, id).filter(|record| record.standing(SERVED) == Standing::Ready)
 }
 
 // What the person approves at this moment, for a plugin still on and that nothing keeps out.
@@ -328,7 +323,7 @@ pub fn listed(cache: &Path, backs: Backs<'_>) -> Vec<(Installed, Opened)> {
 fn as_written(cache: &Path, kept: &Installed) -> Option<Installed> {
     let said = std::fs::read(cache.join(RECORDS).join(format!("{}.json", kept.id))).ok()?;
     Some(
-        Installed::read(&said)
+        approved::record_from(cache, &said)
             .filter(|now| now.id == kept.id)
             .unwrap_or_else(|| kept.clone()),
     )

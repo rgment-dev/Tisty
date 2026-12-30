@@ -1,10 +1,9 @@
 use std::fs::File;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
 
 use super::moves::{seated, shower};
 use super::*;
-use crate::plugin_bridge::{Calls, until_free};
+use crate::plugin_bridge::{Calls, patience, until_free};
 
 fn lock_of(at: PathBuf) -> File {
     let file = File::options()
@@ -47,7 +46,7 @@ impl Room {
     fn waiting<T>(&self, held: T, method: Method, args: &Value) -> (Result<Value, Refused>, usize) {
         let (calls, tries) = (Calls::default(), AtomicUsize::new(0));
         let held = Mutex::new(Some(held));
-        let until = Some(Instant::now() + Duration::from_secs(20));
+        let until = patience(method);
         let work = until_free(&calls, ("diary", "w"), until, |_| {
             tries.fetch_add(1, Ordering::Relaxed);
             let said = call(

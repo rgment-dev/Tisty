@@ -401,7 +401,7 @@ export default function PluginHost({
         {
           // Out of sight, a plugin moves the window, asks the person or sets out a round only while one of its commands runs.
           methods: {
-            ...reads(plugin.id),
+            ...reads(plugin.id, hand),
             ...opens(plugin.id, commanded, gesture),
             ...asksTargets(plugin, hand),
             ...proposes(plugin, hand),

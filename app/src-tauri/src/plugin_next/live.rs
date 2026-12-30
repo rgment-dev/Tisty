@@ -18,7 +18,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, SYNC, TASKS, watched};
 
 use super::Asked;
-use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, until_free};
+use crate::plugin_bridge::{Approved, Calls, Wait, answered, caught_up, lacks, until_free};
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
 use crate::to_window::{Moved, ToWindow};
@@ -357,8 +357,11 @@ pub async fn plugin_watched(
     }
     let first = kept.told().is_none();
     let record = Arc::new(record);
-    let until = first.then(|| Instant::now() + FIRST_WAITS);
-    until_free(&calls, (&key.plugin, &call), until, |ticket| {
+    let wait = first.then(|| Wait {
+        until: Instant::now() + FIRST_WAITS,
+        lined: true,
+    });
+    until_free(&calls, (&key.plugin, &call), wait, |ticket| {
         let (app, label) = (app.clone(), key.window.clone());
         let (record, kept) = (Arc::clone(&record), Arc::clone(&kept));
         let work = tauri::async_runtime::spawn_blocking(move || {

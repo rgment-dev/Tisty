@@ -83,11 +83,11 @@ use words::Words;
 pub use words::{class_kept, own_kinds};
 
 pub use asked::Approval;
-#[cfg(any(test, tisty_flag = "plugin_api_next"))]
-pub use calls::until_free;
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
 pub use calls::{MOST_EARLY, MOST_RUNNING, patience};
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
+pub use calls::{Wait, until_free};
 pub use lacks::FolderKept;
 use lacks::{Doors, Lacks};
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
@@ -391,7 +391,7 @@ pub(crate) fn doc_writable(state: &State, record: &Installed, kept: &Kept) -> bo
     doc_within(state, record, kept, "docs.write")
 }
 
-fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
+pub(crate) fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     let held_back = held_back(record, || put_away(state, kept));
     doc_judged(state, record, kept, permission, held_back)
 }
@@ -1260,6 +1260,7 @@ pub(crate) fn answered(
             args,
             page: _page,
             hand,
+            pressed: hand.is_some(),
             stopped: &stopped,
         };
         return crate::plugin_next::answered(&asked).map_err(ended);

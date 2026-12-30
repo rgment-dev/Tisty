@@ -175,7 +175,7 @@ export default function BlockWindow({ shown, onAgain }: Props) {
       known.current = now;
     };
     const methods: Record<string, Method> = {
-      ...reads(plugin.id),
+      ...reads(plugin.id, hand),
       ...checks(plugin),
       ...tellsDone(
         {
