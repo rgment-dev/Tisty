@@ -29,6 +29,8 @@ const fn door(name: &'static str, does: Does, any: &'static [&'static str]) -> D
         any,
         may: &[],
         gives: matches!(does, Does::Reads),
+        grows: false,
+        outside: false,
         ready: false,
     }
 }
@@ -58,6 +60,23 @@ impl Door {
     pub(crate) const fn gives(self) -> Self {
         Self {
             gives: true,
+            ..self
+        }
+    }
+
+    /// Of a read whose items never go nor move: one may only be said anew, in its place.
+    #[allow(dead_code)]
+    pub(crate) const fn grows(self) -> Self {
+        Self {
+            grows: true,
+            ..self
+        }
+    }
+
+    #[expect(dead_code, reason = "`files.list` takes it back once it is answered")]
+    pub(crate) const fn outside(self) -> Self {
+        Self {
+            outside: true,
             ..self
         }
     }
