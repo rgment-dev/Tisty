@@ -1,10 +1,12 @@
-import type { SaveKind, UiSaveArgs } from "tisty-api";
-import { pluginSave } from "../api/plugins";
+import type { Answered, SaveKind as KindNow } from "tisty-api";
+import { pluginSave, pluginSaveMade } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
 import { argued } from "./argued";
 import { BridgeRefusal, type Methods } from "./bridge";
 import { type Hand, handless } from "./gesture";
 import { inert } from "./inert";
+import type { SaveKind, UiSaveArgs } from "./next/types";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
 import { pictured } from "./pictures";
 
@@ -13,20 +15,40 @@ const LONGEST_NAME = 200;
 const LONGEST_KEPT = 120;
 const PICTURES = { png: "image/png", jpg: "image/jpeg", svg: null } as const;
 const WORDS = ["csv", "txt", "md"] as const;
+const WORDS_NEXT = ["json", "ics", "opml", "html"] as const;
+const ONLY_BYTES = ["gif", "webp", "zip", "epub", "xlsx"] as const;
+const KINDS: readonly SaveKind[] = [
+  "png",
+  "jpg",
+  "svg",
+  ...WORDS,
+  ...(PLUGIN_API_NEXT ? [...WORDS_NEXT, ...ONLY_BYTES] : []),
+];
+const ASKED = ["kind", "name", "text", ...(PLUGIN_API_NEXT ? (["bytes"] as const) : [])] as const;
 
 const HALVED = /\p{Surrogate}/gu;
 
 const isPicture = (kind: SaveKind): kind is keyof typeof PICTURES => kind in PICTURES;
 
-const askedOf = (args: unknown): UiSaveArgs => {
-  const { kind, name, text } = argued(args, ["kind", "name", "text"]);
-  const known = [...Object.keys(PICTURES), ...WORDS].find((one) => one === kind);
+type Asked = Pick<UiSaveArgs, "kind" | "name"> &
+  ({ readonly text: string } | { readonly bytes: string });
+
+const oneOf = <K extends SaveKind>(kinds: readonly K[], kind: unknown): kind is K =>
+  kinds.some((one) => one === kind);
+
+const askedOf = (args: unknown): Asked => {
+  const { kind, name, text, bytes } = argued(args, ASKED);
+  const said = text === undefined ? { bytes } : { text };
+  const [content] = Object.values(said);
+  const both = text !== undefined && bytes !== undefined;
   const nameless = name === undefined;
-  if (!known || typeof text !== "string") throw new BridgeRefusal("invalid");
+  if (!oneOf(KINDS, kind) || both || typeof content !== "string")
+    throw new BridgeRefusal("invalid");
+  if (text !== undefined && oneOf(ONLY_BYTES, kind)) throw new BridgeRefusal("invalid");
   if (!nameless && (typeof name !== "string" || name.length > LONGEST_NAME))
     throw new BridgeRefusal("invalid");
-  if (text.length > LONGEST_TEXT) throw new BridgeRefusal("too-big");
-  return { kind: known as SaveKind, text, ...(nameless ? {} : { name }) };
+  if (content.length > LONGEST_TEXT) throw new BridgeRefusal("too-big");
+  return { kind, ...(said as { text: string } | { bytes: string }), ...(nameless ? {} : { name }) };
 };
 
 // Words beside it in a `switch` are what a drawing keeps for who cannot show its HTML.
@@ -43,7 +65,7 @@ const losesWords = (svg: string): boolean =>
       .getElementsByTagNameNS("http://www.w3.org/2000/svg", "foreignObject"),
   ).some((one) => one.textContent?.trim() && !spelledBeside(one));
 
-const made = async ({ kind, text }: UiSaveArgs): Promise<Uint8Array> => {
+const made = async (kind: KindNow, text: string): Promise<Uint8Array> => {
   if (!isPicture(kind)) return new TextEncoder().encode(text);
   const svg = pictured({ svg: text }, Number.POSITIVE_INFINITY);
   if (!svg) throw new BridgeRefusal("invalid");
@@ -52,6 +74,37 @@ const made = async ({ kind, text }: UiSaveArgs): Promise<Uint8Array> => {
   if (!type && losesWords(svg))
     throw new BridgeRefusal("unfit", { reason: { code: "svgLosesWords" } });
   return type ? painted(svg, type) : new TextEncoder().encode(inert(svg));
+};
+
+const spelled = (bytes: string): string => {
+  try {
+    const each = Uint8Array.from(atob(bytes), (one) => one.charCodeAt(0));
+    return new TextDecoder("utf-8", { fatal: true }).decode(each);
+  } catch {
+    throw new BridgeRefusal("invalid");
+  }
+};
+
+type Save = (plugin: string, name: string) => Promise<Answered>;
+
+// What Tisty paints or cleans goes as it leaves it, and what the plugin made goes to be judged.
+const saveOf = async (asked: Asked): Promise<Save> => {
+  const { kind } = asked;
+  const text = "text" in asked ? asked.text : kind === "svg" ? spelled(asked.bytes) : undefined;
+  if (text !== undefined && (isPicture(kind) || oneOf(WORDS, kind))) {
+    const bytes = Array.from(await made(kind, text));
+    return (plugin, name) => pluginSave(plugin, name, kind, bytes);
+  }
+  const content = "text" in asked ? { text: asked.text } : { bytes: asked.bytes };
+  return (plugin, name) => pluginSaveMade(plugin, name, kind, content);
+};
+
+const JUDGED: readonly unknown[] = ["saveOtherKind", "saveRuns", "saveHolds", "saveBrings"];
+
+const whyNot = (error: unknown): BridgeRefusal => {
+  const { code, name } = (error ?? {}) as { readonly code?: string; readonly name?: string };
+  if (code === undefined || !JUDGED.includes(code)) return saidBy(error);
+  return new BridgeRefusal("unfit", { reason: { code, ...(name === undefined ? {} : { name }) } });
 };
 
 export const namedAfter = (title: string, nth: number): string => {
@@ -72,10 +125,9 @@ export const saves = (
     run: async (args) => {
       const asked = askedOf(args);
       if (!allowed() || !(await hand.claim())?.()) throw handless();
-      const [bytes, given] = await Promise.all([made(asked), asked.name ?? named()]);
-      const name = given.replace(HALVED, "");
-      return pluginSave(plugin, name, asked.kind, Array.from(bytes)).catch((error: unknown) => {
-        throw saidBy(error);
+      const [save, given] = await Promise.all([saveOf(asked), asked.name ?? named()]);
+      return save(plugin, given.replace(HALVED, "")).catch((error: unknown) => {
+        throw whyNot(error);
       });
     },
   },

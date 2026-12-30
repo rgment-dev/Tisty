@@ -21,13 +21,15 @@ pub mod history;
 pub mod live;
 pub mod mirror;
 mod network;
+pub(crate) mod noticed;
 pub mod reviews;
-mod scripts;
+pub mod scripts;
 pub mod selected;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
 mod tending;
+pub mod texts;
 
 const DOCS: &str = "docs.read";
 
@@ -65,7 +67,7 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "network.askSite" | "network.signIn" => network::answer,
-        "processes.keep" => scripts::answer,
+        "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "clock" => clock::answer,
@@ -79,6 +81,7 @@ fn answers(name: &str) -> Option<Answers> {
             "store" => store::answer,
             #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,
+            "texts" => texts::answer,
             _ => return None,
         },
     })

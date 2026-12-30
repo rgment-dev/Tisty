@@ -15,6 +15,7 @@ fn approved(home: &Path, owner: &str, name: &str, place: Option<Place>) -> Appro
         place,
         distro: None,
         seconds: 30,
+        manner: Default::default(),
     };
     approve(home, &wanted, jiff::Timestamp::now()).unwrap()
 }
@@ -236,7 +237,7 @@ fn a_record_past_any_size_is_said_to_be_unread_and_one_in_capitals_is_not_hidden
     assert_eq!(states(home.path()).len(), usize::from(record.exists()));
 
     let _ = std::fs::remove_file(&capitals);
-    std::fs::write(&record, vec![b' '; 70_000]).unwrap();
+    std::fs::write(&record, vec![b' '; 1_100_000]).unwrap();
     assert_eq!(states(home.path())[0].1, State::Unread);
 }
 

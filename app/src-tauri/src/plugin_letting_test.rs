@@ -1,11 +1,21 @@
 use std::collections::BTreeMap;
+#[cfg(tisty_flag = "plugin_api_next")]
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(tisty_flag = "plugin_api_next")]
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 use tisty_plugin::bridge::METHODS;
 use tisty_plugin::calls::{Ask, By, Lacks};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::manifest::Reach;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 
 use super::*;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_sends::{Leaving, To, Word};
 
 // Which ones talked is known to the whole process, so each test has its own.
 fn board(id: &str) -> Installed {
@@ -108,6 +118,7 @@ const NEXT_STAYS: &[&str] = &[
     "live.drop",
     "network.askSite",
     "places.ask",
+    "processes.drop",
     "reviews.drop",
     "reviews.open",
     "reviews.propose",
@@ -121,6 +132,7 @@ const NEXT_STAYS: &[&str] = &[
     "talks.stop",
     "tasks.close",
     "tasks.update",
+    "texts.openLink",
 ];
 
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -144,4 +156,195 @@ fn only_the_window_is_told_that_it_is_asked_elsewhere() {
         marked(looked(), true),
         json!({"ticket": "T", "askedApart": true})
     );
+}
+
+#[test]
+fn what_sends_is_the_network_and_all_that_goes_beyond_tisty() {
+    assert!(sends(Method::NetworkFetch));
+    assert!(!goes_beyond(Method::NetworkFetch));
+    for (name, method) in METHODS {
+        let leaves = goes_beyond(*method) || *method == Method::NetworkFetch;
+        assert_eq!(sends(*method), leaves, "{name}");
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_call_of_the_next_minor_sends_when_it_goes_beyond_tisty() {
+    let next = |name| Method::Next(tisty_plugin::family::door(name).unwrap());
+    for name in [
+        "mirror.set",
+        "mirror.run",
+        "mirror.pause",
+        "mirror.drop",
+        "network.signIn",
+        "processes.keep",
+    ] {
+        assert!(sends(next(name)), "{name}");
+    }
+    for name in ["history.keep", "texts.openLink", "network.askSite"] {
+        assert!(!sends(next(name)), "{name}");
+    }
+}
+
+#[test]
+fn only_one_that_talked_and_may_not_ask_is_told_what_it_lacks() {
+    let private = tempfile::tempdir().unwrap();
+    assert_eq!(
+        lacking(
+            private.path(),
+            &board("it-lacks-nothing"),
+            Method::NetworkFetch
+        ),
+        None
+    );
+
+    crate::plugin_talked::keep(private.path(), "it-lacks-the-sends").unwrap();
+    assert_eq!(
+        lacking(
+            private.path(),
+            &board("it-lacks-the-sends"),
+            Method::NetworkFetch
+        ),
+        Some(Lacks {
+            by: By::Person,
+            permission: CONFIRMED,
+            ask: Ask::Never,
+        })
+    );
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn confirmed() -> Grant {
+    Grant {
+        id: CONFIRMED.to_owned(),
+        required: false,
+        reach: Reach::Everything,
+        within: None,
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn declaring(id: &str) -> Installed {
+    Installed {
+        api: "1.1.0".to_owned(),
+        declared: vec![confirmed()],
+        ..board(id)
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn let_to_send(id: &str) -> Installed {
+    tisty_plugin::update::allow(declaring(id), &confirmed(), true).unwrap()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_that_talked_sends_only_while_the_person_lets_it_ask() {
+    let private = tempfile::tempdir().unwrap();
+    let id = "it-is-let-and-then-not";
+    crate::plugin_talked::keep(private.path(), id).unwrap();
+    let off = Lacks {
+        by: By::Person,
+        permission: CONFIRMED,
+        ask: Ask::Settings,
+    };
+    let held_back = || {
+        let record = declaring(id);
+        assert_eq!(asks(private.path(), &record), Err(Refused::Lacks(off)));
+        assert_eq!(
+            lacking(private.path(), &record, Method::NetworkFetch),
+            Some(off)
+        );
+    };
+
+    held_back();
+
+    let mut record = let_to_send(id);
+    assert_eq!(asks(private.path(), &record), Ok(true));
+    assert_eq!(lacking(private.path(), &record, Method::NetworkFetch), None);
+
+    record.granted.clear();
+    assert_eq!(record, declaring(id));
+    held_back();
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_writes_outside_unseen_stays_shut_to_one_that_talked() {
+    let private = tempfile::tempdir().unwrap();
+    let id = "it-would-write-unseen";
+    for method in [Method::AgentsRunSync, Method::AgentsSetSync] {
+        assert_eq!(let_go(private.path(), &let_to_send(id), method), Ok(false));
+    }
+    crate::plugin_talked::keep(private.path(), id).unwrap();
+    let record = let_to_send(id);
+    for method in [Method::AgentsRunSync, Method::AgentsSetSync] {
+        let lacks = lacking(private.path(), &record, method).unwrap();
+        assert_eq!((lacks.permission, lacks.ask), (CONFIRMED, Ask::Never));
+        assert!(let_go(private.path(), &record, method).is_err());
+    }
+    assert_eq!(
+        let_go(private.path(), &record, Method::AgentsKeep),
+        Ok(true)
+    );
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+struct Note;
+
+#[cfg(tisty_flag = "plugin_api_next")]
+impl Leaves for Note {
+    fn leaving(&self) -> Leaving {
+        Leaving {
+            to: To::browser(&url::Url::parse("https://example.com/in").unwrap()),
+            items: Vec::new(),
+            with_key: None,
+        }
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn sent_on(word: Word, id: &str) -> Result<Pass<Note>, Fault> {
+    let private = tempfile::tempdir().unwrap();
+    crate::plugin_talked::keep(private.path(), id).unwrap();
+    let record = let_to_send(id);
+    let asked = asks(private.path(), &record).unwrap();
+    let door = Door::default();
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let call = scope.spawn(|| {
+            let heard = Heard {
+                tell: &|| (),
+                stopped: &|| stop.load(Ordering::SeqCst),
+            };
+            door.out(crate::answers::plugins::who(&record), asked, Note, heard)
+        });
+        let began = Instant::now();
+        let shown = loop {
+            if let Some(shown) = door.now() {
+                break shown;
+            }
+            let waits = !call.is_finished() && began.elapsed() < Duration::from_secs(60);
+            if !waits {
+                stop.store(true, Ordering::SeqCst);
+                panic!("no question");
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        };
+        let answered = door.answer(&shown.ticket, word);
+        if !answered {
+            stop.store(true, Ordering::SeqCst);
+        }
+        assert!(answered);
+        allowed(call.join().unwrap()?)
+    })
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_one_that_talked_and_is_let_to_send_leaves_only_on_the_yes() {
+    assert!(sent_on(Word::Yes, "it-sends-on-a-yes").is_ok());
+    let refused = sent_on(Word::No, "it-stays-on-a-no").err().unwrap();
+    assert_eq!(refused.why, NO);
 }

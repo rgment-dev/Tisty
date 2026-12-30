@@ -18,6 +18,7 @@ import {
   pluginTurnOn,
 } from "../api/pluginKeeping";
 import { pluginPlacedForget } from "../api/pluginPlaces";
+import { pluginScriptForget, pluginScriptPause } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
 import { pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
@@ -33,6 +34,7 @@ import PluginInstall from "../ui/PluginInstall";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
 import PluginPlaced from "../ui/PluginPlaced";
 import { useRemoving } from "../ui/PluginRemoving";
+import PluginScripts from "../ui/PluginScripts";
 import PluginSettings from "../ui/PluginSettings";
 import PluginSites from "../ui/PluginSites";
 import PluginStanding, { standsWell } from "../ui/PluginStanding";
@@ -213,6 +215,17 @@ export default function PluginWindow({ id, permission }: Props) {
             working={working}
             onTake={(site) => doing(pluginSiteWithdraw(id, site), fill("pluginSitesTaken", site))}
           />
+          {PLUGIN_API_NEXT && (
+            <PluginScripts
+              id={id}
+              kept={kept}
+              working={working}
+              onPause={(script, paused) => doing(pluginScriptPause(id, script, paused))}
+              onTake={(script) =>
+                doing(pluginScriptForget(id, script), fill("pluginScriptTaken", script))
+              }
+            />
+          )}
           {PLUGIN_API_NEXT && (
             <PluginPlaced
               id={id}

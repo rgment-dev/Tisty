@@ -27,7 +27,12 @@ impl Home {
     }
 
     fn ready(&self, approval: &Approval) -> Result<Ready, NotRun> {
-        ready(self.home(), self.cache.path(), approval)
+        self.ready_by(approval, None)
+    }
+
+    fn ready_by(&self, approval: &Approval, line: Option<&str>) -> Result<Ready, NotRun> {
+        let line = approval.line(line).unwrap();
+        ready(self.home(), self.cache.path(), approval, &line)
     }
 
     fn refused(&self, approval: &Approval) -> NotRun {
@@ -54,6 +59,7 @@ fn wanted(owner: &str, name: &str, script: &str) -> Wanted {
         place: None,
         distro: None,
         seconds: 30,
+        manner: Manner::default(),
     }
 }
 
@@ -131,6 +137,58 @@ fn a_yes_covers_only_the_very_thing_approved() {
 }
 
 #[test]
+fn only_the_program_there_was_at_the_yes_runs_it() {
+    let home = Home::new();
+    let mut approval = home.approves(&saying("one"));
+    let runner = Runner::of(&approval.name, None).unwrap();
+    assert_eq!(approval.runner.as_ref(), Some(&runner));
+    let ready = home.ready(&approval).unwrap();
+    let Way::Here { command, .. } = &ready.way else {
+        panic!("it runs somewhere else");
+    };
+    assert_eq!(command.get_program(), runner.program);
+
+    let gone = Runner {
+        program: home.home().join("gone"),
+        ..runner
+    };
+    for other in [Some(gone), None] {
+        approval.runner = other;
+        assert_eq!(home.refused(&approval), NotRun::NoInterpreter);
+        written(home.home(), &approval).unwrap();
+        let state = standing(home.home(), "caller").remove(0).state;
+        assert_eq!(state, State::NoInterpreter);
+    }
+}
+
+#[test]
+fn one_paused_and_dropped_by_its_owner_is_remembered_until_a_yes_or_the_person_takes_it_back() {
+    let home = Home::new();
+    let (home, name) = (&home, "s.sh");
+    let asked = wanted("caller", name, "echo a\n");
+    let paused = || was_paused(home.home(), "caller", name);
+    let pauses_and_drops = || {
+        home.approves(&asked);
+        assert!(!paused());
+        set_rest(home.home(), "caller", name, Some(Rest::Paused)).unwrap();
+        assert!(paused());
+        assert!(dropped(home.home(), "caller", name).unwrap());
+        assert_eq!(kept(home.home(), "caller", name), Kept::Absent);
+        assert!(paused() && owners(home.home()).is_empty());
+        assert!(!dropped(home.home(), "caller", name).unwrap());
+        assert!(paused());
+    };
+    pauses_and_drops();
+    pauses_and_drops();
+    forget(home.home(), "caller", name).unwrap();
+    assert!(!paused());
+
+    home.approves(&asked);
+    assert!(dropped(home.home(), "caller", name).unwrap());
+    assert!(!paused());
+}
+
+#[test]
 fn approving_again_replaces_the_yes_and_removes_the_earlier_copy() {
     let home = Home::new();
     let first = home.approves(&saying("first"));
@@ -144,6 +202,59 @@ fn approving_again_replaces_the_yes_and_removes_the_earlier_copy() {
     );
     assert!(!copy(home.home(), &first).exists());
     assert_eq!(said(home.ready(&second).unwrap()), "second");
+}
+
+#[test]
+fn one_yes_to_several_keeps_all_of_them_or_leaves_all_as_they_were() {
+    let home = Home::new();
+    let one = |name: &str, script: &str| wanted("caller", name, script);
+    home.approves(&one("a.sh", "echo before"));
+    let blocked = record(home.home(), "caller", "c.sh");
+    std::fs::create_dir_all(&blocked).unwrap();
+    let all = [
+        one("a.sh", "echo after"),
+        one("b.sh", "true"),
+        one("c.sh", "true"),
+    ];
+    let now = jiff::Timestamp::now();
+
+    assert!(approve_all(home.home(), &all, now).is_err());
+    let Kept::Here(before) = kept(home.home(), "caller", "a.sh") else {
+        panic!("the earlier yes is gone");
+    };
+    assert!(before.covers(&one("a.sh", "echo before")));
+    assert!(copy(home.home(), &before).exists());
+    assert_eq!(kept(home.home(), "caller", "b.sh"), Kept::Absent);
+
+    std::fs::remove_dir(&blocked).unwrap();
+    assert_eq!(approve_all(home.home(), &all, now).unwrap().len(), 3);
+    assert!(!copy(home.home(), &before).exists());
+}
+
+#[test]
+fn what_stops_with_its_owner_goes_on_with_it_and_what_the_person_paused_does_not() {
+    let home = Home::new();
+    let one = |name: &str| wanted("caller", name, "exit 0");
+    for name in ["a.sh", "b.sh"] {
+        home.approves(&one(name));
+    }
+    set_rest(home.home(), "caller", "a.sh", Some(Rest::Paused)).unwrap();
+    let rests = || {
+        ["a.sh", "b.sh"].map(|name| match kept(home.home(), "caller", name) {
+            Kept::Here(one) => one.rest,
+            _ => panic!("it was forgotten"),
+        })
+    };
+
+    off_all(home.home(), "caller", true).unwrap();
+    assert_eq!(rests(), [Some(Rest::Paused), Some(Rest::Off)]);
+    let Kept::Here(stopped) = kept(home.home(), "caller", "b.sh") else {
+        panic!("it was forgotten");
+    };
+    assert_eq!(home.refused(&stopped), NotRun::Paused);
+
+    off_all(home.home(), "caller", false).unwrap();
+    assert_eq!(rests(), [Some(Rest::Paused), None]);
 }
 
 #[test]
@@ -403,4 +514,77 @@ fn a_folder_left_by_a_killed_run_goes_with_a_later_run_and_one_in_use_stays() {
 
     swept(rooms.path(), made + Duration::from_secs(3600));
     assert!(!folder.exists());
+}
+
+fn one_line(name: &str, vars: &[(&str, &str)]) -> Line {
+    let vars = vars
+        .iter()
+        .map(|(name, said)| ((*name).into(), (*said).into()));
+    Line {
+        name: name.to_string(),
+        vars: vars.collect(),
+        answers: Vec::new(),
+    }
+}
+
+#[test]
+fn each_line_of_a_yes_has_its_own_variables_and_a_line_it_has_not_is_none_of_it() {
+    let home = Home::new();
+    let (name, script) = pick(
+        "printf \"$APP_LINE\"",
+        "[Console]::Out.Write($env:APP_LINE)",
+    );
+    let mut asked = wanted("caller", name, &script);
+    asked.manner.lines = vec![
+        one_line("one", &[("APP_LINE", "first")]),
+        one_line("two", &[("APP_LINE", "second")]),
+    ];
+    let approval = home.approves(&asked);
+
+    assert_eq!(
+        said(home.ready_by(&approval, Some("one")).unwrap()),
+        "first"
+    );
+    assert_eq!(
+        said(home.ready_by(&approval, Some("two")).unwrap()),
+        "second"
+    );
+    assert_eq!(approval.line(None), None);
+    assert_eq!(approval.line(Some("three")), None);
+    let key = approval.key();
+    assert_eq!(
+        approval.keys(),
+        [format!("{key}:one"), format!("{key}:two")]
+    );
+    assert_eq!(
+        called(&approval.keys()[1]),
+        Some(("caller", name, Some("two")))
+    );
+
+    asked.manner.lines.pop();
+    assert!(!approval.covers(&asked));
+}
+
+#[test]
+fn a_yes_with_nothing_of_this_is_kept_as_it_was_and_one_that_does_not_fit_is_refused() {
+    let home = Home::new();
+    let approval = home.approves(&saying("a"));
+    let kept = std::fs::read_to_string(record(home.home(), "caller", &approval.name)).unwrap();
+    assert!(!kept.contains("manner"), "{kept}");
+    assert_eq!(called("caller:s.sh"), Some(("caller", "s.sh", None)));
+    for key in [
+        "caller:s.sh:",
+        "caller:s.sh:A",
+        "caller:s.sh:a:b",
+        "caller:b:s.sh",
+    ] {
+        assert_eq!(called(key), None, "{key}");
+    }
+
+    let at = tempfile::tempdir().unwrap();
+    let mut both = saying("a");
+    both.place = Some(Place::of("p1", at.path()).unwrap());
+    both.manner.where_called = true;
+    let now = jiff::Timestamp::now();
+    assert_eq!(approve(home.home(), &both, now), Err(Unfit::Manner));
 }

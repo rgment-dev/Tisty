@@ -9,8 +9,9 @@ use crate::api;
 use crate::bars;
 use crate::brought;
 use crate::classified;
-use crate::contributes::{self, Contributes, ICONS, MAIN_ENTRY, SaidContributes, key_well_formed};
+use crate::contributes::{self, Contributes, MAIN_ENTRY, SaidContributes, key_well_formed};
 use crate::documents::{self, DocumentType, SaidDocument};
+use crate::icons;
 use crate::libraries::{self, Bundled, Library, SHARED, SaidBundled};
 use crate::license;
 use crate::permission::{EVENTS, Narrowing, Rule, rule_of};
@@ -65,18 +66,23 @@ pub struct Manifest {
     pub documents: Vec<DocumentType>,
 }
 
-const RINGS: &str = "clock.own";
+const TOLD: [&str; 2] = ["clock.own", "files.hear"];
 
 impl Manifest {
     /// The pages Tisty opens: those it adds, and the one out of sight for what runs there or stays awake.
     pub fn entries(&self) -> BTreeSet<&str> {
         let mut entries = self.contributes.entries();
-        // What rings is told to the page out of sight, which nobody else would miss.
-        let rings = self.permissions.iter().any(|one| one.rule.id == RINGS);
-        if self.awake || rings {
+        // A time that came or a folder that changed is told to the page out of sight, which nobody else would miss.
+        let told = |one: &str| TOLD.contains(&one);
+        if self.awake || self.permissions.iter().any(|one| told(one.rule.id)) {
             entries.insert(MAIN_ENTRY);
         }
         entries
+    }
+
+    /// Whether it was made for 1.1, as `Installed::speaks_next` says of one installed.
+    pub fn speaks_next(&self) -> bool {
+        crate::api::NEXT && crate::api::is_next(&self.api)
     }
 
     pub fn asks_once(&self, id: &str) -> bool {
@@ -149,6 +155,10 @@ pub(crate) struct Said {
     #[serde(default)]
     about: Option<String>,
     #[serde(default)]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     icon: Option<String>,
     #[cfg_attr(feature = "contract", schemars(required))]
     author: Option<SaidAuthor>,
@@ -263,11 +273,7 @@ fn judged(
     {
         return Err(Refusal::BadField("about"));
     }
-    if said
-        .icon
-        .as_deref()
-        .is_some_and(|one| !ICONS.contains(&one))
-    {
+    if said.icon.as_deref().is_some_and(|one| !icons::fits(one)) {
         return Err(Refusal::BadField("icon"));
     }
     let author = author(required(said.author, "author")?)?;
@@ -298,7 +304,8 @@ fn judged(
     let theme = said.theme.map(themed).transpose()?.flatten();
     let documents = documents::read(said.documents, &id)?;
     let contributes = contributes::read(contributes, &id, &permissions, &documents)?;
-    brought::asked_for(&api, &permissions, &contributes)?;
+    let icon = said.icon.as_deref();
+    brought::asked_for(&api, &permissions, &contributes, icon)?;
     brought::none_at_home(&api, &permissions)?;
     libraries::lent(&api, &uses, &bundles, &contributes.blocks, shared)?;
     if let Some(bar) = bars::typeless(&contributes.bars, &documents) {

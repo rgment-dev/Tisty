@@ -29,6 +29,8 @@ export interface Asked {
   why: string | null;
   /** The same by language, where its package says it. */
   whys?: Record<string, string>;
+  /** On `ui.open`: it opens the links of texts it writes too. */
+  ownLinks?: boolean;
 }
 
 export interface Warning {
@@ -59,6 +61,8 @@ export interface Card {
   locales?: Record<string, PluginLocale>;
   /** The version it takes the place of: then what it asks and says is only what is new. */
   replaces?: string | null;
+  /** With `ui.open`, given now or before, it opens the links of texts it writes. */
+  ownLinks?: boolean;
 }
 
 /** A type of document the plugin declares, and what it holds agents to in documents with its mark. */
@@ -164,10 +168,11 @@ export const pluginsListed = (): Promise<Listed> => invoke("plugins_listed");
 export const pluginRemove = (id: string, everywhere = false): Promise<void> =>
   invoke("plugin_remove", { id, ...(everywhere && { everywhere }) });
 
-/** What outlives a plugin: the versions it gave a name, and words it never saved. */
+/** What outlives a plugin: the versions it gave a name, words it never saved, and what it proposed and nobody decided. */
 export interface Staying {
   readonly versions: number;
   readonly unsaved: number;
+  readonly proposed: number;
 }
 
 export const pluginStaying = (id: string): Promise<Staying | null> =>

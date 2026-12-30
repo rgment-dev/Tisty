@@ -74,4 +74,12 @@ impl Brain {
         let users = asked.query_map([file], |row| row.get::<_, String>(0))?;
         users.collect()
     }
+
+    pub fn uses(&self, user: &str) -> rusqlite::Result<Vec<String>> {
+        let mut asked = self
+            .db
+            .prepare("SELECT target FROM edge WHERE source = ?1 AND kind = 'uses'")?;
+        let files = asked.query_map([user], |row| row.get::<_, String>(0))?;
+        files.collect()
+    }
 }

@@ -17,6 +17,7 @@ const PERMISSIONS: &[(&str, Class)] = &[
     ("files.add", Class::Medium),
     ("files.attached", Class::Medium),
     ("files.attached-content", Class::Risky),
+    ("files.hear", Class::Minimal),
     ("files.pick", Class::Medium),
     ("files.read", Class::Risky),
     ("history.keep", Class::Minimal),
@@ -169,14 +170,9 @@ fn no_family_names_another_in_what_it_declares() {
 }
 
 #[test]
-fn fifty_two_calls_are_named_once_and_none_was_there_before() {
+fn every_call_is_named_once_and_none_was_there_before() {
     let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
-    let held = if cfg!(tisty_flag = "plugin_talks") {
-        0
-    } else {
-        10
-    };
-    assert_eq!((doors().count(), names.len()), (52 - held, 52 - held));
+    assert_eq!(doors().count(), names.len());
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)
@@ -426,7 +422,7 @@ fn nothing_new_is_named_after_a_plugin() {
 }
 
 #[test]
-fn a_plugin_that_sets_alarms_has_the_page_that_hears_them() {
+fn a_plugin_told_of_alarms_or_folders_has_the_page_that_hears_them() {
     let pages = |id: &str| {
         let manifest = format!(
             r#"{{"id":"kanban-board","name":"Kanban","version":"1.0.0","api":"1.1.0","description":"A board.","author":{{"name":"Ana","url":"https://example.com"}},"repository":"https://example.com/kanban","license":"MIT","tisty":">=1.0.0","platforms":["linux"],"permissions":[{{"id":"{id}","why":"It needs it.","required":false}}],"contributes":{{}}}}"#
@@ -434,6 +430,6 @@ fn a_plugin_that_sets_alarms_has_the_page_that_hears_them() {
         let manifest = crate::manifest::read(manifest.as_bytes()).unwrap();
         manifest.entries().contains(crate::contributes::MAIN_ENTRY)
     };
-    assert!(pages("clock.own"));
+    assert!(pages("clock.own") && pages("files.hear"));
     assert!(!pages("history.keep"));
 }

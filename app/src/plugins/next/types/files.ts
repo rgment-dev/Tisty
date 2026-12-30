@@ -47,10 +47,10 @@ export interface FileAdded {
 export interface FileCard {
   /** How many bytes it holds. */
   readonly bytes: number;
-  /** When it last changed, in UTC. */
-  readonly changedAt: string;
-  /** When it last changed, in the person's language. */
-  readonly changedSaid: string;
+  /** When it last changed, in UTC, or null when nothing on this computer tells. */
+  readonly changedAt: string | null;
+  /** When it last changed, in the person's language, or null. */
+  readonly changedSaid: string | null;
   /** Its type, as image/png. */
   readonly media: string;
   /** Its type in the person's language. */
@@ -71,15 +71,18 @@ export type FileForm =
   | "text"
   /** Its bytes. */
   | "bytes"
-  /** A small image of it. */
+  /** A small image of it. An SVG has none and is refused as unfit: it is read as text. */
   | "preview"
-  /** Its words as Markdown, also from Word and HTML. */
+  /** Its words as Markdown, also from a docx and from HTML. */
   | "markdown"
   /** Its rows, from CSV and the like. */
   | "table"
-  /** What a calendar holds. */
+  /** What a calendar holds, from an ics. */
   | "events"
-  /** Its values, from JSON, TOML and XML. */
+  /**
+   * Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is
+   * inside.
+   */
   | "data";
 
 /** A file, read. */

@@ -804,12 +804,14 @@ fn next(made: &mut Made) -> Result<(), String> {
     super::live::told::all(made)?;
     super::mirror::told::all(made)?;
     super::network::told::all(made)?;
+    super::noticed::told::all(made)?;
     super::reviews::told::all(made)?;
     super::scripts::told::all(made)?;
     super::store::told::all(made)?;
     #[cfg(tisty_flag = "plugin_talks")]
     super::talks::told::all(made)?;
     super::tending::told::all(made)?;
+    super::texts::told::all(made)?;
     super::views::told::all(made)?;
     Ok(())
 }

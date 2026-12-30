@@ -61,7 +61,7 @@ export type FileContent =
       readonly height: number;
       /** Its type, as image/png. */
       readonly media: string;
-      /** How wide it is, in pixels. */
+      /** How wide it is, in pixels: 640 at most, as its height. */
       readonly width: number;
       readonly text?: never;
       readonly rows?: never;
@@ -97,7 +97,10 @@ export type FileContent =
   /** What a calendar holds. */
   | {
       readonly form: "events";
-      /** Each event, one that repeats once for each day it falls on. */
+      /**
+       * Each event. One that repeats comes once for each day it falls on, from a year ago to a year
+       * from now, and one whose repeat Tisty does not follow comes on its first day alone.
+       */
       readonly items: readonly FileEvent[];
       readonly text?: never;
       readonly bytes?: never;
@@ -123,7 +126,7 @@ export type FileContent =
 
 /** One event of a calendar. */
 export interface FileEvent {
-  /** When it ends, told the same way, or null. */
+  /** The last day it takes, or the hour it ends, told the same way, or null. */
   readonly endsAt: string | null;
   /** What the calendar calls it, the same each time it is read. */
   readonly id: string;
@@ -229,8 +232,8 @@ export interface Settled {
   /** How it ended. */
   readonly answer: Outcome;
   /**
-   * Names what the one thing it wrote says now, to send with the next write. Null when there is
-   * none, or several.
+   * Names what the one thing it wrote said once it was written, to send with the next write. Null
+   * when there is none, or several.
    */
   readonly print: string | null;
   /** What reviews.open takes to show it, while it waits. Null otherwise. */
@@ -241,8 +244,8 @@ export interface Settled {
 
 /**
  * One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same
- * way. Naming one gives no right over it: a call never hands over what the plugin could not read by
- * itself.
+ * way, and says which ones it takes. Naming one gives no right over it: a call never hands over
+ * what the plugin could not read by itself.
  */
 export type Thing =
   /** A document, or one entry of it. */
@@ -394,7 +397,7 @@ export type Thing =
       readonly to?: never;
       readonly text?: never;
     }
-  /** What waits for the person to decide: what is proposed, or the side from outside of a clash. */
+  /** What waits for the person to decide: what is proposed. */
   | {
       /** Which one, as reviews.list names it. */
       readonly review: string;

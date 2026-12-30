@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ScriptShown } from "../api/pluginScripts";
 import type { PluginSend, SendItem, SendRow, SendTo } from "../api/plugins";
 
 vi.mock("../api/plugins", () => ({
@@ -67,6 +68,7 @@ const sending = (over: Partial<PluginSend> = {}): PluginSend => ({
   keysMore: 0,
   withKey: null,
   link: false,
+  ownWords: false,
   site: null,
   ...over,
 });
@@ -78,18 +80,22 @@ const row = (line: number, text: string, key = false): SendRow => ({
   text,
 });
 
-let watched: { at: Element; tell: (all: object[]) => void } | undefined;
+// The last one still watching is that of the question on top.
+let watching: Watching[] = [];
 class Watching {
-  constructor(private readonly tell: (all: object[]) => void) {}
+  at?: Element;
+  constructor(readonly tell: (all: object[]) => void) {}
   observe(at: Element) {
-    watched = { at, tell: this.tell };
+    this.at = at;
+    watching.push(this);
   }
   disconnect() {
-    watched = undefined;
+    watching = watching.filter((one) => one !== this);
   }
 }
+const watched = () => watching[watching.length - 1] as Watching | undefined;
 const scrollToEnd = () =>
-  act(() => watched?.tell([{ isIntersecting: true, intersectionRatio: 1 }]));
+  act(() => watched()?.tell([{ isIntersecting: true, intersectionRatio: 1 }]));
 
 const front = vi.spyOn(document, "hasFocus");
 const wait = (ms: number) => act(() => new Promise((done) => setTimeout(done, ms)));
@@ -122,7 +128,7 @@ const part = (at: number, of: number) => fill("pluginSendPart", String(at), Stri
 
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", Watching);
-  watched = undefined;
+  watching = [];
   front.mockReturnValue(true);
   read.mockReset().mockResolvedValue(null);
   answered.mockReset().mockResolvedValue(undefined);
@@ -414,7 +420,7 @@ describe("a script is run by whoever read it to the end", () => {
   it("is not read by its first part when there are several", async () => {
     await askRun();
     await open();
-    expect(watched?.at.textContent).toBe(part(1, 3));
+    expect(watched()?.at?.textContent).toBe(part(1, 3));
     await scrollToEnd();
     expect(run().disabled).toBe(true);
     expect(screen.getByText(t("pluginSendUnreadParts"))).toBeTruthy();
@@ -425,7 +431,7 @@ describe("a script is run by whoever read it to the end", () => {
     await open();
     await userEvent.click(button(t("pluginSendLast")));
     await screen.findByText("words of part 2");
-    expect(watched?.at.textContent).toBe(t("pluginRunEnd"));
+    expect(watched()?.at?.textContent).toBe(t("pluginRunEnd"));
     expect(run().disabled).toBe(true);
   });
 
@@ -655,6 +661,56 @@ describe("the rest of the window while it asks", () => {
     await say(null);
     await shut();
     expect(covered).toBe(false);
+  });
+
+  it("comes over the question on scripts, which is answered once it is gone", async () => {
+    render(
+      <>
+        <PluginAsking />
+        <PluginSending />
+      </>,
+    );
+    await flush();
+    const script: ScriptShown = {
+      name: "backup.sh",
+      script: "tar czf notes.tgz .",
+      with: "/bin/bash",
+      at: null,
+      caller: false,
+      distro: null,
+      user: null,
+      seconds: 60,
+      keeps: [],
+      lines: [],
+      again: false,
+      paused: false,
+      used: null,
+      changesLineEnds: false,
+      secret: false,
+      secretInLines: false,
+    };
+    const from = { id: "acme", provenance: "loose" } as const;
+    const kept = vi.fn(async () => undefined);
+    let asked: Promise<unknown> | undefined;
+    await act(async () => {
+      asked = askPerson({ kind: "scripts", plugin: "Acme", from, scripts: [script] }, kept);
+    });
+    const scripts = document.querySelector("[data-plugin-asking]") as Element;
+    await say(sending());
+    expect(inert(scripts)).toBe(true);
+    expect(inert(document.querySelector("[data-plugin-sending]") as Element)).toBe(false);
+    await settle();
+    await userEvent.click(yes());
+    expect(answered).toHaveBeenCalledTimes(1);
+    expect(kept).not.toHaveBeenCalled();
+
+    await say(null);
+    expect(inert(scripts)).toBe(false);
+    await settle();
+    await scrollToEnd();
+    await userEvent.click(button(t("pluginScriptsYes")));
+    expect(await asked).toEqual([]);
+    expect(kept).toHaveBeenCalledTimes(1);
   });
 
   it.each(["this one", "the other"])(
@@ -904,6 +960,23 @@ describe("a link a plugin asks to open", () => {
     expect(dialog.textContent).not.toContain(t("pluginSendCheck"));
   });
 
+  it("opens nothing until the end of the address was on screen", async () => {
+    const { dialog } = await linked();
+    await settle();
+    expect(opens().disabled).toBe(true);
+    expect(dialog.textContent).toContain(t("pluginLinkUnread"));
+
+    scrollToEnd();
+    expect(opens().disabled).toBe(false);
+    expect(dialog.textContent).not.toContain(t("pluginLinkUnread"));
+  });
+
+  it("says when the link is in words of the plugin, and not in a document", async () => {
+    const { dialog } = await linked({ ownWords: true });
+    expect(dialog.textContent).toContain(t("pluginLinkOwnWords"));
+    expect(dialog.textContent).not.toContain(t("pluginLinkWhy"));
+  });
+
   it("says that a mail opens in the mail program, with no site to let through", async () => {
     const address = "mailto:ana@example.com?subject=Hi";
     const { dialog } = await linked({
@@ -919,6 +992,7 @@ describe("a link a plugin asks to open", () => {
   it("opens it once, or from now on when the person marks it so", async () => {
     await linked();
     await settle();
+    scrollToEnd();
     fireEvent.click(opens());
     expect(answered.mock.calls).toEqual([["T1", "yes"]]);
 
@@ -926,6 +1000,7 @@ describe("a link a plugin asks to open", () => {
     answered.mockClear();
     await linked();
     await settle();
+    scrollToEnd();
     const always = screen.getByRole("checkbox") as HTMLInputElement;
     expect(always.checked).toBe(false);
     fireEvent.click(always);

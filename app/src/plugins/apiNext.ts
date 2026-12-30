@@ -56,6 +56,11 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "drafts.hold": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
+  "files.list": { any: ["files.pick", "files.attached", "files.read"], does: "reads" },
+  "files.read": {
+    any: ["files.pick", "files.attached", "files.read", "files.attached-content"],
+    does: "asks",
+  },
   // history
   "history.compare": { any: [], does: "asks" },
   "history.get": { any: ["history.read"], does: "asks" },
@@ -83,6 +88,9 @@ export const DOORS: Readonly<Record<string, Door>> = {
   },
   "places.list": { any: [], does: "reads" },
   // processes
+  "processes.drop": { any: ["processes.keep"], does: "writes" },
+  "processes.keep": { any: ["processes.keep"], does: "asks" },
+  "processes.list": { any: ["processes.keep"], does: "reads" },
   // reviews
   "reviews.drop": { any: ["reviews.propose"], does: "writes" },
   "reviews.list": { any: ["reviews.read"], does: "reads" },
@@ -94,5 +102,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // tasks
   "tasks.close": { any: ["tasks.close"], does: "writes" },
   "tasks.update": { any: ["tasks.change"], does: "writes" },
+  // texts
+  "texts.draw": { any: [], does: "reads" },
+  "texts.openLink": { any: ["ui.open"], does: "asks" },
   // view
 };
