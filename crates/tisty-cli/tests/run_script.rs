@@ -752,9 +752,10 @@ const HANDS_CMD: &str =
 #[test]
 fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its_code() {
     let home = Home::new();
-    home.approves(&format!("{MARKS_THAT_IT_RAN}exit 7\n"));
+    home.approves(&format!("{MARKS_THAT_IT_RAN}cat\nexit 7\n"));
+    let sent = "ñandú\n";
     let bash = tisty_core::agents::hook_run::interpreter("sh").unwrap().0;
-    for folder in ["Mis cosas", "Peña (casa) & ’l' $HOME ^1"] {
+    for folder in ["Mis cosas", "Peña (casa) & ’l' $HOME ^1", "a,b=c;d"] {
         let at = home.root().join(folder);
         std::fs::create_dir(&at).unwrap();
         let program = at.join(Path::new(env!("CARGO_BIN_EXE_tisty")).file_name().unwrap());
@@ -778,8 +779,16 @@ fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its
                 .arg(&line)
                 .env("HANDED", handed.unwrap_or_default());
             home.told(&mut command);
-            let out = command.stdin(Stdio::null()).output().unwrap();
+            let pipes = [Stdio::piped(), Stdio::piped(), Stdio::piped()];
+            let [input, output, errors] = pipes;
+            command.stdin(input).stdout(output).stderr(errors);
+            let mut child = command.spawn().unwrap();
+            let mut into = child.stdin.take().unwrap();
+            into.write_all(sent.as_bytes()).unwrap();
+            drop(into);
+            let out = child.wait_with_output().unwrap();
             assert_eq!(out.status.code(), Some(7), "{line}: {out:?}");
+            assert_eq!(text(&out.stdout), sent, "{line}");
             assert!(home.ran(), "{line}");
         }
     }
@@ -838,6 +847,26 @@ fn what_a_caller_takes_to_send_is_not_the_scripts_time_and_a_no_meanwhile_still_
     let out = slowly(&|| ());
     assert!(out.status.success(), "{out:?}");
     assert!(home.ran());
+}
+
+#[test]
+fn a_folder_taken_back_ends_what_runs_in_it_and_is_told_to_whoever_calls_after() {
+    let home = Home::new();
+    let folder = home.at("folder");
+    std::fs::create_dir(&folder).unwrap();
+    let place = Place::of("p", &folder).unwrap();
+    home.approves_for(": > \"$ROOM/begun\"; sleep 60\n", 60, Some(place));
+    let child = home.start(&["run-script", "--name", KEY]);
+    assert!(appears(&home.at("begun"), LONG));
+    let taken = Some(Rest::PlaceTaken);
+    assert!(set_rest(&home.plugins(), OWNER, NAME, taken).unwrap());
+    let began = Instant::now();
+    quiet(&child.wait_with_output().unwrap());
+    assert!(began.elapsed() < Duration::from_secs(20));
+
+    let out = home.call();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(text(&out.stderr).contains("no longer allowed"), "{out:?}");
 }
 
 #[test]
@@ -929,10 +958,15 @@ fn what_a_caller_sends_and_never_closes_counts_when_it_is_whole_and_is_told_when
     };
     quiet(&sends(b"{\"stop\":true}"));
     assert!(!home.ran());
-    let out = sends(b"{\"stop\":tr");
-    assert_eq!(out.status.code(), Some(1), "{out:?}");
-    assert!(text(&out.stderr).contains("did not come whole"), "{out:?}");
-    assert!(!home.ran());
+    let halves = [
+        sends(b"{\"stop\":tr"),
+        home.call_with(&["run-script", "--name", &key], b"{\"stop\":tr".to_vec()),
+    ];
+    for out in halves {
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert!(text(&out.stderr).contains("did not come whole"), "{out:?}");
+        assert!(!home.ran());
+    }
 }
 
 #[test]

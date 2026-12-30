@@ -13,7 +13,7 @@ fn each_shell_reads_the_program_as_one_word() {
         plain,
         Written {
             cmd: Some(format!(r#""C:\Program Files\Tisty\tisty.exe" {REST}"#)),
-            powershell: format!(r"& 'C:\Program Files\Tisty\tisty.exe' {REST}; exit $LASTEXITCODE"),
+            powershell: format!(r"& 'C:\Program Files\Tisty\tisty.exe' {REST}; {ENDS}"),
             sh: format!(r"'C:\Program Files\Tisty\tisty.exe' {REST}"),
         }
     );
@@ -23,9 +23,16 @@ fn each_shell_reads_the_program_as_one_word() {
         odd.cmd.unwrap(),
         format!("@\"/a (b)/Iñaki's ’$HOME`/tisty\" {REST}")
     );
-    let powershell = format!("& '/a (b)/Iñaki''s ’’$HOME`/tisty' {REST}; exit $LASTEXITCODE");
+    let powershell = format!("& '/a (b)/Iñaki''s ’’$HOME`/tisty' {REST}; {ENDS}");
     assert_eq!(odd.powershell, powershell);
     assert_eq!(odd.sh, format!(r"'/a (b)/Iñaki'\''s ’$HOME`/tisty' {REST}"));
+}
+
+#[test]
+fn a_path_that_cmd_would_cut_starts_with_no_quote() {
+    for path in [r"C:\Tools,v2\t.exe", r"C:\a=b\t.exe", r"\\nas\a;b\t.exe"] {
+        assert_eq!(all(path).cmd.unwrap(), format!("@\"{path}\" {REST}"));
+    }
 }
 
 #[test]

@@ -128,15 +128,16 @@ export interface ScriptLine {
   readonly line: string;
   /**
    * What it answers its caller. The first whose conditions hold is the one that counts. Left out,
-   * all is handed on as the script writes it. With them nothing goes out until the script ends, and
-   * of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field,
-   * the caller has ten seconds to send in all it has, up to 16 MB. When it does not come whole, the
-   * script does not run and the caller is told with code 1.
+   * all is handed on as the script writes it. When one does, nothing goes out until the script
+   * ends, and of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at
+   * a field, the caller has ten seconds to send in all it has, up to 16 MB, as JSON. When it is
+   * something else or does not come whole, the script does not run and the caller is told with code
+   * 1.
    */
   readonly answers?: readonly ScriptAnswer[];
   /**
-   * The variables the script finds when it is called this way. None may say where code is loaded
-   * from.
+   * The variables the script finds when it is called this way. The ones known to say where code is
+   * loaded from are refused.
    */
   readonly vars?: Readonly<Record<string, string>>;
 }

@@ -51,6 +51,8 @@ fn no_variable_says_where_code_is_loaded_from_unless_the_person_sees_it_kept() {
         "OPENSSL_CONF",
         "PYTHONBREAKPOINT",
         "NPM_CONFIG_SCRIPT_SHELL",
+        "LUA_INIT",
+        "SSH_ASKPASS",
         "1A",
         "a=b",
         "",

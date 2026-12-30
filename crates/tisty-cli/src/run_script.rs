@@ -29,6 +29,12 @@ const LOOKED_EVERY: Duration = Duration::from_secs(1);
 const LATE: i32 = 124;
 /// How long the caller has to send in all that a table goes by.
 const SENT_WITHIN: Duration = Duration::from_secs(10);
+/// What the person chose to stop, which is nothing amiss.
+const STOPPED: [Rest; 2] = [Rest::Paused, Rest::Off];
+/// All that ends one that is running. A folder taken back before it starts is told instead.
+const RUNS_NO_MORE: [Rest; 3] = [Rest::Paused, Rest::Off, Rest::PlaceTaken];
+/// How long an answer waits for a caller that reads nothing until this ends.
+const GIVEN_WITHIN: Duration = Duration::from_secs(30);
 const TOLD_WITHIN: Duration = Duration::from_secs(1);
 const DRAINED_WITHIN: Duration = Duration::from_secs(1);
 
@@ -86,8 +92,9 @@ pub fn run(args: &[String]) -> ExitCode {
     match ended {
         Ended::By(code) => std::process::exit(code),
         Ended::Answered(reply) => {
-            given(&reply);
-            std::process::exit(reply.code.unwrap_or_default())
+            let code = reply.code.unwrap_or_default();
+            given(reply);
+            std::process::exit(code)
         }
         Ended::Late => {
             let args = [("name", key.as_str()), ("seconds", &seconds.to_string())];
@@ -174,7 +181,7 @@ fn ended(
     };
     // The caller may have taken its time, which is not the script's, and the person may have said no meanwhile.
     let begins = Instant::now();
-    if taken_back(paths, plugin, name) {
+    if taken_back(paths, plugin, name, &STOPPED) {
         return (Ended::Quiet, approval.seconds);
     }
     match scripts::kept(&paths.plugins(), plugin, name) {
@@ -195,7 +202,7 @@ fn ended(
     let stopped = || {
         if !taken.get() && looked.get().elapsed() >= LOOKED_EVERY {
             looked.set(Instant::now());
-            taken.set(taken_back(paths, plugin, name));
+            taken.set(taken_back(paths, plugin, name, &RUNS_NO_MORE));
         }
         taken.get()
     };
@@ -212,13 +219,23 @@ fn ended(
             let asked = asked.with(&present, paths.cache());
             let done = answers::settled(ready, &rows, &asked, heard, begins, held(&stopped));
             answers::swept(paths.cache(), std::time::SystemTime::now());
-            if !done.answered && !taken.get() {
-                given(&done.reply);
-            }
-            (done.ran, done.answered.then_some(done.reply))
+            let reply = match done.answered {
+                true => Some(done.reply),
+                false => {
+                    if !taken.get() {
+                        given(done.reply);
+                    }
+                    None
+                }
+            };
+            (done.ran, reply)
         }
     };
-    if taken_back(paths, plugin, name) {
+    let rests = match ran.is_ok() {
+        true => &RUNS_NO_MORE[..],
+        false => &STOPPED,
+    };
+    if taken_back(paths, plugin, name, rests) {
         taken.set(true);
     }
     let ended = match ran {
@@ -308,7 +325,7 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
     }
 }
 
-// None when it is too long or stops halfway. One that sent all it had and never closes counts as whole.
+// None when it is too long, stops halfway or is no JSON, where no field could be looked for. One that sent all it had and never closes counts as whole.
 fn whole(at_most: Duration) -> Option<Vec<u8>> {
     let heard = Arc::new(Mutex::new(Vec::new()));
     let (tell, told) = std::sync::mpsc::channel();
@@ -325,26 +342,31 @@ fn whole(at_most: Duration) -> Option<Vec<u8>> {
         }
         let _ = tell.send(());
     });
-    let closed = told.recv_timeout(at_most).is_ok();
+    let _ = told.recv_timeout(at_most);
     let whole = std::mem::take(&mut *heard.lock().unwrap_or_else(PoisonError::into_inner));
     let read = || serde_json::from_slice::<serde_json::Value>(&whole).is_ok();
-    let fits = whole.len() <= HEARD_AT_MOST && (closed || whole.is_empty() || read());
+    let fits = whole.len() <= HEARD_AT_MOST && (whole.trim_ascii().is_empty() || read());
     fits.then_some(whole)
 }
 
 // Its caller may be gone or read nothing, and neither changes how it ended.
-fn given(reply: &Reply) {
-    let Ends {
-        mut output,
-        mut errors,
-        ..
-    } = caller();
-    let _ = output
-        .write_all(&reply.output)
-        .and_then(|()| output.flush());
-    let _ = errors
-        .write_all(&reply.errors)
-        .and_then(|()| errors.flush());
+fn given(reply: Reply) {
+    let (tell, done) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Ends {
+            mut output,
+            mut errors,
+            ..
+        } = caller();
+        let _ = output
+            .write_all(&reply.output)
+            .and_then(|()| output.flush());
+        let _ = errors
+            .write_all(&reply.errors)
+            .and_then(|()| errors.flush());
+        let _ = tell.send(());
+    });
+    let _ = done.recv_timeout(GIVEN_WITHIN);
 }
 
 fn caller() -> Ends {
@@ -403,10 +425,10 @@ impl<W: Write> Write for Legible<W> {
 }
 
 // What the person took back while it ran. What cannot be read now is not a no.
-fn taken_back(paths: &Paths, plugin: &str, name: &str) -> bool {
+fn taken_back(paths: &Paths, plugin: &str, name: &str, rests: &[Rest]) -> bool {
     let gone = match scripts::kept(&paths.plugins(), plugin, name) {
         Kept::Absent => true,
-        Kept::Here(approval) => matches!(approval.rest, Some(Rest::Paused | Rest::Off)),
+        Kept::Here(approval) => approval.rest.is_some_and(|rest| rests.contains(&rest)),
         Kept::Unread => false,
     };
     gone || stands(paths, plugin) == Some(false) || shut_to(paths).is_some()

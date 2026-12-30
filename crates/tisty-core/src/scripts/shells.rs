@@ -1,5 +1,8 @@
 use super::RUNS;
 
+// By itself PowerShell says 1 for any code but 0, and 0 when the program is not there.
+const ENDS: &str = "if ($null -eq $LASTEXITCODE) { exit 1 }; exit $LASTEXITCODE";
+
 /// The call to an approved script, written whole for each kind of shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Written {
@@ -14,22 +17,18 @@ pub fn written(program: &str, key: &str) -> Written {
     let rest = format!("{RUNS} --name {key}");
     Written {
         cmd: in_cmd(program).map(|program| format!("{program} {rest}")),
-        // Without the exit, PowerShell says 1 for any code but 0.
-        powershell: format!("& {} {rest}; exit $LASTEXITCODE", in_powershell(program)),
+        powershell: format!("& {} {rest}; {ENDS}", in_powershell(program)),
         sh: format!("'{}' {rest}", program.replace('\'', r"'\''")),
     }
 }
 
-// Handed one line, cmd takes off its first and last quote when any of these is in it, unless it starts with something else.
+// Handed one line, cmd may take off its first and last quote, unless the line starts with something else.
 fn in_cmd(program: &str) -> Option<String> {
     if program.contains(['%', '"']) || program.chars().any(char::is_control) {
         return None;
     }
-    let start = if program.contains(['&', '<', '>', '(', ')', '@', '^', '|', '\'']) {
-        "@"
-    } else {
-        ""
-    };
+    let plain = |one: char| one.is_alphanumeric() || r" \/:._-~".contains(one);
+    let start = if program.chars().all(plain) { "" } else { "@" };
     Some(format!("{start}\"{program}\""))
 }
 

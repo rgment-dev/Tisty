@@ -126,13 +126,13 @@ function Way({ line }: Readonly<{ line: ScriptLine }>) {
         // biome-ignore lint/suspicious/noArrayIndexKey: the first that fits answers, so its place is what it is
         <Table key={at} table={table} first={at === 0} />
       ))}
+      {answers.some(({ rows }) => rows !== null) && (
+        <p className="mt-1.5">{t("pluginScriptWaits")}</p>
+      )}
       {!covered && answers.length > 0 && (
         <p className="mt-1.5 text-ink">{t("pluginScriptOtherwise")}</p>
       )}
       {!covered && <p>{t("pluginScriptWhole")}</p>}
-      {answers.some(({ rows }) => rows !== null) && (
-        <p className="mt-1.5">{t("pluginScriptWaits")}</p>
-      )}
     </li>
   );
 }

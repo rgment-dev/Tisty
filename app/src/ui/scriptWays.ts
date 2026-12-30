@@ -19,7 +19,10 @@ const otherCode = ({ on, code, repeat }: ScriptRow) =>
 const quiets = ({ output, errors, repeat }: ScriptRow) =>
   repeat !== undefined || output === "nothing" || errors === "nothing";
 
-const hushes = ({ on }: ScriptRow) => on === "late" || on === "not-run";
+// Said neither in words nor by its code, the caller takes it for well done.
+const hushes = (row: ScriptRow) =>
+  (row.on === "late" || row.on === "not-run") &&
+  (!row.code || textsOf(row).every((text) => text === ""));
 
 const namesOf = ({ answers }: ScriptLine) =>
   answers.flatMap(({ when = [], rows }) => [

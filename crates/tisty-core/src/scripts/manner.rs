@@ -86,7 +86,7 @@ const NEVER_SET: [&str; 17] = [
     "PROMPT_COMMAND",
 ];
 // Whole families, since each program adds to its own.
-const NEVER_BEGINS: [&str; 14] = [
+const NEVER_BEGINS: [&str; 20] = [
     "LD_",
     "DYLD_",
     "GIT_",
@@ -101,6 +101,12 @@ const NEVER_BEGINS: [&str; 14] = [
     "JAVA_",
     "NPM_CONFIG_",
     "OPENSSL_",
+    "LUA_",
+    "RUSTC_",
+    "CARGO_",
+    "MAVEN_",
+    "GRADLE_",
+    "SSH_",
 ];
 
 // One that says where code is loaded from would let an author run more than the person read.
