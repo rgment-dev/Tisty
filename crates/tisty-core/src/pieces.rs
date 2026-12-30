@@ -15,7 +15,7 @@ mod tree;
 
 pub use plugs::{Does, does, runs_in};
 pub(crate) use plugs::{
-    declared, holds_settings, named as connects_by_name, said as connects_by_words,
+    adds, declared, holds_settings, named as connects_by_name, said as connects_by_words,
 };
 use settings::Sheet;
 

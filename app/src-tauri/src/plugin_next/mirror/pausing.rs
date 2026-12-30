@@ -17,7 +17,6 @@ use crate::plugin_synced::whose;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Who {
     // Settings and the menu of a view are who say it, and neither does yet.
-    #[cfg_attr(not(test), expect(dead_code))]
     Person,
     Plugin,
 }
