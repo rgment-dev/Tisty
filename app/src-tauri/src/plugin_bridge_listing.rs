@@ -8,7 +8,6 @@ use std::time::Instant;
 use serde_json::Value;
 use tisty_core::api::documents::selecting::{Selected, Selection, Sight};
 use tisty_core::api::syncing::holes;
-use tisty_core::cache::Cache;
 use tisty_core::model::{DocId, Kept};
 use tisty_core::text::{folded, terms};
 use tisty_core::{DeviceId, Paths, State};
@@ -222,6 +221,7 @@ impl<'a> Desk<'a> {
             let kept = doc_named(self.state, id).filter(|kept| reached(kept))?;
             Some(kept.id)
         };
+        let judges = every.is_some();
         let wanted = match every {
             Some(every) => match selection(*every, &finds, "every") {
                 Err(fault) if fault.why == Refused::Missing => return Ok(Selected::default()),
@@ -233,12 +233,14 @@ impl<'a> Desk<'a> {
         let reaches = |kept: &Kept| {
             !(self.stopped)() && (Some(kept.id) == wanted.parent || going(kept)) && reached(kept)
         };
-        // Without it each header is read from its file.
-        let cache = Cache::open(self.paths.cache()).ok().flatten();
+        // Tisty's own index of the headers, asked for only when one is to be judged. Without it each is read from its file.
+        let index = judges
+            .then(|| crate::session::index_of(self.paths))
+            .flatten();
         Ok(wanted.over(&Sight {
             state: self.state,
             root: &self.paths.docs(),
-            cache: cache.as_ref(),
+            cache: index.as_ref(),
             computer: self.computer,
             reaches: &reaches,
         }))
