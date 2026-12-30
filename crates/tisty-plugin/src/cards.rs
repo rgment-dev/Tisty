@@ -74,6 +74,7 @@ pub(crate) struct SaidCard {
     root: String,
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     kind: Option<String>,
     entry: String,
     #[serde(default)]
