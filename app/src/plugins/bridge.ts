@@ -122,7 +122,13 @@ export interface Wiring {
 
 export interface Bridge {
   // `onLate` hears the answer that came once its time had run out.
-  call(method: string, args?: unknown, withinMs?: number, onLate?: () => void): Promise<unknown>;
+  call(
+    method: string,
+    args?: unknown,
+    withinMs?: number,
+    onLate?: () => void,
+    longest?: number,
+  ): Promise<unknown>;
   /** What the page had already asked to write is still written. */
   stop(fault?: Fault): void;
   readonly stopped: boolean;
@@ -445,14 +451,14 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     get usedAt() {
       return unanswered.size > 0 || running > 0 ? performance.now() : lastUsed;
     },
-    call(method, args, withinMs = timeoutMs, onLate) {
+    call(method, args, withinMs = timeoutMs, onLate, longest) {
       if (stopped) return Promise.reject(new BridgeRefusal("stopped"));
       if (waiting.size >= mostPending) return Promise.reject(new BridgeRefusal("busy"));
       asked += 1;
       const id = asked;
       let text: string;
       try {
-        text = written({ id, method, params: args ?? {} });
+        text = written({ id, method, params: args ?? {} }, longest);
       } catch (error) {
         return Promise.reject(error);
       }

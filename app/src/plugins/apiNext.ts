@@ -48,6 +48,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // files
   // history
   // live
+  "live.drop": { any: [], does: "reads" },
+  "live.watch": { any: [], does: "reads" },
   // mirror
   // network
   // places

@@ -1209,6 +1209,8 @@ pub fn plugin_grant(
         live.close(&record.id);
     }
     app.state::<crate::plugin_bridge::Approved>().renew(record);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::live::moved(app, tisty_plugin::watching::REACH, Some(&id));
     drop(now);
     plugin_setup::tell(app, window.label(), Changed::of(&id));
     Ok(())

@@ -1,7 +1,7 @@
 use serde_json::Value;
 use tauri::AppHandle;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::family::Door;
+use tisty_plugin::family::{Does, Door};
 use tisty_plugin::record::Installed;
 
 mod activity;
@@ -11,7 +11,7 @@ mod drafts;
 mod files;
 mod filing;
 mod history;
-mod live;
+pub mod live;
 mod mirror;
 mod network;
 mod reviews;
@@ -62,6 +62,18 @@ fn answers(name: &str) -> Option<Answers> {
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     answers(asked.door.name).ok_or(Refused::Unknown)?(asked)
+}
+
+/// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
+/// done is told as done.
+pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
+    let writes = asked.door.does != Does::Reads;
+    let _asked = writes.then(|| crate::UNFINISHED.after());
+    let said = answer(asked)?;
+    match asked.door.gives && (asked.stopped)() {
+        true => Err(Refused::Cancelled.into()),
+        false => Ok(said),
+    }
 }
 
 #[cfg(test)]

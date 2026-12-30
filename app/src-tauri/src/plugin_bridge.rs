@@ -83,9 +83,11 @@ use words::Words;
 pub use words::{class_kept, own_kinds};
 
 pub use asked::Approval;
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
+pub use calls::until_free;
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
-pub use calls::{MOST_EARLY, MOST_RUNNING, patience, until_free};
+pub use calls::{MOST_EARLY, MOST_RUNNING, patience};
 pub use lacks::FolderKept;
 use lacks::{Doors, Lacks};
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
@@ -1227,7 +1229,7 @@ pub async fn plugin_call(
     .await
 }
 
-fn answered(
+pub(crate) fn answered(
     app: &tauri::AppHandle,
     label: &str,
     record: &Installed,
@@ -1247,25 +1249,15 @@ fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
-        let _asked =
-            (door.does != tisty_plugin::family::Does::Reads).then(|| crate::UNFINISHED.after());
-        let stopped = &stopped;
         let asked = crate::plugin_next::Asked {
             app,
             label,
             record,
             door,
             args,
-            stopped,
+            stopped: &stopped,
         };
-        let said = crate::plugin_next::answer(&asked).map_err(ended)?;
-        // What something says is told only to who may still have it. What is done is told as done.
-        let late = door.gives && stopped();
-        return if late {
-            Err(ended(Refused::Cancelled.into()))
-        } else {
-            Ok(said)
-        };
+        return crate::plugin_next::answered(&asked).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);
@@ -1297,7 +1289,12 @@ fn answered(
             crate::plugin_tasks::call(&session, record, method, args, &stopped).map_err(ended)?;
         return Ok(crate::plugin_tasks::said(app, record, written));
     }
-    call_until(&session, record, method, args, &stopped).map_err(ended)
+    let said = call_until(&session, record, method, args, &stopped).map_err(ended)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if writes {
+        crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
+    }
+    Ok(said)
 }
 
 #[tauri::command]
