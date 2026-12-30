@@ -34,7 +34,15 @@ The person can open the view beside the document or the task they are looking at
 const { near } = await hello;
 ```
 
-`near` comes only once, as the view opens. To take the person from the menu of a document to your view, declare a [menu option](#menu-options) and open the view from its command, with the permission `ui.open`:
+In that `hello`, `beside` is `true`. Tisty puts the title and the button that closes it, so do not draw another.
+
+If the person goes to another document or task, the view stays and is told of it. `near` is left out when nothing is open or the plugin may not read it:
+
+```ts
+onAsked("view.changed", ({ near }) => show(near));
+```
+
+To take the person from the menu of a document to your view, declare a [menu option](#menu-options) and open the view from its command, with the permission `ui.open`:
 
 ```ts
 await call("ui.open", { kind: "view", id: "open", beside: true });

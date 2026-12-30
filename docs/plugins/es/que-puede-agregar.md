@@ -34,7 +34,15 @@ La persona puede abrir la vista al lado del documento o la tarea que está viend
 const { near } = await hello;
 ```
 
-`near` llega una sola vez, al abrir la vista. Para llevar a la persona desde el menú de un documento hasta tu vista, declara una [opción de menú](#opciones-de-menú) y ábrela desde su comando, con el permiso `ui.open`:
+En ese `hello`, `beside` es `true`. Tisty pone el título y el botón para cerrarla, así que no dibujes otro.
+
+Si la persona pasa a otro documento o tarea, la vista sigue ahí y recibe un aviso. `near` no llega cuando no hay nada abierto o cuando el plugin no puede leerlo:
+
+```ts
+onAsked("view.changed", ({ near }) => mostrar(near));
+```
+
+Para llevar a la persona desde el menú de un documento hasta tu vista, declara una [opción de menú](#opciones-de-menú) y ábrela desde su comando, con el permiso `ui.open`:
 
 ```ts
 await call("ui.open", { kind: "view", id: "open", beside: true });
