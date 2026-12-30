@@ -11,18 +11,18 @@ pub const LONGEST_CLIENT: usize = 300;
 pub const LONGEST_SCOPE: usize = 300;
 pub const MOST_SCOPES: usize = 20;
 
-const SITE: &str = "network.site";
-const LOCAL: &str = "network.local";
+pub const SITE: &str = "network.site";
+pub const LOCAL: &str = "network.local";
 const SIGN_IN: &str = "network.signIn";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(SITE, Class::Risky),
-        delicate(LOCAL, Class::Risky),
+        permission(SITE, Class::Risky).ready(),
+        delicate(LOCAL, Class::Risky).ready(),
         permission(SIGN_IN, Class::Risky),
     ],
     doors: &[
-        asks("network.askSite", &[SITE, LOCAL]),
+        asks("network.askSite", &[SITE, LOCAL]).ready(),
         asks("network.signIn", &[SIGN_IN]),
     ],
 };
@@ -44,7 +44,7 @@ pub struct NetworkAskSite {
 pub struct SiteGiven {
     /// How it ended.
     pub answer: Outcome,
-    /// The address, for network.fetch, or null when they said no.
+    /// The address, for network.fetch, or null when they said no. Every page of its site is given with it, on that very port.
     pub address: Option<String>,
     /// Whether it is this computer or the person's own network.
     pub local: bool,
