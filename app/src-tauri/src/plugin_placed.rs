@@ -149,6 +149,7 @@ fn permission(one: PlaceUse, kind: PlaceKind, once: bool) -> &'static [&'static 
         PlaceUse::Read => &["files.read"],
         PlaceUse::In => &["mirror.in"],
         PlaceUse::Out => &["mirror.out"],
+        PlaceUse::Obeyed => &["mirror.obeyed"],
         PlaceUse::Runnable => &["mirror.runnable"],
     }
 }

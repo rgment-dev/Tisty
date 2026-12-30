@@ -5,6 +5,7 @@ const IN_A_FOLDER = {
   read: "pluginPlacesReadFolder",
   in: "pluginPlacesInFolder",
   out: "pluginPlacesOutFolder",
+  obeyed: "pluginPlacesObeyed",
   runnable: "pluginPlacesRunnable",
 } as const satisfies Record<PlaceUse, string>;
 
@@ -12,6 +13,7 @@ const IN_FILES = {
   read: "pluginPlacesReadFiles",
   in: "pluginPlacesInFiles",
   out: "pluginPlacesOutFiles",
+  obeyed: "pluginPlacesObeyed",
   runnable: "pluginPlacesRunnable",
 } as const satisfies Record<PlaceUse, string>;
 
@@ -22,6 +24,7 @@ const GIVEN = {
   read: "pluginPlacedRead",
   in: "pluginPlacedIn",
   out: "pluginPlacedOut",
+  obeyed: "pluginPlacedObeyed",
   runnable: "pluginPlacedRunnable",
 } as const satisfies Record<PlaceUse, string>;
 
