@@ -1,23 +1,10 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type * as Before from "tisty-api";
 import type { Outcome, Thing } from "./shared";
 
 export interface ProcessesDropArgs {
   /** The script, by its name. */
   readonly script: string;
-}
-
-export interface ProcessesDropEarlierArgs {
-  /**
-   * Which ones, as processes.listEarlier names them. The person says yes to all of them at once,
-   * and to no other.
-   */
-  readonly scripts: readonly string[];
-  /**
-   * Whether something else is already in the place of each. Then only the approval goes, and one a
-   * program still calls stays. Left out, Tisty also takes out of the files of those programs what
-   * calls them, and on this computer it puts back there what the person had before.
-   */
-  readonly replaced?: boolean;
 }
 
 export interface ProcessesKeepArgs {
@@ -30,61 +17,24 @@ export interface ProcessesListArgs {
   readonly script?: string;
 }
 
-export type ProcessesListEarlierArgs = Record<string, never>;
-
-/** How a request to take back earlier scripts ended. */
-export interface EarlierDropped {
-  /** How it ended. It is done when the person said yes, though one of them may have stayed. */
-  readonly answer: Outcome;
-  /** Each one, in the order they were named. None when the person said no. */
-  readonly items: readonly EarlierEnd[];
-}
-
-/** How one of them ended. */
-export interface EarlierEnd {
+export interface ProcessesRunArgs extends Before.ProcessesRunArgs {
   /**
-   * Whether its approval is gone. When it is not, it goes on running as before: a program calls it
-   * still, it changed meanwhile, or a file could not be read or written.
+   * What the script reads from its standard input, up to 1 MB of UTF-8, as long as the whole call
+   * fits in one message. The person may look at it before they say yes. Left out, it reads nothing.
    */
-  readonly dropped: boolean;
-  /** Which one, as it was named. */
-  readonly earlier: string;
-}
-
-/**
- * A script the person approved in a Tisty before 1.1, when only Tisty put them where other programs
- * call them. Which plugin asked for it was not kept.
- */
-export interface EarlierScript {
+  readonly input?: string;
   /**
-   * The Linux distribution of WSL it runs in, by its name, or null when it runs on this computer.
+   * Whether what it writes to its standard output comes back. The person is told that the plugin
+   * will read it. Left out, it is not kept.
    */
-  readonly distro: string | null;
+  readonly output?: boolean;
   /**
-   * What processes.dropEarlier names it by. Two of the same name, one in a Linux distribution, have
-   * each their own.
+   * A folder the person gave for good, as places.list names it, for the script to work in. Whatever
+   * it was given for, the script may write there. One inside a Linux distribution of WSL has the
+   * script run in that distribution, and needs platform.wsl. Left out, it works in an empty folder
+   * of its own.
    */
-  readonly earlier: string;
-  /** The programs it was approved for, as the person knows them. */
-  readonly programs: readonly string[];
-  /** Its name. */
-  readonly script: string;
-  /** How long it may take, in seconds, or null when that cannot be read. */
-  readonly seconds: number | null;
-  /** Whether a call would run it now. */
-  readonly state: ScriptState;
-}
-
-/** One page of a list that can be read to its end. */
-export interface ListOfEarlierScript {
-  /** What this page holds. */
-  readonly items: readonly EarlierScript[];
-  /**
-   * What to send back as after for the page that follows, or null when this is the last. A call
-   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
-   * be only for a plugin that asks for them.
-   */
-  readonly next: string | null;
+  readonly place?: string;
 }
 
 /** One page of a list that can be read to its end. */
@@ -97,6 +47,27 @@ export interface ListOfScriptCard {
    * be only for a plugin that asks for them.
    */
   readonly next: string | null;
+}
+
+export interface ProcessEnded extends Before.ProcessEnded {
+  /** What it wrote to its standard output, when output asked for it, or null. */
+  readonly output: ProcessOutput | null;
+  /**
+   * How many lines of what it wrote, to either, hold a password or a key Tisty knows. They come
+   * covered. Tisty does not tell which.
+   */
+  readonly veiled: number;
+}
+
+/** What a script wrote to its standard output, read as UTF-8. */
+export interface ProcessOutput {
+  /**
+   * Whether there was more than fits. Then it ends at a space or at the end of a line, never in the
+   * middle of a word.
+   */
+  readonly cut: boolean;
+  /** The words, up to 1 MB, as they were written. */
+  readonly text: string;
 }
 
 /** What a line answers while some conditions hold. */
@@ -114,8 +85,13 @@ export interface ScriptAnswer {
 export interface ScriptAsked {
   /** Its name. It ends in .ps1, .sh, .py or .js, and that says what runs it. */
   readonly name: string;
-  /** The script, whole. The person reads all of it before they say yes. */
-  readonly script: string;
+  /**
+   * A file of a place the plugin may read, that holds the script: it needs what files.read needs
+   * for it. Tisty reads it when it asks, the person is shown the file too, and the plugin is not
+   * told what it holds. If the file changes later the approved one goes on running as it was, and
+   * asking again brings in the change. One of the two is said, this or script.
+   */
+  readonly from?: Thing;
   /**
    * The variables that load code and that it still takes from its caller, as NODE_PATH or
    * PYTHONPATH. The person is told. Left out, none.
@@ -142,6 +118,11 @@ export interface ScriptAsked {
    * nothing.
    */
   readonly place?: string;
+  /**
+   * The script, whole. The person reads all of it before they say yes. Left out, it is the one from
+   * says.
+   */
+  readonly script?: string;
   /** How long it may take, in seconds. Left out, a minute. */
   readonly seconds?: number;
   /**
