@@ -503,6 +503,8 @@ pub fn round(data: &Path, ledger: &mut Ledger, targets: &[Target]) -> Vec<Standi
     let told = targets
         .iter()
         .map(|target| match judged(ledger, target) {
+            // The mirror wrote it, and this book is told nothing of it.
+            (Standing::Agreed, _) if ledger.went_over() && !target.shipped() => Standing::UpToDate,
             (stands, _) if ledger.went_over() && !target.shipped() => stands,
             (Standing::Write, seen) => match written(data, ledger, target, Some(&seen)) {
                 Ok(()) => {
@@ -561,6 +563,7 @@ pub fn led_at_rest(ledger: &Ledger, target: &Target, line: &str, key: Option<&st
 pub fn adopted(data: &Path, ledger: &mut Ledger, target: &Target, brought: &str) -> bool {
     // Bringing alone touches nothing, the ledger included: only a file Tisty writes is ever recorded as written.
     if target.distro
+        || ledger.went_over()
         || !ledger.consented()
         || !ledger.syncs(&target.assistant)
         || ledger.written(&target.at).is_some()

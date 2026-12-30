@@ -1,6 +1,6 @@
 use super::super::carried::tests::*;
 use super::*;
-use crate::agents::{Kind, Seen, doc_of, meant_for};
+use crate::agents::{Kind, Seen, Standing, doc_of, meant_for};
 use crate::event::DeviceId;
 use crate::mirror::Act;
 
@@ -12,11 +12,21 @@ impl World {
         let rooms = rooms(&roots);
         let by = DeviceId(self.me.into());
         let now = jiff::Timestamp::from_millisecond(self.ms + 1).unwrap();
-        let ops = (self.state).mirroring(&by, now, &whose(), unset(&rooms, &self.state, &whose()));
+        let ops = (self.state).mirroring(
+            &by,
+            now,
+            &whose(),
+            unset(&self.ledger, &rooms, &self.state, &whose()),
+        );
         for op in ops.unwrap() {
             self.apply(self.me, op);
         }
-        went.agree(&rooms, &self.state, &whose(), &mut self.book);
+        went.agree(
+            &self.ledger,
+            &rooms,
+            (&self.state, &whose()),
+            &mut self.book,
+        );
         let all = self.told().unwrap();
         went.carry(all, &mut self.book);
         self.ledger.go_over();
@@ -37,12 +47,23 @@ impl World {
     }
 
     fn takes_away(&mut self, key: &str) {
+        self.sets(key, None);
+    }
+
+    fn sets(&mut self, key: &str, union: Option<Union>) {
         let by = DeviceId(self.me.into());
         let now = jiff::Timestamp::from_millisecond(self.ms + 1).unwrap();
-        let gone = vec![(key.to_owned(), None)];
-        for op in self.state.mirroring(&by, now, &whose(), gone).unwrap() {
+        let all = vec![(key.to_owned(), union)];
+        for op in self.state.mirroring(&by, now, &whose(), all).unwrap() {
             self.apply(self.me, op);
         }
+    }
+
+    fn agrees(&mut self, key: &str) {
+        let set = self.state.mirrors().find(|one| one.key == key);
+        let (name, said) = set.map(|one| (one.name(), one.print())).unwrap();
+        let hands = BTreeSet::new();
+        self.book.grant(&name, Some(Grant { said, hands }));
     }
 
     /// Another computer with the same log and a home of its own, where Agents was let in too.
@@ -111,6 +132,12 @@ fn it_sets_only_what_has_a_folder_here_and_goes_on_as_before() {
             world.files(),
             files,
             "{name}: only one of the two may write"
+        );
+        let ledger = world.ledger.clone();
+        world.held_back(&went);
+        assert_eq!(
+            world.ledger, ledger,
+            "{name}: the person stopped nothing new"
         );
     }
 }
@@ -184,15 +211,7 @@ fn what_the_person_took_away_never_comes_back_by_itself() {
     assert!(!agreed(&world, "claude-rules") && agreed(&world, "claude-skills"));
 
     // Set again by whoever sets it, it waits for the person, as any other.
-    let again = vec![(
-        "claude-main".to_owned(),
-        links().mirrors.remove("claude-main"),
-    )];
-    let now = jiff::Timestamp::from_millisecond(world.ms + 1).unwrap();
-    let by = DeviceId(HERE.into());
-    for op in world.state.mirroring(&by, now, &whose(), again).unwrap() {
-        world.apply(HERE, op);
-    }
+    world.sets("claude-main", links().mirrors.remove("claude-main"));
     went.links.remove("claude-main");
     world.going_over(&mut went);
     assert!(!agreed(&world, "claude-main"));
@@ -209,12 +228,7 @@ fn one_that_says_something_else_under_that_name_is_left_as_it_is_and_gets_no_yes
     world.old_round();
     let mut union = links().mirrors.remove("claude-main").unwrap();
     union.to[0].at = "other.md".into();
-    let by = DeviceId(HERE.into());
-    let now = jiff::Timestamp::from_millisecond(1).unwrap();
-    let all = vec![("claude-main".to_owned(), Some(union.clone()))];
-    for op in world.state.mirroring(&by, now, &whose(), all).unwrap() {
-        world.apply(HERE, op);
-    }
+    world.sets("claude-main", Some(union.clone()));
     world.going_over(&mut went());
     let set = world.state.mirrors().find(|one| one.key == "claude-main");
     let set = set.unwrap();
@@ -387,19 +401,101 @@ fn a_link_said_another_way_with_the_yes_of_the_person_stops_nothing_in_the_old_b
     world.going_over(&mut went);
     let mut later = links().mirrors.remove("claude-main").unwrap();
     later.elsewhere = false;
-    let by = DeviceId(HERE.into());
-    let now = jiff::Timestamp::from_millisecond(world.ms + 1).unwrap();
-    let all = vec![("claude-main".to_owned(), Some(later))];
-    for op in world.state.mirroring(&by, now, &whose(), all).unwrap() {
-        world.apply(HERE, op);
-    }
-    let set = world.state.mirrors().find(|one| one.key == "claude-main");
-    let (name, said) = set.map(|one| (one.name(), one.print())).unwrap();
-    let hands = BTreeSet::new();
-    world.book.grant(&name, Some(Grant { said, hands }));
+    world.sets("claude-main", Some(later));
+    world.agrees("claude-main");
     let before = world.ledger.clone();
     world.held_back(&went);
     assert_eq!(world.ledger, before);
+}
+
+#[test]
+fn no_link_is_set_nor_agreed_where_agents_was_not_let_in() {
+    let mut world = world(&["claude"]);
+    world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    let roots = world.roots();
+    let rooms = rooms(&roots);
+    let consented = std::mem::replace(&mut world.ledger, Ledger::fresh(SAID));
+    assert_eq!(unset(&world.ledger, &rooms, &world.state, &whose()), []);
+    // Another computer set them, and its yes is not one here.
+    world.set();
+    world.book = Book::fresh(SAID);
+    let (mut went, whose) = (went(), whose());
+    let at = (&world.state, &whose);
+    went.agree(&world.ledger, &rooms, at, &mut world.book);
+    assert_eq!((went.links.len(), &world.book), (0, &Book::fresh(SAID)));
+    went.agree(&consented, &rooms, at, &mut world.book);
+    assert!(!went.links.is_empty());
+}
+
+#[test]
+fn what_was_refused_and_could_not_be_seen_that_day_does_not_go_out_later() {
+    let mut world = world(&["claude"]);
+    let away = world.doc(HERE, "claude/rule/rules/away.md", "One.\n");
+    let rule = world.doc(HERE, "global/rule/for-all.md", "One.\n");
+    let later = world.doc(HERE, "copilot/rule/copilot-instructions.md", "One.\n");
+    for file in [&away, &later] {
+        world.ledger.take(file, false);
+    }
+    world.old_round();
+    let bodies = [&away, &rule].map(|file| (file.clone(), world.body(file)));
+    for (file, _) in &bodies {
+        std::fs::remove_file(world.docs.path().join(format!("{file}.md"))).unwrap();
+    }
+    world.going_over(&mut went());
+    world.new_round();
+    for (file, body) in bodies {
+        std::fs::write(world.docs.path().join(format!("{file}.md")), body).unwrap();
+    }
+    world.places.push("copilot");
+    std::fs::create_dir_all(world.at(".copilot")).unwrap();
+    world.sets("copilot-main", links().mirrors.remove("copilot-main"));
+    world.agrees("copilot-main");
+    world.new_round();
+    assert_eq!(world.files(), std::collections::BTreeMap::new());
+}
+
+#[test]
+fn a_link_agreed_later_and_one_whose_folder_is_away_are_held_back_too() {
+    let mut world = world(&["claude", "agents", "dsh"]);
+    world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    let mut went = went();
+    world.going_over(&mut went);
+    assert!(!went.links.contains("codex-main"));
+    world.held_back(&went);
+    assert!(world.ledger.syncs("codex"), "nobody stopped it");
+    world.book.pause(pause("codex-main", None, None), true);
+    world.held_back(&went);
+    assert!(!world.ledger.syncs("codex"));
+    assert!(world.ledger.syncs("claude") && world.ledger.syncs("dsh"));
+
+    let (mut world, mut went) = (self::world(&["claude", "agents"]), self::went());
+    world.going_over(&mut went);
+    world.book.pause(pause("dsh-skills", None, None), true);
+    world.held_back(&went);
+    assert!(!world.ledger.syncs("dsh"), "its folder may be back");
+    world.sets("gemini-main", links().mirrors.remove("gemini-main"));
+    world.held_back(&went);
+    assert!(world.ledger.syncs("gemini"), "it only waits for a yes");
+    world.takes_away("gemini-main");
+    world.held_back(&went);
+    assert!(!world.ledger.syncs("gemini"));
+}
+
+#[test]
+fn the_old_round_sees_as_settled_what_the_mirror_wrote_and_takes_no_base() {
+    let mut world = world(&["claude", "gemini"]);
+    let file = world.doc(HERE, "global/rule/style.md", "One.\n");
+    world.ledger.take_rule(&file, true);
+    world.going_over(&mut went());
+    let ledger = world.ledger.clone();
+    assert_eq!(wrote(world.new_round().into_values()), 2);
+    let told = world.old_round();
+    assert_eq!(told, [Standing::UpToDate, Standing::UpToDate]);
+    let target = world.targets(&world.gate()).remove(0);
+    let data = world.data.path().to_path_buf();
+    let took = crate::agents::adopted(&data, &mut world.ledger, &target, &file);
+    assert!(!took);
+    assert_eq!(world.ledger, ledger);
 }
 
 fn only_holds(was: &Ledger, now: &Ledger, name: &str) {
@@ -453,7 +549,16 @@ fn an_old_book_that_would_lose_something_is_never_written() {
         "the mark alone"
     );
 
-    for bad in ["{", &was.replacen('{', "{\n  \"later\": 1,", 1)] {
+    let mut reached = ledger.clone();
+    let (name, home) = ("Ubuntu".into(), "/home/p".into());
+    reached.reached_by(crate::agents::Reach { name, home });
+    reached.keep(data.path()).unwrap();
+    assert_eq!(Ledger::whole(data.path(), SAID), Some(reached));
+    let whole = std::fs::read_to_string(&at).unwrap();
+    let inside = whole.replacen("\"Ubuntu\"", "\"Ubuntu\",\n    \"later\": 1", 1);
+    assert_ne!(inside, whole);
+    let above = was.replacen('{', "{\n  \"later\": 1,", 1);
+    for bad in ["{", &above, &inside] {
         std::fs::write(&at, bad).unwrap();
         assert_eq!(Ledger::whole(data.path(), SAID), None);
     }

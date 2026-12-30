@@ -7,7 +7,8 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::carried::{Carried, Room, assistant_of, links};
+use super::carried::{Carried, Room, links, room};
+use super::homes::KNOWN;
 use super::{Ledger, Refused};
 use crate::State;
 use crate::event::Whose;
@@ -29,7 +30,15 @@ pub struct Went {
 
 /// The links that are not set yet, of those with a folder on this computer. One the person took away is not set again,
 /// and one that says something else is left as it is.
-pub fn unset(rooms: &[Room<'_>], state: &State, whose: &Whose) -> Vec<(String, Option<Union>)> {
+pub fn unset(
+    ledger: &Ledger,
+    rooms: &[Room<'_>],
+    state: &State,
+    whose: &Whose,
+) -> Vec<(String, Option<Union>)> {
+    if !ledger.consented() {
+        return Vec::new();
+    }
     let set: BTreeSet<&str> = (state.mirrors())
         .filter(|one| one.whose == whose)
         .map(|one| one.key)
@@ -87,7 +96,16 @@ impl Went {
     }
 
     /// The yes the person gave Agents here, said to each link that reads as this Tisty has it.
-    pub fn agree(&mut self, rooms: &[Room<'_>], state: &State, whose: &Whose, book: &mut Book) {
+    pub fn agree(
+        &mut self,
+        ledger: &Ledger,
+        rooms: &[Room<'_>],
+        (state, whose): (&State, &Whose),
+        book: &mut Book,
+    ) {
+        if !ledger.consented() {
+            return;
+        }
         let links = links();
         for set in state.mirrors().filter(|one| one.whose == whose) {
             let same = links.mirrors.get(set.key) == set.union.as_ref();
@@ -128,21 +146,28 @@ impl Went {
         (book, laid): (&Book, &Laid),
     ) {
         let links = links();
-        let went = (links.mirrors.iter()).filter(|(key, _)| self.links.contains(*key));
-        let each: Vec<(&str, String, &str)> = went
+        let each: Vec<(&str, String, &str)> = (links.mirrors.iter())
             .flat_map(|(key, link)| {
                 let mirror = named(whose, key);
                 (link.to.iter()).map(move |to| (key.as_str(), mirror.clone(), to.place.as_str()))
             })
             .collect();
+        // A place paused whole is told by its assistant, and what the old book held back first it still does.
+        let mut alone = book.clone();
+        for one in &self.paused {
+            alone.pause(one.clone(), false);
+        }
         for (key, mirror, place) in &each {
-            if stopped(mirror, place, state, (book, laid)) {
+            // Not there never was the person's doing: only what had a folder can have lost it.
+            let taken = room(rooms, place).is_some() && is_taken(laid, mirror, place);
+            let agreed = (state.mirrors())
+                .any(|one| one.name() == *mirror && book.granted(mirror, &one.print()).is_some());
+            let went = self.links.contains(*key);
+            let given_up = !agreed && (went || taken_away(state, whose, key));
+            // No document has an empty name, so only a pause of the whole place answers to one.
+            if given_up || (went && taken) || book.paused(mirror, "", place) {
                 shut(ledger, rooms, key, place);
             }
-        }
-        // A place paused whole is told by its assistant, and says nothing of each document in it.
-        let mut alone = book.clone();
-        for (_, mirror, place) in &each {
             for place in [None, Some((*place).to_owned())] {
                 let whole = Pause {
                     mirror: mirror.clone(),
@@ -163,31 +188,36 @@ impl Went {
     }
 }
 
-/// Whether nothing at all goes to this place through the link: the person took the link, their yes or the place away,
-/// or paused the whole of it.
-fn stopped(mirror: &str, place: &str, state: &State, (book, laid): (&Book, &Laid)) -> bool {
-    // Whatever it says by now: a later Tisty may have set it anew, and that stops nothing.
-    let agreed = (state.mirrors())
-        .any(|one| one.name() == mirror && book.granted(mirror, &one.print()).is_some());
-    let taken = laid.held.iter().any(|one| {
+/// Whether the person took this place away from the link on this computer.
+fn is_taken(laid: &Laid, mirror: &str, place: &str) -> bool {
+    laid.held.iter().any(|one| {
         one.mirror == mirror
             && one.doc.is_none()
             && one.place.as_deref() == Some(place)
             && matches!(one.why, Why::Unchosen | Why::NotHere)
-    });
-    // No document has an empty name, so only a pause of the whole place answers to one.
-    !agreed || taken || book.paused(mirror, "", place)
+    })
 }
 
 // An assistant let in only for the skills for all is told no there, where the person sees it and can change it.
 fn shut(ledger: &mut Ledger, rooms: &[Room<'_>], key: &str, place: &str) {
-    let Some(assistant) = assistant_of(rooms, key, place) else {
-        return;
-    };
-    match ledger.reader_said(assistant) {
-        Some(_) if key == "all-skills" => ledger.let_read(assistant, false),
-        _ => ledger.turn(assistant, false),
+    for assistant in assistants(rooms, key, place) {
+        match ledger.reader_said(assistant) {
+            Some(_) if key == "all-skills" => ledger.let_read(assistant, false),
+            _ => ledger.turn(assistant, false),
+        }
     }
+}
+
+/// Whoever a link writes for, also with their folder away: it may be back when an earlier Tisty looks.
+fn assistants<'a>(rooms: &'a [Room<'a>], key: &'a str, place: &'a str) -> BTreeSet<&'a str> {
+    let known = |one: &&str| KNOWN.contains(one);
+    let own = key.split('-').next().filter(known);
+    let shared = match own.is_some_and(|one| room(rooms, one).is_some()) {
+        true => None,
+        false => (room(rooms, place).map(|one| one.assistant))
+            .or_else(|| Some(place).filter(|one| own.is_none() && known(one))),
+    };
+    own.into_iter().chain(shared).collect()
 }
 
 #[cfg(test)]

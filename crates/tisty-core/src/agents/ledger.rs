@@ -233,16 +233,11 @@ impl Ledger {
     /// read, is of another computer or says more than this Tisty knows is left as it is.
     pub fn whole(data: &Path, here: &str) -> Option<Self> {
         let said = std::fs::read(super::folder(data).join(NAMED)).ok()?;
-        let told: serde_json::Map<String, serde_json::Value> =
-            serde_json::from_slice(&said).ok()?;
+        let told: serde_json::Value = serde_json::from_slice(&said).ok()?;
         let one: Self = serde_json::from_slice(&said).ok()?;
         let again = serde_json::to_value(&one).ok()?;
-        let known = |key: &String| again.get(key).is_some() || Self::EMPTY.contains(&key.as_str());
-        (!here.is_empty() && one.machine == here && told.keys().all(known)).then_some(one)
+        (!here.is_empty() && one.machine == here && all_in(&told, Some(&again))).then_some(one)
     }
-
-    /// Those left out when they are empty.
-    const EMPTY: [&str; 3] = ["brought", "reach", "held"];
 
     pub fn keep(&self, data: &Path) -> Result<(), Refused> {
         let folder = super::folder(data);
@@ -610,6 +605,25 @@ fn documents<'a>(files: impl IntoIterator<Item = &'a str>) -> impl Iterator<Item
         .into_iter()
         .filter(|file| !super::builtin(file))
         .map(str::to_string)
+}
+
+// What is empty may be left out when it is written again.
+fn all_in(told: &serde_json::Value, again: Option<&serde_json::Value>) -> bool {
+    use serde_json::Value;
+    match (told, again) {
+        (Value::Null | Value::Bool(false), _) => true,
+        (Value::Object(told), again) => {
+            (told.iter()).all(|(key, one)| all_in(one, again.and_then(|it| it.get(key))))
+        }
+        (Value::Array(told), None) => told.is_empty(),
+        (Value::Array(told), Some(Value::Array(again))) => {
+            // A list of names is a set, which this Tisty may keep in another order.
+            told.len() == again.len()
+                && (told.iter().zip(again))
+                    .all(|(one, it)| !one.is_object() || all_in(one, Some(it)))
+        }
+        (told, again) => Some(told) == again,
+    }
 }
 
 fn led_key(at: &Path, line: Option<&str>) -> String {

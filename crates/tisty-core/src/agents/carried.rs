@@ -12,6 +12,9 @@ use crate::event::Whose;
 use crate::linked::{on_disk, path_key, printed};
 use crate::mirror::{Book, Due, Endings, Finish, Laid, Pause, Union, named};
 
+/// The link of the rules for every assistant, each of which needs its own yes on each computer.
+const FOR_ALL: &str = "all-rules";
+
 /// The mirrors that stand for what Agents does, and where each of their places is suggested. Whoever sets one of them
 /// says it with these very words: said another way, it is another mirror and the person is asked again.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -99,6 +102,7 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
             all.pause(old, one, holds);
         }
     }
+    all.pause_unseen(old, &links, state, laid, &goes);
     Some(all)
 }
 
@@ -135,7 +139,7 @@ fn going<'a>(old: &Old<'a>, links: &'a Links, state: &'a State, laid: &'a Laid) 
         .collect()
 }
 
-fn room<'a>(rooms: &'a [Room<'a>], place: &str) -> Option<&'a Room<'a>> {
+pub(super) fn room<'a>(rooms: &'a [Room<'a>], place: &str) -> Option<&'a Room<'a>> {
     rooms.iter().find(|one| one.place == place)
 }
 
@@ -169,6 +173,39 @@ impl Carried {
                 self.refused.insert(pause(None));
             }
             _ => {}
+        }
+    }
+
+    // In the cloud, archived or for an assistant that is not here yet, a document goes nowhere today and may tomorrow.
+    fn pause_unseen(
+        &mut self,
+        old: &Old<'_>,
+        links: &Links,
+        state: &State,
+        laid: &Laid,
+        goes: &[Goes<'_>],
+    ) {
+        let seen: BTreeSet<_> = goes.iter().map(|one| one.due.id).collect();
+        let pause = |key: &str, doc: String| Pause {
+            mirror: named(old.whose, key),
+            doc: Some(doc),
+            place: None,
+        };
+        let ours = super::holding(state);
+        for kept in (state.docs.values()).filter(|one| !seen.contains(&one.id) && ours(one)) {
+            let into = match (old.ledger.left(&kept.file), awaits(old.ledger, &kept.file)) {
+                (true, _) => &mut self.refused,
+                (false, true) => &mut self.unsaid,
+                (false, false) => continue,
+            };
+            into.extend((links.mirrors.keys()).map(|key| pause(key, kept.id.to_string())));
+        }
+        let for_all = named(old.whose, FOR_ALL);
+        for id in (laid.held.iter()).filter_map(|one| one.doc.filter(|_| one.mirror == for_all)) {
+            let taken = (state.docs.get(&id)).is_some_and(|one| old.ledger.rule_taken(&one.file));
+            if !taken {
+                self.unsaid.insert(pause(FOR_ALL, id.to_string()));
+            }
         }
     }
 
@@ -234,11 +271,15 @@ fn finish(card: &Card, plain: bool) -> Finish {
 /// Nobody said «apply here» yet to one that needs it.
 fn unanswered(ledger: &Ledger, file: &str, words: &str) -> bool {
     let for_all = Card::of(words).is_some_and(|one| one.level == GLOBAL && one.kind == Kind::Rule);
-    (ledger.waits(file) && !ledger.took(file)) || (for_all && !ledger.rule_taken(file))
+    awaits(ledger, file) || (for_all && !ledger.rule_taken(file))
+}
+
+fn awaits(ledger: &Ledger, file: &str) -> bool {
+    ledger.waits(file) && !ledger.took(file)
 }
 
 // The shared folder is written for whoever reads it, but what is of one assistant alone is turned off with that one.
-pub(super) fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &str) -> Option<&'a str> {
+fn assistant_of<'a>(rooms: &'a [Room<'a>], key: &str, place: &str) -> Option<&'a str> {
     let own = key.split('-').next().and_then(|level| room(rooms, level));
     let of = own.or_else(|| room(rooms, place))?;
     Some(of.assistant)
