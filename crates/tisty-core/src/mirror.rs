@@ -19,6 +19,6 @@ pub use owned::{Of, Owned};
 pub use round::{Desk, Foreseen, Stood, Thing, foresee, let_go, round};
 pub use route::{Astray, laid};
 pub use union::{
-    DRAWER, Due, Held, Here, Laid, MOST_AT_ONCE, MOST_TARGETS, Owns, Place, Set, Target, Union,
-    Unset, due, named, signed,
+    DRAWER, Due, Held, Here, Laid, Lets, MOST_AT_ONCE, MOST_TARGETS, Owns, Place, Set, Target,
+    Union, Unset, due, named, signed, unsigned,
 };
