@@ -30,6 +30,7 @@ export const card = (said: Partial<MirrorCard> = {}, file = "Trip.md"): MirrorCa
       part: null,
       state: "in-step",
       against: null,
+      changedAt: null,
       rivals: [],
       said: "Up to date",
     },

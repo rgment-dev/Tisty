@@ -16,7 +16,8 @@ test("a person starts a conversation, follows the answer and closes it", async (
 
   const more = reading(
     [
-      { kind: "sent", id: "1", text: "¿Qué cambió?", mine: false },
+      { kind: "earlier", id: "0", text: "Hola de ayer" },
+      { kind: "sent", id: "1", text: "¿Qué cambió?", mine: false, things: 0 },
       { kind: "thought", id: "2", text: "Miro el archivo" },
       { kind: "plan", id: "3", steps: [{ text: "Leer viaje.md", step: "running" }] },
       {
@@ -36,6 +37,7 @@ test("a person starts a conversation, follows the answer and closes it", async (
     state,
   );
   await mine.change(view, "talks.get", more, { kind: "more" });
+  await view.getByText("Hola de ayer").waitFor();
   await view.getByText("Leer viaje.md · en curso").waitFor();
   await view.getByText("viaje.md", { exact: true }).click();
   await view.getByText("martes").waitFor();

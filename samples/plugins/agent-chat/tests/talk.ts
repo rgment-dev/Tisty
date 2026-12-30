@@ -14,6 +14,7 @@ export const card = (said: Partial<TalkCard> = {}): TalkCard => ({
   title: "Plan the trip",
   of: null,
   state: "resting",
+  asks: true,
   resumes: true,
   at: "2026-01-01T10:00:00Z",
   ...said,
@@ -22,6 +23,7 @@ export const card = (said: Partial<TalkCard> = {}): TalkCard => ({
 export const reading = (items: TalkPiece[], said: Partial<TalkRead> = {}): TalkRead => ({
   talk: TALK,
   state: "resting",
+  asks: true,
   items,
   options: [],
   veiled: 0,

@@ -33,7 +33,7 @@ test("a person talks about a document with tasks and references, and the plugin 
     view,
     "talks.get",
     reading([
-      { kind: "sent", id: "1", text: "¿Qué falta para el viaje?", mine: false },
+      { kind: "sent", id: "1", text: "¿Qué falta para el viaje?", mine: false, things: 0 },
       { ...tool, id: "2", title: "Lee el presupuesto", paths: [LINKED] },
       said("3", "Faltan los pasajes, y el presupuesto alcanza."),
     ]),

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AlarmCard, ClockSetArgs } from "tisty-api";
+import type { ClockAlarm, ClockSetArgs } from "tisty-api";
 import { refuses, tisty } from "../../sdk/simulated.mjs";
 import { plus } from "../../src/core/days.ts";
 import { answers, showing, TODAY, task } from "../month.ts";
@@ -13,7 +13,7 @@ const DENIED = "What Tisty says of denied";
 
 /** A Tisty that keeps the alarm it is asked for. */
 function keeping(off = false) {
-  let items: AlarmCard[] = off ? [{ alarm: "morning", every: EACH_DAY, next: null, off }] : [];
+  let items: ClockAlarm[] = off ? [{ alarm: "morning", every: EACH_DAY, next: null, off }] : [];
   return {
     ...answers,
     "clock.list": () => ({ items, next: null }),

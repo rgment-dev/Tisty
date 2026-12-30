@@ -17,6 +17,7 @@ const change = ({ path, was, now }: TalkDiff) =>
 function insideOf(piece: TalkPiece, words: Words, quote: Quote): (Node | string)[] {
   switch (piece.kind) {
     case "sent":
+    case "earlier":
       return [made("strong", {}, words.you), `\n${piece.text}`];
     case "said": {
       const { text } = piece;
