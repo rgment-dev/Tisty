@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ScriptShown } from "../api/pluginScripts";
 import type { PluginSend, SendItem, SendRow, SendTo } from "../api/plugins";
 
 vi.mock("../api/plugins", () => ({
@@ -655,6 +656,56 @@ describe("the rest of the window while it asks", () => {
     await say(null);
     await shut();
     expect(covered).toBe(false);
+  });
+
+  it("comes over the question on scripts, which is answered once it is gone", async () => {
+    render(
+      <>
+        <PluginAsking />
+        <PluginSending />
+      </>,
+    );
+    await flush();
+    const script: ScriptShown = {
+      name: "backup.sh",
+      script: "tar czf notes.tgz .",
+      with: "/bin/bash",
+      at: null,
+      caller: false,
+      distro: null,
+      user: null,
+      seconds: 60,
+      keeps: [],
+      lines: [],
+      again: false,
+      paused: false,
+      used: null,
+      changesLineEnds: false,
+      secret: false,
+      secretInLines: false,
+    };
+    const from = { id: "acme", provenance: "loose" } as const;
+    const kept = vi.fn(async () => undefined);
+    let asked: Promise<unknown> | undefined;
+    await act(async () => {
+      asked = askPerson({ kind: "scripts", plugin: "Acme", from, scripts: [script] }, kept);
+    });
+    const scripts = document.querySelector("[data-plugin-asking]") as Element;
+    await say(sending());
+    expect(inert(scripts)).toBe(true);
+    expect(inert(document.querySelector("[data-plugin-sending]") as Element)).toBe(false);
+    await settle();
+    await userEvent.click(yes());
+    expect(answered).toHaveBeenCalledTimes(1);
+    expect(kept).not.toHaveBeenCalled();
+
+    await say(null);
+    expect(inert(scripts)).toBe(false);
+    await settle();
+    await scrollToEnd();
+    await userEvent.click(button(t("pluginScriptsYes")));
+    expect(await asked).toEqual([]);
+    expect(kept).toHaveBeenCalledTimes(1);
   });
 
   it.each(["this one", "the other"])(
