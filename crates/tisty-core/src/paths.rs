@@ -71,6 +71,7 @@ impl Paths {
         swept.push(self.plugin_drafts());
         swept.push(self.plugin_places());
         swept.push(crate::veil_key::kept(&self.private()));
+        swept.extend(crate::mirror::kept_files(&self.mirrors()));
         // The week a folder's machines are taken up unchecked ends with whoever left, as it did in the cache.
         swept.push(self.data.join(crate::vouched::ADOPTING));
         swept
