@@ -162,12 +162,6 @@ fn across(given: &[u8]) -> Option<(u32, u32)> {
     Some(if lying { (tall, wide) } else { (wide, tall) })
 }
 
-/// How many it is made of, by what its first bytes say.
-pub fn pixels(given: &[u8]) -> Option<u64> {
-    let (wide, tall) = reader(given).ok()?.into_dimensions().ok()?;
-    Some(u64::from(wide) * u64::from(tall))
-}
-
 // A PNM is told only by «P1» to «P7» and a space, which plain text can start with as well.
 pub fn looks_like_a_picture(given: &[u8]) -> bool {
     image::guess_format(given).is_ok_and(|format| format != ImageFormat::Pnm)

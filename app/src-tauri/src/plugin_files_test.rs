@@ -537,20 +537,18 @@ fn a_preview_is_made_anew_and_only_of_a_picture() {
         panic!("another form");
     };
     assert_eq!((width, height, media.as_str()), (640, 160, "image/jpeg"));
-    let vector = shaped_as("a.svg", b"<svg/>", FileForm::Preview).unwrap();
+    let avif = shaped_as("a.avif", b"any", FileForm::Preview).unwrap();
     assert!(matches!(
-        vector.content,
+        avif.content,
         FileContent::Preview { width: 0, .. }
     ));
-    let used = r##"<use href="#a"/>"##.repeat(400);
-    let grows = format!(r##"<svg><g id="b">{used}</g><g id="a"><path/></g>"##)
-        + &r##"<use href="#b"/>"##.repeat(400)
-        + "</svg>";
-    assert_eq!(
-        shaped_as("a.svg", grows.as_bytes(), FileForm::Preview).err(),
-        Some(Refused::TooBig)
-    );
-    for (name, says) in [("a.md", b"hello".as_slice()), ("a.heic", b"no picture")] {
+    let vector = shaped_as("a.svg", b"<svg/>", FileForm::Text).unwrap();
+    assert!(matches!(vector.content, FileContent::Text { .. }));
+    for (name, says) in [
+        ("a.md", b"hello".as_slice()),
+        ("a.heic", b"no picture"),
+        ("a.SVG", b"<svg/>"),
+    ] {
         assert_eq!(
             shaped_as(name, says, FileForm::Preview).err(),
             Some(Refused::Unfit)

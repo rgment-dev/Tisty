@@ -129,7 +129,6 @@ pub mod step_pages;
 pub(crate) mod stirring;
 pub mod store;
 pub mod story;
-pub(crate) mod strokes;
 pub mod tagging;
 pub mod task_docs;
 pub mod task_front;
