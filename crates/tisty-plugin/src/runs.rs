@@ -81,7 +81,7 @@ pub struct Stated {
     pub(crate) answers: Option<Answers>,
     /// What came with an update and nobody has asked the person for: off, and not for a no of theirs. Of `given` too.
     #[serde(skip)]
-    pub(crate) unasked: Vec<Grant>,
+    pub unasked: Vec<Grant>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

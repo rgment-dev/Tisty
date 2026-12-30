@@ -22,13 +22,13 @@ pub struct Paused {
 
 impl Paused {
     /// The version with what it newly asks for off, when it does without all of it: it is asked for once it is used.
-    pub(crate) fn left_unasked(self) -> Result<Installed, Self> {
+    pub(crate) fn left_unasked(self) -> Update {
         if !NEXT || self.asks.iter().any(|one| one.required) {
-            return Err(self);
+            return Update::Paused(self);
         }
         let mut record = self.record;
         record.stated.unasked.extend(self.asks);
-        Ok(record)
+        Update::Ready(record)
     }
 }
 

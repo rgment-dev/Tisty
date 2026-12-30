@@ -88,8 +88,8 @@ pub fn settle(package: &Package, prints: Prints<'_>, before: Before<'_>) -> Sett
         Before::Installed(was) => match update::update(was, &admission) {
             Ok(Update::Ready(record)) => Settled::Updated(record),
             Ok(Update::Paused(paused)) => match paused.left_unasked() {
-                Ok(record) => Settled::Updated(record),
-                Err(paused) => Settled::Paused(paused),
+                Update::Ready(record) => Settled::Updated(record),
+                Update::Paused(paused) => Settled::Paused(paused),
             },
             // Other bytes under the same version is a bundle that forgot its bump: said, not kept quiet.
             Err(Refusal::NotNewer(version))
