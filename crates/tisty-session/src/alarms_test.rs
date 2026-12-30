@@ -576,12 +576,42 @@ fn a_turn_answered_once_the_clock_went_back_does_not_ring_when_it_is_put_right()
 fn a_file_it_cannot_put_apart_stays_whole_where_it_was() {
     let mut room = Room::new();
     let file = room.kept.path().join("alarms/one.json");
-    // A folder in the way of the copy: nothing may be written after it.
-    std::fs::create_dir_all(file.with_extension("kept-unread")).unwrap();
+    // A folder in the way of each copy: nothing may be written after it.
+    for one in apart(&file) {
+        std::fs::create_dir_all(one).unwrap();
+    }
     std::fs::write(&file, "{").unwrap();
     room.restarts();
     let set = room.asks("2026-12-29T08:00", "tea", "2026-12-29T09:00", None);
     assert_eq!(set, Err(Refused::Failed));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "{");
     assert!(room.book.lost("one"));
+}
+
+#[test]
+fn a_file_put_apart_is_never_written_over_while_there_is_room() {
+    let mut room = Room::new();
+    let file = room.kept.path().join("alarms/one.json");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let mut spoils = |said: &str| {
+        std::fs::write(&file, said).unwrap();
+        room.restarts();
+        room.set("2026-12-29T08:00", "tea", "2026-12-29T09:00", None);
+        assert!(room.book.lost("one"));
+    };
+    let aside = || -> Vec<String> {
+        let there = apart(&file).filter_map(|one| std::fs::read_to_string(one).ok());
+        there.collect()
+    };
+    spoils("{ first");
+    spoils("{ second");
+    spoils("{ first");
+    assert_eq!(aside(), ["{ first", "{ second"]);
+    for one in ["{ 3", "{ 4", "{ 5", "{ 6"] {
+        spoils(one);
+    }
+    assert_eq!(aside(), ["{ first", "{ second", "{ 3", "{ 4", "{ 6"]);
+
+    room.book.forget("one").unwrap();
+    assert!(aside().is_empty() && !file.exists());
 }

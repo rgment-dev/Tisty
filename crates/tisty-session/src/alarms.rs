@@ -14,6 +14,8 @@ pub const MOST: usize = 20;
 pub const MOST_A_DAY: u16 = 100;
 /// More often than this, one alarm alone would spend the day's rings and be silent for the rest of it.
 pub const LEAST_APART: SignedDuration = SignedDuration::from_mins(15);
+/// How many files that could not be read wait for each plugin.
+const MOST_APART: usize = 5;
 /// Past this it is told as late.
 pub const LATE_AFTER: SignedDuration = SignedDuration::from_mins(1);
 /// How long before one nobody heard is handed over again.
@@ -437,7 +439,7 @@ impl Book {
         let at = self.file(owner);
         // Copied, not moved: if what follows cannot be written, the one there still says what could be read.
         if self.unread.contains(owner) {
-            std::fs::copy(&at, apart(&at)).map_err(|_| Refused::Failed)?;
+            put_apart(&at).map_err(|_| Refused::Failed)?;
         }
         written(&at, alarms)?;
         self.unread.remove(owner);
@@ -446,7 +448,7 @@ impl Book {
 
     /// Whether some of its alarms could not be read, now or before: they do not ring, and the person is told.
     pub fn lost(&self, owner: &str) -> bool {
-        self.unread.contains(owner) || apart(&self.file(owner)).exists()
+        self.unread.contains(owner) || apart(&self.file(owner)).any(|one| one.exists())
     }
 
     pub fn set(
@@ -542,7 +544,7 @@ impl Book {
 
     pub fn forget(&mut self, owner: &str) -> std::io::Result<()> {
         let at = self.file(owner);
-        for one in [apart(&at), at] {
+        for one in apart(&at).chain([at.clone()]) {
             match std::fs::remove_file(one) {
                 Err(why) if why.kind() != std::io::ErrorKind::NotFound => return Err(why),
                 _ => {}
@@ -560,9 +562,29 @@ fn named(owner: &str) -> String {
     format!("{owner}.json")
 }
 
-/// Where a file that could not be read waits, as it was.
-fn apart(at: &Path) -> PathBuf {
-    at.with_extension("kept-unread")
+/// Where each file that could not be read waits, as it was.
+fn apart(at: &Path) -> impl Iterator<Item = PathBuf> {
+    (1..=MOST_APART).map(|one| match one {
+        1 => at.with_extension("kept-unread"),
+        _ => at.with_extension(format!("kept-unread-{one}")),
+    })
+}
+
+/// Never over one that waits there, until there is no room for another: then the last one gives way.
+fn put_apart(at: &Path) -> std::io::Result<()> {
+    let bytes = std::fs::read(at)?;
+    let mut last = at.to_owned();
+    for one in apart(at) {
+        match std::fs::read(&one) {
+            // A write that failed after the copy comes here again.
+            Ok(kept) if kept == bytes => return Ok(()),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => {
+                return std::fs::write(one, bytes);
+            }
+            _ => last = one,
+        }
+    }
+    std::fs::write(last, bytes)
 }
 
 /// The alarms of a file that can be read, when others in it cannot.
