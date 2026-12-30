@@ -296,35 +296,33 @@ export interface TistyMethods
    */
   "docs.createFolder": { args: DocsCreateFolderArgs; value: Settled };
   /**
-   * Keeps a version of a document, a file or own data. The person sees what is kept in Settings,
-   * and may delete it there. That of a file stays on this computer. Permission `history.keep`
-   * (minimal). Since 1.1.
+   * Keeps a version of a document. The person sees what is kept in Settings, and may delete it
+   * there. Permission `history.keep` (minimal). Since 1.1.
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
-   * Lists the versions there are of something, the latest first. It needs what reading the thing
-   * needs. Of a document of a type kept apart, as the diary, only with docs.private for it.
+   * Lists the versions there are of a document, the latest first. It needs what reading the
+   * document needs. Of one of a type kept apart, as the diary, only with docs.private for it.
    * Permission `history.read` (risky). Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
-   * Reads what something said in one of its versions. It needs what reading the thing needs.
-   * Passwords and keys come covered when it was a file outside Tisty. Permission `history.read`
-   * (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
+   * Reads what a document said in one of its versions. It needs what reading the document needs.
+   * Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
+   * `secrets.pass` (critical) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
-   * Tells how two things differ, line by line. Versions, documents, files, own data or loose words,
-   * in any mix. It needs what reading each of them needs. No permission. Part of it needs
-   * `history.read` (risky) and `docs.read` (minimal) and `files.read` (risky) and
-   * `files.attached-content` (risky) and `store.own` (minimal) and `secrets.pass` (critical) too.
-   * Since 1.1.
+   * Tells how two documents, versions or texts differ, line by line. Documents, versions of them or
+   * loose words, in any mix. It needs what reading each of them needs. No permission. Part of it
+   * needs `history.read` (risky) and `docs.read` (minimal) and `secrets.pass` (critical) too. Since
+   * 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
-   * Proposes to go back to a version. It needs what reading the thing needs. Tisty shows the person
-   * how they differ, and they decide. What it says now is kept as one more version. Permission
-   * `history.restore` (medium). Since 1.1.
+   * Proposes to go back to a version of a document. It needs what reading the document needs. Tisty
+   * shows the person how they differ, and they decide. What it says now is kept as one more
+   * version. Permission `history.restore` (medium). Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**

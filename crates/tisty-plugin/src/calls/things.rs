@@ -85,7 +85,7 @@ impl<'de> Deserialize<'de> for FileName {
     }
 }
 
-/// One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same way. Naming one gives no right over it: a call never hands over what the plugin could not read by itself.
+/// One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same way, and says which ones it takes. Naming one gives no right over it: a call never hands over what the plugin could not read by itself.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
@@ -173,7 +173,7 @@ pub enum Thing {
         /// The conversation, as talks.list names it.
         talk: Id,
     },
-    /// What waits for the person to decide: what is proposed, or the side from outside of a clash.
+    /// What waits for the person to decide: what is proposed.
     Review {
         /// Which one, as reviews.list names it.
         review: Text<LONGEST_REVIEW>,
@@ -363,8 +363,7 @@ pub struct Settled {
     pub answer: Outcome,
     /// What it made or changed, once done. Empty otherwise.
     pub things: Vec<Thing>,
-    /// Names what the one thing it wrote said right after, to send with the next write. When nothing had to change, what it
-    /// says. Null when there is none, or several.
+    /// Names what the one thing it wrote said once it was written, to send with the next write. Null when there is none, or several.
     pub print: Option<String>,
     /// What reviews.open takes to show it, while it waits. Null otherwise.
     pub review: Option<String>,
