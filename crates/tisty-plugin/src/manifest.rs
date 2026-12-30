@@ -78,6 +78,11 @@ impl Manifest {
         entries
     }
 
+    /// Whether it was made for 1.1, as `Installed::speaks_next` says of one installed.
+    pub fn speaks_next(&self) -> bool {
+        crate::api::NEXT && crate::api::is_next(&self.api)
+    }
+
     pub fn asks_once(&self, id: &str) -> bool {
         self.permissions
             .iter()

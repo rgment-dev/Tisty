@@ -211,6 +211,11 @@ impl Approved {
             Method::Next(_) => record.granted.iter().all(|one| now.granted.contains(one)),
             _ => of(now) == of(record),
         };
+        // What more it reads of came only with these: one given meanwhile ends nothing, and one taken back does.
+        let read = |now: &Installed| {
+            let mut all = record.granted.iter();
+            all.all(|one| !tells_of(method).contains(&one.id.as_str()) || now.granted.contains(one))
+        };
         // A file approved meanwhile ends nothing; one taken back does.
         let files = |now: &Installed| {
             !method.permission().starts_with("linked.")
@@ -220,7 +225,7 @@ impl Approved {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&record.id)
-            .is_some_and(|now| now.print == record.print && given(now) && files(now))
+            .is_some_and(|now| now.print == record.print && given(now) && read(now) && files(now))
     }
 
     // What changed in Settings while the packages were being read stands over what was read before. Read with the lock
@@ -633,6 +638,26 @@ pub fn plan_until(
         return Err(Refused::Cancelled.into());
     }
     Ok(planned)
+}
+
+/// The permissions that put something in its answer without being asked for to make the call.
+fn tells_of(method: Method) -> &'static [&'static str] {
+    use tisty_plugin::bridge::{LOCKED, PRIVATE};
+    match method {
+        Method::TasksGet | Method::TasksSearch => &["docs.read", PRIVATE, LOCKED],
+        Method::LinksGetNetwork
+        | Method::LinksGetCard
+        | Method::LinksGetFile
+        | Method::LinksGetPreview => &["tasks.read", "docs.read", PRIVATE, LOCKED],
+        _ if matches!(
+            method.permission(),
+            "docs.read" | "agents.read" | "agents.resolve"
+        ) =>
+        {
+            &[LOCKED]
+        }
+        _ => &[],
+    }
 }
 
 fn linked_change(
