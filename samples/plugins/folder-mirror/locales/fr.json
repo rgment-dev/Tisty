@@ -1,0 +1,20 @@
+{
+  "name": "Miroir de dossier",
+  "description": "Garde une copie d'un de vos dossiers en fichiers Markdown, toujours à jour.",
+  "keywords": ["markdown", "fichiers", "copie"],
+  "about": "Choisissez un dossier de Tisty et un dossier de cet ordinateur. Dès lors, chaque document y est aussi un fichier Markdown, qui change à mesure que vous écrivez.\n\nIl va dans un seul sens : ce que vous changez dans les fichiers n'arrive jamais à vos documents. Depuis sa vue, mettez-le en pause, à jour ou arrêtez-le. Il ne lit jamais ce que disent vos documents et ne se connecte à rien.",
+  "permissions": {
+    "mirror.out": "Écrire en fichiers les documents du dossier que vous choisissez.",
+    "settings.own": "Savoir lequel de vos dossiers copier.",
+    "reviews.read": "Vous montrer ce qui attend votre décision avant d'être écrit.",
+    "ui.open": "Ouvrir les réglages, pour choisir le dossier.",
+    "ui.views": "Montrer où en est chaque fichier."
+  },
+  "views": { "mirror": "Miroir de dossier" },
+  "settings": {
+    "folder": {
+      "title": "Dossier de Tisty",
+      "hint": "Ses documents, et ceux des dossiers qu'il contient, sont copiés en fichiers. Pour en copier un autre, arrêtez le miroir et recommencez."
+    }
+  }
+}

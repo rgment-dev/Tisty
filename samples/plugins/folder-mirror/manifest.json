@@ -1,0 +1,43 @@
+{
+  "id": "folder-mirror",
+  "name": "Folder mirror",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Keeps a copy of one of your folders as Markdown files, always up to date.",
+  "categories": ["integrations"],
+  "keywords": ["markdown", "files", "copy"],
+  "about": "Choose a folder of Tisty and a folder of this computer. From then on each document is also a Markdown file there, and changes as you write.\n\nIt goes one way: what you change in the files never reaches your documents. Pause it, bring it up to date or stop it from its view. It never reads what your documents say, and connects to nothing.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/folder-mirror",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    {
+      "id": "mirror.out",
+      "required": true,
+      "why": "Write the documents of the folder you choose as files."
+    },
+    { "id": "settings.own", "required": true, "why": "Know which of your folders to copy." },
+    {
+      "id": "reviews.read",
+      "required": false,
+      "why": "Show you what waits for your decision before it is written."
+    },
+    { "id": "ui.open", "required": false, "why": "Open the settings, to choose the folder." },
+    { "id": "ui.views", "required": true, "why": "Show how each file stands." }
+  ],
+  "contributes": {
+    "views": [
+      { "id": "mirror", "title": "Folder mirror", "icon": "refresh", "entry": "view.html" }
+    ],
+    "settings": [
+      {
+        "id": "folder",
+        "kind": "folder",
+        "title": "Folder of Tisty",
+        "hint": "Its documents, and those of the folders in it, are copied as files. To copy another one, stop the mirror and start it again."
+      }
+    ]
+  }
+}
