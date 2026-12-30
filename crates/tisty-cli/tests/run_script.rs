@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
+use tisty_core::event::Thing;
 use tisty_core::hook_runs::{self, Outcome};
 use tisty_core::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
 use tisty_core::scripts::{
@@ -805,6 +806,7 @@ fn by_a_field() -> Manner {
             name: "told".to_string(),
             vars: Default::default(),
             answers: vec![Table { when, rows }],
+            about: None,
         }],
         ..Manner::default()
     }
@@ -1005,6 +1007,7 @@ fn in_a_distro_a_script_may_work_where_it_is_called_from_and_takes_the_variables
         name: "there".to_string(),
         vars: [("STYLE".to_string(), "a b".to_string())].into(),
         answers: Vec::new(),
+        about: None,
     };
     let wanted = Wanted {
         owner: OWNER.to_string(),
@@ -1299,6 +1302,7 @@ fn row(on: On, output: Answer) -> Row {
         errors: Answer::Nothing,
         code: Some(0),
         repeat: None,
+        stops: false,
     }
 }
 
@@ -1309,8 +1313,10 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
         name: name.to_string(),
         vars: [("APP_LINE".to_string(), name.to_string())].into(),
         answers,
+        about: (name == "told").then(|| "tool".to_string()),
     };
     let mut again = row(On::Code(2), said(r#"{"deny":"{{errors:json}}"}"#));
+    again.stops = true;
     again.repeat = Some(Repeat {
         times: Times::Once,
         by: vec!["round".to_string()],
@@ -1331,6 +1337,7 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
             row(On::NotRun, said("not run")),
         ]),
     };
+    let hangs = ulid::Ulid::generate();
     let mut wanted = Wanted {
         owner: OWNER.to_string(),
         name: NAME.to_string(),
@@ -1343,6 +1350,7 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
         seconds: 4,
         manner: Manner {
             where_called: true,
+            of: Some(Thing::Task(hangs)),
             lines: vec![
                 line("plain", Vec::new()),
                 line("told", vec![elsewhere, table]),
@@ -1365,7 +1373,10 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
     assert_eq!(text(&out.stderr), "a \"b\"\n");
     assert!(!text(&out.stdout).contains("script-runs"), "{out:?}");
 
-    let out = call(":told", "{\"round\":\"a\"}\n");
+    let out = call(
+        ":told",
+        "{\"round\":\"a\",\"tool\":\"save\",\"path\":\"/secret\"}\n",
+    );
     assert_eq!(out.status.code(), Some(0), "{out:?}");
     assert_eq!(text(&out.stdout), "{\"deny\":\"a \\\"b\\\"\\n\"}");
     assert!(out.stderr.is_empty());
@@ -1402,4 +1413,14 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
     ] {
         assert!(kept.contains(&one), "{one:?} in {kept:?}");
     }
+    let runs = home.calls();
+    assert!(runs.iter().all(|run| run.of == Some(Thing::Task(hangs))));
+    let told = |line: &str, acted| {
+        let of = |run: &&hook_runs::Run| run.line.as_deref() == Some(line) && run.acted == acted;
+        runs.iter().find(of).unwrap().tool.clone()
+    };
+    assert_eq!(told("told", Some(true)).as_deref(), Some("save"));
+    assert_eq!(told("told", Some(false)), None);
+    assert_eq!(told("plain", None), None);
+    assert!(!serde_json::to_string(&runs).unwrap().contains("secret"));
 }

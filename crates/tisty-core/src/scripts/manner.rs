@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::answers::{Answer, Of, Table};
 use super::{LOADS_MORE, OWNER_VAR, WITHIN_VAR};
+use crate::event::Thing;
 
 pub const LINES_AT_MOST: usize = 32;
 pub const TABLES_AT_MOST: usize = 8;
@@ -23,6 +24,9 @@ pub struct Manner {
     pub keeps: BTreeSet<String>,
     /// Each a line of its own to call it with. With none there is one, and it hands on all as it comes.
     pub lines: Vec<Line>,
+    /// What it hangs from, and is taken back with once that is deleted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub of: Option<Thing>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,6 +39,9 @@ pub struct Line {
     /// With none, all is handed on as it comes.
     #[serde(default)]
     pub answers: Vec<Table>,
+    /// The field of what the caller sends in that says what the call is for, kept with each run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub about: Option<String>,
 }
 
 impl Manner {
@@ -131,6 +138,9 @@ impl Line {
         if !fits_line(&self.name) {
             return Some("line");
         }
+        if self.about.as_ref().is_some_and(|one| !fits_named(one)) {
+            return Some("about");
+        }
         if self.vars.len() > VARS_AT_MOST || !self.vars.iter().all(var) {
             return Some("vars");
         }
@@ -139,8 +149,12 @@ impl Line {
     }
 }
 
+fn fits_named(name: &str) -> bool {
+    (1..=NAME_AT_MOST).contains(&name.chars().count())
+}
+
 fn fits_table(table: &Table) -> bool {
-    let named = |name: &String| (1..=NAME_AT_MOST).contains(&name.chars().count());
+    let named = |name: &String| fits_named(name);
     let rows = table.rows.as_deref().unwrap_or_default();
     let ends: Vec<_> = rows.iter().map(|one| one.on).collect();
     let once = |at: usize| !ends[..at].contains(&ends[at]);

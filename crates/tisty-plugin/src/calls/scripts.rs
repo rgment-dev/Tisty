@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::things::{FileName, LONGEST_PLACE, Named, Outcome, Settled};
+use super::things::{FileName, LONGEST_PLACE, Named, Outcome, Settled, Thing};
 use super::{Call, Count, Few, Listed, Maybe, Sought, Text};
 use crate::family::{Family, asks, permission, reads, writes};
 use crate::permission::Class;
@@ -149,6 +149,9 @@ pub struct ScriptRow {
     /// How often this may be answered. Left out, every time.
     #[serde(default)]
     pub repeat: Maybe<ScriptRepeat>,
+    /// Whether this answer stops what the caller was about to do. The person reads it as yours, and it is kept with the run. Left out, it does not.
+    #[serde(default)]
+    pub stops: bool,
 }
 
 /// What a line answers while some conditions hold.
@@ -177,6 +180,9 @@ pub struct ScriptLine {
     /// What it answers its caller. The first whose conditions hold is the one that counts. Left out, all is handed on as the script writes it. When one does, nothing goes out until the script ends, and of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field, the caller has ten seconds to send in all it has, up to 16 MB, as JSON. When it is something else or does not come whole, the script does not run and the caller is told with code 1.
     #[serde(default)]
     pub answers: Maybe<Few<ScriptAnswer, MOST_ANSWERS>>,
+    /// The field of what the caller sends in that says what the call is for, such as the name of a tool. Its value is kept with the run, short and in one line, for the person to know it by, and nothing else of what came. To look at it, the caller has the same time and the same limits as for the conditions. Left out, nothing is kept.
+    #[serde(default)]
+    pub about: Maybe<Text<LONGEST_NAMED>>,
 }
 
 /// A script to approve, with all that says how it runs.
@@ -191,6 +197,9 @@ pub struct ScriptAsked {
     /// In which programs it will be used and when, in a few words. The person reads them as yours, since Tisty cannot check them. No part of what they approve: a change in these words alone asks nothing. Left out, none are shown.
     #[serde(default)]
     pub used: Maybe<Text<LONGEST_USED>>,
+    /// What it hangs from: a document, one of its entries, a task or a folder the plugin may read. When that is deleted, here or on another computer, the approval goes with it, as with processes.drop. Left out, it hangs from nothing.
+    #[serde(default)]
+    pub of: Maybe<Thing>,
     /// A place, as places.list names it. One inside a Linux distribution of WSL has the script run in that distribution, and needs platform.wsl.
     #[serde(default)]
     pub place: Maybe<Text<LONGEST_PLACE>>,
@@ -300,6 +309,8 @@ pub struct ScriptCard {
     pub script: String,
     /// The lines it is called with.
     pub lines: Vec<ScriptCall>,
+    /// What it hangs from, or null when it hangs from nothing or from something the plugin may not read now.
+    pub of: Option<Thing>,
     /// Its place, as places.list names it, or null when it has none.
     pub place: Option<String>,
     /// Where it works, or null when that cannot be read.

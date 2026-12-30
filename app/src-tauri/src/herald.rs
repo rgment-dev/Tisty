@@ -394,6 +394,10 @@ pub fn watch(
             ) else {
                 continue;
             };
+            #[cfg(tisty_flag = "plugin_api_next")]
+            if read && watching.known {
+                tisty_core::api::programs::scripts::follow(&paths.plugins(), &watching.state);
+            }
             if read && watching.known {
                 survived(
                     || booked(&app, &watching.state, now),

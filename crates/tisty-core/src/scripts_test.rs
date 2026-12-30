@@ -206,6 +206,61 @@ fn what_stops_with_its_owner_goes_on_with_it_and_what_the_person_paused_does_not
 }
 
 #[test]
+fn a_script_goes_with_what_it_hangs_from_and_no_other_does() {
+    use crate::event::{DeviceId, DocAdd, Event, Op};
+    let home = Home::new();
+    let mut state = crate::State::default();
+    let doc = ulid::Ulid::generate();
+    let tell = |state: &mut crate::State, op| {
+        let device = DeviceId("here".into());
+        state.apply(&Event::new(device, jiff::Timestamp::now(), op));
+    };
+    let d = DocAdd {
+        step_of: None,
+        wrote: None,
+        guest: false,
+        sown: false,
+        made: None,
+        by: None,
+        said: None,
+        file: "plan".into(),
+        order: "a0".into(),
+        folder: None,
+        page_of: None,
+        task_of: None,
+        edited: None,
+        born_open: false,
+    };
+    tell(&mut state, Op::DocAdd { id: doc, d });
+    let hung = |name: &str, of: Option<Thing>| {
+        let (_, script) = pick("true", "exit 0");
+        let mut one = wanted("caller", name, &script);
+        one.manner.of = of;
+        home.approves(&one)
+    };
+    let approval = hung("doc.sh", Some(Thing::Doc(doc)));
+    hung("entry.sh", Some(Thing::Entry(doc, "one".into())));
+    hung("later.sh", Some(Thing::Unknown("star:1".into())));
+    hung("free.sh", None);
+    let left = || -> Vec<String> {
+        let all = standing(home.home(), "caller");
+        all.into_iter().map(|one| one.name).collect()
+    };
+
+    follow(home.home(), &state);
+    assert_eq!(left().len(), 4);
+    let mut elsewhere = wanted("caller", "doc.sh", &pick("true", "exit 0").1);
+    assert!(!approval.covers(&elsewhere));
+    elsewhere.manner.of = Some(Thing::Doc(doc));
+    assert!(approval.covers(&elsewhere));
+
+    tell(&mut state, Op::DocDelete { id: doc });
+    follow(home.home(), &state);
+    assert_eq!(left(), ["free.sh", "later.sh"]);
+    assert_eq!(kept(home.home(), "caller", "doc.sh"), Kept::Absent);
+}
+
+#[test]
 fn until_the_new_yes_is_written_the_earlier_copy_is_the_one_that_runs() {
     let home = Home::new();
     let first = home.approves(&saying("first"));
@@ -472,6 +527,7 @@ fn one_line(name: &str, vars: &[(&str, &str)]) -> Line {
         name: name.to_string(),
         vars: vars.collect(),
         answers: Vec::new(),
+        about: None,
     }
 }
 

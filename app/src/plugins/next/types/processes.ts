@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { Outcome } from "./shared";
+import type { Outcome, Thing } from "./shared";
 
 export interface ProcessesDropArgs {
   /** The script, by its name. */
@@ -56,6 +56,12 @@ export interface ScriptAsked {
    */
   readonly lines?: readonly ScriptLine[];
   /**
+   * What it hangs from: a document, one of its entries, a task or a folder the plugin may read.
+   * When that is deleted, here or on another computer, the approval goes with it, as with
+   * processes.drop. Left out, it hangs from nothing.
+   */
+  readonly of?: Thing;
+  /**
    * A place, as places.list names it. One inside a Linux distribution of WSL has the script run in
    * that distribution, and needs platform.wsl.
    */
@@ -101,6 +107,11 @@ export interface ScriptCard {
   readonly at: string | null;
   /** The lines it is called with. */
   readonly lines: readonly ScriptCall[];
+  /**
+   * What it hangs from, or null when it hangs from nothing or from something the plugin may not
+   * read now.
+   */
+  readonly of: Thing | null;
   /** Its place, as places.list names it, or null when it has none. */
   readonly place: string | null;
   /** Its name. */
@@ -126,6 +137,13 @@ export type ScriptEnd =
 export interface ScriptLine {
   /** Its name, in lowercase letters, digits and dashes. */
   readonly line: string;
+  /**
+   * The field of what the caller sends in that says what the call is for, such as the name of a
+   * tool. Its value is kept with the run, short and in one line, for the person to know it by, and
+   * nothing else of what came. To look at it, the caller has the same time and the same limits as
+   * for the conditions. Left out, nothing is kept.
+   */
+  readonly about?: string;
   /**
    * What it answers its caller. The first whose conditions hold is the one that counts. Left out,
    * all is handed on as the script writes it. When one does, nothing goes out until the script
@@ -170,6 +188,11 @@ export interface ScriptRow {
   readonly output?: ScriptSays;
   /** How often this may be answered. Left out, every time. */
   readonly repeat?: ScriptRepeat;
+  /**
+   * Whether this answer stops what the caller was about to do. The person reads it as yours, and it
+   * is kept with the run. Left out, it does not.
+   */
+  readonly stops?: boolean;
 }
 
 /** Words a line writes in place of the script's own. */

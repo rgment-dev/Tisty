@@ -112,6 +112,7 @@ impl Described for ProcessesList {
             value: Listed::whole(vec![ScriptCard {
                 script: "backup.sh".to_owned(),
                 lines: vec![call("backup.sh", None)],
+                of: None,
                 place: Some("archive".to_owned()),
                 works: Some(ScriptWhere::Place),
                 seconds: Some(300),

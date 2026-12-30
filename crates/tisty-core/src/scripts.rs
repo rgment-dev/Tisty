@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use tisty_platform::{self as platform, Current, Workplaces};
 
 use crate::agents::{extension, hook_name, hook_run};
+use crate::event::Thing;
 use crate::processes::{self, Ends, Held, NotRan, Output, Ran, Sink};
 use crate::store::write_atomic;
 use distro::There;
@@ -153,6 +154,7 @@ impl Approval {
                 name: String::new(),
                 vars: Default::default(),
                 answers: Vec::new(),
+                about: None,
             }),
             None => None,
             Some(name) => self
@@ -466,6 +468,27 @@ fn leaves(folder: &Path) -> impl Iterator<Item = String> {
     listed(folder)
         .into_iter()
         .filter_map(|at| Some(at.file_name()?.to_str()?.to_ascii_lowercase()))
+}
+
+/// Takes back what hangs from something that is not there any more, for whoever asked for it.
+pub fn follow(home: &Path, state: &crate::state::State) {
+    let there = |of: &Thing| match of {
+        Thing::Task(id) => state.tasks.contains_key(id),
+        Thing::Doc(id) | Thing::Entry(id, _) => state.docs.contains_key(id),
+        Thing::Folder(id) => state.folders.contains_key(id),
+        // Only a later Tisty knows what it is.
+        Thing::Unknown(_) => true,
+    };
+    for owner in owners(home) {
+        for name in names(home, &owner) {
+            let Kept::Here(one) = kept(home, &owner, &name) else {
+                continue;
+            };
+            if one.manner.of.as_ref().is_some_and(|of| !there(of)) {
+                let _ = forget(home, &owner, &name);
+            }
+        }
+    }
 }
 
 pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Result<bool, Unfit> {

@@ -171,8 +171,8 @@ fn ended(
     }
     witness::opens(paths, witness::mark::HOOK);
     witness::catches(channel::HOOK);
-    let (heard, way) = match chosen(paths, said, &line) {
-        Chosen::Runs(heard, way) => (heard, way),
+    let (heard, way, about) = match chosen(paths, said, &line) {
+        Chosen::Runs(heard, way, about) => (heard, way, about),
         Chosen::Skips => return (Ended::Quiet, approval.seconds),
         Chosen::Unheard => {
             let why = said.why("script-why-unheard");
@@ -196,6 +196,9 @@ fn ended(
     let mut call = Run::asked(jiff::Timestamp::now(), &said.key, BY_A_PROGRAM, "");
     call.timeout_s = approval.seconds;
     call.version = hook_runs::version_of(&approval.print);
+    call.line = (!line.name.is_empty()).then(|| line.name.clone());
+    call.of = approval.manner.of.clone();
+    call = call.with_tool(about.as_deref());
     let open = hook_runs::begin(&cache, &call);
     let looked = Cell::new(Instant::now());
     let taken = Cell::new(false);
@@ -228,6 +231,7 @@ fn ended(
                     None
                 }
             };
+            call.acted = reply.as_ref().map(|reply| reply.stops);
             let code = done.ran.as_ref().ok().and_then(|ran| ran.code);
             call.foreseen = code.map(|code| rows.iter().any(|row| row.on == On::Code(code)));
             (done.ran, reply)
@@ -291,7 +295,7 @@ fn present(named: &str) -> bool {
 
 enum Chosen {
     /// With no table that holds, all goes on as it comes.
-    Runs(Heard, Way),
+    Runs(Heard, Way, Option<String>),
     /// The table that holds says not to run it.
     Skips,
     /// What tells the tables apart did not come whole.
@@ -299,10 +303,11 @@ enum Chosen {
 }
 
 fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
-    if line.answers.is_empty() {
-        return Chosen::Runs(Box::new(std::io::stdin()), None);
+    let reads = line.about.is_some() || answers::reads(&line.answers);
+    if line.answers.is_empty() && !reads {
+        return Chosen::Runs(Box::new(std::io::stdin()), None, None);
     }
-    let (heard, fields): (Heard, _) = match answers::reads(&line.answers) {
+    let (heard, fields): (Heard, serde_json::Value) = match reads {
         true => {
             let Some(whole) = whole(SENT_WITHIN) else {
                 return Chosen::Unheard;
@@ -312,6 +317,11 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
         }
         false => (Box::new(std::io::stdin()), serde_json::Value::Null),
     };
+    let about = line
+        .about
+        .as_ref()
+        .and_then(|name| fields.get(name)?.as_str());
+    let about = about.map(str::to_owned);
     let sent = Sent {
         line: said.key.clone(),
         fields,
@@ -321,9 +331,9 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
         .table(&line.answers)
         .cloned();
     match table.map(|table| table.rows) {
-        None => Chosen::Runs(heard, None),
+        None => Chosen::Runs(heard, None, about),
         Some(None) => Chosen::Skips,
-        Some(Some(rows)) => Chosen::Runs(heard, Some((sent, rows))),
+        Some(Some(rows)) => Chosen::Runs(heard, Some((sent, rows)), about),
     }
 }
 

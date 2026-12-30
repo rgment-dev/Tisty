@@ -24,11 +24,13 @@ const hushes = (row: ScriptRow) =>
   (row.on === "late" || row.on === "not-run") &&
   (!row.code || textsOf(row).every((text) => text === ""));
 
-const namesOf = ({ answers }: ScriptLine) =>
-  answers.flatMap(({ when = [], rows }) => [
+const namesOf = ({ answers, about = "" }: ScriptLine) => [
+  about,
+  ...answers.flatMap(({ when = [], rows }) => [
     ...when.map(({ of }) => ("field" in of ? of.field : of.var)),
     ...(rows ?? []).flatMap(({ repeat }) => (repeat ? [...repeat.by, repeat.told ?? ""] : [])),
-  ]);
+  ]),
+];
 
 /** What the ways to call a script may do that the script itself does not show, in one line. */
 export function inShort(lines: readonly ScriptLine[]): string {
@@ -36,6 +38,7 @@ export function inShort(lines: readonly ScriptLine[]): string {
   const skips = lines.some(({ answers }) => answers.some((table) => table.rows === null));
   const facts: [boolean, Word][] = [
     [skips, "pluginScriptMaySkip"],
+    [rows.some(({ stops }) => stops === true), "pluginScriptMayStop"],
     [rows.some((row) => textsOf(row).some((text) => text !== "")), "pluginScriptMaySay"],
     [rows.some(otherCode), "pluginScriptMayCode"],
     [rows.some(quiets), "pluginScriptMayQuiet"],

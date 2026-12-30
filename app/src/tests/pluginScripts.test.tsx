@@ -50,6 +50,7 @@ const script = (over: Partial<ScriptShown> = {}): ScriptShown => ({
   lines: [],
   again: false,
   used: null,
+  hangs: null,
   changesLineEnds: false,
   secret: false,
   secretInLines: false,
@@ -148,6 +149,7 @@ describe("scripts a plugin asks the person to approve", () => {
     const lines = [
       {
         name: "nightly",
+        about: "tool_name",
         vars: { A: "1\nB=2", STYLE: "sh\u202eort" },
         answers: [
           { when: [{ of: { var: "HOLIDAY" }, there: true }], rows: null },
@@ -159,6 +161,7 @@ describe("scripts a plugin asks the person to approve", () => {
                 output: { text: { text: "stop: {{errors}}", silent: "no\nreason", trim: true } },
                 errors: "nothing",
                 code: 0,
+                stops: true,
                 repeat: { times: "once", by: ["session", "turn"], told: "again" },
               },
               { on: "late", output: "as-is", errors: "as-is" },
@@ -175,6 +178,7 @@ describe("scripts a plugin asks the person to approve", () => {
       again: true,
       used: "The editor, on saving\u202e",
       changesLineEnds: true,
+      hangs: "Weekly plan",
       secret: true,
       secretInLines: true,
       lines,
@@ -205,6 +209,9 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptErrorsNone"),
       `${t("pluginScriptOnce")} ${fill("pluginScriptRounds", "session, turn")} ${t("pluginScriptOnceBlind")}`,
       t("pluginScriptTrim"),
+      t("pluginScriptStops"),
+      fill("pluginScriptAbout", "tool_name"),
+      fill("pluginScriptHangs", "Weekly plan"),
       t("pluginScriptWaits"),
       fill("pluginScriptUsed", "Acme", "The editor, on saving⟨U+202E⟩"),
       t("pluginScriptSecret"),
@@ -255,7 +262,7 @@ describe("scripts a plugin asks the person to approve", () => {
     const nine = Array.from({ length: 9 }, (_, at) =>
       line(`way-${at}`, { answers: [{ rows: [says("{}")] }] }),
     );
-    const quiet: ScriptRow = { on: "late", output: "nothing", errors: "as-is" };
+    const quiet: ScriptRow = { on: "late", output: "nothing", errors: "as-is", stops: true };
     const all = line("all", {
       vars: { STYLE: "short" },
       answers: [{ when: [{ of: { var: "X" }, there: true }], rows: null }, { rows: [quiet] }],
@@ -295,6 +302,7 @@ describe("scripts a plugin asks the person to approve", () => {
       [
         t("pluginScriptWay"),
         t("pluginScriptMaySkip"),
+        t("pluginScriptMayStop"),
         t("pluginScriptMayQuiet"),
         t("pluginScriptMayHush"),
         t("pluginScriptMayVars"),

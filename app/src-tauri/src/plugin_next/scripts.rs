@@ -7,25 +7,27 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::Manager;
+use tisty_core::State;
 use tisty_core::api::mcp::agent::secret_in;
 use tisty_core::api::programs::scripts::answers::{Answer as Says, Of, On, Repeat, Row};
 use tisty_core::api::programs::scripts::answers::{Table, Times, When};
 use tisty_core::api::programs::scripts::{
-    self, Approval, Distro, Kept, Line, Manner, Place, Standing, State, Unfit, Wanted,
+    self, Approval, Distro, Kept, Line, Manner, Place, Standing, State as Stands, Unfit, Wanted,
 };
 use tisty_core::api::syncing::agents::{extension, hook_run};
 use tisty_core::api::syncing::linked::printed;
+use tisty_core::event;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::scripts::{
     MOST_KEPT, ProcessesDrop, ProcessesKeep, ProcessesList, SCRIPTS_AT_MOST, SECONDS, ScriptAnswer,
     ScriptAsked, ScriptCall, ScriptCalls, ScriptCard, ScriptEnd, ScriptLine, ScriptOn, ScriptRow,
     ScriptSays, ScriptState, ScriptTimes, ScriptWhen, ScriptWhere, ScriptWritten,
 };
-use tisty_plugin::calls::things::{Outcome, Settled};
+use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, read};
 use tisty_plugin::record::Installed;
 
-use super::Asked;
+use super::{Asked, store};
 use crate::plugin_bridge::process::ends_a_line_unseen;
 use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_bridge::{Approved, json};
@@ -57,6 +59,8 @@ struct Question {
 struct Taken {
     one: Wanted,
     used: Option<String>,
+    /// What it hangs from, by its name.
+    hangs: Option<String>,
 }
 
 /// One script as the person reads it before they say yes.
@@ -80,6 +84,8 @@ pub struct Shown {
     again: bool,
     /// Where and when it will be used, as its plugin says it.
     used: Option<String>,
+    /// The name of what it hangs from, and is taken back with.
+    hangs: Option<String>,
     /// Whether its lines end as in Windows and are changed to run it.
     changes_line_ends: bool,
     /// Whether it holds a password or a key Tisty knows, and whether its lines do. The plugin is not told.
@@ -100,11 +106,19 @@ pub struct Sheet {
 }
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let home = held(&asked.app.state::<Mutex<Session>>()).paths.plugins();
+    let session = asked.app.state::<Mutex<Session>>();
+    let home = held(&session).paths.plugins();
     let owner = &asked.record.id;
     match asked.door.name {
         "processes.keep" => {
-            let wanted = wanted(owner, read::<ProcessesKeep>(asked.args)?, &nowhere)?;
+            let near = Near {
+                placed: &nowhere,
+                hung: &|of| {
+                    let state = &held(&session).state;
+                    Ok(hanging(state, store::hung(state, asked.record, of)?))
+                },
+            };
+            let wanted = wanted(owner, read::<ProcessesKeep>(asked.args)?, &near)?;
             let (question, sheet) = question(&home, asked.record, asked.label, wanted)?;
             asking().insert(owner.clone(), question);
             Ok(json(&sheet)?)
@@ -112,7 +126,8 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "processes.list" => {
             let one = read::<ProcessesList>(asked.args)?.script.0;
             let one = one.as_ref().map(|name| name.as_str());
-            Ok(json(&Listed::whole(cards(&home, owner, one)?))?)
+            let told = |of: &event::Thing| store::told(&held(&session).state, asked.record, of);
+            Ok(json(&Listed::whole(cards(&home, owner, one, &told)?))?)
         }
         "processes.drop" => {
             let one = read::<ProcessesDrop>(asked.args)?.script;
@@ -138,11 +153,35 @@ fn nowhere(_: &str) -> Result<(Place, Option<Distro>), Refused> {
     Err(Refused::Missing)
 }
 
-fn wanted(owner: &str, asked: ProcessesKeep, placed: Placed<'_>) -> Result<Vec<Taken>, Fault> {
+/// What a script would hang from, with its name for the person.
+type Hung<'a> = &'a dyn Fn(&Thing) -> Result<(event::Thing, String), Fault>;
+
+/// What it hangs from as its plugin may name it, or none once it may not.
+type Told<'a> = &'a dyn Fn(&event::Thing) -> Option<Thing>;
+
+/// Who tells what the plugin names where it stands.
+struct Near<'a> {
+    placed: Placed<'a>,
+    hung: Hung<'a>,
+}
+
+fn hanging(state: &State, of: event::Thing) -> (event::Thing, String) {
+    let named = match &of {
+        event::Thing::Task(id) => state.tasks.get(id).map(|task| task.title.clone()),
+        event::Thing::Doc(id) | event::Thing::Entry(id, _) => {
+            state.docs.get(id).and_then(|doc| doc.title.clone())
+        }
+        event::Thing::Folder(id) => state.folders.get(id).map(|folder| folder.name.clone()),
+        event::Thing::Unknown(_) => None,
+    };
+    (of, named.unwrap_or_default())
+}
+
+fn wanted(owner: &str, asked: ProcessesKeep, near: &Near<'_>) -> Result<Vec<Taken>, Fault> {
     let all: Vec<Taken> = asked
         .scripts
         .into_iter()
-        .map(|one| taken(owner, one, placed))
+        .map(|one| taken(owner, one, near))
         .collect::<Result<_, _>>()?;
     let scripts = || all.iter().map(|taken| &taken.one);
     let names: BTreeSet<&str> = scripts().map(|one| one.name.as_str()).collect();
@@ -159,11 +198,11 @@ fn wanted(owner: &str, asked: ProcessesKeep, placed: Placed<'_>) -> Result<Vec<T
     Ok(all)
 }
 
-fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Taken, Fault> {
+fn taken(owner: &str, asked: ScriptAsked, near: &Near<'_>) -> Result<Taken, Fault> {
     let caller = asked.works.0.unwrap_or_default() == ScriptWhere::Caller;
     let (place, distro) = match asked.place.0 {
         Some(place) => {
-            let (at, distro) = placed(place.as_str())?;
+            let (at, distro) = (near.placed)(place.as_str())?;
             (Some(at), distro)
         }
         None => (None, None),
@@ -175,6 +214,7 @@ fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Taken, F
     let seconds = asked.seconds.0.map_or(SECONDS, |one| one.0);
     let keeps = asked.keeps.0.into_iter().flatten();
     let lines = asked.lines.0.into_iter().flatten();
+    let (of, hangs) = asked.of.0.map(|of| (near.hung)(&of)).transpose()?.unzip();
     let one = Wanted {
         owner: owner.to_owned(),
         name: asked.name.as_str().to_owned(),
@@ -186,10 +226,11 @@ fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Taken, F
             where_called: caller,
             keeps: keeps.map(|one| one.as_str().to_owned()).collect(),
             lines: lines.map(line).collect(),
+            of,
         },
     };
     let used = asked.used.0.map(|said| said.as_str().to_owned());
-    Ok(Taken { one, used })
+    Ok(Taken { one, used, hangs })
 }
 
 fn line(asked: ScriptLine) -> Line {
@@ -202,6 +243,7 @@ fn line(asked: ScriptLine) -> Line {
             .map(|(name, said)| (name, said.into_string()))
             .collect(),
         answers: answers.map(table).collect(),
+        about: asked.about.0.map(|one| one.as_str().to_owned()),
     }
 }
 
@@ -247,6 +289,7 @@ fn row(asked: ScriptRow) -> Row {
                 .collect(),
             told: one.told.0.map(|field| field.as_str().to_owned()),
         }),
+        stops: asked.stops,
     }
 }
 
@@ -345,7 +388,7 @@ fn question(
     let standing = scripts::standing(home, owner);
     let changed = |name: &str| {
         let one = standing.iter().find(|one| one.name == name);
-        one.is_some_and(|one| one.state == State::Changed)
+        one.is_some_and(|one| one.state == Stands::Changed)
     };
     let names: Vec<String> = wanted.iter().map(|taken| taken.one.name.clone()).collect();
     let covered = |one: &Wanted| match scripts::kept(home, owner, &one.name) {
@@ -411,6 +454,7 @@ fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
         lines: one.manner.lines.clone(),
         again,
         used: taken.used.clone(),
+        hangs: taken.hangs.clone(),
         changes_line_ends: scripts::changes_line_ends(one),
         secret: known_secret(&one.script),
         secret_in_lines: said.any(|text| known_secret(&text)),
@@ -453,12 +497,17 @@ fn called(one: &Approval, program: &str) -> Vec<ScriptCall> {
     named.into_iter().zip(one.keys()).map(call).collect()
 }
 
-fn cards(home: &Path, owner: &str, only: Option<&str>) -> Result<Vec<ScriptCard>, Refused> {
+fn cards(
+    home: &Path,
+    owner: &str,
+    only: Option<&str>,
+    told: Told<'_>,
+) -> Result<Vec<ScriptCard>, Refused> {
     let program = crate::command::calling();
     let all: Vec<ScriptCard> = scripts::standing(home, owner)
         .into_iter()
         .filter(|one| only.is_none_or(|name| name == one.name))
-        .map(|one| card(home, owner, one, &program))
+        .map(|one| card(home, owner, one, &program, told))
         .collect();
     match only.is_some() && all.is_empty() {
         true => Err(Refused::Missing),
@@ -466,19 +515,19 @@ fn cards(home: &Path, owner: &str, only: Option<&str>) -> Result<Vec<ScriptCard>
     }
 }
 
-fn state_of(one: State) -> ScriptState {
+fn state_of(one: Stands) -> ScriptState {
     match one {
-        State::Runs => ScriptState::Ready,
-        State::Paused => ScriptState::Paused,
-        State::PlaceTaken | State::PlaceGone => ScriptState::PlaceMissing,
-        State::DistroGone => ScriptState::DistroMissing,
-        State::Changed => ScriptState::Changed,
-        State::NoInterpreter => ScriptState::NoProgram,
-        State::Unread => ScriptState::Unreadable,
+        Stands::Runs => ScriptState::Ready,
+        Stands::Paused => ScriptState::Paused,
+        Stands::PlaceTaken | Stands::PlaceGone => ScriptState::PlaceMissing,
+        Stands::DistroGone => ScriptState::DistroMissing,
+        Stands::Changed => ScriptState::Changed,
+        Stands::NoInterpreter => ScriptState::NoProgram,
+        Stands::Unread => ScriptState::Unreadable,
     }
 }
 
-fn card(home: &Path, owner: &str, one: Standing, program: &str) -> ScriptCard {
+fn card(home: &Path, owner: &str, one: Standing, program: &str, told: Told<'_>) -> ScriptCard {
     let kept = match scripts::kept(home, owner, &one.name) {
         Kept::Here(kept) => Some(kept),
         Kept::Absent | Kept::Unread => None,
@@ -488,6 +537,9 @@ fn card(home: &Path, owner: &str, one: Standing, program: &str) -> ScriptCard {
             .as_ref()
             .map(|kept| called(kept, program))
             .unwrap_or_default(),
+        of: kept
+            .as_ref()
+            .and_then(|kept| told(kept.manner.of.as_ref()?)),
         place: one.place.map(|place| place.id),
         works: kept.map(|kept| match kept.manner.where_called {
             true => ScriptWhere::Caller,

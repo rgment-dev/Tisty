@@ -18,8 +18,23 @@ fn record(granted: &[&str]) -> Installed {
     Installed::read(record.to_string().as_bytes()).unwrap()
 }
 
+fn unhung(_: &Thing) -> Result<(event::Thing, String), Fault> {
+    Err(Refused::Missing.into())
+}
+
+fn untold(_: &event::Thing) -> Option<Thing> {
+    None
+}
+
+fn near() -> Near<'static> {
+    Near {
+        placed: &nowhere,
+        hung: &unhung,
+    }
+}
+
 fn taken_of(args: Value) -> Result<Vec<Taken>, Fault> {
-    wanted(ID, read(&args)?, &nowhere)
+    wanted(ID, read(&args)?, &near())
 }
 
 fn why(args: Value) -> Fault {
@@ -111,6 +126,7 @@ fn all_that_is_asked_for_reaches_what_the_yes_keeps() {
             by: vec!["session".into()],
             told: Some("again".into()),
         }),
+        stops: false,
     };
     assert_eq!(rows[0], first);
     let ends: Vec<On> = rows.iter().map(|one| one.on).collect();
@@ -197,7 +213,7 @@ fn a_secret_is_told_to_the_person_and_never_to_the_plugin() {
     for args in [of(line), output, errors, when, round] {
         assert_eq!(told(args), (false, true));
     }
-    let list = json!(cards(home.path(), ID, None).unwrap()).to_string();
+    let list = json!(cards(home.path(), ID, None, &untold).unwrap()).to_string();
     assert!(!list.contains("ecret") && !list.contains(&secret));
 }
 
@@ -213,6 +229,37 @@ fn a_script_with_the_line_ends_of_windows_is_kept_as_it_is_and_the_person_told()
 
     let plain = json!({ "scripts": [{ "name": named("s"), "script": "exit 0\n" }] });
     assert!(!asks(home.path(), plain).1.scripts[0].changes_line_ends);
+}
+
+#[test]
+fn what_a_script_hangs_from_is_named_to_the_person_and_told_back_to_the_plugin() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let id = ulid::Ulid::generate();
+    let hung = |of: &Thing| match of {
+        Thing::Task { .. } => Ok((event::Thing::Task(id), "Weekly plan".to_owned())),
+        _ => Err(Refused::Missing.into()),
+    };
+    let near = Near {
+        placed: &nowhere,
+        hung: &hung,
+    };
+    let asked = |of: Value| {
+        let args = json!({ "scripts": [{ "name": named("s"), "script": "exit 0", "of": of }] });
+        wanted(ID, read(&args).unwrap(), &near)
+    };
+    let taken = asked(json!({ "task": id })).unwrap();
+    let (asks, sheet) = question(home.path(), &record(&[KEEP]), "main", taken).unwrap();
+    assert_eq!(sheet.scripts[0].hangs.as_deref(), Some("Weekly plan"));
+    agrees(home.path(), &asks).unwrap();
+    let told = |of: &event::Thing| {
+        assert_eq!(of, &event::Thing::Task(id));
+        serde_json::from_value(json!({ "task": id })).ok()
+    };
+    let cards = cards(home.path(), ID, None, &told).unwrap();
+    assert_eq!(json!(cards[0].of), json!({ "task": id }));
+    let gone = asked(json!({ "folder": id })).unwrap_err();
+    assert_eq!(gone, Refused::Missing);
 }
 
 #[test]
@@ -366,7 +413,7 @@ fn the_list_says_how_each_stands_and_one_that_is_not_there_is_missing() {
     agrees(home, &asks(home, both).0).unwrap();
     scripts::set_rest(home, ID, &two, Some(scripts::Rest::Paused)).unwrap();
 
-    let all = cards(home, ID, None).unwrap();
+    let all = cards(home, ID, None, &untold).unwrap();
     let told: Vec<_> = all
         .iter()
         .map(|one| (one.works, one.seconds, one.state))
@@ -374,9 +421,12 @@ fn the_list_says_how_each_stands_and_one_that_is_not_there_is_missing() {
     let caller = (Some(ScriptWhere::Caller), Some(60), ScriptState::Ready);
     let paused = (Some(ScriptWhere::Place), Some(5), ScriptState::Paused);
     assert_eq!(told, [caller, paused]);
-    assert_eq!(cards(home, ID, Some(&one)).unwrap().len(), 1);
-    assert_eq!(cards(home, ID, Some("none.sh")), Err(Refused::Missing));
-    assert!(cards(home, "another", None).unwrap().is_empty());
+    assert_eq!(cards(home, ID, Some(&one), &untold).unwrap().len(), 1);
+    assert_eq!(
+        cards(home, ID, Some("none.sh"), &untold),
+        Err(Refused::Missing)
+    );
+    assert!(cards(home, "another", None, &untold).unwrap().is_empty());
 }
 
 #[test]
