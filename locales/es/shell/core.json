@@ -100,6 +100,7 @@
     "astray": "Su título o sus campos no sirven para nombrar un archivo.",
     "repeated": "Lo mismo está más de una vez en el archivo, y Tisty no sabe cuál es.",
     "connects": "Conecta otro programa con un servicio, y eso Tisty no lo escribe.",
+    "notGiven": "No se escribe: el complemento no tiene tu permiso para esto.",
     "barred": "Tisty no deja guardarlo en ese archivo.",
     "cannot": "Tisty no puede guardarlo en ese archivo."
   }
