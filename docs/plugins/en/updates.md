@@ -44,6 +44,7 @@ It is not mandatory: a plugin for 1.0 works the same in Tisty 1.62. Move it if y
 | `linked.ask`, `linked.list` and `linked.get` | `places.ask`, `files.list` and `files.read` |
 | `linked.propose` | `mirror.set` |
 | `block.hold` and `sheet.hold` | `drafts.hold` |
+| The place of an entry, such as `3.1`, to name it | The id each entry brings, which stays the same as the document changes |
 | `events.changed` to read again | `watch`, from `sdk/live.ts` |
 | `agents.*` | The general pieces: `docs.*`, `mirror.*`, `reviews.*`, `history.*` and `activity.get` |
 

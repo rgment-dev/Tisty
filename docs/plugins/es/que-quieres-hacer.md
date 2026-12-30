@@ -28,6 +28,9 @@ Son tres permisos aparte: `tasks.write` no cambia ni completa las tareas que ya 
 | Mostrar las entradas de un documento con el aspecto de Tisty | `docs.listEntries` y `docs.draw` | `docs.read` |
 | Mostrar cualquier texto en Markdown como se vería en un documento | `texts.draw` | Ninguno |
 | Crear un documento o agregar texto al final | `docs.create`, `docs.append` | `docs.add` |
+| Agregar una entrada, bajo un día o un encabezado | `docs.addEntry` | `docs.add` |
+| Cambiar una entrada o moverla | `docs.updateEntry`, `docs.moveEntry` | `docs.write` |
+| Quitar entradas y poder deshacerlo, o preguntar antes a la persona | `docs.removeEntries`, `docs.deleteEntry` | `docs.write` |
 | Reemplazar el texto completo | `docs.update` | `docs.write` |
 | Conservar lo que la persona escribe hasta que lo guarde | `draftFor`, de `sdk/draft.ts` | `docs.add` o `docs.write` |
 | Cambiar sus campos y etiquetas, moverlo o crear una carpeta | `docs.setFields`, `docs.move`, `docs.createFolder` | `docs.organize` |
