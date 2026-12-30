@@ -41,6 +41,7 @@ fn hold_over(
         print: Some(took.as_deref().unwrap_or(&base.print)),
         base: Some(&base),
         closed: WhenClosed::Save,
+        whole: false,
         by: By::default(),
     };
     drafts.hold(PLUGIN, "page", said, at(second)).unwrap().draft

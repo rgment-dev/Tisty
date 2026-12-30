@@ -151,6 +151,7 @@ impl Room<'_> {
             print: Some(&window.print),
             base: Some(&window.base).filter(|base| base.print == window.print),
             closed: WhenClosed::Save,
+            whole: false,
             by: By::default(),
         };
         let held = self

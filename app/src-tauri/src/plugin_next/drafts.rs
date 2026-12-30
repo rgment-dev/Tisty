@@ -233,6 +233,7 @@ impl Desk<'_> {
             print,
             was,
             when_closed,
+            whole,
         } = asked;
         if text.chars().count() > LONGEST_HELD {
             return Err(Refused::TooBig.into());
@@ -312,6 +313,7 @@ impl Desk<'_> {
             print: print.or(over.as_deref()),
             base: base.as_ref(),
             closed: closing(when_closed.0.unwrap_or_default()),
+            whole,
             by: By {
                 hand: self.hand.map(str::to_owned),
                 talks: plugin_docs::converses(self.record),
@@ -631,6 +633,7 @@ impl Desk<'_> {
                 held_drafts::WhenClosed::Keep => WhenClosed::Keep,
                 held_drafts::WhenClosed::Ask => WhenClosed::Ask,
             },
+            whole: !draft.weaves(),
             to: serde_json::from_value(to).map_err(|_| Refused::Failed)?,
             draft: draft.id,
             text: draft.text,

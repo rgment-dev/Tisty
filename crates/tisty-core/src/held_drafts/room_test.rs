@@ -17,6 +17,7 @@ fn filled(room: &Path, files: usize) -> Vec<String> {
             base: None,
             at: at(0),
             closed: WhenClosed::Save,
+            whole: false,
             sent: None,
             by: By::default(),
         };

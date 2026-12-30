@@ -209,11 +209,18 @@ pub struct Draft {
     pub base: Option<Base>,
     pub at: Timestamp,
     pub closed: WhenClosed,
+    /// Never put together with what anybody else wrote: half of it and half of another mean nothing.
+    pub whole: bool,
     pub sent: Option<Sent>,
     pub by: By,
 }
 
 impl Draft {
+    /// Whether its words may be put together with those of others.
+    pub fn weaves(&self) -> bool {
+        self.to.weaves() && !self.whole
+    }
+
     /// Whether part of a new entry is in its document already: saved whole by itself, what came after would say it twice.
     pub fn is_half_in(&self) -> bool {
         self.to.is_new() && self.base.is_some()
@@ -235,6 +242,8 @@ pub struct Holding<'a> {
     /// What the place said, when that print is of it.
     pub base: Option<&'a Base>,
     pub closed: WhenClosed,
+    /// Once a page says so, the draft is so for good.
+    pub whole: bool,
     pub by: By,
 }
 
@@ -350,10 +359,11 @@ impl HeldDrafts {
         let (Some(was), Some(to)) = (was, to) else {
             return fresh(live, &home, plugin, writer, named, said, now);
         };
+        let whole = was.whole || said.whole;
         let over = live.over(&home, writer, &was, &said);
         let fits = over
             .as_ref()
-            .and_then(|over| together(over, &was, said.text));
+            .and_then(|over| together(over, &was, said.text, was.weaves() && !whole));
         // Any longer, whoever took it could never say it back.
         let fits = fits.filter(|(text, _)| !too_long(text));
         let said_over = match &over {
@@ -380,6 +390,7 @@ impl HeldDrafts {
                 base,
                 at: now,
                 closed: live.closing(&home, &was.id, writer, said.closed),
+                whole,
                 ..was.clone()
             },
             None => Draft {
@@ -391,6 +402,7 @@ impl HeldDrafts {
                 base: said_over.base.clone(),
                 at: now,
                 closed: said.closed,
+                whole,
                 sent: None,
             },
         };
@@ -706,6 +718,7 @@ fn fresh(
         base: said.base.cloned().or_else(under),
         at: now,
         closed: said.closed,
+        whole: said.whole,
         sent: None,
         by: said.by.clone(),
     };
@@ -749,10 +762,9 @@ fn says_nothing(draft: &Draft) -> bool {
 }
 
 /// The words of both and what is under them, or none when they do not fit.
-fn together(over: &Over, was: &Draft, text: &str) -> Option<(String, Option<Base>)> {
+fn together(over: &Over, was: &Draft, text: &str, weaves: bool) -> Option<(String, Option<Base>)> {
     let kept = || Some((was.text.clone(), was.base.clone()));
     let taken = |base: Option<&Base>| Some((text.to_owned(), base.cloned()));
-    let weaves = was.to.weaves();
     match over {
         // Nothing of it is held any more, and its place may not say it now.
         Over::Place(base) if says_nothing(was) && !alike(&base.text, text) => taken(Some(base)),

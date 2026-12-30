@@ -600,6 +600,7 @@ fn a_new_entry_cut_right_after_it_was_written_is_not_written_twice() {
                     print: None,
                     base: None,
                     closed: kept.closed,
+                    whole: false,
                     by: kept.by.clone(),
                 };
                 let at = Timestamp::now();
@@ -726,6 +727,7 @@ fn what_an_agent_may_have_said_is_marked_even_once_the_plugin_talks_no_more() {
         print: None,
         base: None,
         closed: held_drafts::WhenClosed::Save,
+        whole: false,
         by: By {
             hand: Some("diary".to_owned()),
             talks: true,

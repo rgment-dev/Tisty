@@ -51,6 +51,7 @@ fn says<'a>(
         print: base.map(|base| base.print.as_str()),
         base,
         closed: WhenClosed::Save,
+        whole: false,
         by: By::default(),
     }
 }
@@ -274,6 +275,7 @@ fn joining_leaves_alone_what_nobody_touched() {
         base: Some(base(&said("intro", "tail"))),
         at: at(0),
         closed: WhenClosed::Save,
+        whole: false,
         sent: None,
         by: By::default(),
     };
@@ -431,6 +433,50 @@ fn words_an_agent_may_have_told_say_so_from_then_on() {
             .unwrap();
         assert_eq!(held.draft.by, talks);
     }
+}
+
+#[test]
+fn a_whole_draft_is_never_woven_with_its_place_nor_with_another_page() {
+    let room = tempfile::tempdir().unwrap();
+    let (to, was) = (doc(), base(BASE));
+    let (left, right) = (
+        "one, left\n\ntwo\n\nthree\n",
+        "one\n\ntwo\n\nthree, right\n",
+    );
+    let hold = |writer: &str, id: Option<&str>, text: &str, whole| {
+        let said = Holding {
+            whole,
+            ..says(id, &to, text, Some(&was))
+        };
+        let drafts = again(room.path());
+        drafts.hold(PLUGIN, writer, said, at(1)).unwrap().draft
+    };
+    for (first, second) in [(true, false), (false, true)] {
+        let one = hold("left", None, left, first);
+        let other = hold("right", None, right, second);
+        assert_ne!(one.id, other.id);
+        for (id, text) in [(&one.id, left), (&other.id, right)] {
+            let now = again(room.path()).one(PLUGIN, id).unwrap();
+            assert_eq!(now.text, text);
+            again(room.path()).drop(PLUGIN, id).unwrap();
+        }
+    }
+
+    let one = hold("left", None, left, false);
+    assert_eq!(
+        landing(&one, Some(right)),
+        Landing::Takes(
+            BASE.replace("one", "one, left")
+                .replace("three", "three, right")
+        )
+    );
+    hold("left", Some(&one.id), left, true);
+    let kept = hold("left", Some(&one.id), left, false);
+    assert!(kept.whole);
+    let kept = again(room.path()).one(PLUGIN, &one.id).unwrap();
+    assert_eq!(landing(&kept, Some(right)), Landing::Waits);
+    assert_eq!(landing(&kept, Some(BASE)), Landing::Takes(left.into()));
+    assert_eq!(landing(&kept, Some(left)), Landing::There);
 }
 
 #[test]
@@ -693,6 +739,7 @@ fn saving_takes_what_fits_and_waits_for_the_person_otherwise() {
         base,
         at: at(0),
         closed: WhenClosed::Save,
+        whole: false,
         sent: None,
         by: By::default(),
     };
@@ -746,6 +793,7 @@ fn a_block_is_found_by_what_it_said_before_its_place_in_the_count() {
         base: Some(base(said)),
         at: at(0),
         closed: WhenClosed::Save,
+        whole: false,
         sent: None,
         by: By::default(),
     };

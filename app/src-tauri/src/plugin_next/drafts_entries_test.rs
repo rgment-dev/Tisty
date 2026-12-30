@@ -108,6 +108,44 @@ fn words_of_an_entry_that_is_gone_are_offered_and_go_in_no_other() {
 }
 
 #[test]
+fn a_whole_draft_waits_in_a_document_and_in_an_entry_once_another_wrote_there() {
+    let room = room();
+    let who = writes();
+    for of_entry in [false, true] {
+        let doc = room.doc(PAGES);
+        let one = room.one(&who, &doc, 0);
+        let (to, text, print) = match of_entry {
+            true => (
+                in_doc(&doc, &one.id),
+                "first, mine\n\n\n\nsecond".to_owned(),
+                one.print,
+            ),
+            false => (
+                said!({ "of": { "doc": doc } }),
+                PAGES.replace("first", "first, mine"),
+                room.print(&doc),
+            ),
+        };
+        let args = said!({ "to": to, "text": text, "print": print, "whole": true });
+        let held = room.call(&who, PAGE, "drafts.hold", args).unwrap();
+        assert_eq!(held["whole"], true);
+        let theirs = PAGES.replace("second", "second, theirs");
+        room.else_writes(&doc, &theirs);
+
+        let draft = held["draft"].as_str().unwrap();
+        let saved = room.saves(&who, PAGE, draft).unwrap();
+        assert_eq!(saved["answer"], "waiting");
+        room.closes(&who, "page");
+        assert_eq!(room.body(&doc), theirs);
+
+        room.else_writes(&doc, PAGES);
+        let saved = room.saves(&who, PAGE, draft).unwrap();
+        assert_eq!(saved["answer"], "done");
+        assert_eq!(room.body(&doc), PAGES.replace("first", "first, mine"));
+    }
+}
+
+#[test]
 fn what_another_wrote_in_the_same_entry_is_put_together_or_waits_whole() {
     let room = room();
     let who = writes();

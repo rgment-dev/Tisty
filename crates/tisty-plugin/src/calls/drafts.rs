@@ -105,6 +105,9 @@ pub struct DraftsHold {
     /// What Tisty does with it once this page closes. Left out, save. With several pages, the most careful of what they said.
     #[serde(default)]
     pub when_closed: Maybe<WhenClosed>,
+    /// True when half of these words and half of others would mean nothing, as in a drawing or a table of data: Tisty never puts them together with what somebody else wrote. They are saved while their place says what it did, and wait once it does not. Once a page says so, it holds for that draft. A block is always so.
+    #[serde(default)]
+    pub whole: bool,
 }
 
 /// Whether what a draft was written over is still there.
@@ -114,7 +117,7 @@ pub struct DraftsHold {
 pub enum DraftState {
     /// It is, and says the same.
     Same,
-    /// It is, and says something else by now. Saving puts both together.
+    /// It is, and says something else by now. Saving puts both together, or waits if the draft is whole.
     Changed,
     /// It is not there any more.
     Lost,
@@ -139,6 +142,8 @@ pub struct DraftCard {
     pub state: DraftState,
     /// What Tisty does with it once its page closes.
     pub when_closed: WhenClosed,
+    /// Whether Tisty never puts it together with what somebody else wrote.
+    pub whole: bool,
 }
 
 #[derive(Debug, Deserialize)]
