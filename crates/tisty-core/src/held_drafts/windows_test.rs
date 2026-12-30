@@ -296,7 +296,7 @@ fn played(seed: u64, to: To, steps: usize) -> Result<(), String> {
         to,
         dice: Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1),
         place: String::new(),
-        crlf: seed % 3 == 0,
+        crlf: seed.is_multiple_of(3),
         windows: Vec::new(),
         out: None,
         count: 0,

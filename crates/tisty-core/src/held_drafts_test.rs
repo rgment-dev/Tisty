@@ -34,6 +34,7 @@ fn base(text: &str) -> Base {
     Base {
         text: text.into(),
         print: crate::docs::print_of_text(text),
+        twin: None,
     }
 }
 
@@ -1197,3 +1198,6 @@ fn only_what_no_other_page_has_open_is_left_when_one_closes() {
         [(PLUGIN.to_owned(), one)]
     );
 }
+
+#[path = "held_drafts/attack_test.rs"]
+mod attack;

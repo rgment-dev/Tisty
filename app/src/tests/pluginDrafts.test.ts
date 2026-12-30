@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { call, gone, doors } = vi.hoisted(() => ({
+const { call, gone, read, doors } = vi.hoisted(() => ({
   call: vi.fn(),
+  read: vi.fn(async (..._: string[]) => undefined),
   gone: vi.fn(async (_: string) => undefined),
   doors: {
     "drafts.hold": { any: ["docs.write"], does: "writes" },
@@ -14,6 +15,7 @@ vi.mock("../api/plugins", async (real) => ({
   ...(await real<typeof import("../api/plugins")>()),
   pluginCall: call,
   pluginPageGone: gone,
+  pluginPageRead: read,
   pluginCancel: vi.fn(async () => undefined),
 }));
 vi.mock("../plugins/served", async (real) => ({
@@ -49,6 +51,7 @@ const later = () => {
 beforeEach(() => {
   call.mockReset().mockResolvedValue(card("a", "one"));
   gone.mockClear();
+  read.mockClear();
 });
 afterEach(() => document.body.replaceChildren());
 
@@ -60,7 +63,7 @@ describe("the words a page holds", () => {
     await one.methods["drafts.hold"].run({ to: TO, text: "one" });
     await other.methods["drafts.hold"].run({ to: TO, text: "one" });
 
-    expect(Object.keys(one.methods).sort()).toEqual(Object.keys(doors).sort());
+    expect(Object.keys(one.methods).sort()).toEqual(["docs.get", ...Object.keys(doors)].sort());
     expect(pageOf(0)).toMatch(/^[0-9a-f]{32}$/);
     expect(pageOf(1)).toBe(pageOf(0));
     expect(pageOf(2)).not.toBe(pageOf(0));
@@ -129,7 +132,7 @@ describe("the words a page holds", () => {
     expect(order).toEqual(["drafts.hold", "drafts.hold", "gone"]);
   });
 
-  it("carry the hand of the person while they type in a sheet, and never spend it", async () => {
+  it("carry the hand of the person once for each thing they pressed in a sheet", async () => {
     const methods: Record<string, Method> = { ...reads("acme") };
     const gesture = oneGesture();
     typedIn(methods, "acme/board", gesture);
@@ -137,14 +140,41 @@ describe("the words a page holds", () => {
     const hold = async (method: string) => {
       const { hand, run } = page.methods[method];
       await run({ to: TO, text: "one" }, undefined, undefined, hand?.({}));
-      return call.mock.calls[call.mock.calls.length - 1][4];
     };
-    expect(await hold("drafts.hold")).toBeUndefined();
+    const hands = () => call.mock.calls.map((all) => all[4]);
+    await hold("drafts.hold");
     gesture.made();
-    expect(await hold("drafts.hold")).toBe("acme/board");
-    expect(await hold("drafts.hold")).toBe("acme/board");
-    expect(await hold("drafts.save")).toBeUndefined();
-    expect(await gesture.press()).toBeDefined();
+    await hold("drafts.hold");
+    await hold("drafts.hold");
+    await hold("drafts.save");
+    expect(hands()).toEqual([undefined, "acme/board", undefined, undefined]);
+
+    gesture.made();
+    call.mockRejectedValueOnce({ code: 2, message: "busy" });
+    await expect(hold("drafts.hold")).rejects.toMatchObject({ code: "busy" });
+    await hold("drafts.hold");
+    expect(hands().slice(4)).toEqual(["acme/board", "acme/board"]);
+  });
+
+  it("go on from what the page is given again, once it holds any", async () => {
+    const doc = { id: "d1", print: "p", body: { text: "one" } };
+    call.mockImplementation(async (_, name) => (name === "docs.get" ? doc : card("a", "one")));
+    const page = holdsWords("acme", { methods: reads("acme") });
+    const told = vi.fn(async () => null);
+    const bridge = page.hearing({ call: told, stopped: false });
+    await page.methods["docs.get"].run({ id: "d1" });
+    expect(read).not.toHaveBeenCalled();
+    await page.methods["drafts.hold"].run({ to: TO, text: "one" });
+    await expect(page.methods["docs.get"].run({ id: "d1" })).resolves.toEqual(doc);
+    await bridge.call("live.changed", { watch: "w", kind: "whole", value: doc }, 5);
+    await bridge.call("live.changed", { watch: "w", kind: "whole", value: { items: [] } });
+
+    expect(read.mock.calls).toEqual([
+      ["acme", pageOf(1), "d1"],
+      ["acme", pageOf(1), "d1"],
+    ]);
+    expect(told).toHaveBeenCalledTimes(2);
+    expect(told).toHaveBeenCalledWith("live.changed", expect.anything(), 5);
   });
 
   it("reach the page as Rust refused them", async () => {
@@ -166,43 +196,48 @@ describe("the words a page holds", () => {
 describe("in the window of a block", () => {
   const block = () => {
     const holding = vi.fn(async (_: string | null) => undefined);
+    const lacks = vi.fn();
     const landed = vi.fn();
-    const onHeld = holdsBlock({ holding, landed });
-    return { holding, landed, onHeld };
+    const onHeld = holdsBlock({ holding, lacks, landed });
+    return { holding, lacks, landed, onHeld };
   };
 
-  it("only what waits for the person keeps the window asking before it closes", async () => {
-    const { holding, onHeld } = block();
+  it("what is held is not saved yet, and only what waits for the person asks before closing", async () => {
+    const { holding, lacks, onHeld } = block();
     await onHeld("drafts.hold", {}, card("a", "one"));
-    await onHeld("drafts.hold", {}, card("a", "two", { whenClosed: "keep" }));
-    await onHeld("drafts.hold", {}, card("a", "three", { whenClosed: "ask" }));
+    expect(holding).not.toHaveBeenCalled();
+    await onHeld("drafts.hold", {}, card("a", "two", { whenClosed: "ask" }));
+    await onHeld("drafts.hold", {}, card("a", "three", { whenClosed: "keep" }));
 
-    expect(holding.mock.calls).toEqual([[null], [null], ["three"]]);
+    expect(holding.mock.calls).toEqual([["two"], [null]]);
+    expect(lacks.mock.calls).toEqual([[true], [true], [true]]);
   });
 
   it("what went in is what the block says from then on, and what waits is not", async () => {
-    const { holding, landed, onHeld } = block();
+    const { holding, lacks, landed, onHeld } = block();
     await onHeld("drafts.hold", {}, card("a", "one", { whenClosed: "ask" }));
-    holding.mockClear();
     await onHeld("drafts.save", { draft: "a" }, { answer: "waiting" });
     expect(landed).not.toHaveBeenCalled();
-    expect(holding).not.toHaveBeenCalled();
+    expect(lacks).toHaveBeenLastCalledWith(true);
     await onHeld("drafts.save", { draft: "a" }, { answer: "done" });
 
     expect(landed).toHaveBeenCalledExactlyOnceWith("one");
-    expect(holding).toHaveBeenCalledExactlyOnceWith(null);
+    expect(holding.mock.calls).toEqual([["one"], [null]]);
+    expect(lacks).toHaveBeenLastCalledWith(false);
   });
 
   it("what is let go of asks nothing more, and what is of another place tells nothing", async () => {
-    const { holding, landed, onHeld } = block();
+    const { holding, lacks, landed, onHeld } = block();
     await onHeld("drafts.hold", {}, card("b", "one", { to: TO, whenClosed: "ask" }));
     await onHeld("drafts.save", { draft: "b" }, { answer: "done" });
     expect(holding).not.toHaveBeenCalled();
+    expect(lacks).not.toHaveBeenCalled();
     await onHeld("drafts.hold", {}, card("a", "one", { whenClosed: "ask" }));
     await onHeld("drafts.drop", { draft: "a" }, { answer: "done" });
 
     expect(holding.mock.calls).toEqual([["one"], [null]]);
     expect(landed).not.toHaveBeenCalled();
+    expect(lacks).toHaveBeenLastCalledWith(false);
   });
 });
 
@@ -217,9 +252,8 @@ describe("what could not be held once its page was gone", () => {
     expect(kept()).toEqual([]);
     unlanded(who, "drafts.hold", { to: TO, text: "one" }, why);
     expect(kept()).toMatchObject([{ plugin: "acme", words: "one" }]);
-    landed("acme", "drafts.hold", { to: { of: { doc: "d2" } }, text: "two" });
-    expect(kept()).toHaveLength(1);
-    landed("acme", "drafts.hold", { to: TO, text: "two" });
-    expect(kept()).toEqual([]);
+    unlanded(who, "drafts.hold", { to: TO, text: "two", draft: "a" }, why);
+    landed("acme", "drafts.hold", { to: TO, text: "three", draft: "a" });
+    expect(kept()).toMatchObject([{ words: "one" }]);
   });
 });

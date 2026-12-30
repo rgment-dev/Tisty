@@ -15,7 +15,7 @@ use ulid::Ulid;
 
 use crate::merge::bytes::{alike, joined};
 
-pub use landing::{Landing, Stands, block_at, block_now, landing, on_closing, stands};
+pub use landing::{Block, Landing, Stands, block_at, block_now, landing, on_closing, stands};
 use live::{Known, Live, Over};
 
 pub const LONGEST: usize = 1024 * 1024;
@@ -151,6 +151,17 @@ impl By {
 pub struct Base {
     pub text: String,
     pub print: String,
+    /// Of a block, which one it was of those of its language that said the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub twin: Option<Twin>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Twin {
+    pub nth: usize,
+    pub of: usize,
+    /// How many there were of its language, whatever they said.
+    pub all: usize,
 }
 
 impl Base {
@@ -158,6 +169,7 @@ impl Base {
         Self {
             text: text.to_owned(),
             print: crate::docs::print_of_text(text),
+            twin: None,
         }
     }
 }
@@ -170,7 +182,8 @@ pub struct Sent {
     pub print: String,
     /// Where the words are once they land.
     pub to: To,
-    /// How many times that document said them already, for words that go in as something new.
+    /// How many times that document said them already, for words that go in as something new. For the rest, whether it
+    /// ever read this way before.
     #[serde(default, skip_serializing_if = "none")]
     pub had: usize,
 }
@@ -193,6 +206,11 @@ pub struct Draft {
 }
 
 impl Draft {
+    /// Whether part of a new entry is in its document already: saved whole by itself, what came after would say it twice.
+    pub fn is_half_in(&self) -> bool {
+        self.to.is_new() && self.base.is_some()
+    }
+
     /// What a page that takes these words says it writes over.
     pub fn print(&self) -> String {
         crate::docs::print_of_text(&self.text)
@@ -301,7 +319,7 @@ impl HeldDrafts {
         let live = &mut *self.turn();
         let named = match said.draft {
             Some(id) if !id_ok(id) => return Err(Refused::Invalid),
-            Some(id) => Some(live.gone_to(id, writer)),
+            Some(id) => Some(live.meant(&home, id, writer, said.print)?),
             None => None,
         };
         let there = match &named {
@@ -319,7 +337,7 @@ impl HeldDrafts {
         let (Some(was), Some(to)) = (was, to) else {
             return fresh(live, &home, plugin, writer, named, said, now);
         };
-        let over = live.over(&home, writer, &was, said.print, said.base);
+        let over = live.over(&home, writer, &was, &said);
         let fits = over
             .as_ref()
             .and_then(|over| together(over, &was, said.text));
@@ -338,8 +356,10 @@ impl HeldDrafts {
             _ if says_nothing(&was) => said.by.clone(),
             _ => was.by.with(&said.by),
         };
-        let draft = match fits {
-            Some((text, base)) => Draft {
+        // Held before their place was there, the words are over what the page says it found in it.
+        let found = |text: &str| said.base.filter(|_| !to.is_new() && alike(text, said.text));
+        let draft = match fits.map(|(text, base)| (base.or_else(|| found(&text).cloned()), text)) {
+            Some((base, text)) => Draft {
                 by,
                 to,
                 text,
@@ -366,6 +386,27 @@ impl HeldDrafts {
         }
         live.said(&home, writer, said_over, &said, &draft);
         Ok(Held { draft, kept })
+    }
+
+    /// What a page that goes on after its words landed has under them: they may have been put together with those of
+    /// others, which it was never given. `print` is the one it had, or the one the save told it.
+    pub fn after_landing(
+        &self,
+        plugin: &str,
+        writer: &str,
+        to: &To,
+        print: Option<&str>,
+    ) -> Option<Base> {
+        let home = self.home(plugin).ok()?;
+        let live = self.turn();
+        live.landed_from(&home, writer, to, print)
+    }
+
+    /// That page was given the whole of a document again: it goes on from that, and not from the words it saved.
+    pub fn read_again(&self, plugin: &str, writer: &str, doc: &str) {
+        if let Ok(home) = self.home(plugin) {
+            self.turn().read_again(&home, writer, doc);
+        }
     }
 
     /// All a plugin holds, the last written first; `writer` may take any of them from here on.
@@ -477,7 +518,7 @@ impl HeldDrafts {
         let all = live.every(&home)?;
         let left = self.folder.join(LEFT);
         for one in &all {
-            live.whole(&left, one)?;
+            file::moved(&home, &left, &one.id)?;
             live.taken_away(&home, &one.id)?;
         }
         file::swept(&home);
@@ -519,7 +560,7 @@ fn over_what_landed(
     };
     if left.text == sent.text {
         live.taken_away(home, &left.id)?;
-        live.rests(home, left, true);
+        live.rests(home, left, true, Some(sent.print));
         return Ok(None);
     }
     live.whole(home, &left)?;
@@ -553,7 +594,7 @@ fn fresh(
         in_room(live, home)?;
         live.whole(home, &draft)?;
     } else {
-        live.rests(home, draft.clone(), false);
+        live.rests(home, draft.clone(), false, None);
     }
     if let Some(was) = named {
         live.went(&was, writer, &draft.id);
@@ -576,7 +617,7 @@ fn held(live: &mut Live, home: &Path, was: &Draft, draft: &Draft, begun: bool) -
         if on_disk {
             live.taken_away(home, &draft.id)?;
         }
-        live.rests(home, draft.clone(), begun);
+        live.rests(home, draft.clone(), begun, None);
         return Ok(false);
     }
     if on_disk {

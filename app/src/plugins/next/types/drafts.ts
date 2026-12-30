@@ -132,5 +132,5 @@ export type WhenClosed =
   | "save"
   /** It is kept, and nobody is asked. */
   | "keep"
-  /** It is kept, and the person is asked. */
+  /** It is kept, and the window of a block asks the person before it closes over it. */
   | "ask";

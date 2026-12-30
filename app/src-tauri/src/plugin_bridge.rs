@@ -83,11 +83,13 @@ use words::Words;
 pub use words::{class_kept, own_kinds};
 
 pub use asked::Approval;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use calls::Wait;
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
+pub use calls::until_free;
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
 pub use calls::{MOST_EARLY, MOST_RUNNING, patience};
-#[cfg(any(test, tisty_flag = "plugin_api_next"))]
-pub use calls::{Wait, until_free};
 pub use lacks::FolderKept;
 use lacks::{Doors, Lacks};
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
@@ -1189,7 +1191,6 @@ pub fn call_until(
 #[tauri::command]
 pub async fn plugin_call(
     window: tauri::WebviewWindow,
-    calls: tauri::State<'_, Calls>,
     id: String,
     call: String,
     method: String,
@@ -1207,7 +1208,7 @@ pub async fn plugin_call(
         return Err(Refused::Lacks(lacks).into());
     }
     let until = calls::patience(method);
-    let app = window.app_handle();
+    let (app, calls) = (window.app_handle(), window.state::<Calls>());
     let (record, asked) = (Arc::new(record), Arc::new((args, hand, page)));
     calls::until_free(&calls, (&id, &call), until, |ticket| {
         let (app, label) = (app.clone(), window.label().to_owned());

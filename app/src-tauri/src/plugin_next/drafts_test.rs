@@ -14,6 +14,7 @@ const BOARD: &str = "# Board\n\n```board\none\n```\n\ntext\n\n```board\ntwo\n```
 struct Room {
     session: Housed<Mutex<Session>>,
     drafts: HeldDrafts,
+    saves: Mutex<()>,
 }
 
 fn paths_of(session: &Mutex<Session>) -> Paths {
@@ -29,7 +30,11 @@ fn room() -> Room {
         Mutex::new(session)
     });
     let drafts = HeldDrafts::at(&paths_of(&session));
-    Room { session, drafts }
+    Room {
+        session,
+        drafts,
+        saves: Mutex::default(),
+    }
 }
 
 fn plugin(id: &str, provenance: Provenance, granted: &[&str]) -> Installed {
@@ -124,6 +129,7 @@ impl Room {
         run(&Desk {
             session: &self.session,
             drafts: &self.drafts,
+            saves: &self.saves,
             record: who,
             key: key_of(who),
             writer: page.name,
@@ -895,3 +901,96 @@ fn two_that_save_and_one_that_starts_never_wait_for_each_other() {
     });
     assert_eq!(room.of_kind("ideas").unwrap().matches(&doc).count(), 45);
 }
+
+const TWINS: &str = "# Board\n\n```board\none\n```\n\nfirst\n\n```board\none\n```\n\nsecond\n";
+
+#[test]
+fn of_two_blocks_that_say_the_same_only_its_own_takes_the_words() {
+    let below = "\n```board\none\n```\n\nsecond\n";
+    let more = format!("```board\none\n```\n\n{TWINS}");
+    let less = TWINS.replace(below, "\nsecond\n");
+    for closes in [false, true] {
+        for (now, goes) in [
+            (TWINS, true),
+            (more.as_str(), false),
+            (less.as_str(), false),
+        ] {
+            let room = room();
+            let who = drawer();
+            let doc = room.doc(TWINS);
+            let mut opened = room.fenced(&doc, 1);
+            opened.knew = TWINS.into();
+            let args = said!({ "to": { "block": "open" }, "text": "mine\n" });
+            let page = Page::over("page", &doc, 1);
+            let one = room.call(&who, page, "drafts.hold", args).unwrap();
+            if now != TWINS {
+                room.else_writes(&doc, now);
+            }
+            if closes {
+                assert_eq!(room.closes(&who, "page").len(), usize::from(goes));
+            } else {
+                let draft = one["draft"].as_str().unwrap();
+                let blocks = Blocks::Open(Box::new(opened));
+                let saved = room.at(&who, Page::one("page"), |desk| {
+                    let key = desk.key.clone();
+                    let desk = Desk {
+                        blocks,
+                        key,
+                        ..*desk
+                    };
+                    desk.save(draft).map(|saved| saved.settled.answer)
+                });
+                let waits = saved.unwrap() == Outcome::Waiting;
+                assert_eq!(waits, !goes, "{now}");
+            }
+            let mine = "# Board\n\n```board\none\n```\n\nfirst\n\n```board\nmine\n```\n\nsecond\n";
+            assert_eq!(room.body(&doc), if goes { mine } else { now });
+            let kept = room.drafts.all(&key_of(&who), "asks").unwrap();
+            assert_eq!(kept.len(), usize::from(!goes), "{now}");
+        }
+    }
+}
+
+#[test]
+fn the_same_words_in_another_block_do_not_pass_for_the_ones_that_never_went_in() {
+    let room = room();
+    let who = drawer();
+    let doc = room.doc(BOARD);
+    let page = Page::over("page", &doc, 0);
+    let args = said!({ "to": { "block": "open" }, "text": "two\n" });
+    room.call(&who, page, "drafts.hold", args).unwrap();
+    let theirs = BOARD.replace("one", "theirs");
+    room.else_writes(&doc, &theirs);
+    assert!(room.closes(&who, "page").is_empty());
+
+    assert_eq!(room.body(&doc), theirs);
+    let kept = room.drafts.all(&key_of(&who), "asks").unwrap();
+    assert_eq!(kept[0].text, "two\n");
+}
+
+#[test]
+fn what_is_typed_while_a_new_entry_goes_in_does_not_say_it_twice_by_itself() {
+    let room = room();
+    let who = scribe();
+    let to = said!({ "kind": "ideas", "title": "Ideas" });
+    let args = said!({ "to": to, "text": "abc" });
+    let one = room
+        .call(&who, Page::one("one"), "drafts.hold", args)
+        .unwrap();
+    let id = one["draft"].as_str().unwrap();
+    let going = room.drafts.one(&key_of(&who), id).unwrap();
+    let more = said!({ "to": to, "text": "abc def", "draft": id });
+    room.call(&who, Page::one("one"), "drafts.hold", more)
+        .unwrap();
+    let saved = room.at(&who, Page::one("two"), |desk| {
+        desk.anew(&going, "ideas", Some("Ideas"), false)
+    });
+    assert!(saved.is_ok());
+    assert!(room.closes(&who, "one").is_empty());
+
+    assert_eq!(room.of_kind("ideas").unwrap().matches("abc").count(), 1);
+    assert_eq!(room.texts(&who), ["abc def"]);
+}
+
+#[path = "drafts_attack_test.rs"]
+mod attack;

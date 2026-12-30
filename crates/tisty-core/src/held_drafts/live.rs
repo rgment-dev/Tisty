@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::file::{self, Read, named};
-use super::{Base, Draft, Holding, Sent, WhenClosed};
+use super::landing::change;
+use super::{Base, Draft, Holding, Sent, To, WhenClosed};
 use crate::Result;
 
 // Past these, the draft is written whole again so that reading it stays quick.
@@ -100,6 +101,8 @@ pub(super) struct Rest {
     pub draft: Draft,
     /// It was on the disk once, so it takes no new room.
     pub begun: bool,
+    /// How its document read once its words landed there.
+    landed: Option<String>,
 }
 
 /// Only of this run: every word is on the disk before it is answered. Each draft goes by its file.
@@ -114,20 +117,29 @@ pub(super) struct Live {
     unsure: HashSet<PathBuf>,
 }
 
+/// Whether a text has in it all a draft put over its place, line by line: it goes on from it, though it names the place.
+fn goes_on(given: &Known, text: &str) -> bool {
+    let Some(base) = &given.base else {
+        return false;
+    };
+    let (from, _, put) = change(&base.text, &given.text);
+    let to = from + put.len();
+    let from = given.text[..from].rfind('\n').map_or(0, |at| at + 1);
+    let to = given.text[to..]
+        .find('\n')
+        .map_or(given.text.len(), |at| to + at);
+    let lines = given.text[from..to].trim();
+    !put.trim().is_empty() && text.contains(lines)
+}
+
 impl Live {
     fn page(&self, home: &Path, id: &str, writer: &str) -> Option<&Page> {
         self.pages.get(writer)?.get(&named(home, id))
     }
 
     /// What these words were written over: what the page said last, unless its print says it took another text since.
-    pub fn over(
-        &self,
-        home: &Path,
-        writer: &str,
-        was: &Draft,
-        print: Option<&str>,
-        place: Option<&Base>,
-    ) -> Option<Over> {
+    pub fn over(&self, home: &Path, writer: &str, was: &Draft, said: &Holding<'_>) -> Option<Over> {
+        let (print, place) = (said.print, said.base);
         let page = self.page(home, &was.id, writer);
         let own = page.filter(|page| print.is_none() || print == page.print.as_deref());
         if let Some(said) = own.and_then(|page| page.said.clone()) {
@@ -148,7 +160,11 @@ impl Live {
             (kept.print == print).then_some(kept)
         });
         let place = || place.filter(|base| base.print == print).cloned();
-        took.map(Over::Held).or_else(|| place().map(Over::Place))
+        let given = || page.filter(|page| page.said.is_none())?.told.back();
+        let given = || given().filter(|given| goes_on(given, said.text));
+        took.or_else(|| given().cloned())
+            .map(Over::Held)
+            .or_else(|| place().map(Over::Place))
     }
 
     pub fn said(
@@ -204,9 +220,39 @@ impl Live {
         self.rests.get(&named(home, id))
     }
 
-    pub fn rests(&mut self, home: &Path, draft: Draft, begun: bool) {
-        self.rests
-            .insert(named(home, &draft.id), Rest { draft, begun });
+    pub fn rests(&mut self, home: &Path, draft: Draft, begun: bool, landed: Option<String>) {
+        let rest = Rest {
+            begun,
+            landed,
+            draft,
+        };
+        self.rests.insert(named(home, &rest.draft.id), rest);
+    }
+
+    pub fn landed_from(
+        &self,
+        home: &Path,
+        writer: &str,
+        to: &To,
+        print: Option<&str>,
+    ) -> Option<Base> {
+        let pages = self.pages.get(writer)?.iter();
+        let mine = pages.filter(|(at, page)| at.starts_with(home) && page.said.is_some());
+        let rests = mine.filter_map(|(at, page)| Some((page, self.rests.get(at)?)));
+        let same = rests.filter(|(page, rest)| {
+            let known = [page.print.as_deref(), rest.landed.as_deref()];
+            rest.landed.is_some()
+                && rest.draft.to == *to
+                && (print.is_none() || known.contains(&print))
+        });
+        let (page, rest) = same.max_by_key(|(_, rest)| rest.draft.at)?;
+        Some(Base {
+            print: print
+                .or(page.print.as_deref())
+                .unwrap_or_default()
+                .to_owned(),
+            ..Base::of(&rest.draft.text)
+        })
     }
 
     /// The page goes on under a name whose words were not its own, and its own are in another.
@@ -221,6 +267,34 @@ impl Live {
             at.clone_from(next);
         }
         at
+    }
+
+    /// The one a page means by that name: its own, set apart from it, while there is one, and then the one it was given.
+    pub fn meant(
+        &mut self,
+        home: &Path,
+        id: &str,
+        writer: &str,
+        print: Option<&str>,
+    ) -> Result<String> {
+        let own = self.gone_to(id, writer);
+        if own == id || self.rest(home, &own).is_some() || self.read(home, &own)?.is_some() {
+            return Ok(own);
+        }
+        let named = self.read(home, id)?;
+        let given = named.is_some_and(|one| print == Some(one.print().as_str()));
+        Ok(if given { id.to_owned() } else { own })
+    }
+
+    pub fn read_again(&mut self, home: &Path, writer: &str, doc: &str) {
+        let rests = &self.rests;
+        let of = |at: &PathBuf| {
+            let rest = rests.get(at).filter(|_| at.starts_with(home));
+            rest.is_some_and(|rest| rest.draft.to.doc() == Some(doc))
+        };
+        if let Some(pages) = self.pages.get_mut(writer) {
+            pages.retain(|at, _| !of(at));
+        }
     }
 
     /// Those these pages wrote in and no other page has open.

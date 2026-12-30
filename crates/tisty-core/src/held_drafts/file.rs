@@ -262,6 +262,15 @@ pub(super) fn swept(home: &Path) {
     }
 }
 
+/// Whole and at once: what another hand was adding goes with it, or finds it gone and is written anew.
+pub(super) fn moved(home: &Path, to: &Path, id: &str) -> Result<()> {
+    std::fs::create_dir_all(to)?;
+    let _ = crate::paths::ours_alone(to);
+    let (from, at) = (named(home, id), named(to, id));
+    let moves = || std::fs::rename(&from, &at);
+    Ok(crate::store::again(moves, crate::store::for_a_moment)?)
+}
+
 pub(super) fn gone(home: &Path, id: &str) -> Result<()> {
     let at = named(home, id);
     let taken = crate::store::again(|| std::fs::remove_file(&at), crate::store::for_a_moment);

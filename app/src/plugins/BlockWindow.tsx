@@ -292,7 +292,11 @@ export default function BlockWindow({ shown, onAgain }: Props) {
         acting: () => here && (running > 0 || gesture.recent()),
         hand,
         onActed: gesture.made,
-        onHeld: holdsBlock({ holding, landed: written }),
+        onHeld: holdsBlock({
+          holding,
+          lacks: (now) => setUnsaved(now || words !== null),
+          landed: written,
+        }),
         onStopped: () => {
           // With no other copy of them, the window still asks before it closes over the words.
           if (!here || endedWith(words)) letGo();

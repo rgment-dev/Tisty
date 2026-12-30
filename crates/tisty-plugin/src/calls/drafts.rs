@@ -81,7 +81,7 @@ pub enum WhenClosed {
     Save,
     /// It is kept, and nobody is asked.
     Keep,
-    /// It is kept, and the person is asked.
+    /// It is kept, and the window of a block asks the person before it closes over it.
     Ask,
 }
 

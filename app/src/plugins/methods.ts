@@ -293,14 +293,9 @@ export function typedIn(methods: Record<string, Method>, kind: string, gesture: 
     const press = await gesture.press();
     return press && { ...press, kind };
   };
-  for (const name of Object.keys(DRAFTS)) methods[name] = { ...methods[name], hand };
-  if (!(HOLD_METHOD in methods)) return;
-  // Holding what they type takes no press: the write it may end in still needs one.
-  const typing = async () => {
-    const at = await gesture.when();
-    return at === undefined ? undefined : { at, kind, back: () => undefined };
-  };
-  methods[HOLD_METHOD] = { ...methods[HOLD_METHOD], hand: typing };
+  // What is held is saved with no other press, so each hold spends the one it stands for.
+  for (const name of [...Object.keys(DRAFTS), HOLD_METHOD])
+    if (name in methods) methods[name] = { ...methods[name], hand };
 }
 
 export const CHECK_LINKED = "linked.check";

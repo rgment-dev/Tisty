@@ -29,6 +29,7 @@ fn hold_over(
 ) -> Draft {
     let took = took.map(Draft::print);
     let base = Base {
+        twin: None,
         text: "before".into(),
         print: crate::docs::print_of_text("before"),
     };

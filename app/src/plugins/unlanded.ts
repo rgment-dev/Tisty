@@ -43,7 +43,8 @@ const wordsIn = (args: Record<string, unknown>): string | null => {
 
 const overWhat = (method: string, args: Record<string, unknown>): string | null => {
   if (method === "docs.update") return `doc ${args.id}`;
-  if (method === "drafts.hold") return `draft ${JSON.stringify(args.to)}`;
+  // Only the same draft held later has those words: another of the same place may not.
+  if (method === "drafts.hold") return args.draft === undefined ? null : `draft ${args.draft}`;
   return method.startsWith("store.") ? `store ${args.key}` : null;
 };
 

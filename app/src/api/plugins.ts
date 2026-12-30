@@ -49,6 +49,10 @@ export const pluginCall = (
 /** That page of this window asks nothing more: what Tisty held for it is saved or kept, as the page said. */
 export const pluginPageGone = (page: string): Promise<void> => invoke("plugin_page_gone", { page });
 
+/** That page was given the whole of a document, so it no longer goes on from what it saved there. */
+export const pluginPageRead = (id: string, page: string, doc: string): Promise<void> =>
+  invoke("plugin_page_read", { id, page, doc });
+
 export interface Watched {
   readonly kind: "whole" | "more";
   readonly value: unknown;

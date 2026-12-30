@@ -16,7 +16,7 @@ use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::docs;
 
-mod known_block;
+pub(crate) mod known_block;
 pub(crate) mod plugin_setup;
 pub(crate) mod plugin_unsaved;
 pub(crate) mod plugin_window;
