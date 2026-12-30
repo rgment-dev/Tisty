@@ -16,7 +16,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for ClockSet {
     const TEXT: Text = Text {
         summary: "Asks Tisty to wake the plugin at a time, once or again and again, or to stop.",
-        description: "The person sees it in Settings and may turn it off there: from then on it is declined, under that name. All the alarms of a plugin wake it a limited number of times a day, and what does not fit comes once the next day.",
+        description: "The person sees it in Settings and may turn it off there: from then on it is declined, under that name. Only an open page sets the first one, so a plugin whose page nothing else opens says awake in its manifest. All the alarms of a plugin wake it a limited number of times a day, and what does not fit comes once the next day.",
         result: "set",
         refusals: &[
             DENIED,

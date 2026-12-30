@@ -20,8 +20,12 @@ use live::{Known, Live, Over};
 
 /// As many characters as a page may say it holds.
 pub const MOST_CHARS: usize = 200_000;
-/// Of one plugin. One already begun goes on past it, and so do words that would not fit into another.
+/// Of one plugin, all it has on the disk counted.
 pub const MOST: usize = 200;
+pub const MOST_BYTES: u64 = 64 * 1024 * 1024;
+/// Of those, what is left for words already begun, and for those that would not fit into another.
+const SPARE: usize = 20;
+const SPARE_BYTES: u64 = 8 * 1024 * 1024;
 const LEFT: &str = ".left";
 
 /// Where the words go once saved.
@@ -316,15 +320,20 @@ impl HeldDrafts {
         if too_long(said.text) {
             return Err(Refused::TooBig);
         }
-        let said = Holding {
-            print: said.print.or(said.base.map(|base| base.print.as_str())),
-            ..said
-        };
         let live = &mut *self.turn();
+        let print = said.base.map(|base| base.print.as_str());
         let named = match said.draft {
             Some(id) if !id_ok(id) => return Err(Refused::Invalid),
-            Some(id) => Some(live.meant(&home, id, writer, said.print)?),
+            Some(id) => Some(live.meant(&home, id, writer, said.print.or(print))?),
             None => None,
+        };
+        // One that gives no print goes on from what it said, whatever its place says by now.
+        let goes_on = named
+            .as_deref()
+            .is_some_and(|id| live.has_said(&home, id, writer));
+        let said = Holding {
+            print: said.print.or(print.filter(|_| !goes_on)),
+            ..said
         };
         let there = match &named {
             Some(id) => live.read(&home, id)?,
@@ -398,6 +407,27 @@ impl HeldDrafts {
         if let Ok(home) = self.home(plugin) {
             self.turn().saved_by(&home, id, writer, print);
         }
+    }
+
+    /// A block that says by now what this page wrote before: the page put it there, so its words go on from that and not
+    /// from what somebody else wrote.
+    pub fn put_by(&self, plugin: &str, writer: &str, id: &str, now: &Base) -> Answer<()> {
+        let home = self.home(plugin)?;
+        if !id_ok(id) {
+            return Ok(());
+        }
+        let live = &mut *self.turn();
+        let id = live.gone_to(id, writer);
+        let Some(draft) = live.read(&home, &id)? else {
+            return Ok(());
+        };
+        let as_it_was = draft.base.as_ref();
+        let as_it_was = as_it_was.is_some_and(|base| alike(&base.text, &now.text));
+        if as_it_was || draft.to.weaves() || !live.put(&home, &id, writer, now) {
+            return Ok(());
+        }
+        let base = Some(now.clone());
+        Ok(live.whole(&home, &Draft { base, ..draft })?)
     }
 
     /// The print that page was told when its words landed: the one of now may be of words it never read.
@@ -514,10 +544,15 @@ impl HeldDrafts {
         Ok(left)
     }
 
-    /// A document deleted for good takes its words from every plugin's drafts, and from those left to the person.
+    /// A document deleted for good takes its words from every plugin's drafts. Those a removed plugin left are the
+    /// person's, and only they let go of them.
     pub fn purged(&self, doc: &str) -> Answer<()> {
         let live = &mut *self.turn();
-        for home in file::homes(&self.folder)? {
+        let left = self.folder.join(LEFT);
+        for home in file::homes(&self.folder)?
+            .into_iter()
+            .filter(|one| *one != left)
+        {
             for one in live.every(&home)? {
                 if one.to.doc() == Some(doc) {
                     live.taken_away(&home, &one.id)?;
@@ -536,6 +571,37 @@ impl HeldDrafts {
         };
         let left = self.turn().closed(gone);
         left.into_iter().filter_map(named).collect()
+    }
+
+    /// The person closed over those pages, told that they were not saved: the words they were asked about go, and only
+    /// those. What was to be saved by itself is kept, neither written nor lost. Each by its plugin.
+    pub fn unwanted(&self, gone: impl Fn(&str) -> bool) -> Answer<Vec<String>> {
+        let live = &mut *self.turn();
+        let mut went = Vec::new();
+        for (at, said, closed) in live.left_open(gone) {
+            let Some((home, id)) = at.parent().zip(at.file_stem().and_then(|id| id.to_str()))
+            else {
+                continue;
+            };
+            let there = live.read(home, id)?;
+            let Some(there) = there.filter(|one| matches!(one.to, To::Block { .. })) else {
+                continue;
+            };
+            match closed {
+                WhenClosed::Ask if alike(&there.text, &said) => live.taken_away(home, id)?,
+                WhenClosed::Save if there.closed == WhenClosed::Save => {
+                    let kept = Draft {
+                        closed: WhenClosed::Keep,
+                        ..there
+                    };
+                    live.whole(home, &kept)?;
+                }
+                _ => continue,
+            }
+            let plugin = home.file_name().and_then(|name| name.to_str());
+            went.extend(plugin.map(str::to_owned));
+        }
+        Ok(went)
     }
 
     /// A removed plugin's words are the person's: they wait for them apart, where no plugin given its id reads them.
@@ -634,8 +700,7 @@ fn fresh(
     };
     let kept = !says_nothing(&draft);
     if kept {
-        in_room(live, home)?;
-        live.whole(home, &draft)?;
+        live.fitted(home, &draft, false)?;
     } else {
         live.rests(home, draft.clone(), false);
     }
@@ -644,13 +709,6 @@ fn fresh(
     }
     live.said(home, writer, Known::of(&draft), &said, &draft);
     Ok(Held { draft, kept })
-}
-
-fn in_room(live: &mut Live, home: &Path) -> Answer<()> {
-    match live.every(home)?.len() < MOST {
-        true => Ok(()),
-        false => Err(Refused::Full),
-    }
 }
 
 /// Whether the draft is on the disk once this is done.
@@ -667,10 +725,7 @@ fn held(live: &mut Live, home: &Path, was: &Draft, draft: &Draft, begun: bool) -
         live.changed(home, was, draft)?;
         return Ok(true);
     }
-    if !begun {
-        in_room(live, home)?;
-    }
-    live.whole(home, draft)?;
+    live.fitted(home, draft, begun)?;
     Ok(true)
 }
 
