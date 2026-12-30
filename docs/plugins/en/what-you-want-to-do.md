@@ -4,6 +4,8 @@ Find here what you want your plugin to do. Each table says which call to use and
 
 Each call has its own entry, with its parameters and an example, in the [API reference](api.md).
 
+Several of these calls belong to API 1.1 and need Tisty 1.62. The [reference](api.md) says since which version each one exists, and [Keep the plugin up to date](updates.md#move-from-10-to-11), how to move a plugin from 1.0.
+
 ## Work with tasks
 
 | To… | Use | Permission |

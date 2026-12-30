@@ -9,8 +9,8 @@
   "id": "mi-plugin",
   "name": "My plugin",
   "version": "1.0.0",
-  "api": "1.1.0",
-  "tisty": ">=1.62.0",
+  "api": "1.0.0",
+  "tisty": ">=1.61.0",
   "description": "Lists the open tasks.",
   "categories": ["planning"],
   "author": { "name": "Ana", "url": "https://github.com/ana" },
@@ -35,7 +35,7 @@
 | `name` | `string` | Nombre del plugin. Máximo 60 caracteres. |
 | `version` | `string` | Versión del plugin, como `1.0.0`. |
 | `api` | `string` | Versión de la API para la que se escribió. |
-| `tisty` | `string` | Primera versión de Tisty en la que funciona, como `>=1.62.0`. |
+| `tisty` | `string` | Primera versión de Tisty en la que funciona, como `>=1.61.0`. |
 | `description` | `string` | Qué hace el plugin. Máximo 300 caracteres. |
 | `author` | `object` | Nombre (`name`) y dirección (`url`) del autor. |
 | `repository` | `string` | Dirección del repositorio en GitHub. |

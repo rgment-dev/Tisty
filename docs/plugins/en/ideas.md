@@ -2,6 +2,8 @@
 
 The API is made of loose pieces. Each one does one thing, has its own permission and works without the others, so you can combine them into something nobody thought of. These ideas show how they fit together. They are not a list of what can be done.
 
+Several of these calls belong to API 1.1 and need Tisty 1.62. The [reference](api.md) says since which version each one exists, and [Keep the plugin up to date](updates.md#move-from-10-to-11), how to move a plugin from 1.0.
+
 ## With the code in sight
 
 Each sample is a whole plugin, with its tests. It asks only for the permissions it uses and keeps working if the person takes an optional one back.

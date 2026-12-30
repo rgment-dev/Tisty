@@ -2,6 +2,8 @@
 
 La API son piezas sueltas. Cada una hace una cosa, tiene su propio permiso y funciona sin las demás, así que puedes combinarlas para algo que nadie pensó. Estas ideas muestran cómo se unen. No son una lista de lo que se puede hacer.
 
+Varias de estas llamadas son de la API 1.1 y necesitan Tisty 1.62. La [referencia](api.md) dice desde qué versión existe cada una, y [Mantener el plugin al día](actualizar.md#pasar-de-la-10-a-la-11), cómo pasar un plugin de la 1.0.
+
 ## Con el código a la vista
 
 Cada muestra es un plugin completo, con sus pruebas. Pide solo los permisos que usa y sigue funcionando si la persona retira uno opcional.

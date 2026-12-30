@@ -4,6 +4,8 @@ Busca aquí lo que quieres que haga tu plugin. Cada tabla indica qué llamada us
 
 Cada llamada tiene su ficha, con sus parámetros y un ejemplo, en la [referencia de la API](api.md).
 
+Varias de estas llamadas son de la API 1.1 y necesitan Tisty 1.62. La [referencia](api.md) dice desde qué versión existe cada una, y [Mantener el plugin al día](actualizar.md#pasar-de-la-10-a-la-11), cómo pasar un plugin de la 1.0.
+
 ## Trabajar con tareas
 
 | Para… | Usa | Permiso |
