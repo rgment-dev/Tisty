@@ -432,7 +432,12 @@ export function doorsOf(contract, before) {
     if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
     const does = doesOf(one);
     const ids = of.map(({ id }) => id);
-    return `  ${JSON.stringify(one.name)}: { any: [${ids.map((id) => JSON.stringify(id)).join(", ")}], does: "${does}" },\n`;
+    const any = `any: [${ids.map((id) => JSON.stringify(id)).join(", ")}]`;
+    const flat = `  ${JSON.stringify(one.name)}: { ${any}, does: "${does}" },`;
+    if (flat.length <= LONGEST_LINE) return `${flat}\n`;
+    const each = ids.map((id) => `      ${JSON.stringify(id)},\n`).join("");
+    const list = `    ${any},`.length <= LONGEST_LINE ? any : `any: [\n${each}    ]`;
+    return `  ${JSON.stringify(one.name)}: {\n    ${list},\n    does: "${does}",\n  },\n`;
   };
   const lines = [...new Set(gained.map(familyOf))].sort().flatMap((family) => [
     `  // ${family}\n`,

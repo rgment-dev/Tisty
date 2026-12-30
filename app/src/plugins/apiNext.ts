@@ -60,6 +60,18 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // mirror
   // network
   // places
+  "places.ask": {
+    any: [
+      "files.pick",
+      "files.read",
+      "mirror.in",
+      "mirror.out",
+      "mirror.obeyed",
+      "mirror.runnable",
+    ],
+    does: "asks",
+  },
+  "places.list": { any: [], does: "reads" },
   // processes
   // reviews
   // store

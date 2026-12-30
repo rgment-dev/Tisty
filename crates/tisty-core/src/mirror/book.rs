@@ -15,6 +15,7 @@ const NOTED: u32 = 1;
 const NAME: &str = "book.json";
 const TEXTS: &str = "texts";
 const ALONE: &str = "book.lock";
+const GOING: &str = "going.lock";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Row {
@@ -43,6 +44,18 @@ pub struct Pause {
     pub doc: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<String>,
+}
+
+impl Pause {
+    /// Whether it stops what `signed` names so.
+    pub(super) fn holds(&self, from: &str, doc: &str) -> bool {
+        let place = from.strip_prefix(self.mirror.as_str());
+        let place = place.and_then(|one| one.strip_prefix('/'));
+        place.is_some_and(|there| {
+            self.doc.as_deref().is_none_or(|one| one == doc)
+                && self.place.as_deref().is_none_or(|one| one == there)
+        })
+    }
 }
 
 /// The person's yes on this computer to a union as it reads, and whose words they let out with it.
@@ -95,16 +108,32 @@ pub struct Book {
 pub enum Unread {
     Damaged,
     Newer,
+    /// Its files are being gone through right now.
+    Busy,
     Io(String),
 }
 
 // Held only while the book is read and written again; it goes with the process.
 fn alone(home: &Path) -> Result<std::fs::File, Fault> {
-    std::fs::create_dir_all(home)?;
-    let _ = crate::paths::ours_alone(home);
-    let one = std::fs::File::create(home.join(ALONE))?;
+    let one = lock(home, ALONE)?;
     one.lock()?;
     Ok(one)
+}
+
+/// Held by whoever goes through the files. Nobody waits for it: the other one may need what this one holds.
+pub(super) fn going(home: &Path) -> Result<std::fs::File, Unread> {
+    let one = lock(home, GOING).map_err(|why| Unread::Io(why.to_string()))?;
+    match one.try_lock() {
+        Ok(()) => Ok(one),
+        Err(std::fs::TryLockError::WouldBlock) => Err(Unread::Busy),
+        Err(std::fs::TryLockError::Error(why)) => Err(Unread::Io(why.to_string())),
+    }
+}
+
+fn lock(home: &Path, name: &str) -> Result<std::fs::File, Fault> {
+    std::fs::create_dir_all(home)?;
+    let _ = crate::paths::ours_alone(home);
+    Ok(std::fs::File::create(home.join(name))?)
 }
 
 /// Two names some disk takes for one. Windows and macOS fold letters one by one, which is not how a word is put in
@@ -236,12 +265,7 @@ impl Book {
     /// Why a document no longer goes to that file, when the person said so since `was` was read.
     pub(super) fn stopped(&self, was: &Self, from: &str, doc: &str, at: &Path) -> Option<Why> {
         let place = |mirror: &str| from.strip_prefix(mirror)?.strip_prefix('/');
-        let paused = self.paused.iter().any(|one| {
-            place(&one.mirror).is_some_and(|there| {
-                one.doc.as_deref().is_none_or(|one| one == doc)
-                    && one.place.as_deref().is_none_or(|one| one == there)
-            })
-        });
+        let paused = self.paused.iter().any(|one| one.holds(from, doc));
         let had = was
             .grants
             .iter()

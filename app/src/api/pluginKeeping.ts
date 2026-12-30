@@ -173,6 +173,8 @@ export interface Room {
 export interface DataKept {
   here: Room;
   synced: Room;
+  /** For all of them too, by one installed by hand with the same id: this one does not see it. */
+  byHand: Room;
   /** How much of the last counts for the limit: what hangs from closed tasks does not. */
   taken: number;
   most: number;
@@ -180,8 +182,10 @@ export interface DataKept {
 
 export const pluginData = (id: string): Promise<DataKept | null> => invoke("plugin_data", { id });
 
-export const pluginDataClear = (id: string, synced: boolean): Promise<void> =>
-  invoke("plugin_data_clear", { id, synced });
+export type DataPart = "here" | "synced" | "byHand";
+
+export const pluginDataClear = (id: string, part: DataPart): Promise<void> =>
+  invoke("plugin_data_clear", { id, part });
 
 /** A plugin closed because its new version needs permissions the person never approved. */
 export interface PausedUpdate {

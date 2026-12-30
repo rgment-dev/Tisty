@@ -231,12 +231,13 @@ export interface TistyMethods
    * question, and the picker says what the plugin will do there. The plugin gets a name for each,
    * never where it is. Permission `files.pick` (medium) or `files.read` (risky) or `mirror.in`
    * (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable`
-   * (critical). Since 1.1.
+   * (critical). Part of it needs `platform.wsl` (critical) too. Since 1.1.
    */
   "places.ask": { args: PlacesAskArgs; value: PlacesChosen };
   /**
-   * Lists the places outside Tisty the person chose for the plugin. One chosen on another computer
-   * comes too, and says that nobody told where it goes on this one. No permission. Since 1.1.
+   * Lists the places outside Tisty the person chose for the plugin. Each says how it stands on this
+   * computer now: one whose folder is gone, or whose Linux distribution is not running, comes too.
+   * No permission. Since 1.1.
    */
   "places.list": { args: PlacesListArgs; value: ListOfPlaceCard };
   /**
@@ -366,7 +367,9 @@ export interface TistyMethods
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
-   * Undoes a mirror. Its files stay, or go if the person agrees. What it kept in Tisty stays.
+   * Undoes a mirror, or takes away the files of one thing. They go only if the person agrees. What
+   * it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or
+   * place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.
    * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
    * `mirror.runnable` (critical). Since 1.1.
    */
@@ -421,8 +424,11 @@ export interface TistyMethods
    */
   "store.getAll": { args: StoreGetAllArgs; value: ListOfStoreCard };
   /**
-   * Tells the agents the person connected, and what each one takes. Tisty starts each one to know,
-   * so it needs a click. Permission `talks.open` (critical). Since 1.1.
+   * Tells the agents the person lets the plugin talk with, and what each one takes. The person adds
+   * each one in Settings and says there which plugins may have it: a new plugin has none. No plugin
+   * is told what runs. Tisty starts each one to know, so it needs a click. Only a plugin Tisty
+   * reviewed has any of these calls: to any other they come off, unless the person turned them on
+   * in Settings for one they are making. Permission `talks.open` (critical). Since 1.1.
    */
   "talks.check": { args: TalksCheckArgs; value: ListOfTalkAgent };
   /**

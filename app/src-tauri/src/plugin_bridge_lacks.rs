@@ -49,7 +49,7 @@ pub fn of(record: &Installed, permission: &'static str) -> Refused {
     Refused::Lacks(missing(record, permission))
 }
 
-fn missing(record: &Installed, permission: &'static str) -> Lacks {
+pub fn missing(record: &Installed, permission: &'static str) -> Lacks {
     let off = record.off().iter().any(|off| off.id == permission);
     Lacks {
         by: By::Person,

@@ -71,7 +71,7 @@ mod net;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]
-mod own_folders;
+pub(crate) mod own_folders;
 #[path = "plugin_bridge_process.rs"]
 pub mod process;
 #[cfg(tisty_flag = "plugin_api_next")]
