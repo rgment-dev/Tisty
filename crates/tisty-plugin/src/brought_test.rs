@@ -19,6 +19,10 @@ fn read(api: &str, permissions: &[&str], contributes: Value) -> Result<Manifest,
             asked
         })
         .collect();
+    asking(api, json!(asked), contributes)
+}
+
+fn asking(api: &str, asked: Value, contributes: Value) -> Result<Manifest, Refusal> {
     let said = json!({
         "id": "helpers", "name": "Helpers", "version": "1.0.0", "api": api,
         "description": "Rows.",
@@ -107,4 +111,50 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
     assert!(asked.is_ok(), "{asked:?}");
     let first = json!({"trees": [tree("agents", "agents")]});
     assert!(read("1.0.0", &["ui.trees"], first).is_ok());
+}
+
+const AT_HOME: [&str; 4] = ["nas.local", "nas.lan", "nas.home.arpa", "nas.internal"];
+
+#[test]
+fn a_name_of_home_is_no_host_for_the_next_minor_and_still_is_for_the_first() {
+    let to = |api: &str, host: &str| {
+        let asked = json!([{
+            "id": "network.fetch", "why": "It needs it.", "required": true,
+            "hosts": ["api.example.com", host],
+        }]);
+        asking(api, asked, json!({}))
+    };
+    for host in AT_HOME {
+        let refused = to("1.1.0", host).err();
+        assert_eq!(refused, Some(Refusal::HomeHost(host.to_owned())), "{host}");
+        assert!(to("1.0.0", host).is_ok(), "{host}");
+    }
+    for host in ["local.example.com", "internal.example.com", "nas-local.com"] {
+        assert!(to("1.1.0", host).is_ok(), "{host}");
+    }
+}
+
+#[test]
+fn an_account_is_never_of_a_name_of_home_wherever_it_names_it() {
+    let service = |at: &str, from: &str, host: &str| {
+        let asked = json!([{
+            "id": SIGN_IN, "why": "It needs it.", "required": false,
+            "accounts": [{
+                "signInAt": format!("https://{at}/a"), "keyFrom": format!("https://{from}/t"),
+                "hosts": [host],
+            }],
+        }]);
+        asking("1.1.0", asked, json!({}))
+    };
+    let out = "id.example.com";
+    assert!(service(out, out, out).is_ok());
+    for host in AT_HOME {
+        for said in [
+            service(host, out, out),
+            service(out, host, out),
+            service(out, out, host),
+        ] {
+            assert_eq!(said.err(), Some(Refusal::HomeHost(host.to_owned())));
+        }
+    }
 }

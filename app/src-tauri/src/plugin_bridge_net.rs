@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -14,6 +14,8 @@ use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::computer::{
     Fetched, LONGEST_SENT, MOST_HEADERS, NetworkFetch, SecretSent, Verb,
 };
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::network::{AnswerForm, LONGEST_FETCHED, LONGEST_WAIT_SECONDS};
 use tisty_plugin::calls::{Cause, Fault, Reason, read};
 use tisty_plugin::record::Installed;
 use tisty_plugin::settings::{Kind, LONGEST_SECRET, Setting};
@@ -22,6 +24,7 @@ use zeroize::Zeroizing;
 
 use super::{LONGEST_BODY, Refused, admitted, cut, lacks};
 use crate::afar;
+use crate::plugin_sends::What;
 
 #[path = "plugin_bridge_net_going.rs"]
 mod going;
@@ -32,9 +35,19 @@ pub mod account;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_net_given.rs"]
 mod given;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_net_kept.rs"]
+mod kept;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use kept::forget;
 
 // For the whole call, its answer read included, and under the window's own limit: the plugin hears what happened.
 const PATIENCE: Duration = Duration::from_secs(8);
+// How long it rests before a reading that got no answer goes once more.
+const AGAIN: &[Duration] = match cfg!(tisty_flag = "plugin_api_next") {
+    true => &[Duration::from_millis(250), Duration::from_secs(1)],
+    false => &[],
+};
 // How often a call under way looks whether it was stopped or its permission taken back.
 const GLANCE: Duration = Duration::from_millis(100);
 const LONGEST_HEADER: usize = 4096;
@@ -46,6 +59,9 @@ const MOST_SENDING: usize = 4;
 // And one plugin never takes them all.
 const MOST_SENDING_EACH: usize = 2;
 static SENDING: Mutex<Vec<String>> = Mutex::new(Vec::new());
+// One that says it waits long has a room of its own, so it never keeps the quick ones out.
+const MOST_WAITING_EACH: usize = 1;
+static WAITING: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 // Who is asking, how it travels and what the body weighs are Tisty's to say, never the plugin's.
 const KEPT_BY_TISTY: &[&str] = &[
@@ -86,8 +102,10 @@ pub struct Asked {
     pub verb: reqwest::Method,
     pub url: Url,
     pub headers: HeaderMap,
-    pub body: Option<String>,
+    pub body: Option<Load>,
     pub hosts: Vec<String>,
+    /// For the whole of it, its answer read included.
+    pub patience: Duration,
     /// Which secret goes with it, and how: never the secret.
     pub secret: Option<Sends>,
     /// Set when no approved host has it, so only a site the person gave would.
@@ -95,6 +113,24 @@ pub struct Asked {
     pub given: Option<given::May>,
     #[cfg(tisty_flag = "plugin_api_next")]
     pub account: Option<account::Named>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub form: Option<AnswerForm>,
+}
+
+/// What it carries, and what the person is told it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Load {
+    pub what: What,
+    pub bytes: Arc<[u8]>,
+}
+
+impl Load {
+    fn text(said: &str) -> Self {
+        Self {
+            what: What::Text,
+            bytes: said.as_bytes().into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -113,6 +149,7 @@ enum How {
 }
 
 /// The header a secret goes in, and the one host it goes to.
+#[derive(Clone)]
 pub struct Key {
     header: HeaderName,
     value: HeaderValue,
@@ -127,6 +164,7 @@ const SHORTEST_HIDDEN: usize = 20;
 const LONGEST_HIDDEN: usize = LONGEST_SECRET * 6;
 
 /// Each way a server could repeat the secret as it got it, longest first.
+#[derive(Clone)]
 struct Hidden(Vec<Zeroizing<String>>);
 
 impl Hidden {
@@ -154,6 +192,41 @@ impl Hidden {
             .iter()
             .filter(|one| said.contains(one.as_str()))
             .fold(said.clone(), |now, one| now.replace(one.as_str(), HIDDEN))
+    }
+
+    /// The same before its letters are known, where each may be written with two bytes, or with four.
+    fn out_of_bytes(&self, said: Vec<u8>) -> Vec<u8> {
+        self.0.iter().fold(said, |now, one| {
+            let two = one.encode_utf16();
+            let four = one.chars().map(u32::from);
+            let ways: [Vec<u8>; 5] = [
+                one.as_bytes().to_vec(),
+                two.clone().flat_map(u16::to_le_bytes).collect(),
+                two.flat_map(u16::to_be_bytes).collect(),
+                four.clone().flat_map(u32::to_le_bytes).collect(),
+                four.flat_map(u32::to_be_bytes).collect(),
+            ];
+            let ways = ways.map(Zeroizing::new);
+            ways.iter().fold(now, |now, way| without(now, way))
+        })
+    }
+}
+
+fn without(said: Vec<u8>, one: &[u8]) -> Vec<u8> {
+    let found = |from: usize| said[from..].windows(one.len()).position(|here| here == one);
+    let Some(mut at) = found(0) else {
+        return said;
+    };
+    let mut out = said[..at].to_vec();
+    loop {
+        out.extend_from_slice(HIDDEN.as_bytes());
+        let from = at + one.len();
+        let Some(more) = found(from) else {
+            out.extend_from_slice(&said[from..]);
+            return out;
+        };
+        out.extend_from_slice(&said[from..from + more]);
+        at = from + more;
     }
 }
 
@@ -318,9 +391,27 @@ fn verb(said: Verb) -> reqwest::Method {
     }
 }
 
+/// What came after the first minor, which one made for that is told it has nothing of.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn later(said: &NetworkFetch) -> Option<&'static str> {
+    let all = [
+        ("bytes", said.bytes.0.is_some()),
+        ("waitSeconds", said.wait_seconds.0.is_some()),
+        ("form", said.form.0.is_some()),
+        ("after", said.after.0.is_some()),
+    ];
+    all.iter().find(|(_, said)| *said).map(|(name, _)| *name)
+}
+
 pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     admitted(record, Method::NetworkFetch)?;
     let said: NetworkFetch = read(args)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if !record.speaks_next()
+        && let Some(later) = later(&said)
+    {
+        return Err(Fault::invalid(later));
+    }
     let mut url = Url::parse(said.url.as_str()).map_err(|_| Fault::invalid("url"))?;
     let hosts = share::hosts(record);
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -352,6 +443,29 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     if body.as_ref().is_some_and(|body| body.len() > LONGEST_SENT) {
         return Err(Refused::TooBig.into());
     }
+    let body = body.as_deref().map(Load::text);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let body = match said.bytes.0 {
+        Some(_) if bare || body.is_some() => return Err(Fault::invalid("bytes")),
+        Some(bytes) => Some(Load {
+            what: What::File,
+            bytes: BASE64_STANDARD
+                .decode(bytes.as_str())
+                .map_err(|_| Fault::invalid("bytes"))?
+                .into(),
+        }),
+        None => body,
+    };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let patience = match said.wait_seconds.0 {
+        Some(long) if !(1..=LONGEST_WAIT_SECONDS).contains(&long) => {
+            return Err(Fault::invalid("waitSeconds"));
+        }
+        Some(long) => Duration::from_secs(long.into()),
+        None => PATIENCE,
+    };
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let patience = PATIENCE;
     let headers = headers(said.headers.0.unwrap_or_default())?;
     // A secret is saved for one host of the manifest, on its own port: no site the person gave is that one.
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -374,11 +488,14 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
         headers,
         body,
         hosts,
+        patience,
         secret,
         #[cfg(tisty_flag = "plugin_api_next")]
         given,
         #[cfg(tisty_flag = "plugin_api_next")]
         account,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        form: said.form.0,
     })
 }
 
@@ -388,10 +505,21 @@ struct Place {
 }
 
 impl Place {
-    fn taken(of: &'static Mutex<Vec<String>>, plugin: &str) -> Result<Self, Refused> {
+    fn for_as_long(patience: Duration, plugin: &str) -> Result<Self, Refused> {
+        match patience > PATIENCE {
+            true => Self::taken(&WAITING, plugin, MOST_WAITING_EACH),
+            false => Self::taken(&SENDING, plugin, MOST_SENDING_EACH),
+        }
+    }
+
+    fn taken(
+        of: &'static Mutex<Vec<String>>,
+        plugin: &str,
+        most_each: usize,
+    ) -> Result<Self, Refused> {
         let mut sending = of.lock().unwrap_or_else(PoisonError::into_inner);
         let its = sending.iter().filter(|one| *one == plugin).count();
-        if sending.len() >= MOST_SENDING || its >= MOST_SENDING_EACH {
+        if sending.len() >= MOST_SENDING || its >= most_each {
             return Err(Refused::Busy);
         }
         sending.push(plugin.to_owned());
@@ -429,7 +557,7 @@ fn fetched(
     let lets = followed(asked.hosts.clone(), key.as_ref());
     let client =
         afar::client_kept_to(move |to| follows && lets(to)).map_err(|_| Refused::Failed)?;
-    until(PATIENCE, stopped, sent(client, asked, key))
+    until(asked.patience, stopped, sent(client, asked, key))
 }
 
 #[derive(Debug)]
@@ -483,7 +611,7 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
         None => said,
     };
     if let Some(body) = asked.body {
-        request = request.body(body);
+        request = request.body(body.bytes.to_vec());
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     let unsent = |why: reqwest::Error| match asked.given.is_some() && given::moved(&why) {
@@ -506,15 +634,36 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
             Some(((*name).to_owned(), told(value.to_owned())))
         })
         .collect();
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let most = asked.form.map_or(MOST_READ, |_| LONGEST_FETCHED);
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let most = MOST_READ;
     let mut bytes = Vec::new();
-    while bytes.len() <= MOST_READ {
+    while bytes.len() <= most {
         match answer.chunk().await.map_err(|_| Refused::Failed)? {
             Some(more) => bytes.extend_from_slice(&more),
             None => break,
         }
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(form) = asked.form.filter(|_| bytes.len() <= most) {
+        let content = kept::shaped(form, answer.headers(), &bytes, hidden.as_ref()).await;
+        if content.is_some() {
+            let said = Fetched {
+                status,
+                headers,
+                body: kept::nothing(),
+                content,
+                next: None,
+            };
+            return Ok(Reached { said, to });
+        }
+    }
     let stopped = bytes.len() > MOST_READ;
     bytes.truncate(MOST_READ + 1);
+    if let Some(hidden) = &hidden {
+        bytes = hidden.out_of_bytes(bytes);
+    }
     let mut said = told(String::from_utf8_lossy(&bytes).into_owned());
     if stopped && hidden.is_some() {
         said = off_the_end(said);
@@ -525,6 +674,10 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
         status,
         headers,
         body,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        content: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        next: None,
     };
     Ok(Reached { said, to })
 }

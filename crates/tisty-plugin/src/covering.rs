@@ -25,13 +25,18 @@ const COVERINGS: &[Covering] = &[
     },
     Covering {
         was: "agents.resolve",
-        in_agents: &["history.read", "history.restore", "reviews.read"],
-        whole: &["mirror.in"],
+        in_agents: &[
+            "history.read",
+            "history.restore",
+            "reviews.read",
+            "mirror.in",
+        ],
+        whole: &[],
     },
     Covering {
         was: "agents.write",
-        in_agents: &["docs.add", "docs.organize"],
-        whole: &["mirror.out", "mirror.obeyed"],
+        in_agents: &["docs.add", "docs.organize", "mirror.out"],
+        whole: &["mirror.obeyed"],
     },
     Covering {
         was: "agents.hooks",
@@ -40,8 +45,8 @@ const COVERINGS: &[Covering] = &[
     },
     Covering {
         was: "agents.import",
-        in_agents: &[],
-        whole: &["mirror.in", "files.read"],
+        in_agents: &["mirror.in"],
+        whole: &["files.read"],
     },
     Covering {
         was: "links.read",
