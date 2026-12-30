@@ -26,19 +26,18 @@ pub struct Answers {
     refused: Vec<Grant>,
 }
 
+fn is_newer(one: &Grant) -> bool {
+    !TABLE.iter().any(|rule| rule.id == one.id)
+}
+
 impl Answers {
     fn to(record: &Installed) -> Self {
-        let newer = |one: &&Grant| !TABLE.iter().any(|rule| rule.id == one.id);
-        let refused = |one: &&Grant| newer(one) && !record.has_granted(one);
+        let refused = |one: &&Grant| !record.has_granted(one);
         Self {
             print: record.print.clone(),
-            granted: record.granted.iter().filter(newer).cloned().collect(),
+            granted: record.granted.clone(),
             refused: record.declared.iter().filter(refused).cloned().collect(),
         }
-    }
-
-    fn is_empty(&self) -> bool {
-        self.granted.is_empty() && self.refused.is_empty()
     }
 
     /// What they said of that one, in the very same package: given, with the place they chose for it, or refused.
@@ -122,16 +121,19 @@ fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
     if !NEXT {
         return Ok(());
     }
-    let own = Answers::to(record);
     let last = answers(record);
-    let given = Given {
-        tried: record.stated.tried,
-        went_over: last.is_some(),
-        answers: last.filter(|_| own.is_empty()).unwrap_or(own),
+    let (went_over, tried) = (last.is_some(), record.stated.tried);
+    let own = covering::of_the_next(record) || record.granted.iter().any(is_newer) || tried;
+    let answers = match (own, last) {
+        (true, _) => Answers::to(record),
+        (false, Some(last)) => last,
+        (false, None) => return forget(cache, &record.id),
     };
-    if given.answers.is_empty() && !given.tried && !given.went_over {
-        return forget(cache, &record.id);
-    }
+    let given = Given {
+        answers,
+        tried,
+        went_over,
+    };
     let at = at(cache, &record.id)?;
     let written = at.with_extension("incoming");
     std::fs::create_dir_all(cache.join(GIVEN))?;
@@ -158,7 +160,7 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
         .answers
         .granted
         .into_iter()
-        .filter(|one| record.has_declared(one) && !record.has_granted(one))
+        .filter(|one| is_newer(one) && record.has_declared(one) && !record.has_granted(one))
         .collect();
     record.granted.extend(gone.iter().cloned());
     !gone.is_empty()
