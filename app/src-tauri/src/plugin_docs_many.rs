@@ -2,7 +2,6 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use tisty_core::api::documents::docs;
-use tisty_core::api::syncing::agents;
 use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
 
@@ -28,7 +27,7 @@ pub struct Rewritten {
     pub file: String,
     pub was: String,
     pub whole: String,
-    /// Whether the person had approved it for an assistant: only then is it approved again.
+    /// Whether the person had approved it: only then is it approved again.
     approved: bool,
 }
 
@@ -90,7 +89,7 @@ pub fn rewritten(
             file: change.file.clone(),
             was: change.was.clone(),
             whole: change.will.clone(),
-            approved: approved_there(&now, &change.file, &change.was),
+            approved: agent_rewrite::approved(&now, &change.file, &change.was),
         })
         .collect();
     if only_try {
@@ -127,25 +126,19 @@ pub fn rewritten(
     Ok(done)
 }
 
-fn for_agents(now: &Session, file: &str) -> bool {
-    let owned = |kept| agents::owns(&now.paths.docs(), &now.state, kept);
-    doc_named(&now.state, file).is_some_and(owned)
-}
-
-fn approved_there(now: &Session, file: &str, was: &str) -> bool {
-    for_agents(now, file) && agent_rewrite::approved(now, file, was)
-}
-
-/// Words that come back, approved for an assistant only if the person had: a plugin may have written them, wherever the
-/// document was then.
-pub(super) fn put_back(now: &mut Session, file: &str, was: &str, approved: bool) -> Answer<()> {
-    if approved || !for_agents(now, file) {
-        return earlier::put_back(now, file, was).map(|_| ());
+/// Words that come back over just those, approved only if the person had: a plugin may have written them, and the
+/// document may be an assistant's one day.
+pub(super) fn put_back(
+    now: &mut Session,
+    file: &str,
+    (over, was): (&str, &str),
+    approved: bool,
+) -> Answer<()> {
+    let coming = earlier::returning(now, file, was)?;
+    if coming.now != over {
+        return Err(Refusal::of("undoChanged"));
     }
-    writable(&now.state, file)?;
-    agent_rewrite::put_back(now, file, was, false)?;
-    now.corpus.forget(file);
-    Ok(())
+    earlier::returned_as(now, file, coming, approved, |writer| writer).map(|_| ())
 }
 
 fn read_again(now: &Session, done: &mut [Rewritten], wrote: &[usize]) {
@@ -185,7 +178,7 @@ fn back(now: &mut Session, all: &[Rewritten]) -> Answer<Vec<Stirred>> {
     });
     let mut stirred = Vec::with_capacity(left.len());
     for one in left {
-        put_back(now, &one.file, &one.was, one.approved)?;
+        put_back(now, &one.file, (&one.whole, &one.was), one.approved)?;
         stirred.push(Stirred::of(&one.file, &one.whole, &one.was));
     }
     Ok(stirred)

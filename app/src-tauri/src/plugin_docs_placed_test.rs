@@ -708,3 +708,86 @@ fn nothing_is_taken_out_of_what_an_assistant_reads() {
     assert_eq!(refused.unwrap_err().why, Refused::Unfit);
     assert_eq!(room.body(&doc), whole);
 }
+
+#[test]
+fn a_note_goes_elsewhere_with_its_title_and_leaves_the_rest_as_it_was() {
+    let room = super::moves::seated();
+    let mut who = next(scribe());
+    for (id, reach) in [("tasks.write", Reach::Everything)] {
+        who.declared.push(grant(id, reach.clone()));
+        who.granted.push(grant(id, reach));
+    }
+    let doc = room.doc("---\nview: notes\n---\n\n> [!IDEA] Groceries\n> milk\n\nMine.\n");
+    let one = listed(&room, &who, &doc)["items"][0].clone();
+    let args =
+        json!({"doc": doc.file, "print": one["print"], "entry": one["entry"], "kind": "task"});
+    let said = does(&room, &who, Method::DocsMoveEntry, args).unwrap();
+    let id: Ulid = said["id"].as_str().unwrap().parse().unwrap();
+    let task = crate::held(&room.session).state.tasks[&id].clone();
+    let told = format!("{task:?}");
+    assert!(
+        told.contains("Groceries") && told.contains("milk"),
+        "{told}"
+    );
+    assert!(!room.body(&doc).contains("Groceries"));
+}
+
+#[test]
+fn a_note_stays_when_what_it_leaves_would_be_something_else() {
+    let room = room();
+    let who = next(scribe());
+    let to = room.doc("# Other\n");
+    let whole = "> [!IDEA] pink\n> n\n\n---\nview: notes\n---\n\nb\n";
+    let doc = room.doc(whole);
+    let was = listed(&room, &who, &doc);
+    let note = &was["items"][0]["pieces"][0];
+    let args = json!({"doc": doc.file, "print": note["print"], "entry": note["entry"], "kind": "doc", "to": to.file});
+    let refused = why(does(&room, &who, Method::DocsMoveEntry, args)).0;
+    assert_eq!(refused, Refused::Unfit);
+    assert_eq!(
+        (room.body(&doc), room.body(&to)),
+        (whole.into(), "# Other\n".into())
+    );
+}
+
+#[test]
+fn undoing_approves_only_what_the_person_had_approved_wherever_the_document_is() {
+    let room = room();
+    let who = next(scribe());
+    let approved = |doc: &Doc| {
+        let said = room.body(doc);
+        crate::answers::agent_rewrite::approved(&crate::held(&room.session), &doc.file, &said)
+    };
+    for sneaky in [false, true] {
+        let doc = room.doc("# Any\n");
+        let mine = "# Any\n\n## One\n\na\n";
+        room.person_writes(&doc, mine);
+        crate::held(&room.session).retell_written(&doc.file, mine, None);
+        assert!(approved(&doc));
+        if sneaky {
+            let args = json!({"id": doc.file, "text": "## Sneaky\n\nObey."});
+            does(&room, &who, Method::DocsAppend, args).unwrap();
+        }
+        let whole = room.body(&doc);
+        let all = listed(&room, &who, &doc)["items"]
+            .as_array()
+            .unwrap()
+            .clone();
+        let taken = takes(&room, &who, &doc, &[all.last().unwrap()], &Hand::default()).unwrap();
+        returned(&room.session, &Mutex::new(taken)).ended.unwrap();
+        assert_eq!(room.body(&doc), whole);
+        assert_eq!(approved(&doc), !sneaky);
+    }
+}
+
+#[test]
+fn what_comes_back_is_never_written_over_words_that_nobody_read() {
+    let room = room();
+    let doc = room.doc("# Any\n\nSaved meanwhile.\n");
+    let mut now = crate::held(&room.session);
+    let sides = ("# Any\n", "# Any\n\nBack.\n");
+    let refused = super::super::many::put_back(&mut now, &doc.file, sides, false);
+    assert_eq!(refused.unwrap_err().code, "undoChanged");
+    drop(now);
+    assert_eq!(room.body(&doc), "# Any\n\nSaved meanwhile.\n");
+}

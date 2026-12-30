@@ -14,6 +14,7 @@ use tisty_plugin::record::Installed;
 
 use super::entries::{Of, named, names_by_id, placed};
 use super::{Asked, Hand, Ideas, Keeps, PERMISSION, Refused, Written, body, refused, shown_as};
+use crate::answers::agent_rewrite;
 use crate::answers::laying::held_alone;
 use crate::plugin_bridge::{admitted, caught_up, doc_named, doc_within, json};
 use crate::viewing::Stirred;
@@ -160,11 +161,20 @@ pub(super) fn leaving(
         _ => None,
     };
     let idea = piece.and_then(|one| one.idea.clone());
+    // Its title goes with its words, or it would be left behind where only the words are taken.
+    let titled = piece.is_some_and(|one| one.apart().0.is_some());
     let idea = idea
+        .map(|one| match titled {
+            true => Idea {
+                heading: String::new(),
+                text: piece.map(|one| one.text.clone()).unwrap_or_default(),
+            },
+            false => one,
+        })
         .filter(|one| !one.text.is_empty())
         .ok_or(Refused::Unfit)?;
-    let left = entries::without(was, by, at).map_err(|_| Refused::Unfit)?;
-    Ok((idea, left))
+    let left = entries::taken(was, by, &[at]).map_err(|_| Refused::Unfit)?;
+    Ok((idea, left.whole))
 }
 
 impl Asked<'_> {
@@ -374,6 +384,7 @@ impl Asked<'_> {
         });
         let whose = self.whose(shown_as(change.class, &change.was));
         let (file, was) = (change.file.clone(), change.was.clone());
+        let approved = agent_rewrite::approved(&now, &file, &was);
         let written = now.knowing(known, |now| {
             self.rewrite(now, &alone, change, whose, Keeps::EveryOne)
         })?;
@@ -382,6 +393,7 @@ impl Asked<'_> {
             title: docs::titled(&was),
             file,
             was,
+            approved,
             by,
             left: placed.whole,
             whole: Some(whole),
@@ -416,6 +428,8 @@ pub struct Taken {
     pub file: String,
     pub title: String,
     was: String,
+    /// Whether the person had approved all it said.
+    approved: bool,
     by: By,
     /// What it said without them, as it was cut and as it was written, until any of them is back.
     left: String,
@@ -496,9 +510,10 @@ fn put_back(session: &Mutex<Session>, taken: &mut Taken) -> Answer<(Option<Stirr
     if !nothing {
         let (file, by) = (taken.file.as_str(), taken.by);
         let known = knowing(&mut now, file, &is, by, &placed, &taken.ids);
-        // Nothing is taken out of what an assistant reads, so in one of those now nobody approved it.
+        let approved = taken.approved
+            && (placed.whole == taken.was || agent_rewrite::approved(&now, file, &is));
         now.knowing(known, |now| {
-            super::many::put_back(now, file, &placed.whole, false)
+            super::many::put_back(now, file, (&is, &placed.whole), approved)
         })?;
     }
     taken.all = left;
