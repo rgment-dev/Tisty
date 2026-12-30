@@ -158,7 +158,7 @@ impl Room {
     fn taken(&self, doc: &str) -> Vec<Result<bool, Why>> {
         let mut book = self.open();
         let was = book.clone();
-        book.taken_up();
+        book.taken_up(&self.home);
         let rows: Vec<Row> = book
             .clone()
             .rows()
@@ -1106,4 +1106,664 @@ fn a_piece_written_right_before_a_cut_is_taken_when_its_document_is_let_go() {
     room.begin(&row, Some(row.clone()), SETTINGS, &after);
     let told = stopped(&room, Some("a"));
     assert_eq!(room.read("s.json"), SETTINGS, "{told:?}");
+}
+
+fn read_as_meant(text: &str) -> Option<Value> {
+    let plain: Vec<&str> = text
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .map(|line| line.split("//").next().unwrap_or_default())
+        .collect();
+    serde_json::from_str(&plain.join("\n")).ok()
+}
+
+fn meant(text: &str) -> Value {
+    read_as_meant(text).unwrap_or_else(|| panic!("not JSON: {text:?}"))
+}
+
+struct Person {
+    model: Value,
+    notes: Vec<String>,
+    made: usize,
+}
+
+impl Person {
+    fn of(start: &str) -> Self {
+        Self {
+            model: meant(start),
+            notes: Vec::new(),
+            made: 0,
+        }
+    }
+
+    fn writes(&mut self, room: &Room) {
+        self.made += 1;
+        let (nth, text) = (self.made, room.read("s.json"));
+        let now = if nth % 2 == 0 {
+            let note = format!("// note {nth}");
+            let end = text.rfind('}').unwrap();
+            let now = format!("{}{note}\n{}", &text[..end], &text[end..]);
+            self.notes.push(note);
+            now
+        } else {
+            let key = format!("mine{nth}");
+            self.model[&key] = json!(nth);
+            let comma = if meant(&text) == json!({}) { "" } else { "," };
+            text.replacen('{', &format!("{{\n  \"{key}\": {nth}{comma}"), 1)
+        };
+        room.file("s.json", &now);
+    }
+
+    fn keeps_all(&self, text: &str) {
+        assert_eq!(meant(text), self.model, "{text:?}");
+        for note in &self.notes {
+            assert!(text.contains(note), "{note} {text:?}");
+        }
+    }
+}
+
+#[test]
+fn what_the_person_writes_between_our_writes_stays_after_every_piece_is_taken() {
+    let listless = "{\n  \"size\": 12\n}\n";
+    for start in [SETTINGS, listless] {
+        for moments in [1_u8, 2, 4, 7] {
+            for order in orders(&["v", "i", "n", "k"]) {
+                let mut room = room();
+                room.file("s.json", start);
+                let mut person = Person::of(start);
+                for (nth, (doc, part, words)) in FOUR.into_iter().enumerate() {
+                    if nth == 1 && moments & 1 != 0 {
+                        person.writes(&room);
+                    }
+                    room.part(doc, "s.json", part, words);
+                    room.round();
+                }
+                room.says("v", "2");
+                room.round();
+                if moments & 2 != 0 {
+                    person.writes(&room);
+                }
+                for (nth, doc) in order.iter().enumerate() {
+                    if nth == 2 && moments & 4 != 0 {
+                        person.writes(&room);
+                    }
+                    assert_eq!(room.taken(doc), [Ok(true)], "{order:?} {moments}");
+                }
+                let now = room.read("s.json");
+                assert_ne!(now, start, "{order:?} {moments}");
+                person.keeps_all(&now);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_file_put_back_just_as_we_left_it_still_returns_to_its_first_bytes() {
+    for start in [SETTINGS, "{}\n"] {
+        let mut room = room();
+        room.file("s.json", start);
+        for (doc, part, words) in FOUR {
+            room.part(doc, "s.json", part, words);
+        }
+        room.round();
+        let left = room.read("s.json");
+        room.file("s.json", "{\"all\": \"else\"}");
+        room.file("s.json", &left);
+        for (doc, _, _) in FOUR {
+            assert_eq!(room.taken(doc), [Ok(true)]);
+        }
+        assert_eq!(room.read("s.json"), start);
+    }
+}
+
+#[test]
+fn a_file_tisty_made_stays_for_what_the_person_added_and_goes_when_nothing_is_said() {
+    let added = |text: &str, more: &str| text.replacen('{', &format!("{{{more}"), 1);
+    for (more, stays) in [
+        ("\n  // mine\n", true),
+        ("\n  \"mine\": 1,", true),
+        ("   ", false),
+    ] {
+        let mut room = room();
+        room.part("v", "s.json", (Kind::Key, "version"), "1");
+        room.part("i", "s.json", LIST, "\"ours\"");
+        room.round();
+        let now = added(&room.read("s.json"), more);
+        room.file("s.json", &now);
+        for doc in ["v", "i"] {
+            assert_eq!(room.taken(doc), [Ok(true)], "{more:?}");
+        }
+        assert_eq!(room.there("s.json"), stays, "{more:?}");
+        if stays {
+            let left = room.read("s.json");
+            assert!(left.contains("mine"), "{left:?}");
+            assert!(
+                !left.contains("version") && !left.contains("list"),
+                "{left:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_second_document_to_say_an_item_takes_it_over_when_the_first_is_let_go() {
+    for start in [None, Some(SETTINGS)] {
+        for words in ["\"same\"", "{\n  \"a\": 1\n}"] {
+            let mut room = room();
+            if let Some(start) = start {
+                room.file("s.json", start);
+            }
+            room.part("a", "s.json", LIST, words);
+            room.part("b", "s.json", LIST, words);
+            assert_eq!(room.round(), [Act::Write, Act::Note]);
+            let put = room.read("s.json");
+            assert_eq!(room.made("b"), None);
+            assert_eq!(stopped(&room, Some("a")), []);
+            assert_eq!(room.row("a"), None);
+            assert!(room.made("b").is_some());
+            assert_eq!(room.read("s.json"), put);
+            assert_eq!(stopped(&room, Some("b"))[0].act, Act::Leave);
+            assert_eq!(
+                room.there("s.json").then(|| room.read("s.json")).as_deref(),
+                start
+            );
+        }
+    }
+}
+
+fn two_files() -> Room {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.file("t.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    room.part("b", "t.json", THEME, "\"dark\"");
+    room.round();
+    room
+}
+
+#[test]
+fn a_folder_that_lost_all_its_files_is_written_only_with_a_yes_to_those_very_words() {
+    let room = two_files();
+    std::fs::remove_file(room.root.join("s.json")).unwrap();
+    std::fs::remove_file(room.root.join("t.json")).unwrap();
+    assert_eq!(room.round(), [Act::Wait(Why::NoPlace); 2]);
+    let at = room.root.join("s.json");
+    let yes = |words: &str| Answer {
+        keep: Side::Doc,
+        here: printed(words.as_bytes()),
+        there: None,
+        anew: true,
+    };
+    let key = piece(THEME);
+    room.change(|book| book.answer(Spot::of(&at, Some(&key), "a"), yes("\"other\"")));
+    assert_eq!(room.round(), [Act::Wait(Why::NoPlace); 2]);
+    assert!(!room.there("s.json"));
+    room.change(|book| book.answer(Spot::of(&at, Some(&key), "a"), yes("\"dark\"")));
+    assert_eq!(room.round(), [Act::Write, Act::Wait(Why::NoPlace)]);
+    assert!(room.read("s.json").contains("\"theme\": \"dark\""));
+}
+
+#[test]
+fn a_disk_that_goes_between_the_read_and_the_write_gets_nothing_new() {
+    let mut room = two_files();
+    room.part("c", "u.json", THEME, "\"dark\"");
+    let root = room.root.clone();
+    let told = room.round_while(|| {
+        std::fs::remove_file(root.join("s.json")).unwrap();
+        std::fs::remove_file(root.join("t.json")).unwrap();
+    });
+    assert_eq!(told[2], Act::Wait(Why::NoPlace), "{told:?}");
+    assert!(!room.there("u.json"));
+}
+
+#[test]
+fn a_folder_that_goes_before_its_first_piece_is_not_made_again() {
+    let mut room = room();
+    room.part("a", "s.json", THEME, "\"dark\"");
+    let root = room.root.clone();
+    let told = room.round_while(|| std::fs::remove_dir(&root).unwrap());
+    assert_eq!(told, [Act::Wait(Why::NoPlace)]);
+    assert!(!room.root.exists(), "{told:?}");
+}
+
+fn blocked(room: &Room) -> String {
+    let held = room.read("s.json");
+    std::fs::remove_file(room.root.join("s.json")).unwrap();
+    std::fs::create_dir(room.root.join("s.json")).unwrap();
+    held
+}
+
+fn unblocked(room: &Room, held: &str) {
+    std::fs::remove_dir(room.root.join("s.json")).unwrap();
+    room.file("s.json", held);
+}
+
+#[test]
+fn a_cut_over_a_file_that_cannot_be_read_is_kept_until_it_can() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    room.round();
+    let (before, was) = (room.book_json(), room.read("s.json"));
+    room.says("a", "\"light\"");
+    room.round();
+    let (row, after) = (room.row("a").unwrap(), room.read("s.json"));
+    room.restore_book(before.as_deref());
+    room.begin(&row, Some(row.clone()), &was, &after);
+    let held = blocked(&room);
+    let told = stopped(&room, Some("a"));
+    assert_eq!(told[0].act, Act::Wait(Why::Moving), "{told:?}");
+    assert!(matches!(room.round()[..], [Act::Wait(_)]));
+    assert!(!room.nothing_begun());
+    unblocked(&room, &held);
+    assert_eq!(room.round(), [Act::Rest]);
+    assert!(room.made("a").is_some() && room.nothing_begun());
+}
+
+#[test]
+fn letting_go_over_a_first_put_that_cannot_be_read_yet_is_told() {
+    let Cut {
+        room, row, after, ..
+    } = cut();
+    room.begin(&row, Some(row.clone()), SETTINGS, &after);
+    let held = blocked(&room);
+    let told = stopped(&room, Some("a"));
+    unblocked(&room, &held);
+    assert!(
+        !told.is_empty(),
+        "nothing said of a piece that is still there"
+    );
+}
+
+fn texts(room: &Room) -> usize {
+    std::fs::read_dir(room.home.join("texts")).map_or(0, Iterator::count)
+}
+
+#[test]
+fn how_a_file_was_is_kept_while_a_piece_of_ours_is_in_it_and_no_longer() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    room.part("b", "s.json", LIST, "\"ours\"");
+    room.round();
+    assert_eq!(texts(&room), 1);
+    room.says("a", "\"light\"");
+    room.round();
+    room.open().keep(&room.home).unwrap();
+    assert_eq!(texts(&room), 1);
+    room.taken("a");
+    assert_eq!(texts(&room), 1);
+    room.taken("b");
+    assert_eq!(
+        (texts(&room), room.read("s.json")),
+        (0, SETTINGS.to_owned())
+    );
+}
+
+impl Room {
+    /// Does one write of the piece of `doc`, then leaves the book as a cut before `ended` would.
+    fn cut_after(&mut self, doc: &str, does: impl FnOnce(&mut Self)) -> bool {
+        self.cut(doc, true, does)
+    }
+
+    /// Cut with the book told and the file not written yet.
+    fn cut_before(&mut self, doc: &str, does: impl FnOnce(&mut Self)) -> bool {
+        self.cut(doc, false, does)
+    }
+
+    fn cut(&mut self, doc: &str, landed: bool, does: impl FnOnce(&mut Self)) -> bool {
+        self.open().taken_up(&self.home);
+        let before = self.book_json();
+        let was = self.there("s.json").then(|| self.read("s.json"));
+        let old = self.row(doc);
+        does(self);
+        let after = self.there("s.json").then(|| self.read("s.json"));
+        if was == after {
+            return false;
+        }
+        let new = self.row(doc);
+        let row = new.clone().or(old).unwrap();
+        let done = self.open();
+        let one = Begun {
+            at: row.at.clone(),
+            key: row.spot().key(),
+            row: new,
+            file: after.map(|text| printed(text.as_bytes())),
+            bare: done.bare(&row.at).cloned(),
+        };
+        self.restore_book(before.as_deref());
+        let wrote = was.clone();
+        let was = was.unwrap_or_default();
+        let mut book = self.open();
+        book.taken_up(&self.home);
+        book.begin(&self.home, one, &was).unwrap();
+        if !landed {
+            match wrote {
+                Some(was) => self.file("s.json", &was),
+                None => std::fs::remove_file(self.root.join("s.json")).unwrap(),
+            }
+        }
+        true
+    }
+}
+
+#[test]
+fn two_cuts_in_a_row_forget_no_piece() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    for (doc, part, words) in &FOUR[..2] {
+        room.part(doc, "s.json", *part, words);
+        assert!(room.cut_after(doc, |room| drop(room.round())));
+    }
+    room.round();
+    for doc in ["v", "i"] {
+        assert!(room.made(doc).is_some(), "{doc}: {:?}", room.row(doc));
+    }
+}
+
+const MANY: [(&str, (Kind, &str)); 6] = [
+    ("theme", THEME),
+    ("name", (Kind::Key, "tool.name")),
+    ("kind", (Kind::Key, "tool.kind")),
+    ("item", LIST),
+    ("one", LIST),
+    ("two", LIST),
+];
+
+fn words_of(doc: &str, step: usize) -> String {
+    match doc {
+        "one" | "two" => "\"same\"".to_owned(),
+        _ => format!("\"{doc}{step}\""),
+    }
+}
+
+fn is_ours(value: &Value) -> bool {
+    value.as_str().is_some_and(|said| {
+        said == "same"
+            || ["theme", "name", "kind", "item"].iter().any(|doc| {
+                let rest = said.strip_prefix(doc);
+                rest.is_some_and(|one| one.bytes().all(|one| one.is_ascii_digit()))
+            })
+    })
+}
+
+/// Takes what reads as Tisty's out of `all`, and says what that was.
+fn pluck(all: &mut Value) -> Vec<String> {
+    let mut ours = Vec::new();
+    for path in ["/theme", "/tool/name", "/tool/kind"] {
+        if let Some(value) = all.pointer_mut(path).filter(|one| is_ours(one)) {
+            ours.push(value.take().to_string());
+        }
+    }
+    if let Some(list) = all.get_mut("list").and_then(Value::as_array_mut) {
+        list.retain(|one| {
+            let mine = is_ours(one);
+            if mine {
+                ours.push(one.to_string());
+            }
+            !mine
+        });
+    }
+    ours
+}
+
+impl Room {
+    /// What Tisty would know it put, once it looked again. The book on the disk is left as it is.
+    fn known(&self) -> Vec<String> {
+        let Some(said) = self.book_json() else {
+            return Vec::new();
+        };
+        let aside = tempfile::tempdir().unwrap();
+        std::fs::write(aside.path().join("book.json"), said).unwrap();
+        let mut book = Book::open(aside.path(), HERE).unwrap();
+        book.taken_up(aside.path());
+        book.rows()
+            .chain(book.untold())
+            .filter_map(|row| row.part.as_ref())
+            .filter(|part| part.left.made.is_some())
+            .map(|part| part.left.said.clone())
+            .collect()
+    }
+
+    fn holds(&self, person: &Person) -> Result<(), String> {
+        if !self.there("s.json") {
+            let nothing = person.notes.is_empty() && bare(person.model.clone()) == json!({});
+            return nothing.then_some(()).ok_or("the file is gone".to_owned());
+        }
+        let text = self.read("s.json");
+        if let Some(note) = person.notes.iter().find(|one| !text.contains(*one)) {
+            return Err(format!("{note} is lost: {text:?}"));
+        }
+        let mut all = read_as_meant(&text).ok_or_else(|| format!("broken: {text:?}"))?;
+        let ours = pluck(&mut all);
+        if sorted(bare(all)) != sorted(bare(person.model.clone())) {
+            return Err(format!(
+                "not as the person has it: {text:?} vs {}",
+                person.model
+            ));
+        }
+        let mut known = self.known();
+        for one in ours {
+            let Some(nth) = known.iter().position(|said| *said == one) else {
+                return Err(format!("nobody knows {one} is ours: {text:?}"));
+            };
+            known.remove(nth);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Turn {
+    Put,
+    Change,
+    Take,
+}
+
+fn turned(room: &mut Room, turn: Turn, doc: &'static str, part: (Kind, &str), step: usize) -> Told {
+    match turn {
+        Turn::Put => room.part(doc, "s.json", part, &words_of(doc, step)),
+        Turn::Change => room.says(doc, &words_of(doc, step)),
+        Turn::Take => {
+            room.all.retain(|one| one.doc != doc);
+            return room.taken(doc);
+        }
+    }
+    room.round();
+    Vec::new()
+}
+
+type Told = Vec<Result<bool, Why>>;
+
+fn may_stay(doc: &str, told: &Told, edited: &[&str]) -> bool {
+    told.iter().all(|one| match one {
+        Ok(_) => true,
+        Err(why) => *why == Why::Behind && edited.contains(&doc),
+    })
+}
+
+fn person_takes_over(room: &Room, person: &mut Person, doc: &str, step: usize) -> bool {
+    let (path, name) = match doc {
+        "theme" => ("/theme", "theme"),
+        "name" => ("/tool/name", "name"),
+        "kind" => ("/tool/kind", "kind"),
+        _ => return false,
+    };
+    if !room.there("s.json") {
+        return false;
+    }
+    let text = room.read("s.json");
+    let all = meant(&text);
+    let Some(said) = all.pointer(path).filter(|one| is_ours(one)) else {
+        return false;
+    };
+    let mine = format!("person{step}");
+    room.file(
+        "s.json",
+        &text.replacen(&said.to_string(), &format!("\"{mine}\""), 1),
+    );
+    match name {
+        "theme" => person.model["theme"] = json!(mine),
+        _ => person.model["tool"][name] = json!(mine),
+    }
+    true
+}
+
+fn played(
+    seed: u64,
+    start: Option<&str>,
+    edits: bool,
+    log: &mut Vec<String>,
+) -> Result<(), String> {
+    let mut dice = Dice(seed);
+    let mut room = room();
+    if let Some(start) = start {
+        room.file("s.json", start);
+    }
+    let mut person = Person::of(start.unwrap_or("{}"));
+    let mut edited = Vec::new();
+    for step in 0..STEPS {
+        let (doc, part) = MANY[usize::try_from(dice.under(6)).unwrap()];
+        let here = room.all.iter().any(|one| one.doc == doc);
+        match dice.under(10) {
+            0 => {
+                log.push(format!("{step} backup"));
+                room.change(Book::forget_bases);
+            }
+            1 | 2 if edits && room.there("s.json") => {
+                log.push(format!("{step} person writes elsewhere"));
+                person.writes(&room);
+            }
+            3 if edits && dice.under(3) == 0 => {
+                if person_takes_over(&room, &mut person, doc, step) {
+                    log.push(format!("{step} person takes over {doc}"));
+                    edited.push(doc);
+                }
+            }
+            roll => {
+                let turn = match (here, roll) {
+                    (false, _) => Turn::Put,
+                    (true, 4..=6) => Turn::Take,
+                    (true, _) => Turn::Change,
+                };
+                let cut = dice.under(5);
+                log.push(format!("{step} {turn:?} {doc} cut={cut}"));
+                // Whatever was still to be written goes first, so that the cut is of one write.
+                if !matches!(turn, Turn::Take) {
+                    room.round();
+                }
+                let mut told = Vec::new();
+                let mut does = |room: &mut Room| told = turned(room, turn, doc, part, step);
+                match cut {
+                    0 | 1 => drop(room.cut_after(doc, &mut does)),
+                    2 => drop(room.cut_before(doc, &mut does)),
+                    _ => does(&mut room),
+                }
+                if !may_stay(doc, &told, &edited) {
+                    return Err(format!("take of {doc}: {told:?}"));
+                }
+            }
+        }
+        room.holds(&person)?;
+    }
+    room.all.clear();
+    let mut left: Vec<&str> = MANY.iter().map(|one| one.0).collect();
+    while !left.is_empty() {
+        let nth = usize::try_from(dice.under(left.len() as u64)).unwrap();
+        let doc = left.remove(nth);
+        log.push(format!("end take {doc}"));
+        let told = room.taken(doc);
+        if !may_stay(doc, &told, &edited) {
+            return Err(format!("last take of {doc}: {told:?}"));
+        }
+        room.holds(&person)?;
+    }
+    let now = room.there("s.json").then(|| room.read("s.json"));
+    if person.made == 0 && edited.is_empty() && now.as_deref() != start {
+        return Err(format!("not the first bytes: {now:?}"));
+    }
+    let mut all = now.as_deref().map_or(json!({}), meant);
+    let ours = pluck(&mut all);
+    match ours.is_empty() {
+        true => Ok(()),
+        false => Err(format!("left of ours {ours:?}: {now:?}")),
+    }
+}
+
+const STEPS: usize = 30;
+const SEEDS: u64 = 8;
+
+#[test]
+fn many_pieces_with_cuts_and_backups_leave_the_file_as_the_person_has_it() {
+    let mut wrong = Vec::new();
+    for nth in 1..=SEEDS {
+        let seed = nth.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        for start in [None, Some(SETTINGS)] {
+            for edits in [false, true] {
+                let mut log = Vec::new();
+                if let Err(why) = played(seed, start, edits, &mut log) {
+                    let start = start.is_some();
+                    wrong.push((
+                        log.len(),
+                        format!("nth={nth} start={start} edits={edits}: {why}\n  {log:?}"),
+                    ));
+                }
+            }
+        }
+    }
+    wrong.sort();
+    let shortest: Vec<&str> = wrong.iter().take(6).map(|one| one.1.as_str()).collect();
+    assert!(
+        wrong.is_empty(),
+        "{} runs wrong:\n{}",
+        wrong.len(),
+        shortest.join("\n")
+    );
+}
+
+#[test]
+fn a_cut_piece_stays_ours_though_the_person_writes_elsewhere_before_the_next_round() {
+    let mut wrong = Vec::new();
+    for changed in [false, true] {
+        let mut room = room();
+        room.file("s.json", SETTINGS);
+        room.part("a", "s.json", THEME, "\"dark\"");
+        if changed {
+            room.round();
+            room.says("a", "\"light\"");
+        }
+        assert!(room.cut_after("a", |room| drop(room.round())));
+        let mut person = Person::of(SETTINGS);
+        person.writes(&room);
+        let told = room.round();
+        let gone = room.taken("a");
+        if gone != [Ok(true)] || room.read("s.json").contains("theme") {
+            wrong.push(format!("changed={changed}: {told:?} then {gone:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_take_that_was_cut_and_whose_piece_the_person_put_back_is_still_to_be_taken() {
+    for elsewhere in [false, true] {
+        for (part, words) in [(THEME, "\"dark\""), (LIST, "\"ours\"")] {
+            let mut room = room();
+            room.file("s.json", SETTINGS);
+            room.part("a", "s.json", part, words);
+            room.round();
+            let put = room.read("s.json");
+            assert!(room.cut_after("a", |room| drop(room.taken("a"))));
+            room.file("s.json", &put);
+            let mut person = Person::of(SETTINGS);
+            if elsewhere {
+                person.writes(&room);
+            }
+            assert_eq!(room.taken("a"), [Ok(true)], "{part:?} {elsewhere}");
+            match elsewhere {
+                true => person.keeps_all(&room.read("s.json")),
+                false => assert_eq!(room.read("s.json"), SETTINGS),
+            }
+        }
+    }
 }

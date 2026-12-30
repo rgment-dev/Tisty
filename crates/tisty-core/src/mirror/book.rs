@@ -10,7 +10,7 @@ use unicode_normalization::UnicodeNormalization;
 use super::{Answer, Finish, Why};
 use crate::linked::{Fault, on_disk, path_key, printed};
 use crate::model::Hand;
-use crate::pieces::{Kind, Left, Piece};
+use crate::pieces::{Kind, Left, Piece, Says};
 
 const NOTED: u32 = 1;
 const NAME: &str = "book.json";
@@ -499,26 +499,28 @@ impl Book {
         Ok(())
     }
 
-    /// It ended well, and is said on the disk at once: another piece put later leaves the file with another print.
+    /// It ended well.
     pub(super) fn ended(&mut self, home: &Path, file: &Path) {
-        let file = path_key(file);
-        let Some(one) = self.begun.remove(&file) else {
-            return;
-        };
-        self.done(one);
-        let here = &*self;
-        // Lost, the next round takes it up from what `begin` said.
-        let _ = Self::change(home, &here.machine, |now| {
-            now.begun.remove(&file);
-            match here.bare.get(&file) {
-                Some(bare) => drop(now.bare.insert(file.clone(), bare.clone())),
-                None => drop(now.bare.remove(&file)),
+        if let Some(one) = self.begun.remove(&path_key(file)) {
+            self.done(one);
+            self.said(home, &path_key(file));
+        }
+    }
+
+    // Said on the disk at once, or the next piece of that file would be noted over it. Lost, the next round takes it up
+    // from what `begin` said.
+    fn said(&self, home: &Path, file: &str) {
+        let _ = Self::change(home, &self.machine, |now| {
+            now.begun.remove(file);
+            match self.bare.get(file) {
+                Some(bare) => drop(now.bare.insert(file.to_owned(), bare.clone())),
+                None => drop(now.bare.remove(file)),
             }
             let of_it = |row: &Row| row.part.is_some() && path_key(&row.at) == file;
             now.rows
-                .retain(|key, row| !of_it(row) || here.rows.contains_key(key));
-            for (key, row) in here.rows.iter().filter(|(_, row)| of_it(row)) {
-                match now.forgot == here.forgot {
+                .retain(|key, row| !of_it(row) || self.rows.contains_key(key));
+            for (key, row) in self.rows.iter().filter(|(_, row)| of_it(row)) {
+                match now.forgot == self.forgot {
                     true => drop(now.rows.insert(key.clone(), row.clone())),
                     false => now.unsaid(key.clone(), row.clone()),
                 }
@@ -527,17 +529,45 @@ impl Book {
     }
 
     /// Takes up what was cut, by what each file says now. One that cannot be read waits.
-    pub(super) fn taken_up(&mut self) {
+    pub(super) fn taken_up(&mut self, home: &Path) {
         for (key, one) in std::mem::take(&mut self.begun) {
             let now = match crate::holes::a_hole(&one.at) {
                 true => None,
                 false => on_disk(&one.at).ok(),
             };
-            match now {
-                None => drop(self.begun.insert(key, one)),
-                Some(now) if now.as_deref().map(printed) == one.file => self.done(one),
-                Some(_) => {}
+            let Some(now) = now else {
+                self.begun.insert(key, one);
+                continue;
+            };
+            if self.landed(&one, now.as_deref()) {
+                self.done(one);
             }
+            self.said(home, &key);
+        }
+    }
+
+    /// The pieces nobody could tell yet whether they are in their file.
+    pub(super) fn untold(&self) -> impl Iterator<Item = &Row> {
+        let begun = self.begun.values().filter_map(|one| one.row.as_ref());
+        begun.filter(|row| self.row(row.spot()).is_none())
+    }
+
+    // Somebody may have written elsewhere in the file since, and then the piece itself tells.
+    fn landed(&self, one: &Begun, now: Option<&[u8]>) -> bool {
+        if now.map(printed) == one.file {
+            return true;
+        }
+        let holds = |row: &Row| {
+            let text = now.and_then(|now| std::str::from_utf8(now).ok());
+            let (Some(part), Some(text)) = (&row.part, text) else {
+                return false;
+            };
+            let found = (part.piece).find(&row.at, text, Some(&part.left), &part.left.said);
+            found.is_ok_and(|found| found.says == Says::AsWords)
+        };
+        match &one.row {
+            Some(row) => holds(row),
+            None => !self.rows.get(&one.key).is_some_and(holds),
         }
     }
 
@@ -569,6 +599,16 @@ impl Book {
         if !beside.iter().any(|key| self.made(key)) {
             self.bare.remove(&path_key(&row.at));
         }
+    }
+
+    /// What Tisty put for one is now what it put for the other.
+    pub(super) fn handed(&mut self, from: &str, to: &str) {
+        let was = self.rows.get(from).and_then(|row| row.part.clone());
+        let to = self.rows.get_mut(to).and_then(|row| row.part.as_mut());
+        if let (Some(was), Some(to)) = (was, to) {
+            to.left = was.left;
+        }
+        self.drop_row(from);
     }
 
     fn made(&self, key: &str) -> bool {

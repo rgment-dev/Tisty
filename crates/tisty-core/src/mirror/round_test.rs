@@ -1191,3 +1191,117 @@ fn an_edit_that_comes_in_before_the_first_yes_does_not_give_it() {
     room.doc("a.md", "three\n");
     assert_eq!(room.round(), [Act::Wait(Why::First)]);
 }
+
+struct Meddles<'a, F: FnMut()>(&'a mut BTreeMap<String, String>, F);
+
+impl<F: FnMut()> Desk for Meddles<'_, F> {
+    fn bring(&mut self, doc: &str, _: &str, words: &str) -> Result<(), Why> {
+        self.0.insert(doc.to_owned(), words.to_owned());
+        self.1();
+        Ok(())
+    }
+}
+
+fn meddled(room: &mut Room, meddles: impl Fn(&mut Book, &Path)) -> Vec<Act> {
+    let (was, home, root) = (room.docs.clone(), room.home.clone(), room.root.clone());
+    let things: Vec<Thing> = was
+        .iter()
+        .map(|(doc, words)| Thing {
+            from: "m/out",
+            doc,
+            words,
+            root: &root,
+            at: root.join(doc),
+            form: &room.form,
+            ways: BOTH,
+            asks: Ways::default(),
+            elsewhere: false,
+            first: false,
+            born: Finish::default(),
+            plain: false,
+            others: false,
+            paused: false,
+            partly: false,
+            part: None,
+        })
+        .collect();
+    let mut book = Book::open(&home, "dev_here").unwrap();
+    let does = || {
+        let mut now = Book::open(&home, "dev_here").unwrap();
+        meddles(&mut now, &root);
+        now.keep(&home).unwrap();
+    };
+    let told = round(
+        &home,
+        &mut book,
+        &things,
+        &mut Meddles(&mut room.docs, does),
+    );
+    told.into_iter().map(|one| one.act).collect()
+}
+
+#[test]
+fn a_yes_to_make_it_anew_is_for_the_words_it_was_said_of() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    room.round();
+    std::fs::remove_dir_all(&room.root).unwrap();
+    std::fs::create_dir_all(&room.root).unwrap();
+    room.doc("c.md", "seen\n");
+    assert_eq!(room.round(), [Act::Wait(Why::NoPlace); 3]);
+    let yes = Answer {
+        keep: Side::Doc,
+        here: printed(b"seen\n"),
+        there: None,
+        anew: true,
+    };
+    room.book(|book, root| book.answer(&root.join("c.md"), yes));
+    room.doc("c.md", "never seen\n");
+    assert_eq!(room.round(), [Act::Wait(Why::NoPlace); 3]);
+}
+
+#[test]
+fn a_disk_that_goes_away_while_a_round_goes_on_takes_no_new_file() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    room.round();
+    room.file("a.md", "two\n");
+    room.doc("c.md", "new\n");
+    let away = room.root.with_file_name("away");
+    let acts = meddled(&mut room, |_, root| {
+        std::fs::rename(root, &away).unwrap();
+        std::fs::create_dir_all(root).unwrap();
+    });
+    assert_eq!(room.says("c.md"), None, "{acts:?}");
+}
+
+#[test]
+fn a_disk_that_goes_away_while_files_are_let_go_keeps_those_left_known() {
+    let mut room = room(OUT);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "two\n");
+    room.round();
+    let was = Book::open(&room.home, "dev_here").unwrap();
+    let mut book = was.clone();
+    let from = was.rows().next().unwrap().from.clone();
+    let (mirror, _) = from.rsplit_once('/').unwrap();
+    let what = Pause {
+        mirror: mirror.to_owned(),
+        doc: None,
+        place: None,
+    };
+    let roots = [(from.clone(), room.root.clone())].into();
+    let all = letting(&was, &what, &roots);
+    let [first, second] = all.as_slice() else {
+        panic!("both files are let go");
+    };
+    let told = first.taken(&room.home, &mut book).unwrap();
+    assert_eq!(told.act, Act::Leave);
+    std::fs::rename(&room.root, room.root.with_file_name("away")).unwrap();
+    std::fs::create_dir_all(&room.root).unwrap();
+    let told = second.taken(&room.home, &mut book).unwrap();
+    assert_eq!(told.act, Act::Wait(Why::NoPlace));
+    assert!(book.row(&second.row.at).is_some() && book.row(&first.row.at).is_none());
+}

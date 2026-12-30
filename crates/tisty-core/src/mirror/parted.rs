@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
-use super::round::{Round, Unnoted, covered, said, went};
+use super::round::{Round, Unnoted, away, covered, said, went};
 use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
@@ -32,9 +32,10 @@ pub(super) fn stood<D: Desk>(
     one: &Thing,
     piece: &Piece,
     now: Option<Vec<u8>>,
+    emptied: usize,
 ) -> Act {
     let done = seen(one, piece, now).and_then(|look| {
-        let judged = judged(book, one, &look)?;
+        let judged = judged(book, one, &look, emptied)?;
         match (judged.act, judged.will) {
             (Act::Rest, _) => book.kept_by(one.spot(), one.from),
             (Act::Note, Some((_, row))) => book.lay(row),
@@ -64,9 +65,13 @@ fn seen<'a>(one: &Thing, piece: &'a Piece, now: Option<Vec<u8>>) -> Result<Look<
     })
 }
 
-fn judged(book: &Book, one: &Thing, look: &Look<'_>) -> Result<Judged, Why> {
+fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<Judged, Why> {
     if book.halfway(&one.at) {
         return Err(Why::Moving);
+    }
+    let here = printed(look.words.as_bytes());
+    if away(book, one, emptied, &here) {
+        return Err(Why::NoPlace);
     }
     let row = book.row(one.spot());
     let left = row.and_then(left_of);
@@ -76,7 +81,6 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>) -> Result<Judged, Why> {
     if let Some(Against::Repeated | Against::Covered) = found.against {
         return Err(Why::Repeated);
     }
-    let here = printed(look.words.as_bytes());
     let there = found.said.as_deref().map(|one| printed(one.as_bytes()));
     let known = row.filter(|row| row.doc == one.doc);
     let drift = match found.says {
@@ -192,6 +196,7 @@ fn write<D: Desk>(
         return Err(Why::Covered);
     }
     round.stands(one)?;
+    let here = row.said.clone();
     let file = printed(text.as_bytes());
     let bare = Bare {
         was: match book.bare(&one.at) {
@@ -212,7 +217,7 @@ fn write<D: Desk>(
     };
     book.begin(round.home, begun, &look.text)
         .map_err(|_| Why::Failed)?;
-    round.lands(one, text.as_bytes(), &look.file)?;
+    round.lands(one, text.as_bytes(), &look.file, &here)?;
     book.ended(round.home, &one.at);
     Ok(())
 }
@@ -254,6 +259,20 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
         }
         Err(_) => return Err(Why::Behind),
     };
+    // Another document found it there and says the same, so it is that one's to take from now on.
+    let same = |other: &&Row| {
+        let there = other.part.as_ref();
+        there.is_some_and(|there| {
+            there.left.made.is_none()
+                && there.left.said == part.left.said
+                && (there.piece.kind, there.piece.name()) == (part.piece.kind, part.piece.name())
+        })
+    };
+    let heir = book.beside(&row).find(same).map(|heir| heir.spot().key());
+    if let Some(heir) = heir {
+        book.handed(&key, &heir);
+        return Ok(false);
+    }
     let ours = |row: &Row| left_of(row).is_some_and(|left| left.made.is_some());
     let last = !book.beside(&row).any(ours);
     let bare = book.bare(file).cloned();

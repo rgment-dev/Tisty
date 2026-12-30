@@ -7,8 +7,8 @@ use super::book::{going, one_name};
 use super::form::{blank, found, markdown};
 use super::parted;
 use super::{
-    Act, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Spot, Unread, Ways, Why, decide,
-    weigh,
+    Act, Answer, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Spot, Unread, Ways, Why,
+    decide, weigh,
 };
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::Piece;
@@ -88,7 +88,7 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
         *to.entry(one.spot().name()).or_default() += 1;
     }
     let before = book.clone();
-    book.taken_up();
+    book.taken_up(home);
     let roots: BTreeSet<&Path> = things.iter().map(|one| one.root).collect();
     let emptied: BTreeMap<&Path, usize> = roots
         .into_iter()
@@ -200,15 +200,24 @@ impl<D: Desk> Round<'_, D> {
             return Err(Why::Covered);
         }
         self.stands(one)?;
-        self.lands(one, file, seen)
+        self.lands(one, file, seen, &printed(file))
     }
 
+    /// `here` is the print of what the document leaves there.
     pub(super) fn lands(
         &mut self,
         one: &Thing,
         file: &[u8],
         seen: &Option<String>,
+        here: &str,
     ) -> Result<(), Why> {
+        // The disk may have gone since the round began, and a new file is what would not notice.
+        if !one.root.is_dir() {
+            return Err(Why::NoPlace);
+        }
+        if seen.is_none() && away(self.was, one, emptied(self.was, one.root), here) {
+            return Err(Why::NoPlace);
+        }
         if escapes(one.root, &one.at) {
             return Err(Why::Linked);
         }
@@ -220,15 +229,20 @@ pub(super) fn covered(file: &[u8]) -> bool {
     std::str::from_utf8(file).is_ok_and(crate::veiled::holds_a_mark)
 }
 
+/// Whether the folder lost all it had, `emptied` files, with no yes to make it anew with these very words.
+pub(super) fn away(book: &Book, one: &Thing, emptied: usize, print: &str) -> bool {
+    // The only file of a folder can be thrown away by itself; one never written has nothing to say that it is here.
+    let alone = usize::from(book.row(one.spot()).is_some());
+    let anew = |said: &Answer| said.anew && said.here == print;
+    emptied > alone && !book.answered(one.spot()).is_some_and(anew)
+}
+
 fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptied: usize) -> Act {
     let home = round.home;
     if one.paused {
         return Act::Wait(Why::Paused);
     }
-    // The only file of a folder can be thrown away by itself; one never written has nothing to say that it is here.
-    let alone = usize::from(book.row(one.spot()).is_some());
-    let away = emptied > alone && !book.answered(one.spot()).is_some_and(|said| said.anew);
-    if away || !one.root.is_dir() {
+    if !one.root.is_dir() {
         return Act::Wait(Why::NoPlace);
     }
     if escapes(one.root, &one.at) {
@@ -242,7 +256,7 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         Err(why) => return Act::Wait(said(&why)),
     };
     if let Some(piece) = one.part {
-        return parted::stood(round, book, one, piece, now);
+        return parted::stood(round, book, one, piece, now, emptied);
     }
     let seen = now.as_deref().map(printed);
     // Written from another document, the file is only what Tisty left there while nobody touched it since.
@@ -259,6 +273,9 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         return Act::Wait(Why::Unfit);
     };
     let print = printed(&here);
+    if away(book, one, emptied, &print) {
+        return Act::Wait(Why::NoPlace);
+    }
     let drift = weigh(base, &print, now);
     let case = Case {
         ways: one.ways,
@@ -364,12 +381,7 @@ fn left_behind<D: Desk>(
                 Ok(false) => return None,
                 Err(why) => Act::Wait(why),
             };
-            Some(Stood {
-                doc: row.doc,
-                at: row.at,
-                part: row.part.map(|part| part.piece),
-                act,
-            })
+            Some(left(&row, act))
         })
         .collect()
 }
@@ -393,43 +405,82 @@ pub fn let_go(
         book.clone()
     })?;
     let was = book.clone();
-    book.taken_up();
-    let gone: BTreeMap<&Path, usize> = roots
-        .values()
-        .map(|root| (root.as_path(), emptied(&book, root)))
+    book.taken_up(home);
+    let untold = book.untold().filter(|row| what.holds(&row.from, &row.doc));
+    let untold: Vec<Stood> = untold
+        .map(|row| left(row, Act::Wait(Why::Moving)))
         .collect();
-    let told = book
-        .clone()
-        .rows()
-        .filter(|row| what.holds(&row.from, &row.doc))
-        .filter_map(|row| {
-            let root = roots.get(&row.from).filter(|root| {
-                root.is_dir() && row.at.starts_with(root) && gone[root.as_path()] < 2
-            });
-            let took = match root {
-                // The only file it had: thrown away, or on a disk that is not here.
-                Some(root) if gone[root.as_path()] == 1 => Err(Why::Gone),
-                Some(root) => take(home, &mut book, root, row, &[]),
-                None => Err(Why::NoPlace),
-            };
-            let act = match took {
-                Ok(true) => Act::Leave,
-                Ok(false) => return None,
-                Err(why) => Act::Wait(why),
-            };
-            Some(Stood {
-                doc: row.doc.clone(),
-                at: row.at.clone(),
-                part: row.part.as_ref().map(|part| part.piece.clone()),
-                act,
-            })
-        })
+    let told = letting(&book.clone(), what, roots)
+        .into_iter()
+        .filter_map(|one| one.taken(home, &mut book))
+        .chain(untold)
         .collect();
     if book != was {
         let failed = |why: Fault| Unread::Io(why.to_string());
         book.settle(home, &was).map_err(failed)?;
     }
     Ok(told)
+}
+
+/// One file to let go of, as its folder was before the first of them went.
+struct Letting<'a> {
+    row: &'a Row,
+    root: Option<&'a Path>,
+    /// How many files the folder had, once none is left.
+    gone: usize,
+    there: bool,
+}
+
+fn letting<'a>(
+    book: &'a Book,
+    what: &Pause,
+    roots: &'a BTreeMap<String, PathBuf>,
+) -> Vec<Letting<'a>> {
+    let gone: BTreeMap<&Path, usize> = roots
+        .values()
+        .map(|root| (root.as_path(), emptied(book, root)))
+        .collect();
+    book.rows()
+        .filter(|row| what.holds(&row.from, &row.doc))
+        .map(|row| {
+            let root = roots.get(&row.from).map(PathBuf::as_path);
+            Letting {
+                row,
+                root: root.filter(|root| root.is_dir() && row.at.starts_with(root)),
+                gone: root.map_or(0, |root| gone[root]),
+                there: row.at.exists(),
+            }
+        })
+        .collect()
+}
+
+impl Letting<'_> {
+    fn taken(&self, home: &Path, book: &mut Book) -> Option<Stood> {
+        let at = &self.row.at;
+        let took = match (self.root, self.gone) {
+            // The only file it had: thrown away, or on a disk that is not here.
+            (Some(_), 1) => Err(Why::Gone),
+            // It was there a moment ago: forgotten now, nobody would keep it once its disk is back.
+            (Some(_), 0) if self.there && !at.exists() => Err(Why::NoPlace),
+            (Some(root), 0) => take(home, book, root, self.row, &[]),
+            _ => Err(Why::NoPlace),
+        };
+        let act = match took {
+            Ok(true) => Act::Leave,
+            Ok(false) => return None,
+            Err(why) => Act::Wait(why),
+        };
+        Some(left(self.row, act))
+    }
+}
+
+fn left(row: &Row, act: Act) -> Stood {
+    Stood {
+        doc: row.doc.clone(),
+        at: row.at.clone(),
+        part: row.part.as_ref().map(|part| part.piece.clone()),
+        act,
+    }
 }
 
 pub(super) struct Unnoted;
