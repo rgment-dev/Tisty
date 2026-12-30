@@ -12,10 +12,12 @@ import {
   type Refusal,
   type Typed,
 } from "./bridge";
+import { filesSaid } from "./filesSaid";
 import type { Gesture, Hand } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
-import { drawnHere } from "./pictured";
+import type { FileRead } from "./next/types";
+import { drawnHere, fileDrawn } from "./pictured";
 import type { Reason } from "./saying";
 import { DOORS, NUMBERS } from "./served";
 
@@ -65,7 +67,7 @@ const waits = (name: string) =>
 export const DRAWS = "docs.draw";
 export const HOLD_METHOD = "drafts.hold";
 
-const LONGEST_BOUNDED_IN_RUST = 32_000_000;
+export const LONGEST_BOUNDED_IN_RUST = 32_000_000;
 const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "links.getNetwork": LONGEST_BOUNDED_IN_RUST,
   "links.getPreview": LONGEST_BOUNDED_IN_RUST,
@@ -170,6 +172,8 @@ const finished = async (
   args: unknown,
 ): Promise<unknown> => {
   if (name === "links.getPreview") return drawnHere(value);
+  if (name === "files.list") return filesSaid(value);
+  if (name === "files.read") return fileDrawn(value as FileRead);
   if (name === "agents.getReaders") return withLeft(value);
   if (name === "agents.getWaiting") return withFresh(value);
   if (name === "agents.check") return withOwn(value);

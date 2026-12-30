@@ -35,7 +35,12 @@ pub struct Item {
     pub description: String,
     pub rule: Option<String>,
     pub irregular: bool,
+    /// The days taken out of its repeat, and those put in.
+    pub without: Vec<Stamp>,
+    pub also: Vec<Stamp>,
     pub moved: bool,
+    /// The turn of a repeat it takes the place of.
+    pub replaces: Option<Stamp>,
     pub alarm: Option<Alarm>,
     pub priority: Option<u8>,
     pub done: bool,
@@ -71,6 +76,17 @@ fn stamp(line: &Line) -> Stamp {
     }
 }
 
+// Several may come in one line, and one of a period says when it ends after its start.
+fn stamps(line: &Line) -> impl Iterator<Item = Stamp> {
+    line.value.split(',').map(|one| {
+        let value = one.split('/').next().unwrap_or(one).to_owned();
+        stamp(&Line {
+            value,
+            ..line.clone()
+        })
+    })
+}
+
 fn blank(kind: Kind) -> Item {
     Item {
         kind,
@@ -84,6 +100,9 @@ fn blank(kind: Kind) -> Item {
         description: String::new(),
         rule: None,
         irregular: false,
+        without: Vec::new(),
+        also: Vec::new(),
+        replaces: None,
         moved: false,
         alarm: None,
         priority: None,
@@ -91,6 +110,9 @@ fn blank(kind: Kind) -> Item {
         cancelled: false,
     }
 }
+
+/// The rule of a repeat told by several: nobody follows it, so it is not followed wrongly.
+const UNFOLLOWED: &str = "FREQ=SEVERAL";
 
 fn took(item: &mut Item, line: &Line) {
     match line.name.as_str() {
@@ -102,9 +124,22 @@ fn took(item: &mut Item, line: &Line) {
         "DTEND" => item.end = Some(stamp(line)),
         "DURATION" => item.duration = seconds_in(line.value.trim().trim_start_matches('+')),
         "DUE" => item.due = Some(stamp(line)),
-        "RRULE" => item.rule = Some(line.value.trim().to_ascii_uppercase()),
-        "EXDATE" | "RDATE" => item.irregular = true,
-        "RECURRENCE-ID" => item.moved = true,
+        "RRULE" if item.rule.is_none() => {
+            item.rule = Some(line.value.trim().to_ascii_uppercase());
+        }
+        "RRULE" | "EXRULE" => item.rule = Some(UNFOLLOWED.to_owned()),
+        "EXDATE" => {
+            item.irregular = true;
+            item.without.extend(stamps(line));
+        }
+        "RDATE" => {
+            item.irregular = true;
+            item.also.extend(stamps(line));
+        }
+        "RECURRENCE-ID" => {
+            item.moved = true;
+            item.replaces = Some(stamp(line));
+        }
         "PRIORITY" => item.priority = line.value.trim().parse().ok(),
         "STATUS" => {
             let said = line.value.trim();

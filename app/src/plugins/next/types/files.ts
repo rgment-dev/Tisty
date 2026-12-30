@@ -47,10 +47,10 @@ export interface FileAdded {
 export interface FileCard {
   /** How many bytes it holds. */
   readonly bytes: number;
-  /** When it last changed, in UTC. */
-  readonly changedAt: string;
-  /** When it last changed, in the person's language. */
-  readonly changedSaid: string;
+  /** When it last changed, in UTC, or null when nothing on this computer tells. */
+  readonly changedAt: string | null;
+  /** When it last changed, in the person's language, or null. */
+  readonly changedSaid: string | null;
   /** Its type, as image/png. */
   readonly media: string;
   /** Its type in the person's language. */
@@ -100,7 +100,7 @@ export type FileContent =
       readonly height: number;
       /** Its type, as image/png. */
       readonly media: string;
-      /** How wide it is, in pixels. */
+      /** How wide it is, in pixels: 640 at most, as its height. */
       readonly width: number;
       readonly text?: never;
       readonly rows?: never;
@@ -136,7 +136,10 @@ export type FileContent =
   /** What a calendar holds. */
   | {
       readonly form: "events";
-      /** Each event, one that repeats once for each day it falls on. */
+      /**
+       * Each event. One that repeats comes once for each day it falls on, from a year ago to a year
+       * from now, and one whose repeat Tisty does not follow comes on its first day alone.
+       */
       readonly items: readonly FileEvent[];
       readonly text?: never;
       readonly bytes?: never;
@@ -162,7 +165,7 @@ export type FileContent =
 
 /** One event of a calendar. */
 export interface FileEvent {
-  /** When it ends, told the same way, or null. */
+  /** The last day it takes, or the hour it ends, told the same way, or null. */
   readonly endsAt: string | null;
   /** What the calendar calls it, the same each time it is read. */
   readonly id: string;
@@ -186,13 +189,16 @@ export type FileForm =
   | "bytes"
   /** A small image of it. */
   | "preview"
-  /** Its words as Markdown, also from Word and HTML. */
+  /** Its words as Markdown, also from a docx and from HTML. */
   | "markdown"
   /** Its rows, from CSV and the like. */
   | "table"
-  /** What a calendar holds. */
+  /** What a calendar holds, from an ics. */
   | "events"
-  /** Its values, from JSON, TOML and XML. */
+  /**
+   * Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is
+   * inside.
+   */
   | "data";
 
 /** A file, read. */
