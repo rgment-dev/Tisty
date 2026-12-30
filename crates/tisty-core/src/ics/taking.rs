@@ -113,7 +113,7 @@ fn caught_up(at: &DateSpec, each: Cadence, now: &ZonedDateTime) -> Option<DateSp
 }
 
 // What carries no identity of its own is known by what it says and when, so opening it twice takes it once.
-fn fingerprint(item: &Item) -> String {
+pub(super) fn fingerprint(item: &Item) -> String {
     let said = format!(
         "{}|{}|{}",
         item.summary,

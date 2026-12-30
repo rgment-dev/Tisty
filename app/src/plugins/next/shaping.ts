@@ -3,7 +3,9 @@ import { onTold } from "../../api/events";
 import { type PluginShape, pluginShaped, type ShapeEnded } from "../../api/pluginShapes";
 import { BridgeRefusal } from "../bridge";
 import { notKept } from "../captures";
-import { askingPage, type Pages } from "./askingPage";
+import { STARTS_WITHIN_MS } from "../starting";
+import { tended } from "../tended";
+import { onPage, type Pages } from "./telling";
 
 export const SHAPE_METHOD = "mirror.shape";
 
@@ -20,14 +22,20 @@ const notShaped = (error: unknown): ShapeEnded => {
 export function useShaping({ hold, placed }: Pages) {
   useEffect(() => {
     const shaped = async ({ plugin, within, piece }: PluginShape): Promise<ShapeEnded> => {
-      // Rust held the piece to its most, and escaped to be sent it may weigh more than any other message.
-      const ask = askingPage(
+      const said = await onPage(
         { hold, placed },
         plugin,
-        (bridge, ms) => bridge.call(SHAPE_METHOD, piece, ms, undefined, Number.POSITIVE_INFINITY),
-        within,
+        (bridge) => {
+          const ms = bridge.heard ? within : STARTS_WITHIN_MS + within;
+          // Rust held the piece to its most, and escaped to be sent it may weigh more than any other message.
+          const most = Number.POSITIVE_INFINITY;
+          return tended(plugin, bridge.call(SHAPE_METHOD, piece, ms, undefined, most));
+        },
+        () => {
+          throw new BridgeRefusal("stopped");
+        },
       );
-      return { how: "shaped", said: (await ask) ?? null };
+      return { how: "shaped", said: said ?? null };
     };
     const heard = onTold("pluginShape", ({ payload }) => {
       void shaped(payload)

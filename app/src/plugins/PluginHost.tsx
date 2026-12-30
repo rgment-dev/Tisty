@@ -37,6 +37,7 @@ import { proposes } from "./linkedProposing";
 import { groupsDrawn, setGroups } from "./linksSeen";
 import { reads } from "./methods";
 import { nextMethods, textLinks } from "./next";
+import { useNoticing } from "./next/noticing";
 import { useRinging } from "./next/ringing";
 import { useShaping } from "./next/shaping";
 import { notices, onPressed, openPressed } from "./noticing";
@@ -285,6 +286,7 @@ export default function PluginHost({
 
   useRinging({ hold, placed });
   useShaping({ hold, placed });
+  useNoticing({ hold, placed });
 
   useEffect(() => {
     const heard = onTold("pluginWanted", ({ payload }) => {

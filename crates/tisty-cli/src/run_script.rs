@@ -1,10 +1,13 @@
-use std::io::{IsTerminal, Read, Write};
+use std::cell::Cell;
+use std::io::{Cursor, IsTerminal, Read, Write};
 use std::process::ExitCode;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
 use tisty_core::api::mcp::hook_runs::{self, Outcome, Run};
-use tisty_core::api::programs::scripts::{self, Approval, Kept, NotRun, Ready};
+use tisty_core::api::programs::scripts::answers::{self, Asked, On, Reply, Row};
+use tisty_core::api::programs::scripts::{self, Approval, Kept, Line, NotRun, Ready, Rest, heard};
 use tisty_core::processes::{Ends, Held, Ran};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::{Current, Permissions, Processes, Tether};
@@ -13,20 +16,33 @@ use tisty_plugin::health::Marks;
 
 use crate::hook::Settings;
 use crate::i18n::Lang;
-use crate::mcp::plugin_guides::community_on;
+use crate::mcp::plugin_guides::community_said;
 
 const PERMISSION: &str = "processes.keep";
+const HEARD_AT_MOST: usize = 16 * 1024 * 1024;
 const RUNS: &str = "script-calls";
 const BY_A_PROGRAM: &str = "program";
 /// Never 2, which some callers read as «stop what you were doing».
 const NOT_RUN: u8 = 1;
+/// How often a script that runs is looked at: the person may take back what lets it.
+const LOOKED_EVERY: Duration = Duration::from_secs(1);
 const LATE: i32 = 124;
+/// How long the caller has to send in all that a table goes by.
+const SENT_WITHIN: Duration = Duration::from_secs(10);
+/// What the person chose to stop, which is nothing amiss.
+const STOPPED: [Rest; 2] = [Rest::Paused, Rest::Off];
+/// All that ends one that is running. A folder taken back before it starts is told instead.
+const RUNS_NO_MORE: [Rest; 3] = [Rest::Paused, Rest::Off, Rest::PlaceTaken];
+/// How long an answer waits for a caller that reads nothing until this ends.
+const GIVEN_WITHIN: Duration = Duration::from_secs(30);
 const TOLD_WITHIN: Duration = Duration::from_secs(1);
 const DRAINED_WITHIN: Duration = Duration::from_secs(1);
 
 /// What the caller is told when the script itself has nothing to answer.
 enum Ended {
     By(i32),
+    /// By what its author wrote for that end, which the person approved with it.
+    Answered(Reply),
     Late,
     /// Something other than Tisty ended it halfway.
     Cut,
@@ -57,10 +73,10 @@ pub fn run(args: &[String]) -> ExitCode {
     let asked_at = Instant::now();
     let lang = crate::spoken();
     let named = match args {
-        [flag, key] if flag == "--name" => scripts::named(key).map(|named| (key, named)),
+        [flag, key] if flag == "--name" => scripts::called(key).map(|named| (key, named)),
         _ => None,
     };
-    let Some((key, (plugin, name))) = named else {
+    let Some((key, called)) = named else {
         told(lang.get("script-usage").to_string());
         return ExitCode::from(NOT_RUN);
     };
@@ -72,9 +88,14 @@ pub fn run(args: &[String]) -> ExitCode {
         said.not_run(&said.why("script-why-home"));
         return ExitCode::from(NOT_RUN);
     };
-    let (ended, seconds) = ended(&paths, &said, (plugin, name), asked_at);
+    let (ended, seconds) = ended(&paths, &said, called, asked_at);
     match ended {
         Ended::By(code) => std::process::exit(code),
+        Ended::Answered(reply) => {
+            let code = reply.code.unwrap_or_default();
+            given(reply);
+            std::process::exit(code)
+        }
         Ended::Late => {
             let args = [("name", key.as_str()), ("seconds", &seconds.to_string())];
             told(lang.fill("script-late", &args));
@@ -118,7 +139,7 @@ fn told(what: String) {
 fn ended(
     paths: &Paths,
     said: &Said,
-    (plugin, name): (&str, &str),
+    (plugin, name, line): (&str, &str, Option<&str>),
     asked_at: Instant,
 ) -> (Ended, u32) {
     let unread = || {
@@ -129,6 +150,10 @@ fn ended(
         Kept::Absent => return (Ended::Quiet, 0),
         Kept::Unread => return unread(),
         Kept::Here(approval) => *approval,
+    };
+    // One the yes no longer has is as one never approved.
+    let Some(line) = approval.line(line) else {
+        return (Ended::Quiet, 0);
     };
     // Before anything that may write, which the person could not touch later. Whoever can write in their folders would be
     // lent what this process may do and they may not.
@@ -146,13 +171,77 @@ fn ended(
     }
     witness::opens(paths, witness::mark::HOOK);
     witness::catches(channel::HOOK);
-    let ready = prepared(paths, &mut approval);
+    let (heard, way) = match chosen(paths, said, &line) {
+        Chosen::Runs(heard, way) => (heard, way),
+        Chosen::Skips => return (Ended::Quiet, approval.seconds),
+        Chosen::Unheard => {
+            let why = said.why("script-why-unheard");
+            return (Ended::Failed(Outcome::Failed, why), approval.seconds);
+        }
+    };
+    // The caller may have taken its time, which is not the script's, and the person may have said no meanwhile.
+    let begins = Instant::now();
+    if taken_back(paths, plugin, name, &STOPPED) {
+        return (Ended::Quiet, approval.seconds);
+    }
+    match scripts::kept(&paths.plugins(), plugin, name) {
+        Kept::Here(now) if has(&now, &line) => approval = *now,
+        // What was chosen for this call is of a line the person has replaced.
+        Kept::Here(_) => return (failed(&NotRun::Changed, said), approval.seconds),
+        Kept::Absent => return (Ended::Quiet, approval.seconds),
+        Kept::Unread => return unread(),
+    }
+    let ready = prepared(paths, &mut approval, &line);
     let cache = paths.cache().join(RUNS);
     let mut call = Run::asked(jiff::Timestamp::now(), &said.key, BY_A_PROGRAM, "");
     call.timeout_s = approval.seconds;
     call.version = hook_runs::version_of(&approval.print);
     let open = hook_runs::begin(&cache, &call);
-    let ended = match ready.and_then(|ready| ready.through(asked_at, held(), caller())) {
+    let looked = Cell::new(Instant::now());
+    let taken = Cell::new(false);
+    let stopped = || {
+        if !taken.get() && looked.get().elapsed() >= LOOKED_EVERY {
+            looked.set(Instant::now());
+            taken.set(taken_back(paths, plugin, name, &RUNS_NO_MORE));
+        }
+        taken.get()
+    };
+    let (ran, reply) = match way {
+        None => {
+            let ends = Ends {
+                input: heard,
+                ..caller()
+            };
+            let ran = ready.and_then(|ready| ready.through(begins, held(&stopped), ends));
+            (ran, None)
+        }
+        Some((asked, rows)) => {
+            let asked = asked.with(&present, paths.cache());
+            let done = answers::settled(ready, &rows, &asked, heard, begins, held(&stopped));
+            answers::swept(paths.cache(), std::time::SystemTime::now());
+            let reply = match done.answered {
+                true => Some(done.reply),
+                false => {
+                    if !taken.get() {
+                        given(done.reply);
+                    }
+                    None
+                }
+            };
+            let code = done.ran.as_ref().ok().and_then(|ran| ran.code);
+            call.foreseen = code.map(|code| rows.iter().any(|row| row.on == On::Code(code)));
+            (done.ran, reply)
+        }
+    };
+    let rests = match ran.is_ok() {
+        true => &RUNS_NO_MORE[..],
+        false => &STOPPED,
+    };
+    if taken_back(paths, plugin, name, rests) {
+        taken.set(true);
+    }
+    let ended = match ran {
+        _ if taken.get() => Ended::Quiet,
         Ok(ran) => {
             call.code = ran.code;
             call.script_ms = u64::try_from(ran.took.as_millis()).ok();
@@ -162,7 +251,7 @@ fn ended(
         Err(why) => failed(&why, said),
     };
     call.outcome = match &ended {
-        Ended::By(_) => Outcome::Ran,
+        Ended::By(_) | Ended::Answered(_) => Outcome::Ran,
         Ended::Late => Outcome::TimedOut,
         Ended::Cut => Outcome::Failed,
         Ended::Quiet | Ended::Refused(_) => Outcome::TurnedOff,
@@ -171,7 +260,117 @@ fn ended(
     call.took_ms = u64::try_from(asked_at.elapsed().as_millis()).ok();
     hook_runs::end(&cache, open, &call);
     hook_runs::swept(&cache, jiff::Timestamp::now());
-    (ended, approval.seconds)
+    let reply = reply.filter(|_| !taken.get());
+    (reply.map_or(ended, Ended::Answered), approval.seconds)
+}
+
+type Heard = Box<dyn Read + Send>;
+/// The rows that answer, and what they go by.
+type Way = Option<(Sent, Vec<Row>)>;
+
+/// What the caller sent in, read whole, and the line it called.
+struct Sent {
+    line: String,
+    fields: serde_json::Value,
+}
+
+impl Sent {
+    fn with<'a>(&'a self, var: &'a dyn Fn(&str) -> bool, cache: &'a std::path::Path) -> Asked<'a> {
+        Asked {
+            line: &self.line,
+            fields: self.fields.clone(),
+            var,
+            cache,
+        }
+    }
+}
+
+fn present(named: &str) -> bool {
+    std::env::var_os(named).is_some_and(|said| !said.is_empty())
+}
+
+enum Chosen {
+    /// With no table that holds, all goes on as it comes.
+    Runs(Heard, Way),
+    /// The table that holds says not to run it.
+    Skips,
+    /// What tells the tables apart did not come whole.
+    Unheard,
+}
+
+fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
+    if line.answers.is_empty() {
+        return Chosen::Runs(Box::new(std::io::stdin()), None);
+    }
+    let (heard, fields): (Heard, _) = match answers::reads(&line.answers) {
+        true => {
+            let Some((whole, fields)) = whole(SENT_WITHIN) else {
+                return Chosen::Unheard;
+            };
+            (Box::new(Cursor::new(whole)), fields)
+        }
+        false => (Box::new(std::io::stdin()), serde_json::Value::Null),
+    };
+    let sent = Sent {
+        line: said.key.clone(),
+        fields,
+    };
+    let table = sent
+        .with(&present, paths.cache())
+        .table(&line.answers)
+        .cloned();
+    match table.map(|table| table.rows) {
+        None => Chosen::Runs(heard, None),
+        Some(None) => Chosen::Skips,
+        Some(Some(rows)) => Chosen::Runs(heard, Some((sent, rows))),
+    }
+}
+
+// None when it is too long, stops halfway or is no JSON, where no field could be looked for. One that sent all it had
+// and never closes counts as whole, and one that sent nothing by then does not.
+fn whole(at_most: Duration) -> Option<(Vec<u8>, serde_json::Value)> {
+    let sent = Arc::new(Mutex::new(Vec::new()));
+    let (tell, told) = std::sync::mpsc::channel();
+    let into = sent.clone();
+    std::thread::spawn(move || {
+        let mut stdin = std::io::stdin().lock();
+        let mut chunk = [0; 8 * 1024];
+        while let Ok(read @ 1..) = stdin.read(&mut chunk) {
+            let mut heard = into.lock().unwrap_or_else(PoisonError::into_inner);
+            heard.extend_from_slice(&chunk[..read]);
+            if heard.len() > HEARD_AT_MOST {
+                break;
+            }
+        }
+        let _ = tell.send(());
+    });
+    let closed = told.recv_timeout(at_most).is_ok();
+    let whole = std::mem::take(&mut *sent.lock().unwrap_or_else(PoisonError::into_inner));
+    if whole.len() > HEARD_AT_MOST {
+        return None;
+    }
+    let fields = heard::fields(&whole)?;
+    (closed || !fields.is_null()).then_some((whole, fields))
+}
+
+// Its caller may be gone or read nothing, and neither changes how it ended.
+fn given(reply: Reply) {
+    let (tell, done) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Ends {
+            mut output,
+            mut errors,
+            ..
+        } = caller();
+        let _ = output
+            .write_all(&reply.output)
+            .and_then(|()| output.flush());
+        let _ = errors
+            .write_all(&reply.errors)
+            .and_then(|()| errors.flush());
+        let _ = tell.send(());
+    });
+    let _ = done.recv_timeout(GIVEN_WITHIN);
 }
 
 fn caller() -> Ends {
@@ -229,27 +428,43 @@ impl<W: Write> Write for Legible<W> {
     }
 }
 
-fn held() -> Held<'static> {
+// What the person took back while it ran. What cannot be read now is not a no.
+fn taken_back(paths: &Paths, plugin: &str, name: &str, rests: &[Rest]) -> bool {
+    let gone = match scripts::kept(&paths.plugins(), plugin, name) {
+        Kept::Absent => true,
+        Kept::Here(approval) => approval.rest.is_some_and(|rest| rests.contains(&rest)),
+        Kept::Unread => false,
+    };
+    gone || stands(paths, plugin) == Some(false) || shut_to(paths).is_some()
+}
+
+fn held(stopped: &dyn Fn() -> bool) -> Held<'_> {
     Held {
-        stopped: &|| false,
+        stopped,
         tied: &|child| Current.tethered(child),
         lets_go: false,
     }
 }
 
-fn prepared(paths: &Paths, approval: &mut Approval) -> Result<Ready, NotRun> {
+fn prepared(paths: &Paths, approval: &mut Approval, line: &Line) -> Result<Ready, NotRun> {
     let home = paths.plugins();
-    match scripts::ready(&home, paths.cache(), approval) {
+    match scripts::ready(&home, paths.cache(), approval, line) {
         // A new yes given meanwhile takes the earlier copy away: the one that stands now is the one to run.
         Err(NotRun::Changed) => match scripts::kept(&home, &approval.owner, &approval.name) {
-            Kept::Here(now) if *now != *approval => {
+            // With another line, what was chosen for this call is not what the person approved with it.
+            Kept::Here(now) if *now != *approval && has(&now, line) => {
                 *approval = *now;
-                scripts::ready(&home, paths.cache(), approval)
+                scripts::ready(&home, paths.cache(), approval, line)
             }
             _ => Err(NotRun::Changed),
         },
         ready => ready,
     }
+}
+
+fn has(approval: &Approval, line: &Line) -> bool {
+    let name = (!line.name.is_empty()).then_some(line.name.as_str());
+    approval.line(name).as_ref() == Some(line)
 }
 
 fn of_a_run(ran: &Ran) -> Ended {
@@ -278,14 +493,14 @@ fn failed(why: &NotRun, said: &Said) -> Ended {
 
 // The person's yes was to the script, so it goes on while its plugin is off, failed or waits for them: one that guards
 // something never stops unsaid. It ends with the plugin removed or withdrawn, or its permission taken back. None when
-// the marks do not read, which could hide a withdrawal.
+// what says any of these does not read.
 fn stands(paths: &Paths, plugin: &str) -> Option<bool> {
     let home = paths.plugins();
-    let Some(record) = approved::record(&home, plugin) else {
+    let Some(record) = approved::looked_for(&home, plugin).ok()? else {
         return Some(false);
     };
     let allowed = record.granted.iter().any(|one| one.id == PERMISSION)
-        && (record.is_official() || community_on(paths));
+        && (record.is_official() || community_said(paths)?);
     match allowed {
         true => Some(Marks::under(&home)?.withdrawn(&record).is_none()),
         false => Some(false),
@@ -303,14 +518,12 @@ fn shut_to(paths: &Paths) -> Option<&'static str> {
 
 // Whoever pipes into this must not break for finding nobody reading, nor wait on one that never closes.
 fn drained() {
-    let mut stdin = std::io::stdin();
-    if stdin.is_terminal() {
-        return;
-    }
     let (tell, told) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
+        // On Windows even asking what it is waits, while something else still reads from it.
+        let mut stdin = std::io::stdin();
         let mut chunk = [0u8; 4096];
-        while let Ok(1..) = stdin.read(&mut chunk) {}
+        while !stdin.is_terminal() && matches!(stdin.read(&mut chunk), Ok(1..)) {}
         let _ = tell.send(());
     });
     let _ = told.recv_timeout(DRAINED_WITHIN);

@@ -1,15 +1,10 @@
 import { useEffect, useRef } from "react";
 import { onTold } from "../../api/events";
 import { type PluginRang, pluginRang } from "../../api/pluginAlarms";
-import { BridgeRefusal } from "../bridge";
-import { askingPage, type Pages } from "./askingPage";
+import { type Pages, tells } from "./telling";
 import type { ClockRangArgs } from "./types";
 
 export const RANG_METHOD = "clock.rang";
-
-// Refused by Tisty before the page had it. Anything else it may have heard, and telling it twice is worse than once late.
-const unheard = (error: unknown): boolean =>
-  error instanceof BridgeRefusal && (error.code === "stopped" || error.code === "busy");
 
 /** Tells the page of a plugin, opened out of sight when it is not, that a time it asked for came. It is no command. */
 export function useRinging({ hold, placed }: Pages) {
@@ -17,14 +12,8 @@ export function useRinging({ hold, placed }: Pages) {
   useEffect(() => {
     const rings = async ({ plugin, alarm, at, late }: PluginRang): Promise<boolean> => {
       const told: ClockRangArgs = { alarm, at, late };
-      try {
-        await askingPage({ hold, placed }, plugin, (bridge, within) =>
-          bridge.call(RANG_METHOD, told, within),
-        );
-        return true;
-      } catch (error) {
-        return !unheard(error);
-      }
+      const { many, silent } = await tells({ hold, placed }, plugin, RANG_METHOD, [told]);
+      return many === 1 || silent;
     };
     // Told again while its page is still at it, it waits for that same answer.
     const once = (rang: PluginRang): Promise<boolean> => {

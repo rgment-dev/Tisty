@@ -14,9 +14,10 @@ export const OPENING_MS = STARTS_WITHIN_MS + CALL_TIMEOUT_MS;
 export const takesCaptures = (plugin: OpenPlugin): boolean =>
   (offered(plugin).captures ?? []).length > 0;
 
-// What Tisty calls it for by itself: a time it asked for, and a piece of a file to turn.
+// What Tisty calls it for by itself: a time it asked for, a folder that changed, and a piece of a file to turn.
 const CALLED_FOR: ReadonlySet<string> = new Set([
   "clock.own",
+  "files.hear",
   "mirror.in",
   "mirror.out",
   "mirror.obeyed",
