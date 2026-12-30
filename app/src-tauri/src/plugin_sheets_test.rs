@@ -816,15 +816,67 @@ fn one_that_only_reads_takes_the_type_of_another_from_nobody_unasked() {
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
+fn without_write(mut one: (Installed, Opened)) -> (Installed, Opened) {
+    one.0.granted.retain(|grant| grant.id != "docs.write");
+    one
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
-fn one_that_asked_to_write_and_may_not_leaves_the_type_of_another_as_markdown() {
+fn one_whose_write_is_taken_back_still_shows_the_type_it_was_chosen_for_and_only_reads() {
     let room = room();
-    let (mut record, opened) = next_reader(true);
-    record.granted.retain(|one| one.id != "docs.write");
+    let all = [without_write(next_reader(true))];
 
-    let got = mounted_with(&room, &[(record, opened)], &named(Some("reader")));
+    let got = mounted_with(&room, &all, &named(Some("reader"))).unwrap();
 
+    assert_eq!(got.plugin, "reader");
+    assert!(!got.sheet.writable);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_nobody_chose_loses_the_type_of_another_when_its_write_is_taken_back() {
+    let room = room();
+
+    let had = mounted_with(&room, &[next_reader(true)], &Chosen::default()).unwrap();
+    let all = [without_write(next_reader(true))];
+    let got = mounted_with(&room, &all, &Chosen::default());
+
+    assert!(had.sheet.writable);
     assert!(got.is_none());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_let_write_only_in_another_folder_leaves_the_document_as_markdown_though_chosen() {
+    let room = room();
+    let had = mounted_with(&room, &[next_reader(true)], &named(Some("reader"))).unwrap();
+    let mut narrowed = next_reader(true);
+    let grants = narrowed.0.granted.iter_mut();
+    for one in grants.filter(|one| one.id == "docs.write") {
+        one.within = Some(Ulid::generate().to_string());
+    }
+
+    let got = mounted_with(&room, &[narrowed], &named(Some("reader")));
+
+    assert!(had.sheet.writable);
+    assert!(got.is_none());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn the_official_diary_whose_write_is_taken_back_still_opens_the_diary_unasked_and_only_reads() {
+    let room = room();
+    let page = room.diary();
+    let mut diary = without_write(official_diary());
+    diary.0.api = "1.1.0".to_owned();
+    let (sheets, approved) = kept_in(&[diary]);
+
+    let got = room.mounted(&sheets, &approved, page).unwrap();
+
+    assert_eq!(got.plugin, "diary");
+    assert_eq!(got.kind, "diary");
+    assert!(!got.sheet.writable);
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]

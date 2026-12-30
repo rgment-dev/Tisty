@@ -270,9 +270,9 @@ impl Sheets {
     }
 }
 
-/// Whether it never asked to write in a document. One that did and may not here still leaves it as Markdown.
+/// Whether it writes in no document. One that writes in others and may not in this one still leaves it as Markdown.
 fn only_reads(record: &Installed) -> bool {
-    record.speaks_next() && !record.declared.iter().any(|one| one.id == WRITES)
+    record.speaks_next() && !record.granted.iter().any(|one| one.id == WRITES)
 }
 
 /// One that only reads takes the type of another once the person says so, or they could no longer write in it unasked.
@@ -282,9 +282,10 @@ fn held_by<'a>(
     kind: &str,
     offers: &'a [Offer],
 ) -> Option<&'a Offer> {
+    // A type of Tisty's own names no plugin, and is of the one with its very id, which no other may carry.
+    let maker = owner_of(kind).unwrap_or(kind);
     let asks = |one: &Offer| {
-        !one.official
-            && owner_of(kind) != Some(&one.plugin)
+        one.plugin != maker
             && approved
                 .record(&one.plugin)
                 .as_ref()
