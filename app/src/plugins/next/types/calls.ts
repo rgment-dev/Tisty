@@ -322,10 +322,12 @@ export interface TistyMethods
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**
-   * Asks for something Tisty holds, and hears of it each time it changes. Any call that reads what
-   * Tisty already knows, with the permission of that call. live.changed brings it whole the first
-   * time, and again on each change: with no pages, nothing twice and nothing old. It ends when the
-   * page closes. Neither the network nor a program can be watched. No permission. Since 1.1.
+   * Asks for something Tisty holds, and hears of it each time it changes. Any call marked
+   * x-tisty-watch: one that reads what Tisty already knows, with the permission of that call.
+   * live.changed brings it whole the first time, and again on each change: with no pages, nothing
+   * twice and nothing old. docs.draw always draws what the document says now, whatever the print.
+   * It ends when the page closes, and a page watches up to 16 things. Neither the network nor a
+   * program can be watched. No permission. Since 1.1.
    */
   "live.watch": { args: LiveWatchArgs; value: Watching };
   /** Stops watching. One that is over already is no error. No permission. Since 1.1. */
@@ -490,9 +492,9 @@ export interface TistyMethods
    */
   "tasks.update": { args: TasksUpdateArgs; value: Settled };
   /**
-   * Closes a task as done, or opens it again. One that repeats goes on to its next day. The person
-   * is told, with a way to undo it, unless they did it with a click right before. Permission
-   * `tasks.close` (medium). Since 1.1.
+   * Closes a task as done, or opens it again. One that repeats goes on to its next day, and that
+   * one comes back too. The person is told, with a way to undo it, unless they did it with a click
+   * right before. Permission `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
   /**

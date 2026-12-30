@@ -1156,10 +1156,12 @@ fn the_sessions_method_is_named_and_asks_for_agents_sessions_which_waits_for_not
 }
 
 #[test]
-fn changing_a_task_or_its_steps_is_no_method_of_tisty() {
-    for name in ["tasks.update", "tasks.updateSteps"] {
-        assert_eq!(Method::named(name), None, "{name}");
+fn a_task_is_changed_and_closed_from_the_next_minor_on_and_its_steps_go_with_it() {
+    let next = cfg!(tisty_flag = "plugin_api_next");
+    for name in ["tasks.update", "tasks.close"] {
+        assert_eq!(Method::named(name).is_some(), next, "{name}");
     }
+    assert_eq!(Method::named("tasks.updateSteps"), None);
 }
 
 #[test]

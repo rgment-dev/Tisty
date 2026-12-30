@@ -181,6 +181,10 @@ const finished = async (
   return entriesDrawn(value as DocDrawn, (args as { id: string }).id, plugin);
 };
 
+/** What Rust answered as the plugin gets it. */
+export const brought = async (plugin: string, name: string, value: unknown, args: unknown) =>
+  seen(name, await finished(plugin, name, value, args));
+
 export function called(
   plugin: string,
   name: string,
@@ -199,7 +203,7 @@ export function called(
     ? pluginCall(plugin, name, args, call, sheet)
     : pluginCall(plugin, name, args, call);
   return asked
-    .then(async (value) => seen(name, await finished(plugin, name, value, args)), refused)
+    .then((value) => brought(plugin, name, value, args), refused)
     .finally(() => signal?.removeEventListener("abort", stop));
 }
 

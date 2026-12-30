@@ -25,6 +25,8 @@ use tisty_core::api::tasks::task_docs;
 mod aside;
 mod brain;
 mod entries;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod tended;
 mod words;
 
 #[cfg(test)]
@@ -66,6 +68,8 @@ pub struct Session {
     brain_nudge: crate::herald::Nudge,
     pub brain_moved: crate::herald::Nudge,
     pub paced: crate::plugin_tasks::Pace,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub tended: tended::Tended,
     #[cfg(tisty_flag = "plugin_api_next")]
     pub spent: crate::plugin_synced::Spent,
     pub headed: std::sync::Arc<std::sync::Mutex<links::Headed>>,
@@ -185,6 +189,8 @@ impl Session {
             brain_nudge: crate::herald::Nudge::default(),
             brain_moved: crate::herald::Nudge::default(),
             paced: crate::plugin_tasks::Pace::default(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            tended: tended::Tended::default(),
             #[cfg(tisty_flag = "plugin_api_next")]
             spent: crate::plugin_synced::Spent::default(),
             headed: std::sync::Arc::default(),
