@@ -3582,6 +3582,7 @@ fn every_declared_example_of_tasks_list_and_get_is_answered_in_its_declared_shap
             args.clone(),
         )
         .unwrap();
+        let said = promised::to(&everything(), Method::TasksGet, said);
         assert_eq!(keys(&said), keys(&value), "{args}");
     }
 }
@@ -3611,7 +3612,10 @@ fn a_task_and_its_list_are_told_field_by_field() {
         "closedOn": null,
         "owner": "person",
     });
-    let told = |method, args| ask(&state, Path::new("."), &everything(), method, args).unwrap();
+    let told = |method, args| {
+        let said = ask(&state, Path::new("."), &everything(), method, args).unwrap();
+        promised::to(&everything(), method, said)
+    };
 
     assert_eq!(
         told(Method::TasksList, json!({})),

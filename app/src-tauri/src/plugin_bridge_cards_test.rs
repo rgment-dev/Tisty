@@ -1185,6 +1185,51 @@ mod next {
     }
 
     #[test]
+    fn where_a_reference_leads_is_not_told_when_it_is_of_a_computer_or_holds_a_key_however_it_got_here()
+     {
+        let tmp = room();
+        let mut state = State::default();
+        let id = task_in(&mut state, "Referring", None);
+        for (title, target) in [
+            ("drive", r"C:\x"),
+            ("home", "/home/x"),
+            ("own", "~/x"),
+            ("share", r"\\server\x"),
+            ("file", "file:///x"),
+            ("key", "https://example.com/p?token=abcdef"),
+            ("page", "https://example.com/a"),
+        ] {
+            for kind in ["other", "design"] {
+                refer(&mut state, id, kind, title, Some(target));
+            }
+        }
+        let commit = Refer {
+            new: true,
+            kind: Some("commit".to_owned()),
+            title: Some(Some("commit".to_owned())),
+            commit: Some(Some("0123abc4".repeat(5))),
+            repo: Some(Some("C:/code/repo".to_owned())),
+            ..Refer::to(Ulid::generate())
+        };
+        apply(&mut state, Op::TaskRef { id, d: commit });
+
+        let said = get(&state, tmp.path(), &reader("refers-out"), id);
+
+        // What it was called stays, and where it led is told to nobody.
+        let all = said["references"].as_array().unwrap();
+        for one in all.iter().filter(|one| one["title"] != "commit") {
+            let leads = match one["title"] == "page" {
+                true => json!("https://example.com/a"),
+                false => Value::Null,
+            };
+            assert_eq!(one["target"], leads, "{one}");
+        }
+        let commit = all.iter().find(|one| one["title"] == "commit").unwrap();
+        assert_eq!(commit["target"], "0123abc4".repeat(5));
+        assert_eq!(commit["repo"], Value::Null);
+    }
+
+    #[test]
     fn a_document_or_a_task_referred_to_is_told_only_when_the_plugin_reads_it() {
         let tmp = room();
         let mut state = State::default();
@@ -1355,7 +1400,7 @@ mod next {
                 "{twice}"
             );
         }
-        let unfit = json!({ "every": { "tags": ["two words"] } });
+        let unfit = json!({ "every": { "tags": ["!!"] } });
         assert_eq!(fault(&state, unfit), Some(Fault::invalid("every")));
     }
 

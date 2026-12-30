@@ -2,8 +2,10 @@ use std::collections::HashSet;
 
 use jiff::civil::{Date, DateTime};
 #[cfg(tisty_flag = "plugin_api_next")]
-use tisty_core::api::documents::attach;
+use tisty_core::api::sharing::secrets_out::all_cut;
 use tisty_core::api::syncing::agents;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::api::tasks::references::{lets_out, repo_out};
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::model::RefKind;
 use tisty_core::model::{DateSpec, Folder, FolderId, Kept, ListId, Priority};
@@ -112,11 +114,9 @@ pub fn references(state: &State, record: &Installed, task: &Task) -> Vec<TaskRef
             (_, Some(id)) => Some(id.to_owned()).filter(|id| known(id)),
             _ => {
                 let kind = one.kind();
-                let here = matches!(kind, RefKind::Session | RefKind::Worktree | RefKind::File)
-                    || named.starts_with("tisty:")
-                    || attach::names_an_attachment(named);
+                let here = matches!(kind, RefKind::Session | RefKind::Worktree | RefKind::File);
                 // A kind a later version added may live here too.
-                if here || kind.name() != one.kind {
+                if here || kind.name() != one.kind || !lets_out(one) {
                     return None;
                 }
                 return Some(told_of(one, target));
@@ -132,9 +132,9 @@ fn told_of(one: &tisty_core::model::Reference, target: Option<String>) -> TaskRe
     TaskReference {
         id: one.id.to_string(),
         kind: one.kind.clone(),
-        title: one.title.clone(),
+        title: one.title.as_deref().map(|said| all_cut(said).text),
         target,
-        repo: one.repo.clone(),
+        repo: repo_out(one),
         step: one.step.map(|step| step.to_string()),
     }
 }

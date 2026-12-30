@@ -1605,7 +1605,7 @@ mod made_with_more {
         let before = events(&session);
         for (field, said) in [
             ("reminders", json!(["2026-12-21T09:00", "2026-12-22"])),
-            ("tags", json!(["two words"])),
+            ("tags", json!(["!!"])),
             ("tags", json!(["1234"])),
             ("tags", json!(["home", ""])),
         ] {
