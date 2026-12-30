@@ -1,7 +1,7 @@
 use super::*;
 use crate::agents::{Asked, GLOBAL, Kind, Standing, doc_of, gate, holds as in_agents, round};
 use crate::event::{DeviceId, DocAdd, Event, FolderAdd, Op, Said};
-use crate::mirror::{self, Act, Desk, Grant, Here, Place, Why, due};
+use crate::mirror::{self, Act, Desk, Grant, Here, Place, Ways, Why, due};
 use crate::model::FolderId;
 use ulid::Ulid;
 
@@ -308,7 +308,7 @@ impl World {
     }
 
     pub(crate) fn laid_by(&self, book: &Book) -> Laid {
-        let places = |_: &Whose, place: &str| {
+        let places = |_: &Whose, place: &str, _: Ways| {
             let (_, folder, _) = PLACES.iter().find(|one| one.0 == place).unwrap();
             match self.places.contains(&place) {
                 true => Ok(Place {
@@ -323,8 +323,9 @@ impl World {
             root: self.docs.path(),
             cache: None,
             computer: &self.me(),
-            reaches: &|_, kept| in_agents(&self.state, kept),
+            reaches: &|_, kept, _| in_agents(&self.state, kept),
             places: &places,
+            lets: &|_, _, _, _| Ok(()),
         };
         due(&here, book)
     }
