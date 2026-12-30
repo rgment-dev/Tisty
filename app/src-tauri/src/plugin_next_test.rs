@@ -13,6 +13,48 @@ fn every_call_tisty_answers_has_a_file_that_answers_it_and_one_it_only_tells_has
     assert!(answers("tasks").is_none());
 }
 
+/// Answered by the window, which alone knows when a page is gone.
+const IN_THE_WINDOW: &[&str] = &["live"];
+
+#[test]
+fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let table = std::fs::read_to_string(here.join("plugin_next.rs")).unwrap();
+    // Each arm says what it takes and ends in the file that answers it.
+    let arms: Vec<(&str, &str)> = table
+        .split("::answer")
+        .filter_map(|arm| arm.rsplit_once("=> "))
+        .collect();
+    let file_of = |name: &str| {
+        let takes = |said: &str| {
+            let said = format!("\"{said}\"");
+            let mut arms = arms.iter();
+            arms.find_map(|(taken, file)| taken.contains(&said).then_some(*file))
+        };
+        takes(name).or_else(|| takes(name.split('.').next()?))
+    };
+    for door in doors().filter(|one| one.ready && one.does != Does::Hears) {
+        let file = file_of(door.name).unwrap_or_else(|| panic!("{} goes to no file", door.name));
+        let said = std::fs::read_to_string(here.join(format!("plugin_next/{file}.rs"))).unwrap();
+        let empty = said.contains("fn answer(_: &Asked<'_>)");
+        assert!(
+            !empty || IN_THE_WINDOW.contains(&file),
+            "{} is said to be answered, and {file}.rs answers nothing",
+            door.name
+        );
+    }
+}
+
+#[test]
+fn a_mirror_is_there_only_once_tisty_keeps_it_in_step_by_itself() {
+    let set = doors().find(|one| one.name == "mirror.set").unwrap();
+    assert!(
+        !set.ready,
+        "mirror.set answers now: prove here, over a real file, that a change in the document reaches it and one in it \
+         reaches the document, with nobody calling mirror.run"
+    );
+}
+
 #[test]
 fn a_record_that_says_a_waiting_permission_was_given_opens_nothing() {
     use tisty_plugin::permission::{TABLE, all};
