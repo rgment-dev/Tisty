@@ -313,7 +313,7 @@ pub struct Filter {
     pub computers: Maybe<Few<ComputerOf, MOST_COMPUTERS>>,
     /// What in its header also says whose computer it is for. One that has that field goes only where its folder says the same computer, or none when the field names none. One without it goes as its folder. It counts only with computers.
     #[serde(default)]
-    pub marked: Maybe<ComputerMark>,
+    pub marked: Maybe<Box<ComputerMark>>,
     /// Whether only those first kept in Tisty on this computer, wherever they are now.
     #[serde(default, rename = "madeHere")]
     pub made_here: bool,

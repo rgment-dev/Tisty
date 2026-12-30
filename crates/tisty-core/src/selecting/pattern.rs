@@ -254,6 +254,15 @@ struct Marking {
 }
 
 impl ComputerMark {
+    pub fn new(field: String, says: Pattern) -> Result<Self, Unfit> {
+        // A name no header can have would find no mark in any, and every document would go as one that names no computer.
+        let there = !field.is_empty() && field.trim() == field && !field.contains([':', '#', '\n']);
+        match there && says.names().eq([COMPUTER]) {
+            true => Ok(Self { field, says }),
+            false => Err(Unfit::Mark),
+        }
+    }
+
     /// Whether a header and the folder of its document say the same computer. One without the field goes as its folder.
     pub(super) fn agrees(&self, fields: &[Field], folder: Option<&DeviceId>) -> bool {
         let mut there = fields
@@ -275,12 +284,7 @@ impl TryFrom<Marking> for ComputerMark {
     type Error = Unfit;
 
     fn try_from(Marking { field, says }: Marking) -> Result<Self, Unfit> {
-        // A name no header can have would find no mark in any, and every document would go as one that names no computer.
-        let there = !field.is_empty() && field.trim() == field && !field.contains([':', '#', '\n']);
-        match there && says.names().eq([COMPUTER]) {
-            true => Ok(Self { field, says }),
-            false => Err(Unfit::Mark),
-        }
+        Self::new(field, says)
     }
 }
 
