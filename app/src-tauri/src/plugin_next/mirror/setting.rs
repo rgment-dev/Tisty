@@ -676,6 +676,8 @@ fn agreed(
     now: &dyn Fn() -> Option<Installed>,
     tries: Tries<'_>,
 ) -> Answer<MirrorsSet> {
+    // From the yes on it writes, and closing Tisty waits for that. It never waits for the question.
+    let _asked = crate::UNFINISHED.after();
     crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
     if *record != asked.record {

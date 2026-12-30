@@ -106,6 +106,25 @@ fn nothing_is_kept_until_the_person_says_yes_and_then_it_stands() {
 }
 
 #[test]
+fn closing_waits_for_what_a_yes_writes_and_never_for_the_question() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    desk.shows(&record, of(&[&doc], "out"));
+    assert!(!crate::UNFINISHED.any(), "the person is still looking");
+
+    let sheet = desk.setting.sheets().values().next().unwrap().clone();
+    let waited = std::cell::Cell::new(false);
+    let still = || {
+        waited.set(crate::UNFINISHED.any());
+        Some(record.clone())
+    };
+    let tries: Tries<'_> = &|a, b, c| desk.tries(a, b, c);
+    agreed(&desk.room.session, &sheet, &record, &still, tries).unwrap();
+    assert!(waited.get() && !crate::UNFINISHED.any());
+}
+
+#[test]
 fn to_try_asks_nothing_and_leaves_nothing() {
     let mut desk = Desk::new(&["out", "in"]);
     let record = holding(EVERY);
