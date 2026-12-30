@@ -1959,6 +1959,23 @@ test("the kit of the next minor", async (t) => {
     assert.equal(JSON.parse(readFileSync(join(folder, "rules.json"), "utf8")).api, api);
   });
 
+  await t.test("types what a manifest may say since then, and holds it to that", async () => {
+    const { untyped: untypedNext } = await its("check.mjs");
+    const trees = [{ id: "agents", root: "agents" }, { id: "all", root: "chosen" }];
+    const cards = [{ ...CARD, root: "chosen" }, { ...CARD, id: "bill", root: "type", kind: "other/bill" }];
+    const create = [{ id: "letter", title: "New letter", starts: [START] }];
+    const when = { filter: { fields: { state: "draft" } }, folder: "chosen", mirror: "kept" };
+    const bars = [{ id: "send", title: "Send", where: "doc", command: "add", when }];
+    const adding = (more) => ({ ...MANIFEST, contributes: { ...MANIFEST.contributes, commands: [COMMAND], trees, cards, create, bars, ...more } });
+    assert.deepEqual(untypedNext(NEXT, adding()), []);
+    for (const [more, why] of [
+      [{ cards: [{ ...CARD, root: "elsewhere" }] }, /elsewhere/],
+      [{ bars: [{ ...bars[0], when: { filter: { folder: "f" } } }] }, /folder/],
+      [{ bars: [{ ...bars[0], when: { mirror: "gone" } }] }, /gone/],
+    ]) assert.match(untypedNext(NEXT, adding(more)).join("\n"), why);
+    assert.match(untyped(ROOT, adding()).join("\n"), /chosen/);
+  });
+
   await t.test("is written over an older one, and never where npm publishes from nor over what is no kit", () => {
     assert.equal(nextKit(folder).status, 0);
     assert.deepEqual(touched(folder), []);
