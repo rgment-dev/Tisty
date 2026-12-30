@@ -267,3 +267,9 @@ fn what_that_version_took_out_is_there_on_the_way_back() {
     assert!(given::put_back(cache.path(), &mut back));
     assert_eq!(super::given(&back), super::given(&whole));
 }
+
+#[test]
+fn a_record_that_names_an_account_of_home_gives_none() {
+    let home = grant(json!([one(&["nas.local"])]));
+    assert!(given(&record(vec![home.clone()], vec![home])).is_empty());
+}
