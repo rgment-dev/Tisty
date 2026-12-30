@@ -1069,3 +1069,323 @@ fn a_plugin_lists_the_diagrams_folder_only_with_a_document_in_it_and_bare() {
         }
     }
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod next {
+    use super::*;
+    use crate::plugin_bridge::plan_until;
+    use jiff::civil::date;
+    use tisty_core::event::Refer;
+    use tisty_core::model::DateSpec;
+    use tisty_plugin::calls::Fault;
+
+    fn floating(day: i8, hour: i8) -> DateSpec {
+        DateSpec::floating(date(2026, 12, day).at(hour, 0, 0, 0), "UTC")
+    }
+
+    fn day(of: i8) -> DateSpec {
+        DateSpec::all_day(date(2026, 12, of), "UTC")
+    }
+
+    fn refer(state: &mut State, task: TaskId, kind: &str, title: &str, target: Option<&str>) {
+        let d = Refer {
+            new: true,
+            kind: Some(kind.to_owned()),
+            title: Some(Some(title.to_owned())),
+            target: target.map(str::to_owned),
+            ..Refer::to(Ulid::generate())
+        };
+        apply(state, Op::TaskRef { id: task, d });
+    }
+
+    fn titles(said: &Value) -> Vec<String> {
+        let all = said["references"].as_array().unwrap();
+        let mut out: Vec<String> = all
+            .iter()
+            .map(|one| one["title"].as_str().unwrap().to_owned())
+            .collect();
+        out.sort();
+        out
+    }
+
+    fn listed(state: &State, record: &Installed, every: Value) -> Vec<String> {
+        let tmp = room();
+        let args = json!({ "every": every });
+        items(&ask(state, tmp.path(), record, Method::TasksList, args).unwrap())
+    }
+
+    fn fault(state: &State, args: Value) -> Option<Fault> {
+        let tmp = room();
+        let record = reader("narrowed-wrong");
+        let method = Method::TasksList;
+        plan_until(state, tmp.path(), &record, method, &args, &|| false).err()
+    }
+
+    #[test]
+    fn a_task_tells_when_it_rings_soonest_first_each_written_as_a_day_is() {
+        let tmp = room();
+        let mut state = State::default();
+        let id = task_with(&mut state, "Ring", |d| {
+            d.reminders = vec![floating(24, 9), floating(21, 18), floating(21, 8)];
+        });
+        let quiet = task_in(&mut state, "Quiet", None);
+
+        let said = get(&state, tmp.path(), &reader("rings"), id);
+
+        assert_eq!(
+            said["reminders"],
+            json!(["2026-12-21T08:00", "2026-12-21T18:00", "2026-12-24T09:00"])
+        );
+        let none = get(&state, tmp.path(), &reader("rings"), quiet);
+        assert_eq!(none["reminders"], json!([]));
+        assert_eq!(none["references"], json!([]));
+    }
+
+    #[test]
+    fn a_task_tells_what_it_refers_to_and_nothing_of_this_computer_or_of_a_kind_it_does_not_know() {
+        let tmp = room();
+        let mut state = State::default();
+        let id = task_in(&mut state, "Referring", None);
+        for (kind, title, target) in [
+            ("web", "site", Some("https://example.com/a")),
+            ("pr", "pull", Some("https://example.com/pull/1")),
+            ("other", "other", Some("https://example.com/b")),
+            ("session", "session", Some("https://example.com/run/7")),
+            ("worktree", "worktree", Some("C:/code/thing")),
+            ("file", "file", Some("C:/code/thing/a.txt")),
+            ("hologram", "unknown", Some("https://example.com/c")),
+            ("web", "within tisty", Some("tisty://doc/pc-1")),
+            (
+                "design",
+                "a file by another name",
+                Some("attachments/plan-1a2b3c4d.pdf"),
+            ),
+        ] {
+            refer(&mut state, id, kind, title, target);
+        }
+        let commit = Refer {
+            new: true,
+            kind: Some("commit".to_owned()),
+            title: Some(Some("commit".to_owned())),
+            commit: Some(Some("0123abc4".repeat(5))),
+            repo: Some(Some("github.com/owner/repo".to_owned())),
+            ..Refer::to(Ulid::generate())
+        };
+        apply(&mut state, Op::TaskRef { id, d: commit });
+
+        let said = get(&state, tmp.path(), &reader("refers"), id);
+
+        assert_eq!(titles(&said), ["commit", "other", "pull", "site"]);
+        let all = said["references"].as_array().unwrap();
+        let commit = all.iter().find(|one| one["title"] == "commit").unwrap();
+        assert_eq!(commit["kind"], "commit");
+        assert_eq!(commit["target"], "0123abc4".repeat(5));
+        assert_eq!(commit["repo"], "github.com/owner/repo");
+        assert_eq!(commit["step"], Value::Null);
+    }
+
+    #[test]
+    fn a_document_or_a_task_referred_to_is_told_only_when_the_plugin_reads_it() {
+        let tmp = room();
+        let mut state = State::default();
+        let (home, work) = (
+            list(&mut state, "Home", "a0"),
+            list(&mut state, "Work", "a1"),
+        );
+        let id = task_in(&mut state, "Referring", Some(home));
+        let near = task_in(&mut state, "Near", Some(home));
+        let far = task_in(&mut state, "Far", Some(work));
+        let open = doc(&mut state, tmp.path(), "# Open\n");
+        let locked = doc(&mut state, tmp.path(), "# Locked\n");
+        apply(&mut state, Op::DocLock { id: locked });
+        for (kind, title, target) in [
+            ("task", "near task", format!("tisty:task/{near}")),
+            ("task", "far task", format!("tisty:task/{far}")),
+            (
+                "doc",
+                "open doc",
+                format!("tisty:doc/{}", file_of(&state, open)),
+            ),
+            (
+                "doc",
+                "locked doc",
+                format!("tisty:doc/{}", file_of(&state, locked)),
+            ),
+            ("doc", "missing doc", "tisty:doc/pc-99".to_owned()),
+        ] {
+            refer(&mut state, id, kind, title, Some(&target));
+        }
+        let only_home = holding(
+            "refers-within",
+            vec![
+                grant("tasks.read", Reach::List(home.to_string())),
+                grant("docs.read", Reach::Everything),
+            ],
+        );
+
+        let said = get(&state, tmp.path(), &only_home, id);
+
+        assert_eq!(titles(&said), ["near task", "open doc"]);
+        let targets = said["references"].as_array().unwrap().iter();
+        let targets: std::collections::BTreeSet<&str> =
+            targets.map(|one| one["target"].as_str().unwrap()).collect();
+        let (near, open) = (near.to_string(), file_of(&state, open));
+        assert_eq!(targets, [near.as_str(), open.as_str()].into());
+        let wide = get(&state, tmp.path(), &unlocked("refers-wide"), id);
+        assert_eq!(
+            titles(&wide),
+            ["far task", "locked doc", "near task", "open doc"]
+        );
+    }
+
+    #[test]
+    fn each_part_of_a_filter_leaves_in_only_the_tasks_that_meet_it() {
+        let mut state = seated();
+        let (home, work) = (
+            list(&mut state, "Home", "a0"),
+            list(&mut state, "Work", "a1"),
+        );
+        let first = task_with(&mut state, "first", |d| {
+            d.list = Some(home);
+            d.tags = vec![Tag::new("Kitchen").unwrap(), Tag::new("urgent").unwrap()];
+            d.priority = Some(Priority::Do);
+            d.date = Some(day(10));
+            d.deadline = Some(day(20));
+            d.for_person = true;
+        });
+        let second = task_with(&mut state, "second", |d| {
+            d.list = Some(work);
+            d.tags = vec![Tag::new("Kitchen").unwrap()];
+            d.priority = Some(Priority::Minor);
+            d.date = Some(day(12));
+            d.deadline = Some(day(25));
+            d.for_person = true;
+        });
+        let third = task_with(&mut state, "third", |d| {
+            d.date = Some(floating(13, 9));
+            d.part_of = Some(first);
+            d.for_person = true;
+        });
+        let robots = Ulid::generate();
+        apply_at(
+            &mut state,
+            "dev_robot",
+            at("2026-12-01T00:00:00Z"),
+            Op::TaskAdd {
+                id: robots,
+                d: TaskAdd::new("robots", "a0"),
+            },
+        );
+        let record = reader("narrowed");
+        let cases = [
+            (json!({}), vec![first, second, third, robots]),
+            (json!({ "lists": [home.to_string()] }), vec![first]),
+            (
+                json!({ "lists": [home.to_string(), work.to_string()] }),
+                vec![first, second],
+            ),
+            (json!({ "lists": [] }), vec![first, second, third, robots]),
+            (json!({ "tags": ["Kitchen"] }), vec![first, second]),
+            (json!({ "tags": ["Kitchen", "urgent"] }), vec![first]),
+            (
+                json!({ "priorities": ["do", "minor"] }),
+                vec![first, second],
+            ),
+            (
+                json!({ "day": { "from": "2026-12-10", "to": "2026-12-12" } }),
+                vec![first, second],
+            ),
+            (json!({ "day": { "from": "2026-12-13" } }), vec![third]),
+            (json!({ "day": { "to": "2026-12-10" } }), vec![first]),
+            (json!({ "day": {} }), vec![first, second, third]),
+            (
+                json!({ "deadline": { "from": "2026-12-20", "to": "2026-12-20" } }),
+                vec![first],
+            ),
+            (json!({ "deadline": {} }), vec![first, second]),
+            (json!({ "owner": "agent" }), vec![robots]),
+            (json!({ "owner": "person" }), vec![first, second, third]),
+            (json!({ "partOf": first.to_string() }), vec![third]),
+            (
+                json!({ "tags": ["Kitchen"], "priorities": ["minor"] }),
+                vec![second],
+            ),
+        ];
+
+        for (every, met) in cases {
+            let said = listed(&state, &record, every.clone());
+            assert_eq!(said, sorted(&met), "{every}");
+        }
+    }
+
+    #[test]
+    fn a_filter_may_say_the_status_in_place_of_status_and_never_beside_it() {
+        let tmp = room();
+        let mut state = State::default();
+        let open = task_in(&mut state, "open", None);
+        let done = task_in(&mut state, "done", None);
+        apply(
+            &mut state,
+            Op::TaskDone {
+                id: done,
+                filled: false,
+            },
+        );
+        let record = reader("narrowed-status");
+
+        assert_eq!(
+            listed(&state, &record, json!({ "status": "open" })),
+            sorted(&[open])
+        );
+        assert_eq!(
+            listed(&state, &record, json!({ "status": "closed" })),
+            sorted(&[done])
+        );
+        let within = |from: &str, to: &str| {
+            let args = json!({ "every": { "status": "closed" }, "from": from, "to": to });
+            items(&ask(&state, tmp.path(), &record, Method::TasksList, args).unwrap())
+        };
+        assert_eq!(within("2026-11-30", "2026-12-02"), sorted(&[done]));
+        assert_eq!(within("2026-12-10", "2026-12-12"), Vec::<String>::new());
+        for twice in ["open", "closed"] {
+            let args = json!({ "status": "closed", "every": { "status": twice } });
+            assert_eq!(
+                fault(&state, args),
+                Some(Fault::invalid("status")),
+                "{twice}"
+            );
+        }
+        let unfit = json!({ "every": { "tags": ["two words"] } });
+        assert_eq!(fault(&state, unfit), Some(Fault::invalid("every")));
+    }
+
+    #[test]
+    fn the_parts_of_a_task_out_of_reach_are_not_given_away_by_asking_for_them() {
+        let mut state = State::default();
+        let (home, work) = (
+            list(&mut state, "Home", "a0"),
+            list(&mut state, "Work", "a1"),
+        );
+        let near = task_in(&mut state, "near", Some(home));
+        let far = task_in(&mut state, "far", Some(work));
+        let of_near = task_with(&mut state, "of near", |d| {
+            d.list = Some(home);
+            d.part_of = Some(near);
+        });
+        let of_far = task_with(&mut state, "of far", |d| {
+            d.list = Some(home);
+            d.part_of = Some(far);
+        });
+        let only_home = holding(
+            "narrowed-parts",
+            vec![grant("tasks.read", Reach::List(home.to_string()))],
+        );
+        let parts = |record: &Installed, up: TaskId| {
+            listed(&state, record, json!({ "partOf": up.to_string() }))
+        };
+
+        assert_eq!(parts(&only_home, near), sorted(&[of_near]));
+        assert_eq!(parts(&only_home, far), Vec::<String>::new());
+        assert_eq!(parts(&reader("narrowed-wide"), far), sorted(&[of_far]));
+    }
+}

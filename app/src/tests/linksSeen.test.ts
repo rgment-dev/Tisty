@@ -54,6 +54,32 @@ describe("withGroups", () => {
     expect((withGroups({ nodes: [{ group: "f1" }] }) as { groups: unknown }).groups).toEqual([]);
   });
 
+  it("keeps whether a group is reserved when Rust said it", () => {
+    setGroups(() => [
+      { id: "a", name: "A", color: null, agents: true },
+      { id: "b", name: "B", color: null, agents: false },
+    ]);
+    const said = withGroups({
+      nodes: [{ group: "a" }, { group: "b" }],
+      groups: [
+        { id: "a", name: "old", reserved: true },
+        { id: "b", name: "old", reserved: false },
+      ],
+    });
+    expect((said as { groups: unknown }).groups).toStrictEqual([
+      { id: "a", name: "A", color: null, agents: true, reserved: true },
+      { id: "b", name: "B", color: null, agents: false, reserved: false },
+    ]);
+  });
+
+  it("adds no reserved when the groups came empty", () => {
+    setGroups(() => [{ id: "a", name: "A", color: null, agents: true }]);
+    const said = withGroups({ nodes: [{ group: "a" }], groups: [] });
+    expect((said as { groups: unknown }).groups).toStrictEqual([
+      { id: "a", name: "A", color: null, agents: true },
+    ]);
+  });
+
   it("leaves a value that is no record with a nodes array as it is", () => {
     const list = [1];
     const nodeless = { nodes: "x" };

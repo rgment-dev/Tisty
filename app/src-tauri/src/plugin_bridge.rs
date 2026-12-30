@@ -69,6 +69,9 @@ mod links;
 mod marks;
 #[path = "plugin_bridge_net.rs"]
 mod net;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_network.rs"]
+mod network;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]
@@ -508,13 +511,19 @@ pub(crate) fn json<T: Serialize>(value: &T) -> Result<Value, Refused> {
 pub struct Sight {
     shown: HashSet<String>,
     known: HashSet<String>,
+    without_tags: bool,
+    without_files: bool,
 }
 
 // An index a step behind may still hold a task or document gone from the state: only a tag or a file passes unknown.
 impl Sight {
     fn shows(&self, id: &str) -> bool {
         self.shown.contains(id)
-            || (!self.known.contains(id) && (id.starts_with('#') || id.contains('/')))
+            || (!self.known.contains(id)
+                && match id.starts_with('#') {
+                    true => !self.without_tags,
+                    false => id.contains('/') && !self.without_files,
+                })
     }
 
     pub fn in_the_brain(mut self, docs: &Path, state: &State) -> Self {
@@ -573,6 +582,25 @@ pub struct Drawn {
     sight: Sight,
     near: Vec<String>,
     dates: HashMap<String, String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    groups: HashMap<String, tisty_plugin::calls::links::cards::LinkGroup>,
+}
+
+impl Drawn {
+    fn of(state: &State, record: &Installed, sight: Sight, near: Option<String>) -> Self {
+        // As the person's own view does, it starts beside what was touched last, among what the plugin sees.
+        let unseen: HashSet<String> = sight.known.difference(&sight.shown).cloned().collect();
+        let touched = brainsty::touched_last(state, &unseen);
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
+        let _ = record;
+        Self {
+            sight,
+            near: near.into_iter().chain(touched).collect(),
+            dates: brainsty::dates(state),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            groups: network::groups(state, record),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -652,7 +680,10 @@ fn planned(
 ) -> Result<Planned, Fault> {
     match method {
         Method::TasksList => {
-            let asked: TasksList = tisty_plugin::calls::read(args)?;
+            #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
+            let mut asked: TasksList = tisty_plugin::calls::read(args)?;
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let every = narrowed(&mut asked)?;
             let standing = cards::standing(&asked)?;
             let zone = jiff::tz::TimeZone::system();
             let after = asked.after.0.map(|after| after.0);
@@ -664,6 +695,8 @@ fn planned(
                 .filter(|task| after.is_none_or(|at| task.id > at))
                 .filter(|task| task_reached(record, task) && standing.holds(task, &zone))
                 .filter(|task| list.is_none_or(|asked| task.list == Some(asked)));
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let found = found.filter(|task| every.holds(state, record, task));
             let cards = listed(
                 found,
                 |task| task.id.to_string(),
@@ -695,6 +728,10 @@ fn planned(
                     })
                     .collect(),
                 page: None,
+                #[cfg(tisty_flag = "plugin_api_next")]
+                reminders: cards::rings(task),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                references: cards::references(state, record, task),
             };
             Ok(Planned::Task(read, page))
         }
@@ -753,17 +790,10 @@ fn planned(
             Ok(Planned::Blocks(Box::new(asked)))
         }
         Method::LinksGetNetwork => {
-            let LinksGetNetwork { near } = tisty_plugin::calls::read(args)?;
-            let near = near.0.map(Text::into_string);
+            let LinksGetNetwork { near, .. } = tisty_plugin::calls::read(args)?;
             let sight = sight(state, record).in_the_brain(docs, state);
-            // As the person's own view does, it starts beside what was touched last, among what the plugin sees.
-            let unseen: HashSet<String> = sight.known.difference(&sight.shown).cloned().collect();
-            let touched = brainsty::touched_last(state, &unseen);
-            Ok(Planned::Network(Drawn {
-                sight,
-                near: near.into_iter().chain(touched).collect(),
-                dates: brainsty::dates(state),
-            }))
+            let near = near.0.map(Text::into_string);
+            Ok(Planned::Network(Drawn::of(state, record, sight, near)))
         }
         Method::TasksListLists => {
             let TasksListLists {} = tisty_plugin::calls::read(args)?;
@@ -911,19 +941,44 @@ pub fn finish_until(
     Ok(value)
 }
 
+/// What `every` asks of each task, with the status it may say put where the rest of the call looks for it.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn narrowed(asked: &mut TasksList) -> Result<crate::plugin_next::selected_tasks::Wanted, Fault> {
+    let Some(every) = asked.every.0.take() else {
+        return Ok(crate::plugin_next::selected_tasks::Wanted::default());
+    };
+    let every = *every;
+    if every.status.0.is_some() {
+        if asked.status.0.is_some() {
+            return Err(Fault::invalid("status"));
+        }
+        asked.status = every.status;
+    }
+    crate::plugin_next::selected_tasks::Wanted::of(every, "every")
+}
+
 // The index is read in one query that cannot be broken off; a stop only cuts the walk over what it found.
 fn drawn(
     asked: Drawn,
     brain: Option<&Paths>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Refused> {
-    let Drawn { sight, near, dates } = asked;
+    let Drawn {
+        sight,
+        near,
+        dates,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        groups,
+    } = asked;
     let network =
         brain.and_then(|paths| brainsty::network(paths, |id| !stopped() && sight.shows(id), &near));
-    json(&network.and_then(|mut network| {
+    let network = network.and_then(|mut network| {
         network.dated(&dates);
         links::network(network)
-    }))
+    });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let network = network.map(|one| network::grouped(one, groups));
+    json(&network)
 }
 
 fn finished(
@@ -1121,6 +1176,8 @@ pub fn call_until(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
     admitted(record, method)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    promised::taken(record, method, args)?;
     // The window may since have taken a reading older than what the plugin heard. A store nobody can read now is no refusal.
     if held(session).behind() {
         let _ = caught_up(session);
@@ -1142,6 +1199,10 @@ pub fn call_until(
     }
     if crate::plugin_tasks::answers(method) {
         return Ok(crate::plugin_tasks::call(session, record, method, args, stopped)?.said);
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if network::answers(method, args) {
+        return network::answered(session, record, args, stopped);
     }
     // Held until the answer is made, whichever way this ends.
     let _turn = match search::paced(method) {

@@ -44,6 +44,16 @@ pub struct TasksSearch {
         schemars(description = "How many to tell at most. Left out, 20.")
     )]
     pub limit: Maybe<Count<MOST_FOUND>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Only those that meet it.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub every: Maybe<Box<super::tasks::TaskFilter>>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

@@ -23,7 +23,7 @@ pub enum Priority {
     Minor,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(
     feature = "contract",
     derive(schemars::JsonSchema),
@@ -141,6 +141,24 @@ pub struct TaskRead {
         )
     )]
     pub page: Option<Body>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "When it is to ring, soonest first, each written as day is.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub reminders: Vec<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What helps to understand it: pages, tickets, commits, and the tasks and documents the plugin reads. A session of an assistant, a folder of this computer and a file are never told.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub references: Vec<super::TaskReference>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

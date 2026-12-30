@@ -157,3 +157,22 @@ pub struct TaskRecord {
     #[serde(flatten)]
     pub hand: Hand,
 }
+
+/// Something that helps to understand a task or one of its steps.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct TaskReference {
+    /// Its id.
+    pub id: String,
+    /// What it points at, such as pr, issue, ticket, commit, branch, page, web, doc or task. A later version may name others.
+    pub kind: String,
+    /// Its title, or null.
+    pub title: Option<String>,
+    /// Its address, the id of a document or a task, the hash of a commit or the name of a branch, or null.
+    pub target: Option<String>,
+    /// The repository of a commit or a branch, or null.
+    pub repo: Option<String>,
+    /// The id of the step it is about, or null when it is about the whole task.
+    pub step: Option<String>,
+}

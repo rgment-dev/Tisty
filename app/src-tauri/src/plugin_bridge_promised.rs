@@ -1,6 +1,21 @@
 use serde_json::Value;
 use tisty_plugin::bridge::Method;
+use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
+
+/// A plugin made for 1.0 is refused what 1.0 did not take.
+pub fn taken(record: &Installed, method: Method, args: &Value) -> Result<(), Fault> {
+    let newer: &[&str] = match method {
+        Method::TasksCreate => &["priority", "tags", "reminders"],
+        Method::TasksList | Method::TasksSearch | Method::LinksGetNetwork => &["every"],
+        _ => &[],
+    };
+    let named = newer.iter().find(|one| args.get(one).is_some());
+    match named.filter(|_| !record.speaks_next()) {
+        Some(named) => Err(Fault::invalid(named)),
+        None => Ok(()),
+    }
+}
 
 /// What a plugin made for 1.0 is told, with nothing that came later.
 pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
@@ -28,6 +43,8 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
                 without(folder, &["shown"]);
             }
         }
+        Method::TasksGet => without(&mut said, &["reminders", "references"]),
+        Method::LinksGetCard => without(&mut said, &["relations"]),
         Method::DocsUpdate
         | Method::DocsAppend
         | Method::DocsAddEntry

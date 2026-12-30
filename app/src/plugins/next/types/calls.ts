@@ -10,11 +10,16 @@ import type {
   DocsListFoldersArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
+  LinksGetCardArgs,
   ListOfKey,
+  ListOfTaskCard,
   PermissionsAskArgs,
   PermissionsCheckArgs,
   SaidData,
+  SomeOfTaskFound,
   Stored,
+  TasksGetArgs,
+  TaskWritten,
 } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
 import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
@@ -58,6 +63,7 @@ import type {
   ListOfVersionCard,
   ThingRead,
 } from "./history";
+import type { LinkCard, LinksGetNetworkArgs, Network } from "./links";
 import type { LiveChangedArgs, LiveDropArgs, LiveWatchArgs, Watching } from "./live";
 import type {
   ListOfMirrorCard,
@@ -107,7 +113,14 @@ import type {
   TalksSetArgs,
   TalksStopArgs,
 } from "./talks";
-import type { TasksCloseArgs, TasksUpdateArgs } from "./tasks";
+import type {
+  TaskRead,
+  TasksCloseArgs,
+  TasksCreateArgs,
+  TasksListArgs,
+  TasksSearchArgs,
+  TasksUpdateArgs,
+} from "./tasks";
 import type { TextDrawn, TextsDrawArgs, TextsOpenLinkArgs } from "./texts";
 import type { TreeShowArgs } from "./tree";
 import type { UiOpenArgs } from "./ui";
@@ -188,12 +201,18 @@ export interface TistyMethods
     | "docs.unflag"
     | "docs.update"
     | "docs.updateEntry"
+    | "links.getCard"
+    | "links.getNetwork"
     | "permissions.ask"
     | "permissions.check"
     | "store.delete"
     | "store.get"
     | "store.list"
     | "store.set"
+    | "tasks.create"
+    | "tasks.get"
+    | "tasks.list"
+    | "tasks.search"
     | "tree.show"
     | "ui.open"
   > {
@@ -625,6 +644,20 @@ export interface TistyMethods
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
   /**
+   * Reads the links between the tasks and the documents the plugin reaches. With the tags and the
+   * files beside them. It is null while Tisty has not read the links yet. Permission `links.read`
+   * (minimal). Since 1.0.
+   */
+  "links.getNetwork": { args: LinksGetNetworkArgs; value: Network | null };
+  /**
+   * Reads what is beside one task or document. It names only what the plugin reaches. It is null
+   * for a tag or a file, and while Tisty has not read the links yet. relations says in one list
+   * what partOf, parts, origin, born, ideasFrom, ideas, pageOf, pages, languages, tags, files,
+   * cites, mentions, citedBy and mentionedBy say apart. Permission `links.read` (minimal). Since
+   * 1.0.
+   */
+  "links.getCard": { args: LinksGetCardArgs; value: LinkCard | null };
+  /**
    * Copies the whole path of one place of the document, for the person to open it. Once for a click
    * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
    * folder where the plugin sees {home}, and the plugin never receives the whole path. Permission
@@ -677,6 +710,35 @@ export interface TistyMethods
    * (minimal) or `store.synced` (minimal). Since 1.0.
    */
   "store.list": { args: StoreListArgs; value: ListOfKey };
+  /**
+   * Lists the tasks the plugin reaches. Up to 500 at a time, oldest first. One that was dropped, or
+   * put out of sight, is never told. A list that is not there, or out of its reach, gives none. So
+   * does a filter that names a task out of its reach. Permission `tasks.read` (minimal). Since 1.0.
+   */
+  "tasks.list": { args: TasksListArgs; value: ListOfTaskCard };
+  /**
+   * Reads one task whole: its description, its steps and its page. An open one or a done one.
+   * Permission `tasks.read` (minimal). Part of it needs `docs.read` (minimal) too. Since 1.0.
+   */
+  "tasks.get": { args: TasksGetArgs; value: TaskRead };
+  /**
+   * Creates a task of the person's in a list the plugin reaches. From then on the plugin only
+   * leaves notes on it, as on any other of theirs. A plugin kept to one list has to name it. Tisty
+   * writes it as this computer's agent, signed by the plugin, and tells the person. With a source
+   * that has a task already, open or done, it writes nothing and gives that one back; one the
+   * person deleted or dropped is not made again. Where two computers make it before either syncs,
+   * Tisty may keep only one, or leave both: called again with the same source, it gives back one
+   * that stands. Permission `tasks.write` (medium). Part of it needs `notices.show` (medium) too.
+   * Since 1.0.
+   */
+  "tasks.create": { args: TasksCreateArgs; value: TaskWritten };
+  /**
+   * Searches the tasks the plugin reads, open and done. It finds a task by what tasks.get tells of
+   * it: its title, description, tags, steps and, where docs.read reaches it, its page. It never
+   * says that something out of reach matched. Permission `tasks.read` (minimal). Part of it needs
+   * `docs.read` (minimal) too. Since 1.0.
+   */
+  "tasks.search": { args: TasksSearchArgs; value: SomeOfTaskFound };
   /**
    * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
    * from the manifest: only the names of agents and skills are free. A row that names what the

@@ -948,3 +948,116 @@ fn loose_words_of_a_thing_arrive_as_they_were_sent() {
         assert_eq!(text.as_str(), said);
     }
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod next {
+    use super::super::links::{MOST_NODE_KINDS, NodeKind};
+    use super::super::tasks::filter::{MOST_LISTS, MOST_PRIORITIES};
+    use super::super::tasks::{TaskFilter, TasksList};
+    use super::super::tending::MOST_REMINDERS;
+    use super::super::things::{LONGEST_TAG, MOST_TAGS};
+    use super::*;
+
+    fn listed(every: Value) -> Option<Fault> {
+        read::<TasksList>(&json!({ "every": every })).err()
+    }
+
+    fn drawn(every: Value) -> Option<Fault> {
+        read::<LinksGetNetwork>(&json!({ "every": every })).err()
+    }
+
+    fn times<T: serde::Serialize>(said: T, many: usize) -> Value {
+        json!(std::iter::repeat_n(json!(said), many).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn a_filter_of_tasks_takes_as_many_as_its_most_of_each_and_no_more() {
+        for (field, one, most) in [
+            ("lists", ULID, MOST_LISTS),
+            ("tags", "home", MOST_TAGS),
+            ("priorities", "do", MOST_PRIORITIES),
+        ] {
+            assert_eq!(listed(json!({ field: times(one, most) })), None, "{field}");
+            assert_eq!(
+                listed(json!({ field: times(one, most + 1) })),
+                Some(invalid_at("every")),
+                "{field}"
+            );
+        }
+        let long = |many: usize| json!({ "tags": ["a".repeat(many)] });
+        assert_eq!(listed(long(LONGEST_TAG)), None);
+        assert_eq!(listed(long(LONGEST_TAG + 1)), Some(invalid_at("every")));
+    }
+
+    #[test]
+    fn a_filter_of_tasks_refuses_what_it_does_not_know_and_null_everywhere_it_is_read() {
+        let whole = json!({
+            "status": "open", "lists": [ULID], "tags": ["home"], "priorities": ["minor"],
+            "day": { "from": "2026-12-01", "to": "2026-12-31" }, "deadline": {},
+            "owner": "agent", "partOf": ULID,
+        });
+        assert_eq!(listed(whole.clone()), None);
+        assert_eq!(listed(json!({})), None);
+        for bad in [
+            json!(null),
+            json!({ "colour": "red" }),
+            json!({ "status": "done" }),
+            json!({ "status": null }),
+            json!({ "lists": ["home"] }),
+            json!({ "priorities": ["urgent"] }),
+            json!({ "day": { "from": "2026-12-14T09:00" } }),
+            json!({ "day": { "until": "2026-12-14" } }),
+            json!({ "deadline": { "to": null } }),
+            json!({ "owner": "nobody" }),
+            json!({ "partOf": "home" }),
+            json!({ "part_of": ULID }),
+        ] {
+            assert_eq!(listed(bad.clone()), Some(invalid_at("every")), "{bad}");
+        }
+        let search = json!({ "query": "a", "every": whole });
+        assert!(read::<TasksSearch>(&search).is_ok());
+    }
+
+    #[test]
+    fn a_filter_of_nodes_takes_its_kinds_up_to_the_most_and_no_filter_it_does_not_know() {
+        let all = json!(["task", "doc", "page", "tag", "file"]);
+        assert_eq!(all.as_array().unwrap().len(), MOST_NODE_KINDS);
+        assert_eq!(
+            drawn(json!({ "kinds": all, "docs": {}, "tasks": {} })),
+            None
+        );
+        assert_eq!(drawn(json!({})), None);
+        for bad in [
+            json!(null),
+            json!({ "kinds": times(NodeKind::Doc, MOST_NODE_KINDS + 1) }),
+            json!({ "kinds": ["list"] }),
+            json!({ "kinds": null }),
+            json!({ "docs": { "colour": "red" } }),
+            json!({ "tasks": { "colour": "red" } }),
+            json!({ "notes": {} }),
+        ] {
+            assert_eq!(drawn(bad.clone()), Some(invalid_at("every")), "{bad}");
+        }
+        assert!(TaskFilter::default().status.0.is_none());
+    }
+
+    #[test]
+    fn a_new_task_takes_a_priority_tags_and_reminders_up_to_their_most() {
+        let made = |field: &str, said: Value| task(json!({ "title": "a", field: said })).err();
+        let at = "2026-12-21T09:00";
+        assert_eq!(made("priority", json!("delegate")), None);
+        assert_eq!(made("tags", times("home", MOST_TAGS)), None);
+        assert_eq!(made("reminders", times(at, MOST_REMINDERS)), None);
+        for (field, bad) in [
+            ("priority", json!("urgent")),
+            ("priority", json!(null)),
+            ("tags", times("home", MOST_TAGS + 1)),
+            ("tags", json!(["a".repeat(LONGEST_TAG + 1)])),
+            ("tags", json!("home")),
+            ("reminders", times(at, MOST_REMINDERS + 1)),
+            ("reminders", json!(["tomorrow"])),
+        ] {
+            assert_eq!(made(field, bad.clone()), Some(invalid_at(field)), "{bad}");
+        }
+    }
+}

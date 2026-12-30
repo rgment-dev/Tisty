@@ -99,6 +99,21 @@ fn newer(record: Installed) -> Installed {
     }
 }
 
+/// One for the next minor that may show notices too.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn ringing(record: Installed) -> Installed {
+    let mut record = newer(record);
+    let shows = Grant {
+        id: "notices.show".to_owned(),
+        required: false,
+        reach: Reach::Everything,
+        within: None,
+    };
+    record.declared.push(shows.clone());
+    record.granted.push(shows);
+    record
+}
+
 fn only(list: ListId) -> Installed {
     holding(Reach::List(list.to_string()), None)
 }
@@ -1515,4 +1530,126 @@ fn a_page_made_twice_and_then_erased_answers_as_one_made_once() {
 
     assert_eq!(again.said, json!({ "id": null, "created": false }));
     assert_eq!(events(&session), written);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod made_with_more {
+    use super::*;
+    use tisty_core::model::{Priority, Tag};
+
+    fn newer() -> Installed {
+        ringing(writer())
+    }
+
+    fn fault(session: &Mutex<Session>, record: &Installed, args: &Value) -> Option<Fault> {
+        call(session, record, Method::TasksCreate, args, &|| false).err()
+    }
+
+    #[test]
+    fn a_new_task_keeps_its_priority_its_tags_once_and_its_reminders_once_and_in_order() {
+        let (_tmp, session) = opened();
+        let args = json!({
+            "title": "water",
+            "priority": "decide",
+            "tags": ["Kitchen", "plants", "Kitchen"],
+            "reminders": ["2026-12-24T09:00", "2026-12-21T18:30", "2026-12-24T09:00"],
+        });
+
+        let made = asked_of(&session, &newer(), Method::TasksCreate, args).unwrap();
+
+        let id: TaskId = made["id"].as_str().unwrap().parse().unwrap();
+        let mut now = held(&session);
+        now.reload().ok().unwrap();
+        let task = &now.state.tasks[&id];
+        assert_eq!(task.priority, Priority::Decide);
+        assert_eq!(
+            task.tags,
+            [Tag::new("Kitchen").unwrap(), Tag::new("plants").unwrap()]
+        );
+        let rings: Vec<String> = task
+            .reminders
+            .iter()
+            .map(|one| one.at.to_string())
+            .collect();
+        assert_eq!(rings, ["2026-12-21T18:30:00", "2026-12-24T09:00:00"]);
+        assert!(
+            task.reminders
+                .iter()
+                .all(|one| one.has_time && one.floating)
+        );
+    }
+
+    #[test]
+    fn a_new_task_with_none_of_them_has_no_priority_no_tags_and_rings_never() {
+        let (_tmp, session) = opened();
+
+        let made = asked_of(
+            &session,
+            &newer(),
+            Method::TasksCreate,
+            json!({"title": "water", "tags": [], "reminders": []}),
+        )
+        .unwrap();
+
+        let id: TaskId = made["id"].as_str().unwrap().parse().unwrap();
+        let mut now = held(&session);
+        now.reload().ok().unwrap();
+        let task = &now.state.tasks[&id];
+        assert_eq!(task.priority, Priority::Unset);
+        assert!(task.tags.is_empty() && task.reminders.is_empty());
+    }
+
+    #[test]
+    fn a_reminder_with_no_hour_and_a_tag_that_is_no_word_are_refused_by_name_and_write_nothing() {
+        let (_tmp, session) = opened();
+        let before = events(&session);
+        for (field, said) in [
+            ("reminders", json!(["2026-12-21T09:00", "2026-12-22"])),
+            ("tags", json!(["two words"])),
+            ("tags", json!(["1234"])),
+            ("tags", json!(["home", ""])),
+        ] {
+            let mut args = json!({"title": "water"});
+            args[field] = said;
+
+            let got = fault(&session, &newer(), &args);
+
+            assert_eq!(got, Some(Fault::invalid(field)), "{args}");
+        }
+        assert_eq!(events(&session), before);
+    }
+
+    #[test]
+    fn a_new_task_that_rings_needs_the_permission_to_show_notices() {
+        let (_tmp, session) = opened();
+        let before = events(&session);
+        let silent = super::newer(writer());
+        let rings = json!({"title": "water", "reminders": ["2026-12-21T09:00"]});
+
+        let lacks = lacks::of(&silent, "notices.show");
+        assert_eq!(fault(&session, &silent, &rings), Some(lacks.into()));
+        assert_eq!(events(&session), before);
+
+        let plain = json!({"title": "water", "priority": "do", "reminders": []});
+        assert_eq!(fault(&session, &silent, &plain), None);
+    }
+
+    #[test]
+    fn a_plugin_made_for_the_first_minor_is_refused_each_newer_argument_by_name() {
+        let (_tmp, session) = opened();
+        let before = events(&session);
+        for (field, said) in [
+            ("priority", json!("do")),
+            ("tags", json!([])),
+            ("reminders", json!(["2026-12-21T09:00"])),
+        ] {
+            let mut args = json!({"title": "water"});
+            args[field] = said;
+
+            let got = fault(&session, &writer(), &args);
+
+            assert_eq!(got, Some(Fault::invalid(field)), "{args}");
+        }
+        assert_eq!(events(&session), before);
+    }
 }

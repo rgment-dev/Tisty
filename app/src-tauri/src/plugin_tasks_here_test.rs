@@ -176,3 +176,28 @@ fn with_the_agents_off_one_made_for_the_first_minor_is_told_so_and_writes_nothin
     assert_eq!(said, Err(Refused::AgentsOff));
     assert_eq!(events(&session), before);
 }
+
+#[test]
+fn with_the_agents_off_a_new_task_still_keeps_its_priority_its_tags_and_its_reminders() {
+    let (_tmp, session, _) = unseated();
+    let record = ringing(writer());
+    let args = json!({
+        "title": "water",
+        "priority": "do",
+        "tags": ["plants", "plants"],
+        "reminders": ["2026-12-24T09:00", "2026-12-21T09:00"],
+    });
+
+    let made = asked_of(&session, &record, Method::TasksCreate, args).unwrap();
+
+    let id: TaskId = made["id"].as_str().unwrap().parse().unwrap();
+    let task = &State::replay(&logged(&session)).tasks[&id];
+    assert_eq!(task.priority, tisty_core::model::Priority::Do);
+    assert_eq!(task.tags, [tisty_core::model::Tag::new("plants").unwrap()]);
+    let rings: Vec<String> = task
+        .reminders
+        .iter()
+        .map(|one| one.at.to_string())
+        .collect();
+    assert_eq!(rings, ["2026-12-21T09:00:00", "2026-12-24T09:00:00"]);
+}

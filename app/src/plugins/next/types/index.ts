@@ -8,6 +8,7 @@ export type * from "./docs";
 export type * from "./drafts";
 export type * from "./files";
 export type * from "./history";
+export type * from "./links";
 export type * from "./live";
 export type * from "./mirror";
 export type * from "./network";

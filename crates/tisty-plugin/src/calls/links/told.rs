@@ -10,6 +10,25 @@ const TASK: &str = "01JH2Z8Q4W3N7RV5KX0M9TCDEF";
 const FILE: &str = "attachments/ticket-1a2b3c4d.pdf";
 const LIST: &str = "01JH2ZB7E5T8QH3MWK6XVN4D0R";
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const WRONG_NETWORK: &str = "near is empty, too long or not a text.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const WRONG_NETWORK: &str =
+    "near is empty, too long or not a text, or every asks for something Tisty cannot look for.";
+
+macro_rules! beside {
+    () => {
+        "It names only what the plugin reaches. It is null for a tag or a file, and while Tisty has not read the links yet."
+    };
+}
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const BESIDE: &str = beside!();
+#[cfg(tisty_flag = "plugin_api_next")]
+const BESIDE: &str = concat!(
+    beside!(),
+    " relations says in one list what partOf, parts, origin, born, ideasFrom, ideas, pageOf, pages, languages, tags, files, cites, mentions, citedBy and mentionedBy say apart."
+);
+
 impl Described for LinksGetNetwork {
     const TEXT: Text = Text {
         summary: "Reads the links between the tasks and the documents the plugin reaches.",
@@ -19,7 +38,7 @@ impl Described for LinksGetNetwork {
         result: "network",
         refusals: &[
             (Refused::Denied, "The plugin lacks the permission."),
-            (Refused::Invalid, "near is empty, too long or not a text."),
+            (Refused::Invalid, WRONG_NETWORK),
         ],
         limits: &[("nodes", 12_000), ("edges", 40_000)],
     };
@@ -61,6 +80,8 @@ impl Described for LinksGetNetwork {
                     name: "Travel".to_owned(),
                     color: Some("green".to_owned()),
                     agents: false,
+                    #[cfg(tisty_flag = "plugin_api_next")]
+                    reserved: false,
                 }],
             }),
         }]
@@ -70,7 +91,7 @@ impl Described for LinksGetNetwork {
 impl Described for LinksGetCard {
     const TEXT: Text = Text {
         summary: "Reads what is beside one task or document.",
-        description: "It names only what the plugin reaches. It is null for a tag or a file, and while Tisty has not read the links yet.",
+        description: BESIDE,
         who: Who::Tisty,
         since: "1.0",
         result: "card",
@@ -104,6 +125,25 @@ impl Described for LinksGetCard {
                     state: Some(NodeState::Open),
                 }],
                 address: Some(format!("tisty://doc/trip-to-valdivia?id={DOC}")),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                relations: vec![
+                    Relation {
+                        name: RelationName::Uses,
+                        way: RelationWay::Out,
+                        id: FILE.to_owned(),
+                        kind: NodeKind::File,
+                        title: Some("ticket-1a2b3c4d.pdf".to_owned()),
+                        state: None,
+                    },
+                    Relation {
+                        name: RelationName::Cites,
+                        way: RelationWay::In,
+                        id: TASK.to_owned(),
+                        kind: NodeKind::Task,
+                        title: Some("Buy the tickets".to_owned()),
+                        state: Some(NodeState::Open),
+                    },
+                ],
                 ..LinkCard::bare(
                     DOC.to_owned(),
                     NodeKind::Doc,

@@ -780,7 +780,7 @@ index 1414658..0de3967 100644
  
 +// A reminder rings as a notice, so it asks for that one too. Nothing here knows which the task had: any is taken for new.
 +const ringing = ({ reminders }) => (Array.isArray(reminders) && reminders.length > 0 ? ["notices.show"] : []);
-+const RINGS = { "tasks.update": ringing };
++const RINGS = { "tasks.create": ringing, "tasks.update": ringing };
 +
  export const answering = ({ told, granted, answers = {}, broken = [] }) => async (entry, method, args = {}, heard = () => {}, page = pageOf(entry, told.contributes)) => {
    const no = (error) => ({ ok: false, error });

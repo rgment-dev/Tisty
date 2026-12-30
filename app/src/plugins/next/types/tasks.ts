@@ -1,11 +1,35 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type * as Before from "tisty-api";
 import type { Priority } from "tisty-api";
+import type { TaskFilter } from "./shared";
 
 export interface TasksCloseArgs {
   /** The id of the task, as tasks.list gives it. */
   readonly id: string;
   /** Whether to open it again instead. Left out, it is closed as done. */
   readonly reopen?: boolean;
+}
+
+export interface TasksCreateArgs extends Before.TasksCreateArgs {
+  /** How much it asks of the person. Left out, it has none. */
+  readonly priority?: Priority;
+  /**
+   * When it is to ring, up to 10, each with its hour, in the person's own time. It needs
+   * notices.show too.
+   */
+  readonly reminders?: readonly string[];
+  /** Its tags, without #. */
+  readonly tags?: readonly string[];
+}
+
+export interface TasksListArgs extends Before.TasksListArgs {
+  /** Only those that meet it. It may say the status in place of status, never both. */
+  readonly every?: TaskFilter;
+}
+
+export interface TasksSearchArgs extends Before.TasksSearchArgs {
+  /** Only those that meet it. */
+  readonly every?: TaskFilter;
 }
 
 export interface TasksUpdateArgs {
@@ -46,4 +70,36 @@ export interface StepChange {
   readonly remove?: boolean;
   /** What it is to say. */
   readonly text?: string;
+}
+
+export interface TaskRead extends Before.TaskRead {
+  /**
+   * What helps to understand it: pages, tickets, commits, and the tasks and documents the plugin
+   * reads. A session of an assistant, a folder of this computer and a file are never told.
+   */
+  readonly references: readonly TaskReference[];
+  /** When it is to ring, soonest first, each written as day is. */
+  readonly reminders: readonly string[];
+}
+
+/** Something that helps to understand a task or one of its steps. */
+export interface TaskReference {
+  /** Its id. */
+  readonly id: string;
+  /**
+   * What it points at, such as pr, issue, ticket, commit, branch, page, web, doc or task. A later
+   * version may name others.
+   */
+  readonly kind: string;
+  /** The repository of a commit or a branch, or null. */
+  readonly repo: string | null;
+  /** The id of the step it is about, or null when it is about the whole task. */
+  readonly step: string | null;
+  /**
+   * Its address, the id of a document or a task, the hash of a commit or the name of a branch, or
+   * null.
+   */
+  readonly target: string | null;
+  /** Its title, or null. */
+  readonly title: string | null;
 }

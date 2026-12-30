@@ -24,6 +24,7 @@ mod network;
 pub mod reviews;
 mod scripts;
 pub mod selected;
+pub mod selected_tasks;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;

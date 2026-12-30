@@ -1,12 +1,18 @@
 use std::collections::HashSet;
 
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::api::documents::attach;
 use tisty_core::api::syncing::agents;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::model::RefKind;
 use tisty_core::model::{DateSpec, Folder, FolderId, Kept, ListId, Priority};
 use tisty_core::{State, Status, Task};
 use tisty_plugin::bridge::{Kind, PRIVATE, Seen, Target, holds, reaches, reaches_root};
 use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::docs::FolderCard;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::tasks::TaskReference;
 use tisty_plugin::calls::tasks::{self, ListCard, Owner, TaskCard, TaskStatus, TasksList};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
@@ -56,14 +62,81 @@ pub fn when(spec: &DateSpec) -> String {
     if !spec.has_time {
         return spec.date().to_string();
     }
+    here(spec).strftime("%Y-%m-%dT%H:%M").to_string()
+}
+
+/// When it is by the clock of this computer.
+pub fn here(spec: &DateSpec) -> DateTime {
     let here = jiff::tz::TimeZone::system();
-    let at = match spec.floating {
+    match spec.floating || !spec.has_time {
         true => spec.at,
         false => spec
             .instant(&here)
             .map_or(spec.at, |at| at.to_zoned_datetime(here).datetime()),
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn rings(task: &Task) -> Vec<String> {
+    let mut all: Vec<DateTime> = task.reminders.iter().map(here).collect();
+    all.sort_unstable();
+    let said = |at: DateTime| at.strftime("%Y-%m-%dT%H:%M").to_string();
+    all.into_iter().map(said).collect()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+const DOC: &str = "tisty:doc/";
+#[cfg(tisty_flag = "plugin_api_next")]
+const TASK: &str = "tisty:task/";
+
+/// What points at something the plugin does not read is left out, and so is what lives on one computer.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn references(state: &State, record: &Installed, task: &Task) -> Vec<TaskReference> {
+    let seen = |id: &str| {
+        super::doc_named(state, id).is_some_and(|kept| match state.of_a_task(kept) {
+            Some(of) => page_reached(state, record, kept, of),
+            None => doc_reached(state, record, kept),
+        })
     };
-    at.strftime("%Y-%m-%dT%H:%M").to_string()
+    let known = |id: &str| {
+        let task = id.parse().ok().and_then(|id| state.tasks.get(&id));
+        task.is_some_and(|task| task_reached(record, task))
+    };
+    let told = task.referred.iter().filter_map(|one| {
+        let target = [&one.target, &one.commit, &one.branch];
+        let target = target.into_iter().flatten().next().cloned();
+        // Judged by where it points, whatever it is called: a file of the person's may be told as a design.
+        let named = target.as_deref().unwrap_or_default();
+        let target = match (named.strip_prefix(DOC), named.strip_prefix(TASK)) {
+            (Some(id), _) => Some(id.to_owned()).filter(|id| seen(id)),
+            (_, Some(id)) => Some(id.to_owned()).filter(|id| known(id)),
+            _ => {
+                let kind = one.kind();
+                let here = matches!(kind, RefKind::Session | RefKind::Worktree | RefKind::File)
+                    || named.starts_with("tisty:")
+                    || attach::names_an_attachment(named);
+                // A kind a later version added may live here too.
+                if here || kind.name() != one.kind {
+                    return None;
+                }
+                return Some(told_of(one, target));
+            }
+        };
+        target.map(|id| told_of(one, Some(id)))
+    });
+    told.collect()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn told_of(one: &tisty_core::model::Reference, target: Option<String>) -> TaskReference {
+    TaskReference {
+        id: one.id.to_string(),
+        kind: one.kind.clone(),
+        title: one.title.clone(),
+        target,
+        repo: one.repo.clone(),
+        step: one.step.map(|step| step.to_string()),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
