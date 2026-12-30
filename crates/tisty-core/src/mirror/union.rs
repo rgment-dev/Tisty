@@ -400,6 +400,13 @@ impl Laid {
         all.collect::<BTreeSet<_>>().len()
     }
 
+    /// The folder a place led to, whichever of the unions names it.
+    pub(crate) fn led(&self, place: &str) -> Option<&Path> {
+        let of = |from: &str| from.rsplit_once('/').is_some_and(|(_, one)| one == place);
+        let mut all = self.looked.iter();
+        all.find(|(from, _)| of(from)).map(|(_, root)| &**root)
+    }
+
     /// Files kept for a document that is in its union no more, or is nowhere, and those of a folder its place led to
     /// before. They stay until the person says.
     pub fn left<'b>(&self, book: &'b Book) -> Vec<&'b Row> {

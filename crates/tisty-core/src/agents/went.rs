@@ -12,7 +12,7 @@ use super::homes::KNOWN;
 use super::{Ledger, Refused};
 use crate::State;
 use crate::event::Whose;
-use crate::linked::shelved_too;
+use crate::linked::{shelved, shelved_too};
 use crate::mirror::{Book, DRAWER, Grant, Laid, Pause, Union, Why, named};
 use crate::plugin_data::Slot;
 
@@ -101,6 +101,7 @@ fn over(
     until: Stage,
 ) -> Option<Ledger> {
     let reaches = |stage: Stage| (until >= stage).then_some(());
+    let agents = super::folder(data);
     let mut went = Went::open(data, here)?;
     if !old.ledger.consented() {
         return None;
@@ -110,9 +111,8 @@ fn over(
         went.agree(old.ledger, old.rooms, (state, old.whose), book);
         let laid = lay(book);
         went.carry(carried(old, state, &laid)?, book);
-        Some(both_ways(old.rooms, &laid))
+        Some(both_ways(&agents, old.rooms, &laid))
     });
-    let agents = super::folder(data);
     for (was, now) in carried.ok()?? {
         shelved_too((&agents, &was), (home, &now)).ok()?;
     }
@@ -128,15 +128,20 @@ fn over(
     Some(ledger)
 }
 
-/// Each file as the old round names it and as the mirrors do, which may spell its folder another way.
-fn both_ways(rooms: &[Room<'_>], laid: &Laid) -> BTreeSet<(PathBuf, PathBuf)> {
-    let each = laid.due.iter().filter_map(|due| {
-        let thing = due.thing();
-        let inside = thing.at.strip_prefix(thing.root).ok()?;
-        let was = room(rooms, &due.place)?.root.join(inside);
-        Some((was, thing.at.clone()))
-    });
-    each.collect()
+/// Each file with copies kept, as the old round names it and as the mirrors do, which may spell its folder another way.
+/// Also one nobody writes now: turned on again, or taken by another document, its copies are still there.
+fn both_ways(agents: &Path, rooms: &[Room<'_>], laid: &Laid) -> Vec<(PathBuf, PathBuf)> {
+    let now = |was: &Path| {
+        let there = rooms.iter().filter_map(|one| {
+            let inside = was.strip_prefix(one.root).ok()?;
+            Some((inside, laid.led(one.place)?))
+        });
+        let (inside, root) = there.min_by_key(|(inside, _)| inside.components().count())?;
+        Some(root.join(inside.components().collect::<PathBuf>()))
+    };
+    let all = shelved(agents).into_iter();
+    all.filter_map(|was| now(&was).map(|now| (was, now)))
+        .collect()
 }
 
 impl Went {

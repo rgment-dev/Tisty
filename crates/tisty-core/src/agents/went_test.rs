@@ -281,6 +281,51 @@ fn the_copies_kept_of_each_file_go_over_with_their_number_and_time_and_the_old_o
 }
 
 #[test]
+fn the_copies_of_what_is_not_written_here_go_over_too_and_those_of_no_place_stay() {
+    use crate::linked::{keep, kept};
+    let mut world = world(&["claude", "codex"]);
+    let refused = world.doc(HERE, "claude/rule/a", "One.\n");
+    let moved = world.doc(HERE, "claude/rule/b", "One.\n");
+    let skill = "claude/skill/tidy/SKILL.md";
+    let skill = world.doc(HERE, skill, "One.\n");
+    let off = world.doc(HERE, "codex/rule/AGENTS.md", "One.\n");
+    world.old_round();
+    for file in [&refused, &moved, &skill, &off] {
+        world.now_says(file, "One.", "Two.");
+    }
+    world.old_round();
+    let agents = crate::agents::folder(world.data.path());
+    let nobody = world.at(".claude/rules/gone.md");
+    let outside = world.at("elsewhere/a.md");
+    for at in [&nobody, &outside] {
+        keep(&agents, at, b"One.\n", None).unwrap();
+    }
+    world.ledger.refuse(&refused);
+    world.ledger.turn("codex", false);
+    world.ledger.keep(world.data.path()).unwrap();
+    world.now_says(&moved, "agent: claude/", "agent: codex/");
+    let was = crate::linked::shelved(&agents);
+    assert_eq!(was.len(), 6, "{was:?}");
+
+    world.sets_the_links();
+    assert!(world.goes_over_until(Stage::Over));
+    let home = world.data.path().join("mirrors");
+    let root = world.at("").canonicalize().unwrap();
+    for at in &was {
+        let inside: PathBuf = at
+            .strip_prefix(world.at(""))
+            .unwrap()
+            .components()
+            .collect();
+        let went = kept(&home, &root.join(inside));
+        match *at == outside {
+            true => assert_eq!(went, []),
+            false => assert_eq!(went, kept(&agents, at), "{at:?}"),
+        }
+    }
+}
+
+#[test]
 fn an_old_book_changed_while_it_went_over_is_not_written_over() {
     let mut world = world(&["claude"]);
     let one = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
