@@ -21,7 +21,10 @@ export interface TasksUpdateArgs {
   readonly list?: string | null;
   /** How it is put first, or null for no way. */
   readonly priority?: Priority | null;
-  /** When it is to ring, in the person's own time. These take the place of those it had. */
+  /**
+   * When it is to ring, each with its hour, in the person's own time. These take the place of those
+   * it had.
+   */
   readonly reminders?: readonly string[];
   /** The tags to take off it, without #. */
   readonly removeTags?: readonly string[];

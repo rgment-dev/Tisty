@@ -9,6 +9,10 @@ use tisty_plugin::trust::Provenance;
 
 use super::*;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_tasks_here_test.rs"]
+mod here;
+
 fn agent() -> DeviceId {
     DeviceId("dev_agent".into())
 }
@@ -199,7 +203,7 @@ fn no_bridge_method_closes_or_deletes_a_task() {
 }
 
 #[test]
-fn with_no_agent_seated_every_write_is_closed() {
+fn with_no_agent_seated_a_write_is_closed_until_the_next_minor() {
     let mut state = seated();
     let own = task_by(&mut state, &agent(), "water the plants", None, false);
     let id = own.to_string();
@@ -210,7 +214,8 @@ fn with_no_agent_seated_every_write_is_closed() {
 
     for (method, args) in asks {
         let said = planned(&state, &writer(), None, method, &args).err();
-        assert_eq!(said, Some(Refused::AgentsOff.into()), "{method:?}");
+        let closed = cfg!(not(tisty_flag = "plugin_api_next")).then(|| Refused::AgentsOff.into());
+        assert_eq!(said, closed, "{method:?}");
     }
 }
 

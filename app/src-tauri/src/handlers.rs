@@ -86,6 +86,14 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::live::plugin_unwatch,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::history::plugin_history_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::review_shown,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::review_take,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::review_leave,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::reviews_told,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,
@@ -168,6 +176,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_save::plugin_save,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_at,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed_forget,
         #[cfg(tisty_flag = "plugin_api_next")]

@@ -47,6 +47,13 @@ export const pluginPlacedYes = (
 export const pluginPlaced = (id: string): Promise<readonly PlaceSeen[]> =>
   invoke("plugin_placed", { id });
 
+/** The whole path of a place, or of a file of it, for the person alone. Null when the plugin may not read there. */
+export const pluginPlacedAt = (
+  id: string,
+  place: string,
+  file: string | null,
+): Promise<string | null> => invoke("plugin_placed_at", { id, place, file });
+
 export const pluginPlacedForget = (id: string, place: string): Promise<void> =>
   invoke("plugin_placed_forget", { id, place });
 
