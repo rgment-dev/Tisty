@@ -15,6 +15,7 @@
   "missed": "{{n}} reminders while you were away",
   "pluginConfigure": "{{name}} · Configuration",
   "pluginNotice": "Plugin “{{name}}”",
+  "pluginSaves": "A file made by {{name}}",
   "recordSound": "Record sound",
   "recordPhoto": "Take a photo",
   "recordedSound": "recording",

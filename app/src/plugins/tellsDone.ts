@@ -1,10 +1,11 @@
-import type { Answered, UiSaveArgs } from "tisty-api";
+import type { Answered } from "tisty-api";
 import { t } from "../locales";
 import type { Method, Methods } from "./bridge";
+import type { UiSaveArgs } from "./next/types";
 import { COPY_METHOD } from "./opening";
 import { SAVE_METHOD } from "./saving";
 
-const PICTURES: readonly string[] = ["png", "jpg", "svg"];
+const PICTURES: readonly string[] = ["png", "jpg", "svg", "gif", "webp"];
 
 const saidOf = (method: string, args: unknown, answer: unknown): string | null => {
   if (method === SAVE_METHOD) {

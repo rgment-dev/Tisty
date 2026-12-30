@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { onTold } from "../api/events";
 import { useDeskActsIfAny } from "../desk";
 import { fill, perCount, t } from "../locales";
 import { DOORS } from "../plugins/served";
@@ -44,8 +45,10 @@ function useTold(doc: string | undefined, folder: string | undefined): readonly 
         .catch(() => live && setTold([]));
     look();
     window.addEventListener(REVIEWS_CHANGED, look);
+    const laid = onTold("reviews", look);
     return () => {
       live = false;
+      laid.then((off) => off()).catch(() => {});
       window.removeEventListener(REVIEWS_CHANGED, look);
     };
   }, [doc, folder]);
