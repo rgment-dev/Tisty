@@ -18,7 +18,7 @@ use super::Asked;
 use crate::plugin_aside::{self, Aside};
 use crate::plugin_bridge::{admitted, cards, doc_named, doc_reached, json, lacks, task_within};
 use crate::plugin_own;
-use crate::plugin_synced::whose;
+use crate::plugin_synced::{heard, marking, whose};
 use crate::{Session, held};
 
 // Of what one answer brings, so it fits a message whole.
@@ -52,7 +52,7 @@ pub fn call(
     match method {
         Method::StoreGet => {
             let StoreGet { key, of } = read(args)?;
-            let (state, private) = seen(session);
+            let (state, private) = store.seen(session)?;
             let slot = slot(&state, record, key, of.0)?;
             let value = store.found(&state, &private, &slot)?.map(|one| one.value);
             Ok(json(&Stored {
@@ -61,7 +61,7 @@ pub fn call(
         }
         Method::StoreList => {
             let StoreList { of, synced } = read(args)?;
-            let (state, private) = seen(session);
+            let (state, private) = store.seen(session)?;
             let of = of.0.map(|of| hung(&state, record, &of)).transpose()?;
             let kept = store.kept(&state, &private)?.into_iter();
             let names = kept
@@ -84,11 +84,12 @@ pub fn call(
 
 fn all(session: &Mutex<Session>, record: &Installed, args: &Value) -> Result<Value, Fault> {
     let StoreGetAll { key, after } = read(args)?;
-    let (state, private) = seen(session);
+    let store = Store::of(record);
+    let (state, private) = store.seen(session)?;
     let after = after.0.map(|after| after.into_string());
     let mut listed = Listed::whole(Vec::new());
     let (mut size, mut last) = (0, None);
-    let kept = Store::of(record).kept(&state, &private)?.into_iter();
+    let kept = store.kept(&state, &private)?.into_iter();
     // In the order of the text a page is asked from, which is not the one of the things.
     let kept: BTreeMap<_, _> = kept.map(|one| (place_of(&one.0), one)).collect();
     for (at, (slot, one)) in kept {
@@ -126,14 +127,6 @@ fn all(session: &Mutex<Session>, record: &Installed, args: &Value) -> Result<Val
 fn place_of(slot: &Slot) -> String {
     let of = slot.of.as_ref().map(ToString::to_string);
     format!("{}\t{}.", of.unwrap_or_else(|| "-".to_owned()), slot.key)
-}
-
-fn seen(session: &Mutex<Session>) -> (std::sync::Arc<State>, std::path::PathBuf) {
-    let session = held(session);
-    (
-        std::sync::Arc::clone(&session.state),
-        session.paths.private(),
-    )
 }
 
 fn slot(state: &State, record: &Installed, key: Key, of: Option<Thing>) -> Result<Slot, Fault> {
@@ -209,6 +202,22 @@ impl<'a> Store<'a> {
             here: holds(record, PERMISSION),
             synced: holds(record, SYNCED),
         }
+    }
+
+    fn seen(
+        &self,
+        session: &Mutex<Session>,
+    ) -> Result<(std::sync::Arc<State>, std::path::PathBuf), Refused> {
+        let session = held(session);
+        let (state, private) = (
+            std::sync::Arc::clone(&session.state),
+            session.paths.private(),
+        );
+        drop(session);
+        if self.synced {
+            heard(&private, self.record, &state)?;
+        }
+        Ok((state, private))
     }
 
     fn aside(&self, private: &std::path::Path) -> Result<Aside, Refused> {
@@ -316,7 +325,7 @@ impl<'a> Store<'a> {
             of,
             sync,
         } = asked;
-        let (state, private) = seen(session);
+        let (state, private) = self.seen(session)?;
         let slot = slot(&state, self.record, key, of.0)?;
         let goes = match sync.0 {
             Some(goes) => goes,
@@ -367,7 +376,7 @@ impl<'a> Store<'a> {
         of: Option<Thing>,
         stopped: &dyn Fn() -> bool,
     ) -> Result<bool, Fault> {
-        let (state, private) = seen(session);
+        let (state, private) = self.seen(session)?;
         let slot = slot(&state, self.record, key, of)?;
         if stopped() {
             return Err(Refused::Cancelled.into());
@@ -420,6 +429,8 @@ impl<'a> Store<'a> {
         if ops.is_empty() {
             return Ok(());
         }
+        let mark = marking(&session, self.record, now).map_err(|why| refused(why, now))?;
+        let ops: Vec<_> = mark.into_iter().chain(ops).collect();
         let (today, spends) = (plugin_data::day_of(now), plugin_data::spends(&ops));
         if spends > 0 && session.spent.on(&whose, today) + spends > plugin_data::MOST_A_DAY {
             return Err(refused(plugin_data::Refused::Spent, now));

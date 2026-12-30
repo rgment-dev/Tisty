@@ -681,3 +681,60 @@ fn a_name_let_go_leaves_no_copy_here() {
     crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
     assert_eq!(room.get(&own, json!({"key": "zoom"})), Value::Null);
 }
+
+#[test]
+fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
+    let (here, there) = (Room::new(), Room::new());
+    let both = board(BOTH);
+    let talks = |room: &Room| crate::plugin_talked::talks(&room.private(), &both);
+    let set = |value: &str| {
+        here.set(&both, json!({"key": "said", "value": value, "sync": true}))
+            .unwrap();
+    };
+    set("before");
+    assert_eq!(here.logged("talked"), 0);
+
+    crate::plugin_talked::keep(&here.private(), &both.id).unwrap();
+    set("what the agent said");
+    assert_eq!(here.logged("talked"), 1);
+    let ops = {
+        let now = held(&here.session);
+        tisty_core::store::read_all(now.paths.store()).unwrap()
+    };
+    let kept = ops
+        .into_iter()
+        .filter(|one| matches!(one.op, Op::OwnKept { .. }));
+    held(&there.session)
+        .commit_last(kept.map(|one| one.op).collect())
+        .unwrap();
+    assert!(!talks(&there));
+
+    let reads: [&dyn Fn(&Room); 3] = [
+        &|room| drop(room.get(&both, json!({"key": "said"}))),
+        &|room| drop(room.list(&both, json!({}))),
+        &|room| drop(room.all(&both, json!({}))),
+    ];
+    for read in reads {
+        for room in [&here, &there] {
+            crate::plugin_own::forget(&room.private(), &both.id).unwrap();
+            assert!(!talks(room));
+            read(room);
+            assert!(talks(room));
+        }
+    }
+}
+
+#[test]
+fn what_one_that_talked_sent_keeps_its_mark_once_it_may_no_longer_send() {
+    let room = Room::new();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    crate::plugin_talked::keep(&room.private(), &both.id).unwrap();
+    room.set(&both, json!({"key": "said", "value": 1, "sync": true}))
+        .unwrap();
+    crate::plugin_own::forget(&room.private(), &both.id).unwrap();
+
+    crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
+
+    assert_eq!(room.get(&own, json!({"key": "said"})), 1);
+    assert!(crate::plugin_talked::talks(&room.private(), &own));
+}
