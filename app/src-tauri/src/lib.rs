@@ -85,6 +85,7 @@ mod plugin_sheets;
 mod plugin_swap;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_synced;
+mod plugin_talked;
 mod plugin_tasks;
 mod plugin_trees;
 mod plugin_undo;

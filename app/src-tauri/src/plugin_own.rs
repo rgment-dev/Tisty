@@ -87,7 +87,7 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
 fn gone(at: &Path) -> std::io::Result<()> {
     match std::fs::remove_file(at) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
-        _ => Ok(()),
+        _ => crate::plugin_talked::forget(private, id),
     }
 }
 
