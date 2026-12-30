@@ -284,25 +284,12 @@ fn one_ended_is_gone_on_with_by_its_name_and_what_the_agent_calls_it_stays_here(
 }
 
 #[test]
-fn only_one_tisty_reviewed_talks_whatever_it_was_given() {
-    let record = |provenance: &str| {
-        let record = json!({
-            "id": "kanban-board", "name": "Kanban", "version": "1.0.0", "api": "1.1.0",
-            "print": "abc", "provenance": provenance, "declared": [], "granted": [],
-        });
-        Installed::read(record.to_string().as_bytes()).unwrap()
-    };
-    for (provenance, talks) in [
-        ("loose", false),
-        ("listed", false),
-        ("reviewed", true),
-        ("reviewed-to-change-tisty", true),
-    ] {
-        let rights = Rights::told(&record(provenance), |_| true);
-        assert_eq!((rights.open, rights.send), (talks, talks), "{provenance}");
-    }
-    let rights = Rights::told(&record("reviewed"), |id| id == "talks.send");
-    assert!(!rights.open && !rights.send);
+fn sending_is_nothing_without_the_leave_to_open() {
+    let rights = |given: &'static [&str]| Rights::told(|id| given.contains(&id));
+    let both = rights(&["talks.open", "talks.send"]);
+    assert!(both.open && both.send && !both.keys);
+    let only = rights(&["talks.send", "secrets.pass"]);
+    assert!(!only.open && !only.send);
 }
 
 mod answers {

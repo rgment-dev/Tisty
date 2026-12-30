@@ -10,7 +10,6 @@ use std::time::Duration;
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Id, Refused};
 use tisty_plugin::record::Installed;
-use tisty_plugin::trust::Provenance;
 use tisty_talks::agents::Way;
 use tisty_talks::open::{Held, Open, Opening, Patience, Tell};
 use tisty_talks::pieces::By;
@@ -37,12 +36,11 @@ pub struct Rights {
 
 impl Rights {
     pub fn of(record: &Installed) -> Self {
-        Self::told(record, |id| tisty_plugin::bridge::holds(record, id))
+        Self::told(|id| tisty_plugin::bridge::holds(record, id))
     }
 
-    /// Only one Tisty reviewed talks with an agent, whatever it was given.
-    pub fn told(record: &Installed, holds: impl Fn(&str) -> bool) -> Self {
-        let open = record.provenance >= Provenance::Reviewed && holds("talks.open");
+    pub fn told(holds: impl Fn(&str) -> bool) -> Self {
+        let open = holds("talks.open");
         Self {
             open,
             send: open && holds("talks.send"),

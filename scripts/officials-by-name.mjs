@@ -74,7 +74,6 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugin_frame.rs", has: "together: bool", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_frame.rs", has: "self.together.then(origin)", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_frame.rs", has: "open.together", why: "One process for the frames of what comes with Tisty; any other gets its own." },
-  { file: "app/src-tauri/src/plugin_next/talks/held.rs", has: "record.provenance >= Provenance::Reviewed", why: "Trust: only a plugin that was reviewed talks with an agent, whoever made it." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "together: bool", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "together: one.together", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "community || record.is_official()", why: "Community switch: what comes with Tisty opens without it." },
