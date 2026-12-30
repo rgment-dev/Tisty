@@ -49,11 +49,35 @@ pub struct Placing {
 
 impl Placing {
     pub fn closed(&self, window: &str) {
-        locked(&self.once).retain(|(_, at), _| at != window);
+        let mut all = locked(&self.once);
+        all.retain(|(_, at), _| at != window);
+        locked(&self.sheets).retain(|_, one| one.window != window);
     }
 
+    // What it asked goes too: a yes on its way would be kept for the next page of the plugin.
     fn page_closed(&self, plugin: &str, window: &str) {
-        locked(&self.once).remove(&(plugin.to_owned(), window.to_owned()));
+        let mut all = locked(&self.once);
+        all.remove(&(plugin.to_owned(), window.to_owned()));
+        locked(&self.sheets).retain(|id, one| id != plugin || one.window != window);
+    }
+
+    fn keep_once(
+        &self,
+        plugin: &str,
+        asked: &Sheet,
+        chosen: Vec<Placed>,
+    ) -> Result<Vec<Placed>, Refused> {
+        let mut all = locked(&self.once);
+        let stands = locked(&self.sheets)
+            .get(plugin)
+            .is_some_and(|one| one.ticket == asked.ticket);
+        if !stands {
+            return Err(Refused::Cancelled);
+        }
+        let mine = all
+            .entry((plugin.to_owned(), asked.window.clone()))
+            .or_default();
+        kept(mine, chosen)
     }
 
     fn for_once(&self, plugin: &str, window: &str) -> Places {
@@ -228,15 +252,18 @@ struct Look<'a> {
 
 impl Look<'_> {
     fn placed(&self, id: String, at: PathBuf, home: &Path) -> Option<Placed> {
+        let real = self.here.reaches(&at, self.kind)?;
+        // A drive of the network may be one of its folders, and only where it leads says so.
+        let into = self.here.into(&real).ok()?;
         Some(Placed {
             id,
             title: title_of(&at, home, self.called),
             kind: self.kind,
             uses: self.uses.to_vec(),
-            real: self.here.reaches(&at, self.kind)?,
+            distro: into.map(|(one, _)| tied_to(one)),
+            real,
             at,
             suggested: None,
-            distro: None,
         })
     }
 
@@ -308,8 +335,11 @@ impl Look<'_> {
                         at: said.to_owned(),
                         inside: inside.is_some(),
                     }),
-                    distro: distro.clone(),
                     ..new
+                })
+                .map(|one| Placed {
+                    distro: distro.clone().or_else(|| one.distro.clone()),
+                    ..one
                 })
             })
             .take(MOST_FOUND)
@@ -569,6 +599,41 @@ pub fn list(
     Ok(Listed::whole(all.ok_or(Refused::Failed)?))
 }
 
+/// The place of that name the person let the plugin read, for good or for this time.
+pub fn to_read(
+    app: &tauri::AppHandle,
+    window: &str,
+    record: &Installed,
+    place: &str,
+) -> Result<Placed, Refused> {
+    let (private, _) = session_of(app);
+    let (kept, for_once) = all_of(app, &private, &record.id, window)?;
+    readable(record, &kept, &for_once, place)
+}
+
+fn readable(
+    record: &Installed,
+    kept: &Places,
+    for_once: &Places,
+    place: &str,
+) -> Result<Placed, Refused> {
+    let mut why = Refused::Missing;
+    for (all, once) in [(kept, false), (for_once, true)] {
+        let Some(one) = all.get(place) else {
+            continue;
+        };
+        if !one.uses.contains(&PlaceUse::Read) {
+            why = Refused::Unapproved;
+            continue;
+        }
+        match may(record, &[PlaceUse::Read], one.kind, once) {
+            Ok(()) => return Ok(one.clone()),
+            Err(lacks) => why = lacks,
+        }
+    }
+    Err(why)
+}
+
 fn asked_now(
     placing: &Placing,
     approved: &Approved,
@@ -713,13 +778,7 @@ pub fn plugin_placed_yes(
     };
     let chosen = if asked.once {
         // Asked before the lock, which the window's thread takes: the answer may wait for the disk.
-        still().and_then(|()| {
-            let mut all = locked(&placing.once);
-            let mine = all
-                .entry((id.clone(), window.label().to_owned()))
-                .or_default();
-            kept(mine, chosen)
-        })
+        still().and_then(|()| placing.keep_once(&id, &asked, chosen))
     } else {
         changed(&private, &id, |all| {
             still().and_then(|()| kept(all, chosen))
@@ -735,6 +794,64 @@ pub fn plugin_placed_yes(
             .collect()
     })
     .ok_or_else(|| Refusal::of("unwritable"))
+}
+
+/// A folder the person already let a plugin work in, before places had names.
+pub struct Used<'a> {
+    pub name: &'a str,
+    /// What the plugin suggests it by.
+    pub at: &'a str,
+    pub real: &'a Path,
+    pub uses: &'a [PlaceUse],
+}
+
+/// Keeps those as the places they would be had the person been asked, and says the names it kept. It asks nobody, so
+/// it is for what Tisty itself carries over, and no call of a plugin nor of the window leads here.
+#[expect(dead_code, reason = "what carries over the folders of before calls it")]
+pub fn keep_used(
+    app: &tauri::AppHandle,
+    record: &Installed,
+    used: &[Used<'_>],
+) -> Result<Vec<String>, Refused> {
+    let (private, called) = session_of(app);
+    on_this_computer(|here| used_here(here, record, (&private, called), used))
+        .ok_or(Refused::Failed)?
+}
+
+fn used_here(
+    here: &Here<'_>,
+    record: &Installed,
+    (private, called): (&Path, Called<'_>),
+    used: &[Used<'_>],
+) -> Result<Vec<String>, Refused> {
+    let mut new = Vec::new();
+    for one in used {
+        may(record, one.uses, PlaceKind::Folder, false)?;
+        let look = Look {
+            here,
+            called,
+            kind: PlaceKind::Folder,
+            uses: one.uses,
+        };
+        let Ok(real) = one.real.canonicalize() else {
+            continue;
+        };
+        new.extend(
+            look.suggested((one.name, one.at, None), None, &mut BTreeSet::new())
+                .into_iter()
+                .find(|led| led.at.is_dir() && standing::same(&led.real, &real)),
+        );
+    }
+    let had = read(private, &record.id)?;
+    // What the person chose under that name since then is what stands.
+    new.retain(|one| had.get(&one.id).is_none());
+    if new.is_empty() {
+        return Ok(Vec::new());
+    }
+    changed(private, &record.id, |all| {
+        new.retain(|one| all.get(&one.id).is_none());
+        Ok(kept(all, new)?.into_iter().map(|one| one.id).collect())
+    })
 }
 
 fn kept(all: &mut Places, chosen: Vec<Placed>) -> Result<Vec<Placed>, Refused> {

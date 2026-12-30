@@ -55,7 +55,7 @@ export interface PlaceCard {
   readonly state: PlaceState;
   /** The name the plugin suggested it by, or null when the person looked for it. */
   readonly suggested: string | null;
-  /** What the person sees it called. */
+  /** What the person sees it called: of a file, its name with its ending. */
   readonly title: string;
   /** What the person lets the plugin do there. */
   readonly uses: readonly PlaceUse[];
