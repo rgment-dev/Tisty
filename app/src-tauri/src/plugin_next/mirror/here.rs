@@ -96,6 +96,7 @@ impl<'a> Ground<'a> {
             reaches: &|by, kept, ways| self.reaches(state, by, kept, ways),
             places: &|by, place, ways| self.place(by, place, ways),
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
+            runs: &runs,
         };
         mirror::due(&here, book)
     }
@@ -240,6 +241,11 @@ impl<'a> Ground<'a> {
             .entry(folder.to_owned())
             .or_insert_with(|| self.on.barred(folder, PlaceKind::Folder))
     }
+}
+
+/// Whether another program runs a file by its name, which the person was told they would see before each change.
+pub fn runs(at: &Path) -> bool {
+    closed::path(at, false) == Some(Shut::Runs)
 }
 
 fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent, Why> {

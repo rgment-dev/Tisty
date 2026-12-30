@@ -197,6 +197,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
                 let record = of(whose).ok_or(Why::Paused)?;
                 (ground.lets)(record, place, at, ways)
             },
+            runs: &crate::plugin_next::mirror::here::runs,
         },
         &book,
     );

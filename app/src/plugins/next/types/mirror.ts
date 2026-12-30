@@ -97,7 +97,10 @@ export interface MirrorAsked {
   readonly from: MirrorFrom;
   /** Which way it goes. */
   readonly way: MirrorWay;
-  /** In which way to ask the person every time. Left out, in none, but for what always waits. */
+  /**
+   * In which way to ask the person every time. Left out, in none, but for what always waits, as
+   * each change of a file that another program runs.
+   */
   readonly asks?: MirrorAsks;
   /** How a new file is. */
   readonly born?: MirrorBorn;
@@ -265,7 +268,7 @@ export type MirrorFrom =
     }
   /** Whatever meets a filter. */
   | {
-      /** The filter. One that looks at tags or at what a header says needs docs.read. */
+      /** The filter. One that looks at types, at tags or at what a header says needs docs.read. */
       readonly every: Filter;
       /** Whether they all go in one file, one after another. Only outwards. */
       readonly joined?: boolean;
@@ -356,7 +359,8 @@ export interface MirrorTo {
   readonly place: string;
   /**
    * Words that open every file, above those of the document, just as they are sent: the last line
-   * needs its \n. They are taken off on the way back.
+   * needs its \n. They are taken off on the way back. They may not connect a program over MCP nor
+   * have one run something: no hooks in a header, and no !`command`.
    */
   readonly head?: string;
   /** The piece of that file, when it is not all of it. */

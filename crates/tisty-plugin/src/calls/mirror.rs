@@ -71,7 +71,7 @@ pub enum MirrorFrom {
     },
     /// Whatever meets a filter.
     Every {
-        /// The filter. One that looks at tags or at what a header says needs docs.read.
+        /// The filter. One that looks at types, at tags or at what a header says needs docs.read.
         every: Box<Filter>,
         /// Whether they all go in one file, one after another. Only outwards.
         #[serde(default)]
@@ -139,7 +139,7 @@ pub struct MirrorTo {
     /// What of each document goes to the file. Left out, all of it.
     #[serde(default)]
     pub takes: Maybe<MirrorTakes>,
-    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back.
+    /// Words that open every file, above those of the document, just as they are sent: the last line needs its \n. They are taken off on the way back. They may not connect a program over MCP nor have one run something: no hooks in a header, and no !`command`.
     #[serde(default)]
     pub head: Maybe<Sought<LONGEST_HEAD>>,
 }
@@ -208,7 +208,7 @@ pub struct MirrorAsked {
     pub to: Maybe<Few<MirrorTo, MOST_TO>>,
     /// Which way it goes.
     pub way: MirrorWay,
-    /// In which way to ask the person every time. Left out, in none, but for what always waits.
+    /// In which way to ask the person every time. Left out, in none, but for what always waits, as each change of a file that another program runs.
     #[serde(default)]
     pub asks: Maybe<MirrorAsks>,
     /// Whether what the person approved on another computer waits for their yes before it first goes out on this one. After that it goes on by itself, but for what says it is for one computer, which waits each time.

@@ -260,16 +260,13 @@ fn to_choose_by_what_documents_say_takes_reading_them() {
     for args in [
         asks(json!({ "fields": { "mood": "sad" } }), Value::Null),
         asks(json!({ "tags": ["sad"] }), Value::Null),
+        asks(json!({ "kinds": ["doc"] }), Value::Null),
         asks(json!({ "kinds": ["doc"] }), json!({ "mood": "sad" })),
     ] {
         let why = desk.asks(&less, args.clone()).unwrap_err().why;
         assert_eq!(why, Refused::Denied, "{args}");
         assert!(desk.asks(&holding(EVERY), args).is_ok());
     }
-    assert!(
-        desk.asks(&less, asks(json!({ "kinds": ["doc"] }), Value::Null))
-            .is_ok()
-    );
 }
 
 #[test]

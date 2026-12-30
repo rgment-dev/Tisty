@@ -16,6 +16,8 @@
   <string>Tisty records sound only when a plugin asks you for a recording and you start it in the window that opens.</string>
   <key>NSCameraUsageDescription</key>
   <string>Tisty uses the camera only when a plugin asks you for a photo and you turn it on in the window that opens.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Tisty reaches a device on your network only when you give a plugin its address.</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

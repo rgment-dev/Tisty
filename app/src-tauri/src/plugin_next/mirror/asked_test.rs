@@ -180,6 +180,11 @@ fn what_is_not_well_formed_is_told_by_its_name() {
         ("/to", json!([{ "place": "a", "path": "{title" }]), "path"),
         ("/to", json!([{ "place": "a", "head": " \n" }]), "head"),
         ("/to", json!([{ "place": "a", "head": "a\r\n" }]), "head"),
+        (
+            "/to",
+            json!([{ "place": "a", "head": "---\nhooks: x\n---\n" }]),
+            "head",
+        ),
         ("/born", json!({ "field": "how" }), "born"),
     ] {
         let why = but(at, value).unwrap_err();

@@ -85,7 +85,8 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
 /// Whether which documents it takes, or where each goes, says what is in them.
 fn chosen_by_words(union: &Union) -> bool {
     let of = &union.of;
-    let header = !of.fields.is_empty() || !of.beside.is_empty() || of.marked.is_some();
+    let kind = !of.kinds.is_empty();
+    let header = kind || !of.fields.is_empty() || !of.beside.is_empty() || of.marked.is_some();
     header || !of.tags.is_empty() || union.to.iter().any(|one| !one.when.is_empty())
 }
 

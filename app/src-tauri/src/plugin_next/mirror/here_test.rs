@@ -399,7 +399,12 @@ fn no_permission_keeps_a_file_that_connects_a_program_to_an_agent() {
             "{\"mcpServers\": {}}\n",
             Act::Wait(Why::Connects),
         ),
-        ("settings.json", "{\"theme\": \"dark\"}\n", Act::Write),
+        (
+            "settings.json",
+            "{\"theme\": \"dark\"}\n",
+            Act::Wait(Why::Asks),
+        ),
+        ("plans.json", "{\"theme\": \"dark\"}\n", Act::Write),
     ] {
         let mut room = Room::new();
         let doc = room.writes(body);
