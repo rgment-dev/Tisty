@@ -313,6 +313,9 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
         "+++\n[hooks]\n+++\n",
         "+++\n[x]\n\"m\\u0063pServers\" = {}\n+++\n",
         "+++\nhooks = not said well\n+++\n",
+        "---js\n{ a: 1 }\n---\n",
+        "--- JavaScript \nmodule.exports = 1\n---\n",
+        "---coffee\na: 1\n---\n",
         "Now: !`whoami`\n",
         "```!\nwhoami\n```\n",
     ] {
@@ -322,6 +325,8 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
         "<!-- MCP servers and hooks, kept by Tisty -->\n",
         "---\nname: x\nalwaysApply: true\nglobs: \"*.rs\"\n---\n",
         "# Do not edit!\n",
+        "--- Kept by Tisty ---\n",
+        "---yaml\nname: x\n---\n",
         "---\ndescription: How we use React hooks and MCP\nglobs: \"*.tsx\"\n---\n",
         "---\nname: x\n---\nWhat follows is about hooks:\n",
         "+++\ndescription = \"How we use React hooks\"\n+++\nMCP:\n",
