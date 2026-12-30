@@ -319,18 +319,17 @@ index 1414658..5667c74 100644
    if (answer === undefined) return no("failed");
    try {
      const value = typeof answer === "function" ? await answer(args, { language: block?.language ?? "", settings: added(told.contributes, "settings") }) : answer;
-@@ -441,6 +441,19 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
+@@ -441,6 +441,18 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    }
  };
  
-+// What Tisty holds and can tell of again: neither the network, nor a program, nor a watch.
-+const WATCHED = /^(?!(?:network|processes|live)\.)\w+\.(?:list|get|search|compare|check)/;
-+
 +/// The first answer of what live.watch names. It is asked for as any call, so what opens that one is asked for too.
 +export async function watched(answered, entry, { method, args = {} }, page) {
 +  const call = { method, args, refused: null };
-+  if (typeof method !== "string" || !WATCHED.test(method)) return { call: null, said: { ok: false, error: "unfit" } };
++  if (typeof method !== "string" || !RULES.watched.includes(method)) return { call: null, said: { ok: false, error: "unfit" } };
 +  const said = await answered(entry, method, args, () => {}, page);
++  // Every page comes at once, so none is asked for apart.
++  if (said.error !== "denied" && args?.after != null) return { call: null, said: { ok: false, error: "invalid", data: { field: "after" } } };
 +  if (said.ok) return { call, said };
 +  if (said.error === "unknown") return { call: null, said: { ok: false, error: "unfit" } };
 +  return { call: { ...call, refused: said.error }, said };
@@ -339,7 +338,7 @@ index 1414658..5667c74 100644
  const saidOf = (error) => `What Tisty says of ${error}, in the language of the person.`;
  
  export const wired = ({ ok, value, error, data }) =>
-@@ -467,13 +480,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -467,13 +479,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
    }
  
    const answered = answering({ told, granted, answers, broken });
@@ -370,7 +369,7 @@ index 1414658..5667c74 100644
    };
  
    const hearing = async (page, entry, kind) => {
-@@ -529,7 +558,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -529,7 +557,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
      }
      if (broken.length > 0) throw broken[0];
    };
@@ -379,7 +378,7 @@ index 1414658..5667c74 100644
  }
  
  /// Looks again until it is so: what a page asks of Tisty, or draws, comes a moment after what set it off.
-@@ -594,6 +623,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
+@@ -594,6 +622,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
        return one.frame;
      },
      ask: (view, method, args = null) => reply(views.get(view), method, args),

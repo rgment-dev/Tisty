@@ -325,10 +325,11 @@ export interface TistyMethods
   /**
    * Asks for something Tisty holds, and hears of it each time it changes. Any call marked
    * x-tisty-watch: one that reads what Tisty already knows, with the permission of that call.
-   * live.changed brings it whole the first time, and again on each change: with no pages, nothing
-   * twice and nothing old. docs.draw always draws what the document says now, whatever the print.
-   * It ends when the page closes, and a page watches up to 16 things. Neither the network nor a
-   * program can be watched. No permission. Since 1.1.
+   * live.changed brings it the first time and on each change, every page in one, and says nothing
+   * when it is as it was. Of what only grows, a change brings only what is new or changed.
+   * docs.draw always draws what the document says now, whatever the print. It ends when the page
+   * closes, and a page watches up to 16 things. Neither the network nor a program can be watched.
+   * No permission. Since 1.1.
    */
   "live.watch": { args: LiveWatchArgs; value: Watching };
   /** Stops watching. One that is over already is no error. No permission. Since 1.1. */
