@@ -106,3 +106,21 @@ fn a_document_the_plugin_does_not_reach_is_as_if_it_were_not_there() {
     }
     assert!(reaches(&holding(json!([whole("docs.write")])), &far));
 }
+
+#[test]
+fn a_key_of_its_own_needs_the_permission_that_keeps_it_and_something_in_it() {
+    let room = Room::new();
+    let record = holding(json!([whole("store.own")]));
+    let private = held(&room.session).paths.private();
+    let set = crate::plugin_own::Asked::set("entry", json!("words")).unwrap();
+    crate::plugin_own::answered(&private, &record.id, set).unwrap();
+    let now = held(&room.session);
+    assert!(store::keeps(&now, &record, "entry").unwrap());
+    assert!(!store::keeps(&now, &record, "another").unwrap());
+    let without = holding(json!([whole("mirror.out")]));
+    let why = store::keeps(&now, &without, "entry").unwrap_err().why;
+    assert!(
+        matches!(why, Refused::Denied | Refused::Lacks(_)),
+        "{why:?}"
+    );
+}

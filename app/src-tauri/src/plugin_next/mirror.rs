@@ -9,7 +9,7 @@ use tisty_plugin::calls::mirror::{MirrorAsked, MirrorSet};
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
-use super::Asked;
+use super::{Asked, store};
 use crate::plugin_bridge::{caught_up, doc_named, doc_reached, doc_within, lacks};
 use crate::{Session, held};
 
@@ -31,14 +31,15 @@ fn set(session: &Mutex<Session>, record: &Installed, args: &Value) -> Result<Val
     caught_up(session)?;
     let now = held(session);
     for one in mirrors {
-        union(&now.state, record, one)?;
+        union(&now, record, one)?;
     }
     // Where they go comes with places.ask. Until then nothing is asked nor kept.
     Err(Refused::Unknown.into())
 }
 
 /// The union one mirror asks for, once the plugin holds what each of its ways takes and reaches what it names.
-fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, Fault> {
+fn union(session: &Session, record: &Installed, one: MirrorAsked) -> Result<Union, Fault> {
+    let state: &State = &session.state;
     let needs: Vec<_> = asked::needs(asked::ways(one.way)).collect();
     if let Some(lacking) = needs.iter().find(|one| !holds(record, one)) {
         return Err(lacks::of(record, lacking).into());
@@ -49,7 +50,11 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
             .all(|permission| reached(state, record, kept, permission))
             .then_some(kept.id)
     };
-    asked::union_of(one, &finds)
+    let names = asked::Names {
+        docs: &finds,
+        keeps: &|key| store::keeps(session, record, key),
+    };
+    asked::union_of(one, &names)
 }
 
 // What the plugin could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.

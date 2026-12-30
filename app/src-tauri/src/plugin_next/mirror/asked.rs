@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use tisty_core::api::documents::selecting::Selection;
 use tisty_core::api::programs::plugin_data;
 use tisty_core::api::syncing::mirror::{Born, Part, Shape, Taken, Target, Union, Unset, Ways};
@@ -9,11 +11,17 @@ use tisty_plugin::calls::{Fault, Refused, plain};
 
 use super::super::selected::{Finds, said, selection};
 
+/// What a plugin may name: a document it reaches, and a key of its own.
+pub struct Names<'a> {
+    pub docs: Finds<'a>,
+    pub keeps: &'a dyn Fn(&str) -> Result<bool, Fault>,
+}
+
 const NAMED_AS_IT_IS: &str = "{title}.md";
 
 /// The union a plugin asks for. What Tisty does not do yet is refused whole: done in part, it would write something
 /// other than what the person says yes to.
-pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
+pub fn union_of(asked: MirrorAsked, names: &Names<'_>) -> Result<Union, Fault> {
     if asked.shaped.0 == Some(true) {
         return Err(Refused::Unfit.into());
     }
@@ -21,10 +29,11 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
         return Err(Fault::invalid("cut"));
     }
     let ways = ways(asked.way);
-    let of = from(asked.from, finds)?;
+    let (of, own) = from(asked.from, names)?;
     let to = asked.to.0.ok_or_else(|| Fault::invalid("to"))?;
     let union = Union {
         of,
+        own,
         to: to.into_iter().map(target).collect::<Result<_, _>>()?,
         ways,
         asks: asked.asks.0.map_or_else(Ways::default, |one| Ways {
@@ -55,33 +64,48 @@ pub fn needs(ways: Ways) -> impl Iterator<Item = &'static str> {
     out.into_iter().chain(ways.back.then_some("mirror.in"))
 }
 
-fn from(asked: MirrorFrom, finds: Finds<'_>) -> Result<Selection, Fault> {
+fn from(asked: MirrorFrom, names: &Names<'_>) -> Result<(Selection, BTreeSet<String>), Fault> {
     let (MirrorFrom::Things { joined, .. } | MirrorFrom::Every { joined, .. }) = &asked;
     if joined.0 == Some(true) {
         return Err(Refused::Unfit.into());
     }
     let things = match asked {
-        MirrorFrom::Every { every, .. } => return selection(every, finds, "from"),
+        MirrorFrom::Every { every, .. } => {
+            return Ok((selection(every, names.docs, "from")?, BTreeSet::new()));
+        }
         MirrorFrom::Things { things, .. } => things.into_iter().collect::<Vec<_>>(),
     };
     if let [Thing::Folder { folder }] = things.as_slice() {
-        return Ok(Selection {
+        let of = Selection {
             folder: Some(folder.0),
             ..Selection::default()
-        });
+        };
+        return Ok((of, BTreeSet::new()));
     }
-    let docs = things.iter().map(|one| match one {
-        Thing::Doc {
-            doc,
-            entry: None,
-            version: None,
-        } => finds(doc.as_str()).ok_or_else(|| Refused::Missing.into()),
-        _ => Err(Refused::Unfit.into()),
-    });
-    Ok(Selection {
-        docs: docs.collect::<Result<_, Fault>>()?,
-        ..Selection::default()
-    })
+    let (mut of, mut own) = (Selection::default(), BTreeSet::new());
+    for one in &things {
+        match one {
+            Thing::Doc {
+                doc,
+                entry: None,
+                version: None,
+            } => {
+                let found = (names.docs)(doc.as_str());
+                of.docs.insert(found.ok_or(Refused::Missing)?);
+            }
+            Thing::Own {
+                own: key,
+                version: None,
+            } => {
+                if !(names.keeps)(key.as_str())? {
+                    return Err(Refused::Missing.into());
+                }
+                own.insert(key.as_str().to_owned());
+            }
+            _ => return Err(Refused::Unfit.into()),
+        }
+    }
+    Ok((of, own))
 }
 
 fn target(asked: MirrorTo) -> Result<Target, Fault> {
@@ -130,7 +154,7 @@ pub fn unset(why: &Unset) -> Fault {
         Unset::Everything | Unset::Head | Unset::Part(_) => Fault::invalid("from"),
         Unset::Targets => Fault::invalid("to"),
         Unset::Endings => Fault::invalid("head"),
-        Unset::NoWay => Fault::invalid("way"),
+        Unset::NoWay | Unset::OnlyOut => Fault::invalid("way"),
         Unset::Born => Fault::invalid("born"),
         Unset::At(_) => Fault::invalid("path"),
         Unset::Kept(plugin_data::Refused::TooBig) => Refused::TooBig.into(),

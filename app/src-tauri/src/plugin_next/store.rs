@@ -194,6 +194,18 @@ struct Found {
     synced: bool,
 }
 
+/// Whether the plugin keeps something under that name for itself, wherever it is. It needs the permission of its part.
+pub fn keeps(session: &Session, record: &Installed, key: &str) -> Result<bool, Fault> {
+    let store = Store::of(record);
+    if !(store.here || store.synced) {
+        return Err(lacks::of(record, PERMISSION).into());
+    }
+    let key = key.to_owned();
+    let slot = Slot { of: None, key };
+    let found = store.found(&session.state, &session.paths.private(), &slot)?;
+    Ok(found.is_some())
+}
+
 /// What one plugin keeps, wherever it is: in its names, beside them, or in the log. Each part answers only to its own
 /// permission.
 struct Store<'a> {

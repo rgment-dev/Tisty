@@ -289,7 +289,10 @@ export interface MirrorEnd {
 export type MirrorFrom =
   /** These things. */
   | {
-      /** Each document, folder, file, own data or conversation. A conversation only comes in. */
+      /**
+       * Each document, folder, file, own data or conversation. A conversation only comes in, and
+       * own data only goes out: words as they are, anything else as JSON.
+       */
       readonly things: readonly Thing[];
       /** Whether they all go in one file, one after another. Only outwards. */
       readonly joined?: boolean;

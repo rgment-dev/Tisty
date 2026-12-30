@@ -9,9 +9,11 @@ const DOC: &str = "2027-01-10-trip";
 
 fn asks(one: Value) -> Result<Union, Fault> {
     let known = DocId::from(1u128);
-    union_of(serde_json::from_value(one).unwrap(), &|id| {
-        (id == DOC).then_some(known)
-    })
+    let names = Names {
+        docs: &|id| (id == DOC).then_some(known),
+        keeps: &|key| Ok(key == "entry"),
+    };
+    union_of(serde_json::from_value(one).unwrap(), &names)
 }
 
 fn plain() -> Value {
@@ -77,6 +79,20 @@ fn some_things_are_those_documents_or_one_whole_folder() {
         Refused::Missing
     );
     assert_eq!(
+        things(json!([{ "own": "another" }])).unwrap_err().why,
+        Refused::Missing
+    );
+    assert_eq!(
+        things(json!([{ "own": "entry" }])).unwrap_err().why,
+        Refused::Invalid,
+        "it takes nothing back"
+    );
+    let mut out = plain();
+    out["way"] = json!("out");
+    out["from"] = json!({ "things": [{ "own": "entry" }, { "doc": DOC }] });
+    let both = asks(out).unwrap();
+    assert!(both.own.iter().eq(["entry"]) && both.of.docs.len() == 1);
+    assert_eq!(
         things(json!([])).unwrap_err().why,
         Refused::Invalid,
         "it would take all of them"
@@ -140,7 +156,7 @@ fn what_tisty_does_not_do_yet_is_never_taken_in_part() {
     let part = json!([{ "place": "a", "part": { "kind": "key", "at": "a.b" } }]);
     assert_eq!(of("/to", part), Refused::Unfit);
     for one in [
-        json!({ "own": "k" }),
+        json!({ "own": "entry", "version": "v" }),
         json!({ "place": "a", "file": "b.md" }),
         json!({ "doc": DOC, "version": "v" }),
     ] {

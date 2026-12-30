@@ -61,7 +61,7 @@ pub enum MirrorWay {
 pub enum MirrorFrom {
     /// These things.
     Things {
-        /// Each document, folder, file, own data or conversation. A conversation only comes in.
+        /// Each document, folder, file, own data or conversation. A conversation only comes in, and own data only goes out: words as they are, anything else as JSON.
         things: Few<Thing, MOST_THINGS>,
         /// Whether they all go in one file, one after another. Only outwards.
         #[serde(default)]
