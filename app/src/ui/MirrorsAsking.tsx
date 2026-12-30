@@ -90,7 +90,8 @@ function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
         <Fragment key={path}>
           {every && (
             <span className="block text-[11.5px] text-soft">
-              {t("pluginMirrorPath")} <PathSaid at={path} />
+              {t("pluginMirrorPath")}{" "}
+              <PathSaid at={path.split("{title}").join(`{${t("pluginMirrorTitle")}}`)} />
             </span>
           )}
           {head && <Head said={head} />}

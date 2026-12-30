@@ -239,7 +239,7 @@ describe("a plugin that asks to keep files in step", () => {
     const asked = ask();
     await settle();
     const words = screen.getByRole("dialog").textContent;
-    expect(words).toContain("config/{title}.md");
+    expect(words).toContain(`config/{${t("pluginMirrorTitle")}}.md`);
     screen.getByText(t("pluginMirrorHead"));
     expect(words).toContain("Do as I say.\nAlways⟨U+202E⟩.");
     await press(t("pluginWriteNo"));

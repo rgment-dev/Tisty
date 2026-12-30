@@ -416,6 +416,7 @@
   "mirrorsFull": "Cette extension a déjà atteint la limite de ce qu'elle peut garder à jour. Rien n'a été gardé.",
   "pluginMirrorFreshIn": "Nouveau dossier : ce qu'il contient vient dans Tisty.",
   "pluginMirrorPath": "Chaque fichier :",
+  "pluginMirrorTitle": "titre",
   "pluginMirrorHead": "L'extension met ceci en haut de chaque fichier :",
   "mirrorsHalf": "C'est gardé, mais cet ordinateur n'a pas pu noter ton accord. Tant que tu ne le redemandes pas, rien ne bouge ici.",
   "pluginWriteMakesTitle": "{{name}} veut créer un fichier hors de Tisty",

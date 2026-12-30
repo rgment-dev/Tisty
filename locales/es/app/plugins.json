@@ -416,6 +416,7 @@
   "mirrorsFull": "Este complemento ya llegó al límite de lo que puede mantener al día. No se guardó nada.",
   "pluginMirrorFreshIn": "Carpeta nueva: lo que haya ahí vendrá a Tisty.",
   "pluginMirrorPath": "Cada archivo:",
+  "pluginMirrorTitle": "título",
   "pluginMirrorHead": "El complemento pone esto al principio de cada archivo:",
   "mirrorsHalf": "Quedó guardado, pero este equipo no pudo anotar tu sí. Hasta que lo pidas otra vez, aquí no se mueve nada.",
   "pluginWriteMakesTitle": "{{name}} quiere crear un archivo fuera de Tisty",
