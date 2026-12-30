@@ -16,7 +16,7 @@ use crate::{Answer, Refusal, Session, held};
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::docs;
 
-mod known_block;
+pub(crate) mod known_block;
 pub(crate) mod plugin_setup;
 pub(crate) mod plugin_unsaved;
 pub(crate) mod plugin_window;
@@ -770,6 +770,8 @@ pub(crate) fn open(app: &AppHandle, shown: Shown) {
                 mark_unsaved(&views, &named, false);
                 let awaited = plugin_unsaved::forgotten(&views, &named);
                 gone.state::<crate::plugin_items::Items>().closed(&named);
+                #[cfg(tisty_flag = "plugin_api_next")]
+                gone.state::<crate::plugin_placed::Placing>().closed(&named);
                 if let Ok(mut held) = views.waiting_pieces.lock() {
                     held.remove(&named);
                 }

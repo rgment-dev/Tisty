@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::calls::Answer;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::calls::things::FieldsRead;
 
 #[cfg(feature = "contract")]
 use super::LONGEST_BODY;
@@ -99,7 +101,7 @@ pub struct Body {
     pub cut: bool,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(
     feature = "contract",
     derive(schemars::JsonSchema),
@@ -204,6 +206,24 @@ pub struct IdeaInstead {
         schemars(description = "The heading of the idea in that document, or null for all of it.")
     )]
     pub heading: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What it is called, or null when it has no title or gone is true.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub title: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether the plugin cannot find it: it is there no longer, or it is out of its reach.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub gone: bool,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -238,7 +258,7 @@ pub struct MarkedIdea {
     pub mark: IdeaMark,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "contract",
@@ -274,6 +294,24 @@ pub struct DocRead {
         )
     )]
     pub ideas_flagged: Vec<MarkedIdea>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What the header of the document says, by the name of each field, as docs.setFields takes it. It is empty when there is no header, and null when Tisty cannot read it.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub fields: Option<FieldsRead>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What the header its words begin with says, under that of the document, or null when they begin with none Tisty reads.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub words_fields: Option<FieldsRead>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -334,6 +372,26 @@ pub struct DocWritten {
         feature = "contract",
         schemars(description = "Names what it says now, to send to docs.update.")
     )]
+    pub print: String,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The entry that was written, or null when the call names none by an id that lasts.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub entry: Option<EntryNow>,
+}
+
+/// An entry as it is after a write.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct EntryNow {
+    /// What names it, as docs.listEntries does.
+    pub entry: String,
+    /// Names what it says now.
     pub print: String,
 }
 

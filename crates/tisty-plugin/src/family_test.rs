@@ -8,7 +8,7 @@ use crate::permission::{Class, TABLE, rule_of};
 use crate::record::{Installed, Standing};
 use crate::trust::Provenance;
 
-const PERMISSIONS: [(&str, Class); 30] = [
+const PERMISSIONS: &[(&str, Class)] = &[
     ("activity.read", Class::Medium),
     ("clock.own", Class::Minimal),
     ("device.record", Class::Risky),
@@ -35,19 +35,22 @@ const PERMISSIONS: [(&str, Class); 30] = [
     ("secrets.pass", Class::Critical),
     ("sends.confirmed", Class::Critical),
     ("store.synced", Class::Minimal),
+    #[cfg(tisty_flag = "plugin_talks")]
     ("talks.open", Class::Critical),
+    #[cfg(tisty_flag = "plugin_talks")]
     ("talks.send", Class::Critical),
     ("tasks.change", Class::Medium),
     ("tasks.close", Class::Medium),
 ];
 
-const DELICATE: [&str; 7] = [
+const DELICATE: &[&str] = &[
     "device.record",
     "mirror.obeyed",
     "mirror.runnable",
     "network.local",
     "secrets.pass",
     "sends.confirmed",
+    #[cfg(tisty_flag = "plugin_talks")]
     "talks.send",
 ];
 
@@ -78,10 +81,22 @@ fn a_delicate_one_is_never_asked_for_at_install() {
         .collect();
     optional.sort_unstable();
     assert_eq!(optional, DELICATE);
-    for id in DELICATE {
+    for &id in DELICATE {
         assert!(read(&asking(id, true)).is_err(), "{id}");
         assert!(read(&asking(id, false)).is_ok(), "{id}");
     }
+}
+
+/// Held back alone, it takes nothing else with it: whoever asks for it asks for what is not there.
+#[cfg(not(tisty_flag = "plugin_talks"))]
+#[test]
+fn with_talking_held_back_nothing_of_it_is_there() {
+    for id in ["talks.open", "talks.send"] {
+        assert!(rule_of(id).is_none(), "{id}");
+        assert!(read(&asking(id, false)).is_err(), "{id}");
+    }
+    assert!(doors().all(|one| !one.name.starts_with("talks.")));
+    assert!(rule_of("sends.confirmed").is_some());
 }
 
 #[test]
@@ -91,7 +106,12 @@ fn none_is_kept_for_tisty_s_own_plugins() {
         .filter(|one| !Provenance::Loose.allows(one))
         .map(|one| one.id)
         .collect();
-    assert_eq!(reviewed, ["talks.open", "talks.send"]);
+    let talking: &[&str] = if cfg!(tisty_flag = "plugin_talks") {
+        &["talks.open", "talks.send"]
+    } else {
+        &[]
+    };
+    assert_eq!(reviewed, talking);
     assert!(rules().all(|one| one.reviewed_only != Provenance::Listed.allows(one)));
 }
 
@@ -137,7 +157,9 @@ fn no_family_names_another_in_what_it_declares() {
         .iter()
         .filter(|name| read(name).contains("pub const FAMILY"))
         .collect();
-    assert_eq!(families.len(), FAMILIES.len());
+    // Talking may be held back alone.
+    let held = usize::from(!cfg!(tisty_flag = "plugin_talks"));
+    assert_eq!(families.len(), FAMILIES.len() + held);
     for one in &families {
         for other in families.iter().filter(|other| other != &one) {
             let reached = read(one).contains(&format!("{other}::"));
@@ -147,9 +169,14 @@ fn no_family_names_another_in_what_it_declares() {
 }
 
 #[test]
-fn fifty_one_calls_are_named_once_and_none_was_there_before() {
+fn fifty_two_calls_are_named_once_and_none_was_there_before() {
     let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
-    assert_eq!((doors().count(), names.len()), (51, 51));
+    let held = if cfg!(tisty_flag = "plugin_talks") {
+        0
+    } else {
+        10
+    };
+    assert_eq!((doors().count(), names.len()), (52 - held, 52 - held));
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)
@@ -160,6 +187,37 @@ fn fifty_one_calls_are_named_once_and_none_was_there_before() {
     assert_eq!(names.intersection(&before).count(), 0);
     let ids: BTreeSet<&str> = rules().chain(TABLE).map(|one| one.id).collect();
     assert_eq!(ids.len(), rules().count() + TABLE.len());
+}
+
+/// What is published answers. A call that is not to go out with the rest is taken out of its family, and with it of the
+/// contract and the kit: there is no list of those left shut.
+///
+/// To see the count: `TISTY_FLAGS=plugin_api_next cargo test -p tisty-plugin --lib the_next_minor_goes_on -- --nocapture`
+#[test]
+fn the_next_minor_goes_on_only_with_every_call_answered() {
+    let missing: Vec<&str> = doors()
+        .filter(|one| !one.ready)
+        .map(|one| one.name)
+        .collect();
+    let all = doors().count();
+    println!("{} of {all} calls are answered", all - missing.len());
+    println!("{} are not yet: {}", missing.len(), missing.join(", "));
+    let off = include_str!("../../../features.toml")
+        .lines()
+        .any(|one| one.replace(' ', "") == "plugin_api_next=false");
+    assert!(off || missing.is_empty(), "nothing answers {missing:?}");
+}
+
+#[cfg(feature = "contract")]
+#[test]
+fn the_contract_tells_of_the_calls_there_are_and_of_no_other() {
+    let contract = crate::calls::contract::openrpc().unwrap();
+    let methods = contract["methods"].as_array().unwrap().iter();
+    let told: BTreeSet<&str> = methods
+        .filter(|one| one["x-tisty-since"] != "1.0")
+        .map(|one| one["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(told, doors().map(|one| one.name).collect());
 }
 
 #[test]
@@ -274,23 +332,39 @@ fn a_name_that_says_a_plugin_is_found_however_it_is_written() {
 }
 
 #[cfg(feature = "contract")]
+fn is_answered(word: &str) -> bool {
+    match (door(word), rule_of(word)) {
+        (Some(door), _) => door.ready,
+        (None, Some(_)) => served(word),
+        (None, None) => {
+            Method::named(word).is_some() || WINDOW_METHODS.iter().any(|(name, _)| *name == word)
+        }
+    }
+}
+
+/// What takes the place of the others, as far as Tisty does not answer it yet.
+#[cfg(feature = "contract")]
+fn unanswered(instead: &str) -> Vec<&str> {
+    let named = instead.split([' ', ',']).filter(|word| word.contains('.'));
+    named.filter(|word| !is_answered(word)).collect()
+}
+
+#[cfg(feature = "contract")]
 #[test]
-fn what_the_next_minor_replaces_says_what_to_use_and_that_is_there() {
+fn what_is_marked_as_replaced_says_what_to_use_and_tisty_answers_it() {
     use crate::going::{CALLS, IN_MANIFEST};
 
-    assert_eq!((CALLS.len(), IN_MANIFEST.len()), (45, 10));
-    let known = |word: &str| {
-        door(word).is_some() || Method::named(word).is_some() || rule_of(word).is_some()
-    };
     for one in CALLS.iter().chain(IN_MANIFEST.iter().map(|(_, one)| one)) {
-        let named: Vec<&str> = one
-            .instead
-            .split([' ', ','])
-            .filter(|word| word.contains('.'))
-            .collect();
-        assert!(!named.is_empty(), "{}", one.name);
-        assert!(named.iter().all(|word| known(word)), "{}", one.name);
+        assert!(one.instead.contains('.'), "{}", one.name);
+        assert_eq!(unanswered(one.instead), Vec::<&str>::new(), "{}", one.name);
     }
+    assert_eq!(
+        unanswered("docs.get, store.getAll or docs.read"),
+        Vec::<&str>::new()
+    );
+    assert_eq!(unanswered("docs.get and nobody.knows"), ["nobody.knows"]);
+    let waits = doors().find(|one| !one.ready);
+    assert!(waits.is_none_or(|one| unanswered(one.name) == [one.name]));
 }
 
 // An agent is who does something, or whom the person talks with; `agents` is the folder of one plugin.

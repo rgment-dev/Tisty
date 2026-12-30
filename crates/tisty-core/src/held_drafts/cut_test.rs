@@ -29,6 +29,7 @@ fn hold_over(
 ) -> Draft {
     let took = took.map(Draft::print);
     let base = Base {
+        twin: None,
         text: "before".into(),
         print: crate::docs::print_of_text("before"),
     };
@@ -40,6 +41,7 @@ fn hold_over(
         print: Some(took.as_deref().unwrap_or(&base.print)),
         base: Some(&base),
         closed: WhenClosed::Save,
+        by: By::default(),
     };
     drafts.hold(PLUGIN, "page", said, at(second)).unwrap().draft
 }
@@ -50,6 +52,8 @@ fn sent(text: &str) -> Sent {
         doc: "d1".into(),
         print: crate::docs::print_of_text(text),
         to: doc(),
+        had: 0,
+        at: None,
     }
 }
 
@@ -216,7 +220,7 @@ fn a_draft_typed_for_long_is_written_whole_again_and_reads_the_same() {
         text.push(char::from(b'a' + (second % 26) as u8));
         hold(&drafts, Some(&id), &text, second);
     }
-    drafts.closed("page");
+    drafts.closed(|who| who == "page");
     let bytes = std::fs::read(file_of(room.path(), &id)).unwrap();
     assert!(bytes.iter().filter(|one| **one == b'\n').count() < 200);
     let next = HeldDrafts::of(room.path().to_owned());

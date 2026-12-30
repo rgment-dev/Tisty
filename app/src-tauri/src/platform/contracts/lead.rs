@@ -8,4 +8,9 @@ use tisty_talks::open::Held;
 pub trait Lead {
     /// One that cannot be held does not run.
     fn led(&self, command: Command) -> std::io::Result<Held>;
+
+    /// Whether this process was started only to hold an agent for another, which is all it does then: back from here it is over.
+    fn held_for_another(&self) -> bool {
+        false
+    }
 }

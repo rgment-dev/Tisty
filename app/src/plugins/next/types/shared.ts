@@ -9,6 +9,63 @@ export interface Hello extends Before.Hello {
   readonly beside?: true;
 }
 
+/** How a header says whose computer its document is for. */
+export interface ComputerMark {
+  /** How it says it, with {computer} where it names the computer, as on-{computer}. */
+  readonly as: string;
+  /** The field that says it. */
+  readonly field: string;
+}
+
+/** Whose computer a folder is for. */
+export type ComputerOf =
+  /** This one. */
+  | "this"
+  /** None in particular. */
+  | "everyone";
+
+/** Which documents: those that meet all of what it says. */
+export interface Filter {
+  /**
+   * What else a field may say, by its name, beside what fields asks of it: words or patterns, up to
+   * 20, or none. A document where it says anything else is held, neither in nor out, as a later
+   * version may write what this one does not know. So is one where it says two things that fit what
+   * fields or marked ask of it.
+   */
+  readonly beside?: Readonly<Record<string, readonly string[]>>;
+  /** Whose computer its folder is for, any of these. Left out, any computer. */
+  readonly computers?: readonly ComputerOf[];
+  /**
+   * What its fields say, each the very same words or words with named parts, as {who}/notes/{name}.
+   * A part takes no /, and only the last one, as {name...}, takes the rest. Several are any of
+   * them, with the same parts.
+   */
+  readonly fields?: Readonly<Record<string, string | readonly string[]>>;
+  /** The id of a folder, for what is in it and in those below it. */
+  readonly folder?: string;
+  /**
+   * The fields that tell which document goes before the others of its group. It leaves none out.
+   */
+  readonly head?: Readonly<Record<string, string | readonly string[]>>;
+  /**
+   * Any of these types, as the manifest that declares each names it, or diary, ideas and doc for
+   * Tisty's own.
+   */
+  readonly kinds?: readonly string[];
+  /** Whether only those first kept in Tisty on this computer, wherever they are now. */
+  readonly madeHere?: boolean;
+  /**
+   * What in its header also says whose computer it is for. One that has that field goes only where
+   * its folder says the same computer, or none when the field names none. One without it goes as
+   * its folder. It counts only with computers.
+   */
+  readonly marked?: ComputerMark;
+  /** The id of a document, for its pages. */
+  readonly parent?: string;
+  /** The tags it wears, all of them, without #. */
+  readonly tags?: readonly string[];
+}
+
 /** A path from where it starts, with /. It goes neither up nor elsewhere. */
 export type Inside = string;
 

@@ -98,7 +98,6 @@ import LastWords from "./LastWords";
 import { PageMore, type Viewing } from "./liveSheet";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import Picking, { type Picked } from "./Picking";
-import ProposalBar from "./ProposalBar";
 import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
@@ -126,6 +125,7 @@ import { useLinkable } from "./useLinkable";
 import { usePdfOut } from "./usePdfOut";
 import { cardFor } from "./useProposal";
 import { useToldAbove } from "./useToldAbove";
+import WaitingHere from "./WaitingHere";
 import { useKeptNow, useWholeKeys } from "./wholeKeys";
 import { useWordsBackOnReturn, wordsBackAfter } from "./wordsBack";
 
@@ -1439,15 +1439,14 @@ export default function Docs({
             onTask={onTask}
           />
         )}
-        {waits && (
-          <ProposalBar
-            key={waits.file}
-            card={waits}
-            carded={roomForCard && lentOn}
-            went={!agentsWork}
-            style={wall}
-          />
-        )}
+        <WaitingHere
+          doc={own && open && !shelved ? open.file : null}
+          card={waits}
+          carded={roomForCard && lentOn}
+          went={!agentsWork}
+          page={cardPage}
+          style={wall}
+        />
         {bolted && !shelved && open && (
           <div
             role="status"

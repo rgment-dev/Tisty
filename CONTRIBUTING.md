@@ -345,10 +345,10 @@ written, with what it turns off and why. The backend reads it as
 `scripts/flags-tested.test.mjs` fails if a test behind a flag is left out:
 
 ```sh
-TISTY_FLAGS=relay,phone,community_plugins,plugin_api_next cargo clippy \
+TISTY_FLAGS=relay,phone,community_plugins,plugin_api_next,plugin_talks cargo clippy \
   -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin \
   -p tisty-gui --all-targets -- -D warnings
-TISTY_FLAGS=relay,phone,community_plugins,plugin_api_next cargo nextest run \
+TISTY_FLAGS=relay,phone,community_plugins,plugin_api_next,plugin_talks cargo nextest run \
   -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin \
   -p tisty-gui
 ```

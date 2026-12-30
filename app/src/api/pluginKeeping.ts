@@ -160,7 +160,32 @@ export const pluginsAhead = (): Promise<Ahead[]> => invoke("plugins_ahead");
 
 export const pluginsListed = (): Promise<Listed> => invoke("plugins_listed");
 
-export const pluginRemove = (id: string): Promise<void> => invoke("plugin_remove", { id });
+/** `everywhere` takes what it kept for the person's other computers from them too. */
+export const pluginRemove = (id: string, everywhere = false): Promise<void> =>
+  invoke("plugin_remove", { id, ...(everywhere && { everywhere }) });
+
+export interface Room {
+  keys: number;
+  bytes: number;
+}
+
+/** What a plugin keeps on this computer, and what it keeps for all of them. */
+export interface DataKept {
+  here: Room;
+  synced: Room;
+  /** For all of them too, by one installed by hand with the same id: this one does not see it. */
+  byHand: Room;
+  /** How much of the last counts for the limit: what hangs from closed tasks does not. */
+  taken: number;
+  most: number;
+}
+
+export const pluginData = (id: string): Promise<DataKept | null> => invoke("plugin_data", { id });
+
+export type DataPart = "here" | "synced" | "byHand";
+
+export const pluginDataClear = (id: string, part: DataPart): Promise<void> =>
+  invoke("plugin_data_clear", { id, part });
 
 /** A plugin closed because its new version needs permissions the person never approved. */
 export interface PausedUpdate {

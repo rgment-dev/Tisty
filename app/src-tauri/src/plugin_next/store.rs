@@ -344,9 +344,12 @@ impl<'a> Store<'a> {
         let beside = self.aside(&private)?.get(&slot).is_some();
         let back = sync.0 == Some(false) && self.synced && self.far(&state, &slot);
         if slot.of.is_some() || (beside && !back) {
-            plugin_aside::set(&private, id, &state, slot.clone(), value)?;
+            plugin_aside::set(&private, self.record, &state, slot.clone(), value)?;
         } else {
             plugin_own::answered(&private, id, plugin_own::Asked::set(&slot.key, value)?)?;
+            if !self.synced {
+                plugin_aside::dated(&private, self.record, &state, &slot.key)?;
+            }
         }
         if back {
             self.written(session, vec![(slot.clone(), None)], stopped)?;
