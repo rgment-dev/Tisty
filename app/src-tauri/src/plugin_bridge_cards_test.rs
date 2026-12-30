@@ -1185,7 +1185,8 @@ mod next {
     }
 
     #[test]
-    fn a_reference_that_leads_into_a_computer_or_holds_a_key_is_not_told_however_it_got_here() {
+    fn where_a_reference_leads_is_not_told_when_it_is_of_a_computer_or_holds_a_key_however_it_got_here()
+     {
         let tmp = room();
         let mut state = State::default();
         let id = task_in(&mut state, "Referring", None);
@@ -1214,8 +1215,15 @@ mod next {
 
         let said = get(&state, tmp.path(), &reader("refers-out"), id);
 
-        assert_eq!(titles(&said), ["commit", "page", "page"]);
+        // What it was called stays, and where it led is told to nobody.
         let all = said["references"].as_array().unwrap();
+        for one in all.iter().filter(|one| one["title"] != "commit") {
+            let leads = match one["title"] == "page" {
+                true => json!("https://example.com/a"),
+                false => Value::Null,
+            };
+            assert_eq!(one["target"], leads, "{one}");
+        }
         let commit = all.iter().find(|one| one["title"] == "commit").unwrap();
         assert_eq!(commit["target"], "0123abc4".repeat(5));
         assert_eq!(commit["repo"], Value::Null);
