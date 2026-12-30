@@ -233,7 +233,7 @@ export const referenceOf = ({ api, rules, contract, handlers, words, code }) => 
     const given = new Map(examples[0].params.map((one) => [one.name, one.value]));
     const args = Object.fromEntries((api.types.get(taken).fields ?? []).flatMap(({ name }) => (given.has(name) ? [[name, given.get(name)]] : [])));
     const fields = value.length === 1 ? (api.types.get(value[0])?.fields ?? []) : [];
-    const kept = fields.length && fields.length <= 3 ? `{ ${fields.map(({ name }) => name).join(", ")} }` : result.name;
+    const kept = fields.length && fields.length <= 3 ? `{ ${fields.map(({ name }) => name).join(", ")} }` : result.name.split(/\W/)[0];
     const start = value.join() === "null" ? "" : `const ${kept} = `;
     return `${start}await call("${call}", ${coded(args, "", start.length + call.length + 16)});`;
   };
