@@ -844,7 +844,7 @@ fn used_here(
             continue;
         };
         new.extend(
-            look.suggested(one.name, one.at, None, &mut BTreeSet::new())
+            look.suggested((one.name, one.at, None), None, &mut BTreeSet::new())
                 .into_iter()
                 .find(|led| led.at.is_dir() && standing::same(&led.real, &real)),
         );
