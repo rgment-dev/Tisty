@@ -397,7 +397,7 @@ const mine = await tisty(t, { without: ["tasks.write"], answers: { "tasks.list":
 const view = await mine.open("view.html"); // a frame of Playwright's
 await mine.command("add-review"); // whether the plugin did it
 await mine.command("count", { doc: "2026-01-01-notes.md" }); // on a document
-await mine.ask(view, "live.changed", { watch: "w-1", kind: "whole", value: TASKS }); // the first it watched
+await mine.change(view, "tasks.list", TASKS); // a new answer of what it watches
 const index = await mine.open("index.html"); // the page that runs the commands
 mine.calls; // what it asked Tisty, and what was refused
 await eventually(() => mine.asked("tasks.create").length === 1, "the task is added");

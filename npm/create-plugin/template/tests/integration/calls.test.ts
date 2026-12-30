@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TistyMethods } from "tisty-api";
 import { eventually, lookIn, refuses, tisty } from "../../sdk/simulated.mjs";
-import { task, told } from "../tasks.ts";
+import { task } from "../tasks.ts";
 
 type Tasks = TistyMethods["tasks.list"]["value"];
 
@@ -69,7 +69,7 @@ test("tasks that can no longer be read stay, and trying again reads them anew", 
   const view = await mine.open("view.html");
   await view.getByText("2 open tasks").waitFor();
 
-  await told(mine, view, null);
+  await mine.change(view, "tasks.list", null, { kind: "over" });
   await view.getByRole("alert").getByText("Your tasks could not be read.").waitFor();
   assert.equal(await view.getByRole("listitem").count(), 2);
 
@@ -177,7 +177,7 @@ test("a change leaves on screen why a task was not opened", async (t) => {
   const view = await mine.open("view.html");
   await view.getByRole("button", { name: rent.title }).click();
   await view.getByRole("alert").waitFor();
-  await told(mine, view, [plants, rent, home]);
+  await mine.change(view, "tasks.list", { items: [plants, rent, home], next: null });
   await view.getByText("3 open tasks").waitFor();
   assert.equal(await view.getByRole("alert").count(), 1);
 });
@@ -198,7 +198,10 @@ test("a change keeps the focus on the task it was on, though it moves", async (t
   const view = await mine.open("view.html");
   await view.getByRole("button", { name: rent.title }).focus();
   const before = task("Before", { deadline: "2026-01-01" });
-  await told(mine, view, [plants, { ...rent, title: "Rent, at last" }, before]);
+  await mine.change(view, "tasks.list", {
+    items: [plants, { ...rent, title: "Rent, at last" }, before],
+    next: null,
+  });
   await view.getByText("3 open tasks").waitFor();
   assert.equal(await view.evaluate(() => document.activeElement?.textContent), "Rent, at last");
 });
