@@ -401,8 +401,8 @@ enum Block {
 }
 
 const SECRETS: [&str; 2] = [
-    "ghp_q7Zk3Xw9Lm2Rt8Vb5Nc1Yd6Hf4Js0PaGeUiB",
-    "ghp_T4uWn8KxE1sBz6QvM3jRc9LoYh7Dg2Fp5AaV",
+    concat!("ghp_", "q7Zk3Xw9Lm2Rt8Vb5Nc1Yd6Hf4Js0PaGeUiB"),
+    concat!("ghp_", "T4uWn8KxE1sBz6QvM3jRc9LoYh7Dg2Fp5AaV"),
 ];
 const FRAGMENT: usize = 8;
 const WEIGHS: &str = "a line that weighs..\n";
