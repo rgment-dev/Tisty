@@ -97,6 +97,7 @@ impl Room {
                 others: self.others || self.waits.contains(doc.as_str()),
                 paused: self.paused.contains(doc.as_str()),
                 partly: false,
+                part: None,
             })
             .collect();
         let mut book = Book::open(&self.home, "dev_here").unwrap();
@@ -426,6 +427,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         others: false,
         paused: false,
         partly: false,
+        part: None,
     };
     let told = round(&room.home, &mut book, &[thing], &mut Busy);
     assert_eq!(told[0].act, Act::Wait(Why::Moving));
@@ -531,6 +533,7 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
         before: Vec::new(),
         words: print,
         finish: Finish::default(),
+        part: None,
     };
     book.agree(&room.home, row, "two\n").unwrap();
     let took = take_away(&room.home, &mut book, &room.root, &two, &[&one, &two]);
@@ -695,6 +698,7 @@ fn a_pause_said_while_a_round_goes_on_stands_after_it() {
         others: false,
         paused: false,
         partly: false,
+        part: None,
     };
     let told = round(&room.home, &mut book, &[thing], &mut Pauses(&room.home));
     assert_eq!(told[0].act, Act::Bring);
@@ -795,6 +799,7 @@ fn a_folder_that_becomes_a_link_while_it_is_brought_is_not_written_through() {
         others: false,
         paused: false,
         partly: false,
+        part: None,
     };
     let mut desk = Turns {
         root: &room.root,
@@ -860,6 +865,7 @@ fn two_with(room: &mut Room, does: impl FnMut() -> Result<(), Why>) -> Vec<Act> 
             others: false,
             paused: false,
             partly: false,
+            part: None,
         })
         .collect();
     let mut book = Book::open(&room.home, "dev_here").unwrap();
@@ -998,6 +1004,7 @@ fn a_file_whose_accents_are_written_another_way_leaves_no_old_one_behind() {
             others: false,
             paused: false,
             partly: false,
+            part: None,
         };
         let mut desk = Docs(&mut room.docs);
         round(&room.home, &mut book, &[thing], &mut desk).len()
@@ -1215,6 +1222,7 @@ fn meddled(room: &mut Room, meddles: impl Fn(&mut Book, &Path)) -> Vec<Act> {
             others: false,
             paused: false,
             partly: false,
+            part: None,
         })
         .collect();
     let mut book = Book::open(&home, "dev_here").unwrap();
