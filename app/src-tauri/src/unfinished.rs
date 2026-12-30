@@ -139,7 +139,7 @@ impl Unfinished {
     }
 
     /// Whether anything was asked for and is still to be written, whoever has the session.
-    #[cfg(test)]
+    #[cfg(all(test, tisty_flag = "plugin_api_next"))]
     pub fn any(&self) -> bool {
         !locked(&self.asked).is_empty()
     }

@@ -223,7 +223,9 @@ fn to_choose_by_what_documents_say_takes_reading_them() {
     let asks = |every: Value, when: Value| {
         let mut args = by_place.clone();
         args["mirrors"][0]["from"]["every"] = every;
-        args["mirrors"][0]["to"][0]["when"] = when;
+        if !when.is_null() {
+            args["mirrors"][0]["to"][0]["when"] = when;
+        }
         args["try"] = true.into();
         args
     };
@@ -234,7 +236,7 @@ fn to_choose_by_what_documents_say_takes_reading_them() {
         asks(json!({ "kinds": ["doc"] }), json!({ "mood": "sad" })),
     ] {
         let why = desk.asks(&less, args.clone()).unwrap_err().why;
-        assert!(matches!(why, Refused::Lacks(_)), "{args} {why:?}");
+        assert_eq!(why, Refused::Denied, "{args}");
         assert!(desk.asks(&holding(EVERY), args).is_ok());
     }
     assert!(
