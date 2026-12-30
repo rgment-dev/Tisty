@@ -758,6 +758,8 @@ fn laid_down(
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::drafts::left_behind(private, &record.id);
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(private, &record.id)?;
     written(cache, record, judged)
@@ -803,14 +805,16 @@ pub fn plugin_forget(looking: tauri::State<'_, Looking>) {
 pub async fn plugin_install(
     print: String,
     marked: Marked,
-    session: tauri::State<'_, Mutex<Session>>,
+    app: tauri::AppHandle,
     looking: tauri::State<'_, Looking>,
 ) -> Answer<String> {
+    use tauri::Manager;
     let judged = looking
         .take()
         .filter(|kept| kept.admission.print() == print)
         .ok_or_else(|| Refusal::of("lookAgain"))?;
     let (private, cache, chosen) = {
+        let session = app.state::<Mutex<Session>>();
         let now = held(&session);
         let cache = now.paths.plugins();
         let chosen = chosen_record(&judged, &marked, community_on(&now), &cache, &now.state);
@@ -833,6 +837,8 @@ pub async fn plugin_install(
     let unmarked = cache.clone();
     elsewhere(move || {
         let _alone = crate::plugin_bundled::alone();
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::clock::forget(&app, &record.id)?;
         laid_down(&private, &cache, &record, &judged)
     })
     .await?
@@ -1105,6 +1111,8 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
     }
     std::fs::remove_file(records_at(cache).join(format!("{}.json", record.id)))?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::drafts::left_behind(&paths.private(), &record.id);
     let _ = given::forget(cache, &record.id);
     // One saved meanwhile, before the record was gone, would stay in the system with no one to let go of it.
     let _ = crate::plugin_secrets::forget(&paths.private(), &record.id);
@@ -1142,6 +1150,8 @@ pub fn plugin_remove(
     }
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let _ = everywhere;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
     removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     plugin_setup::closed(&app, &id);
