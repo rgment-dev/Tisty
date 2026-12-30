@@ -56,6 +56,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "history.list": { any: ["history.read"], does: "reads" },
   "history.restore": { any: ["history.restore"], does: "asks" },
   // live
+  "live.drop": { any: [], does: "reads" },
+  "live.watch": { any: [], does: "reads" },
   // mirror
   // network
   // places
