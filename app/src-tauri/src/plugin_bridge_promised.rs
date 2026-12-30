@@ -28,6 +28,11 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
                 without(folder, &["shown"]);
             }
         }
+        Method::DocsSearch => {
+            for one in each(&mut said, "items") {
+                without(one, &["above"]);
+            }
+        }
         Method::DocsUpdate
         | Method::DocsAppend
         | Method::DocsAddEntry
