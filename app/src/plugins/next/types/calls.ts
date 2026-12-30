@@ -299,13 +299,13 @@ export interface TistyMethods
   /**
    * Lists the versions there are of something, the latest first. It needs what reading the thing
    * needs. Of a document of a type kept apart, as the diary, only with docs.private for it.
-   * Permission `history.read` (risky). Since 1.1.
+   * Permission `history.read` (risky). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
    * Reads what something said in one of its versions. It needs what reading the thing needs.
    * Passwords and keys come covered when it was a file outside Tisty. Permission `history.read`
-   * (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
+   * (risky). Part of it needs `docs.read` (minimal) and `secrets.pass` (critical) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
@@ -319,7 +319,7 @@ export interface TistyMethods
   /**
    * Proposes to go back to a version. It needs what reading the thing needs. Tisty shows the person
    * how they differ, and they decide. What it says now is kept as one more version. Permission
-   * `history.restore` (medium). Since 1.1.
+   * `history.restore` (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**
@@ -400,13 +400,13 @@ export interface TistyMethods
   /**
    * Lists what waits for the person to decide. Only of what the plugin may read, the newest first.
    * What it proposed itself comes too, and what is out of its reach is neither told nor counted.
-   * Permission `reviews.read` (medium). Since 1.1.
+   * Permission `reviews.read` (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**
    * Opens the window where the person decides. It may mark an answer to begin with, and the person
    * decides. It never tells what they chose: reviews.list no longer brings it once they have.
-   * Permission `reviews.read` (medium). Since 1.1.
+   * Permission `reviews.read` (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.open": { args: ReviewsOpenArgs; value: Opened };
   /**

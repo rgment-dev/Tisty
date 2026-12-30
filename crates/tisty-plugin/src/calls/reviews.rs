@@ -21,8 +21,8 @@ pub const FAMILY: Family = Family {
     ],
     doors: &[
         writes("reviews.propose", &[PROPOSE]).ready(),
-        reads("reviews.list", &[READ]).ready(),
-        asks("reviews.open", &[READ]).ready(),
+        reads("reviews.list", &[READ]).may(&["docs.read"]).ready(),
+        asks("reviews.open", &[READ]).may(&["docs.read"]).ready(),
         writes("reviews.drop", &[PROPOSE]).ready(),
     ],
 };

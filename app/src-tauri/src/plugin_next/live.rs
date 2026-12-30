@@ -16,7 +16,7 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, SYNC, TASKS, watched};
 
-use super::Asked;
+use super::{Asked, reviews};
 use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, patience, until_free};
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
@@ -153,6 +153,8 @@ pub fn tells(
     // What the person lets plugins see of a type of document is of no layer, and reaches them all.
     let judged = plugin_events::types_judged(states);
     let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
+    // A draft of an agent waits with the rest, and is of no layer either.
+    let drafted = states.0.drafts != states.1.drafts;
     let told: Vec<(String, Vec<&'static str>)> = watches
         .plugins()
         .into_iter()
@@ -161,6 +163,7 @@ pub fn tells(
             let layers = plugin_events::touched(&record, written, (before, &now), states);
             let mut areas: Vec<_> = layers.into_iter().map(Layer::name).collect();
             areas.extend(judged.then_some(REACH));
+            areas.extend(drafted.then_some(reviews::AREA));
             areas.extend(Named::moved(&paths, states, &record).then_some(SETTINGS));
             (!areas.is_empty()).then_some((id, areas))
         })

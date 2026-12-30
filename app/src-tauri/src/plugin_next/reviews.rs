@@ -12,7 +12,6 @@ use tisty_core::api::documents::policy;
 use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::Thing as Kept;
-use tisty_core::i18n;
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
@@ -25,10 +24,10 @@ use tisty_plugin::family::Does;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
-use super::{Asked, reached};
+use super::{Asked, reached, read_through};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::why::{failed, unread};
-use crate::plugin_bridge::{caught_up, doc_named, folders_up, own_kinds};
+use crate::plugin_bridge::{caught_up, doc_named, doc_within, folders_up, own_kinds};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::plugin_synced::whose;
@@ -36,7 +35,7 @@ use crate::{Session, held, native};
 
 pub mod deciding;
 
-const AREA: &str = "reviews";
+pub(super) const AREA: &str = "reviews";
 const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
 const DOCS: &str = "docs.read";
@@ -118,6 +117,31 @@ fn within(now: &Session, record: &Installed, permission: &str, place: Place<'_>)
             into(permission) && (!holds(record, DOCS) || into(DOCS))
         }
     }
+}
+
+/// Whether it may be told of what waits there, which takes what reading it takes.
+fn told_of(now: &Session, record: &Installed, place: Place<'_>) -> bool {
+    match place {
+        Place::In(kept) => read_through(now, record, kept, READ),
+        Place::Into(folder) => {
+            let into = |one: &str| folder_reached(now, record, one, folder);
+            into(READ) && into(DOCS)
+        }
+    }
+}
+
+/// What a plugin is shown of what waits. What it proposed itself stays in sight with no reading, and says only its own words.
+fn shown(now: &Session, record: &Installed, one: &Waits) -> bool {
+    let own = is_own(record, one) && !holds(record, DOCS);
+    place_of(now, one).is_some_and(|place| match place {
+        Place::In(kept) if own => doc_within(&now.state, record, kept, READ),
+        Place::Into(folder) if own => folder_reached(now, record, READ, folder),
+        _ => told_of(now, record, place),
+    })
+}
+
+fn is_own(record: &Installed, one: &Waits) -> bool {
+    matches!(&one.by, By::Plugin(by) if *by == whose(record))
 }
 
 fn folder_reached(
@@ -436,10 +460,19 @@ impl Desk<'_> {
                         .as_ref()
                         .is_none_or(|all| all.contains(&kind_said(one.kind)))
                         && only.as_ref().is_none_or(|only| only.holds(&now, place))
-                        && within(&now, self.record, READ, place)
-                })
+                }) && shown(&now, self.record, one)
             };
             let all = with_agents(&now, proposed);
+            // With no reading, whether that is there is told only of what it proposed something for.
+            if let Some(only) = only.as_ref().filter(|_| !self.reads()) {
+                let there = |one: &Waits| {
+                    place_of(&now, one).is_some_and(|place| only.holds(&now, place))
+                        && shown(&now, self.record, one)
+                };
+                if !all.iter().any(there) {
+                    return Err(Refused::Missing.into());
+                }
+            }
             let page = awaiting::listed(&now.state, all, may_see, after.as_ref(), A_PAGE);
             let cards = page.waits.iter().map(|one| self.card(&now, one));
             (cards.collect::<Result<Vec<_>, Fault>>()?, page.next)
@@ -466,11 +499,19 @@ impl Desk<'_> {
                 entry: None,
                 version: None,
             } => doc_named(&now.state, doc.as_str())
-                .filter(|kept| within(now, self.record, READ, Place::In(kept)))
+                .filter(|kept| match self.reads() {
+                    true => told_of(now, self.record, Place::In(kept)),
+                    false => doc_within(&now.state, self.record, kept, READ),
+                })
                 .map(|kept| Only::Doc(kept.id))
                 .ok_or_else(|| Refused::Missing.into()),
             Thing::Folder { folder } => {
-                match within(now, self.record, READ, Place::Into(Some(folder.0))) {
+                let at = Some(folder.0);
+                let reached = match self.reads() {
+                    true => told_of(now, self.record, Place::Into(at)),
+                    false => folder_reached(now, self.record, READ, at),
+                };
+                match reached {
                     true => Ok(Only::Folder(folder.0.to_string())),
                     false => Err(Refused::Missing.into()),
                 }
@@ -485,13 +526,15 @@ impl Desk<'_> {
         let place = place_of(now, one);
         let title = Some(veiled_text(&one.title)).filter(|title| !title.trim().is_empty());
         let called = match place {
-            Some(Place::In(kept)) => kept.title.as_deref().map(veiled_text).or(title.clone()),
+            Some(Place::In(kept)) if self.reads() => {
+                kept.title.as_deref().map(veiled_text).or(title.clone())
+            }
             _ => title.clone(),
         };
-        let called = called.unwrap_or_else(|| i18n::t(lang, "native.reviewUntitled").to_owned());
+        let called = called.unwrap_or_else(|| native::text(lang, "reviewUntitled").to_owned());
         let key = match one.kind {
-            Kind::New => "native.reviewNew",
-            Kind::Change | Kind::Clash | Kind::Leaving => "native.reviewChange",
+            Kind::New => "reviewNew",
+            Kind::Change | Kind::Clash | Kind::Leaving => "reviewChange",
         };
         let card = ReviewCard {
             review: one.name.to_string(),
@@ -499,12 +542,12 @@ impl Desk<'_> {
             of: place.map(thing).transpose()?.flatten(),
             by: made_by(&one.by),
             at: one.at.to_string(),
-            said: i18n::t_with(lang, key, &[("name", &called)]),
+            said: native::with(lang, key, &[("name", &called)]),
             title,
             print: one.print.clone(),
             why: one.why.as_deref().map(veiled_text),
             notes: Vec::new(),
-            mine: matches!(&one.by, By::Plugin(by) if *by == whose(self.record)),
+            mine: is_own(self.record, one),
         };
         Ok((card, Words::of(now, one, self.reads(), lang)))
     }
@@ -522,9 +565,7 @@ impl Desk<'_> {
             .into_iter()
             .filter(|one| one.of.as_ref().is_none_or(|of| now.state.thing_stands(of)))
             .find(|one| one.name == name)
-            .filter(|one| {
-                place_of(&now, one).is_some_and(|place| within(&now, self.record, READ, place))
-            })
+            .filter(|one| shown(&now, self.record, one))
             .ok_or(Refused::Missing)?;
         if asked
             .print
@@ -701,10 +742,10 @@ impl Words {
         let stale = self.doc.zip(base).is_some_and(|((docs, file), base)| {
             docs::read(&docs, &file).is_ok_and(|says| print_of_text(&says) != base)
         });
-        [(stale, "native.reviewStale"), (runs, "native.reviewRuns")]
+        [(stale, "reviewStale"), (runs, "reviewRuns")]
             .into_iter()
             .filter(|(so, _)| *so)
-            .map(|(_, key)| i18n::t(self.lang, key).to_owned())
+            .map(|(_, key)| native::text(self.lang, key).to_owned())
             .collect()
     }
 }

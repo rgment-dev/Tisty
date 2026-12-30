@@ -7,8 +7,8 @@ use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::trust::Provenance;
 
 use super::super::tests::{
-    DOS, OTHER_RULE, Page, RULE, Room, TOKEN, TRES, UNO, WHO, all_of_it, id_of,
-    let_into_assistants, over, record, room,
+    DOS, OTHER_RULE, Page, RULE, Room, TOKEN, TRES, UNO, WHO, all_of_it, blind_among_assistants,
+    id_of, let_into_assistants, over, record, room,
 };
 use super::*;
 
@@ -584,7 +584,7 @@ fn what_a_blind_proposal_could_not_be_is_said_to_the_person_and_never_written() 
     let room = room();
     let rule = room.page_in(RULE, Some(room.assistants()));
     let reach = tisty_plugin::manifest::Reach::Root(tisty_plugin::manifest::Root::Agents);
-    let mut who = let_into_assistants();
+    let mut who = blind_among_assistants();
     who.granted
         .retain(|one| one.reach == reach && one.id == PROPOSE);
     let moved = RULE.replace("rule/a.md", "rule/b.md");
