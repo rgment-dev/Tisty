@@ -679,3 +679,12 @@ fn what_is_let_go_of_tistys_own_drawers_says_when_and_nobody_elses_does() {
     all.push(ev("mac", 7, Op::OwnLetGo { d }));
     assert_eq!(gone(&State::replay(&all), MIRROR), Some(at(7)));
 }
+
+#[test]
+fn nothing_hangs_from_an_entry_with_no_id() {
+    let id = Ulid::generate();
+    let state = told(&[ev("dev_a", 0, doc(id, None))]);
+    let of = Some(Thing::Entry(id, String::new()));
+    let asked = asking(&state, vec![(slot(of, "k"), Some(json!(1)))]);
+    assert!(matches!(asked, Err(Refused::Invalid)));
+}
