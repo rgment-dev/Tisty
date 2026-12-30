@@ -1411,6 +1411,37 @@ fn a_file_changed_while_its_document_was_away_is_not_written_over_once_it_is_bac
 }
 
 #[test]
+fn a_file_whose_document_is_held_is_let_go_by_nobody() {
+    let mut world = World::new();
+    let body = |status: &str, title: &str| format!("---\nstatus: {status}\n---\n# {title}\n");
+    let id = world.doc(&body("done", "One"));
+    world.with(&read(json!({
+        "of": { "fields": { "status": "done" }, "beside": { "status": ["bom"] } },
+        "to": [{ "place": "out", "at": "one.md" }],
+        "ways": { "out": true, "back": true },
+    })));
+    assert_eq!(world.turn(), [Act::Write]);
+    let file = world.out.join("out/one.md");
+    let was = std::fs::read_to_string(&file).unwrap();
+    world.says(id, &body("[done, sealed]", "One"), Way::Typed);
+    let whys = |world: &mut World| -> Vec<Why> {
+        let laid = world.due();
+        assert!(laid.left(&world.book).is_empty());
+        laid.held.iter().map(|one| one.why).collect()
+    };
+    assert_eq!(whys(&mut world), [Why::Unread]);
+
+    world.append(Op::DocArchive { id }, Way::Typed);
+    assert_eq!(whys(&mut world), [Why::Unread]);
+    world.append(Op::DocUnarchive { id }, Way::Typed);
+
+    world.doc(&body("done", "Two"));
+    assert_eq!(whys(&mut world), [Why::Unread, Why::Two]);
+    assert!(world.turn().is_empty());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), was);
+}
+
+#[test]
 fn a_place_added_to_a_mirror_waits_whatever_was_let_out_before() {
     let mut world = World::new();
     let id = world.doc(NOTES);
@@ -1602,4 +1633,80 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
     assert_eq!(told[0].act, Act::Write);
     let told = let_go(&home, HERE, &what, true, &roots).unwrap();
     assert_eq!(told[0].act, Act::Leave);
+}
+
+fn pieces_to(to: serde_json::Value) -> Union {
+    read(json!({
+        "of": { "kinds": ["note"] },
+        "to": to,
+        "ways": { "out": true, "back": false },
+    }))
+}
+
+fn one_piece(at: &str, kind: &str, way: &str) -> serde_json::Value {
+    json!({ "place": "out", "at": at, "part": { "kind": kind, "at": way } })
+}
+
+#[test]
+fn a_file_takes_several_pieces_and_never_the_same_twice_nor_whole_beside_them() {
+    let theme = one_piece("s.json", "key", "theme");
+    let whole = json!({ "place": "out", "at": "S.json" });
+    let apart = json!([theme, one_piece("s.json", "key", "size")]);
+    assert_eq!(pieces_to(apart).fits(), Ok(()));
+    for twice in [
+        json!([theme, theme]),
+        json!([theme, one_piece("S.json", "key", "theme")]),
+        json!([theme, whole]),
+        json!([whole, theme]),
+    ] {
+        assert_eq!(
+            pieces_to(twice.clone()).fits(),
+            Err(Unset::Twice),
+            "{twice}"
+        );
+    }
+}
+
+#[test]
+fn a_piece_written_two_ways_is_the_same_piece() {
+    let to = json!([
+        one_piece("s.json", "key", "a.b"),
+        one_piece("s.json", "key", "\"a\".b"),
+    ]);
+    assert_eq!(pieces_to(to).fits(), Err(Unset::Twice));
+}
+
+#[test]
+fn a_piece_only_goes_out_with_nothing_above_it_to_a_file_that_takes_it() {
+    let theme = one_piece("s.json", "key", "theme");
+    let mut both = pieces_to(json!([theme]));
+    both.ways.back = true;
+    assert_eq!(both.fits(), Err(Unset::Alone));
+    let mut headed = theme.clone();
+    headed["form"] = json!({ "head": "---\n" });
+    assert_eq!(pieces_to(json!([headed])).fits(), Err(Unset::Alone));
+    for (at, kind, way, why) in [
+        ("s.md", "key", "theme", Unfit::Format),
+        ("s.md", "item", "list", Unfit::Format),
+        ("s.json", "line", "export A", Unfit::Format),
+        ("s.json", "key", "mcpServers.mine", Unfit::Connects),
+        ("mcp.json", "item", "list", Unfit::Connects),
+        ("s.json", "key", "a..b", Unfit::At),
+    ] {
+        let to = json!([one_piece(at, kind, way)]);
+        assert_eq!(pieces_to(to).fits(), Err(Unset::Piece(why)), "{at} {way}");
+    }
+}
+
+#[test]
+fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
+    let whole = serde_json::to_value(plain()).unwrap();
+    assert!(!whole.to_string().contains("\"part\":"), "{whole}");
+    let parted = pieces_to(json!([one_piece("s.json", "key", "theme")]));
+    let said = serde_json::to_value(&parted).unwrap();
+    assert_eq!(
+        said["to"][0]["part"],
+        json!({ "kind": "key", "at": "theme" })
+    );
+    assert_eq!(read(said), parted);
 }

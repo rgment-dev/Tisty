@@ -14,8 +14,8 @@ import { saidPlainly } from "../refusal";
 import { draftSaid } from "./DraftFacts";
 import DraftWindow from "./DraftWindow";
 import { useSettled } from "./settled";
-import { MILD } from "./Tidied";
 import { plainToSee } from "./unseen";
+import WaitingRow from "./WaitingRow";
 
 function useDrafts(active: boolean): [Drafted[], () => void] {
   const [drafts, setDrafts] = useState<Drafted[]>([]);
@@ -88,10 +88,11 @@ export default function AgentDrafts({
               key={`${one.id}-${one.print}`}
               className="flex flex-wrap items-center gap-x-3 gap-y-1"
             >
-              <span className="text-soft">{plainToSee(draftSaid(one))}</span>
-              <button type="button" onClick={() => setOpen(one)} className={MILD}>
-                {t("agentDraftSee")}
-              </button>
+              <WaitingRow
+                said={plainToSee(draftSaid(one))}
+                see={t("agentDraftSee")}
+                onSee={() => setOpen(one)}
+              />
             </div>
           ))}
           {off && <p className="text-faint">{t("agentProposalsOff")}</p>}

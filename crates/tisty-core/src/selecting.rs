@@ -95,13 +95,38 @@ pub struct Selected<'a> {
     /// Those nobody can tell yet: their files are in the cloud or do not open, a header past the limits hides whose
     /// computer they are for, or an assistant that is gone made them. They did not leave the selection.
     pub unread: Vec<&'a Kept>,
-    /// Those that are all that is asked, but a field `beside` names says something nobody here knows. They did not leave
-    /// the selection either.
+    /// Those that are all that is asked, but a field `beside` names says something nobody here knows, or says twice what
+    /// is asked of it or whose computer it is for. They did not leave the selection either.
     pub strange: Vec<&'a Kept>,
+}
+
+/// The headers read for several selections answered together, so each file is looked at once.
+#[derive(Debug, Default)]
+pub struct Headers(BTreeMap<DocId, Option<String>>);
+
+impl Headers {
+    pub fn read(&mut self, root: &Path, cache: Option<&Cache>, docs: &[&Kept]) {
+        let fresh: Vec<&Kept> = (docs.iter().copied())
+            .filter(|kept| !self.0.contains_key(&kept.id))
+            .collect();
+        let mut found = headers(root, cache, &fresh);
+        self.0
+            .extend(fresh.iter().map(|kept| (kept.id, found.remove(&kept.id))));
+    }
+
+    /// The header of one already read, or nothing when it did not open.
+    pub fn of(&self, id: DocId) -> Option<&str> {
+        self.0.get(&id)?.as_deref()
+    }
 }
 
 impl Selection {
     pub fn over<'s>(&self, sight: &Sight<'s, '_>) -> Selected<'s> {
+        self.over_read(sight, &mut Headers::default())
+    }
+
+    /// The same, with the headers another selection already read.
+    pub fn over_read<'s>(&self, sight: &Sight<'s, '_>, headers: &mut Headers) -> Selected<'s> {
         let state = sight.state;
         let parent = self.parent.map(|id| state.docs.get(&id));
         if parent.is_some_and(|one| !one.is_some_and(sight.reaches)) {
@@ -116,13 +141,22 @@ impl Selection {
             .copied()
             .filter(|kept| !self.head.is_empty() || self.judges(state, kept))
             .collect();
-        let mut headers = headers(sight.root, sight.cache, &asked);
+        headers.read(sight.root, sight.cache, &asked);
+        let asked: BTreeSet<DocId> = asked.iter().map(|kept| kept.id).collect();
         let mut selected = Selected::default();
         for kept in near {
-            let header = headers.remove(&kept.id);
+            let header = asked.contains(&kept.id).then(|| headers.of(kept.id));
+            let header = header.flatten().map(str::to_owned);
             let told = header.as_deref().is_some_and(|one| self.tells(one));
             if (!told && self.judges(state, kept)) || (self.made_here && homeless(state, kept)) {
                 selected.unread.push(kept);
+                continue;
+            }
+            if header
+                .as_deref()
+                .is_some_and(|one| self.torn(state, kept, one))
+            {
+                selected.strange.push(kept);
                 continue;
             }
             let Some(one) = self.picked(state, kept, header) else {
@@ -187,6 +221,21 @@ impl Selection {
     fn tells(&self, header: &str) -> bool {
         (self.mark().is_none() && self.beside.is_empty())
             || !(header == TOO_LONG || front::past(header))
+    }
+
+    /// Whether it is all that is asked, but says twice, and not alike, one of the things only one can be.
+    fn torn(&self, state: &State, kept: &Kept, header: &str) -> bool {
+        if self.beside.is_empty() {
+            return false;
+        }
+        let fields = front::fields(header);
+        let folder = folders_up(state, kept);
+        let mark = self.mark().filter(|one| self.beside.names(one.field()));
+        let computers = mark.is_some_and(|one| one.torn(&fields, computer_of(state, &folder)));
+        (computers || self.beside.torn(&self.fields, &fields))
+            && (computers || self.agrees(state, kept, &fields))
+            && self.fields.said_by(&fields)
+            && (self.kinds.is_empty() || self.of_a_kind(state, kept, header))
     }
 
     fn agrees(&self, state: &State, kept: &Kept, fields: &[front::Field]) -> bool {
