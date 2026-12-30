@@ -103,7 +103,7 @@ fn one_it_now_needs_and_was_refused_is_asked_for() {
 fn who_refused_to_bring_files_may_settle_a_change_and_still_has_none_read() {
     let was = before(&["agents.resolve"], &["agents.import"]);
     for required in [false, true] {
-        let comes = grant("mirror.in", required, Reach::Everything);
+        let comes = grant("mirror.in", required, Reach::Root(Root::Agents));
         assert_eq!(to_next(&was, &comes), Answered::Given);
     }
     let read = |required| to_next(&was, &grant("files.read", required, Reach::Everything));
@@ -114,8 +114,9 @@ fn who_refused_to_bring_files_may_settle_a_change_and_still_has_none_read() {
 #[test]
 fn writing_to_the_files_lets_nothing_come_from_them() {
     let was = before(&["agents.write"], &["agents.resolve", "agents.import"]);
-    for id in ["mirror.in", "files.read"] {
-        let asked = grant(id, false, Reach::Everything);
+    let agents = Reach::Root(Root::Agents);
+    for (id, reach) in [("mirror.in", agents), ("files.read", Reach::Everything)] {
+        let asked = grant(id, false, reach);
         assert_eq!(to_next(&was, &asked), Answered::Refused, "{id}");
     }
 }
@@ -136,8 +137,8 @@ fn nothing_comes_in_before_the_person_is_asked() {
 
 #[test]
 fn nothing_is_given_past_the_folder_the_older_one_was_held_to() {
-    let was = before(&["agents.write"], &[]);
-    for id in ["docs.add", "docs.organize"] {
+    let was = before(&["agents.write", "agents.resolve", "agents.import"], &[]);
+    for id in ["docs.add", "docs.organize", "mirror.out", "mirror.in"] {
         for reach in [Reach::Everything, Reach::Folder("Trips".to_owned())] {
             assert_eq!(to_next(&was, &grant(id, false, reach)), Answered::Never);
         }
@@ -154,7 +155,7 @@ fn what_happened_is_told_of_agents_alone_to_who_read_them() {
 
 #[test]
 fn it_holds_once_as_a_plugin_goes_from_the_first_minor_to_the_next() {
-    let asked = grant("mirror.out", false, Reach::Everything);
+    let asked = grant("mirror.out", false, Reach::Root(Root::Agents));
     let mut was = before(&["agents.write"], &[]);
     let still = answered(&was, &Version::new(1, 0, 0), &asked);
     assert_eq!(still, Answered::Never);
@@ -218,19 +219,11 @@ const PLACES: &str = "Without a place it reaches nothing. Each place was chosen 
     those Tisty used: only what they allowed and used on that computer, in sight in Settings, where once taken away it \
     never returns, and given on one computer it is worth nothing on another, not even with the book copied.";
 
-const COMES_IN: &str = "What agents.resolve let in, one yes at a time, or what agents.import brought. Without a place it \
-    reaches nothing, and nothing comes from one before the person says yes to the mirror, told which way it goes.";
-
 const GIVEN_WHOLE: &[Whole] = &[
     Whole {
         id: "store.own",
         why: "It holds only what the plugin itself keeps.",
         proved_by: &[],
-    },
-    Whole {
-        id: "mirror.out",
-        why: PLACES,
-        proved_by: &["mirror.set", "mirror.run"],
     },
     Whole {
         id: "mirror.obeyed",
@@ -240,11 +233,6 @@ const GIVEN_WHOLE: &[Whole] = &[
     Whole {
         id: "mirror.runnable",
         why: PLACES,
-        proved_by: &["mirror.set", "mirror.run"],
-    },
-    Whole {
-        id: "mirror.in",
-        why: COMES_IN,
         proved_by: &["mirror.set", "mirror.run"],
     },
     Whole {
