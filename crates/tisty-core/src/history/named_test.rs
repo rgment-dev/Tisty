@@ -80,6 +80,7 @@ fn asking<'a>(by: &'a str, name: Option<&'a str>, minutes: i64) -> Asked<'a> {
         version: None,
         at: at(minutes),
         room: u64::MAX,
+        blind: false,
     }
 }
 
@@ -292,6 +293,24 @@ fn what_does_not_fit_the_room_is_full_and_nothing_is_written() {
     );
     ask(data, &docs, &asking(PLUGIN, Some("signed"), 2)).unwrap();
     assert_eq!(ask(data, &docs, &naming).unwrap(), Kept::As(print(UNO)));
+}
+
+#[test]
+fn who_may_not_read_it_is_answered_the_same_whether_its_words_were_kept_or_not() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, UNO).unwrap();
+    let blind = |name, room| Asked {
+        room,
+        blind: true,
+        ..asking(PLUGIN, name, 1)
+    };
+    let most = crate::docs::BODY_AT_MOST;
+    let both =
+        || [None, Some("mine")].map(|name| ask(data, &docs, &blind(name, most - 1)).unwrap());
+    assert_eq!(both(), [Kept::Full, Kept::Full]);
+    ask(data, &docs, &blind(Some("mine"), most)).unwrap();
+    assert_eq!(both(), [Kept::Full, Kept::Full]);
 }
 
 #[test]

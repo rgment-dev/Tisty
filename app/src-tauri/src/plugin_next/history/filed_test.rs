@@ -48,7 +48,7 @@ impl Lab {
             place: "agents",
             file: Some("AGENTS.md"),
             words: &words,
-            given: None,
+            given: &|_| true,
             away: self.away,
             says: &|| linked::on_disk(&self.at()).map_err(|_| Refused::Failed),
         })

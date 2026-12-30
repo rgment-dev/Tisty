@@ -335,9 +335,9 @@ export interface TistyMethods
    * document in Settings, and may delete it there. A plugin that may not read the document is not
    * told which version it is, and names none. That of a file of a place chosen for good stays on
    * this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with
-   * a name. For it, history.keep is asked for with no folder, and when is only now. Permission
-   * `history.keep` (minimal). Part of it needs `docs.read` (minimal) and `files.read` (risky) and
-   * `mirror.in` (risky) too. Since 1.1.
+   * a name. For it, history.keep is asked for with no folder and history.read beside it, and when
+   * is only now. Permission `history.keep` (minimal). Part of it needs `history.read` (risky) and
+   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
@@ -345,12 +345,11 @@ export interface TistyMethods
    * what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a
    * file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on
    * this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin
-   * keeps. Both so and with history.read for one folder of documents, not those that came from a
-   * document it may not see so. Those left out are not told of, though the names of those that are
-   * may show that there are more. They are given though the place does not open now; with none to
-   * give, it is refused by what keeps the place from opening. Those of a file cannot be watched.
-   * Permission `history.read` (risky). Part of it needs `docs.read` (minimal) and `files.read`
-   * (risky) and `mirror.in` (risky) too. Since 1.1.
+   * keeps now. None that came from a document whose history it may not see. Those left out are not
+   * told of, though the names of those that are may show that there are more. They are given though
+   * the place does not open now; with none to give, it is refused by what keeps the place from
+   * opening. Those of a file cannot be watched. Permission `history.read` (risky). Part of it needs
+   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
@@ -373,11 +372,11 @@ export interface TistyMethods
   /**
    * Proposes to go back to a version of a document or of a file of a place. It needs what reading
    * it needs. Tisty shows the person how they differ, and they decide. What it says now is kept as
-   * one more version. The file has to be of a place chosen for good to write in it, and
-   * mirror.obeyed or mirror.runnable is asked for when another program obeys it or runs it.
-   * Permission `history.restore` (medium). Part of it needs `docs.read` (minimal) and `files.read`
-   * (risky) and `mirror.in` (risky) and `mirror.out` (critical) and `mirror.obeyed` (critical) and
-   * `mirror.runnable` (critical) too. Since 1.1.
+   * one more version. A file needs history.read too, and has to be of a place chosen for good to
+   * write in it, and mirror.obeyed or mirror.runnable is asked for when another program obeys it or
+   * runs it. Permission `history.restore` (medium). Part of it needs `history.read` (risky) and
+   * `docs.read` (minimal) and `files.read` (risky) and `mirror.in` (risky) and `mirror.out`
+   * (critical) and `mirror.obeyed` (critical) and `mirror.runnable` (critical) too. Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**

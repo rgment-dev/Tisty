@@ -362,20 +362,23 @@ fn a_permission_held_to_a_folder_gives_the_copies_that_came_from_its_documents()
         }
         asks(&lab, &who, then("2")).unwrap();
     }
-    assert_eq!(lab.versions(&reader()), ["5", "4", "3", "2", "1"]);
+    assert_eq!(lab.versions(&reader()), ["1"], "it reads no document");
+    let whole = holding(&["history.read", "files.read", "docs.read"]);
+    assert_eq!(lab.versions(&whole), ["5", "4", "3", "2", "1"]);
 }
 
 #[test]
 fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
     let (lab, folder) = Lab::written_from_some(WRITES);
-    let looked = asks(&lab, &writer(), then("2")).unwrap();
-    says_yes(
-        &lab,
-        &writer(),
-        then("2"),
-        looked["ticket"].as_str().unwrap(),
-    )
-    .unwrap();
+    let back = holding(&[
+        "history.read",
+        "history.restore",
+        "files.read",
+        "docs.read",
+        "mirror.out",
+    ]);
+    let looked = asks(&lab, &back, then("2")).unwrap();
+    says_yes(&lab, &back, then("2"), looked["ticket"].as_str().unwrap()).unwrap();
     assert_eq!(lab.says(FILE), "one\n");
 
     let all = ["files.read", "docs.read"].map(|id| grant(id, Reach::Everything));
@@ -393,6 +396,34 @@ fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
 impl Lab {
     /// As a round leaves it in its book, for a mirror of that plugin.
     fn keeps(&self, plugin: &str, place: &str, doc: &Page) {
+        self.leaves(plugin, place, doc);
+        let by = crate::plugin_synced::whose(&record(plugin, Provenance::Reviewed, vec![]));
+        let union = json!({
+            "of": { "docs": [doc.id], "fields": {}, "kinds": [], "made_here": false },
+            "to": [{ "place": place, "at": FILE }],
+            "ways": { "out": false, "back": true },
+        });
+        let union = serde_json::from_value(union).unwrap();
+        let mut now = crate::held(&self.room.session);
+        let (device, when) = (&now.config.device_id, jiff::Timestamp::now());
+        let all = vec![("rules".to_owned(), Some(union))];
+        let ops = now.state.mirroring(device, when, &by, all).unwrap();
+        now.commit_all(ops).unwrap();
+        let set = now.state.mirrors().find(|one| *one.whose == by).unwrap();
+        let (name, said) = (set.name(), set.print());
+        drop(now);
+        let home = self.room.paths().mirrors();
+        let mut book = Book::open(&home, &tisty_core::machine::here().unwrap()).unwrap();
+        let yes = tisty_core::api::syncing::mirror::Grant {
+            said,
+            ..Default::default()
+        };
+        book.grant(&name, Some(yes));
+        book.keep(&home).unwrap();
+    }
+
+    /// The same, for a mirror that went away.
+    fn leaves(&self, plugin: &str, place: &str, doc: &Page) {
         let at = self.root_of(FILE);
         let home = self.room.paths().mirrors();
         let mut book = Book::open(&home, &tisty_core::machine::here().unwrap()).unwrap();
@@ -489,12 +520,15 @@ fn a_name_somebody_else_gave_stays_though_its_copy_is_not_told_of() {
     lab.writes(FILE, "one\n");
     let named = lab.root_of(FILE);
     let home = lab.room.paths().mirrors();
-    let copy = linked::keep(&home, &named, b"one\n", None).unwrap();
+    let there = lab.room.page_in("# There\n", None).file;
+    let copy = linked::keep(&home, &named, b"one\n", Some(&Some([there].into()))).unwrap();
     linked::name(&home, &named, copy, "theirs").unwrap();
     linked::say_from(&home, &named, &Some([doc.file.clone()].into())).unwrap();
     lab.keeps("scribe", "agents", &doc);
 
-    let who = holding(&["history.read", "history.keep", "mirror.in", "docs.read"]);
+    let mut who = holding(&["history.read", "history.keep", "mirror.in", "docs.read"]);
+    who.granted[3] = grant("docs.read", Reach::Folder(folder));
+    assert!(lab.versions(&who).is_empty());
     let args = json!({ "of": now(FILE), "name": "mine" });
     let said = lab.room.call(&who, "history.keep", args).unwrap_err();
     assert_eq!(said.why, Refused::Unfit);
@@ -525,6 +559,54 @@ fn a_copy_of_a_document_that_is_gone_is_judged_as_it_was_or_as_the_file() {
     assert!(lab.versions(&who).is_empty(), "no mirror of its keeps it");
     lab.keeps("scribe", "agents", &doc);
     assert_eq!(lab.versions(&who), ["2", "1"]);
+}
+
+#[test]
+fn a_file_a_mirror_kept_once_is_no_longer_of_who_brings_what_it_says() {
+    let (lab, folder) = Lab::written_from_some(&[PlaceUse::In]);
+    let who = holding(&["history.read", "mirror.in", "docs.read"]);
+    let doc = lab.doc_in(&folder);
+    lab.leaves("scribe", "agents", &doc);
+    assert!(lab.versions(&who).is_empty());
+    lab.keeps("scribe", "agents", &doc);
+    assert_eq!(lab.versions(&who), ["5", "4", "3", "2", "1"]);
+}
+
+#[test]
+fn a_page_thrown_away_with_the_one_it_hung_from_is_judged_by_both() {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::Read]);
+    let mother = lab.room.page_in("---\ndiary: on\n---\n\nmine\n", None);
+    let page = lab.room.page_in("# Page\n", None);
+    lab.room.hang(&page, &mother);
+    lab.writes_from("one", &[&page.file]);
+    lab.writes_from("two", &[]);
+    let who = holding(&["history.read", "files.read", "docs.read"]);
+    assert!(lab.versions(&who).is_empty());
+    lab.room.throw_out(&page);
+    lab.room.throw_out(&mother);
+    assert!(lab.versions(&who).is_empty());
+}
+
+#[test]
+fn what_is_done_with_a_copy_takes_being_told_of_it() {
+    let (lab, folder) = Lab::written_from_some(WRITES);
+    let all = [
+        "history.keep",
+        "history.restore",
+        "files.read",
+        "docs.read",
+        "mirror.out",
+    ];
+    let does = |who: &Installed, version: &str| {
+        let keeps = json!({ "of": then(version) });
+        let kept = lab.room.call(who, "history.keep", keeps);
+        [kept, asks(&lab, who, then(version))].map(|one| one.map(|_| ()).map_err(|one| one.why))
+    };
+    assert_eq!(does(&holding(&all), "2"), [Err(Refused::Denied); 2]);
+    let mut narrow = holding(&[&["history.read"][..], &all].concat());
+    narrow.granted[0] = grant("history.read", Reach::Folder(folder));
+    assert_eq!(does(&narrow, "3"), [Err(Refused::Missing); 2]);
+    assert_eq!(does(&narrow, "2"), [Ok(()), Ok(())]);
 }
 
 #[test]
@@ -750,7 +832,13 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own() {
         let said = asks(&lab(WRITES), &writer(), of.clone()).unwrap_err();
         assert_eq!(said.data.unwrap()["lacks"]["permission"], permission);
 
-        let who = holding(&["history.restore", "files.read", "mirror.out", permission]);
+        let all = [
+            "history.restore",
+            "history.read",
+            "files.read",
+            "mirror.out",
+        ];
+        let who = holding(&[&all[..], &[permission]].concat());
         let said = asks(&lab(WRITES), &who, of.clone()).unwrap_err();
         assert_eq!(said.why, Refused::Unapproved, "{file}");
         let given = lab(&[PlaceUse::Read, PlaceUse::Out, takes]);

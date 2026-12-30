@@ -20,7 +20,7 @@ pub(super) struct Filed<'a> {
     /// What some bytes of it say, and the same with every password and key covered.
     pub words: &'a dyn Fn(&[u8]) -> Result<Told, Refused>,
     /// Which of its copies may be told of, by the documents they came from. None when it is all of them.
-    pub given: Option<&'a dyn Fn(&Origin) -> bool>,
+    pub given: &'a dyn Fn(&Origin) -> bool,
     /// Why its place does not open now, if it does not. The copies are Tisty's and are given all the same.
     pub away: Option<Refused>,
     /// What it says now, or none when it is not there.
@@ -66,9 +66,7 @@ impl Filed<'_> {
 
     fn copies(&self) -> Vec<Kept> {
         let mut all = linked::kept(self.home, self.at);
-        if self.given.is_some() {
-            all.retain(|one| self.copy(one.n).is_ok());
-        }
+        all.retain(|one| self.copy(one.n).is_ok());
         all
     }
 
@@ -107,7 +105,7 @@ impl Filed<'_> {
     fn copy(&self, n: u64) -> Result<(Vec<u8>, Origin), Fault> {
         let copy = linked::read_kept(self.home, self.at, n).map_err(|_| Refused::Missing)?;
         let from = linked::kept_from(self.home, self.at, n, &copy);
-        match self.given.is_none_or(|given| given(&from)) {
+        match (self.given)(&from) {
             true => Ok((copy, from)),
             false => Err(Refused::Missing.into()),
         }
@@ -155,7 +153,7 @@ impl Filed<'_> {
                 let from = linked::said_from(self.home, self.at);
                 // Before it is looked for, or the answer would tell whether it is there.
                 let of_nobody = None;
-                if (self.given).is_some_and(|given| !given(from.as_ref().unwrap_or(&of_nobody))) {
+                if !(self.given)(from.as_ref().unwrap_or(&of_nobody)) {
                     return Err(Refused::Missing.into());
                 }
                 let now = (self.says)()?.ok_or(Refused::Missing)?;

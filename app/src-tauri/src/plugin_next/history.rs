@@ -11,8 +11,7 @@ use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::{from_a_plugin, veiled_text, veils_in};
 use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, holds_a_mark, unnumbered, veiled};
-use tisty_core::api::syncing::mirror::{Book, unsigned};
-use tisty_core::event::Whose;
+use tisty_core::api::syncing::mirror::{Row, unsigned};
 use tisty_core::model::{DocId, Kept};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
@@ -29,6 +28,7 @@ use tisty_plugin::record::Installed;
 
 use self::filed::{Coming, Filed};
 use self::outside::{Named, Outside, Wants};
+use super::mirror::here::{Ground, named as mirror_places};
 use super::mirror::list::Looked as Mirrors;
 use super::{Asked, reached, read_through, reviews};
 use crate::answers::earlier;
@@ -42,7 +42,7 @@ use crate::plugin_bridge::{Approved, caught_up, doc_named, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::plugin_placed;
-use crate::plugin_placed::standing::same;
+use crate::plugin_placed::standing::{on_this_computer, same};
 use crate::plugin_synced::whose;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
@@ -127,11 +127,7 @@ fn strayed(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
         };
         let was_a_diary =
             state.policies.books.contains(id) && policy::class_unread(state, up) != policy::DIARY;
-        let reaches = match permission {
-            KEEP => reached(now, record, up, permission),
-            _ => read_through(now, record, up, permission),
-        };
-        was_a_diary || kept.page_of != Some(*id) && !reaches
+        was_a_diary || kept.page_of != Some(*id) && !read_through(now, record, up, permission)
     })
 }
 
@@ -277,6 +273,7 @@ impl Past<'_> {
                     version,
                     at: jiff::Timestamp::now(),
                     room: named::ONE_WEIGHS_AT_MOST.saturating_sub(named::weighs(data, by)),
+                    blind: !doc.read,
                 };
                 match named::keep(&alone, data, &doc.file, &ask).map_err(failed)? {
                     named::Kept::As(print) => thing(&doc.file, doc.read.then_some(print.as_str()))?,
@@ -299,31 +296,40 @@ impl Past<'_> {
         self.places(permission, |outside| outside.on(named, wants, look))
     }
 
-    /// One held to a folder of documents sees of a file outside only what came from them.
+    /// What may be done with a copy is done only with those it is told of, so telling of them is always asked for too.
     fn places<T>(
         &self,
         permission: Option<&'static str>,
         does: impl FnOnce(&Outside<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
-        if let Some(needs) = permission.filter(|needs| !holds(self.record, needs)) {
-            return Err(lacks::of(self.record, needs).into());
+        let needs = |one: &&str| !holds(self.record, one);
+        if let Some(lacking) = permission.into_iter().chain([READ]).find(needs) {
+            return Err(lacks::of(self.record, lacking).into());
         }
         let permission = permission.unwrap_or(READ);
         let reads = |file: &str| {
             let now = held(self.session);
-            let reads = |kept| read_through(&now, self.record, kept, permission);
+            let reads = |kept| {
+                let may = |one| read_through(&now, self.record, kept, one);
+                may(READ) && may(permission)
+            };
             if let Some(kept) = now.state.docs.values().find(|kept| kept.file == file) {
                 return Some(reads(kept));
             }
             let mut trash = now.state.trash.values().map(|one| &one.kept);
             let kept = trash.find(|kept| kept.file == file)?;
-            Some((unlocks(self.record) || !bolted(&now.state, kept)) && reads(kept))
+            // A page is of the type of the one it hangs from, which may be in the trash too.
+            let up = |id| {
+                let thrown = now.state.trash.get(&id).map(|one| &one.kept);
+                now.state.docs.get(&id).or(thrown).is_some_and(reads)
+            };
+            let open = unlocks(self.record) || !bolted(&now.state, kept);
+            Some(open && reads(kept) && kept.page_of.is_none_or(up))
         };
         let keeps = |place: &str, at: &Path| {
             let looked = Mirrors::of(self.session);
-            let book = looked.book().ok();
-            let docs = book.map(|book| mirrored(&book, &whose(self.record), place, at));
-            let docs = docs.into_iter().flatten();
+            let docs = mirrored(&looked, self.record, place, at).unwrap_or_default();
+            let docs = docs.into_iter();
             docs.filter_map(|doc| Some(looked.state.docs.get(&doc)?.file.clone()))
                 .collect()
         };
@@ -338,7 +344,6 @@ impl Past<'_> {
             for_once: self.for_once,
             reads: &reads,
             keeps: &keeps,
-            held_to_some: !holds_whole(self.record, permission),
         })
     }
 
@@ -588,13 +593,26 @@ fn done(made: Thing, print: Option<String>) -> Settled {
     }
 }
 
-/// The documents the mirrors of that plugin keep in that file.
-fn mirrored(book: &Book, by: &Whose, place: &str, at: &Path) -> Vec<DocId> {
-    let its = |from: &str| unsigned(from).is_some_and(|(one, _, of)| one == *by && of == place);
-    let rows = book
-        .rows()
-        .filter(|row| same(&row.at, at) && its(&row.from));
-    rows.filter_map(|row| row.doc.parse().ok()).collect()
+/// The documents the mirrors of that plugin keep in that file now. One its mirror left there is no longer kept.
+fn mirrored(looked: &Mirrors, record: &Installed, place: &str, at: &Path) -> Option<Vec<DocId>> {
+    let (book, by) = (looked.book().ok()?, whose(record));
+    let its = |from: &str| unsigned(from).is_some_and(|(one, _, of)| one == by && of == place);
+    let there = |row: &&Row| same(&row.at, at) && its(&row.from);
+    let rows: Vec<&Row> = book.rows().filter(there).collect();
+    if rows.is_empty() {
+        return None;
+    }
+    let records = [record.clone()];
+    on_this_computer(|on| {
+        let ground = Ground::of(on, &looked.paths, &records, mirror_places(&looked.state));
+        let laid = ground.laid(&looked.state, &looked.here, &book);
+        let goes = |row: &&Row| {
+            let mut due = laid.due.iter().map(|one| one.thing());
+            due.any(|one| one.doc == row.doc && one.from == row.from && same(&one.at, &row.at))
+        };
+        let kept = rows.into_iter().filter(goes);
+        kept.filter_map(|row| row.doc.parse().ok()).collect()
+    })
 }
 
 fn seen(doc: &Doc, print: &str, now: &str) -> Option<String> {
