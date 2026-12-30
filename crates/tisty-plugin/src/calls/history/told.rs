@@ -4,7 +4,7 @@ use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
 use crate::calls::things::told::{
-    AT, BARRED, BEHIND, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, NO_CLICK,
+    AT, BARRED, BEHIND, BUSY, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, NO_CLICK,
 };
 use crate::calls::things::{Maker, Outcome};
 
@@ -18,10 +18,7 @@ const NOT_RUNNING: Said = (
     Refused::NotRunning,
     "The place is in a Linux distribution that is not running.",
 );
-const SHUT: Said = (
-    Refused::Unfit,
-    "It is where a program keeps passwords or keys, or it lies outside the place by a link.",
-);
+const NO_DOC: Said = (Refused::Unfit, "It is not a document as a whole.");
 
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
@@ -38,10 +35,10 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 
 impl Described for HistoryKeep {
     const TEXT: Text = Text {
-        summary: "Keeps a version of a document, a file or own data.",
-        description: "The person sees what is kept in Settings, and may delete it there. That of a file stays on this computer.",
+        summary: "Keeps a version of a document.",
+        description: "The person sees what is kept in Settings, and may delete it there.",
         result: "kept",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, LOCKED, FULL],
+        refusals: &[DENIED, INVALID, MISSING, BEHIND, BUSY, FULL, NO_DOC],
         limits: &[],
         ..NEXT
     };
@@ -62,8 +59,8 @@ impl Described for HistoryKeep {
 
 impl Described for HistoryList {
     const TEXT: Text = Text {
-        summary: "Lists the versions there are of something, the latest first.",
-        description: "It needs what reading the thing needs. Of a document of a type kept apart, as the diary, only with docs.private for it. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer: for them, history.read is asked for with no folder. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
+        summary: "Lists the versions there are of a document or of a file of a place, the latest first.",
+        description: "It needs what reading it needs. Of a document of a type kept apart, as the diary, only with docs.private for it. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer: for them, history.read is asked for with no folder. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
         result: "versions",
         refusals: &[
             DENIED,
@@ -73,7 +70,10 @@ impl Described for HistoryList {
             BEHIND,
             UNAPPROVED,
             NOT_RUNNING,
-            SHUT,
+            (
+                Refused::Unfit,
+                "It is neither a document as a whole nor a file of a place, or it is where a program keeps passwords or keys, or it lies outside the place by a link.",
+            ),
         ],
         limits: &[],
         ..NEXT
@@ -99,8 +99,8 @@ impl Described for HistoryList {
 
 impl Described for HistoryGet {
     const TEXT: Text = Text {
-        summary: "Reads what something said in one of its versions.",
-        description: "It needs what reading the thing needs. Passwords and keys come covered when it was a file outside Tisty.",
+        summary: "Reads what a document or a file of a place said in one of its versions.",
+        description: "It needs what reading it needs. Passwords and keys come covered.",
         result: "version",
         refusals: &[
             DENIED,
@@ -110,7 +110,7 @@ impl Described for HistoryGet {
             UNAPPROVED,
             (
                 Refused::Unfit,
-                "It is not text, or it is a file where a program keeps passwords or keys.",
+                "It is neither a document as a whole nor a file of a place, or it is not text, or it is a file where a program keeps passwords or keys.",
             ),
         ],
         limits: &[],
@@ -134,8 +134,8 @@ impl Described for HistoryGet {
 
 impl Described for HistoryCompare {
     const TEXT: Text = Text {
-        summary: "Tells how two things differ, line by line.",
-        description: "Versions, documents, files, own data or loose words, in any mix. It needs what reading each of them needs. A file outside Tisty is compared with its passwords and keys covered, so one that changed is not told.",
+        summary: "Tells how two documents, files, versions or texts differ, line by line.",
+        description: "Documents, files of a place, versions of them or loose words, in any mix. It needs what reading each of them needs. A file outside Tisty is compared with its passwords and keys covered, so one that changed is not told.",
         result: "differences",
         refusals: &[
             (Refused::Denied, "The plugin may not read one of them."),
@@ -147,7 +147,7 @@ impl Described for HistoryCompare {
             NOT_RUNNING,
             (
                 Refused::Unfit,
-                "One of them is not text, or it is a file where a program keeps passwords or keys.",
+                "One of them is neither a document as a whole, nor a file of a place, nor loose words, or it is not text, or it is a file where a program keeps passwords or keys.",
             ),
             (
                 Refused::TooBig,
@@ -180,8 +180,8 @@ impl Described for HistoryCompare {
 
 impl Described for HistoryRestore {
     const TEXT: Text = Text {
-        summary: "Proposes to go back to a version.",
-        description: "It needs what reading the thing needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version. A copy of a file of a place cannot be gone back to yet.",
+        summary: "Proposes to go back to a version of a document.",
+        description: "It needs what reading the document needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version. A copy of a file of a place cannot be gone back to yet.",
         result: "restored",
         refusals: &[
             NO_CLICK,
@@ -191,7 +191,10 @@ impl Described for HistoryRestore {
             CHANGED,
             LOCKED,
             BEHIND,
-            (Refused::Unfit, "It is a file of a place."),
+            (
+                Refused::Unfit,
+                "It is not a document as a whole, or going back would change what the document is: its type, or what an agent takes it for.",
+            ),
         ],
         limits: &[],
         ..NEXT
