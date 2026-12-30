@@ -28,7 +28,7 @@ import {
   type Row,
 } from "../api/pluginKeeping";
 import { pluginsResume } from "../api/pluginStart";
-import { COMMUNITY_PLUGINS } from "../featureFlags";
+import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
 import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
@@ -42,6 +42,7 @@ import Modal from "./Modal";
 import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
+import PluginMirrorsStuck from "./PluginMirrorsStuck";
 import { useRemoving } from "./PluginRemoving";
 import { AuthorsGuide } from "./PluginsInvite";
 import { Feedback, Heeded, Note, NoteButton } from "./RowNotes";
@@ -354,6 +355,7 @@ export default function Plugins({ tell, fail }: Props) {
           </Note>
         </div>
       )}
+      {PLUGIN_API_NEXT && <PluginMirrorsStuck />}
       {(COMMUNITY_PLUGINS || theirs.length > 0) && (
         <section aria-label={t("pluginsFromCommunity")}>
           <Band
