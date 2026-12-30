@@ -1,7 +1,8 @@
 use super::RUNS;
 
-// By itself PowerShell says 1 for any code but 0, and 0 when the program is not there.
-const ENDS: &str = "if ($null -eq $LASTEXITCODE) { exit 1 }; exit $LASTEXITCODE";
+// By itself PowerShell says 1 for any code but 0. With the program not there, the last code is of whatever ran before it.
+const BEGINS: &str = "$global:LASTEXITCODE = 1";
+const ENDS: &str = "exit $LASTEXITCODE";
 
 /// The call to an approved script, written whole for each kind of shell.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,7 +18,7 @@ pub fn written(program: &str, key: &str) -> Written {
     let rest = format!("{RUNS} --name {key}");
     Written {
         cmd: in_cmd(program).map(|program| format!("{program} {rest}")),
-        powershell: format!("& {} {rest}; {ENDS}", in_powershell(program)),
+        powershell: format!("{BEGINS}; & {} {rest}; {ENDS}", in_powershell(program)),
         sh: format!("'{}' {rest}", program.replace('\'', r"'\''")),
     }
 }
