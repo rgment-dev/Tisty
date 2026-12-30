@@ -585,7 +585,7 @@ fn what_goes_takes_the_yes_to_its_mirrors_first() {
     agrees();
     forget(private.path(), "board").unwrap();
     assert_eq!(names.map(|one| reaches(one, "b")), [false, false, true]);
-    let paths = tisty_core::Paths::new("data".into(), "config".into());
+    let paths = tisty_core::Paths::new("data", "config");
     assert_eq!(paths.mirrors(), paths.private().join(MIRRORS));
 }
 

@@ -34,6 +34,9 @@ fn keys_are_told_from_what_runs() {
         ".envrc",
         "server.pem",
         "Server.KEY",
+        "server.der",
+        "AuthKey.p8",
+        "server.pk8",
     ] {
         assert_eq!(file(one), Some(Shut::Keys), "{one}");
     }
