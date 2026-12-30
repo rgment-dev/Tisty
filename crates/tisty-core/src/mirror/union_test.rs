@@ -803,6 +803,8 @@ fn files_of_the_folder_a_place_led_to_before_are_told() {
     world.turn();
     let was = world.out.clone();
     world.out = was.with_file_name("elsewhere");
+    assert_eq!(world.turn(), [], "the yes was for where it led");
+    world.agree("m", &[]);
     assert_eq!(world.turn(), [Act::Write]);
     let laid = world.due();
     let left = laid.left(&world.book);
