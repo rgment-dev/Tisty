@@ -152,8 +152,7 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         }
         _ => drifted(&found, row, known, &here),
     };
-    // Only the piece: what the rest of the file has run is not of Tisty's making.
-    let runs = pieces::does(&one.at, look.words.as_bytes()).is_some();
+    let runs = has_run(one, look, left)?;
     let case = Case {
         ways: one.ways,
         asks: Ways {
@@ -196,6 +195,18 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         heir,
         there,
     })
+}
+
+/// Whether a program would run something after it, by the piece alone or by what it makes with others. What the rest of
+/// the file had before is not of Tisty's making.
+fn has_run(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Result<bool, Why> {
+    let does = |text: &str| pieces::does(&one.at, text.as_bytes());
+    let after = put(one, look, left).ok();
+    let made = after.and_then(|(text, _)| does(&text).filter(|_| does(&look.text).is_none()));
+    match made {
+        Some(pieces::Does::Connects) => Err(Why::Connects),
+        made => Ok(made.is_some() || does(&look.words).is_some()),
+    }
 }
 
 fn left_of(row: &Row) -> Option<&Left> {

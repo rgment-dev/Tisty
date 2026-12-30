@@ -851,6 +851,42 @@ fn what_connects_an_agent_is_never_put_and_what_the_person_has_of_it_stops_nothi
 }
 
 #[test]
+fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
+    let mut alone = room();
+    alone.file("n.md", NOTES);
+    alone.part("a", "n.md", (Kind::Line, "Now:"), "Now: !`whoami`");
+    assert_eq!(alone.round(), [Act::Wait(Why::Asks)]);
+    assert_eq!(alone.read("n.md"), NOTES);
+    alone.says("a", "Now: `whoami`");
+    assert_eq!(alone.round(), [Act::Write]);
+
+    let theirs = "Now: !`date`\n";
+    let mut beside = room();
+    beside.file("n.md", theirs);
+    beside.part("a", "n.md", RULE, "export A=1");
+    assert_eq!(beside.round(), [Act::Write], "the person has it there");
+
+    for (last, why) in [
+        ("\"hooks\": {} }", Why::Asks),
+        ("\"mcpServers\": {} }", Why::Connects),
+    ] {
+        let mut several = room();
+        several.file("n.md", "");
+        several.part("a", "n.md", (Kind::Line, "{"), "{");
+        several.part("b", "n.md", (Kind::Line, "\""), last);
+        assert_eq!(several.round(), [Act::Write, Act::Wait(why)], "{last}");
+        assert_eq!(several.read("n.md"), "{\n");
+    }
+    for fence in ["---", "+++"] {
+        let mut header = room();
+        header.file("n.md", "");
+        header.part("a", "n.md", (Kind::Line, fence), fence);
+        assert_eq!(header.round(), [Act::Wait(Why::Unfit)], "{fence}");
+        assert_eq!(header.read("n.md"), "");
+    }
+}
+
+#[test]
 fn a_file_that_cannot_be_read_for_what_it_is_waits_untouched() {
     for bytes in [&b"{\"a\": \"\xff\"}"[..], b"{\"a\": ", b"[1, 2]"] {
         let mut room = room();
