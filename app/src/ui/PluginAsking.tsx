@@ -38,6 +38,7 @@ import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
+import PlacesAsking from "./PlacesAsking";
 import PluginAgentsAsking from "./PluginAgentsAsking";
 import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
@@ -473,6 +474,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
+  if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }
 

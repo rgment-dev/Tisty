@@ -100,6 +100,8 @@ fn nothing_is_kept_of_who_never_went_over_and_was_given_nothing_new() {
     assert!(forget(cache, "../out").is_err());
 }
 
+// Only talking asks for a review, and it may be held back.
+#[cfg(tisty_flag = "plugin_talks")]
 #[test]
 fn who_makes_a_plugin_may_try_what_only_a_reviewed_one_has_until_its_files_change() {
     use crate::permission::rule_of;
@@ -254,20 +256,24 @@ fn what_was_answered_before_an_older_tisty_took_it_away_is_asked_again() {
     };
     let next = record(&["tasks.close"]);
     let removed = cache.join(REMOVED);
-    std::fs::create_dir_all(&removed).unwrap();
-    keep(cache, &next).unwrap();
-    let written = |at: std::time::SystemTime| {
-        let file = cache.join(GIVEN).join(format!("{ID}.json"));
-        let file = std::fs::File::options().write(true).open(file).unwrap();
-        file.set_modified(at).unwrap();
-    };
     let answers = || told(cache, older.clone()).stated.answers;
+    let taken_away = || {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::create_dir_all(&removed).unwrap();
+        std::fs::write(removed.join(ID), "").unwrap();
+        std::fs::remove_file(removed.join(ID)).unwrap();
+    };
     let hour = std::time::Duration::from_secs(3600);
-    written(std::time::SystemTime::now() + hour);
-    assert_eq!(answers(), Some(Answers::to(&next)));
-
-    written(std::time::SystemTime::now() - hour);
-    std::fs::write(removed.join(ID), "").unwrap();
-    std::fs::remove_file(removed.join(ID)).unwrap();
-    assert_eq!(answers(), Some(Answers::default()));
+    for ahead in [false, true] {
+        keep(cache, &next).unwrap();
+        if ahead {
+            let file = cache.join(GIVEN).join(format!("{ID}.json"));
+            let file = std::fs::File::options().write(true).open(file).unwrap();
+            file.set_modified(std::time::SystemTime::now() + hour)
+                .unwrap();
+        }
+        assert_eq!(answers(), Some(Answers::to(&next)), "{ahead}");
+        taken_away();
+        assert_eq!(answers(), Some(Answers::default()), "{ahead}");
+    }
 }

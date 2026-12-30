@@ -65,6 +65,7 @@ export interface Told {
   pluginFell: readonly string[];
   pluginItems: null;
   pluginMirrors: null;
+  pluginMoved: { area: string; plugin: string | null };
   pluginTrees: null;
   pluginTask: { plugin: string; task: string };
   pluginUndoable: Undoable;

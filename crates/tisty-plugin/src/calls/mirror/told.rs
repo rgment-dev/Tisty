@@ -229,8 +229,8 @@ impl Described for MirrorPause {
 
 impl Described for MirrorDrop {
     const TEXT: Text = Text {
-        summary: "Undoes a mirror. Its files stay, or go if the person agrees.",
-        description: "What it kept in Tisty stays.",
+        summary: "Undoes a mirror, or takes away the files of one thing. They go only if the person agrees.",
+        description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.",
         result: "dropped",
         refusals: &[DENIED, INVALID, MISSING, BARRED, CHANGED],
         limits: &[],
@@ -238,16 +238,28 @@ impl Described for MirrorDrop {
     };
 
     fn examples() -> Vec<Example<Settled>> {
-        vec![Example {
-            name: "The files stay",
-            args: json!({ "mirror": "notes" }),
-            value: Settled {
-                answer: Outcome::Done,
-                things: vec![],
-                print: None,
-                review: None,
+        vec![
+            Example {
+                name: "The files stay",
+                args: json!({ "mirror": "notes" }),
+                value: Settled {
+                    answer: Outcome::Done,
+                    things: vec![],
+                    print: None,
+                    review: None,
+                },
             },
-        }]
+            Example {
+                name: "The file of one document goes",
+                args: json!({ "mirror": "notes", "of": { "doc": DOC }, "place": "inbox", "remove": true }),
+                value: Settled {
+                    answer: Outcome::Waiting,
+                    things: vec![],
+                    print: None,
+                    review: Some("r-41".to_owned()),
+                },
+            },
+        ]
     }
 }
 

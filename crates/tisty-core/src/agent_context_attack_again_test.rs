@@ -566,6 +566,21 @@ fn odd_text_never_panics_nor_tells_a_hidden_address() {
         assert!(said.is_ok(), "{text:?}");
         shut.desk.events.pop();
     }
+    let task = shut.desk.task("Seen");
+    let stands = shut.desk.events.len();
+    for text in texts.iter().take(300) {
+        shut.desk.note(task, text);
+        shut.desk.decides(task, text);
+        shut.desk.step(task, text);
+        shut.desk
+            .agent_said(Thing::Task(task), Some(text), Some(text));
+        let bad = shut.desk.asked(|asking| {
+            let told = memory(asking, About::Task(task)).unwrap();
+            told.filter(|one| one.contains("zebrafile") || leads_away(asking, one))
+        });
+        assert_eq!(bad, None, "{text:?}");
+        shut.desk.events.truncate(stands);
+    }
 }
 
 /// Whether the app, reading what was told, finds a link to something an agent may not open.
