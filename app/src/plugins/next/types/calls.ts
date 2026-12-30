@@ -484,9 +484,11 @@ export interface TistyMethods
    */
   "talks.close": { args: TalksCloseArgs; value: Opened };
   /**
-   * Goes on with a conversation in the terminal. Only of the agents Tisty knows how to go on with
-   * there. Tisty opens it, or shows the line to paste. Permission `talks.open` (critical). Since
-   * 1.1.
+   * Opens one of the person's agents in the terminal, to go on there. Only those Tisty knows how to
+   * open there. The person sees which agent, what is passed of the thing and the whole first line
+   * before they say yes. Tisty opens it, or shows the line to paste. No conversation has to be
+   * open, and the plugin hears nothing of what is said there. Permission `talks.open` (critical).
+   * Since 1.1.
    */
   "talks.handOff": { args: TalksHandOffArgs; value: Opened };
   /**

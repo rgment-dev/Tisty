@@ -306,8 +306,8 @@ impl Described for TalksClose {
 
 impl Described for TalksHandOff {
     const TEXT: Text = Text {
-        summary: "Goes on with a conversation in the terminal.",
-        description: "Only of the agents Tisty knows how to go on with there. Tisty opens it, or shows the line to paste.",
+        summary: "Opens one of the person's agents in the terminal, to go on there.",
+        description: "Only those Tisty knows how to open there. The person sees which agent, what is passed of the thing and the whole first line before they say yes. Tisty opens it, or shows the line to paste. No conversation has to be open, and the plugin hears nothing of what is said there.",
         result: "opened",
         refusals: &[
             NO_CLICK,
@@ -322,8 +322,8 @@ impl Described for TalksHandOff {
 
     fn examples() -> Vec<Example<Opened>> {
         vec![Example {
-            name: "One of them",
-            args: json!({ "talk": ID }),
+            name: "About a task",
+            args: json!({ "agent": "helper", "of": { "task": ID }, "firstLine": "Go on with this" }),
             value: Opened {
                 answer: Outcome::Done,
             },

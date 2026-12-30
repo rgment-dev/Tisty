@@ -59,7 +59,7 @@ pub enum AgentReady {
 pub enum AgentTakes {
     /// To go on with an earlier conversation.
     Resume,
-    /// To go on in the terminal.
+    /// To be opened in the terminal.
     HandOff,
     /// Images.
     Images,
@@ -421,9 +421,13 @@ pub struct TalksClose {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TalksHandOff {
-    /// The conversation.
-    pub talk: Id,
-    /// What to put in the field of the terminal to begin with, on one line.
+    /// The agent, as talks.check names it. Left out, the person picks among those that take hand-off.
+    #[serde(default)]
+    pub agent: Maybe<Text<LONGEST_AGENT>>,
+    /// What it is about: a document, a task or a folder. Left out, nothing of Tisty.
+    #[serde(default)]
+    pub of: Maybe<Thing>,
+    /// What to leave written in the terminal, on one line. It is never sent: the person does it, or not.
     #[serde(default)]
     pub first_line: Maybe<Line<LONGEST_OPTION>>,
 }
@@ -480,3 +484,7 @@ impl Call for TalksHandOff {
 
 #[cfg(feature = "contract")]
 pub(super) mod told;
+
+#[cfg(test)]
+#[path = "talks_test.rs"]
+mod tests;

@@ -25,10 +25,17 @@ export interface TalksGetArgs {
 }
 
 export interface TalksHandOffArgs {
-  /** The conversation. */
-  readonly talk: string;
-  /** What to put in the field of the terminal to begin with, on one line. */
+  /**
+   * The agent, as talks.check names it. Left out, the person picks among those that take hand-off.
+   */
+  readonly agent?: string;
+  /**
+   * What to leave written in the terminal, on one line. It is never sent: the person does it, or
+   * not.
+   */
   readonly firstLine?: string;
+  /** What it is about: a document, a task or a folder. Left out, nothing of Tisty. */
+  readonly of?: Thing;
 }
 
 export interface TalksListArgs {
@@ -91,7 +98,7 @@ export type AgentReady =
 export type AgentTakes =
   /** To go on with an earlier conversation. */
   | "resume"
-  /** To go on in the terminal. */
+  /** To be opened in the terminal. */
   | "hand-off"
   /** Images. */
   | "images";

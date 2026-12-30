@@ -13,7 +13,7 @@ use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_talks::agents::FAMILIAR;
 use tisty_talks::open::Patience;
 
-use super::added::{self, Added, Works};
+use super::added::{self, Added, All, Works};
 use super::held::{Asked, Rights};
 use super::kept::{self, Earlier};
 use super::{Talks, judge, places};
@@ -101,14 +101,7 @@ fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault>
     let wanted = earlier.as_ref().map(|one| one.client.clone());
     let wanted = wanted.or_else(|| asked.agent.0.map(|one| one.as_str().to_owned()));
     let all = added::all(&private).map_err(|_| Refused::Failed)?;
-    let named = |one: &&Added| wanted.as_ref().is_none_or(|wanted| *wanted == one.id);
-    let found = all.open_to(id).filter(named);
-    let found: Vec<_> = found
-        .filter_map(|one| Some((one, found_program(one)?)))
-        .collect();
-    if found.is_empty() {
-        return Err(Refused::NotRunning.into());
-    }
+    let found = to_open(&all, id, wanted.as_deref())?;
     let ticket = ulid::Ulid::generate().to_string();
     let goes_on_in = earlier.as_ref().map(|one| Works::In(one.folder.clone()));
     let looked = Looked {
@@ -138,6 +131,23 @@ fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault>
     };
     self::waiting().insert(id.to_owned(), waiting);
     Ok(looked)
+}
+
+/// Those the plugin may open now of the one it wants, or of any. One gone on with is only for the agent it was with.
+fn to_open<'a>(
+    all: &'a All,
+    plugin: &str,
+    wanted: Option<&str>,
+) -> Result<Vec<(&'a Added, PathBuf)>, Refused> {
+    let named = |one: &&Added| wanted.is_none_or(|wanted| wanted == one.id);
+    let found = all.open_to(plugin).filter(named);
+    let found: Vec<_> = found
+        .filter_map(|one| Some((one, found_program(one)?)))
+        .collect();
+    match found.is_empty() {
+        true => Err(Refused::NotRunning),
+        false => Ok(found),
+    }
 }
 
 fn found_program(one: &Added) -> Option<PathBuf> {
@@ -252,6 +262,33 @@ fn writes_in(works: &Works, said: Option<PathBuf>) -> Result<Option<PathBuf>, Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_whose_agent_is_gone_is_not_gone_on_with_and_no_other_takes_its_place() {
+        let here = std::env::current_exe().unwrap();
+        let agent = |id: &str| -> Added {
+            let one = serde_json::json!({
+                "id": id, "name": id, "command": here, "plugins": ["one"], "on": true,
+            });
+            serde_json::from_value(one).unwrap()
+        };
+        let all = |agents: Vec<Added>| All { on: true, agents };
+        let ids = |all: &All, wanted: Option<&str>| {
+            to_open(all, "one", wanted).map(|found| {
+                let ids = found.into_iter().map(|(one, _)| one.id.clone());
+                ids.collect::<Vec<_>>()
+            })
+        };
+
+        let both = all(vec![agent("a"), agent("b")]);
+        assert_eq!(ids(&both, Some("a")), Ok(vec!["a".to_owned()]));
+        let without = all(vec![agent("b")]);
+        assert_eq!(ids(&without, Some("a")), Err(Refused::NotRunning));
+        assert_eq!(ids(&without, None), Ok(vec!["b".to_owned()]));
+        let mut off = both;
+        off.agents[0].on = false;
+        assert_eq!(ids(&off, Some("a")), Err(Refused::NotRunning));
+    }
 
     #[test]
     fn it_goes_on_only_where_the_folder_of_the_person_still_is() {

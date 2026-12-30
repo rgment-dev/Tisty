@@ -341,8 +341,10 @@ fn checked(
         .takes
         .extend(seen.resumes.then_some(AgentTakes::Resume));
     let line = |client| tisty_core::api::mcp::resuming::clients().any(|one| one == client);
-    let line = seen.resumes && seen.client.is_some_and(line);
-    agent.takes.extend(line.then_some(AgentTakes::HandOff));
+    let in_terminal = seen.client.is_some_and(line);
+    agent
+        .takes
+        .extend(in_terminal.then_some(AgentTakes::HandOff));
     agent
         .takes
         .extend(seen.images.then_some(AgentTakes::Images));
