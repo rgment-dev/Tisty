@@ -783,6 +783,7 @@ fn mounted_with(room: &Room, all: &[(Installed, Opened)], chosen: &Chosen) -> Op
 fn named(plugin: Option<&str>) -> Chosen {
     Chosen {
         kinds: [(OWN_KIND.to_owned(), plugin.map(str::to_owned))].into(),
+        answered: [OWN_KIND.to_owned()].into(),
         ..Chosen::default()
     }
 }
@@ -849,6 +850,61 @@ fn one_nobody_chose_loses_the_type_of_another_when_its_write_is_taken_back() {
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
+fn being_written_down_as_who_shows_a_type_is_not_being_chosen_for_it() {
+    let room = room();
+    let (sheets, approved) = kept_in(&[next_reader(true)]);
+    let told = [(OWN_KIND.to_owned(), ["reader".to_owned()].into())].into();
+    let seen = Chosen {
+        told,
+        ..Chosen::default()
+    };
+    write(&seen, &room.private()).unwrap();
+    settled(&room.private(), &sheets, &approved, OWN_KIND).unwrap();
+    let kept = Chosen::read(&room.private());
+    assert_eq!(kept.kinds[OWN_KIND].as_deref(), Some("reader"));
+
+    let all = [without_write(next_reader(true))];
+    assert!(mounted_with(&room, &all, &kept).is_none());
+
+    let (sheets, approved) = kept_in(&all);
+    chose(
+        &room.private(),
+        &sheets,
+        &approved,
+        OWN_KIND,
+        Some("reader".to_owned()),
+    )
+    .unwrap();
+    let kept = Chosen::read(&room.private());
+    assert!(!mounted_with(&room, &all, &kept).unwrap().sheet.writable);
+}
+
+#[test]
+fn a_type_left_as_markdown_can_go_back_to_the_one_that_makes_it() {
+    let room = room();
+    let left = Chosen {
+        kinds: [(OWN_KIND.to_owned(), None)].into(),
+        ..Chosen::default()
+    };
+    let (sheets, approved) = kept_in(&[notebook(true, true)]);
+
+    let ways = sheets.ways(&approved, &left);
+
+    let way = the_way(&ways, OWN_KIND);
+    assert!(way.plain && way.plugin.is_none());
+    assert_eq!(way.others, text(&["notebook"]));
+    let ways = chose(
+        &room.private(),
+        &sheets,
+        &approved,
+        OWN_KIND,
+        Some("notebook".to_owned()),
+    );
+    assert!(ways.is_ok());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
 fn one_let_write_only_in_another_folder_leaves_the_document_as_markdown_though_chosen() {
     let room = room();
     let had = mounted_with(&room, &[next_reader(true)], &named(Some("reader"))).unwrap();
@@ -895,6 +951,7 @@ fn another_official_that_only_reads_does_not_take_the_diary_unasked() {
     let (sheets, approved) = kept_in(&[other]);
     let chosen = Chosen {
         kinds: [("diary".to_owned(), Some("ideas".to_owned()))].into(),
+        answered: ["diary".to_owned()].into(),
         ..Chosen::default()
     };
 

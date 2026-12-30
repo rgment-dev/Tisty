@@ -149,7 +149,11 @@ impl Sheets {
     }
 
     pub fn ways(&self, approved: &Approved, chosen: &Chosen) -> Vec<Way> {
-        self.contested()
+        // One the person left as Markdown keeps its way back, also once only its maker offers it.
+        let plain = chosen.kinds.iter().filter(|(_, one)| one.is_none());
+        let mut contested = self.contested();
+        contested.extend(plain.map(|(kind, _)| kind.clone()));
+        contested
             .into_iter()
             .filter_map(|kind| {
                 let kind = kind.as_str();
@@ -291,11 +295,8 @@ fn held_by<'a>(
                 .as_ref()
                 .is_some_and(only_reads)
     };
-    let named = |one: &Offer| {
-        let said = chosen.kinds.get(kind).and_then(Option::as_ref);
-        said == Some(&one.plugin)
-    };
-    holder(kind, chosen, offers).filter(|one| kind == FOLDER || named(one) || !asks(one))
+    let picked = |one: &Offer| chosen.picked(kind, &one.plugin);
+    holder(kind, chosen, offers).filter(|one| kind == FOLDER || picked(one) || !asks(one))
 }
 
 // A document of the person's own that says it is seen as notes is drawn as the ideas are, after any type of its own.
@@ -437,6 +438,7 @@ fn chose(
     let _one = CHOOSING.lock().unwrap_or_else(PoisonError::into_inner);
     let mut chosen = Chosen::read(private);
     chosen.kinds.insert(kind.to_owned(), plugin);
+    chosen.answered.insert(kind.to_owned());
     chosen
         .told
         .entry(kind.to_owned())
@@ -465,6 +467,10 @@ fn settled(private: &Path, sheets: &Sheets, approved: &Approved, kind: &str) -> 
     let was = chosen.clone();
     let ways = sheets.ways(approved, &was);
     if let Some(way) = ways.into_iter().find(|one| one.kind == kind) {
+        // With one it had not seen the person was asked, and this is their answer.
+        if !way.fresh.is_empty() {
+            chosen.answered.insert(way.kind.clone());
+        }
         let told = chosen.told.entry(way.kind.clone()).or_default();
         told.extend(way.others);
         told.extend(way.plugin.clone());
