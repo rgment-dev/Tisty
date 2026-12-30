@@ -109,7 +109,7 @@ fn one_that_runs() -> Example<Activities> {
         name: name.map(str::to_owned),
         kind,
         times: 1,
-        stopped: 1,
+        stopped: Some(1),
         took_ms: 40,
     };
     let runs = Activity {

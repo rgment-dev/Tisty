@@ -114,7 +114,10 @@ export interface ActivityDay {
    * that has it. Zero is that nothing called it.
    */
   readonly runs: number | null;
-  /** How many of those stopped what called it, or null when runs is. */
+  /**
+   * How many of those stopped what called it, or null when runs is and for a script: Tisty does not
+   * see how a program takes what a script answers.
+   */
   readonly stopped: number | null;
   /** How long all of them took, in milliseconds, or null when runs is. */
   readonly tookMs: number | null;
@@ -150,8 +153,10 @@ export interface ActivityShare {
   readonly kind: Maker | null;
   /** What they have in common, or null when nothing said it. */
   readonly name: string | null;
-  /** How many of them stopped what called it. */
-  readonly stopped: number;
+  /**
+   * How many of them stopped what called it, or null when they are reads or the runs of a script.
+   */
+  readonly stopped: number | null;
   /** How many there were. */
   readonly times: number;
   /** How long they took in all, in milliseconds. */
@@ -175,7 +180,7 @@ export interface Deed {
   readonly ended: RunEnd | null;
   /** What was done. */
   readonly kind: DeedKind;
-  /** Whether it stopped what called it, when it was run, or null. */
+  /** Whether it stopped what called it, when it was run, or null. Always null for a script. */
   readonly stopped: boolean | null;
   /** How long it took, in milliseconds, when it was run, or null. */
   readonly tookMs: number | null;
@@ -239,11 +244,14 @@ export type RunEnd =
 
 /** How one of its versions went. */
 export interface RunVersion {
-  /** How many times it ran. */
+  /** How many times it ran since then. */
   readonly runs: number;
   /** From 1 to 5, or null when it ran too little to tell. */
   readonly score: number | null;
-  /** When it first ran, in UTC, of the runs that are told. */
+  /**
+   * When it first ran, in UTC, since the person set the count back if they did, whatever days were
+   * asked for.
+   */
   readonly since: string;
   /** The version, as history.list names it, or what it says now by the name it would have there. */
   readonly version: string;

@@ -63,7 +63,7 @@ pub struct ActivityDay {
     pub runs: Option<u32>,
     /// How many of those did not end well: every end but ran, not-allowed and off, and for a script a code other than zero too. Null when runs is.
     pub failed: Option<u32>,
-    /// How many of those stopped what called it, or null when runs is.
+    /// How many of those stopped what called it, or null when runs is and for a script: Tisty does not see how a program takes what a script answers.
     pub stopped: Option<u32>,
     /// How long all of them took, in milliseconds, or null when runs is.
     pub took_ms: Option<u64>,
@@ -134,7 +134,7 @@ pub struct Deed {
     pub took_ms: Option<u64>,
     /// What it was called for, by the name the caller gives it, when it was run and that was said, or null.
     pub about: Option<String>,
-    /// Whether it stopped what called it, when it was run, or null.
+    /// Whether it stopped what called it, when it was run, or null. Always null for a script.
     pub stopped: Option<bool>,
 }
 
@@ -149,8 +149,8 @@ pub struct ActivityShare {
     pub kind: Option<Maker>,
     /// How many there were.
     pub times: u32,
-    /// How many of them stopped what called it.
-    pub stopped: u32,
+    /// How many of them stopped what called it, or null when they are reads or the runs of a script.
+    pub stopped: Option<u32>,
     /// How long they took in all, in milliseconds.
     pub took_ms: u64,
 }
@@ -208,9 +208,9 @@ pub struct ScorePart {
 pub struct RunVersion {
     /// The version, as history.list names it, or what it says now by the name it would have there.
     pub version: String,
-    /// When it first ran, in UTC, of the runs that are told.
+    /// When it first ran, in UTC, since the person set the count back if they did, whatever days were asked for.
     pub since: String,
-    /// How many times it ran.
+    /// How many times it ran since then.
     pub runs: u32,
     /// From 1 to 5, or null when it ran too little to tell.
     pub score: Option<u8>,

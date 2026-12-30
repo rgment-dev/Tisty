@@ -170,6 +170,8 @@ struct Facts<'a> {
     changed: Option<Timestamp>,
     read: Option<Timestamp>,
     ran: Option<Timestamp>,
+    /// Whether it is known when it stops what called it.
+    stops: bool,
     unseen: Vec<String>,
     words: BTreeMap<Date, u32>,
     now: Vec<MadeBy>,
@@ -580,6 +582,7 @@ impl Looked<'_> {
         let whole = own.len() == of_all || !others.iter().any(marked);
         let mark = mark.filter(|_| !window.says_from);
         facts.ran = since.max(mark).filter(|_| since.is_some());
+        facts.stops = true;
         let told = own.iter().filter(|run| told_from(facts.ran, run.at()));
         facts
             .all
@@ -750,8 +753,10 @@ impl<'a> Fact<'a> {
         self.run.and_then(hook_meter::took)
     }
 
-    fn stopped(&self) -> bool {
-        self.run.is_some_and(hook_meter::acted)
+    /// Only what an agent calls is known to stop it: how a program takes a script's answer is not seen.
+    fn stopped(&self) -> Option<bool> {
+        let run = self.run.filter(|_| matches!(self.by, Hand::Agent(_)))?;
+        Some(hook_meter::acted(run))
     }
 
     fn deed(&self) -> Deed {
@@ -764,7 +769,7 @@ impl<'a> Fact<'a> {
             code: self.run.and_then(Run::code),
             took_ms: self.took(),
             about: self.run.and_then(Run::tool).map(str::to_owned),
-            stopped: self.run.map(hook_meter::acted),
+            stopped: self.stopped(),
         }
     }
 }
@@ -923,7 +928,7 @@ fn shared<'f, K: Ord>(
     struct Sum<'f, 'a> {
         one: &'f Fact<'a>,
         times: u32,
-        stopped: u32,
+        stopped: Option<u32>,
         took_ms: u64,
     }
     let mut by: BTreeMap<K, Sum<'f, '_>> = BTreeMap::new();
@@ -934,11 +939,13 @@ fn shared<'f, K: Ord>(
         let sum = by.entry(key).or_insert(Sum {
             one,
             times: 0,
-            stopped: 0,
+            stopped: None,
             took_ms: 0,
         });
         sum.times += 1;
-        sum.stopped += u32::from(one.stopped());
+        if let Some(stopped) = one.stopped() {
+            *sum.stopped.get_or_insert(0) += u32::from(stopped);
+        }
         sum.took_ms = sum.took_ms.saturating_add(one.took().unwrap_or(0));
     }
     let mut by: Vec<Sum<'f, '_>> = by.into_values().collect();
@@ -992,7 +999,7 @@ fn laid_out(mut facts: Facts<'_>, window: &Window, now: Timestamp, most: usize) 
                 reads: known(facts.read, day),
                 runs: known(facts.ran, day),
                 failed: known(facts.ran, day),
-                stopped: known(facts.ran, day),
+                stopped: known(facts.ran, day).filter(|_| facts.stops),
                 took_ms: known(facts.ran, day).map(u64::from),
                 words: facts.words.get(&day).copied(),
             };
@@ -1012,7 +1019,7 @@ fn laid_out(mut facts: Facts<'_>, window: &Window, now: Timestamp, most: usize) 
         if one.failed {
             add(&mut day.failed);
         }
-        if one.stopped() {
+        if one.stopped() == Some(true) {
             add(&mut day.stopped);
         }
         if let Some(took) = one.took() {

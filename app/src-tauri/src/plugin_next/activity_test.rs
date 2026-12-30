@@ -1,7 +1,6 @@
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::api::documents::docs;
-
 use tisty_core::api::mcp::hook_meter::{Declared, Score, Signal, SignalKind, Wait};
 use tisty_core::api::mcp::hook_runs::Outcome;
 use tisty_core::event::{
@@ -615,6 +614,11 @@ fn a_script_is_counted_since_it_was_approved_or_ran_first() {
     assert_eq!(since(), room.ago(20).to_string());
     room.ran(25, "scribe:save.sh", Outcome::Ran, Some(0), 1);
     assert_eq!(since()[..10], room.ago(25).to_string()[..10]);
+    let said = room
+        .asked(&who, json!({ "of": { "script": "save.sh" } }))
+        .unwrap();
+    assert_eq!((said.latest[0].stopped, said.who[0].stopped), (None, None));
+    assert!(said.days.iter().all(|day| day.stopped.is_none()));
 }
 
 #[test]
@@ -1035,7 +1039,7 @@ mod of_agents {
             name: name.map(str::to_owned),
             kind,
             times: 3,
-            stopped: 2,
+            stopped: Some(2),
             took_ms: 40,
         };
         assert_eq!(said.who, [share(Some("Claude Code"), Some(Maker::Agent))]);
