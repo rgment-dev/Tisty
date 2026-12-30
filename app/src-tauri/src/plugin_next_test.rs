@@ -55,12 +55,15 @@ const ONLY_ASKS: &[&str] = &[
 ];
 
 /// They write once the person says yes, each in the file that counts it.
-const COUNTS_FROM_THE_YES: &[(&str, &str)] =
-    &[("device.record", "device"), ("history.restore", "history")];
+const COUNTS_FROM_THE_YES: &[(&str, &str)] = &[
+    ("device.record", "plugin_next/device"),
+    ("history.restore", "plugin_next/history"),
+    ("network.askSite", "plugin_given_sites"),
+];
 
 #[test]
 fn whatever_asks_and_then_writes_counts_it_from_the_yes() {
-    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/plugin_next");
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     for door in doors().filter(|one| one.ready && one.does == Does::Asks) {
         let mut counts = COUNTS_FROM_THE_YES.iter();
         let Some((_, file)) = counts.find(|(name, _)| *name == door.name) else {
