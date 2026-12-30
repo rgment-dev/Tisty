@@ -6,7 +6,7 @@ use super::docs::Body;
 #[cfg(tisty_flag = "plugin_api_next")]
 use super::files::{FileContent, LONGEST_BYTES};
 #[cfg(tisty_flag = "plugin_api_next")]
-use super::network::{AnswerForm, LONGEST_NEXT, LONGEST_WAIT_SECONDS};
+use super::network::{AnswerForm, LONGEST_NEXT};
 use super::{Call, Listed, Maybe, Text};
 
 pub const LONGEST_URL: usize = 4_096;
@@ -276,7 +276,7 @@ pub struct NetworkFetch {
         feature = "contract",
         schemars(
             extend("x-tisty-since" = "1.1"),
-            range(min = 1, max = LONGEST_WAIT_SECONDS),
+            range(min = 1, max = super::network::LONGEST_WAIT_SECONDS),
             description = "How long to wait for the whole answer, for a server that takes long. Left out, answerMs."
         )
     )]
@@ -297,7 +297,7 @@ pub struct NetworkFetch {
         feature = "contract",
         schemars(
             extend("x-tisty-since" = "1.1"),
-            description = "What next said, for the part that follows, beside the same url and account and nothing else. Nothing is sent again: Tisty kept the answer."
+            description = "What next said, for the part that follows, beside the same url, account and secret and nothing else. Nothing is sent again: Tisty kept the answer."
         )
     )]
     pub after: Maybe<Text<LONGEST_NEXT>>,
@@ -340,7 +340,7 @@ pub struct Fetched {
         feature = "contract",
         schemars(
             extend("x-tisty-since" = "1.1"),
-            description = "What to send back as after for the part that follows, within a few minutes, or null when this is the last."
+            description = "What to send back as after for the part that follows, within five minutes of the first, or null when this is the last."
         )
     )]
     pub next: Option<String>,

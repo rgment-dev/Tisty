@@ -1119,6 +1119,8 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_agents::hooks::disown(&record.id);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::history::left(paths, &record.id);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_bridge::net::forget(&record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.
     if tisty_plugin::reserved(&record.id) {
         crate::plugin_bundled::mark_removed(cache, &record.id)?;

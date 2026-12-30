@@ -25,6 +25,15 @@ pub async fn shaped(
     bytes: &[u8],
     hidden: Option<&Hidden>,
 ) -> Option<FileContent> {
+    // Nobody looks inside it, and whoever opens it would find the secret there.
+    if hidden.is_some() && headers.contains_key(CONTENT_ENCODING) {
+        return None;
+    }
+    // Before its letters are read too: read by others than its own, a secret would pass for something else.
+    let bytes = match hidden {
+        Some(hidden) => hidden.out_of_bytes(bytes.to_vec()),
+        None => bytes.to_vec(),
+    };
     match form {
         AnswerForm::Text => {
             let said = read(headers, bytes).await?;
@@ -32,23 +41,17 @@ pub async fn shaped(
                 Some(hidden) => hidden.out_of(said),
                 None => said,
             };
-            Some(FileContent::Text { text })
+            (text.len() <= LONGEST_FETCHED).then_some(FileContent::Text { text })
         }
-        AnswerForm::Bytes => {
-            let bytes = match hidden {
-                // Nobody looks inside it, and whoever opens it would find the secret there.
-                Some(_) if headers.contains_key(CONTENT_ENCODING) => return None,
-                Some(hidden) => BASE64_STANDARD.encode(hidden.out_of_bytes(bytes.to_vec())),
-                None => BASE64_STANDARD.encode(bytes),
-            };
-            Some(FileContent::Bytes { bytes })
-        }
+        AnswerForm::Bytes => Some(FileContent::Bytes {
+            bytes: BASE64_STANDARD.encode(bytes),
+        }),
     }
 }
 
 /// Its words, by the letters the site says it is written in.
-async fn read(headers: &HeaderMap, bytes: &[u8]) -> Option<String> {
-    let mut again = tauri::http::Response::new(bytes.to_vec());
+async fn read(headers: &HeaderMap, bytes: Vec<u8>) -> Option<String> {
+    let mut again = tauri::http::Response::new(bytes);
     if let Some(kind) = headers.get(reqwest::header::CONTENT_TYPE) {
         let to = again.headers_mut();
         to.insert(reqwest::header::CONTENT_TYPE, kind.clone());
@@ -59,14 +62,33 @@ async fn read(headers: &HeaderMap, bytes: &[u8]) -> Option<String> {
     (text.chars().filter(none).count() * FEW <= text.chars().count()).then_some(text)
 }
 
-struct Long {
-    id: String,
+/// What an answer was asked with, which the parts that follow are asked with too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Whose {
     plugin: String,
     url: Url,
+    account: Option<String>,
+    secret: Option<String>,
+}
+
+impl Whose {
+    pub fn of(asked: &Asked) -> Self {
+        Self {
+            plugin: asked.plugin.clone(),
+            url: asked.url.clone(),
+            account: asked.account.as_ref().map(|one| one.name.clone()),
+            secret: asked.secret.as_ref().map(|one| one.setting.clone()),
+        }
+    }
+}
+
+struct Long {
+    id: String,
+    whose: Whose,
     status: u16,
     headers: BTreeMap<String, String>,
     text: String,
-    read: Instant,
+    since: Instant,
 }
 
 #[derive(Default)]
@@ -76,32 +98,43 @@ static KEPT: Mutex<Shelf> = Mutex::new(Shelf(Vec::new()));
 
 impl Shelf {
     fn lets_go(&mut self, now: Instant) {
-        self.0.retain(|one| now.duration_since(one.read) < LASTS);
+        self.0.retain(|one| now.duration_since(one.since) < LASTS);
     }
 
     fn keep(&mut self, one: Long, now: Instant) {
         self.lets_go(now);
-        while self.0.iter().filter(|it| it.plugin == one.plugin).count() >= MOST_EACH {
-            self.drop_first(|it| it.plugin == one.plugin);
-        }
-        while !self.0.is_empty() && self.weighs() + one.text.len() > MOST_KEPT {
-            self.drop_first(|_| true);
+        let its = |it: &&Long| it.whose.plugin == one.whose.plugin;
+        while self.0.iter().filter(its).count() >= MOST_EACH {
+            self.drop_first(&one.whose.plugin);
         }
         self.0.push(one);
+        while self.weighs(None) > MOST_KEPT
+            && let Some(most) = self.fullest()
+        {
+            self.drop_first(&most);
+        }
     }
 
-    fn weighs(&self) -> usize {
-        self.0.iter().map(|one| one.text.len()).sum()
+    fn weighs(&self, plugin: Option<&str>) -> usize {
+        let its = |one: &&Long| plugin.is_none_or(|plugin| one.whose.plugin == plugin);
+        self.0.iter().filter(its).map(|one| one.text.len()).sum()
     }
 
-    fn drop_first(&mut self, which: impl Fn(&Long) -> bool) {
-        if let Some(at) = self.0.iter().position(which) {
+    /// Whoever keeps the most makes room, so no plugin takes what another has with answers of its own. Of two alike, the one before.
+    fn fullest(&self) -> Option<String> {
+        let all = self.0.iter().rev().map(|one| &one.whose.plugin);
+        all.max_by_key(|one| self.weighs(Some(one))).cloned()
+    }
+
+    fn drop_first(&mut self, plugin: &str) {
+        let first = self.0.iter().position(|one| one.whose.plugin == plugin);
+        if let Some(at) = first {
             self.0.remove(at);
         }
     }
 
     /// The first part of a long text, and the rest of it kept.
-    fn first(&mut self, plugin: &str, url: &Url, mut said: Fetched, now: Instant) -> Fetched {
+    fn first(&mut self, whose: Whose, mut said: Fetched, now: Instant) -> Fetched {
         let text = match said.content.take() {
             Some(FileContent::Text { text }) if ends(&text) < text.len() => text,
             content => return Fetched { content, ..said },
@@ -113,35 +146,27 @@ impl Shelf {
         });
         let long = Long {
             id,
-            plugin: plugin.to_owned(),
-            url: url.clone(),
+            whose,
             status: said.status,
             headers: said.headers.clone(),
             text,
-            read: now,
+            since: now,
         };
         self.keep(long, now);
         said
     }
 
-    fn next(
-        &mut self,
-        plugin: &str,
-        url: &Url,
-        after: &str,
-        now: Instant,
-    ) -> Result<Fetched, Fault> {
+    fn next(&mut self, whose: &Whose, after: &str, now: Instant) -> Result<Fetched, Fault> {
         self.lets_go(now);
         let wrong = || Fault::invalid("after");
         let (id, from) = after.split_once('.').ok_or_else(wrong)?;
         let from: usize = from.parse().map_err(|_| wrong())?;
-        let its = |one: &Long| one.id == id && one.plugin == plugin && one.url == *url;
+        let its = |one: &Long| one.id == id && one.whose == *whose;
         let at = self.0.iter().position(its).ok_or(Refused::Missing)?;
-        let one = &mut self.0[at];
+        let one = &self.0[at];
         let rest = one.text.get(from..).ok_or_else(wrong)?;
         let ends = ends(rest);
         let text = rest[..ends].to_owned();
-        one.read = now;
         let said = Fetched {
             status: one.status,
             headers: one.headers.clone(),
@@ -180,12 +205,25 @@ fn shelf() -> std::sync::MutexGuard<'static, Shelf> {
     KEPT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub fn first(plugin: &str, url: &Url, said: Fetched) -> Fetched {
-    shelf().first(plugin, url, said, Instant::now())
+pub fn first(whose: Whose, said: Fetched) -> Fetched {
+    let said = shelf().first(whose, said, Instant::now());
+    if said.next.is_some() {
+        // Nobody may ever ask for the rest, nor for another that would let go of it.
+        tauri::async_runtime::spawn(async {
+            tokio::time::sleep(LASTS).await;
+            shelf().lets_go(Instant::now());
+        });
+    }
+    said
 }
 
-pub fn next(plugin: &str, url: &Url, after: &str) -> Result<Fetched, Fault> {
-    shelf().next(plugin, url, after, Instant::now())
+pub fn next(whose: &Whose, after: &str) -> Result<Fetched, Fault> {
+    shelf().next(whose, after, Instant::now())
+}
+
+/// All that is kept for a plugin that is removed.
+pub fn forget(plugin: &str) {
+    shelf().0.retain(|one| one.whose.plugin != plugin);
 }
 
 #[cfg(test)]

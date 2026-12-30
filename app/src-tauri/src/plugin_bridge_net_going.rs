@@ -76,10 +76,10 @@ pub fn call(
     let _place = Place::for_as_long(asked.patience, &asked.plugin)?;
     let out = |going| letting.out(going);
     #[cfg(tisty_flag = "plugin_api_next")]
-    let url = asked.url.clone();
+    let whose = kept::Whose::of(&asked);
     let said = let_go(asked, letting.asks(), &paths(), &out, stopped)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    let said = kept::first(&record.id, &url, said);
+    let said = kept::first(whose, said);
     let said = super::super::json(&said)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let said = super::super::promised::to(record, Method::NetworkFetch, said);
@@ -87,7 +87,7 @@ pub fn call(
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
-const BESIDE_AFTER: [&str; 3] = ["url", "account", "after"];
+const BESIDE_AFTER: [&str; 4] = ["url", "account", "secret", "after"];
 
 /// The part of an answer Tisty kept that a call asks for, which goes with nothing that would send another.
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -105,18 +105,34 @@ fn after(args: &Value) -> Result<Option<String>, Fault> {
     }
 }
 
-/// Given only while the plugin may still reach where it came from.
+/// Given only while the plugin may still reach where it came from, with what it was asked with.
 #[cfg(tisty_flag = "plugin_api_next")]
 fn more(record: &Installed, args: &Value, after: &str, paths: &Paths) -> Result<Fetched, Fault> {
     let asked = asked(record, args)?;
-    let private = paths.private();
+    let _place = Place::for_as_long(asked.patience, &asked.plugin)?;
+    stands(&asked, &paths.private())?;
+    kept::next(&kept::Whose::of(&asked), after)
+}
+
+/// Whether what the person gave for it is still given. No key is read.
+fn stands(asked: &Asked, private: &Path) -> Result<(), Fault> {
+    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(may) = asked.given {
-        given::open_to(&private, &asked, may)?;
+        given::open_to(private, asked, may)?;
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(name) = &asked.account {
-        account::open_to(&private, &asked, name)?;
+        account::open_to(private, asked, name)?;
     }
-    kept::next(&asked.plugin, &asked.url, after)
+    let Some(sends) = &asked.secret else {
+        return Ok(());
+    };
+    let saved = crate::plugin_secrets::saved(private, &asked.plugin);
+    let host = saved.get(&sends.setting).map(String::as_str);
+    match host.is_some() && host == asked.url.host_str() {
+        true => Ok(()),
+        false => Err(unsaved()),
+    }
 }
 
 /// The one way out of a request, wherever it goes: `out` is what lets each thing leave.
@@ -177,7 +193,7 @@ fn let_go(
 /// What the person let out goes once, so nothing they were asked of comes here.
 fn at_last(
     asked: Asked,
-    mut key: Option<Key>,
+    key: Option<Key>,
     paths: &Paths,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Fetched, Fault> {
@@ -189,7 +205,7 @@ fn at_last(
             patience: left(),
             ..asked.clone()
         };
-        match reached(one, key, paths, true, stopped) {
+        match reached(one, key.clone(), paths, true, stopped) {
             Err(Refused::Failed) if left() > *pause => {}
             said => return Ok(said?.said),
         }
@@ -200,7 +216,7 @@ fn at_last(
             }
             std::thread::sleep(GLANCE);
         }
-        key = keyed(&asked, Some(paths))?;
+        stands(&asked, &paths.private())?;
     }
     let last = Asked {
         patience: left(),
@@ -225,7 +241,19 @@ fn reached(
     if let Some(may) = asked.given {
         return given::reached(asked, may, &paths.private(), follows, stopped);
     }
-    fetched(asked, key, follows, stopped)
+    if key.is_none() {
+        return fetched(asked, key, follows, stopped);
+    }
+    // Looked at once before it goes: it may have been taken back since its key was read.
+    let turn = std::cell::Cell::new(None);
+    let (private, sent) = (paths.private(), asked.clone());
+    let gone = std::cell::Cell::new(false);
+    let stopped = || {
+        let now = Some(crate::plugin_secrets::turn());
+        gone.set(gone.get() || (turn.replace(now) != now && stands(&sent, &private).is_err()));
+        gone.get() || stopped()
+    };
+    fetched(asked, key, follows, &stopped)
 }
 
 fn named(paths: &Paths, sends: &Sends) -> Result<String, Refused> {
