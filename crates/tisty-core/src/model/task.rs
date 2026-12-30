@@ -238,6 +238,16 @@ pub struct Marked {
     pub via: Option<String>,
 }
 
+impl Marked {
+    pub(crate) fn by(event: &crate::event::Event) -> Self {
+        Self {
+            at: event.timestamp,
+            by: event.device.clone(),
+            via: event.via.clone(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogEntry {
     pub id: LogId,
@@ -401,6 +411,9 @@ pub struct Task {
     pub referred: Vec<super::Reference>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub marks: std::collections::BTreeMap<Ulid, Marked>,
+    /// When each step was last ticked or said done and each record last changed its stage, projected at replay.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub settled: std::collections::BTreeMap<Ulid, Marked>,
     /// Written on by a build that reads it as an index over pages of its steps.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub layered: bool,
@@ -521,6 +534,7 @@ impl Task {
             records: Vec::new(),
             referred: Vec::new(),
             marks: std::collections::BTreeMap::new(),
+            settled: std::collections::BTreeMap::new(),
             layered: false,
             talked: std::collections::BTreeSet::new(),
             volume: Volume::default(),
@@ -703,6 +717,11 @@ impl Task {
 
     pub fn record(&self, id: RecordId) -> Option<&Record> {
         self.records.iter().find(|one| one.id == id)
+    }
+
+    pub(crate) fn step_removed(&mut self, step: StepId) {
+        self.steps.retain(|one| one.id != step);
+        self.settled.remove(&step);
     }
 
     pub fn important(&self, target: Ulid) -> Option<&Marked> {

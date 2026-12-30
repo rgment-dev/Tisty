@@ -77,12 +77,16 @@ pub fn unread(aside: &Path) -> PathBuf {
 
 // A removed plugin takes its store with it: another plugin given the same id later must find it empty.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    emptied(private, id)?;
+    crate::plugin_talked::forget(private, id)
+}
+
+pub fn emptied(private: &Path, id: &str) -> std::io::Result<()> {
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     gone(&file(private, id))?;
     let aside = aside(private, id);
     gone(&unread(&aside))?;
-    gone(&aside)?;
-    crate::plugin_talked::forget(private, id)
+    gone(&aside)
 }
 
 fn gone(at: &Path) -> std::io::Result<()> {

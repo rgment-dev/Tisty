@@ -149,6 +149,7 @@ impl World {
         let laid = self.due();
         let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
         let home = self.paths.data().join("mirrors");
+        self.book.keep(&home).unwrap();
         let told = round(&home, &mut self.book, &things, &mut Nobody);
         told.into_iter().map(|one| one.act).collect()
     }
@@ -220,6 +221,7 @@ fn a_document_goes_where_its_fields_say_and_to_every_target() {
     let home = world.paths.data().join("mirrors");
     let laid = world.due();
     let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
+    world.book.keep(&home).unwrap();
     let stood = round(&home, &mut world.book, &things, &mut Nobody);
     assert!(stood.iter().all(|one| one.act == Act::Write));
     let said = |at: &str| std::fs::read_to_string(world.out.join(at)).unwrap();
@@ -519,6 +521,7 @@ fn two_unions_on_one_file_are_seen_together_and_never_take_turns() {
     let laid = world.due();
     let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
     let turn = |book: &mut Book| {
+        book.keep(&home).unwrap();
         let told = round(&home, book, &things, &mut Nobody);
         told.into_iter().map(|one| one.act).collect::<Vec<_>>()
     };
@@ -585,6 +588,7 @@ fn a_document_out_of_sight_keeps_its_file() {
     let home = world.paths.data().join("mirrors");
     let laid = world.due();
     let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
+    world.book.keep(&home).unwrap();
     round(&home, &mut world.book, &things, &mut Nobody);
     let second = world.doc("# Plan\n\ntwo\n");
     assert_eq!(world.due().due.len(), 2);
@@ -1020,6 +1024,7 @@ fn a_document_waits_its_first_time_once_for_every_place_and_then_goes_on() {
         keep: crate::mirror::Side::Doc,
         here: printed(body.as_bytes()),
         there: None,
+        anew: false,
     };
     world.book.answer(&at, yes(NOTES));
     assert_eq!(world.turn(), [Act::Write, first], "looked at before it");
@@ -1073,9 +1078,201 @@ fn a_file_another_union_kept_waits_and_one_approved_goes_on_after_a_backup() {
         keep: crate::mirror::Side::Doc,
         here: print.clone(),
         there: Some(print),
+        anew: false,
     };
     world.book.answer(&at, yes);
     assert_eq!(world.turn(), [Act::Rest]);
     world.book.forget_bases();
     assert_eq!(world.turn(), [Act::Note], "they said yes to it once");
+}
+
+#[test]
+fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
+    struct Shut(usize);
+    impl Desk for Shut {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            Err(Why::Failed)
+        }
+
+        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+            self.0 += 1;
+            match self.0 {
+                1 => Ok(()),
+                _ => Err(Why::Unagreed),
+            }
+        }
+    }
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    world.with(&plain());
+    assert_eq!(world.turn(), [Act::Write]);
+    world.says(id, &NOTES.replace("plans", "ideas"), Way::Typed);
+    let laid = world.due();
+    let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
+    let home = world.paths.data().join("mirrors");
+    let told = round(&home, &mut world.book, &things, &mut Shut(0));
+    let told: Vec<Act> = told.into_iter().map(|one| one.act).collect();
+    assert_eq!(told, [Act::Write, Act::Wait(Why::Unagreed)]);
+    assert_eq!(world.files().len(), 2);
+    assert_eq!(world.turn(), [Act::Rest, Act::Leave]);
+}
+
+#[test]
+fn bringing_a_file_is_no_yes_to_letting_its_document_out() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let at = world.out.join("out/home");
+    std::fs::create_dir_all(&at).unwrap();
+    std::fs::write(at.join("plans.md"), NOTES).unwrap();
+    let mut union = plain();
+    union.first = true;
+    union.ways.out = false;
+    world.with(&union);
+    assert_eq!(world.turn(), [Act::Note]);
+
+    union.ways.out = true;
+    world.with(&union);
+    world.says(id, &NOTES.replace("# One", "# Two"), Way::Typed);
+    assert_eq!(world.turn(), [Act::Wait(Why::First)]);
+    assert!(!world.book.been(&named(&whose(), "m"), &id.to_string()));
+}
+
+#[test]
+fn a_union_that_waits_never_stops_another_that_already_takes_the_same_document() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    world.set("b", &plain()).unwrap();
+    world.agree("b", &[]);
+    assert_eq!(world.turn(), [Act::Write]);
+    let mut waits = plain();
+    waits.first = true;
+    world.set("a", &waits).unwrap();
+    world.agree("a", &[]);
+    world.says(id, &NOTES.replace("# One", "# Two"), Way::Typed);
+    let acts = world.turn();
+    assert!(acts.contains(&Act::Write), "{acts:?}");
+}
+
+#[test]
+fn what_the_person_puts_away_moves_no_file_until_they_take_it_out() {
+    let mut world = World::new();
+    let folder = ulid::Ulid::generate();
+    let d = FolderAdd {
+        name: "Old".into(),
+        order: "a0".into(),
+        parent: None,
+        icon: None,
+        color: None,
+        computer: None,
+    };
+    world.append(Op::FolderAdd { id: folder, d }, Way::Typed);
+    let one = world.doc(NOTES);
+    let other = world.doc_in(&NOTES.replace("plans", "ideas"), Some(folder));
+    world.with(&plain());
+    assert_eq!(world.turn(), [Act::Write, Act::Write]);
+    let never = world.doc(&NOTES.replace("plans", "never"));
+    let ats: Vec<PathBuf> = world.due().due.iter().map(|due| due.at.clone()).collect();
+
+    for id in [one, never] {
+        world.append(Op::DocArchive { id }, Way::Typed);
+    }
+    world.append(Op::FolderArchive { id: folder }, Way::Typed);
+    let more = NOTES.replace("# One", "# Two");
+    world.says(one, &more, Way::Typed);
+    assert!(world.turn().is_empty());
+    assert_eq!(world.files().len(), 2);
+    assert!(ats.iter().filter(|at| at.exists()).count() == 2);
+    let laid = world.due();
+    let mut held: Vec<_> = laid.held.iter().map(|one| (one.doc, one.why)).collect();
+    held.sort_by_key(|one| one.0);
+    let mut away = [one, other].map(|id| (Some(id), Why::Archived));
+    away.sort_by_key(|one| one.0);
+    assert_eq!(held, away, "one that has no file is not told");
+    assert!(laid.left(&world.book).is_empty());
+
+    world.append(Op::DocUnarchive { id: one }, Way::Typed);
+    assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn a_file_changed_while_its_document_was_away_is_not_written_over_once_it_is_back() {
+    let theirs = NOTES.replace("# One", "# Theirs");
+    for (back, moved, act) in [
+        (false, false, Act::Wait(Why::OnlyOut)),
+        (false, true, Act::Wait(Why::Both)),
+        (true, true, Act::Wait(Why::Both)),
+    ] {
+        let mut world = World::new();
+        let id = world.doc(NOTES);
+        let mut union = plain();
+        union.ways.back = back;
+        world.with(&union);
+        assert_eq!(world.turn(), [Act::Write]);
+        let at = world.due().due[0].at.clone();
+        world.append(Op::DocArchive { id }, Way::Typed);
+        std::fs::write(&at, &theirs).unwrap();
+        if moved {
+            world.says(id, &NOTES.replace("# One", "# Mine"), Way::Typed);
+        }
+        assert!(world.turn().is_empty());
+        world.append(Op::DocUnarchive { id }, Way::Typed);
+        assert_eq!(world.turn(), [act], "back: {back}, moved: {moved}");
+        assert_eq!(std::fs::read_to_string(&at).unwrap(), theirs);
+    }
+}
+
+#[test]
+fn a_place_added_to_a_mirror_waits_whatever_was_let_out_before() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let mut union = plain();
+    union.first = true;
+    world.with(&union);
+    let mirror = named(&whose(), "m");
+    world.book.let_out(&mirror, &id.to_string());
+    assert_eq!(world.turn(), [Act::Write]);
+    for change in ["place", "at"] {
+        let mut more = union.clone();
+        let mut to = more.to[0].clone();
+        match change {
+            "place" => to.place = "other".into(),
+            _ => to.at = "copies/{name}.md".into(),
+        }
+        more.to.push(to);
+        world.set("m", &more).unwrap();
+        assert_eq!(world.whys(), [Why::Unagreed], "{change}");
+        assert!(world.turn().is_empty());
+    }
+    assert_eq!(world.files().len(), 1);
+}
+
+#[test]
+fn a_file_of_a_mirror_that_is_gone_is_still_of_its_document() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let other = world.doc(&NOTES.replace("# One", "# Other"));
+    let of = |docs: &[DocId], first: bool| {
+        read(json!({
+            "of": { "docs": docs }, "first": first,
+            "to": [{ "place": "out", "at": "one.md" }],
+            "ways": { "out": true, "back": true },
+        }))
+    };
+    world.with(&of(&[id], false));
+    assert_eq!(world.turn(), [Act::Write]);
+    let by = world.store.device().clone();
+    let gone = vec![("m".to_owned(), None)];
+    let ops = world
+        .state()
+        .mirroring(&by, Timestamp::now(), &whose(), gone);
+    world.store.append_batch(ops.unwrap()).unwrap();
+
+    world.set("n", &of(&[id, other], true)).unwrap();
+    world.agree("n", &[]);
+    world
+        .book
+        .let_out(&named(&whose(), "n"), &other.to_string());
+    assert_eq!(world.turn(), [Act::Wait(Why::Two); 2]);
+    let said = std::fs::read_to_string(world.out.join("out/one.md")).unwrap();
+    assert_eq!(said, NOTES);
 }

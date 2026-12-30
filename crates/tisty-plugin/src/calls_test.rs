@@ -936,3 +936,15 @@ fn a_denial_says_what_it_lacks_and_an_unfit_answer_why() {
         );
     }
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn loose_words_of_a_thing_arrive_as_they_were_sent() {
+    for said in ["", "  \n", "  indented\r\nand ended\n\n", "a\u{0}b"] {
+        let read: things::Thing = serde_json::from_value(json!({ "text": said })).unwrap();
+        let things::Thing::Text { text } = read else {
+            panic!("{said:?} is loose words");
+        };
+        assert_eq!(text.as_str(), said);
+    }
+}
