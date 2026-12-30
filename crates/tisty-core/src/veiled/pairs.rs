@@ -120,6 +120,15 @@ impl Line<'_> {
             };
             let told = reading.value();
             let holds = left.holds();
+            // The names of two columns read as a name and its value.
+            if text[end..]
+                .strip_prefix(is_quote)
+                .is_some_and(|one| one.starts_with('\t'))
+                && told.is_some()
+                && let Some(table) = reading.names_a_column()
+            {
+                left.leave_a_table(table);
+            }
             match told {
                 Some(Told::Each(all)) => {
                     from = all.last().map_or(end, |one| one.end).max(end);
@@ -257,7 +266,11 @@ impl Reading<'_> {
         }
         let (mark, step) = match rest.as_bytes() {
             _ if rest.starts_with(WIDE) => (':', WIDE.len_utf8()),
-            _ if spaced && let Some(arrow) = ARROWS.iter().find(|one| rest.starts_with(**one)) => {
+            // In the middle of a sentence it is judged as the words of one.
+            _ if spaced
+                && self.opens_its_line()
+                && let Some(arrow) = ARROWS.iter().find(|one| rest.starts_with(**one)) =>
+            {
                 let at = self.past(after + arrow.len(), |one| is_blank(one) || one == '*');
                 return self.said_at(at, false, false, false);
             }
@@ -850,12 +863,12 @@ impl Reading<'_> {
     // The password of the wifi is:
     fn is_said_to_be_under(&self) -> bool {
         let said = &self.text[self.end..self.line.words.max(self.end)];
-        let Some(said) = said.trim_end_matches(['*', ' ']).strip_suffix([':', WIDE]) else {
-            return false;
-        };
         if said.len() > FARTHEST {
             return false;
         }
+        let Some(said) = said.trim_end_matches(['*', ' ']).strip_suffix([':', WIDE]) else {
+            return false;
+        };
         let mut words = said.split_whitespace().rev();
         words
             .next()
@@ -960,7 +973,7 @@ impl Reading<'_> {
             .match_indices(':')
             .map(|(at, _)| (at, at + 1))
             .find(|(_, after)| near[*after..].starts_with(is_blank));
-        let mark = [" is ", " es ", " est ", " - ", " = ", " → "]
+        let mark = [" is ", " es ", " est ", " - ", " = ", " → ", " -> "]
             .iter()
             .filter_map(|one| near.find(one).map(|at| (at, at + one.len())))
             .chain(colon)

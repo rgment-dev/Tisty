@@ -659,6 +659,7 @@ fn a_line_made_to_take_long_does_not() {
         "https://a?token=",
         "password: ''' ",
         "password #",
+        "password *",
         "# password ",
     ] {
         let took = |size: usize| {
@@ -914,6 +915,8 @@ const IN_SIGHT: &[&str] = &[
     "<entry key=\"db.password\">{T}</entry>",
     "\"password\"\t\"{T}\"",
     "\"user\"\t\"me\"\n\"password\"\t\"{T}\"\n",
+    "\"password\"\t\"location\"\n\"{T}\"\t\"home\"\n",
+    "The shop password -> {T}",
     "«password\"\t\"\nDB_PASSWORD={T}\n",
 ];
 
@@ -1116,6 +1119,7 @@ fn what_opens_nothing_hides_nothing_after_it() {
             "The password is:\n\n- at least 12 letters\n- never the same\n",
             "- at least 12 letters\n- never the same",
         ),
+        ("All tests pass -> phase2 starts\n", "-> phase2 starts"),
         ("Contraseña -> Ajustes -> Cuenta\n", "-> Ajustes -> Cuenta"),
         (
             "match name {\n    Password -> check2(one)\n}\n",
