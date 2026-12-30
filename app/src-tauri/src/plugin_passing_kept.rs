@@ -67,6 +67,14 @@ impl Kept {
     }
 }
 
+const fn lets_through(word: Word) -> u8 {
+    match word {
+        Word::LeftOut => 0,
+        Word::Covered => 1,
+        Word::AsIs => 2,
+    }
+}
+
 fn file(private: &Path, id: &str) -> PathBuf {
     private.join(KEPT).join(format!("{id}.json"))
 }
@@ -149,6 +157,7 @@ pub fn said(
     by: (&Readers, &[Word]),
 ) -> Option<Word> {
     let all = all(private, id).ok()?;
+    let mut most = Word::AsIs;
     for one in one.map(Some).into_iter().chain([None]) {
         let about = one.map(|one| one.about.as_str());
         let at = (from.toward, from.place.as_str(), about);
@@ -156,11 +165,12 @@ pub fn said(
             continue;
         };
         if kept.holds(from, one, by) {
-            return Some(kept.word);
+            return (lets_through(kept.word) <= lets_through(most)).then_some(kept.word);
         }
-        // Kept from going as it is, with another key it never does by the word of its place: it is asked again.
+        // With another key it goes by the word of its place, but never further than its own: that is asked again.
         if about.is_some() && kept.word != Word::AsIs && kept.mark == from.mark {
-            return None;
+            most = kept.word;
+            continue;
         }
         // That very one: the person may have said another thing since it was read.
         let _ = let_go_of(private, id, |was| was == kept);

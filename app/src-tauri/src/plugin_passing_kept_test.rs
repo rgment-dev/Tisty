@@ -260,21 +260,31 @@ fn a_removed_plugin_takes_what_was_said_of_it_along() {
 }
 
 #[test]
-fn another_key_in_a_file_that_was_not_to_go_never_goes_by_the_word_of_its_place() {
+fn another_key_in_a_file_goes_by_its_place_and_never_further_than_the_file_did() {
     let nobody = Readers::default();
-    let outward = from(Toward::Out, "notes");
-    for word in [Word::LeftOut, Word::Covered] {
+    let inward = from(Toward::In, "notes");
+    for (file, place, goes) in [
+        (Word::LeftOut, Word::AsIs, None),
+        (Word::LeftOut, Word::Covered, None),
+        (Word::LeftOut, Word::LeftOut, Some(Word::LeftOut)),
+        (Word::Covered, Word::AsIs, None),
+        (Word::Covered, Word::Covered, Some(Word::Covered)),
+        (Word::Covered, Word::LeftOut, Some(Word::LeftOut)),
+        (Word::AsIs, Word::Covered, Some(Word::Covered)),
+    ] {
         let private = tempfile::tempdir().unwrap();
-        let of = |file: &Holding| said(private.path(), ID, &outward, Some(file), (&nobody, ALL));
-        let place = Kept::of(&outward, None, Word::AsIs, &nobody);
-        let file = Kept::of(&outward, Some(&file_of("a")), word, &nobody);
-        keep(private.path(), ID, vec![place, file]).unwrap();
+        let of = |file: &Holding| said(private.path(), ID, &inward, Some(file), (&nobody, ALL));
+        let of_file = Kept::of(&inward, Some(&file_of("a")), file, &nobody);
+        let of_place = Kept::of(&inward, None, place, &nobody);
+        keep(private.path(), ID, vec![of_file, of_place]).unwrap();
         let mut more = file_of("a");
         more.keys.insert("another".to_owned());
-        assert_eq!(of(&more), None);
-        assert_eq!(of(&more), None);
-        assert_eq!(of(&file_of("a")), Some(word));
-        assert_eq!(of(&file_of("b")), Some(Word::AsIs));
+        assert_eq!(of(&more), goes, "{file:?} in {place:?}");
+        assert_eq!(of(&more), goes, "{file:?} in {place:?}");
+        assert_eq!(of(&file_of("b")), Some(place));
+        if file != Word::AsIs {
+            assert_eq!(of(&file_of("a")), Some(file));
+        }
     }
 }
 
