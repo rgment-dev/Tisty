@@ -256,6 +256,8 @@ const KNOWN = [
   "storeNewer",
   "storeBusy",
   "undoGone",
+  "placeShut",
+  "placesFull",
   "undoChanged",
   "writesBehind",
   "notKeptBefore",

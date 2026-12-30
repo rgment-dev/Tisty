@@ -20,7 +20,9 @@ import { keysKept, walks } from "./keysKept";
 import { follows, GESTURE, onChange, tellsLacking } from "./lacking";
 import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
 import { writes } from "./methods";
+import { WATCH_METHOD, watches } from "./next/live";
 import { asksPermissions } from "./permissions";
+import { pageGone } from "./placesOnce";
 import { hasPlayer } from "./players";
 import { API_VERSION } from "./served";
 import {
@@ -102,9 +104,11 @@ export function mountPlugin(
   // Taken now: once Tisty stops it, it is in no list any more.
   const from = plugin.from ?? openPlugins().find((one) => one.id === plugin.id);
   const who = { id: plugin.id, name: from?.name ?? plugin.id };
-  const bridge = openBridge(channel.port1, {
+  const live =
+    WATCH_METHOD in wiring.methods ? watches(plugin.id, wiring, () => bridge) : undefined;
+  const bridge: Bridge = openBridge(channel.port1, {
     ...wiring,
-    methods: { ...wiring.methods, ...asksPermissions(plugin.id, wiring) },
+    methods: { ...wiring.methods, ...asksPermissions(plugin.id, wiring), ...live?.methods },
     full: () => fullOf(plugin.id),
     onLined: (work, method, args) => {
       if (writes(method)) {
@@ -129,7 +133,9 @@ export function mountPlugin(
       if (option && acting) tellsLacking({ plugin: plugin.id, method, option, path, lacks });
     },
     onStopped: (fault) => {
+      pageGone(plugin.id);
       failing = fault !== undefined;
+      live?.stop();
       unwatch();
       letGo();
       unpinged();

@@ -1,3 +1,4 @@
+import { PLUGIN_TALKS } from "../../featureFlags";
 import { DOORS } from "../served";
 import { activity } from "./activity";
 import { clock } from "./clock";
@@ -30,7 +31,7 @@ const FAMILIES: readonly Family[] = [
   reviews,
   earlier,
   scripts,
-  talks,
+  ...(PLUGIN_TALKS ? [talks] : []),
   tending,
 ];
 

@@ -280,6 +280,27 @@ fn a_file_nobody_can_read_says_nothing_and_is_written_whole_again() {
     assert_eq!(room.shows(work), None);
     room.choose(work, Some("clients")).unwrap();
     assert_eq!(room.shows(work).as_deref(), Some("clients"));
+    let kept = std::fs::read(unread(&room.paths.private().join(FILE))).unwrap();
+    assert_eq!(kept, b"{ not json");
+}
+
+#[test]
+fn what_a_later_tisty_says_besides_stays_when_a_folder_changes() {
+    let mut room = room();
+    let work = room.folder("Work", None);
+    std::fs::create_dir_all(room.paths.private()).unwrap();
+    let file = room.paths.private().join(FILE);
+    std::fs::write(
+        &file,
+        br#"{ "folders": {}, "kinds": { "note": "clients" } }"#,
+    )
+    .unwrap();
+
+    room.choose(work, Some("clients")).unwrap();
+    let said: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(said["kinds"]["note"], "clients");
+    assert_eq!(room.shows(work).as_deref(), Some("clients"));
+    assert!(!unread(&file).exists());
 }
 
 #[test]

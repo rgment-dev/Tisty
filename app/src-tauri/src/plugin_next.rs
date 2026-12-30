@@ -12,14 +12,15 @@ pub mod earlier;
 mod files;
 mod filing;
 pub mod history;
-mod live;
+pub mod live;
 mod mirror;
 mod network;
 mod reviews;
 pub mod scripts;
 mod selected;
 pub mod store;
-mod talks;
+#[cfg(tisty_flag = "plugin_talks")]
+pub mod talks;
 mod tending;
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
@@ -59,6 +60,7 @@ fn answers(name: &str) -> Option<Answers> {
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
             "store" => store::answer,
+            #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,
             _ => return None,
         },

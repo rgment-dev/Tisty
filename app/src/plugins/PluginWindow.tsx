@@ -15,6 +15,7 @@ import {
   pluginRemove,
   pluginTurnOn,
 } from "../api/pluginKeeping";
+import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginScriptForget, pluginScriptPause } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
 import { pluginLinkedWithdraw } from "../api/plugins";
@@ -26,6 +27,7 @@ import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginInstall from "../ui/PluginInstall";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
+import PluginPlaced from "../ui/PluginPlaced";
 import { useRemoving } from "../ui/PluginRemoving";
 import PluginScripts from "../ui/PluginScripts";
 import PluginSettings from "../ui/PluginSettings";
@@ -211,15 +213,23 @@ export default function PluginWindow({ id, permission }: Props) {
               }
             />
           )}
+          {PLUGIN_API_NEXT && (
+            <PluginPlaced
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(place) =>
+                doing(pluginPlacedForget(id, place), fill("pluginApprovedTaken", name))
+              }
+            />
+          )}
           <PluginSystem id={id} from={kept} onFailed={failed} />
           <PluginData
             id={id}
             name={name}
             kept={kept}
             working={working}
-            onClear={(synced) =>
-              doing(pluginDataClear(id, synced), fill("pluginDataCleared", name))
-            }
+            onClear={(part) => doing(pluginDataClear(id, part), fill("pluginDataCleared", name))}
           />
           <Zone>
             <div className="flex items-center gap-4 py-2.5">
