@@ -69,7 +69,15 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
     as_it_went(log, &docs, |event, then| {
         let about = event.op.about_whom().filter(|id| docs.contains(id));
         if about.is_none() {
-            tree = tree_of(then);
+            let was = std::mem::replace(&mut tree, tree_of(then));
+            // Nothing in Agents, nor what is above it, stands otherwise for a place that is not in it.
+            let elsewhere = |at: &FolderId| {
+                let here = [&was, &tree].into_iter().flatten();
+                was.is_some() == tree.is_some() && !here.into_iter().any(|one| one.contains(at))
+            };
+            if event.op.about_a_place() && event.op.about_whom().as_ref().is_some_and(elsewhere) {
+                return;
+            }
         }
         let within = |id: &DocId| {
             let was = then.docs.get(id).zip(tree.as_ref());

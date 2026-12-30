@@ -8,7 +8,7 @@ use jiff::{Timestamp, ToSpan};
 use serde_json::Value;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::api::documents::history::{self, named};
-use tisty_core::api::documents::reached_since::reached_since;
+use tisty_core::api::documents::reached_since::{as_they_went, reached_since};
 use tisty_core::api::mcp::agent::from_a_plugin;
 use tisty_core::api::mcp::hook_meter::{self, Marks, Period, amiss};
 use tisty_core::api::mcp::hook_runs::{self, Call as Run, Calls};
@@ -891,11 +891,18 @@ fn words_in(text: &str) -> u32 {
 fn doc_since(log: &[Event], record: &Installed, kept: &Kept) -> Option<Timestamp> {
     let above = kept.hung_from.iter().chain(&kept.page_of);
     let ids: BTreeSet<DocId> = above.copied().chain([kept.id]).collect();
-    reached_since(log, &ids, |then| {
-        let was = then.docs.get(&kept.id)?;
+    let mut since = None;
+    as_they_went(log, &ids, |event, then| {
+        let Some(was) = then.docs.get(&kept.id) else {
+            return;
+        };
         let within = |one| doc_judged(then, record, was, one, false);
-        Some(within(DOCS) && within(READ))
-    })
+        since = match within(DOCS) && within(READ) {
+            true => since.or(Some(event.timestamp)),
+            false => None,
+        };
+    });
+    since
 }
 
 /// What a chapter of a task's story tells of, as far as what it takes to read it.

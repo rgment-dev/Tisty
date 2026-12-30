@@ -1352,6 +1352,63 @@ mod of_agents {
     }
 
     #[test]
+    fn a_folder_high_above_moved_or_put_away_changes_what_is_reached_and_what_is_hidden() {
+        let desk = desk(|_| {});
+        let mine = folder_in_agents(&desk, "Mine");
+        let far = folder_in_agents(&desk, "Far");
+        let deep = |up| {
+            let id = Ulid::generate();
+            let d = folder("Deep", Some(up));
+            desk.room.commit(Op::FolderAdd { id, d });
+            id
+        };
+        let page = hook(&desk, Some(deep(deep(far))));
+        let who = within(mine, &[DOCS, READ]);
+        let last = || {
+            let log = held(&desk.room.session).log().unwrap();
+            log.last().unwrap().timestamp
+        };
+        let looks = || {
+            let now = held(&desk.room.session);
+            let whole = Whole {
+                log: now.log().unwrap(),
+                state: now.state.clone(),
+                paths: now.paths.clone(),
+            };
+            let me = now.config.device_id.clone();
+            drop(now);
+            let kept = &whole.state.docs[&page.id];
+            let month = desk.room.ago(30);
+            let hidden = strangers(&whole, &who, &me, month);
+            let hidden = hidden.into_iter().find(|one| one.id == page.id);
+            (
+                doc_since(&whole.log, &who, kept),
+                hidden.map(|one| one.until),
+            )
+        };
+        assert_eq!(looks(), (None, Some(None)));
+        desk.room.commit(Op::FolderArchive { id: far });
+        assert_eq!(looks(), (None, Some(Some(last()))));
+        desk.room.commit(Op::FolderUnarchive { id: far });
+        assert_eq!(looks(), (None, Some(None)));
+        let to = |up: FolderId| Op::FolderMove {
+            id: far,
+            d: Filed {
+                folder: Some(Some(up)),
+                ..Filed::default()
+            },
+        };
+        desk.room.commit(to(mine));
+        let came = last();
+        assert_eq!(looks(), (Some(came), Some(Some(came))));
+        desk.room.folder("Of nobody");
+        assert_eq!(looks(), (Some(came), Some(Some(came))));
+        let root = root_of(&held(&desk.room.session).state).unwrap();
+        desk.room.commit(to(root));
+        assert_eq!(looks(), (None, Some(None)));
+    }
+
+    #[test]
     fn nothing_says_when_another_one_was_deleted() {
         let mut desk = desk(|_| {});
         let mine = folder_in_agents(&desk, "Mine");
