@@ -27,8 +27,9 @@ import {
   pluginTurnOn,
   type Row,
 } from "../api/pluginKeeping";
+import { pluginScripts, pluginScriptsOff } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
-import { COMMUNITY_PLUGINS } from "../featureFlags";
+import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
 import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
@@ -240,10 +241,23 @@ export default function Plugins({ tell, fail }: Props) {
     pluginTurnOff(id)
       .then(() => letGo(id))
       .then(reopened);
+  const goOn = async ({ id, name }: Row) => {
+    if (!PLUGIN_API_NEXT) return;
+    const all = (await pluginScripts(id)) ?? [];
+    const going = all.filter((one) => one.state === "ready").length;
+    if (going === 0) return;
+    const said = fill(
+      going === 1 ? "pluginScriptGoesOn" : "pluginScriptsGoOn",
+      name,
+      String(going),
+    );
+    if (await sure(said, { yes: t("pluginScriptsStop"), no: t("pluginScriptsLeave") }))
+      await pluginScriptsOff(id);
+  };
   const turned = (row: Row, on: boolean) => {
     if (on) brought.current = row.id;
     const start = () => (row.failed ? pluginsResume() : pluginTurnOn(row.id)).then(reopened);
-    doing(besides(isOwn(row)), on ? start() : stop(row.id));
+    doing(besides(isOwn(row)), on ? start() : stop(row.id).then(() => goOn(row)));
   };
   const remove = async (row: Row) => {
     const said = fill("pluginRemoveSure", row.name);

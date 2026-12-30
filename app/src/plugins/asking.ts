@@ -9,6 +9,7 @@ import type {
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { OpenPlugin } from "../api/pluginOpened";
+import type { ScriptShown } from "../api/pluginScripts";
 import { BridgeRefusal } from "./bridge";
 
 // One file or folder outside Tisty a plugin asks for: the name its manifest gives it, and where that is on this computer.
@@ -72,6 +73,13 @@ export interface ProcessAsked {
   readonly seconds: number;
   // Set for a hook the person tries: it is a script of theirs, run here or in a WSL distribution.
   readonly hook?: { readonly distro: string | null };
+}
+
+/** Scripts that other programs may run from then on, whenever they want. */
+export interface ScriptsAsked {
+  readonly kind: "scripts";
+  readonly plugin: string;
+  readonly scripts: readonly ScriptShown[];
 }
 
 export interface TogetherAsked {
@@ -233,6 +241,7 @@ export type Asked = AskedBy &
     | TargetsAsked
     | WriteAsked
     | ProcessAsked
+    | ScriptsAsked
     | TogetherAsked
     | PermissionAsked
     | AgentsAsked

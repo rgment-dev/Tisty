@@ -43,6 +43,7 @@ import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
 import { mild, strong } from "./Rows";
 import { useRestInert } from "./restInert";
+import ScriptsAsking from "./ScriptsAsking";
 import { useSeenToEnd } from "./seenToEnd";
 import { plainToSee } from "./unseen";
 import WholeScript from "./WholeScript";
@@ -470,6 +471,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
+  if (asked.kind === "scripts") return <ScriptsAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }

@@ -748,6 +748,7 @@ fn laid_down(
     judged: &Judged,
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
+    tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
     written(cache, record, judged)
 }
@@ -1075,7 +1076,7 @@ fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
 pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io::Result<()> {
     let cache = &paths.plugins();
     // Another plugin installed under its id would find what the person approved for this one.
-    tisty_core::scripts::forget_all(cache, &record.id)?;
+    tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;

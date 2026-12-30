@@ -6,6 +6,8 @@ use crate::family::{Family, asks, permission, reads, writes};
 use crate::permission::Class;
 
 pub const MOST_SCRIPTS: usize = 20;
+/// Approved at once for one plugin.
+pub const MOST_KEPT: usize = 200;
 /// All the scripts of one question together, so a whole message still holds them.
 pub const SCRIPTS_AT_MOST: usize = 900_000;
 pub const MOST_SECONDS: usize = 600;
@@ -22,11 +24,13 @@ pub const LONGEST_SAID: usize = 4_000;
 const KEEP: &str = "processes.keep";
 
 pub const FAMILY: Family = Family {
-    permissions: &[permission(KEEP, Class::Critical)],
+    permissions: &[permission(KEEP, Class::Critical).ready()],
     doors: &[
-        asks("processes.keep", &[KEEP]).may(&["platform.wsl"]),
-        reads("processes.list", &[KEEP]),
-        writes("processes.drop", &[KEEP]),
+        asks("processes.keep", &[KEEP])
+            .may(&["platform.wsl"])
+            .ready(),
+        reads("processes.list", &[KEEP]).ready(),
+        writes("processes.drop", &[KEEP]).ready(),
     ],
 };
 
@@ -92,7 +96,7 @@ pub enum ScriptOn {
 pub struct ScriptSays {
     /// The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them inside a JSON string. Empty, nothing is written.
     pub text: Sought<LONGEST_SAID>,
-    /// The words when the script wrote no errors. Left out, the same ones, with nothing in that spot.
+    /// What goes in that spot when the script wrote no errors. Left out, nothing.
     #[serde(default)]
     pub silent: Maybe<Sought<LONGEST_SAID>>,
 }

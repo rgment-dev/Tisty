@@ -15,7 +15,7 @@ mod live;
 mod mirror;
 mod network;
 mod reviews;
-mod scripts;
+pub mod scripts;
 mod selected;
 pub mod store;
 mod talks;
@@ -45,7 +45,7 @@ fn answers(name: &str) -> Option<Answers> {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "network.askSite" | "network.signIn" => network::answer,
-        "processes.keep" => scripts::answer,
+        "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "clock" => clock::answer,

@@ -1,0 +1,315 @@
+use serde_json::json;
+use tisty_core::api::programs::scripts::manner;
+use tisty_plugin::calls::scripts as told;
+
+use super::*;
+
+const ID: &str = "kanban-board";
+
+fn record(granted: &[&str]) -> Installed {
+    let held: Vec<Value> = granted
+        .iter()
+        .map(|id| json!({ "id": id, "required": false, "reach": "everything" }))
+        .collect();
+    let record = json!({
+        "id": ID, "name": "Kanban", "version": "1.0.0", "api": "1.1.0",
+        "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
+    });
+    Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+fn taken_of(args: Value) -> Result<Vec<Wanted>, Fault> {
+    wanted(ID, read(&args)?, &nowhere)
+}
+
+fn why(args: Value) -> Fault {
+    taken_of(args).unwrap_err()
+}
+
+// What this computer surely runs, since nothing here is started.
+fn named(leaf: &str) -> String {
+    let ending = ["ps1", "sh"]
+        .into_iter()
+        .find(|one| hook_run::interpreter(one).is_ok())
+        .expect("no shell here");
+    format!("{leaf}.{ending}")
+}
+
+fn asks(home: &Path, args: Value) -> (Question, Sheet) {
+    question(home, &record(&[KEEP]), "main", taken_of(args).unwrap()).unwrap()
+}
+
+fn agrees(home: &Path, question: &Question) -> Answer<Vec<ScriptCalls>> {
+    asking().insert(ID.to_owned(), question.clone());
+    let said = agreed(home, Some(record(&[KEEP])), (ID, &question.ticket, "main"));
+    asking().remove(ID);
+    said
+}
+
+// The question of a plugin is one for the whole process, so the tests that ask go one at a time.
+static ONE: Mutex<()> = Mutex::new(());
+
+fn alone() -> MutexGuard<'static, ()> {
+    ONE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[test]
+fn what_the_contract_promises_is_what_the_core_takes() {
+    assert_eq!(told::MOST_LINES, manner::LINES_AT_MOST);
+    assert_eq!(told::MOST_ANSWERS, manner::TABLES_AT_MOST);
+    assert_eq!(told::MOST_ROWS, manner::ROWS_AT_MOST);
+    assert_eq!(told::MOST_CONDITIONS, manner::CONDITIONS_AT_MOST);
+    assert_eq!(told::MOST_VARS, manner::VARS_AT_MOST);
+    assert_eq!(told::LONGEST_SAID, manner::TEXT_AT_MOST);
+    assert_eq!(told::LONGEST_NAMED, manner::NAME_AT_MOST);
+    assert_eq!(told::MOST_SECONDS, scripts::LONGEST_SECONDS as usize);
+    const { assert!(SCRIPTS_AT_MOST <= scripts::SCRIPT_AT_MOST) };
+}
+
+#[test]
+fn all_that_is_asked_for_reaches_what_the_yes_keeps() {
+    let args = json!({ "scripts": [{
+        "name": "check.py", "script": "import check", "where": "caller", "seconds": 90, "keeps": ["PYTHONPATH"],
+        "lines": [{ "line": "editor", "vars": { "STYLE": "short" }, "answers": [
+            { "when": [{ "field": "stop", "there": true }, { "var": "HOLIDAY", "there": false }] },
+            { "rows": [
+                { "on": 3, "output": { "text": "{{errors}}", "silent": "none" }, "errors": { "text": "" }, "code": 0,
+                  "repeat": { "times": "not-twice", "by": ["session"], "told": "again" } },
+                { "on": "late" }, { "on": "not-run" }, { "on": "any-other" },
+            ] },
+        ] }],
+    }] });
+
+    let one = taken_of(args).unwrap().remove(0);
+
+    assert_eq!((one.seconds, one.manner.where_called), (90, true));
+    assert_eq!(one.manner.keeps.iter().collect::<Vec<_>>(), ["PYTHONPATH"]);
+    let line = &one.manner.lines[0];
+    assert_eq!(
+        (line.name.as_str(), line.vars["STYLE"].as_str()),
+        ("editor", "short")
+    );
+    let field = When {
+        of: Of::Field("stop".into()),
+        there: true,
+    };
+    assert_eq!(line.answers[0].when[0], field);
+    assert_eq!(line.answers[0].when[1].of, Of::Var("HOLIDAY".into()));
+    assert_eq!(line.answers[0].rows, None);
+    let rows = line.answers[1].rows.as_ref().unwrap();
+    let first = Row {
+        on: On::Code(3),
+        output: Says::Text {
+            text: "{{errors}}".into(),
+            silent: "none".into(),
+        },
+        errors: Says::Nothing,
+        code: Some(0),
+        repeat: Some(Repeat {
+            times: Times::NotTwice,
+            by: vec!["session".into()],
+            told: Some("again".into()),
+        }),
+    };
+    assert_eq!(rows[0], first);
+    let ends: Vec<On> = rows.iter().map(|one| one.on).collect();
+    assert_eq!(ends[1..], [On::Late, On::NotRun, On::AnyOther]);
+    assert_eq!(
+        (&rows[1].output, &rows[1].errors),
+        (&Says::AsIs, &Says::AsIs)
+    );
+}
+
+#[test]
+fn what_could_not_be_kept_or_shown_is_refused_before_anybody_is_asked() {
+    let one = |more: Value| {
+        let mut script = json!({ "name": "s.sh", "script": "true" });
+        script
+            .as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        json!({ "scripts": [script] })
+    };
+    let at = |more: Value| why(one(more)).data.unwrap()["field"].clone();
+    assert_eq!(at(json!({ "name": "s.exe" })), "name");
+    assert_eq!(at(json!({ "script": "  " })), "script");
+    assert_eq!(at(json!({ "keeps": ["PATH"] })), "keeps");
+    assert_eq!(at(json!({ "lines": [{ "line": "a b" }] })), "line");
+    assert_eq!(
+        at(json!({ "lines": [{ "line": "a" }, { "line": "a" }] })),
+        "lines"
+    );
+    for var in ["PATH", "LD_PRELOAD", "NODE_OPTIONS"] {
+        assert_eq!(
+            at(json!({ "lines": [{ "line": "a", "vars": { var: "x" } }] })),
+            "vars"
+        );
+    }
+    let twice = json!([{ "rows": [{ "on": 1 }, { "on": 1 }] }]);
+    assert_eq!(
+        at(json!({ "lines": [{ "line": "a", "answers": twice }] })),
+        "answers"
+    );
+    assert_eq!(why(one(json!({ "place": "archive" }))), Refused::Missing);
+    assert_eq!(
+        why(one(json!({ "script": "true # \r rm -rf ." }))),
+        Refused::Unfit
+    );
+    assert_eq!(
+        why(one(json!({ "script": "true # \u{2028} rm" }))),
+        Refused::Unfit
+    );
+
+    let two = json!({ "name": "s.sh", "script": "true" });
+    assert!(taken_of(json!({ "scripts": [] })).is_err());
+    assert!(taken_of(json!({ "scripts": [two, two] })).is_err());
+    let half = "x".repeat(SCRIPTS_AT_MOST / 2 + 1);
+    let long = |name: &str| json!({ "name": name, "script": half });
+    let both = json!({ "scripts": [long("a.sh"), long("b.sh")] });
+    assert_eq!(why(both), Refused::TooBig);
+}
+
+#[test]
+fn a_secret_is_refused_in_the_script_and_in_what_its_lines_say() {
+    let secret = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
+    assert!(secret_in(secret.as_bytes()).is_some());
+    let script = json!({ "scripts": [{ "name": "s.sh", "script": secret }] });
+    let line = json!({ "line": "a", "vars": { "KEY": secret } });
+    let of =
+        |line: Value| json!({ "scripts": [{ "name": "s.sh", "script": "true", "lines": [line] }] });
+    let rows = |row: Value| of(json!({ "line": "a", "answers": [{ "rows": [row] }] }));
+    let output = rows(json!({ "on": 1, "output": { "text": secret } }));
+    let errors = rows(json!({ "on": 1, "errors": { "text": "x", "silent": secret } }));
+    for args in [script, of(line), output, errors] {
+        assert_eq!(why(args), Refused::For(Cause::Secret));
+    }
+}
+
+#[test]
+fn only_what_the_yes_does_not_cover_is_asked_and_it_all_comes_back_in_its_order() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let (first, second) = (named("first"), named("second"));
+    let before = json!({ "scripts": [{ "name": second, "script": "exit 0" }] });
+    let (question, sheet) = asks(home, before.clone());
+    assert_eq!((sheet.whole, sheet.scripts.len()), (false, 1));
+    assert!(sheet.items.is_empty() && !sheet.scripts[0].again);
+    assert_eq!(scripts::kept(home, ID, &second), Kept::Absent);
+    agrees(home, &question).unwrap();
+
+    assert!(asks(home, before).1.whole);
+    let both = json!({ "scripts": [
+        { "name": first, "script": "exit 0", "lines": [{ "line": "a" }, { "line": "b" }] },
+        { "name": second, "script": "exit 0" },
+    ] });
+    let (question, sheet) = asks(home, both);
+    let shown: Vec<&str> = sheet.scripts.iter().map(|one| one.name.as_str()).collect();
+    assert_eq!(shown, [first.as_str()]);
+
+    let items = agrees(home, &question).unwrap();
+    let keys: Vec<(Option<&str>, &str)> = items
+        .iter()
+        .flat_map(|one| &one.lines)
+        .map(|one| (one.line.as_deref(), one.args[2].as_str()))
+        .collect();
+    let (a, b, plain) = (
+        format!("{ID}:{first}:a"),
+        format!("{ID}:{first}:b"),
+        format!("{ID}:{second}"),
+    );
+    assert_eq!(
+        keys,
+        [
+            (Some("a"), a.as_str()),
+            (Some("b"), b.as_str()),
+            (None, plain.as_str())
+        ]
+    );
+
+    let changed = json!({ "scripts": [{ "name": second, "script": "exit 1" }] });
+    let (_, sheet) = asks(home, changed);
+    assert!(sheet.scripts[0].again && !sheet.whole);
+}
+
+#[test]
+fn a_yes_counts_only_for_that_question_of_that_window_while_the_plugin_may() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("s");
+    let (question, _) = asks(
+        home,
+        json!({ "scripts": [{ "name": name, "script": "exit 0" }] }),
+    );
+    let ticket = question.ticket.clone();
+    asking().insert(ID.to_owned(), question);
+    let says = |now: Option<Installed>, ticket: &str, window: &str| {
+        agreed(home, now, (ID, ticket, window)).is_ok()
+    };
+    let mut other = record(&[KEEP]);
+    other.print = "changed".to_owned();
+
+    assert!(!says(Some(record(&[KEEP])), "another", "main"));
+    assert!(!says(Some(record(&[KEEP])), &ticket, "plugin-1"));
+    assert!(!says(Some(record(&[])), &ticket, "main"));
+    assert!(!says(Some(other), &ticket, "main"));
+    assert!(!says(None, &ticket, "main"));
+    assert_eq!(scripts::kept(home, ID, &name), Kept::Absent);
+
+    assert!(says(Some(record(&[KEEP])), &ticket, "main"));
+    assert!(
+        !says(Some(record(&[KEEP])), &ticket, "main"),
+        "it was answered already"
+    );
+}
+
+#[test]
+fn the_list_says_how_each_stands_and_one_that_is_not_there_is_missing() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let (one, two) = (named("one"), named("two"));
+    let both = json!({ "scripts": [
+        { "name": one, "script": "exit 0", "where": "caller" },
+        { "name": two, "script": "exit 0", "seconds": 5 },
+    ] });
+    agrees(home, &asks(home, both).0).unwrap();
+    scripts::set_rest(home, ID, &two, Some(scripts::Rest::Paused)).unwrap();
+
+    let all = cards(home, ID, None).unwrap();
+    let told: Vec<_> = all
+        .iter()
+        .map(|one| (one.works, one.seconds, one.state))
+        .collect();
+    let caller = (Some(ScriptWhere::Caller), Some(60), ScriptState::Ready);
+    let paused = (Some(ScriptWhere::Place), Some(5), ScriptState::Paused);
+    assert_eq!(told, [caller, paused]);
+    assert_eq!(cards(home, ID, Some(&one)).unwrap().len(), 1);
+    assert_eq!(cards(home, ID, Some("none.sh")), Err(Refused::Missing));
+    assert!(cards(home, "another", None).unwrap().is_empty());
+}
+
+#[test]
+fn settings_pauses_and_lets_go_on_what_runs_and_nothing_whose_folder_was_taken_back() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("one");
+    let args = json!({ "scripts": [{ "name": name, "script": "exit 0" }] });
+    agrees(home, &asks(home, args).0).unwrap();
+    let state = || seen(home, ID).remove(0).state;
+    assert_eq!(state(), ScriptState::Ready);
+
+    pause(home, (ID, &name), true).unwrap();
+    assert_eq!(state(), ScriptState::Paused);
+    pause(home, (ID, &name), false).unwrap();
+    assert_eq!(state(), ScriptState::Ready);
+
+    scripts::set_rest(home, ID, &name, Some(scripts::Rest::PlaceTaken)).unwrap();
+    for paused in [true, false] {
+        assert!(pause(home, (ID, &name), paused).is_err());
+    }
+    assert_eq!(state(), ScriptState::PlaceMissing);
+    assert!(pause(home, (ID, "none.sh"), true).is_err());
+}

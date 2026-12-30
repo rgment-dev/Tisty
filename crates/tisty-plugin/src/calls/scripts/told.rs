@@ -63,6 +63,7 @@ impl Described for ProcessesKeep {
         ],
         limits: &[
             ("scripts", MOST_SCRIPTS as u64),
+            ("scriptsKept", MOST_KEPT as u64),
             ("scriptBytes", SCRIPTS_AT_MOST as u64),
             ("lines", MOST_LINES as u64),
             ("answers", MOST_ANSWERS as u64),
@@ -123,7 +124,7 @@ impl Described for ProcessesDrop {
         summary: "Takes back the approval of a script of the plugin.",
         description: "From then on its lines do nothing and end well, and one that is running is stopped. To use it again the person has to approve it again.",
         result: "dropped",
-        refusals: &[DENIED, INVALID, MISSING, BARRED],
+        refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
         ..NEXT
     };

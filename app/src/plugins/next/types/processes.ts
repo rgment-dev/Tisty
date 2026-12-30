@@ -164,9 +164,7 @@ export interface ScriptSays {
    * inside a JSON string. Empty, nothing is written.
    */
   readonly text: string;
-  /**
-   * The words when the script wrote no errors. Left out, the same ones, with nothing in that spot.
-   */
+  /** What goes in that spot when the script wrote no errors. Left out, nothing. */
   readonly silent?: string;
 }
 

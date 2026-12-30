@@ -1,0 +1,182 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OpenPlugin } from "../api/pluginOpened";
+import type { ScriptShown, ScriptsSheet } from "../api/pluginScripts";
+
+vi.mock("../api/plugins", () => ({
+  pluginCall: vi.fn(),
+  pluginCancel: vi.fn(async () => undefined),
+  callToken: () => "token",
+}));
+vi.mock("../api/pluginScripts", () => ({ pluginScriptsYes: vi.fn() }));
+
+import { pluginScriptsYes } from "../api/pluginScripts";
+import { pluginCall } from "../api/plugins";
+import { fill, t } from "../locales";
+import { handOf } from "../plugins/gesture";
+import { SCRIPTS_KEEP, scripts } from "../plugins/next/scripts";
+import { forgetNoes } from "../plugins/noes";
+import PluginAsking from "../ui/PluginAsking";
+import { SETTLES_MS } from "../ui/settled";
+
+const call = vi.mocked(pluginCall);
+const yes = vi.mocked(pluginScriptsYes);
+const ITEMS = [
+  { script: "backup.sh", lines: [{ line: null, program: "tisty", args: ["run-script"] }] },
+];
+const ARGS = { scripts: [{ name: "backup.sh", script: "tar czf notes.tgz ." }] };
+
+const script = (over: Partial<ScriptShown> = {}): ScriptShown => ({
+  name: "backup.sh",
+  script: "tar czf notes.tgz .",
+  with: "/bin/bash",
+  at: null,
+  caller: false,
+  distro: null,
+  seconds: 60,
+  keeps: [],
+  lines: [],
+  again: false,
+  ...over,
+});
+
+const sheet = (over: Partial<ScriptsSheet> = {}): ScriptsSheet => ({
+  ticket: "ticket-1",
+  print: "print-1",
+  scripts: [script()],
+  whole: false,
+  items: [],
+  ...over,
+});
+
+const plugin = {
+  id: "acme",
+  name: "Acme",
+  granted: [SCRIPTS_KEEP],
+  hears: [],
+} as unknown as OpenPlugin;
+
+const keep = (allowed = true) => {
+  const hand = handOf(() => allowed);
+  return scripts(plugin, hand, () => true)[SCRIPTS_KEEP].run(ARGS, undefined);
+};
+
+const settle = () => act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
+const button = (word: Parameters<typeof t>[0]) => screen.getByRole("button", { name: t(word) });
+
+let reach: (() => void) | undefined;
+
+beforeEach(() => {
+  forgetNoes();
+  call.mockReset();
+  yes.mockReset();
+  yes.mockResolvedValue(ITEMS);
+  reach = undefined;
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(told: (all: unknown[]) => void) {
+        reach = () => told([{ isIntersecting: true, intersectionRatio: 1 }]);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("scripts a plugin asks the person to approve", () => {
+  it("are kept only once the person got to the end and said yes", async () => {
+    call.mockResolvedValue(sheet());
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+
+    expect(screen.getByText("tar czf notes.tgz .")).toBeTruthy();
+    expect(screen.getByText(t("pluginScriptEmpty"))).toBeTruthy();
+    expect(button("pluginScriptsYes")).toHaveProperty("disabled", true);
+    act(() => reach?.());
+    await userEvent.click(button("pluginScriptsYes"));
+
+    expect(yes).toHaveBeenCalledWith("acme", "ticket-1");
+    expect(await asked).toEqual({ answer: "done", items: ITEMS });
+  });
+
+  it("say what each line answers, what it takes from its caller and that it changed", async () => {
+    const lines = [
+      {
+        name: "nightly",
+        vars: { STYLE: "sh\u202eort" },
+        answers: [
+          { when: [{ of: { var: "HOLIDAY" }, there: true }], rows: null },
+          {
+            when: [{ of: { field: "stop" }, there: false }],
+            rows: [
+              {
+                on: { code: 2 },
+                output: { text: { text: "stop: {{errors}}", silent: "no reason" } },
+                errors: "nothing",
+                code: 0,
+                repeat: { times: "once" },
+              },
+              { on: "late", output: "as-is", errors: "as-is" },
+            ],
+          },
+        ],
+      },
+    ] as const;
+    const one = script({
+      caller: true,
+      distro: "Ubuntu",
+      keeps: ["PYTHONPATH"],
+      again: true,
+      lines,
+    });
+    call.mockResolvedValue(sheet({ scripts: [one, script({ name: "other.sh" })] }));
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+
+    for (const said of [
+      fill("pluginScriptsTitle", "Acme", "2"),
+      t("pluginScriptCaller"),
+      t("pluginScriptAgain"),
+      t("pluginScriptDistroPath"),
+      fill("pluginScriptKeeps", "PYTHONPATH"),
+      "STYLE=sh⟨U+202E⟩ort",
+      fill("pluginScriptVar", "HOLIDAY"),
+      t("pluginScriptSkips"),
+      fill("pluginScriptNoField", "stop"),
+      fill("pluginScriptCode", "2"),
+      "stop: {{errors}}",
+      "no reason",
+      t("pluginScriptErrorsNone"),
+      fill("pluginScriptAnswers", "0"),
+      t("pluginScriptOnce"),
+      t("pluginScriptLate"),
+    ])
+      expect(screen.getByText(said)).toBeTruthy();
+    await userEvent.click(button("pluginWriteNo"));
+
+    expect(await asked).toEqual({ answer: "declined", items: [] });
+    expect(yes).not.toHaveBeenCalled();
+    expect(await keep()).toEqual({ answer: "declined", items: [] });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("are not asked again when they were approved, nor without a click", async () => {
+    call.mockResolvedValue(sheet({ whole: true, scripts: [], items: ITEMS }));
+    render(<PluginAsking />);
+
+    expect(await keep()).toEqual({ answer: "done", items: ITEMS });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    call.mockClear();
+    await expect(keep(false)).rejects.toMatchObject({ code: "denied" });
+    expect(call).not.toHaveBeenCalled();
+  });
+});
