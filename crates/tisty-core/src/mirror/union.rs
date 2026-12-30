@@ -314,6 +314,11 @@ impl Due {
         &self.at
     }
 
+    /// What signs it: the mirror and the place.
+    pub fn from(&self) -> &str {
+        &self.from
+    }
+
     /// The folder its place is here.
     pub fn root(&self) -> &Path {
         &self.root
