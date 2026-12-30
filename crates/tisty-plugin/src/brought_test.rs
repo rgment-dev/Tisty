@@ -95,7 +95,7 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
         assert!(asked.is_ok(), "{what}: {asked:?}");
     }
     let waits = option(json!({"mirror": "kept"}));
-    let permissions = ["mirror.out", "ui.commands"];
+    let permissions = ["mirror.out", "ui.bars", "ui.commands"];
     assert_eq!(
         behind(read("1.0.0", &permissions, waits.clone())),
         "mirror.out"

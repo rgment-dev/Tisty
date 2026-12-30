@@ -2,6 +2,7 @@ use semver::Version;
 
 use crate::Refusal;
 use crate::contributes::Contributes;
+use crate::icons;
 use crate::manifest::Permission;
 use crate::permission::{Rule, TABLE};
 use crate::stands::Stands;
@@ -20,6 +21,7 @@ pub(crate) fn asked_for(
     api: &Version,
     permissions: &[Permission],
     contributes: &Contributes,
+    icon: Option<&str>,
 ) -> Result<(), Refusal> {
     if *api >= BY {
         return Ok(());
@@ -54,6 +56,10 @@ pub(crate) fn asked_for(
             creates
                 .any(|one| one.language.is_none())
                 .then_some("a document to start from")
+        })
+        .or_else(|| {
+            let mut icons = icons::of(contributes).chain(icon);
+            icons.any(icons::of_its_own).then_some("an icon of its own")
         });
     #[cfg(tisty_flag = "plugin_api_next")]
     let what = what.or_else(|| {
