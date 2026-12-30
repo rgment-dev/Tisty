@@ -503,6 +503,8 @@ mod given {
         }
         let (mut record, opened) = everywhere("cookbook");
         record.granted.retain(|one| one.id != PERMISSION);
+        let asked = record.declared.iter_mut().find(|one| one.id == PERMISSION);
+        asked.unwrap().required = false;
         let all = [(record, opened)];
         assert_eq!(whose(&room, &file, (&Chosen::default(), &[]), &all), None);
     }
