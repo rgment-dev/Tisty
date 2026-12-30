@@ -82,7 +82,7 @@ pub mod things;
 
 pub use answers::{Answer, Answered, Listed, Partly};
 pub use fault::{Cause, Fault, Reason};
-pub use held::{Count, Day, Few, Id, Line, Mark, Sought, Text, WholeDay, plain};
+pub use held::{Count, Day, Few, Id, Line, Mark, Sought, Text, WholeDay, Words, plain};
 pub use lacks::{Ask, By, FOLDERS, HOSTS, Lacks, LacksData};
 pub use maybe::{Change, Maybe};
 pub use refused::Refused;

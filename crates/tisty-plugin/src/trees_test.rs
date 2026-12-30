@@ -23,7 +23,7 @@ fn manifest_with(trees: Value, permissions: &[&str]) -> Result<Manifest, Refusal
         false => json!([]),
     };
     let bytes = json!({
-        "id": "helpers", "name": "Helpers", "version": "1.0.0", "api": "1.0.0",
+        "id": "helpers", "name": "Helpers", "version": "1.0.0", "api": crate::api::newest().to_string(),
         "description": "Rows.",
         "author": {"name": "Ana", "url": "https://example.com"},
         "repository": "https://example.com/helpers", "license": "MIT", "tisty": ">=1.0.0",
