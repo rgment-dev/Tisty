@@ -275,6 +275,8 @@ fn signed_in(app: &tauri::AppHandle, record: &Installed, sheet: &Sheet) -> Answe
             Back::Late => return Err(Refusal::of("accountLate")),
             Back::Failed => return Err(Refusal::of("accountUnfit")),
         };
+    // The code opens once: a key it was traded for and nobody kept would be lost.
+    let _asked = crate::UNFINISHED.after();
     let came = (
         code.as_str(),
         asking.verifier.as_str(),
