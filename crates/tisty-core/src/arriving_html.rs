@@ -215,20 +215,28 @@ fn deeper_than(tree: &Node, most: usize) -> bool {
 
 /// A page or a document brought in as a file, said in Markdown by what its tags say.
 pub fn from_html(html: &str) -> String {
+    from_html_that_fits(html).unwrap_or_default()
+}
+
+/// The same, or none when it opens too deep or into too much to be read.
+pub fn from_html_that_fits(html: &str) -> Option<String> {
     converted(html, false)
 }
 
 /// What a clipboard's html says, read by what it holds: Markdown typed into a chat, a terminal, a code editor or a page.
 pub fn from_pasted_html(html: &str) -> String {
-    converted(html, true)
+    converted(html, true).unwrap_or_default()
 }
 
-fn converted(html: &str, pasted: bool) -> String {
+fn converted(html: &str, pasted: bool) -> Option<String> {
     if opened_past(html, OPENED_AT_MOST) {
-        return String::new();
+        return None;
     }
     let html = broken(html);
     let html = super::lists::listed(&html);
+    if super::weight::swells(&html, OPENED_AT_MOST) {
+        return None;
+    }
     // A file Tisty made says its day under the title; it comes back as the day the document speaks of.
     let day: Arc<Mutex<Option<String>>> = Arc::default();
     let found = Arc::clone(&day);
@@ -279,28 +287,26 @@ fn converted(html: &str, pasted: bool) -> String {
     let builder =
         super::noise::hooked(super::marks::hooked(super::tables::hooked(builder)), pasted);
     let converter = builder.build();
-    let Ok(tree) = converter.html_to_tree(&html) else {
-        return String::new();
-    };
+    let tree = converter.html_to_tree(&html).ok()?;
     // Reading the tree walks it by recursion; nothing is said, and the page lands the plain text instead.
     if deeper_than(&tree.root(), NESTED_AT_MOST) {
-        return String::new();
+        return None;
     }
     // A file says what it is by its tags; only a clipboard needs reading for what was meant.
     if !pasted {
         let said = super::signs::signed(&evened(&converter.convert(&tree).unwrap_or_default()));
         let day = day.lock().unwrap_or_else(PoisonError::into_inner).take();
-        return match day {
+        return Some(match day {
             Some(day) if !dated(&said) => tisty_markdown::front::with_field(&said, "date", &day),
             _ => said,
-        };
+        });
     }
-    match super::pasted::arrived(&tree.root()) {
+    Some(match super::pasted::arrived(&tree.root()) {
         Arrived::Laid(said) | Arrived::Written(said) => said,
         Arrived::Formatted => super::signs::signed(&formulas(&evened(
             &converter.convert(&tree).unwrap_or_default(),
         ))),
-    }
+    })
 }
 
 // The converter escapes every `$`; a pair the reader takes for a formula, `$v = d/t$`, comes back as written.
