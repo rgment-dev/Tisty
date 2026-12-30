@@ -35,6 +35,11 @@ use asked::{asked, chosen_as};
 #[path = "plugins_rows.rs"]
 mod rows;
 pub use rows::{Row, who};
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugins_kept.rs"]
+pub mod kept;
+#[path = "plugins_sites.rs"]
+pub mod sites;
 #[path = "plugins_updates.rs"]
 pub mod updates;
 use rows::{row_of, says_of};
@@ -209,6 +214,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         | Refused::BundlesShared(_)
         | Refused::BundlesUnasked
         | Refused::ApiUnreadable(_)
+        | Refused::ApiBehind { .. }
         | Refused::MustBeOptional(_)
         | Refused::Unfitting { .. }
         | Refused::BadHost(_)
@@ -1084,6 +1090,8 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_agents::resolve::disown(&record.id);
     crate::plugin_agents::write::disown(&record.id);
     crate::plugin_agents::hooks::disown(&record.id);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::history::left(paths, &record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.
     if tisty_plugin::reserved(&record.id) {
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
@@ -1102,6 +1110,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
 #[tauri::command]
 pub fn plugin_remove(
     id: String,
+    everywhere: Option<bool>,
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
@@ -1116,6 +1125,15 @@ pub fn plugin_remove(
     if let Some(live) = app.try_state::<crate::plugin_frame::Live>() {
         live.close(&record.id);
     }
+    // First, so one that cannot be told to the other computers changes nothing here.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if everywhere == Some(true) {
+        // What another computer left meanwhile goes too.
+        crate::session::caught_up(&session)?;
+        kept::let_go(&mut held(&session), &record)?;
+    }
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let _ = everywhere;
     removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     plugin_setup::closed(&app, &id);
@@ -1209,8 +1227,12 @@ pub fn plugin_grant(
     {
         live.close(&record.id);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let changed = record.clone();
     app.state::<crate::plugin_bridge::Approved>().renew(record);
     drop(now);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::history::heard(&session, &changed);
     plugin_setup::tell(app, window.label(), Changed::of(&id));
     Ok(())
 }
@@ -1286,32 +1308,6 @@ pub fn plugin_linked_withdraw(
     approved.renew(withdrawn_linked(&now.paths.plugins(), &id, &pattern)?);
     drop(now);
     plugin_setup::tell(&app, window.label(), Changed::taken(&id, &pattern));
-    Ok(())
-}
-
-/// The sites the person lets that plugin open without asking.
-#[tauri::command(async)]
-pub fn plugin_sites(
-    id: String,
-    session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<std::collections::BTreeSet<String>> {
-    let paths = held(&session).paths.clone();
-    record_of(&paths.plugins(), &id)?;
-    Ok(crate::plugin_sites::always(&paths.private(), &id))
-}
-
-#[tauri::command(async)]
-pub fn plugin_site_withdraw(
-    id: String,
-    site: String,
-    app: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let private = held(&session).paths.private();
-    crate::plugin_sites::withdraw(&private, &id, &site)?;
-    plugin_setup::tell(&app, window.label(), Changed::of(&id));
     Ok(())
 }
 

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
+import type { Settled } from "../plugins/next/types";
 import type { Official } from "../plugins/went";
 import type { OpenPlugin } from "./pluginOpened";
 
@@ -46,6 +47,10 @@ export const pluginCall = (
 
 export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promise<DocWritten> =>
   invoke("plugin_entry_yes", { id, args, hand: sheet });
+
+/** The person said yes to the version they were shown; `over` names what the document said then. */
+export const pluginHistoryYes = (id: string, args: unknown, over: string): Promise<Settled> =>
+  invoke("plugin_history_yes", { id, args, over });
 
 /** Where the link of a document a plugin names leads, for the window alone. */
 export type Aimed = { readonly to: string } | { readonly widget: string };

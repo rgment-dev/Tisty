@@ -76,6 +76,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_events::plugins_hear,
         plugin_bridge::plugin_call,
         crate::plugin_docs::plugin_entry_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::history::plugin_history_yes,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,
@@ -90,12 +92,16 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_kept,
         viewing::plugin_setup::plugin_configure,
         answers::plugins::plugin_remove,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        answers::plugins::kept::plugin_data,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        answers::plugins::kept::plugin_data_clear,
         answers::plugins::plugin_grant,
         answers::plugins::plugin_linked_approve,
         answers::plugins::plugin_linked_approved,
         answers::plugins::plugin_linked_withdraw,
-        answers::plugins::plugin_sites,
-        answers::plugins::plugin_site_withdraw,
+        answers::plugins::sites::plugin_sites,
+        answers::plugins::sites::plugin_site_withdraw,
         plugin_bridge::plugin_linked_yes,
         plugin_bridge::plugin_agents_yes,
         plugin_bridge::plugin_agents_write,
