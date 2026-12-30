@@ -104,7 +104,9 @@ fn index(private: &Path, id: &str) -> std::io::Result<Index> {
 fn noted(private: &Path, id: &str, index: &Index) -> std::io::Result<()> {
     std::fs::create_dir_all(folder(private))?;
     let said = serde_json::to_vec(index)?;
-    tisty_core::store::write_atomic(&file(private, id), &said).map_err(std::io::Error::other)
+    let noted = tisty_core::store::write_atomic(&file(private, id), &said);
+    crate::plugin_secrets::changed();
+    noted.map_err(std::io::Error::other)
 }
 
 fn key(id: &str, entry: Ulid) -> String {
@@ -260,6 +262,7 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
         let_loose(id, one.entry)?;
     }
     std::fs::remove_file(at)?;
+    crate::plugin_secrets::changed();
     // Only once it is empty.
     let _ = std::fs::remove_dir(folder(private));
     Ok(())
