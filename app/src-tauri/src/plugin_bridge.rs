@@ -81,7 +81,7 @@ mod search;
 #[path = "plugin_bridge_why.rs"]
 pub mod why;
 #[path = "plugin_bridge_words.rs"]
-mod words;
+pub(crate) mod words;
 
 use cards::task_card;
 use words::Words;

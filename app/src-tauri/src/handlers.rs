@@ -76,6 +76,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_events::plugins_hear,
         plugin_bridge::plugin_call,
         crate::plugin_docs::plugin_entry_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::history::plugin_history_yes,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,
