@@ -301,6 +301,39 @@ fn what_a_plugin_keeps_on_every_computer_moves_for_it_alone_wherever_it_was_writ
 }
 
 #[test]
+fn what_agents_ask_for_moves_when_it_comes_and_when_it_is_settled() {
+    use tisty_core::event::DeviceId;
+    use tisty_core::model::{DocId, Proposed};
+    let none = State::default();
+    let mut asked = none.clone();
+    let proposed = Proposed {
+        body: "# Rule".to_owned(),
+        print: "abc".to_owned(),
+        base: None,
+        at: jiff::Timestamp::UNIX_EPOCH,
+        by: DeviceId("another_one".to_owned()),
+        via: None,
+    };
+    asked.proposals.insert(DocId::generate(), proposed);
+    assert!(!waits_moved((&none, &none)));
+    assert!(!waits_moved((&asked, &asked)));
+    assert!(waits_moved((&none, &asked)));
+    assert!(waits_moved((&asked, &none)));
+
+    let mut drafted = none.clone();
+    let draft = json!({
+        "made": {
+            "kind": "rule", "name": "tone", "whom": "me", "computer": "another_one", "files": [],
+        },
+        "print": "abc", "at": "2026-12-30T10:00:00Z", "by": "another_one",
+    });
+    let draft = serde_json::from_value(draft).unwrap();
+    drafted.drafts.insert(DocId::generate(), draft);
+    assert!(waits_moved((&none, &drafted)));
+    assert!(waits_moved((&drafted, &none)));
+}
+
+#[test]
 fn what_no_event_says_wakes_only_what_is_made_with_it() {
     let around = |day, diagrams: Option<&str>| {
         Some(Around {

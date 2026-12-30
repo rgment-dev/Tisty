@@ -10,13 +10,14 @@ use tauri::{AppHandle, Manager};
 use tisty_core::State;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::{Layer, OWN, Written};
-use tisty_plugin::bridge::Method;
+use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::live::LiveKind;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, STORE, SYNC, TASKS, watched};
+use tisty_plugin::watching::{DOCS, LINKS, REACH, REVIEWS, SETTINGS, STORE, SYNC, TASKS, watched};
 
 use super::Asked;
+use super::reviews::READ;
 use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, patience, until_free};
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
@@ -153,6 +154,7 @@ pub fn tells(
     let approved = app.state::<Approved>();
     // What the person lets plugins see of a type of document is of no layer, and reaches them all.
     let judged = plugin_events::types_judged(states);
+    let waits = waits_moved(states);
     let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
     let told: Vec<(String, Vec<&'static str>)> = watches
         .plugins()
@@ -164,6 +166,7 @@ pub fn tells(
             areas.extend(judged.then_some(REACH));
             areas.extend(Named::moved(&paths, states, &record).then_some(SETTINGS));
             areas.extend(kept_moved(states, &record).then_some(STORE));
+            areas.extend((waits && holds(&record, READ)).then_some(REVIEWS));
             (!areas.is_empty()).then_some((id, areas))
         })
         .collect();
@@ -184,6 +187,11 @@ pub fn tells(
 fn kept_moved((was, now): (&State, &State), record: &Installed) -> bool {
     let whose = whose(record);
     was.plugin_data.drawer(&whose, OWN) != now.plugin_data.drawer(&whose, OWN)
+}
+
+/// Whether what agents ask to change or to make is no longer what it was: what plugins propose is in no log.
+fn waits_moved((was, now): (&State, &State)) -> bool {
+    (&was.proposals, &was.drafts) != (&now.proposals, &now.drafts)
 }
 
 /// The links were read again. Only who was told of a save since may find others in them.

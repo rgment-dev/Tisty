@@ -45,9 +45,10 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
     }
 }
 
-/// What changes with no call that writes it, and is said to have moved where it does.
+/// What also changes with no call that writes it, and is said to have moved where it does.
 const MOVED_APART: &[&str] = &[
     tisty_plugin::watching::PLACES,
+    tisty_plugin::watching::REVIEWS,
     tisty_plugin::watching::STORE,
     TASKS,
     WORDS,

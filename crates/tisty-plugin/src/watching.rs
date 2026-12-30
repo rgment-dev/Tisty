@@ -7,6 +7,7 @@ pub const DOCS: &str = "docs";
 pub const LINKS: &str = "links";
 pub const STORE: &str = "store";
 pub const PLACES: &str = "places";
+pub const REVIEWS: &str = "reviews";
 pub const SETTINGS: &str = "settings";
 pub const SYNC: &str = "sync";
 /// What the plugin itself may read: it wakes all it watches.
