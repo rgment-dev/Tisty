@@ -39,13 +39,15 @@ impl Drop for Watch {
     }
 }
 
-/// The folder may be missing: it is heard of once it is there.
+/// The folder may be missing: it is heard of once it is there. While `may` says no, nothing touches the disk for it.
 pub fn watch(
     at: &Path,
+    may: impl Fn() -> bool + Send + 'static,
     counts: impl Fn(&Path) -> bool + Send + Sync + 'static,
     hears: impl FnMut(Heard) + Send + 'static,
 ) -> io::Result<Watch> {
-    paced(at, PACE, |at| Current.gives_notice(at), counts, hears)
+    let asks = (may, |at: &Path| Current.gives_notice(at));
+    paced(at, PACE, asks, counts, hears)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -90,7 +92,10 @@ enum Said {
 fn paced(
     at: &Path,
     pace: Pace,
-    noticed: impl Fn(&Path) -> bool + Send + 'static,
+    (may, noticed): (
+        impl Fn() -> bool + Send + 'static,
+        impl Fn(&Path) -> bool + Send + 'static,
+    ),
     counts: impl Fn(&Path) -> bool + Send + Sync + 'static,
     hears: impl FnMut(Heard) + Send + 'static,
 ) -> io::Result<Watch> {
@@ -99,6 +104,7 @@ fn paced(
     let mut watching = Watching {
         at: at.to_path_buf(),
         pace,
+        may: Box::new(may),
         noticed: Box::new(noticed),
         counts: Arc::new(counts),
         hears: Box::new(hears),
@@ -161,6 +167,7 @@ struct Standing {
 struct Watching {
     at: PathBuf,
     pace: Pace,
+    may: Box<dyn Fn() -> bool + Send>,
     noticed: Box<dyn Fn(&Path) -> bool + Send>,
     counts: Arc<Counts>,
     hears: Box<dyn FnMut(Heard) + Send>,
@@ -229,6 +236,10 @@ impl Watching {
 
     /// Stands on the folder that is there now, unless it already does.
     fn settle(&mut self) {
+        self.same_at = Instant::now() + self.pace.same;
+        if !(self.may)() {
+            return;
+        }
         let now = Which::at(&self.at);
         let same = match (&self.stands, &now) {
             (Some(stands), Some(now)) => stands.which.same(now, stands.notices.is_some()),
@@ -277,6 +288,12 @@ impl Watching {
         let Some(real) = self.stands.as_ref().map(|one| one.which.real.clone()) else {
             return;
         };
+        if !(self.may)() {
+            if let Some(stands) = &mut self.stands {
+                stands.look_at = Instant::now() + self.pace.round;
+            }
+            return;
+        }
         let (print, took) = self.print_of(&real);
         let Some(stands) = &mut self.stands else {
             return;
