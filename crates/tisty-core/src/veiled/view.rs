@@ -209,6 +209,12 @@ impl View {
         run > 0 && (run >> run.trailing_zeros()) == 3
     }
 
+    /// Whether what ends here says that it goes on in the next line.
+    pub fn goes_on_past(&self, ends: usize) -> bool {
+        self.text[..ends].trim_end().ends_with('\\')
+            || (ends < self.text.len() && self.carries_on(ends))
+    }
+
     /// Whether these backslashes stand for a letter that this view shows as it is written.
     pub fn escapes_at(&self, at: usize) -> bool {
         if self.escapes() || !self.is_an_object() {

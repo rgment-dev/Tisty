@@ -6,6 +6,7 @@ import {
   type Card,
   type Kept,
   type Places,
+  pluginDataClear,
   pluginForget,
   pluginGrant,
   pluginKept,
@@ -14,15 +15,19 @@ import {
   pluginRemove,
   pluginTurnOn,
 } from "../api/pluginKeeping";
+import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginsResume } from "../api/pluginStart";
 import { pluginLinkedWithdraw } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { leftUnsaved } from "../saving";
-import { sure } from "../sure";
 import PluginApproved from "../ui/PluginApproved";
+import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginInstall from "../ui/PluginInstall";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
+import PluginPlaced from "../ui/PluginPlaced";
+import { useRemoving } from "../ui/PluginRemoving";
 import PluginSettings from "../ui/PluginSettings";
 import PluginStanding, { standsWell } from "../ui/PluginStanding";
 import PluginSystem from "../ui/PluginSystem";
@@ -152,11 +157,10 @@ export default function PluginWindow({ id, permission }: Props) {
     answer();
   }, [waits]);
 
+  const removing = useRemoving();
   const remove = async () => {
-    const said = fill("pluginRemoveSure", name);
-    const back = kept?.row.official ? `${said} ${t("pluginRemoveBack")}` : said;
-    if (await sure(back, { yes: t("pluginRemove"), no: t("cancel") }))
-      doing(pluginRemove(id), fill("pluginRemoved", name));
+    const said = await removing.ask({ id, name, back: kept?.row.official ?? false });
+    if (said) doing(pluginRemove(id, said.everywhere), fill("pluginRemoved", name));
   };
 
   return (
@@ -196,7 +200,24 @@ export default function PluginWindow({ id, permission }: Props) {
               doing(pluginLinkedWithdraw(id, pattern), fill("pluginApprovedTaken", name))
             }
           />
+          {PLUGIN_API_NEXT && (
+            <PluginPlaced
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(place) =>
+                doing(pluginPlacedForget(id, place), fill("pluginApprovedTaken", name))
+              }
+            />
+          )}
           <PluginSystem id={id} from={kept} onFailed={failed} />
+          <PluginData
+            id={id}
+            name={name}
+            kept={kept}
+            working={working}
+            onClear={(part) => doing(pluginDataClear(id, part), fill("pluginDataCleared", name))}
+          />
           <Zone>
             <div className="flex items-center gap-4 py-2.5">
               <span className="min-w-0 flex-1 text-[12.5px] leading-snug text-faint">
@@ -204,7 +225,7 @@ export default function PluginWindow({ id, permission }: Props) {
               </span>
               <button
                 type="button"
-                onClick={() => void remove()}
+                onClick={() => void remove().catch(failed)}
                 disabled={working}
                 className={`shrink-0 ${risky}`}
               >
@@ -223,6 +244,7 @@ export default function PluginWindow({ id, permission }: Props) {
           {note.text}
         </p>
       )}
+      {removing.dialog}
       {answering && (
         <PluginInstall
           card={answering}

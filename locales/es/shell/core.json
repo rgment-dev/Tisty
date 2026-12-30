@@ -133,5 +133,7 @@
     },
     "waitHours": "Sin nota aún: {{hours}} de {{ofHours}} horas de uso.",
     "waitCalls": "Sin nota aún: {{calls}} de {{ofCalls}} llamadas."
-  }
+  },
+  "homeFolder": "Tu carpeta personal",
+  "wholeDrive": "Una unidad entera"
 }

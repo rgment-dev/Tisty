@@ -14,7 +14,7 @@ use crate::policy;
 
 mod pattern;
 
-pub use pattern::{ComputerMark, Pattern, Unfit, Wanted, Ways};
+pub use pattern::{Beside, ComputerMark, Pattern, Unfit, Wanted, Ways};
 
 /// What is kept of a header too long to keep: that there is one.
 const TOO_LONG: &str = "---";
@@ -60,6 +60,9 @@ pub struct Selection {
     /// A header past the limits of `front::fields` says none, here as everywhere, so its document fits no field.
     #[serde(skip_serializing_if = "Wanted::is_empty")]
     pub fields: Wanted,
+    /// What else those fields, or any other, may say. One that says more is held: it may ask for what nobody here knows.
+    #[serde(skip_serializing_if = "Beside::is_empty")]
+    pub beside: Beside,
     /// What tells the document that goes before the others of its group. It leaves none out.
     #[serde(skip_serializing_if = "Wanted::is_empty")]
     pub head: Wanted,
@@ -92,6 +95,9 @@ pub struct Selected<'a> {
     /// Those nobody can tell yet: their files are in the cloud or do not open, a header past the limits hides whose
     /// computer they are for, or an assistant that is gone made them. They did not leave the selection.
     pub unread: Vec<&'a Kept>,
+    /// Those that are all that is asked, but a field `beside` names says something nobody here knows. They did not leave
+    /// the selection either.
+    pub strange: Vec<&'a Kept>,
 }
 
 impl Selection {
@@ -115,9 +121,17 @@ impl Selection {
         for kept in near {
             let header = headers.remove(&kept.id);
             let told = header.as_deref().is_some_and(|one| self.tells(one));
-            match (!told && self.judges(state, kept)) || (self.made_here && homeless(state, kept)) {
-                true => selected.unread.push(kept),
-                false => selected.picked.extend(self.picked(state, kept, header)),
+            if (!told && self.judges(state, kept)) || (self.made_here && homeless(state, kept)) {
+                selected.unread.push(kept);
+                continue;
+            }
+            let Some(one) = self.picked(state, kept, header) else {
+                continue;
+            };
+            let fields = front::fields(one.header.as_deref().unwrap_or_default());
+            match self.beside.strange(&self.fields, &fields) {
+                true => selected.strange.push(kept),
+                false => selected.picked.push(one),
             }
         }
         selected
@@ -132,7 +146,8 @@ impl Selection {
     ) -> Option<BTreeMap<String, String>> {
         let header = front::span(body).map_or("", |at| &body[at]);
         let fields = front::fields(header);
-        match self.tells(header) && self.agrees(state, kept, &fields) {
+        let known = !self.beside.strange(&self.fields, &fields);
+        match self.tells(header) && known && self.agrees(state, kept, &fields) {
             true => self.fields.caught(&fields),
             false => None,
         }
@@ -162,12 +177,16 @@ impl Selection {
     /// Whether only its header can tell if it is one of them.
     fn judges(&self, state: &State, kept: &Kept) -> bool {
         let unmarked = || kept.kinds.is_none() && policy::class_unread(state, kept) == policy::DOC;
-        !self.fields.is_empty() || self.mark().is_some() || (!self.kinds.is_empty() && unmarked())
+        !self.fields.is_empty()
+            || !self.beside.is_empty()
+            || self.mark().is_some()
+            || (!self.kinds.is_empty() && unmarked())
     }
 
-    // One past the limits may name a computer that cannot be read, and taken for one that names none it would go to all.
+    // One past the limits may name a computer, or say what nobody knows, and nobody would see it.
     fn tells(&self, header: &str) -> bool {
-        self.mark().is_none() || !(header == TOO_LONG || front::past(header))
+        (self.mark().is_none() && self.beside.is_empty())
+            || !(header == TOO_LONG || front::past(header))
     }
 
     fn agrees(&self, state: &State, kept: &Kept, fields: &[front::Field]) -> bool {

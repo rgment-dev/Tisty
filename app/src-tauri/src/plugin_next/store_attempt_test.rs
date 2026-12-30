@@ -659,3 +659,52 @@ fn a_published_version_put_over_one_installed_by_hand_goes_on_with_what_it_kept_
     let sent = room.call(&listed, Method::StoreList, json!({"synced": true}));
     assert_eq!(sent.unwrap()["items"], json!([]));
 }
+
+#[test]
+fn what_is_written_here_with_no_leave_to_sync_outlives_a_clock_ahead() {
+    let ahead = Timestamp::now()
+        .checked_add(jiff::SignedDuration::from_hours(1))
+        .unwrap();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    for (hung, late) in [(false, false), (true, false), (false, true), (true, true)] {
+        let case = format!("of a task: {hung}, heard with no leave: {late}");
+        let room = Room::new();
+        let task = room.task(None);
+        let with = |mut args: Value| {
+            if hung {
+                args["of"] = json!({ "task": task });
+            }
+            args
+        };
+        let d = tisty_core::event::OwnKept {
+            whose: whose(&both),
+            drawer: OWN.to_owned(),
+            of: hung.then_some(event::Thing::Task(task)),
+            key: "zoom".to_owned(),
+            value: Some(json!("theirs")),
+        };
+        let theirs = Event::new(DeviceId("dev_ahead".into()), ahead, Op::OwnKept { d });
+        let heard = || std::sync::Arc::make_mut(&mut held(&room.session).state).apply(&theirs);
+        let turned = |was, now| crate::plugin_synced::turned(&held(&room.session), was, now);
+        let zoom = |record| room.get(record, with(json!({ "key": "zoom" })));
+
+        if !late {
+            heard();
+        }
+        turned(&both, &own).unwrap();
+        if late {
+            heard();
+        }
+        let before = if late { Value::Null } else { json!("theirs") };
+        assert_eq!(zoom(&own), before, "{case}");
+        for value in ["mine, later", "mine, last"] {
+            let args = with(json!({ "key": "zoom", "value": value }));
+            room.set(&own, args).unwrap();
+            assert_eq!(zoom(&own), value, "{case}");
+        }
+        turned(&own, &both).unwrap();
+        assert_eq!(zoom(&both), "mine, last", "{case}");
+        turned(&both, &own).unwrap();
+        assert_eq!(zoom(&own), "mine, last", "{case}");
+    }
+}

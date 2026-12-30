@@ -133,5 +133,7 @@
     },
     "waitHours": "No score yet: {{hours}} of {{ofHours}} hours of use.",
     "waitCalls": "No score yet: {{calls}} of {{ofCalls}} calls."
-  }
+  },
+  "homeFolder": "Your home folder",
+  "wholeDrive": "A whole drive"
 }

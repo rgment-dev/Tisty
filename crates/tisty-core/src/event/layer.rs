@@ -96,6 +96,7 @@ impl Op {
             Op::AgentDraft { .. }
             | Op::OwnKept { .. }
             | Op::OwnLetGo { .. }
+            | Op::AgentLeft { .. }
             | Op::DiaryAgents { .. }
             | Op::DocPolicy { .. }
             | Op::DocAsk { .. }

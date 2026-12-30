@@ -133,5 +133,7 @@
     },
     "waitHours": "Pas encore de note : {{hours}} sur {{ofHours}} heures d’utilisation.",
     "waitCalls": "Pas encore de note : {{calls}} sur {{ofCalls}} appels."
-  }
+  },
+  "homeFolder": "Ton dossier personnel",
+  "wholeDrive": "Un disque entier"
 }
