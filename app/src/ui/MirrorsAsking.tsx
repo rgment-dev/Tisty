@@ -2,7 +2,6 @@ import { Fragment } from "react";
 import type { MirrorFile, MirrorOf, MirrorPlace, MirrorShown } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
 import type { MirrorsAsked } from "../plugins/asking";
-import { typeSaid } from "../plugins/keeping";
 import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
@@ -31,8 +30,7 @@ function limits(of: MirrorOf): string[] {
   const all: string[] = [];
   if (of.folder) all.push(fill("pluginMirrorFolder", titled(of.folder.title)));
   if (of.under) all.push(fill("pluginMirrorUnder", titled(of.under.title)));
-  if (of.kinds.length > 0)
-    all.push(fill("pluginMirrorKinds", listed(of.kinds.map((one) => typeSaid(one)))));
+  if (of.kinds.length > 0) all.push(fill("pluginMirrorKinds", listed(of.kinds)));
   if (of.tags.length > 0) all.push(fill("pluginMirrorTags", listed(of.tags)));
   for (const [name, says] of Object.entries(of.fields))
     all.push(fill("pluginMirrorField", plainToSee(name), listed([says].flat())));
@@ -123,7 +121,7 @@ function Mirror({ one }: { one: MirrorShown }) {
         <Which one={one} />
       </div>
       {was && was.docs !== one.docs && (
-        <p className="mt-1 text-hue-amber">{perCount("pluginMirrorWas", was.docs)}</p>
+        <p className="mt-1">{perCount("pluginMirrorWas", was.docs)}</p>
       )}
       <ul className="mt-2">
         {one.places.map((place) => (
@@ -131,7 +129,7 @@ function Mirror({ one }: { one: MirrorShown }) {
         ))}
       </ul>
       {was && was.gone.length > 0 && (
-        <div className="text-hue-amber">
+        <div className="mt-1">
           {t("pluginMirrorGone")}
           <ul>
             {was.gone.map((place, n) => (
@@ -181,6 +179,12 @@ export default function MirrorsAsking({ asked, question }: Asking<MirrorsAsked>)
       wide
       uncalled
       onClose={answer.no}
+      foot={
+        <>
+          <Trouble said={answer.trouble} foot />
+          <Answers answer={answer} yes={t("pluginMirrorsYes")} no={t("cancel")} foot />
+        </>
+      }
     >
       {mirrors.map((one, n) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: they come in the order asked and never move.
@@ -190,8 +194,6 @@ export default function MirrorsAsking({ asked, question }: Asking<MirrorsAsked>)
         {out && `${t("pluginMirrorsYours")} `}
         {t("pluginMirrorsHere")}
       </p>
-      <Trouble said={answer.trouble} />
-      <Answers answer={answer} yes={t("pluginMirrorsYes")} no={t("cancel")} />
     </Modal>
   );
 }
