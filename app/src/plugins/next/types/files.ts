@@ -13,7 +13,7 @@ export interface FilesAddArgs {
 export interface FilesListArgs {
   /**
    * Where to look: a place or a folder in it, a document, a task, or a folder of Tisty for the
-   * files of its documents.
+   * files of its documents. A single file gives its own card.
    */
   readonly of: Thing;
   /** What next said, for the page that follows. */

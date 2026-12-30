@@ -189,12 +189,13 @@ export interface TistyMethods
    * question, and the picker says what the plugin will do there. The plugin gets a name for each,
    * never where it is. Permission `files.pick` (medium) or `files.read` (risky) or `mirror.in`
    * (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable`
-   * (critical). Since 1.1.
+   * (critical). Part of it needs `platform.wsl` (critical) too. Since 1.1.
    */
   "places.ask": { args: PlacesAskArgs; value: PlacesChosen };
   /**
-   * Lists the places outside Tisty the person chose for the plugin. One chosen on another computer
-   * comes too, and says that nobody told where it goes on this one. No permission. Since 1.1.
+   * Lists the places outside Tisty the person chose for the plugin. Each says how it stands on this
+   * computer now: one whose folder is gone, or whose Linux distribution is not running, comes too.
+   * No permission. Since 1.1.
    */
   "places.list": { args: PlacesListArgs; value: ListOfPlaceCard };
   /**
