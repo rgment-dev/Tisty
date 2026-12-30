@@ -16,7 +16,7 @@ use super::tickets::Tickets;
 use crate::answers::user_hooks::{self, Trial, Tried};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::process::Shown as Running;
+use crate::plugin_bridge::process::{Script, Shown as Running};
 use crate::plugin_bridge::why::because;
 use crate::plugin_bridge::{Refused, admitted, json as said};
 use crate::{Refusal, Session, held};
@@ -134,6 +134,22 @@ fn printed(asked: &Asked) -> String {
 }
 
 /// The yes to that ticket: the very script the person read runs, once, held until it ends.
+pub fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
+    let Shown {
+        name,
+        with,
+        script,
+        seconds,
+        ..
+    } = WAITING.of(plugin, ticket)?.shown;
+    Ok(Script {
+        name,
+        with,
+        said: script,
+        seconds: seconds.into(),
+    })
+}
+
 pub fn run(
     session: &Mutex<Session>,
     record: &Installed,

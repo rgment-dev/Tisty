@@ -21,8 +21,10 @@ use tisty_plugin::record::Installed;
 use super::proposed::plain_to_see;
 use super::{Approved, Calls, Fault, Refused, admitted};
 use crate::platform::{Current, Tether};
-use crate::plugin_agents::trying::Ended;
+use crate::plugin_agents::trying::{self, Ended};
 use crate::plugin_capture::only;
+use crate::plugin_letting::Letting;
+use crate::plugin_sends::{Item, Leaves, Leaving, To, What};
 use crate::to_window::ToWindow;
 use crate::{Answer, Session, held};
 
@@ -54,6 +56,32 @@ pub struct Looked {
     script: String,
     lines: usize,
     seconds: u64,
+}
+
+/// A script as the window of what leaves shows it, for a plugin that talked with an agent.
+pub struct Script {
+    pub name: String,
+    pub with: String,
+    pub said: String,
+    pub seconds: u64,
+}
+
+impl Leaves for Script {
+    fn leaving(&self) -> Leaving {
+        Leaving {
+            to: To::Script {
+                name: self.name.clone(),
+                with: self.with.clone(),
+                seconds: self.seconds,
+            },
+            items: vec![Item {
+                what: What::Script,
+                name: self.name.clone(),
+                bytes: self.said.as_bytes().into(),
+            }],
+            with_key: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -162,6 +190,21 @@ pub fn look(record: &Installed, asked: Asked) -> Result<Looked, Refused> {
 pub struct Shown<'a> {
     pub runs: &'a Runs,
     pub tell: Tell<'a>,
+}
+
+fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
+    let asked = waiting()
+        .get(plugin)
+        .filter(|(one, _)| one == ticket)
+        .map(|(_, asked)| asked.clone())
+        .ok_or(Refused::Missing)?;
+    let (with, _) = interpreter(&asked.name)?;
+    Ok(Script {
+        with: with.display().to_string(),
+        name: asked.name,
+        said: asked.script,
+        seconds: asked.seconds,
+    })
 }
 
 /// The person said yes to that ticket: the very script they read runs, once.
@@ -312,8 +355,16 @@ pub async fn plugin_process_yes(
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let place = calls.begin(&id, &call)?;
     held_run(app, record, place, Method::ProcessesRun, move |run| {
+        let what = || leaving(&run.record.id, &ticket);
+        run.letting.out_unless_asked(what)?;
         let scratch = held(run.session).paths.plugin_runs();
-        self::run(run.record, &ticket, &scratch, run.shown, run.stopped)
+        Ok(self::run(
+            run.record,
+            &ticket,
+            &scratch,
+            run.shown,
+            run.stopped,
+        )?)
     })
     .await
 }
@@ -331,7 +382,16 @@ pub async fn plugin_agents_try(
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let place = calls.begin(&id, &call)?;
     held_run(app, record, place, Method::AgentsRunHook, move |run| {
-        crate::plugin_agents::trying::run(run.session, run.record, &ticket, run.shown, run.stopped)
+        let what = || trying::leaving(&run.record.id, &ticket);
+        run.letting.out_unless_asked(what)?;
+        let Run {
+            session,
+            record,
+            shown,
+            stopped,
+            ..
+        } = run;
+        Ok(trying::run(session, record, &ticket, shown, stopped)?)
     })
     .await
 }
@@ -341,6 +401,7 @@ struct Run<'a> {
     record: &'a Installed,
     shown: Shown<'a>,
     stopped: &'a dyn Fn() -> bool,
+    letting: Letting<'a>,
 }
 
 async fn held_run<T: Send + 'static>(
@@ -348,7 +409,7 @@ async fn held_run<T: Send + 'static>(
     record: Installed,
     place: super::Ticket,
     method: Method,
-    run: impl FnOnce(Run<'_>) -> Result<T, Refused> + Send + 'static,
+    run: impl FnOnce(Run<'_>) -> Result<T, Fault> + Send + 'static,
 ) -> Result<T, Fault> {
     use tauri::Manager;
     tauri::async_runtime::spawn_blocking(move || {
@@ -361,12 +422,13 @@ async fn held_run<T: Send + 'static>(
                 let _ = ToWindow::PluginRuns(going).to(&app, TOLD_IN);
             },
         };
-        Ok(run(Run {
+        run(Run {
             session: &app.state::<Mutex<Session>>(),
             record: &record,
             shown,
             stopped: &stopped,
-        })?)
+            letting: Letting::of(&app, &record, &stopped)?,
+        })
     })
     .await
     .map_err(|_| Refused::Failed)?

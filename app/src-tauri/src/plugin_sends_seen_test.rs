@@ -356,6 +356,30 @@ fn two_bytes_at_the_front_do_not_silence_the_warning_of_a_key() {
 }
 
 #[test]
+fn a_key_is_told_where_only_what_is_around_it_names_it() {
+    for (text, line) in [
+        ("user,password\nana,Qx9f7Lm2Zr\n", 2),
+        ("curl -u ana:Qx9f7Lm2Zr https://example.com\n", 1),
+        ("password: >-\n  Qx9f7Lm2Zr\n", 2),
+    ] {
+        let seen = seen("a.txt", text.as_bytes());
+        let lines: Vec<_> = seen.keys.iter().map(|one| one.line).collect();
+        assert_eq!(lines, [Some(line)], "{text}");
+        let covered = seen
+            .piece(0)
+            .unwrap()
+            .rows
+            .into_iter()
+            .filter(|row| row.key);
+        assert_eq!(
+            covered.map(|row| row.line).collect::<Vec<_>>(),
+            [line],
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn a_key_in_a_text_of_two_bytes_a_letter_is_told() {
     let bytes: Vec<u8> = format!("\u{feff}TOKEN={KEY}\r\n")
         .encode_utf16()

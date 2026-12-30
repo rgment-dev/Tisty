@@ -1,8 +1,9 @@
 use std::path::Path;
 use std::sync::Mutex;
 
+use serde_json::Value;
 use tauri::{AppHandle, Manager};
-use tisty_plugin::bridge::holds;
+use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
@@ -28,6 +29,56 @@ fn asks(private: &Path, record: &Installed) -> Result<bool, Refused> {
     }
 }
 
+/// What leaves Tisty by another door than the network: a script, a file of the person's or what an agent reads.
+pub fn goes_beyond(method: Method) -> bool {
+    matches!(
+        method,
+        Method::ProcessesRun
+            | Method::LinkedPropose
+            | Method::LinkedResolve
+            | Method::AgentsResolveChange
+            | Method::AgentsSetHere
+            | Method::AgentsAddLead
+            | Method::AgentsCreateRule
+            | Method::AgentsCopyRule
+            | Method::AgentsCreateSkill
+            | Method::AgentsMoveSkill
+            | Method::AgentsResolveShort
+            | Method::AgentsResolveDraft
+            | Method::AgentsRunSync
+            | Method::AgentsSetSync
+            | Method::AgentsSetHeader
+            | Method::AgentsCreateHook
+            | Method::AgentsSetHook
+            | Method::AgentsRunHook
+            | Method::AgentsSetHookEntry
+    )
+}
+
+/// Whether the person is asked of what `method` does once more here, in place of the question of the window that calls it.
+pub fn asked_apart(
+    session: &Mutex<Session>,
+    record: &Installed,
+    method: Method,
+) -> Result<bool, Refused> {
+    let runs = matches!(method, Method::ProcessesRun | Method::AgentsRunHook);
+    Ok(goes_beyond(method) && allowed_now(session, record)? && runs)
+}
+
+/// Whether the person is asked, or why nothing of this plugin may leave now.
+pub fn allowed_now(session: &Mutex<Session>, record: &Installed) -> Result<bool, Refused> {
+    let private = held(session).paths.private();
+    asks(&private, record)
+}
+
+/// Told to the window alone, which then asks nothing itself.
+pub fn marked(mut said: Value, apart: bool) -> Value {
+    if apart && let Some(said) = said.as_object_mut() {
+        said.insert("askedApart".to_owned(), true.into());
+    }
+    said
+}
+
 /// The way out for one call of a plugin, however many things it sends.
 pub struct Letting<'a> {
     app: &'a AppHandle,
@@ -42,17 +93,27 @@ impl<'a> Letting<'a> {
         record: &'a Installed,
         stopped: &'a dyn Fn() -> bool,
     ) -> Result<Self, Refused> {
-        let private = held(&app.state::<Mutex<Session>>()).paths.private();
         Ok(Self {
             app,
             record,
             stopped,
-            asks: asks(&private, record)?,
+            asks: allowed_now(&app.state::<Mutex<Session>>(), record)?,
         })
     }
 
     pub fn asks(&self) -> bool {
         self.asks
+    }
+
+    /// Asked here and nowhere else: a plugin nobody is asked of here was already let by its own question.
+    pub fn out_unless_asked<T: Leaves>(
+        &self,
+        what: impl FnOnce() -> Result<T, Refused>,
+    ) -> Result<(), Fault> {
+        match self.asks {
+            true => self.out(what()?).map(drop),
+            false => Ok(()),
+        }
     }
 
     pub fn out<T: Leaves>(&self, what: T) -> Result<Pass<T>, Fault> {

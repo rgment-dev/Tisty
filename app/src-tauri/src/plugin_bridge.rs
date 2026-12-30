@@ -34,6 +34,7 @@ use tisty_plugin::record::{Installed, Standing};
 
 use crate::plugin_capture::Captures;
 use crate::plugin_journal::hand_named;
+use crate::plugin_letting;
 use crate::{Session, held};
 
 #[path = "plugin_bridge_aimed.rs"]
@@ -1263,6 +1264,8 @@ fn answered(
             Ok(said)
         };
     }
+    let apart = plugin_letting::asked_apart(&session, record, method);
+    let apart = apart.map_err(|why| ended(why.into()))?;
     if method == Method::NetworkFetch {
         return net::call(app, record, args, &stopped).map_err(ended);
     }
@@ -1296,7 +1299,8 @@ fn answered(
             crate::plugin_tasks::call(&session, record, method, args, &stopped).map_err(ended)?;
         return Ok(crate::plugin_tasks::said(app, record, written));
     }
-    call_until(&session, record, method, args, &stopped).map_err(ended)
+    let said = call_until(&session, record, method, args, &stopped).map_err(ended)?;
+    Ok(plugin_letting::marked(said, apart))
 }
 
 #[tauri::command]
@@ -1475,6 +1479,7 @@ async fn said_yes<T: Send + 'static>(
     let (moved, done) = crate::elsewhere(move || {
         let _asked = crate::UNFINISHED.after();
         let session = app.state::<Mutex<Session>>();
+        plugin_letting::allowed_now(&session, &record)?;
         write(&session, &record)
     })
     .await?

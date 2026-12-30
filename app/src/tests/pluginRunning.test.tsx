@@ -13,6 +13,7 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginCall, pluginCancel, pluginProcessYes } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { handOf } from "../plugins/gesture";
 import { PROPOSE_METHOD, proposes } from "../plugins/linkedProposing";
@@ -558,5 +559,32 @@ describe("the yes to a script waits for its end", () => {
     expect(isOff()).toBe(true);
     await answer("pluginRunNo");
     await answered;
+  });
+});
+
+describe("a script of a plugin that talked with an agent", () => {
+  const apart = () => call.mockResolvedValue(looked({ askedApart: true }));
+
+  it("is asked about once, by the window of what leaves", async () => {
+    render(<PluginAsking />);
+    apart();
+    yes.mockResolvedValue(ENDED);
+
+    await expect(run()).resolves.toEqual({ answer: "done", ...ENDED });
+
+    expect(yes).toHaveBeenCalledWith("acme", "ticket-1", "token");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.runIf(PLUGIN_API_NEXT)("hears of a no said there as of any other", async () => {
+    apart();
+    yes.mockRejectedValue({ code: NUMBERS.declined, message: "declined" });
+    await expect(run()).resolves.toEqual(DECLINED);
+  });
+
+  it("hears of what could not run as it did", async () => {
+    apart();
+    yes.mockRejectedValue({ code: NUMBERS.changed, message: "changed" });
+    await expect(run()).rejects.toMatchObject({ code: "changed" });
   });
 });
