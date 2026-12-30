@@ -183,8 +183,8 @@ pub struct Tried {
 
 /// One change, and whether its file was there with no mirror keeping it and the plugin may not know of those: that is
 /// told only once the person said yes.
-struct Told {
-    change: MirrorChange,
+pub struct Told {
+    pub change: MirrorChange,
     hushed: bool,
 }
 
@@ -614,7 +614,7 @@ fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFi
 }
 
 /// What is told to who may not read documents: that each waits in each place, the same whatever it says.
-fn unnamed(
+pub fn unnamed(
     looked: &Looked,
     record: &Installed,
     laid: &Laid,
@@ -647,7 +647,7 @@ fn unnamed(
 
 /// What the plugin is told of it. What only a look at the file says is for who may read there: any other is told that it
 /// waits, whatever is there, and never which ones Tisty had written.
-fn changes(
+pub fn changes(
     looked: &Looked,
     ground: &Ground<'_>,
     record: &Installed,

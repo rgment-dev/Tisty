@@ -571,7 +571,13 @@ fn a_folder_it_no_longer_sees_is_told_as_one_that_went() {
                 .commit(tisty_core::Op::FolderDelete { id: above })
                 .unwrap();
         }
-        let cards = told(&room, &less);
+        let mut cards = told(&room, &less);
+        for end in cards.iter_mut().flat_map(|one| &mut one.ends) {
+            assert!(
+                end.changed_at.take().is_some(),
+                "each room has its own hour"
+            );
+        }
         let state = Looked::of(&room.session).state;
         let of = |id: ulid::Ulid| {
             let said = asked(json!({ "of": { "folder": id.to_string() } }));

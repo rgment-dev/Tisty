@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::api::syncing::mirror::{
-    Act, Desk, Grant, foresee, named as mirror_of, round, signed,
+    Act, Desk, Grant, Stood, foresee, named as mirror_of, round, signed,
 };
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_plugin::family::testing::{Early, early};
@@ -191,7 +191,7 @@ impl Room {
     }
 
     /// All there is to do, with the places judged again before each file.
-    pub fn rounds(&mut self, record: &Installed) {
+    pub fn rounds(&mut self, record: &Installed) -> Vec<Stood> {
         struct Asks<'a>(&'a Ground<'a>, &'a State);
         impl Desk for Asks<'_> {
             fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
@@ -208,11 +208,12 @@ impl Room {
         let (state, paths) = self.now();
         let mut book = self.book.clone();
         book.keep(&paths.mirrors()).unwrap();
-        self.asks(record, |ground| {
+        let stood = self.asks(record, |ground| {
             let mut desk = Asks(ground, &state);
-            round(&paths.mirrors(), &mut book, &things, &mut desk);
+            round(&paths.mirrors(), &mut book, &things, &mut desk)
         });
         self.book = book;
+        stood
     }
 
     fn known(&self, file: &str) -> Ulid {

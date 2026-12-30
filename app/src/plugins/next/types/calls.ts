@@ -394,7 +394,10 @@ export interface TistyMethods
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
    * Looks at the mirrors and brings them up to date now. Tisty already does it by itself soon after
-   * something changes. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * something changes, and this does what it would do and nothing else: what is paused stays
+   * paused, and what waits for the person goes on waiting and is told so. It is told of the
+   * plugin's own mirrors, or of the one and the thing it names. One round at a time, and one every
+   * two seconds. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
    * (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.run": { args: MirrorRunArgs; value: MirrorRan };

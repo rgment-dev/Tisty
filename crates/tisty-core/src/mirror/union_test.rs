@@ -295,7 +295,24 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
         "\n---\nhooks:\n  Stop: []\n---\n",
         "---\nHooks:\n",
         "---\n? \"ho\\\n  oks\"\n: x\n---\n",
+        "---\nx: &a hooks\n*a : { Stop: [] }\n---\n",
+        "---\n? !!str hooks # c\n: { Stop: [] }\n---\n",
+        "---\n? ! hooks # c\n: x\n---\n",
+        "---\n{ \"hooks\" # c\n : x }\n---\n",
+        "--- { hooks: x }\n---\n",
+        "---\nb: &b { hooks: x }\n<<: *b\n---\n",
+        "---\n<<: { hooks: x }\n---\n",
+        "---\na: \"x\n---\u{a0}\nb\"\nhooks: x\n---\n",
+        "---\nname: x\nabout: hooks\n",
+        "---\n{ \"a\": 1, \"a\": { \"h\\u006foks\": [] } }\n---\n",
+        "{ \"hooks\": [], \"hooks\": 1 }\n",
+        ";;;\n{ \"mcpServers\": {} }\n;;;\n",
+        "+++\nhooks.Stop = []\n+++\n",
+        "+++\nx = [{ hooks = {} }]\n+++\n",
+        "+++\nx = 1\nx = \"hooks\"\n+++\n",
         "+++\n[hooks]\n+++\n",
+        "+++\n[x]\n\"m\\u0063pServers\" = {}\n+++\n",
+        "+++\nhooks = not said well\n+++\n",
         "Now: !`whoami`\n",
         "```!\nwhoami\n```\n",
     ] {
@@ -307,6 +324,7 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
         "# Do not edit!\n",
         "---\ndescription: How we use React hooks and MCP\nglobs: \"*.tsx\"\n---\n",
         "---\nname: x\n---\nWhat follows is about hooks:\n",
+        "+++\ndescription = \"How we use React hooks\"\n+++\nMCP:\n",
     ] {
         let mut one = base.clone();
         one["to"] = headed(head);

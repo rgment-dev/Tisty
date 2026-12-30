@@ -32,3 +32,7 @@ pub fn drop(session: &Mutex<Session>, record: &Installed, key: &str) -> Result<(
     let _ = Book::take_back(&looked.home(), machine, |book| book.unpause_aside(&name));
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "dropping_test.rs"]
+mod tests;

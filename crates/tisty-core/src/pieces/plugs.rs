@@ -66,7 +66,7 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
         return within(&node);
     }
     if let Ok(table) = text.parse::<toml::Table>() {
-        return in_table(&table);
+        return in_table(&table, &connects);
     }
     // Nobody here reads it whole, and the program it is for may.
     ends_in(at, &SETTINGS) && spelled(text, |text| words(text).any(connects))
@@ -77,14 +77,25 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
 pub fn declared(head: &str) -> bool {
     let top = head.trim_start_matches(super::BOM).trim_start();
     let runs = |name: &str| connects(name) || name.eq_ignore_ascii_case("hooks");
-    let header = match top.get(..3) {
-        Some("---") => {
-            let within = top.lines().skip(1);
-            let within: Vec<_> = within.take_while(|one| one.trim_end() != "---").collect();
-            spelled(&within.join("\n"), |text| keys(text).any(runs))
-        }
-        Some("+++") => spelled(top, |text| words(text).any(runs)),
-        _ => false,
+    let within = |fence: &str| {
+        let all = top.strip_prefix(fence)?;
+        // Only what every reader takes for its end ends it.
+        let ends = format!("\n{fence}");
+        let mut cuts = all.match_indices(&ends).map(|(at, _)| at);
+        let cut =
+            cuts.find(|at| matches!(all[at + ends.len()..].chars().next(), None | Some('\n')));
+        Some((&all[..cut.unwrap_or(all.len())], cut.is_some()))
+    };
+    let any = |text: &str| spelled(text, |text| words(text).any(runs));
+    let header = match (within("---"), within("+++")) {
+        (Some((yaml, true)), _) if !roundabout(yaml) => spelled(yaml, |text| keys(text).any(runs)),
+        (_, Some((toml, true))) => match toml.parse::<toml::Table>() {
+            Ok(table) => in_table(&table, &runs),
+            Err(_) => any(toml),
+        },
+        (Some((all, _)), _) | (_, Some((all, _))) => any(all),
+        // Some programs take JSON for a header too.
+        _ => top.starts_with(['{', ';']) && any(top),
     };
     header || head.contains("!`") || head.contains("```!")
 }
@@ -104,9 +115,20 @@ fn keys(text: &str) -> impl Iterator<Item = &str> {
     words(text).filter(move |one| {
         let at = one.as_ptr() as usize - text.as_ptr() as usize;
         let (before, after) = (&text[..at], &text[at + one.len()..]);
-        let after = after.trim_start_matches(QUOTES).trim_start();
+        let mut after = after.trim_start_matches(QUOTES).trim_start();
+        while after.starts_with('#') {
+            after = after
+                .split_once('\n')
+                .map_or("", |(_, rest)| rest.trim_start());
+        }
         after.starts_with(':') || before.trim_end_matches(QUOTES).trim_end().ends_with('?')
     })
+}
+
+/// Whether a header may name something away from its `:`, by an alias, a tag or a name told apart.
+fn roundabout(text: &str) -> bool {
+    let mut all = text.split(|one: char| one.is_whitespace() || "[]{},:".contains(one));
+    all.any(|one| ["?", "!"].contains(&one) || (one.len() > 1 && one.starts_with(['&', '*', '!'])))
 }
 
 /// The text with no backslash, since one may cut a name in two: some readers keep the letter after it, others drop both,
@@ -138,16 +160,16 @@ fn ends_in(at: &Path, all: &[&str]) -> bool {
     ending.is_some_and(|one| all.contains(&one.to_ascii_lowercase().as_str()))
 }
 
-fn in_table(table: &toml::Table) -> bool {
+fn in_table(table: &toml::Table, is: &dyn Fn(&str) -> bool) -> bool {
     table
         .iter()
-        .any(|(name, held)| connects(name) || held_in(held))
+        .any(|(name, held)| is(name) || held_in(held, is))
 }
 
-fn held_in(held: &toml::Value) -> bool {
+fn held_in(held: &toml::Value, is: &dyn Fn(&str) -> bool) -> bool {
     match held {
-        toml::Value::Table(table) => in_table(table),
-        toml::Value::Array(all) => all.iter().any(held_in),
+        toml::Value::Table(table) => in_table(table, is),
+        toml::Value::Array(all) => all.iter().any(|one| held_in(one, is)),
         _ => false,
     }
 }

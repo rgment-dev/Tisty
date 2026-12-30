@@ -424,12 +424,7 @@ fn undone(
     if what.is_whole() {
         super::dropping::drop(session, record, &what.key).map_err(failed)?;
     }
-    Ok(Settled {
-        answer: Outcome::Done,
-        things: Vec::new(),
-        print: None,
-        review: None,
-    })
+    Ok(super::settled(Outcome::Done))
 }
 
 fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
