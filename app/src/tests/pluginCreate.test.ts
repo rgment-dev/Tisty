@@ -274,6 +274,7 @@ describe("making a document from a plugin's start", () => {
     expect(core.calls.find((one) => one.cmd === "doc_write")?.args).toMatchObject({
       id: "d9",
       body: "---\nkind: charts/letter\n---\n# Ana\n\nDear…\n",
+      anyway: true,
     });
     expect(ran()).not.toContain("plugin_block");
   });

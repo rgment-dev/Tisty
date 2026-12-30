@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use tisty_markdown::{front, vocab};
+use tisty_markdown::{front, idea_words, vocab};
 
 use crate::Refusal;
 use crate::contributes::{Block, bad, key_well_formed, keyed, title};
@@ -197,13 +197,38 @@ pub fn is_start(path: &str) -> bool {
         .is_some_and(|rest| rest.starts_with('/'))
 }
 
-// The document it starts is the person's, so it says it is of no type but one of the plugin's.
-fn of_its_own(said: &str, plugin: &str) -> bool {
+/// Why a text may not be a whole document, or nothing when it may. The document is the person's: it is of no type but
+/// one of the plugin's, and the title is the one they write.
+fn unfit(said: &str, plugin: &str) -> Option<&'static str> {
+    let (header, rest) = parted(said);
     let own = |kind: &String| {
-        kind.split_once('/')
-            .is_some_and(|(owner, _)| owner == plugin)
+        let (owner, name) = kind.split_once('/').unwrap_or_default();
+        owner == plugin && !name.is_empty()
     };
-    !front::diary(said) && !front::brainstorm(said) && front::kinds(said).iter().all(own)
+    let says = |wanted: &str| {
+        let keys = header.lines().filter_map(|line| line.split_once(':'));
+        let mut keys = keys.map(|(key, _)| key.trim().trim_matches(['"', '\'']).trim());
+        keys.any(|key| key.eq_ignore_ascii_case(wanted))
+    };
+    let fields = front::fields(said);
+    let mut kinds = (fields.iter())
+        .filter(|one| one.key.eq_ignore_ascii_case(front::KIND))
+        .flat_map(|one| &one.values);
+    let foreign = says(front::AGENT)
+        || front::diary(said)
+        || front::brainstorm(said)
+        || !kinds.all(own)
+        || said.lines().any(|line| idea_words(line).is_some());
+    let first = rest.lines().find(|line| !line.trim().is_empty());
+    if front::past(said) {
+        Some("a header longer than Tisty reads")
+    } else if foreign {
+        Some("a type that is not the plugin's own")
+    } else if says("title") || first.is_some_and(|line| line.starts_with("# ")) {
+        Some("a title, which is for the person to write")
+    } else {
+        None
+    }
 }
 
 fn text(file: &str, bytes: &[u8]) -> Result<String, Refusal> {
@@ -246,11 +271,9 @@ pub(crate) fn judged(manifest: &Manifest, package: &Package) -> Result<(), Refus
                 why: "not read with the package",
             })?;
             let said = text(&file, bytes)?;
-            if create.language.is_none() && !of_its_own(&said, &manifest.id) {
-                return Err(Refusal::BadStart {
-                    file,
-                    why: "a type that is not the plugin's own",
-                });
+            let whole = create.language.is_none();
+            if let Some(why) = whole.then(|| unfit(&said, &manifest.id)).flatten() {
+                return Err(Refusal::BadStart { file, why });
             }
         }
     }

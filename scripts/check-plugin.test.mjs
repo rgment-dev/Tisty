@@ -2073,13 +2073,16 @@ test("the kit of the next minor", async (t) => {
     const uses = {
       permissions: [{ id: "tasks.read" }, { id: "clock.own" }],
       uses: ["mermaid@13"],
-      contributes: { trees: [{ id: "one" }, wide], cards: [wide], create: [{ id: "letter" }] },
+      contributes: { trees: [{ id: "one" }, wide], cards: [wide], create: [{ id: "letter" }], bars: [{ when: { mirror: "kept", folder: "chosen" } }, { when: { filter: {}, locked: false } }] },
     };
     const told = (api, calls) => behind({ api, ...uses }, calls).map((one) => /^the plugin uses (.+), which came with the API 1\.1, and manifest\.json asks for 1\.0\.0: say "api": "1\.1\.0" and "tisty": ">=1\.62\.0"$/.exec(one)?.[1] ?? one);
     assert.deepEqual(told("1.0.0", new Set(["tasks.list", "store.getAll"])), [
       "clock.own",
       "a second tree",
       "a create with no block",
+      "an option that waits for a filter",
+      "an option that waits for a folder",
+      "an option that waits for a mirror",
       "trees over the folders the person chooses",
       "cards over the folders the person chooses",
       "mermaid@13 and draws none of its blocks",
@@ -2093,6 +2096,13 @@ test("the kit of the next minor", async (t) => {
     const letter = { id: "letter", title: "New letter", starts: [START] };
     const started = packageOf("it starts a whole document/package", { files: { "starts/x.mmd": "a\n" }, manifest: { api: "1.1.0", tisty: ">=1.62.0", permissions: asks("ui.commands"), contributes: { create: [letter] } } });
     assert.deepEqual(readNext(started).refused ?? [], []);
+    const unasked = packageOf("it starts one unasked/package", { files: { "starts/x.mmd": "a\n", "view.html": page() }, manifest: { api: "1.1.0", tisty: ">=1.62.0", permissions: asks("ui.views"), contributes: { create: [letter] } } });
+    assert.match(readNext(unasked).refused.join("\n"), /a create with no block and does not ask for ui\.commands/);
+    const { unmatched: unmatchedNext } = await its("check.mjs");
+    assert.deepEqual(unmatchedNext({ ...readNext(started).told, methods: {} }, new Set()), []);
+    const bar = { id: "send", title: "Send", where: "doc", command: "add", when: { mirror: "paused", folder: "chosen", filter: { tags: ["work"] } } };
+    const waits = packageOf("it waits to show/package", { files: view(), manifest: { api: "1.1.0", tisty: ">=1.62.0", permissions: asks("ui.commands", "ui.bars", "mirror.out"), contributes: { commands: [COMMAND], bars: [bar] } } });
+    assert.deepEqual(readNext(waits).refused ?? [], []);
   });
 
   await t.test("a watch misses nothing said before its name, joins what comes after and hears no more once stopped", async () => {

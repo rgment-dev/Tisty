@@ -1,7 +1,19 @@
 diff --git a/README.md b/README.md
-index 42dad85..610eee6 100644
+index 42dad85..9802a70 100644
 --- a/README.md
 +++ b/README.md
+@@ -36,9 +36,9 @@ Choose first where the person will find it. Each one goes in `contributes`, in
+ | `bars` | The menu of a document, a task, a folder, a list or your own entry in the sidebar, as `where` says | One of your `commands` runs, with the `doc`, `task`, `folder`, `list` or `view` | `ui.bars`, `ui.commands`, and `docs.read` or `tasks.read` to see what it is on |
+ | `views` | An entry in the sidebar, with a number beside it if you like, that opens a page | Nothing: the page reads what it shows | `ui.views` |
+ | `blocks` | Inside a document, in the place of a code fence of your own | `block.get` gives its text; only a window of its own may write it | `ui.blocks`, and `blocks.write` to write |
+-| `create` | The menus that make a document or insert in one | Nothing: Tisty writes one of your files of `starts/` | `ui.blocks` |
++| `create` | The menus that make a document or insert in one | Nothing: Tisty writes one of your files of `starts/`. With no `language`, that file is a whole document, under the title the person writes | `ui.blocks`; for a whole document, `ui.commands` |
+ | `settings` | Settings › Plugins, drawn by Tisty | `settings.get`, and `settings.changed`. Of a `secret`, only whether there is one: `network.fetch` sends it | `settings.own`; a secret also needs `network.fetch` |
+-| `sheets` | A whole document of one type, yours or another's | `hello` and `sheet.changed` say which | `ui.sheets` and `docs.read`; for another's, `ui.sheets-others`, `docs.read` and `docs.write` |
++| `sheets` | A whole document of one type, yours or another's | `hello` and `sheet.changed` say which | `ui.sheets` and `docs.read`; for another's, `ui.sheets-others` and `docs.read`, and `docs.write` to write. Without it, the person chooses your plugin first |
+ | `captures` | A mode of the quick capture | `capture.keep`, with what they wrote | `ui.capture` |
+ | `cards`, `trees` | Only over the documents of the AGENTS folder, and in its rows of the sidebar, once the person chooses your plugin to show it | `hello` and `card.changed`; `tree.show` draws the rows, and with `page` in `trees` the page of the folder is told with `folder.changed` | `ui.cards` and `docs.read`; `ui.trees` |
+ 
 @@ -162,7 +162,7 @@ changes with none of them open: without it, only an open view hears.
  | :-- | :-- | :-- |
  | the pages | Join the rest, and hold no work of their own | all of them, and `sdk/` |
@@ -54,7 +66,7 @@ index 38a9064..2de7e24 100644
  const TAKES = {
    handlers: ["handlers", "api", "core", "words", "sdk"],
 diff --git a/check.mjs b/check.mjs
-index 26eb6b1..6e9522e 100644
+index 26eb6b1..a1b75bc 100644
 --- a/check.mjs
 +++ b/check.mjs
 @@ -10,7 +10,7 @@ import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
@@ -62,10 +74,19 @@ index 26eb6b1..6e9522e 100644
  import { touched } from "./kit.mjs";
  import { opened } from "./pages.mjs";
 -import { ADDS, added, misnamed, read, real, tooEarly, unfiled } from "./reading.mjs";
-+import { ADDS, added, behind, misnamed, read, real, tooEarly, unfiled } from "./reading.mjs";
++import { ADDS, added, behind, misnamed, read, real, startsWhole, tooEarly, unfiled } from "./reading.mjs";
  import { RULES } from "./rules.mjs";
  import { besideKinds, idle, KINDS, leftOut, oneWay, tested, testsIn, thin } from "./testing.mjs";
  
+@@ -88,7 +88,7 @@ export function unmatched(told, calls) {
+     }
+   }
+   for (const { id } of told.permissions) {
+-    if (heldTo(id, told.contributes, calls, asked)) continue;
++    if (heldTo(id, told.contributes, calls, asked) || (id === "ui.commands" && startsWhole(told.contributes))) continue;
+     const spare = (why) => wrong.push(`manifest.json asks for ${id} and ${why}`);
+     const kind = ADDS[id];
+     const own = Object.keys(told.methods).filter((name) => told.methods[name][0] === id);
 @@ -257,6 +257,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
      .filter((path) => /\.(?:m?js|html)$/.test(path))
      .map((path) => readFileSync(join(built, path), "utf8"));
@@ -678,10 +699,20 @@ index f8daf17..2709d70 100644
    color: var(--tisty-urgent, currentColor);
  }
 diff --git a/reading.mjs b/reading.mjs
-index 4c75fde..e13a340 100644
+index 4c75fde..5b34733 100644
 --- a/reading.mjs
 +++ b/reading.mjs
-@@ -74,7 +74,7 @@ function unstartable(contributes, bytes, limits) {
+@@ -7,6 +7,9 @@ export const ADDS = { "ui.commands": "commands", "ui.views": "views", "ui.bars":
+ 
+ export const added = (contributes, kind) => contributes[kind] ?? [];
+ 
++/// Whether one of its creates is a whole document, and no block of its own.
++export const startsWhole = (contributes) => added(contributes, "create").some(({ language }) => language === undefined);
++
+ export function real(path) {
+   try {
+     return realpathSync.native(path);
+@@ -74,7 +77,7 @@ function unstartable(contributes, bytes, limits) {
    const creates = added(contributes, "create");
    if (creates.length > limits.creates) wrong.push(`manifest.json contributes ${creates.length} create, over the ${limits.creates} it may`);
    for (const { id, language, starts = [] } of creates) {
@@ -690,7 +721,7 @@ index 4c75fde..e13a340 100644
      if (starts.length === 0) wrong.push(`create ${id} has nothing to start from`);
      if (starts.length > limits.starts) wrong.push(`create ${id} has ${starts.length} starts, over the ${limits.starts} it may`);
      for (const { source } of starts) {
-@@ -208,6 +208,29 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
+@@ -208,6 +211,31 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
    return [`manifest.json says "${tisty}" as its tisty, and the first that has the API ${api} is ${first}: an older one would install the plugin and lack its calls, so say ">=${first}"`];
  }
  
@@ -704,10 +735,12 @@ index 4c75fde..e13a340 100644
 +  const came = new Map(RULES.permissions.map((one) => [one.id, one.came]));
 +  const draws = (fence) => added(contributes, "blocks").some(({ language }) => language === fence);
 +  const isChosen = (kind) => added(contributes, kind).some(({ root }) => root === "chosen");
++  const waits = new Set(added(contributes, "bars").flatMap(({ when }) => Object.keys(when ?? {})));
 +  const used = [
 +    ...permissions.map(({ id }) => [id, came.get(id)]),
 +    ...(added(contributes, "trees").length > 1 ? [["a second tree", "1.1"]] : []),
-+    ...(added(contributes, "create").some(({ language }) => language === undefined) ? [["a create with no block", "1.1"]] : []),
++    ...(startsWhole(contributes) ? [["a create with no block", "1.1"]] : []),
++    ...["filter", "folder", "mirror"].filter((one) => waits.has(one)).map((one) => [`an option that waits for a ${one}`, "1.1"]),
 +    ...["trees", "cards"].filter(isChosen).map((kind) => [`${kind} over the folders the person chooses`, "1.1"]),
 +    ...uses.flatMap((one) => (RULES.lent?.[one] && !draws(RULES.lent[one].draws) ? [[`${one} and draws none of its blocks`, RULES.lent[one].since]] : [])),
 +    ...[...calls].map((name) => [name, RULES.came?.[name]]),
@@ -720,7 +753,7 @@ index 4c75fde..e13a340 100644
  export function read(built) {
    const refused = [];
    const names = filesIn(built);
-@@ -233,10 +256,10 @@ export function read(built) {
+@@ -233,10 +261,10 @@ export function read(built) {
    for (const { id, required } of said.permissions) {
      if (required && known.get(id)?.optional_only) refused.push(`${id} is one the person may always refuse: ask for it with "required": false`);
    }
@@ -733,6 +766,14 @@ index 4c75fde..e13a340 100644
      ...contributes.views.map((one) => one.entry),
      ...added(contributes, "sheets").map((one) => one.entry),
      ...added(contributes, "cards").map((one) => one.entry),
+@@ -246,6 +274,7 @@ export function read(built) {
+   for (const [id, kind] of Object.entries(ADDS)) {
+     if (added(contributes, kind).length > 0 && !asks.has(id)) refused.push(`manifest.json contributes ${kind} and does not ask for ${id}`);
+   }
++  if (startsWhole(contributes) && !asks.has("ui.commands")) refused.push("manifest.json contributes a create with no block and does not ask for ui.commands");
+   const hosts = said.permissions.filter((one) => one.id === "network.fetch").flatMap((one) => one.hosts ?? []);
+   for (const { id, kind, host } of contributes.settings) {
+     if (kind === "secret" && !hosts.includes(host)) refused.push(`setting ${id} keeps a secret for ${host ?? "no host"}, which is not among the hosts of network.fetch`);
 diff --git a/simulated.d.mts b/simulated.d.mts
 index 5316d8d..ce2755e 100644
 --- a/simulated.d.mts

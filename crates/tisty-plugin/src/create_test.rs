@@ -133,6 +133,7 @@ mod whole {
     use super::*;
 
     const FOREIGN: &str = "a type that is not the plugin's own";
+    const TITLED: &str = "a title, which is for the person to write";
 
     fn manifest_of(permissions: &[&str]) -> Vec<u8> {
         let letter = json!({
@@ -182,6 +183,9 @@ mod whole {
         for said in [
             "kind: other/card",
             "kind: [kanban-board/card, other/card]",
+            "kind: meeting",
+            "agent: me",
+            "\"Agent\" : me",
             "diary: on",
             "brainstorm: on",
         ] {
@@ -195,6 +199,21 @@ mod whole {
                 assert!(refused, "{said}: {got:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_document_brings_no_notes_of_another_type_and_leaves_its_title_to_the_person() {
+        for (said, why) in [
+            ("> [!IDEA] One\n", FOREIGN),
+            ("---\ntitle: Letter\n---\nHi\n", TITLED),
+            ("---\ntags: [mail]\n---\n\n# Letter\n", TITLED),
+            ("# Letter\n\nHi\n", TITLED),
+        ] {
+            let got = admitted(&[("starts/x.md", said)]);
+            let refused = matches!(&got, Err(Refusal::BadStart { why: told, .. }) if *told == why);
+            assert!(refused, "{said}: {got:?}");
+        }
+        assert!(admitted(&[("starts/x.md", "Hi\n\n# Later\n")]).is_ok());
     }
 }
 

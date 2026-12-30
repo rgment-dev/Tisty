@@ -232,6 +232,14 @@ pub(crate) fn read(
             "its `when` waits for agents and the plugin does not ask for agents.read",
         ));
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(bar) = bars::unmirrored(&bars, permissions) {
+        return Err(bad(
+            "bars",
+            bar,
+            "its `when` waits for a mirror and the plugin asks for neither mirror.out nor mirror.in",
+        ));
+    }
     let blocks = keyed(said.blocks, "blocks", MOST_BLOCKS, |one| {
         if !language_well_formed(&one.language, plugin) {
             return Err(bad(

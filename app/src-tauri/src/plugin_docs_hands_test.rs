@@ -61,6 +61,19 @@ fn words_typed_over_a_text_changed_outside_tisty_are_not_all_the_persons() {
 }
 
 #[test]
+fn the_text_a_new_document_starts_from_is_not_taken_as_the_persons() {
+    let room = room();
+    let doc = room.made("");
+    let body = "# Ana\n\nDear friend\n".to_owned();
+    let file = doc.file.clone();
+    let saved = crate::answers::laying::saved(&room.session, file, body, Some(true), None, None);
+
+    assert!(saved.is_ok());
+
+    assert!(room.hands(&doc).contains(&model::Hand::Unknown));
+}
+
+#[test]
 fn a_sheet_is_told_the_same_for_a_plugin_that_came_with_tisty() {
     let room = room();
     let who = official("ideas", Reach::Everything);

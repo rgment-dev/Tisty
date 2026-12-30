@@ -29,11 +29,13 @@ export interface Drafted {
 const written = async (
   said: string,
   folder: string | undefined,
-  { source, fence, header = "" }: PluginStarted,
+  { source, fence, header }: PluginStarted,
 ) => {
-  const head = `${header}# ${said}\n\n`;
+  const head = `${header ?? ""}# ${said}\n\n`;
   const made = await docNewDiagram(folder);
-  await docWrite(made.id, `${head}${fence}\n`);
+  // Written over nothing known, the words of a whole document do not count as typed by the person.
+  const isWhole = header !== undefined;
+  await docWrite(made.id, `${head}${fence}\n`, isWhole || undefined);
   return { id: made.id, title: said, folder, at: new TextEncoder().encode(head).length, source };
 };
 
