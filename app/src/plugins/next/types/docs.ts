@@ -153,9 +153,9 @@ export type Header =
   | "words";
 
 export interface IdeaInstead extends Before.IdeaInstead {
-  /** Whether it is there no longer. */
+  /** Whether the plugin cannot find it: it is there no longer, or it is out of its reach. */
   readonly gone: boolean;
-  /** What it is called, or null when it has no title, is gone or is out of reach. */
+  /** What it is called, or null when it has no title or gone is true. */
   readonly title: string | null;
 }
 

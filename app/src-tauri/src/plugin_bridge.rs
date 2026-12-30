@@ -70,6 +70,9 @@ mod notices;
 mod own_folders;
 #[path = "plugin_bridge_process.rs"]
 pub mod process;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_promised.rs"]
+pub mod promised;
 #[path = "plugin_bridge_proposed.rs"]
 pub mod proposed;
 #[path = "plugin_bridge_search.rs"]
@@ -1147,7 +1150,10 @@ pub fn call_until(
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);
     let words = Words::of(session, record);
-    finish_until(planned?, &paths, Some(&words), stopped)
+    let said = finish_until(planned?, &paths, Some(&words), stopped)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let said = promised::to(record, method, said);
+    Ok(said)
 }
 
 #[tauri::command]

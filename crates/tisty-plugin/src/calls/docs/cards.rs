@@ -210,7 +210,7 @@ pub struct IdeaInstead {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "What it is called, or null when it has no title, is gone or is out of reach.",
+            description = "What it is called, or null when it has no title or gone is true.",
             extend("x-tisty-since" = "1.1")
         )
     )]
@@ -219,7 +219,7 @@ pub struct IdeaInstead {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "Whether it is there no longer.",
+            description = "Whether the plugin cannot find it: it is there no longer, or it is out of its reach.",
             extend("x-tisty-since" = "1.1")
         )
     )]

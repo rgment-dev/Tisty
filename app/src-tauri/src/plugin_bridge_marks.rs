@@ -35,16 +35,16 @@ pub fn pointed(state: &State, record: &Installed, said: &str) -> IdeaInstead {
     };
     let task = id.parse::<TaskId>().ok().filter(|_| heading.is_none());
     #[cfg(tisty_flag = "plugin_api_next")]
-    let (gone, title) = match task {
+    let seen = match task {
         Some(task) => {
             let there = state.tasks.get(&task);
             let seen = there.filter(|one| task_reached(record, one));
-            (there.is_none(), seen.map(|one| one.title.clone()))
+            seen.map(|one| Some(one.title.clone()))
         }
         None => {
             let there = doc_named(state, id);
             let seen = there.filter(|one| doc_reached(state, record, one));
-            (there.is_none(), seen.and_then(|one| one.title.clone()))
+            seen.map(|one| one.title.clone())
         }
     };
     IdeaInstead {
@@ -55,8 +55,8 @@ pub fn pointed(state: &State, record: &Installed, said: &str) -> IdeaInstead {
         id: id.to_owned(),
         heading,
         #[cfg(tisty_flag = "plugin_api_next")]
-        title,
+        gone: seen.is_none(),
         #[cfg(tisty_flag = "plugin_api_next")]
-        gone,
+        title: seen.flatten(),
     }
 }

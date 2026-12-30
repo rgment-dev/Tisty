@@ -126,7 +126,8 @@ pub fn call(
         hand,
         stopped,
     };
-    let written = match method {
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
+    let mut written = match method {
         Method::DocsUpdate => said.rewritten(&read(args)?),
         Method::DocsAppend => said.appended(&read(args)?),
         Method::DocsAddEntry => said.added(&read(args)?),
@@ -137,6 +138,10 @@ pub fn call(
         Method::DocsDeleteEntry => said.deleted(&read(args)?),
         _ => Err(Refused::Unknown.into()),
     }?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        written.said = crate::plugin_bridge::promised::to(record, method, written.said);
+    }
     let _ = caught_up(session);
     Ok(written)
 }

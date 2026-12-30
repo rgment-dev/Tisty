@@ -35,6 +35,10 @@ pub fn asked(state: &State, record: &Installed, args: &Value) -> Result<Asked, F
         entries,
         after,
     } = tisty_plugin::calls::read(args)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if print.0.is_none() && !record.speaks_next() {
+        return Err(Fault::invalid("print"));
+    }
     let (kept, class) = reached(state, record, id.as_str())?;
     let named = |all: tisty_plugin::calls::Few<Text<_>, _>| {
         all.into_iter().map(Text::into_string).collect()

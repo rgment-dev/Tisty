@@ -74,13 +74,19 @@ pub fn changed(body: &str, by: By, at: At, to: &Changed<'_>) -> Result<String, U
     let all = entries(body, by);
     let (entry, piece) = found(&all, at)?;
     let lines = Lines::of(body);
-    let said = to.text.map(|said| match by {
+    let said = to
+        .text
+        .map(|said| said.replace("\r\n", "\n").replace('\r', "\n"));
+    let said = said.map(|said| match by {
         By::Days => kept_in_the_day(said.trim()),
         By::Notes | By::Headings => said.trim_end().trim_matches(['\r', '\n']).to_owned(),
     });
     if let Some(note) = piece.filter(|one| one.kind == PieceKind::Note) {
         let will = noted_as(&lines, note, said.as_deref(), to)?;
-        return lines.with(note.lines.clone(), entry.words, &will, "");
+        return match will == lines.said(&note.lines) {
+            true => Ok(body.to_owned()),
+            false => lines.with((by, true), note.lines.clone(), entry.words, &will, ""),
+        };
     }
     let said = match (to.hue, said) {
         (Some(_), _) => return Err(Unchanged::NotANote),
@@ -89,9 +95,13 @@ pub fn changed(body: &str, by: By, at: At, to: &Changed<'_>) -> Result<String, U
         (None, None) => return Ok(body.to_owned()),
     };
     let place = piece.map_or(entry.words..entry.lines.end, |one| one.lines.clone());
+    if said == lines.said(&place) {
+        return Ok(body.to_owned());
+    }
     let ending = lines.ending(place.start);
     let notes = piece.map_or_else(|| its_notes(entry, &lines, ending), |_| String::new());
-    lines.with(place, entry.words, &ended(&said, ending), &notes)
+    let will = ended(&said, ending);
+    lines.with((by, false), place, entry.words, &will, &notes)
 }
 
 // The blocks that follow, by the line of the rest where each begins: words left open take them in.
@@ -107,6 +117,18 @@ fn after_line(body: &str, line: usize) -> Vec<(Kind, usize)> {
         }
     }
     found
+}
+
+// What follows may now show blocks the words before it held, and never fewer.
+fn ends_so(now: &[(Kind, usize)], was: &[(Kind, usize)]) -> bool {
+    let Some(tail) = now.len().checked_sub(was.len()).map(|from| &now[from..]) else {
+        return false;
+    };
+    let begins = |all: &[(Kind, usize)]| all.first().map_or(0, |one| one.1);
+    let (new, old) = (begins(tail), begins(was));
+    tail.iter()
+        .zip(was)
+        .all(|(now, was)| now.0 == was.0 && now.1 - new == was.1 - old)
 }
 
 /// The document without that entry, heading and all. A day left with nothing goes with its last piece.
@@ -220,6 +242,8 @@ fn noted_as(
     let Some(head) = tisty_markdown::idea_words(first) else {
         return match (to.hue, said) {
             (Some(_), _) => Err(Unchanged::NotANote),
+            // A quote that only later says it is a note: what is put in it would go out of it.
+            _ if !first.trim_start().starts_with(":::") => Err(Unchanged::Breaks),
             (None, None) => Ok(lines.said(&at).to_owned()),
             (None, Some(said)) if said == note.text => Ok(lines.said(&at).to_owned()),
             (None, Some(said)) => Ok(between_walls(lines, note, said, ending)),
@@ -321,8 +345,101 @@ struct Around<'a> {
     after: &'a str,
 }
 
+// A line of any other blank, as a hard space, parts nothing: Markdown reads it as words.
 fn parts(gap: &str) -> bool {
-    gap.matches('\n').count() > 1
+    let mut lines = gap.split('\n').skip(1).peekable();
+    std::iter::from_fn(|| lines.next().filter(|_| lines.peek().is_some()))
+        .any(|line| line.chars().all(|one| matches!(one, ' ' | '\t' | '\r')))
+}
+
+fn is_odd(gap: &str) -> bool {
+    !gap.trim_matches([' ', '\t', '\r', '\n']).is_empty()
+}
+
+/// An entry, a note or a signature by where it begins. Plain words are none of them: they go on as far as they do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stood {
+    from: usize,
+    /// Where a note ends. The others end wherever the next one begins.
+    to: Option<usize>,
+    kind: Option<PieceKind>,
+    said: Option<String>,
+}
+
+fn stood(body: &str, by: By) -> Vec<Stood> {
+    let lines = Lines::of(body);
+    let begins = |at: usize| lines.each.get(at).map_or(body.len(), |one| one.from);
+    let of = |entry: &Entry| {
+        let whole = Stood {
+            from: begins(entry.lines.start),
+            to: None,
+            kind: None,
+            said: entry.heading.clone(),
+        };
+        let pieces = entry
+            .pieces
+            .iter()
+            .filter(|one| one.kind != PieceKind::Words);
+        let pieces = pieces.map(|one| Stood {
+            from: begins(one.lines.start),
+            to: (one.kind == PieceKind::Note).then(|| lines.each[one.lines.end - 1].end()),
+            kind: Some(one.kind),
+            said: None,
+        });
+        std::iter::once(whole).chain(pieces).collect::<Vec<_>>()
+    };
+    entries(body, by).iter().flat_map(of).collect()
+}
+
+/// Whether what is before those bytes and after them is cut in entries as it was.
+struct Others {
+    before: Vec<Stood>,
+    after: Vec<Stood>,
+    by: By,
+    noted: bool,
+}
+
+// What is after is told by how far it is from the end, which nothing put before it changes.
+fn beside(body: &str, by: By, at: &Range<usize>) -> (Vec<Stood>, Vec<Stood>) {
+    let all = stood(body, by);
+    let before = all
+        .iter()
+        .filter(|one| one.from < at.start && one.to.is_none_or(|to| to <= at.start));
+    let after = all
+        .iter()
+        .filter(|one| one.from >= at.end)
+        .map(|one| Stood {
+            from: body.len() - one.from,
+            to: one.to.map(|to| body.len() - to),
+            ..one.clone()
+        });
+    (before.cloned().collect(), after.collect())
+}
+
+impl Others {
+    fn of(body: &str, by: By, at: &Range<usize>) -> Self {
+        let (before, after) = beside(body, by, at);
+        Self {
+            before,
+            after,
+            by,
+            noted: tisty_markdown::front::noted(body),
+        }
+    }
+
+    fn stand(&self, whole: &str, at: &Range<usize>, note: bool) -> bool {
+        let (before, after) = beside(whole, self.by, at);
+        // A note that changes is still one, and all that was put is in it.
+        let still = || {
+            let mut all = stood(whole, self.by).into_iter();
+            all.any(|one| {
+                one.kind == Some(PieceKind::Note) && one.from == at.start && one.to == Some(at.end)
+            })
+        };
+        (before, after) == (self.before.clone(), self.after.clone())
+            && self.noted == tisty_markdown::front::noted(whole)
+            && (!note || still())
+    }
 }
 
 impl<'a> Lines<'a> {
@@ -393,6 +510,7 @@ impl<'a> Lines<'a> {
     /// The document with those words there and then those notes. `top` is where the words of the entry begin.
     fn with(
         &self,
+        (by, note): (By, bool),
         at: Range<usize>,
         top: usize,
         will: &str,
@@ -403,19 +521,22 @@ impl<'a> Lines<'a> {
         let around = self.around(&at);
         let was_none = self.each[at.clone()].iter().all(Line::is_blank);
         let own_heading = !was_none && at.start == top;
-        let above = match around.before.is_empty() || own_heading || parts(around.above) {
-            true => around.above,
+        let above = match was_none && !around.before.is_empty() {
+            true => &apart,
+            false => around.above,
+        };
+        let apart_above = !(around.before.is_empty() || own_heading || parts(above));
+        let apart_below =
+            !parts(around.below) && (!around.after.is_empty() || is_odd(around.below));
+        let above = [above.to_owned(), format!("{above}{ending}")];
+        let below = [around.below.to_owned(), format!("{ending}{}", around.below)];
+        let between = match will.is_empty() || notes.is_empty() {
+            true => "",
             false => &apart,
         };
-        let below = match was_none && around.after.is_empty() {
-            true => self.trailing(),
-            false => around.below,
-        };
-        let between = if will.is_empty() || notes.is_empty() {
-            ""
-        } else {
-            &apart
-        };
+        let was = around.before.len() + around.above.len()
+            ..self.body.len() - around.after.len() - around.below.len();
+        let others = Others::of(self.body, by, &was);
         let rest = match around.after.is_empty() {
             true => Vec::new(),
             false => after_line(
@@ -423,41 +544,41 @@ impl<'a> Lines<'a> {
                 line_of(self.body, self.body.len() - around.after.len()),
             ),
         };
-        let stands = |below: &str| {
-            let from = [around.before, above, will, between].concat();
-            let to = [from.as_str(), notes, below].concat();
-            let whole = [to.as_str(), around.after].concat();
-            let rest_stays =
-                rest.is_empty() || rest == after_line(&whole, line_of(&whole, to.len()));
-            let notes_stay = notes.is_empty()
-                || after_line(&whole, line_of(&whole, from.len()))
-                    .starts_with(&after_line(notes, 0));
-            (rest_stays && notes_stay).then_some(whole)
-        };
-        let needs = !around.after.is_empty() && !parts(below);
-        // Written right against what follows, as it was, unless the words would then be read as one with it.
-        let glued = (!needs || !was_none).then(|| stands(below)).flatten();
-        glued
-            .or_else(|| needs.then(|| stands(&apart)).flatten())
+        // Right against what is around it, as it was, unless they would then be read as one.
+        let ways = [(0, 0), (0, 1), (1, 0), (1, 1)];
+        ways.into_iter()
+            .filter(|(up, down)| (*up == 0 || apart_above) && (*down == 0 || apart_below))
+            .filter(|(_, down)| !(was_none && apart_below && *down == 0))
+            .find_map(|(up, down)| {
+                let start = around.before.len() + above[up].len();
+                let from = [around.before, &above[up], will, between].concat();
+                let to = [from.as_str(), notes, &below[down]].concat();
+                let whole = [to.as_str(), around.after].concat();
+                let rest_stays = ends_so(&after_line(&whole, line_of(&whole, to.len())), &rest);
+                let notes_stay = notes.is_empty()
+                    || after_line(&whole, line_of(&whole, from.len()))
+                        .starts_with(&after_line(notes, 0));
+                let its = start..from.len() + notes.len();
+                (rest_stays && notes_stay && others.stand(&whole, &its, note)).then_some(whole)
+            })
             .ok_or(Unchanged::Breaks)
-    }
-
-    fn trailing(&self) -> &'a str {
-        let last = self.each.iter().rfind(|one| !one.is_blank());
-        &self.body[last.map_or(0, Line::end)..]
     }
 
     fn without(&self, at: &Range<usize>) -> String {
         let around = self.around(at);
-        let apart = self.ending(at.start).repeat(2);
-        let gap = match (around.before.is_empty(), around.after.is_empty()) {
-            (true, false) => around.above,
-            (_, true) => around.below,
-            _ if parts(around.above) => around.above,
-            _ if parts(around.below) => around.below,
-            _ => &apart,
+        let ending = self.ending(at.start);
+        let apart = |gap: &str| match parts(gap) || !is_odd(gap) {
+            true => gap.to_owned(),
+            false => [ending, gap].concat(),
         };
-        [around.before, gap, around.after].concat()
+        let gap = match (around.before.is_empty(), around.after.is_empty()) {
+            (true, false) => around.above.to_owned(),
+            (_, true) => apart(around.below),
+            _ if parts(around.above) => around.above.to_owned(),
+            _ if parts(around.below) => around.below.to_owned(),
+            _ => [around.above, ending].concat(),
+        };
+        [around.before, &gap, around.after].concat()
     }
 }
 
@@ -468,3 +589,7 @@ fn line_of(body: &str, at: usize) -> usize {
 #[cfg(test)]
 #[path = "entries_changed_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "entries_attack_test.rs"]
+mod attack;

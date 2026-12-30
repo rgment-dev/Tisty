@@ -36,6 +36,10 @@ impl Session {
     /// The entries of those words by the ids they go by. What the log has to know for an id to go on leading to its
     /// entry is told as it is read. While it cannot be told nothing is kept, and the next one who reads tells it.
     pub fn entries_named(&mut self, file: &str, body: &str, by: By) -> Option<entries::Reading> {
+        // Words another program wrote are told as any reading tells them, or the ids given of them would not last.
+        if !self.behind {
+            self.reread(file, body);
+        }
         let kept = self.state.docs.values().find(|one| one.file == file)?;
         let id = kept.id;
         let before = entries::seen(self.paths.data(), file);

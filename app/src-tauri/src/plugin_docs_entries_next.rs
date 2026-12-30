@@ -12,7 +12,10 @@ fn named(hue: NoteHue) -> Result<String, Fault> {
 
 fn idea_at(body: &str, by: By, at: At) -> Option<Idea> {
     let entry = entries::entries(body, by).into_iter().nth(at.entry)?;
-    let piece = entry.pieces.into_iter().nth(at.piece.unwrap_or(0))?;
+    // A note is an entry of its own only on a sheet of notes. Anywhere else it is one of the pieces of another.
+    let whole = by == By::Notes && entry.heading.is_some();
+    let nth = at.piece.or(whole.then_some(0))?;
+    let piece = entry.pieces.into_iter().nth(nth)?;
     piece.idea
 }
 
@@ -33,6 +36,15 @@ impl Asked<'_> {
             None => None,
         };
         let lifts = asked.mark.0.is_some();
+        // One made for 1.0 is refused what 1.0 does not take.
+        if !self.record.speaks_next() {
+            for (given, field) in [(hue.is_some(), "hue"), (lifts, "mark")] {
+                if given {
+                    return Err(Fault::invalid(field));
+                }
+            }
+            body(text.unwrap_or_default())?;
+        }
         if text.is_none() && hue.is_none() && !lifts {
             return Err(Fault::invalid("text"));
         }
@@ -78,13 +90,19 @@ impl Asked<'_> {
             true => crate::plugin_docs::written(&file, &change.was, &change.was, whose.told())?,
             false => {
                 if let Some(passing) = passing {
-                    now.entries_passing(&file, &passing);
+                    self.signing(&mut now, whose, |now| now.entries_passing(&file, &passing));
                 }
                 self.rewrite(&mut now, &alone, change, whose, Keeps::AsAlways)?
             }
         };
         if let Some((id, FlaggedIdea { idea, mark })) = mark {
             let will = idea_at(&whole, by, at).filter(|_| !lifts && to.text.is_none());
+            // One that says the same as the note that changed goes on with its mark.
+            let twin = !lifts
+                && entries::entries(&whole, by)
+                    .iter()
+                    .flat_map(|one| &one.pieces)
+                    .any(|one| one.idea.as_ref() == Some(&idea));
             let on = will.filter(|will| *will != idea).map(|idea| Op::IdeaFlag {
                 id,
                 idea,
@@ -100,7 +118,8 @@ impl Asked<'_> {
             // It is still the mark of whoever left it, so nobody else signs it as it goes with the note. The words are
             // written by now, so one that cannot follow them is no reason to say they were not.
             if let Some(on) = on {
-                let _ = now.commit_all(vec![on, Op::IdeaUnflag { id, idea }]);
+                let off = (!twin).then_some(Op::IdeaUnflag { id, idea });
+                let _ = now.commit_all(std::iter::once(on).chain(off).collect());
             } else if lifts {
                 self.signing(&mut now, whose, |now| {
                     now.commit(Op::IdeaUnflag { id, idea })

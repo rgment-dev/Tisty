@@ -19,7 +19,7 @@ use super::{
 use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part};
-use crate::plugin_bridge::{admitted, caught_up, doc_named};
+use crate::plugin_bridge::{admitted, caught_up, doc_named, doc_within};
 
 /// The lines of an entry the person is asked to take out: nothing goes until `call` is made with their yes.
 pub fn leaving(
@@ -123,10 +123,11 @@ impl Asked<'_> {
         if self.hand.sheet.is_none() {
             return Err(Refused::Lacks(Lacks::GESTURE).into());
         }
-        let kept = doc_named(&now.state, of.id);
-        if kept.is_none() && At::read(of.entry).is_none() {
-            return Err(unnamed(of.entry));
+        if At::read(of.entry).is_none() && !names_by_id(of.entry) {
+            return Err(Fault::invalid("entry"));
         }
+        let kept = doc_named(&now.state, of.id)
+            .filter(|kept| doc_within(&now.state, self.record, kept, self.opens));
         let class = kept.map_or(policy::DOC, |kept| policy::class_unread(&now.state, kept));
         // The page of a year only holds its months.
         if class == policy::DIARY && kept.is_some_and(|kept| kept.page_of.is_none()) {
@@ -199,16 +200,8 @@ fn placed(
     Err(Fault::invalid("entry"))
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
-fn unnamed(entry: &str) -> Fault {
-    match entries::is_id(entry) {
-        true => Refused::Missing.into(),
-        false => Fault::invalid("entry"),
-    }
-}
-#[cfg(not(tisty_flag = "plugin_api_next"))]
-fn unnamed(_: &str) -> Fault {
-    Fault::invalid("entry")
+fn names_by_id(entry: &str) -> bool {
+    cfg!(tisty_flag = "plugin_api_next") && entries::is_id(entry)
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]

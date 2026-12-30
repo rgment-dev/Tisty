@@ -17,6 +17,9 @@ use ulid::Ulid;
 
 use crate::housed::Housed;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_attack_test.rs"]
+mod attack;
 #[path = "plugin_docs_busy_test.rs"]
 mod busy;
 #[path = "plugin_docs_entry_test.rs"]
