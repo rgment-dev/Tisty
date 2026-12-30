@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type RefObject, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   type PluginPassing as Passing,
@@ -16,6 +16,7 @@ import Modal, { UnderTitle } from "./Modal";
 import PluginFrom from "./PluginFrom";
 import { risky, strong } from "./Rows";
 import { useChromeOver, useRestInert } from "./restInert";
+import { useSeenToEnd } from "./seenToEnd";
 import { useSettled } from "./settled";
 import { plainToSee } from "./unseen";
 
@@ -36,6 +37,15 @@ const NEXT: Readonly<Record<Passing["from"], Word>> = {
   attached: "pluginPassingNextAttached",
   talk: "pluginPassingNextTalk",
 };
+
+const GO: Readonly<Record<PassingWord, Word>> = {
+  covered: "pluginPassingGoCovered",
+  leftOut: "pluginPassingGoLeftOut",
+  asIs: "pluginPassingGoAsIs",
+};
+
+const keysIn = (things: readonly PassingThing[]): number =>
+  things.reduce((all, { keys, more }) => all + Math.max(1, keys.length + more), 0);
 
 const listed = (all: readonly string[]): string =>
   new Intl.ListFormat(locale(), { type: "conjunction" }).format(all);
@@ -66,39 +76,55 @@ function Thing({ thing }: { thing: PassingThing }) {
   );
 }
 
-function Reader({ name, reader }: { name: string; reader: PassingReader }) {
+interface Reads {
+  readonly name: string;
+  readonly reader: PassingReader;
+  readonly keys: number;
+}
+
+function Reader({ name, reader, keys }: Reads) {
   const sends = reader.ways.length > 0;
   return (
     <li className="[overflow-wrap:anywhere]">
       <span className="text-ink">{name}</span>{" "}
       <span className={sends ? "text-hue-amber" : "text-soft"}>
-        {sends ? fill("pluginPassingSends", waysOf(reader)) : t("pluginPassingSendsNot")}
+        {sends
+          ? perCount("pluginPassingSends", keys, { name: waysOf(reader) })
+          : perCount("pluginPassingSendsNot", keys)}
       </span>
     </li>
   );
 }
 
-function Readers({ passing }: { passing: Passing }) {
+interface AllReads {
+  readonly passing: Passing;
+  readonly keys: number;
+  readonly end: RefObject<HTMLSpanElement | null>;
+}
+
+function Readers({ passing, keys, end }: AllReads) {
   const { own, others, agents, travels } = passing.readers;
   const kept = Object.entries(others);
   return (
-    <div className="mt-1 text-[11.5px] leading-relaxed">
-      <p className="text-soft">{t("pluginPassingReaders")}</p>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: the keys scroll a long list, so Tab has to reach it
+    <div tabIndex={0} className="mt-1 max-h-[30vh] overflow-auto text-[11.5px] leading-relaxed">
+      <p className="text-soft">{perCount("pluginPassingReaders", keys)}</p>
       <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
-        <Reader name={plainToSee(own.name)} reader={own} />
+        <Reader name={plainToSee(own.name)} reader={own} keys={keys} />
       </ul>
       {(kept.length > 0 || agents || travels) && (
         <>
-          <p className="mt-1.5 text-soft">{t("pluginPassingKeeps")}</p>
+          <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>
           <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
             {kept.map(([id, one]) => (
-              <Reader key={id} name={plainToSee(one.name)} reader={one} />
+              <Reader key={id} name={plainToSee(one.name)} reader={one} keys={keys} />
             ))}
             {agents && <li className="text-hue-amber">{t("pluginPassingAgents")}</li>}
             {travels && <li className="text-ink">{t("pluginPassingTravels")}</li>}
           </ul>
         </>
       )}
+      <span ref={end} className="block h-px" />
     </div>
   );
 }
@@ -146,6 +172,11 @@ function Asked({ passing }: { passing: Passing }) {
   const [busy, setBusy] = useState(false);
   const name = plainToSee(plugin.name);
   const once = word === "asIs" && !lasts;
+  const keys = keysIn(things) + more;
+  const why = useId();
+  const end = useRef<HTMLSpanElement>(null);
+  const toEnd = useSeenToEnd(end, passing);
+  const unread = word === "asIs" && !toEnd;
 
   const answer = (said: PassingWord, holds: boolean) => {
     if (!settled || busy) return;
@@ -157,19 +188,23 @@ function Asked({ passing }: { passing: Passing }) {
 
   return (
     <Modal
-      title={fill("pluginPassingTitle", name)}
+      title={perCount("pluginPassingTitle", keys, { name })}
       wide
       uncalled
       onClose={() => answer("covered", false)}
       foot={
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-end gap-2">
+          <p id={why} role="status" className="min-w-0 flex-1 text-[11.5px] text-faint">
+            {unread && t("pluginPassingUnread")}
+          </p>
           <button
             type="button"
             className={word === "asIs" ? risky : strong}
-            disabled={!settled || busy}
+            disabled={!settled || busy || unread}
+            aria-describedby={why}
             onClick={() => answer(word, lasting && !once)}
           >
-            {t(word === "asIs" ? "pluginPassingYes" : "pluginPassingGo")}
+            {t(GO[word])}
           </button>
         </div>
       }
@@ -192,14 +227,19 @@ function Asked({ passing }: { passing: Passing }) {
       <p className="mt-1.5 text-[11.5px] text-soft">{t("pluginSendKeysWhy")}</p>
       <fieldset className="mt-4 space-y-3">
         <legend className="sr-only">{t("pluginPassingWhat")}</legend>
-        <Choice word="covered" chosen={word} onChoose={setWord} label={t("pluginPassingCovered")}>
+        <Choice
+          word="covered"
+          chosen={word}
+          onChoose={setWord}
+          label={perCount("pluginPassingCovered", keys)}
+        >
           <p className="text-[11.5px] text-soft">{t("pluginPassingCoveredWhy")}</p>
         </Choice>
         <Choice word="leftOut" chosen={word} onChoose={setWord} label={t("pluginPassingLeftOut")}>
           <p className="text-[11.5px] text-soft">{fill("pluginPassingLeftOutWhy", name)}</p>
         </Choice>
         <Choice word="asIs" chosen={word} onChoose={setWord} label={t("pluginPassingAsIs")}>
-          <Readers passing={passing} />
+          <Readers passing={passing} keys={keys} end={end} />
         </Choice>
       </fieldset>
       <label
@@ -214,7 +254,9 @@ function Asked({ passing }: { passing: Passing }) {
         />
         <span>
           {t(NEXT[from])}
-          {once && <span className="block text-[11.5px]">{t("pluginPassingOnce")}</span>}
+          {once && (
+            <span className="block text-[11.5px]">{perCount("pluginPassingOnce", keys)}</span>
+          )}
         </span>
       </label>
     </Modal>

@@ -3,11 +3,12 @@ import { type PlacesShown, pluginPlacedPick, pluginPlacedYes } from "../../api/p
 import { askPerson, oneAtATime } from "../asking";
 import type { Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
-import { called, LONGEST_BOUNDED_IN_RUST, shown } from "../methods";
+import { called, LONGEST_BOUNDED_IN_RUST } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { askedForOnce } from "../placesOnce";
 import { DOORS } from "../served";
 import type { Family } from "./family";
+import { passing } from "./passing";
 import type { PlaceCard, PlacesChosen } from "./types";
 
 export const PLACES_ASK = "places.ask";
@@ -63,13 +64,14 @@ const openedBy = (name: string) => {
   return { permission, beside };
 };
 
-// A plugin is told that this never runs out of time: large files are read one after another, and the person may be asked
-// of one. It is only an end for a disk that never answers.
-const READ_WITHIN_MS = 86_400_000;
+// A plugin is told that this never runs out of time, and large files are read one after another. It is only an end for
+// a disk that never answers.
+const READ_WITHIN_MS = 600_000;
 
 export const files: Family = (plugin, hand) => {
   // What the person says of a password holds for whoever read it here, and no longer.
   const page = crypto.randomUUID();
+  const { within, waited } = passing(plugin, READ_WITHIN_MS);
   return {
     [PLACES_ASK]: {
       ...openedBy(PLACES_ASK),
@@ -81,12 +83,9 @@ export const files: Family = (plugin, hand) => {
       ...openedBy(FILES_READ),
       waits: true,
       longestAnswer: LONGEST_BOUNDED_IN_RUST,
-      within: READ_WITHIN_MS,
-      // With something in it that reads as a password, the person may be asked what to do with it.
-      run: (args, signal, waiting) => {
-        const read = called(plugin.id, FILES_READ, args, signal, undefined, page);
-        return waiting ? shown(read, waiting) : read;
-      },
+      within,
+      run: (args, signal, waiting) =>
+        waited(called(plugin.id, FILES_READ, args, signal, undefined, page), waiting),
     },
   };
 };

@@ -21,7 +21,7 @@ vi.mock("../api/events", () => ({
 import type { Kept } from "../api/pluginKeeping";
 import { pluginPassing, pluginPassingAnswer, pluginPassingKept } from "../api/pluginPassing";
 import { type PluginSend, pluginSend } from "../api/plugins";
-import { fill, t } from "../locales";
+import { adopt, fill, perCount, t } from "../locales";
 import PluginPassing from "../ui/PluginPassing";
 import PluginPassingKept from "../ui/PluginPassingKept";
 import { SETTLES_MS } from "../ui/settled";
@@ -60,12 +60,27 @@ const shown = async (one: Passing) => {
 };
 const words = () => screen.getByRole("dialog").textContent ?? "";
 const choose = (label: string) => user.click(screen.getByRole("radio", { name: label }));
+const go = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+let reached: ((all: { isIntersecting: boolean; intersectionRatio: number }[]) => void)[] = [];
+let inSight = true;
+const REACHED = [{ isIntersecting: true, intersectionRatio: 1 }];
+class Watching {
+  constructor(private readonly then: (all: typeof REACHED) => void) {}
+  observe() {
+    reached.push(this.then);
+    if (inSight) this.then(REACHED);
+  }
+  disconnect() {}
+}
 const press = (name: string) => user.click(screen.getByRole("button", { name }));
 const lasting = () => screen.getByRole<HTMLInputElement>("checkbox");
 
 beforeEach(() => {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   user = userEvent.setup();
+  vi.stubGlobal("IntersectionObserver", Watching);
+  reached = [];
+  inSight = true;
   read.mockReset().mockResolvedValue(null);
   sends.mockReset().mockResolvedValue(null);
   answered.mockReset().mockResolvedValue(undefined);
@@ -75,18 +90,20 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   heard.clear();
+  vi.unstubAllGlobals();
+  adopt("en");
   vi.restoreAllMocks();
 });
 
 describe("a plugin that reads something with a password in it", () => {
   it("is told by its name and its line, and covered is what goes unless the person says another", async () => {
     await shown(asking());
-    expect(words()).toContain(fill("pluginPassingTitle", "Acme"));
+    expect(words()).toContain(perCount("pluginPassingTitle", 3, { name: "Acme" }));
     expect(words()).toContain(fill("pluginPassingFolder", "Notes"));
     expect(words()).toContain("deploy/notes.md");
     expect(words()).toContain(fill("pluginPassingKey", "API_KEY", "812"));
     expect(words()).toContain(t("pluginSendKeysWhy"));
-    await press(t("pluginPassingGo"));
+    await press(t("pluginPassingGoCovered"));
     expect(answered).toHaveBeenCalledExactlyOnceWith("one", "covered", false);
   });
 
@@ -102,7 +119,7 @@ describe("a plugin that reads something with a password in it", () => {
     read.mockResolvedValue(asking());
     render(<PluginPassing />);
     await wait(SETTLES_MS / 2);
-    const go = screen.getByRole<HTMLButtonElement>("button", { name: t("pluginPassingGo") });
+    const go = screen.getByRole<HTMLButtonElement>("button", { name: t("pluginPassingGoCovered") });
     expect(go.disabled).toBe(true);
     await user.keyboard("{Escape}");
     expect(answered).not.toHaveBeenCalled();
@@ -112,7 +129,7 @@ describe("a plugin that reads something with a password in it", () => {
     await shown(asking());
     await choose(t("pluginPassingLeftOut"));
     await user.click(lasting());
-    await press(t("pluginPassingGo"));
+    await press(t("pluginPassingGoLeftOut"));
     expect(answered).toHaveBeenCalledExactlyOnceWith("one", "leftOut", true);
   });
 
@@ -136,10 +153,51 @@ describe("a plugin that reads something with a password in it", () => {
     expect(own).toContain(t("pluginPassingTalks"));
     expect(own).toContain("a.com");
     expect(own).toContain("b.com");
-    expect(all).toContain(`Board ${t("pluginPassingSendsNot")}`);
-    expect(all).toContain(`Web ${fill("pluginPassingSends", t("pluginPassingRuns"))}`);
+    expect(all).toContain(`Board ${perCount("pluginPassingSendsNot", 3)}`);
+    expect(all).toContain(
+      `Web ${perCount("pluginPassingSends", 3, { name: t("pluginPassingRuns") })}`,
+    );
     expect(all).toContain(t("pluginPassingAgents"));
     expect(all).toContain(t("pluginPassingTravels"));
+  });
+
+  it("lets «as it is» go only once the end of who could read it was seen", async () => {
+    inSight = false;
+    const many = Array.from({ length: 40 }, (_, n) => [`one-${n}`, reader({ name: `One ${n}` })]);
+    const readers = {
+      own: reader(),
+      others: Object.fromEntries(many),
+      agents: true,
+      travels: true,
+    };
+    await shown(asking({ readers }));
+    expect(go(t("pluginPassingGoCovered")).disabled).toBe(false);
+    await choose(t("pluginPassingAsIs"));
+    expect(go(t("pluginPassingGoAsIs")).disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe(t("pluginPassingUnread"));
+    act(() => {
+      for (const then of reached) then(REACHED);
+    });
+    expect(screen.getByRole("status").textContent).toBe("");
+    await press(t("pluginPassingGoAsIs"));
+    expect(answered).toHaveBeenCalledExactlyOnceWith("one", "asIs", false);
+  });
+
+  it("speaks of one key or of several, and each button says what it does", async () => {
+    adopt("es");
+    const one = [{ title: "a.md", keys: [{ named: "TOKEN", line: 1 }], more: 0 }];
+    await shown(asking({ things: one }));
+    expect(words()).toContain("Traerlo con la clave tapada");
+    expect(words()).toContain("Podrá leer la clave:");
+    cleanup();
+    await shown(asking());
+    expect(words()).toContain("Traerlo con las claves tapadas");
+    expect(words()).toContain("Podrá leer las claves:");
+    expect(go("Traer tapado")).toBeTruthy();
+    await choose("No traer lo que tiene claves");
+    expect(go("No traerlo")).toBeTruthy();
+    await choose("Traerlo tal cual");
+    expect(go("Traer tal cual")).toBeTruthy();
   });
 
   it("never lets «as it is» go on when somebody could send it away", async () => {
@@ -148,8 +206,8 @@ describe("a plugin that reads something with a password in it", () => {
     await choose(t("pluginPassingAsIs"));
     expect(lasting().disabled).toBe(true);
     expect(lasting().checked).toBe(false);
-    expect(words()).toContain(t("pluginPassingOnce"));
-    await press(t("pluginPassingYes"));
+    expect(words()).toContain(perCount("pluginPassingOnce", 3));
+    await press(t("pluginPassingGoAsIs"));
     expect(answered).toHaveBeenCalledExactlyOnceWith("one", "asIs", false);
   });
 
@@ -165,7 +223,7 @@ describe("a plugin that reads something with a password in it", () => {
     for (const then of heard.get("pluginPassing") ?? []) then();
     await settle();
     const covered = screen.getByRole<HTMLInputElement>("radio", {
-      name: t("pluginPassingCovered"),
+      name: perCount("pluginPassingCovered", 3),
     });
     expect(covered.checked).toBe(true);
   });

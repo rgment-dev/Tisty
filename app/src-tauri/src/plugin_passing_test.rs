@@ -10,6 +10,7 @@ struct Lab {
     passing: Passing,
     private: tempfile::TempDir,
     readers: Mutex<Option<Readers>>,
+    asking: Mutex<Vec<bool>>,
 }
 
 struct Heed {
@@ -114,6 +115,7 @@ impl Lab {
             passing: Passing::default(),
             private: tempfile::tempdir().unwrap(),
             readers: Mutex::new(Some(Readers::default())),
+            asking: Mutex::default(),
         }
     }
 
@@ -134,7 +136,11 @@ impl Lab {
             passing: &self.passing,
             private: self.private.path(),
             readers: &readers,
-            heard: Heard { tell, stopped },
+            heard: Heard {
+                tell,
+                stopped,
+                asking: &|now| self.asking.lock().unwrap().push(now),
+            },
         };
         door.said_of(who(), page, all, from)
     }
@@ -192,6 +198,20 @@ fn each_word_comes_back_and_a_page_is_asked_once_of_the_same_thing() {
 }
 
 #[test]
+fn its_place_is_left_to_others_only_while_the_person_is_asked() {
+    let lab = Lab::new();
+    let from = folder("notes");
+    let during = |_: &Shown| {
+        assert_eq!(*lab.asking.lock().unwrap(), [true]);
+        (Word::Covered, false)
+    };
+    lab.one("a", &from, &during);
+    assert_eq!(*lab.asking.lock().unwrap(), [true, false]);
+    lab.one("a", &from, &says(Word::AsIs));
+    assert_eq!(lab.asking.lock().unwrap().len(), 2);
+}
+
+#[test]
 fn what_a_page_only_watches_is_covered_and_asks_nobody() {
     let lab = Lab::new();
     let from = folder("notes");
@@ -224,6 +244,8 @@ fn one_stopped_while_asked_takes_the_question_away_and_counts_as_a_no() {
         let ticket = ticket.into_inner().unwrap().unwrap();
         assert!(!lab.passing.answer(&ticket, Word::AsIs, false));
     }
+    let again = lab.one("a", &from, &says(Word::AsIs));
+    assert_eq!((again.words, again.asked.len()), (vec![Word::Covered], 0));
     let tired = lab.one("d", &from, &says(Word::AsIs));
     assert_eq!((tired.words, tired.asked.len()), (vec![Word::Covered], 0));
 }

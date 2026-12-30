@@ -1246,6 +1246,7 @@ pub(crate) fn answered(
             hand,
             pressed: hand.is_some(),
             stopped: &stopped,
+            asking: &|now| ticket.waits_on_the_person(now),
         };
         return crate::plugin_next::answered(&asked).map_err(ended);
     }

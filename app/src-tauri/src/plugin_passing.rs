@@ -71,6 +71,7 @@ pub struct Source {
 pub enum SourceKind {
     Folder,
     Attached,
+    #[cfg_attr(not(tisty_flag = "plugin_talks"), allow(dead_code))]
     Talk,
 }
 
@@ -149,6 +150,23 @@ impl Drop for Turn<'_> {
 struct Heard<'a> {
     tell: &'a dyn Fn(),
     stopped: &'a dyn Fn() -> bool,
+    asking: &'a dyn Fn(bool),
+}
+
+/// Waiting on the person, for its turn to ask them too.
+struct OnThePerson<'a>(&'a dyn Fn(bool));
+
+impl<'a> OnThePerson<'a> {
+    fn now(asking: &'a dyn Fn(bool)) -> Self {
+        asking(true);
+        Self(asking)
+    }
+}
+
+impl Drop for OnThePerson<'_> {
+    fn drop(&mut self) {
+        (self.0)(false);
+    }
 }
 
 /// Who asks: a plugin, and which of its pages.
@@ -312,6 +330,7 @@ pub fn said_of(asked: &Asked<'_>, all: &[Holding], from: &Source) -> Result<Vec<
         heard: Heard {
             tell: &|| tell(asked.app),
             stopped: asked.stopped,
+            asking: asked.asking,
         },
     };
     door.said_of(who, asked.page, all, from)
@@ -352,6 +371,7 @@ impl Asking<'_> {
         if let Some(said) = known(&readers).into_iter().collect() {
             return Ok(said);
         }
+        let _waits = OnThePerson::now(self.heard.asking);
         let _turn = self.passing.turn(self.heard.stopped)?;
         // Whoever had the turn before may have asked of this very place.
         let Some(readers) = (self.readers)() else {
@@ -368,7 +388,12 @@ impl Asking<'_> {
         let mut word = Word::Covered;
         if !unsaid.is_empty() && !self.passing.enough(&id) {
             let question = shown(who, &unsaid, from, &readers);
-            let said = self.passing.asked(question, self.heard)?;
+            let said = self.passing.asked(question, self.heard);
+            if said.is_err() {
+                // Given up with nobody answering, it is as closed: asked again in a loop, it would only pester them.
+                self.passing.keep(page, &unsaid, Word::Covered, &readers);
+            }
+            let said = said?;
             word = self.settled(&id, from, said, &readers);
             self.passing.keep(page, &unsaid, word, &readers);
         }
@@ -395,6 +420,7 @@ impl Asking<'_> {
             mark: from.mark.clone(),
             readers: told.clone(),
         };
+        let _asked = crate::UNFINISHED.after();
         // Not kept, it is asked again the next time.
         let _ = kept::keep(self.private, id, &from.place, one);
         word

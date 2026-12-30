@@ -72,7 +72,7 @@ describe("a file a plugin reads", () => {
     const said = { content: { form: "text", text: "hello" }, veiled: 0 };
     call.mockResolvedValue(said);
     expect(await read.run({ of: { place: "notes" }, form: "text" })).toEqual(said);
-    expect(read.within).toBeGreaterThanOrEqual(600_000);
+    expect(read.within).toBe(600_000);
     expect(read.longestAnswer).toBeGreaterThan(30_000_000);
     expect(read).toMatchObject({
       waits: true,
@@ -87,16 +87,29 @@ describe("a file a plugin reads", () => {
     const held = vi.fn(async (asked: Promise<unknown>) => asked);
     const said = { content: { form: "text", text: "hello" }, veiled: 1 };
     let answer: (said: unknown) => void = () => undefined;
-    call.mockReturnValue(new Promise((done) => (answer = done)));
-    const reading = read.run({ of: { place: "notes" }, form: "text" }, undefined, held as never);
+    call.mockImplementation(() => new Promise((done) => (answer = done)));
+    const passes = files(
+      { ...plugin, granted: ["files.read", "secrets.pass"] },
+      handOf(() => false),
+      () => true,
+    )[FILES_READ];
+    expect(passes.within).toBeGreaterThan(3_600_000);
+    const asked = { of: { place: "notes" }, form: "text" };
+    const alone = read.run(asked, undefined, held as never);
+    await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS);
+    expect(held).not.toHaveBeenCalled();
+    answer(said);
+    await alone;
+    const reading = passes.run(asked, undefined, held as never);
     await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS);
     expect(held).toHaveBeenCalledOnce();
     answer(said);
     expect(await reading).toEqual(said);
     vi.useRealTimers();
 
+    call.mockReset().mockResolvedValue(said);
+    await read.run({ of: { place: "notes" }, form: "text" });
     const mine = page();
-    call.mockResolvedValue(said);
     await read.run({ of: { place: "notes" }, form: "text" });
     expect(page()).toBe(mine);
     const another = files(

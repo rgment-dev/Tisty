@@ -21,10 +21,7 @@ pub const FAMILY: Family = Family {
     doors: &[
         writes("history.keep", &[KEEP]).ready(),
         reads("history.list", &[READ]).ready(),
-        asks("history.get", &[READ])
-            .may(&["secrets.pass"])
-            .gives()
-            .ready(),
+        asks("history.get", &[READ]).gives().ready(),
         asks("history.compare", &[])
             .may(&[
                 READ,
@@ -32,7 +29,6 @@ pub const FAMILY: Family = Family {
                 "files.read",
                 "files.attached-content",
                 "store.own",
-                "secrets.pass",
             ])
             .gives()
             .ready(),

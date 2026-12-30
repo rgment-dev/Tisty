@@ -156,6 +156,25 @@ fn the_sites_of_the_manifest_and_those_the_person_gave_are_named() {
 }
 
 #[test]
+fn a_site_it_opens_without_asking_is_a_way_out() {
+    let private = nowhere();
+    crate::plugin_sites::keep(private.path(), "opens", "open.example.org").unwrap();
+    let read = |permissions: &[&str]| {
+        let record = granted("opens", permissions);
+        of(private.path(), &record, &[], (false, false))
+    };
+    let opens = read(&["docs.write", "ui.open"]);
+    assert_eq!(opens.own.ways, [Way::Sites].into());
+    assert_eq!(opens.own.sites, ["open.example.org".to_owned()].into());
+    assert!(opens.may_send());
+    assert!(!read(&["docs.write"]).may_send());
+
+    let other = granted("asks-each-time", &["docs.write", "ui.open"]);
+    let asks = of(private.path(), &other, &[], (false, false));
+    assert!(!asks.may_send() && asks.own.sites.is_empty());
+}
+
+#[test]
 fn what_could_send_it_away_is_a_way_or_an_agent() {
     let mut readers = Readers {
         travels: true,

@@ -73,12 +73,13 @@ const READS: &[&str] = &[
 ];
 
 const TRAVELS: &str = "store.synced";
+const OPENS: &str = "ui.open";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reader {
     pub name: String,
     pub ways: BTreeSet<Way>,
-    /// Those of its manifest and those the person gave it.
+    /// Those of its manifest, those the person gave it and those it opens without asking.
     pub sites: BTreeSet<String>,
 }
 
@@ -101,6 +102,15 @@ impl Reader {
         let mut sites: BTreeSet<String> = named.map(host_of).collect();
         if holds(record, SITE) || holds(record, LOCAL) {
             sites.extend(crate::plugin_given_sites::sites(private, &record.id));
+        }
+        // What it writes in the address of a link to one of these goes out with nobody asked.
+        let opens = match holds(record, OPENS) {
+            true => crate::plugin_sites::always(private, &record.id),
+            false => BTreeSet::new(),
+        };
+        if !opens.is_empty() {
+            ways.insert(Way::Sites);
+            sites.extend(opens);
         }
         Self {
             name: record.name.clone(),

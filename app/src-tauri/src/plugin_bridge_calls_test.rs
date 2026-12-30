@@ -18,8 +18,16 @@ fn waited<T>(work: impl Future<Output = T>) -> T {
 }
 
 fn filled(calls: &Calls) -> Vec<Ticket> {
-    (0..MOST_RUNNING_EACH)
-        .map(|n| calls.begin(ONE, &format!("read{n}")).unwrap())
+    filled_as(calls, "read")
+}
+
+fn filled_as(calls: &Calls, name: &str) -> Vec<Ticket> {
+    filled_up_to(calls, name, MOST_RUNNING_EACH)
+}
+
+fn filled_up_to(calls: &Calls, name: &str, most: usize) -> Vec<Ticket> {
+    (0..most)
+        .map(|n| calls.begin(ONE, &format!("{name}{n}")).unwrap())
         .collect()
 }
 
@@ -46,6 +54,30 @@ fn a_write_that_finds_no_place_waits_for_one_and_a_read_is_refused_at_once() {
         said
     });
     assert_eq!(write.unwrap(), "written");
+}
+
+#[test]
+fn those_that_wait_on_the_person_leave_their_place_to_the_rest() {
+    let calls = Calls::default();
+    let asking = filled(&calls);
+    assert_eq!(calls.begin(ONE, "tasks").err(), Some(Refused::Busy));
+    for one in &asking {
+        one.waits_on_the_person(true);
+        one.waits_on_the_person(true);
+    }
+    let others = filled_as(&calls, "tasks");
+    assert_eq!(calls.begin(ONE, "more").err(), Some(Refused::Busy));
+
+    calls.cancel(ONE, "read0");
+    assert!(asking[0].stopped() && !asking[1].stopped());
+    drop(others);
+    asking[1].waits_on_the_person(false);
+    asking[2].waits_on_the_person(false);
+    let last: Vec<Ticket> = filled_up_to(&calls, "again", MOST_RUNNING_EACH - 2);
+    assert_eq!(calls.begin(ONE, "more").err(), Some(Refused::Busy));
+
+    drop((asking, last));
+    assert_eq!(filled(&calls).len(), MOST_RUNNING_EACH);
 }
 
 // Both to their end on this thread, with no crate only for that.

@@ -33,7 +33,7 @@ pub const FAMILY: Family = Family {
         delicate(RUNNABLE, Class::Critical),
     ],
     doors: &[
-        asks("mirror.set", ANY).may(&["secrets.pass", FILES]),
+        asks("mirror.set", ANY).may(&[FILES]),
         reads("mirror.list", ANY).may(&[FILES]),
         asks("mirror.run", ANY),
         writes("mirror.pause", ANY),

@@ -25,12 +25,12 @@ import { handOf } from "../plugins/gesture";
 import { reads } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
 
-const plugin = { id: "acme", name: "Acme" } as unknown as OpenPlugin;
+const plugin = { id: "acme", name: "Acme", granted: [] } as unknown as OpenPlugin;
 // As the host puts them together, so what goes straight to Rust would show if it won.
-const methods = (pressed: boolean) => ({
+const methods = (pressed: boolean, granted: string[] = []) => ({
   ...reads(plugin.id),
   ...nextMethods(
-    plugin,
+    { ...plugin, granted },
     handOf(() => pressed),
     () => true,
   ),
@@ -48,7 +48,9 @@ it("says what Tisty tells of a conversation in the person's language, and leaves
   expect(told).toEqual({ talk: "a", items: [said, notice, own], next: "4" });
   // The person may be asked about a password in it by the page that reads it.
   expect(called.mock.lastCall?.[5]).toBeTruthy();
-  expect(methods(false)["talks.get"]).toMatchObject({ waits: true });
+  expect(methods(false)["talks.get"]).toMatchObject({ waits: true, within: undefined });
+  const asked = methods(false, ["secrets.pass"])["talks.get"];
+  expect(asked?.within).toBeGreaterThan(3_600_000);
 });
 
 it("starts no agent to look at it unless the person pressed something", async () => {
