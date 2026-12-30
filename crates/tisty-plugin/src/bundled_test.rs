@@ -671,6 +671,7 @@ fn the_first_time_a_new_optional_alone_comes_given() {
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_tisty_brings_comes_with_all_it_asks_for_given_the_delicate_too() {
+    let _early = crate::family::testing::early();
     let all = [
         "docs.locked",
         "tasks.write",
@@ -694,6 +695,7 @@ fn what_tisty_brings_comes_with_all_it_asks_for_given_the_delicate_too() {
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn what_the_person_takes_from_it_never_comes_back_with_an_update() {
+    let _early = crate::family::testing::early();
     let all = ["docs.locked", "mirror.obeyed", "secrets.pass"];
     let Settled::Installed(mut was) = settled(&asking("1.1.0", "1.1.0", &all), None, false) else {
         panic!("not installed");
@@ -719,6 +721,7 @@ fn what_the_person_takes_from_it_never_comes_back_with_an_update() {
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn one_of_tisty_s_own_put_back_by_the_person_is_given_only_what_they_marked() {
+    let _early = crate::family::testing::early();
     let next = asking(
         "1.1.0",
         "1.1.0",

@@ -92,14 +92,14 @@ pub(crate) fn ready(name: &str) -> Option<&'static Door> {
 }
 
 pub(crate) fn waits(permission: &str) -> bool {
-    #[cfg(feature = "testing")]
+    #[cfg(any(test, feature = "testing"))]
     if testing::EARLY.get() {
         return false;
     }
     promised().any(|one| one.rule.id == permission && !one.ready)
 }
 
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing {
     use std::cell::Cell;
 
