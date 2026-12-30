@@ -110,6 +110,7 @@ fn target(asked: MirrorTo) -> Result<Target, Fault> {
         at: (asked.path.0).map_or_else(|| NAMED_AS_IT_IS.to_owned(), |one| one.as_str().to_owned()),
         when: when.transpose()?.unwrap_or_default(),
         form: Shape { taken, head },
+        part: None,
     })
 }
 
@@ -130,6 +131,7 @@ pub fn unset(why: &Unset) -> Fault {
         Unset::Everything | Unset::Head | Unset::Part(_) => Fault::invalid("from"),
         Unset::Targets => Fault::invalid("to"),
         Unset::Endings => Fault::invalid("head"),
+        Unset::Piece(_) | Unset::Alone => Fault::invalid("part"),
         Unset::NoWay => Fault::invalid("way"),
         Unset::Born => Fault::invalid("born"),
         Unset::At(_) => Fault::invalid("path"),

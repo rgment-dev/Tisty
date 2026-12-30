@@ -5,10 +5,13 @@ use std::path::{Path, PathBuf};
 
 use super::book::{going, one_name};
 use super::form::{blank, found, markdown};
+use super::parted;
 use super::{
-    Act, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Unread, Ways, Why, decide, weigh,
+    Act, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Spot, Unread, Ways, Why, decide,
+    weigh,
 };
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
+use crate::pieces::Piece;
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
@@ -32,6 +35,19 @@ pub struct Thing<'a> {
     pub born: Finish,
     /// Whatever the file is like, what goes to it ends its lines with `\n` and has no byte order mark.
     pub plain: bool,
+    /// Only this piece of the file, whose rest stays as it is. It only goes out.
+    pub part: Option<&'a Piece>,
+}
+
+impl Thing<'_> {
+    pub fn spot(&self) -> Spot<'_> {
+        Spot::of(&self.at, self.part, self.doc)
+    }
+
+    /// Nothing of the person's holds it.
+    pub(super) fn free(&self) -> bool {
+        !(self.paused || self.others || self.elsewhere || self.first)
+    }
 }
 
 /// Who writes the words that come back into the document.
@@ -50,6 +66,7 @@ pub trait Desk {
 pub struct Stood {
     pub doc: String,
     pub at: PathBuf,
+    pub part: Option<Piece>,
     /// What was done; a wait says why.
     pub act: Act,
 }
@@ -61,15 +78,17 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
         let waits = |one: &Thing| Stood {
             doc: one.doc.to_string(),
             at: one.at.clone(),
+            part: one.part.cloned(),
             act: Act::Wait(Why::Moving),
         };
         return things.iter().map(waits).collect();
     };
     let mut to: BTreeMap<String, usize> = BTreeMap::new();
     for one in things {
-        *to.entry(one_name(&one.at)).or_default() += 1;
+        *to.entry(one.spot().name()).or_default() += 1;
     }
     let before = book.clone();
+    book.taken_up();
     let roots: BTreeSet<&Path> = things.iter().map(|one| one.root).collect();
     let emptied: BTreeMap<&Path, usize> = roots
         .into_iter()
@@ -80,6 +99,7 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
         .filter(|(_, many)| **many > 1)
         .map(|(at, _)| (at.clone(), free(book, things, at)))
         .collect();
+    let crowded = parted::crowded(book, things);
     let mut round = Round {
         home,
         was: &before,
@@ -88,8 +108,9 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
     let mut taken = BTreeSet::new();
     let mut told: Vec<Stood> = things
         .iter()
-        .map(|one| {
-            let at = one_name(&one.at);
+        .enumerate()
+        .map(|(nth, one)| {
+            let at = one.spot().name();
             // It may come twice too, from two unions, and only the first of them writes.
             let other = match free.get(&at) {
                 Some(Free::To(doc, from)) => {
@@ -100,13 +121,14 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
                 Some(Free::Nobody) => true,
                 None => false,
             };
-            let act = match other {
+            let act = match other || crowded.contains(&nth) {
                 true => Act::Wait(Why::Two),
                 false => stood(&mut round, book, one, emptied[one.root]),
             };
             Stood {
                 doc: one.doc.to_string(),
                 at: one.at.clone(),
+                part: one.part.cloned(),
                 act,
             }
         })
@@ -135,7 +157,7 @@ enum Free<'a> {
 fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
     let all: Vec<&Thing<'a>> = things
         .iter()
-        .filter(|one| one_name(&one.at) == at)
+        .filter(|one| one.spot().name() == at)
         .collect();
     let goes = |one: &&&Thing<'a>| {
         // Kept by a union that takes it there no more, the file is still its document's.
@@ -144,12 +166,11 @@ fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
             row.from != one.from && others.any(|it| it.doc == row.doc && it.from == row.from)
         };
         let mine = |row: &Row| row.doc == one.doc && !theirs(row);
-        let holds = book.row(&one.at).is_some_and(mine);
-        holds || !(one.paused || one.others || one.elsewhere || one.first)
+        book.row(one.spot()).is_some_and(mine) || one.free()
     };
     let going: Vec<&&Thing<'a>> = all.iter().filter(goes).collect();
     let docs = going.iter().map(|one| one.doc);
-    let chosen = book.chosen(Path::new(at), docs);
+    let chosen = all.first().and_then(|one| book.chosen(one.spot(), docs));
     let chosen = chosen.and_then(|doc| all.iter().find(|one| one.doc == doc));
     match (chosen, going.as_slice()) {
         (Some(one), _) => Free::To(one.doc, None),
@@ -158,16 +179,16 @@ fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
     }
 }
 
-struct Round<'a, D> {
-    home: &'a Path,
+pub(super) struct Round<'a, D> {
+    pub(super) home: &'a Path,
     was: &'a Book,
     desk: &'a mut D,
 }
 
 impl<D: Desk> Round<'_, D> {
-    fn stands(&mut self, one: &Thing) -> Result<(), Why> {
+    pub(super) fn stands(&mut self, one: &Thing) -> Result<(), Why> {
         let now = Book::open(self.home, self.was.here()).map_err(|_| Why::Failed)?;
-        match now.stopped(self.was, one.from, one.doc, &one.at) {
+        match now.stopped(self.was, one.from, one.doc, one.spot()) {
             Some(why) => Err(why),
             None => self.desk.stands(one.from, one.doc),
         }
@@ -179,6 +200,15 @@ impl<D: Desk> Round<'_, D> {
             return Err(Why::Covered);
         }
         self.stands(one)?;
+        self.lands(one, file, seen)
+    }
+
+    pub(super) fn lands(
+        &mut self,
+        one: &Thing,
+        file: &[u8],
+        seen: &Option<String>,
+    ) -> Result<(), Why> {
         if escapes(one.root, &one.at) {
             return Err(Why::Linked);
         }
@@ -186,7 +216,7 @@ impl<D: Desk> Round<'_, D> {
     }
 }
 
-fn covered(file: &[u8]) -> bool {
+pub(super) fn covered(file: &[u8]) -> bool {
     std::str::from_utf8(file).is_ok_and(crate::veiled::holds_a_mark)
 }
 
@@ -196,8 +226,8 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         return Act::Wait(Why::Paused);
     }
     // The only file of a folder can be thrown away by itself; one never written has nothing to say that it is here.
-    let alone = usize::from(book.row(&one.at).is_some());
-    let away = emptied > alone && !book.answered(&one.at).is_some_and(|said| said.anew);
+    let alone = usize::from(book.row(one.spot()).is_some());
+    let away = emptied > alone && !book.answered(one.spot()).is_some_and(|said| said.anew);
     if away || !one.root.is_dir() {
         return Act::Wait(Why::NoPlace);
     }
@@ -211,6 +241,9 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         Ok(now) => now,
         Err(why) => return Act::Wait(said(&why)),
     };
+    if let Some(piece) = one.part {
+        return parted::stood(round, book, one, piece, now);
+    }
     let seen = now.as_deref().map(printed);
     // Written from another document, the file is only what Tisty left there while nobody touched it since.
     let base = book
@@ -263,7 +296,7 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
 
 /// Notes that the document was let out. `act` is what was judged: to end the lines of a file another way is a write too,
 /// and nobody said yes to it.
-fn went(book: &mut Book, one: &Thing, act: Act) {
+pub(super) fn went(book: &mut Book, one: &Thing, act: Act) {
     let yes = match act {
         Act::Write => true,
         // A first time that came to this was said yes to.
@@ -296,10 +329,13 @@ fn left_behind<D: Desk>(
         keys.insert(path_key(&one.at));
         names.entry(one_name(&one.at)).or_default().insert(one.doc);
     }
-    let in_use = |row: &Row| {
-        keys.contains(&path_key(&row.at))
-            || (names.get(&one_name(&row.at)))
-                .is_some_and(|docs| docs.iter().any(|doc| *doc != row.doc))
+    let in_use = |row: &Row| match row.part {
+        Some(_) => parted::in_use(things, row),
+        None => {
+            keys.contains(&path_key(&row.at))
+                || (names.get(&one_name(&row.at)))
+                    .is_some_and(|docs| docs.iter().any(|doc| *doc != row.doc))
+        }
     };
     let behind: Vec<(Row, &Thing, Vec<&Path>)> = book
         .rows()
@@ -320,7 +356,7 @@ fn left_behind<D: Desk>(
         .into_iter()
         .filter_map(|(row, one, now)| {
             let took = match round.stands(one) {
-                Ok(()) => take_away(round.home, book, one.root, &row.at, &now),
+                Ok(()) => take(round.home, book, one.root, &row, &now),
                 Err(why) => Err(why),
             };
             let act = match took {
@@ -331,6 +367,7 @@ fn left_behind<D: Desk>(
             Some(Stood {
                 doc: row.doc,
                 at: row.at,
+                part: row.part.map(|part| part.piece),
                 act,
             })
         })
@@ -356,11 +393,13 @@ pub fn let_go(
         book.clone()
     })?;
     let was = book.clone();
+    book.taken_up();
     let gone: BTreeMap<&Path, usize> = roots
         .values()
-        .map(|root| (root.as_path(), emptied(&was, root)))
+        .map(|root| (root.as_path(), emptied(&book, root)))
         .collect();
-    let told = was
+    let told = book
+        .clone()
         .rows()
         .filter(|row| what.holds(&row.from, &row.doc))
         .filter_map(|row| {
@@ -370,7 +409,7 @@ pub fn let_go(
             let took = match root {
                 // The only file it had: thrown away, or on a disk that is not here.
                 Some(root) if gone[root.as_path()] == 1 => Err(Why::Gone),
-                Some(root) => take_away(home, &mut book, root, &row.at, &[]),
+                Some(root) => take(home, &mut book, root, row, &[]),
                 None => Err(Why::NoPlace),
             };
             let act = match took {
@@ -381,6 +420,7 @@ pub fn let_go(
             Some(Stood {
                 doc: row.doc.clone(),
                 at: row.at.clone(),
+                part: row.part.as_ref().map(|part| part.piece.clone()),
                 act,
             })
         })
@@ -392,7 +432,7 @@ pub fn let_go(
     Ok(told)
 }
 
-struct Unnoted;
+pub(super) struct Unnoted;
 
 impl linked::Book for Unnoted {
     fn written(&self, _: &Path) -> Option<&str> {
@@ -402,6 +442,13 @@ impl linked::Book for Unnoted {
     fn settle(&mut self, _: &Path, _: &[u8]) {}
 
     fn forget(&mut self, _: &Path) {}
+}
+
+fn take(home: &Path, book: &mut Book, root: &Path, row: &Row, now: &[&Path]) -> Result<bool, Why> {
+    match row.part {
+        Some(_) => parted::take_away(home, book, root, row),
+        None => take_away(home, book, root, &row.at, now),
+    }
 }
 
 /// Takes away a file that is as Tisty left it, with a copy kept, and forgets it. Whether there was one to take. `now`
@@ -440,14 +487,16 @@ fn take_away(
 
 // How many files a folder had, once none is left: a disk that is not here, or a folder somebody is moving.
 fn emptied(book: &Book, root: &Path) -> usize {
-    let all: Vec<&Path> = book.files().filter(|at| at.starts_with(root)).collect();
-    match all.iter().any(|at| at.exists()) {
+    let all = book.files().filter(|at| at.starts_with(root));
+    // Several pieces of one file are one file.
+    let all: BTreeMap<String, &Path> = all.map(|at| (path_key(at), at)).collect();
+    match all.values().any(|at| at.exists()) {
         true => 0,
         false => all.len(),
     }
 }
 
-fn said(why: &Fault) -> Why {
+pub(super) fn said(why: &Fault) -> Why {
     match why {
         Fault::TooBig => Why::TooBig,
         Fault::Linked => Why::Linked,
@@ -510,6 +559,7 @@ fn row(
         file: print,
         words: printed(words.as_bytes()),
         finish,
+        part: None,
     }
 }
 

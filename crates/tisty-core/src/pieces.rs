@@ -147,6 +147,16 @@ fn takes(kind: Kind, file: &Path) -> bool {
     all.contains(&ending.as_str())
 }
 
+/// Whether the file says nothing any more, not even a note.
+pub(crate) fn wordless(file: &Path, text: &str) -> bool {
+    let bare = text.trim_start_matches(BOM).trim();
+    let hollow = || {
+        let root = json::read(bare).and_then(|one| one.members().map(<[_]>::len));
+        root == Some(0) && json::comments(bare).is_empty()
+    };
+    bare.is_empty() || takes(Kind::Key, file) && hollow()
+}
+
 #[derive(Debug, Clone)]
 struct Hit {
     nth: usize,
@@ -203,6 +213,14 @@ impl Piece {
                 Err(Unfit::Connects)
             }
             Kind::Key | Kind::Item => Ok(()),
+        }
+    }
+
+    /// The same however its way is written.
+    pub(crate) fn name(&self) -> String {
+        match (self.kind, self.steps()) {
+            (Kind::Key | Kind::Item, Ok(steps)) => serde_json::Value::from(steps).to_string(),
+            _ => self.at.clone(),
         }
     }
 

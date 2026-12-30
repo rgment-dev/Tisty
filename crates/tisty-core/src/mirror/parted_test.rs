@@ -1,0 +1,1109 @@
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+
+use super::*;
+use crate::linked::tests::linked_folder;
+use crate::mirror::{Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, let_go, round};
+use crate::pieces::Made;
+
+const HERE: &str = "dev_here";
+const OUT: Ways = Ways {
+    out: true,
+    back: false,
+};
+const THEME: (Kind, &str) = (Kind::Key, "theme");
+const LIST: (Kind, &str) = (Kind::Item, "list");
+const RULE: (Kind, &str) = (Kind::Line, "export A");
+
+const SETTINGS: &str =
+    "{\n  // mine\n  \"size\": 12,\n  \"list\": [\n    \"mine\" // why\n  ]\n}\n";
+const NOTES: &str = "# Title\n\nwords of mine\n";
+
+fn piece((kind, at): (Kind, &str)) -> Piece {
+    Piece {
+        kind,
+        at: at.to_owned(),
+    }
+}
+
+struct One {
+    doc: &'static str,
+    from: &'static str,
+    file: String,
+    part: Option<Piece>,
+    words: String,
+    paused: bool,
+}
+
+struct Room {
+    _dir: tempfile::TempDir,
+    home: PathBuf,
+    root: PathBuf,
+    all: Vec<One>,
+    form: Form,
+    ways: Ways,
+}
+
+struct Then<F: FnMut()>(Option<F>);
+
+impl<F: FnMut()> Desk for Then<F> {
+    fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+        Err(Why::Failed)
+    }
+
+    fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        if let Some(mut does) = self.0.take() {
+            does();
+        }
+        Ok(())
+    }
+}
+
+fn room() -> Room {
+    let dir = tempfile::tempdir().unwrap();
+    let (home, root) = (dir.path().join("mirrors"), dir.path().join("out"));
+    std::fs::create_dir_all(&root).unwrap();
+    Room {
+        _dir: dir,
+        home,
+        root,
+        all: Vec::new(),
+        form: Form::default(),
+        ways: OUT,
+    }
+}
+
+impl Room {
+    fn part(&mut self, doc: &'static str, file: &str, part: (Kind, &str), words: &str) {
+        self.thing(doc, file, Some(piece(part)), words);
+    }
+
+    fn thing(&mut self, doc: &'static str, file: &str, part: Option<Piece>, words: &str) {
+        self.all.push(One {
+            doc,
+            from: "m/out",
+            file: file.to_owned(),
+            part,
+            words: words.to_owned(),
+            paused: false,
+        });
+    }
+
+    fn one(&mut self, doc: &str) -> &mut One {
+        self.all.iter_mut().find(|one| one.doc == doc).unwrap()
+    }
+
+    fn says(&mut self, doc: &str, words: &str) {
+        self.one(doc).words = words.to_owned();
+    }
+
+    fn file(&self, name: &str, words: &str) {
+        std::fs::write(self.root.join(name), words).unwrap();
+    }
+
+    fn read(&self, name: &str) -> String {
+        std::fs::read_to_string(self.root.join(name)).unwrap()
+    }
+
+    fn there(&self, name: &str) -> bool {
+        self.root.join(name).exists()
+    }
+
+    fn stood_with(&self, desk: &mut impl Desk) -> Vec<Stood> {
+        let things: Vec<Thing> = self
+            .all
+            .iter()
+            .map(|one| Thing {
+                from: one.from,
+                doc: one.doc,
+                words: &one.words,
+                root: &self.root,
+                at: self.root.join(&one.file),
+                form: &self.form,
+                ways: self.ways,
+                asks: Ways::default(),
+                others: false,
+                elsewhere: false,
+                first: false,
+                paused: one.paused,
+                partly: false,
+                born: Finish::default(),
+                plain: false,
+                part: one.part.as_ref(),
+            })
+            .collect();
+        let mut book = self.open();
+        round(&self.home, &mut book, &things, desk)
+    }
+
+    fn round(&self) -> Vec<Act> {
+        let told = self.stood_with(&mut Then(None::<fn()>));
+        told.into_iter().map(|one| one.act).collect()
+    }
+
+    fn round_while(&self, does: impl FnMut()) -> Vec<Act> {
+        let told = self.stood_with(&mut Then(Some(does)));
+        told.into_iter().map(|one| one.act).collect()
+    }
+
+    fn open(&self) -> Book {
+        Book::open(&self.home, HERE).unwrap()
+    }
+
+    fn change(&self, how: impl FnOnce(&mut Book)) {
+        Book::change(&self.home, HERE, how).unwrap();
+    }
+
+    fn taken(&self, doc: &str) -> Vec<Result<bool, Why>> {
+        let mut book = self.open();
+        let was = book.clone();
+        book.taken_up();
+        let rows: Vec<Row> = book
+            .clone()
+            .rows()
+            .filter(|row| row.doc == doc && row.part.is_some())
+            .cloned()
+            .collect();
+        let told = rows
+            .iter()
+            .map(|row| take_away(&self.home, &mut book, &self.root, row))
+            .collect();
+        if book != was {
+            book.settle(&self.home, &was).unwrap();
+        }
+        told
+    }
+
+    fn row(&self, doc: &str) -> Option<Row> {
+        self.open().rows().find(|row| row.doc == doc).cloned()
+    }
+
+    fn made(&self, doc: &str) -> Option<Made> {
+        self.row(doc)?.part?.left.made
+    }
+
+    fn answer(&self, doc: &str, there: Option<&str>) {
+        let one = self.all.iter().find(|one| one.doc == doc).unwrap();
+        let at = self.root.join(&one.file);
+        let answer = Answer {
+            keep: Side::Doc,
+            here: printed(one.words.trim().as_bytes()),
+            there: there.map(|said| printed(said.as_bytes())),
+            anew: false,
+        };
+        self.change(|book| book.answer(Spot::of(&at, one.part.as_ref(), doc), answer));
+    }
+
+    fn book_json(&self) -> Option<Vec<u8>> {
+        std::fs::read(self.home.join("book.json")).ok()
+    }
+
+    fn restore_book(&self, was: Option<&[u8]>) {
+        match was {
+            Some(was) => std::fs::write(self.home.join("book.json"), was).unwrap(),
+            None => std::fs::remove_file(self.home.join("book.json")).unwrap(),
+        }
+    }
+
+    fn begin(&self, row: &Row, kept: Option<Row>, was: &str, after: &str) {
+        let mut book = self.open();
+        let before = match book.bare(&row.at) {
+            Some(bare) => bare.was.clone(),
+            None => Some(printed(was.as_bytes())),
+        };
+        let one = Begun {
+            at: row.at.clone(),
+            key: row.spot().key(),
+            row: kept,
+            file: Some(printed(after.as_bytes())),
+            bare: Some(Bare {
+                was: before,
+                now: printed(after.as_bytes()),
+            }),
+        };
+        book.begin(&self.home, one, was).unwrap();
+    }
+
+    fn nothing_begun(&self) -> bool {
+        let said = self.book_json().unwrap_or_default();
+        !String::from_utf8(said).unwrap().contains("\"begun\"")
+    }
+}
+
+fn keeps(was: &str, now: &str) -> bool {
+    let mut now = now.bytes();
+    was.bytes().all(|one| now.any(|other| other == one))
+}
+
+fn crlf(text: &str) -> String {
+    text.replace('\n', "\r\n")
+}
+
+fn three(settings: &str, notes: &str) -> Room {
+    let mut room = room();
+    room.file("s.json", settings);
+    room.file("n.md", notes);
+    room.part("item", "s.json", LIST, "{\n  \"a\": 1\n}");
+    room.part("key", "s.json", THEME, "\"dark\"");
+    room.part("line", "n.md", RULE, "export A=1");
+    room
+}
+
+#[test]
+fn a_piece_goes_in_and_changes_without_moving_another_byte() {
+    for (settings, notes) in [
+        (SETTINGS.to_owned(), NOTES.to_owned()),
+        (crlf(SETTINGS), crlf(NOTES)),
+    ] {
+        let mut room = three(&settings, &notes);
+        assert_eq!(room.round(), [Act::Write; 3]);
+        let (json, md) = (room.read("s.json"), room.read("n.md"));
+        assert!(keeps(&settings, &json), "{json:?}");
+        assert!(
+            md.starts_with(&notes) && md.contains("export A=1"),
+            "{md:?}"
+        );
+        for text in [&json, &md] {
+            let windows = settings.contains('\r');
+            let ends = text.matches("\r\n").count();
+            assert_eq!(
+                ends,
+                if windows {
+                    text.matches('\n').count()
+                } else {
+                    0
+                }
+            );
+        }
+        assert_eq!(room.round(), [Act::Rest; 3]);
+        assert_eq!(
+            (room.read("s.json"), room.read("n.md")),
+            (json.clone(), md.clone())
+        );
+        room.says("key", "\"light\"");
+        room.says("line", "export A=2");
+        room.says("item", "{\n  \"a\": 2\n}");
+        assert_eq!(room.round(), [Act::Write; 3]);
+        let next = json.replace("\"dark\"", "\"light\"");
+        assert_eq!(room.read("s.json"), next.replace("\"a\": 1", "\"a\": 2"));
+        assert_eq!(room.read("n.md"), md.replace("A=1", "A=2"));
+    }
+}
+
+#[test]
+fn items_of_two_documents_share_a_list_and_a_key_of_two_waits_for_a_choice() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", LIST, "\"one\"");
+    room.part("b", "s.json", LIST, "\"two\"");
+    assert_eq!(room.round(), [Act::Write; 2]);
+    let both = room.read("s.json");
+    assert!(both.contains("\"one\"") && both.contains("\"two\""));
+    room.part("c", "s.json", THEME, "\"c\"");
+    room.part("d", "s.json", THEME, "\"d\"");
+    let two = Act::Wait(Why::Two);
+    assert_eq!(room.round(), [Act::Rest, Act::Rest, two, two]);
+    assert_eq!(room.read("s.json"), both);
+    let (at, key) = (room.root.join("s.json"), piece(THEME));
+    room.change(|book| book.choose(Spot::of(&at, Some(&key), ""), "d", ["c"]));
+    assert_eq!(room.round(), [Act::Rest, Act::Rest, two, Act::Write]);
+    assert!(room.read("s.json").contains("\"theme\": \"d\""));
+}
+
+#[test]
+fn what_was_there_already_is_only_noted_and_never_changed_or_taken() {
+    let settings = "{\n  \"theme\": \"dark\",\n  \"list\": [\"a\"]\n}\n";
+    let notes = "export A=1\n";
+    let mut room = room();
+    room.file("s.json", settings);
+    room.file("n.md", notes);
+    room.part("key", "s.json", THEME, "\"dark\"");
+    room.part("item", "s.json", LIST, "\"a\"");
+    room.part("line", "n.md", RULE, "export A=1");
+    assert_eq!(room.round(), [Act::Note; 3]);
+    for doc in ["key", "item", "line"] {
+        assert_eq!(room.made(doc), None, "{doc}");
+    }
+    room.says("key", "\"light\"");
+    room.says("item", "\"b\"");
+    room.says("line", "export A=2");
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger); 3]);
+    for doc in ["key", "item", "line"] {
+        assert_eq!(room.taken(doc), [Ok(false)], "{doc}");
+        assert_eq!(room.row(doc), None, "{doc}");
+    }
+    assert_eq!(
+        (room.read("s.json").as_str(), room.read("n.md").as_str()),
+        (settings, notes)
+    );
+}
+
+#[test]
+fn a_value_of_somebody_else_is_never_written_over_even_with_a_yes() {
+    let settings = "{\n  \"theme\": \"mine\"\n}\n";
+    let notes = "export A=mine\n";
+    let mut room = room();
+    room.file("s.json", settings);
+    room.file("n.md", notes);
+    room.part("key", "s.json", THEME, "\"dark\"");
+    room.part("line", "n.md", RULE, "export A=1");
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger); 2]);
+    room.answer("key", Some("\"mine\""));
+    room.answer("line", Some("export A=mine"));
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger); 2]);
+    assert_eq!(
+        (room.read("s.json").as_str(), room.read("n.md").as_str()),
+        (settings, notes)
+    );
+}
+
+#[test]
+fn a_piece_the_person_edited_waits_until_they_say_yes_to_those_words() {
+    for (file, start, part, first, edit, next) in [
+        (
+            "s.json",
+            SETTINGS,
+            THEME,
+            "\"dark\"",
+            "\"ours\"",
+            "\"light\"",
+        ),
+        (
+            "n.md",
+            NOTES,
+            RULE,
+            "export A=1",
+            "export A=7",
+            "export A=2",
+        ),
+    ] {
+        let mut room = room();
+        room.file(file, start);
+        room.part("a", file, part, first);
+        assert_eq!(room.round(), [Act::Write]);
+        let edited = room.read(file).replace(first, edit);
+        room.file(file, &edited);
+        assert_eq!(room.round(), [Act::Wait(Why::OnlyOut)]);
+        assert_eq!(room.taken("a"), [Err(Why::Behind)]);
+        room.says("a", next);
+        assert_eq!(room.round(), [Act::Wait(Why::Both)]);
+        assert_eq!(room.read(file), edited);
+        room.answer("a", Some(edit));
+        assert_eq!(room.round(), [Act::Write]);
+        assert_eq!(room.read(file), edited.replace(edit, next));
+        assert_eq!(room.taken("a"), [Ok(true)]);
+        assert_eq!(room.read(file), start);
+    }
+}
+
+#[test]
+fn an_edited_item_of_a_list_is_not_taken() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", LIST, "\"ours\"");
+    room.round();
+    let edited = room.read("s.json").replace("\"ours\"", "\"theirs\"");
+    room.file("s.json", &edited);
+    assert_eq!(room.taken("a"), [Err(Why::Behind)]);
+    assert_eq!(room.round(), [Act::Wait(Why::Gone)]);
+    assert_eq!(room.read("s.json"), edited);
+}
+
+#[test]
+fn a_piece_removed_by_hand_is_written_again_only_with_a_yes() {
+    for (file, start, part, words) in [
+        ("s.json", SETTINGS, THEME, "\"dark\""),
+        ("s.json", SETTINGS, LIST, "\"ours\""),
+        ("n.md", NOTES, RULE, "export A=1"),
+    ] {
+        let mut room = room();
+        room.file(file, start);
+        room.part("a", file, part, words);
+        room.round();
+        let put = room.read(file);
+        room.file(file, start);
+        assert_eq!(room.round(), [Act::Wait(Why::Gone)], "{part:?}");
+        assert_eq!(room.read(file), start);
+        room.answer("a", None);
+        assert_eq!(room.round(), [Act::Write], "{part:?}");
+        assert_eq!(room.read(file), put);
+    }
+}
+
+const FOUR: [(&str, (Kind, &str), &str); 4] = [
+    ("v", (Kind::Key, "version"), "1"),
+    ("i", LIST, "\"ours\""),
+    ("n", (Kind::Key, "tool.name"), "\"t\""),
+    ("k", (Kind::Key, "tool.kind"), "\"k\""),
+];
+
+fn orders(all: &[&'static str]) -> Vec<Vec<&'static str>> {
+    if all.len() < 2 {
+        return vec![all.to_vec()];
+    }
+    let mut out = Vec::new();
+    for (nth, one) in all.iter().enumerate() {
+        let mut rest = all.to_vec();
+        rest.remove(nth);
+        for mut order in orders(&rest) {
+            order.insert(0, one);
+            out.push(order);
+        }
+    }
+    out
+}
+
+type Set = [(&'static str, (Kind, &'static str), &'static str)];
+
+fn after_letting_go(start: Option<&str>, set: &Set, order: &[&str]) -> Option<String> {
+    let mut room = room();
+    if let Some(start) = start {
+        room.file("s.json", start);
+    }
+    for (doc, part, words) in set {
+        room.part(doc, "s.json", *part, words);
+    }
+    assert_eq!(room.round(), vec![Act::Write; set.len()], "{start:?}");
+    for doc in order {
+        assert!(room.there("s.json"), "{order:?} before {doc}");
+        assert_eq!(room.taken(doc), [Ok(true)], "{start:?} {order:?}");
+    }
+    room.there("s.json").then(|| room.read("s.json"))
+}
+
+fn left_by_any_order(set: &Set) -> Vec<String> {
+    let docs: Vec<&'static str> = set.iter().map(|one| one.0).collect();
+    orders(&docs)
+        .iter()
+        .filter_map(|order| {
+            after_letting_go(None, set, order).map(|left| format!("{order:?} {left:?}"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_file_tisty_made_goes_with_its_last_piece_in_any_order() {
+    let wrong = left_by_any_order(&FOUR);
+    assert!(
+        wrong.is_empty(),
+        "{} orders leave a file:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+#[test]
+fn a_file_tisty_made_for_a_key_and_an_item_goes_with_whichever_is_last() {
+    let wrong = left_by_any_order(&FOUR[..2]);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_file_that_was_there_gets_its_very_bytes_back_and_is_never_removed() {
+    let tabs = "\u{feff}{\n\t\"size\": 12\n}";
+    let mut wrong = Vec::new();
+    for start in [
+        "",
+        "{}\n",
+        tabs,
+        &crlf(SETTINGS),
+        "{\"size\":1,\"list\":[]}",
+    ] {
+        for order in orders(&["v", "i", "n", "k"]) {
+            let left = after_letting_go(Some(start), &FOUR, &order);
+            if left.as_deref() != Some(start) {
+                wrong.push(format!("{start:?} {order:?} -> {left:?}"));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+struct Cut {
+    room: Room,
+    row: Row,
+    before: Option<Vec<u8>>,
+    after: String,
+}
+
+fn cut() -> Cut {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    let before = room.book_json();
+    room.round();
+    let (row, after) = (room.row("a").unwrap(), room.read("s.json"));
+    room.restore_book(before.as_deref());
+    Cut {
+        room,
+        row,
+        before,
+        after,
+    }
+}
+
+#[test]
+fn a_piece_written_right_before_a_cut_is_still_known_as_ours() {
+    let Cut {
+        room, row, after, ..
+    } = cut();
+    room.begin(&row, Some(row.clone()), SETTINGS, &after);
+    assert_eq!(room.round(), [Act::Rest]);
+    assert!(room.made("a").is_some() && room.nothing_begun());
+    assert_eq!(room.taken("a"), [Ok(true)]);
+    assert_eq!(room.read("s.json"), SETTINGS);
+}
+
+#[test]
+fn a_piece_noted_but_never_landed_is_written_by_the_next_round() {
+    let Cut {
+        room,
+        row,
+        before,
+        after,
+    } = cut();
+    assert_eq!(before, None);
+    room.file("s.json", SETTINGS);
+    room.begin(&row, Some(row.clone()), SETTINGS, &after);
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.read("s.json"), after);
+    assert!(room.made("a").is_some() && room.nothing_begun());
+}
+
+#[test]
+fn a_cut_piece_stays_ours_when_another_one_of_its_file_is_written_first() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", LIST, "\"one\"");
+    room.round();
+    room.part("b", "s.json", THEME, "\"dark\"");
+    let before = room.book_json();
+    room.round();
+    let (row, after) = (room.row("b").unwrap(), room.read("s.json"));
+    room.restore_book(before.as_deref());
+    room.begin(&row, Some(row.clone()), SETTINGS, &after);
+    room.says("a", "\"uno\"");
+    let told = room.round();
+    assert!(room.made("b").is_some(), "{told:?}");
+}
+
+#[test]
+fn a_cut_piece_whose_document_moved_on_is_still_taken_away() {
+    let Cut {
+        mut room,
+        row,
+        after,
+        ..
+    } = cut();
+    room.begin(&row, Some(row.clone()), SETTINGS, &after);
+    room.one("a").part = Some(piece((Kind::Key, "color")));
+    let told = room.round();
+    let now = room.read("s.json");
+    assert!(!now.contains("\"theme\""), "{told:?} {now:?}");
+}
+
+fn two_taken(start: &str, cut: bool, through_round: bool) -> Option<String> {
+    let mut room = room();
+    if !start.is_empty() {
+        room.file("s.json", start);
+    }
+    room.part("n", "s.json", (Kind::Key, "tool.name"), "\"t\"");
+    room.part("k", "s.json", (Kind::Key, "tool.kind"), "\"k\"");
+    room.round();
+    let row = room.row("n").unwrap();
+    let before = room.book_json().unwrap();
+    let put = room.read("s.json");
+    assert_eq!(room.taken("n"), [Ok(true)]);
+    if cut {
+        let after = room.read("s.json");
+        room.restore_book(Some(&before));
+        room.begin(&row, None, &put, &after);
+        if through_round {
+            room.all.retain(|one| one.doc == "k");
+            assert_eq!(room.round(), [Act::Rest]);
+        }
+        assert_eq!(room.taken("n"), []);
+        assert!(room.row("n").is_none() && room.nothing_begun());
+        assert_eq!(room.read("s.json"), after);
+    }
+    assert_eq!(room.taken("k"), [Ok(true)]);
+    room.there("s.json").then(|| room.read("s.json"))
+}
+
+#[test]
+fn a_cut_while_taking_away_is_finished_and_the_heirs_keep_what_they_inherit() {
+    for start in ["", "{}\n", SETTINGS] {
+        let whole = two_taken(start, false, false);
+        assert!(!whole.as_deref().is_some_and(|one| one.contains("tool")));
+        for through_round in [false, true] {
+            assert_eq!(two_taken(start, true, through_round), whole, "{start:?}");
+        }
+    }
+}
+
+#[test]
+fn after_a_backup_a_piece_is_still_ours_and_a_changed_document_waits() {
+    for (part, first, next) in [(THEME, "\"dark\"", "\"light\""), (LIST, "\"a\"", "\"b\"")] {
+        let mut room = room();
+        room.file("s.json", SETTINGS);
+        room.part("a", "s.json", part, first);
+        room.round();
+        let (put, made) = (room.read("s.json"), room.made("a"));
+        room.change(Book::forget_bases);
+        assert_eq!(room.made("a"), made);
+        room.says("a", next);
+        assert_eq!(room.round(), [Act::Wait(Why::Both)], "{part:?}");
+        assert_eq!(room.read("s.json"), put);
+        room.says("a", first);
+        assert_eq!(room.round(), [Act::Note]);
+        assert_eq!((room.read("s.json"), room.made("a")), (put, made));
+        assert_eq!(room.taken("a"), [Ok(true)]);
+        assert_eq!(room.read("s.json"), SETTINGS);
+    }
+}
+
+#[test]
+fn a_backup_that_comes_back_during_a_round_loses_nothing_and_writes_over_nothing() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    room.round();
+    room.says("a", "\"light\"");
+    room.part("b", "s.json", LIST, "\"ours\"");
+    room.all.reverse();
+    let home = room.home.clone();
+    let told = room.round_while(|| {
+        Book::change(&home, HERE, Book::forget_bases).unwrap();
+    });
+    assert_eq!(told, [Act::Write, Act::Wait(Why::Moving)]);
+    let now = room.read("s.json");
+    assert!(now.contains("\"dark\"") && now.contains("\"ours\""));
+    assert!(room.made("a").is_some() && room.made("b").is_some());
+    assert!(room.nothing_begun());
+    assert_eq!(room.round(), [Act::Note, Act::Wait(Why::Both)]);
+    assert_eq!(room.read("s.json"), now);
+}
+
+#[test]
+fn a_covered_mark_stops_a_piece_only_when_it_is_in_the_piece() {
+    use crate::veiled::{Hides, Seal, holds_a_mark, veiled};
+    let token = "API_TOKEN=ghp_FAKEsecretTOKEN1234567890abcdefgh";
+    let covered = veiled(token, Hides::Known, &Seal::new([0; 32], "x")).text;
+    assert!(holds_a_mark(&covered), "{covered}");
+    let mut room = room();
+    let notes = format!("{covered}\n");
+    room.file("n.md", &notes);
+    room.part("a", "n.md", RULE, "export A=1");
+    assert_eq!(room.round(), [Act::Write]);
+    let put = room.read("n.md");
+    room.file("o.md", "");
+    room.part("b", "o.md", (Kind::Line, "API_TOKEN"), &covered);
+    assert_eq!(room.round(), [Act::Rest, Act::Wait(Why::Covered)]);
+    assert_eq!((room.read("n.md"), room.read("o.md")), (put, String::new()));
+}
+
+fn whole_and_part() -> Room {
+    let mut room = room();
+    room.thing("w", "s.json", None, "{\"whole\": 1}\n");
+    room.part("p", "s.json", THEME, "\"dark\"");
+    room.one("p").from = "n/out";
+    room
+}
+
+#[test]
+fn a_whole_file_and_a_piece_of_it_wait_for_each_other_until_one_holds_it() {
+    let two = Act::Wait(Why::Two);
+    let mut room = whole_and_part();
+    assert_eq!(room.round(), [two, two]);
+    assert!(!room.there("s.json"));
+
+    room.one("w").paused = true;
+    assert_eq!(room.round()[1], Act::Write, "a paused one blocks nobody");
+    let put = room.read("s.json");
+    room.one("w").paused = false;
+    assert_eq!(room.round(), [two, Act::Rest]);
+    assert_eq!(room.read("s.json"), put);
+
+    let mut room = whole_and_part();
+    room.one("p").paused = true;
+    assert_eq!(room.round()[0], Act::Write);
+    room.one("p").paused = false;
+    assert_eq!(room.round(), [Act::Rest, two]);
+    assert_eq!(room.read("s.json"), "{\"whole\": 1}\n");
+}
+
+#[test]
+fn a_document_that_now_goes_whole_to_the_file_of_its_piece_writes_nothing_over() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    room.round();
+    let put = room.read("s.json");
+    room.one("a").part = None;
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger)]);
+    assert_eq!(room.read("s.json"), put);
+}
+
+#[test]
+fn a_piece_that_moves_is_put_anew_and_only_the_old_one_is_taken() {
+    for (part, words) in [(THEME, "\"dark\""), (LIST, "\"ours\"")] {
+        for other_file in [false, true] {
+            let mut room = room();
+            room.file("s.json", SETTINGS);
+            room.file("t.json", "{\n  \"x\": 1\n}\n");
+            room.part("a", "s.json", part, words);
+            room.round();
+            let file = if other_file { "t.json" } else { "s.json" };
+            let next = if part == LIST { "other" } else { "color" };
+            let was = room.read(file);
+            room.one("a").file = file.to_owned();
+            room.one("a").part = Some(piece((part.0, next)));
+            assert_eq!(room.round(), [Act::Write, Act::Leave], "{part:?}");
+            if other_file {
+                assert_eq!(room.read("s.json"), SETTINGS);
+                assert!(keeps(&was, &room.read("t.json")));
+            }
+            assert_eq!(room.taken("a"), [Ok(true)]);
+            assert_eq!(room.read("s.json"), SETTINGS, "{part:?} {other_file}");
+        }
+    }
+}
+
+#[test]
+fn an_edited_piece_stays_behind_when_its_document_moves() {
+    for (part, words) in [(THEME, "\"dark\""), (LIST, "\"ours\"")] {
+        let mut room = room();
+        room.file("s.json", SETTINGS);
+        room.part("a", "s.json", part, words);
+        room.round();
+        let edited = room.read("s.json").replace(words, "\"theirs\"");
+        room.file("s.json", &edited);
+        room.one("a").part = Some(piece((part.0, "color")));
+        assert_eq!(room.round(), [Act::Write, Act::Wait(Why::Behind)]);
+        assert!(keeps(&edited, &room.read("s.json")));
+    }
+}
+
+#[test]
+fn a_lone_file_of_three_pieces_thrown_away_counts_as_one() {
+    let mut room = room();
+    for (doc, part, words) in &FOUR[..3] {
+        room.part(doc, "s.json", *part, words);
+    }
+    room.round();
+    std::fs::remove_file(room.root.join("s.json")).unwrap();
+    assert_eq!(room.round(), [Act::Wait(Why::Gone); 3]);
+    assert!(!room.there("s.json"));
+}
+
+#[test]
+fn what_connects_an_agent_is_never_put_and_what_the_person_has_of_it_stops_nothing() {
+    let start = "{\n  \"mcpServers\": {\n    \"x\": {\"command\": \"y\"}\n  }\n}\n";
+    let mut room = room();
+    room.file("s.json", start);
+    room.part("a", "s.json", THEME, "{\"mcpServers\": {}}");
+    room.part("b", "s.json", (Kind::Key, "mcpServers.z"), "1");
+    assert_eq!(room.round(), [Act::Wait(Why::Connects); 2]);
+    assert_eq!(room.read("s.json"), start);
+    room.says("a", "\"dark\"");
+    room.all.truncate(1);
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.taken("a"), [Ok(true)]);
+    assert_eq!(room.read("s.json"), start);
+}
+
+#[test]
+fn a_file_that_cannot_be_read_for_what_it_is_waits_untouched() {
+    for bytes in [&b"{\"a\": \"\xff\"}"[..], b"{\"a\": ", b"[1, 2]"] {
+        let mut room = room();
+        std::fs::write(room.root.join("s.json"), bytes).unwrap();
+        room.part("a", "s.json", THEME, "\"dark\"");
+        assert_eq!(room.round(), [Act::Wait(Why::Unfit)], "{bytes:?}");
+        assert_eq!(std::fs::read(room.root.join("s.json")).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn a_piece_is_never_put_through_a_link() {
+    let mut room = room();
+    let outside = room.home.with_file_name("elsewhere");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("s.json"), SETTINGS).unwrap();
+    linked_folder(&room.root.join("in"), &outside);
+    room.part("a", "in/s.json", THEME, "\"dark\"");
+    assert_eq!(room.round(), [Act::Wait(Why::Linked)]);
+    assert_eq!(
+        std::fs::read_to_string(outside.join("s.json")).unwrap(),
+        SETTINGS
+    );
+}
+
+#[test]
+fn a_piece_said_again_after_ours_waits_as_repeated() {
+    for (file, start, part, words, again) in [
+        (
+            "s.json",
+            "{\n  \"x\": 1\n}\n",
+            THEME,
+            "\"dark\"",
+            ",\n  \"theme\": \"two\"\n}",
+        ),
+        ("n.md", NOTES, RULE, "export A=1", "export A=2\n"),
+    ] {
+        let mut room = room();
+        room.file(file, start);
+        room.part("a", file, part, words);
+        room.round();
+        let now = room.read(file);
+        let now = match file {
+            "s.json" => now.replace("\n}", again),
+            _ => format!("{now}{again}"),
+        };
+        room.file(file, &now);
+        assert_eq!(room.round(), [Act::Wait(Why::Repeated)], "{now:?}");
+        assert_eq!(room.read(file), now);
+    }
+}
+
+#[test]
+fn a_file_that_changes_while_it_is_being_written_keeps_the_change() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    let at = room.root.join("s.json");
+    let theirs = SETTINGS.replace("12", "14");
+    let told = room.round_while(|| std::fs::write(&at, &theirs).unwrap());
+    assert_eq!(told, [Act::Wait(Why::Moving)]);
+    assert_eq!(room.read("s.json"), theirs);
+    assert_eq!(room.round(), [Act::Write]);
+    assert!(keeps(&theirs, &room.read("s.json")) && room.nothing_begun());
+}
+
+#[test]
+fn a_piece_is_never_read_back_into_its_document() {
+    let mut room = room();
+    room.ways.back = true;
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    room.round();
+    let edited = room.read("s.json").replace("\"dark\"", "\"theirs\"");
+    room.file("s.json", &edited);
+    assert!(matches!(room.round()[..], [Act::Wait(_)]));
+    assert_eq!(room.read("s.json"), edited);
+    assert_eq!(room.one("a").words, "\"dark\"");
+}
+
+struct Dice(u64);
+
+impl Dice {
+    fn under(&mut self, many: u64) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0 % many
+    }
+}
+
+const PLAYERS: [(&str, (Kind, &str)); 3] = [
+    ("key", THEME),
+    ("deep", (Kind::Key, "tool.name")),
+    ("item", LIST),
+];
+
+fn bare(mut all: Value) -> Value {
+    if let Value::Object(map) = &mut all {
+        for value in map.values_mut() {
+            *value = bare(value.take());
+        }
+        map.retain(|_, value| {
+            !value.is_null()
+                && value.as_object().is_none_or(|one| !one.is_empty())
+                && value.as_array().is_none_or(|one| !one.is_empty())
+        });
+    }
+    all
+}
+
+fn without_ours(mut all: Value, ours: &[Option<String>; 3]) -> Value {
+    if let Some(said) = &ours[0] {
+        assert_eq!(all["theme"].take(), json!(said));
+    }
+    if let Some(said) = &ours[1] {
+        assert_eq!(all["tool"]["name"].take(), json!(said));
+    }
+    if let Some(said) = &ours[2] {
+        let list = all["list"].as_array_mut().unwrap();
+        let nth = list.iter().position(|one| *one == json!(said)).unwrap();
+        list.remove(nth);
+    }
+    bare(all)
+}
+
+fn person_edits_a_piece(
+    now: &mut Value,
+    model: &mut Value,
+    ours: &mut Option<String>,
+    nth: usize,
+    mine: &str,
+) {
+    let Some(said) = ours.take() else {
+        return;
+    };
+    match nth {
+        0 => {
+            now["theme"] = json!(mine);
+            model["theme"] = json!(mine);
+        }
+        1 => {
+            now["tool"]["name"] = json!(mine);
+            model["tool"]["name"] = json!(mine);
+        }
+        _ => {
+            let list = now["list"].as_array_mut().unwrap();
+            let at = list.iter().position(|one| *one == json!(said)).unwrap();
+            list[at] = json!(mine);
+            model["list"].as_array_mut().unwrap().push(json!(mine));
+        }
+    }
+}
+
+fn sorted(mut all: Value) -> Value {
+    if let Some(list) = all.get_mut("list").and_then(Value::as_array_mut) {
+        list.sort_by_key(ToString::to_string);
+    }
+    all
+}
+
+fn written(value: &Value) -> String {
+    serde_json::to_string_pretty(value).unwrap() + "\n"
+}
+
+#[test]
+fn whatever_happens_in_turn_what_tisty_did_not_put_stays_as_the_person_has_it() {
+    let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
+    let mut model = json!({ "size": 1, "list": ["mine"] });
+    let mut room = room();
+    room.file("s.json", &written(&model));
+    for (doc, part) in PLAYERS {
+        room.part(doc, "s.json", part, &format!("\"{doc}0\""));
+    }
+    let mut ours: [Option<String>; 3] = [None, None, None];
+    for step in 0..60 {
+        let nth = usize::try_from(dice.under(3)).unwrap();
+        let doc = PLAYERS[nth].0;
+        let what = dice.under(5);
+        match what {
+            0 => room.says(doc, &format!("\"{doc}{step}\"")),
+            1 => {
+                let mut now: Value = serde_json::from_str(&room.read("s.json")).unwrap();
+                let key = format!("mine{}", dice.under(4));
+                now[&key] = json!(step);
+                model[&key] = json!(step);
+                room.file("s.json", &written(&now));
+            }
+            2 => {
+                let mut now: Value = serde_json::from_str(&room.read("s.json")).unwrap();
+                let mine = format!("person{step}");
+                person_edits_a_piece(&mut now, &mut model, &mut ours[nth], nth, &mine);
+                room.file("s.json", &written(&now));
+            }
+            3 => {
+                for (nth, act) in room.round().into_iter().enumerate() {
+                    if act == Act::Write {
+                        ours[nth] = Some(room.all[nth].words.trim_matches('"').to_owned());
+                    }
+                }
+            }
+            _ => {
+                if room.taken(doc) == [Ok(true)] {
+                    ours[nth] = None;
+                }
+            }
+        }
+        let now: Value = serde_json::from_str(&room.read("s.json")).unwrap();
+        assert_eq!(
+            sorted(without_ours(now, &ours)),
+            sorted(bare(model.clone())),
+            "step {step}, did {what} to {doc}"
+        );
+    }
+}
+
+fn stopped(room: &Room, doc: Option<&str>) -> Vec<Stood> {
+    let what = Pause {
+        mirror: "m".to_owned(),
+        doc: doc.map(str::to_owned),
+        place: None,
+    };
+    let roots = BTreeMap::from([("m/out".to_owned(), room.root.clone())]);
+    let_go(&room.home, HERE, &what, false, &roots).unwrap()
+}
+
+#[test]
+fn letting_a_document_go_takes_its_piece_from_a_file_of_the_person_and_says_which() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", THEME, "\"dark\"");
+    room.round();
+    let told = stopped(&room, Some("a"));
+    assert_eq!(told.len(), 1);
+    assert_eq!(
+        (told[0].act, &told[0].part),
+        (Act::Leave, &Some(piece(THEME)))
+    );
+    assert_eq!(room.read("s.json"), SETTINGS);
+}
+
+#[test]
+fn two_pieces_let_go_at_once_leave_no_file_that_tisty_made() {
+    let pair = [("v", (Kind::Key, "version"), "1"), ("i", LIST, "\"ours\"")];
+    let mut wrong = Vec::new();
+    for order in [[0, 1], [1, 0]] {
+        let mut room = room();
+        for nth in order {
+            let (doc, part, words) = pair[nth];
+            room.part(doc, "s.json", part, words);
+            room.round();
+        }
+        let told = stopped(&room, None);
+        assert!(told.iter().all(|one| one.act == Act::Leave), "{told:?}");
+        assert_eq!(told.len(), 2);
+        if room.there("s.json") {
+            wrong.push(format!("{order:?} {:?}", room.read("s.json")));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_piece_somebody_changed_stays_when_its_document_is_let_go() {
+    for (part, words) in [(THEME, "\"dark\""), (LIST, "\"ours\"")] {
+        let mut room = room();
+        room.file("s.json", SETTINGS);
+        room.part("a", "s.json", part, words);
+        room.round();
+        let edited = room.read("s.json").replace(words, "\"theirs\"");
+        room.file("s.json", &edited);
+        let told = stopped(&room, Some("a"));
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].act, Act::Wait(Why::Behind));
+        assert_eq!(told[0].part, Some(piece(part)));
+        assert_eq!(room.read("s.json"), edited);
+    }
+}
+
+#[test]
+fn a_piece_written_right_before_a_cut_is_taken_when_its_document_is_let_go() {
+    let Cut {
+        room, row, after, ..
+    } = cut();
+    room.begin(&row, Some(row.clone()), SETTINGS, &after);
+    let told = stopped(&room, Some("a"));
+    assert_eq!(room.read("s.json"), SETTINGS, "{told:?}");
+}

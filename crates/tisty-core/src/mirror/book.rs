@@ -8,8 +8,9 @@ use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
 use super::{Answer, Finish, Why};
-use crate::linked::{Fault, path_key, printed};
+use crate::linked::{Fault, on_disk, path_key, printed};
 use crate::model::Hand;
+use crate::pieces::{Kind, Left, Piece};
 
 const NOTED: u32 = 1;
 const NAME: &str = "book.json";
@@ -34,6 +35,95 @@ pub struct Row {
     pub words: String,
     #[serde(default)]
     pub finish: Finish,
+    /// Only this piece of the file is the document's, and the rest is somebody else's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<Parted>,
+}
+
+impl Row {
+    pub fn spot(&self) -> Spot<'_> {
+        Spot::of(
+            &self.at,
+            self.part.as_ref().map(|one| &one.piece),
+            &self.doc,
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Parted {
+    pub piece: Piece,
+    pub left: Left,
+}
+
+/// A whole file, or one piece of it. Each document has an item of its own in a list, and any other piece is of one.
+#[derive(Debug, Clone, Copy)]
+pub struct Spot<'a> {
+    at: &'a Path,
+    part: Option<(&'a Piece, &'a str)>,
+}
+
+impl<'a> Spot<'a> {
+    pub fn of(at: &'a Path, part: Option<&'a Piece>, doc: &'a str) -> Self {
+        Self {
+            at,
+            part: part.map(|one| (one, if one.kind == Kind::Item { doc } else { "" })),
+        }
+    }
+
+    pub(super) fn key(&self) -> String {
+        self.named(path_key(self.at))
+    }
+
+    /// Whatever way the name of its file is spelled.
+    pub(super) fn name(&self) -> String {
+        self.named(one_name(self.at))
+    }
+
+    fn named(&self, at: String) -> String {
+        match self.part {
+            Some((piece, doc)) => {
+                let kind = match piece.kind {
+                    Kind::Key => "key",
+                    Kind::Line => "line",
+                    Kind::Item => "item",
+                };
+                [&at, kind, &piece.name(), doc].join("\0")
+            }
+            None => at,
+        }
+    }
+}
+
+impl<'a, T: AsRef<Path> + ?Sized> From<&'a T> for Spot<'a> {
+    fn from(at: &'a T) -> Self {
+        let at = at.as_ref();
+        Self { at, part: None }
+    }
+}
+
+/// A file as it was before the first piece Tisty put in it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Bare {
+    /// The print of its words, kept whole; `None` when there was no file.
+    pub was: Option<String>,
+    /// Its print when Tisty last wrote it; empty once somebody else did too.
+    pub now: String,
+}
+
+/// A piece on its way in or out, noted before its file is written: cut right after, Tisty would not know its own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Begun {
+    pub at: PathBuf,
+    /// Which piece.
+    pub key: String,
+    /// What to remember then; `None` when the piece goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row: Option<Row>,
+    /// The print the file has once it is done; `None` when the file goes.
+    pub file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bare: Option<Bare>,
 }
 
 /// What stands still on this computer: a whole union, one thing in it, one place of it, or that thing there.
@@ -101,6 +191,10 @@ pub struct Book {
     /// The documents that have been in each place of a union, though their files are known no more.
     #[serde(default)]
     been: BTreeMap<String, BTreeSet<String>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    begun: BTreeMap<String, Begun>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    bare: BTreeMap<String, Bare>,
 }
 
 /// A book that is there and cannot be read: begun again, it would forget what the person paused and said no to.
@@ -134,6 +228,28 @@ fn lock(home: &Path, name: &str) -> Result<std::fs::File, Fault> {
     std::fs::create_dir_all(home)?;
     let _ = crate::paths::ours_alone(home);
     Ok(std::fs::File::create(home.join(name))?)
+}
+
+fn text_kept(home: &Path, print: &str, words: &str) -> Result<(), Fault> {
+    let texts = home.join(TEXTS);
+    let into = texts.join(print);
+    if !into.exists() {
+        std::fs::create_dir_all(&texts)?;
+        crate::store::write_atomic(&into, words.as_bytes())?;
+        let _ = crate::paths::ours_alone(&into);
+    }
+    Ok(())
+}
+
+/// Words kept by their print, unless they cannot be told to be the same for sure.
+pub(super) fn text_of(home: &Path, print: &str) -> Option<String> {
+    if print.is_empty() {
+        return None;
+    }
+    let said = std::fs::read(home.join(TEXTS).join(print)).ok()?;
+    (printed(&said) == print)
+        .then(|| String::from_utf8(said).ok())
+        .flatten()
 }
 
 /// Two names some disk takes for one. Windows and macOS fold letters one by one, which is not how a word is put in
@@ -223,11 +339,9 @@ impl Book {
         let mut now = Self::open(home, &self.machine).map_err(unread)?;
         // A backup came back meanwhile: what the round wrote is of documents that are no more.
         if now.forgot != was.forgot {
-            let files = self
-                .rows
-                .iter()
-                .map(|(key, row)| (key.clone(), row.at.clone()));
-            now.were.extend(files);
+            for (key, row) in &self.rows {
+                now.unsaid(key.clone(), row.clone());
+            }
             now.put(home)?;
             *self = now;
             return Ok(());
@@ -241,6 +355,18 @@ impl Book {
             }
             if one != was.rows.get(key) {
                 now.were.remove(key);
+            }
+        }
+        for key in was.begun.keys() {
+            if !self.begun.contains_key(key) {
+                now.begun.remove(key);
+            }
+        }
+        for key in was.bare.keys().chain(self.bare.keys()) {
+            match self.bare.get(key) {
+                one if one == was.bare.get(key) => {}
+                Some(one) => drop(now.bare.insert(key.clone(), one.clone())),
+                None => drop(now.bare.remove(key)),
             }
         }
         for (key, said) in &was.answers {
@@ -263,7 +389,14 @@ impl Book {
     }
 
     /// Why a document no longer goes to that file, when the person said so since `was` was read.
-    pub(super) fn stopped(&self, was: &Self, from: &str, doc: &str, at: &Path) -> Option<Why> {
+    pub(super) fn stopped<'a>(
+        &self,
+        was: &Self,
+        from: &str,
+        doc: &str,
+        at: impl Into<Spot<'a>>,
+    ) -> Option<Why> {
+        let at = at.into();
         let place = |mirror: &str| from.strip_prefix(mirror)?.strip_prefix('/');
         let paused = self.paused.iter().any(|one| one.holds(from, doc));
         let had = was
@@ -271,7 +404,7 @@ impl Book {
             .iter()
             .find(|(mirror, _)| place(mirror).is_some());
         let taken = had.is_some_and(|(mirror, grant)| self.grants.get(mirror) != Some(grant));
-        let (key, name) = (path_key(at), one_name(at));
+        let (key, name) = (at.key(), at.name());
         let other = self.answers.get(&key) != was.answers.get(&key)
             || self.chosen.get(&name) != was.chosen.get(&name)
             || self.forgot != was.forgot;
@@ -283,12 +416,12 @@ impl Book {
         }
     }
 
-    pub fn row(&self, at: &Path) -> Option<&Row> {
-        self.rows.get(&path_key(at))
+    pub fn row<'a>(&self, at: impl Into<Spot<'a>>) -> Option<&Row> {
+        self.rows.get(&at.into().key())
     }
 
-    pub(super) fn kept_by(&mut self, at: &Path, from: &str) {
-        if let Some(row) = self.rows.get_mut(&path_key(at)) {
+    pub(super) fn kept_by<'a>(&mut self, at: impl Into<Spot<'a>>, from: &str) {
+        if let Some(row) = self.rows.get_mut(&at.into().key()) {
             row.from = from.to_owned();
         }
     }
@@ -323,19 +456,155 @@ impl Book {
         rows.chain(self.were.values().map(PathBuf::as_path))
     }
 
-    /// Both sides say the same now. The words land on the disk before the book names them.
-    pub fn agree(&mut self, home: &Path, row: Row, words: &str) -> Result<(), Fault> {
-        let texts = home.join(TEXTS);
-        let into = texts.join(&row.words);
-        if !into.exists() {
-            std::fs::create_dir_all(&texts)?;
-            crate::store::write_atomic(&into, words.as_bytes())?;
-            let _ = crate::paths::ours_alone(&into);
-        }
-        let key = path_key(&row.at);
+    /// The other pieces of a file that Tisty keeps.
+    pub(super) fn beside<'a>(&'a self, of: &'a Row) -> impl Iterator<Item = &'a Row> {
+        let (own, file) = (of.spot().key(), path_key(&of.at));
+        self.rows
+            .values()
+            .filter(move |row| row.part.is_some() && path_key(&row.at) == file)
+            .filter(move |row| row.spot().key() != own)
+    }
+
+    /// Only remembered: the round, or whoever goes through the files, keeps it.
+    pub(super) fn lay(&mut self, row: Row) {
+        let key = row.spot().key();
         self.answers.remove(&key);
         self.were.remove(&key);
         self.rows.insert(key, row);
+    }
+
+    pub(super) fn bare(&self, file: &Path) -> Option<&Bare> {
+        self.bare.get(&path_key(file))
+    }
+
+    /// Whether a piece of that file was cut halfway and nobody could tell yet how it ended.
+    pub(super) fn halfway(&self, file: &Path) -> bool {
+        self.begun.contains_key(&path_key(file))
+    }
+
+    /// Said on the disk before a piece is put in its file or taken from it. `text` is what the file held.
+    pub(super) fn begin(&mut self, home: &Path, one: Begun, text: &str) -> Result<(), Fault> {
+        if let Some(was) = one.bare.as_ref().and_then(|bare| bare.was.as_deref())
+            && was == printed(text.as_bytes())
+        {
+            text_kept(home, was, text)?;
+        }
+        let key = path_key(&one.at);
+        let unread = |why| Fault::Io(format!("{why:?}"));
+        Self::change(home, &self.machine, |now| {
+            now.begun.insert(key.clone(), one.clone())
+        })
+        .map_err(unread)?;
+        self.begun.insert(key, one);
+        Ok(())
+    }
+
+    /// It ended well, and is said on the disk at once: another piece put later leaves the file with another print.
+    pub(super) fn ended(&mut self, home: &Path, file: &Path) {
+        let file = path_key(file);
+        let Some(one) = self.begun.remove(&file) else {
+            return;
+        };
+        self.done(one);
+        let here = &*self;
+        // Lost, the next round takes it up from what `begin` said.
+        let _ = Self::change(home, &here.machine, |now| {
+            now.begun.remove(&file);
+            match here.bare.get(&file) {
+                Some(bare) => drop(now.bare.insert(file.clone(), bare.clone())),
+                None => drop(now.bare.remove(&file)),
+            }
+            let of_it = |row: &Row| row.part.is_some() && path_key(&row.at) == file;
+            now.rows
+                .retain(|key, row| !of_it(row) || here.rows.contains_key(key));
+            for (key, row) in here.rows.iter().filter(|(_, row)| of_it(row)) {
+                match now.forgot == here.forgot {
+                    true => drop(now.rows.insert(key.clone(), row.clone())),
+                    false => now.unsaid(key.clone(), row.clone()),
+                }
+            }
+        });
+    }
+
+    /// Takes up what was cut, by what each file says now. One that cannot be read waits.
+    pub(super) fn taken_up(&mut self) {
+        for (key, one) in std::mem::take(&mut self.begun) {
+            let now = match crate::holes::a_hole(&one.at) {
+                true => None,
+                false => on_disk(&one.at).ok(),
+            };
+            match now {
+                None => drop(self.begun.insert(key, one)),
+                Some(now) if now.as_deref().map(printed) == one.file => self.done(one),
+                Some(_) => {}
+            }
+        }
+    }
+
+    fn done(&mut self, one: Begun) {
+        let file = path_key(&one.at);
+        match one.bare {
+            Some(bare) => drop(self.bare.insert(file, bare)),
+            None => drop(self.bare.remove(&file)),
+        }
+        match one.row {
+            Some(row) => self.lay(row),
+            None => self.gone(&one.key),
+        }
+    }
+
+    /// A piece is there no more, and what was made to hold it is left for the others to undo.
+    pub(super) fn gone(&mut self, key: &str) {
+        let Some(row) = self.rows.get(key).cloned() else {
+            return;
+        };
+        let beside: Vec<String> = self.beside(&row).map(|row| row.spot().key()).collect();
+        self.drop_row(key);
+        let Some(was) = &row.part else { return };
+        for key in &beside {
+            if let Some(part) = self.rows.get_mut(key).and_then(|row| row.part.as_mut()) {
+                part.piece.inherits(&mut part.left, &was.piece, &was.left);
+            }
+        }
+        if !beside.iter().any(|key| self.made(key)) {
+            self.bare.remove(&path_key(&row.at));
+        }
+    }
+
+    fn made(&self, key: &str) -> bool {
+        let part = self.rows.get(key).and_then(|row| row.part.as_ref());
+        part.is_some_and(|part| part.left.made.is_some())
+    }
+
+    fn drop_row(&mut self, key: &str) {
+        self.rows.remove(key);
+        self.were.remove(key);
+        self.answers.remove(key);
+    }
+
+    // What Tisty left in a file is so whatever the documents say now: without it, it would not know its own.
+    fn unsaid(&mut self, key: String, row: Row) {
+        match row.part {
+            Some(_) => {
+                let row = Row {
+                    said: String::new(),
+                    ..row
+                };
+                self.rows.insert(key, row);
+            }
+            None => drop(self.were.insert(key, row.at)),
+        }
+    }
+
+    /// Both sides say the same now. The words land on the disk before the book names them.
+    pub fn agree(&mut self, home: &Path, row: Row, words: &str) -> Result<(), Fault> {
+        text_kept(home, &row.words, words)?;
+        // The whole of it is the document's now.
+        let file = path_key(&row.at);
+        self.rows
+            .retain(|_, one| one.part.is_none() || path_key(&one.at) != file);
+        self.bare.remove(&file);
+        self.lay(row);
         Ok(())
     }
 
@@ -350,6 +619,7 @@ impl Book {
             before: Vec::new(),
             words: String::new(),
             finish,
+            part: None,
         };
         self.came_by(from, doc);
         self.were.remove(&path_key(at));
@@ -358,50 +628,56 @@ impl Book {
 
     /// The document as it read when both last said the same, or `None` when that cannot be told for sure.
     pub fn words(&self, home: &Path, at: &Path) -> Option<String> {
-        let print = Some(&self.row(at)?.words).filter(|print| !print.is_empty())?;
-        let said = std::fs::read(home.join(TEXTS).join(print)).ok()?;
-        (printed(&said) == *print)
-            .then(|| String::from_utf8(said).ok())
-            .flatten()
+        text_of(home, &self.row(at)?.words)
     }
 
-    pub fn forget(&mut self, at: &Path) {
-        let key = path_key(at);
-        self.rows.remove(&key);
-        self.were.remove(&key);
-        self.answers.remove(&key);
+    pub fn forget<'a>(&mut self, at: impl Into<Spot<'a>>) {
+        self.drop_row(&at.into().key());
     }
 
     /// What both sides last said is not true any more, as when a backup takes the documents back. What the person
     /// chose stays.
     pub fn forget_bases(&mut self) {
-        let rows = std::mem::take(&mut self.rows).into_iter();
-        self.were.extend(rows.map(|(key, row)| (key, row.at)));
+        for (key, row) in std::mem::take(&mut self.rows) {
+            self.unsaid(key, row);
+        }
+        for row in self.begun.values_mut().filter_map(|one| one.row.as_mut()) {
+            row.said.clear();
+        }
         self.answers.clear();
         self.forgot += 1;
     }
 
-    pub fn answer(&mut self, at: &Path, said: Answer) {
-        self.answers.insert(path_key(at), said);
+    pub fn answer<'a>(&mut self, at: impl Into<Spot<'a>>, said: Answer) {
+        self.answers.insert(at.into().key(), said);
     }
 
-    pub fn answered(&self, at: &Path) -> Option<&Answer> {
-        self.answers.get(&path_key(at))
+    pub fn answered<'a>(&self, at: impl Into<Spot<'a>>) -> Option<&Answer> {
+        self.answers.get(&at.into().key())
     }
 
     /// `over` are the others that went to that file when the person chose.
-    pub fn choose<'a>(&mut self, at: &Path, doc: &str, over: impl IntoIterator<Item = &'a str>) {
+    pub fn choose<'a, 'b>(
+        &mut self,
+        at: impl Into<Spot<'b>>,
+        doc: &str,
+        over: impl IntoIterator<Item = &'a str>,
+    ) {
         let over = over.into_iter().filter(|one| *one != doc);
         let choice = Choice {
             doc: doc.to_owned(),
             over: over.map(str::to_owned).collect(),
         };
-        self.chosen.insert(one_name(at), choice);
+        self.chosen.insert(at.into().name(), choice);
     }
 
     /// The one chosen, unless some other goes there now that the person did not see when they chose.
-    pub fn chosen<'a>(&self, at: &Path, now: impl IntoIterator<Item = &'a str>) -> Option<&str> {
-        let choice = self.chosen.get(&one_name(at))?;
+    pub fn chosen<'a, 'b>(
+        &self,
+        at: impl Into<Spot<'b>>,
+        now: impl IntoIterator<Item = &'a str>,
+    ) -> Option<&str> {
+        let choice = self.chosen.get(&at.into().name())?;
         now.into_iter()
             .all(|one| one == choice.doc || choice.over.contains(one))
             .then_some(choice.doc.as_str())
@@ -446,7 +722,11 @@ impl Book {
 
     // Only once the book is down: a text it still named on the disk is a base nobody could join from.
     fn swept(&self, home: &Path) {
-        let named: BTreeSet<&str> = self.rows.values().map(|row| row.words.as_str()).collect();
+        let begun = self.begun.values().filter_map(|one| one.bare.as_ref());
+        let bare = self.bare.values().chain(begun);
+        let named: BTreeSet<&str> = (self.rows.values().map(|row| row.words.as_str()))
+            .chain(bare.filter_map(|one| one.was.as_deref()))
+            .collect();
         for one in std::fs::read_dir(home.join(TEXTS))
             .into_iter()
             .flatten()
