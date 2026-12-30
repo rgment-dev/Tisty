@@ -92,7 +92,7 @@ impl Described for ActivityGet {
 fn one_that_runs() -> Example<Activities> {
     let by = MadeBy {
         kind: Maker::Agent,
-        name: Some("Claude Code".to_owned()),
+        name: Some("An agent".to_owned()),
     };
     let run = Deed {
         kind: DeedKind::Ran,
