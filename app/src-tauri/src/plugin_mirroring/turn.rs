@@ -110,18 +110,20 @@ pub fn home(paths: &tisty_core::Paths) -> PathBuf {
 struct Owner {
     whose: Whose,
     print: String,
+    /// The folder it chooses from.
+    folder: Option<FolderId>,
 }
 
 type Owners = BTreeMap<String, Owner>;
 
 fn owners(state: &State) -> Owners {
-    let set = state.mirrors().filter(|one| one.union.is_some());
-    let set = set.map(|one| {
+    let set = state.mirrors().filter_map(|one| {
         let owner = Owner {
             whose: one.whose.clone(),
             print: one.print(),
+            folder: one.union.as_ref()?.of.folder,
         };
-        (one.name(), owner)
+        Some((one.name(), owner))
     });
     set.collect()
 }
@@ -301,6 +303,13 @@ impl Table<'_> {
         let _ = crate::session::caught_up(self.ground.session);
         let state = held(self.ground.session).state.clone();
         self.ground.let_in(&state, &record, ways)?;
+        let sees = |id| {
+            let may = |all| (self.ground.may)(&state, &record, Over::Folder(id), all);
+            needs(ways).all(may)
+        };
+        if !owner.folder.is_none_or(sees) {
+            return Err(Why::Moving);
+        }
         let still = (state.mirrors()).any(|one| one.name() == *name && one.print() == owner.print);
         match still {
             true => Ok(record),
