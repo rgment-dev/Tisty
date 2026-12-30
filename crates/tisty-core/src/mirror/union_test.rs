@@ -1188,10 +1188,67 @@ fn a_file_its_document_left_behind_can_be_taken_away_and_comes_back_with_it() {
         doc: Some(id.to_string()),
         place: Some("out".into()),
     };
+    let away = due.root.with_file_name("away");
+    std::fs::rename(&due.root, &away).unwrap();
+    std::fs::create_dir(&due.root).unwrap();
+    let told = let_go(&home, HERE, &what, false, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Wait(Why::Gone), "its disk may be away");
+    std::fs::remove_dir(&due.root).unwrap();
+    std::fs::rename(&away, &due.root).unwrap();
+
     let told = let_go(&home, HERE, &what, false, &roots).unwrap();
     assert_eq!(told[0].act, Act::Leave);
     assert!(!due.at.exists());
     world.book = Book::open(&home, HERE).unwrap();
     world.says(id, &body("draft"), Way::Typed);
     assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
+    struct Meanwhile<'a> {
+        home: &'a Path,
+        what: &'a Pause,
+        roots: &'a BTreeMap<String, PathBuf>,
+        things: &'a [Thing<'a>],
+    }
+    impl Desk for Meanwhile<'_> {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            Err(Why::Failed)
+        }
+
+        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+            let told = let_go(self.home, HERE, self.what, true, self.roots);
+            assert_eq!(told, Err(crate::mirror::Unread::Busy));
+            let mut book = Book::open(self.home, HERE).unwrap();
+            let told = round(self.home, &mut book, self.things, &mut Nobody);
+            assert_eq!(told[0].act, Act::Wait(Why::Moving));
+            Ok(())
+        }
+    }
+    let mut world = World::new();
+    world.doc(NOTES);
+    world.with(&plain());
+    let home = world.paths.data().join("mirrors");
+    world.book.keep(&home).unwrap();
+    let laid = world.due();
+    let due = &laid.due[0];
+    let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
+    let what = Pause {
+        mirror: due.mirror.clone(),
+        doc: Some(due.doc.clone()),
+        place: None,
+    };
+    let roots = [(due.from.clone(), due.root.clone())].into();
+    std::fs::create_dir_all(&due.root).unwrap();
+    let mut desk = Meanwhile {
+        home: &home,
+        what: &what,
+        roots: &roots,
+        things: &things,
+    };
+    let told = round(&home, &mut world.book, &things, &mut desk);
+    assert_eq!(told[0].act, Act::Write);
+    let told = let_go(&home, HERE, &what, true, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Leave);
 }

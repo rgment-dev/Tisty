@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
+use super::book::going;
 use super::form::{blank, found, markdown};
 use super::{
     Act, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Unread, Ways, Why, decide, weigh,
@@ -59,6 +60,14 @@ pub struct Stood {
 /// One for each thing, in their order, and after them one for each file left behind. What the person said has to be on
 /// the disk by then, with `Book::change`: what they say while it goes on is heard before each write.
 pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Desk) -> Vec<Stood> {
+    let Ok(_going) = going(home) else {
+        let waits = |one: &Thing| Stood {
+            doc: one.doc.to_string(),
+            at: one.at.clone(),
+            act: Act::Wait(Why::Moving),
+        };
+        return things.iter().map(waits).collect();
+    };
     let mut to: BTreeMap<String, usize> = BTreeMap::new();
     for one in things {
         *to.entry(one_name(&one.at)).or_default() += 1;
@@ -339,6 +348,7 @@ pub fn let_go(
     goes: bool,
     roots: &BTreeMap<String, PathBuf>,
 ) -> Result<Vec<Stood>, Unread> {
+    let _going = going(home)?;
     // Stopped first: cut halfway, nothing writes again what was just taken away.
     let mut book = Book::change(home, here, |book| {
         if goes {
@@ -359,6 +369,8 @@ pub fn let_go(
                 root.is_dir() && row.at.starts_with(root) && gone[root.as_path()] < 2
             });
             let took = match root {
+                // The only file it had: thrown away, or on a disk that is not here.
+                Some(root) if gone[root.as_path()] == 1 => Err(Why::Gone),
                 Some(root) => take_away(home, &mut book, root, &row.at, &[]),
                 None => Err(Why::NoPlace),
             };

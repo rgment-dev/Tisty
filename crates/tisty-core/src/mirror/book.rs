@@ -13,6 +13,7 @@ const NOTED: u32 = 1;
 const NAME: &str = "book.json";
 const TEXTS: &str = "texts";
 const ALONE: &str = "book.lock";
+const GOING: &str = "round.lock";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Row {
@@ -99,16 +100,32 @@ pub struct Book {
 pub enum Unread {
     Damaged,
     Newer,
+    /// Its files are being gone through right now.
+    Busy,
     Io(String),
 }
 
 // Held only while the book is read and written again; it goes with the process.
 fn alone(home: &Path) -> Result<std::fs::File, Fault> {
-    std::fs::create_dir_all(home)?;
-    let _ = crate::paths::ours_alone(home);
-    let one = std::fs::File::create(home.join(ALONE))?;
+    let one = lock(home, ALONE)?;
     one.lock()?;
     Ok(one)
+}
+
+/// Held by whoever goes through the files. Nobody waits for it: the other one may need what this one holds.
+pub(super) fn going(home: &Path) -> Result<std::fs::File, Unread> {
+    let one = lock(home, GOING).map_err(|why| Unread::Io(why.to_string()))?;
+    match one.try_lock() {
+        Ok(()) => Ok(one),
+        Err(std::fs::TryLockError::WouldBlock) => Err(Unread::Busy),
+        Err(std::fs::TryLockError::Error(why)) => Err(Unread::Io(why.to_string())),
+    }
+}
+
+fn lock(home: &Path, name: &str) -> Result<std::fs::File, Fault> {
+    std::fs::create_dir_all(home)?;
+    let _ = crate::paths::ours_alone(home);
+    Ok(std::fs::File::create(home.join(name))?)
 }
 
 impl Book {
