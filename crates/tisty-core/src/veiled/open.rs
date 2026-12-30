@@ -51,6 +51,15 @@ pub(super) struct Left {
     pub quotes: Option<&'static str>,
 }
 
+impl Left {
+    pub(super) fn is_shut(&self) -> bool {
+        self.pair.is_none()
+            && self.tables.is_empty()
+            && self.commands.is_empty()
+            && self.quotes.is_none()
+    }
+}
+
 pub(super) const THREE_QUOTES: [&str; 2] = ["\"\"\"", "'''"];
 
 /// The three quotes still open past this text.

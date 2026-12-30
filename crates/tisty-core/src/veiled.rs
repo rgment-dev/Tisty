@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 mod commands;
@@ -238,17 +239,37 @@ pub struct Veiler {
     line: usize,
 }
 
+/// Where a text can be taken up later as if all before had been read: how many marks it gave, and in how many lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rest {
+    given: usize,
+    line: usize,
+}
+
 impl Veiler {
     pub fn new(hides: Hides, seal: Seal) -> Self {
+        Self::after(Rest { given: 0, line: 0 }, hides, seal)
+    }
+
+    pub fn after(rest: Rest, hides: Hides, seal: Seal) -> Self {
         Self {
             hides,
             seal,
             key: None,
             left: Left::default(),
             variable: None,
-            given: 0,
-            line: 0,
+            given: rest.given,
+            line: rest.line,
         }
+    }
+
+    /// `None` while something is open that the next lines may go on with.
+    pub fn rest(&self) -> Option<Rest> {
+        let shut = self.key.is_none() && self.variable.is_none() && self.left.is_shut();
+        shut.then_some(Rest {
+            given: self.given,
+            line: self.line,
+        })
     }
 
     /// The next lines, whole ones: a secret cut in the middle of a line would not read as one.

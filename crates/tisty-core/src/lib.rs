@@ -113,6 +113,7 @@ pub mod selecting;
 pub mod series;
 pub mod session_id;
 pub mod shape;
+pub mod shaping;
 pub(crate) mod share_ways;
 mod shelving;
 pub mod signed_parcel;
