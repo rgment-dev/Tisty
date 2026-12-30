@@ -180,14 +180,25 @@ impl Gate<'_> {
         self.nothing_left(labels::hidden(text, seen, str::to_owned))
     }
 
-    // However a link was written, a line that still says where it led goes.
-    fn nothing_left(&self, told: String) -> String {
+    /// Each word that says the id or the file of what is kept from agents goes, and the whole line when it still says it.
+    pub(super) fn nothing_left(&self, told: String) -> String {
         if !self.names_what_is_away(&told) {
             return told;
         }
+        let bare = |line: &str| -> String {
+            let words = line.split_inclusive(char::is_whitespace);
+            words
+                .map(|word| match self.names_what_is_away(word) {
+                    true => format!("{OUT_OF_SIGHT}{}", &word[word.trim_end().len()..]),
+                    false => word.to_owned(),
+                })
+                .collect()
+        };
         lines(&told)
             .map(|line| match self.names_what_is_away(line) {
-                true => format!("{OUT_OF_SIGHT}{}", ends(line)),
+                true => Some(bare(line))
+                    .filter(|told| !self.names_what_is_away(told))
+                    .unwrap_or_else(|| format!("{OUT_OF_SIGHT}{}", ends(line))),
                 false => line.to_owned(),
             })
             .collect()

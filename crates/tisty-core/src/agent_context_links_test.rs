@@ -297,6 +297,44 @@ fn the_id_and_the_file_of_what_is_kept_from_agents_are_nowhere_in_what_is_told()
 }
 
 #[test]
+fn a_hidden_file_written_in_two_pieces_is_not_joined_where_it_is_told() {
+    let mut desk = Desk::new();
+    hides(&mut desk, "Quokka plan");
+    let task = desk.task("Seen");
+    for name in [
+        "quokka\u{200b}file-0001",
+        "[quokka](https://a.b/)file-0001",
+        "quokka**file-0001",
+        "quokka<b>file-0001",
+    ] {
+        let text = format!("See {name} and password: {PASSWORD}");
+        desk.note(task, &text);
+        desk.decides(task, &text);
+        desk.step(task, &text);
+        desk.describes(task, &text);
+
+        let all = everything(&desk.about(About::Task(task)).unwrap());
+
+        assert!(!all.contains("quokkafile-0001"), "{name}\n{all}");
+        assert!(!all.contains(PASSWORD), "{name}\n{all}");
+    }
+}
+
+#[test]
+fn the_rest_of_a_paragraph_that_names_a_hidden_file_is_told() {
+    let mut desk = Desk::new();
+    hides(&mut desk, "Quokka plan");
+
+    let all = told_in(
+        &desk,
+        "This replaces quokkafile-0001, and the total goes at the bottom.\n",
+    );
+
+    let told = "This replaces something out of sight and the total goes at the bottom.\n";
+    assert!(all.contains(told), "{all}");
+}
+
+#[test]
 fn a_file_whose_name_begins_as_a_hidden_one_is_still_told() {
     let mut desk = Desk::new();
     let task = desk.task("Quokka plan");

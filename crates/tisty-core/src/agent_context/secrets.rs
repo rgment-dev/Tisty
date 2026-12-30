@@ -53,6 +53,12 @@ impl Gate<'_> {
     /// Each line with nothing out of sight named and no secret. What names a secret can be what is out of sight, on its line
     /// or above it, and then the line goes whole: with its name gone, the secret would no longer read as one.
     pub(super) fn told_lines(&self, text: &str) -> Vec<String> {
+        let told = self.veiled_out_of_sight(text).into_iter();
+        // Undressed to hide a secret, a line may join an id that was written in two pieces.
+        told.map(|one| self.nothing_left(one)).collect()
+    }
+
+    fn veiled_out_of_sight(&self, text: &str) -> Vec<String> {
         let shown = self.out_of_sight(text);
         let told = self.veiled_lines(&shown);
         if shown == text {

@@ -194,9 +194,10 @@ impl<'a> Gate<'a> {
         cut(&self.on_one_line(&shown), most)
     }
 
-    // Looked at again once on one line: a secret and what names it may have stood on two.
+    // Looked at again once on one line: a secret and what names it may have stood on two, and an id in two pieces.
     fn on_one_line(&self, text: &str) -> String {
-        crate::text::drawn_line(&self.veiled(&crate::text::drawn_line(text)))
+        let line = self.veiled(&crate::text::drawn_line(text));
+        self.nothing_left(crate::text::drawn_line(&line))
     }
 
     /// Words to be kept and told later, on one line and with each link by its address alone.
