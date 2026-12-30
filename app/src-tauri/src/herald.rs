@@ -366,6 +366,13 @@ pub fn watch(
         let mut around = crate::plugin_next::live::Surroundings::default();
         loop {
             std::thread::sleep(LISTENS);
+            #[cfg(tisty_flag = "plugin_api_next")]
+            survived(
+                || crate::plugin_next::clock::round(&app),
+                channel::HERALD,
+                "the watch could not tell the plugins the time",
+                &[],
+            );
             if moved.taken() {
                 let _ = ToWindow::Brain.everywhere(&app);
                 #[cfg(tisty_flag = "plugin_api_next")]

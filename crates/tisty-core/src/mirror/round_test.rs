@@ -44,6 +44,22 @@ impl Desk for Docs<'_> {
     }
 }
 
+/// What was foreseen is what was done, but for what the document itself does not take.
+pub(crate) fn same(seen: &[Foreseen], told: &[Stood]) {
+    assert_eq!(seen.len(), told.len(), "{seen:?} against {told:?}");
+    let one = |doc: &str, at: &Path, act: Act| (doc.to_owned(), at.to_owned(), act);
+    let told = told.iter().zip(seen).map(|(told, seen)| match told.act {
+        Act::Wait(Why::Barred) => one(&told.doc, &told.at, seen.act),
+        act => one(&told.doc, &told.at, act),
+    });
+    let told: Vec<_> = told.collect();
+    let seen: Vec<_> = seen
+        .iter()
+        .map(|seen| one(&seen.doc, &seen.at, seen.act))
+        .collect();
+    assert_eq!(seen, told);
+}
+
 fn room(ways: Ways) -> Room {
     let dir = tempfile::tempdir().unwrap();
     let (home, root) = (dir.path().join("mirrors"), dir.path().join("out"));
@@ -76,6 +92,16 @@ impl Room {
         std::fs::read_to_string(self.root.join(name)).ok()
     }
 
+    fn lets_go(&self) -> Result<Vec<Stood>, Unread> {
+        let all = Pause {
+            mirror: "m".into(),
+            doc: None,
+            place: None,
+        };
+        let roots = BTreeMap::from([("m/out".to_owned(), self.root.clone())]);
+        let_go(&self.home, "dev_here", &all, true, &roots)
+    }
+
     // Each document goes to the file of its name; `a+b` goes where `a` does.
     fn round(&mut self) -> Vec<Act> {
         let was = self.docs.clone();
@@ -97,10 +123,13 @@ impl Room {
                 others: self.others || self.waits.contains(doc.as_str()),
                 paused: self.paused.contains(doc.as_str()),
                 partly: false,
+                part: None,
             })
             .collect();
         let mut book = Book::open(&self.home, "dev_here").unwrap();
+        let seen = foresee(&self.home, &book, &things);
         let told = round(&self.home, &mut book, &things, &mut Docs(&mut self.docs));
+        same(&seen, &told);
         told.into_iter().map(|one| one.act).collect()
     }
 
@@ -426,6 +455,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         others: false,
         paused: false,
         partly: false,
+        part: None,
     };
     let told = round(&room.home, &mut book, &[thing], &mut Busy);
     assert_eq!(told[0].act, Act::Wait(Why::Moving));
@@ -531,6 +561,7 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
         before: Vec::new(),
         words: print,
         finish: Finish::default(),
+        part: None,
     };
     book.agree(&room.home, row, "two\n").unwrap();
     let took = take_away(&room.home, &mut book, &room.root, &two, &[&one, &two]);
@@ -695,6 +726,7 @@ fn a_pause_said_while_a_round_goes_on_stands_after_it() {
         others: false,
         paused: false,
         partly: false,
+        part: None,
     };
     let told = round(&room.home, &mut book, &[thing], &mut Pauses(&room.home));
     assert_eq!(told[0].act, Act::Bring);
@@ -795,6 +827,7 @@ fn a_folder_that_becomes_a_link_while_it_is_brought_is_not_written_through() {
         others: false,
         paused: false,
         partly: false,
+        part: None,
     };
     let mut desk = Turns {
         root: &room.root,
@@ -831,7 +864,7 @@ impl<F: FnMut() -> Result<(), Why>> Desk for Meanwhile<'_, F> {
         self.docs.bring(doc, was, words)
     }
 
-    fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+    fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
         self.asked += 1;
         match self.asked {
             1 => (self.does)(),
@@ -860,6 +893,7 @@ fn two_with(room: &mut Room, does: impl FnMut() -> Result<(), Why>) -> Vec<Act> 
             others: false,
             paused: false,
             partly: false,
+            part: None,
         })
         .collect();
     let mut book = Book::open(&room.home, "dev_here").unwrap();
@@ -998,6 +1032,7 @@ fn a_file_whose_accents_are_written_another_way_leaves_no_old_one_behind() {
             others: false,
             paused: false,
             partly: false,
+            part: None,
         };
         let mut desk = Docs(&mut room.docs);
         round(&room.home, &mut book, &[thing], &mut desk).len()
@@ -1215,6 +1250,7 @@ fn meddled(room: &mut Room, meddles: impl Fn(&mut Book, &Path)) -> Vec<Act> {
             others: false,
             paused: false,
             partly: false,
+            part: None,
         })
         .collect();
     let mut book = Book::open(&home, "dev_here").unwrap();
@@ -1289,11 +1325,202 @@ fn a_disk_that_goes_away_while_files_are_let_go_keeps_those_left_known() {
     let [first, second] = all.as_slice() else {
         panic!("both files are let go");
     };
-    let told = first.taken(&room.home, &mut book).unwrap();
+    let mut went = BTreeSet::new();
+    let told = first.taken(&room.home, &mut book, &mut went).unwrap();
     assert_eq!(told.act, Act::Leave);
     std::fs::rename(&room.root, room.root.with_file_name("away")).unwrap();
     std::fs::create_dir_all(&room.root).unwrap();
-    let told = second.taken(&room.home, &mut book).unwrap();
+    let told = second.taken(&room.home, &mut book, &mut went).unwrap();
     assert_eq!(told.act, Act::Wait(Why::NoPlace));
     assert!(book.row(&second.row.at).is_some() && book.row(&first.row.at).is_none());
+}
+
+fn things<'a>(room: &'a Room, form: &'a Form) -> Vec<Thing<'a>> {
+    let all = room.docs.iter().map(|(doc, words)| Thing {
+        from: "m/out",
+        doc,
+        words,
+        root: &room.root,
+        at: room.root.join(doc),
+        form,
+        ways: BOTH,
+        asks: Ways::default(),
+        elsewhere: false,
+        first: false,
+        born: Finish::default(),
+        plain: false,
+        others: false,
+        paused: false,
+        partly: false,
+        part: None,
+    });
+    all.collect()
+}
+
+fn all_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut all = BTreeMap::new();
+    let mut folders = vec![folder.to_owned()];
+    while let Some(folder) = folders.pop() {
+        for one in std::fs::read_dir(folder).unwrap().flatten() {
+            match one.path().is_dir() {
+                true => folders.push(one.path()),
+                // Held, some systems let nobody read it.
+                false if one.path().extension().is_some_and(|ext| ext == "lock") => {}
+                false => drop(all.insert(one.path(), std::fs::read(one.path()).unwrap())),
+            }
+        }
+    }
+    all
+}
+
+#[test]
+fn what_is_foreseen_writes_nothing_and_an_answer_to_it_is_heard() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.round();
+    room.doc("a.md", "mine\n");
+    room.file("a.md", "theirs\n");
+    room.doc("new.md", "new\n");
+    let was = (all_in(&room.home), all_in(&room.root));
+    let book = Book::open(&room.home, "dev_here").unwrap();
+    let form = Form::default();
+    let seen = foresee(&room.home, &book, &things(&room, &form));
+    let acts: Vec<Act> = seen.iter().map(|one| one.act).collect();
+    assert_eq!(acts, [Act::Wait(Why::Both), Act::Write]);
+    assert_eq!((all_in(&room.home), all_in(&room.root)), was);
+    assert_eq!(seen[1].there, None);
+
+    let yes = Answer {
+        keep: Side::Doc,
+        here: seen[0].here.clone().unwrap(),
+        there: seen[0].there.clone(),
+        anew: seen[0].lost,
+    };
+    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    assert_eq!(room.round(), [Act::Write; 2]);
+    assert_eq!(room.says("a.md").as_deref(), Some("mine\n"));
+}
+
+#[test]
+fn a_folder_that_lost_its_files_is_foreseen_so_and_its_answer_says_it() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    room.round();
+    std::fs::remove_dir_all(&room.root).unwrap();
+    std::fs::create_dir_all(&room.root).unwrap();
+    let book = Book::open(&room.home, "dev_here").unwrap();
+    let form = Form::default();
+    let seen = foresee(&room.home, &book, &things(&room, &form));
+    assert!(
+        seen.iter()
+            .all(|one| one.lost && one.act == Act::Wait(Why::NoPlace))
+    );
+    let yes = Answer {
+        keep: Side::Doc,
+        here: seen[0].here.clone().unwrap(),
+        there: None,
+        anew: true,
+    };
+    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    assert_eq!(room.round(), [Act::Write, Act::Wait(Why::NoPlace)]);
+}
+
+#[test]
+fn what_lets_a_file_be_written_is_told_which_one_it_is() {
+    struct Barred(PathBuf);
+    impl Desk for Barred {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            Err(Why::Failed)
+        }
+
+        fn stands(&mut self, _: &str, _: &str, at: &Path) -> Result<(), Why> {
+            match at == self.0 {
+                true => Err(Why::Unagreed),
+                false => Ok(()),
+            }
+        }
+    }
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    let mut book = Book::fresh("dev_here");
+    let form = Form::default();
+    let mut desk = Barred(room.root.join("b.md"));
+    let told = round(&room.home, &mut book, &things(&room, &form), &mut desk);
+    let acts: Vec<Act> = told.iter().map(|one| one.act).collect();
+    assert_eq!(acts, [Act::Write, Act::Wait(Why::Unagreed)]);
+    assert!(!room.root.join("b.md").exists());
+}
+
+// Whoever calls the round holds a lock of its own all along, as the app does.
+#[test]
+fn nothing_is_let_go_while_a_round_writes_and_nothing_is_left_halfway() {
+    struct LetsGo<'a>(&'a Room, Vec<Unread>);
+    impl Desk for LetsGo<'_> {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            Err(Why::Failed)
+        }
+
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
+            let before = (all_in(&self.0.home), all_in(&self.0.root));
+            self.1.push(self.0.lets_go().unwrap_err());
+            assert_eq!((all_in(&self.0.home), all_in(&self.0.root)), before);
+            Ok(())
+        }
+    }
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "two\n");
+    std::fs::create_dir_all(&room.home).unwrap();
+    let outer = std::fs::File::create(room.home.join("round.lock")).unwrap();
+    outer.lock().unwrap();
+
+    let form = Form::default();
+    let things = things(&room, &form);
+    let mut book = Book::open(&room.home, "dev_here").unwrap();
+    let mut desk = LetsGo(&room, Vec::new());
+    let told = round(&room.home, &mut book, &things, &mut desk);
+    let told: Vec<Act> = told.iter().map(|one| one.act).collect();
+    assert_eq!(told, [Act::Write; 2]);
+    assert_eq!(desk.1, [Unread::Busy, Unread::Busy]);
+    assert_eq!(
+        (room.says("a.md"), room.says("b.md")),
+        (Some("one\n".into()), Some("two\n".into()))
+    );
+
+    let told: Vec<Act> = room.lets_go().unwrap().iter().map(|one| one.act).collect();
+    assert_eq!(told, [Act::Leave; 2], "with the round over, both go");
+    assert_eq!((room.says("a.md"), room.says("b.md")), (None, None));
+}
+
+#[test]
+fn a_file_known_by_two_names_the_disk_takes_for_one_is_let_go_of_by_both() {
+    let mut room = room(BOTH);
+    let (one, other) = ("A\u{3a3} b.md", "a\u{3c3} b.md");
+    room.doc(one, "x\n");
+    room.doc("z.md", "z\n");
+    room.round();
+    if room.says(other).is_none() {
+        return;
+    }
+    let again = |book: &mut Book, root: &Path| {
+        let row = book.row(&root.join(one)).unwrap().clone();
+        let at = root.join(other);
+        book.agree(&root.with_file_name("mirrors"), Row { at, ..row }, "x\n")
+            .unwrap();
+    };
+    room.book(again);
+    assert_eq!(
+        Book::open(&room.home, "dev_here").unwrap().rows().count(),
+        3
+    );
+
+    let told: Vec<Act> = room.lets_go().unwrap().iter().map(|one| one.act).collect();
+    assert_eq!(told, [Act::Leave; 2]);
+    assert_eq!(room.says(one), None);
+    assert_eq!(
+        Book::open(&room.home, "dev_here").unwrap().rows().count(),
+        0
+    );
 }

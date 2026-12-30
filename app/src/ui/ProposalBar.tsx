@@ -18,8 +18,8 @@ import { changeTrouble } from "./AskingParts";
 import ChangeWindow, { proposedBy } from "./ChangeWindow";
 import { BAR } from "./SaveBars";
 import { useSettled } from "./settled";
-import { MILD } from "./Tidied";
 import type { CardProps } from "./useProposal";
+import WaitingRow from "./WaitingRow";
 import { keepsWords } from "./wordsBack";
 
 const useHere = () => {
@@ -141,10 +141,7 @@ export default function ProposalBar({
             style={style}
             className={BAR}
           >
-            <span className="text-soft">{one.said}</span>
-            <button type="button" onClick={() => see(one.kind)} className={MILD}>
-              {t(one.see)}
-            </button>
+            <WaitingRow said={one.said} see={t(one.see)} onSee={() => see(one.kind)} />
             {went && at === all.length - 1 && (
               <span className="text-faint">{t("agentProposalsOff")}</span>
             )}
