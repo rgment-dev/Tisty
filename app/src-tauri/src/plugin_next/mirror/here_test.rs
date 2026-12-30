@@ -104,10 +104,21 @@ impl Room {
         let (device, at) = (&now.config.device_id, jiff::Timestamp::now());
         let ops = now.state.mirroring(device, at, &by, all);
         now.commit_all(ops.unwrap()).unwrap();
-        let said = now.state.mirrors().next().unwrap().print();
+        let set = now.state.mirrors().next().unwrap();
+        let (said, to) = (set.print(), set.union.unwrap().to);
+        let given = crate::plugin_placed::read(&now.paths.private(), HERE).unwrap();
         drop(now);
+        // One not given yet is in the folder of its name.
+        let leads = |place: &str| {
+            let given = given.get(place).map(|one| one.real.clone());
+            let at = given.unwrap_or_else(|| self.away.path().join(place));
+            PathBuf::from(standing::shown(&at.canonicalize().unwrap_or(at)))
+        };
         let grant = Grant {
             said,
+            roots: (to.iter())
+                .map(|one| (one.place.clone(), leads(&one.place)))
+                .collect(),
             ..Grant::default()
         };
         self.book.grant(&mirror_of(&by, "notes"), Some(grant));
