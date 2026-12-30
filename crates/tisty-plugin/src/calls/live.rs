@@ -24,7 +24,7 @@ pub const FAMILY: Family = Family {
 pub struct LiveWatch {
     /// The name of a call that reads what Tisty holds, as tasks.list.
     pub method: Text<LONGEST_METHOD>,
-    /// What to send it, as when calling it. No after: it always comes whole.
+    /// What to send it, as when calling it, but for after: every page of it comes at once.
     #[serde(default)]
     pub args: Maybe<Map<String, Value>>,
 }
@@ -44,7 +44,7 @@ pub struct Watching {
 pub enum LiveKind {
     /// The whole answer, in place of the one before.
     Whole,
-    /// Only what came after the one before, of what only grows.
+    /// Only the items that are new, or changed, since the one before. Only of what never loses nor moves one. One with an id the page has takes its place.
     More,
     /// Nothing more: it can no longer be read. The plugin need not drop it.
     Over,
@@ -58,7 +58,7 @@ pub struct LiveChanged {
     pub watch: String,
     /// What comes with it.
     pub kind: LiveKind,
-    /// What the call answers now, with every page of it. Null when it is over.
+    /// What the call answers now, every page of it in one. With more, its items are only those that are new or changed. Null when it is over.
     pub value: Value,
 }
 

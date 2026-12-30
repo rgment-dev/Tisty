@@ -1,0 +1,347 @@
+//! Keeps the mirrors of every plugin going while Tisty is open, whether any page of a plugin is or not.
+
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::time::{Duration, Instant};
+
+use tauri::Manager;
+use tisty_core::State;
+use tisty_core::api::syncing::mirror::{Act, Place, Ways, Why, mended};
+use tisty_core::event::Whose;
+use tisty_core::state::same_name;
+use tisty_core::witness::{self, Fact, channel};
+use tisty_platform::watching::{Watch, watch};
+use tisty_plugin::record::Installed;
+
+use crate::plugin_bridge::Approved;
+use crate::session::Aside;
+use crate::surviving::survived;
+use crate::{Session, held};
+
+mod bringing;
+mod turn;
+
+use crate::to_window::{ToWindow, wrote_in};
+use turn::{Ground, Ran, Stuck, Told, Unready};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wake {
+    /// Something of Tisty's was written, which may have nothing to do with a mirror.
+    Stirred,
+    /// All is to be looked at: the window came to the front, a file changed or what a plugin may do did.
+    Look,
+}
+
+pub struct Mirroring {
+    says: Mutex<Sender<Wake>>,
+    stuck: Mutex<Option<Stuck>>,
+}
+
+/// Said by whoever changes something. It costs nothing where no mirror is kept.
+pub fn wake(app: &tauri::AppHandle, wake: Wake) {
+    if let Some(one) = app.try_state::<Mirroring>() {
+        let says = one.says.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = says.send(wake);
+    }
+}
+
+/// Said by whoever changes the book of the mirrors, a plugin or the person: who shows it reads it again, and what it
+/// now lets go goes.
+pub fn noted(app: &tauri::AppHandle) {
+    let _ = ToWindow::PluginMirrors.everywhere(app);
+    wake(app, Wake::Stirred);
+}
+
+fn stuck(app: &tauri::AppHandle, now: Option<Stuck>) {
+    let Some(one) = app.try_state::<Mirroring>() else {
+        return;
+    };
+    let was = {
+        let mut held = one.stuck.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *held, now)
+    };
+    if was != now {
+        if let Some(why) = now {
+            let why = [("why", Fact::Word(why.word()))];
+            witness::warn(channel::CLOUD, "no mirror moves on this computer", &why);
+        }
+        let _ = ToWindow::PluginMirrors.everywhere(app);
+    }
+}
+
+/// Why no mirror moves on this computer, for Settings to say it.
+#[tauri::command(async)]
+pub fn plugin_mirrors_stuck(app: tauri::AppHandle) -> Option<Stuck> {
+    let one = app.try_state::<Mirroring>()?;
+    *one.stuck.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Pace {
+    /// How long it must be still before a round, as a person goes on typing.
+    calm: Duration,
+    /// How long it may go on changing without one.
+    longest: Duration,
+    /// Until another look when somebody else was at it.
+    busy: Duration,
+    /// Between two looks though nobody said a word, in case one was missed.
+    slowest: Duration,
+}
+
+const PACE: Pace = Pace {
+    calm: Duration::from_millis(800),
+    longest: Duration::from_secs(5),
+    busy: Duration::from_secs(5),
+    slowest: Duration::from_secs(10 * 60),
+};
+
+/// When the next round is, and whether it goes though nothing of the mirrors moved.
+#[derive(Debug)]
+struct Due {
+    first: Option<Instant>,
+    at: Instant,
+    whole: bool,
+}
+
+impl Due {
+    /// The first is when the window has said which plugins are open. Before that none is.
+    fn began(now: Instant, pace: &Pace) -> Self {
+        Self {
+            first: None,
+            at: now + pace.slowest,
+            whole: false,
+        }
+    }
+
+    fn woken(&mut self, wake: Wake, now: Instant, pace: &Pace) {
+        let first = *self.first.get_or_insert(now);
+        self.at = (now + pace.calm).min(first + pace.longest);
+        self.whole |= wake == Wake::Look;
+    }
+
+    fn done(&mut self, now: Instant, pace: &Pace) {
+        *self = Self::began(now, pace);
+    }
+
+    /// Whether it goes though nothing a mirror goes by moved: asked so, or only its time came.
+    fn goes_whole(&self) -> bool {
+        self.whole || self.first.is_none()
+    }
+
+    // What was already asked for meanwhile stands.
+    fn put_off(&mut self, now: Instant, pace: &Pace) {
+        self.at = now + pace.busy;
+    }
+}
+
+/// What a mirror goes by, so a task written or a view moved starts no round.
+fn print(state: &State, book: Option<Vec<u8>>) -> Option<String> {
+    use std::fmt::Write;
+    state.mirrors().next()?;
+    let mut said = String::new();
+    for one in state.mirrors() {
+        let _ = write!(said, "{}{}", one.name(), one.print());
+    }
+    let _ = write!(said, "{:?}{:?}{book:?}", state.docs, state.folders);
+    Some(tisty_core::api::syncing::linked::printed(said.as_bytes()))
+}
+
+type Counted = Arc<RwLock<Vec<PathBuf>>>;
+
+/// The folders listened to. Only the files of a mirror count there: whose folder it is may write in it without rest.
+#[derive(Default)]
+struct Ears(BTreeMap<PathBuf, (Counted, Watch)>);
+
+impl Ears {
+    fn listen(&mut self, files: BTreeMap<PathBuf, Vec<PathBuf>>, says: &Sender<Wake>) {
+        self.0.retain(|root, _| files.contains_key(root));
+        for (root, files) in files {
+            if let Some((counted, _)) = self.0.get(&root) {
+                *counted.write().unwrap_or_else(PoisonError::into_inner) = inside(&root, files);
+                continue;
+            }
+            let counted: Counted = Arc::new(RwLock::new(inside(&root, files)));
+            let (counts, says) = (counted.clone(), says.clone());
+            let heard = watch(
+                &root,
+                move |at| {
+                    let files = counts.read().unwrap_or_else(PoisonError::into_inner);
+                    leads(at, &files)
+                },
+                move |_| {
+                    let _ = says.send(Wake::Look);
+                },
+            );
+            if let Ok(heard) = heard {
+                self.0.insert(root, (counted, heard));
+            }
+        }
+    }
+}
+
+fn inside(root: &Path, files: Vec<PathBuf>) -> Vec<PathBuf> {
+    let told = files.iter().filter_map(|at| at.strip_prefix(root).ok());
+    told.map(Path::to_path_buf).collect()
+}
+
+/// Whether it is one of the files, or a folder on the way to one, however the disk writes its letters and accents.
+fn leads(at: &Path, files: &[PathBuf]) -> bool {
+    let goes = |one: &PathBuf| {
+        let mut parts = one.components();
+        at.components().all(|name| {
+            let same = |part: Component| same_name(&said(part), &said(name));
+            parts.next().is_some_and(same)
+        })
+    };
+    files.iter().any(goes)
+}
+
+fn said(part: Component<'_>) -> Cow<'_, str> {
+    part.as_os_str().to_string_lossy()
+}
+
+pub fn begin(app: &tauri::AppHandle) {
+    let (says, hears) = mpsc::channel();
+    let mirroring = Mirroring {
+        says: Mutex::new(says.clone()),
+        stuck: Mutex::new(None),
+    };
+    if !app.manage(mirroring) {
+        return;
+    }
+    let app = app.clone();
+    let _ = std::thread::Builder::new()
+        .name("mirrors".into())
+        .spawn(move || going(&app, &hears, &says));
+}
+
+fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
+    let mut due = Due::began(Instant::now(), &PACE);
+    let mut ears = Ears::default();
+    let mut last = None;
+    loop {
+        let wait = due.at.saturating_duration_since(Instant::now());
+        match hears.recv_timeout(wait) {
+            Ok(wake) => {
+                due.woken(wake, Instant::now(), &PACE);
+                continue;
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        let session = app.state::<Mutex<Session>>();
+        // A store nobody can read now is no reason to stop: the round goes by what was read last.
+        let _ = crate::session::caught_up(&session);
+        let (state, home) = {
+            let now = held(&session);
+            (now.state.clone(), turn::home(&now.paths))
+        };
+        let now = print(&state, std::fs::read(home.join(turn::BOOK)).ok());
+        drop(state);
+        if now.is_none() || (now == last && !due.goes_whole()) {
+            if now.is_none() {
+                // What was cut halfway goes back though whoever wrote it is no longer here.
+                if let Some(here) = tisty_core::machine::here() {
+                    mended(&home, &here);
+                }
+                stuck(app, None);
+                ears.listen(BTreeMap::new(), says);
+            }
+            last = now;
+            due.done(Instant::now(), &PACE);
+            continue;
+        }
+        let ran = survived(
+            || rounded(app, &session),
+            channel::CLOUD,
+            "a round of the mirrors broke halfway",
+            &[],
+        );
+        match ran {
+            Some(Ran::Busy) => {
+                due.put_off(Instant::now(), &PACE);
+                continue;
+            }
+            Some(Ran::Done(told)) => {
+                stuck(app, None);
+                logged(&told);
+                ears.listen(told.files, says);
+                if told.noted {
+                    noted(app);
+                }
+            }
+            Some(Ran::Stuck(why)) => stuck(app, Some(why)),
+            Some(Ran::Nothing) => stuck(app, None),
+            None => {}
+        }
+        last = now;
+        due.done(Instant::now(), &PACE);
+    }
+}
+
+fn logged(told: &Told) {
+    let many = |which: fn(&Act) -> bool| told.stood.iter().filter(|one| which(&one.act)).count();
+    let wrote = many(|act| matches!(act, Act::Write | Act::Weave | Act::Leave));
+    let brought = many(|act| matches!(act, Act::Bring | Act::Weave));
+    if wrote + brought == 0 {
+        return;
+    }
+    let waits = many(|act| matches!(act, Act::Wait(_))) + told.held.len();
+    let facts = [
+        ("wrote", Fact::Count(wrote)),
+        ("brought", Fact::Count(brought)),
+        ("waits", Fact::Count(waits)),
+    ];
+    witness::note(channel::CLOUD, "the mirrors went round", &facts);
+}
+
+type Before = fn(&Aside, &Path) -> Result<(), Unready>;
+
+/// Asked before every round, with no other going on. Each notes for itself what it already did.
+const BEFORE: &[Before] = &[];
+
+fn ready(seen: &Aside, home: &Path) -> Result<(), Unready> {
+    BEFORE.iter().try_for_each(|one| one(seen, home))
+}
+
+fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
+    let Some(machine) = tisty_core::machine::here() else {
+        return Ran::Nothing;
+    };
+    turn::round(&Ground {
+        session,
+        machine: &machine,
+        standing: &|whose| standing(app, session, whose),
+        before: &ready,
+        may: &turn::may,
+        places: &nowhere,
+        lets: &|_, _, _, _| Err(Why::Unchosen),
+        wrote: &|stirred| wrote_in(app, stirred),
+    })
+}
+
+/// Open in this window, and still wanted by what is on the disk: another Tisty may have turned it off.
+fn standing(app: &tauri::AppHandle, session: &Mutex<Session>, whose: &Whose) -> Option<Installed> {
+    app.state::<Approved>().record(&whose.plugin)?;
+    let (cache, community) = {
+        let now = held(session);
+        let community = crate::answers::plugins::community_on(&now);
+        (now.paths.plugins(), community)
+    };
+    let record = crate::plugin_open::wanted(&cache, community, &whose.plugin)?;
+    let record =
+        crate::plugin_open::record_now(&cache, &whose.plugin).filter(|now| *now == record)?;
+    (crate::plugin_synced::whose(&record) == *whose).then_some(record)
+}
+
+// Until the person can choose folders for a plugin, none of its places is anywhere.
+fn nowhere(_: &Installed, _: &str, _: Ways) -> Result<Place, Why> {
+    Err(Why::Unchosen)
+}
+
+#[cfg(test)]
+#[path = "plugin_mirroring_test.rs"]
+mod tests;

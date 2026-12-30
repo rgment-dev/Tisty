@@ -130,9 +130,12 @@ impl Room {
     }
 
     fn logged(&self, drawer: &str) -> usize {
+        self.logged_in(&board(&[]), drawer)
+    }
+
+    fn logged_in(&self, record: &Installed, drawer: &str) -> usize {
         let now = held(&self.session);
-        let data = &now.state.plugin_data;
-        data.usage(&whose(&board(&[])), drawer).keys
+        now.state.plugin_data.usage(&whose(record), drawer).keys
     }
 
     fn logged_of(&self, record: &Installed) -> usize {
@@ -680,4 +683,93 @@ fn a_name_let_go_leaves_no_copy_here() {
     }
     crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
     assert_eq!(room.get(&own, json!({"key": "zoom"})), Value::Null);
+}
+
+#[test]
+fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
+    let (here, there) = (Room::new(), Room::new());
+    let both = plugin("board-that-talked", BOTH);
+    let talks = |room: &Room| crate::plugin_talked::talks(&room.private(), &both);
+    let set = |value: &str| {
+        here.set(&both, json!({"key": "said", "value": value, "sync": true}))
+            .unwrap();
+    };
+    set("before");
+    assert_eq!(here.logged_in(&both, "talked"), 0);
+
+    crate::plugin_talked::keep(&here.private(), &both.id).unwrap();
+    set("what the agent said");
+    assert_eq!(here.logged_in(&both, "talked"), 1);
+    let ops = {
+        let now = held(&here.session);
+        tisty_core::store::read_all(now.paths.store()).unwrap()
+    };
+    let kept = ops
+        .into_iter()
+        .filter(|one| matches!(one.op, Op::OwnKept { .. }));
+    held(&there.session)
+        .commit_last(kept.map(|one| one.op).collect())
+        .unwrap();
+
+    let reads: [&dyn Fn(&Room); 3] = [
+        &|room| drop(room.get(&both, json!({"key": "said"}))),
+        &|room| drop(room.list(&both, json!({}))),
+        &|room| drop(room.all(&both, json!({}))),
+    ];
+    for read in reads {
+        for room in [&here, &there] {
+            crate::plugin_own::forget(&room.private(), &both.id).unwrap();
+            assert!(!talks(room));
+            read(room);
+            assert!(talks(room));
+        }
+    }
+}
+
+#[test]
+fn each_computer_marks_what_it_sends_though_another_did_before() {
+    let room = Room::new();
+    let both = plugin("board-of-two-computers", BOTH);
+    crate::plugin_talked::keep(&room.private(), &both.id).unwrap();
+    let marks = || {
+        let paths = held(&room.session).paths.clone();
+        let all = tisty_core::store::read_all(paths.store()).unwrap();
+        let of = |op: &Op| matches!(op, Op::OwnKept { d } if d.drawer == "talked");
+        all.iter().filter(|one| of(&one.op)).count()
+    };
+    let set = |value: i32| {
+        room.set(&both, json!({"key": "said", "value": value, "sync": true}))
+            .unwrap();
+    };
+    room.commit(Op::OwnKept {
+        d: OwnKept {
+            whose: whose(&both),
+            drawer: "talked".to_owned(),
+            of: None,
+            key: "talked".to_owned(),
+            value: Some(json!("another computer")),
+        },
+    });
+    set(1);
+    assert_eq!(marks(), 2);
+    set(2);
+    assert_eq!(marks(), 2);
+}
+
+#[test]
+fn what_one_that_talked_sent_keeps_its_mark_once_it_may_no_longer_send() {
+    let room = Room::new();
+    let (both, own) = (
+        plugin("board-sent-once", BOTH),
+        plugin("board-sent-once", OWN_ONLY),
+    );
+    crate::plugin_talked::keep(&room.private(), &both.id).unwrap();
+    room.set(&both, json!({"key": "said", "value": 1, "sync": true}))
+        .unwrap();
+    crate::plugin_own::forget(&room.private(), &both.id).unwrap();
+
+    crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
+
+    assert_eq!(room.get(&own, json!({"key": "said"})), 1);
+    assert!(crate::plugin_talked::talks(&room.private(), &own));
 }

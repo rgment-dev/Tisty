@@ -1,17 +1,25 @@
 import { type ReactElement, useRef, useState } from "react";
-import { pluginData } from "../api/pluginKeeping";
+import { pluginData, pluginStaying } from "../api/pluginKeeping";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
-import { fill, t } from "../locales";
+import { fill, perCount, t } from "../locales";
 import { sure } from "../sure";
 import { Ticked } from "./MendAsk";
 import Modal from "./Modal";
 import { mild, risky } from "./Rows";
 
-interface Asked {
+/** What the person has to know of before it goes, besides what always goes with it. */
+interface Told {
+  readonly synced: number;
+  readonly byHand: number;
+  readonly versions: number;
+  readonly unsaved: number;
+  readonly proposed: number;
+}
+
+interface Asked extends Told {
   readonly name: string;
   readonly back: boolean;
-  readonly bytes: number;
   readonly answer: (said: Said | null) => void;
 }
 
@@ -27,27 +35,43 @@ interface Whom {
   readonly back: boolean;
 }
 
-/** Asks before a plugin is removed: in a dialog of its own only when it saved something for the other computers. */
+/** Whether all it left could be read, and what it is. */
+const toldOf = async (id: string): Promise<{ read: boolean; told: Told }> => {
+  const [data, staying] = await Promise.allSettled([pluginData(id), pluginStaying(id)]);
+  const kept = data.status === "fulfilled" ? data.value : null;
+  const stays = staying.status === "fulfilled" ? staying.value : null;
+  return {
+    read: data.status === "fulfilled" && staying.status === "fulfilled",
+    told: {
+      synced: kept?.synced.bytes ?? 0,
+      byHand: kept?.byHand.bytes ?? 0,
+      versions: stays?.versions ?? 0,
+      unsaved: stays?.unsaved ?? 0,
+      proposed: stays?.proposed ?? 0,
+    },
+  };
+};
+
+/** Asks before a plugin is removed: in a dialog of its own only when something of it stays. */
 export function useRemoving(): {
   ask: (whom: Whom) => Promise<Said | null>;
   dialog: ReactElement | null;
 } {
   const [asked, setAsked] = useState<Asked | null>(null);
   const ask = async ({ id, name, back }: Whom) => {
-    const data = PLUGIN_API_NEXT ? await pluginData(id).catch(() => "unread" as const) : null;
-    const bytes = data === "unread" ? 0 : (data?.synced.bytes ?? 0);
-    if (bytes > 0) {
+    const now = PLUGIN_API_NEXT ? await toldOf(id) : null;
+    if (now && Object.values(now.told).some((some) => some > 0)) {
       return new Promise<Said | null>((done) => {
         const answer = (said: Said | null) => {
           setAsked(null);
           done(said);
         };
-        setAsked({ name, back, bytes, answer });
+        setAsked({ name, back, ...now.told, answer });
       });
     }
-    // With no word of what the others have, only what goes from here is promised.
+    // With no word of what stays, only what goes from here is promised.
     const said =
-      data === "unread"
+      now?.read === false
         ? `${fill("pluginRemoveTitle", name)} ${t("pluginRemoveHere")}`
         : fill("pluginRemoveSure", name);
     const whole = back ? `${said} ${t("pluginRemoveBack")}` : said;
@@ -57,7 +81,8 @@ export function useRemoving(): {
   return { ask, dialog: asked && <Removing {...asked} /> };
 }
 
-function Removing({ name, back, bytes, answer }: Asked) {
+function Removing({ name, back, answer, ...told }: Asked) {
+  const { synced, byHand, versions, unsaved, proposed } = told;
   const [everywhere, setEverywhere] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   return (
@@ -76,14 +101,28 @@ function Removing({ name, back, bytes, answer }: Asked) {
         </div>
       }
     >
-      <p className="mb-4 text-[13px] leading-relaxed">
-        {t("pluginRemoveHere")}
-        {back && ` ${t("pluginRemoveBack")}`}
-      </p>
-      <div className="text-[12.5px]">
-        <Ticked on={everywhere} onTurn={setEverywhere} label={t("pluginRemoveAll")}>
-          {fill("pluginRemoveAllWhy", weigh(bytes))}
-        </Ticked>
+      <div className="flex flex-col gap-4 text-[12.5px]">
+        <p className="text-[13px] leading-relaxed">
+          {t("pluginRemoveHere")}
+          {back && ` ${t("pluginRemoveBack")}`}
+        </p>
+        {synced > 0 && (
+          <Ticked on={everywhere} onTurn={setEverywhere} label={t("pluginRemoveAll")}>
+            {fill("pluginRemoveAllWhy", weigh(synced))}
+          </Ticked>
+        )}
+        {versions > 0 && (
+          <p className="leading-relaxed text-soft">{perCount("pluginRemoveVersions", versions)}</p>
+        )}
+        {unsaved > 0 && (
+          <p className="leading-relaxed text-soft">{perCount("pluginRemoveUnsaved", unsaved)}</p>
+        )}
+        {proposed > 0 && (
+          <p className="leading-relaxed text-soft">{perCount("pluginRemoveProposed", proposed)}</p>
+        )}
+        {byHand > 0 && (
+          <p className="leading-relaxed text-soft">{fill("pluginRemoveByHand", weigh(byHand))}</p>
+        )}
       </div>
     </Modal>
   );

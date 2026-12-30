@@ -36,6 +36,14 @@ describe("where a menu is placed", () => {
     });
   });
 
+  it("climbs from a point until all of it shows", () => {
+    expect(placement({ x: 100, y: 540 }, CARD, VIEW)).toEqual({
+      x: 100,
+      top: 800 - EDGE - 300,
+      tall: 300,
+    });
+  });
+
   it("goes above when whole and it fits there, rather than scrolling below", () => {
     const placed = placement({ x: 100, y: 540, top: 520 }, CARD, VIEW, EDGE, false, true);
 

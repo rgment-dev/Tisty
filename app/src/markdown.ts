@@ -32,6 +32,10 @@ export const addressed = (target: string): boolean =>
   target.slice(0, ADDRESS.length).toLowerCase() === ADDRESS &&
   /^(\/[^?#]*)?\?id=[a-z0-9_]{1,48}-\d{1,12}$/.test(target.slice(ADDRESS.length));
 
+/** The document an address of Tisty names. */
+export const addressedDoc = (target: string): string | null =>
+  addressed(target) ? target.slice(target.indexOf("=") + 1) : null;
+
 export const ours = (target: string): boolean =>
   !/^[a-z][a-z0-9+.-]*:/i.test(target) &&
   !/^[a-z]:/i.test(target) &&

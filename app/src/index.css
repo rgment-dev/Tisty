@@ -1754,7 +1754,11 @@ html[data-previewing] [data-chrome] {
   display: none;
 }
 
-/* Over every picture and menu goes what a plugin would send, and over it only what closes the window. */
+/* Over every picture and menu goes what a plugin asks or would send, and over it only what closes the window. */
+html[data-asking] :is([data-chrome], [data-plugin-running]) {
+  z-index: 85;
+}
+
 html[data-sending] [data-chrome] {
   z-index: 95;
 }
