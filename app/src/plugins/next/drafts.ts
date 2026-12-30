@@ -141,6 +141,9 @@ export function holdsBlock({ holding, lacks, landed }: Block): {
   const onHeld = async (method: string, args: unknown, value: unknown) => {
     if (method === GET) {
       const { items } = value as ListOfDraftCard;
+      // One left from another time is saved or let go of by its name too.
+      for (const { draft, text, to } of items)
+        if ("block" in to && !held.has(draft)) held.set(draft, text);
       if (unheld === null && (args as DraftsGetArgs).of === undefined)
         lacks(items.some(({ to }) => "block" in to));
       return;
@@ -160,9 +163,10 @@ export function holdsBlock({ holding, lacks, landed }: Block): {
     if (method === SAVE && (value as Settled).answer === "done") landed(text);
     else if (method !== DROP) return;
     held.delete(draft);
-    unheld = null;
-    await asking(null);
-    lacks(false);
+    // What it would not hold went nowhere with an older draft that was saved.
+    if (method === DROP || unheld === text) unheld = null;
+    await asking(unheld);
+    lacks(unheld !== null);
   };
   return {
     onHeld,

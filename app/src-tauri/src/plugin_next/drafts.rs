@@ -283,6 +283,13 @@ impl Desk<'_> {
             _ => None,
         };
         let base = base.map(|base| self.with_twin(base));
+        // What the page says was there may be words of its own that never got to the block.
+        let there = |base: &&Base| now.as_deref().map(as_read) == Some(as_read(&base.text));
+        let says = base.as_ref().filter(there);
+        if let (Some(id), To::Block { .. }, None, Some(says)) = (&draft, &to, print, says) {
+            let put = self.drafts.put_by(&self.key, self.writer, id, says);
+            put.map_err(refused)?;
+        }
         let said = Holding {
             draft: draft.as_deref(),
             to: &to,
@@ -686,6 +693,15 @@ impl Desk<'_> {
             return Ok(Saved { settled, did: None });
         }
         let (draft, now) = self.found(name)?;
+        let draft = match (&draft.to, &now) {
+            (To::Block { .. }, Some(now)) => {
+                let now = self.with_twin(Base::of(now));
+                let put = self.drafts.put_by(&self.key, self.writer, name, &now);
+                put.map_err(refused)?;
+                self.drafts.one(&self.key, name).map_err(refused)?
+            }
+            _ => draft,
+        };
         let saved = match &draft.to {
             To::Doc { doc } => self.in_doc(&draft, doc, now)?,
             To::Block { .. } => return self.in_block(&draft, now),

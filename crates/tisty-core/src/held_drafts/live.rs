@@ -2,6 +2,8 @@ use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use tisty_markdown::diagrams::as_read;
+
 use super::file::{self, Read, named};
 use super::landing::change;
 use super::{
@@ -75,6 +77,8 @@ struct Page {
     print: Option<String>,
     said: Option<Known>,
     told: VecDeque<Known>,
+    /// The last texts it said itself.
+    before: VecDeque<String>,
     closed: WhenClosed,
     /// How the place read once words of this draft landed there, until the page is given what it says.
     landed: Option<String>,
@@ -225,6 +229,10 @@ impl Live {
         let page = self.pages.entry(writer.to_owned()).or_default();
         let page = page.entry(named(home, &now.id)).or_default();
         page.print = over.print.map(str::to_owned);
+        page.before.push_back(said.text.clone());
+        while page.before.len() > TOLD {
+            page.before.pop_front();
+        }
         page.said = Some(said);
         page.closed = over.closed;
         page.told(Known::of(now));
@@ -380,16 +388,33 @@ impl Live {
         }
     }
 
-    /// The blocks these pages were to ask about, with the words they said and no others in them.
-    pub fn asked(&self, gone: impl Fn(&str) -> bool) -> Vec<(PathBuf, String)> {
+    /// Whether what a place says now is a text that page said, which is from then on what is under its words.
+    pub fn put(&mut self, home: &Path, id: &str, writer: &str, now: &Base) -> bool {
+        let page = self.pages.get_mut(writer);
+        let Some(page) = page.and_then(|pages| pages.get_mut(&named(home, id))) else {
+            return false;
+        };
+        let says = as_read(&now.text);
+        let is_its_own = page.before.iter().any(|one| as_read(one) == says);
+        if let Some(said) = page.said.as_mut().filter(|_| is_its_own) {
+            said.base = Some(now.clone());
+        }
+        is_its_own
+    }
+
+    /// The drafts these pages wrote in and no other has open, with what they last said and what was to become of it.
+    pub fn left_open(&self, gone: impl Fn(&str) -> bool) -> Vec<(PathBuf, String, WhenClosed)> {
         let (gone, stay): (Vec<_>, Vec<_>) = self.pages.iter().partition(|(who, _)| gone(who));
         let open = |at: &PathBuf| {
             let mut pages = stay.iter().filter_map(|(_, pages)| pages.get(at));
             pages.any(|page| page.said.is_some())
         };
         let all = gone.iter().flat_map(|(_, pages)| pages.iter());
-        all.filter(|(at, page)| page.closed == WhenClosed::Ask && !open(at))
-            .filter_map(|(at, page)| Some((at.clone(), page.said.as_ref()?.text.clone())))
+        all.filter(|(at, _)| !open(at))
+            .filter_map(|(at, page)| {
+                let said = page.said.as_ref()?.text.clone();
+                Some((at.clone(), said, page.closed))
+            })
             .collect()
     }
 

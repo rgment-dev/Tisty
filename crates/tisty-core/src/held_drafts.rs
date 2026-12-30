@@ -409,6 +409,27 @@ impl HeldDrafts {
         }
     }
 
+    /// A block that says by now what this page wrote before: the page put it there, so its words go on from that and not
+    /// from what somebody else wrote.
+    pub fn put_by(&self, plugin: &str, writer: &str, id: &str, now: &Base) -> Answer<()> {
+        let home = self.home(plugin)?;
+        if !id_ok(id) {
+            return Ok(());
+        }
+        let live = &mut *self.turn();
+        let id = live.gone_to(id, writer);
+        let Some(draft) = live.read(&home, &id)? else {
+            return Ok(());
+        };
+        let as_it_was = draft.base.as_ref();
+        let as_it_was = as_it_was.is_some_and(|base| alike(&base.text, &now.text));
+        if as_it_was || draft.to.weaves() || !live.put(&home, &id, writer, now) {
+            return Ok(());
+        }
+        let base = Some(now.clone());
+        Ok(live.whole(&home, &Draft { base, ..draft })?)
+    }
+
     /// The print that page was told when its words landed: the one of now may be of words it never read.
     pub fn told_by(&self, plugin: &str, writer: &str, id: &str) -> Option<String> {
         let home = self.home(plugin).ok()?;
@@ -563,26 +584,32 @@ impl HeldDrafts {
     }
 
     /// The person closed over those pages, told that they were not saved: the words they were asked about go, and only
-    /// those. Each by its plugin.
+    /// those. What was to be saved by itself is kept, neither written nor lost. Each by its plugin.
     pub fn unwanted(&self, gone: impl Fn(&str) -> bool) -> Answer<Vec<String>> {
         let live = &mut *self.turn();
         let mut went = Vec::new();
-        for (at, said) in live.asked(gone) {
+        for (at, said, closed) in live.left_open(gone) {
             let Some((home, id)) = at.parent().zip(at.file_stem().and_then(|id| id.to_str()))
             else {
                 continue;
             };
             let there = live.read(home, id)?;
-            let its_own =
-                |one: &Draft| matches!(one.to, To::Block { .. }) && alike(&one.text, &said);
-            if there.is_some_and(|one| its_own(&one)) {
-                live.taken_away(home, id)?;
-                went.extend(
-                    home.file_name()
-                        .and_then(|name| name.to_str())
-                        .map(str::to_owned),
-                );
+            let Some(there) = there.filter(|one| matches!(one.to, To::Block { .. })) else {
+                continue;
+            };
+            match closed {
+                WhenClosed::Ask if alike(&there.text, &said) => live.taken_away(home, id)?,
+                WhenClosed::Save if there.closed == WhenClosed::Save => {
+                    let kept = Draft {
+                        closed: WhenClosed::Keep,
+                        ..there
+                    };
+                    live.whole(home, &kept)?;
+                }
+                _ => continue,
             }
+            let plugin = home.file_name().and_then(|name| name.to_str());
+            went.extend(plugin.map(str::to_owned));
         }
         Ok(went)
     }
