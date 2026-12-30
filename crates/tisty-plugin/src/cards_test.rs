@@ -27,7 +27,7 @@ fn card(id: &str) -> Value {
 
 fn written(permissions: &[Value], cards: &[Value]) -> Vec<u8> {
     json!({
-        "id": "notebook", "name": "Notebook", "version": "1.0.0", "api": "1.0.0",
+        "id": "notebook", "name": "Notebook", "version": "1.0.0", "api": crate::api::newest().to_string(),
         "description": "A notebook.",
         "author": {"name": "Ana", "url": "https://example.com"},
         "repository": "https://example.com/notebook", "license": "MIT", "tisty": ">=1.0.0",
