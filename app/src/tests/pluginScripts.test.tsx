@@ -215,7 +215,6 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptStops"),
       fill("pluginScriptAbout", "tool_name"),
       fill("pluginScriptHangs", "Weekly plan"),
-      "/home/ana/tools/check.py",
       t("pluginScriptFromWhy"),
       t("pluginScriptWaits"),
       fill("pluginScriptUsed", "Acme", "The editor, on saving⟨U+202E⟩"),
@@ -231,6 +230,9 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptAsIs"),
     ])
       expect(screen.getByText(said)).toBeTruthy();
+    const files = [...document.querySelectorAll("dd")].map((one) => one.textContent);
+    const from = `/home/ana/tools/check.py${t("pluginScriptFromWhy")}`;
+    expect(files.filter((one) => one === from)).toHaveLength(1);
     // Once before the script and once with the line that carries it.
     for (const said of ["A=1⟨U+000A⟩B=2", "STYLE=sh⟨U+202E⟩ort"])
       expect(screen.getAllByText(said)).toHaveLength(2);
