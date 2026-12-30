@@ -78,7 +78,7 @@ pub enum MirrorFrom {
     },
 }
 
-/// Which piece of a file.
+/// Which piece of a file. One of another format, as TOML or YAML, answers unfit to any of them, and can only be kept whole.
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
@@ -93,7 +93,7 @@ pub enum PartKind {
     Item,
 }
 
-/// A piece of a file, when the rest of it is not the mirror's. A file of another format, as TOML or YAML, answers unfit to it, and can only be kept whole.
+/// A piece of a file, when the rest of it is not the mirror's.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]

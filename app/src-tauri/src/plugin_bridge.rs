@@ -1174,12 +1174,12 @@ pub fn call_until(
 #[tauri::command]
 pub async fn plugin_call(
     window: tauri::WebviewWindow,
-    calls: tauri::State<'_, Calls>,
     id: String,
     call: String,
     method: String,
     args: Value,
     hand: Option<String>,
+    page: Option<String>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
     let record = window
@@ -1191,20 +1191,21 @@ pub async fn plugin_call(
         return Err(Refused::Lacks(lacks).into());
     }
     let until = calls::patience(method);
-    let app = window.app_handle();
-    let (record, asked) = (Arc::new(record), Arc::new((args, hand)));
+    let (app, calls) = (window.app_handle(), window.state::<Calls>());
+    let (record, asked) = (Arc::new(record), Arc::new((args, hand, page)));
     calls::until_free(&calls, (&id, &call), until, |ticket| {
         let (app, label) = (app.clone(), window.label().to_owned());
         let (record, asked) = (Arc::clone(&record), Arc::clone(&asked));
         // Off the async runtime: a plugin keeping its calls busy never holds a thread the window needs.
         let work = tauri::async_runtime::spawn_blocking(move || {
-            let (args, hand) = &*asked;
+            let (args, hand, page) = &*asked;
             crate::UNFINISHED.of_window(&label, || {
                 answered(
                     &app,
                     &label,
                     &record,
                     (method, args, hand.as_deref()),
+                    page.as_deref(),
                     &ticket,
                 )
             })
@@ -1219,6 +1220,7 @@ pub(crate) fn answered(
     label: &str,
     record: &Installed,
     (method, args, hand): (Method, &Value, Option<&str>),
+    _page: Option<&str>,
     ticket: &Ticket,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -1234,26 +1236,18 @@ pub(crate) fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
-        let _asked =
-            (door.does != tisty_plugin::family::Does::Reads).then(|| crate::UNFINISHED.after());
-        let stopped = &stopped;
         let asked = crate::plugin_next::Asked {
             app,
             label,
             record,
             door,
             args,
+            page: _page,
+            hand,
             pressed: hand.is_some(),
-            stopped,
+            stopped: &stopped,
         };
-        let said = crate::plugin_next::answer(&asked).map_err(ended)?;
-        // What something says is told only to who may still have it. What is done is told as done.
-        let late = door.gives && stopped();
-        return if late {
-            Err(ended(Refused::Cancelled.into()))
-        } else {
-            Ok(said)
-        };
+        return crate::plugin_next::answered(&asked).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);

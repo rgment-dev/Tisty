@@ -55,7 +55,7 @@ import TreeStandIn from "./TreeStandIn";
 import TraceRow, { type Shelf, shelvesOf } from "./TreeTrace";
 import TreeTypeRow, { RowCount, RowGlyph } from "./TreeTypeRow";
 import { pagesIn, remembered, standingIn, treeIndex } from "./treeIndex";
-import { laidOver, type Put } from "./treeLaying";
+import { laidOver, type Put, waitsBehind } from "./treeLaying";
 
 const STIRS = 4;
 
@@ -464,6 +464,7 @@ export default function Tree({
       up?.id,
       kept && (kept.main?.id ?? rowKey(kept.row.kind)),
       row?.skill ? `skill:${doc.folder ?? ""}:${row.level}:${row.skill}` : undefined,
+      ...[...laid.rows.values()].flatMap((put) => waitsBehind(put.rows, doc.id) ?? []),
     ].filter((one): one is string => Boolean(one));
     if (holders.length) setSpread((were) => new Set([...were, ...holders]));
   });
@@ -1026,6 +1027,13 @@ export default function Tree({
     );
   };
 
+  // What it stood for takes its place, and the keyboard with it.
+  const showMore = (key: string) => {
+    const at = rows().findIndex((row) => row.dataset.row === key);
+    unfold(key);
+    requestAnimationFrame(() => rows()[at]?.focus());
+  };
+
   const homeDraw = {
     step: STEP,
     papers,
@@ -1034,6 +1042,7 @@ export default function Tree({
     paper,
     skill,
     sections,
+    more: { open: (key: string) => unfolded || spread.has(key), show: showMore },
   };
   const dropOf: TreeDraw["dropOf"] = (folder, section) => ({
     ...{

@@ -215,3 +215,12 @@ fn a_group_says_a_note_the_manifest_declares() {
         assert_eq!(said(rows), Err(Fault::invalid("rows")), "{note}");
     }
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_a_header_says_becomes_a_name_of_one_line_or_none() {
+    assert_eq!(as_a_name(" a\u{202e}b\n c ").as_deref(), Some("a b c"));
+    assert_eq!(as_a_name("\u{200b}\t "), None);
+    let long = as_a_name(&"x".repeat(LONGEST_NAME + 1)).unwrap();
+    assert!(line(&long, LONGEST_NAME));
+}

@@ -1,21 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api/plugins", () => ({
+  callToken: () => "c1",
   pluginCall: vi.fn(),
+  pluginFollow: vi.fn(async () => undefined),
   pluginLink: vi.fn(),
   pluginSees: vi.fn(),
 }));
-vi.mock("../api/app", () => ({ copied: vi.fn(), openLink: vi.fn() }));
+vi.mock("../api/app", () => ({ copied: vi.fn() }));
 vi.mock("../api/documents", async (real) => ({
   ...(await real<typeof import("../api/documents")>()),
   viewPiece: vi.fn(),
 }));
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
-import { copied, openLink } from "../api/app";
+import { copied } from "../api/app";
 import { viewPiece } from "../api/documents";
 import { pluginConfigure } from "../api/pluginKeeping";
-import { pluginCall, pluginLink, pluginSees } from "../api/plugins";
+import { pluginCall, pluginFollow, pluginLink, pluginSees } from "../api/plugins";
 import { BridgeRefusal, type Method } from "../plugins/bridge";
 import { handOf, oneGesture } from "../plugins/gesture";
 import {
@@ -39,7 +41,7 @@ import {
 const call = vi.mocked(pluginCall);
 const copy = vi.mocked(copied);
 const link = vi.mocked(pluginLink);
-const browsed = vi.mocked(openLink);
+const browsed = vi.mocked(pluginFollow);
 const configure = vi.mocked(pluginConfigure);
 const viewed = vi.mocked(viewPiece);
 const opened = vi.fn();
@@ -728,11 +730,11 @@ describe("docs.openLink", () => {
   });
 
   it.each(["https://a.example/x", "mailto:ana@example.com"])(
-    "hands an address to the browser: %s",
+    "leaves an address of the web to Rust, which shows it to the person: %s",
     async (to) => {
       link.mockResolvedValue({ to });
       await expect(pressed().run(asked)).resolves.toBeNull();
-      expect(browsed).toHaveBeenCalledExactlyOnceWith(to);
+      expect(browsed).toHaveBeenCalledExactlyOnceWith("my-plugin", asked, "c1");
       expect(opener).not.toHaveBeenCalled();
     },
   );
@@ -766,8 +768,32 @@ describe("docs.openLink", () => {
   });
 
   it("says failed when nothing on the computer takes the address", async () => {
-    browsed.mockRejectedValue(new Error("no handler"));
+    link.mockResolvedValue({ to: "https://a.example/x" });
+    browsed.mockRejectedValueOnce({ code: 3, message: "failed" });
     await expect(pressed().run(asked)).rejects.toMatchObject({ code: "failed" });
+  });
+
+  it("answers in a while though the person has not, and what comes later is told to nobody", async () => {
+    vi.useFakeTimers();
+    link.mockResolvedValue({ to: "https://a.example/x" });
+    let fails = () => {};
+    browsed.mockImplementationOnce(
+      () =>
+        new Promise((_, no) => {
+          fails = () => no({ code: 3, message: "failed" });
+        }),
+    );
+    const heard = vi.fn();
+    const said = pressed().run(asked).then(heard);
+
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(heard).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(heard).toHaveBeenCalledExactlyOnceWith(null);
+    fails();
+    await said;
+    await vi.advanceTimersByTimeAsync(1);
+    vi.useRealTimers();
   });
 
   it("spends the press and asks nothing when not allowed", async () => {

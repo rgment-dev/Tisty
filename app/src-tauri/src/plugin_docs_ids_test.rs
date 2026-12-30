@@ -182,8 +182,12 @@ fn a_mark_goes_with_the_colour_and_is_taken_off_alone() {
     let (said, was) = (marked["pieces"][0]["mark"].clone(), room.body(&doc));
     assert_eq!(marked["heading"], json!(idea.heading));
 
-    room.put(&who, &doc, &marked, json!({"hue": "blue"}))
-        .unwrap();
+    // The note is given a colour by chance, and only another one changes it.
+    let hue = match was.contains("· blue") {
+        true => "teal",
+        false => "blue",
+    };
+    room.put(&who, &doc, &marked, json!({"hue": hue})).unwrap();
     let now = find(&room.entries(&who, &doc)).unwrap();
     assert_eq!(
         (&now["entry"], &now["pieces"][0]["mark"]),
