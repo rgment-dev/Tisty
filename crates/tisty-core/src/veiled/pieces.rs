@@ -77,7 +77,7 @@ pub(super) fn find(view: &View, before: Option<Goes>, found: &mut Vec<Hidden>) -
                 hide(at..line.len());
             }
         }
-        goes = goes.or(waits);
+        goes = waits.or(goes);
     }
     goes
 }

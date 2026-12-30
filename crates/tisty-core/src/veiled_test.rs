@@ -664,7 +664,7 @@ fn a_line_made_to_take_long_does_not() {
         "password #",
         "password *",
         "# password ",
-        "password=\"hunter2x\";",
+        concat!("pass", "word=\"hunter2x\";"),
         "\"\u{1}\" + /*",
     ] {
         // Half of it blank past the last one, which nothing may read again for each of the others.
@@ -1825,6 +1825,7 @@ fn whatever_is_joined_to_a_piece_of_a_secret_goes_with_it() {
         "tool --password {T}`\n{P}\nport = 1\n",
         "+const password = \"{T}\" +\n+  \"{P}\";\n+port = 1\n",
         "const password = \"{T}\" +\n  // the other half\n\n  \"{P}\";\nport = 1\n",
+        "password = \"{T}\" +\n  // was \"\u{1}\"\n  \"{P}\";\nport = 1\n",
         "password = (\"{T}\"\n  # the other half\n  \"{P}\")\nport = 1\n",
         "password = \"{T}\" /* one */ + /* two */ \"{P}\";\nport = 1\n",
         "password = (\"{T}\" \"{M}\" \"{P}\")\nport = 1\n",
@@ -1892,6 +1893,16 @@ fn a_private_key_that_a_shell_writes_row_by_row_goes_whole() {
         ("@echo ", "", ">> key.pem"),
         ("printf '%s\\n' ", "\"", " >> \"$HOME/key.pem\""),
         ("", "'", " | Out-File -Append key.pem"),
+        (
+            "echo ",
+            "'",
+            " >> /home/ana/projects/deployment/keys/server",
+        ),
+        (
+            "echo ",
+            "'",
+            " | tee -a $HOME/projects/deployment/keys/server",
+        ),
     ] {
         let said = |one: &str| format!("{writes}{quote}{one}{quote}{to}\n");
         let begins = said(&format!("{dashes}BEGIN PRIVATE KEY{dashes}"));

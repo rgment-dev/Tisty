@@ -186,10 +186,6 @@ fn goes_to_a_file(rest: &str, in_a_shell: bool) -> bool {
     if bare.len() == rest.len() && !in_a_shell {
         return false;
     }
-    let holds_a_row = |text: &str| {
-        text.split(|one: char| !one.is_ascii() || !of_a_key(one as u8))
-            .any(|one| one.len() >= ROW)
-    };
     if let Some(next) = bare.strip_prefix('|') {
         let next = next.trim_start().to_ascii_lowercase();
         return WRITES_WHAT_COMES.iter().any(|one| next.starts_with(one))
@@ -206,6 +202,16 @@ fn goes_to_a_file(rest: &str, in_a_shell: bool) -> bool {
         && !file.contains(char::is_whitespace)
         && !file.contains("--")
         && !of_the_key
+}
+
+fn holds_a_row(text: &str) -> bool {
+    text.split(|one: char| !one.is_ascii() || !of_a_key(one as u8))
+        .filter(|one| one.len() >= ROW)
+        .any(|one| {
+            let at = one.as_ptr() as usize - text.as_ptr() as usize;
+            let is_a_path = one.starts_with('/') || text[..at].ends_with('$');
+            !is_a_path || one.split('/').any(|name| name.len() >= ROW)
+        })
 }
 
 fn dashes_before(text: &str, at: usize) -> usize {
