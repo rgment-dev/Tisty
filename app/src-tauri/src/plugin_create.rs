@@ -59,10 +59,15 @@ fn whole(said: &str, plugin: &str) -> Option<Started> {
         return None;
     }
     let (header, rest) = create::parted(said);
+    // A text that is all header may end in its last mark, and the title would go on that same line.
+    let end = match header.is_empty() || header.ends_with('\n') {
+        true => "",
+        false => "\n",
+    };
     Some(Started {
         source: rest.to_owned(),
         fence: rest.to_owned(),
-        header: Some(header.to_owned()),
+        header: Some(format!("{header}{end}")),
     })
 }
 

@@ -137,6 +137,9 @@ fn a_whole_document_is_given_as_its_header_and_the_rest_of_it() {
     assert_eq!(said.header.as_deref(), Some("---\nkind: demo/card\n---\n"));
     assert_eq!((said.source.as_str(), said.fence.as_str()), ("Hi", "Hi"));
     assert_eq!(whole("Hi\n", "demo").unwrap().header.as_deref(), Some(""));
+
+    let bare = whole("---\nkind: demo/card\n---", "demo").unwrap();
+    assert_eq!(bare.header.as_deref(), Some("---\nkind: demo/card\n---\n"));
 }
 
 #[test]
