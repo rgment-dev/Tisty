@@ -6,7 +6,7 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use serde::Serialize;
 
-use super::keys::{Key, told};
+use super::keys::{Key, Told, told};
 use crate::plugin_bridge::proposed::plain_to_see;
 
 /// The question names this many keys of one thing, and counts the rest.
@@ -158,6 +158,15 @@ impl Seen {
             None if reads_as_words(&bytes) => Kind::Text,
             None => Kind::Bytes,
         };
+        Self::held(name, bytes, mark, kind)
+    }
+
+    /// What nobody takes for anything but words, whatever it begins with.
+    pub fn words(bytes: Arc<[u8]>) -> Self {
+        Self::held("", bytes, None, Kind::Text)
+    }
+
+    fn held(name: &str, bytes: Arc<[u8]>, mark: Option<&Mark>, kind: Kind) -> Self {
         let words = kind == Kind::Text;
         let pages = match words {
             true => paged(&bytes),
@@ -169,7 +178,7 @@ impl Seen {
                 })
                 .collect(),
         };
-        let all = told(&bytes);
+        let Told { keys: all, lines } = told(&bytes);
         Self {
             keys: all
                 .iter()
@@ -181,7 +190,7 @@ impl Seen {
                 .collect(),
             keys_in_all: all.len(),
             veiled: match words {
-                true => veiled(&bytes, all.into_keys().collect()),
+                true => veiled(&bytes, lines),
                 false => BTreeSet::new(),
             },
             lines: match words {
@@ -343,15 +352,20 @@ fn lines_of(bytes: &[u8]) -> usize {
     ended + usize::from(bytes.last().is_some_and(|byte| *byte != b'\n'))
 }
 
-// A private key goes on past the line that opens it, and only as far as what can be part of one.
+// A private key goes on past the line that opens it, and only as far as what can be part of one. What a line ends with a
+// slash goes on in the next.
 fn veiled(bytes: &[u8], mut lines: BTreeSet<usize>) -> BTreeSet<usize> {
     if lines.is_empty() {
         return lines;
     }
-    let mut within = false;
+    let (mut within, mut slashed) = (false, false);
     for (n, line) in bytes.split(|byte| *byte == b'\n').enumerate() {
         let line = String::from_utf8_lossy(line);
         let line = line.trim();
+        if slashed {
+            lines.insert(n + 1);
+        }
+        slashed = lines.contains(&(n + 1)) && line.ends_with('\\');
         if line.contains("-----BEGIN") && lines.contains(&(n + 1)) {
             within = !line.contains("-----END");
             continue;

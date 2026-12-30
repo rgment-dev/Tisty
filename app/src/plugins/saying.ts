@@ -13,6 +13,7 @@ export interface Reason {
 const SAID: Readonly<Record<Refusal, Parameters<typeof t>[0]>> = {
   unknown: "pluginSaidUnknown",
   denied: "pluginSaidDenied",
+  declined: "pluginSaidDeclined",
   invalid: "pluginSaidInvalid",
   timeout: "pluginSaidTimeout",
   busy: "pluginSaidBusy",
