@@ -151,6 +151,11 @@ impl Incoming {
         }
         let mut record = self.record;
         record.granted.extend(taken.iter().cloned());
+        // One it does without and nobody marked is no refusal: it is asked for once it is used.
+        if NEXT {
+            let left = self.offers.into_iter().filter(|one| !among(taken, one));
+            record.stated.unasked.extend(left);
+        }
         Ok(record)
     }
 }
