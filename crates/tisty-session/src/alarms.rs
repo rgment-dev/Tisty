@@ -412,9 +412,8 @@ impl Book {
             })
             .collect();
         for owner in owners {
-            if let Ok(alarms) = book.kept(&owner) {
-                book.all.insert(owner, alarms);
-            }
+            // One that cannot be opened is tried again at each round.
+            let _ = book.kept(&owner);
         }
         book
     }
@@ -428,19 +427,21 @@ impl Book {
         if let Some(alarms) = self.all.get(owner) {
             return Ok(alarms.clone());
         }
-        let read = std::fs::read(self.file(owner));
-        self.shut.remove(owner);
-        match read {
-            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+        let alarms = match std::fs::read(self.file(owner)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| {
                 self.unread.insert(owner.to_owned());
                 understood(&bytes)
-            })),
-            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Alarms::default()),
+            }),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Alarms::default(),
             Err(_) => {
                 self.shut.insert(owner.to_owned());
-                Err(Refused::Failed)
+                return Err(Refused::Failed);
             }
-        }
+        };
+        // Kept at once: whoever asked may be refused, and these ring all the same.
+        self.shut.remove(owner);
+        self.all.insert(owner.to_owned(), alarms.clone());
+        Ok(alarms)
     }
 
     fn change<T>(

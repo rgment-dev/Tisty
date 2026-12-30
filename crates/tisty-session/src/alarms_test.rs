@@ -702,3 +702,19 @@ fn one_that_cannot_be_written_rings_all_the_same() {
     assert_eq!(room.wakes("2026-12-29T10:25").len(), 1);
     assert!(room.wakes("2026-12-29T10:26").is_empty());
 }
+
+#[test]
+fn a_call_refused_right_after_the_file_opens_again_silences_no_other() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let at = room.kept.path().join("alarms/one.json");
+    let aside = room.kept.path().join("aside");
+    std::fs::rename(&at, &aside).unwrap();
+    std::fs::create_dir(&at).unwrap();
+    room.restarts();
+    std::fs::remove_dir(&at).unwrap();
+    std::fs::rename(&aside, &at).unwrap();
+    let past = room.asks("2026-12-29T10:20", "late", "2026-12-29T10:10", None);
+    assert_eq!(past, Err(Refused::Past));
+    assert_eq!(room.wakes("2026-12-29T10:25").len(), 1);
+}
