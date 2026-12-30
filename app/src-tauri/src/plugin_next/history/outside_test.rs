@@ -349,13 +349,13 @@ fn a_permission_held_to_a_folder_gives_the_copies_that_came_from_its_documents()
         with(["history.read", "history.restore"].map(narrow)),
         with(["history.read", "history.restore"].map(within)),
     ] {
-        assert_eq!(lab.versions(&who), ["5", "2"]);
+        assert_eq!(lab.versions(&who), ["5", "2", "1"]);
         let get = |version| {
             lab.room
                 .call(&who, "history.get", json!({ "of": then(version) }))
         };
         assert_eq!(get("2").unwrap()["text"], "one\n");
-        for hidden in ["1", "3", "4", "6"] {
+        for hidden in ["3", "4", "6"] {
             assert_eq!(get(hidden).unwrap_err().why, Refused::Missing, "{hidden}");
             let back = asks(&lab, &who, then(hidden)).unwrap_err();
             assert_eq!(back.why, Refused::Missing, "{hidden}");
@@ -385,9 +385,9 @@ fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
         Provenance::Reviewed,
         all.into_iter().chain([narrow]).collect(),
     );
-    assert_eq!(lab.versions(&who), ["5", "2"]);
+    assert_eq!(lab.versions(&who), ["5", "2", "1"]);
     lab.writes_from("six\n", &[]);
-    assert_eq!(lab.versions(&who), ["7", "5", "2"]);
+    assert_eq!(lab.versions(&who), ["7", "5", "2", "1"]);
 }
 
 impl Lab {
@@ -432,10 +432,10 @@ fn who_brings_what_a_file_says_sees_the_copies_of_the_files_its_mirrors_keep() {
     assert!(lab.versions(&who).is_empty(), "a mirror of another place");
 
     lab.keeps("scribe", "agents", &doc);
-    assert_eq!(lab.versions(&who), ["5", "4", "3", "2"]);
+    assert_eq!(lab.versions(&who), ["5", "4", "3", "2", "1"]);
     let mut narrow = who.clone();
     narrow.granted[2] = grant("docs.read", Reach::Folder(folder));
-    assert_eq!(lab.versions(&narrow), ["5", "2"]);
+    assert_eq!(lab.versions(&narrow), ["5", "2", "1"]);
 }
 
 #[test]
@@ -500,6 +500,66 @@ fn a_name_somebody_else_gave_stays_though_its_copy_is_not_told_of() {
     assert_eq!(said.why, Refused::Unfit);
     let kept = linked::kept(&home, &named);
     assert_eq!(kept[0].name.as_deref(), Some("theirs"));
+}
+
+#[test]
+fn a_copy_of_a_document_that_is_gone_is_judged_as_it_was_or_as_the_file() {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::In]);
+    let folder = lab.room.folder("Work").to_string();
+    let doc = lab.doc_in(&folder);
+    let [thrown, there] =
+        [Some(folder.parse().unwrap()), None].map(|into| lab.room.page_in("# Thrown\n", into));
+    for (says, from) in [
+        ("one", "nobody-0001"),
+        ("two", &thrown.file),
+        ("three", &there.file),
+        ("four", &doc.file),
+    ] {
+        lab.writes_from(says, &[from]);
+    }
+    lab.room.throw_out(&thrown);
+    lab.room.throw_out(&there);
+    let mut who = holding(&["history.read", "mirror.in", "docs.read"]);
+    who.granted[2] = grant("docs.read", Reach::Folder(folder));
+
+    assert!(lab.versions(&who).is_empty(), "no mirror of its keeps it");
+    lab.keeps("scribe", "agents", &doc);
+    assert_eq!(lab.versions(&who), ["2", "1"]);
+}
+
+#[test]
+fn a_copy_of_a_document_locked_when_it_was_thrown_away_is_for_who_may_see_what_is_locked() {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::In]);
+    let folder = lab.room.folder("Work").to_string();
+    let doc = lab.doc_in(&folder);
+    let locked = lab.room.page_in("# Locked\n", None);
+    lab.writes_from("one", &[&locked.file]);
+    lab.writes_from("two", &[&doc.file]);
+    lab.keeps("scribe", "agents", &doc);
+    lab.room.lock(&locked);
+    lab.room.throw_out(&locked);
+
+    let mut may = vec!["history.read", "mirror.in", "docs.read"];
+    assert!(lab.versions(&holding(&may)).is_empty());
+    may.push("docs.locked");
+    assert_eq!(lab.versions(&holding(&may)), ["1"]);
+}
+
+#[test]
+fn who_reads_the_file_is_told_of_the_copies_of_nobody_knows_whom_and_no_other_permission_is_enough()
+{
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::Read]);
+    let folder = lab.room.folder("Work").to_string();
+    let doc = lab.doc_in(&folder);
+    lab.writes(FILE, "one");
+    lab.writes_from("two", &["nobody-0001"]);
+    lab.writes_from("three", &[&doc.file]);
+    let mut reads = holding(&["history.read", "files.read", "docs.read"]);
+    reads.granted[0] = grant("history.read", Reach::Folder(folder));
+    assert_eq!(lab.versions(&reads), ["2", "1"]);
+
+    let all = ["history.read", "docs.read", "docs.private", "docs.locked"];
+    assert_eq!(lab.refuses(&holding(&all)), Refused::Denied);
 }
 
 #[test]

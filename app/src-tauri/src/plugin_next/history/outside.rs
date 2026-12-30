@@ -53,7 +53,7 @@ pub(super) enum Wants {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Which {
     All,
-    /// Those that came from the documents it may see so.
+    /// But for those that came from a document it may not see so.
     OfDocs,
     /// The same, and only of a file that a mirror of its own keeps.
     OfItsMirrors,
@@ -73,8 +73,8 @@ pub(super) struct Outside<'a> {
     pub mirrors: &'a Path,
     pub record: &'a Installed,
     pub for_once: &'a dyn Fn() -> Places,
-    /// Whether a document is one it may see so.
-    pub reads: &'a dyn Fn(&str) -> bool,
+    /// Whether a document is one it may see so, or none when it is nowhere any more.
+    pub reads: &'a dyn Fn(&str) -> Option<bool>,
     /// The documents its own mirrors keep in a file of that place.
     pub keeps: &'a dyn Fn(&str, &Path) -> Vec<String>,
     /// It sees only what came from some documents, and not whatever was there.
@@ -195,13 +195,14 @@ impl Outside<'_> {
             let kept = which != &Which::All
                 && (self.keeps)(named.place, &at)
                     .iter()
-                    .any(|doc| (self.reads)(doc));
+                    .any(|doc| (self.reads)(doc) == Some(true));
+            // Every copy was once what that file said, so who may know what it says is told of the ones of nobody knows whom.
+            let of_nobody = which == &Which::OfDocs || kept;
+            let reads = |doc: &String| (self.reads)(doc).unwrap_or(of_nobody);
             let given = |from: &Origin| match from {
-                None => false,
-                Some(_) if which == &Which::OfItsMirrors && !kept => false,
-                // What was there before any document of Tisty is told of with those that came after.
-                Some(docs) if docs.is_empty() => kept,
-                Some(docs) => docs.iter().all(|doc| (self.reads)(doc)),
+                _ if which == &Which::OfItsMirrors && !kept => false,
+                Some(docs) if !docs.is_empty() => docs.iter().all(reads),
+                _ => of_nobody,
             };
             let file = Filed {
                 home: self.mirrors,

@@ -245,6 +245,17 @@ impl Room {
         self.commit(Op::DocMove { id: page.id, d });
     }
 
+    pub(super) fn lock(&self, page: &Page) {
+        self.commit(Op::DocLock { id: page.id });
+    }
+
+    pub(super) fn throw_out(&self, page: &Page) {
+        self.commit(Op::DocTrash {
+            id: page.id,
+            with: None,
+        });
+    }
+
     fn reads_back(&self, page: &Page, body: &str) -> Option<Vec<u8>> {
         named::read(self.paths().data(), &page.file, &print_of_text(body))
     }

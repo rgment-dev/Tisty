@@ -16,7 +16,7 @@ use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
-use tisty_plugin::bridge::{holds, holds_whole};
+use tisty_plugin::bridge::{holds, holds_whole, unlocks};
 use tisty_plugin::calls::docs::LONGEST_BODY;
 use tisty_plugin::calls::history::{
     Compared, Difference, HistoryCompare, HistoryGet, HistoryKeep, HistoryList, HistoryRestore,
@@ -34,6 +34,7 @@ use super::{Asked, reached, read_through, reviews};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::still_coming;
+use crate::plugin_agents::resolve::bolted;
 use crate::plugin_bridge::proposed::{Looked, asked_whole};
 use crate::plugin_bridge::why::{failed, told};
 use crate::plugin_bridge::words::kinds as kinds_in;
@@ -310,8 +311,13 @@ impl Past<'_> {
         let permission = permission.unwrap_or(READ);
         let reads = |file: &str| {
             let now = held(self.session);
-            let kept = doc_named(&now.state, file);
-            kept.is_some_and(|kept| read_through(&now, self.record, kept, permission))
+            let reads = |kept| read_through(&now, self.record, kept, permission);
+            if let Some(kept) = now.state.docs.values().find(|kept| kept.file == file) {
+                return Some(reads(kept));
+            }
+            let mut trash = now.state.trash.values().map(|one| &one.kept);
+            let kept = trash.find(|kept| kept.file == file)?;
+            Some((unlocks(self.record) || !bolted(&now.state, kept)) && reads(kept))
         };
         let keeps = |place: &str, at: &Path| {
             let looked = Mirrors::of(self.session);

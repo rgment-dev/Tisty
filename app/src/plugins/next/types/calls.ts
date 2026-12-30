@@ -345,12 +345,12 @@ export interface TistyMethods
    * what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a
    * file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on
    * this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin
-   * keeps, and those that came from documents it may see so; with history.read for one folder of
-   * documents, also only those. The rest are not given, though the names of those that are may show
-   * that there are more. They are given though the place does not open now; with none to give, it
-   * is refused by what keeps the place from opening. Those of a file cannot be watched. Permission
-   * `history.read` (risky). Part of it needs `docs.read` (minimal) and `files.read` (risky) and
-   * `mirror.in` (risky) too. Since 1.1.
+   * keeps. Both so and with history.read for one folder of documents, not those that came from a
+   * document it may not see so. Those left out are not told of, though the names of those that are
+   * may show that there are more. They are given though the place does not open now; with none to
+   * give, it is refused by what keeps the place from opening. Those of a file cannot be watched.
+   * Permission `history.read` (risky). Part of it needs `docs.read` (minimal) and `files.read`
+   * (risky) and `mirror.in` (risky) too. Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
