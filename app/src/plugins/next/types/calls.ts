@@ -549,9 +549,9 @@ export interface TistyMethods
   /**
    * Opens one link of a text texts.draw drew, by its number. Once for a click or a key in the frame
    * that asks, within a second. An address of the internet or of mail is shown whole to the person
-   * first, who says whether it opens, unless they already let the plugin open the plain pages of
-   * that site. A document, a task or a file opens only when the plugin already reaches it, and the
-   * answer is the same when it does not. Permission `ui.open` (minimal). Since 1.1.
+   * first, each time, and they say whether it opens. A document, a task or a file opens only when
+   * the plugin already reaches it, and the answer is the same when it does not. Permission
+   * `ui.open` (minimal). Since 1.1.
    */
   "texts.openLink": { args: TextsOpenLinkArgs; value: Opened };
   /**

@@ -29,6 +29,7 @@ pub mod given;
 pub mod going;
 pub mod guide;
 pub mod health;
+pub mod icons;
 pub mod install;
 pub mod keeping;
 pub mod keys;
