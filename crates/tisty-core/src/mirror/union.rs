@@ -15,7 +15,7 @@ use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
-use crate::pieces::{Piece, Unfit};
+use crate::pieces::{Piece, Unfit, connects_by_name};
 use crate::plugin_data::{Gone, Refused, Slot};
 use crate::selecting::{Selection, Sight, Wanted};
 use crate::{Error, State};
@@ -541,7 +541,12 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     continue;
                 };
                 let to = root.join(&at);
-                if let Err(why) = (here.lets)(set.whose, place, &to, union.ways) {
+                let connects = target.part.is_none() && connects_by_name(&root, &to);
+                let lets = match connects {
+                    true => Err(Why::Connects),
+                    false => (here.lets)(set.whose, place, &to, union.ways),
+                };
+                if let Err(why) = lets {
                     laid.held.push(Held {
                         at: Some(to),
                         ..held(Some(place), Some(kept.id), why)

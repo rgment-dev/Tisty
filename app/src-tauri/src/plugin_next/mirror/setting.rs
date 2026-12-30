@@ -16,6 +16,7 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_core::event::Op;
 use tisty_core::model::DocId;
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes, MirrorSet, MirrorWay, MirrorsSet};
 use tisty_plugin::calls::things::Outcome;
@@ -285,10 +286,12 @@ fn tried(
     let laid = ground.laid(&then, &looked.here, &book);
     let unions = all.iter().map(|(_, union)| union);
     let mine: BTreeMap<String, &Union> = names.iter().cloned().zip(unions).collect();
-    refused(&laid.held, &mine)?;
+    let names = holds(record, super::DOCS);
+    refused(&laid.held, &mine, names)?;
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
     let seen = foresee(&looked.home(), &book, &things);
-    if shares(&laid, &mine) {
+    // That two go to one file tells that they say the same, so to who may not read them it is only shown to the person.
+    if names && shares(&laid, &mine) {
         return Err(Refused::Full.into());
     }
     let mut mirrors = Vec::new();
@@ -329,7 +332,10 @@ fn tried(
             }),
         });
     }
-    let (changes, more) = changes(looked, &ground, record, &laid, &seen, (&book, &mine));
+    let (changes, more) = match names {
+        true => changes(looked, &ground, record, &laid, &seen, (&book, &mine)),
+        false => unnamed(looked, record, &laid, &mine),
+    };
     Ok(Tried {
         mirrors,
         changes,
@@ -380,15 +386,22 @@ fn granted(mut book: Book, prints: &BTreeMap<String, String>) -> Book {
 }
 
 /// What keeps the whole of it from being set. Of a filter, one document that cannot go only waits: its title may be any.
-fn refused(held: &[Held], mine: &BTreeMap<String, &Union>) -> Result<(), Fault> {
+fn refused(held: &[Held], mine: &BTreeMap<String, &Union>, names: bool) -> Result<(), Fault> {
+    // One that the document names would tell what it says.
+    let told = |union: &Union, place: &str| {
+        let mut to = union.to.iter().filter(|one| one.place == place);
+        names || to.all(|one| !one.at.contains('{'))
+    };
     for one in held {
-        let Some((union, _)) = mine.get(&one.mirror).zip(one.place.as_ref()) else {
+        let Some((union, place)) = mine.get(&one.mirror).zip(one.place.as_ref()) else {
             continue;
         };
         let why = match (one.why, one.doc) {
             (Why::NoPlace | Why::Moved | Why::Shut | Why::Failed, None) => Refused::Barred,
             (_, None) => Refused::Missing,
-            (Why::Barred | Why::Unagreed | Why::Astray, Some(_)) if !union.of.docs.is_empty() => {
+            (Why::Barred | Why::Unagreed | Why::Astray | Why::Connects, Some(_))
+                if !union.of.docs.is_empty() && told(union, place) =>
+            {
                 Refused::Unfit
             }
             _ => continue,
@@ -562,6 +575,38 @@ fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFi
     }
 }
 
+/// What is told to who may not read documents: that each waits in each place, the same whatever it says.
+fn unnamed(
+    looked: &Looked,
+    record: &Installed,
+    laid: &Laid,
+    mine: &BTreeMap<String, &Union>,
+) -> (Vec<Told>, bool) {
+    let due = laid.due.iter();
+    let due = due.map(|one| (&one.mirror, one.id, one.place.as_str()));
+    let held = laid.held.iter().filter_map(|one| {
+        let (doc, place) = one.doc.zip(one.place.as_deref())?;
+        Some((&one.mirror, doc, place))
+    });
+    let all: BTreeSet<_> = (due.chain(held))
+        .filter(|(mirror, _, _)| mine.contains_key(*mirror))
+        .map(|(_, doc, place)| (doc, place))
+        .collect();
+    let all: Vec<_> = (all.into_iter())
+        .filter_map(|(doc, place)| {
+            let change = MirrorChange {
+                of: Some(thing(&looked.state, record, &doc.to_string())?),
+                to: to(record, place, None, None)?,
+                does: MirrorDoes::Wait,
+            };
+            let hushed = false;
+            Some(Told { change, hushed })
+        })
+        .collect();
+    let more = all.len() > MOST_TOLD;
+    (all.into_iter().take(MOST_TOLD).collect(), more)
+}
+
 /// What the plugin is told of it. What only a look at the file says is for who may read there: any other is told that it
 /// waits, whatever is there, and never which ones Tisty had written.
 fn changes(
@@ -583,7 +628,10 @@ fn changes(
         let of = thing(&looked.state, record, doc);
         let unkept = there && book.row(at).is_none();
         let hushed = unkept && ground.reads(&by, place) && !ground.reads_all(&by, place);
-        if let Some(((does, of), to)) = does.zip(of).zip(to(place, root.as_deref(), Some(at))) {
+        if let Some(((does, of), to)) =
+            does.zip(of)
+                .zip(to(record, place, root.as_deref(), Some(at)))
+        {
             let key = (doc.to_owned(), place.to_owned(), at.to_owned());
             all.insert(
                 key,
@@ -677,6 +725,8 @@ fn agreed(
     now: &dyn Fn() -> Option<Installed>,
     tries: Tries<'_>,
 ) -> Answer<MirrorsSet> {
+    // From the yes on it writes, and closing Tisty waits for that. It never waits for the question.
+    let _asked = crate::UNFINISHED.after();
     crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
     if *record != asked.record {

@@ -29,7 +29,7 @@ vi.mock("../plugins/next/files", () => ({
 }));
 
 import { openBridge } from "../plugins/bridge";
-import { type Hand, handOf, oneGesture } from "../plugins/gesture";
+import { commanded, type Hand, handOf, oneGesture } from "../plugins/gesture";
 import { reads, writes } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
 
@@ -96,6 +96,25 @@ describe("the calls of the next minor", () => {
       ["acme", "files.add", {}, "token"],
       ["acme", "tasks.close", {}, "token", "pressed"],
       ["acme", "tasks.close", {}, "token"],
+    ]);
+  });
+
+  it("never say that the person pressed for what a command of the plugin does as it runs", async () => {
+    call.mockResolvedValue(null);
+    const gesture = oneGesture();
+    const running = commanded(() => true, gesture);
+    await answerTo(
+      "tasks.close",
+      ["tasks.close"],
+      handOf(() => true),
+    );
+    await answerTo("tasks.close", ["tasks.close"], running);
+    gesture.made();
+    await answerTo("tasks.close", ["tasks.close"], running);
+    expect(call.mock.calls).toEqual([
+      ["acme", "tasks.close", {}, "token"],
+      ["acme", "tasks.close", {}, "token"],
+      ["acme", "tasks.close", {}, "token", "pressed"],
     ]);
   });
 

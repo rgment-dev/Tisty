@@ -1,4 +1,14 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type * as Before from "tisty-api";
+
+export interface Hello extends Before.Hello {
+  /**
+   * That the view stands beside what the person has open, under a bar of Tisty's own with its title
+   * and the button that closes it. Only there.
+   */
+  readonly beside?: true;
+}
+
 /** How a header says whose computer its document is for. */
 export interface ComputerMark {
   /** How it says it, with {computer} where it names the computer, as on-{computer}. */

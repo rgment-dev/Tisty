@@ -117,6 +117,12 @@ pub fn plugin_data_clear(
             .map_err(|_| Refusal::of("unwritable"))?,
     }
     drop(now);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::live::moved(
+        window.app_handle(),
+        tisty_plugin::watching::STORE,
+        Some(&id),
+    );
     plugin_setup::tell(window.app_handle(), window.label(), Changed::of(&id));
     Ok(())
 }

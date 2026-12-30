@@ -16,9 +16,11 @@ use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::PLACES;
 use ulid::Ulid;
 
 use crate::plugin_bridge::{Approved, lacks};
+use crate::plugin_next::live;
 use crate::wiring::places::Registered;
 use crate::{Answer, Refusal, Session, held};
 
@@ -727,6 +729,7 @@ pub fn plugin_placed_yes(
     // What waited for a folder goes to it now.
     crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     locked(&placing.sheets).remove(&id);
+    live::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
         chosen
             .iter()
@@ -873,6 +876,7 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     })
     .map_err(|_| Refusal::of("unwritable"))?;
     crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
+    live::moved(&app, PLACES, Some(&id));
     Ok(())
 }
 
