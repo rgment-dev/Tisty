@@ -4216,3 +4216,92 @@ fn a_common_note_or_one_marked_on_the_spot_carries_no_label_suggestion() {
     assert!(shown(&marked).get("label").is_none(), "{marked}");
     assert!(!told(&marked).contains("task_edit_steps"), "{marked}");
 }
+
+fn memory(talk: &mut Connection, args: Value) -> (String, Value) {
+    let said = talk.call("workspace_read", args);
+    let told = said["content"][0]["text"].as_str().unwrap().to_string();
+    (told, shown(&said).clone())
+}
+
+#[test]
+fn the_memory_of_a_task_and_of_a_document_is_read_by_itself() {
+    let served = Served::new();
+    let person = served.person();
+    let id = person.id_of("algo mio");
+    person.adds_step(id, "Write it");
+    person.notes_as_the_agent(id, "The draft is ready");
+    let doc = person.writes_doc(&format!("# Recipes\n\n[algo mio](tisty:task/{id})\n"));
+    let mut talk = served.connect();
+
+    let (of_task, shape) = memory(&mut talk, json!({ "task": id, "view": "memory" }));
+    let (of_doc, _) = memory(&mut talk, json!({ "doc": doc, "view": "memory" }));
+
+    assert_eq!(shape, json!({ "task": id.to_string(), "noted": true }));
+    for told in [&of_task, &of_doc] {
+        assert!(told.contains("Write it"), "{told}");
+        assert!(told.contains("The draft is ready"), "{told}");
+        assert!(told.chars().count() <= 6_000, "{told}");
+    }
+}
+
+#[test]
+fn a_document_with_nothing_noted_says_so() {
+    let served = Served::new();
+    let doc = served.person().writes_doc("# Recipes\n\nrice\n");
+    let mut talk = served.connect();
+
+    let (told, shape) = memory(&mut talk, json!({ "doc": doc, "view": "memory" }));
+
+    assert_eq!(shape["noted"], false, "{told}");
+    assert!(told.contains("Nothing is noted"), "{told}");
+}
+
+#[test]
+fn a_memory_names_nothing_the_person_hides() {
+    let served = Served::new();
+    let person = served.person();
+    let id = person.id_of("algo mio");
+    let hidden = person.captures("Quokka merger");
+    person.hides(hidden);
+    person.notes_as_the_agent(
+        id,
+        &format!("After [Quokka merger](tisty:task/{hidden}) closes"),
+    );
+    person.notes_as_the_agent(id, "Ask about [[Quokka merger]] first");
+    let doc = person.writes_doc(&format!("# Recipes\n\n[algo mio](tisty:task/{id})\n"));
+    let mut talk = served.connect();
+
+    for args in [
+        json!({ "task": id, "view": "memory" }),
+        json!({ "doc": doc, "view": "memory" }),
+    ] {
+        let (told, _) = memory(&mut talk, args);
+        assert!(!told.contains("Quokka"), "{told}");
+        assert!(!told.contains(&hidden.to_string()), "{told}");
+        assert!(told.contains("something out of sight"), "{told}");
+    }
+    let refused = talk.refused(
+        "workspace_read",
+        json!({ "task": hidden, "view": "memory" }),
+    );
+    assert!(!refused.contains("Quokka"), "{refused}");
+}
+
+#[test]
+fn a_memory_takes_nothing_but_what_it_is_of() {
+    let served = Served::new();
+    let id = served.person().id_of("algo mio");
+    let mut talk = served.connect();
+
+    for (key, value) in [
+        ("notes", json!(0)),
+        ("full", json!(true)),
+        ("chars", json!(9)),
+    ] {
+        let said = talk.refused(
+            "workspace_read",
+            json!({ "task": id, "view": "memory", key: value }),
+        );
+        assert!(said.contains(key), "{said}");
+    }
+}
