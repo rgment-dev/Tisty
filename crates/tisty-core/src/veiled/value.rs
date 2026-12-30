@@ -108,6 +108,17 @@ pub(super) fn is_secret(value: &str, name: Name, written: Written) -> bool {
     }
 }
 
+/// A file, a version or another name: what a line of its own may say under a few words that end in password.
+pub(super) fn names_something_else(value: &str) -> bool {
+    let version = value.trim_start_matches(['v', 'V']);
+    (value.contains(['/', '\\']) && value.contains('.'))
+        || value.ends_with(':')
+        || (version.contains('.')
+            && version.split(['.', '-']).all(|one| {
+                !one.is_empty() && one.len() <= 4 && one.bytes().all(|one| one.is_ascii_digit())
+            }))
+}
+
 /// What stands where only a secret does, whatever it looks like, but a gap for one.
 pub(super) fn was_chosen(value: &str) -> bool {
     value.len() >= 4 && !stands_for_another(value) && !value.starts_with('-')

@@ -568,7 +568,6 @@ export interface TistyMethods
   /**
    * Lifts the mark an assistant left on an idea. The words stay as they are. Permission
    * `docs.write` (medium). Since 1.0.
-   * @deprecated Since 1.1: use docs.updateEntry.
    */
   "docs.unflag": { args: DocsUnflagArgs; value: DocWritten };
   /**

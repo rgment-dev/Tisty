@@ -392,6 +392,36 @@ export function gainedOf(before, contract) {
   return { ...Object.fromEntries(written), "index.ts": `${CONTRACT_HEAD}\n${index.join("")}` };
 }
 
+const doesOf = (one) => (one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads");
+
+/** What each call that came after the first version does, for the library of a plugin to wait its turn as Tisty has it. Null while there is none. */
+export function doingOf(contract) {
+  const byArea = {};
+  for (const one of contract.methods) {
+    if (one["x-tisty-since"] === "1.0" || byPlugin(one)) continue;
+    const [area, call] = one.name.split(".");
+    byArea[area] = [...(byArea[area] ?? []), [call, doesOf(one)]];
+  }
+  if (Object.keys(byArea).length === 0) return null;
+  const areas = Object.keys(byArea)
+    .sort()
+    .map((area) => `  ${area}: {\n${byArea[area].sort().map(([call, does]) => `    ${call}: "${does}",\n`).join("")}  },\n`);
+  return `${CONTRACT_HEAD}
+
+export type Does = "reads" | "writes" | "asks";
+
+// By area, since a whole name in quotes counts as a call the plugin makes.
+const DOES: Readonly<Record<string, Readonly<Record<string, Does>>>> = {
+${areas.join("")}};
+
+/** What \`method\` does, or null for one of the first version. */
+export const doesOf = (method: string): Does | null => {
+  const [area = "", call = ""] = method.split(".");
+  return DOES[area]?.[call] ?? null;
+};
+`;
+}
+
 /** The calls of the next minor Tisty already answers, for the window to let through: what opens each, and what it does. */
 export function doorsOf(contract, before) {
   const known = new Set(before.methods.map(({ name }) => name));
@@ -400,7 +430,7 @@ export function doorsOf(contract, before) {
   const doorOf = (one) => {
     const { of, also } = one["x-tisty-permissions"];
     if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
-    const does = one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads";
+    const does = doesOf(one);
     const ids = of.map(({ id }) => id);
     return `  ${JSON.stringify(one.name)}: { any: [${ids.map((id) => JSON.stringify(id)).join(", ")}], does: "${does}" },\n`;
   };

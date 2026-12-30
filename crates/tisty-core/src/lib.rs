@@ -3,6 +3,8 @@
 
 pub mod address;
 pub mod agent;
+pub mod agent_context;
+pub mod agent_left;
 pub mod agents;
 pub mod answering;
 pub mod api;
@@ -87,6 +89,7 @@ mod parts;
 pub mod paths;
 pub mod pen;
 pub mod person;
+pub mod pieces;
 pub(crate) mod places;
 pub mod platform;
 pub mod plugin_data;

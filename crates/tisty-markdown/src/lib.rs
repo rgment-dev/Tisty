@@ -70,7 +70,7 @@ pub use printed::printed;
 pub use prose::prose;
 #[doc(hidden)]
 pub use reading::read_old;
-pub use reading::{read, read_with_maths};
+pub use reading::{Drawn, DrawnLink, drawn, read, read_with_maths};
 pub use rereading::{reread, reread_edit};
 pub use signed::{assistant_notes, signer};
 pub use standard::{Toward, to_standard};
