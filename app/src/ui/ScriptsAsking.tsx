@@ -57,8 +57,8 @@ function Words({ row, of }: Readonly<{ row: ScriptRow; of: "output" | "errors" }
   );
 }
 
-function Table({ table }: Readonly<{ table: ScriptTable }>) {
-  const when = whenOf(table);
+function Table({ table, first }: Readonly<{ table: ScriptTable; first: boolean }>) {
+  const when = whenOf(table) || (first ? "" : t("pluginScriptOtherwise"));
   return (
     <div className="mt-1.5">
       {when && <p className="text-ink">{when}</p>}
@@ -86,7 +86,7 @@ function Way({ line }: Readonly<{ line: ScriptLine }>) {
       {line.answers.length === 0 && <p>{t("pluginScriptAsIs")}</p>}
       {line.answers.map((table, at) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the first that fits answers, so its place is what it is
-        <Table key={at} table={table} />
+        <Table key={at} table={table} first={at === 0} />
       ))}
     </li>
   );
@@ -187,7 +187,13 @@ export default function ScriptsAsking({ asked, question }: Asking<ScriptsAsked>)
         {t(seen ? "pluginScriptsSeen" : "pluginScriptsUnseen")}
       </p>
       <Trouble said={answer.trouble} />
-      <Answers answer={answer} yes={t("pluginScriptsYes")} reads={why} unread={!seen} />
+      <Answers
+        answer={answer}
+        yes={t("pluginScriptsYes")}
+        no="pluginScriptsNo"
+        reads={why}
+        unread={!seen}
+      />
     </Modal>
   );
 }

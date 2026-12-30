@@ -127,6 +127,7 @@ describe("scripts a plugin asks the person to approve", () => {
               { on: "late", output: "as-is", errors: "as-is" },
             ],
           },
+          { rows: [] },
         ],
       },
     ] as const;
@@ -159,9 +160,11 @@ describe("scripts a plugin asks the person to approve", () => {
       fill("pluginScriptAnswers", "0"),
       t("pluginScriptOnce"),
       t("pluginScriptLate"),
+      t("pluginScriptOtherwise"),
+      t("pluginScriptAsIs"),
     ])
       expect(screen.getByText(said)).toBeTruthy();
-    await userEvent.click(button("pluginWriteNo"));
+    await userEvent.click(button("pluginScriptsNo"));
 
     expect(await asked).toEqual({ answer: "declined", items: [] });
     expect(yes).not.toHaveBeenCalled();
