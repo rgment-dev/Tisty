@@ -751,6 +751,8 @@ pub fn plugin_scripts_yes(
     id: String,
     ticket: String,
 ) -> Answer<Vec<ScriptCalls>> {
+    // From the yes on, leaving waits for it.
+    let _asked = crate::UNFINISHED.after();
     let paths = held(&session).paths.clone();
     let homes = (paths.plugins(), paths.private());
     agreed(&homes, approved.record(&id), (&id, &ticket, window.label()))

@@ -227,6 +227,8 @@ pub fn plugin_earlier_yes(
     id: String,
     ticket: String,
 ) -> Answer<Done> {
+    // From the yes on, leaving waits for it.
+    let _asked = crate::UNFINISHED.after();
     let question = taken(approved.record(&id), (&id, &ticket, window.label()))?;
     // Before the session is held: a distro may take long to start.
     let places: Vec<_> = question
