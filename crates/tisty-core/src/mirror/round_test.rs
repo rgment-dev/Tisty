@@ -1268,3 +1268,32 @@ fn a_disk_that_goes_away_while_a_round_goes_on_takes_no_new_file() {
     });
     assert_eq!(room.says("c.md"), None, "{acts:?}");
 }
+
+#[test]
+fn a_disk_that_goes_away_while_files_are_let_go_keeps_those_left_known() {
+    let mut room = room(OUT);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "two\n");
+    room.round();
+    let was = Book::open(&room.home, "dev_here").unwrap();
+    let mut book = was.clone();
+    let from = was.rows().next().unwrap().from.clone();
+    let (mirror, _) = from.rsplit_once('/').unwrap();
+    let what = Pause {
+        mirror: mirror.to_owned(),
+        doc: None,
+        place: None,
+    };
+    let roots = [(from.clone(), room.root.clone())].into();
+    let all = letting(&was, &what, &roots);
+    let [first, second] = all.as_slice() else {
+        panic!("both files are let go");
+    };
+    let told = first.taken(&room.home, &mut book).unwrap();
+    assert_eq!(told.act, Act::Leave);
+    std::fs::rename(&room.root, room.root.with_file_name("away")).unwrap();
+    std::fs::create_dir_all(&room.root).unwrap();
+    let told = second.taken(&room.home, &mut book).unwrap();
+    assert_eq!(told.act, Act::Wait(Why::NoPlace));
+    assert!(book.row(&second.row.at).is_some() && book.row(&first.row.at).is_none());
+}

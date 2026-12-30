@@ -369,40 +369,71 @@ pub fn let_go(
         book.clone()
     })?;
     let was = book.clone();
-    let gone: BTreeMap<&Path, usize> = roots
-        .values()
-        .map(|root| (root.as_path(), emptied(&was, root)))
-        .collect();
-    let told = was
-        .rows()
-        .filter(|row| what.holds(&row.from, &row.doc))
-        .filter_map(|row| {
-            let root = roots.get(&row.from).filter(|root| {
-                root.is_dir() && row.at.starts_with(root) && gone[root.as_path()] < 2
-            });
-            let took = match root {
-                // The only file it had: thrown away, or on a disk that is not here.
-                Some(root) if gone[root.as_path()] == 1 => Err(Why::Gone),
-                Some(root) => take_away(home, &mut book, root, &row.at, &[]),
-                None => Err(Why::NoPlace),
-            };
-            let act = match took {
-                Ok(true) => Act::Leave,
-                Ok(false) => return None,
-                Err(why) => Act::Wait(why),
-            };
-            Some(Stood {
-                doc: row.doc.clone(),
-                at: row.at.clone(),
-                act,
-            })
-        })
+    let told = letting(&was, what, roots)
+        .into_iter()
+        .filter_map(|one| one.taken(home, &mut book))
         .collect();
     if book != was {
         let failed = |why: Fault| Unread::Io(why.to_string());
         book.settle(home, &was).map_err(failed)?;
     }
     Ok(told)
+}
+
+/// One file to let go of, as its folder was before the first of them went.
+struct Letting<'a> {
+    row: &'a Row,
+    root: Option<&'a Path>,
+    /// How many files the folder had, once none is left.
+    gone: usize,
+    there: bool,
+}
+
+fn letting<'a>(
+    book: &'a Book,
+    what: &Pause,
+    roots: &'a BTreeMap<String, PathBuf>,
+) -> Vec<Letting<'a>> {
+    let gone: BTreeMap<&Path, usize> = roots
+        .values()
+        .map(|root| (root.as_path(), emptied(book, root)))
+        .collect();
+    book.rows()
+        .filter(|row| what.holds(&row.from, &row.doc))
+        .map(|row| {
+            let root = roots.get(&row.from).map(PathBuf::as_path);
+            Letting {
+                row,
+                root: root.filter(|root| root.is_dir() && row.at.starts_with(root)),
+                gone: root.map_or(0, |root| gone[root]),
+                there: row.at.exists(),
+            }
+        })
+        .collect()
+}
+
+impl Letting<'_> {
+    fn taken(&self, home: &Path, book: &mut Book) -> Option<Stood> {
+        let at = &self.row.at;
+        let took = match (self.root, self.gone) {
+            // The only file it had: thrown away, or on a disk that is not here.
+            (Some(_), 1) => Err(Why::Gone),
+            // It was there a moment ago: forgotten now, nobody would keep it once its disk is back.
+            (Some(_), 0) if self.there && !at.exists() => Err(Why::NoPlace),
+            (Some(root), 0) => take_away(home, book, root, at, &[]),
+            _ => Err(Why::NoPlace),
+        };
+        let act = match took {
+            Ok(true) => Act::Leave,
+            Ok(false) => return None,
+            Err(why) => Act::Wait(why),
+        };
+        Some(Stood {
+            doc: self.row.doc.clone(),
+            at: at.clone(),
+            act,
+        })
+    }
 }
 
 struct Unnoted;
