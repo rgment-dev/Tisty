@@ -588,7 +588,7 @@
   "pluginScriptReady": "Actif",
   "pluginScriptPaused": "En pause",
   "pluginScriptPlaceMissing": "Ne s'exécute pas : son dossier n'est plus là",
-  "pluginScriptPlaceTaken": "Ne s'exécute pas : tu lui as retiré son dossier. Pour le relancer, l'extension devra te le redemander.",
+  "pluginScriptPlaceTaken": "Ne s'exécute pas : tu lui as retiré son dossier. Pour le relancer, l'extension devra te le redemander",
   "pluginScriptDistroMissing": "Ne s'exécute pas : ce Linux n'est plus sur cet ordinateur",
   "pluginScriptChanged": "Ne s'exécute pas : son fichier a changé. L'extension doit te redemander",
   "pluginScriptNoProgram": "Ne s'exécute pas : il manque le programme qui l'exécute",
