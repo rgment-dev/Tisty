@@ -5,12 +5,11 @@ import type {
   PluginBarItem,
   PluginBlock,
   PluginChoice,
-  PluginCreate,
   PluginLocale,
   PluginTreeWords,
   PluginView,
 } from "tisty-api";
-import type { Contributes, OpenPlugin } from "../api/pluginOpened";
+import type { Contributes, OpenPlugin, PluginCreate } from "../api/pluginOpened";
 import { chainOf, onTongue } from "../locales";
 import type { Grants } from "./bridge";
 import { ticketsKept } from "./glanceTickets";
@@ -53,7 +52,7 @@ export function offered(plugin: OpenPlugin): Contributes {
     settings: has("settings.own") ? settings : [],
     captures: has("ui.capture") ? captures : [],
     sheets: has("ui.sheets") || has("ui.sheets-others") ? sheets : [],
-    create: has("ui.blocks") ? create : [],
+    create: create.filter((one) => has(one.language === undefined ? "ui.commands" : "ui.blocks")),
     trees: has("ui.trees") ? trees : [],
     cards: has("ui.cards") ? cards : [],
   };
@@ -196,7 +195,7 @@ export const isMermaid = (language: string): boolean => language === MERMAID || 
 export const DIAGRAMS_PLUGIN = "diagrams";
 
 /** What «New diagram» makes, whoever made its plugin: only the one the person has draw them brings it. */
-export const isDiagram = ({ item }: Shown<{ readonly language: string }>) =>
+export const isDiagram = ({ item }: Shown<{ readonly language?: string }>) =>
   item.language === MERMAID;
 
 export const viewsOf = (plugins: readonly OpenPlugin[]): Shown<PluginView>[] =>

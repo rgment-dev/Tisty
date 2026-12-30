@@ -13,6 +13,7 @@ use crate::plugin_docs::HandAt;
 
 mod activity;
 pub mod assistants;
+pub mod bars;
 pub(crate) mod clock;
 mod device;
 pub mod drafts;
