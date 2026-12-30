@@ -11,6 +11,8 @@ import type {
   DocsUnflagArgs,
   DocsUpdateArgs,
   ListOfKey,
+  PermissionsAskArgs,
+  PermissionsCheckArgs,
   SaidData,
   Stored,
 } from "tisty-api";
@@ -70,6 +72,7 @@ import type {
   Shaped,
 } from "./mirror";
 import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
+import type { Lacking } from "./permissions";
 import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
 import type { ProcessesKeepArgs, ScriptKept } from "./processes";
 import type {
@@ -179,6 +182,8 @@ export interface TistyMethods
     | "docs.unflag"
     | "docs.update"
     | "docs.updateEntry"
+    | "permissions.ask"
+    | "permissions.check"
     | "store.delete"
     | "store.get"
     | "store.list"
@@ -325,10 +330,11 @@ export interface TistyMethods
   /**
    * Asks for something Tisty holds, and hears of it each time it changes. Any call marked
    * x-tisty-watch: one that reads what Tisty already knows, with the permission of that call.
-   * live.changed brings it whole the first time, and again on each change: with no pages, nothing
-   * twice and nothing old. docs.draw always draws what the document says now, whatever the print.
-   * It ends when the page closes, and a page watches up to 16 things. Neither the network nor a
-   * program can be watched. No permission. Since 1.1.
+   * live.changed brings it the first time and on each change, every page in one, and says nothing
+   * when it is as it was. Of what only grows, a change brings only what is new or changed.
+   * docs.draw always draws what the document says now, whatever the print. It ends when the page
+   * closes, and a page watches up to 16 things. Neither the network nor a program can be watched.
+   * No permission. Since 1.1.
    */
   "live.watch": { args: LiveWatchArgs; value: Watching };
   /** Stops watching. One that is over already is no error. No permission. Since 1.1. */
@@ -603,6 +609,20 @@ export interface TistyMethods
    * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
+  /**
+   * Has Tisty ask the person for what a method lacks, and answers with what it lacks after that. In
+   * a dialog of Tisty's own. Once for a click or a key in the view that asks, within a second, or
+   * while one of its commands runs; a yes makes room for one more. Each thing is asked for once
+   * until Tisty opens again. Past the limit, or when what lacks can never be given or is the
+   * notices the person turned off, it asks nothing and answers what lacks. No permission. Since
+   * 1.0.
+   */
+  "permissions.ask": { args: PermissionsAskArgs; value: Lacking };
+  /**
+   * Tells what a method would lack if it were called now. With it an option can be left out, or
+   * explained before it is offered. It brings up no question. No permission. Since 1.0.
+   */
+  "permissions.check": { args: PermissionsCheckArgs; value: Lacking };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each

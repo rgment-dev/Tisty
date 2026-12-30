@@ -81,6 +81,19 @@ fn undoing_a_change_takes_back_every_field_and_step_it_touched() {
 }
 
 #[test]
+fn what_the_person_did_with_a_click_right_before_is_no_news_to_them() {
+    let room = room();
+    let task = room.task("Paint the hall", None);
+
+    let mut clicked = room.changed(task, json!({"title": "Paint the stairs"}));
+    assert!(clicked.news(true).is_none());
+    assert_eq!(clicked.things, [task]);
+
+    let mut by_itself = room.changed(task, json!({"title": "Paint the door"}));
+    assert!(by_itself.news(false).is_some());
+}
+
+#[test]
 fn a_field_the_person_changed_since_stays_and_the_rest_goes_back() {
     let room = room();
     let (task, _, steps, asked) = everything(&room);
