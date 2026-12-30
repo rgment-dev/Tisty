@@ -117,8 +117,9 @@ without rewriting your commits or your authorship.
 
 A pull request from a fork that changes `.github/`, `scripts/`, `app/scripts/`,
 a `package.json` or a `pnpm-lock.yaml` also waits for a maintainer to read
-those files and label it `ci: read`, again after every push. One that changes
-`AGENTS.md` is refused.
+those files and label it `ci: read`, again after every push. So does one that
+changes what a plugin may do: `crates/tisty-plugin/`, `packages/tisty-api/`, or
+what answers a plugin in the app. One that changes `AGENTS.md` is refused.
 
 CI runs only what your change reaches. These block the merge:
 

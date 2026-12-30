@@ -216,3 +216,25 @@ test("the workflow the template ships is parsed and linted as this repository's 
   assert.equal(judging.length, 2);
   for (const line of judging) assert.ok(line.includes(`.github ${theirs}`), line);
 });
+
+test("a fork that changes what a plugin may do waits for the maintainer, and one that does not goes on", () => {
+  const { run } = workflow("outside-ci.yml").jobs.read.steps[0];
+  const passes = (files, { labels = "", fork = "true" } = {}) => {
+    const gh = 'gh() { case "$*" in *"/files"*) printf "%s\\n" $FILES;; *"/labels"*) printf "%s\\n" "$LABELS";; *check-suites*) echo 2027-01-01T10:00:00Z;; *"/events"*) echo 2027-01-01T11:00:00Z;; esac; }\n';
+    const env = { FILES: files.join(" "), LABELS: labels, FORK: fork, GH_REPO: "a/b", NUMBER: "5", HEAD_SHA: "abc", ACTION: "opened", LABEL: "ci: read" };
+    return bash(`set -eo pipefail\n${gh}${run}`, env).status === 0;
+  };
+  for (const path of [
+    "crates/tisty-plugin/src/permission.rs",
+    "packages/tisty-api/contract/openrpc.json",
+    "app/src/plugins/next/files.ts",
+    "app/src-tauri/src/plugin_bridge.rs",
+    "app/src/tests/pluginBothSides.test.ts",
+    "scripts/check.mjs",
+  ]) {
+    assert.equal(passes([path, "README.md"]), false, path);
+    assert.equal(passes([path], { labels: "ci: read" }), true, path);
+    assert.equal(passes([path], { fork: "false" }), true, path);
+  }
+  assert.equal(passes(["README.md", "app/src/ui/TaskLine.tsx", "crates/tisty-core/src/lib.rs"]), true);
+});

@@ -26,7 +26,7 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       LABEL: "ci: read"
     steps:
-      - name: Files that decide what CI runs carry the maintainer's label
+      - name: Files that decide what CI runs, or what a plugin may do, carry the maintainer's label
         run: |
           if [ "$FORK" != "true" ]; then
             echo "this pull request comes from the repository itself"
@@ -41,8 +41,11 @@ jobs:
           fi
           touched=$(printf '%s\n' "$files" \
             | grep -E '^(\.github/|scripts/|app/scripts/)|(^|/)(package(-lock)?\.json|pnpm-(lock|workspace)\.yaml|\.npmrc|\.pnpmfile\.[cm]?js)$' | sort -u || true)
+          allowed=$(printf '%s\n' "$files" \
+            | grep -E '^(crates/tisty-plugin/|packages/tisty-api/|app/src/plugins/|app/src-tauri/src/plugin_)|^app/src/tests/plugin(AsksThePerson|BothSides|PermissionWords|Permissions|WindowMethods)\.test\.tsx?$' | sort -u || true)
+          touched=$(printf '%s\n%s\n' "$touched" "$allowed" | sed '/^$/d' | sort -u)
           if [ -z "$touched" ]; then
-            echo "this fork leaves how CI runs as it is"
+            echo "this fork leaves how CI runs, and what a plugin may do, as they are"
             exit 0
           fi
           labelled=$(gh api "repos/$GH_REPO/issues/$NUMBER/labels" --jq '.[].name' | grep -Fx "$LABEL" || true)
@@ -61,8 +64,8 @@ jobs:
             fi
           fi
           if [ -z "$labelled" ]; then
-            echo "::error::this pull request from a fork changes files that decide what CI runs; a maintainer reads them and labels it «$LABEL»"
+            echo "::error::this pull request from a fork changes files that decide what CI runs or what a plugin may do; a maintainer reads them and labels it «$LABEL»"
             printf '%s\n' "$touched" | sed 's/^/  /'
             exit 1
           fi
-          echo "a maintainer read what this fork changes in CI"
+          echo "a maintainer read what this fork changes in CI or in what a plugin may do"
