@@ -2046,6 +2046,27 @@ test("the kit of the next minor", async (t) => {
     await Promise.all([...kept, held]);
   });
 
+  await t.test("what waits for the person to let it out keeps no reading waiting, and only two go at once", async () => {
+    const names = ["line.ts", "patience.ts", "does.ts"];
+    const alone = write(mkdtempSync(join(scratch, "sent-")), Object.fromEntries(names.map((name) => [name, readFileSync(join(folder, name), "utf8")])));
+    const [{ isRead, openLine }, { patienceFor }] = await Promise.all(names.map((name) => import(pathToFileURL(join(alone, name)).href)));
+    assert.deepEqual([isRead("network.fetch"), patienceFor("network.fetch")], [false, null]);
+    const { methods } = JSON.parse(readFileSync(join(folder, "rules.json"), "utf8"));
+    assert.deepEqual(Object.keys(methods).filter((name) => isRead(name) && patienceFor(name) === null), []);
+
+    const line = openLine(() => false);
+    const lets = [];
+    const sent = Array.from({ length: 3 }, () => line("network.fetch", () => new Promise((letOut) => lets.push(letOut))));
+    assert.equal(await line("tasks.list", async () => "read"), "read");
+    assert.equal(lets.length, 2);
+    lets[0]();
+    await sent[0];
+    await new Promise((soon) => setTimeout(soon));
+    assert.equal(lets.length, 3);
+    for (const letOut of lets) letOut();
+    await Promise.all(sent);
+  });
+
   await t.test("says what a plugin uses of a later API than the one it asks for", async () => {
     const { behind, read: readNext } = await its("reading.mjs");
     const wide = { id: "all", root: "chosen" };
