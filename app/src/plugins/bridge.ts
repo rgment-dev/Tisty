@@ -112,6 +112,8 @@ export interface Wiring {
   onLined?: (work: Promise<unknown>, method: string, args: unknown) => void;
   // What Tisty answered to a call that holds words, before the page hears it.
   onHeld?: (method: string, args: unknown, value: unknown) => Promise<unknown>;
+  // That it refused to hold them, before the page hears it.
+  onUnheld?: (method: string, args: unknown) => Promise<unknown>;
   // Whether what lasts has no more room, counted beyond this bridge.
   full?: () => boolean;
   onLacking?: (method: string, args: unknown, lacks: Lacks, acting: boolean) => void;

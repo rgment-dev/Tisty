@@ -395,7 +395,7 @@ fn question<R: Runtime>(
         .show();
     std::thread::spawn(move || {
         let chosen = tauri::async_runtime::block_on(chosen);
-        answered(&here, &label, leaves(&chosen, leave));
+        answered(&here, &label, leaves(&chosen, leave), silent);
     });
 }
 
@@ -409,7 +409,8 @@ fn leaves(chosen: &MessageDialogResult, leave: &str) -> bool {
     matches!(chosen, MessageDialogResult::Custom(words) if words == leave)
 }
 
-fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool) {
+// A page that never answered told nobody what was not saved, so what is held for it stays.
+fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool, silent: bool) {
     let views = app.state::<Views>();
     let leaving = asked(&views, label);
     if !leaves {
@@ -417,6 +418,12 @@ fn answered<R: Runtime>(app: &AppHandle<R>, label: &str, leaves: bool) {
         return;
     }
     crate::UNFINISHED.let_go(label);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if !silent {
+        crate::plugin_next::drafts::left_unsaved(app, label);
+    }
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let _ = silent;
     closed(app, label);
     if leaving == Some(Leaving::Tisty) {
         crate::desktop::parting(app);
