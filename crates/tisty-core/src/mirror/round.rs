@@ -3,9 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use tisty_platform::{Current, Facts};
-use unicode_normalization::UnicodeNormalization;
-
+use super::book::one_name;
 use super::form::{blank, found, markdown};
 use super::{Act, Book, Case, Drift, Endings, Finish, Form, Row, Ways, Why, decide, weigh};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
@@ -130,16 +128,14 @@ fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
         .filter(|one| one_name(&one.at) == at)
         .collect();
     let goes = |one: &&&Thing<'a>| {
-        let holds = book.row(&one.at).is_some_and(|row| row.doc == one.doc);
+        let mine = |row: &Row| row.doc == one.doc && (row.from.is_empty() || row.from == one.from);
+        let holds = book.row(&one.at).is_some_and(mine);
         holds || !(one.paused || one.others || one.elsewhere || one.first)
     };
     let going: Vec<&&Thing<'a>> = all.iter().filter(goes).collect();
     let docs = going.iter().map(|one| one.doc);
-    // Each may spell that file its own way, and the person chose with one of them.
-    let chosen = all
-        .iter()
-        .find_map(|one| book.chosen(&one.at, docs.clone()))
-        .and_then(|doc| all.iter().find(|one| one.doc == doc));
+    let chosen = book.chosen(Path::new(at), docs);
+    let chosen = chosen.and_then(|doc| all.iter().find(|one| one.doc == doc));
     match (chosen, going.as_slice()) {
         (Some(one), _) => Free::To(one.doc, None),
         (None, [one]) => Free::To(one.doc, Some(one.from)),
@@ -156,7 +152,7 @@ struct Round<'a, D> {
 impl<D: Desk> Round<'_, D> {
     fn stands(&mut self, one: &Thing) -> Result<(), Why> {
         let now = Book::open(self.home, self.was.here()).map_err(|_| Why::Failed)?;
-        match now.stopped(self.was, one.from, one.doc) {
+        match now.stopped(self.was, one.from, one.doc, &one.at) {
             Some(why) => Err(why),
             None => self.desk.stands(one.from, one.doc),
         }
@@ -179,35 +175,14 @@ fn covered(file: &[u8]) -> bool {
     std::str::from_utf8(file).is_ok_and(crate::veiled::holds_a_mark)
 }
 
-/// Two names some disk takes for one. Windows and macOS fold letters one by one, which is not how a word is put in
-/// small letters, and an accent may be written in two ways.
-fn one_name(at: &Path) -> String {
-    let said = path_key(at);
-    match Current::NAMES_FOLD_CASE {
-        true => said.nfc().map(folded).collect(),
-        false => said,
-    }
-}
-
-fn folded(one: char) -> char {
-    let only = |mut all: std::vec::IntoIter<char>| match (all.next(), all.next()) {
-        (Some(one), None) => Some(one),
-        _ => None,
-    };
-    let up = only(one.to_uppercase().collect::<Vec<_>>().into_iter()).unwrap_or(one);
-    only(up.to_lowercase().collect::<Vec<_>>().into_iter()).unwrap_or(one)
-}
-
 fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptied: usize) -> Act {
     let home = round.home;
     if one.paused {
         return Act::Wait(Why::Paused);
     }
     // The only file of a folder can be thrown away by itself; one never written has nothing to say that it is here.
-    let away = match book.row(&one.at) {
-        Some(_) => emptied > 1 && book.answered(&one.at).is_none(),
-        None => emptied > 0,
-    };
+    let alone = usize::from(book.row(&one.at).is_some());
+    let away = emptied > alone && !book.answered(&one.at).is_some_and(|said| said.anew);
     if away || !one.root.is_dir() {
         return Act::Wait(Why::NoPlace);
     }
@@ -244,6 +219,7 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         elsewhere: one.elsewhere,
         first: one.first,
         blank: std::str::from_utf8(&here).is_ok_and(blank),
+        seen: seen.as_deref(),
         answer: book.answered(&one.at),
     };
     let act = decide(&drift, &print, &case);
@@ -253,7 +229,8 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
             if book.row(&one.at).is_some_and(|row| row.words.is_empty()) {
                 let _ = noted(home, book, one, &here, finish);
             }
-            book.kept_by(&one.at, one.from, one.doc);
+            book.kept_by(&one.at, one.from);
+            went(book, one);
             return act;
         }
         // The first time is the person's to say, even where only the ends of the lines would change.
@@ -263,7 +240,17 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         Act::Write => write(round, book, one, &here, seen, finish),
         _ => came(round, book, one, &drift, act),
     };
+    // Words that only came in are no yes to let the document out.
+    if done.is_ok_and(|act| act != Act::Bring || !one.first) {
+        went(book, one);
+    }
     done.unwrap_or_else(Act::Wait)
+}
+
+fn went(book: &mut Book, one: &Thing) {
+    if one.ways.out {
+        book.came_by(one.from, one.doc);
+    }
 }
 
 // A document whose fields or title changed goes to another file. The one it leaves is taken away only once every file
@@ -375,8 +362,8 @@ fn take_away(
 
 // How many files a folder had, once none is left: a disk that is not here, or a folder somebody is moving.
 fn emptied(book: &Book, root: &Path) -> usize {
-    let all: Vec<_> = book.rows().filter(|row| row.at.starts_with(root)).collect();
-    match all.iter().any(|row| row.at.exists()) {
+    let all: Vec<&Path> = book.files().filter(|at| at.starts_with(root)).collect();
+    match all.iter().any(|at| at.exists()) {
         true => 0,
         false => all.len(),
     }
@@ -418,20 +405,22 @@ fn only_finish(one: &Thing, drift: &Drift) -> Option<Finish> {
 // Enough to know a folder that a slow cloud or an old copy took back, and few enough to look through.
 const MOST_BEFORE: usize = 8;
 
-/// `covered` is what the file held right before Tisty wrote it, when it did.
+/// `covered` is what the file held before Tisty wrote it, when it did, the last one at the end.
 fn row(
     book: &Book,
     one: &Thing,
     words: &str,
     file: &[u8],
     finish: Finish,
-    covered: Option<String>,
+    covered: impl IntoIterator<Item = String>,
 ) -> Row {
     let print = printed(file);
     let was = book.row(&one.at).filter(|row| row.doc == one.doc);
     let mut before: Vec<String> = was.map(|row| row.before.clone()).unwrap_or_default();
-    before.retain(|one| covered.as_ref() != Some(one));
-    before.extend(covered);
+    for one in covered {
+        before.retain(|was| *was != one);
+        before.push(one);
+    }
     before.retain(|one| *one != print);
     before.drain(..before.len().saturating_sub(MOST_BEFORE));
     Row {
@@ -467,7 +456,17 @@ fn write<D: Desk>(
     finish: Finish,
 ) -> Result<Act, Why> {
     round.put(one, here, &seen)?;
-    let row = row(book, one, one.words, here, finish, seen);
+    // What Tisty left there too: gone or covered since, a slow cloud may still bring it back.
+    let was = book.row(&one.at).filter(|row| row.doc == one.doc);
+    let covered = [was.map(|row| row.file.clone()), seen];
+    let row = row(
+        book,
+        one,
+        one.words,
+        here,
+        finish,
+        covered.into_iter().flatten(),
+    );
     book.agree(round.home, row, one.words)
         .map_err(|why| said(&why))?;
     Ok(Act::Write)
