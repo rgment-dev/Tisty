@@ -83,6 +83,9 @@ const KEY_ENDINGS: &[&str] = &[
     "opvault",
     "gpg",
     "pem",
+    "der",
+    "p8",
+    "pk8",
     "key",
     "env",
 ];
