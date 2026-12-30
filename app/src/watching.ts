@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold } from "./api/events";
-import { useCompanionRoom } from "./breadth";
 import { type Ready, type Underway, updateAloneDue, updateReady } from "./core";
 import { useFleetingHeld } from "./fleeting";
 import { noticeBehind } from "./refusal";
@@ -89,10 +88,7 @@ export function useAcross() {
   return across;
 }
 
-export function useTight() {
-  const taken = useCompanionRoom();
-  return useAcross() - taken < TIGHT;
-}
+export const useTight = () => useAcross() < TIGHT;
 
 export function useAloud() {
   const aloud = useFleetingHeld("");

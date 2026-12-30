@@ -15,6 +15,7 @@ import {
   type OfAgents,
   stageFor,
 } from "./docMenus";
+import { focusTo } from "./focusing";
 import { AGENTS, hideChoice, pluginViewKey, rowKey } from "./hiding";
 import { askHistory } from "./historyAsked";
 import { layoutOf } from "./layout";
@@ -410,6 +411,7 @@ export function deskOf(state: State, data: Snapshot) {
     const front =
       chosen.named === "plugin" && chosen.plugin === next.plugin && chosen.view === next.view;
     setCompanion((was) => (was?.plugin === next.plugin && was.view === next.view ? was : next));
+    focusTo(false);
     if (front) leaveView();
   };
 

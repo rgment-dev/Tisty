@@ -1,7 +1,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  RAIL,
   sideWidth,
   unwiden,
   useAccompanied,
@@ -71,26 +70,19 @@ describe("the room a view that stands beside takes", () => {
     expect(shown().room).toBe(0);
   });
 
-  it("does not fold the sidebar for a plain document in a window 1200 wide", () => {
-    resize(1200);
-    render(<Window stands need={MIDDLE_FROM} />);
+  it.each([
+    [1200, 304, MIDDLE_FROM],
+    [1200, 304, 884],
+    [1440, 304, 884],
+    [1440, 304, 1100],
+  ])("leaves the sidebar as it was in a window %i wide", (wide, side, need) => {
+    resize(wide);
+    const { rerender } = render(<Window stands={false} need={need} />);
+    const before = shown();
+    expect(before.side).toBe(side);
 
-    expect(MIDDLE_FROM).toBe(560);
-    expect(shown()).toEqual({ room: 320, side: 304, leaves: true });
-  });
+    rerender(<Window stands need={need} />);
 
-  it("counts what it takes when the sidebar has to give way", () => {
-    resize(1200);
-    const { rerender } = render(<Window stands={false} need={884} />);
-    expect(shown().side).toBe(304);
-
-    rerender(<Window stands need={884} />);
-    expect(shown()).toEqual({ room: 320, side: 304, leaves: false });
-
-    rerender(<Window stands={false} need={884} />);
-    resize(1440);
-    expect(shown().side).toBe(304);
-    rerender(<Window stands need={884} />);
-    expect(shown()).toEqual({ room: 360, side: RAIL, leaves: false });
+    expect(shown()).toEqual({ ...before, room: wide === 1200 ? 320 : 360 });
   });
 });

@@ -37,7 +37,7 @@ const COMPANION_NARROW = 320;
 
 let accompanied = false;
 
-/// What a view that stands beside takes of the window. It gives way first, so what it stands beside keeps its room.
+/// What a view that stands beside takes of the middle. It gives way first, and the sidebar never answers for it.
 const companionRoom = (): number =>
   accompanied
     ? Math.min(COMPANION_WIDE, Math.max(COMPANION_NARROW, window.innerWidth - NARROW_WINDOW))
@@ -72,14 +72,12 @@ export const givesWay = (
   );
 };
 
-const needed = () => (room.need ? room.need + companionRoom() : 0);
-
-const crowded = () => givesWay(window.innerWidth, needed(), kept.current().width, room.soft);
+const crowded = () => givesWay(window.innerWidth, room.need, kept.current().width, room.soft);
 
 const shownWidth = (): number | null => {
   const { width } = kept.current();
   const across = window.innerWidth;
-  const open = openWidth(across, needed(), width);
+  const open = openWidth(across, room.need, width);
   return open === (width ?? shipped(across)) ? width : open;
 };
 
@@ -118,9 +116,7 @@ export const useBreadth = (): Breadth => {
 
 export const useLeavesRoom = (need: number): boolean => {
   const { width, folded } = useStored(kept);
-  return useSyncExternalStore(watch, () =>
-    leavesRoom(window.innerWidth, need + companionRoom(), { width, folded }),
-  );
+  return useSyncExternalStore(watch, () => leavesRoom(window.innerWidth, need, { width, folded }));
 };
 
 export const useCompanionRoom = (): number => useSyncExternalStore(watch, companionRoom);
@@ -129,7 +125,6 @@ export const useAccompanied = (stands: boolean) =>
   useLayoutEffect(() => {
     if (accompanied === stands) return;
     accompanied = stands;
-    room.held = false;
     tell();
   }, [stands]);
 

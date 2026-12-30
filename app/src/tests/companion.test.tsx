@@ -30,6 +30,7 @@ vi.mock("../plugins/PluginStage", () => ({
 
 import type { Snapshot } from "../core";
 import { deskOf } from "../desk";
+import { focused, focusTo } from "../focusing";
 import { setOpen } from "../plugins/host";
 import Companion from "../ui/Companion";
 import type { Chosen } from "../views";
@@ -110,6 +111,14 @@ describe("asking for a view beside", () => {
 
     expect(updated(spy("setCompanion"))(null)).toEqual(main);
     expect(spy("setChosen")).not.toHaveBeenCalled();
+  });
+
+  it("leaves focus mode, where no view stands beside", () => {
+    focusTo(true);
+
+    stand({ named: "docs", doc: "a.md" }).desk.accompany(main);
+
+    expect(focused()).toBe(false);
   });
 
   it("moves the view in front to the side and goes back to what was there before", () => {

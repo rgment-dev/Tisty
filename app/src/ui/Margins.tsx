@@ -74,7 +74,7 @@ export default function Margins() {
       )}
       {beside && task && (
         <Detail
-          apart={`right-3 ${dealing ? "pointer-events-none opacity-10" : ""}`}
+          apart={`right-3 @max-[883px]:left-3 @max-[883px]:mx-auto @max-[883px]:w-auto @max-[883px]:max-w-[720px] ${dealing ? "pointer-events-none opacity-10" : ""}`}
           key={task.id}
           {...detailing(task)}
           expanded={false}
