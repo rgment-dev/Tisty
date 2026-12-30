@@ -5,15 +5,18 @@
       "notes": [
         "Each response holds up to 500 documents, oldest first. To get the following ones, repeat the call with the value of `next` in `after`.",
         "Locked and archived documents are included only if the plugin has `docs.locked`.",
-        "If the folder does not exist or is outside the plugin's reach, the list is empty. The call is not refused."
+        "If the folder does not exist or is outside the plugin's reach, the list is empty. The call is not refused.",
+        "With `every`, only the documents that meet the filter are returned. If it names a folder or a document outside the plugin's reach, there are none. `apart` names those of which nobody can tell yet."
       ],
       "params": {
         "after": "Value of `next` from the previous response. Used to get the following page.",
-        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders."
+        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders.",
+        "every": "Filter the documents must meet. If omitted, all of them.",
+        "fields": "With `true`, each document comes with what its header says. If omitted, without it."
       },
       "errors": {
         "denied": "The plugin has neither `docs.read` nor `docs.private`.",
-        "invalid": "`folder` is not an id, or `after` is not a value returned in `next`."
+        "invalid": "`folder` is not an id, or `after` is not a value returned in `next`. Also if `every` asks for something Tisty cannot look for."
       }
     },
     "docs.get": {
@@ -267,11 +270,14 @@
       "notes": [
         "The search covers only the documents the plugin can read. The response does not reveal whether others matched.",
         "Locked and archived documents are included only if the plugin has `docs.locked`.",
-        "The plugin can run one document search at a time and up to 20 every 10 seconds."
+        "The plugin can run one document search at a time and up to 20 every 10 seconds.",
+        "With `in: \"titles\"` the search counts for no limit, so it can be asked on every key press."
       ],
       "params": {
-        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results.",
-        "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20."
+        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results; with `in: \"titles\"`, it returns what was changed last.",
+        "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20.",
+        "every": "Filter the results must meet. A document whose header cannot be read now is left out.",
+        "in": "Where to search. If omitted, in the title and the content."
       },
       "errors": {
         "denied": "The plugin has neither `docs.read` nor `docs.private`.",
@@ -623,13 +629,6 @@
     }
   },
   "types": {
-    "ListOfDocCard": {
-      "is": "A page of a list of documents.",
-      "fields": {
-        "items": "Documents on this page.",
-        "next": "Value to send in `after` to get the following page. It is `null` on the last one."
-      }
-    },
     "DocCard": {
       "is": "Details of a document, without its content.",
       "fields": {
@@ -651,7 +650,9 @@
       "is": "Parameters of `docs.list`.",
       "fields": {
         "after": "Value of `next` from the previous response. Used to get the following page.",
-        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders."
+        "folder": "Id of a folder. Limits the list to its documents and those in its subfolders.",
+        "every": "Filter the documents must meet. If omitted, all of them.",
+        "fields": "With `true`, each document comes with what its header says. If omitted, without it."
       }
     },
     "DocRead": {
@@ -855,14 +856,17 @@
         "locked": "Whether the document is locked, by itself or through the item that contains it.",
         "pageOf": "Id of the document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
         "tags": "Tags of the document.",
-        "title": "Title of the document. It is `null` if it has none."
+        "title": "Title of the document. It is `null` if it has none.",
+        "above": "The document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document."
       }
     },
     "DocsSearchArgs": {
       "is": "Parameters of `docs.search`.",
       "fields": {
         "limit": "Maximum number of results, from 1 to 50. If omitted, it is 20.",
-        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results."
+        "query": "Words to search for. The document must contain all of them. A phrase in double quotes is searched as a whole. If blank, there are no results; with `in: \"titles\"`, it returns what was changed last.",
+        "every": "Filter the results must meet. A document whose header cannot be read now is left out.",
+        "in": "Where to search. If omitted, in the title and the content."
       }
     },
     "SomeOfBlockFound": {
@@ -1480,6 +1484,63 @@
       "fields": {
         "text": "The same text that was sent to `texts.draw`.",
         "link": "Number of the link, in its `data-link`."
+      }
+    },
+    "DocListed": {
+      "is": "A document of a list, with what its header says if it was asked for.",
+      "fields": {
+        "archived": "Whether the document is archived, by itself or through the item that contains it.",
+        "changedAt": "Date and time of the last change, such as `2026-12-21T18:08:00Z`. It is `null` if unknown.",
+        "createdAt": "Date and time of creation, such as `2026-12-01T12:00:00Z`. It is `null` if unknown.",
+        "flagged": "Whether an agent left a mark on the document that the person has not reviewed yet.",
+        "folder": "Id of the folder that contains the document. It is `null` if it is not in any.",
+        "id": "Id of the document. It is the same in every call and in the network of links.",
+        "kind": "Type of document: `doc`, `diary`, `ideas` or a type declared by the plugin. A type from another plugin appears as `doc`.",
+        "language": "Language it is written in, such as `en`. It is `null` if the document does not state one.",
+        "locked": "Whether the document is locked, by itself or through the item that contains it.",
+        "pageOf": "Id of the document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
+        "tags": "Tags of the document.",
+        "title": "Title of the document. It is `null` if it has none.",
+        "above": "The document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
+        "fields": "What `docs.get` returns in `fields`. It is `null` if it was not asked for or cannot be read now.",
+        "wordsFields": "What `docs.get` returns in `wordsFields`, or `null`."
+      }
+    },
+    "DocsListed": {
+      "is": "A page of the list of documents.",
+      "fields": {
+        "items": "Documents on this page.",
+        "next": "Value to send in `after` to get the following page. It is `null` on the last one.",
+        "apart": "Documents of this page that nobody can tell yet whether they meet `every`. The plugin must not take them as out of the filter."
+      }
+    },
+    "DocApart": {
+      "is": "A document that may or may not meet the filter.",
+      "fields": {
+        "id": "Id of the document.",
+        "why": "Why it cannot be told."
+      }
+    },
+    "ApartWhy": {
+      "is": "Why nobody can tell whether a document meets a filter.",
+      "values": {
+        "unread": "What it says cannot be read on this computer now.",
+        "strange": "It says something that the filter's `beside` does not name, or two things that cannot both be."
+      }
+    },
+    "DocAbove": {
+      "is": "The document another one is a page of.",
+      "fields": {
+        "id": "Id of the document.",
+        "title": "Title of the document. It is `null` if it has none.",
+        "language": "Language it is written in, such as `en`. It is `null` if the document does not state one."
+      }
+    },
+    "SoughtIn": {
+      "is": "Where the words are searched for.",
+      "values": {
+        "all": "In the title and the content.",
+        "titles": "In the title, and in that of the document it is a page of. It opens no document."
       }
     }
   }

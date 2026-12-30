@@ -33,7 +33,7 @@
     "live.watch": {
       "does": "Vigila algo que Tisty guarda y avisa al plugin cada vez que cambia.",
       "notes": [
-        "Funciona con `store.get`, `store.list`, `settings.get`, `sync.check`, `links.getNetwork`, `links.getCard`, las llamadas que leen tareas y las que leen documentos, salvo sus archivos. De las de la API 1.1, con las que listan, `drafts.get` y `store.getAll`. Requiere el permiso de esa llamada.",
+        "Funciona con las llamadas que el contrato marca con `x-tisty-watch`: las que leen tareas o documentos, salvo sus archivos, y las que listan otras cosas de Tisty, como `mirror.list`, `places.list`, `drafts.get` o `store.getAll`. Requiere el permiso de esa llamada.",
         "`live.changed` entrega el resultado la primera vez y con cada cambio, con todas sus páginas juntas. Si nada cambió, no envía nada.",
         "La vigilancia termina cuando se cierra la página.",
         "No se puede vigilar la red ni un programa.",
@@ -84,7 +84,8 @@
       "does": "Entrega lo que el plugin vigila, la primera vez y con cada cambio.",
       "notes": [
         "Tisty hace esta llamada. El plugin la recibe y debe responder en 10 segundos.",
-        "Mientras la página no responde una, las siguientes se entregan juntas y no se pierde ninguna."
+        "Mientras la página no responde una, las siguientes se entregan juntas y no se pierde ninguna.",
+        "El valor siempre llega completo, salvo en las listas que solo crecen. Todavía no hay ninguna, así que hoy `more` no llega; con `watch`, de `sdk/live.ts`, los dos se leen igual."
       ],
       "params": {
         "kind": "Cómo interpretar `value`.",

@@ -5,15 +5,18 @@
       "notes": [
         "Cada respuesta trae hasta 500 documentos, del más antiguo al más reciente. Para obtener los siguientes, repite la llamada con el valor de `next` en `after`.",
         "Los documentos bloqueados y los archivados se incluyen solo si el plugin tiene `docs.locked`.",
-        "Si la carpeta no existe o está fuera del alcance del plugin, la lista llega vacía. La llamada no se rechaza."
+        "Si la carpeta no existe o está fuera del alcance del plugin, la lista llega vacía. La llamada no se rechaza.",
+        "Con `every`, solo se devuelven los documentos que cumplen el filtro. Si nombra una carpeta o un documento fuera del alcance del plugin, no hay ninguno. `apart` nombra aquellos de los que todavía no se puede saber si lo cumplen."
       ],
       "params": {
         "after": "Valor de `next` de la respuesta anterior. Se usa para obtener la página siguiente.",
-        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas."
+        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas.",
+        "every": "Filtro que deben cumplir los documentos. Si se omite, todos.",
+        "fields": "Con `true`, cada documento llega con lo que dice su encabezado. Si se omite, sin eso."
       },
       "errors": {
         "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
-        "invalid": "`folder` no es un identificador, o `after` no es un valor devuelto en `next`."
+        "invalid": "`folder` no es un identificador, o `after` no es un valor devuelto en `next`. También si `every` pide algo que Tisty no puede buscar."
       }
     },
     "docs.get": {
@@ -267,11 +270,14 @@
       "notes": [
         "La búsqueda se limita a los documentos que el plugin puede leer. La respuesta no indica si hubo coincidencias en otros.",
         "Los documentos bloqueados y los archivados se incluyen solo si el plugin tiene `docs.locked`.",
-        "El plugin puede hacer una búsqueda de documentos a la vez y hasta 20 cada 10 segundos."
+        "El plugin puede hacer una búsqueda de documentos a la vez y hasta 20 cada 10 segundos.",
+        "Con `in: \"titles\"`, la búsqueda no cuenta para ningún límite, así que se puede pedir con cada tecla."
       ],
       "params": {
-        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados.",
-        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20."
+        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados; con `in: \"titles\"`, devuelve lo último que cambió.",
+        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20.",
+        "every": "Filtro que deben cumplir los resultados. Un documento cuyo encabezado no se puede leer ahora queda fuera.",
+        "in": "Dónde se busca. Si se omite, en el título y en el contenido."
       },
       "errors": {
         "denied": "El plugin no tiene `docs.read` ni `docs.private`.",
@@ -623,13 +629,6 @@
     }
   },
   "types": {
-    "ListOfDocCard": {
-      "is": "Página de una lista de documentos.",
-      "fields": {
-        "items": "Documentos de esta página.",
-        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
-      }
-    },
     "DocCard": {
       "is": "Datos de un documento, sin su contenido.",
       "fields": {
@@ -651,7 +650,9 @@
       "is": "Parámetros de `docs.list`.",
       "fields": {
         "after": "Valor de `next` de la respuesta anterior. Se usa para obtener la página siguiente.",
-        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas."
+        "folder": "Identificador de una carpeta. Limita la lista a sus documentos y a los de sus subcarpetas.",
+        "every": "Filtro que deben cumplir los documentos. Si se omite, todos.",
+        "fields": "Con `true`, cada documento llega con lo que dice su encabezado. Si se omite, sin eso."
       }
     },
     "DocRead": {
@@ -855,14 +856,17 @@
         "locked": "Indica si el documento está bloqueado, por sí mismo o por el elemento que lo contiene.",
         "pageOf": "Identificador del documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
         "tags": "Etiquetas del documento.",
-        "title": "Título del documento. Es `null` si no tiene."
+        "title": "Título del documento. Es `null` si no tiene.",
+        "above": "Documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento."
       }
     },
     "DocsSearchArgs": {
       "is": "Parámetros de `docs.search`.",
       "fields": {
         "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, son 20.",
-        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados."
+        "query": "Palabras que se buscan. El documento debe contenerlas todas. Una frase entre comillas dobles se busca completa. Si está en blanco, no hay resultados; con `in: \"titles\"`, devuelve lo último que cambió.",
+        "every": "Filtro que deben cumplir los resultados. Un documento cuyo encabezado no se puede leer ahora queda fuera.",
+        "in": "Dónde se busca. Si se omite, en el título y en el contenido."
       }
     },
     "SomeOfBlockFound": {
@@ -1480,6 +1484,63 @@
       "fields": {
         "text": "El mismo texto que se envió a `texts.draw`.",
         "link": "Número del enlace, en su `data-link`."
+      }
+    },
+    "DocListed": {
+      "is": "Documento de una lista, con lo que dice su encabezado si se pidió.",
+      "fields": {
+        "archived": "Indica si el documento está archivado, por sí mismo o por el elemento que lo contiene.",
+        "changedAt": "Fecha y hora del último cambio, como `2026-12-21T18:08:00Z`. Es `null` si no se conoce.",
+        "createdAt": "Fecha y hora de creación, como `2026-12-01T12:00:00Z`. Es `null` si no se conoce.",
+        "flagged": "Indica si un agente dejó en el documento una marca que la persona todavía no ha revisado.",
+        "folder": "Identificador de la carpeta que contiene el documento. Es `null` si no está en ninguna.",
+        "id": "Identificador del documento. Es el mismo en todas las llamadas y en la red de enlaces.",
+        "kind": "Tipo de documento: `doc`, `diary`, `ideas` o un tipo declarado por el plugin. Un tipo de otro plugin aparece como `doc`.",
+        "language": "Idioma en que está escrito, como `es`. Es `null` si el documento no lo indica.",
+        "locked": "Indica si el documento está bloqueado, por sí mismo o por el elemento que lo contiene.",
+        "pageOf": "Identificador del documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
+        "tags": "Etiquetas del documento.",
+        "title": "Título del documento. Es `null` si no tiene.",
+        "above": "Documento del que es página. Es `null` si no es página de ninguno o si el plugin no puede leer ese documento.",
+        "fields": "Lo que `docs.get` devuelve en `fields`. Es `null` si no se pidió o no se puede leer ahora.",
+        "wordsFields": "Lo que `docs.get` devuelve en `wordsFields`, o `null`."
+      }
+    },
+    "DocsListed": {
+      "is": "Página de la lista de documentos.",
+      "fields": {
+        "items": "Documentos de esta página.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última.",
+        "apart": "Documentos de esta página de los que todavía no se puede saber si cumplen `every`. El plugin no debe darlos por excluidos del filtro."
+      }
+    },
+    "DocApart": {
+      "is": "Documento que puede cumplir el filtro o no.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "why": "Por qué no se puede saber."
+      }
+    },
+    "ApartWhy": {
+      "is": "Por qué no se puede saber si un documento cumple un filtro.",
+      "values": {
+        "unread": "Lo que dice no se puede leer en este equipo ahora.",
+        "strange": "Dice algo que `beside`, en el filtro, no nombra, o dos cosas que se contradicen."
+      }
+    },
+    "DocAbove": {
+      "is": "Documento del que otro es página.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "title": "Título del documento. Es `null` si no tiene.",
+        "language": "Idioma en que está escrito, como `es`. Es `null` si el documento no lo indica."
+      }
+    },
+    "SoughtIn": {
+      "is": "Dónde se buscan las palabras.",
+      "values": {
+        "all": "En el título y en el contenido.",
+        "titles": "En el título, y en el del documento del que es página. No abre ningún documento."
       }
     }
   }

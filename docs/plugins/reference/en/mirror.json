@@ -8,7 +8,9 @@
         "Outwards, only what the person wrote goes on its own. The rest waits for their approval, unless they relaxed this for that mirror.",
         "Bringing files in needs `mirror.in`, and writing them needs `mirror.out`. Texts that another program reads and obeys also need `mirror.obeyed`. What another program runs, and its settings, need `mirror.runnable`.",
         "A document left without text does not empty its file, and a file left without text does not empty its document.",
-        "When the title or a field changes, the document goes to its new file and the old one is removed. Tisty keeps a copy."
+        "When the title or a field changes, the document goes to its new file and the old one is removed. Tisty keeps a copy.",
+        "With neither tags, nor fields, nor `when`, a mirror needs no `docs.read`. Without that permission the plugin is told the place of each file, never its name.",
+        "A file that connects a program to an agent over MCP, by its name or by what it says, is never kept, whatever the permission."
       ],
       "params": {
         "mirrors": "The mirrors, in a single question to the person. All are kept, or none.",
@@ -34,7 +36,7 @@
         "after": "Value of `next` from the previous page. If omitted, the first page is returned.",
         "mirror": "Name of one mirror. If omitted, all the plugin's mirrors.",
         "of": "One thing, or a folder for everything in it. If omitted, everything.",
-        "unjoined": "With `true`, also lists the files of its places that no mirror keeps. It needs `mirror.in`."
+        "unjoined": "With `true`, also lists the files of its places that no mirror keeps. It needs `mirror.in` and `files.read`."
       },
       "errors": {
         "denied": "The plugin does not have the permission the call needs.",
@@ -45,7 +47,8 @@
     "mirror.run": {
       "does": "Checks the mirrors and brings them up to date now.",
       "notes": [
-        "Tisty already does this on its own shortly after something changes."
+        "Tisty already does this on its own shortly after something changes.",
+        "It needs no click. If something is left for the person to decide, it answers `waiting`."
       ],
       "params": {
         "mirror": "Name of one mirror. If omitted, all the plugin's mirrors.",
@@ -81,7 +84,8 @@
       "does": "Undoes a mirror, or takes away the files of one thing. Files are removed only if the person agrees.",
       "notes": [
         "What the mirror saved in Tisty stays, and so does a file somebody changed since Tisty wrote it.",
-        "With `of` or `place`, the mirror goes on for all the rest, and `mirror.pause` brings back what was let go."
+        "With `of` or `place`, the mirror goes on for all the rest, and `mirror.pause` brings back what was let go.",
+        "With `remove`, Tisty asks the person before it takes anything away, and answers `waiting` while they decide. It needs no click."
       ],
       "params": {
         "mirror": "Name of the mirror.",
@@ -141,9 +145,9 @@
     "MirrorFrom": {
       "is": "What a mirror keeps in step: either a list of things or everything that matches a filter. With a filter, what matches later joins, and what stops matching leaves.",
       "fields": {
-        "things": "The things: documents, folders, own data or conversations. A conversation only comes in. Not with `every`.",
+        "things": "The things: documents, folders, own data, files or conversations. A conversation only comes in. Not with `every`.",
         "joined": "Whether they all go into one file, one after another. Only outwards.",
-        "every": "Filter that what is included must match. Not with `things`."
+        "every": "Filter that what is included must match. Not with `things`. One that looks at tags or at what a header says needs `docs.read`."
       }
     },
     "Filter": {
@@ -174,7 +178,7 @@
         "place": "The place, as `places.list` names it.",
         "part": "Piece of the file, when the mirror does not use all of it.",
         "path": "Path of the file in the place. It can include the title of each thing and its fields, such as `{status}/{title}.md`. If omitted, each one keeps its name.",
-        "when": "What the fields of a thing must say for it to go here. If omitted, all go.",
+        "when": "What the fields of a thing must say for it to go here. If omitted, all go. It needs `docs.read`.",
         "head": "Text that opens every file, above that of the document, exactly as sent: the last line needs its `\\n`. It is removed on the way back.",
         "takes": "What of each document goes to the file. If omitted, all of it."
       }
@@ -214,7 +218,7 @@
       "is": "Result of asking for mirrors.",
       "fields": {
         "answer": "How it ended. It is also `done` when `try` was sent.",
-        "changes": "What changed, or what would change.",
+        "changes": "What changed, or what would change. Without `docs.read`, each one is told once in each place, always as `wait`. With `try`, a file no mirror keeps yet is told only with `files.read`; otherwise `more` says that there are others.",
         "mirrors": "Names of the mirrors, in the order they were asked for. It is empty when none is kept.",
         "more": "`true` if there are more changes than those listed."
       }
@@ -224,7 +228,7 @@
       "fields": {
         "does": "What it does.",
         "of": "The thing in Tisty, or `null` if it is not there yet.",
-        "to": "The file."
+        "to": "The file. Without `docs.read`, only its place, since the name may say what is in the document."
       }
     },
     "MirrorDoes": {
@@ -243,7 +247,7 @@
         "after": "Value of `next` from the previous page. If omitted, the first page is returned.",
         "mirror": "Name of one mirror. If omitted, all the plugin's mirrors.",
         "of": "One thing, or a folder for everything in it. If omitted, everything.",
-        "unjoined": "With `true`, also lists the files of its places that no mirror keeps. It needs `mirror.in`."
+        "unjoined": "With `true`, also lists the files of its places that no mirror keeps. It needs `mirror.in` and `files.read`."
       }
     },
     "ListOfMirrorCard": {
@@ -256,10 +260,10 @@
     "MirrorCard": {
       "is": "A thing that a mirror keeps in step.",
       "fields": {
-        "ends": "The files it is kept in.",
+        "ends": "The files it is kept in. Without `docs.read`, each place once.",
         "may": "What can be done.",
         "mirror": "Name of the mirror.",
-        "of": "What it keeps, or `null` if it exists only outside.",
+        "of": "What it keeps. It is `null` if it exists only outside, if the mirror has nothing to keep yet, and if the mirror chooses by what documents say and the plugin has no `docs.read`. In the last two, `ends` is empty.",
         "review": "Value that `reviews.open` takes to show it, or `null` if nothing is waiting.",
         "said": "State and reason, in the person's language.",
         "state": "The worst state among its files.",
@@ -274,8 +278,8 @@
         "part": "Piece of the file, or `null` if it is the whole file.",
         "said": "State and reason, in the person's language.",
         "state": "State of the file.",
-        "to": "The file.",
-        "rivals": "The other documents that go to the same file. Empty if it goes alone.",
+        "to": "The file. Without `docs.read`, only its place, since the name may say what is in the document.",
+        "rivals": "The other documents that go to the same file. Empty if it goes alone. Without `docs.read` it is always empty.",
         "changedAt": "When the file last changed, in UTC, or `null` if there is no file."
       }
     },
@@ -293,7 +297,7 @@
       "values": {
         "in-step": "Both sides say the same.",
         "paused": "The person paused it.",
-        "to-write": "Tisty has not written it yet.",
+        "to-write": "Tisty has not written it yet. The plugin is also told this when it may not know: without `docs.read`, or with neither `mirror.in` nor `files.read` in that place.",
         "waiting": "It waits for the person's approval.",
         "changed-outside": "The file changed.",
         "changed-both": "Both sides changed.",
@@ -308,13 +312,13 @@
       }
     },
     "MirrorMay": {
-      "is": "What can be done with something in a mirror.",
+      "is": "What can be done with the thing on the card. Send `mirror` and `of` as the card gives them, to act on that thing alone; without `of`, the call is for the whole mirror.",
       "values": {
         "run": "Bring it up to date, with `mirror.run`.",
         "pause": "Pause or resume it, with `mirror.pause`.",
         "review": "Let the person decide, with `reviews.open`.",
         "place": "Ask where it goes on this computer, with `places.ask`.",
-        "drop": "Undo it, with `mirror.drop`."
+        "drop": "Take its files away, with `mirror.drop`, `of` and `remove`. Without `of`, it undoes the whole mirror."
       }
     },
     "MirrorRunArgs": {

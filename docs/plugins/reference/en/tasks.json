@@ -52,7 +52,8 @@
         "Tisty shows the question in its own dialog. Once the person answers, the call returns what is still missing.",
         "It requires a click or a key press in the calling page within the last second, or a running command of the plugin. Each click allows one question. If the person accepts, the plugin can ask another right away.",
         "Each thing is asked for only once, with a maximum of five questions, until Tisty is opened again.",
-        "If the limit was reached, if what is missing cannot be granted or if the person turned off notices, Tisty does not ask and returns what is missing."
+        "If the limit was reached, if what is missing cannot be granted or if the person turned off notices, Tisty does not ask and returns what is missing.",
+        "Name a call the plugin does make: the checker takes every call named in the code as one it uses, and asks for its tests."
       ],
       "params": {
         "method": "Name of the call the plugin wants to use, such as `tasks.create`.",

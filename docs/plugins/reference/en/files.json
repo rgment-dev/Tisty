@@ -14,7 +14,7 @@
         "uses": "Everything the plugin will do there. The picker tells the person.",
         "endings": "File extensions the plugin accepts, without the dot. If omitted, any.",
         "once": "With `true`, the choice is for this time only: it is forgotten when the page closes. If omitted, it is permanent.",
-        "place": "A place the plugin already has, to do more there. It keeps its `kind`, and does not go with `suggest`.",
+        "place": "A place the plugin already has, to do more there or to say where it goes on this computer. It keeps its `kind`, and does not go with `suggest`.",
         "suggest": "Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are.",
         "distros": "With `true`, also looks for what it suggests in each Linux distribution on this computer. It needs `platform.wsl`."
       },

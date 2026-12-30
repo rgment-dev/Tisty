@@ -8,7 +8,9 @@
         "Hacia afuera, solo sale sin preguntar lo que escribió la persona. Lo demás espera su aprobación, salvo que ella haya relajado esa regla para esa sincronización.",
         "Traer archivos requiere `mirror.in`, y escribirlos requiere `mirror.out`. Los textos que otro programa lee y obedece requieren además `mirror.obeyed`. Lo que otro programa ejecuta, y su configuración, requieren `mirror.runnable`.",
         "Un documento que queda sin texto no vacía su archivo, y un archivo que queda sin texto no vacía su documento.",
-        "Cuando cambia el título o un campo, el documento pasa a su archivo nuevo y el anterior se quita. Tisty guarda una copia."
+        "Cuando cambia el título o un campo, el documento pasa a su archivo nuevo y el anterior se quita. Tisty guarda una copia.",
+        "Si no usa etiquetas, campos ni `when`, una sincronización no requiere `docs.read`. Sin ese permiso, el plugin recibe el lugar de cada archivo, nunca su nombre.",
+        "Un archivo que conecta un programa con un agente por MCP, por su nombre o por lo que dice, nunca se mantiene, sea cual sea el permiso."
       ],
       "params": {
         "mirrors": "Las sincronizaciones, en una sola pregunta a la persona. Se conservan todas o ninguna.",
@@ -34,7 +36,7 @@
         "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página.",
         "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
         "of": "Una cosa, o una carpeta para todo lo que contiene. Si se omite, todo.",
-        "unjoined": "Con `true`, incluye también los archivos de sus lugares que ninguna sincronización mantiene. Requiere `mirror.in`."
+        "unjoined": "Con `true`, incluye también los archivos de sus lugares que ninguna sincronización mantiene. Requiere `mirror.in` y `files.read`."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso que requiere la llamada.",
@@ -45,7 +47,8 @@
     "mirror.run": {
       "does": "Revisa las sincronizaciones y las pone al día ahora.",
       "notes": [
-        "Tisty ya lo hace por su cuenta poco después de que algo cambia."
+        "Tisty ya lo hace por su cuenta poco después de que algo cambia.",
+        "No requiere un clic. Si algo queda para que la persona lo decida, responde `waiting`."
       ],
       "params": {
         "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
@@ -81,7 +84,8 @@
       "does": "Deshace una sincronización, o quita los archivos de una sola cosa. Los archivos se quitan solo si la persona acepta.",
       "notes": [
         "Lo que la sincronización guardó en Tisty se conserva, igual que un archivo que alguien cambió después de que Tisty lo escribiera.",
-        "Con `of` o `place`, la sincronización sigue con todo lo demás, y `mirror.pause` recupera lo que se soltó."
+        "Con `of` o `place`, la sincronización sigue con todo lo demás, y `mirror.pause` recupera lo que se soltó.",
+        "Con `remove`, Tisty le pregunta a la persona antes de quitar algo, y responde `waiting` mientras ella decide. No requiere un clic."
       ],
       "params": {
         "mirror": "Nombre de la sincronización.",
@@ -141,9 +145,9 @@
     "MirrorFrom": {
       "is": "Lo que una sincronización mantiene al día: una lista de cosas o todo lo que cumple un filtro. Con un filtro, lo que lo cumpla después se incorpora, y lo que deje de cumplirlo sale.",
       "fields": {
-        "things": "Las cosas: documentos, carpetas, datos propios o conversaciones. Una conversación solo entra. No se envía con `every`.",
+        "things": "Las cosas: documentos, carpetas, datos propios, archivos o conversaciones. Una conversación solo entra. No se envía con `every`.",
         "joined": "Si van todas en un solo archivo, una tras otra. Solo hacia afuera.",
-        "every": "Filtro que debe cumplir lo que se incluye. No se envía con `things`."
+        "every": "Filtro que debe cumplir lo que se incluye. No se envía con `things`. Uno que mira etiquetas o lo que dice un encabezado requiere `docs.read`."
       }
     },
     "Filter": {
@@ -174,7 +178,7 @@
         "place": "El lugar, como lo nombra `places.list`.",
         "part": "Parte del archivo, cuando la sincronización no lo usa completo.",
         "path": "Ruta del archivo en el lugar. Puede incluir el título de cada cosa y sus campos, como `{status}/{title}.md`. Si se omite, cada una conserva su nombre.",
-        "when": "Lo que deben decir los campos de una cosa para que vaya aquí. Si se omite, van todas.",
+        "when": "Lo que deben decir los campos de una cosa para que vaya aquí. Si se omite, van todas. Requiere `docs.read`.",
         "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita en el camino de vuelta.",
         "takes": "Qué parte de cada documento va al archivo. Si se omite, todo."
       }
@@ -214,7 +218,7 @@
       "is": "Resultado de pedir sincronizaciones.",
       "fields": {
         "answer": "Cómo terminó. También es `done` cuando se envió `try`.",
-        "changes": "Lo que cambió, o lo que cambiaría.",
+        "changes": "Lo que cambió, o lo que cambiaría. Sin `docs.read`, cada uno se incluye una vez en cada lugar, siempre como `wait`. Con `try`, un archivo que ninguna sincronización mantiene todavía se incluye solo con `files.read`; si no, `more` indica que hay otros.",
         "mirrors": "Nombres de las sincronizaciones, en el orden en que se pidieron. Está vacío si no se conservó ninguna.",
         "more": "`true` si hay más cambios que los incluidos."
       }
@@ -224,7 +228,7 @@
       "fields": {
         "does": "Qué hace.",
         "of": "La cosa en Tisty, o `null` si todavía no está.",
-        "to": "El archivo."
+        "to": "El archivo. Sin `docs.read`, solo su lugar, porque el nombre puede decir lo que hay en el documento."
       }
     },
     "MirrorDoes": {
@@ -243,7 +247,7 @@
         "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página.",
         "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
         "of": "Una cosa, o una carpeta para todo lo que contiene. Si se omite, todo.",
-        "unjoined": "Con `true`, incluye también los archivos de sus lugares que ninguna sincronización mantiene. Requiere `mirror.in`."
+        "unjoined": "Con `true`, incluye también los archivos de sus lugares que ninguna sincronización mantiene. Requiere `mirror.in` y `files.read`."
       }
     },
     "ListOfMirrorCard": {
@@ -256,10 +260,10 @@
     "MirrorCard": {
       "is": "Una cosa que una sincronización mantiene al día.",
       "fields": {
-        "ends": "Los archivos en los que se mantiene.",
+        "ends": "Los archivos en los que se mantiene. Sin `docs.read`, cada lugar una sola vez.",
         "may": "Lo que se puede hacer.",
         "mirror": "Nombre de la sincronización.",
-        "of": "Lo que mantiene, o `null` si solo existe afuera.",
+        "of": "Lo que mantiene. Es `null` si solo existe afuera, si la sincronización todavía no tiene nada que mantener, y si elige por lo que dicen los documentos y el plugin no tiene `docs.read`. En los dos últimos casos, `ends` está vacío.",
         "review": "Valor que recibe `reviews.open` para mostrarlo, o `null` si nada está en espera.",
         "said": "Estado y motivo, en el idioma de la persona.",
         "state": "El peor estado entre sus archivos.",
@@ -274,8 +278,8 @@
         "part": "Parte del archivo, o `null` si es todo el archivo.",
         "said": "Estado y motivo, en el idioma de la persona.",
         "state": "Estado del archivo.",
-        "to": "El archivo.",
-        "rivals": "Los otros documentos que van al mismo archivo. Vacío si va solo.",
+        "to": "El archivo. Sin `docs.read`, solo su lugar, porque el nombre puede decir lo que hay en el documento.",
+        "rivals": "Los otros documentos que van al mismo archivo. Vacío si va solo. Sin `docs.read` siempre está vacío.",
         "changedAt": "Cuándo cambió el archivo por última vez, en UTC, o `null` si no hay archivo."
       }
     },
@@ -293,7 +297,7 @@
       "values": {
         "in-step": "Los dos lados dicen lo mismo.",
         "paused": "La persona la pausó.",
-        "to-write": "Tisty todavía no lo ha escrito.",
+        "to-write": "Tisty todavía no lo ha escrito. El plugin también recibe este estado cuando no puede saberlo: sin `docs.read`, o sin `mirror.in` ni `files.read` en ese lugar.",
         "waiting": "Espera la aprobación de la persona.",
         "changed-outside": "El archivo cambió.",
         "changed-both": "Cambiaron los dos lados.",
@@ -308,13 +312,13 @@
       }
     },
     "MirrorMay": {
-      "is": "Lo que se puede hacer con algo de una sincronización.",
+      "is": "Lo que se puede hacer con la cosa de la tarjeta. Envía `mirror` y `of` como los trae la tarjeta para actuar solo sobre esa cosa; sin `of`, la llamada vale para toda la sincronización.",
       "values": {
         "run": "Ponerlo al día, con `mirror.run`.",
         "pause": "Pausarlo o reanudarlo, con `mirror.pause`.",
         "review": "Dejar que la persona decida, con `reviews.open`.",
         "place": "Preguntar dónde va en este equipo, con `places.ask`.",
-        "drop": "Deshacerlo, con `mirror.drop`."
+        "drop": "Quitar sus archivos, con `mirror.drop`, `of` y `remove`. Sin `of`, deshace toda la sincronización."
       }
     },
     "MirrorRunArgs": {

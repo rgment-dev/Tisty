@@ -52,7 +52,8 @@
         "Tisty muestra la pregunta en un diálogo propio. Cuando la persona responde, la llamada devuelve lo que todavía falta.",
         "Requiere un clic o una tecla en la página que llama, en el último segundo, o un comando del plugin en ejecución. Cada clic permite una pregunta. Si la persona acepta, el plugin puede hacer otra enseguida.",
         "Cada cosa se pregunta una sola vez, con un máximo de cinco preguntas, hasta que Tisty se vuelva a abrir.",
-        "Si se alcanzó el límite, si lo que falta no se puede conceder o si la persona desactivó los avisos, Tisty no pregunta y devuelve lo que falta."
+        "Si se alcanzó el límite, si lo que falta no se puede conceder o si la persona desactivó los avisos, Tisty no pregunta y devuelve lo que falta.",
+        "Nombra una llamada que el plugin sí haga: el comprobador toma como usada toda llamada nombrada en el código, y pide sus pruebas."
       ],
       "params": {
         "method": "Nombre de la llamada que el plugin quiere usar, como `tasks.create`.",
