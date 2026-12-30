@@ -224,11 +224,12 @@ fn docs_told(
     let mut pages = under(was);
     pages.append(&mut under(now));
     let pages = pages.iter().filter(|id| !written.docs.contains(*id));
-    items.extend(
-        pages
-            .filter_map(one)
-            .filter(|page| page.change != Became::Changed),
-    );
+    let stands = |state: &State, id: &DocId| {
+        let kept = state.docs.get(id)?;
+        Some((kept.folder, state.shut(*id), state.held_away(kept)))
+    };
+    let pages = pages.filter(|id| stands(was, id) != stands(now, id));
+    items.extend(pages.filter_map(one));
     // What it reaches of a folder changed too, and folders are not named.
     let folders = written.folders.iter().any(|id| {
         let told =
@@ -353,7 +354,7 @@ pub(crate) fn touched(
     let tasks = holds(record, READS)
         && (lists_touched(record, written, was, state)
             || its.any(|id| within(before, id) || within(now, id)));
-    let docs = papers_told(record, written, was, state)
+    let docs = docs_told(record, written, was, state).is_some()
         || pages_touched(record, written, was, state)
         || folders_touched(record, written, was, state);
     let all = [(tasks, Layer::Tasks), (docs, Layer::Docs)];

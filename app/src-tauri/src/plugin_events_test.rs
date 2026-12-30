@@ -569,6 +569,50 @@ mod named {
         assert_eq!(told(&locked, &state), both(Became::Created));
         let alone = vec![(format!("dev_a-{book}"), Became::Changed)];
         assert_eq!(told(&state, &state), alone);
+
+        let mut holding = record.clone();
+        holding.granted.push(Grant {
+            id: "docs.locked".to_owned(),
+            required: true,
+            reach: Reach::Everything,
+            within: None,
+        });
+        holding.declared = holding.granted.clone();
+        let said = docs_told(&holding, &of(&[book], &[]), &state, &locked).unwrap();
+        let mut all: Vec<_> = said
+            .items
+            .into_iter()
+            .map(|one| (one.id, one.change))
+            .collect();
+        all.sort_by(|one, other| one.0.cmp(&other.0));
+        assert_eq!(all, both(Became::Changed));
+    }
+
+    #[test]
+    fn who_watches_is_woken_by_a_page_that_goes_with_a_document_it_never_read() {
+        let mut state = State::default();
+        let [mine, other, none] = [(); 3].map(|()| folder(&mut state));
+        let book = doc(&mut state, Some(other));
+        let page = Ulid::generate();
+        let d = DocAdd {
+            file: format!("dev_a-{page}"),
+            order: "a0".into(),
+            folder: Some(mine),
+            page_of: Some(book),
+            said: Some(Said::of("Words\n")),
+            ..DocAdd::default()
+        };
+        apply(&mut state, 2, Op::DocAdd { id: page, d });
+        let locked = shut(&state, book);
+        let woken = |reach: FolderId| {
+            let record = reads("1.1.0", Reach::Folder(reach.to_string()));
+            let written = of(&[book], &[]);
+            let before = (&stands(&state), &stands(&locked));
+            touched(&record, &written, before, (&state, &locked))
+        };
+        assert_eq!(woken(mine), [Layer::Docs]);
+        assert_eq!(woken(other), [Layer::Docs]);
+        assert!(woken(none).is_empty());
     }
 
     #[test]
