@@ -213,7 +213,8 @@ async function showsView(
   hand: Hand,
 ) {
   const owner = openPlugins().find((one) => one.id === plugin);
-  if (!owner?.contributes?.views?.some((one) => one.id === id)) throw new BridgeRefusal("invalid");
+  if (!owner?.speaksNext || !owner.contributes?.views?.some((one) => one.id === id))
+    throw new BridgeRefusal("invalid");
   if (!owner.granted.includes(VIEWS)) {
     const lacks = ungranted(VIEWS, owner.off);
     throw new BridgeRefusal("denied", { data: { lacks } });
@@ -299,6 +300,12 @@ function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
       },
     },
   };
+}
+
+/** Opens what a plugin named by itself, and only when it already reaches it: whether it did is told to nobody. */
+export async function openWithin(plugin: string, asked: Thing, allowed: () => boolean) {
+  const found = finder?.(asked);
+  if (found && (await reached(plugin, found.read)) && allowed()) found.open();
 }
 
 const copiesContent = async (plugin: string, content: { text: string } | { png: string }) => {
