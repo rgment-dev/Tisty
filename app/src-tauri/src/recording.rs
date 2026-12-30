@@ -107,6 +107,8 @@ struct Going {
     asked: Asked,
     keeps: Keeps,
     ended: Sender<Ended>,
+    /// Whether there is something in it to lose, as its page says.
+    holds: bool,
     /// Whether leaving Tisty already stopped at it once.
     stayed: bool,
 }
@@ -135,6 +137,7 @@ impl Recorder {
             asked,
             keeps,
             ended,
+            holds: false,
             stayed: false,
         });
         Some((label, waits))
@@ -152,10 +155,17 @@ impl Recorder {
         Some((mine.asked.clone(), Arc::clone(&mine.keeps)))
     }
 
-    /// Once for each: leaving again goes on.
+    fn holds(&self, label: &str, something: bool) {
+        let mut going = self.held();
+        if let Some(mine) = going.as_mut().filter(|one| one.label == label) {
+            mine.holds = something;
+        }
+    }
+
+    /// Once for each that has something to lose: leaving again goes on.
     fn stays(&self) -> Option<String> {
         let mut going = self.held();
-        let mine = going.as_mut().filter(|one| !one.stayed)?;
+        let mine = going.as_mut().filter(|one| one.holds && !one.stayed)?;
         mine.stayed = true;
         Some(mine.label.clone())
     }
@@ -289,6 +299,16 @@ pub fn recording_asked(
     recorder
         .asked(window.label())
         .ok_or_else(|| Refusal::of("notAllowed"))
+}
+
+/// Said as it begins to record and as there is nothing left of it.
+#[tauri::command(async)]
+pub fn recording_holds(
+    something: bool,
+    window: tauri::WebviewWindow,
+    recorder: tauri::State<'_, Recorder>,
+) {
+    recorder.holds(window.label(), something);
 }
 
 #[tauri::command(async)]

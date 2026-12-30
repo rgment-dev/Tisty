@@ -140,12 +140,21 @@ fn what_cannot_be_kept_stays_in_the_window_and_the_person_can_try_again() {
 }
 
 #[test]
-fn leaving_tisty_stops_once_at_each_window_that_records() {
+fn leaving_tisty_stops_once_at_each_window_with_something_to_lose() {
     let (recorder, label, _waits) = going(Kind::Sound);
+    assert_eq!(recorder.stays(), None);
+    recorder.holds("recorder-9", true);
+    assert_eq!(recorder.stays(), None);
+    recorder.holds(&label, true);
+    recorder.holds(&label, false);
+    assert_eq!(recorder.stays(), None);
+    recorder.holds(&label, true);
     assert_eq!(recorder.stays(), Some(label.clone()));
     assert_eq!(recorder.stays(), None);
     recorder.ends(&label, Ended::Declined);
     assert_eq!(recorder.stays(), None);
     let (next, _waits) = recorder.starts(asked(Kind::Sound), keeps()).unwrap();
+    assert_eq!(recorder.stays(), None);
+    recorder.holds(&next, true);
     assert_eq!(recorder.stays(), Some(next));
 }
