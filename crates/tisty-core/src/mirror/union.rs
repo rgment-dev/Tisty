@@ -399,6 +399,9 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         let unread = selected.unread.iter();
         laid.held
             .extend(unread.map(|kept| held(None, Some(kept.id), Why::Away)));
+        let strange = selected.strange.iter();
+        laid.held
+            .extend(strange.map(|kept| held(None, Some(kept.id), Why::Unread)));
         let mut docs = Vec::new();
         let filed: BTreeSet<&str> = book
             .rows()

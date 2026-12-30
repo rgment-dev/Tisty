@@ -70,7 +70,7 @@ pub enum MirrorFrom {
     /// Whatever meets a filter.
     Every {
         /// The filter.
-        every: Filter,
+        every: Box<Filter>,
         /// Whether they all go in one file, one after another. Only outwards.
         #[serde(default)]
         joined: Maybe<bool>,

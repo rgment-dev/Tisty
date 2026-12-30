@@ -86,6 +86,12 @@ export interface FilePart {
 
 /** Which documents: those that meet all of what it says. */
 export interface Filter {
+  /**
+   * What else a field may say, by its name, beside what fields asks of it: words or patterns, up to
+   * 20, or none. A document where it says anything else is held, neither in nor out, as a later
+   * version may write what this one does not know.
+   */
+  readonly beside?: Readonly<Record<string, readonly string[]>>;
   /** Whose computer its folder is for, any of these. Left out, any computer. */
   readonly computers?: readonly ComputerOf[];
   /**
