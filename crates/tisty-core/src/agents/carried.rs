@@ -207,6 +207,7 @@ impl Carried {
 
     /// Nothing the new book knows is let go: the person may have been back in an earlier Tisty and come again.
     pub fn into(self, book: &mut Book) {
+        let mut wrote_last = BTreeSet::new();
         for one in self.known {
             let newer = match book.row(&one.at) {
                 None => true,
@@ -214,13 +215,15 @@ impl Carried {
             };
             if newer {
                 book.known(&one.at, &one.doc, &one.from, &one.print, one.finish);
+                wrote_last.insert(one.at);
             }
         }
         for one in self.refused.into_iter().chain(self.unsaid) {
             book.pause(one, true);
         }
         for (at, doc, over) in self.chosen {
-            if book.chosen(&at, []).is_none() {
+            // Whoever wrote the file last knows what the person chose last.
+            if book.chosen(&at, []).is_none() || wrote_last.contains(&at) {
                 book.choose(&at, &doc, over.iter().map(String::as_str));
             }
         }

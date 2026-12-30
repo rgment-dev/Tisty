@@ -563,6 +563,29 @@ fn a_choice_goes_over_with_those_it_was_made_over_and_one_that_comes_later_asks_
 }
 
 #[test]
+fn a_choice_made_again_in_an_earlier_one_is_the_one_that_stands() {
+    let mut world = world(&["codex"]);
+    let first = world.doc(HERE, "codex/rule/AGENTS.md", "The first.\n");
+    let second = world.doc(HERE, "codex/rule/AGENTS.md", "The second.\n");
+    let place = crate::linked::path_key(&world.at(".codex/AGENTS.md"));
+    world.ledger.choose(&place, &first, [second.clone()]);
+    world.old_round();
+    let mut went = went();
+    world.going_over(&mut went);
+    world.new_round();
+    world.back_in_an_earlier_one();
+    world.ledger.choose(&place, &second, [first]);
+    world.old_round();
+    assert_eq!(world.files()[".codex/AGENTS.md"], "The second.\n");
+    world.going_over(&mut went);
+    world.new_round();
+    assert_eq!(world.files()[".codex/AGENTS.md"], "The second.\n");
+    world.everything_edited();
+    world.new_round();
+    assert_eq!(world.files()[".codex/AGENTS.md"], "The second.~\n");
+}
+
+#[test]
 fn one_marked_for_this_computer_goes_on_in_its_folder_and_stops_once_marked_for_another() {
     let mut world = world(&["claude"]);
     let id = ulid::Ulid::generate();
