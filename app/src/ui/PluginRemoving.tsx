@@ -1,4 +1,5 @@
 import { type ReactElement, useRef, useState } from "react";
+import { pluginAsides } from "../api/pluginAside";
 import { pluginData } from "../api/pluginKeeping";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
@@ -12,6 +13,8 @@ interface Asked {
   readonly name: string;
   readonly back: boolean;
   readonly bytes: number;
+  /** Whether it took something out of the files of the person that is not back. */
+  readonly asides: boolean;
   readonly answer: (said: Said | null) => void;
 }
 
@@ -35,6 +38,8 @@ export function useRemoving(): {
   const [asked, setAsked] = useState<Asked | null>(null);
   const ask = async ({ id, name, back }: Whom) => {
     const data = PLUGIN_API_NEXT ? await pluginData(id).catch(() => "unread" as const) : null;
+    const left = PLUGIN_API_NEXT ? await pluginAsides(id).catch(() => []) : [];
+    const asides = (left ?? []).length > 0;
     const bytes = data === "unread" ? 0 : (data?.synced.bytes ?? 0);
     if (bytes > 0) {
       return new Promise<Said | null>((done) => {
@@ -42,7 +47,7 @@ export function useRemoving(): {
           setAsked(null);
           done(said);
         };
-        setAsked({ name, back, bytes, answer });
+        setAsked({ name, back, bytes, asides, answer });
       });
     }
     // With no word of what the others have, only what goes from here is promised.
@@ -50,14 +55,15 @@ export function useRemoving(): {
       data === "unread"
         ? `${fill("pluginRemoveTitle", name)} ${t("pluginRemoveHere")}`
         : fill("pluginRemoveSure", name);
-    const whole = back ? `${said} ${t("pluginRemoveBack")}` : said;
+    const more = [said, back && t("pluginRemoveBack"), asides && t("pluginRemoveAsides")];
+    const whole = more.filter(Boolean).join(" ");
     const yes = await sure(whole, { yes: t("pluginRemove"), no: t("cancel") });
     return yes ? { everywhere: false } : null;
   };
   return { ask, dialog: asked && <Removing {...asked} /> };
 }
 
-function Removing({ name, back, bytes, answer }: Asked) {
+function Removing({ name, back, bytes, asides, answer }: Asked) {
   const [everywhere, setEverywhere] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   return (
@@ -79,6 +85,7 @@ function Removing({ name, back, bytes, answer }: Asked) {
       <p className="mb-4 text-[13px] leading-relaxed">
         {t("pluginRemoveHere")}
         {back && ` ${t("pluginRemoveBack")}`}
+        {asides && ` ${t("pluginRemoveAsides")}`}
       </p>
       <div className="text-[12.5px]">
         <Ticked on={everywhere} onTurn={setEverywhere} label={t("pluginRemoveAll")}>

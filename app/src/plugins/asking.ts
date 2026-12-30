@@ -56,7 +56,11 @@ export interface WriteAsked {
     | "keeps"
     | "theirs"
     | "strikes"
-    | "returns";
+    | "returns"
+    // A piece the person wrote goes out of its file, back where it was, or where a new one would go.
+    | "asides"
+    | "gives"
+    | "givesElsewhere";
   // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
@@ -91,7 +95,10 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes" | "returns">;
+    readonly does: Exclude<
+      WriteAsked["does"],
+      "keeps" | "theirs" | "strikes" | "returns" | "asides" | "gives" | "givesElsewhere"
+    >;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 

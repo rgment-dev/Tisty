@@ -23,6 +23,7 @@ import { fill, t } from "../locales";
 import { leftUnsaved } from "../saving";
 import PluginAlarms from "../ui/PluginAlarms";
 import PluginApproved from "../ui/PluginApproved";
+import PluginAsides from "../ui/PluginAsides";
 import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginInstall from "../ui/PluginInstall";
@@ -219,6 +220,7 @@ export default function PluginWindow({ id, permission }: Props) {
               }
             />
           )}
+          {PLUGIN_API_NEXT && <PluginAsides id={id} from={kept} />}
           <PluginSystem id={id} from={kept} onFailed={failed} />
           <PluginData
             id={id}

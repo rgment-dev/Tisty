@@ -60,6 +60,9 @@ const WRITE_TITLE = {
   theirs: "pluginWriteTheirsTitle",
   strikes: "pluginWriteStrikesTitle",
   returns: "pluginWriteReturnsTitle",
+  asides: "pluginWriteAsidesTitle",
+  gives: "pluginWriteGivesTitle",
+  givesElsewhere: "pluginWriteGivesTitle",
 } as const;
 
 const WRITE_YES = {
@@ -73,6 +76,9 @@ const WRITE_YES = {
   theirs: "pluginWriteYesTheirs",
   strikes: "pluginWriteYesStrikes",
   returns: "pluginWriteYesReturns",
+  asides: "pluginWriteYesAsides",
+  gives: "pluginWriteYesGives",
+  givesElsewhere: "pluginWriteYesGives",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
@@ -99,6 +105,11 @@ function Write({ asked, question }: Asking<WriteAsked>) {
       {(asked.title || inTisty) && (
         <p className="mt-1 text-[12.5px] text-soft">
           {fill(inTisty ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
+        </p>
+      )}
+      {(asked.does === "asides" || asked.does === "givesElsewhere") && (
+        <p className="mt-1 text-[12.5px] text-soft">
+          {t(asked.does === "asides" ? "pluginWriteAsidesWhy" : "pluginWriteGivesElsewhere")}
         </p>
       )}
       {whole ? (

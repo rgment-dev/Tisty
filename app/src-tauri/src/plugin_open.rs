@@ -101,7 +101,7 @@ pub fn record_now(cache: &Path, id: &str) -> Option<Installed> {
     record(cache, id).filter(|record| !keeps_shut(cache, &marks, record))
 }
 
-fn records(cache: &Path) -> Vec<Installed> {
+pub(crate) fn records(cache: &Path) -> Vec<Installed> {
     let Ok(entries) = std::fs::read_dir(cache.join(RECORDS)) else {
         return Vec::new();
     };

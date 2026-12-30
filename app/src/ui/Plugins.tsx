@@ -28,7 +28,7 @@ import {
   type Row,
 } from "../api/pluginKeeping";
 import { pluginsResume } from "../api/pluginStart";
-import { COMMUNITY_PLUGINS } from "../featureFlags";
+import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
 import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
@@ -39,6 +39,7 @@ import { NOTHING_NEW, nothingToTell, updated } from "../plugins/updating";
 import { settingAt } from "../settingsRows";
 import type { Word } from "./Card";
 import Modal from "./Modal";
+import PluginAsides from "./PluginAsides";
 import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
@@ -426,6 +427,7 @@ export default function Plugins({ tell, fail }: Props) {
         <Heeded row="pluginsOfficial" />
         <Feedback which="plugins" />
       </section>
+      {PLUGIN_API_NEXT && <PluginAsides id={null} from={listed} />}
       <MermaidPicker
         plugins={opened}
         working={working}
