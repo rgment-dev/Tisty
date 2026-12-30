@@ -263,15 +263,19 @@ impl ComputerMark {
         }
     }
 
+    pub(super) fn is_in(&self, fields: &[Field]) -> bool {
+        let mut keys = fields.iter().map(|one| &one.key);
+        keys.any(|key| key.eq_ignore_ascii_case(&self.field))
+    }
+
     /// Whether a header and the folder of its document say the same computer. One without the field goes as its folder.
     pub(super) fn agrees(&self, fields: &[Field], folder: Option<&DeviceId>) -> bool {
-        let mut there = fields
-            .iter()
-            .filter(|one| one.key.eq_ignore_ascii_case(&self.field))
-            .peekable();
-        if there.peek().is_none() {
+        if !self.is_in(fields) {
             return true;
         }
+        let there = fields
+            .iter()
+            .filter(|one| one.key.eq_ignore_ascii_case(&self.field));
         let said: BTreeSet<&str> = there
             .flat_map(|one| &one.values)
             .filter_map(|value| self.says.caught(value)?.first().map(|(_, taken)| *taken))
