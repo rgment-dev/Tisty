@@ -98,6 +98,13 @@ const inTurn = <T>(plugin: string, run: () => Promise<T>): Promise<T> => {
   return mine;
 };
 
+// What it may read changed as it was read, so that answer is no longer the one: it is read again.
+class Overtaken extends BridgeRefusal {
+  constructor() {
+    super("busy");
+  }
+}
+
 interface Told {
   readonly kind: "whole" | "more";
   readonly value: unknown;
@@ -227,14 +234,14 @@ export function watches(
         one.held = undefined;
         answered = true;
         one.afresh = false;
-        if (joins) throw new BridgeRefusal("busy");
+        if (joins) throw new Overtaken();
         if (!said) return null;
         const value = await brought(plugin, one.method, said.value, one.args);
         const drawn = value !== said.value || one.finished;
         const now = drawn ? await digest(value) : undefined;
         if (one.reached) {
           one.held = said;
-          throw new BridgeRefusal("busy");
+          throw new Overtaken();
         }
         if (!drawn) return said;
         one.finished = true;
@@ -250,6 +257,16 @@ export function watches(
         one.call = undefined;
       }
     });
+
+  const readsFirst = async (one: Watch): Promise<Told | null> => {
+    for (;;) {
+      try {
+        return await reads(one);
+      } catch (error) {
+        if (!(error instanceof Overtaken) || one.gone) throw error;
+      }
+    }
+  };
 
   const rehears = (one: Watch) => {
     one.afresh = true;
@@ -357,7 +374,7 @@ export function watches(
       await listens();
       one.wakes = new Set(await pluginWatch(plugin, one.key, method, args).catch(refuses));
       if (one.gone || stopped) throw new BridgeRefusal("stopped");
-      const first = await reads(one);
+      const first = await readsFirst(one);
       if (one.gone || stopped) throw new BridgeRefusal("stopped");
       // Told right after the page has its name, and before anything that came since.
       setTimeout(() => {

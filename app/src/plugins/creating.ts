@@ -1,5 +1,5 @@
-import type { PluginCreate } from "tisty-api";
 import type { Viewed } from "../api/app";
+import type { PluginCreate } from "../api/pluginOpened";
 import { pluginBlock, pluginStart } from "../api/plugins";
 import { locale } from "../locales";
 import { blocksOf, createsOf, isDiagram, openPlugins, type Shown } from "./host";
@@ -7,16 +7,19 @@ import { blocksOf, createsOf, isDiagram, openPlugins, type Shown } from "./host"
 const ASKS = "create:";
 
 export type Creating = Shown<PluginCreate>;
+/** One that writes a block, so it may go inside a document there already. */
+export type CreatingBlock = Shown<PluginCreate & { readonly language: string }>;
 export type CreateAsked = `create:${string}`;
 
 export const askedAs = ({ plugin, item }: Creating): CreateAsked =>
   `${ASKS}${plugin.id}/${item.id}`;
 
-export const createAsked = (kind: string): Creating | undefined => {
-  if (kind === "diagram" || kind === "diagramFrom") {
-    return createsOf(openPlugins()).find(isDiagram);
-  }
-  return createsOf(openPlugins()).find((one) => askedAs(one) === kind);
+const writesBlock = (one: Creating): one is CreatingBlock => one.item.language !== undefined;
+
+export const createAsked = (kind: string): CreatingBlock | undefined => {
+  const all = createsOf(openPlugins()).filter(writesBlock);
+  if (kind === "diagram" || kind === "diagramFrom") return all.find(isDiagram);
+  return all.find((one) => askedAs(one) === kind);
 };
 
 export const startedAs = ({ plugin, item }: Creating, start: string) =>
@@ -30,7 +33,7 @@ export const openedIn = async (
   source: string,
 ): Promise<void> => {
   const block = blocksOf([plugin]).find((one) => one.item.language === item.language);
-  if (!block?.item.window) return;
+  if (!item.language || !block?.item.window) return;
   await pluginBlock({
     kind: "open",
     paper,

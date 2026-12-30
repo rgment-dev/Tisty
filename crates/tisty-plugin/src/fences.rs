@@ -44,7 +44,9 @@ pub fn open_to_any(language: &str) -> bool {
 pub fn left_to_chosen(contributes: &mut Contributes, draws: impl Fn(&str) -> bool) {
     let stays = |language: &str| !open_to_any(language) || draws(language);
     contributes.blocks.retain(|one| stays(&one.language));
-    contributes.create.retain(|one| stays(&one.language));
+    contributes
+        .create
+        .retain(|one| one.language.as_deref().is_none_or(stays));
 }
 
 pub fn claims(contributes: &Contributes) -> bool {
@@ -79,7 +81,7 @@ pub fn withheld(contributes: &mut Contributes) {
         .retain(|one| one.language != MERMAID && one.language != MMD);
     contributes
         .create
-        .retain(|one| one.language != MERMAID && one.language != MMD);
+        .retain(|one| !one.language.as_deref().is_some_and(is_mermaid));
 }
 
 /// The claim spelled out for each name its fence goes by, so what draws a block looks up only the name written.

@@ -22,21 +22,35 @@ fn grant(id: &str) -> Grant {
 }
 
 fn installed(cache: &Path, language: &str, granted: &[&str]) -> Installed {
-    let api = if language == "csv" { "1.1.0" } else { "1.0.0" };
-    let manifest = json!({
+    installed_with(cache, Some(language), granted)
+}
+
+fn installed_with(cache: &Path, language: Option<&str>, granted: &[&str]) -> Installed {
+    let api = match language {
+        None | Some("csv") => "1.1.0",
+        Some(_) => "1.0.0",
+    };
+    let mut manifest = json!({
         "id": "demo", "name": "Demo", "version": "1.0.0", "api": api,
         "description": "Draws.", "author": {"name": "Ana", "url": "https://example.com"},
         "repository": "https://example.com/demo", "license": "MIT", "tisty": ">=1.0.0",
         "platforms": ["windows", "macos", "linux"],
-        "permissions": [{"id": "ui.blocks", "why": "It draws.", "required": true}],
+        "permissions": [
+            {"id": "ui.blocks", "why": "It draws.", "required": true},
+            {"id": "ui.commands", "why": "It starts.", "required": true}
+        ],
         "contributes": {
-            "blocks": [{"language": language, "title": "T", "entry": "block.html"}],
+            "blocks": [{"language": language.unwrap_or("demo:a"), "title": "T", "entry": "block.html"}],
             "create": [{
                 "id": "chart", "title": "Chart", "language": language,
                 "starts": [{"id": "blank", "title": "Blank", "source": "starts/x.mmd"}]
             }]
         }
     });
+    if language.is_none() {
+        let create = manifest["contributes"]["create"][0].as_object_mut();
+        create.unwrap().remove("language");
+    }
     let files = BTreeMap::from([
         (
             "manifest.json".to_owned(),
@@ -57,7 +71,7 @@ fn installed(cache: &Path, language: &str, granted: &[&str]) -> Installed {
         id: "demo".to_owned(),
         name: "Demo".to_owned(),
         version: "1.0.0".to_owned(),
-        api: "1.0.0".to_owned(),
+        api: api.to_owned(),
         print: Package::from_contents(files).unwrap().print(),
         provenance: Provenance::Loose,
         sealed_by: None,
@@ -82,6 +96,7 @@ fn a_start_is_given_as_its_source_and_as_the_block_that_holds_it() {
         Some(Started {
             source: SOURCE.to_owned(),
             fence: format!("```demo:a\n{SOURCE}```"),
+            header: None,
         })
     );
     assert_eq!(spoken.unwrap().source, "uno\n");
@@ -116,6 +131,44 @@ fn a_package_that_changed_since_it_was_approved_starts_nothing() {
         started(cache.path(), &record, |_| false, ("chart", "blank"), "en"),
         None
     );
+}
+
+#[test]
+fn a_whole_document_is_given_as_its_header_and_the_rest_of_it() {
+    let said = whole("---\nkind: demo/card\n---\n\nHi\n", "demo").unwrap();
+
+    assert_eq!(said.header.as_deref(), Some("---\nkind: demo/card\n---\n"));
+    assert_eq!((said.source.as_str(), said.fence.as_str()), ("Hi", "Hi"));
+    assert_eq!(whole("Hi\n", "demo").unwrap().header.as_deref(), Some(""));
+
+    let bare = whole("---\nkind: demo/card\n---", "demo").unwrap();
+    assert_eq!(bare.header.as_deref(), Some("---\nkind: demo/card\n---\n"));
+}
+
+#[test]
+fn a_whole_document_that_says_it_is_what_the_plugin_may_not_make_is_not_given() {
+    for said in [
+        "kind: other/card",
+        "diary: on",
+        "brainstorm: on",
+        "agent: me",
+    ] {
+        let text = format!("---\n{said}\n---\nHi\n");
+        assert_eq!(whole(&text, "demo"), None, "{said}");
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_whole_document_starts_with_ui_commands_and_not_with_ui_blocks() {
+    let start = |granted: &[&str]| {
+        let cache = tempfile::tempdir().unwrap();
+        let record = installed_with(cache.path(), None, granted);
+        started(cache.path(), &record, false, ("chart", "blank"), "es")
+    };
+
+    assert_eq!(start(&["ui.commands"]).unwrap().fence, "uno");
+    assert_eq!(start(&[BLOCKS]), None);
 }
 
 #[test]

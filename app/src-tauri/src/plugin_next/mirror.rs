@@ -17,6 +17,7 @@ use crate::plugin_bridge::{
 
 mod asked;
 pub mod here;
+pub mod kept;
 mod list;
 pub mod setting;
 

@@ -18,6 +18,7 @@ import { t } from "../locales";
 import { IMPORT_METHOD, importsAgents } from "../plugins/agentsImporting";
 import { writesAgents } from "../plugins/agentsProposing";
 import { oneGesture } from "../plugins/gesture";
+import { runCommand, setRunner } from "../plugins/host";
 import { KEEP_METHOD, PROPOSE_METHOD, proposes } from "../plugins/linkedProposing";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 import { RUN_METHOD, runs, TRY_METHOD } from "../plugins/processAsking";
@@ -128,7 +129,10 @@ beforeEach(() => {
       : null,
   );
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setRunner(null);
+});
 
 describe.each(WAYS)("the person's no to $name", ({ no, looked, ask }) => {
   const askedAndRefused = async (plugin: unknown, times: number) => {
@@ -143,12 +147,6 @@ describe.each(WAYS)("the person's no to $name", ({ no, looked, ask }) => {
     }
     return hand;
   };
-
-  it("counts for that time alone in one of Tisty's own, however many there were", async () => {
-    await askedAndRefused(tistys, NOES_IN_A_ROW + 1);
-
-    expect(call).toHaveBeenCalledTimes(NOES_IN_A_ROW + 1);
-  });
 
   it("asks nothing in one of Tisty's own without the person's press, nor twice with one", async () => {
     render(<PluginAsking />);
@@ -169,14 +167,24 @@ describe.each(WAYS)("the person's no to $name", ({ no, looked, ask }) => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("is kept for any other, though it says it is one of them", async () => {
+  it.each([
+    ["one of Tisty's own", tistys],
+    ["any other", passing],
+  ])("is kept for %s, until the person presses a button Tisty draws", async (_, plugin) => {
     // What is brought in has no print of its own, so only the noes in a row hold it back.
-    const hand = await askedAndRefused(passing, looked === null ? NOES_IN_A_ROW : 1);
+    const hand = await askedAndRefused(plugin, looked === null ? NOES_IN_A_ROW : 1);
 
     hand.made();
-    await expect(ask(passing as unknown as OpenPlugin, hand)).resolves.toMatchObject({
+    await expect(ask(plugin as unknown as OpenPlugin, hand)).resolves.toMatchObject({
       answer: "declined",
     });
     expect(screen.queryByRole("dialog")).toBeNull();
+
+    setRunner(async () => undefined);
+    await runCommand(plugin.id, { command: "again" });
+    hand.made();
+    const answered = ask(plugin as unknown as OpenPlugin, hand);
+    await saysNo(no);
+    await expect(answered).resolves.toMatchObject({ answer: "declined" });
   });
 });

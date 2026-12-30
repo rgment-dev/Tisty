@@ -52,7 +52,7 @@ impl Described for HistoryKeep {
 impl Described for HistoryList {
     const TEXT: Text = Text {
         summary: "Lists the versions there are of a document, the latest first.",
-        description: "It needs what reading the document needs. Of one of a type kept apart, as the diary, only with docs.private for it.",
+        description: "It needs what reading the document needs. Of one of a type kept apart, only with docs.private for that type.",
         result: "versions",
         refusals: &[DENIED, INVALID, MISSING, BEHIND, NO_DOC],
         limits: &[],

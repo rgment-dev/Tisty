@@ -46,6 +46,12 @@ pub(crate) fn asked_for(
                 .then_some("a card over the folders chosen")
         })
         .or_else(|| {
+            let mut creates = contributes.create.iter();
+            creates
+                .any(|one| one.language.is_none())
+                .then_some("a document to start from")
+        })
+        .or_else(|| {
             let mut icons = icons::of(contributes).chain(icon);
             icons.any(icons::of_its_own).then_some("an icon of its own")
         });
@@ -55,6 +61,13 @@ pub(crate) fn asked_for(
         blocks
             .any(|one| crate::fences::open_to_any(&one.language))
             .then_some("a block of a language that is nobody's")
+    });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let what = what.or_else(|| {
+        let mut waits = contributes.bars.iter().filter_map(|one| one.when.as_ref());
+        waits
+            .any(crate::bars::When::looks)
+            .then_some("an option for the documents or the folders it is for")
     });
     match what {
         Some(what) => Err(Refusal::ApiBehind { what, api: BY }),

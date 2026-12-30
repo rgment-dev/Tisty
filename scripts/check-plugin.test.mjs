@@ -2074,12 +2074,16 @@ test("the kit of the next minor", async (t) => {
       permissions: [{ id: "tasks.read" }, { id: "clock.own" }],
       uses: ["mermaid@13"],
       icon: "path:M3 3h18v18",
-      contributes: { trees: [{ id: "one" }, wide], cards: [wide] },
+      contributes: { trees: [{ id: "one" }, wide], cards: [wide], create: [{ id: "letter" }], bars: [{ when: { mirror: "kept", folder: "chosen" } }, { when: { filter: {}, locked: false } }] },
     };
     const told = (api, calls) => behind({ api, ...uses }, calls).map((one) => /^the plugin uses (.+), which came with the API 1\.1, and manifest\.json asks for 1\.0\.0: say "api": "1\.1\.0" and "tisty": ">=1\.62\.0"$/.exec(one)?.[1] ?? one);
     assert.deepEqual(told("1.0.0", new Set(["tasks.list", "store.getAll"])), [
       "clock.own",
       "a second tree",
+      "a create with no block",
+      "an option that waits for a filter",
+      "an option that waits for a folder",
+      "an option that waits for a mirror",
       "an icon of its own",
       "trees over the folders the person chooses",
       "cards over the folders the person chooses",
@@ -2091,6 +2095,16 @@ test("the kit of the next minor", async (t) => {
     const built = (api) => packageOf(`it says it is of ${api}/package`, { files: { "view.html": page() }, manifest: { api, tisty: ">=1.62.0", permissions: asks("ui.views", "clock.own") } });
     const ofLater = (api) => (readNext(built(api)).refused ?? []).filter((one) => one.includes("came with the API"));
     assert.deepEqual([ofLater("1.0.0").length, ofLater("1.1.0").length], [1, 0]);
+    const letter = { id: "letter", title: "New letter", starts: [START] };
+    const started = packageOf("it starts a whole document/package", { files: { "starts/x.mmd": "a\n" }, manifest: { api: "1.1.0", tisty: ">=1.62.0", permissions: asks("ui.commands"), contributes: { create: [letter] } } });
+    assert.deepEqual(readNext(started).refused ?? [], []);
+    const unasked = packageOf("it starts one unasked/package", { files: { "starts/x.mmd": "a\n", "view.html": page() }, manifest: { api: "1.1.0", tisty: ">=1.62.0", permissions: asks("ui.views"), contributes: { create: [letter] } } });
+    assert.match(readNext(unasked).refused.join("\n"), /a create with no block and does not ask for ui\.commands/);
+    const { unmatched: unmatchedNext } = await its("check.mjs");
+    assert.deepEqual(unmatchedNext({ ...readNext(started).told, methods: {} }, new Set()), []);
+    const bar = { id: "send", title: "Send", where: "doc", command: "add", when: { mirror: "paused", folder: "chosen", filter: { tags: ["work"] } } };
+    const waits = packageOf("it waits to show/package", { files: view(), manifest: { api: "1.1.0", tisty: ">=1.62.0", permissions: asks("ui.commands", "ui.bars", "mirror.out"), contributes: { commands: [COMMAND], bars: [bar] } } });
+    assert.deepEqual(readNext(waits).refused ?? [], []);
     const drawn = (name, icon) => packageOf(`it draws ${name}/package`, { files: view(), manifest: { api: "1.1.0", tisty: ">=1.62.0", contributes: { views: [{ id: "open", title: "Open", icon, entry: "view.html" }] } } });
     assert.deepEqual(readNext(drawn("its own icon", "path:M3 3h18v18")).refused ?? [], []);
     assert.match((readNext(drawn("a link for an icon", "path:url(#a)")).refused ?? []).join("\n"), /is "path:url\(#a\)", which is none of manifest\.icons/);
