@@ -189,13 +189,34 @@ fn a_list_is_asked_by_mirror_by_thing_and_by_page() {
     );
     let one = of(json!({ "of": { "doc": docs[1] } })).unwrap().items;
     assert_eq!(json!(one[0].of), json!({ "doc": docs[1] }));
-    let after = place_of(&all[0]);
+    let after = places_of(&all).remove(0);
     let rest = of(json!({ "after": after })).unwrap();
     assert_eq!((rest.items.len(), rest.next), (2, None));
     assert_eq!(
         of(json!({ "after": "x" })).unwrap_err().why,
         Refused::Invalid
     );
+}
+
+#[test]
+fn cards_that_say_the_same_are_all_told_once_page_by_page() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    let one = told(&room, &record).remove(0);
+    let state = Looked::of(&room.session).state;
+    let all = vec![one; A_PAGE * 2 + 1];
+    let (mut seen, mut said) = (Vec::new(), json!({}));
+    loop {
+        let one = page(&state, all.clone(), asked(said)).unwrap();
+        seen.push(one.items.len());
+        let Some(next) = one.next else { break };
+        said = json!({ "after": next });
+        assert!(seen.len() < 4, "it goes round");
+    }
+    assert_eq!(seen, [A_PAGE, A_PAGE, 1]);
 }
 
 #[test]

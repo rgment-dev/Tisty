@@ -108,27 +108,41 @@ fn page(
     }
     let from = match &asked.after.0 {
         Some(after) => {
-            let at = cards
-                .iter()
-                .position(|card| place_of(card) == after.as_str());
+            let mut at = places_of(&cards).into_iter();
+            let at = at.position(|one| one == after.as_str());
             at.ok_or_else(|| Fault::invalid("after"))? + 1
         }
         None => 0,
     };
-    let more = cards.len() > from + A_PAGE;
+    let to = from + A_PAGE;
+    let next = (cards.len() > to).then(|| places_of(&cards[..to]).pop());
     let items: Vec<_> = cards.into_iter().skip(from).take(A_PAGE).collect();
-    let next = items.last().filter(|_| more).map(place_of);
-    Ok(Listed { items, next })
+    Ok(Listed {
+        items,
+        next: next.flatten(),
+    })
 }
 
-// It ends in a mark, or it would come back trimmed.
-fn place_of(card: &MirrorCard) -> String {
+/// Where each one is in the whole list. Those that say the same are told apart by their turn.
+fn places_of(cards: &[MirrorCard]) -> Vec<String> {
+    let mut turns = BTreeMap::new();
+    let place = |card| {
+        let print = print_of(card);
+        let turn: &mut usize = turns.entry(print.clone()).or_default();
+        *turn += 1;
+        // It ends in a mark, or it would come back trimmed.
+        format!("{print}/{turn}.")
+    };
+    cards.iter().map(place).collect()
+}
+
+fn print_of(card: &MirrorCard) -> String {
     // Several may have no document any more, and then each is told by its files.
     let files = || card.ends.iter().map(|one| json!(one.to)).collect();
     let of = card.of.as_ref().map_or_else(files, |of| json!(of));
     let of = of.to_string();
     let print = tisty_plugin::package::sha256(of.as_bytes());
-    format!("{}/{}.", card.mirror, &print[..16])
+    format!("{}/{}", card.mirror, &print[..16])
 }
 
 fn inside(state: &State, one: &Thing, of: &Thing) -> bool {
