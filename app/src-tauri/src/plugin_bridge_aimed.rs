@@ -38,34 +38,40 @@ fn aimed(
     words: Option<&Words<'_>>,
     args: &Value,
 ) -> Result<Aimed, Fault> {
+    led(state, record, args, &|file| read_whole(docs, file, words)).map(|led| led.to)
+}
+
+/// Where a link leads and the very words it was read in, so who wrote them is told of those and no others.
+struct Led<'a> {
+    to: Aimed,
+    kept: &'a Kept,
+    whole: String,
+}
+
+fn led<'a>(
+    state: &'a State,
+    record: &Installed,
+    args: &Value,
+    read_doc: &dyn Fn(&str) -> Result<String, Fault>,
+) -> Result<Led<'a>, Fault> {
     admitted(record, Method::DocsGet)?;
     if !holds(record, OPENS) {
         return Err(lacks::of(record, OPENS).into());
     }
-    let (_, whole, at) = pointed(state, docs, record, words, args)?;
-    tisty_markdown::link_at(&whole, at)
-        .map(Aimed::To)
-        .or_else(|| tisty_markdown::diagrams::widget_at(&whole, at).map(Aimed::Widget))
-        .ok_or_else(|| Refused::Missing.into())
-}
-
-fn pointed<'a>(
-    state: &'a State,
-    docs: &Path,
-    record: &Installed,
-    words: Option<&Words<'_>>,
-    args: &Value,
-) -> Result<(&'a Kept, String, usize), Fault> {
     let DocsOpenLink { id, print, link } = read(args)?;
     let kept = doc_named(state, id.as_str())
         .filter(|kept| doc_reached(state, record, kept))
         .ok_or(Refused::Missing)?;
-    let whole = read_whole(docs, &kept.file, words)?;
+    let whole = read_doc(&kept.file)?;
     if print_of_text(&whole) != print {
         return Err(Refused::Changed.into());
     }
     let at = usize::try_from(link).map_err(|_| Refused::Missing)?;
-    Ok((kept, whole, at))
+    let to = tisty_markdown::link_at(&whole, at)
+        .map(Aimed::To)
+        .or_else(|| tisty_markdown::diagrams::widget_at(&whole, at).map(Aimed::Widget))
+        .ok_or(Refused::Missing)?;
+    Ok(Led { to, kept, whole })
 }
 
 /// Whether nobody but the person wrote what the document says now. What nobody can tell, they did not.
@@ -178,10 +184,11 @@ fn followed(
     let private = held(&session).paths.private();
     let (state, docs) = now_of(&session);
     let words = Words::of(&session, record);
-    let Aimed::To(to) = aimed(&state, &docs, record, Some(&words), args)? else {
+    let read_doc = |file: &str| read_whole(&docs, file, Some(&words));
+    let Led { to, kept, whole } = led(&state, record, args, &read_doc)?;
+    let Aimed::To(to) = to else {
         return Err(Refused::Missing.into());
     };
-    let (kept, whole, _) = pointed(&state, &docs, record, Some(&words), args)?;
     let theirs = by_the_person(kept, &whole, &|hand| {
         crate::plugin_docs::persons(&approved, hand)
     });

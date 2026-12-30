@@ -312,6 +312,30 @@ fn a_private_type_alone_shows_what_its_documents_cite_and_no_other() {
     assert_eq!(shows(&plain), Err(Refused::Missing));
 }
 
+#[test]
+fn where_a_link_leads_and_who_wrote_it_are_told_of_one_reading() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let readings = std::cell::Cell::new(0);
+    let changing = |_: &str| {
+        readings.set(readings.get() + 1);
+        Ok(match readings.get() {
+            1 => BODY.to_owned(),
+            _ => BODY.replace(WEB, "https://b.example/y"),
+        })
+    };
+
+    let ask = args(&file, at("[web]"));
+    let said = led(&room.state, &reader(), &ask, &changing).unwrap_or_else(|_| panic!());
+
+    assert_eq!(readings.get(), 1);
+    assert!(matches!(said.to, Aimed::To(to) if to == WEB));
+    assert_eq!(
+        (said.kept.file.as_str(), said.whole.as_str()),
+        (file.as_str(), BODY)
+    );
+}
+
 fn kept() -> Kept {
     let mut room = Room::new();
     let (id, _) = room.doc(None);

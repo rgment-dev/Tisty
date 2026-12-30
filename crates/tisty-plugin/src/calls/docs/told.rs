@@ -266,7 +266,7 @@ impl Described for DocsOpenLink {
     const MAY: &'static [&'static str] = &["docs.locked"];
     const TEXT: Text = Text {
         summary: "Opens one link of a document the plugin reads, by its number.",
-        description: "Once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs. Tisty reads where the link leads from the document, so the plugin never chooses the address. It opens as it does from the page: a document or a task in Tisty, a file in its program, and an address in the browser. Tisty shows the person the whole address first, unless they wrote it or said to always open that site, and the answer says nothing of what they decide.",
+        description: "Once for a click or a key in the frame that asks, within a second, or once for a command the person ran while it runs. Tisty reads where the link leads from the document, so the plugin never chooses the address. It opens as it does from the page: a document or a task in Tisty, a file in its program, and an address in the browser.",
         who: Who::Window,
         since: "1.0",
         result: "nothing",
