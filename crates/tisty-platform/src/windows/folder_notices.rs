@@ -4,6 +4,8 @@ use super::{System, system32};
 use crate::FolderNotices;
 
 impl FolderNotices for System {
+    const HOLDS_THOSE_ABOVE: bool = true;
+
     // A folder heard is held open, which keeps its disk from being ejected, and Windows calls a USB disk a fixed one.
     fn gives_notice(&self, at: &Path) -> bool {
         let own = system32().ok().and_then(|at| letter(&at));
