@@ -170,8 +170,8 @@ describe("the words a page holds", () => {
     await bridge.call("live.changed", { watch: "w", kind: "whole", value: { items: [] } });
 
     expect(read.mock.calls).toEqual([
-      ["acme", pageOf(1), "d1", "p"],
-      ["acme", pageOf(1), "d1", "p"],
+      ["acme", pageOf(1), "p"],
+      ["acme", pageOf(1), "p"],
     ]);
     expect(told).toHaveBeenCalledTimes(2);
     expect(told).toHaveBeenCalledWith("live.changed", expect.anything(), 5);

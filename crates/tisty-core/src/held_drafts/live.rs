@@ -71,9 +71,17 @@ struct Page {
     said: Option<Known>,
     told: VecDeque<Known>,
     closed: WhenClosed,
+    /// How the place read once words of this draft landed there, until the page is given what it says.
+    landed: Option<String>,
 }
 
 impl Page {
+    /// Whether it goes on from its own words: with the print it had, or the one their landing told.
+    fn goes_with(&self, print: &str) -> bool {
+        let known = [&self.print, &self.landed];
+        known.into_iter().flatten().any(|one| one == print)
+    }
+
     fn told(&mut self, one: Known) {
         self.told.retain(|other| other.print != one.print);
         self.told.push_back(one);
@@ -101,8 +109,6 @@ pub(super) struct Rest {
     pub draft: Draft,
     /// It was on the disk once, so it takes no new room.
     pub begun: bool,
-    /// How its document read once its words landed there.
-    landed: Option<String>,
 }
 
 /// Only of this run: every word is on the disk before it is answered. Each draft goes by its file.
@@ -158,7 +164,7 @@ impl Live {
     pub fn over(&self, home: &Path, writer: &str, was: &Draft, said: &Holding<'_>) -> Option<Over> {
         let (print, place) = (said.print, said.base);
         let page = self.page(home, &was.id, writer);
-        let own = page.filter(|page| print.is_none() || print == page.print.as_deref());
+        let own = page.filter(|page| print.is_none_or(|print| page.goes_with(print)));
         if let Some(said) = own.and_then(|page| page.said.clone()) {
             return Some(Over::Held(said));
         }
@@ -222,9 +228,10 @@ impl Live {
         asked.fold(said, WhenClosed::max)
     }
 
-    pub fn landed(&mut self, home: &Path, id: &str) {
+    pub fn landed(&mut self, home: &Path, id: &str, print: &str) {
         let at = named(home, id);
         for page in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
+            page.landed = Some(print.to_owned());
             for one in page.every() {
                 if let Some(out) = one.out.take() {
                     one.base = Some(Base::of(&out));
@@ -237,13 +244,9 @@ impl Live {
         self.rests.get(&named(home, id))
     }
 
-    pub fn rests(&mut self, home: &Path, draft: Draft, begun: bool, landed: Option<String>) {
-        let rest = Rest {
-            begun,
-            landed,
-            draft,
-        };
-        self.rests.insert(named(home, &rest.draft.id), rest);
+    pub fn rests(&mut self, home: &Path, draft: Draft, begun: bool) {
+        self.rests
+            .insert(named(home, &draft.id), Rest { draft, begun });
     }
 
     pub fn landed_from(
@@ -257,10 +260,9 @@ impl Live {
         let mine = pages.filter(|(at, page)| at.starts_with(home) && page.said.is_some());
         let rests = mine.filter_map(|(at, page)| Some((page, self.rests.get(at)?)));
         let same = rests.filter(|(page, rest)| {
-            let known = [page.print.as_deref(), rest.landed.as_deref()];
-            rest.landed.is_some()
+            page.landed.is_some()
                 && rest.draft.to == *to
-                && (print.is_none() || known.contains(&print))
+                && print.is_none_or(|print| page.goes_with(print))
         });
         let (page, rest) = same.max_by_key(|(_, rest)| rest.draft.at)?;
         Some(Base {
@@ -303,16 +305,13 @@ impl Live {
         Ok(if given { id.to_owned() } else { own })
     }
 
-    pub fn read_again(&mut self, home: &Path, writer: &str, doc: &str, print: &str) {
-        let rests = &self.rests;
-        let of = |at: &PathBuf| {
-            let rest = rests.get(at).filter(|_| at.starts_with(home));
-            rest.is_some_and(|rest| {
-                rest.draft.to.doc() == Some(doc) && rest.landed.as_deref() == Some(print)
-            })
-        };
-        if let Some(pages) = self.pages.get_mut(writer) {
-            pages.retain(|at, _| !of(at));
+    pub fn read_again(&mut self, home: &Path, writer: &str, print: &str) {
+        let pages = self.pages.get_mut(writer).into_iter().flatten();
+        for (_, page) in pages.filter(|(at, _)| at.starts_with(home)) {
+            if page.landed.as_deref() == Some(print) {
+                page.landed = None;
+                page.print.take_if(|had| had == print);
+            }
         }
     }
 

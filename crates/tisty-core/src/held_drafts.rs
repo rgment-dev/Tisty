@@ -402,10 +402,10 @@ impl HeldDrafts {
         live.landed_from(&home, writer, to, print)
     }
 
-    /// That page was given the whole of a document as its words left it: it goes on from that, and not from those alone.
-    pub fn read_again(&self, plugin: &str, writer: &str, doc: &str, print: &str) {
+    /// That page was given all that a place says under that print: it goes on from that, and not from its own words alone.
+    pub fn read_again(&self, plugin: &str, writer: &str, print: &str) {
         if let Ok(home) = self.home(plugin) {
-            self.turn().read_again(&home, writer, doc, print);
+            self.turn().read_again(&home, writer, print);
         }
     }
 
@@ -551,7 +551,7 @@ fn over_what_landed(
     draft: Draft,
     sent: Sent,
 ) -> Answer<Option<Draft>> {
-    live.landed(home, &draft.id);
+    live.landed(home, &draft.id, &sent.print);
     let left = Draft {
         to: sent.to,
         base: Some(Base::of(&sent.text)),
@@ -560,7 +560,7 @@ fn over_what_landed(
     };
     if left.text == sent.text {
         live.taken_away(home, &left.id)?;
-        live.rests(home, left, true, Some(sent.print));
+        live.rests(home, left, true);
         return Ok(None);
     }
     live.whole(home, &left)?;
@@ -594,7 +594,7 @@ fn fresh(
         in_room(live, home)?;
         live.whole(home, &draft)?;
     } else {
-        live.rests(home, draft.clone(), false, None);
+        live.rests(home, draft.clone(), false);
     }
     if let Some(was) = named {
         live.went(&was, writer, &draft.id);
@@ -617,7 +617,7 @@ fn held(live: &mut Live, home: &Path, was: &Draft, draft: &Draft, begun: bool) -
         if on_disk {
             live.taken_away(home, &draft.id)?;
         }
-        live.rests(home, draft.clone(), begun, None);
+        live.rests(home, draft.clone(), begun);
         return Ok(false);
     }
     if on_disk {

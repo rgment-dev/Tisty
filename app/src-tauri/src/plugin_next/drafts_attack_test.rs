@@ -911,8 +911,7 @@ fn read_again_after_its_save(room: &Room, who: &Installed) -> (String, String, S
     assert_eq!(save(room, who, PAGE, &draft).unwrap()["answer"], "done");
     let (body, print) = (room.body(&doc), room.print(&doc));
     assert!(body.contains("one, theirs") && body.contains("two, mine"));
-    room.drafts
-        .read_again(&key_of(who), PAGE.name, &doc, &print);
+    room.drafts.read_again(&key_of(who), PAGE.name, &print);
     (doc, body, print)
 }
 
@@ -953,8 +952,7 @@ fn a_document_read_before_the_save_of_a_page_leaves_what_it_saved_in_place() {
     let draft = held_as(&room, &who, PAGE, args);
     room.else_writes(&doc, &BODY.replace("one", "one, theirs"));
     let saved = save(&room, &who, PAGE, &draft).unwrap();
-    room.drafts
-        .read_again(&key_of(&who), PAGE.name, &doc, &before);
+    room.drafts.read_again(&key_of(&who), PAGE.name, &before);
 
     let more = mine.replace("mine", "mine and more");
     let args = said!({ "to": of(&doc), "text": more, "print": saved["print"] });
@@ -1025,4 +1023,32 @@ fn what_went_in_a_text_with_no_last_line_end_and_was_taken_out_stays_out() {
     room.again();
     room.begins(&who);
     assert_eq!(room.body(&doc), BODY);
+}
+
+#[test]
+fn what_is_typed_during_a_save_and_after_it_does_not_take_out_what_another_wrote() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(BODY);
+    let print = room.print(&doc);
+    let mine = BODY.replace("two", "two, mine");
+    let hold = |text: &str, print: &str, draft: Option<&str>| {
+        let mut args = said!({ "to": of(&doc), "text": text, "print": print });
+        if let Some(draft) = draft {
+            args["draft"] = draft.into();
+        }
+        held_as(&room, &who, PAGE, args)
+    };
+    let draft = hold(&mine, &print, None);
+    room.else_writes(&doc, &BODY.replace("one", "one, theirs"));
+    let sent = room.drafts.one(&key_of(&who), &draft).unwrap();
+    assert!(doc_written_and_cut(&room, &who, &draft));
+    let during = mine.replace("mine", "mine and more");
+    hold(&during, &print, Some(&draft));
+    room.at(&who, PAGE, |desk| desk.landed(&sent));
+
+    let after = mine.replace("mine", "mine and more yet");
+    hold(&after, &room.print(&doc), Some(&draft));
+    assert_eq!(save(&room, &who, PAGE, &draft).unwrap()["answer"], "done");
+    assert_eq!(room.body(&doc), after.replace("one", "one, theirs"));
 }
