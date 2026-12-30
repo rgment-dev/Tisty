@@ -122,6 +122,7 @@ const NEXT_STAYS: &[&str] = &[
     "talks.stop",
     "tasks.close",
     "tasks.update",
+    "texts.openLink",
 ];
 
 #[cfg(tisty_flag = "plugin_api_next")]
