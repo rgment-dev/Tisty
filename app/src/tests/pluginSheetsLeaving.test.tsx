@@ -101,6 +101,15 @@ describe("leavingBy", () => {
     expect(leavingBy([write(), open()])).toEqual([]);
   });
 
+  it("says it with no writing for one that opens the links of its own texts and reads tasks or documents", () => {
+    const own = open({ ownLinks: true });
+    expect(leavingBy([own, read()])).toEqual([LINK]);
+    expect(leavingBy([own, readPrivate()])).toEqual([LINK]);
+    expect(leavingBy([own, asking("tasks.read")])).toEqual([LINK]);
+    expect(leavingBy([own])).toEqual([]);
+    expect(leavingBy([open(), asking("tasks.read")])).toEqual([]);
+  });
+
   it("says the same with network.fetch beside them", () => {
     expect(leavingBy([read(), write(), open(), network()])).toEqual([LINK]);
     expect(leavingBy([write(), open(), network()])).toEqual([]);
@@ -242,9 +251,15 @@ describe("the dialog of a paused update and what a sheet may send out", () => {
     off: [],
   });
 
-  const look = async (granted: Asked[], asks: Asked[]) => {
+  const look = async (granted: Asked[], asks: Asked[], over: Partial<Card> = {}) => {
     const paused: PausedUpdate = { id: "cerebro", version: "1.1.0" };
-    ipc.looked = card({ id: "cerebro", official: true, replaces: "1.0.0", required: asks });
+    ipc.looked = card({
+      id: "cerebro",
+      official: true,
+      replaces: "1.0.0",
+      required: asks,
+      ...over,
+    });
     ipc.kept = { row: row(granted), paused, package: null } satisfies Kept;
     render(<PluginWindow id="cerebro" />);
     await userEvent.click(await screen.findByRole("button", { name: t("pluginPausedLook") }));
@@ -255,6 +270,18 @@ describe("the dialog of a paused update and what a sheet may send out", () => {
     await look([], [sheets(), network()]);
 
     expect(leaving()).toBeTruthy();
+  });
+
+  it("says the link sentence when what comes opens links of its own with what the plugin already held", async () => {
+    await look([open(), asking("tasks.read")], [], { ownLinks: true });
+
+    expect(linking()).toBeTruthy();
+  });
+
+  it("says nothing of an update that asks for nothing and changes nothing of it", async () => {
+    await look([open({ ownLinks: true }), asking("tasks.read")], [], { ownLinks: true });
+
+    expect(linking()).toBeNull();
   });
 
   it("warns when the update asks for the network and the plugin already held the sheet", async () => {

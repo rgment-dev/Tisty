@@ -28,6 +28,21 @@ describe("an icon beside a folder", () => {
     }
   });
 
+  it("draws the line a plugin gives as one more icon, and nothing that is not a line", () => {
+    const icon = drawn("home");
+    const own = drawn("path:M3 3h18v18");
+    expect(own?.getAttribute("viewBox")).toBe(icon?.getAttribute("viewBox"));
+    expect(own?.getAttribute("class")).toBe(icon?.getAttribute("class"));
+    expect(own?.innerHTML).toBe('<path d="M3 3h18v18"></path>');
+    for (const not of [
+      'path:M3 3h18"/><script>',
+      "path:url(#a)",
+      "path:",
+      `path:M0 0${"h1".repeat(600)}`,
+    ])
+      expect(drawn(not), not).toBeNull();
+  });
+
   it("leaves an emoji that fits as it is drawn", () => {
     measured(24.7);
     expect(drawn("🎧")?.querySelector("text")?.getAttribute("textLength")).toBeNull();

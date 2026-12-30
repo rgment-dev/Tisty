@@ -260,7 +260,7 @@
   "pluginSheetAskKeep": "Garder {{name}}",
   "pluginSheetAskUse": "Utiliser {{name}}",
   "pluginSheetLeaves": "Elle demande d'afficher des documents d'un type qui n'est pas le sien et de se connecter à internet : ce que tu y écris peut quitter cet ordinateur.",
-  "pluginLinkLeaves": "Elle demande d'écrire dans des documents et d'ouvrir leurs liens dans le navigateur : ce qu'elle lit peut quitter cet ordinateur.",
+  "pluginLinkLeaves": "Elle peut ouvrir dans le navigateur des liens qu'elle écrit elle-même : ce qu'elle lit peut quitter cet ordinateur.",
   "pluginNoMalformed": "Le paquet n'est pas une extension lisible par Tisty : son manifeste ou ses fichiers sont incorrects.",
   "pluginNoMissing": "Son manifeste n'indique pas {{name}}, et chaque extension doit le faire. Elle ne s'installe pas.",
   "pluginNoLicense": "Elle est, ou apporte quelque chose, sous une licence que Tisty n'accepte pas : {{name}}.",

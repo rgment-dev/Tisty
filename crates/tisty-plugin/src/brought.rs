@@ -2,6 +2,7 @@ use semver::Version;
 
 use crate::Refusal;
 use crate::contributes::Contributes;
+use crate::icons;
 use crate::manifest::Permission;
 use crate::permission::{Rule, TABLE};
 use crate::stands::Stands;
@@ -20,6 +21,7 @@ pub(crate) fn asked_for(
     api: &Version,
     permissions: &[Permission],
     contributes: &Contributes,
+    icon: Option<&str>,
 ) -> Result<(), Refusal> {
     if *api >= BY {
         return Ok(());
@@ -42,6 +44,10 @@ pub(crate) fn asked_for(
             cards
                 .any(chosen)
                 .then_some("a card over the folders chosen")
+        })
+        .or_else(|| {
+            let mut icons = icons::of(contributes).chain(icon);
+            icons.any(icons::of_its_own).then_some("an icon of its own")
         });
     match what {
         Some(what) => Err(Refusal::ApiBehind { what, api: BY }),

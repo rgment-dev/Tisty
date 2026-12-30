@@ -147,6 +147,9 @@ pub struct Card {
     pub locales: Locales,
     /// The version it takes the place of: then what is asked and told is only what is new.
     pub replaces: Option<String>,
+    /// With `ui.open`, given now or before, it opens the links of texts it writes.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub own_links: bool,
 }
 
 #[derive(PartialEq, Eq, Serialize)]
@@ -520,6 +523,7 @@ fn card_of(admission: &Admission) -> Card {
         documents: manifest.documents.iter().map(typed).collect(),
         locales: locales.clone(),
         replaces: None,
+        own_links: manifest.speaks_next(),
     }
 }
 
