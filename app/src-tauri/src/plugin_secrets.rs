@@ -195,8 +195,10 @@ pub fn keep_declared(private: &Path, id: &str, settings: &[Setting]) -> Result<(
     }
 }
 
-/// Every secret of one plugin. One that never kept any asks the system nothing.
+/// Every secret of one plugin, and the keys of its accounts. One that never kept any asks the system nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_accounts::forget(private, id)?;
     let _alone = alone();
     if let Some(index) = index(private, id)? {
         plugin_secrets()
@@ -228,6 +230,12 @@ pub fn forget_removed(private: &Path, plugins: &Path) {
 }
 
 fn forget_those(private: &Path, goes: &dyn Fn(&str) -> bool) {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    for id in crate::plugin_accounts::whose(private) {
+        if goes(&id) {
+            let_all_go(private, &id);
+        }
+    }
     let folder = plugin_secrets_noted(private);
     let Ok(all) = std::fs::read_dir(&folder) else {
         return;
@@ -237,18 +245,21 @@ fn forget_those(private: &Path, goes: &dyn Fn(&str) -> bool) {
         let Some(id) = name.to_str().and_then(|name| name.strip_suffix(".json")) else {
             continue;
         };
-        if !goes(id) {
-            continue;
-        }
-        if let Err(why) = forget(private, id) {
-            witness::warn(
-                channel::STORE,
-                "what a plugin was given to send could not be let go",
-                &[("why", Fact::Why(why.to_string()))],
-            );
+        if goes(id) {
+            let_all_go(private, id);
         }
     }
     let _ = std::fs::remove_dir(folder);
+}
+
+fn let_all_go(private: &Path, id: &str) {
+    if let Err(why) = forget(private, id) {
+        witness::warn(
+            channel::STORE,
+            "what a plugin was given to send could not be let go",
+            &[("why", Fact::Why(why.to_string()))],
+        );
+    }
 }
 
 #[cfg(test)]

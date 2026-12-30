@@ -264,11 +264,12 @@ describe("a plugin that asks for a place", () => {
     expect(pluginPlacedPageGone).toHaveBeenCalledTimes(1);
   });
 
-  it("lets go of it too when the page goes while it is being kept", async () => {
+  it("says that the page goes though the yes is still being kept", async () => {
     call.mockResolvedValue(shown({ once: true }));
     const page = new AbortController();
     yes.mockImplementation(async () => {
       page.abort();
+      pageGone("acme");
       return [card("notes")];
     });
     render(<PluginAsking />);

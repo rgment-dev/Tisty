@@ -16,6 +16,7 @@ import {
   type WriteAsked,
 } from "../plugins/asking";
 import { canOf } from "../plugins/keeping";
+import AccountAsking from "./AccountAsking";
 import AgentsFirst from "./AgentsFirst";
 import {
   Answers,
@@ -46,6 +47,7 @@ import PluginHookAsking from "./PluginHookAsking";
 import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
 import { useChromeOver, useRestInert } from "./restInert";
+import ScriptsAsking from "./ScriptsAsking";
 import SiteAsking from "./SiteAsking";
 import { useSeenToEnd } from "./seenToEnd";
 import { plainToSee } from "./unseen";
@@ -477,8 +479,10 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
   if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
+  if (asked.kind === "scripts") return <ScriptsAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
+  if (asked.kind === "account") return <AccountAsking asked={asked} question={question} />;
   if (asked.kind === "mirrors") return <MirrorsAsking asked={asked} question={question} />;
   if (asked.kind === "site") return <SiteAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
