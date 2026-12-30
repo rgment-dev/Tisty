@@ -433,6 +433,7 @@ fn a_server_at_home_with_a_certificate_of_its_own_answers_once_it_is_taken() {
 
 #[test]
 fn a_name_at_home_never_comes_to_lead_to_this_computer() {
+    crate::tls::secure_connections();
     let (door, port) = {
         let door = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = door.local_addr().unwrap().port();

@@ -408,6 +408,7 @@ pub fn plugin_site_yes(
     sheet: String,
     ticket: String,
 ) -> Answer<SiteGiven> {
+    let _asked = crate::UNFINISHED.after();
     let (_, asked) = asked_now(&giving, &approved, (&id, &sheet, window.label()))?;
     let (_, at, given) = asked
         .looked

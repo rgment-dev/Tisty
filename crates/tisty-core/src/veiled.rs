@@ -11,6 +11,7 @@ mod links;
 mod names;
 mod open;
 mod pairs;
+mod pieces;
 mod private_key;
 mod table;
 mod value;
@@ -170,9 +171,32 @@ pub struct Told {
 }
 
 pub fn told_whole(bytes: &[u8]) -> Told {
-    let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
-    let mut found = veiler.part(&words(bytes)).found;
-    let mut lines = veiler.holds;
+    let read = |text: &str| {
+        let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
+        let found = veiler.part(text).found;
+        (found, veiler.holds)
+    };
+    let (mut found, mut lines) = read(&words(bytes));
+    // An empty byte says that some letters take two, or only makes it look so: what any way of reading shows is told.
+    if bytes.contains(&0) {
+        let bare: Vec<u8> = bytes.iter().copied().filter(|one| *one != 0).collect();
+        let mut more = vec![read(&letters(bytes))];
+        // Without them the names of a program run into each other and read as anything.
+        if is_text(&bare) {
+            more.push(read(&letters(&bare)));
+        }
+        for (others, held) in more {
+            for one in others {
+                if !found.contains(&one) {
+                    found.push(one);
+                }
+            }
+            lines.extend(held);
+        }
+        found.sort_by_key(|one| one.line);
+        lines.sort_unstable();
+        lines.dedup();
+    }
     // A key kept in binary has no words to read it by.
     if found.is_empty()
         && bytes.starts_with(&[0x30, 0x82])
@@ -185,6 +209,11 @@ pub fn told_whole(bytes: &[u8]) -> Told {
         lines.push(key.line);
     }
     Told { found, lines }
+}
+
+fn is_text(bytes: &[u8]) -> bool {
+    let odd = |one: &&u8| one.is_ascii_control() && !b"\t\n\r\x0c\x1b".contains(one);
+    bytes.iter().filter(odd).count() * 20 <= bytes.len()
 }
 
 /// The words of a file, whether it takes one byte or two for a letter, without the mark some programs open it with.
@@ -248,6 +277,7 @@ pub struct Veiler {
     key: Option<private_key::Open>,
     left: Left,
     variable: Option<variables::Open>,
+    joined: Option<pieces::Goes>,
     given: usize,
     line: usize,
     holds: Vec<usize>,
@@ -261,6 +291,7 @@ impl Veiler {
             key: None,
             left: Left::default(),
             variable: None,
+            joined: None,
             given: 0,
             line: 0,
             holds: Vec::new(),
@@ -298,6 +329,8 @@ impl Veiler {
         let quotes = self.left.quotes;
         let mut new = self.first_look(&bare);
         self.left.quotes = open::quotes_after(quotes, &bare);
+        let before = self.joined.take();
+        self.joined = look_joined(&bare, before, &mut new);
         // With one thing hidden the rest may read another way, so it is looked at until nothing new shows.
         for _ in 0..MOST_LOOKS {
             new.retain(|one| !is_hidden(&bare[one.at.clone()]));
@@ -311,6 +344,7 @@ impl Veiler {
                 variables::find(&bare, &mut None, &mut new);
             }
             look(&bare, &mut new, &mut Left::within(quotes));
+            self.joined = look_joined(&bare, before, &mut new).or(self.joined);
         }
         // Past that nobody knows what is left of it, so it goes whole.
         let named = all.first().map_or("", |one| one.named.as_str());
@@ -409,6 +443,18 @@ fn look(bare: &str, found: &mut Vec<Hidden>, left: &mut Left) {
     }
 }
 
+fn look_joined(
+    bare: &str,
+    before: Option<pieces::Goes>,
+    found: &mut Vec<Hidden>,
+) -> Option<pieces::Goes> {
+    let read = View::of(bare);
+    if read.escapes() {
+        pieces::find(&read, None, found);
+    }
+    pieces::find(&View::plain(bare), before, found)
+}
+
 // The lines of an old computer end with only half of what others put.
 fn returned(line: &str) -> impl Iterator<Item = &str> {
     let long = line.trim_end_matches(['\n', '\r']).len();
@@ -452,6 +498,9 @@ fn joined(mut all: Vec<Hidden>) -> Vec<Hidden> {
             Some(last) if one.at.start < last.at.end => {
                 last.at.end = last.at.end.max(one.at.end);
                 last.more &= one.more;
+                if last.named.is_empty() {
+                    last.named = one.named;
+                }
             }
             _ => out.push(one),
         }
