@@ -25,14 +25,13 @@ export default function Companion() {
         data-tauri-drag-region
         className={`absolute inset-x-0 top-strip-top flex h-strip items-center gap-2 pl-3 ${clearOfChrome}`}
       >
-        <span className="pointer-events-none min-w-0 truncate text-[12.5px] font-semibold text-ink">
-          {title}
-        </span>
-        {whose && shown && !official(shown.plugin) && (
-          <span className="pointer-events-none min-w-0 shrink-[99] truncate text-[11.5px] text-faint">
-            {whose}
-          </span>
-        )}
+        {/* What does not fit wraps out of sight whole: whose it is goes before its name is cut. */}
+        <div className="pointer-events-none flex h-5 min-w-0 flex-1 flex-wrap gap-x-2 overflow-hidden leading-5">
+          <span className="max-w-full truncate text-[12.5px] font-semibold text-ink">{title}</span>
+          {whose && shown && !official(shown.plugin) && (
+            <span className="max-w-full truncate text-[11.5px] text-faint">{whose}</span>
+          )}
+        </div>
         <span className="w-8 shrink-0" />
       </div>
       <SideTurn does="shut" onTurn={shut} />
