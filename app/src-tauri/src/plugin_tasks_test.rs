@@ -861,6 +861,33 @@ fn events(session: &Mutex<Session>) -> usize {
 }
 
 #[test]
+fn what_one_that_ever_talked_writes_in_a_task_is_marked() {
+    let (_tmp, session) = opened();
+    let mut record = writer();
+    record.id = "writer-that-talked".to_owned();
+    let private = held(&session).paths.private();
+    let made = asked_of(
+        &session,
+        &record,
+        Method::TasksCreate,
+        json!({"title": "water"}),
+    );
+    let id = made.unwrap()["id"].as_str().unwrap().to_owned();
+    let marks = |session: &Mutex<Session>| {
+        let mut now = held(session);
+        now.reload().ok().unwrap();
+        now.state.tasks[&id.parse().unwrap()].talked.len()
+    };
+    assert_eq!(marks(&session), 0);
+
+    crate::plugin_talked::keep(&private, &record.id).unwrap();
+    let note = json!({"task": id, "text": "noted"});
+    asked_of(&session, &record, Method::TasksAddNote, note).unwrap();
+
+    assert_eq!(marks(&session), 1);
+}
+
+#[test]
 fn a_community_plugin_writes_twenty_times_in_ten_seconds_whatever_the_method_and_is_then_busy() {
     let (_tmp, session) = opened();
     let record = writer();

@@ -44,7 +44,7 @@ import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
 import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
-import { useRestInert } from "./restInert";
+import { useChromeOver, useRestInert } from "./restInert";
 import { useSeenToEnd } from "./seenToEnd";
 import { plainToSee } from "./unseen";
 import WholeScript from "./WholeScript";
@@ -486,9 +486,10 @@ export default function PluginAsking() {
   // What a plugin would send comes first: it covers this one, and this one never covers it.
   useRestInert(question !== null, "[data-plugin-asking], [data-plugin-sending]");
   useNoOnClosing(question);
+  useChromeOver(question !== null, "asking");
   if (!question) return null;
   return createPortal(
-    <div data-plugin-asking className="tisty-own">
+    <div data-plugin-asking className="tisty-own relative z-[80]">
       <UnderTitle value={<PluginFrom from={question.asked.from} />}>
         <Asked question={question} />
       </UnderTitle>
