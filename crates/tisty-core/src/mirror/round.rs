@@ -245,19 +245,21 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         Act::Write => write(round, book, one, &here, seen, finish),
         _ => came(round, book, one, &drift, act),
     };
-    if let Ok(act) = done {
+    if done.is_ok() {
         went(book, one, act);
     }
     done.unwrap_or_else(Act::Wait)
 }
 
+/// Notes that the document was let out. `act` is what was judged: to end the lines of a file another way is a write too,
+/// and nobody said yes to it.
 fn went(book: &mut Book, one: &Thing, act: Act) {
     let yes = match act {
         Act::Write => true,
+        // A first time that came to this was said yes to.
+        Act::Rest | Act::Note => one.first || !one.elsewhere,
         // Words that only came in are no yes to let the document out.
-        Act::Bring => !one.first && !one.elsewhere,
-        // Nor is a file that said the same already, to what another computer approved.
-        _ => one.first || !one.elsewhere,
+        _ => !one.first && !one.elsewhere,
     };
     if one.ways.out && yes {
         book.came_by(one.from, one.doc);

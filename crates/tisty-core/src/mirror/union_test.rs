@@ -881,6 +881,24 @@ fn a_file_that_said_the_same_already_is_no_yes_to_another_computer() {
 }
 
 #[test]
+fn a_file_whose_lines_only_end_another_way_is_no_yes_to_another_computer() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let first = format!("{NOTES}two\n");
+    away(&world, id, &first);
+    let mut union = asks_elsewhere();
+    union.to[0].place = "plain".into();
+    world.with(&union);
+    let at = world.due().due[0].at.clone();
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(&at, first.replace('\n', "\r\n")).unwrap();
+    assert_eq!(world.turn(), [Act::Write]);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), first);
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Elsewhere)]);
+}
+
+#[test]
 fn what_a_program_changed_on_another_computer_waits_here_though_it_was_let_out() {
     let agent = DeviceId("dev_agent".into());
     let plugin = crate::agent::through_plugin("one.example");
