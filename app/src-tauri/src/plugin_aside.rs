@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tisty_core::api::programs::plugin_data::Slot;
@@ -129,9 +129,18 @@ fn changed<T>(
     Ok(said)
 }
 
+/// Now, and after what the other computers have under it: the clock of one may be ahead, and this was written later.
+fn after(state: &State, record: &Installed, slot: &Slot) -> Timestamp {
+    let now = Timestamp::now();
+    let held = state.plugin_data.drawer(&whose(record), OWN);
+    let far = held.and_then(|held| held.get(slot));
+    let past = far.and_then(|far| far.at.checked_add(SignedDuration::from_nanos(1)).ok());
+    past.map_or(now, |past| past.max(now))
+}
+
 pub fn set(
     private: &Path,
-    id: &str,
+    record: &Installed,
     state: &State,
     slot: Slot,
     value: Value,
@@ -139,14 +148,14 @@ pub fn set(
     if !value_ok(&value) {
         return Err(Refused::TooBig);
     }
-    changed(private, id, |all| {
+    changed(private, &record.id, |all| {
         // What it hung from is deleted for good, on this computer or another.
         all.kept.retain(|slot, _| {
             let gone = slot.of.as_ref().and_then(|of| of.anchor());
             !gone.is_some_and(|id| state.is_erased(id))
         });
         let was = all.takes()?;
-        let at = Timestamp::now();
+        let at = after(state, record, &slot);
         all.kept.insert(slot, Here { value, at });
         let now = all.takes()?;
         // What came from the other computers may be past the limits already: it only may not grow.
@@ -172,8 +181,13 @@ pub fn dated(private: &Path, record: &Installed, state: &State, key: &str) -> Re
     if state.plugin_data.drawer(&whose(record), OWN).is_none() {
         return Ok(());
     }
+    let slot = Slot {
+        of: None,
+        key: key.to_owned(),
+    };
+    let at = after(state, record, &slot);
     changed(private, &record.id, |all| {
-        all.named.insert(key.to_owned(), Timestamp::now());
+        all.named.insert(slot.key, at);
         Ok(())
     })
 }
