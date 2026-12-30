@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -137,10 +137,8 @@ impl Distro {
         if inner_path(said) {
             return Some(said.to_string());
         }
-        let share = share_of(said)?;
-        let (name, rest) = said[share.len()..].split_once('\\')?;
-        let inner = format!("/{}", rest.replace('\\', "/"));
-        (name.eq_ignore_ascii_case(&self.name) && inner_path(&inner)).then_some(inner)
+        let (name, inner) = reached(at)?;
+        name.eq_ignore_ascii_case(&self.name).then_some(inner)
     }
 }
 
@@ -153,6 +151,56 @@ fn share_of(at: &str) -> Option<&'static str> {
         at.get(..share.len())
             .is_some_and(|its| its.eq_ignore_ascii_case(share))
     })
+}
+
+const MOST_LINKS: usize = 40;
+
+/// The distro a path leads into, by its words and by the links on its way, each read and none followed: looking at what is
+/// inside one that is stopped would start it.
+pub fn leads_into(at: &Path, link: &dyn Fn(&Path) -> Option<PathBuf>) -> Option<String> {
+    let mut at = at.to_owned();
+    for _ in 0..MOST_LINKS {
+        if let Some(name) = named_in(&at) {
+            return Some(name);
+        }
+        let mut here = PathBuf::new();
+        let mut parts = at.components();
+        let next = parts.by_ref().find_map(|part| {
+            here.push(part);
+            let to = matches!(part, Component::Normal(_)).then(|| link(&here))??;
+            Some(match (to.is_absolute(), here.parent()) {
+                (false, Some(folder)) => folder.join(to),
+                _ => to,
+            })
+        });
+        at = next?.join(parts.as_path());
+    }
+    None
+}
+
+// \\wsl.localhost\Ubuntu\home, however it is written.
+fn named_in(at: &Path) -> Option<String> {
+    let said = unresolved(at).replace('/', "\\").to_lowercase();
+    let rest = SHARES.iter().find_map(|root| said.strip_prefix(root))?;
+    rest.split('\\').next().map(str::to_owned)
+}
+
+// A share as it is written, without what Windows puts before one it resolved.
+fn unresolved(at: &Path) -> String {
+    let said = at.to_string_lossy();
+    match said.strip_prefix(r"\\?\UNC\") {
+        Some(rest) => format!(r"\\{rest}"),
+        None => said.into_owned(),
+    }
+}
+
+/// The distro this computer reaches a folder through, and the folder as that distro writes it.
+fn reached(at: &Path) -> Option<(String, String)> {
+    let said = unresolved(at);
+    let share = share_of(&said)?;
+    let (name, rest) = said[share.len()..].split_once('\\')?;
+    let inner = format!("/{}", rest.replace('\\', "/"));
+    inner_path(&inner).then(|| (name.to_owned(), inner))
 }
 
 fn inner_path(at: &str) -> bool {
@@ -177,14 +225,13 @@ impl Place {
         }
     }
 
-    /// Whether it is the folder this computer knows by that path, inside `distro` when there is one.
-    pub fn is_at(&self, at: &Path, distro: Option<&Distro>) -> bool {
-        match distro {
-            Some(distro) => distro
-                .inner(at)
-                .is_some_and(|one| self.at == Path::new(&one)),
-            None => !self.in_a_distro && self.at == at,
-        }
+    pub fn is_in_a_distro(&self) -> bool {
+        self.in_a_distro
+    }
+
+    /// Whether it is this folder of its distro, by the way this computer reaches it, whatever the distro is called now.
+    pub fn is_reached_at(&self, at: &Path) -> bool {
+        self.in_a_distro && reached(at).is_some_and(|(_, inner)| self.at == Path::new(&inner))
     }
 
     /// Whether looking at it from here could start a distro, or wait for one.

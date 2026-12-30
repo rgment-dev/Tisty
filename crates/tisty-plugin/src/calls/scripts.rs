@@ -206,7 +206,7 @@ pub struct ScriptAsked {
     /// What it hangs from: a document, one of its entries, a task or a folder the plugin may read. An entry counts as its document. While that is in the trash the script does not run. Once it is deleted for good, here or on another computer, the approval goes with it, as with processes.drop. Tisty sees to it while it is open. Left out, it hangs from nothing.
     #[serde(default)]
     pub of: Maybe<Thing>,
-    /// A folder the person gave for good, as places.list names it. Whatever it was given for, the script may write there. One inside a Linux distribution of WSL has the script run in that distribution, and needs platform.wsl. Once the person takes that folder back or gives another under that name, the script stops, and runs again only with a new yes.
+    /// A folder the person gave for good, as places.list names it. Whatever it was given for, the script may write there. One inside a Linux distribution of WSL has the script run in that distribution, and needs platform.wsl. Once the person takes that folder back or gives another under that name, the script stops, and runs again only with a new yes. With where as caller only the distribution counts, so nothing of this folder is used and taking it back stops nothing.
     #[serde(default)]
     pub place: Maybe<Text<LONGEST_PLACE>>,
     /// Where it works. Left out, in its place.

@@ -1,9 +1,10 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tisty_core::api::syncing::agents::{self, HookYes, Ledger};
 use tisty_platform::{Current, Interpreters};
 
 use super::{agents_sync, hooks_original};
+use crate::wiring::hook_calls::{self, Before};
 use crate::wiring::{self, Stuck, places::Place, user_hooks};
 
 /// Which of the yeses given before a script could be approved by itself: its name, and the distro it runs in by its id.
@@ -77,7 +78,7 @@ pub(crate) fn found(data: &Path, which: &Which) -> Option<Earlier> {
 
 /// The files that call it now, or none when one of them cannot be read.
 pub(crate) fn callers(place: &Place, one: &Earlier) -> Option<Vec<String>> {
-    let found = user_hooks::calls(place, &one.yes.name, &one.yes.agents);
+    let found = hook_calls::calls(place, &one.yes.name, &one.yes.agents);
     // In a distro that stopped meanwhile, a file that is there reads as one that is not.
     found.filter(|_| one.which.distro.is_none() || place.home.is_dir())
 }
@@ -128,7 +129,7 @@ pub(crate) fn withdrawn(
     if let Some(place) = place {
         if goes == Goes::Whole {
             may_go(&ledger, &file, one, place)?;
-            taken_out(data, &mut ledger, &file, one, place).map_err(|_| Stays::Unreached)?;
+            whole(data, &mut ledger, &file, one, place)?;
         }
         let left = callers(place, one).ok_or(Stays::Unreached)?;
         if !left.is_empty() {
@@ -144,7 +145,7 @@ pub(crate) fn withdrawn(
 // Asked before the first write, so one that cannot go whole stays whole, with nothing running twice.
 fn may_go(ledger: &Ledger, file: &str, one: &Earlier, place: &Place) -> Result<(), Stays> {
     let (name, agents) = (&one.yes.name, &one.yes.agents);
-    let stay = user_hooks::would_stay(place, name, agents).ok_or(Stays::Unreached)?;
+    let stay = hook_calls::would_stay(place, name, agents).ok_or(Stays::Unreached)?;
     if !stay.is_empty() {
         return Err(Stays::Called(stay));
     }
@@ -152,6 +153,28 @@ fn may_go(ledger: &Ledger, file: &str, one: &Earlier, place: &Place) -> Result<(
         true => Ok(()),
         false => Err(Stays::Unreached),
     }
+}
+
+// All its files or none: one that fails leaves the ones before it, and what is remembered of them, as they were.
+fn whole(
+    data: &Path,
+    ledger: &mut Ledger,
+    file: &str,
+    one: &Earlier,
+    place: &Place,
+) -> Result<(), Stays> {
+    let calling = callers(place, one).ok_or(Stays::Unreached)?;
+    let back = ledger.brought(file).into_iter().flat_map(|all| &all.from);
+    let touched = calling.into_iter().chain(back.map(|from| from.at.clone()));
+    let before = Before::of(touched.map(PathBuf::from)).map_err(|_| Stays::Unreached)?;
+    let was = ledger.clone();
+    if taken_out(data, ledger, file, one, place).is_ok() {
+        return Ok(());
+    }
+    before.again(place);
+    *ledger = was;
+    let _ = ledger.keep(data);
+    Err(Stays::Unreached)
 }
 
 fn taken_out(

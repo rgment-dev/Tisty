@@ -21,7 +21,7 @@ mod shells;
 mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
-pub use distro::Distro;
+pub use distro::{Distro, leads_into};
 pub use manner::{Line, Manner};
 pub use shells::{Written, written as written_for_shells};
 pub use standing::{Earlier, Standing, State, earlier, standing};
@@ -88,8 +88,12 @@ impl Place {
 
     // One in a distro is looked at there as it starts: from here it would start the distro only to look.
     fn stands(&self) -> bool {
+        let link = |at: &Path| std::fs::read_link(at).ok();
+        // It was on this computer when it was approved, and a link has led into a distro since.
+        let led = || !self.on_a_distros_share() && leads_into(&self.at, &link).is_some();
         self.in_a_distro
-            || std::fs::canonicalize(&self.at).is_ok_and(|now| now == self.real && now.is_dir())
+            || !led()
+                && std::fs::canonicalize(&self.at).is_ok_and(|now| now == self.real && now.is_dir())
     }
 }
 
@@ -507,18 +511,18 @@ pub fn follow(home: &Path, state: &crate::state::State) {
 
 /// Stops every script of this owner whose folder is no longer one the person lets it work in. Given again, it takes a
 /// new yes.
-pub fn places_left(home: &Path, owner: &str, given: &dyn Fn(&Place, Option<&Distro>) -> bool) {
+pub fn places_left(
+    home: &Path,
+    owner: &str,
+    given: &dyn Fn(&Place, Option<&Distro>) -> bool,
+) -> Result<(), Unfit> {
     for name in names(home, owner) {
-        let _alone = alone();
-        let Kept::Here(mut one) = kept(home, owner, &name) else {
-            continue;
-        };
-        let left = |place: &Place| !given(place, one.distro.as_ref());
-        if one.rest != Some(Rest::PlaceTaken) && one.place.as_ref().is_some_and(left) {
-            one.rest = Some(Rest::PlaceTaken);
-            let _ = written(home, &one);
-        }
+        rested(home, owner, &name, Some(Rest::PlaceTaken), &|one| {
+            let left = |place: &Place| !given(place, one.distro.as_ref());
+            one.rest != Some(Rest::PlaceTaken) && one.place.as_ref().is_some_and(left)
+        })?;
     }
+    Ok(())
 }
 
 // What reads a yes and then writes it does so with nobody else in between.
@@ -529,13 +533,35 @@ fn alone() -> std::sync::MutexGuard<'static, ()> {
 }
 
 pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Result<bool, Unfit> {
+    rested(home, owner, name, rest, &|_| true)
+}
+
+// Judged and written with nobody else in between. Whether it was one to change.
+fn rested(
+    home: &Path,
+    owner: &str,
+    name: &str,
+    rest: Option<Rest>,
+    its: &dyn Fn(&Approval) -> bool,
+) -> Result<bool, Unfit> {
     let _alone = alone();
     let Kept::Here(mut approval) = kept(home, owner, name) else {
         return Ok(false);
     };
+    if !its(&approval) {
+        return Ok(false);
+    }
     approval.rest = rest;
     written(home, &approval)?;
     Ok(true)
+}
+
+/// Stops one, or lets it go on. One whose folder was taken back does not go on that way.
+pub fn pause(home: &Path, owner: &str, name: &str, paused: bool) -> Result<bool, Unfit> {
+    let rest = paused.then_some(Rest::Paused);
+    rested(home, owner, name, rest, &|one| {
+        one.rest != Some(Rest::PlaceTaken)
+    })
 }
 
 /// Stops with its owner every script of theirs that goes on, or lets go on those stopped that way.
@@ -545,9 +571,7 @@ pub fn off_all(home: &Path, owner: &str, off: bool) -> Result<(), Unfit> {
         false => (Some(Rest::Off), None),
     };
     for name in names(home, owner) {
-        if matches!(kept(home, owner, &name), Kept::Here(one) if one.rest == from) {
-            set_rest(home, owner, &name, to)?;
-        }
+        rested(home, owner, &name, to, &|one| one.rest == from)?;
     }
     Ok(())
 }

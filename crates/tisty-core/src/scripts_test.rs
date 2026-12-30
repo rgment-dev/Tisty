@@ -308,9 +308,7 @@ fn a_script_of_a_folder_no_longer_given_stops_and_no_other_does() {
 
     let at = |given: &Path| {
         let given = given.to_owned();
-        places_left(home.home(), "caller", &|place, distro| {
-            place.is_at(&given, distro)
-        });
+        places_left(home.home(), "caller", &|place, _| place.at == given).unwrap();
         standing(home.home(), "caller")
             .into_iter()
             .map(|one| one.state)
@@ -323,27 +321,38 @@ fn a_script_of_a_folder_no_longer_given_stops_and_no_other_does() {
         panic!("the yes went with its folder");
     };
     assert_eq!(home.refused(&now), NotRun::Place);
+    for paused in [true, false] {
+        assert_eq!(
+            pause(home.home(), "caller", &approval.name, paused),
+            Ok(false)
+        );
+    }
+    off_all(home.home(), "caller", true).unwrap();
+    off_all(home.home(), "caller", false).unwrap();
+    assert_eq!(at(folder.path()), [State::Runs, State::PlaceTaken]);
 }
 
 #[test]
-fn a_folder_of_a_distro_is_known_by_either_way_to_it() {
-    let distro = Distro {
-        id: "0a".into(),
-        name: "Ubuntu".into(),
-        user: "ana".into(),
-    };
+fn a_folder_of_a_distro_is_known_by_the_way_this_computer_reaches_it() {
     let place = Place {
         id: "far".into(),
         at: "/home/ana/notes".into(),
         real: "/srv/notes".into(),
         in_a_distro: true,
     };
-    let is = |at: &str, distro| place.is_at(Path::new(at), distro);
-    assert!(is(r"\\wsl.localhost\Ubuntu\home\ana\notes", Some(&distro)));
-    assert!(is(r"\\WSL$\ubuntu\home\ana\notes", Some(&distro)));
-    assert!(!is(r"\\wsl.localhost\Debian\home\ana\notes", Some(&distro)));
-    assert!(!is(r"\\wsl.localhost\Ubuntu\srv\notes", Some(&distro)));
-    assert!(!is("/home/ana/notes", None));
+    for (at, its) in [
+        (r"\\wsl.localhost\Ubuntu\home\ana\notes", true),
+        (r"\\?\UNC\wsl.localhost\Ubuntu\home\ana\notes", true),
+        // Its distro is told by the id: the person may call it something else by now.
+        (r"\\WSL$\renamed\home\ana\notes", true),
+        (r"\\wsl.localhost\Ubuntu\srv\notes", false),
+        ("/home/ana/notes", false),
+    ] {
+        assert_eq!(place.is_reached_at(Path::new(at)), its, "{at}");
+    }
+    let here = tempfile::tempdir().unwrap();
+    let place = Place::of("near", here.path()).unwrap();
+    assert!(!place.is_reached_at(here.path()));
 }
 
 #[test]

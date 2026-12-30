@@ -1,7 +1,6 @@
 use serde_json::json;
 use tisty_core::api::programs::scripts::manner;
 use tisty_plugin::calls::scripts as told;
-use tisty_plugin::placed::Placed;
 
 use super::*;
 use crate::plugin_placed::standing::Linux;
@@ -623,7 +622,7 @@ fn a_script_stops_once_its_folder_is_taken_back_and_runs_again_only_with_a_new_y
     let (question, sheet) = lab.asks();
     assert_eq!(sheet.scripts[0].at.as_deref(), Some(&*plain(&lab.archive)));
     agrees(&home, &question).unwrap();
-    left_without(&home, &private, ID);
+    left_without(&home, &private, ID).unwrap();
     assert_eq!(
         (lab.stands().state, lab.stands().taken),
         (ScriptState::Ready, false)
@@ -634,13 +633,13 @@ fn a_script_stops_once_its_folder_is_taken_back_and_runs_again_only_with_a_new_y
     std::fs::create_dir(&elsewhere).unwrap();
     for now in [vec![], vec![placed("archive", &elsewhere)]] {
         lab.gives(&now);
-        left_without(&home, &private, ID);
+        left_without(&home, &private, ID).unwrap();
         assert_eq!(
             (lab.stands().state, lab.stands().taken),
             (ScriptState::PlaceMissing, true)
         );
         gives();
-        left_without(&home, &private, ID);
+        left_without(&home, &private, ID).unwrap();
         assert!(lab.stands().taken);
         let (question, sheet) = lab.asks();
         assert!(!sheet.whole);
@@ -651,8 +650,45 @@ fn a_script_stops_once_its_folder_is_taken_back_and_runs_again_only_with_a_new_y
     // What cannot be read now is not a no.
     let at = private.join("addon-places").join(format!("{ID}.json"));
     std::fs::write(at, "not json").unwrap();
-    left_without(&home, &private, ID);
+    left_without(&home, &private, ID).unwrap();
     assert!(!lab.stands().taken);
+}
+
+#[test]
+fn a_folder_of_a_distro_is_the_one_given_however_each_writes_its_id_and_its_way() {
+    let home = tempfile::tempdir().unwrap();
+    let own = "0a1b2c3d-0000-4000-8000-00000000000a";
+    let distro = |id: &str| Distro {
+        id: id.to_owned(),
+        name: "Ubuntu".to_owned(),
+        user: "ana".to_owned(),
+    };
+    let place: Place = serde_json::from_value(json!({
+        "id": "far", "at": "/home/ana/notes", "real": "/home/ana/notes", "in_a_distro": true,
+    }))
+    .unwrap();
+    let given = |id: &str, real: &str| {
+        let one = Placed {
+            distro: Some(tisty_plugin::placed::Distro {
+                name: "Ubuntu".to_owned(),
+                id: id.to_owned(),
+            }),
+            real: real.into(),
+            ..placed("far", home.path())
+        };
+        let all = serde_json::to_vec(&[one]).unwrap();
+        serde_json::from_slice::<Places>(&all).unwrap()
+    };
+    let braced = "{0A1B2C3D-0000-4000-8000-00000000000A}";
+    let notes = r"\\?\UNC\wsl.localhost\Ubuntu\home\ana\notes";
+    let is = |all: &Places, distro: Option<&Distro>| still_given(all, &place, distro);
+    assert!(is(&given(braced, notes), Some(&distro(own))));
+    let other = r"\\wsl.localhost\Ubuntu\home\ana\other";
+    assert!(!is(&given(braced, other), Some(&distro(own))));
+    let another = "{0A1B2C3D-0000-4000-8000-00000000000B}";
+    assert!(!is(&given(another, notes), Some(&distro(own))));
+    assert!(!is(&given(braced, notes), None));
+    assert_eq!(told_at(&place), "/home/ana/notes");
 }
 
 #[test]
@@ -665,4 +701,39 @@ fn a_yes_to_a_folder_taken_back_meanwhile_keeps_nothing() {
     let refused = agrees(lab.home.path(), &question).unwrap_err();
     assert_eq!(refused.code, "stopped");
     assert!(seen(lab.home.path(), ID).is_empty());
+}
+
+// In a distro of this computer, by the id whoever runs these gives.
+#[test]
+fn a_folder_given_in_a_distro_that_runs_is_the_one_it_works_in() {
+    let Ok(id) = std::env::var("TISTY_WSL_ID") else {
+        return;
+    };
+    let lab = Lab::new();
+    let there = Distro::of(&id).unwrap();
+    let may = record(&[KEEP, WSL]);
+    let private = lab.homes().1;
+    let (place, distro) = on_this_computer(|here| {
+        let named = |(one, _): &&(Registered, bool)| one.name == there.name;
+        let one = here.distros().iter().find(named).unwrap().0.clone();
+        let at = here.home_in(&one).unwrap().join("my archive");
+        std::fs::create_dir_all(&at).unwrap();
+        lab.gives(&[Placed {
+            distro: Some(tisty_plugin::placed::Distro {
+                name: one.name,
+                id: one.id,
+            }),
+            ..placed("far", &at)
+        }]);
+        given(&private, &may, here, "far")
+    })
+    .unwrap()
+    .unwrap();
+    assert_eq!(distro.as_ref(), Some(&there));
+    assert!(place.at.to_string_lossy().ends_with("/my archive"));
+    assert!(place.at.to_string_lossy().starts_with('/'));
+    assert_eq!(leads(&place), None);
+    let all = plugin_placed::lasting(&private, ID).unwrap();
+    assert!(still_given(&all, &place, Some(&there)));
+    assert_eq!(lab.given("far").unwrap_err().word(), "denied");
 }

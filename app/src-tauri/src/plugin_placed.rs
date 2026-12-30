@@ -701,7 +701,7 @@ pub fn plugin_placed_yes(
     }
     .map_err(told)?;
     if !asked.once {
-        crate::plugin_next::scripts::places_changed(&app, &id);
+        crate::plugin_next::scripts::places_changed(&app, &id)?;
     }
     locked(&placing.sheets).remove(&id);
     on_this_computer(|here| {
@@ -776,8 +776,7 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
         Ok(())
     })
     .map_err(|_| Refusal::of("unwritable"))?;
-    crate::plugin_next::scripts::places_changed(&app, &id);
-    Ok(())
+    crate::plugin_next::scripts::places_changed(&app, &id)
 }
 
 /// The page that asked is gone, and with it what was for one time alone.

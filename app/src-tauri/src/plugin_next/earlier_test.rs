@@ -3,7 +3,7 @@ use tisty_core::agents::{HookYes, Ledger};
 
 use super::*;
 use crate::answers::hooks_original::tests::{Set, registered, set, stuck_out, take};
-use crate::wiring::user_hooks;
+use crate::wiring::{hooks::Kind, user_hooks};
 
 const ID: &str = "kanban-board";
 const NAME: &str = "guard.sh";
@@ -176,6 +176,18 @@ fn a_call_the_person_wrapped_by_hand_keeps_the_approval() {
 }
 
 #[test]
+fn one_whose_files_do_not_read_as_they_are_stays() {
+    let set = before();
+    let broken = settings(&set).replacen('{', "{ \"x\": 1 ", 1);
+    std::fs::write(&set.settings, &broken).unwrap();
+    assert_eq!(asks(&set, true).unwrap_err(), Refused::Unfit);
+    let (question, sheet) = asks(&set, false).unwrap();
+    assert!(sheet.scripts[0].unread);
+    assert_eq!(says_yes(&set, &question).unwrap().left, [NAME]);
+    assert_eq!(settings(&set), broken);
+}
+
+#[test]
 fn one_of_an_agent_that_is_not_found_now_stays() {
     let set = before();
     let mut kept = ledger(&set);
@@ -249,4 +261,53 @@ fn a_question_is_answered_once_in_its_window_and_by_a_plugin_that_still_may() {
         put();
         assert!(!said(now, &sheet.ticket, "main"));
     }
+}
+
+// In a distro of this computer, by the id whoever runs these gives.
+#[test]
+fn in_a_distro_that_runs_one_goes_only_once_nothing_there_calls_it() {
+    let Some(id) = std::env::var("TISTY_WSL_ID")
+        .ok()
+        .and_then(|id| Ledger::distro_key(&id))
+    else {
+        return;
+    };
+    let set = before();
+    let which = Which {
+        distro: Some(id.clone()),
+        name: NAME.to_owned(),
+    };
+    let place = hooks::place_of(&which).unwrap().unwrap();
+    let yes = ledger(&set).hook_yes(&set.file).cloned().unwrap();
+    let there = || Ledger::of_distro(data(&set), &agents_sync::here(), &id).unwrap();
+    let mut far = there();
+    far.register_hook("doc", yes.clone());
+    far.keep(data(&set)).unwrap();
+    let hook = user_hooks::Hook {
+        name: NAME,
+        event: tisty_core::agents::Event::read(&yes.event).unwrap(),
+        tools: tisty_core::agents::Tools::read(&yes.tools).unwrap(),
+        timeout: yes.timeout,
+        wsl: Some(&id),
+    };
+    let calls = user_hooks::with(Kind::Claude, "{}", &place, &hook).unwrap();
+    let at = place.home.join(".claude").join("settings.json");
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(&at, &calls).unwrap();
+    let ends = |replaced: bool| {
+        let args = json!({ "scripts": [which.said()], "replaced": replaced });
+        let (question, _) = asks_as(&set, &[KEEP, WSL], args).unwrap();
+        says_yes(&set, &question).unwrap()
+    };
+
+    let stays = ends(true);
+    assert_eq!(stays.left, [at.display().to_string()]);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), calls);
+    assert_eq!(there().hooks().count(), 1);
+
+    let goes = ends(false);
+    assert!(goes.items[0].dropped, "{goes:?}");
+    let now = std::fs::read_to_string(&at).unwrap_or_default();
+    assert!(!now.contains("run-hook"), "{now}");
+    assert_eq!(there().hooks().count(), 0);
 }

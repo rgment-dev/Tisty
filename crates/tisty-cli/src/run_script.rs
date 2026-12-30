@@ -19,6 +19,7 @@ use crate::i18n::Lang;
 use crate::mcp::plugin_guides::community_on;
 
 const PERMISSION: &str = "processes.keep";
+const IN_A_DISTRO: &str = "platform.wsl";
 const HEARD_AT_MOST: usize = 16 * 1024 * 1024;
 const RUNS: &str = "script-calls";
 const BY_A_PROGRAM: &str = "program";
@@ -161,7 +162,7 @@ fn ended(
         let why = said.why("script-why-reach");
         return (Ended::Failed(Outcome::NotAllowed, why), approval.seconds);
     }
-    match stands(paths, plugin) {
+    match stands(paths, plugin, approval.distro.is_some()) {
         Some(true) => {}
         Some(false) => return (Ended::Quiet, 0),
         None => return unread(),
@@ -181,7 +182,7 @@ fn ended(
     };
     // The caller may have taken its time, which is not the script's, and the person may have said no meanwhile.
     let begins = Instant::now();
-    if taken_back(paths, plugin, name, &STOPPED) {
+    if taken_back(paths, plugin, name, None, &STOPPED) {
         return (Ended::Quiet, approval.seconds);
     }
     match scripts::kept(&paths.plugins(), plugin, name) {
@@ -205,7 +206,13 @@ fn ended(
     let stopped = || {
         if !taken.get() && looked.get().elapsed() >= LOOKED_EVERY {
             looked.set(Instant::now());
-            taken.set(taken_back(paths, plugin, name, &RUNS_NO_MORE));
+            taken.set(taken_back(
+                paths,
+                plugin,
+                name,
+                Some(&approval),
+                &RUNS_NO_MORE,
+            ));
         }
         taken.get()
     };
@@ -241,7 +248,7 @@ fn ended(
         true => &RUNS_NO_MORE[..],
         false => &STOPPED,
     };
-    if taken_back(paths, plugin, name, rests) {
+    if taken_back(paths, plugin, name, Some(&approval), rests) {
         taken.set(true);
     }
     if taken.get() {
@@ -439,16 +446,28 @@ impl<W: Write> Write for Legible<W> {
     }
 }
 
-// What the person took back while it ran. What cannot be read now is not a no.
-fn taken_back(paths: &Paths, plugin: &str, name: &str, rests: &[Rest]) -> bool {
+// What the person took back while it ran, or approved for another folder. What cannot be read now is not a no.
+fn taken_back(
+    paths: &Paths,
+    plugin: &str,
+    name: &str,
+    runs: Option<&Approval>,
+    rests: &[Rest],
+) -> bool {
+    let elsewhere = |now: &Approval| {
+        runs.is_some_and(|runs| (&runs.place, &runs.distro) != (&now.place, &now.distro))
+    };
+    let mut distro = runs.is_some_and(|runs| runs.distro.is_some());
     let gone = match scripts::kept(&paths.plugins(), plugin, name) {
         Kept::Absent => true,
-        Kept::Here(approval) => {
-            approval.away || approval.rest.is_some_and(|rest| rests.contains(&rest))
+        Kept::Here(now) => {
+            distro |= now.distro.is_some();
+            let rests = now.rest.is_some_and(|rest| rests.contains(&rest));
+            now.away || rests || elsewhere(&now)
         }
         Kept::Unread => false,
     };
-    gone || stands(paths, plugin) == Some(false) || shut_to(paths).is_some()
+    gone || stands(paths, plugin, distro) == Some(false) || shut_to(paths).is_some()
 }
 
 fn held(stopped: &dyn Fn() -> bool) -> Held<'_> {
@@ -507,12 +526,14 @@ fn failed(why: &NotRun, said: &Said) -> Ended {
 // The person's yes was to the script, so it goes on while its plugin is off, failed or waits for them: one that guards
 // something never stops unsaid. It ends with the plugin removed or withdrawn, or its permission taken back. None when
 // the marks do not read, which could hide a withdrawal.
-fn stands(paths: &Paths, plugin: &str) -> Option<bool> {
+fn stands(paths: &Paths, plugin: &str, distro: bool) -> Option<bool> {
     let home = paths.plugins();
     let Some(record) = approved::record(&home, plugin) else {
         return Some(false);
     };
-    let allowed = record.granted.iter().any(|one| one.id == PERMISSION)
+    let has = |id: &str| record.granted.iter().any(|one| one.id == id);
+    let allowed = has(PERMISSION)
+        && (!distro || has(IN_A_DISTRO))
         && (record.is_official() || community_on(paths));
     match allowed {
         true => Some(Marks::under(&home)?.withdrawn(&record).is_none()),

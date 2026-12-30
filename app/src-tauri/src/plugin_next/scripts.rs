@@ -15,7 +15,7 @@ use tisty_core::api::programs::scripts::answers::{Table, Times, When};
 use tisty_core::api::programs::scripts::{
     self, Approval, Distro, Kept, Line, Manner, Place, Standing, State as Stands, Unfit, Wanted,
 };
-use tisty_core::api::syncing::agents::{extension, hook_run};
+use tisty_core::api::syncing::agents::{Ledger, extension, hook_run};
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::event;
 use tisty_plugin::bridge::holds;
@@ -27,7 +27,7 @@ use tisty_plugin::calls::scripts::{
 };
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, read};
-use tisty_plugin::placed::Places;
+use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
 use super::{Asked, store};
@@ -161,7 +161,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
 }
 
 /// Where a place of the plugin's is, and the Linux distribution it is in.
-type Placed<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
+type Giving<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
 
 /// The folder the person gave under that name, looked at right now: it is the one they are shown and the one it works in.
 fn given(
@@ -194,7 +194,8 @@ fn given(
     };
     if let Some(distro) = &one.distro {
         let distro = Distro::of(&distro.id).map_err(looked)?;
-        let place = Place::within(id, &distro, &one.at).map_err(looked)?;
+        let at = standing::shown(&one.real);
+        let place = Place::within(id, &distro, Path::new(&at)).map_err(looked)?;
         return Ok((place, Some(distro)));
     }
     let place = Place::of(id, &one.at).map_err(looked)?;
@@ -205,25 +206,32 @@ fn given(
     }
 }
 
+// By the folder itself and never by how it is written: a link may lead elsewhere since, and one folder has many names.
 fn still_given(all: &Places, place: &Place, distro: Option<&Distro>) -> bool {
-    all.get(&place.id).is_some_and(|one| {
-        let apart =
-            |its: &Distro| Some(its.id.as_str()) == one.distro.as_ref().map(|one| one.id.as_str());
-        distro.map_or(one.distro.is_none(), apart) && place.is_at(&one.at, distro)
-    })
+    let is = |one: &Placed| match (distro, &one.distro) {
+        (None, None) => standing::same(place.real(), &one.real),
+        (Some(its), Some(given)) => {
+            Ledger::distro_key(&given.id).as_ref() == Some(&its.id)
+                && place.is_reached_at(&one.real)
+        }
+        _ => false,
+    };
+    all.get(&place.id).is_some_and(is)
 }
 
 /// The person gave a folder to this plugin or took one back: what ran in one that is not its any more stops.
-pub fn places_changed(app: &tauri::AppHandle, id: &str) {
+pub fn places_changed(app: &tauri::AppHandle, id: &str) -> Answer<()> {
     let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
-    left_without(&paths.plugins(), &paths.private(), id);
+    left_without(&paths.plugins(), &paths.private(), id)
 }
 
 // Places that cannot be read now say nothing of what the person took back.
-fn left_without(home: &Path, private: &Path, id: &str) {
-    if let Ok(all) = plugin_placed::lasting(private, id) {
-        scripts::places_left(home, id, &|place, distro| still_given(&all, place, distro));
-    }
+fn left_without(home: &Path, private: &Path, id: &str) -> Answer<()> {
+    let Ok(all) = plugin_placed::lasting(private, id) else {
+        return Ok(());
+    };
+    let given = |place: &Place, distro: Option<&Distro>| still_given(&all, place, distro);
+    scripts::places_left(home, id, &given).map_err(|_| Refusal::of("unwritable"))
 }
 
 /// What a script would hang from, with its name for the person.
@@ -234,7 +242,7 @@ type Told<'a> = &'a dyn Fn(&event::Thing) -> Option<Thing>;
 
 /// Who tells what the plugin names where it stands.
 struct Near<'a> {
-    placed: Placed<'a>,
+    placed: Giving<'a>,
     hung: Hung<'a>,
 }
 
@@ -525,7 +533,7 @@ fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
         name: one.name.clone(),
         script: String::from_utf8_lossy(&plain_to_see(one.script.as_bytes())).into_owned(),
         with: runs_with(one)?,
-        at: one.place.as_ref().map(|place| plain(&place.at)),
+        at: one.place.as_ref().map(told_at),
         leads: one.place.as_ref().and_then(leads),
         caller: one.manner.where_called,
         distro: one.distro.as_ref().map(|distro| distro.name.clone()),
@@ -540,6 +548,14 @@ fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
         secret: known_secret(&one.script),
         secret_in_lines: said.any(|text| known_secret(&text)),
     })
+}
+
+// A folder of a distro is written as Linux does, on Windows too.
+fn told_at(place: &Place) -> String {
+    match place.is_in_a_distro() {
+        true => place.at.to_string_lossy().into_owned(),
+        false => plain(&place.at),
+    }
 }
 
 // Told only when it is not where the person was told it is.
@@ -661,7 +677,7 @@ fn seen(home: &Path, owner: &str) -> Vec<Seen> {
         .map(|one| Seen {
             taken: one.state == Stands::PlaceTaken,
             state: state_of(one.state),
-            at: one.place.map(|place| plain(&place.at)),
+            at: one.place.as_ref().map(told_at),
             distro: one.distro,
             name: one.name,
             allowed,
@@ -705,15 +721,11 @@ pub fn plugin_script_pause(
     pause(&home, (&id, &name), paused)
 }
 
-// One stopped because its folder was taken back does not go on by being paused and let go.
 fn pause(home: &Path, (id, name): (&str, &str), paused: bool) -> Answer<()> {
-    let rest = paused.then_some(scripts::Rest::Paused);
-    match scripts::kept(home, id, name) {
-        Kept::Here(one) if one.rest != Some(scripts::Rest::PlaceTaken) => {
-            let set = scripts::set_rest(home, id, name, rest);
-            set.map(|_| ()).map_err(|_| Refusal::of("unwritable"))
-        }
-        _ => Err(Refusal::of("gone")),
+    match scripts::pause(home, id, name, paused) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(Refusal::of("gone")),
+        Err(_) => Err(Refusal::of("unwritable")),
     }
 }
 
@@ -770,7 +782,7 @@ fn agreed(
     scripts::approve_all(home, &question.shown, jiff::Timestamp::now())
         .map_err(|_| Refusal::of("unwritable"))?;
     // One taken back while it was being written is stopped here, or by whoever took it back.
-    left_without(home, private, id);
+    left_without(home, private, id)?;
     let items = calls(home, id, &question.names);
     asking.remove(id);
     Ok(items)

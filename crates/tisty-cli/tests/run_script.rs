@@ -65,7 +65,7 @@ impl Home {
         };
         std::fs::create_dir(home.room()).unwrap();
         person::Person::at(home.root()).lets_the_agent_in();
-        home.installed(&["processes.keep"]);
+        home.installed(&["processes.keep", "platform.wsl"]);
         home
     }
 
@@ -714,7 +714,12 @@ fn what_a_script_leaves_holding_its_output_in_silence_does_not_hold_its_caller()
 #[test]
 fn what_the_person_takes_back_ends_a_script_that_is_running_and_all_it_started() {
     let home = Home::new();
-    let taken: [(&str, &dyn Fn()); 4] = [
+    let elsewhere = tempfile::tempdir().unwrap();
+    let taken: [(&str, &dyn Fn()); 5] = [
+        ("folder", &|| {
+            let place = Place::of("p2", elsewhere.path()).unwrap();
+            home.approves_for("exit 0", 120, Some(place));
+        }),
         ("paused", &|| home.paused()),
         ("permission", &|| home.installed(&[])),
         ("plugin", &|| std::fs::remove_file(home.record()).unwrap()),
@@ -1174,6 +1179,10 @@ fn a_distro_that_is_gone_is_told_and_its_script_never_runs_here() {
 
     assert!(!home.ran());
     assert_eq!(home.calls()[0].outcome, Outcome::DistroUnread);
+
+    home.installed(&["processes.keep"]);
+    quiet(&home.call());
+    assert_eq!(home.calls().len(), 1);
 }
 
 #[test]
