@@ -20,6 +20,7 @@ pub const FAMILIES: &[Family] = &[
     #[cfg(tisty_flag = "plugin_talks")]
     calls::talks::FAMILY,
     calls::tending::FAMILY,
+    calls::texts::FAMILY,
     calls::views::FAMILY,
 ];
 
@@ -74,7 +75,6 @@ impl Door {
         }
     }
 
-    #[expect(dead_code, reason = "`files.list` takes it back once it is answered")]
     pub(crate) const fn outside(self) -> Self {
         Self {
             outside: true,
