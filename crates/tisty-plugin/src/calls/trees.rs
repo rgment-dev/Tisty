@@ -30,7 +30,7 @@ const ROWS: &str = "rows";
 #[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
 const GROUPED: &str = "The name of an agent or a skill, on one line. Over the files of one skill it folds, as a skill does.";
 #[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
-const GROUPED: &str = "What the documents under it go by, on one line, such as a client, a month or an agent. Over the files of one skill it folds, as a skill does.";
+const GROUPED: &str = "What the documents under it go by, on one line, such as a client or a month. It folds only over files that Tisty keeps together as one thing in the folder of the agents.";
 #[cfg(tisty_flag = "plugin_api_next")]
 const MOST_BY: usize = 3;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -579,7 +579,7 @@ mod told {
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     const SHOWN: &str = shown!("the names of agents and skills");
     #[cfg(tisty_flag = "plugin_api_next")]
-    const SHOWN: &str = shown!("the names of its groups, as those of clients, agents or skills,");
+    const SHOWN: &str = shown!("the names of its groups, such as clients or months,");
 
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     const SUMMARY: &str = "Says which rows a folder of Tisty's own shows in the sidebar.";
