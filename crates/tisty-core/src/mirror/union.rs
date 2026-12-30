@@ -360,6 +360,11 @@ impl Laid {
     }
 }
 
+fn within_union(from: &str, mirror: &str) -> bool {
+    let place = from.strip_prefix(mirror);
+    place.is_some_and(|rest| rest.starts_with('/'))
+}
+
 fn within(root: &Path, at: &Path) -> bool {
     Path::new(&path_key(at)).starts_with(path_key(root))
 }
@@ -398,7 +403,18 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         laid.held
             .extend(strange.map(|kept| held(None, Some(kept.id), Why::Unread)));
         let mut docs = Vec::new();
+        let filed: BTreeSet<&str> = book
+            .rows()
+            .filter(|row| within_union(&row.from, &mirror))
+            .map(|row| row.doc.as_str())
+            .collect();
         for one in &selected.picked {
+            if here.state.held_away(one.kept) {
+                if filed.contains(one.kept.id.to_string().as_str()) {
+                    laid.held.push(held(None, Some(one.kept.id), Why::Archived));
+                }
+                continue;
+            }
             let body = read
                 .entry(one.kept.id)
                 .or_insert_with(|| words(here.root, &one.kept.file));

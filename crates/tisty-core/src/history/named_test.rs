@@ -705,3 +705,76 @@ fn an_ask_that_fails_leaves_the_body_another_still_asks_for() {
     );
     read_only(&keeps_file(data, DOC), false);
 }
+
+#[test]
+fn stopping_each_change_spares_the_documents_still_named_and_what_was_kept() {
+    let (room, docs) = desk();
+    let data = room.path();
+    for id in [DOC, OTHER] {
+        crate::docs::create_named_by(&docs, &person(data, 0), id, UNO).unwrap();
+        keep_each(&docs, data, id, PLUGIN, true).unwrap();
+        keep_each(&docs, data, id, ANOTHER, true).unwrap();
+    }
+    ask(data, &docs, &asking(PLUGIN, Some("signed"), 1)).unwrap();
+    crate::docs::write(&docs, DOC, DOS).unwrap();
+    ask(data, &docs, &asking(PLUGIN, None, 2)).unwrap();
+
+    stopped(&docs, data, PLUGIN, |id| id == OTHER).unwrap();
+
+    assert_eq!(asked_for(data), prints(&[UNO, DOS]));
+    assert_eq!(kept_for(data, PLUGIN).len(), 2);
+    let asking = |id| {
+        let keeps = Keeps::read(&asked_folder(data, id)).unwrap();
+        keeps.each.into_keys().collect::<Vec<_>>()
+    };
+    assert_eq!(asking(DOC), [ANOTHER]);
+    assert_eq!(asking(OTHER), [ANOTHER, PLUGIN]);
+}
+
+#[test]
+fn what_cannot_be_settled_is_told_and_the_rest_still_stops() {
+    let (room, docs) = desk();
+    let data = room.path();
+    for id in [DOC, OTHER] {
+        crate::docs::create_named_by(&docs, &person(data, 0), id, UNO).unwrap();
+        keep_each(&docs, data, id, PLUGIN, true).unwrap();
+    }
+    std::fs::write(keeps_file(data, OTHER), "torn").unwrap();
+
+    assert!(stopped(&docs, data, PLUGIN, |_| false).is_err());
+
+    let keeps = Keeps::read(&asked_folder(data, DOC)).unwrap();
+    assert!(keeps.each.is_empty());
+}
+
+fn files_under(at: &Path) -> Vec<PathBuf> {
+    let mut all = Vec::new();
+    for one in std::fs::read_dir(at).unwrap().flatten() {
+        match one.path().is_dir() {
+            true => all.extend(files_under(&one.path())),
+            false => all.push(one.path()),
+        }
+    }
+    all.sort();
+    all
+}
+
+#[test]
+fn letting_go_of_one_that_asked_for_nothing_leaves_no_file_behind() {
+    let (room, docs) = desk();
+    let data = room.path();
+    let nothing = files_under(data);
+    disowned(&docs, data, PLUGIN).unwrap();
+    stopped(&docs, data, PLUGIN, |_| false).unwrap();
+    assert_eq!(files_under(data), nothing);
+
+    let asked = data.join(FOLDER).join(DOC).join(ASKED);
+    let mut keeps = Keeps::default();
+    keeps.each.insert(ANOTHER.into(), here());
+    keeps.save(&asked).unwrap();
+    let of_another = files_under(data);
+    disowned(&docs, data, PLUGIN).unwrap();
+    stopped(&docs, data, PLUGIN, |_| false).unwrap();
+    assert_eq!(files_under(data), of_another);
+    assert_eq!(asked_each(data, ANOTHER), [DOC]);
+}

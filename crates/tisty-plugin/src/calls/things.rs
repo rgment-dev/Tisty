@@ -4,7 +4,7 @@ use serde::de::{Deserializer, Error};
 use serde::{Deserialize, Serialize};
 
 use super::docs::{LONGEST_DOC_ID, LONGEST_ENTRY};
-use super::{Few, Id, Line, Maybe, Text};
+use super::{Few, Id, Line, Maybe, Text, Words};
 
 pub const LONGEST_PLACE: usize = 64;
 pub const LONGEST_PATH: usize = 1_000;
@@ -196,7 +196,7 @@ pub enum Thing {
     /// Loose words, which are nowhere yet.
     Text {
         /// The words.
-        text: Text<LONGEST_LOOSE>,
+        text: Words<LONGEST_LOOSE>,
     },
 }
 
