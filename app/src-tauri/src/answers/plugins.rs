@@ -209,6 +209,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         Refused::BadLicense(license) => ("license", Some(license.clone())),
         Refused::UnknownLibrary(library) => ("library", Some(library.clone())),
         Refused::NotLent { library, .. } => ("libraryLent", Some((*library).to_owned())),
+        Refused::CarriesProgram(file) => ("program", Some(file.clone())),
         Refused::OwnFolder(files) => ("ownFolder", Some(files.clone())),
         Refused::NoManifest
         | Refused::BadPath(_)

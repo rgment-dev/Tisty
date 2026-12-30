@@ -285,6 +285,7 @@
   "pluginNoReserved": "Elle utilise un nom réservé aux extensions de Tisty : {{name}}.",
   "pluginNoReviewedFence": "Elle veut dessiner les blocs {{name}}, ce que seule une extension vérifiée par Tisty peut faire. Elle ne s'installe pas.",
   "pluginNoOwnFolder": "Elle demande des fichiers des dossiers de Tisty ({{name}}), et aucune extension n'y accède ainsi. Elle ne s'installe pas.",
+  "pluginNoProgram": "Elle contient un programme ({{name}}), et une extension ne peut apporter que ce que sa page utilise. Elle ne s'installe pas.",
   "pluginMermaid": "Diagrammes Mermaid",
   "pluginMermaidWhy": "Choisis l'extension qui les dessine.",
   "pluginMermaidOwn": "Aucune : affichés comme du code",

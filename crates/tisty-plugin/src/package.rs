@@ -16,6 +16,7 @@ pub struct Package {
     guides: BTreeMap<String, Vec<u8>>,
     locales: BTreeMap<String, Vec<u8>>,
     starts: BTreeMap<String, Vec<u8>>,
+    program: Option<String>,
 }
 
 impl Package {
@@ -26,6 +27,10 @@ impl Package {
             .map(|(path, bytes)| (path.clone(), sha256(bytes)))
             .collect();
         let mut package = Self::from_parts(files, manifest)?;
+        package.program = contents
+            .iter()
+            .find(|(path, bytes)| crate::programs::is_program(path, bytes))
+            .map(|(path, _)| path.clone());
         package.locales = contents
             .iter()
             .filter(|(path, _)| crate::locale::is_locale(path))
@@ -71,6 +76,7 @@ impl Package {
             guides: BTreeMap::new(),
             locales: BTreeMap::new(),
             starts: BTreeMap::new(),
+            program: None,
         })
     }
 
@@ -92,6 +98,11 @@ impl Package {
 
     pub fn starts(&self) -> &BTreeMap<String, Vec<u8>> {
         &self.starts
+    }
+
+    /// The first program for a system it carries, when it was read with what its files hold.
+    pub fn program(&self) -> Option<&str> {
+        self.program.as_deref()
     }
 
     pub fn print(&self) -> String {

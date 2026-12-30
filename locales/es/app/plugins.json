@@ -285,6 +285,7 @@
   "pluginNoReserved": "Usa un nombre reservado para los complementos de Tisty: {{name}}.",
   "pluginNoReviewedFence": "Quiere dibujar los bloques {{name}}, y eso solo puede hacerlo un complemento que Tisty revisó. No se instala.",
   "pluginNoOwnFolder": "Pide archivos de las carpetas de Tisty ({{name}}), y ningún complemento llega a ellas por ahí. No se instala.",
+  "pluginNoProgram": "Trae un programa ({{name}}), y un complemento solo puede traer lo que usa su página. No se instala.",
   "pluginMermaid": "Diagramas Mermaid",
   "pluginMermaidWhy": "Elige qué complemento los dibuja.",
   "pluginMermaidOwn": "Ninguno: se ven como código",
