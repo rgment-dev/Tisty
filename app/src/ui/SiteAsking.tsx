@@ -13,7 +13,7 @@ import { plainToSee } from "./unseen";
 /** The mark of a certificate as other programs show it, in pairs. */
 export const markSaid = (mark: string): string => (mark.match(/../g) ?? []).join(":").toUpperCase();
 
-function Found({ found }: { found: SiteLooked }) {
+function Found({ found, asks }: { found: SiteLooked; asks: boolean }) {
   return (
     <div data-site-found>
       <p className="text-[13px] text-ink">
@@ -28,7 +28,7 @@ function Found({ found }: { found: SiteLooked }) {
         </p>
       )}
       <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">
-        {t(found.asks ? "pluginSitePowersAsked" : "pluginSitePowers")}
+        {t(asks ? "pluginSitePowersAsked" : "pluginSitePowers")}
       </p>
       {found.uncovered && (
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink">{t("pluginSiteUncovered")}</p>
@@ -84,7 +84,7 @@ export default function SiteAsking({ asked, question }: Asking<SiteAsked>) {
       </p>
       {found ? (
         <>
-          <Found found={found} />
+          <Found found={found} asks={asked.asks} />
           <p className="mt-3 text-[11.5px] leading-relaxed text-faint">{t("pluginSiteHere")}</p>
           <Trouble said={trouble} />
           <div className="mt-5 flex justify-end gap-2">
@@ -125,6 +125,11 @@ export default function SiteAsking({ asked, question }: Asking<SiteAsked>) {
             }}
             className="mt-1 block w-full resize-none rounded-md border border-line bg-bg px-2 py-1 font-mono text-[12.5px] text-ink [overflow-wrap:anywhere] disabled:opacity-50"
           />
+          {asked.asks && (
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">
+              {t("pluginSiteLookSeen")}
+            </p>
+          )}
           <Trouble said={unfit} />
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" className={mild} onClick={no}>

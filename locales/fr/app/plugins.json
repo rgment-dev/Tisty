@@ -453,6 +453,7 @@
   "pluginSiteExample": "https://exemple.com",
   "pluginSiteLook": "Continuer",
   "pluginSiteLooking": "Recherche…",
+  "pluginSiteLookSeen": "Quand tu continues, Tisty cherche ce nom sur internet, et son propriétaire peut le voir même si tu refuses ensuite.",
   "pluginSiteOutside": "C'est un site internet.",
   "pluginSiteAtHome": "C'est un programme de cet ordinateur ou un appareil de ton réseau.",
   "pluginSiteLeads": "Elle mène maintenant à",

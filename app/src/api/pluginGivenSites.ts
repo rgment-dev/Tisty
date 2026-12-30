@@ -8,6 +8,8 @@ export interface SiteShown {
   readonly why: string;
   /** They gave it before, so there is nothing to ask. */
   readonly had: SiteGiven | null;
+  /** Tisty asks for each thing this plugin sends, for it talks or talked with an agent. */
+  readonly asks: boolean;
 }
 
 /** Where the address they wrote leads. Its ticket is what a yes names. */
@@ -23,8 +25,6 @@ export interface SiteLooked {
   readonly silent: boolean;
   /** Others on the way could read what goes there. */
   readonly uncovered: boolean;
-  /** Tisty asks for each thing this plugin sends, for it talks or talked with an agent. */
-  readonly asks: boolean;
 }
 
 /** A site the person gave a plugin, as Settings shows it. */

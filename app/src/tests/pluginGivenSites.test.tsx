@@ -45,6 +45,7 @@ const shown = (over: Partial<SiteShown> = {}): SiteShown => ({
   address: "http://casa:8123/",
   why: "To read the house",
   had: null,
+  asks: false,
   ...over,
 });
 const looked = (over: Partial<SiteLooked> = {}): SiteLooked => ({
@@ -56,7 +57,6 @@ const looked = (over: Partial<SiteLooked> = {}): SiteLooked => ({
   certificate: null,
   silent: false,
   uncovered: false,
-  asks: false,
   ...over,
 });
 const given: SiteGiven = { answer: "done", address: "http://casa:8123/", local: true };
@@ -197,9 +197,24 @@ describe("a plugin that asks to connect to an address", () => {
     expect(unasked).toContain(t("pluginSitePowers"));
     expect(unasked).not.toContain(t("pluginSitePowersAsked"));
     cleanup();
-    const asked = await onceFound({ asks: true });
+    call.mockResolvedValue(shown({ asks: true }));
+    const asked = await onceFound({});
     expect(asked).toContain(t("pluginSitePowersAsked"));
     expect(asked).not.toContain(t("pluginSitePowers"));
+  });
+
+  it("tells who is asked each time that looking the name up already shows it", async () => {
+    for (const asks of [false, true]) {
+      call.mockResolvedValue(shown({ asks }));
+      render(<PluginAsking />);
+      const asked = ask();
+      await settle();
+      expect(onScreen().includes(t("pluginSiteLookSeen"))).toBe(asks);
+      expect(look).not.toHaveBeenCalled();
+      await press(t("pluginTargetsNo"));
+      await asked;
+      cleanup();
+    }
   });
 
   it("warns only when others could read what goes there", async () => {

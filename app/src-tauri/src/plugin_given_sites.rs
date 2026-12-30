@@ -20,6 +20,7 @@ use url::{Host, Url};
 
 use crate::afar::home::{self, Found, Greeted, Look, Side};
 use crate::plugin_bridge::Approved;
+use crate::plugin_letting::Letting;
 use crate::{Answer, Refusal, Session, held};
 
 /// As `Paths::plugin_given_sites` has it.
@@ -196,6 +197,8 @@ pub struct Shown {
     address: String,
     why: String,
     had: Option<SiteGiven>,
+    /// Tisty asks the person for each thing this plugin sends, for it may be what an agent told it.
+    asks: bool,
 }
 
 fn told(address: &Url, local: bool) -> SiteGiven {
@@ -213,6 +216,8 @@ pub fn ask(
     asked: NetworkAskSite,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Shown, Fault> {
+    // One that may send nothing is told so, and nobody is asked for a site it could not use.
+    let asks = Letting::of(app, record, stopped)?.asks();
     let private = held(&app.state::<Mutex<Session>>()).paths.private();
     let proposed = asked
         .address
@@ -229,6 +234,7 @@ pub fn ask(
         address: proposed.as_ref().map(Url::to_string).unwrap_or_default(),
         why: asked.why.into_string(),
         had: had.map(|(at, one)| told(at, one.local)),
+        asks,
     };
     if shown.had.is_none() {
         let sheet = Sheet {
@@ -273,8 +279,6 @@ pub struct Looked {
     certificate: Option<String>,
     silent: bool,
     uncovered: bool,
-    /// Tisty asks the person for each thing this plugin sends, for it may be what an agent told it.
-    asks: bool,
 }
 
 fn asked_now(
@@ -342,8 +346,6 @@ pub async fn plugin_site_look(
     let at = self::address(&address).ok_or_else(|| Refusal::of("siteUnfit"))?;
     let label = window.label().to_owned();
     let (record, _) = asked_now(&app.state::<Giving>(), &app.state(), (&id, &sheet, &label))?;
-    let private = held(&app.state::<Mutex<Session>>()).paths.private();
-    let asks = crate::plugin_talked::talks(&private, &record);
     // A slow lookup holds no thread the window needs.
     let looking = at.clone();
     let (given, found, silent) = tauri::async_runtime::spawn_blocking(move || {
@@ -364,7 +366,6 @@ pub async fn plugin_site_look(
         certificate: given.certificate.clone(),
         silent,
         uncovered: uncovered(&at),
-        asks,
     };
     let giving = app.state::<Giving>();
     let mut sheets = locked(&giving.0);

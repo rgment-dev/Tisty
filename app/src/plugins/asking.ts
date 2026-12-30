@@ -50,6 +50,8 @@ export interface SiteAsked {
   /** What the plugin proposes, or nothing. */
   readonly address: string;
   readonly why: string;
+  /** Tisty asks for each thing this plugin sends. */
+  readonly asks: boolean;
   look(said: string): Promise<SiteLooked>;
 }
 

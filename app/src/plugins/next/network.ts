@@ -22,7 +22,7 @@ async function askedSite(
 ): Promise<SiteGiven> {
   if (!(await hand.claimToAsk())?.()) throw handless();
   if (saidEnough(plugin)) return DECLINED;
-  const { sheet, address, why, had } = (await called(
+  const { sheet, address, why, had, asks } = (await called(
     plugin.id,
     ASK_SITE,
     args,
@@ -38,6 +38,7 @@ async function askedSite(
         from: plugin,
         address,
         why,
+        asks,
         look: (said) => pluginSiteLook(plugin.id, sheet, said),
       },
       async ([ticket = ""]) => {
