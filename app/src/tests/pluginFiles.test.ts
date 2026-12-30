@@ -74,6 +74,7 @@ describe("a file a plugin reads", () => {
     expect(await read.run({ of: { place: "notes" }, form: "text" })).toEqual(said);
     expect(read.longestAnswer).toBeGreaterThan(30_000_000);
     expect(read).toMatchObject({
+      waits: true,
       permission: "files.pick",
       beside: ["files.attached", "files.read", "files.attached-content"],
     });

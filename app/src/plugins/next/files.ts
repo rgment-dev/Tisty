@@ -76,6 +76,7 @@ export const files: Family = (plugin, hand) => ({
   },
   [FILES_READ]: {
     ...openedBy(FILES_READ),
+    waits: true,
     longestAnswer: LONGEST_BOUNDED_IN_RUST,
     within: READ_WITHIN_MS,
     run: (args, signal) => called(plugin.id, FILES_READ, args, signal),
