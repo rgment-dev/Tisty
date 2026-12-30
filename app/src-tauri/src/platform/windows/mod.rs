@@ -3,6 +3,7 @@
 mod autostart;
 mod chimes;
 mod command_reach;
+mod devices;
 mod distros;
 mod file_stamp;
 mod folder_guard;

@@ -147,9 +147,9 @@ fn no_family_names_another_in_what_it_declares() {
 }
 
 #[test]
-fn fifty_calls_are_named_once_and_none_was_there_before() {
+fn fifty_one_calls_are_named_once_and_none_was_there_before() {
     let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
-    assert_eq!((doors().count(), names.len()), (50, 50));
+    assert_eq!((doors().count(), names.len()), (51, 51));
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)

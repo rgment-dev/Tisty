@@ -32,8 +32,9 @@ const whenOf = ({ off, every, next }: PluginAlarm): string =>
 export default function PluginAlarms({ id, kept, working, onFailed }: Props) {
   const [{ alarms, lost }, setListed] = useState<PluginAlarmList>(NONE);
   const [busy, setBusy] = useState(false);
+  const may = kept.row.granted.some((one) => one.id === "clock.own");
   useEffect(() => {
-    if (!PLUGIN_API_NEXT) return;
+    if (!PLUGIN_API_NEXT || !may) return;
     let here = true;
     pluginAlarms(id)
       .then((all) => here && setListed(all))
@@ -41,9 +42,8 @@ export default function PluginAlarms({ id, kept, working, onFailed }: Props) {
     return () => {
       here = false;
     };
-  }, [id, kept]);
+  }, [id, kept, may]);
 
-  const may = kept.row.granted.some((one) => one.id === "clock.own");
   if (!may || (alarms.length === 0 && !lost)) return null;
   const turn = (one: PluginAlarm) => {
     setBusy(true);

@@ -585,7 +585,8 @@ fn every_param_has_a_description_and_the_required_ones_come_first() {
     for method in document["methods"].as_array().unwrap() {
         let params = method["params"].as_array().unwrap();
         let name = method["name"].as_str().unwrap();
-        assert_eq!(params.is_empty(), bare.contains(&name), "{name}");
+        let grown = crate::api::NEXT && name == "store.list";
+        assert_eq!(params.is_empty(), bare.contains(&name) && !grown, "{name}");
         let mut optional_seen = false;
         for param in params {
             let said = param["description"].as_str().unwrap();

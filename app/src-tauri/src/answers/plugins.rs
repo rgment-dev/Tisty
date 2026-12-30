@@ -1188,6 +1188,8 @@ pub fn plugin_grant(
     if !record.is_as_judged(&judged) {
         return Err(Refusal::of("lookAgain"));
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let before = record.clone();
     let changed = switched(
         record,
         &permission,
@@ -1196,8 +1198,17 @@ pub fn plugin_grant(
         within.as_ref(),
         &now.state,
     )?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_synced::turned(&now, &before, &changed).map_err(|_| Refusal::of("unwritable"))?;
     // What the person turns on or off holds for the very next call, not only once the plugins open again.
-    let record = recorded(&cache, changed)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let after = changed.clone();
+    let record = recorded(&cache, changed);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if record.is_err() {
+        let _ = crate::plugin_synced::turned(&now, &after, &before);
+    }
+    let record = record?;
     if record.standing(SERVED) != Standing::Ready
         && let Some(live) = app.try_state::<crate::plugin_frame::Live>()
     {
