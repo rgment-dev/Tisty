@@ -30,6 +30,7 @@ const viewer = vi.hoisted(() => ({
       blocks: [],
     },
     granted: ["ui.views", "ui.open"],
+    speaksNext: true,
   } as unknown as OpenPlugin,
 }));
 

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use reqwest::Url;
-use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue};
+use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, LOCATION};
 use serde_json::Value;
 use tisty_core::Paths;
 use tisty_plugin::bridge::Method;
@@ -22,6 +22,13 @@ use zeroize::Zeroizing;
 
 use super::{LONGEST_BODY, Refused, admitted, cut, lacks};
 use crate::afar;
+
+#[path = "plugin_bridge_net_going.rs"]
+mod going;
+pub use going::call;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_net_given.rs"]
+mod given;
 
 // For the whole call, its answer read included, and under the window's own limit: the plugin hears what happened.
 const PATIENCE: Duration = Duration::from_secs(8);
@@ -70,7 +77,7 @@ const TOLD: &[&str] = &[
     "retry-after",
 ];
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Asked {
     pub plugin: String,
     pub verb: reqwest::Method,
@@ -80,9 +87,12 @@ pub struct Asked {
     pub hosts: Vec<String>,
     /// Which secret goes with it, and how: never the secret.
     pub secret: Option<Sends>,
+    /// Set when no approved host has it, so only a site the person gave would.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub given: Option<given::May>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Sends {
     record: Box<Installed>,
     setting: String,
@@ -90,7 +100,7 @@ pub struct Sends {
     how: How,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum How {
     Bearer,
     Basic(String),
@@ -197,7 +207,7 @@ fn sends(record: &Installed, said: SecretSent, beside: &HeaderMap) -> Result<Sen
 }
 
 /// Reads the secret a call names, once Tisty's own locks are let go: the system may stop to ask the person.
-pub fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
+fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
     let Some(sends) = &asked.secret else {
         return Ok(None);
     };
@@ -301,7 +311,12 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     let said: NetworkFetch = read(args)?;
     let mut url = Url::parse(said.url.as_str()).map_err(|_| Fault::invalid("url"))?;
     let hosts = share::hosts(record);
-    if !within(&hosts, &url) {
+    let listed = within(&hosts, &url);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let given = given::may(record).filter(|_| !listed);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let listed = listed || given.is_some();
+    if !listed {
         return Err(Refused::Lacks(lacks::Lacks::host()).into());
     }
     url.set_fragment(None);
@@ -315,6 +330,11 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
         return Err(Refused::TooBig.into());
     }
     let headers = headers(said.headers.0.unwrap_or_default())?;
+    // A secret is saved for one host of the manifest, on its own port: no site the person gave is that one.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if given.is_some() && said.secret.0.is_some() {
+        return Err(Fault::invalid("secret"));
+    }
     let secret = said
         .secret
         .0
@@ -328,6 +348,8 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
         body,
         hosts,
         secret,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        given,
     })
 }
 
@@ -369,15 +391,23 @@ fn followed(hosts: Vec<String>, key: Option<&Key>) -> impl Fn(&Url) -> bool + Se
     move |to| within(&hosts, to)
 }
 
-pub fn fetched(
+fn fetched(
     asked: Asked,
     key: Option<Key>,
+    follows: bool,
     stopped: &dyn Fn() -> bool,
-) -> Result<Fetched, Refused> {
-    let _place = Place::taken(&SENDING, &asked.plugin)?;
-    let follows = followed(asked.hosts.clone(), key.as_ref());
-    let client = afar::client_kept_to(follows).map_err(|_| Refused::Failed)?;
+) -> Result<Reached, Refused> {
+    let lets = followed(asked.hosts.clone(), key.as_ref());
+    let client =
+        afar::client_kept_to(move |to| follows && lets(to)).map_err(|_| Refused::Failed)?;
     until(PATIENCE, stopped, sent(client, asked, key))
+}
+
+#[derive(Debug)]
+struct Reached {
+    said: Fetched,
+    /// Where it was sent on to, as the host wrote it: what the plugin is told may have a secret hidden in it.
+    to: Option<String>,
 }
 
 // Dropping the work is what ends it, wherever it was: greeting, sending, following a redirect or reading the answer.
@@ -412,7 +442,7 @@ fn until<T>(
     said
 }
 
-async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result<Fetched, Refused> {
+async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result<Reached, Refused> {
     let mut request = client.request(asked.verb, asked.url).headers(asked.headers);
     let mut hidden = None;
     if let Some(key) = key {
@@ -426,8 +456,20 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
     if let Some(body) = asked.body {
         request = request.body(body);
     }
-    let mut answer = request.send().await.map_err(|_| Refused::Failed)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let unsent = |why: reqwest::Error| match asked.given.is_some() && given::moved(&why) {
+        true => Refused::Unfit,
+        false => Refused::Failed,
+    };
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let unsent = |_: reqwest::Error| Refused::Failed;
+    let mut answer = request.send().await.map_err(unsent)?;
     let status = answer.status().as_u16();
+    let to = answer
+        .headers()
+        .get(LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
     let headers = TOLD
         .iter()
         .filter_map(|name| {
@@ -450,11 +492,12 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
     }
     let mut body = cut(said);
     body.cut |= stopped;
-    Ok(Fetched {
+    let said = Fetched {
         status,
         headers,
         body,
-    })
+    };
+    Ok(Reached { said, to })
 }
 
 #[cfg(test)]

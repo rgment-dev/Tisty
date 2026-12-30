@@ -59,13 +59,18 @@ mod plugin_docs;
 mod plugin_events;
 mod plugin_folders;
 mod plugin_frame;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_given_sites;
 mod plugin_health;
 mod plugin_items;
 mod plugin_journal;
 mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
+mod plugin_letting;
 mod plugin_media;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_mirroring;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_next;
 mod plugin_open;
@@ -906,6 +911,8 @@ pub(crate) fn opened(
         nudge.clone(),
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_mirroring::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());
@@ -920,6 +927,8 @@ pub(crate) fn opened(
     app.manage(Perched(perched));
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_placed::Placing::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_given_sites::Giving::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 
@@ -978,6 +987,11 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         return;
     }
     if window.label() != "main" {
+        return;
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let tauri::WindowEvent::Focused(true) = event {
+        plugin_mirroring::wake(window.app_handle(), plugin_mirroring::Wake::Look);
         return;
     }
     if let tauri::WindowEvent::ThemeChanged(_) = event {

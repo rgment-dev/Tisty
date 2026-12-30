@@ -2785,11 +2785,12 @@ fn a_permission_turned_off_holds_for_the_next_call_and_a_closed_plugin_is_not_op
     record.provenance = Provenance::Reviewed;
     let approved = Approved::default();
     assert!(approved.open(record.clone()));
-    let state = State::default();
     let ask = || {
         let held = approved.record(&record.id).unwrap();
         let args = json!({"url": "https://api.example.com/"});
-        plan(&state, &held, Method::NetworkFetch, &args).map(|_| ())
+        admitted(&held, Method::NetworkFetch)?;
+        let asked = net::asked(&held, &args).map(|_| ());
+        asked.map_err(|fault| fault.why)
     };
     assert_eq!(ask(), Ok(()));
 
