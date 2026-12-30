@@ -42,6 +42,8 @@ const asking = (over: Partial<Passing> = {}): Passing => ({
   plugin: { id: "acme", name: "Acme", provenance: "reviewed" },
   things: [{ title: "deploy/notes.md", keys: [{ named: "API_KEY", line: 812 }], more: 2 }],
   more: 0,
+  toward: "read",
+  words: ["covered", "leftOut", "asIs"],
   from: "folder",
   fromTitle: "Notes",
   readers: { own: reader(), others: {}, agents: false, travels: false },
@@ -107,12 +109,12 @@ describe("a plugin that reads something with a password in it", () => {
     expect(answered).toHaveBeenCalledExactlyOnceWith("one", "covered", false);
   });
 
-  it("closed with a key is covered this once, whatever was chosen", async () => {
+  it("closed with a key says nothing, whatever was chosen", async () => {
     await shown(asking());
     await choose(t("pluginPassingAsIs"));
     await user.click(lasting());
     await user.keyboard("{Escape}");
-    expect(answered).toHaveBeenCalledExactlyOnceWith("one", "covered", false);
+    expect(answered).toHaveBeenCalledExactlyOnceWith("one", null, false);
   });
 
   it("takes no answer meant for what was there before", async () => {
@@ -229,11 +231,52 @@ describe("a plugin that reads something with a password in it", () => {
   });
 });
 
+describe("a file with a password in it that a mirror would move", () => {
+  const radios = () =>
+    screen.getAllByRole<HTMLInputElement>("radio").map((one) => one.labels?.[0]?.textContent);
+
+  it("goes to a folder only as it is, and stays unless the person says so", async () => {
+    adopt("es");
+    await shown(asking({ toward: "out", words: ["leftOut", "asIs"] }));
+    expect(words()).toContain("Acme va a copiar a tu carpeta algo que parece tener claves");
+    expect(words()).toContain("Para «Notes»");
+    expect(radios()).toEqual(["No copiar lo que tiene claves", "Copiarlo tal cual"]);
+    expect(words()).toContain("Podrá leerlas cualquier programa que la abra.");
+    await press("No copiarlo");
+    expect(answered).toHaveBeenCalledExactlyOnceWith("one", "leftOut", false);
+    cleanup();
+    await shown(asking({ ticket: "two", toward: "out", words: ["leftOut", "asIs"] }));
+    await choose("Copiarlo tal cual");
+    await user.click(lasting());
+    await press("Copiar tal cual");
+    expect(answered).toHaveBeenLastCalledWith("two", "asIs", true);
+  });
+
+  it("comes to a document covered or not at all when the plugin may have no password", async () => {
+    adopt("es");
+    await shown(asking({ toward: "in", words: ["covered", "leftOut"] }));
+    expect(words()).toContain("Acme va a copiar a Tisty algo que parece tener claves");
+    expect(radios()).toEqual(["Traerlo con las claves tapadas", "No traer lo que tiene claves"]);
+    expect(words()).toContain("El documento se queda como está.");
+  });
+
+  it("says that as it is holds for those files alone when somebody could send the document", async () => {
+    adopt("es");
+    const readers = { own: reader(), others: {}, agents: true, travels: false };
+    await shown(asking({ toward: "in", lasts: false, readers }));
+    expect(words()).toContain("Las claves quedarán en un documento de Tisty y podrán leerlas:");
+    expect(words()).not.toContain(perCount("pluginPassingKeeps", 3));
+    await choose("Traerlo tal cual");
+    expect(lasting().disabled).toBe(true);
+    expect(words()).toContain("vale solo para estos archivos");
+  });
+});
+
 describe("what was said of the passwords of a place", () => {
   it("is listed with its way back", async () => {
     kept.mockResolvedValue([
-      { place: "place notes", title: "Notes", word: "asIs" },
-      { place: "attached", title: "", word: "covered" },
+      { toward: "read", place: "place notes", title: "Notes", word: "asIs", files: 0 },
+      { toward: "read", place: "attached", title: "", word: "covered", files: 0 },
     ]);
     const take = vi.fn();
     render(<PluginPassingKept id="acme" kept={{} as Kept} working={false} onTake={take} />);
@@ -243,6 +286,24 @@ describe("what was said of the passwords of a place", () => {
       `${t("pluginPassingAttached")}${t("pluginPassingKeptCovered")}${t("pluginApprovedTake")}`,
     ]);
     await user.click(screen.getByRole("button", { name: `${t("pluginApprovedTake")}: Notes` }));
-    expect(take).toHaveBeenCalledExactlyOnceWith("place notes");
+    expect(take).toHaveBeenCalledExactlyOnceWith("read", "place notes");
+  });
+
+  it("tells each sense apart, and how many files have a word of their own", async () => {
+    adopt("es");
+    kept.mockResolvedValue([
+      { toward: "in", place: "place notes", title: "Notes", word: "covered", files: 2 },
+      { toward: "out", place: "place notes", title: "Notes", word: null, files: 1 },
+    ]);
+    const take = vi.fn();
+    render(<PluginPassingKept id="acme" kept={{} as Kept} working={false} onTake={take} />);
+    const [inward, outward] = await screen.findAllByRole("listitem");
+    expect(inward?.textContent).toContain("Llegan tapadas a tus documentos");
+    expect(inward?.textContent).toContain("elegiste aparte para 2 archivos");
+    expect(outward?.textContent).toContain(
+      "Al copiar a la carpeta, elegiste aparte para 1 archivo",
+    );
+    await user.click(outward?.querySelector("button") as HTMLButtonElement);
+    expect(take).toHaveBeenCalledExactlyOnceWith("out", "place notes");
   });
 });

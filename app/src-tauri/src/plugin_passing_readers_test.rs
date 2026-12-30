@@ -33,7 +33,7 @@ fn nowhere() -> tempfile::TempDir {
 }
 
 fn of(private: &Path, record: &Installed, all: &[Installed], so: (bool, bool)) -> Readers {
-    Readers::of(private, record, all, so)
+    Readers::of(private, record, all, (Toward::Read, so.0, so.1))
 }
 
 fn alone(record: &Installed) -> Readers {
@@ -248,4 +248,26 @@ fn within_holds_only_while_nobody_and_nothing_is_new() {
         ..Readers::default()
     };
     assert!(!agents.within(&nothing) && !travels.within(&nothing));
+}
+
+#[test]
+fn what_a_mirror_brings_in_is_read_by_all_that_read_documents() {
+    let all = [
+        granted("in-reads", &["docs.read"]),
+        granted("in-sends", &["docs.read", "network.fetch"]),
+        granted("in-mirrors", &["docs.read", "mirror.out"]),
+        granted("in-neither", &["network.fetch"]),
+    ];
+    let asker = granted("in-asker", &["mirror.in", "mirror.out"]);
+    let read = Readers::of(nowhere().path(), &asker, &all, (Toward::In, true, true));
+    let named: Vec<&str> = read.others.keys().map(String::as_str).collect();
+    assert_eq!(named, ["in-mirrors", "in-reads", "in-sends"]);
+    assert!(read.agents && read.travels);
+    assert!(read.own.ways.is_empty());
+    assert!(read.others["in-mirrors"].ways.is_empty());
+    assert_eq!(read.others["in-sends"].ways, [Way::Sites].into());
+
+    let alone = &all[..1];
+    let quiet = Readers::of(nowhere().path(), &asker, alone, (Toward::In, false, false));
+    assert!(!quiet.may_send());
 }

@@ -1,20 +1,25 @@
-//! What the person wants done, from now on, with the passwords found in one place a plugin reads.
+//! What the person wants done, from now on, with the passwords found in one place, or in one file of it.
 
-use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
-use super::Word;
 use super::readers::Readers;
+use super::{Source, Toward, Word};
 
 /// As `Paths::plugin_passing` has it.
 const KEPT: &str = "addon-passing";
+/// Of the files of one place. Past them the oldest goes, and is asked again.
+const MOST_FILES: usize = 1_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Kept {
+    pub toward: Toward,
+    pub place: String,
+    /// The very file it was said of, or none when it was of whatever comes from there.
+    pub about: Option<String>,
     pub word: Word,
     /// What the place is called, for the person to know it by.
     pub title: String,
@@ -24,7 +29,32 @@ pub struct Kept {
     pub readers: Readers,
 }
 
-type All = BTreeMap<String, Kept>;
+impl Kept {
+    pub fn of(from: &Source, about: Option<&str>, word: Word, readers: &Readers) -> Self {
+        Self {
+            toward: from.toward,
+            place: from.place.clone(),
+            about: about.map(str::to_owned),
+            word,
+            title: from.title.clone(),
+            mark: from.mark.clone(),
+            readers: readers.clone(),
+        }
+    }
+
+    fn at(&self) -> (Toward, &str, Option<&str>) {
+        (self.toward, &self.place, self.about.as_deref())
+    }
+
+    /// «As it is» holds only while nobody new could read it, nor by a new way, and of a whole place only while nobody who
+    /// reads there could send it away.
+    fn holds(&self, from: &Source, now: &Readers, offered: &[Word]) -> bool {
+        let known = || now.within(&self.readers) && (self.about.is_some() || !now.may_send());
+        self.mark == from.mark
+            && offered.contains(&self.word)
+            && (self.word != Word::AsIs || known())
+    }
+}
 
 fn file(private: &Path, id: &str) -> PathBuf {
     private.join(KEPT).join(format!("{id}.json"))
@@ -36,15 +66,15 @@ fn alone() -> MutexGuard<'static, ()> {
     WRITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub fn all(private: &Path, id: &str) -> std::io::Result<All> {
+pub fn all(private: &Path, id: &str) -> std::io::Result<Vec<Kept>> {
     match std::fs::read(file(private, id)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(Into::into),
-        Err(why) if why.kind() == ErrorKind::NotFound => Ok(All::new()),
+        Err(why) if why.kind() == ErrorKind::NotFound => Ok(Vec::new()),
         Err(why) => Err(why),
     }
 }
 
-fn changed(private: &Path, id: &str, change: impl FnOnce(&mut All)) -> std::io::Result<()> {
+fn changed(private: &Path, id: &str, change: impl FnOnce(&mut Vec<Kept>)) -> std::io::Result<()> {
     let _one = alone();
     // Nothing is lost with one that cannot be read: the person is asked again.
     let mut kept = all(private, id).unwrap_or_default();
@@ -54,26 +84,62 @@ fn changed(private: &Path, id: &str, change: impl FnOnce(&mut All)) -> std::io::
         .map_err(std::io::Error::other)
 }
 
-pub fn keep(private: &Path, id: &str, place: &str, one: Kept) -> std::io::Result<()> {
-    changed(private, id, |all| drop(all.insert(place.to_owned(), one)))
+pub fn keep(private: &Path, id: &str, new: Vec<Kept>) -> std::io::Result<()> {
+    changed(private, id, |all| {
+        for one in new {
+            all.retain(|was| was.at() != one.at());
+            let (toward, place) = (one.toward, one.place.clone());
+            all.push(one);
+            let beside =
+                |was: &Kept| was.about.is_some() && was.toward == toward && was.place == place;
+            if all.iter().filter(|was| beside(was)).count() > MOST_FILES
+                && let Some(oldest) = all.iter().position(beside)
+            {
+                all.remove(oldest);
+            }
+        }
+    })
 }
 
-pub fn let_go(private: &Path, id: &str, place: &str) -> std::io::Result<()> {
+fn let_go_of(private: &Path, id: &str, gone: impl Fn(&Kept) -> bool) -> std::io::Result<()> {
     match all(private, id) {
-        Ok(all) if !all.contains_key(place) => Ok(()),
-        _ => changed(private, id, |all| drop(all.remove(place))),
+        Ok(all) if !all.iter().any(&gone) => Ok(()),
+        _ => changed(private, id, |all| all.retain(|one| !gone(one))),
     }
 }
 
-/// What was said of that place, while it is the same one. «As it is» holds only while nobody new could read it, nor by
-/// a new way, and is forgotten the first time that is not so.
-pub fn said(private: &Path, id: &str, place: &str, mark: &str, now: &Readers) -> Option<Word> {
-    let one = all(private, id).ok()?.remove(place)?;
-    let holds = one.word != Word::AsIs || (!now.may_send() && now.within(&one.readers));
-    if one.mark == mark && holds {
-        return Some(one.word);
+/// All that was said of that place, and of its files, in one sense or in every one.
+pub fn let_go(
+    private: &Path,
+    id: &str,
+    place: &str,
+    toward: Option<Toward>,
+) -> std::io::Result<()> {
+    let_go_of(private, id, |one| {
+        one.place == place && toward.is_none_or(|toward| one.toward == toward)
+    })
+}
+
+/// What was said of that very file, or else of all that comes from there. What no longer holds is forgotten the first time
+/// that is so.
+pub fn said(
+    private: &Path,
+    id: &str,
+    from: &Source,
+    about: Option<&str>,
+    (now, offered): (&Readers, &[Word]),
+) -> Option<Word> {
+    let all = all(private, id).ok()?;
+    let looked = about.map(Some).into_iter().chain([None]);
+    for at in looked.map(|about| (from.toward, from.place.as_str(), about)) {
+        match all.iter().find(|one| one.at() == at) {
+            Some(one) if one.holds(from, now, offered) => return Some(one.word),
+            Some(_) => {
+                let _ = let_go_of(private, id, |one| one.at() == at);
+            }
+            None => {}
+        }
     }
-    let _ = let_go(private, id, place);
     None
 }
 

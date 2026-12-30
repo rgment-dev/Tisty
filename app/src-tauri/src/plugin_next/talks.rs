@@ -24,7 +24,7 @@ use super::Asked;
 use crate::Session;
 use crate::platform::{Current, Lead};
 use crate::plugin_bridge::Approved;
-use crate::plugin_passing::{self, Holding, Source, SourceKind, Word};
+use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
 use crate::wiring::talkers::found;
 
 pub mod added;
@@ -140,6 +140,7 @@ fn passing(asked: &Asked<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<W
         })
         .collect();
     let from = Source {
+        toward: Toward::Read,
         place: format!("talk {}", one.id.0),
         title: one.title.clone().unwrap_or_else(|| one.name.clone()),
         mark: String::new(),

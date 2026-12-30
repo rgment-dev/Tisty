@@ -4,6 +4,7 @@ import {
   type PluginPassing as Passing,
   type PassingReader,
   type PassingThing,
+  type PassingToward,
   type PassingWay,
   type PassingWord,
   pluginPassing,
@@ -38,10 +39,32 @@ const NEXT: Readonly<Record<Passing["from"], Word>> = {
   talk: "pluginPassingNextTalk",
 };
 
-const GO: Readonly<Record<PassingWord, Word>> = {
-  covered: "pluginPassingGoCovered",
-  leftOut: "pluginPassingGoLeftOut",
-  asIs: "pluginPassingGoAsIs",
+const TITLE = {
+  read: "pluginPassingTitle",
+  in: "pluginPassingInTitle",
+  out: "pluginPassingOutTitle",
+} as const;
+const ONCE = {
+  read: "pluginPassingOnce",
+  in: "pluginPassingInOnce",
+  out: "pluginPassingOnce",
+} as const;
+const GO: Readonly<Record<PassingToward, Readonly<Record<PassingWord, Word>>>> = {
+  read: {
+    covered: "pluginPassingGoCovered",
+    leftOut: "pluginPassingGoLeftOut",
+    asIs: "pluginPassingGoAsIs",
+  },
+  in: {
+    covered: "pluginPassingGoCovered",
+    leftOut: "pluginPassingGoLeftOut",
+    asIs: "pluginPassingGoAsIs",
+  },
+  out: {
+    covered: "pluginPassingOutGoLeftOut",
+    leftOut: "pluginPassingOutGoLeftOut",
+    asIs: "pluginPassingOutGoAsIs",
+  },
 };
 
 const keysIn = (things: readonly PassingThing[]): number =>
@@ -105,16 +128,28 @@ interface AllReads {
 function Readers({ passing, keys, end }: AllReads) {
   const { own, others, agents, travels } = passing.readers;
   const kept = Object.entries(others);
+  const { toward } = passing;
+  if (toward === "out")
+    return (
+      <p className="mt-1 text-[11.5px] leading-relaxed text-soft">
+        {perCount("pluginPassingOutReaders", keys)}
+        <span ref={end} className="block h-px" />
+      </p>
+    );
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the keys scroll a long list, so Tab has to reach it
     <div tabIndex={0} className="mt-1 max-h-[30vh] overflow-auto text-[11.5px] leading-relaxed">
-      <p className="text-soft">{perCount("pluginPassingReaders", keys)}</p>
+      <p className="text-soft">
+        {perCount(toward === "in" ? "pluginPassingInReaders" : "pluginPassingReaders", keys)}
+      </p>
       <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
         <Reader name={plainToSee(own.name)} reader={own} keys={keys} />
       </ul>
       {(kept.length > 0 || agents || travels) && (
         <>
-          <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>
+          {toward === "read" && (
+            <p className="mt-1.5 text-soft">{perCount("pluginPassingKeeps", keys)}</p>
+          )}
           <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
             {kept.map(([id, one]) => (
               <Reader key={id} name={plainToSee(one.name)} reader={one} keys={keys} />
@@ -164,10 +199,15 @@ function Choice({
   );
 }
 
+const leftOutWhy = (toward: PassingToward, name: string): string => {
+  if (toward === "read") return fill("pluginPassingLeftOutWhy", name);
+  return t(toward === "in" ? "pluginPassingInLeftOutWhy" : "pluginPassingOutLeftOutWhy");
+};
+
 function Asked({ passing }: { passing: Passing }) {
-  const { ticket, plugin, things, more, from, fromTitle, lasts } = passing;
+  const { ticket, plugin, things, more, toward, words, from, fromTitle, lasts } = passing;
   const settled = useSettled(ticket);
-  const [word, setWord] = useState<PassingWord>("covered");
+  const [word, setWord] = useState<PassingWord>(words[0] ?? "leftOut");
   const [lasting, setLasting] = useState(false);
   const [busy, setBusy] = useState(false);
   const name = plainToSee(plugin.name);
@@ -178,7 +218,7 @@ function Asked({ passing }: { passing: Passing }) {
   const toEnd = useSeenToEnd(end, passing);
   const unread = word === "asIs" && !toEnd;
 
-  const answer = (said: PassingWord, holds: boolean) => {
+  const answer = (said: PassingWord | null, holds: boolean) => {
     if (!settled || busy) return;
     setBusy(true);
     void pluginPassingAnswer(ticket, said, holds)
@@ -188,10 +228,10 @@ function Asked({ passing }: { passing: Passing }) {
 
   return (
     <Modal
-      title={perCount("pluginPassingTitle", keys, { name })}
+      title={perCount(TITLE[toward], keys, { name })}
       wide
       uncalled
-      onClose={() => answer("covered", false)}
+      onClose={() => answer(null, false)}
       foot={
         <div className="flex items-center justify-end gap-2">
           <p id={why} role="status" className="min-w-0 flex-1 text-[11.5px] text-faint">
@@ -204,13 +244,15 @@ function Asked({ passing }: { passing: Passing }) {
             aria-describedby={why}
             onClick={() => answer(word, lasting && !once)}
           >
-            {t(GO[word])}
+            {t(GO[toward][word])}
           </button>
         </div>
       }
     >
       <h3 className="text-[11.5px] text-faint [overflow-wrap:anywhere]">
-        {from === "attached" ? t(FROM[from]) : fill(FROM[from], plainToSee(fromTitle))}
+        {from === "attached"
+          ? t(FROM[from])
+          : fill(toward === "out" ? "pluginPassingToFolder" : FROM[from], plainToSee(fromTitle))}
       </h3>
       <ul
         data-passing-things
@@ -227,20 +269,36 @@ function Asked({ passing }: { passing: Passing }) {
       <p className="mt-1.5 text-[11.5px] text-soft">{t("pluginSendKeysWhy")}</p>
       <fieldset className="mt-4 space-y-3">
         <legend className="sr-only">{t("pluginPassingWhat")}</legend>
+        {words.includes("covered") && (
+          <Choice
+            word="covered"
+            chosen={word}
+            onChoose={setWord}
+            label={perCount("pluginPassingCovered", keys)}
+          >
+            <p className="text-[11.5px] text-soft">
+              {t(toward === "in" ? "pluginPassingInCoveredWhy" : "pluginPassingCoveredWhy")}
+            </p>
+          </Choice>
+        )}
         <Choice
-          word="covered"
+          word="leftOut"
           chosen={word}
           onChoose={setWord}
-          label={perCount("pluginPassingCovered", keys)}
+          label={t(toward === "out" ? "pluginPassingOutLeftOut" : "pluginPassingLeftOut")}
         >
-          <p className="text-[11.5px] text-soft">{t("pluginPassingCoveredWhy")}</p>
+          <p className="text-[11.5px] text-soft">{leftOutWhy(toward, name)}</p>
         </Choice>
-        <Choice word="leftOut" chosen={word} onChoose={setWord} label={t("pluginPassingLeftOut")}>
-          <p className="text-[11.5px] text-soft">{fill("pluginPassingLeftOutWhy", name)}</p>
-        </Choice>
-        <Choice word="asIs" chosen={word} onChoose={setWord} label={t("pluginPassingAsIs")}>
-          <Readers passing={passing} keys={keys} end={end} />
-        </Choice>
+        {words.includes("asIs") && (
+          <Choice
+            word="asIs"
+            chosen={word}
+            onChoose={setWord}
+            label={t(toward === "out" ? "pluginPassingOutAsIs" : "pluginPassingAsIs")}
+          >
+            <Readers passing={passing} keys={keys} end={end} />
+          </Choice>
+        )}
       </fieldset>
       <label
         className={`mt-4 flex items-start gap-2 text-[12.5px] leading-relaxed ${once ? "text-faint" : "text-ink"}`}
@@ -253,10 +311,8 @@ function Asked({ passing }: { passing: Passing }) {
           onChange={(event) => setLasting(event.target.checked)}
         />
         <span>
-          {t(NEXT[from])}
-          {once && (
-            <span className="block text-[11.5px]">{perCount("pluginPassingOnce", keys)}</span>
-          )}
+          {t(toward === "out" ? "pluginPassingNextToFolder" : NEXT[from])}
+          {once && <span className="block text-[11.5px]">{perCount(ONCE[toward], keys)}</span>}
         </span>
       </label>
     </Modal>

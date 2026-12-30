@@ -11,6 +11,7 @@ use tisty_plugin::calls::network::{LOCAL, SITE};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Installed;
 
+use super::Toward;
 use crate::plugin_bridge::Approved;
 use crate::{Session, held};
 
@@ -84,9 +85,12 @@ pub struct Reader {
 }
 
 impl Reader {
-    fn of(private: &Path, record: &Installed) -> Self {
+    fn of(private: &Path, record: &Installed, toward: Toward) -> Self {
+        // What a mirror brought in goes out by another only once the person is asked of that too.
+        let asked = |permission: &str| toward == Toward::In && permission.starts_with("mirror.");
         let mut ways: BTreeSet<Way> = WAYS
             .iter()
+            .filter(|(permission, _)| !asked(permission))
             .filter(|(permission, _)| holds(record, permission))
             .map(|(_, way)| *way)
             .collect();
@@ -143,7 +147,11 @@ pub struct Readers {
 }
 
 impl Readers {
-    pub fn now(app: &tauri::AppHandle, record: &Installed) -> Self {
+    pub fn now(app: &tauri::AppHandle, record: &Installed, toward: Toward) -> Self {
+        // In a folder of the person's anything of theirs reads it, and no plugin more than it already did.
+        if toward == Toward::Out {
+            return Self::default();
+        }
         let (private, agents, syncs) = {
             let session = app.state::<Mutex<Session>>();
             let session = held(&session);
@@ -154,23 +162,23 @@ impl Readers {
             )
         };
         let all = app.state::<Approved>().records();
-        Self::of(&private, record, &all, (agents, syncs))
+        Self::of(&private, record, &all, (toward, agents, syncs))
     }
 
     fn of(
         private: &Path,
         record: &Installed,
         all: &[Installed],
-        (agents, syncs): (bool, bool),
+        (toward, agents, syncs): (Toward, bool, bool),
     ) -> Self {
         let any = |record: &Installed, of: &[&str]| of.iter().any(|one| holds(record, one));
-        let keeps = any(record, KEEPS);
+        let keeps = toward == Toward::In || any(record, KEEPS);
         let others = all
             .iter()
             .filter(|one| keeps && one.id != record.id && any(one, READS))
-            .map(|one| (one.id.clone(), Reader::of(private, one)));
+            .map(|one| (one.id.clone(), Reader::of(private, one, toward)));
         Self {
-            own: Reader::of(private, record),
+            own: Reader::of(private, record, toward),
             others: others.collect(),
             agents: keeps && agents,
             travels: syncs && (keeps || holds(record, TRAVELS)),

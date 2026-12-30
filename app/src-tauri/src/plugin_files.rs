@@ -26,7 +26,7 @@ use tisty_plugin::placed::Placed;
 use crate::platform::{Current, Facts};
 use crate::plugin_bridge::{json as said, lacks};
 use crate::plugin_next::Asked;
-use crate::plugin_passing::{self, Holding, Source, SourceKind, Word};
+use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, on_this_computer, same};
 
@@ -574,6 +574,7 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
             let about = format!("{}\0\0{}", asked.record.id, attached.as_str());
             kept_in(asked, &session).read(attached, args.form, most, |name, bytes| {
                 let from = Source {
+                    toward: Toward::Read,
                     place: ATTACHED.to_owned(),
                     title: String::new(),
                     mark: String::new(),
@@ -590,6 +591,7 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
                 let (at, bytes) = taken(here, place, inside, most, unasked)?;
                 let name = at.file_name().unwrap_or_default().to_string_lossy();
                 let from = Source {
+                    toward: Toward::Read,
                     place: source_of(named),
                     title: place.title.clone(),
                     mark: place.real.to_string_lossy().into_owned(),

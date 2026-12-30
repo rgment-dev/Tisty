@@ -995,7 +995,8 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
     })
     .map_err(|_| Refusal::of("unwritable"))?;
     // What was said of the passwords in it goes with it.
-    crate::plugin_passing::kept::let_go(&private, &id, &crate::plugin_files::source_of(&place))
+    let place = crate::plugin_files::source_of(&place);
+    crate::plugin_passing::kept::let_go(&private, &id, &place, None)
         .map_err(|_| Refusal::of("unwritable"))
 }
 

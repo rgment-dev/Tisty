@@ -238,7 +238,9 @@ export default function PluginWindow({ id, permission }: Props) {
               id={id}
               kept={kept}
               working={working}
-              onTake={(place) => doing(pluginPassingForget(id, place), t("pluginPassingTaken"))}
+              onTake={(toward, place) =>
+                doing(pluginPassingForget(id, toward, place), t("pluginPassingTaken"))
+              }
             />
           )}
           <PluginSystem id={id} from={kept} onFailed={failed} />

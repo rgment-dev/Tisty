@@ -39,6 +39,7 @@ fn thing(about: &str) -> Holding {
 
 fn source(place: &str, stays: bool) -> Source {
     Source {
+        toward: Toward::Read,
         place: place.to_owned(),
         title: place.to_owned(),
         mark: "there".to_owned(),
@@ -136,6 +137,7 @@ impl Lab {
             passing: &self.passing,
             private: self.private.path(),
             readers: &readers,
+            offered: &|| from.toward.offers(true),
             heard: Heard {
                 tell,
                 stopped,
@@ -160,7 +162,7 @@ impl Lab {
             };
             let (word, lasting) = answers(&shown);
             std::thread::scope(|all| {
-                let answer = || self.passing.answer(&shown.ticket, word, lasting);
+                let answer = || self.passing.answer(&shown.ticket, Some(word), lasting);
                 assert!(all.spawn(answer).join().unwrap());
             });
             asked.lock().unwrap().push(shown);
@@ -176,7 +178,39 @@ impl Lab {
         self.read(Some("page"), &[thing(about)], from, answers)
     }
 
-    fn kept(&self) -> BTreeMap<String, Kept> {
+    fn review(
+        &self,
+        passes: bool,
+        all: &[Holding],
+        from: &Source,
+        answers: &dyn Fn(&Shown) -> (Option<Word>, bool),
+    ) -> (Result<Word, Refused>, usize) {
+        let asked = AtomicUsize::new(0);
+        let began = Instant::now();
+        let tell = || {
+            let Some(shown) = self.passing.now() else {
+                return;
+            };
+            asked.fetch_add(1, Ordering::SeqCst);
+            assert_eq!(shown.words, from.toward.offers(passes));
+            let (word, lasting) = answers(&shown);
+            assert!(self.passing.answer(&shown.ticket, word, lasting));
+        };
+        let door = Asking {
+            passing: &self.passing,
+            private: self.private.path(),
+            readers: &|| self.readers.lock().unwrap().clone(),
+            offered: &|| from.toward.offers(passes),
+            heard: Heard {
+                tell: &tell,
+                stopped: &|| began.elapsed() > LONG,
+                asking: &|_| (),
+            },
+        };
+        (door.reviewed(who(), all, from), asked.into_inner())
+    }
+
+    fn kept(&self) -> Vec<Kept> {
         kept::all(self.private.path(), "home-board").unwrap()
     }
 }
@@ -242,7 +276,7 @@ fn one_stopped_while_asked_takes_the_question_away_and_counts_as_a_no() {
         assert_eq!(done, Err(Refused::Cancelled));
         assert!(lab.passing.now().is_none());
         let ticket = ticket.into_inner().unwrap().unwrap();
-        assert!(!lab.passing.answer(&ticket, Word::AsIs, false));
+        assert!(!lab.passing.answer(&ticket, Some(Word::AsIs), false));
     }
     let again = lab.one("a", &from, &says(Word::AsIs));
     assert_eq!((again.words, again.asked.len()), (vec![Word::Covered], 0));
@@ -356,7 +390,9 @@ fn a_lasting_answer_holds_for_what_comes_next_from_that_place() {
         let from = folder("notes");
         let first = lab.one("a", &from, &lasting(word));
         assert!(first.asked[0].lasts);
-        assert_eq!(lab.kept()["notes"].word, word);
+        let kept = lab.kept();
+        assert_eq!((kept.len(), kept[0].word), (1, word));
+        assert_eq!((kept[0].place.as_str(), &kept[0].about), ("notes", &None));
 
         let next = lab.one("b", &from, &says(Word::Covered));
         assert_eq!((next.words, next.asked.len()), (vec![word], 0));
@@ -395,7 +431,7 @@ fn a_second_read_waits_its_turn_and_takes_what_was_said_to_last() {
             until(|| looks.load(Ordering::SeqCst) >= 2);
             let shown = lab.passing.now().unwrap();
             assert!(!second.is_finished());
-            assert!(lab.passing.answer(&shown.ticket, Word::LeftOut, true));
+            assert!(lab.passing.answer(&shown.ticket, Some(Word::LeftOut), true));
             assert_eq!(first.join().unwrap(), Ok(vec![Word::LeftOut]));
             assert_eq!(second.join().unwrap(), Ok(vec![Word::LeftOut]));
         });
@@ -410,9 +446,12 @@ fn only_the_first_answer_with_the_ticket_on_screen_counts() {
         let Some(shown) = lab.passing.now() else {
             return;
         };
-        assert!(!lab.passing.answer("another", Word::AsIs, false));
-        assert!(lab.passing.answer(&shown.ticket, Word::LeftOut, false));
-        assert!(!lab.passing.answer(&shown.ticket, Word::AsIs, false));
+        assert!(!lab.passing.answer("another", Some(Word::AsIs), false));
+        assert!(
+            lab.passing
+                .answer(&shown.ticket, Some(Word::LeftOut), false)
+        );
+        assert!(!lab.passing.answer(&shown.ticket, Some(Word::AsIs), false));
         assert!(lab.passing.now().is_none());
     };
     let began = Instant::now();
@@ -439,5 +478,116 @@ fn only_what_nobody_said_anything_of_is_asked_and_the_words_keep_their_order() {
     assert_eq!(
         heard.words,
         [Word::Covered, Word::AsIs, Word::Covered, Word::LeftOut]
+    );
+}
+
+fn mirrored(toward: Toward) -> Source {
+    Source {
+        toward,
+        ..folder("notes")
+    }
+}
+
+#[test]
+fn what_is_said_in_a_review_is_kept_of_each_file_and_of_the_place_only_when_it_lasts() {
+    for (toward, word) in [
+        (Toward::In, Word::Covered),
+        (Toward::In, Word::AsIs),
+        (Toward::Out, Word::LeftOut),
+        (Toward::Out, Word::AsIs),
+    ] {
+        for lasts in [false, true] {
+            let lab = Lab::new();
+            let from = mirrored(toward);
+            let all = [thing("a"), thing("b")];
+            let (said, asked) = lab.review(true, &all, &from, &|_| (Some(word), lasts));
+            assert_eq!((said, asked), (Ok(word), 1));
+
+            let abouts: Vec<_> = lab.kept().into_iter().map(|one| one.about).collect();
+            let mut expected = vec![Some("a".to_owned()), Some("b".to_owned())];
+            expected.extend(lasts.then_some(None));
+            assert_eq!(abouts, expected, "{toward:?} {word:?}");
+        }
+    }
+}
+
+#[test]
+fn one_closed_in_a_review_moves_nothing_keeps_nothing_and_never_tires_it() {
+    let lab = Lab::new();
+    let from = mirrored(Toward::Out);
+    for _ in 0..=NOES_IN_A_ROW {
+        let (said, asked) = lab.review(true, &[thing("a")], &from, &|_| (None, true));
+        assert_eq!((said, asked), (Ok(Word::LeftOut), 1));
+    }
+    assert!(lab.kept().is_empty());
+    let read = lab.one("a", &folder("notes"), &says(Word::AsIs));
+    assert_eq!((read.words, read.asked.len()), (vec![Word::AsIs], 1));
+}
+
+#[test]
+fn only_what_is_offered_can_be_said() {
+    let refused = |toward, passes, word| {
+        let lab = Lab::new();
+        let from = mirrored(toward);
+        let (said, _) = lab.review(passes, &[thing("a")], &from, &|shown| {
+            assert!(!lab.passing.answer(&shown.ticket, Some(word), true));
+            (None, false)
+        });
+        assert_eq!(said, Ok(Word::LeftOut));
+        assert!(lab.kept().is_empty());
+    };
+    refused(Toward::Out, true, Word::Covered);
+    refused(Toward::In, false, Word::AsIs);
+}
+
+#[test]
+fn as_it_is_in_a_review_moves_nothing_when_somebody_new_could_read_it_by_the_answer() {
+    for (what, more) in grown() {
+        let lab = Lab::new();
+        let from = mirrored(Toward::In);
+        let (said, _) = lab.review(true, &[thing("a")], &from, &|_| {
+            lab.now_read_by(Some(more.clone()));
+            (Some(Word::AsIs), false)
+        });
+        assert_eq!(said, Ok(Word::LeftOut), "{what}");
+        assert!(lab.kept().is_empty(), "{what}");
+    }
+}
+
+#[test]
+fn a_document_somebody_could_send_away_lets_a_file_stay_as_it_is_and_not_its_place() {
+    let lab = Lab::new();
+    lab.now_read_by(Some(sends()));
+    let from = mirrored(Toward::In);
+    let (said, _) = lab.review(true, &[thing("a")], &from, &|shown| {
+        assert!(!shown.lasts);
+        (Some(Word::AsIs), true)
+    });
+    assert_eq!(said, Ok(Word::AsIs));
+    let abouts: Vec<_> = lab.kept().into_iter().map(|one| one.about).collect();
+    assert_eq!(abouts, [Some("a".to_owned())]);
+}
+
+#[test]
+fn each_place_is_shown_once_in_each_sense_with_how_many_files_were_said_apart() {
+    let nobody = Readers::default();
+    let one = |toward, about, word| Kept::of(&mirrored(toward), about, word, &nobody);
+    let shown = by_place(vec![
+        one(Toward::Out, Some("a"), Word::AsIs),
+        one(Toward::In, Some("a"), Word::AsIs),
+        one(Toward::In, None, Word::Covered),
+        one(Toward::In, Some("b"), Word::LeftOut),
+    ]);
+    let rows: Vec<_> = shown
+        .iter()
+        .map(|row| (row.toward, row.word, row.files))
+        .collect();
+    assert_eq!(
+        rows,
+        [(Toward::In, Some(Word::Covered), 2), (Toward::Out, None, 1)]
+    );
+    assert_eq!(
+        (shown[0].place.as_str(), shown[0].title.as_str()),
+        ("notes", "notes")
     );
 }
