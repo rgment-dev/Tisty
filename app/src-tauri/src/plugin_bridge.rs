@@ -59,6 +59,8 @@ pub mod files;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_folders.rs"]
 pub mod folders;
+#[path = "plugin_bridge_hidden.rs"]
+pub mod hidden;
 #[path = "plugin_bridge_lacks.rs"]
 pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
@@ -518,7 +520,7 @@ pub struct Sight {
 
 // An index a step behind may still hold a task or document gone from the state: only a tag or a file passes unknown.
 impl Sight {
-    fn shows(&self, id: &str) -> bool {
+    pub(crate) fn shows(&self, id: &str) -> bool {
         self.shown.contains(id)
             || (!self.known.contains(id) && (id.starts_with('#') || id.contains('/')))
     }

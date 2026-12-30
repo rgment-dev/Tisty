@@ -21,7 +21,7 @@ use crate::plugin_bridge::{
 mod asked;
 mod dropping;
 pub mod here;
-mod list;
+pub(super) mod list;
 pub mod pausing;
 mod running;
 pub mod setting;

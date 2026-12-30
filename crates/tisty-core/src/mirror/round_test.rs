@@ -35,6 +35,10 @@ struct Room {
 struct Docs<'a>(&'a mut BTreeMap<String, String>);
 
 impl Desk for Docs<'_> {
+    fn named(&self, doc: &str) -> Option<String> {
+        self.0.contains_key(doc).then(|| format!("the {doc}"))
+    }
+
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         if crate::agents::claimed(words) {
             return Err(Why::Barred);
@@ -477,6 +481,157 @@ fn settings_that_connect_nothing_and_words_about_it_go_as_any_other() {
         assert_eq!(room.round(), [Act::Write], "{name}");
         assert_eq!(room.says(name).as_deref(), Some(words), "{name}");
     }
+}
+
+#[test]
+fn what_a_program_would_run_as_it_reads_a_file_waits_for_the_person_each_time() {
+    for (head, doc) in [
+        (Some("---\nname: x\n"), "hooks:\n  Stop: []\n---\nWords.\n"),
+        (Some("---\n"), "a: 1\r\nhooks: x\r\n---\r\nWords.\r\n"),
+        (Some("---\nabout: \"x\n"), "y\"\nhooks: x\n---\n"),
+        (Some("+++\n"), "[hooks]\n+++\nWords.\n"),
+        (None, "---\nhooks:\n  Stop: []\n---\nWords.\n"),
+        (None, "\u{feff}---\r\nhooks: x\r\n---\r\nWords.\r\n"),
+        (None, "---js\n{ a: 1 }\n---\n"),
+        (None, "Now: !`whoami`\n"),
+        (None, "```!\nwhoami\n```\n"),
+    ] {
+        for name in ["a.md", "a.mdc", "rules"] {
+            let mut room = room(BOTH);
+            room.form.head = head.map(str::to_owned);
+            room.doc(name, doc);
+            assert_eq!(
+                room.round(),
+                [Act::Wait(Why::Asks)],
+                "{name} {head:?} {doc:?}"
+            );
+            assert_eq!(room.says(name), None);
+
+            let whole = room.form.written(doc, Finish::default()).unwrap();
+            let yes = Answer {
+                keep: Side::Doc,
+                here: printed(&whole),
+                there: None,
+                anew: false,
+            };
+            room.book(|book, root| book.answer(&root.join(name), yes));
+            assert_eq!(room.round(), [Act::Write], "{name} {head:?} {doc:?}");
+            assert_eq!(room.round(), [Act::Rest]);
+            room.doc(name, &format!("{doc}More.\n"));
+            assert_eq!(
+                room.round(),
+                [Act::Wait(Why::Asks)],
+                "once is not each time"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_header_that_would_connect_a_program_goes_neither_way() {
+    let connects = "---\nmcpServers:\n  x: {}\n---\nWords.\n";
+    for (doc, file) in [(connects, None), ("Words.\n", Some(connects))] {
+        let mut room = room(BOTH);
+        room.doc("a.md", doc);
+        if let Some(file) = file {
+            room.file("a.md", file);
+        }
+        assert_eq!(room.round(), [Act::Wait(Why::Connects)]);
+        assert_eq!(
+            (room.docs["a.md"].as_str(), room.says("a.md").as_deref()),
+            (doc, file)
+        );
+    }
+    let mut parted = room(OUT);
+    parted.form.head = Some("---\nname: x\n".into());
+    parted.doc("a.md", "mcpServers: {}\n---\nWords.\n");
+    assert_eq!(parted.round(), [Act::Wait(Why::Connects)]);
+    assert_eq!(parted.says("a.md"), None);
+}
+
+#[test]
+fn two_changes_that_would_have_something_run_once_joined_are_not_joined() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n\ntwo\n\nthree\n");
+    assert_eq!(room.round(), [Act::Write]);
+    let (doc, file) = ("---\n\ntwo\n\nthree\n", "one\n\ntwo\n\nhooks: x\n");
+    room.doc("a.md", doc);
+    room.file("a.md", file);
+    assert_eq!(room.round(), [Act::Wait(Why::Both)]);
+    assert_eq!(
+        (
+            room.docs["a.md"].as_str(),
+            room.says("a.md").unwrap().as_str()
+        ),
+        (doc, file)
+    );
+}
+
+/// What each copy of a file says, from the first, with what it came from.
+fn copies(home: &Path, at: &Path) -> Vec<(String, linked::Origin)> {
+    let mut all: Vec<_> = linked::kept(home, at).iter().map(|one| one.n).collect();
+    all.sort_unstable();
+    let told = |n| {
+        let copy = linked::read_kept(home, at, n).unwrap();
+        let from = linked::kept_from(home, at, n, &copy);
+        (String::from_utf8(copy).unwrap(), from)
+    };
+    all.into_iter().map(told).collect()
+}
+
+fn of(docs: &[&str]) -> linked::Origin {
+    Some(docs.iter().map(|one| (*one).to_owned()).collect())
+}
+
+#[test]
+fn each_copy_of_a_file_says_which_document_it_came_from() {
+    let mut room = room(BOTH);
+    let at = room.root.join("a.md");
+    let now = |room: &Room| linked::said_from(&room.home, &at);
+    room.doc("a.md", "one\n");
+    room.round();
+    assert_eq!(now(&room), Some(of(&["the a.md"])));
+    room.doc("a.md", "two\n");
+    room.round();
+    room.file("a.md", "three\n");
+    assert_eq!(room.round(), [Act::Bring]);
+    room.doc("a.md", "four\n");
+    room.round();
+    let from = |says: &str| (says.to_owned(), of(&["the a.md"]));
+    assert_eq!(copies(&room.home, &at), [from("one\n"), from("three\n")]);
+
+    room.lets_go().unwrap();
+    assert!(!at.exists());
+    assert_eq!(
+        now(&room),
+        Some(None),
+        "what is there next may be of anybody"
+    );
+}
+
+#[test]
+fn what_was_there_before_tisty_came_from_no_document() {
+    let mut room = room(BOTH);
+    let at = room.root.join("a.md");
+    room.file("a.md", "theirs\n");
+    room.doc("a.md", "mine\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger)]);
+    let yes = Answer {
+        keep: Side::Doc,
+        here: printed(b"mine\n"),
+        there: Some(printed(b"theirs\n")),
+        anew: false,
+    };
+    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(copies(&room.home, &at), [("theirs\n".to_owned(), of(&[]))]);
+
+    let mut same = self::room(BOTH);
+    let at = same.root.join("a.md");
+    same.file("a.md", "one\n");
+    same.doc("a.md", "one\n");
+    assert_eq!(same.round(), [Act::Note]);
+    assert_eq!(linked::said_from(&same.home, &at), Some(of(&["the a.md"])));
 }
 
 #[test]

@@ -10,8 +10,8 @@ use super::{
     Why, decide, weigh,
 };
 use super::{parted, shaped};
-use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::{Piece, connects_by_name, connects_by_words};
+use crate::linked::{self, Fault, Origin, escapes, on_disk, path_key, printed, write_over};
+use crate::pieces::{self, Piece, connects_by_name, connects_by_words};
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
@@ -67,6 +67,11 @@ pub trait Desk {
     /// `words` come from outside, so they pass what any such write does: they may not make the document one of another
     /// kind, which is `Barred`. One that no longer reads as `was` is left alone, and is `Moving`.
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why>;
+
+    /// What the copies of a file it went to name it by, to tell of them only to who may read it.
+    fn named(&self, _doc: &str) -> Option<String> {
+        None
+    }
 
     /// Asked right before each write and each word brought: what let it be may have been taken back since it was laid.
     /// `at` is where it is written, with no link from its folder on.
@@ -308,7 +313,42 @@ impl<D: Desk> Round<'_, D> {
         if escapes(one.root, &one.at) {
             return Err(Why::Linked);
         }
-        write_over(self.home, &one.at, file, Some(seen)).map_err(|why| said(&why))
+        let docs = self.origin(one, seen.is_some()).map_err(|why| said(&why))?;
+        linked::write_from(self.home, &one.at, file, Some(seen), &docs).map_err(|why| said(&why))
+    }
+
+    /// Which documents the file comes from once it is written, having said so of what is `there` when nobody had.
+    fn origin(&self, one: &Thing, there: bool) -> Result<Origin, Fault> {
+        let mut was = linked::said_from(self.home, &one.at).filter(|_| there);
+        if there && was.is_none() {
+            let key = path_key(&one.at);
+            if self.was.files().all(|at| path_key(at) != key) {
+                was = Some(Some(BTreeSet::new()));
+                linked::say_or_drop(self.home, &one.at, &Some(BTreeSet::new()))?;
+            }
+        }
+        Ok(match one.part {
+            None => self.comes(one),
+            // The rest of the file stays, with all it came from.
+            Some(_) => was
+                .unwrap_or_else(|| (!there).then(BTreeSet::new))
+                .and_then(|was| Some(&was | &self.comes(one)?)),
+        })
+    }
+
+    /// What its plugin made of it may say more than the document does, and nobody can tell from where.
+    fn comes(&self, one: &Thing) -> Origin {
+        let named = self.desk.named(one.doc).filter(|_| one.shaped.is_none());
+        named.map(|one| BTreeSet::from([one]))
+    }
+
+    /// The file says from now on what the document does, with no write.
+    pub(super) fn agrees(&self, one: &Thing) -> Result<(), Why> {
+        let (now, said_now) = (self.comes(one), linked::said_from(self.home, &one.at));
+        match said_now.unwrap_or_default() == now {
+            true => Ok(()),
+            false => linked::say_or_drop(self.home, &one.at, &now).map_err(|why| said(&why)),
+        }
     }
 }
 
@@ -416,7 +456,10 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
             ..Meant::waits(Why::Unfit)
         };
     };
-    let connects = |file: &[u8]| connects_by_words(&one.at, file);
+    let does = |file: &[u8]| pieces::does(&one.at, file);
+    let connects = |file: &[u8]| {
+        connects_by_words(&one.at, file) || does(file) == Some(pieces::Does::Connects)
+    };
     let known = connects_by_name(one.root, &one.at) || connects(&here);
     if known || now.as_deref().is_some_and(connects) {
         return Meant {
@@ -435,9 +478,14 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
     }
     let base = base.map(|row| shaped::anew(row, one, &print));
     let drift = weigh(base.as_ref(), &print, now);
+    // Whoever wrote each part of it, nobody saw what they are together: one that has something run waits each time.
+    let runs = does(&here) == Some(pieces::Does::Runs);
     let case = Case {
         ways: one.ways,
-        asks: one.asks,
+        asks: Ways {
+            out: one.asks.out || runs,
+            ..one.asks
+        },
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,
@@ -485,13 +533,13 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
     let done = match (meant.act, meant.does) {
         (Act::Rest, does) => {
             if let Does::Note { file, finish } = does {
-                let _ = noted(home, book, one, &file, finish);
+                let _ = noted(round, book, one, &file, finish);
             }
             book.kept_by(&one.at, one.from);
             Ok(())
         }
         (_, Does::Nothing) => return meant.act,
-        (_, Does::Note { file, finish }) => noted(home, book, one, &file, finish),
+        (_, Does::Note { file, finish }) => noted(round, book, one, &file, finish),
         (_, Does::Write { file, seen, finish }) => write(round, book, one, &file, seen, finish),
         (
             _,
@@ -755,7 +803,18 @@ fn take_away(
         }
     }
     book.forget(at);
+    let key = path_key(at);
+    if took && now.iter().all(|one| path_key(one) != key) {
+        nobody_tells(home, at);
+    }
     Ok(took)
+}
+
+/// What is there next, if anything, may be of anybody.
+pub(super) fn nobody_tells(home: &Path, at: &Path) {
+    if linked::said_from(home, at).is_some() {
+        let _ = linked::say_or_drop(home, at, &None);
+    }
 }
 
 // How many files a folder had, once none is left: a disk that is not here, or a folder somebody is moving.
@@ -836,15 +895,17 @@ pub(super) fn row(
     }
 }
 
-fn noted(
-    home: &Path,
+fn noted<D: Desk>(
+    round: &Round<'_, D>,
     book: &mut Book,
     one: &Thing,
     file: &[u8],
     finish: Finish,
 ) -> Result<(), Why> {
     let row = row(book, one, one.words, printed(file), finish, None);
-    book.agree(home, row, one.words).map_err(|why| said(&why))
+    let kept = book.agree(round.home, row, one.words);
+    kept.map_err(|why| said(&why))?;
+    round.agrees(one)
 }
 
 fn write<D: Desk>(
@@ -932,6 +993,10 @@ fn comes(
     if covered(&file) {
         return Err(Why::Covered);
     }
+    // Made of both, it says what neither did alone.
+    if act == Act::Weave && pieces::does(&one.at, &file).is_some() {
+        return Err(Why::Both);
+    }
     let does = Does::Bring {
         words,
         now,
@@ -961,7 +1026,8 @@ fn bring<D: Desk>(
     }
     let covered = (file != now).then_some(there);
     let row = row(book, one, words, printed(file), finish, covered);
-    book.agree(home, row, words).map_err(|why| said(&why))
+    book.agree(home, row, words).map_err(|why| said(&why))?;
+    round.agrees(one)
 }
 
 #[cfg(test)]

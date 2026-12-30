@@ -8,7 +8,7 @@ use super::round::{Meant, Round, away, covered, reached, row, said, turns, went}
 use super::{Act, Book, Case, Desk, Drift, Finish, Row, Side, Thing, Why, decide};
 use crate::docs::{BODY_AT_MOST, READ_AT_MOST, settled};
 use crate::linked::printed;
-use crate::pieces::{connects_by_name, connects_by_words, holds_settings};
+use crate::pieces::{self, connects_by_name, connects_by_words, holds_settings};
 use crate::shaping::{Cut, LARGEST};
 
 /// What the plugin gave for a document and its file. It holds only while both still have these prints.
@@ -113,7 +113,10 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
         lost,
         ..Meant::only(act)
     };
-    let connects = |text: &[u8]| connects_by_words(&one.at, text);
+    let connects = |text: &[u8]| {
+        connects_by_words(&one.at, text)
+            || pieces::does(&one.at, text) == Some(pieces::Does::Connects)
+    };
     if connects_by_name(one.root, &one.at) || text.as_deref().is_some_and(connects) {
         return told(Act::Wait(Why::Connects), false);
     }
@@ -207,8 +210,12 @@ fn does<'a>(book: &Book, one: &Thing<'a>, meant: &Meant) -> Result<(Act, Does<'a
         }
         _ if stranger => Err(Why::Stranger),
         (Gives::File(file), Side::Doc) => {
-            if connects_by_words(&one.at, file) {
-                return Err(Why::Connects);
+            match pieces::does(&one.at, file) {
+                Some(pieces::Does::Connects) => return Err(Why::Connects),
+                // A yes is to the words of the document, and nobody was shown what its plugin made of them.
+                Some(pieces::Does::Runs) => return Err(Why::Unshaped),
+                None if connects_by_words(&one.at, file) => return Err(Why::Connects),
+                None => {}
             }
             match covered(file) {
                 true => Err(Why::Covered),
@@ -293,7 +300,8 @@ fn noted<D: Desk>(
 ) -> Result<(), Why> {
     let row = row(book, one, words, file, Finish::default(), covered);
     let kept = book.agree(round.home, row, words);
-    kept.map_err(|why| said(&why))
+    kept.map_err(|why| said(&why))?;
+    round.agrees(one)
 }
 
 #[cfg(test)]

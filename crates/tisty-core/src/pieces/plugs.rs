@@ -77,11 +77,39 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
     holds_settings(at) && spelled(text, |text| words(text).any(connects))
 }
 
-/// Whether the words a plugin puts on top of a file would connect a program or have one run something: in a header, by
-/// what it declares, and anywhere, by what some programs run as they read it.
+/// What a program would do as it reads a text of prose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Does {
+    /// It would connect to a server.
+    Connects,
+    /// It would run something.
+    Runs,
+}
+
+/// Whether the words a plugin puts on top of a file would connect a program or have one run something.
 pub fn declared(head: &str) -> bool {
-    let top = head.trim_start_matches(super::BOM).trim_start();
-    let runs = |name: &str| connects(name) || name.eq_ignore_ascii_case("hooks");
+    told(head).is_some()
+}
+
+/// The same of a whole file: only together its words and what a plugin puts on top of them may be a header.
+pub fn does(at: &Path, file: &[u8]) -> Option<Does> {
+    let prose = !(ends_in(at, &SETTINGS) || ends_in(at, &CODE));
+    let text = std::str::from_utf8(file).ok().filter(|_| prose)?;
+    told(&text.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+/// In a header, by what it declares, and anywhere, by what some programs run as they read it.
+fn told(text: &str) -> Option<Does> {
+    let top = text.trim_start_matches(super::BOM).trim_start();
+    let runs = |name: &str| name.eq_ignore_ascii_case("hooks");
+    if names_in_header(top, connects) {
+        return Some(Does::Connects);
+    }
+    let marked = text.contains("!`") || text.contains("```!");
+    (marked || in_code(top) || names_in_header(top, runs)).then_some(Does::Runs)
+}
+
+fn names_in_header(top: &str, is: impl Fn(&str) -> bool) -> bool {
     let within = |fence: &str| {
         let all = top.strip_prefix(fence)?;
         // Only what every reader takes for its end ends it.
@@ -91,18 +119,17 @@ pub fn declared(head: &str) -> bool {
             cuts.find(|at| matches!(all[at + ends.len()..].chars().next(), None | Some('\n')));
         Some((&all[..cut.unwrap_or(all.len())], cut.is_some()))
     };
-    let any = |text: &str| spelled(text, |text| words(text).any(runs));
-    let header = match (within("---"), within("+++")) {
-        (Some((yaml, true)), _) if !roundabout(yaml) => spelled(yaml, |text| keys(text).any(runs)),
+    let any = |text: &str| spelled(text, |text| words(text).any(&is));
+    match (within("---"), within("+++")) {
+        (Some((yaml, true)), _) if !roundabout(yaml) => spelled(yaml, |text| keys(text).any(&is)),
         (_, Some((toml, true))) => match toml.parse::<toml::Table>() {
-            Ok(table) => in_table(&table, &runs),
+            Ok(table) => in_table(&table, &is),
             Err(_) => any(toml),
         },
         (Some((all, _)), _) | (_, Some((all, _))) => any(all),
         // Some programs take JSON for a header too.
         _ => top.starts_with(['{', ';']) && any(top),
-    };
-    header || in_code(top) || head.contains("!`") || head.contains("```!")
+    }
 }
 
 /// Whether a header says it is in a language other than those of data: some readers run it to know what it says.

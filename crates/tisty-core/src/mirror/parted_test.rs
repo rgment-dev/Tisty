@@ -64,6 +64,10 @@ fn files_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 struct Then<F: FnMut()>(Option<F>);
 
 impl<F: FnMut()> Desk for Then<F> {
+    fn named(&self, doc: &str) -> Option<String> {
+        Some(format!("the {doc}"))
+    }
+
     fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
         Err(Why::Failed)
     }
@@ -849,6 +853,62 @@ fn what_connects_an_agent_is_never_put_and_what_the_person_has_of_it_stops_nothi
     assert_eq!(room.round(), [Act::Write]);
     assert_eq!(room.taken("a"), [Ok(true)]);
     assert_eq!(room.read("s.json"), start);
+}
+
+#[test]
+fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
+    let mut alone = room();
+    alone.file("n.md", NOTES);
+    alone.part("a", "n.md", (Kind::Line, "Now:"), "Now: !`whoami`");
+    assert_eq!(alone.round(), [Act::Wait(Why::Asks)]);
+    assert_eq!(alone.read("n.md"), NOTES);
+    alone.says("a", "Now: `whoami`");
+    assert_eq!(alone.round(), [Act::Write]);
+
+    let theirs = "Now: !`date`\n";
+    let mut beside = room();
+    beside.file("n.md", theirs);
+    beside.part("a", "n.md", RULE, "export A=1");
+    assert_eq!(beside.round(), [Act::Write], "the person has it there");
+
+    for (last, why) in [
+        ("\"hooks\": {} }", Why::Asks),
+        ("\"mcpServers\": {} }", Why::Connects),
+    ] {
+        let mut several = room();
+        several.file("n.md", "");
+        several.part("a", "n.md", (Kind::Line, "{"), "{");
+        several.part("b", "n.md", (Kind::Line, "\""), last);
+        assert_eq!(several.round(), [Act::Write, Act::Wait(why)], "{last}");
+        assert_eq!(several.read("n.md"), "{\n");
+    }
+    for fence in ["---", "+++"] {
+        let mut header = room();
+        header.file("n.md", "");
+        header.part("a", "n.md", (Kind::Line, fence), fence);
+        assert_eq!(header.round(), [Act::Wait(Why::Unfit)], "{fence}");
+        assert_eq!(header.read("n.md"), "");
+    }
+}
+
+#[test]
+fn a_file_of_several_pieces_comes_from_all_their_documents() {
+    let from = |room: &Room| linked::said_from(&room.home, &room.root.join("n.md"));
+    let of = |docs: &[&str]| Some(Some(docs.iter().map(|one| (*one).to_owned()).collect()));
+    let mut room = room();
+    room.file("n.md", NOTES);
+    room.part("a", "n.md", RULE, "export A=1");
+    room.round();
+    assert_eq!(from(&room), of(&["the a"]));
+    room.part("b", "n.md", (Kind::Line, "export B"), "export B=1");
+    room.round();
+    assert_eq!(from(&room), of(&["the a", "the b"]));
+    assert_eq!(room.taken("b"), [Ok(true)]);
+    assert_eq!(
+        from(&room),
+        of(&["the a", "the b"]),
+        "a word of it may stay"
+    );
 }
 
 #[test]

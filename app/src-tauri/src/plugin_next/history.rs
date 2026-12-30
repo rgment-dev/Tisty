@@ -9,11 +9,14 @@ use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::history::{self, Side as LineSide, named};
 use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
-use tisty_core::api::mcp::agent::{from_a_plugin, veils_in};
-use tisty_core::model::Kept;
+use tisty_core::api::mcp::agent::{from_a_plugin, veiled_text, veils_in};
+use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, holds_a_mark, unnumbered, veiled};
+use tisty_core::api::syncing::mirror::{Book, unsigned};
+use tisty_core::event::Whose;
+use tisty_core::model::{DocId, Kept};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
-use tisty_plugin::bridge::holds;
+use tisty_plugin::bridge::{holds, holds_whole};
 use tisty_plugin::calls::docs::LONGEST_BODY;
 use tisty_plugin::calls::history::{
     Compared, Difference, HistoryCompare, HistoryGet, HistoryKeep, HistoryList, HistoryRestore,
@@ -21,9 +24,13 @@ use tisty_plugin::calls::history::{
 };
 use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingRead};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
+use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 
-use super::{Asked, reached};
+use self::filed::{Coming, Filed};
+use self::outside::{Named, Outside, Wants};
+use super::mirror::list::Looked as Mirrors;
+use super::{Asked, reached, read_through, reviews};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::still_coming;
@@ -33,9 +40,15 @@ use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_bridge::{Approved, caught_up, doc_named, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
+use crate::plugin_placed;
+use crate::plugin_placed::standing::same;
+use crate::plugin_synced::whose;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
+
+mod filed;
+mod outside;
 
 pub(super) const READ: &str = "history.read";
 const KEEP: &str = "history.keep";
@@ -53,6 +66,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         session: &session,
         record: asked.record,
         stopped: asked.stopped,
+        for_once: &|| plugin_placed::for_once(asked.app, asked.label, &asked.record.id),
     };
     caught_up(&session)?;
     past.answered(asked.door.name, asked.args)
@@ -62,6 +76,7 @@ struct Past<'a> {
     session: &'a Mutex<Session>,
     record: &'a Installed,
     stopped: &'a dyn Fn() -> bool,
+    for_once: &'a dyn Fn() -> Places,
 }
 
 /// Its plugin is gone: what it named stays, and the rest it had kept goes with it.
@@ -111,7 +126,11 @@ fn strayed(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
         };
         let was_a_diary =
             state.policies.books.contains(id) && policy::class_unread(state, up) != policy::DIARY;
-        was_a_diary || kept.page_of != Some(*id) && !reached(now, record, up, permission)
+        let reaches = match permission {
+            KEEP => reached(now, record, up, permission),
+            _ => read_through(now, record, up, permission),
+        };
+        was_a_diary || kept.page_of != Some(*id) && !reaches
     })
 }
 
@@ -120,6 +139,8 @@ struct Doc {
     title: Option<String>,
     paths: Paths,
     strayed: bool,
+    /// Whether it may read it. Without it, it is told nothing that depends on what it says.
+    read: bool,
 }
 
 fn thing(file: &str, version: Option<&str>) -> Result<Thing, Fault> {
@@ -178,15 +199,24 @@ impl Past<'_> {
     }
 
     fn doc(&self, id: &str, permission: &str) -> Result<Doc, Fault> {
+        let told = permission != KEEP;
+        let reads = || [DOCS, PRIVATE].iter().any(|one| holds(self.record, one));
+        if told && !reads() {
+            return Err(lacks::of(self.record, DOCS).into());
+        }
         let now = held(self.session);
         let kept = doc_named(&now.state, id)
-            .filter(|kept| reached(&now, self.record, kept, permission))
+            .filter(|kept| match told {
+                true => read_through(&now, self.record, kept, permission),
+                false => reached(&now, self.record, kept, permission),
+            })
             .ok_or(Refused::Missing)?;
         Ok(Doc {
             file: kept.file.clone(),
             title: kept.title.clone(),
             paths: now.paths.clone(),
             strayed: strayed(&now, self.record, kept, permission),
+            read: read_through(&now, self.record, kept, permission),
         })
     }
 
@@ -200,6 +230,21 @@ impl Past<'_> {
     }
 
     fn kept(&self, asked: &HistoryKeep) -> Result<Settled, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            // Tisty keeps one each time it writes over it, and nobody asks for the rest.
+            if asked.when.0.unwrap_or(KeepWhen::Now) != KeepWhen::Now {
+                return Err(Refused::Unfit.into());
+            }
+            let name = asked.name.0.as_ref().map(|name| name.as_str());
+            if !holds_whole(self.record, KEEP) {
+                return Err(lacks::of(self.record, KEEP).into());
+            }
+            let kept = |file: &Filed<'_>| file.keep(named.version, name);
+            return Ok(done(
+                self.outside(&named, (Some(KEEP), Wants::Copies), kept)?,
+                None,
+            ));
+        }
         let (id, version) = named_in(&asked.of)?;
         let name = asked.name.0.as_ref().map(|name| name.as_str());
         let each = match asked.when.0.unwrap_or(KeepWhen::Now) {
@@ -209,6 +254,9 @@ impl Past<'_> {
             when => Some(when == KeepWhen::Always),
         };
         let doc = self.doc(id, KEEP)?;
+        if version.is_some() && !doc.read {
+            return Err(lacks::of(self.record, DOCS).into());
+        }
         let now = self.says(&doc)?;
         if let Some(print) = version {
             self.version(&doc, print, &now)?;
@@ -230,7 +278,7 @@ impl Past<'_> {
                     room: named::ONE_WEIGHS_AT_MOST.saturating_sub(named::weighs(data, by)),
                 };
                 match named::keep(&alone, data, &doc.file, &ask).map_err(failed)? {
-                    named::Kept::As(print) => thing(&doc.file, Some(&print))?,
+                    named::Kept::As(print) => thing(&doc.file, doc.read.then_some(print.as_str()))?,
                     named::Kept::NotHere => return Err(Refused::Missing.into()),
                     named::Kept::Full => return Err(Refused::Full.into()),
                 }
@@ -240,7 +288,79 @@ impl Past<'_> {
         Ok(done(made, None))
     }
 
+    fn outside<T>(
+        &self,
+        named: &Named<'_>,
+        (permission, wants): (Option<&'static str>, Wants),
+        look: impl FnOnce(&Filed<'_>) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
+        self.going()?;
+        self.places(permission, |outside| outside.on(named, wants, look))
+    }
+
+    /// One held to a folder of documents sees of a file outside only what came from them.
+    fn places<T>(
+        &self,
+        permission: Option<&'static str>,
+        does: impl FnOnce(&Outside<'_>) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
+        if let Some(needs) = permission.filter(|needs| !holds(self.record, needs)) {
+            return Err(lacks::of(self.record, needs).into());
+        }
+        let permission = permission.unwrap_or(READ);
+        let reads = |file: &str| {
+            let now = held(self.session);
+            let kept = doc_named(&now.state, file);
+            kept.is_some_and(|kept| read_through(&now, self.record, kept, permission))
+        };
+        let keeps = |place: &str, at: &Path| {
+            let looked = Mirrors::of(self.session);
+            let book = looked.book().ok();
+            let docs = book.map(|book| mirrored(&book, &whose(self.record), place, at));
+            let docs = docs.into_iter().flatten();
+            docs.filter_map(|doc| Some(looked.state.docs.get(&doc)?.file.clone()))
+                .collect()
+        };
+        let (private, mirrors) = {
+            let now = held(self.session);
+            (now.paths.private(), now.paths.mirrors())
+        };
+        does(&Outside {
+            private: &private,
+            mirrors: &mirrors,
+            record: self.record,
+            for_once: self.for_once,
+            reads: &reads,
+            keeps: &keeps,
+            held_to_some: !holds_whole(self.record, permission),
+        })
+    }
+
+    fn returning(&self, named: &Named<'_>, over: Option<&str>) -> Result<(Coming, Settled), Fault> {
+        let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
+        self.going()?;
+        let coming = self.places(Some(RESTORE), |outside| {
+            outside.returning(named, version, over)
+        })?;
+        let mut said = json!({ "place": named.place });
+        if let Some(file) = named.file {
+            said["file"] = json!(file);
+        }
+        let file = serde_json::from_value(said).map_err(|_| Refused::Failed)?;
+        let settled = done(file, Some(coming.print.clone()));
+        Ok((coming, settled))
+    }
+
     fn listed(&self, asked: &HistoryList) -> Result<Listed<VersionCard>, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            if named.version.is_some() {
+                return Err(Fault::invalid("of"));
+            }
+            let after = asked.after.0.as_ref().map(|after| after.as_str());
+            return self.outside(&named, (Some(READ), Wants::Copies), |file| {
+                file.listed(after)
+            });
+        }
         let (id, None) = named_in(&asked.of)? else {
             return Err(Fault::invalid("of"));
         };
@@ -274,6 +394,7 @@ impl Past<'_> {
                 name: own.and_then(|keep| keep.name.clone()),
                 at: one.at.to_string(),
                 bytes: one.bytes,
+                first: false,
                 by: rows.get(one.print.as_str()).map(|row| made_by(row)),
             });
         }
@@ -286,17 +407,35 @@ impl Past<'_> {
     }
 
     fn got(&self, asked: &HistoryGet) -> Result<ThingRead, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
+            let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
+            let told = self.outside(&named, (Some(READ), Wants::Copies), |file| {
+                file.then(version)
+            })?;
+            let (text, next) = part(&told.covered, from);
+            return Ok(ThingRead {
+                of: asked.of.clone(),
+                text,
+                veiled: told.veiled,
+                print: told.print,
+                next,
+            });
+        }
         let (id, print) = of_a_version(&asked.of)?;
         let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
         let doc = self.doc(id, READ)?;
         let then = self.version(&doc, print, &self.says(&doc)?)?;
-        let (covered, veiled) = covered(&then);
-        let (text, next) = part(&covered, from);
+        let private = held(self.session).paths.private();
+        let key = VeilKey::here(&private).map_err(|_| Refused::Failed)?;
+        let seal = key.seal(format!("{}\0{}", self.record.id, doc.file));
+        let covered = veiled(&then, Hides::Known, &seal);
+        let (text, next) = part(&covered.text, from);
         Ok(ThingRead {
             of: thing(&doc.file, Some(print))?,
             text,
             print: print.to_owned(),
-            veiled,
+            veiled: u32::try_from(covered.found.len()).unwrap_or(u32::MAX),
             next,
         })
     }
@@ -305,11 +444,29 @@ impl Past<'_> {
         if let Thing::Text { text } = of {
             return Ok(Side::Loose(text.as_str().to_owned()));
         }
+        if let Thing::Review { review } = of {
+            let words = reviews::words(&held(self.session), self.record, review.as_str())?;
+            // It may be the plugin's own, so it is told apart from what is kept as a guess would be.
+            let shown = veiled(&words, Hides::Known, &Seal::new([0; 32], ""));
+            return Ok(Side::File(Told {
+                covered: shown.text,
+                veiled: u32::try_from(shown.found.len()).unwrap_or(u32::MAX),
+                print: String::new(),
+            }));
+        }
+        if let Some(named) = outside::named(of) {
+            let told = match named.version {
+                Some(version) => self.outside(&named, (Some(READ), Wants::Copies), |file| {
+                    file.then(version)
+                }),
+                None => self.outside(&named, (None, Wants::Now), |file| file.now()),
+            };
+            return Ok(Side::File(told?));
+        }
         let (id, version) = named_in(of)?;
         let needs = version.map_or(DOCS, |_| READ);
-        let private = version.is_none() && holds(self.record, PRIVATE);
-        if !holds(self.record, needs) && !private {
-            return Err(lacks::of(self.record, needs).into());
+        if version.is_some() && !holds(self.record, READ) {
+            return Err(lacks::of(self.record, READ).into());
         }
         let doc = self.doc(id, needs)?;
         let now = self.says(&doc)?;
@@ -327,6 +484,15 @@ impl Past<'_> {
     }
 
     fn shown(&self, asked: &HistoryRestore) -> Result<Shown, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            let (coming, said) = self.returning(&named, None)?;
+            if coming.was.as_ref() == Some(&coming.will) {
+                return Ok(Shown::Settled { said });
+            }
+            let sides = (coming.was.as_deref(), Some(coming.will.as_slice()));
+            let looked = asked_whole(&coming.over(), RESTORES, &coming.at, None, sides);
+            return Ok(Shown::Asks(looked.with_veils()));
+        }
         let (id, print) = of_a_version(&asked.of)?;
         let doc = self.doc(id, RESTORE)?;
         let now = self.says(&doc)?;
@@ -363,7 +529,11 @@ impl Past<'_> {
     }
 
     /// `over` names what the document said when the person was shown the change, and nothing is written over anything else.
-    fn restored(&self, asked: &HistoryRestore, over: &str) -> Result<(Settled, Stirred), Fault> {
+    fn restored(&self, asked: &HistoryRestore, over: &str) -> Result<Restored, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            let (_, settled) = self.returning(&named, Some(over))?;
+            return Ok((settled, None));
+        }
         if !holds(self.record, RESTORE) {
             return Err(lacks::of(self.record, RESTORE).into());
         }
@@ -381,11 +551,15 @@ impl Past<'_> {
             .map_err(refused)?;
         let whole = docs::read(&doc.paths.docs(), &doc.file).map_err(failed)?;
         let settled = done(thing(&doc.file, None)?, Some(print_of_text(&whole)));
-        Ok((settled, Stirred::of(&doc.file, &was, &whole)))
+        Ok((settled, Some(Stirred::of(&doc.file, &was, &whole))))
     }
 }
 
 const RETURNS: &str = "returns";
+const RESTORES: &str = "restores";
+
+/// What was done, and the document it changed when it was one.
+type Restored = (Settled, Option<Stirred>);
 
 /// What the window is given of a version to go back to. Nothing of it reaches the plugin.
 #[derive(Debug, Serialize)]
@@ -406,6 +580,15 @@ fn done(made: Thing, print: Option<String>) -> Settled {
         print,
         review: None,
     }
+}
+
+/// The documents the mirrors of that plugin keep in that file.
+fn mirrored(book: &Book, by: &Whose, place: &str, at: &Path) -> Vec<DocId> {
+    let its = |from: &str| unsigned(from).is_some_and(|(one, _, of)| one == *by && of == place);
+    let rows = book
+        .rows()
+        .filter(|row| same(&row.at, at) && its(&row.from));
+    rows.filter_map(|row| row.doc.parse().ok()).collect()
 }
 
 fn seen(doc: &Doc, print: &str, now: &str) -> Option<String> {
@@ -480,50 +663,63 @@ fn part(whole: &str, from: usize) -> (String, Option<String>) {
     (text, next)
 }
 
-fn covered(text: &str) -> (String, u32) {
-    let veils = veils_in(text);
-    let mut many = 0;
-    let lines = text.split('\n').map(|line| {
-        let bare = line.strip_suffix('\r').unwrap_or(line);
-        veils.get(bare).map_or(line, |veil| {
-            many += 1;
-            veil.as_str()
-        })
-    });
-    let whole = lines.collect::<Vec<_>>().join("\n");
-    (whole, many)
-}
-
-/// What is compared: something Tisty keeps, or words the plugin brought.
+/// What is compared: something Tisty keeps, words the plugin brought, or a file outside or a proposal.
 enum Side {
     Kept(String),
     Loose(String),
+    File(Told),
+}
+
+/// What a file outside says, or said, with every password and key under a mark.
+#[derive(Debug)]
+struct Told {
+    covered: String,
+    /// How many marks it has.
+    veiled: u32,
+    /// Names what it says, and nobody works out from it what is covered.
+    print: String,
+}
+
+/// Some covered words, with which of their lines are. The marks go by their place, so without their number one more of
+/// them leaves the lines after it as they were.
+fn without_numbers(text: &str) -> (String, BTreeMap<String, String>) {
+    let marked = text.lines().filter(|line| holds_a_mark(line));
+    let veils = marked.map(unnumbered).map(|one| (one.clone(), one));
+    (unnumbered(text), veils.collect())
+}
+
+/// What a document says, to be told apart from what the plugin brings or may have written: a covered line would say
+/// whether it guessed what it covers. Next to a file outside, it is covered as the file is.
+fn as_covered(kept: &str, outside: bool) -> (String, BTreeMap<String, String>) {
+    let first = match outside {
+        true => veiled(kept, Hides::Known, &Seal::new([0; 32], "")).text,
+        false => kept.to_owned(),
+    };
+    let (text, mut veils) = without_numbers(&first);
+    let more = veils_in(&text).into_values();
+    veils.extend(more.map(|one| (one.clone(), one)));
+    (veiled_text(&text), veils)
 }
 
 fn differences(was: Side, now: Side, from: usize) -> Result<Compared, Fault> {
-    // Told apart from words the plugin brings, a covered line would say whether it guessed what it covers.
-    let as_covered = |kept: &str| {
-        let shown = veils_in(kept).into_values();
-        (
-            covered(kept).0,
-            shown.map(|one| (one.clone(), one)).collect(),
-        )
-    };
     let (was, now, veils) = match (was, now) {
         (Side::Kept(was), Side::Kept(now)) => {
             let mut veils = veils_in(&was);
             veils.extend(veils_in(&now));
             (was, now, veils)
         }
-        (Side::Kept(was), Side::Loose(now)) => {
-            let (was, veils) = as_covered(&was);
-            (was, now, veils)
-        }
-        (Side::Loose(was), Side::Kept(now)) => {
-            let (now, veils) = as_covered(&now);
-            (was, now, veils)
-        }
         (Side::Loose(was), Side::Loose(now)) => (was, now, BTreeMap::new()),
+        (was, now) => {
+            let outside = [&was, &now].iter().any(|one| matches!(one, Side::File(_)));
+            let side = |one| match one {
+                Side::Kept(kept) => as_covered(&kept, outside),
+                Side::File(told) => without_numbers(&told.covered),
+                Side::Loose(text) => (unnumbered(&text), BTreeMap::new()),
+            };
+            let ((was, mut veils), (now, more)) = (side(was), side(now));
+            veils.extend(more);
+            (was, now, veils)
+        }
     };
     let lines = history::by_lines(was.as_bytes(), now.as_bytes());
     let mut out = Compared {
@@ -600,12 +796,15 @@ pub async fn plugin_history_yes(
         let past = Past {
             session: &session,
             record: &record,
-            stopped: &|| false,
+            stopped: &|| app.state::<Approved>().record(&id).as_ref() != Some(&record),
+            for_once: &Places::default,
         };
         let (settled, stirred) = caught_up(&session)
             .and_then(|()| past.restored(&read(&args)?, &over))
             .map_err(|fault| fault.why)?;
-        wrote_in(&app, stirred);
+        if let Some(stirred) = stirred {
+            wrote_in(&app, stirred);
+        }
         Ok(settled)
     })
     .await?

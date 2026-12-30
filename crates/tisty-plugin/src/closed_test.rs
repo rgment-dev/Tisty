@@ -91,6 +91,19 @@ fn a_path_is_shut_by_any_folder_on_the_way() {
 }
 
 #[test]
+fn a_stream_of_a_file_of_keys_is_as_shut_as_the_file() {
+    for one in [
+        "credentials::$DATA",
+        "id_rsa:Zone.Identifier",
+        "Login Data::$DATA",
+    ] {
+        assert_eq!(file(one), Some(Shut::Keys), "{one}");
+    }
+    assert_eq!(folder(".ssh::$INDEX_ALLOCATION"), Some(Shut::Keys));
+    assert_eq!(file("notes.txt:Zone.Identifier"), None);
+}
+
+#[test]
 fn what_is_obeyed_is_told_by_its_name_or_by_a_folder_under_a_dot() {
     for one in [
         "/home/me/code/AGENTS.md",

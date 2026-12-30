@@ -57,6 +57,8 @@ mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_files;
 mod plugin_folders;
 mod plugin_frame;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -844,6 +846,8 @@ pub(crate) fn opened(
     let _ = std::fs::create_dir_all(&drawn_at);
     drawn::swept(session.paths.cache(), &attachments);
     skill_runs::swept(session.paths.cache(), jiff::Timestamp::now());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::reviews::swept(&session);
     app.asset_protocol_scope()
         .allow_directory(as_asked_for(&drawn_at), true)?;
     let pictured_at = answers::helping::folder(session.paths.cache());

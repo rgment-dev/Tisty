@@ -59,6 +59,11 @@ fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
         && (!holds(record, DOCS) || doc_reached(&now.state, record, kept))
 }
 
+// Where it learns what a document says, or said: that opens no more than reading it does.
+fn read_through(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
+    doc_within(&now.state, record, kept, permission) && doc_reached(&now.state, record, kept)
+}
+
 type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 
 /// Each piece answers in its own file, by the first word of the call, or by the whole name when it shares that word.
