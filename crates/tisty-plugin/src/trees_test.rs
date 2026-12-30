@@ -50,7 +50,7 @@ fn why(got: Result<Manifest, Refusal>) -> &'static str {
 fn a_tree_is_read_with_every_word_it_may_show() {
     let manifest = with(|_| ()).unwrap();
     let one = &manifest.contributes.trees[0];
-    assert_eq!((one.id.as_str(), one.root), ("agents", Root::Agents));
+    assert_eq!((one.id.as_str(), one.root), ("agents", Stands::Agents));
     assert_eq!(one.states[0].tone, Tone::Ok);
     assert_eq!(one.actions[0].command, "rule-new");
     assert!(!manifest.contributes.is_empty());
@@ -109,15 +109,20 @@ fn only_a_folder_of_tistys_own_takes_a_tree_and_only_one() {
         why(with(|one| one["root"] = json!("Work"))),
         "its root is not a folder of Tisty's own"
     );
-    let mut other = tree();
-    other["id"] = json!("more");
-    let got = manifest_with(json!([tree(), other]), &[PERMISSION, "ui.commands"]);
+    let more: Vec<Value> = (0..=MOST)
+        .map(|n| {
+            let mut one = tree();
+            one["id"] = json!(format!("more-{n}"));
+            one
+        })
+        .collect();
+    let got = manifest_with(json!(more), &[PERMISSION, "ui.commands"]);
     assert!(
         matches!(
             got,
             Err(Refusal::TooManyContributions {
                 kind: "trees",
-                most: 1
+                most: MOST
             })
         ),
         "{got:?}"
@@ -200,5 +205,47 @@ fn a_folder_page_or_look_that_is_not_right_is_refused() {
             one["opens"] = opens.clone();
         });
         assert!(said.is_err(), "{opens}");
+    }
+}
+
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+#[test]
+fn a_tree_of_the_folders_the_person_gives_is_not_of_this_version() {
+    let got = with(|one| one["root"] = json!("chosen"));
+    assert_eq!(why(got), "its root is not a folder of Tisty's own");
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_tree_may_be_of_the_folders_the_person_gives_beside_the_one_of_the_agents() {
+    let mut other = tree();
+    other["id"] = json!("mine");
+    other["root"] = json!("chosen");
+    let both = manifest_with(json!([tree(), other]), &[PERMISSION, "ui.commands"]).unwrap();
+    let roots: Vec<Stands> = both.contributes.trees.iter().map(|one| one.root).collect();
+    assert_eq!(roots, [Stands::Agents, Stands::Chosen]);
+
+    let mut twin = other.clone();
+    twin["id"] = json!("again");
+    let got = manifest_with(json!([other, twin]), &[PERMISSION, "ui.commands"]);
+    assert_eq!(why(got), "its folder already has a tree");
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_folder_of_the_persons_keeps_its_look_and_its_menu() {
+    for (field, value) in [
+        ("folder", json!({"title": "Mine"})),
+        ("hides", json!(["move"])),
+    ] {
+        let got = with(|one| {
+            one["root"] = json!("chosen");
+            one[field] = value;
+        });
+        assert_eq!(
+            why(got),
+            "it changes the look or the menu of a folder of the person's",
+            "{field}"
+        );
     }
 }

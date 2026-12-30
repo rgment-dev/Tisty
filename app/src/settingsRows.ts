@@ -5,6 +5,7 @@ import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "./featureFlags";
 import { t } from "./locales";
 import { agentsWork } from "./plugins/agentsWork";
 import { anyShortcut } from "./plugins/captures";
+import { anyFolderWay } from "./plugins/folderWays";
 import { openPlugins } from "./plugins/host";
 import { anySheetWay } from "./plugins/sheets";
 import { GROUPS, pageOf } from "./settingsPages";
@@ -125,6 +126,7 @@ export const ROWS = {
   ]),
   pluginsOfficial: row("plugins", "pluginsOfficial", "pluginsOfficialWhy", ["pluginsRenew"]),
   pluginSheets: row("plugins", "pluginSheets", "pluginSheetsWhy"),
+  pluginFolders: row("plugins", "pluginFolders", "pluginFoldersWhy"),
   docTypes: row("plugins", "docTypes", "docTypesWhy"),
 } satisfies Record<string, Row>;
 
@@ -142,6 +144,7 @@ export const offered = (id: RowId, types = anyDocumentType()): boolean => {
   if (id === "translucent" && !(materialHere() && letsThrough(dressNow().look))) return false;
   if (id === "windowTone" && !toneOf(dressNow())) return false;
   if (id === "pluginSheets" && !anySheetWay()) return false;
+  if (id === "pluginFolders" && !anyFolderWay()) return false;
   if (id === "docTypes" && !types) return false;
   if (id === "modeKeys" && !anyShortcut(openPlugins())) return false;
   if (id === "rightBar" && !OFFERED.rightBar) return false;

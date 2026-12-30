@@ -452,6 +452,8 @@ pub fn plugins_open(
     approved.keep(all.iter().map(|(record, _)| record.clone()));
     approved.catch_up(|kept| as_written(&cache, kept));
     sheets.keep(all.iter().map(|(record, one)| (record, one)));
+    app.state::<crate::plugin_folders::Folders>()
+        .keep(all.iter().map(|(record, one)| (record, one)));
     crate::plugin_trees::forget_all_but(&now.paths.private(), all.iter().map(|(record, _)| record));
     cards.keep(all.iter().map(|(record, one)| (record, one)));
     live.keep(all.iter().map(|(record, one)| {

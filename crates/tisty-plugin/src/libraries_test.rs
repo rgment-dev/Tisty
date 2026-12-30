@@ -242,6 +242,23 @@ fn who_does_not_draw_the_blocks_of_a_library_carries_it_and_is_not_lent_it() {
     assert_eq!(read_in(other, drawing()), refused);
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn from_the_next_minor_a_library_is_lent_to_whoever_declares_it() {
+    let lent = json!({"api": "1.1.0", "uses": ["mermaid@11"]});
+    assert_eq!(read_in(lent, vec![]).unwrap().uses, ["mermaid@11"]);
+
+    let own = json!([{"name": "mermaid", "version": "11.4.0", "license": "MIT"}]);
+    let carries = json!({"api": "1.1.0", "bundles": own});
+    assert!(read_in(carries, vec![asking(true)]).is_ok());
+
+    let both = json!({"api": "1.1.0", "uses": ["mermaid@11"], "bundles": own});
+    assert_eq!(
+        read_in(both, vec![asking(true)]),
+        Err(Refusal::BundlesShared("mermaid".to_owned()))
+    );
+}
+
 #[test]
 fn a_library_lent_for_no_fence_goes_to_anyone_and_nobody_carries_it() {
     assert!(read_in(json!({"uses": ["katex@0"]}), vec![]).is_ok());

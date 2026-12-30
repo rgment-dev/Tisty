@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use jiff::Timestamp;
 use serde_json::{Value, json as said};
-use tisty_core::api::syncing::plugin_data::{self, Slot};
+use tisty_core::api::programs::plugin_data::{self, Slot};
 use tisty_core::event::{self, OWN};
 use tisty_core::state::State;
 use tisty_plugin::bridge::{Method, holds};

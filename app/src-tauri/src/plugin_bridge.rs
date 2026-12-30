@@ -1172,6 +1172,12 @@ pub fn call_until(
         let session = held(session);
         (Arc::clone(&session.state), session.paths.clone())
     };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if method == Method::DocsListFolders {
+        let DocsListFolders {} = tisty_plugin::calls::read(args)?;
+        let given = crate::plugin_folders::Given::read(&state, &paths.private(), &paths.plugins());
+        return Ok(json(&cards::folders_given(&state, record, &given))?);
+    }
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);
     let words = Words::of(session, record);

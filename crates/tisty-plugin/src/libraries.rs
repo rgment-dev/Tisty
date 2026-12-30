@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use semver::Version;
 use serde::Deserialize;
 
+use crate::api::NEXT;
 use crate::contributes::Block;
 use crate::fences;
 use crate::manifest::{Permission, required, text_well_formed};
@@ -12,6 +13,8 @@ use crate::{Refusal, license};
 pub const PERMISSION: &str = "libraries.bundled";
 // Under a plugin's own address, where its frames load what it declares. No package may hold it.
 pub const SEGMENT: &str = "@uses";
+
+const FOR_ANYONE: Version = Version::new(1, 1, 0);
 
 pub(crate) const MOST_USED: usize = 20;
 pub(crate) const MOST_BUNDLED: usize = 200;
@@ -24,7 +27,7 @@ pub struct Library {
     pub named: &'static str,
     /// Each file it is made of, as `sha256sum` writes it, under the exact version it was made from.
     pub table: &'static str,
-    /// The fence of Tisty's own whose drawer alone it is lent to. Whoever does not draw it carries a copy.
+    /// The fence of Tisty's own whose drawer alone it was lent to in 1.0. Whoever did not draw it carried a copy.
     pub fence: Option<&'static str>,
 }
 
@@ -43,10 +46,19 @@ impl Library {
             .map_or(self.named, |(package, _)| package)
     }
 
+    /// The fence a plugin has to draw to be lent it now, or none once it goes to anyone.
+    pub fn lent_for(&self) -> Option<&'static str> {
+        self.fence.filter(|_| !NEXT)
+    }
+
     // The fence it is lent for, when none of these blocks draws it.
     fn undrawn(&self, blocks: &[Block]) -> Option<&'static str> {
         self.fence
             .filter(|fence| !blocks.iter().any(|one| one.language == *fence))
+    }
+
+    fn is_in(&self, one: &Bundled) -> bool {
+        !one.modified && one.name == self.package()
     }
 
     fn print_of(&self, file: &str) -> Option<&'static str> {
@@ -100,8 +112,10 @@ pub(crate) fn uses(said: Vec<String>, shared: &[Library]) -> Result<Vec<String>,
     Ok(said)
 }
 
-/// Each library of Tisty's goes one way: lent to who may have it, and in the package of anyone else.
+/// Each library of Tisty's goes one way: lent to who may have it, and in the package of anyone else. From 1.1 it is
+/// lent to whoever declares it, and who carries its own copy still may, as it did before.
 pub(crate) fn lent(
+    api: &Version,
     uses: &[String],
     bundles: &[Bundled],
     blocks: &[Block],
@@ -110,17 +124,19 @@ pub(crate) fn lent(
     for library in shared {
         if let Some(fence) = library.undrawn(blocks) {
             match uses.iter().any(|one| one == library.named) {
-                true => {
+                true if !(NEXT && *api >= FOR_ANYONE) => {
                     return Err(Refusal::NotLent {
                         library: library.named,
                         fence,
                     });
                 }
-                false => continue,
+                true if bundles.iter().any(|one| library.is_in(one)) => {
+                    return Err(Refusal::BundlesShared(library.package().to_owned()));
+                }
+                _ => continue,
             }
         }
-        let carried = |one: &Bundled| !one.modified && one.name == library.package();
-        if bundles.iter().any(carried) {
+        if bundles.iter().any(|one| library.is_in(one)) {
             return Err(Refusal::BundlesShared(library.package().to_owned()));
         }
     }

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { type Asked, type Kept, pluginKept, pluginsListed } from "../api/pluginKeeping";
-import type { FolderRoot } from "./folders";
+import type { FolderPlace } from "./folders";
 import { MERMAID, openPlugins, useHosted } from "./host";
 import { shutFor } from "./keeping";
 
 /** What nobody open draws: the documents of a type, a folder of Tisty's own, or the blocks of a diagram. */
-export type Undrawn = { readonly kind: string } | { readonly folder: FolderRoot } | "diagrams";
+export type Undrawn = { readonly kind: string } | { readonly folder: FolderPlace } | "diagrams";
 
 const given = ({ row }: Kept, permission: RegExp): Asked[] =>
   [...row.granted, ...row.off].filter((one) => permission.test(one.id));

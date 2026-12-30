@@ -14,6 +14,7 @@ import { fill, inTongue, t, type Word } from "../locales";
 import { saidPlainly } from "../refusal";
 import type { Word as Heard, Run } from "./Card";
 import Modal from "./Modal";
+import PluginFolders from "./PluginFolders";
 import PluginSheets from "./PluginSheets";
 import Plugins from "./Plugins";
 import { Note } from "./RowNotes";
@@ -129,6 +130,7 @@ export function PluginsPage({ tell, fail, busy, quietly }: PageProps) {
       />
       <div className="*:mt-10">
         <PluginSheets fail={fail} />
+        <PluginFolders fail={fail} turn={turn} />
         <DocumentTypes busy={busy} quietly={quietly} fail={fail} turn={turn} />
       </div>
     </>

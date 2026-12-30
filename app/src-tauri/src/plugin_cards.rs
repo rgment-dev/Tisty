@@ -3,15 +3,16 @@ use std::sync::{Mutex, PoisonError};
 use serde::Serialize;
 use tisty_core::State;
 use tisty_core::api::syncing::agents;
-use tisty_core::model::Kept;
+use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::cards::{Card, may_show};
 use tisty_plugin::keeping::Chosen;
-use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
+use tisty_plugin::stands::Stands;
 
 use crate::answers::agents_sync;
 use crate::plugin_agents::named_places::place_named;
 use crate::plugin_bridge::{Approved, doc_reached};
+use crate::plugin_folders::Given;
 use crate::plugin_open::Opened;
 use crate::plugin_sheets::Sheets;
 use crate::wiring::agents::Homes;
@@ -51,13 +52,12 @@ impl Cards {
     pub fn for_doc(
         &self,
         approved: &Approved,
-        keeper: &str,
+        (keeper, root): (&str, Stands),
         state: &State,
         kept: &Kept,
     ) -> Option<Mounted> {
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         let one = open.iter().find(|one| one.plugin == keeper)?;
-        let root = root_of(state, kept)?;
         let card = one.cards.iter().find(|card| card.root == root)?;
         let record = approved.record(&one.plugin)?;
         (may_show(&record) && doc_reached(state, &record, kept)).then(|| Mounted {
@@ -69,8 +69,24 @@ impl Cards {
     }
 }
 
-fn root_of(state: &State, kept: &Kept) -> Option<Root> {
-    agents::holds(state, kept).then_some(Root::Agents)
+// A page sits wherever the document it belongs to sits.
+fn folder_of(state: &State, kept: &Kept) -> Option<FolderId> {
+    let up = kept.page_of.and_then(|up| state.docs.get(&up));
+    up.map_or(kept.folder, |up| up.folder)
+}
+
+/// Who shows the folder a document is in, and which of the folders it shows that is.
+fn shower(
+    state: &State,
+    kept: &Kept,
+    keeper: impl FnOnce() -> Option<String>,
+    given: &Given<'_>,
+) -> Option<(String, Stands)> {
+    if agents::holds(state, kept) {
+        return Some((keeper()?, Stands::Agents));
+    }
+    let (_, plugin) = given.over(folder_of(state, kept)?)?;
+    Some((plugin.to_owned(), Stands::Chosen))
 }
 
 #[tauri::command(async)]
@@ -81,13 +97,16 @@ pub fn plugin_card(
     approved: tauri::State<'_, Approved>,
     file: String,
 ) -> Option<Mounted> {
-    let (state, private) = {
+    let (state, paths) = {
         let now = held(&session);
-        (std::sync::Arc::clone(&now.state), now.paths.private())
+        (std::sync::Arc::clone(&now.state), now.paths.clone())
     };
-    let keeper = sheets.keeper(&approved, &Chosen::read(&private))?;
+    let private = paths.private();
     let kept = state.papers().find(|kept| kept.file == file)?;
-    cards.for_doc(&approved, &keeper, &state, kept)
+    let keeper = || sheets.keeper(&approved, &Chosen::read(&private));
+    let given = Given::read(&state, &private, &paths.plugins());
+    let (plugin, root) = shower(&state, kept, keeper, &given)?;
+    cards.for_doc(&approved, (&plugin, root), &state, kept)
 }
 
 // A plugin knows each place from a folder it can name, and the window by its whole path.

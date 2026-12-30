@@ -48,8 +48,8 @@ fn board(permissions: &[&str]) -> Installed {
 }
 
 struct Room {
-    _tmp: tempfile::TempDir,
     session: Mutex<Session>,
+    _tmp: tempfile::TempDir,
 }
 
 impl Room {

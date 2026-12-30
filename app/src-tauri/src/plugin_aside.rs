@@ -5,7 +5,7 @@ use std::sync::{Mutex, PoisonError};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tisty_core::api::syncing::plugin_data::Slot;
+use tisty_core::api::programs::plugin_data::Slot;
 use tisty_core::event::OWN;
 use tisty_core::state::State;
 use tisty_plugin::calls::Refused;
