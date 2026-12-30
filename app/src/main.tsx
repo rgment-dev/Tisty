@@ -44,7 +44,8 @@ const label = getCurrentWindow().label;
 const quick = label === "quick";
 if (label === "main") void translucencyMatched();
 if (quick) document.documentElement.classList.add("quick");
-if (label === "moving") document.documentElement.classList.add("framed");
+if (label === "moving" || label.startsWith("recorder-"))
+  document.documentElement.classList.add("framed");
 if (label === "main") void backed();
 
 const drawn = () =>
@@ -57,6 +58,7 @@ const READY_WITHIN = 300;
 const windows = {
   moving: () => import("./Moving"),
   viewing: () => import("./Viewing"),
+  recording: () => import("./Recording"),
   quick: () => import("./Quick"),
   main: () => import("./App"),
 };
@@ -65,9 +67,11 @@ const own =
     ? windows.moving
     : label.startsWith("view-")
       ? windows.viewing
-      : quick
-        ? windows.quick
-        : windows.main;
+      : label.startsWith("recorder-")
+        ? windows.recording
+        : quick
+          ? windows.quick
+          : windows.main;
 
 const shown = () =>
   Promise.all([

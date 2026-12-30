@@ -16,6 +16,7 @@ mod mirror;
 mod network;
 mod reviews;
 mod scripts;
+pub mod store;
 mod talks;
 mod tending;
 
@@ -52,6 +53,7 @@ fn answers(name: &str) -> Option<Answers> {
             "live" => live::answer,
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
+            "store" => store::answer,
             "talks" => talks::answer,
             _ => return None,
         },

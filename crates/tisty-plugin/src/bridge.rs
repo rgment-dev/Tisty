@@ -426,6 +426,10 @@ impl Method {
             | Self::DocsDraw => &[PRIVATE],
             // An entry in the sidebar or an option in a menu: each is judged by its own.
             Self::UiSetItems => &["ui.views", sheets::OWN, sheets::OTHERS],
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::StoreGet | Self::StoreSet | Self::StoreDelete | Self::StoreList => {
+                &[crate::calls::store::SYNCED]
+            }
             Self::Next(door) => door.others(),
             _ => &[],
         }

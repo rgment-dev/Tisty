@@ -414,6 +414,8 @@ pub fn plugins_open(
         let now = held(&session);
         (now.paths.plugins(), now.paths.plugin_runs())
     };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let before = tisty_plugin::approved::installed(&cache);
     // What the person sees of a refused copy is its absence: their own plugins open the same.
     let settled = match app.path().resource_dir() {
         Ok(resources) => crate::plugin_bundled::settle_officials(&resources, &cache),
@@ -422,8 +424,11 @@ pub fn plugins_open(
     let paused = paused_of(&settled);
     crate::plugin_bridge::process::swept(&runs);
     {
-        let _now = held(&session);
+        let now = held(&session);
         crate::answers::plugins::let_go_unserved(&cache);
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_synced::settled(&now, &before, &cache);
+        drop(now);
     }
     let backs = crate::plugin_bundled::backs_at(&cache);
     let all = listed(&cache, &backs);

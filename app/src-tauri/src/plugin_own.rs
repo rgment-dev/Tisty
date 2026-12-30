@@ -17,6 +17,27 @@ pub enum Asked {
     Keys,
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+impl Asked {
+    pub fn set(key: &str, value: Value) -> Result<Self, Refused> {
+        match value_ok(&value) {
+            true => Ok(Self::Set(key.to_owned(), value)),
+            false => Err(Refused::TooBig),
+        }
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn every(
+    private: &Path,
+    id: &str,
+) -> Result<std::collections::BTreeMap<String, Value>, Refused> {
+    let own = read(&file(private, id))?;
+    let keys = own.keys().into_iter();
+    let all = keys.filter_map(|key| Some((key.to_owned(), own.get(key).ok()??.clone())));
+    Ok(all.collect())
+}
+
 // One writer at a time: four calls of one plugin run at once, and a read-change-write must not lose another's change.
 static WRITING: Mutex<()> = Mutex::new(());
 
@@ -25,7 +46,7 @@ pub fn asked(method: Method, args: &Value) -> Result<Asked, Fault> {
     Ok(match method {
         Method::StoreGet => Asked::Get(told::<StoreGet>(args)?.key.0),
         Method::StoreSet => {
-            let StoreSet { key, value } = told(args)?;
+            let StoreSet { key, value, .. } = told(args)?;
             if !value_ok(&value) {
                 return Err(Refused::TooBig.into());
             }
@@ -44,10 +65,28 @@ pub fn file(private: &Path, id: &str) -> PathBuf {
     private.join(STORE).join(format!("{id}.json"))
 }
 
+/// What it keeps with more than a name, which the build that serves the next minor writes and any other only takes away.
+pub fn aside(private: &Path, id: &str) -> PathBuf {
+    private.join(STORE).join(format!("{id}.kept"))
+}
+
+/// Where one that could not be read waits, as it was.
+pub fn unread(aside: &Path) -> PathBuf {
+    aside.with_extension("kept-unread")
+}
+
 // A removed plugin takes its store with it: another plugin given the same id later must find it empty.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
-    match std::fs::remove_file(file(private, id)) {
+    gone(&file(private, id))?;
+    let aside = aside(private, id);
+    gone(&unread(&aside))?;
+    gone(&aside)?;
+    crate::plugin_talked::forget(private, id)
+}
+
+fn gone(at: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(at) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),
     }
@@ -72,7 +111,7 @@ fn kept(at: &Path, own: &Own) -> Result<(), Refused> {
     laid().map_err(held_or_failed)
 }
 
-fn held_or_failed(why: tisty_core::Error) -> Refused {
+pub(crate) fn held_or_failed(why: tisty_core::Error) -> Refused {
     match why.held_open() {
         true => Refused::Busy,
         false => Refused::Failed,
