@@ -1,0 +1,16 @@
+{
+  "name": "Calendario",
+  "description": "Muestra tus tareas en su día, y las cambia a otro al arrastrarlas.",
+  "keywords": ["mes", "días"],
+  "about": "Muestra un mes con tus tareas abiertas en su día. Arrastra una tarea a otro día, márcala cuando esté hecha o ábrela.\n\nPuedes recibir cada mañana un aviso con cuántas tareas tiene el día. No se conecta a nada.",
+  "permissions": {
+    "tasks.read": "Mostrar tus tareas abiertas en su día.",
+    "tasks.change": "Cambiar el día de una tarea que mueves.",
+    "tasks.close": "Completar la tarea que marcas.",
+    "clock.own": "Activarse cada mañana, si se lo pides.",
+    "notices.show": "Avisarte cuántas tareas tiene el día.",
+    "ui.open": "Abrir una tarea cuando la presionas.",
+    "ui.views": "Agregar la vista del mes."
+  },
+  "views": { "month": "Calendario" }
+}

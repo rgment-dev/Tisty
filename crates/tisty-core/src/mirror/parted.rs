@@ -6,7 +6,7 @@ use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
-use super::round::{Round, Unnoted, away, covered, said, went};
+use super::round::{Meant, Round, Unnoted, away, covered, said, went};
 use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
@@ -26,6 +26,60 @@ struct Judged {
     will: Option<(String, Row)>,
     /// Whose what Tisty left there is from now on, when another document still says it.
     heir: Option<String>,
+    /// The print of what is there.
+    there: Option<String>,
+}
+
+/// What the pieces foreseen so far would leave in each file: the next one of the same file finds it there.
+#[derive(Default)]
+pub(super) struct Ahead(BTreeMap<String, Vec<u8>>);
+
+impl Ahead {
+    fn read(&self, file: &Path, now: Option<Vec<u8>>) -> Option<Vec<u8>> {
+        self.0.get(&path_key(file)).cloned().or(now)
+    }
+}
+
+/// What `stood` would do, done only to `ahead` and to a book nobody keeps.
+pub(super) fn meant(
+    ahead: &mut Ahead,
+    book: &mut Book,
+    one: &Thing,
+    piece: &Piece,
+    now: Option<Vec<u8>>,
+    emptied: usize,
+) -> Meant {
+    let look = match seen(one, piece, ahead.read(&one.at, now)) {
+        Ok(look) => look,
+        Err(why) => return Meant::waits(why),
+    };
+    let here = printed(look.words.as_bytes());
+    let lost = away(book, one, emptied, &here);
+    let (act, there) = match judged(book, one, &look, emptied) {
+        // Only the piece: a mark the person has elsewhere in the file is theirs.
+        Ok(one) if one.act == Act::Write && covered(look.words.as_bytes()) => {
+            (Act::Wait(Why::Covered), one.there)
+        }
+        Ok(judged) => {
+            if let Some(heir) = &judged.heir {
+                book.handed(&one.spot().key(), heir);
+            }
+            if let Some((text, row)) = judged.will {
+                if judged.act == Act::Write {
+                    ahead.0.insert(path_key(&one.at), text.into_bytes());
+                }
+                book.lay(row);
+            }
+            (judged.act, judged.there)
+        }
+        Err(why) => (Act::Wait(why), None),
+    };
+    Meant {
+        here: Some(here),
+        there,
+        lost,
+        ..Meant::only(act)
+    }
 }
 
 pub(super) fn stood<D: Desk>(
@@ -125,6 +179,7 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
                 act,
                 will: None,
                 heir: None,
+                there,
             });
         }
         (Act::Bring | Act::Weave | Act::Leave, ..) => return Err(Why::Failed),
@@ -134,6 +189,7 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         act,
         will: Some((text, kept(one, look, left))),
         heir,
+        there,
     })
 }
 
@@ -211,7 +267,7 @@ fn write<D: Desk>(
     if covered(look.words.as_bytes()) {
         return Err(Why::Covered);
     }
-    round.stands(one)?;
+    round.stands(one, &one.at)?;
     if let Some(heir) = heir {
         book.handed(&one.spot().key(), &heir);
         book.said(round.home, &path_key(&one.at));
@@ -256,10 +312,18 @@ fn heir_of(book: &Book, row: &Row) -> Option<String> {
     heir.map(|heir| heir.spot().key())
 }
 
-/// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take. One that
-/// was there before Tisty stays.
-pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) -> Result<bool, Why> {
-    let (file, key) = (row.at.as_path(), row.spot().key());
+enum Taking {
+    /// There is none of Tisty's to take.
+    Nothing,
+    /// Another document still says it, so it stays for that one.
+    Handed(String),
+    Out {
+        was: String,
+        now: String,
+    },
+}
+
+fn reached(book: &Book, root: &Path, file: &Path) -> Result<(), Why> {
     if crate::holes::a_hole(file) {
         return Err(Why::Away);
     }
@@ -269,34 +333,76 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
     if book.halfway(file) {
         return Err(Why::Moving);
     }
-    // Another piece of the file may have left it something to undo since.
-    let Some(row) = book.row(row.spot()).cloned() else {
-        return Ok(false);
-    };
-    let was = on_disk(file).map_err(|why| said(&why))?;
+    Ok(())
+}
+
+/// What taking the piece out of its file would leave. One that was there before Tisty stays.
+fn taking(book: &Book, root: &Path, row: &Row, ahead: &Ahead) -> Result<Taking, Why> {
+    let file = row.at.as_path();
+    reached(book, root, file)?;
+    let was = ahead.read(file, on_disk(file).map_err(|why| said(&why))?);
     let (Some(part), Some(was)) = (&row.part, was) else {
-        book.gone(&key);
-        return Ok(false);
+        return Ok(Taking::Nothing);
     };
     if part.left.made.is_none() {
-        book.gone(&key);
-        return Ok(false);
+        return Ok(Taking::Nothing);
     }
-    let print = printed(&was);
-    let text = String::from_utf8(was).map_err(|_| Why::Behind)?;
-    let now = match part.piece.take(file, &text, &part.left) {
+    let was = String::from_utf8(was).map_err(|_| Why::Behind)?;
+    let now = match part.piece.take(file, &was, &part.left) {
         Ok(now) => now,
         // One of a list is known by what it says, so a changed one looks gone too.
-        Err(Refused::Gone) if part.piece.kind != Kind::Item => {
+        Err(Refused::Gone) if part.piece.kind != Kind::Item => return Ok(Taking::Nothing),
+        Err(_) => return Err(Why::Behind),
+    };
+    Ok(match heir_of(book, row) {
+        Some(heir) => Taking::Handed(heir),
+        None => Taking::Out { was, now },
+    })
+}
+
+/// What `take_away` would take, by its print, done only to `ahead` and to a book nobody keeps.
+pub(super) fn leaves(
+    ahead: &mut Ahead,
+    book: &mut Book,
+    root: &Path,
+    row: &Row,
+) -> Result<Option<String>, Why> {
+    let key = row.spot().key();
+    let Some(row) = book.row(row.spot()).cloned() else {
+        return reached(book, root, &row.at).map(|()| None);
+    };
+    match taking(book, root, &row, ahead)? {
+        Taking::Nothing => book.gone(&key),
+        Taking::Handed(heir) => book.handed(&key, &heir),
+        Taking::Out { now, .. } => {
+            ahead.0.insert(path_key(&row.at), now.into_bytes());
+            book.gone(&key);
+            return Ok(Some(row.file));
+        }
+    }
+    Ok(None)
+}
+
+/// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take.
+pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) -> Result<bool, Why> {
+    let (file, key) = (row.at.as_path(), row.spot().key());
+    // Another piece of the file may have left it something to undo since.
+    let Some(row) = book.row(row.spot()).cloned() else {
+        reached(book, root, file)?;
+        return Ok(false);
+    };
+    let (text, now) = match taking(book, root, &row, &Ahead::default())? {
+        Taking::Nothing => {
             book.gone(&key);
             return Ok(false);
         }
-        Err(_) => return Err(Why::Behind),
+        Taking::Handed(heir) => {
+            book.handed(&key, &heir);
+            return Ok(false);
+        }
+        Taking::Out { was, now } => (was, now),
     };
-    if let Some(heir) = heir_of(book, &row) {
-        book.handed(&key, &heir);
-        return Ok(false);
-    }
+    let print = printed(text.as_bytes());
     let ours = |row: &Row| left_of(row).is_some_and(|left| left.made.is_some());
     let last = !book.beside(&row).any(ours);
     let bare = book.bare(file).cloned();

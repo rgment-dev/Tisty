@@ -12,7 +12,10 @@ vi.mock("../api/events", async (original) => ({
     });
   },
 }));
-vi.mock("../api/plugins", () => ({ pluginCall: vi.fn().mockResolvedValue({}) }));
+vi.mock("../api/plugins", () => ({
+  pluginAssistants: async () => null,
+  pluginCall: vi.fn().mockResolvedValue({}),
+}));
 
 const mounts: { stopped: boolean; into: HTMLElement; stop: () => void }[] = [];
 let openAtOnce = 0;
