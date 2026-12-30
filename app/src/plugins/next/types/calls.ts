@@ -385,7 +385,8 @@ export interface TistyMethods
    * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
    * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
    * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `secrets.pass` (critical) and `files.read` (risky) too. Since 1.1.
+   * it needs `secrets.pass` (critical) and `docs.read` (minimal) and `files.read` (risky) too.
+   * Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -395,8 +396,8 @@ export interface TistyMethods
    * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
    * file, neither is written until the person chooses, with reviews.open, and their choice is kept
    * on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Part of it needs `files.read` (risky) too. Since
-   * 1.1.
+   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**

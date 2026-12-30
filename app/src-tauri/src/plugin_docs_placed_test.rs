@@ -405,15 +405,16 @@ fn a_press_makes_an_entry_the_persons_only_in_the_document_its_sheet_shows() {
             let run = |method, args: Value| {
                 let before = room.log().len();
                 let told = call(&room.session, &who, method, &args, &hand, &|| false);
-                let via = Some(through_plugin(&who.id)).filter(|_| !seen);
-                let log = room.log();
-                let mut wrote = log[before..]
-                    .iter()
-                    .filter(|one| matches!(one.op, Op::DocSaid { .. }))
-                    .peekable();
-                assert!(wrote.peek().is_some() && wrote.all(|one| one.via == via));
+                let via = (!seen).then(|| through_plugin(&who.id));
+                let wrote: Vec<_> = room.log()[before..].to_vec();
+                assert!(
+                    !wrote.is_empty() && wrote.iter().all(|one| one.via == via),
+                    "{wrote:?}"
+                );
                 assert_eq!(told.unwrap().told, !seen, "{} {method:?}", who.id);
             };
+            // What it said before is told as nobody's once it is first read.
+            listed(&room, &who, &doc);
             run(
                 Method::DocsAddEntry,
                 json!({"doc": doc.file, "text": "Milk"}),
