@@ -58,6 +58,7 @@ fn told(ways: Ways, drift: &Drift, here: &str) -> Act {
     let case = Case {
         ways,
         asks: Ways::default(),
+        runs: false,
         others: false,
         elsewhere: false,
         first: false,
@@ -138,6 +139,7 @@ fn words_of_others_and_what_asks_each_time_wait_for_a_yes_to_these_very_words() 
         let case = |answer| Case {
             ways: BOTH,
             asks,
+            runs: false,
             others,
             elsewhere: false,
             first: false,
@@ -185,6 +187,7 @@ fn an_answer_opens_no_way_that_is_off() {
             &Case {
                 ways,
                 asks: Ways::default(),
+                runs: false,
                 others: false,
                 elsewhere: false,
                 first: false,
@@ -210,6 +213,7 @@ fn each_way_asks_on_its_own() {
     let case = |asks| Case {
         ways: BOTH,
         asks,
+        runs: false,
         others: false,
         elsewhere: false,
         first: false,
@@ -246,6 +250,7 @@ fn a_document_left_blank_or_said_elsewhere_waits_until_the_person_says() {
         let case = |answer| Case {
             ways: BOTH,
             asks: Ways::default(),
+            runs: false,
             others: false,
             elsewhere,
             first: false,
@@ -275,6 +280,7 @@ fn the_first_time_waits_though_both_sides_already_say_the_same() {
         Case {
             ways,
             asks: Ways::default(),
+            runs: false,
             others: false,
             elsewhere: false,
             first: true,
@@ -316,6 +322,7 @@ fn a_yes_over_a_file_says_nothing_of_one_that_is_gone_or_is_as_tisty_left_it() {
     let case = Case {
         ways: BOTH,
         asks: OUT,
+        runs: false,
         others: false,
         elsewhere: false,
         first: false,

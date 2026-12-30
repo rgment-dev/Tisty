@@ -1,6 +1,7 @@
 //! The names that connect a program to an agent over MCP. No permission opens them, so no piece is put under one nor
 //! holds one. What the person has of it in the same file is theirs and stops nothing, but for who keeps the whole file.
 
+use std::ops::Range;
 use std::path::Path;
 
 use super::json;
@@ -96,6 +97,42 @@ pub fn does(at: &Path, file: &[u8]) -> Option<Does> {
     let prose = !(ends_in(at, &SETTINGS) || ends_in(at, &CODE));
     let text = std::str::from_utf8(file).ok().filter(|_| prose)?;
     told(&text.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+/// The lines of it a program would run, counted from the first, to show them to whoever says yes. All of a header, which
+/// may say it in a roundabout way, and all of a block.
+pub fn runs_in(at: &Path, file: &[u8]) -> Vec<Range<usize>> {
+    if does(at, file) != Some(Does::Runs) {
+        return Vec::new();
+    }
+    let text = String::from_utf8_lossy(file);
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let all: Vec<&str> = text.split('\n').collect();
+    let top = text.trim_start_matches(super::BOM).trim_start();
+    let runs = |name: &str| name.eq_ignore_ascii_case("hooks");
+    let mut told = Vec::new();
+    let mut at = 0;
+    if in_code(top) || names_in_header(top, runs) {
+        let from = text[..text.len() - top.len()].matches('\n').count();
+        let fence = top.get(..3).unwrap_or_default();
+        let ends = all.iter().skip(from + 1).position(|one| *one == fence);
+        at = ends.map_or(all.len(), |many| from + many + 2);
+        told.push(from..at);
+    }
+    while at < all.len() {
+        let from = at;
+        at += 1;
+        if all[from].contains("```!") {
+            let ends = all[at..]
+                .iter()
+                .position(|one| one.trim_start().starts_with("```"));
+            at = ends.map_or(all.len(), |many| at + many + 1);
+        } else if !all[from].contains("!`") {
+            continue;
+        }
+        told.push(from..at);
+    }
+    told
 }
 
 /// In a header, by what it declares, and anywhere, by what some programs run as they read it.

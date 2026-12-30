@@ -124,6 +124,8 @@ pub struct Case<'a> {
     pub ways: Ways,
     /// The person chose to be asked each time, or what is written gets run.
     pub asks: Ways,
+    /// A program would run part of what is written as it reads it, whatever its folder is for.
+    pub runs: bool,
     /// The document holds words of others that the person has not let out this way.
     pub others: bool,
     /// Its words were last the person's on another computer, and here they wait each time.
@@ -162,6 +164,8 @@ pub enum Why {
     NotBack,
     Others,
     Asks,
+    /// A program would run part of it as it reads it, and the person has to see which.
+    Runs,
     Both,
     Gone,
     Stranger,
@@ -242,6 +246,7 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
         Drift::New | Drift::Doc if case.others => Act::Wait(Why::Others),
         Drift::New | Drift::Doc if case.elsewhere => Act::Wait(Why::Elsewhere),
         Drift::New | Drift::Doc | Drift::Same | Drift::Agreed if first => Act::Wait(Why::First),
+        Drift::New | Drift::Doc if case.runs => Act::Wait(Why::Runs),
         Drift::New | Drift::Doc if case.asks.out => Act::Wait(Why::Asks),
         Drift::New | Drift::Doc => Act::Write,
         Drift::File { .. } if !case.ways.back => Act::Wait(Why::OnlyOut),
@@ -264,7 +269,8 @@ fn moved(drift: &Drift) -> bool {
 
 // Joining writes both sides, so it needs all that each way needs on its own.
 fn joins(case: &Case<'_>) -> bool {
-    let free = case.asks.none() && !(case.others || case.elsewhere || case.first || case.blank);
+    let free = case.asks.none()
+        && !(case.runs || case.others || case.elsewhere || case.first || case.blank);
     case.ways.out && case.ways.back && free
 }
 

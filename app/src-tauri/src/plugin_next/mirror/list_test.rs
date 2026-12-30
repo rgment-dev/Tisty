@@ -397,6 +397,7 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         Why::Others,
         Why::Asks,
         Why::Unshaped,
+        Why::Runs,
         Why::Both,
         Why::Gone,
         Why::Stranger,

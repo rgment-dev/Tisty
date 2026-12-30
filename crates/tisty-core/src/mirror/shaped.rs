@@ -133,6 +133,7 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
     let case = Case {
         ways: one.ways,
         asks: one.asks,
+        runs: false,
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,
