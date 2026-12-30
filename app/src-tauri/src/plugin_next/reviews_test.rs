@@ -1172,7 +1172,7 @@ fn no_other_reach_proposes_a_change_to_a_rule() {
         assert_eq!(fault.why, Refused::Unfit);
         let why = fault.reason.map(|reason| reason.code);
         let told = holds(&who, DOCS).then_some("agentDocNotForPlugins");
-        assert_eq!(why.as_deref(), told);
+        assert_eq!(why, told);
     }
     assert_eq!(
         room.no(&over(mine), "reviews.propose", args),
