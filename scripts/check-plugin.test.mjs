@@ -2087,26 +2087,26 @@ test("the kit of the next minor", async (t) => {
   });
 
   await t.test("a draft goes one call at a time, and is saved with its last words even after one was refused", async () => {
-    const [{ draftFor }, { bridge, Refused }] = await inPage("draft.ts");
+    const [{ draftFor, saveDraft }, { bridge, Refused }] = await inPage("draft.ts");
     let isRefusing = true;
     bridge.answer = async (method) => {
       if (method === "drafts.hold" && isRefusing) throw new Refused("busy");
       return method === "drafts.save" ? { answer: "done" } : { draft: "d1" };
     };
     const draft = draftFor({ kind: "demo/note" });
-    assert.equal(await draft.save(), null);
+    assert.equal(await saveDraft(draft), null);
     const typed = ["a", "ab", "abc"].map((text) => draft.hold(text));
     await assert.rejects(Promise.all(typed), { why: "busy" });
     isRefusing = false;
-    assert.deepEqual(await draft.save(), { answer: "done" });
+    assert.deepEqual(await saveDraft(draft), { answer: "done" });
     const held = bridge.calls.filter(([method]) => method === "drafts.hold").map(([, { text }]) => text);
     assert.deepEqual([held.at(-1), held.length], ["abc", 2]);
     assert.deepEqual(bridge.calls.at(-1), ["drafts.save", { draft: "d1" }]);
-    assert.equal(await draft.save(), null);
+    assert.equal(await saveDraft(draft), null);
   });
 
   await t.test("what is typed while a draft is saved goes on in it, and one that waits for the person or is declined stays held", async () => {
-    const [{ draftFor }, { bridge }] = await inPage("draft.ts");
+    const [{ draftFor, saveDraft }, { bridge }] = await inPage("draft.ts");
     let [drafts, answer] = [0, "declined"];
     let saved = () => {};
     bridge.answer = (method, { draft }) => {
@@ -2117,19 +2117,19 @@ test("the kit of the next minor", async (t) => {
     await draft.hold("a");
     for (const said of ["declined", "waiting"]) {
       answer = said;
-      const kept = draft.save();
+      const kept = saveDraft(draft);
       await new Promise((done) => setTimeout(done, 5));
       saved();
       assert.deepEqual(await kept, { answer: said });
     }
     await draft.hold("a and more");
     answer = "done";
-    const saving = draft.save();
+    const saving = saveDraft(draft);
     await new Promise((done) => setTimeout(done, 5));
     const held = draft.hold("b");
     saved();
     await Promise.all([saving, held]);
-    const rest = draft.save();
+    const rest = saveDraft(draft);
     await new Promise((done) => setTimeout(done, 5));
     saved();
     await rest;
@@ -2148,7 +2148,7 @@ test("the kit of the next minor", async (t) => {
   });
 
   await t.test("nothing typed is lost while a draft waits to be saved or is let go of", async () => {
-    const [{ draftFor }, { bridge }] = await inPage("draft.ts");
+    const [{ draftFor, saveDraft }, { bridge }] = await inPage("draft.ts");
     const waiting = [];
     let drafts = 0;
     bridge.answer = (method, { draft }) => new Promise((done) => waiting.push(() => done(method === "drafts.hold" ? { draft: draft ?? `d${++drafts}` } : { answer: "done" })));
@@ -2161,7 +2161,7 @@ test("the kit of the next minor", async (t) => {
     const draft = draftFor({ kind: "demo/note" });
     const typed = [draft.hold("a")];
     await eventually(() => waiting.length === 1, "the first is on its way");
-    const saving = draft.save();
+    const saving = saveDraft(draft);
     typed.push(draft.hold("ab"));
     await answers(3);
     await Promise.all([...typed, saving]);
@@ -2173,7 +2173,7 @@ test("the kit of the next minor", async (t) => {
     const after = draft.hold("d");
     await answers(2);
     await Promise.all([dropping, after]);
-    const saved = draft.save();
+    const saved = saveDraft(draft);
     await answers(1);
     assert.deepEqual(await saved, { answer: "done" });
     assert.deepEqual(bridge.calls.map(([method, { text, draft: name }]) => [method, text ?? name]), [
@@ -2208,13 +2208,15 @@ test("the kit of the next minor", async (t) => {
   await t.test("what was left is found by its place, and who may not write left nothing", async () => {
     const [{ draftFor }, { bridge, Refused }] = await inPage("draft.ts");
     const doc = "2026-01-01-trip.md";
-    const left = (draft, to, text, at) => ({ draft, to, text, at: `2026-01-0${at}T10:00:00Z` });
+    const left = (draft, to, text, at) => ({ draft, to, text, at: `2026-01-0${at}T10:00:00Z`, print: `p-${draft}` });
     const items = [
       left("d5", { of: { doc, entry: "e-3" } }, "An entry", 5),
       left("d2", { kind: "demo/note" }, "Mine", 4),
       left("d1", { kind: "demo/other" }, "Other", 3),
       left("d3", { kind: "demo/note" }, "Mine before", 2),
       left("d4", { of: { doc } }, "The document", 1),
+      left("d6", { block: "open" }, "A block", 6),
+      left("d7", { kind: "demo/note", note: true }, "A short note", 7),
     ];
     bridge.answer = async () => ({ items, next: null });
     const draft = draftFor({ kind: "demo/note" });
@@ -2224,6 +2226,16 @@ test("the kit of the next minor", async (t) => {
     assert.equal(await draftFor({ of: { doc } }).left(), "The document");
     assert.equal(await draftFor({ of: { entry: "e-3", doc } }).left(), "An entry");
     assert.equal(await draftFor({ of: { doc, entry: "e-4" } }).left(), null);
+    assert.equal(await draftFor({ kind: "demo/note", note: true, title: "Notes" }).left(), "A short note");
+    const block = draftFor({ block: "open" }, { whenClosed: "ask" });
+    assert.equal(await block.left(), "A block");
+    bridge.answer = async (method) => (method === "drafts.hold" ? { draft: "d6" } : { answer: "done" });
+    await block.hold("More of it");
+    const to = { block: "open" };
+    assert.deepEqual(bridge.calls.at(-1), ["drafts.hold", { to, text: "More of it", print: "p-d6", draft: "d6", whenClosed: "ask" }]);
+    await block.drop();
+    await block.hold("Another");
+    assert.deepEqual(bridge.calls.at(-1), ["drafts.hold", { to, text: "Another", whenClosed: "ask" }]);
     bridge.answer = async () => { throw new Refused("denied"); };
     assert.equal(await draft.left(), null);
     bridge.answer = async () => { throw new Refused("failed"); };
