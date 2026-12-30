@@ -1,5 +1,8 @@
 use std::path::PathBuf;
 
+use winreg::RegKey;
+use winreg::enums::HKEY_CURRENT_USER;
+
 use super::{System, system32};
 use crate::Interpreters;
 use crate::contracts::interpreters::on_path;
@@ -43,5 +46,14 @@ impl Interpreters for System {
     fn wsl(&self) -> Option<PathBuf> {
         let at = system32().ok()?.join("wsl.exe");
         at.is_file().then_some(at)
+    }
+
+    fn distro_named(&self, id: &str) -> Option<String> {
+        if !id.bytes().all(|one| one.is_ascii_hexdigit() || one == b'-') {
+            return None;
+        }
+        let at = format!(r"Software\Microsoft\Windows\CurrentVersion\Lxss\{{{id}}}");
+        let distro = RegKey::predef(HKEY_CURRENT_USER).open_subkey(at).ok()?;
+        distro.get_value("DistributionName").ok()
     }
 }

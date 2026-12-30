@@ -79,6 +79,7 @@ RUST_OS_CRATES = (
     "crates/tisty-carrier/",
     "crates/tisty-platform/",
     "crates/tisty-session/",
+    "crates/tisty-talks/",
 )
 
 RUST_ISOLATED_CRATES = (

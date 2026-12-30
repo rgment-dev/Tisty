@@ -151,6 +151,22 @@ impl Ledger {
         ))
     }
 
+    /// The registry ids of the distros that have a ledger here.
+    pub fn distros(data: &Path) -> Vec<String> {
+        let mut ids: Vec<String> = std::fs::read_dir(super::folder(data))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|one| one.file_name().into_string().ok())
+            .filter_map(|leaf| {
+                let id = leaf.strip_prefix("ledger.wsl.")?.strip_suffix(".json")?;
+                Self::distro_key(id).filter(|key| key == id)
+            })
+            .collect();
+        ids.sort();
+        ids
+    }
+
     pub fn distro_key(id: &str) -> Option<String> {
         let id = id.trim_matches(['{', '}']).to_ascii_lowercase();
         let named = id.chars().all(|one| one.is_ascii_hexdigit() || one == '-');

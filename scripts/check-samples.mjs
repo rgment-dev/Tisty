@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -12,11 +12,16 @@ const KIT = join(ROOM, "sdk");
 const NOT_ITS_OWN = new Set(["CHANGELOG.md", "locales", "manifest.json", "node_modules", "package", "README.md", "sdk", "src", "tests"]);
 
 const named = process.argv.slice(2);
-const all = readdirSync(SAMPLES);
+const all = existsSync(SAMPLES) ? readdirSync(SAMPLES).filter((one) => existsSync(join(SAMPLES, one, "manifest.json"))) : [];
 const unknown = named.filter((one) => !all.includes(one));
 if (unknown.length > 0) {
   console.error(`no sample is called ${unknown.join(", ")}: node scripts/check-samples.mjs [${all.join(" | ")}]`);
   process.exit(2);
+}
+
+if (all.length === 0) {
+  console.log("ok there is no sample to check yet");
+  process.exit(0);
 }
 
 rmSync(ROOM, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });

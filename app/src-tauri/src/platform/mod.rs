@@ -4,14 +4,19 @@ mod contracts;
 
 #[cfg(test)]
 mod conformance;
+#[cfg(test)]
+mod lead_test;
 
 pub use contracts::autostart::Autostart;
 pub use contracts::chimes::Chimes;
 pub use contracts::command_reach::CommandReach;
+pub use contracts::devices::Devices;
 pub use contracts::distros::Distros;
 pub use contracts::file_stamp::FileStamp;
 pub use contracts::folder_guard::{FolderGuard, Guard};
 pub use contracts::global_shortcut::GlobalShortcut;
+#[cfg(test)]
+pub use contracts::lead::Lead;
 pub use contracts::lifecycle::Lifecycle;
 pub use contracts::links::Links;
 pub use contracts::material::Material;
