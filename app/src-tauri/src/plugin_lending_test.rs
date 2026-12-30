@@ -203,6 +203,7 @@ fn the_one_that_draws_the_diagrams_draws_them_everywhere_whoever_made_it() {
 fn one_tisty_did_not_review_draws_the_diagrams_only_where_plugins_may_be() {
     let mut state = State::default();
     let open = plain(&mut state);
+    state.docs.get_mut(&open).unwrap().kinds = Some(Vec::new());
     let closed = marked(&mut state);
     ruled(&mut state, BOARD, Plugins::Hidden);
     let private = diary(&mut state);

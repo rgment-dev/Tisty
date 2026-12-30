@@ -268,7 +268,10 @@ fn an_official_opens_no_window_over_the_diary_though_it_draws_there() {
 
 #[test]
 fn over_ideas_hidden_from_plugins_only_the_one_that_draws_the_diagrams_opens_its_window() {
-    let chosen = drawing("kanban");
+    let chosen = Installed {
+        provenance: Provenance::Reviewed,
+        ..drawing("kanban")
+    };
     let networked = Installed {
         declared: vec![Grant {
             id: "network.fetch".to_owned(),
@@ -276,7 +279,7 @@ fn over_ideas_hidden_from_plugins_only_the_one_that_draws_the_diagrams_opens_its
             reach: Reach::Everything,
             within: None,
         }],
-        ..drawing("kanban")
+        ..chosen.clone()
     };
     let drawn = (Some("kanban"), "mermaid");
     let mut state = State::default();
@@ -298,6 +301,7 @@ fn over_ideas_hidden_from_plugins_only_the_one_that_draws_the_diagrams_opens_its
         assert_eq!(opens(&chosen, drawn), Ok(false));
         for (plugin, drawn) in [
             (&networked, drawn),
+            (&drawing("kanban"), drawn),
             (&chosen, (Some("diagrams"), "mermaid")),
             (&chosen, (None, "mermaid")),
             (&chosen, (Some("kanban"), "kanban:own")),
