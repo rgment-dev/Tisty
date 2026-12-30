@@ -24,14 +24,16 @@ mod spaces;
 mod tables;
 #[path = "arriving_tags.rs"]
 mod tags;
+#[path = "arriving_weight.rs"]
+mod weight;
 #[path = "arriving_word.rs"]
 mod word;
 #[path = "arriving_written.rs"]
 mod written;
 
-pub use html::{from_html, from_pasted_html};
+pub use html::{from_html, from_html_that_fits, from_pasted_html};
 pub use plain::from_plain;
-pub use word::{WORD_AT_MOST, Word, from_word};
+pub use word::{WORD_AT_MOST, Word, from_word, words_of_word};
 
 /// Plain text from a clipboard in Tisty's words, or `None` when it already reads as it should.
 pub fn from_text(text: &str) -> Option<String> {

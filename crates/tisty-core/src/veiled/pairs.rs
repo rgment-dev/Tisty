@@ -34,7 +34,7 @@ pub(super) fn find(view: &View, found: &mut Vec<Hidden>, left: &mut Left) {
     let mut own = Left::default();
     let within = view.holds_lines();
     let left = if within { &mut own } else { left };
-    let (mut from, mut done) = (0, 0);
+    let (mut from, mut done, mut words) = (0, 0, 0);
     loop {
         let ends = whole[from..]
             .find('\n')
@@ -50,11 +50,16 @@ pub(super) fn find(view: &View, found: &mut Vec<Hidden>, left: &mut Left) {
             _ => from,
         };
         let text = &whole[..ends];
+        // Told line by line: with nothing in this one, the last word is where it was.
+        let own = whole[from..ends].trim_end().len();
+        if own > 0 {
+            words = from + own;
+        }
         let line = Line {
             view,
             text,
             begins,
-            words: text.trim_end().len(),
+            words,
             indent: indent_of(&text[begins.min(ends)..]),
             quotes: left.quotes,
         };

@@ -4,12 +4,14 @@
 use serde_json::{Map, Value};
 
 use crate::ics::{self, Day, Unread};
-use crate::veiled::{Hides, Seal, veiled};
+use crate::veiled::{Hides, Seal, Stopped, Veiled, veiled, veiled_while};
 
 const MOST_NODES: u32 = 200_000;
 const MOST_VALUES: usize = 300_000;
 const DEEPEST: usize = 100;
 const MOST_CELLS: usize = 1_000_000;
+/// Asking whether anybody still waits costs more than looking at a cell.
+const CELLS_AT_A_TIME: usize = 1_000;
 /// No secret that tells itself is as short.
 const TOO_SHORT: usize = 8;
 const DOTS: &str = "••••••••";
@@ -28,6 +30,8 @@ pub enum Unshaped {
     Unfit,
     /// It opens into more than anybody could look at.
     TooMuch,
+    /// Nobody waits for it any more.
+    Stopped,
 }
 
 /// A seal for each piece looked at by itself, so that no two marks have the same number.
@@ -38,6 +42,7 @@ pub fn table(
     text: &str,
     name: &str,
     seals: Seals<'_>,
+    stopped: Stopped<'_>,
 ) -> Result<Shaped<Vec<Vec<String>>>, Unshaped> {
     let sign = match ending(name).as_str() {
         "csv" => parted_by(text),
@@ -47,7 +52,7 @@ pub fn table(
     if text.matches([sign, '\n']).count() > MOST_CELLS {
         return Err(Unshaped::TooMuch);
     }
-    let shown = veiled(text, Hides::of(name), &seals(0));
+    let shown = covered_whole(text, Hides::of(name), &seals(0), stopped)?;
     let mut all = rows(&shown.text, sign).ok_or(Unshaped::Unfit)?;
     // A mark that took a sign with it would move the cells after it.
     let long = |all: &[Vec<String>]| all.iter().map(Vec::len).collect::<Vec<_>>();
@@ -57,6 +62,9 @@ pub fn table(
     let mut given = shown.found.len();
     let mut nth = 0;
     for cell in all.iter_mut().flatten() {
+        if nth % CELLS_AT_A_TIME == 0 && stopped() {
+            return Err(Unshaped::Stopped);
+        }
         nth += 1;
         given += alone(cell, &seals(nth));
     }
@@ -64,6 +72,15 @@ pub fn table(
         given: all,
         veiled: given,
     })
+}
+
+fn covered_whole(
+    text: &str,
+    hides: Hides,
+    seal: &Seal,
+    stopped: Stopped<'_>,
+) -> Result<Veiled, Unshaped> {
+    veiled_while(text, hides, seal, stopped).ok_or(Unshaped::Stopped)
 }
 
 fn ending(name: &str) -> String {
@@ -77,8 +94,9 @@ pub fn events(
     name: &str,
     seals: Seals<'_>,
     now: &jiff::ZonedDateTime,
+    stopped: Stopped<'_>,
 ) -> Result<Shaped<Vec<Day>>, Unshaped> {
-    let shown = veiled(text, Hides::of(name), &seals(0));
+    let shown = covered_whole(text, Hides::of(name), &seals(0), stopped)?;
     let mut calendar = ics::read(&shown.text).map_err(|why| match why {
         Unread::NotACalendar => Unshaped::Unfit,
         Unread::TooBig | Unread::TooMany => Unshaped::TooMuch,
@@ -86,6 +104,9 @@ pub fn events(
     let mut given = shown.found.len();
     let mut nth = 0;
     for item in &mut calendar.items {
+        if stopped() {
+            return Err(Unshaped::Stopped);
+        }
         // A line folded in the middle of a word is whole only now, and what is made of it is made covered.
         let uid = item.uid.as_mut();
         let said = [&mut item.summary, &mut item.location, &mut item.description];
@@ -176,12 +197,17 @@ pub fn bare(text: &str, ending: &str) -> Result<Value, Unshaped> {
 }
 
 /// What a file of values holds, as JSON would write it.
-pub fn data(text: &str, name: &str, seals: Seals<'_>) -> Result<Shaped<Value>, Unshaped> {
+pub fn data(
+    text: &str,
+    name: &str,
+    seals: Seals<'_>,
+    stopped: Stopped<'_>,
+) -> Result<Shaped<Value>, Unshaped> {
     let ending = ending(name);
     let hides = Hides::of(name);
     let value = bare(text, &ending)?;
     // Written as JSON it loses what gave some of them away: how it was written, and in which order.
-    let shown = veiled(text, hides, &seals(0));
+    let shown = covered_whole(text, hides, &seals(0), stopped)?;
     let left = match shown.found.is_empty() {
         true => None,
         false => Some(
@@ -190,7 +216,7 @@ pub fn data(text: &str, name: &str, seals: Seals<'_>) -> Result<Shaped<Value>, U
                 .ok_or(Unshaped::Unfit)?,
         ),
     };
-    let mut given = covered(value.clone(), hides, seals).ok_or(Unshaped::Unfit)?;
+    let mut given = covered(value.clone(), hides, seals, stopped)?;
     if let Some(left) = left {
         let mut more = 0;
         joined(&mut given.given, &value, left, &mut more).ok_or(Unshaped::Unfit)?;
@@ -427,13 +453,18 @@ fn of_node(node: roxmltree::Node<'_, '_>, deep: usize) -> Option<Value> {
 
 /// The values are written a line for each, with its name beside it, and what the veil leaves of that line is what is
 /// given of the value. It stays well written whatever was hidden, and a number may be a secret too.
-fn covered(value: Value, hides: Hides, seals: Seals<'_>) -> Option<Shaped<Value>> {
-    let written = serde_json::to_string_pretty(&value).ok()?;
-    let shown = veiled(&written, hides, &seals(1)).text;
+fn covered(
+    value: Value,
+    hides: Hides,
+    seals: Seals<'_>,
+    stopped: Stopped<'_>,
+) -> Result<Shaped<Value>, Unshaped> {
+    let written = serde_json::to_string_pretty(&value).map_err(|_| Unshaped::Unfit)?;
+    let shown = covered_whole(&written, hides, &seals(1), stopped)?.text;
     let written: Vec<&str> = written.split('\n').collect();
     let shown: Vec<&str> = shown.split('\n').collect();
     if written.len() != shown.len() {
-        return None;
+        return Err(Unshaped::Unfit);
     }
     let mut cover = Cover {
         written,
@@ -444,7 +475,7 @@ fn covered(value: Value, hides: Hides, seals: Seals<'_>) -> Option<Shaped<Value>
         seals,
     };
     let given = cover.value(None, value);
-    Some(Shaped {
+    Ok(Shaped {
         given,
         veiled: cover.given,
     })

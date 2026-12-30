@@ -3,7 +3,7 @@
 
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -11,7 +11,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::sharing::shaped::{self, Seals, Unshaped};
-use tisty_core::api::sharing::veiled::{Hides, VeilKey, Veiled, veiled};
+use tisty_core::api::sharing::veiled::{Hides, Stopped, VeilKey, Veiled};
 use tisty_core::api::syncing::holes;
 use tisty_core::api::tasks::ics;
 use tisty_plugin::calls::files::{
@@ -47,6 +47,7 @@ const SHAPED_AT_MOST: u64 = 8 * 1024 * 1024;
 const LISTS_WITHIN: Duration = Duration::from_secs(4);
 /// Past this a file is read alone: the veil holds it several times over.
 const HEAVY: usize = 4 * 1024 * 1024;
+const LOOKS_EVERY: Duration = Duration::from_millis(20);
 
 type Unasked<'a> = &'a dyn Fn(&Path) -> Option<Lacks>;
 
@@ -441,6 +442,7 @@ fn given(
     after: Option<&str>,
     print: &str,
     seals: Seals<'_>,
+    stopped: Stopped<'_>,
 ) -> Result<Given, Refused> {
     let whole = |content, veiled, unchecked| {
         Ok(Given {
@@ -458,31 +460,35 @@ fn given(
     }
     let hides = Hides::of(name);
     let text = wording::read(bytes);
-    let shown = text.as_ref().map(|text| veiled(text, hides, &seals(0)));
+    let shown = text
+        .as_ref()
+        .map(|text| wording::covered(text, hides, &seals(0), stopped))
+        .transpose()?;
     // Better no file at all than one whose other half says what this one covers.
     let covered = shown.as_ref().map(|one| one.text.as_str());
-    if wording::says_more(bytes, covered) || (covered.is_none() && hides == Hides::Every) {
+    let more = wording::says_more(bytes, covered, stopped)?;
+    if more || (covered.is_none() && hides == Hides::Every) {
         return Err(Refused::Unfit);
     }
     let veiled = shown.as_ref().map_or(0, |one| one.found.len());
     let raw = text.as_deref().ok_or(Refused::Unfit);
     match (form, shown) {
         (FileForm::Table, _) => {
-            let one = shaped::table(raw?, name, seals).map_err(unshaped)?;
+            let one = shaped::table(raw?, name, seals, stopped).map_err(unshaped)?;
             whole(FileContent::Table { rows: one.given }, one.veiled, false)
         }
         (FileForm::Data, _) => {
-            let one = shaped::data(raw?, name, seals).map_err(unshaped)?;
+            let one = shaped::data(raw?, name, seals, stopped).map_err(unshaped)?;
             whole(FileContent::Data { value: one.given }, one.veiled, false)
         }
         (FileForm::Events, _) => {
             let now = jiff::ZonedDateTime::now();
-            let one = shaped::events(raw?, name, seals, &now).map_err(unshaped)?;
+            let one = shaped::events(raw?, name, seals, &now, stopped).map_err(unshaped)?;
             let items = one.given.into_iter().map(event).collect();
             whole(FileContent::Events { items }, one.veiled, false)
         }
         (FileForm::Markdown, shown) => {
-            let shown = wording::markdown(name, bytes, shown, seals)?;
+            let shown = wording::markdown(name, bytes, shown, seals, stopped)?;
             in_parts(&shown, after, print, |text| FileContent::Markdown { text })
         }
         (FileForm::Text, Some(shown)) => {
@@ -512,6 +518,7 @@ fn unshaped(why: Unshaped) -> Refused {
     match why {
         Unshaped::Unfit => Refused::Unfit,
         Unshaped::TooMuch => Refused::TooBig,
+        Unshaped::Stopped => Refused::Cancelled,
     }
 }
 
@@ -679,7 +686,8 @@ fn shown(
     // What opens into another form takes many times its size, however small it is.
     let opens = !matches!(args.form, FileForm::Text | FileForm::Bytes);
     let _alone = (opens || bytes.len() > HEAVY)
-        .then(|| ONE_HEAVY.lock().unwrap_or_else(PoisonError::into_inner));
+        .then(|| alone(&ONE_HEAVY, asked.stopped))
+        .transpose()?;
     if (asked.stopped)() {
         return Err(Refused::Cancelled);
     }
@@ -689,9 +697,21 @@ fn shown(
         _ => key.seal(format!("{about}\0{nth}")),
     };
     let after = args.after.0.as_ref().map(|one| one.as_str());
-    let given = given(name, bytes, args.form, after, &print, &seals)?;
+    let given = given(name, bytes, args.form, after, &print, &seals, asked.stopped)?;
     let name = name.to_owned();
     Ok(Opened { name, given, print })
+}
+
+/// Its turn among those read one at a time, for as long as whoever asked still waits.
+fn alone<'a>(turn: &'a Mutex<()>, stopped: Stopped<'_>) -> Result<MutexGuard<'a, ()>, Refused> {
+    loop {
+        match turn.try_lock() {
+            Ok(mine) => return Ok(mine),
+            Err(TryLockError::Poisoned(mine)) => return Ok(mine.into_inner()),
+            Err(TryLockError::WouldBlock) if stopped() => return Err(Refused::Cancelled),
+            Err(TryLockError::WouldBlock) => std::thread::sleep(LOOKS_EVERY),
+        }
+    }
 }
 
 #[cfg(test)]

@@ -11,7 +11,8 @@ pub mod shaped {
 pub mod veiled {
     pub use crate::veil_key::VeilKey;
     pub use crate::veiled::{
-        Found, Hides, Seal, Told, Veiled, Veiler, holds_a_mark, told, told_whole, veiled, words,
+        Found, Hides, Seal, Stopped, Told, Veiled, Veiler, holds_a_mark, told, told_while,
+        told_whole, veiled, veiled_while, words,
     };
 }
 

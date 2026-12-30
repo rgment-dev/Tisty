@@ -1053,3 +1053,32 @@ fn a_long_document_of_formulas_is_tidied_in_one_pass() {
     assert!(started.elapsed() < std::time::Duration::from_secs(10));
     assert_eq!(made.matches("$x$ y **z**").count(), 20_000);
 }
+
+fn left_open(formats: usize, paragraphs: usize) -> String {
+    let opened: String = (0..formats).map(|nth| format!("<b id=x{nth}>")).collect();
+    let said: String = (0..paragraphs)
+        .map(|nth| format!("<p>line {nth}"))
+        .collect();
+    format!("<p>{opened}start{said}")
+}
+
+#[test]
+fn a_page_that_would_grow_to_many_times_its_size_says_nothing() {
+    let start = std::time::Instant::now();
+    assert_eq!(tisty_core::arriving::from_html(&left_open(200, 5_000)), "");
+    // A comment closes nothing, whatever it says.
+    let quiet = left_open(200, 5_000).replace("<b ", "<!--</b>--><b ");
+    assert_eq!(tisty_core::arriving::from_html(&quiet), "");
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+}
+
+#[test]
+fn a_long_page_comes_in_whole_with_a_few_formats_never_closed() {
+    let said = tisty_core::arriving::from_html(&left_open(3, 5_000));
+    assert!(said.contains("line 0") && said.contains("line 4999"));
+    let cells: String = (0..30_000)
+        .map(|nth| format!("<tr><td>{nth}<td>b<td>c"))
+        .collect();
+    let said = tisty_core::arriving::from_html(&format!("<table>{cells}</table>"));
+    assert!(said.contains("| 29999 |"));
+}
