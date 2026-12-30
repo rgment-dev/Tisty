@@ -32,6 +32,13 @@ pub struct Rang {
     pub late: bool,
 }
 
+/// Something the pages of the plugins may be watching is no longer as it was: of one plugin alone, or of any.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub(crate) struct Moved {
+    pub area: &'static str,
+    pub plugin: Option<String>,
+}
+
 // Untagged, so each word carries its payload alone, as `app/src/api/events.ts` reads it.
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -54,6 +61,9 @@ pub(crate) enum ToWindow {
     /// The process of a frame ended, with the addresses the engine names, or none when it only knows that one is gone.
     PluginFell(Vec<String>),
     PluginItems,
+    // Said only behind the flag of the next minor, so unused while it is off.
+    #[allow(dead_code)]
+    PluginMoved(Moved),
     PluginTask(crate::plugin_tasks::Told),
     PluginTrees,
     PluginUndoable(crate::plugin_undo::Offered),
@@ -127,6 +137,7 @@ impl ToWindow {
             Self::PluginDoc(_) => "pluginDoc",
             Self::PluginFell(_) => "pluginFell",
             Self::PluginItems => "pluginItems",
+            Self::PluginMoved(_) => "pluginMoved",
             Self::PluginTask(_) => "pluginTask",
             Self::PluginTrees => "pluginTrees",
             Self::PluginUndoable(_) => "pluginUndoable",

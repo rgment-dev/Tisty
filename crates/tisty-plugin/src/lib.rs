@@ -63,6 +63,8 @@ pub mod trust;
 pub mod untouchable;
 pub mod update;
 pub mod views;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod watching;
 
 use std::collections::BTreeMap;
 

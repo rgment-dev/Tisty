@@ -66,6 +66,7 @@ export interface Told {
   pluginDoc: { plugin: string; doc: string };
   pluginFell: readonly string[];
   pluginItems: null;
+  pluginMoved: { area: string; plugin: string | null };
   pluginTrees: null;
   pluginTask: { plugin: string; task: string };
   pluginUndoable: Undoable;

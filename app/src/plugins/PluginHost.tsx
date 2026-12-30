@@ -34,7 +34,7 @@ import { answersKeys } from "./keyed";
 import { lookAgain } from "./lacking";
 import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
-import { setGroups } from "./linksSeen";
+import { groupsDrawn, setGroups } from "./linksSeen";
 import { reads } from "./methods";
 import { nextMethods } from "./next";
 import { useRinging } from "./next/ringing";
@@ -134,6 +134,8 @@ export default function PluginHost({
       setGroups(null);
     };
   }, []);
+
+  useEffect(groupsDrawn);
 
   useEffect(() => {
     const heard = onFocused(() => void lookAgain());
