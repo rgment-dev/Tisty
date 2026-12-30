@@ -334,14 +334,29 @@ pub(super) fn fastest(run: impl Fn()) -> Duration {
     took.min().unwrap()
 }
 
+/// Four times more takes four times longer, and what is read again for each of its parts, sixteen. A busy computer can look
+/// like it once, and only a text that is slow looks like it every time.
+pub(super) fn slow(took: impl Fn(usize) -> Duration) -> Option<String> {
+    let mut said = None;
+    for _ in 0..4 {
+        // Both short enough to be sent whole, or the longer one would be read once more.
+        let [small, big] = [9_000, 36_000].map(&took);
+        if big < Duration::from_millis(500) || big < small * 10 {
+            return None;
+        }
+        said = Some(format!("{small:?}, then {big:?} with four times more"));
+    }
+    said
+}
+
 #[test]
 fn many_links_take_no_longer_than_their_length_asks() {
-    let mut slow = Vec::new();
+    let mut all = Vec::new();
     for (name, form, papers) in [
         ("wiki links with 300 documents", "[[wN]] ", 300),
         ("addresses, each its own", "http://a.b/N ", 0),
     ] {
-        let [small, big] = [16_000, 64_000].map(|size: usize| {
+        let said = slow(|size| {
             let mut desk = Desk::new();
             for n in 0..papers {
                 desk.doc(&format!("pap-{n:04}"), &format!("Paper {n}"), "x\n");
@@ -357,11 +372,7 @@ fn many_links_take_no_longer_than_their_length_asks() {
                 })
             })
         });
-        if big > small * 12 && big > Duration::from_secs(1) {
-            slow.push(format!(
-                "{name}: {small:?}, then {big:?} with four times more"
-            ));
-        }
+        all.extend(said.map(|said| format!("{name}: {said}")));
     }
-    none_leaked(slow);
+    none_leaked(all);
 }

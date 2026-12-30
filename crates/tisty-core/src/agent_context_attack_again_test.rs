@@ -1,6 +1,5 @@
-use super::attack::fastest;
+use super::attack::{fastest, slow};
 use super::*;
-use std::time::Duration;
 
 const WORD: &str = "Tr0ub4dor9xQz7Lm";
 const FILE: &str = "zebrafile-0001";
@@ -591,11 +590,9 @@ fn odd_text_never_panics_nor_tells_a_hidden_address() {
 }
 
 fn quick(papers: usize, forms: &[&str]) {
-    const WORTH_JUDGING: Duration = Duration::from_secs(1);
     let mut all = Vec::new();
-    let mut slow = false;
     for form in forms {
-        let took = [20_000, 80_000].map(|size: usize| {
+        let said = slow(|size| {
             let mut shut = Shut::new("Zebra name");
             for n in 0..papers {
                 shut.desk
@@ -611,11 +608,13 @@ fn quick(papers: usize, forms: &[&str]) {
                 })
             })
         });
-        // Four times more takes four times longer, and a quadratic one sixteen.
-        slow |= took[1] > WORTH_JUDGING && took[1] > took[0] * 12;
-        all.push(format!("{form:?}: {:?}, then {:?}", took[0], took[1]));
+        all.extend(said.map(|said| format!("{form:?}: {said}")));
     }
-    assert!(!slow, "with {papers} documents\n{}", all.join("\n"));
+    assert!(
+        all.is_empty(),
+        "with {papers} documents\n{}",
+        all.join("\n")
+    );
 }
 
 #[test]

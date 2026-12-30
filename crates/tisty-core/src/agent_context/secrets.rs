@@ -1,5 +1,7 @@
 //! The secrets of a text under marks, however a page would dress them.
 
+use std::iter::repeat;
+
 use super::gate::Gate;
 use super::labels::{self, OUT_OF_SIGHT, plain};
 use super::names::{ends, lines};
@@ -13,73 +15,104 @@ impl Gate<'_> {
     }
 
     pub(super) fn veiled(&self, text: &str) -> String {
-        self.veiled_lines(text).concat()
+        let all = self.veiled_lines(text).into_iter();
+        all.map(|one| one.text).collect()
     }
 
-    /// Each line as it is written, or as it reads once drawn when only that shows the secret it holds.
-    fn veiled_lines(&self, text: &str) -> Vec<String> {
+    /// Each line as it is written, or as it reads once drawn when only that shows a secret it still holds.
+    fn veiled_lines(&self, text: &str) -> Vec<Line> {
         let dressed = text.contains(['\\', '[', '*', '<', '>', '&', '`'])
             || text.chars().any(|one| !one.is_whitespace() && hides(one));
         let mut written = Veiler::new(Hides::Known, self.seal());
         let mut drawn = dressed.then(|| Veiler::new(Hides::Known, self.seal()));
         let mut veil = |line: &str| {
             let one = written.part(line);
+            let held = one.found.len().max(usize::from(one.text != line));
             let Some(drawn) = &mut drawn else {
-                return one.text;
+                return Line {
+                    text: one.text,
+                    held,
+                };
             };
-            let bare = undressed(line);
+            let bare = undressed(&one.text);
             let other = drawn.part(&bare);
-            let more = one.text == line || other.found.len() > one.found.len();
-            match other.text != bare && more {
-                true => other.text,
-                false => one.text,
+            match other.text != bare {
+                true => Line {
+                    held: held + other.found.len().max(1),
+                    text: other.text,
+                },
+                false => Line {
+                    text: one.text,
+                    held,
+                },
             }
         };
         lines(text).map(&mut veil).collect()
     }
 
-    /// Each line with nothing out of sight named and no secret. What names a secret can be what is out of sight, and then
-    /// the line goes whole: with its name gone, the secret would no longer read as one.
+    /// Each line with nothing out of sight named and no secret. What names a secret can be what is out of sight, on its line
+    /// or above it, and then the line goes whole: with its name gone, the secret would no longer read as one.
     pub(super) fn told_lines(&self, text: &str) -> Vec<String> {
         let shown = self.out_of_sight(text);
         let told = self.veiled_lines(&shown);
         if shown == text {
-            return told;
+            return told.into_iter().map(|one| one.text).collect();
         }
         let before = self.veiled_lines(text);
-        let held = lines(text)
-            .zip(&before)
-            .map(|(line, veiled)| line != veiled);
-        let changed = lines(text).zip(lines(&shown)).map(|(was, now)| was != now);
-        let missed: Vec<bool> = held.zip(changed).map(|(one, other)| one && other).collect();
+        let held = before.iter().map(|one| one.held).chain(repeat(0));
         told.into_iter()
             .zip(lines(&shown))
-            .enumerate()
-            .map(|(nth, (told, shown))| {
-                match told == shown && missed.get(nth).copied().unwrap_or(false) {
-                    true => format!("{OUT_OF_SIGHT}{}", ends(shown)),
-                    false => told,
-                }
+            .zip(held)
+            .map(|((told, shown), held)| match told.held < held {
+                true => format!("{OUT_OF_SIGHT}{}", ends(shown)),
+                false => told.text,
             })
             .collect()
     }
 }
 
+struct Line {
+    text: String,
+    /// How many secrets it holds, one that went on from a line above included.
+    held: usize,
+}
+
 /// A line without what a page takes away on drawing it: tags, links, marks, escapes and what draws nothing.
 fn undressed(line: &str) -> String {
-    let line = line.trim_start_matches(['>', '#', ' ']);
-    let mut shown = labels::bare(line);
-    while let Some(at) = shown.rfind('<') {
-        let ends = shown[at..].find('>').filter(|_| {
-            shown[at + 1..].starts_with(|one: char| one.is_ascii_alphabetic() || one == '/')
-        });
-        match ends {
-            Some(long) => shown.replace_range(at..at + long + 1, ""),
-            None => break,
-        }
-    }
+    let shown = untagged(&labels::bare(unquoted(line)));
     plain(&shown)
         .chars()
         .filter(|one| one.is_whitespace() || !hides(*one) && !matches!(one, '*' | '`'))
         .collect()
+}
+
+fn untagged(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find('<') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let opens = rest[1..].starts_with(|one: char| one.is_ascii_alphabetic() || one == '/');
+        let ends = match (opens, rest.find('>')) {
+            (true, Some(ends)) => ends + 1,
+            (false, Some(_)) => {
+                out.push('<');
+                1
+            }
+            // No tag closes past here.
+            (_, None) => break,
+        };
+        rest = &rest[ends..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Past the marks of a quote or a heading. How far in the rest stands is kept, since that says what goes under what.
+fn unquoted(line: &str) -> &str {
+    let mut rest = line;
+    while let Some(past) = rest.trim_start_matches(' ').strip_prefix(['>', '#']) {
+        rest = past.strip_prefix(' ').unwrap_or(past);
+    }
+    rest
 }

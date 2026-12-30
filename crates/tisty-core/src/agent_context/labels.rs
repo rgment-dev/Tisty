@@ -138,10 +138,18 @@ fn tagged(text: &str, lower: &str, at: usize, closes: &[usize]) -> Option<Range<
     })
 }
 
+/// Where each link written as a tag closes, and not another tag whose name begins the same.
+fn closes_of(lower: &str) -> Vec<usize> {
+    let bytes = lower.as_bytes();
+    let whole = |at: &usize| !bytes.get(at + 3).is_some_and(u8::is_ascii_alphanumeric);
+    let all = lower.match_indices("</a").map(|(at, _)| at);
+    all.filter(whole).collect()
+}
+
 /// The links written as tags, by their words and where they lead.
 fn anchored(text: &str) -> Vec<Labelled> {
     let lower = text.to_ascii_lowercase();
-    let closes: Vec<usize> = lower.match_indices("</a").map(|(at, _)| at).collect();
+    let closes = closes_of(&lower);
     let read = |at: usize| {
         let ends = tag_ends(text, at)?;
         let (from, long) = valued(&lower[at..ends], &["href", "src"])?;
@@ -266,28 +274,49 @@ fn addressed(text: &str, lower: &str) -> Vec<Range<usize>> {
                     .unwrap_or(here.len() - id)
             }
             None if text[..*at].ends_with('<') => here.find('>').unwrap_or(here.len()),
-            None => {
-                let mut deep = 0;
-                let over = |one: char| {
-                    match one {
-                        '(' => deep += 1,
-                        ')' if deep > 0 => {
-                            deep -= 1;
-                            return false;
-                        }
-                        _ => {}
-                    }
-                    one.is_whitespace()
-                        || matches!(one, ')' | '>' | '<' | '"' | '\'' | ']' | '`' | '*' | '|')
-                };
-                let here = &here[..here.find(over).unwrap_or(here.len())];
-                here.trim_end_matches(['.', ',', ';', ':', '!', '?', '('])
-                    .len()
-            }
+            None => plain_address(here),
         };
         *at..at + long
     };
     starts.iter().enumerate().map(ends_at).collect()
+}
+
+/// How long an address goes on with nothing around it to say where it ends.
+fn plain_address(here: &str) -> usize {
+    let lower = here.get(..TASK.len()).unwrap_or(here).to_ascii_lowercase();
+    let id = [DOC, TASK]
+        .into_iter()
+        .find(|one| lower.starts_with(one))
+        .map(str::len);
+    if let Some(from) = id {
+        // An id may be written with its escapes; anything else after it is the text's own.
+        let of_an_id = |one: char| {
+            one.is_ascii_alphanumeric() || matches!(one, '_' | '-' | '\\' | '%' | '&' | ';')
+        };
+        let rest = &here[from..];
+        let ends = rest.find(|one| !of_an_id(one)).unwrap_or(rest.len());
+        if !rest[ends..].starts_with('#') {
+            let id = rest[..ends].trim_end_matches(['_', '-', '\\', '%', '&', ';']);
+            return from + id.len();
+        }
+    }
+    let mut deep = 0;
+    let over = |one: char| {
+        match one {
+            '(' => deep += 1,
+            ')' if deep > 0 => {
+                deep -= 1;
+                return false;
+            }
+            _ => {}
+        }
+        one.is_whitespace()
+            || matches!(one, ')' | '>' | '<' | '"' | '\'' | ']' | '`' | '*' | '|')
+            || matches!(one, '»' | '”' | '’' | '…')
+    };
+    let here = &here[..here.find(over).unwrap_or(here.len())];
+    here.trim_end_matches(['.', ',', ';', ':', '!', '?', '('])
+        .len()
 }
 
 /// The address as it is read, its scheme in lowercase, or none when it is not one of Tisty's or names nothing.
@@ -394,7 +423,7 @@ pub(super) fn hidden(
     }
     let uses = referred(text, &brackets, &references);
     places.extend(uses.into_iter().map(|(at, said)| (at, said.clone())));
-    let closes: Vec<usize> = lower.match_indices("</a").map(|(at, _)| at).collect();
+    let closes = closes_of(&lower);
     for at in addressed(text, &lower) {
         match sight(&text[at.clone()]) {
             Sight::Whole => {}
@@ -445,12 +474,14 @@ fn titled(text: &str) -> impl Iterator<Item = (Range<usize>, Vec<&str>)> {
     })
 }
 
+/// Each link by title of a text, with what may be the title within it.
+pub(super) fn titles_in(text: &str) -> impl Iterator<Item = Vec<&str>> {
+    titled(text).map(|(_, named)| named)
+}
+
 /// The text with each link by title saying what `told` gives for it, wherever it is written and whatever it adds.
-pub(super) fn retitled(text: &str, told: impl Fn(&str) -> Option<String>) -> String {
-    let read = |(at, named): (Range<usize>, Vec<&str>)| {
-        let said = named.into_iter().find_map(&told)?;
-        Some((at, said))
-    };
+pub(super) fn retitled(text: &str, told: impl Fn(&[&str]) -> Option<String>) -> String {
+    let read = |(at, named): (Range<usize>, Vec<&str>)| Some((at, told(&named)?));
     swapped(text, covered(titled(text).filter_map(read).collect()))
 }
 
@@ -465,6 +496,23 @@ pub(super) fn unbroken(text: String) -> String {
         Some(at) => format!("{}…", text[..at].trim_end()),
         None => text,
     }
+}
+
+/// A web address without the marks of the text around it, and with a bracket that it opened itself.
+fn web_address(said: &str) -> &str {
+    let mut closed = said.matches(')').count();
+    let opened = said.matches('(').count();
+    let mut kept = said;
+    while let Some(last) = kept.chars().next_back() {
+        match last {
+            ')' if closed > opened => closed -= 1,
+            '.' | ',' | ';' | ':' | '!' | '?' | '\'' | '"' | ']' | '}' | '*' => {}
+            '»' | '”' | '’' | '…' => {}
+            _ => break,
+        }
+        kept = &kept[..kept.len() - last.len_utf8()];
+    }
+    kept
 }
 
 /// Where a text leads.
@@ -512,8 +560,7 @@ pub(super) fn leads(text: &str, most: usize) -> Leads {
         let said = near(text, at);
         let over = |one: char| one.is_whitespace() || matches!(one, '<' | '>');
         let said = &said[..said.find(over).unwrap_or(said.len())];
-        let ends = ['.', ',', ';', ':', '!', '?', '\'', '"', ']', '}', ')', '*'];
-        links.push((at, link(said.trim_end_matches(ends), None)));
+        links.push((at, link(web_address(said), None)));
     }
     for at in addressed(text, &lower) {
         if !within(&taken, at.start)
