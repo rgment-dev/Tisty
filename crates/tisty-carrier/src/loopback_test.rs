@@ -112,3 +112,14 @@ fn a_browser_that_reaches_localhost_over_ipv6_still_lands() {
 
     assert_eq!(code, "c1");
 }
+
+#[test]
+fn the_port_is_known_while_a_sign_in_waits_and_forgotten_once_dropped() {
+    for localhost in [false, true] {
+        let waiting = Loopback::open("Microsoft", localhost).unwrap();
+        let port = waiting.port;
+        assert!(listens_at(port), "{localhost}");
+        drop(waiting);
+        assert!(!listens_at(port), "{localhost}");
+    }
+}

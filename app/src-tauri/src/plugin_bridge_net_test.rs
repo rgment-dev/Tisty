@@ -149,7 +149,7 @@ fn odd_arguments_are_invalid() {
 }
 
 // Answers one request and gives back what it heard.
-fn serving(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) {
+pub(super) fn serving(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) {
     let door = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = format!("http://{}/v1", door.local_addr().unwrap());
     let heard = std::thread::spawn(move || {
@@ -196,6 +196,8 @@ fn asking(url: Url, verb: reqwest::Method, body: Option<&str>) -> Asked {
         body: body.map(str::to_owned),
         hosts: Vec::new(),
         secret: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        given: None,
     }
 }
 
@@ -254,7 +256,7 @@ fn an_answer_past_the_limit_comes_cut() {
 }
 
 // Says its headers at once and then a letter at a time, for as long as someone listens.
-fn dripping() -> (Url, std::thread::JoinHandle<()>) {
+pub(super) fn dripping() -> (Url, std::thread::JoinHandle<()>) {
     let door = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = format!("http://{}/", door.local_addr().unwrap());
     let heard = std::thread::spawn(move || {

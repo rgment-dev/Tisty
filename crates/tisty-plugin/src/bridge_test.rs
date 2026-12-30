@@ -625,6 +625,8 @@ fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several(
         [
             Method::DocsList,
             Method::DocsGet,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Method::NetworkFetch,
             Method::DocsListFolders,
             Method::DocsSearch,
             Method::DocsListBlocks,
@@ -654,6 +656,11 @@ fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several(
     ] {
         assert_eq!(method.beside(), synced, "{method:?}");
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    assert_eq!(
+        Method::NetworkFetch.beside(),
+        ["network.site", "network.local"]
+    );
     assert_eq!(
         Method::UiSetItems.beside(),
         ["ui.views", "ui.sheets", "ui.sheets-others"]
