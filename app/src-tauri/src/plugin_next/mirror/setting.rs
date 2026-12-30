@@ -31,6 +31,7 @@ use crate::plugin_bridge::Approved;
 use crate::plugin_next::live::moved;
 use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::plugin_synced::whose;
+use crate::unfinished::Unfinished;
 use crate::{Answer, Refusal, Session, held};
 
 /// The one the log keeps the mirrors in, whose day is apart from what a plugin keeps for itself.
@@ -707,7 +708,15 @@ pub fn plugin_mirrored_yes(
         .ok_or_else(|| Refusal::of("stopped"))?;
     let record = record()?;
     let still = || approved.record(&id);
-    let told = agreed(&session, &asked, &record, &still, &on_this_one);
+    // From the yes on it writes, and closing Tisty waits for that. It never waits for the question.
+    let all = &crate::UNFINISHED;
+    let told = agreed(
+        (session.inner(), all),
+        &asked,
+        &record,
+        &still,
+        &on_this_one,
+    );
     // Kept by half, it changed too.
     if told.as_ref().map_or_else(|why| why.code == HALF, |_| true) {
         moved(&app, MIRROR, Some(&id));
@@ -719,14 +728,13 @@ pub fn plugin_mirrored_yes(
 }
 
 fn agreed(
-    session: &Mutex<Session>,
+    (session, unfinished): (&Mutex<Session>, &Unfinished),
     asked: &Sheet,
     record: &Installed,
     now: &dyn Fn() -> Option<Installed>,
     tries: Tries<'_>,
 ) -> Answer<MirrorsSet> {
-    // From the yes on it writes, and closing Tisty waits for that. It never waits for the question.
-    let _asked = crate::UNFINISHED.after();
+    let _asked = unfinished.after();
     crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
     if *record != asked.record {

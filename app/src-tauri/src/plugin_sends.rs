@@ -118,6 +118,8 @@ pub enum What {
     File,
     Text,
     Headers,
+    /// The name that goes with a key of the person's: the plugin writes it.
+    User,
     Script,
 }
 
@@ -433,7 +435,7 @@ fn asked(who: Who, leaving: Leaving, link: Option<Link>) -> Asked {
     let mut keys: Vec<KeyShown> = to
         .decoded()
         .iter()
-        .find_map(|one| keys::told(one.as_bytes()).into_values().next())
+        .find_map(|one| keys::told(one.as_bytes()).keys.into_values().next())
         .map(|named| KeyShown {
             item: None,
             line: None,
@@ -445,8 +447,11 @@ fn asked(who: Who, leaving: Leaving, link: Option<Link>) -> Asked {
     let mut shown = Vec::with_capacity(items.len());
     let mut held = Vec::with_capacity(items.len());
     for (n, Item { what, name, bytes }) in items.into_iter().enumerate() {
-        let seen = Seen::of(&name, bytes);
-        let in_its_name = keys::told(name.as_bytes()).into_values().next();
+        let seen = match what {
+            What::File => Seen::of(&name, bytes),
+            _ => Seen::words(bytes),
+        };
+        let in_its_name = keys::told(name.as_bytes()).keys.into_values().next();
         in_all += seen.keys_in_all + usize::from(in_its_name.is_some());
         keys.extend(in_its_name.map(|named| KeyShown {
             item: Some(n),
@@ -509,7 +514,7 @@ pub fn tell(app: &tauri::AppHandle) {
 pub fn holds_a_key(to: &To) -> bool {
     to.decoded()
         .iter()
-        .any(|one| !keys::told(one.as_bytes()).is_empty())
+        .any(|one| !keys::told(one.as_bytes()).keys.is_empty())
 }
 
 fn gone() -> Refusal {

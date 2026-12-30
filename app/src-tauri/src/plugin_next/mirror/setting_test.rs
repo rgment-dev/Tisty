@@ -43,7 +43,8 @@ impl Desk {
         let sheet = self.setting.sheets().values().next().unwrap().clone();
         let still = || Some(now.clone());
         let tries: Tries<'_> = &|a, b, c| self.tries(a, b, c);
-        agreed(&self.room.session, &sheet, now, &still, tries).map_err(|why| why.code.to_owned())
+        let on = (&*self.room.session, &Unfinished::default());
+        agreed(on, &sheet, now, &still, tries).map_err(|why| why.code.to_owned())
     }
 
     fn book(&self) -> Book {
@@ -106,22 +107,48 @@ fn nothing_is_kept_until_the_person_says_yes_and_then_it_stands() {
 }
 
 #[test]
-fn closing_waits_for_what_a_yes_writes_and_never_for_the_question() {
+fn closing_waits_for_what_a_yes_writes() {
     let mut desk = Desk::new(&["out"]);
     let record = holding(EVERY);
     let doc = desk.room.doc("Trip");
     desk.shows(&record, of(&[&doc], "out"));
-    assert!(!crate::UNFINISHED.any(), "the person is still looking");
 
     let sheet = desk.setting.sheets().values().next().unwrap().clone();
-    let waited = std::cell::Cell::new(false);
+    let (all, waited) = (Unfinished::default(), std::cell::Cell::new(false));
     let still = || {
-        waited.set(crate::UNFINISHED.any());
+        waited.set(all.any());
         Some(record.clone())
     };
     let tries: Tries<'_> = &|a, b, c| desk.tries(a, b, c);
-    agreed(&desk.room.session, &sheet, &record, &still, tries).unwrap();
-    assert!(waited.get() && !crate::UNFINISHED.any());
+    let on = (&*desk.room.session, &all);
+    agreed(on, &sheet, &record, &still, tries).unwrap();
+    assert!(waited.get() && !all.any());
+}
+
+#[test]
+fn a_mirror_set_by_one_that_talked_with_an_agent_says_so_on_every_computer() {
+    let set = |talked: bool| {
+        let mut desk = Desk::new(&["out"]);
+        let mut record = holding(EVERY);
+        record.id = format!("one.talks-{talked}");
+        let private = desk.room.now().1.private();
+        let kept = desk.room.now().1.plugin_places();
+        let place = kept.join(format!("{}.json", record.id));
+        std::fs::copy(kept.join("one.example.json"), place).unwrap();
+        if talked {
+            crate::plugin_talked::keep(&private, &record.id).unwrap();
+        }
+        let doc = desk.room.doc("Trip");
+        desk.shows(&record, of(&[&doc], "out"));
+        desk.agrees(&record).unwrap();
+        crate::plugin_own::forget(&private, &record.id).unwrap();
+        assert!(!crate::plugin_talked::talks(&private, &record));
+        let state = desk.room.now().0;
+        crate::plugin_synced::heard(&private, &record, &state).unwrap();
+        crate::plugin_talked::talks(&private, &record)
+    };
+    assert!(set(true));
+    assert!(!set(false));
 }
 
 #[test]
