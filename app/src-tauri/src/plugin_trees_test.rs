@@ -33,6 +33,7 @@ fn installed(cache: &Path, id: &str, reach: Option<Reach>) -> Installed {
             "id": "agents", "root": "agents",
             "sections": [{ "id": "rules", "title": "Rules" }],
             "states": [{ "id": "synced", "title": "Up to date", "tone": "ok" }],
+            "notes": [{ "id": "only", "title": "Only {name}" }],
             "actions": [{ "id": "new-rule", "title": "New rule", "command": "rule-new" }],
         }], "commands": [{ "id": "rule-new", "title": "New rule" }] },
     });
@@ -69,6 +70,10 @@ fn installed(cache: &Path, id: &str, reach: Option<Reach>) -> Installed {
         stated: tisty_plugin::runs::Stated::default(),
         sealed_by: None,
     }
+}
+
+fn ground(room: &Room) -> Ground<'_> {
+    (&room.session.paths, room.session.store.device())
 }
 
 struct Stage {
@@ -132,7 +137,7 @@ impl Stage {
             &self.private(),
             &self.approved,
             &self.record.id,
-            &self.room.session.state,
+            (&self.room.session.state, ground(&self.room)),
         )
     }
 
@@ -316,7 +321,15 @@ fn a_plugin_not_open_yet_shows_nothing_and_loses_nothing() {
         .unwrap();
     let waiting = Approved::default();
     let state = &stage.room.session.state;
-    assert!(standing(&stage.private(), &waiting, "helpers", state).is_empty());
+    assert!(
+        standing(
+            &stage.private(),
+            &waiting,
+            "helpers",
+            (state, ground(&stage.room))
+        )
+        .is_empty()
+    );
     assert_eq!(stage.now().len(), 1);
 }
 
@@ -373,7 +386,7 @@ fn only_the_rows_of_the_keeper_are_given_be_it_tistys_own_or_another() {
             &stage.private(),
             &stage.approved,
             keeper,
-            &stage.room.session.state,
+            (&stage.room.session.state, ground(&stage.room)),
         );
         let plugins: Vec<&str> = now.iter().map(|one| one.plugin.as_str()).collect();
         assert_eq!(plugins, [keeper]);
@@ -390,7 +403,15 @@ fn a_keeper_that_has_shown_nothing_gives_no_rows_though_another_has() {
 
     let state = &stage.room.session.state;
 
-    assert!(standing(&stage.private(), &stage.approved, "quiet", state).is_empty());
+    assert!(
+        standing(
+            &stage.private(),
+            &stage.approved,
+            "quiet",
+            (state, ground(&stage.room))
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -473,9 +494,13 @@ mod given {
         }
 
         fn doc(&mut self, folder: Option<FolderId>) -> String {
+            self.doc_saying("Words.", folder)
+        }
+
+        fn doc_saying(&mut self, body: &str, folder: Option<FolderId>) -> String {
             let session = &mut self.room.session;
             let device = session.config.device_id.clone();
-            let made = tisty_core::docs::create(&session.paths.docs(), &device, "Words.").unwrap();
+            let made = tisty_core::docs::create(&session.paths.docs(), &device, body).unwrap();
             let file = made.id.clone();
             let d = DocAdd {
                 step_of: None,
@@ -534,14 +559,19 @@ mod given {
             let paths = &self.room.session.paths;
             let state = &self.room.session.state;
             let given = Given::read(state, &paths.private(), &paths.plugins());
-            standing_in(&paths.private(), &self.approved, &given, state)
-                .into_iter()
-                .map(|one| {
-                    assert_eq!(one.root, Stands::Chosen);
-                    let rows = serde_json::to_value(&one.rows).unwrap();
-                    (one.plugin, one.folder.unwrap(), rows)
-                })
-                .collect()
+            standing_in(
+                &paths.private(),
+                &self.approved,
+                &given,
+                (state, ground(&self.room)),
+            )
+            .into_iter()
+            .map(|one| {
+                assert_eq!(one.root, Stands::Chosen);
+                let rows = serde_json::to_value(&one.rows).unwrap();
+                (one.plugin, one.folder.unwrap(), rows)
+            })
+            .collect()
         }
     }
 
@@ -755,5 +785,256 @@ mod given {
         let bytes = std::fs::read(place.room.session.paths.private().join(FILE)).unwrap();
         let read: BTreeMap<String, Before> = serde_json::from_slice(&bytes).unwrap();
         assert!(read["clients"].trees.is_empty());
+    }
+
+    mod asked {
+        use tisty_plugin::calls::trees::MOST_ROWS;
+
+        use super::super::super::asked::Apart;
+        use super::*;
+
+        fn clients() -> (Place, FolderId) {
+            let mut place = place(&[("clients", Some(Reach::Everything))]);
+            let work = place.folder("Work", None);
+            place.give(&[(work, Some("clients"))]);
+            (place, work)
+        }
+
+        fn card(status: &str, name: &str) -> String {
+            format!("---\nstatus: {status}\ncard: {name}\n---\n# {name}\n")
+        }
+
+        fn asks(place: &Place, work: FolderId, row: Value) -> Value {
+            let done = place.show("clients", Some(work), &json!([row]));
+            assert_eq!(done, Ok(true));
+            place.standing().remove(0).2
+        }
+
+        fn group(name: &str, docs: &[&String]) -> Value {
+            let rows: Vec<Value> = docs.iter().map(|id| row(id)).collect();
+            json!({ "kind": "group", "name": name, "rows": rows })
+        }
+
+        #[test]
+        fn a_changed_field_moves_the_row_with_nothing_said_again() {
+            let (mut place, work) = clients();
+            let ana = place.doc_saying(&card("ready", "ana"), Some(work));
+            let ben = place.doc_saying(&card("later", "ben"), Some(work));
+            let zoe = place.doc_saying(&card("ready", "zoe"), Some(work));
+            place.doc(Some(work));
+            let rows = asks(
+                &place,
+                work,
+                json!({
+                    "kind": "docs", "where": {}, "by": ["status"], "sort": "title",
+                    "first": ["waits", "later"], "names": { "ready": "Up to date" },
+                }),
+            );
+            assert_eq!(
+                rows,
+                json!([group("later", &[&ben]), group("Up to date", &[&ana, &zoe])])
+            );
+
+            let at = place.room.session.paths.docs();
+            tisty_core::docs::write(&at, &zoe, &card("later", "zoe")).unwrap();
+            assert_eq!(
+                place.standing()[0].2,
+                json!([group("later", &[&ben, &zoe]), group("Up to date", &[&ana])])
+            );
+        }
+
+        #[test]
+        fn what_the_plugin_may_not_read_makes_no_group_and_is_told_by_nothing() {
+            let mut place = place(&[("clients", Some(Reach::Everything)), ("blind", None)]);
+            let work = place.folder("Work", None);
+            let other = place.folder("Other", None);
+            place.give(&[(work, Some("clients")), (other, None)]);
+            place.doc_saying(&card("ready", "ana"), Some(other));
+            place.doc_saying(&card("ready", "ben"), None);
+            let every = json!({ "kind": "docs", "where": {}, "by": ["status"] });
+            assert_eq!(asks(&place, work, every), json!([]));
+
+            let hers = place.doc_saying(&card("secret", "zoe"), Some(work));
+            hide_from_plugins(&mut place.room, &hers);
+            let every = json!({ "kind": "docs", "where": {} });
+            assert_eq!(asks(&place, work, every), json!([]));
+        }
+
+        #[test]
+        fn each_document_comes_once_where_it_is_named_and_then_in_the_first_that_asks() {
+            let (mut place, work) = clients();
+            let [ana, ben, zoe] = ["ana", "ben", "zoe"]
+                .map(|name| place.doc_saying(&card("ready", name), Some(work)));
+            let ready = json!({ "kind": "docs", "where": { "fields": { "card": ["ana", "ben"] } }, "sort": "title" });
+            let every = json!({ "kind": "docs", "where": {} });
+            let rows = json!([
+                ready,
+                every,
+                { "kind": "section", "id": "rules", "rows": [row(&ana)] },
+            ]);
+            place.show("clients", Some(work), &rows).unwrap();
+            assert_eq!(
+                place.standing()[0].2,
+                json!([row(&ben), row(&zoe), { "kind": "section", "id": "rules", "rows": [row(&ana)] }])
+            );
+        }
+
+        #[test]
+        fn the_head_goes_first_and_one_alone_needs_no_group() {
+            let (mut place, work) = clients();
+            let card = |at: &str| format!("---\nplace: ana/recipe/{at}\n---\n");
+            let photo = place.doc_saying(&card("soup/a.md"), Some(work));
+            let main = place.doc_saying(&card("soup/MAIN.md"), Some(work));
+            let alone = place.doc_saying(&card("bread/MAIN.md"), Some(work));
+            let rows = asks(
+                &place,
+                work,
+                json!({
+                    "kind": "docs", "by": ["who", "name"],
+                    "where": {
+                        "fields": { "place": "{who}/recipe/{name}/{file...}" },
+                        "head": { "place": "{who}/recipe/{name}/MAIN.md" },
+                    },
+                }),
+            );
+            assert_eq!(rows, json!([row(&alone), group("soup", &[&main, &photo])]));
+        }
+
+        #[test]
+        fn how_it_stands_and_its_words_come_from_what_it_says_and_are_never_unsure() {
+            let (mut place, work) = clients();
+            let ana = place.doc_saying(&card("synced", "a\u{202e}b"), Some(work));
+            let row = json!({
+                "kind": "docs", "where": { "fields": { "status": "{how}" } }, "state": "how", "icon": "puzzle",
+                "names": { "synced": "Everyone" }, "note": { "id": "only", "from": "Status" },
+            });
+            assert_eq!(
+                asks(&place, work, row),
+                json!([{ "kind": "doc", "id": ana, "state": "synced", "icon": "puzzle", "note": { "id": "only", "name": "Everyone" } }])
+            );
+            let paths = &place.room.session.paths;
+            let given = Given::read(
+                &place.room.session.state,
+                &paths.private(),
+                &paths.plugins(),
+            );
+            let state = (&*place.room.session.state, ground(&place.room));
+            let now = standing_in(&paths.private(), &place.approved, &given, state);
+            assert!(now[0].unsure.is_empty());
+        }
+
+        fn stood(place: &Place) -> Standing {
+            let session = &place.room.session;
+            let given = Given::read(
+                &session.state,
+                &session.paths.private(),
+                &session.paths.plugins(),
+            );
+            let state = (&*session.state, ground(&place.room));
+            standing_in(&session.paths.private(), &place.approved, &given, state).remove(0)
+        }
+
+        #[test]
+        fn one_that_is_held_goes_after_the_rows_and_tisty_says_why() {
+            let (mut place, work) = clients();
+            let ana = place.doc_saying(&card("ready", "ana"), Some(work));
+            let odd = place.doc_saying(&card("[ready, sealed]", "ben"), Some(work));
+            let gone = place.doc_saying(&card("ready", "zoe"), Some(work));
+            let docs = place.room.session.paths.docs();
+            std::fs::remove_file(tisty_core::docs::resolve(&docs, &gone).unwrap()).unwrap();
+            let row = json!({
+                "kind": "docs", "by": ["status"],
+                "where": { "fields": { "status": "ready" }, "beside": { "status": [] } },
+            });
+            assert_eq!(asks(&place, work, row), json!([group("ready", &[&ana])]));
+            let now = stood(&place);
+            assert!(now.asks);
+            let apart = BTreeMap::from([(odd, Apart::Strange), (gone, Apart::Unread)]);
+            assert_eq!(now.apart, apart);
+
+            let named = json!([super::row(&ana)]);
+            place.show("clients", Some(work), &named).unwrap();
+            let now = stood(&place);
+            assert!(!now.asks && now.apart.is_empty());
+        }
+
+        #[test]
+        fn what_does_not_fit_in_the_rows_of_a_tree_is_told_apart() {
+            let (mut place, work) = clients();
+            for at in 0..9 {
+                place.doc_saying(&card(["a", "b", "c"][at % 3], "x"), Some(work));
+            }
+            let mut rows = vec![json!({ "kind": "group", "name": "g", "rows": [] }); MOST_ROWS - 7];
+            rows.push(json!({ "kind": "docs", "where": {}, "by": ["status"] }));
+            place.show("clients", Some(work), &json!(rows)).unwrap();
+            let now = stood(&place);
+            let drawn: Vec<usize> = (now.rows.iter())
+                .map(|one| one.rows().len())
+                .filter(|many| *many > 0)
+                .collect();
+            assert_eq!(drawn, [3, 2]);
+            assert_eq!(now.rows.len() + 5, MOST_ROWS);
+            assert_eq!(now.apart.len(), 4);
+            assert!(now.apart.values().all(|why| *why == Apart::Full));
+        }
+
+        #[test]
+        fn an_earlier_tisty_still_reads_the_rows_it_knows() {
+            let (mut place, work) = clients();
+            let ana = place.doc_saying(&card("ready", "ana"), Some(work));
+            let rows = json!([row(&ana), { "kind": "docs", "where": {} }]);
+            place.show("clients", Some(work), &rows).unwrap();
+            let kept = std::fs::read(place.room.session.paths.private().join(FILE)).unwrap();
+            let kept: Value = serde_json::from_slice(&kept).unwrap();
+            let shown = &kept["clients"]["folders"][work.to_string()]["agents"];
+            assert_eq!(shown["rows"], json!([row(&ana)]));
+            assert_eq!(shown["asked"][1]["kind"], "docs");
+        }
+
+        #[test]
+        fn a_row_that_asks_for_what_nobody_can_look_for_is_refused() {
+            let (place, work) = clients();
+            let deep = (0..5).fold(
+                json!([{ "kind": "docs", "where": {}, "by": ["a"] }]),
+                |rows, at| json!([{ "kind": "group", "name": format!("g{at}"), "rows": rows }]),
+            );
+            let many: Vec<Value> = vec![json!({ "kind": "docs", "where": {} }); 51];
+            for (rows, why) in [
+                (
+                    json!([{ "kind": "docs", "where": { "parent": "gone-1" } }]),
+                    Refused::Invalid,
+                ),
+                (json!([{ "kind": "docs" }]), Refused::Invalid),
+                (
+                    json!([{ "kind": "docs", "where": { "fields": { "a": "{" } } }]),
+                    Refused::Invalid,
+                ),
+                (
+                    json!([{ "kind": "docs", "where": {}, "by": ["a", "b", "c", "d"] }]),
+                    Refused::Invalid,
+                ),
+                (
+                    json!([{ "kind": "docs", "where": {}, "icon": "nope" }]),
+                    Refused::Invalid,
+                ),
+                (
+                    json!([{ "kind": "docs", "where": {}, "note": { "id": "gone" } }]),
+                    Refused::Invalid,
+                ),
+                (
+                    json!([{ "kind": "docs", "where": {}, "note": { "id": "only" } }]),
+                    Refused::Invalid,
+                ),
+                (
+                    json!([{ "kind": "docs", "where": {}, "rows": [] }]),
+                    Refused::Invalid,
+                ),
+                (json!(many), Refused::Invalid),
+                (deep, Refused::TooBig),
+            ] {
+                let said = place.show("clients", Some(work), &rows).unwrap_err();
+                assert_eq!(said.why, why, "{rows}");
+            }
+        }
     }
 }

@@ -54,7 +54,10 @@ impl Room {
     }
 
     fn ask(&self, by: &Installed, method: Method, args: Value) -> Result<Value, Refused> {
-        answer(&self.state, self.tmp.path(), by, method, &args)
+        let said = answer(&self.state, self.tmp.path(), by, method, &args)?;
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let said = crate::plugin_bridge::promised::to(by, method, said);
+        Ok(said)
     }
 
     fn entries(&self, by: &Installed, file: &str) -> Result<Value, Refused> {

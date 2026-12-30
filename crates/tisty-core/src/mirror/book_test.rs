@@ -11,6 +11,7 @@ fn row(at: &Path, words: &str) -> Row {
         before: Vec::new(),
         words: print,
         finish: Finish::default(),
+        part: None,
     }
 }
 
@@ -127,4 +128,19 @@ fn a_yes_from_before_is_given_once_and_never_after_it_was_taken_back() {
     assert!(again.began("one/other", grant()));
     let mut other = Book::open(home.path(), "dev_other").unwrap();
     assert!(other.began("one/m", grant()), "each computer has its own");
+}
+
+#[test]
+fn a_book_of_whole_files_says_nothing_of_pieces() {
+    let home = tempfile::tempdir().unwrap();
+    let at = home.path().join("a.md");
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
+    book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
+    book.keep(home.path()).unwrap();
+    let said = std::fs::read(home.path().join(NAME)).unwrap();
+    let said: serde_json::Value = serde_json::from_slice(&said).unwrap();
+    assert!(said.get("begun").is_none(), "{said}");
+    for one in said["rows"].as_object().unwrap().values() {
+        assert!(one.get("part").is_none(), "{one}");
+    }
 }

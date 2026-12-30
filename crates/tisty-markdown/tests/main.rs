@@ -5,6 +5,7 @@ mod drawn_as_read;
 mod edges;
 mod emoji_escaped;
 mod front;
+mod front_put;
 mod idea;
 mod page;
 mod plugins;

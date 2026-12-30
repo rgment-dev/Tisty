@@ -276,7 +276,9 @@ impl Veiler {
     fn hidden(&mut self, body: &str) -> Vec<Hidden> {
         let mut bare = blanked(body, marks_in(body));
         let mut all = Vec::new();
+        let quotes = self.left.quotes;
         let mut new = self.first_look(&bare);
+        self.left.quotes = open::quotes_after(quotes, &bare);
         // With one thing hidden the rest may read another way, so it is looked at until nothing new shows.
         for _ in 0..MOST_LOOKS {
             new.retain(|one| !is_hidden(&bare[one.at.clone()]));
@@ -289,7 +291,7 @@ impl Veiler {
             if self.hides == Hides::Every {
                 variables::find(&bare, &mut None, &mut new);
             }
-            look(&bare, &mut new, &mut Left::default());
+            look(&bare, &mut new, &mut Left::within(quotes));
         }
         // Past that nobody knows what is left of it, so it goes whole.
         let named = all.first().map_or("", |one| one.named.as_str());
@@ -369,7 +371,7 @@ fn look(bare: &str, found: &mut Vec<Hidden>, left: &mut Left) {
     let before = std::mem::take(&mut left.commands);
     // What a string with its own lines opens is told by reading it.
     match read.holds_lines() && read.is_an_object() {
-        true => pairs::find(&written, found, &mut Left::default()),
+        true => pairs::find(&written, found, &mut Left::within(left.quotes)),
         false => pairs::find(&written, found, left),
     }
     links::find(&written, found);
@@ -382,7 +384,7 @@ fn look(bare: &str, found: &mut Vec<Hidden>, left: &mut Left) {
     // A colour in the middle of a word cuts it for a program, never for who reads it.
     if read.holds_unseen() {
         let joined = View::joined(bare);
-        pairs::find(&joined, found, &mut Left::default());
+        pairs::find(&joined, found, &mut Left::within(left.quotes));
         links::find(&joined, found);
         commands::find(&joined, found, &before);
     }

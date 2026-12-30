@@ -1,16 +1,22 @@
 use serde::Deserialize;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::Change;
 use super::{Call, Few, Id, Listed, Mark, Maybe, Text};
 
 pub mod cards;
 pub mod drawn;
 pub mod entries;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use cards::EntryNow;
 pub use cards::{
     Body, DocCard, DocRead, DocWritten, EntryDeleted, EntryGoes, EntryMoved, FolderCard,
     IdeaInstead, IdeaMark, IdeaReason, InsteadKind, MarkedIdea,
 };
 pub use drawn::{DocDrawn, DrawnEntry};
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use entries::NoteHue;
 pub use entries::{DocEntries, DocEntry, DocPiece, PieceKind};
 
 pub const LONGEST_BODY: usize = 200_000;
@@ -22,6 +28,15 @@ pub const LONGEST_ENTRY: usize = 20;
 pub const MOST_DRAWN: usize = 20;
 pub const MOST_DRAWN_CHARACTERS: usize = 8_000_000;
 pub const DRAWN_WITHIN_MS: u64 = 30_000;
+
+#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
+const CHANGES_WHILE: &str = "The print docs.listEntries or the last write gave: the entry changes only while it still names what the document says.";
+#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+const CHANGES_WHILE: &str = "The print of the entry, or that of the document, as docs.listEntries or the last write gave it: the entry changes only while it still names what it says.";
+#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
+const GOES_WHILE: &str = "The print docs.listEntries or the last write gave: the entry goes only while it still names what the document says.";
+#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+const GOES_WHILE: &str = "The print of the entry, or that of the document, as docs.listEntries or the last write gave it: the entry goes only while it still names what it says.";
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -92,7 +107,17 @@ pub struct DocsDraw {
             description = "The print docs.listEntries gave: the entries are drawn only while it still names what the document says."
         )
     )]
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     pub print: String,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The print docs.listEntries gave: the entries are drawn only while it still names what the document says. Left out, as they are now."
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub print: Maybe<String>,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -305,7 +330,7 @@ pub struct DocsUpdateEntry {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "The print docs.listEntries or the last write gave: the entry changes only while it still names what the document says."
+            description = CHANGES_WHILE
         )
     )]
     pub print: String,
@@ -321,7 +346,37 @@ pub struct DocsUpdateEntry {
             length(min = 1)
         )
     )]
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     pub text: String,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What it is to say, in Markdown, without its heading. Of a note, without its first line, and only a note may be left empty. Left out, its words stay."
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub text: Maybe<String>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The colour of a note, or null for none. Left out, it stays.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub hue: Change<NoteHue>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Null takes off the mark an assistant left on a note. Left out, it stays.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub mark: Maybe<()>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -336,7 +391,7 @@ pub struct DocsDeleteEntry {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "The print docs.listEntries or the last write gave: the entry goes only while it still names what the document says."
+            description = GOES_WHILE
         )
     )]
     pub print: String,

@@ -1,9 +1,16 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { Inside, Outcome, Thing } from "./shared";
+import type { Filter, Inside, Outcome, Thing } from "./shared";
 
 export interface MirrorDropArgs {
   /** The mirror, by its name. */
   readonly mirror: string;
+  /**
+   * One thing alone, with the files it left behind. The mirror stays, and that thing is paused in
+   * each place it still goes to. Only with remove.
+   */
+  readonly of?: Thing;
+  /** One of its places alone. The mirror stays, and is paused there. Only with remove. */
+  readonly place?: string;
   /**
    * Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out,
    * they stay as they are.
@@ -18,7 +25,10 @@ export interface MirrorListArgs {
   readonly mirror?: string;
   /** One thing, or a folder for all in it. Left out, all. */
   readonly of?: Thing;
-  /** Whether to tell too the files of its places that no mirror keeps. It needs mirror.in. */
+  /**
+   * Whether to tell too the files of its places that no mirror keeps. It needs mirror.in and
+   * files.read.
+   */
   readonly unjoined?: boolean;
 }
 
@@ -58,21 +68,6 @@ export interface MirrorShapeArgs {
   readonly text: string;
 }
 
-/** How a header says whose computer its document is for. */
-export interface ComputerMark {
-  /** How it says it, with {computer} where it names the computer, as on-{computer}. */
-  readonly as: string;
-  /** The field that says it. */
-  readonly field: string;
-}
-
-/** Whose computer a folder is for. */
-export type ComputerOf =
-  /** This one. */
-  | "this"
-  /** None in particular. */
-  | "everyone";
-
 /** A piece of a file, when the rest of it is not the mirror's. */
 export interface FilePart {
   /**
@@ -82,41 +77,6 @@ export interface FilePart {
   readonly at: string;
   /** Which piece. */
   readonly kind: PartKind;
-}
-
-/** Which documents: those that meet all of what it says. */
-export interface Filter {
-  /** Whose computer its folder is for, any of these. Left out, any computer. */
-  readonly computers?: readonly ComputerOf[];
-  /**
-   * What its fields say, each the very same words or words with named parts, as {who}/notes/{name}.
-   * A part takes no /, and only the last one, as {name...}, takes the rest. Several are any of
-   * them, with the same parts.
-   */
-  readonly fields?: Readonly<Record<string, string | readonly string[]>>;
-  /** The id of a folder, for what is in it and in those below it. */
-  readonly folder?: string;
-  /**
-   * The fields that tell which document goes before the others of its group. It leaves none out.
-   */
-  readonly head?: Readonly<Record<string, string | readonly string[]>>;
-  /**
-   * Any of these types, as the manifest that declares each names it, or diary, ideas and doc for
-   * Tisty's own.
-   */
-  readonly kinds?: readonly string[];
-  /** Whether only those first kept in Tisty on this computer, wherever they are now. */
-  readonly madeHere?: boolean;
-  /**
-   * What in its header also says whose computer it is for. One that has that field goes only where
-   * its folder says the same computer, or none when the field names none. One without it goes as
-   * its folder. It counts only with computers.
-   */
-  readonly marked?: ComputerMark;
-  /** The id of a document, for its pages. */
-  readonly parent?: string;
-  /** The tags it wears, all of them, without #. */
-  readonly tags?: readonly string[];
 }
 
 /** One page of a list that can be read to its end. */
@@ -396,7 +356,10 @@ export interface MirrorTo {
 export type MirrorWay =
   /** What is in Tisty goes to the files. It needs mirror.out. */
   | "out"
-  /** What is in the files comes to Tisty. It needs mirror.in. */
+  /**
+   * What is in the files comes to Tisty: nothing before the person says yes to the mirror, and with
+   * asks.in nothing without their yes each time. It needs mirror.in.
+   */
   | "in"
   /** Each side takes what changes in the other. It needs both. */
   | "both";
@@ -405,7 +368,10 @@ export type MirrorWay =
 export interface MirrorsSet {
   /** How it ended. Done too when it only tried. */
   readonly answer: Outcome;
-  /** What changed, or what would. */
+  /**
+   * What changed, or what would. With try, a file no mirror keeps yet is told only to who has
+   * files.read, and more says that there are others.
+   */
   readonly changes: readonly MirrorChange[];
   /** The names of the mirrors, in the order they were asked for. Empty when none is kept. */
   readonly mirrors: readonly string[];
@@ -424,15 +390,20 @@ export type PartAgainst =
   /** It would take the place of another one. */
   | "covers";
 
-/** Which piece of a file. */
+/**
+ * Which piece of a file. One of another format, as TOML or YAML, answers unfit to any of them, and
+ * can only be kept whole.
+ */
 export type PartKind =
-  /** What a key holds, in JSON, TOML or YAML. */
+  /** What a key holds, in a JSON file. */
   | "key"
-  /** One line. */
+  /** One line, in a Markdown or a plain text file. */
   | "line"
-  /** What goes under a heading. */
+  /** What goes under a heading, in a Markdown file. */
   | "section"
-  /** One item of a list, which Tisty marks as its own. It never touches those of the person. */
+  /**
+   * One item of a list, in a JSON file. Tisty knows its own, and never touches those of the person.
+   */
   | "item";
 
 /** What a piece is to be turned into. */

@@ -45,6 +45,34 @@ export const pluginCall = (
     ...(sheet && { hand: sheet }),
   });
 
+export interface Watched {
+  readonly kind: "whole" | "more";
+  readonly value: unknown;
+}
+
+/** What has to move for a page to be told again of what it watches. */
+export const pluginWatch = (
+  id: string,
+  watch: string,
+  method: string,
+  args: unknown,
+): Promise<string[]> => invoke("plugin_watch", { id, watch, method, args });
+
+/** What it watches as it stands now, or null when it is what it heard last. */
+export const pluginWatched = (
+  id: string,
+  watch: string,
+  call: string,
+  afresh: boolean,
+): Promise<Watched | null> => invoke("plugin_watched", { id, watch, call, afresh });
+
+/** Refused as soon as it may no longer be read, whatever else the plugin is reading. */
+export const pluginWatchJudged = (id: string, watch: string): Promise<void> =>
+  invoke("plugin_watch_judged", { id, watch });
+
+export const pluginUnwatch = (id: string, watch: string): Promise<void> =>
+  invoke("plugin_unwatch", { id, watch });
+
 export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promise<DocWritten> =>
   invoke("plugin_entry_yes", { id, args, hand: sheet });
 
@@ -57,6 +85,17 @@ export type Aimed = { readonly to: string } | { readonly widget: string };
 
 export const pluginLink = (id: string, args: unknown): Promise<Aimed> =>
   invoke("plugin_link", { id, args: args ?? null });
+
+/** Opens in the browser the link a plugin names, once the person saw its whole address or if they wrote it. */
+export const pluginFollow = (id: string, args: unknown, call: string): Promise<void> =>
+  invoke("plugin_follow", { id, args: args ?? null, call });
+
+/** The sites the person lets that plugin open without asking. */
+export const pluginSites = (id: string): Promise<readonly string[]> =>
+  invoke("plugin_sites", { id });
+
+export const pluginSiteWithdraw = (id: string, site: string): Promise<void> =>
+  invoke("plugin_site_withdraw", { id, site });
 
 /** Whether that plugin still reads a document, and the document still links to that address. */
 export const pluginCites = (id: string, doc: string, to: string): Promise<void> =>
@@ -364,7 +403,7 @@ export interface SendKey {
   readonly named: string;
 }
 
-/** What a plugin that talked with an agent wants to send off this computer, as Rust holds it. */
+/** What a plugin wants to send off this computer or open in the browser, as Rust holds it. */
 export interface PluginSend {
   readonly ticket: string;
   readonly plugin: Required<Pick<OpenPlugin, "id" | "name" | "provenance">>;
@@ -375,7 +414,12 @@ export interface PluginSend {
   readonly keys: readonly SendKey[];
   readonly keysMore: number;
   readonly withKey: string | null;
+  /** Whether it opens a link the person pressed, and the site they may let through from now on. */
+  readonly link: boolean;
+  readonly site: string | null;
 }
+
+export type SendWord = "no" | "yes" | "always";
 
 export interface SendRow {
   readonly line: number;
@@ -392,8 +436,8 @@ export interface SendPiece {
 
 export const pluginSend = (): Promise<PluginSend | null> => invoke("plugin_send");
 
-export const pluginSendAnswer = (ticket: string, yes: boolean): Promise<void> =>
-  invoke("plugin_send_answer", { ticket, yes });
+export const pluginSendAnswer = (ticket: string, word: SendWord): Promise<void> =>
+  invoke("plugin_send_answer", { ticket, word });
 
 export const pluginSendPiece = (ticket: string, item: number, page: number): Promise<SendPiece> =>
   invoke("plugin_send_piece", { ticket, item, page });
