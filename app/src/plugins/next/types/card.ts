@@ -13,6 +13,11 @@ export interface CardCopyPathArgs extends Omit<Before.CardCopyPathArgs, "kind"> 
   readonly kind: CardThing;
 }
 
+export interface CardOpenMenuArgs extends Omit<Before.CardOpenMenuArgs, "kind"> {
+  /** What the menu is of. */
+  readonly kind: CardThing;
+}
+
 /** What a card points at. */
 export type CardThing =
   /** One place of a document of Agents, by the path agents.get tells it in. */

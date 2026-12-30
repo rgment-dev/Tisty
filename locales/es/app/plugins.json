@@ -750,5 +750,16 @@
   "pluginAgentsReplaces": "Los archivos que {{name}} tenía en esa carpeta cambian o se quitan. Tisty guarda antes un respaldo de cada uno.",
   "pluginAgentsReplacesYes": "Escribir la de Tisty",
   "pluginAgentsHeadsTitle": "{{name}} quiere cambiar el encabezado de la skill «{{other}}»",
-  "pluginAgentsRetimesTitle": "{{name}} quiere cambiar cuándo corre el hook «{{other}}»"
+  "pluginAgentsRetimesTitle": "{{name}} quiere cambiar cuándo corre el hook «{{other}}»",
+  "pluginTalkAsksNoMore": "El agente ya no pregunta antes de actuar. Desde ahora solo tú puedes enviarle mensajes.",
+  "pluginTalkCompacted": "El agente resumió lo dicho para hacer sitio.",
+  "pluginTalkCutShort": "La respuesta quedó cortada: llegó al límite del agente.",
+  "pluginTalkDeclined": "El agente no quiso responder.",
+  "pluginTalkFailed": "El agente no pudo responder.",
+  "pluginTalkOldestGone": "Lo más antiguo de esta conversación ya no está.",
+  "pluginTalkSignedOut": "No has iniciado sesión en este agente. Hazlo desde su propio programa.",
+  "pluginTalkStopped": "Detenido.",
+  "pluginTalkLacking": "El programa de este agente no está donde dijiste o ya no está en este equipo.",
+  "pluginTalkNotStarted": "No se pudo iniciar este agente.",
+  "pluginTalkUnsure": "Se inicia. Si puede responder se sabe al abrir una conversación."
 }

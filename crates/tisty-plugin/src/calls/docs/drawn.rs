@@ -19,6 +19,15 @@ pub struct DocDrawn {
         )
     )]
     pub next: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What the whole document says now, in one mark, the same docs.get gives.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub print: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

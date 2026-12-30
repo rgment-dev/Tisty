@@ -3,6 +3,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
+use tisty_core::api::documents::entries::{By, Reading};
 use tisty_core::api::documents::history;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::secret_in;
@@ -61,6 +62,10 @@ impl<'a> Words<'a> {
 
     pub fn coming(&self, file: &str) -> bool {
         crate::answers::papers::still_coming(self.session, file)
+    }
+
+    pub fn entries_named(&self, file: &str, body: &str, by: By) -> Option<Reading> {
+        held(self.session).entries_named(file, body, by)
     }
 
     fn kept(&self, doc: &str) -> Result<&Kept, Refused> {
