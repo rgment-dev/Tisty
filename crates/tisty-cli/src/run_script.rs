@@ -16,7 +16,7 @@ use tisty_plugin::health::Marks;
 
 use crate::hook::Settings;
 use crate::i18n::Lang;
-use crate::mcp::plugin_guides::community_on;
+use crate::mcp::plugin_guides::community_said;
 
 const PERMISSION: &str = "processes.keep";
 const HEARD_AT_MOST: usize = 16 * 1024 * 1024;
@@ -326,7 +326,8 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
     }
 }
 
-// None when it is too long, stops halfway or is no JSON, where no field could be looked for. One that sent all it had and never closes counts as whole.
+// None when it is too long, stops halfway or is no JSON, where no field could be looked for. One that sent all it had
+// and never closes counts as whole, and one that sent nothing by then does not.
 fn whole(at_most: Duration) -> Option<(Vec<u8>, serde_json::Value)> {
     let sent = Arc::new(Mutex::new(Vec::new()));
     let (tell, told) = std::sync::mpsc::channel();
@@ -343,13 +344,13 @@ fn whole(at_most: Duration) -> Option<(Vec<u8>, serde_json::Value)> {
         }
         let _ = tell.send(());
     });
-    let _ = told.recv_timeout(at_most);
+    let closed = told.recv_timeout(at_most).is_ok();
     let whole = std::mem::take(&mut *sent.lock().unwrap_or_else(PoisonError::into_inner));
     if whole.len() > HEARD_AT_MOST {
         return None;
     }
     let fields = heard::fields(&whole)?;
-    Some((whole, fields))
+    (closed || !fields.is_null()).then_some((whole, fields))
 }
 
 // Its caller may be gone or read nothing, and neither changes how it ended.
@@ -492,14 +493,14 @@ fn failed(why: &NotRun, said: &Said) -> Ended {
 
 // The person's yes was to the script, so it goes on while its plugin is off, failed or waits for them: one that guards
 // something never stops unsaid. It ends with the plugin removed or withdrawn, or its permission taken back. None when
-// the marks do not read, which could hide a withdrawal.
+// what says any of these does not read.
 fn stands(paths: &Paths, plugin: &str) -> Option<bool> {
     let home = paths.plugins();
-    let Some(record) = approved::record(&home, plugin) else {
+    let Some(record) = approved::looked_for(&home, plugin).ok()? else {
         return Some(false);
     };
     let allowed = record.granted.iter().any(|one| one.id == PERMISSION)
-        && (record.is_official() || community_on(paths));
+        && (record.is_official() || community_said(paths)?);
     match allowed {
         true => Some(Marks::under(&home)?.withdrawn(&record).is_none()),
         false => Some(false),
