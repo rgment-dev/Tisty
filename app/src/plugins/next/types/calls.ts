@@ -1,6 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type {
+  Answered,
   Deleted,
   DocsAddEntryArgs,
   DocsAppendArgs,
@@ -10,13 +11,14 @@ import type {
   DocsListFoldersArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
+  Fetched,
   ListOfKey,
   PermissionsAskArgs,
   PermissionsCheckArgs,
   SaidData,
   Stored,
 } from "tisty-api";
-import type { Activities, ActivityGetArgs } from "./activity";
+import type { Activity, ActivityGetArgs } from "./activity";
 import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
 import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
 import type { DeviceRecordArgs } from "./device";
@@ -26,11 +28,15 @@ import type {
   DocRead,
   DocsCreateFolderArgs,
   DocsDrawArgs,
+  DocsListArgs,
+  DocsListed,
   DocsMoveArgs,
+  DocsSearchArgs,
   DocsSetFieldsArgs,
   DocsUpdateEntryArgs,
   DocWritten,
   ListOfFolderCard,
+  SomeOfDocFound,
 } from "./docs";
 import type {
   DraftCard,
@@ -71,9 +77,21 @@ import type {
   MirrorsSet,
   Shaped,
 } from "./mirror";
-import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
+import type {
+  NetworkAskSiteArgs,
+  NetworkFetchArgs,
+  NetworkSignInArgs,
+  SignedIn,
+  SiteGiven,
+} from "./network";
 import type { Lacking } from "./permissions";
-import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
+import type {
+  ListOfPlaceCard,
+  PlacesAskArgs,
+  PlacesChangedArgs,
+  PlacesChosen,
+  PlacesListArgs,
+} from "./places";
 import type {
   ListOfScriptCard,
   ProcessesDropArgs,
@@ -116,7 +134,7 @@ import type {
 import type { TasksCloseArgs, TasksUpdateArgs } from "./tasks";
 import type { TextDrawn, TextsDrawArgs, TextsOpenLinkArgs } from "./texts";
 import type { TreeShowArgs } from "./tree";
-import type { UiOpenArgs } from "./ui";
+import type { UiOpenArgs, UiSaveArgs } from "./ui";
 import type { ViewChangedArgs } from "./view";
 
 /** Why a call was refused. None of them counts against the plugin. */
@@ -189,11 +207,14 @@ export interface TistyMethods
     | "docs.create"
     | "docs.draw"
     | "docs.get"
+    | "docs.list"
     | "docs.listEntries"
     | "docs.listFolders"
+    | "docs.search"
     | "docs.unflag"
     | "docs.update"
     | "docs.updateEntry"
+    | "network.fetch"
     | "permissions.ask"
     | "permissions.check"
     | "store.delete"
@@ -202,19 +223,22 @@ export interface TistyMethods
     | "store.set"
     | "tree.show"
     | "ui.open"
+    | "ui.save"
   > {
   /**
-   * Tells what happened to some things: how often each changed, was read or run, and by whom. It
-   * needs what reading each thing needs. Day by day, with no gaps. They are facts, and what Tisty
-   * thinks of them comes apart in notes, score and parts. Runs and reads are kept for thirty days,
-   * and only those of this computer. Nothing is told of the time the plugin could not have read a
-   * thing, and what is not known is null, never zero. One that is not there or is out of reach
-   * comes with a null activity, and any other refusal is of the whole call. Permission
-   * `activity.read` (medium). Part of it needs `docs.read` (minimal) and `docs.private` (risky) and
-   * `tasks.read` (minimal) and `tasks.journal` (medium) and `history.read` (risky) and
-   * `platform.wsl` (critical) too. Since 1.1.
+   * Lists the documents the plugin reaches. Up to 500 at a time, oldest first, without their words.
+   * A locked or archived one comes only with docs.locked. A folder that is not there, or out of its
+   * reach, gives none. With every, only those that meet it, none when it names a folder or a
+   * document out of reach, and apart names the ones nobody can tell yet. Permission `docs.read`
+   * (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too. Since 1.0.
    */
-  "activity.get": { args: ActivityGetArgs; value: Activities };
+  "docs.list": { args: DocsListArgs; value: DocsListed };
+  /**
+   * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
+   * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
+   * of them comes apart in notes. Permission `activity.read` (medium). Since 1.1.
+   */
+  "activity.get": { args: ActivityGetArgs; value: Activity };
   /**
    * Asks Tisty to wake the plugin at a time, once or again and again, or to stop. The person sees
    * it in Settings and may turn it off there: from then on it is declined, under that name. Only an
@@ -278,18 +302,28 @@ export interface TistyMethods
   "places.list": { args: PlacesListArgs; value: ListOfPlaceCard };
   /**
    * Lists the files of a place, a document, a task or a folder. Those of a place need files.read,
-   * and those kept inside Tisty need files.attached. Sizes, dates and types come in the person's
-   * language too. Permission `files.attached` (medium) or `files.read` (risky). Since 1.1.
+   * or files.pick when it was chosen for once, and those kept inside Tisty need files.attached.
+   * What a link leads out to, what keeps passwords or keys and what the system asks the person
+   * about are left out. A page may come with fewer files, even none, and still have a next. A file
+   * kept inside Tisty that is also used by something the person hid from plugins, a locked document
+   * or a private one without its permission, is hidden with it. A file just put in a document takes
+   * a few seconds to be told. Sizes, dates and types come in the person's language too. Permission
+   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky). Since 1.1.
    */
   "files.list": { args: FilesListArgs; value: ListOfFileCard };
   /**
    * Reads a file, in the form the plugin asks for. Tisty knows the formats, so the plugin does not.
    * A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside
-   * Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and
-   * keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do
-   * with them. Permission `files.pick` (medium) or `files.attached` (medium) or `files.read`
-   * (risky) or `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too.
-   * Since 1.1.
+   * Tisty needs files.attached for a preview and files.attached-content for the rest, and is hidden
+   * with anything that uses it and the person hid from plugins. Passwords and keys come covered,
+   * and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers
+   * what it knows, and a password made of common words may still show. The name of a file kept
+   * inside Tisty holds a short print of all it says, so a very weak password that is the only thing
+   * covered could be guessed from it. The print tells whether that file changed on this computer,
+   * and serves for nothing else. Bytes that read as text come covered too, and a file that mixes
+   * two ways to write letters is refused when one of them would uncover something. Permission
+   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky) or
+   * `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
    */
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
@@ -369,7 +403,8 @@ export interface TistyMethods
    * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
    * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
    * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `secrets.pass` (critical) and `files.read` (risky) too. Since 1.1.
+   * it needs `secrets.pass` (critical) and `docs.read` (minimal) and `files.read` (risky) too.
+   * Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -379,8 +414,8 @@ export interface TistyMethods
    * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
    * file, neither is written until the person chooses, with reviews.open, and their choice is kept
    * on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Part of it needs `files.read` (risky) too. Since
-   * 1.1.
+   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -414,8 +449,11 @@ export interface TistyMethods
   "network.askSite": { args: NetworkAskSiteArgs; value: SiteGiven };
   /**
    * Lets the person sign in to an account of a service. Tisty opens their browser and keeps the
-   * key. The plugin never sees it, nor the password: it names the account in network.fetch.
-   * Permission `network.signIn` (risky). Since 1.1.
+   * key. The plugin never sees it, nor the password: it names the account in network.fetch, which
+   * needs no other permission for it. The key goes only to the hosts the manifest gives for that
+   * account, and the person sees them all. When a new version adds one, they sign in again before
+   * it goes there. Tisty renews the key while the service lets it. The plugin can do with the
+   * account all that the service lets that key do. Permission `network.signIn` (risky). Since 1.1.
    */
   "network.signIn": { args: NetworkSignInArgs; value: SignedIn };
   /**
@@ -651,6 +689,14 @@ export interface TistyMethods
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
   /**
+   * Searches the documents the plugin reads, best match first. It looks in titles and words with
+   * Tisty's own search, and never says that something out of reach matched. A locked or archived
+   * document is found only with docs.locked. In titles alone it counts for no limit, and a blank
+   * query gives what was changed last. Permission `docs.read` (minimal) or `docs.private` (risky).
+   * Part of it needs `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.search": { args: DocsSearchArgs; value: SomeOfDocFound };
+  /**
    * Copies the whole path of one place of the document, for the person to open it. Once for a click
    * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
    * folder where the plugin sees {home}, and the plugin never receives the whole path. Permission
@@ -664,6 +710,17 @@ export interface TistyMethods
    * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
+  /**
+   * Sends a request to a host the person approved. Tisty sends it, since a frame reaches nothing by
+   * itself. A redirect is followed only to another approved host, and with a secret only to its
+   * own: to any other, the answer is the redirect itself, with its location. One that fails may
+   * have reached the host all the same, so think before sending it again. Once a plugin has talked
+   * with an agent, the person sees each request whole and lets it out, and so with each place it is
+   * sent on to, however long they take. A no to one of those leaves the redirect as the answer,
+   * since the request before it did go. Permission `network.fetch` (risky) or `network.site`
+   * (risky) or `network.local` (risky) or `network.signIn` (risky). Since 1.0.
+   */
+  "network.fetch": { args: NetworkFetchArgs; value: Fetched };
   /**
    * Has Tisty ask the person for what a method lacks, and answers with what it lacks after that. In
    * a dialog of Tisty's own. Once for a click or a key in the view that asks, within a second, or
@@ -722,6 +779,16 @@ export interface TistyMethods
    * too. Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
+  /**
+   * Saves a file the plugin made where the person says, in Tisty's own dialog. Once for a click or
+   * a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the
+   * SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it
+   * could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings
+   * nothing that runs before it asks the person where, and does not answer for what it says. The
+   * dialog names the plugin. The plugin is never told where it was saved. Permission `ui.save`
+   * (medium). Since 1.0.
+   */
+  "ui.save": { args: UiSaveArgs; value: Answered };
 }
 
 export interface PluginMethods extends Before.PluginMethods {
@@ -743,6 +810,18 @@ export interface PluginMethods extends Before.PluginMethods {
    * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.shape": { args: MirrorShapeArgs; value: Shaped };
+  /**
+   * Tells the plugin that something may have changed in a folder the person gave it. It never says
+   * what: read the place again. It is for folders given for good to be read, so it needs files.read
+   * too. With no page open, Tisty opens the one out of sight. Many changes come as one, seconds
+   * after the last, and a folder that never rests is told minutes apart. It comes once as well each
+   * time Tisty starts to listen, since it may have changed before. On a network, on another disk or
+   * in a Linux distribution it may take half a minute or more, and one that is not running is left
+   * alone. A file where a program keeps passwords or keys is never told of. On Windows the folders
+   * above one it listens to cannot be renamed meanwhile. Permission `files.hear` (minimal). Since
+   * 1.1.
+   */
+  "places.changed": { args: PlacesChangedArgs; value: null };
   /**
    * Tells a view that stands beside what the person has open that they went to another. Only to a
    * view opened with beside, whose hello brings the first one. It comes once for each change the

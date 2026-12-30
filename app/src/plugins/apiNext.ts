@@ -57,6 +57,11 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "drafts.hold": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
+  "files.list": { any: ["files.pick", "files.attached", "files.read"], does: "reads" },
+  "files.read": {
+    any: ["files.pick", "files.attached", "files.read", "files.attached-content"],
+    does: "asks",
+  },
   // history
   "history.compare": { any: [], does: "asks" },
   "history.get": { any: ["history.read"], does: "asks" },
@@ -69,6 +74,7 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // mirror
   // network
   "network.askSite": { any: ["network.site", "network.local"], does: "asks" },
+  "network.signIn": { any: ["network.signIn"], does: "asks" },
   // places
   "places.ask": {
     any: [

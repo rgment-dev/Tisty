@@ -250,7 +250,7 @@ const GIVEN_WHOLE: &[Whole] = &[
     Whole {
         id: "files.read",
         why: PLACES,
-        proved_by: &["files.list", "files.read"],
+        proved_by: &[],
     },
     Whole {
         id: "processes.keep",
@@ -261,7 +261,7 @@ const GIVEN_WHOLE: &[Whole] = &[
         id: "files.attached",
         why: "It reaches the files links.getFile and links.getPreview already told of, and never all they hold: nothing \
             of a document it may not read, and nothing of a task to who only had links.read.",
-        proved_by: &["files.list", "files.read"],
+        proved_by: &[],
     },
 ];
 

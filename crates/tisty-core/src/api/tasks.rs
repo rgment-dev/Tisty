@@ -13,8 +13,8 @@ pub mod dated {
 
 pub mod ics {
     pub use crate::ics::{
-        Alarm, BYTES_AT_MOST, Calendar, ITEMS_AT_MOST, Item, Kind, Odd, SOURCE, Taken, Unread,
-        read, read_bytes, taken, written,
+        Alarm, BYTES_AT_MOST, Calendar, Day, ITEMS_AT_MOST, Item, Kind, Odd, SOURCE, Taken, Unread,
+        days, read, read_bytes, taken, written,
     };
 }
 

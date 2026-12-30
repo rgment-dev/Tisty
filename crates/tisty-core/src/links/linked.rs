@@ -187,13 +187,7 @@ impl<'a> Ground<'a> {
             shows,
             body,
         } = read;
-        let said = task
-            .description
-            .as_deref()
-            .into_iter()
-            .chain(task.journal().map(|entry| entry.body.as_str()))
-            .chain(task.steps.iter().map(|step| step.text.as_str()));
-        for text in said {
+        for text in words_of(task) {
             self.written(own, text, None, (ties, shows), Some(away));
         }
         for target in task.referred.iter().filter_map(|one| one.target.as_deref()) {
@@ -314,6 +308,32 @@ impl<'a> Ground<'a> {
             .is_ok()
             .then(|| paper_named(named))
     }
+}
+
+fn words_of(task: &Task) -> impl Iterator<Item = &str> {
+    let notes = task.journal().map(|entry| entry.body.as_str());
+    let steps = task.steps.iter().map(|step| step.text.as_str());
+    task.description
+        .as_deref()
+        .into_iter()
+        .chain(notes)
+        .chain(steps)
+}
+
+/// The files a text names.
+pub fn files_in(text: &str) -> BTreeSet<String> {
+    let all = links(text).into_iter();
+    all.filter_map(|one| crate::attach::canonical(&one.target))
+        .collect()
+}
+
+/// The files a task names by itself. The index counts as its own those of its pages too, which not everybody may read.
+pub fn files_of(task: &Task) -> BTreeSet<String> {
+    let referred = task.referred.iter().filter_map(|one| one.target.as_deref());
+    words_of(task)
+        .flat_map(files_in)
+        .chain(referred.filter_map(crate::attach::canonical))
+        .collect()
 }
 
 fn outside(target: &str) -> bool {
