@@ -60,7 +60,9 @@ pub fn goes_beyond(method: Method) -> bool {
 pub fn next_goes_beyond(name: &str) -> bool {
     matches!(
         name,
-        "mirror.set"
+        "files.putBack"
+            | "files.setAside"
+            | "mirror.set"
             | "mirror.run"
             | "mirror.pause"
             | "mirror.drop"
