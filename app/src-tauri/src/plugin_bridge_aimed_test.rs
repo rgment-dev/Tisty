@@ -4,6 +4,7 @@ use super::*;
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::event::{DeviceId, DocAdd, Event, Said};
+use tisty_core::model::Hand;
 use tisty_plugin::bridge::{LOCKED, PRIVATE, READ};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
@@ -346,21 +347,12 @@ fn kept() -> Kept {
 }
 
 fn theirs(kept: &Kept) -> bool {
-    by_the_person(
-        kept,
-        BODY,
-        &|hand| matches!(hand, Hand::Sheet(id) if id == "diary"),
-    )
+    by_the_person(kept, BODY)
 }
 
 #[test]
 fn only_a_document_nobody_else_wrote_in_is_the_persons() {
     assert!(theirs(&kept()));
-    let sheet = |id: &str| Hand::Sheet(id.to_owned());
-    let mut typed = kept();
-    typed.hands.insert(sheet("diary"));
-    assert!(theirs(&typed));
-
     for hand in [
         Hand::Assistant,
         Hand::Earlier,
@@ -368,9 +360,10 @@ fn only_a_document_nobody_else_wrote_in_is_the_persons() {
         Hand::Mirror("skills".to_owned()),
         Hand::Plugin("diary".to_owned()),
         Hand::Plugin("kanban-board".to_owned()),
-        sheet("kanban-board"),
+        Hand::Sheet("diary".to_owned()),
+        Hand::Sheet("kanban-board".to_owned()),
     ] {
-        let mut one = typed.clone();
+        let mut one = kept();
         one.hands.insert(hand.clone());
         assert!(!theirs(&one), "{hand:?}");
     }

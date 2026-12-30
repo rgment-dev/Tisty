@@ -1460,7 +1460,7 @@ fn a_document_made_by_a_plugin_carries_neither_the_persons_name_nor_their_approv
 }
 
 #[test]
-fn an_official_writing_in_a_type_tisty_declares_is_not_told_whichever_it_is() {
+fn what_is_typed_in_a_type_tisty_declares_is_not_told_whoever_shows_it() {
     let diary = diary_only();
     let ideas_for = |id: &str| official(id, Reach::Everything);
     let cases: [(Installed, &str, bool); 7] = [
@@ -1568,7 +1568,7 @@ fn ideas_sheet(room: &Room, who: &Installed) -> Doc {
     room.doc_of(&said["id"])
 }
 
-fn typed_on(room: &Room, who: &Installed, doc: &Doc) -> usize {
+fn typed_on(room: &Room, who: &Installed, doc: &Doc, hand: &Hand) -> usize {
     let data = room.paths().data().to_path_buf();
     let before = history::versions(&data, &doc.file).len();
     for word in [
@@ -1581,27 +1581,36 @@ fn typed_on(room: &Room, who: &Installed, doc: &Doc) -> usize {
     ] {
         let body = room.body(doc);
         let was = brainstorm::ideas_on(&body)[0].text.clone();
-        let told = room.rewrite(who, doc, &body.replace(&was, word)).unwrap();
-        assert_eq!(told.told, !who.is_official());
+        let args = json!({"id": doc.file, "print": room.print(who, doc), "text": body.replace(&was, word)});
+        let told = call(&room.session, who, Method::DocsUpdate, &args, hand, &|| {
+            false
+        })
+        .unwrap();
+        assert_eq!(told.told, !hand.chosen);
     }
     history::versions(&data, &doc.file).len() - before
 }
 
 #[test]
-fn what_an_official_writes_on_the_sheet_of_ideas_is_the_persons_own_and_kept_as_one_sitting() {
-    let room = room();
-    room.sign_as("Ana");
-    let who = official("ideas", Reach::Everything);
-    let doc = ideas_sheet(&room, &who);
-    let before = room.log().len();
+fn what_the_person_types_on_the_sheet_they_chose_is_their_own_whoever_shows_it() {
+    let shows = grant("ui.sheets-others", Reach::Type("ideas".to_owned()));
+    let mut guest = scribe();
+    guest.declared.push(shows.clone());
+    guest.granted.push(shows);
+    for who in [official("ideas", Reach::Everything), guest] {
+        let room = room();
+        room.sign_as("Ana");
+        let doc = ideas_sheet(&room, &official("ideas", Reach::Everything));
+        let before = room.log().len();
 
-    let versions = typed_on(&room, &who, &doc);
+        let versions = typed_on(&room, &who, &doc, &typed(&who, "ideas"));
 
-    assert_eq!(versions, 0);
-    assert!(room.log()[before..].iter().all(|one| one.via.is_none()));
-    assert_eq!(noted_via(&room), None);
-    let now = crate::held(&room.session);
-    assert_eq!(now.state.docs[&doc.id].edited_by.as_deref(), Some("Ana"));
+        assert_eq!(versions, 2, "{}", who.id);
+        assert!(room.log()[before..].iter().all(|one| one.via.is_none()));
+        assert_eq!(noted_via(&room), Some(through_plugin(&who.id)));
+        let now = crate::held(&room.session);
+        assert_eq!(now.state.docs[&doc.id].edited_by.as_deref(), Some("Ana"));
+    }
 }
 
 #[test]
@@ -1625,14 +1634,14 @@ fn an_official_that_does_not_show_ideas_writes_there_as_itself_and_is_told() {
 }
 
 #[test]
-fn what_a_community_plugin_writes_there_is_its_own_and_keeps_only_the_persons_words_and_one_step_back()
- {
+fn what_a_plugin_writes_there_alone_is_its_own_and_keeps_only_the_persons_words_and_one_step_back()
+{
     let room = room();
     let who = scribe();
     let doc = ideas_sheet(&room, &official("ideas", Reach::Everything));
     let before = room.log().len();
 
-    let versions = typed_on(&room, &who, &doc);
+    let versions = typed_on(&room, &who, &doc, &Hand::default());
 
     assert_eq!(versions, 2);
     let via = Some(through_plugin(WRITER));

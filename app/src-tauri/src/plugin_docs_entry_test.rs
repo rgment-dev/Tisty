@@ -102,7 +102,7 @@ fn a_day_corrected_by_hand_stays_the_persons_own_and_what_it_said_is_kept() {
 }
 
 #[test]
-fn through_a_plugin_of_someone_else_it_is_theirs_too_but_they_are_told_and_nothing_is_lost() {
+fn through_a_plugin_of_someone_else_it_is_theirs_too_and_nothing_is_lost() {
     let room = room();
     room.sign_as("Ana");
     let page = day_in(&room);
@@ -112,7 +112,7 @@ fn through_a_plugin_of_someone_else_it_is_theirs_too_but_they_are_told_and_nothi
         let told = room
             .correct(&who, &page, "0.0", said, &typed(&who, "diary"))
             .unwrap();
-        assert!(told.told);
+        assert!(!told.told);
     }
 
     assert_eq!(room.body(&page), was.replace("Words of mine.", "Three."));
@@ -308,7 +308,7 @@ fn the_very_words_of_a_capture_are_the_persons_whoever_writes_them() {
         )
         .unwrap();
 
-        assert!(told.told);
+        assert_eq!(told.told, !theirs);
         let none = room.log()[before..].iter().all(|one| one.via.is_none());
         assert_eq!(none, theirs, "{text}");
     }

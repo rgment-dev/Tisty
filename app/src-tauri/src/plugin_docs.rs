@@ -75,21 +75,9 @@ pub struct Hand {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Whose {
-    /// The person's own, as if Tisty had written it.
+    /// The person's own, through the plugin: nobody has to tell them, and the history says it came through it.
     Person,
-    /// The person's own through a plugin of someone else: they are told, and what it said before stays.
-    Through,
     Plugin,
-}
-
-/// Whether what that hand wrote is the person's own: only the sheet of what comes with Tisty writes as they do.
-pub fn persons(approved: &Approved, hand: &tisty_core::model::Hand) -> bool {
-    let tisty_core::model::Hand::Sheet(id) = hand else {
-        return false;
-    };
-    approved
-        .record(id)
-        .is_some_and(|record| record.came_with_tisty())
 }
 
 impl Hand {
@@ -101,7 +89,7 @@ impl Hand {
 
 impl Whose {
     fn told(self) -> bool {
-        self != Self::Person
+        self == Self::Plugin
     }
 }
 
@@ -450,39 +438,10 @@ impl<'a> Asked<'a> {
         change: Change,
         whose: Whose,
     ) -> Result<Written, Fault> {
-        let Change {
-            file,
-            was,
-            will,
-            class,
-        } = change;
-        let root = now.paths.docs();
-        let print = docs::print_of_text(&was);
-        if whose != Whose::Person {
-            let change = Change {
-                file,
-                was,
-                will,
-                class,
-            };
-            return self.rewrite(now, &alone, change, whose, Keeps::AsAlways);
-        }
-        self.signing(now, whose, |now| {
-            crate::answers::papers::written_open(
-                now,
-                alone,
-                file.clone(),
-                will.clone(),
-                None,
-                Some(print),
-            )
-        })
-        .map_err(|why| fault_of(&root, &file, refused(why)))?;
-        let whole = docs::read(&root, &file).unwrap_or(will);
-        written(&file, &was, &whole, false)
+        self.rewrite(now, &alone, change, whose, Keeps::AsAlways)
     }
 
-    // What it said before is kept first, and as before this plugin when the words came through one of someone else.
+    // What it said before is kept first, as before this plugin, whoever's the words are.
     fn rewrite(
         &self,
         now: &mut Session,
@@ -496,10 +455,8 @@ impl<'a> Asked<'a> {
         } = change;
         let root = now.paths.docs();
         let print = docs::print_of_text(&was);
-        let through = whose
-            .told()
-            .then(|| tisty_core::api::mcp::agent::through_plugin(&self.record.id));
-        let by = history::Writer::now(now.paths.data(), through);
+        let through = tisty_core::api::mcp::agent::through_plugin(&self.record.id);
+        let by = history::Writer::now(now.paths.data(), Some(through));
         let by = match keeps {
             Keeps::AsAlways => by,
             Keeps::EveryOne => by.always(),
@@ -511,7 +468,7 @@ impl<'a> Asked<'a> {
         };
         let hand = match whose {
             Whose::Plugin => None,
-            _ => crate::signing(&now.state),
+            Whose::Person => crate::signing(&now.state),
         };
         self.signing(now, whose, |now| {
             now.corpus.forget(&file);
@@ -611,7 +568,7 @@ impl<'a> Asked<'a> {
         list: Option<&str>,
         whose: Whose,
     ) -> Result<Written, Fault> {
-        let persons = whose != Whose::Plugin;
+        let persons = whose == Whose::Person;
         let from = self.from(persons.then(|| Way::Sheet(self.record.id.clone())));
         let made = now.words_from(from, |now| {
             crate::plugin_tasks::from_an_entry(now, self.record, text, file, list, persons)
@@ -847,7 +804,9 @@ impl<'a> Asked<'a> {
             Whose::Plugin => {
                 now.words_from(self.from(None), |now| now.as_plugin(&self.record.id, run))
             }
-            _ => now.words_from(self.from(Some(Way::Sheet(self.record.id.clone()))), run),
+            Whose::Person => {
+                now.words_from(self.from(Some(Way::Sheet(self.record.id.clone()))), run)
+            }
         }
     }
 
@@ -868,8 +827,7 @@ impl<'a> Asked<'a> {
         let captured = said.is_some_and(|said| self.hand.wrote(said));
         let theirs = kinds::declared(class).is_some_and(|one| one.write.persons);
         match theirs && (pressed || captured) {
-            true if self.record.came_with_tisty() => Whose::Person,
-            true => Whose::Through,
+            true => Whose::Person,
             false => Whose::Plugin,
         }
     }
