@@ -356,6 +356,30 @@ fn two_bytes_at_the_front_do_not_silence_the_warning_of_a_key() {
 }
 
 #[test]
+fn a_key_is_told_where_only_what_is_around_it_names_it() {
+    for (text, line) in [
+        ("user,password\nana,Qx9f7Lm2Zr\n", 2),
+        ("curl -u ana:Qx9f7Lm2Zr https://example.com\n", 1),
+        ("password: >-\n  Qx9f7Lm2Zr\n", 2),
+    ] {
+        let seen = seen("a.txt", text.as_bytes());
+        let lines: Vec<_> = seen.keys.iter().map(|one| one.line).collect();
+        assert_eq!(lines, [Some(line)], "{text}");
+        let covered = seen
+            .piece(0)
+            .unwrap()
+            .rows
+            .into_iter()
+            .filter(|row| row.key);
+        assert_eq!(
+            covered.map(|row| row.line).collect::<Vec<_>>(),
+            [line],
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn a_key_in_a_text_of_two_bytes_a_letter_is_told() {
     let bytes: Vec<u8> = format!("\u{feff}TOKEN={KEY}\r\n")
         .encode_utf16()
@@ -363,6 +387,21 @@ fn a_key_in_a_text_of_two_bytes_a_letter_is_told() {
         .collect();
 
     assert_eq!(seen("a.env", &bytes).keys.len(), 1);
+}
+
+#[test]
+fn a_key_after_a_return_alone_is_covered_where_it_is_shown() {
+    for text in [
+        format!("a=1\rTOKEN={KEY}\nlast=2\n"),
+        format!("\r\ra=1\r\r\nb=2\r\nTOKEN={KEY}\r\nlast=2"),
+        format!("\r\r\nTOKEN={KEY}\r"),
+    ] {
+        let seen = seen("a.txt", text.as_bytes());
+        for row in seen.piece(0).unwrap().rows {
+            assert_eq!(row.key, row.text.contains(KEY), "{text:?} {row:?}");
+        }
+        assert_eq!(seen.keys.len(), 1);
+    }
 }
 
 #[test]
@@ -405,6 +444,41 @@ fn a_key_in_json_of_a_single_line_is_told() {
     let text = format!("{{\"name\":\"ana\",\"token\":\"{KEY}\"}}");
 
     assert_eq!(seen("a.json", text.as_bytes()).keys.len(), 1);
+}
+
+#[test]
+fn a_text_that_begins_as_a_program_or_a_picture_is_read_as_text() {
+    for begins in ["MZ", "%PDF-", "GIF89a", "a\0b"] {
+        let said = format!("{begins} what the agent said\nand more");
+        let seen = Seen::words(Arc::from(said.as_bytes()));
+        assert_eq!((seen.kind, seen.label, seen.lines), (Kind::Text, None, 2));
+        let rows = seen.piece(0).unwrap().rows;
+        assert!(rows[0].text.ends_with(" what the agent said"), "{rows:?}");
+    }
+}
+
+#[test]
+fn a_key_that_goes_on_is_covered_in_each_of_its_lines() {
+    let word = concat!("hunter2", "Longer9than", "that");
+    for text in [
+        format!("password: |\n  {word}\nport: 80\n"),
+        format!("API_KEY=\"{word}\n{word}\"\nport=80\n"),
+        format!("API_KEY={word}\\\n{word}\nport=80\n"),
+        format!(
+            "# -----BEGIN {0}-----\n# {1}\n# -----END {0}-----\nport=80\n",
+            "PRIVATE KEY",
+            "MIIEowIBAAKCAQEAx7Jt9v2mQ0pLr8sWc3".repeat(2)
+        ),
+    ] {
+        let rows = Seen::words(Arc::from(text.as_bytes()))
+            .piece(0)
+            .unwrap()
+            .rows;
+        for row in &rows {
+            let clear = row.text.starts_with("port") || row.text == "password: |";
+            assert_eq!(row.key, !clear, "{rows:?}");
+        }
+    }
 }
 
 #[test]
@@ -457,7 +531,7 @@ fn the_opening_of_a_sealed_key_written_over_and_over_silences_nothing() {
     let mut bytes = b"0\x820\x820\x82\n".to_vec();
     bytes.extend(format!("TOKEN={KEY}\n").as_bytes());
 
-    assert_eq!(told(&bytes).into_keys().collect::<Vec<_>>(), [2]);
+    assert_eq!(told(&bytes).keys.into_keys().collect::<Vec<_>>(), [2]);
 }
 
 #[test]
