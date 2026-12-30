@@ -2,6 +2,7 @@
 import type * as Before from "tisty-api";
 import type { Deleted, DocsGetArgs, ListOfKey, SaidData, Stored } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
+import type { CardCopyPathArgs } from "./card";
 import type { ClockRangArgs, ClockSetArgs } from "./clock";
 import type { DeviceRecordArgs } from "./device";
 import type { DocRead, DocsCreateFolderArgs, DocsMoveArgs, DocsSetFieldsArgs } from "./docs";
@@ -142,7 +143,13 @@ export interface RefusalData extends Before.RefusalData {
 export interface TistyMethods
   extends Omit<
     Before.TistyMethods,
-    "docs.get" | "store.delete" | "store.get" | "store.list" | "store.set" | "tree.show"
+    | "card.copyPath"
+    | "docs.get"
+    | "store.delete"
+    | "store.get"
+    | "store.list"
+    | "store.set"
+    | "tree.show"
   > {
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
@@ -444,6 +451,13 @@ export interface TistyMethods
    * `docs.locked` (medium) too. Since 1.0.
    */
   "docs.get": { args: DocsGetArgs; value: DocRead };
+  /**
+   * Copies the whole path of one place of the document, for the person to open it. Once for a click
+   * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
+   * folder where the plugin sees {home}, and the plugin never receives the whole path. Permission
+   * `ui.cards` (minimal) and `ui.copy` (medium). Since 1.0.
+   */
+  "card.copyPath": { args: CardCopyPathArgs; value: null };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each
