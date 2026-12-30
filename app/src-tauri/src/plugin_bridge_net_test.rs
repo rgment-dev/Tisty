@@ -9,7 +9,7 @@ use tisty_plugin::trust::Provenance;
 
 use super::*;
 
-fn holding(hosts: &[&str]) -> Installed {
+pub fn holding(hosts: &[&str]) -> Installed {
     let granted = vec![Grant {
         id: "network.fetch".to_owned(),
         required: false,
@@ -149,7 +149,7 @@ fn odd_arguments_are_invalid() {
 }
 
 // Answers one request and gives back what it heard.
-fn serving(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) {
+pub(super) fn serving(reply: Vec<u8>) -> (Url, std::thread::JoinHandle<String>) {
     let door = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = format!("http://{}/v1", door.local_addr().unwrap());
     let heard = std::thread::spawn(move || {
@@ -196,6 +196,8 @@ fn asking(url: Url, verb: reqwest::Method, body: Option<&str>) -> Asked {
         body: body.map(str::to_owned),
         hosts: Vec::new(),
         secret: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        given: None,
     }
 }
 
@@ -214,7 +216,8 @@ fn the_answer_tells_its_status_its_text_and_only_the_headers_named() {
             None,
         ),
     )
-    .unwrap();
+    .unwrap()
+    .said;
 
     assert_eq!(
         serde_json::to_value(&said).unwrap(),
@@ -243,7 +246,8 @@ fn an_answer_past_the_limit_comes_cut() {
         &|| false,
         sent(plain(), asking(url, reqwest::Method::GET, None), None),
     )
-    .unwrap();
+    .unwrap()
+    .said;
     heard.join().unwrap();
 
     let said = serde_json::to_value(&said).unwrap();
@@ -252,7 +256,7 @@ fn an_answer_past_the_limit_comes_cut() {
 }
 
 // Says its headers at once and then a letter at a time, for as long as someone listens.
-fn dripping() -> (Url, std::thread::JoinHandle<()>) {
+pub(super) fn dripping() -> (Url, std::thread::JoinHandle<()>) {
     let door = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = format!("http://{}/", door.local_addr().unwrap());
     let heard = std::thread::spawn(move || {
@@ -278,7 +282,7 @@ fn an_answer_that_never_ends_is_dropped_at_the_limit_of_the_whole_call() {
         sent(plain(), asking(url, reqwest::Method::GET, None), None),
     );
 
-    assert_eq!(said, Err(Refused::Failed));
+    assert_eq!(said.err(), Some(Refused::Failed));
     assert!(started.elapsed() >= patience);
     assert!(started.elapsed() < Duration::from_secs(5));
     heard.join().unwrap();
@@ -295,7 +299,7 @@ fn a_call_stopped_while_its_answer_comes_ends_there_and_lets_go_of_the_line() {
         sent(plain(), asking(url, reqwest::Method::GET, None), None),
     );
 
-    assert_eq!(said, Err(Refused::Cancelled));
+    assert_eq!(said.err(), Some(Refused::Cancelled));
     assert!(started.elapsed() < Duration::from_secs(5));
     heard.join().unwrap();
 }
@@ -307,7 +311,7 @@ fn a_lookup_that_hangs_is_not_waited_for() {
         let _ = tokio::task::spawn_blocking(|| std::thread::sleep(Duration::from_secs(6))).await;
         Ok(())
     });
-    assert_eq!(said, Err(Refused::Failed));
+    assert_eq!(said.err(), Some(Refused::Failed));
     assert!(started.elapsed() < Duration::from_secs(4));
 }
 
@@ -320,7 +324,7 @@ fn a_call_stopped_before_it_begins_asks_nothing() {
         &|| true,
         sent(plain(), asking(at, reqwest::Method::GET, None), None),
     );
-    assert_eq!(said, Err(Refused::Cancelled));
+    assert_eq!(said.err(), Some(Refused::Cancelled));
     door.set_nonblocking(true).unwrap();
     assert!(door.accept().is_err());
 }
@@ -452,7 +456,9 @@ fn a_secret_is_sent_and_neither_the_call_nor_its_header_can_be_written_down_with
     let reply = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     let (url, heard) = serving(reply.to_vec());
     let call = asking(url, reqwest::Method::GET, None);
-    let said = until(PATIENCE, &|| false, sent(plain(), call, Some(key))).unwrap();
+    let said = until(PATIENCE, &|| false, sent(plain(), call, Some(key)))
+        .unwrap()
+        .said;
     let heard = heard.join().unwrap();
     assert!(
         heard.contains(&format!("authorization: Bearer {TOKEN}")),
@@ -616,7 +622,9 @@ fn answered_with(token: &str, secret: Value, body: &str) -> Fetched {
     );
     let (url, heard) = serving(reply.into_bytes());
     let call = asking(url, reqwest::Method::GET, None);
-    let said = until(PATIENCE, &|| false, sent(plain(), call, Some(key))).unwrap();
+    let said = until(PATIENCE, &|| false, sent(plain(), call, Some(key)))
+        .unwrap()
+        .said;
     heard.join().unwrap();
     said
 }

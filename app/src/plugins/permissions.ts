@@ -3,10 +3,12 @@ import { pluginConfigure } from "../api/pluginKeeping";
 import {
   type FolderKept,
   openFilesSettings,
+  pluginAssistants,
   pluginFoldersKept,
   pluginKnock,
   pluginStanding,
 } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { argued } from "./argued";
 import { type AskedBy, askPerson, isAsked, oneAtATime, type PermissionAsked } from "./asking";
 import { BridgeRefusal, type Methods, ungranted, type Waiting, type Wiring } from "./bridge";
@@ -52,6 +54,14 @@ async function standing(
   });
   follows(plugin, method, path, now);
   return now;
+}
+
+async function told(plugin: string, lacks: Lacks | null) {
+  if (!PLUGIN_API_NEXT) return { lacks };
+  const assistants = await pluginAssistants(plugin).catch((error: unknown) => {
+    throw refusalOf(error);
+  });
+  return { lacks, assistants };
 }
 
 function act(plugin: string, lacks: Lacks, path?: string): Promise<void> {
@@ -115,7 +125,7 @@ export function asksPermissions(plugin: string, wired: Wired): Methods {
     [CHECK_METHOD]: {
       permission: CHECK_METHOD,
       free: true,
-      run: async (args) => ({ lacks: await standing(plugin, wired, read(args)) }),
+      run: async (args) => told(plugin, await standing(plugin, wired, read(args))),
     },
     [REQUEST_METHOD]: {
       permission: REQUEST_METHOD,
@@ -126,7 +136,7 @@ export function asksPermissions(plugin: string, wired: Wired): Methods {
           const wanted = read(args);
           const claimed = wired.hand?.claimToAsk();
           const lacks = await standing(plugin, wired, wanted);
-          if (!lacks || lacks.ask === "never" || silenced(lacks)) return { lacks };
+          if (!lacks || lacks.ask === "never" || silenced(lacks)) return told(plugin, lacks);
           const claim = await claimed;
           if (!claim) throw handless();
           const said = await requests(plugin, lacks, {
@@ -137,7 +147,7 @@ export function asksPermissions(plugin: string, wired: Wired): Methods {
           });
           if (said === "yes") wired.hand?.agreed();
           if (said === "no") wired.hand?.refused();
-          return { lacks: await standing(plugin, wired, wanted) };
+          return told(plugin, await standing(plugin, wired, wanted));
         }),
     },
   };

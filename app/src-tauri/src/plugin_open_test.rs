@@ -142,6 +142,39 @@ fn the_window_is_told_which_page_may_sleep_and_nothing_of_the_rest() {
     );
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn the_window_is_told_which_plugin_asks_for_the_next_api_and_nothing_of_the_rest() {
+    let tmp = tempfile::tempdir().unwrap();
+    for (id, api) in [("made-before", "1.0.0"), ("made-for-next", "1.1.0")] {
+        let said = String::from_utf8(manifest_for(id)).unwrap();
+        let mut files = files_of(id);
+        files.insert(
+            "manifest.json".to_owned(),
+            said.replacen(r#""api":"1.0.0""#, &format!(r#""api":"{api}""#), 1)
+                .into_bytes(),
+        );
+        write_package(tmp.path(), id, &files);
+        let record = Installed {
+            api: api.to_owned(),
+            ..record_for(id, &files)
+        };
+        write_record(tmp.path(), id, &record);
+    }
+
+    let told: Vec<_> = listed(tmp.path())
+        .iter()
+        .map(|(_, one)| {
+            serde_json::to_value(one)
+                .unwrap()
+                .get("speaksNext")
+                .cloned()
+        })
+        .collect();
+
+    assert_eq!(told, [None, Some(serde_json::Value::Bool(true))]);
+}
+
 #[test]
 fn a_changed_file_leaves_the_plugin_out() {
     let tmp = tempfile::tempdir().unwrap();
@@ -441,6 +474,8 @@ fn plugins_must_never_be_kept_in_the_cache_which_a_restore_empties_whole() {
         })
         .collect();
     sources.push(src.join("answers").join("plugins.rs"));
+    sources.push(src.join("answers").join("plugins_left.rs"));
+    sources.push(src.join("answers").join("plugins_removing.rs"));
     sources.push(src.join("answers").join("directory.rs"));
     sources.push(src.join("answers").join("document_types.rs"));
     sources.push(src.join("viewing").join("plugin_window.rs"));

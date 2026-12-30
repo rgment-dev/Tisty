@@ -16,7 +16,7 @@ use super::tickets::Tickets;
 use crate::answers::user_hooks::{self, Trial, Tried};
 use crate::platform::{Current, Tether};
 use crate::plugin_bridge::lacks;
-use crate::plugin_bridge::process::Shown as Running;
+use crate::plugin_bridge::process::{Script, Shown as Running};
 use crate::plugin_bridge::why::because;
 use crate::plugin_bridge::{Refused, admitted, json as said};
 use crate::{Refusal, Session, held};
@@ -131,6 +131,27 @@ fn printed(asked: &Asked) -> String {
     let place = asked.distro.as_deref().unwrap_or_default();
     let all = ["try", &asked.file, place, &asked.print];
     files::printed(all.join("\0").as_bytes())
+}
+
+/// What the window of what leaves asks of that run, in which Linux too.
+pub fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
+    let Shown {
+        name,
+        with,
+        script,
+        seconds,
+        distro,
+        ..
+    } = WAITING.of(plugin, ticket)?.shown;
+    Ok(Script {
+        name,
+        with: match distro {
+            Some(distro) => format!("{with} (WSL, {distro})"),
+            None => with,
+        },
+        said: script,
+        seconds: seconds.into(),
+    })
 }
 
 /// The yes to that ticket: the very script the person read runs, once, held until it ends.

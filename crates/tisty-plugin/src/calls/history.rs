@@ -26,14 +26,7 @@ pub const FAMILY: Family = Family {
             .gives()
             .ready(),
         asks("history.compare", &[])
-            .may(&[
-                READ,
-                "docs.read",
-                "files.read",
-                "files.attached-content",
-                "store.own",
-                "secrets.pass",
-            ])
+            .may(&[READ, "docs.read", "secrets.pass"])
             .gives()
             .ready(),
         asks("history.restore", &[RESTORE]).ready(),
@@ -57,7 +50,7 @@ pub enum KeepWhen {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryKeep {
-    /// What to keep a version of: a document, a file or own data.
+    /// The document to keep a version of, or one of its versions to give it a name.
     pub of: Thing,
     /// When. Left out, now.
     #[serde(default)]
@@ -71,7 +64,7 @@ pub struct HistoryKeep {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryList {
-    /// What to list the versions of.
+    /// The document to list the versions of.
     pub of: Thing,
     /// What next said, for the page that follows.
     #[serde(default)]
@@ -82,7 +75,7 @@ pub struct HistoryList {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct VersionCard {
-    /// The thing with that version, to name it in the other calls.
+    /// The document with that version, to name it in the other calls.
     pub of: Thing,
     /// What it was called, or null.
     pub name: Option<String>,
@@ -98,7 +91,7 @@ pub struct VersionCard {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryGet {
-    /// The thing, with the version.
+    /// The document, with the version.
     pub of: Thing,
     /// What next said, for the part that follows.
     #[serde(default)]
@@ -109,7 +102,7 @@ pub struct HistoryGet {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryCompare {
-    /// What it was: a version, a document, a file, own data or loose words.
+    /// What it was: a document, a version of one or loose words.
     pub was: Thing,
     /// What it is, any of the same.
     pub now: Thing,
@@ -145,7 +138,7 @@ pub struct Difference {
     pub now: Option<u32>,
 }
 
-/// How two things differ.
+/// How the two differ.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct Compared {
@@ -165,7 +158,7 @@ pub struct Compared {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryRestore {
-    /// The thing, with the version to go back to.
+    /// The document, with the version to go back to.
     pub of: Thing,
 }
 
