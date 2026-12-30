@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
+use crate::event::{DocAdd, Filed, FolderAdd, Way, Whence};
 use crate::mirror::{Act, Desk, Pause, round};
 use crate::model::FolderId;
 use crate::{Paths, Store, docs};
@@ -48,7 +48,7 @@ impl World {
             paths,
             out,
             store,
-            book: Book::default(),
+            book: Book::fresh("dev_here"),
         }
     }
 
@@ -119,9 +119,13 @@ impl World {
     }
 
     fn due_where(&self, reaches: &dyn Fn(&Whose, &Kept) -> bool) -> Laid {
+        self.due_in(&self.state(), reaches)
+    }
+
+    fn due_in(&self, state: &State, reaches: &dyn Fn(&Whose, &Kept) -> bool) -> Laid {
         due(
             &Here {
-                state: &self.state(),
+                state,
                 root: &self.paths.docs(),
                 cache: None,
                 computer: &DeviceId(HERE.into()),
@@ -535,11 +539,11 @@ fn every_computer_makes_the_same_of_the_same_log() {
     let here = world.due();
     assert_eq!(here.due.len(), 10);
     assert_eq!(here, world.due());
-    let mut kept = Book::default();
+    let mut kept = Book::fresh("dev_here");
     std::mem::swap(&mut kept, &mut world.book);
     let home = world.paths.data().join("mirrors");
     kept.keep(&home).unwrap();
-    world.book = Book::open(&home).unwrap();
+    world.book = Book::open(&home, "dev_here").unwrap();
     assert_eq!(here, world.due(), "the yes is kept");
 }
 
@@ -809,4 +813,116 @@ fn words_approved_on_another_computer_wait_here_where_the_union_says_so() {
     union.elsewhere = false;
     world.with(&union);
     assert!(!elsewhere(&world));
+}
+
+// Each writes in a store of its own until they meet; then both read the lines of both.
+fn meet(one: &World, other: &World) -> State {
+    let mut all = crate::store::read_all(one.paths.store()).unwrap();
+    all.extend(crate::store::read_all(other.paths.store()).unwrap());
+    all.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
+    State::replay(&all)
+}
+
+fn agreed(world: &World, state: &State) -> bool {
+    let set = state.mirrors().next().unwrap();
+    world.book.granted(&set.name(), &set.print()).is_some()
+}
+
+#[test]
+fn two_computers_that_set_the_same_before_they_meet_both_go_on() {
+    let (mut one, mut other) = (World::new(), World::new());
+    other.store = Store::open(other.paths.store(), DeviceId("dev_other".into())).unwrap();
+    let union = plain();
+    for world in [&mut one, &mut other] {
+        world.with(&union);
+        assert!(agreed(world, &world.state()));
+    }
+    let both = meet(&one, &other);
+    assert_eq!(both.mirrors().count(), 1);
+    assert!(agreed(&one, &both) && agreed(&other, &both));
+
+    let gone = vec![("m".to_owned(), None)];
+    let by = other.store.device().clone();
+    let ops = both
+        .mirroring(&by, Timestamp::now(), &whose(), gone)
+        .unwrap();
+    other.store.append_batch(ops).unwrap();
+    assert_eq!(meet(&one, &other).mirrors().count(), 0);
+    let set = vec![("m".to_owned(), Some(union.clone()))];
+    let ops = meet(&one, &other).mirroring(&by, Timestamp::now(), &whose(), set);
+    other.store.append_batch(ops.unwrap()).unwrap();
+    let both = meet(&one, &other);
+    assert_eq!(both.mirrors().count(), 1);
+    assert!(
+        !agreed(&one, &both),
+        "taken away on one, it is asked again on both"
+    );
+    assert!(!agreed(&other, &both));
+}
+
+#[test]
+fn two_computers_that_set_it_differently_ask_where_it_is_not_what_was_agreed() {
+    let (mut one, mut other) = (World::new(), World::new());
+    other.store = Store::open(other.paths.store(), DeviceId("dev_other".into())).unwrap();
+    one.with(&plain());
+    let mut second = plain();
+    second.to[0].place = "elsewhere".into();
+    other.with(&second);
+    let both = meet(&one, &other);
+    assert!(!agreed(&one, &both));
+    assert!(agreed(&other, &both), "the last one set stands");
+}
+
+// As an earlier Tisty leaves it: the person's yes, and nothing on where the words came from.
+fn approved_earlier(world: &mut World, id: DocId, knows: bool) {
+    let body = docs::read(&world.paths.docs(), &world.state().docs[&id].file).unwrap();
+    let mut d = Said::of(&body).agreed();
+    d.knows_computers = knows;
+    world.store.append(Op::DocSaid { id, d }).unwrap();
+}
+
+fn read_back_as_earlier(world: &World) -> State {
+    let mut all = crate::store::read_all(world.paths.store()).unwrap();
+    for one in &mut all {
+        if matches!(&one.op, Op::DocSaid { d, .. } if d.agreed) {
+            one.whence = None;
+        }
+    }
+    State::replay(&all)
+}
+
+#[test]
+fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers() {
+    for knows in [false, true] {
+        let mut world = World::new();
+        let folder = ulid::Ulid::generate();
+        let d = FolderAdd {
+            name: "Here".into(),
+            order: "a0".into(),
+            parent: None,
+            icon: None,
+            color: None,
+            computer: Some(DeviceId(HERE.into())),
+        };
+        world.append(Op::FolderAdd { id: folder, d }, Way::Typed);
+        let marked = |name: &str| {
+            format!(
+                "---\nkind: note\nwhere: home/{name}\nagent: global/rule/{name}.md\n---\n# One\n"
+            )
+        };
+        let here = world.doc_in(&marked("here"), Some(folder));
+        let common = world.doc(&marked("common"));
+        let bare = world.doc_in(NOTES, Some(folder));
+        for id in [here, common, bare] {
+            approved_earlier(&mut world, id, knows && id != bare);
+        }
+        world.with(&plain());
+
+        let state = read_back_as_earlier(&world);
+        assert!(state.docs[&here].hands.contains(&Hand::Earlier));
+        let laid = world.due_in(&state, &|_, _| true);
+        let others = |id| laid.due.iter().find(|one| one.id == id).unwrap().others;
+        assert_eq!(others(here), !knows);
+        assert!(!others(common) && !others(bare));
+    }
 }

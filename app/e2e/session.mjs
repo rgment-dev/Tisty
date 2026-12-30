@@ -280,6 +280,8 @@ export const welcomed = async (browser) => {
   const next = await browser.$(`${PLUGINS_STEP}, [data-testid="welcome-agents-no"]`);
   await next.waitForClickable({ timeout: SLOW });
   if (await browser.$(PLUGINS_STEP).isExisting()) await pressed(browser, "welcome-plugins-next");
+  // What is found is drawn above the buttons and moves them, so a click aimed before that lands on nothing.
+  await browser.$('[data-testid="welcome-agents-no"][data-looked]').waitForExist({ timeout: SLOW });
   await pressed(browser, "welcome-agents-no");
   // The last answer sows the lists before the window is free, and the guide is written after: how long each took is told.
   const asked = Date.now();

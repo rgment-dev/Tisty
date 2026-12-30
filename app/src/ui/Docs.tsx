@@ -56,7 +56,7 @@ import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { useAgentsWork } from "../plugins/agentsWork";
 import { aroundCard, aroundSheet, useCardFell } from "../plugins/around";
-import { opensReading, useCardHere } from "../plugins/cards";
+import { opensReading, useCardHere, useGivenCard } from "../plugins/cards";
 import { useCarried } from "../plugins/carried";
 import { type Creating, openedIn } from "../plugins/creating";
 import { useHosted } from "../plugins/host";
@@ -85,10 +85,11 @@ import CardsOver from "./CardsOver";
 import Contents from "./Contents";
 import { type AgentAhead, agentAhead, cardAheadOf, fileOfCard, leftBehind } from "./cardAhead";
 import { useCompactedLast } from "./compactedLast";
-import { civilDay, type Dated, dayIn, longDay, shownDay } from "./Dateline";
+import { datedOf, datelineOf } from "./Dateline";
 import DiaryDoor from "./DiaryDoor";
 import { type DocReach, useDocReach } from "./editorReach";
 import { Focused, useFocusMode } from "./Focusing";
+import GivenCard from "./GivenCard";
 import { useHeaderKept } from "./headerKept";
 import KeptAside from "./KeptAside";
 import LastWords from "./LastWords";
@@ -635,6 +636,8 @@ export default function Docs({
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
   const laidHere = still || ofAgent;
+  const standsAt = [bolted, own?.folder, own?.pageOf].join();
+  const givenHere = useGivenCard(open && !ofAgent ? open.file : "", standsAt);
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
 
@@ -649,7 +652,9 @@ export default function Docs({
       .catch(() => {});
 
   // An agent's file is shown one way: Markdown is for whoever writes on the card, or where the card failed.
-  const cardOf = lentWaits ? keepersOf(FOLDER, plugins, ways)[0]?.id : lent?.plugin;
+  const cardOf = lentWaits
+    ? keepersOf(FOLDER, plugins, ways)[0]?.id
+    : (lent?.plugin ?? givenHere.mounted?.plugin);
   const fixed = lentOn && ofAgent;
   const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !still && !fixed, !still);
   // Ctrl+S keeps what is written at once, and the foot of the page says so for a moment.
@@ -836,24 +841,14 @@ export default function Docs({
   const pageMore = still || plain ? null : <PageMore key={open?.file} {...viewing} bars={bars} />;
   // The day it speaks of stands under the title, on screen as on paper; a sheet or what lies under a card has none.
   const factsHere = open && facts?.file === open.file ? facts : null;
-  const dated: Dated | undefined =
-    !open || sheets || keeps
-      ? undefined
-      : {
-          day: dayIn(body),
-          // Every language says the day its first one was made, until one of them is given another.
-          made: factsHere ? (factsHere.tongueMade ?? factsHere.made ?? null) : undefined,
-          wrote: factsHere?.wrote ?? null,
-          onDay: laidHere
-            ? undefined
-            : (day) => {
-                reshape((now) => withField(now, "date", day));
-                datedAll(own, tongues.length, day, (e) => onError(saidPlainly(e)));
-              },
-        };
+  const onDay = (day: string | null) => {
+    reshape((now) => withField(now, "date", day));
+    datedAll(own, tongues.length, day, (e) => onError(saidPlainly(e)));
+  };
+  const dated =
+    open && !sheets && !keeps ? datedOf(body, factsHere, laidHere ? undefined : onDay) : undefined;
   // What leaves as PDF, web page or Word says that day as the screen does, without when it was last written.
-  const dayShown = dated ? shownDay(dated) : null;
-  const dateline = dayShown ? { said: longDay(dayShown), day: civilDay(dayShown) } : undefined;
+  const dateline = dated && datelineOf(dated);
   const placed = above ? (
     <Ribbon
       of={above}
@@ -1235,6 +1230,13 @@ export default function Docs({
                         writing={!still && !agent.held}
                         onStands={cardStands}
                         onGone={cardGone}
+                        onFailed={sheetFailed}
+                      />
+                      <GivenCard
+                        key={open.file}
+                        {...{ open, page: cardPage, stands: saved, onKept }}
+                        mounted={staged || cardPlain ? null : givenHere.mounted}
+                        writing={!onlyRead}
                         onFailed={sheetFailed}
                       />
                     </>

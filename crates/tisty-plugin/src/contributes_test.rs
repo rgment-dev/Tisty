@@ -509,7 +509,7 @@ fn contributions_read_back_from_their_record_as_they_were_written() {
         cards: vec![crate::cards::Card {
             id: "file".to_owned(),
             title: "Files".to_owned(),
-            root: crate::manifest::Root::Agents,
+            root: crate::stands::Stands::Agents,
             entry: "card.html".to_owned(),
             ahead: Vec::new(),
             panel: crate::around::Panel::Hidden,

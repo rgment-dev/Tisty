@@ -68,6 +68,11 @@ export interface FieldsOf {
 /** What a header says, by the name of each field, as docs.setFields takes it. */
 export type FieldsRead = Readonly<Record<string, string | number | boolean | readonly string[]>>;
 
+export interface FolderCard extends Before.FolderCard {
+  /** Whether the person has the plugin show this very folder. What is under it goes with it. */
+  readonly shown: boolean;
+}
+
 /** Which header of a document. */
 export type Header =
   /** The one of the document, which is made when it has none. */

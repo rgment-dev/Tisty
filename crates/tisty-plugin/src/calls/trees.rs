@@ -2,8 +2,11 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use ulid::Ulid;
 
-#[cfg(feature = "contract")]
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::Id;
+#[cfg(any(feature = "contract", tisty_flag = "plugin_api_next"))]
 use super::Maybe;
 use super::{Call, Fault, Refused, Text, read};
 use crate::contributes::ICONS;
@@ -233,6 +236,16 @@ pub struct TreeShow {
         schemars(description = "The id of the tree in the manifest.")
     )]
     pub tree: Text<LONGEST_KEY>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The id of the folder the rows go in, for a tree whose root is chosen, and only for one: a folder the person has the plugin show, and that it may read.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub folder: Maybe<Id>,
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -248,6 +261,17 @@ impl Call for TreeShow {
 }
 
 impl TreeShow {
+    /// The folder it names, for a tree of the folders the person gives the plugin.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn folder(&self) -> Option<Ulid> {
+        self.folder.0.as_ref().map(|id| id.0)
+    }
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    pub const fn folder(&self) -> Option<Ulid> {
+        None
+    }
+
     /// Weighed before it is read, so what is too large costs nothing more.
     pub fn read(args: &Value) -> Result<Self, Fault> {
         if !weighs(&args[ROWS]) {
@@ -370,6 +394,11 @@ mod told {
     use crate::calls::Refused;
     use crate::calls::contract::{Described, Example, Text, Who};
 
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    const NOWHERE: &str = "The manifest declares no such tree.";
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const NOWHERE: &str = "The manifest declares no such tree, or the folder is not one the person has the plugin show and it may read.";
+
     impl Described for TreeShow {
         const MAY: &'static [&'static str] = &["ui.commands"];
         const TEXT: Text = Text {
@@ -380,7 +409,7 @@ mod told {
             result: "nothing",
             refusals: &[
                 (Refused::Denied, "The plugin lacks the permission."),
-                (Refused::Missing, "The manifest declares no such tree."),
+                (Refused::Missing, NOWHERE),
                 (
                     Refused::Invalid,
                     "A row names what the manifest does not declare, a document or a folder comes twice, an action row comes twice in one place, or a name does not fit on one line.",

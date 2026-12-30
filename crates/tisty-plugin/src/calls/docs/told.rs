@@ -257,6 +257,8 @@ impl Described for DocsListFolders {
                 parent: None,
                 icon: None,
                 color: Some("green".to_owned()),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                shown: false,
             }]),
         }]
     }
