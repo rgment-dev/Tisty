@@ -1,0 +1,45 @@
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.actions h1 {
+  margin: 0 auto 0 8px;
+}
+
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.day {
+  min-height: 88px;
+  padding: 6px;
+  border: 1px solid var(--tisty-hair);
+  border-radius: 6px;
+}
+
+.day.other {
+  opacity: 0.5;
+}
+
+.day[aria-current] time {
+  color: var(--tisty-accent);
+  font-weight: 600;
+}
+
+.day ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day li {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+}

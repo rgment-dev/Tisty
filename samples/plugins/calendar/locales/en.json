@@ -1,0 +1,4 @@
+{
+  "name": "Calendar",
+  "views": { "month": "Calendar" }
+}
