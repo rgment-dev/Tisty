@@ -8,14 +8,6 @@ export function parted(text: string): { readonly header: string; readonly words:
   return { header, words: text.slice(header.length) };
 }
 
-/** What a field of the header says, or null. */
-export const fieldOf = (header: string, name: string): string | null =>
-  header
-    .split("\n")
-    .find((line) => line.startsWith(`${name}: `))
-    ?.slice(name.length + 2)
-    .trim() ?? null;
-
 /** The words as a new recipe, with a title when they bring none. */
 export function recipeOf(title: string, words: string): string {
   const said = parted(words).words.trim();

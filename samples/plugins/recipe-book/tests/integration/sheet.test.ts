@@ -67,13 +67,15 @@ test("what was left without saving comes back", async (t) => {
   assert.equal(await view.getByRole("textbox", { name: "Recipe" }).inputValue(), "# Left");
 });
 
-test("a save that clashes is and waits for the person", async (t) => {
+test("a save that clashes waits for the person, and what they wrote stays", async (t) => {
   const waiting = { ...settled, answer: "waiting", review: "r1" } as const;
   const mine = await tisty(t, { answers: { ...answers, "drafts.save": waiting } });
   const view = await cooking(mine);
   await view.getByRole("textbox", { name: "Recipe" }).fill("# Mine");
   await press(view, "Save");
   await view.getByRole("status").getByText("wait for you to decide").waitFor();
+  assert.equal(await view.getByRole("textbox", { name: "Recipe" }).inputValue(), "# Mine");
+  assert.ok(await view.getByRole("button", { name: "Save", exact: true }).isEnabled());
 });
 
 for (const method of ["drafts.save", "drafts.drop"] as const) {
@@ -128,8 +130,7 @@ test("the day it was cooked goes in its header, and shows", async (t) => {
   await press(view, "I cooked it today");
   await eventually(() => mine.asked("docs.setFields").length === 1, "it is noted");
   assert.deepEqual(mine.asked("docs.setFields")[0]?.args, {
-    id: DOC,
-    fields: { cooked: "2026-01-01" },
+    items: [{ id: DOC, fields: { cooked: "2026-01-01" } }],
   });
 });
 

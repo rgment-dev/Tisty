@@ -74,6 +74,20 @@ test("a note is held for a day that is not there yet, and saved with its last wo
   await eventually(async () => (await field.inputValue()) === "", "there is room for another");
 });
 
+for (const answer of ["waiting", "declined"] as const) {
+  test(`a note whose save is ${answer} stays written`, async (t) => {
+    const kept = { ...answers["drafts.save"], answer };
+    const mine = await tisty(t, { answers: { ...answers, "drafts.save": kept } });
+    const view = await noting(mine);
+    const field = view.getByRole("textbox", { name: NOTE });
+    await field.fill("A walk");
+    await press(view, "Save");
+    await eventually(() => mine.asked("drafts.save")[0]?.refused === null, "Tisty answers");
+    await eventually(() => field.isEditable(), "it can be written again");
+    assert.equal(await field.inputValue(), "A walk");
+  });
+}
+
 test("a recording goes under what is written", async (t) => {
   const mine = await tisty(t, { answers });
   const view = await noting(mine);

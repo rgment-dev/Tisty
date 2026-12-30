@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fieldOf, ingredientsIn, KIND, parted, recipeOf } from "../../src/core/recipe.ts";
+import { ingredientsIn, KIND, parted, recipeOf } from "../../src/core/recipe.ts";
 import { wordsIn } from "../../src/words/index.ts";
 
 test("the header and the words come apart, and together say the same", () => {
@@ -8,8 +8,6 @@ test("the header and the words come apart, and together say the same", () => {
   const { header, words } = parted(text);
   assert.equal(words, "# Soup\n\n---\n\nEnd");
   assert.equal(header + words, text);
-  assert.equal(fieldOf(header, "cooked"), "2026-01-02");
-  assert.equal(fieldOf(header, "cook"), null);
   assert.deepEqual(parted("# Soup"), { header: "", words: "# Soup" });
 });
 

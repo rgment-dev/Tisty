@@ -31,6 +31,8 @@ export const recipe = (words = SOUP, print = "p1"): DocRead => ({
   next: null,
   print,
   ideasFlagged: [],
+  fields: { kind: KIND, cooked: "2026-01-02" },
+  wordsFields: null,
 });
 
 const of = { doc: DOC };

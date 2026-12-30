@@ -60,8 +60,9 @@ async function save() {
   isSaving = true;
   draw();
   try {
-    if ((await draft.save())?.answer === "waiting") said.textContent = words().waiting;
-    letGo();
+    const answer = (await draft.save())?.answer;
+    if (answer === "waiting") said.textContent = words().waiting;
+    if (answer === "done") letGo();
   } finally {
     isSaving = false;
   }

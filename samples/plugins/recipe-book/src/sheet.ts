@@ -6,7 +6,7 @@ import { watch } from "../sdk/live.ts";
 import { choosePhoto } from "./api/files.ts";
 import { buy, noteCooked } from "./api/recipes.ts";
 import { goBackTo, keepVersion, versionsOf } from "./api/versions.ts";
-import { fieldOf, ingredientsIn, parted } from "./core/recipe.ts";
+import { ingredientsIn, parted } from "./core/recipe.ts";
 import { recipeSheet } from "./ui/recipe.ts";
 import { wordsIn } from "./words/index.ts";
 
@@ -69,7 +69,7 @@ async function saveAll() {
   try {
     const answer = (await draft.save())?.answer;
     if (answer === "waiting") said.textContent = words().waiting;
-    letGo(answer === "done" ? text : null);
+    if (answer === "done") letGo(text);
     await readVersions();
   } finally {
     isSaving = false;
@@ -92,11 +92,11 @@ async function readVersions() {
 }
 
 function draw() {
-  const { header } = parted(read?.body.text ?? "");
+  const cooked = read?.fields?.cooked;
   const recipe = {
     text,
     ingredients: ingredientsIn(text),
-    cooked: fieldOf(header, "cooked"),
+    cooked: typeof cooked === "string" ? cooked : null,
     versions,
     isUnsaved,
     isOpen: read !== null && sheet.writable && !read.body.cut && !isSaving,

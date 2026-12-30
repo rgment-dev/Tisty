@@ -22,7 +22,7 @@ export async function makeRecipe(folderName: string, text: string): Promise<stri
 export const openRecipe = (id: string): void => unminded(call("ui.open", { kind: "doc", id }));
 
 export const noteCooked = async (id: string, day: string): Promise<Outcome> =>
-  (await call("docs.setFields", { id, fields: { cooked: day } })).answer;
+  (await call("docs.setFields", { items: [{ id, fields: { cooked: day } }] })).answer;
 
 /** Adds a task for each ingredient. */
 export async function buy(ingredients: readonly string[]): Promise<void> {
