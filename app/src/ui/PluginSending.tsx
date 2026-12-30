@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onTold } from "../api/events";
 import {
@@ -64,7 +64,7 @@ const aboutOf = ({ what, kind, label, weighs, lines }: SendItem): string =>
     .filter(Boolean)
     .join(" · ");
 
-function Where({ to }: { to: SendTo }) {
+function Where({ to, address }: { to: SendTo; address: RefObject<HTMLDivElement | null> }) {
   if (to.kind === "script")
     return (
       <>
@@ -92,8 +92,10 @@ function Where({ to }: { to: SendTo }) {
         </p>
       )}
       <div
+        ref={address}
         data-send-address
-        className="mt-1 max-h-[20vh] overflow-auto rounded-[10px] border border-hair px-3 py-2 text-[12.5px] leading-relaxed text-ink"
+        tabIndex={-1}
+        className="mt-1 max-h-[20vh] overflow-auto rounded-[10px] border border-hair focus:border-urgent focus:outline-none px-3 py-2 text-[12.5px] leading-relaxed text-ink"
       >
         {to.kind === "site" && <span className="mr-2 text-faint">{plainToSee(to.verb)}</span>}
         <PathSaid at={said} />
@@ -146,12 +148,15 @@ function Keys({
   more,
   items,
   onSee,
+  onAddress,
 }: {
   keys: readonly SendKey[];
   more: number;
   items: readonly SendItem[];
   onSee: (spot: Spot, from: HTMLButtonElement) => void;
+  onAddress: () => void;
 }) {
+  const id = useId();
   const said = keys.slice(0, KEYS_SAID);
   const left = keys.length - said.length + more;
   const whereOf = ({ item, line }: SendKey): string => {
@@ -170,20 +175,21 @@ function Keys({
         {said.map((one, n) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the list is frozen with what would leave
           <li key={n} className="flex items-baseline gap-3 text-ink">
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <span id={`${id}-${n}`} className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {fill("pluginSendKeyIn", one.named || t("pluginSendKeyBare"), whereOf(one))}
             </span>
-            {one.item !== null && (
-              <button
-                type="button"
-                className="text-[11.5px] text-soft underline"
-                onClick={(event) =>
-                  onSee({ item: one.item ?? 0, line: one.line }, event.currentTarget)
-                }
-              >
-                {t("pluginSendSee")}
-              </button>
-            )}
+            <button
+              type="button"
+              aria-describedby={`${id}-${n}`}
+              className="text-[11.5px] text-soft underline"
+              onClick={(event) =>
+                one.item === null
+                  ? onAddress()
+                  : onSee({ item: one.item, line: one.line }, event.currentTarget)
+              }
+            >
+              {t("pluginSendSee")}
+            </button>
           </li>
         ))}
       </ul>
@@ -239,6 +245,7 @@ function Sending({ sending }: { sending: PluginSend }) {
   const no = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const from = useRef<HTMLButtonElement>(null);
+  const address = useRef<HTMLDivElement>(null);
   const settled = useSettled(withdrawn);
   const [busy, setBusy] = useState(false);
   const [always, setAlways] = useState(false);
@@ -347,8 +354,19 @@ function Sending({ sending }: { sending: PluginSend }) {
       {!withdrawn && (
         // Hidden and not taken away, so the button that opened a part is there to get the focus back.
         <div hidden={open !== undefined}>
-          {keyed && <Keys keys={keys} more={keysMore} items={items} onSee={see} />}
-          <Where to={to} />
+          {keyed && (
+            <Keys
+              keys={keys}
+              more={keysMore}
+              items={items}
+              onSee={see}
+              onAddress={() => {
+                address.current?.scrollIntoView({ block: "nearest" });
+                address.current?.focus();
+              }}
+            />
+          )}
+          <Where to={to} address={address} />
           {link ? (
             <Link to={to} site={site} always={always} onAlways={setAlways} />
           ) : (

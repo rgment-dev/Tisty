@@ -480,8 +480,7 @@ describe("a key in what would be sent", () => {
     const said = screen.getByRole("alert");
     expect(said.textContent).toContain(fill("pluginSendKeyLine", "7"));
     expect(said.textContent).toContain(t("pluginSendKeyAddress"));
-    const [open, ...others] = within(said).getAllByRole("button");
-    expect(others).toEqual([]);
+    const [open] = within(said).getAllByRole("button");
     await userEvent.click(open);
     await screen.findByText("here");
     expect(find).toHaveBeenCalledWith("T1", 0, { line: 7 });
@@ -792,6 +791,26 @@ describe("nothing a plugin says or shows hides the question or bends it", () => 
       to: { kind: "browser", host: "", address: "mailto:ana@example.com" },
     });
     expect(mail.textContent).toContain(fill("pluginSendOpensTitle", "Acme"));
+  });
+
+  it("goes to each key from its own row, the one in the address too", async () => {
+    const { dialog } = await ask({
+      to: site({ verb: "POST" }),
+      items: [item({ what: "file", name: "notes.md" })],
+      keys: [
+        { item: 0, line: 1, named: "API_KEY" },
+        { item: null, line: null, named: "token" },
+      ],
+    });
+    const rows = within(dialog.querySelector("[data-send-keys]") as HTMLElement);
+    const [, inTheAddress] = rows.getAllByRole("button", { name: t("pluginSendSee") });
+    expect(rows.getAllByRole("button")).toHaveLength(2);
+    const said = fill("pluginSendKeyIn", "token", t("pluginSendKeyAddress"));
+    expect(document.getElementById(inTheAddress.getAttribute("aria-describedby") ?? "")).toBe(
+      rows.getByText(said),
+    );
+    fireEvent.click(inTheAddress);
+    expect(document.activeElement).toBe(dialog.querySelector("[data-send-address]"));
   });
 
   it("counts the keys it was not sent the names of", async () => {
