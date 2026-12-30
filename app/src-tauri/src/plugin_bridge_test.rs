@@ -7,6 +7,7 @@ use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, ListAdd, TaskAdd};
 use tisty_core::model::TaskId;
 use tisty_platform::{Current, Folders};
 use tisty_plugin::calls::MOST_RUNNING_EACH;
+use tisty_plugin::calls::docs::{IdeaInstead, InsteadKind};
 use tisty_plugin::calls::{Ask, Lacks};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
@@ -3867,8 +3868,13 @@ fn a_mark_points_to_a_task_a_document_or_one_idea_of_a_document() {
             kind,
             id: id.to_owned(),
             heading: heading.map(str::to_owned),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            title: None,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            gone: true,
         };
-        assert_eq!(super::pointed(&said), expected, "{said}");
+        let said_of = super::marks::pointed(&State::default(), &everything(), &said);
+        assert_eq!(said_of, expected, "{said}");
     }
 }
 

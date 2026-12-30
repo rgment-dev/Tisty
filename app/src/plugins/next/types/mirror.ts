@@ -99,7 +99,8 @@ export interface Filter {
   /**
    * What else a field may say, by its name, beside what fields asks of it: words or patterns, up to
    * 20, or none. A document where it says anything else is held, neither in nor out, as a later
-   * version may write what this one does not know.
+   * version may write what this one does not know. So is one where it says two things that fit what
+   * fields or marked ask of it.
    */
   readonly beside?: Readonly<Record<string, readonly string[]>>;
   /** Whose computer its folder is for, any of these. Left out, any computer. */

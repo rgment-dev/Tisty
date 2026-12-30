@@ -36,6 +36,7 @@ const METHOD = new Set([
   "x-tisty-limits",
   "x-tisty-permissions",
   "x-tisty-since",
+  "x-tisty-watch",
 ]);
 
 const same = (one, other) => JSON.stringify(sorted(one)) === JSON.stringify(sorted(other));
@@ -389,6 +390,9 @@ const ofMethod = (was, now, changes) => {
   const [waited, waits] = [Boolean(was["x-tisty-asks-the-person"]), Boolean(now["x-tisty-asks-the-person"])];
   if (!waited && waits) changes.breaks("it now waits for the person");
   if (waited && !waits) changes.adds("it no longer waits for the person");
+  const [watched, watches] = [Boolean(was["x-tisty-watch"]), Boolean(now["x-tisty-watch"])];
+  if (watched && !watches) changes.breaks("it can no longer be watched");
+  if (!watched && watches) changes.adds("it can be watched");
   if (!was.deprecated && now.deprecated) changes.adds("it is announced as going away");
   for (const key of new Set([...Object.keys(was), ...Object.keys(now)])) {
     if (!METHOD.has(key) && !same(was[key], now[key])) changes.breaks(`it changes its ${key}`);

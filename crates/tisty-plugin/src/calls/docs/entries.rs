@@ -1,6 +1,13 @@
 use serde::Serialize;
 
 use super::Body;
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::IdeaMark;
+
+#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
+const NAMES: &str = "What names it while print stays the same.";
+#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+const NAMES: &str = "What names it. For a plugin made for 1.1 it goes on naming it when it moves, when it is changed and when the rest of the document changes, and never names another. For one made for 1.0, only while print stays the same.";
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[cfg_attr(
@@ -38,7 +45,7 @@ pub struct DocEntries {
 pub struct DocEntry {
     #[cfg_attr(
         feature = "contract",
-        schemars(description = "What names it while print stays the same.")
+        schemars(description = NAMES)
     )]
     pub entry: String,
     #[cfg_attr(
@@ -70,6 +77,15 @@ pub struct DocEntry {
         )
     )]
     pub pieces: Vec<DocPiece>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Names what this entry says, heading and all, whatever the rest of the document says. Null for a plugin made for 1.0.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub print: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -81,7 +97,7 @@ pub struct DocEntry {
 pub struct DocPiece {
     #[cfg_attr(
         feature = "contract",
-        schemars(description = "What names it while print stays the same.")
+        schemars(description = NAMES)
     )]
     pub entry: String,
     #[cfg_attr(feature = "contract", schemars(description = "What it is."))]
@@ -105,6 +121,42 @@ pub struct DocPiece {
         )
     )]
     pub at: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Names what this piece says, whatever the rest of the document says. Null for a plugin made for 1.0.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub print: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What the first line of a note says when it names no date, colour or side, or null. For a plugin made for 1.0 the text begins with it too.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub title: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The colour a note names, or null.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub hue: Option<NoteHue>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The mark an assistant left on a note, waiting for the person, or null.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub mark: Option<IdeaMark>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -126,4 +178,24 @@ pub enum PieceKind {
     Signed,
     #[cfg_attr(feature = "contract", schemars(description = "A short note."))]
     Note,
+}
+
+/// The colour of the paper of a note.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, serde::Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub enum NoteHue {
+    Pink,
+    Coral,
+    Orange,
+    Yellow,
+    Lime,
+    Green,
+    Teal,
+    Cyan,
+    Blue,
+    Lavender,
+    Violet,
+    Magenta,
 }

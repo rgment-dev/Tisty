@@ -5,7 +5,17 @@ use crate::agents;
 use crate::pieces::Tool;
 use crate::pieces::{Step, TEXT_AT_MOST};
 
-const CLAUDE: &str = "@agentclientprotocol/claude-agent-acp";
+const NAME: &str = "asking-acp";
+
+/// One that says who it is and asks first.
+static ASKING: [agents::Familiar; 1] = [agents::Familiar {
+    named: "asking-acp",
+    client: "asking",
+    asks: agents::Asks {
+        option: "mode",
+        modes: &["default", "plan"],
+    },
+}];
 const SESSION: &str = "session-1";
 
 #[derive(Clone, Copy)]
@@ -29,7 +39,7 @@ struct Agent {
 impl Default for Agent {
     fn default() -> Self {
         Self {
-            name: CLAUDE,
+            name: NAME,
             version: 1,
             can: json!({ "loadSession": true }),
             set: Set::Takes,
@@ -78,7 +88,8 @@ fn sent(talk: &mut Talk) -> Vec<Value> {
     parsed.collect()
 }
 
-fn hear(talk: &mut Talk, said: Value) {
+fn hear(talk: &mut Talk, mut said: Value) {
+    said["jsonrpc"] = "2.0".into();
     line(talk, said.to_string().as_bytes());
 }
 
@@ -108,8 +119,9 @@ fn begin(resume: Option<&str>) -> Talk {
     let errand = Errand::Talk {
         folder: "room".into(),
         resume: resume.map(str::to_owned),
+        cut: false,
     };
-    Talk::begin(agents::way("claude-code").unwrap(), errand)
+    Talk::begin(&ASKING, errand)
 }
 
 fn opened_with(agent: Agent) -> Talk {
@@ -845,6 +857,30 @@ fn what_a_refused_ask_said_of_its_call_is_what_the_next_one_shows() {
 }
 
 #[test]
+fn only_what_says_yes_is_taken_for_one() {
+    let modes = json!({ "currentModeId": "auto", "availableModes": [{ "id": "default" }] });
+    for (answer, asks) in [
+        (json!({ "result": {} }), true),
+        (json!({ "result": null }), true),
+        (json!({ "result": "refused" }), false),
+        (json!({}), false),
+    ] {
+        let mut talk = begin(None);
+        let greeting = sent(&mut talk).remove(0);
+        hear(&mut talk, Agent::default().answer(&greeting).unwrap());
+        let new = sent(&mut talk).remove(0);
+        let result = json!({ "sessionId": SESSION, "modes": modes });
+        hear(&mut talk, json!({ "id": new["id"], "result": result }));
+        let set = sent(&mut talk).remove(0);
+        assert_eq!(set["method"], "session/set_mode");
+        let mut said = answer.clone();
+        said["id"] = set["id"].clone();
+        hear(&mut talk, said);
+        assert_eq!(talk.asks_first(), asks, "{answer}");
+    }
+}
+
+#[test]
 fn a_late_answer_to_an_older_change_of_mode_is_not_believed() {
     let mut talk = opened();
     talk.choose("mode", "default").unwrap();
@@ -859,6 +895,46 @@ fn a_late_answer_to_an_older_change_of_mode_is_not_believed() {
         );
         assert!(!talk.asks_first());
     }
+}
+
+#[test]
+fn a_late_answer_that_says_it_no_longer_asks_is_believed() {
+    let mut talk = opened();
+    talk.choose("fast", "true").unwrap();
+    talk.choose("mode", "default").unwrap();
+    let asked = sent(&mut talk);
+    let answer = |talk: &mut Talk, one: usize, mode: &str| {
+        let result = json!({ "configOptions": options(mode) });
+        hear(talk, json!({ "id": asked[one]["id"], "result": result }));
+    };
+
+    answer(&mut talk, 1, "default");
+    assert!(talk.asks_first());
+    answer(&mut talk, 0, "auto");
+
+    assert!(!talk.asks_first());
+    assert_eq!(notices(&talk), [Notice::AsksNoMore]);
+}
+
+#[test]
+fn an_update_nobody_can_place_ends_it() {
+    let now = json!({ "sessionUpdate": "current_mode_update", "currentModeId": "auto" });
+    let named = json!({ "sessionId": SESSION, "update": now });
+    for said in [
+        json!({ "id": 9, "method": "session/update", "params": named }),
+        json!({ "method": "session/update", "params": { "update": now } }),
+    ] {
+        let mut talk = opened();
+        hear(&mut talk, said);
+        assert_eq!(talk.state(), State::Closed(Why::Unreadable));
+    }
+    let mut talk = opened();
+    let others = json!({ "sessionId": "another", "update": now });
+    hear(
+        &mut talk,
+        json!({ "method": "session/update", "params": others }),
+    );
+    assert!(talk.asks_first());
 }
 
 #[test]
@@ -952,6 +1028,7 @@ fn an_agent_that_no_longer_says_its_mode_is_not_taken_to_ask_first() {
         json!([{ "id": "mode", "currentValue": 7 }]),
         json!([options("default")[0], options("auto")[0]]),
         json!([options("default")[0], { "id": "mode", "currentValue": 7 }]),
+        Value::Null,
     ] {
         let mut talk = opened();
         turn(&mut talk, By::Plugin);
@@ -1076,4 +1153,17 @@ fn a_flood_of_calls_neither_grows_nor_slows_without_end() {
 
     assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
     assert!(talk.log().pieces().count() < 80_000);
+}
+
+#[test]
+fn each_answer_is_told_from_the_one_before() {
+    let mut talk = opened();
+    assert_eq!(talk.turn(), None);
+    let prompt = turn(&mut talk, By::Person);
+    let first = talk.turn();
+    assert!(first.is_some());
+    ended(&mut talk, &prompt, "end_turn");
+    assert_eq!(talk.turn(), None);
+    turn(&mut talk, By::Person);
+    assert!(talk.turn().is_some() && talk.turn() != first);
 }
