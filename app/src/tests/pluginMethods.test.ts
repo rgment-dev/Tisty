@@ -411,11 +411,16 @@ describe("reads", () => {
     expect((error as BridgeRefusal).code).not.toBe("failed");
   });
 
-  it("gives a longer while only to what draws a document, and to what the person may be asked about", () => {
+  it("gives a longer while only to what draws words, and to what the person may be asked about", () => {
     const slow = Object.entries(reads("p")).filter(([, one]) => one.within !== undefined);
     expect(slow.map(([name, one]) => [name, one.within])).toEqual([
       ["docs.draw", 30_000],
-      ...(PLUGIN_API_NEXT ? [["network.fetch", 24 * 60 * 60 * 1000]] : []),
+      ...(PLUGIN_API_NEXT
+        ? [
+            ["network.fetch", 24 * 60 * 60 * 1000],
+            ["texts.draw", 30_000],
+          ]
+        : []),
     ]);
   });
 
@@ -425,6 +430,7 @@ describe("reads", () => {
       "docs.draw",
       "links.getNetwork",
       "links.getPreview",
+      ...(PLUGIN_API_NEXT ? ["texts.draw"] : []),
     ]);
     const whole = {
       nodes: Array.from({ length: 12_000 }, (_, n) => ({

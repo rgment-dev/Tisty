@@ -3,7 +3,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { lit } from "../ui/lit";
 import { mountPlugin } from "./frame";
 import { blocksOf, grantsOf } from "./host";
-import { checks, DRAWS, reads } from "./methods";
+import { checks, DRAWS, DRAWS_TEXT, reads } from "./methods";
 
 export type BlockSource = Pick<BlockDrawArgs, "language" | "source">;
 
@@ -142,9 +142,9 @@ export const pages = (plugins: readonly OpenPlugin[]): Map<string, Pictured> =>
 // The size of the words on paper and on the web, which a page not drawn on the screen has no other way to know.
 const WORDS = 15;
 
-// A page drawing one block never asks for a document drawn, which may hold that very block and would open it again.
+// A page drawing one block never asks for words drawn, which may hold that very block and would open it again.
 export const readsToDraw = (plugin: string) => {
-  const { [DRAWS]: _, ...rest } = reads(plugin);
+  const { [DRAWS]: _, [DRAWS_TEXT]: __, ...rest } = reads(plugin);
   return rest;
 };
 
