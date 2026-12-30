@@ -1158,9 +1158,20 @@ pub fn plugin_remove(
     let _ = everywhere;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    mermaid_forgotten(&session, &record.id)?;
     removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     plugin_setup::closed(&app, &id);
+    Ok(())
+}
+
+/// Or another package that comes later under the same name would draw what the person never gave it.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn mermaid_forgotten(session: &Mutex<Session>, id: &str) -> Answer<()> {
+    if held(session).config.plugins_mermaid.as_deref() == Some(id) {
+        held(session).keep(|config| config.plugins_mermaid = None)?;
+    }
     Ok(())
 }
 

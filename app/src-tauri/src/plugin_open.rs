@@ -227,7 +227,7 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
 
 // Judged again each time it opens, by who reviewed the package approved, whatever let it in.
 fn claims_mermaid(record: &Installed, manifest: &Manifest) -> bool {
-    fences::claims(&manifest.contributes) && fences::may_claim(record.provenance)
+    fences::claims(&manifest.contributes) && fences::may_claim(record.provenance, &manifest.api)
 }
 
 /// Installed here and able to draw the mermaid fences, whether it is open now or not.

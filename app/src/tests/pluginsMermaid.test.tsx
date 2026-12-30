@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
@@ -147,6 +147,19 @@ describe("the mermaid picker in Settings > Plugins", () => {
     await waitFor(() => expect(called("plugins_open")).toHaveLength(1));
     const order = ipc.calls.map((one) => one.cmd);
     expect(order.indexOf("plugin_draws_mermaid")).toBeLessThan(order.indexOf("plugins_open"));
+  });
+
+  it("says what one Tisty did not review leaves as code, and only while it draws", async () => {
+    for (const provenance of ["loose", "listed"] as const) {
+      await mount([drawing("acme-a", { provenance }, ["mermaid", "mmd"])]);
+      expect(screen.getByText(t("pluginMermaidClosed"))).toBeTruthy();
+      cleanup();
+    }
+    await mount([drawing("acme-a", { provenance: "loose" })]);
+    expect(screen.queryByText(t("pluginMermaidClosed"))).toBeNull();
+    cleanup();
+    await mount([drawing("acme-a", { provenance: "reviewed" }, ["mermaid", "mmd"])]);
+    expect(screen.queryByText(t("pluginMermaidClosed"))).toBeNull();
   });
 
   it("follows the plugins opened again: once the pick carries the block it stays shown with that one", async () => {

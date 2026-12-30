@@ -43,10 +43,15 @@ fn a_plugin_claims_the_fence_by_a_block_named_mermaid() {
 }
 
 #[test]
-fn only_a_reviewed_plugin_or_above_may_claim_it() {
-    assert!(!may_claim(Provenance::Loose));
-    assert!(!may_claim(Provenance::Listed));
-    assert!(may_claim(Provenance::Reviewed));
+fn one_tisty_did_not_review_may_claim_it_only_from_the_api_that_lets_it() {
+    let (first, next) = (Version::new(1, 0, 0), Version::new(1, 1, 0));
+    for provenance in [Provenance::Loose, Provenance::Listed] {
+        assert!(!may_claim(provenance, &first), "{provenance:?}");
+        assert_eq!(may_claim(provenance, &next), NEXT, "{provenance:?}");
+        assert!(!reviewed(provenance), "{provenance:?}");
+    }
+    assert!(may_claim(Provenance::Reviewed, &first));
+    assert!(reviewed(Provenance::Reviewed));
 }
 
 #[test]

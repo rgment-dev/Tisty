@@ -7,17 +7,20 @@ interface Props {
   readonly offered: readonly { readonly id: string; readonly name: string }[];
   /** Without it, nobody is not one to choose. */
   readonly nobody: boolean;
+  /** What to know of the one that draws now. */
+  readonly note?: string | undefined;
   readonly working: boolean;
   readonly onPick: (id: string | null) => void;
 }
 
 /** One kind of block, and which of the plugins that may draw it does. */
-export default function DrawerRow({ title, value, offered, nobody, working, onPick }: Props) {
+export default function DrawerRow({ title, value, offered, nobody, note, working, onPick }: Props) {
   return (
     <div className="flex items-center gap-4 border-b border-hair py-2.5">
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-medium">{title}</p>
         <p className="mt-0.5 text-[12.5px] leading-snug text-faint">{t("pluginMermaidWhy")}</p>
+        {note && <p className="mt-0.5 text-[12.5px] leading-snug text-soft">{note}</p>}
       </div>
       <select
         aria-label={title}

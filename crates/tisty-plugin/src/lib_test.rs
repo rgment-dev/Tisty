@@ -538,7 +538,7 @@ fn a_loose_or_listed_plugin_claiming_the_mermaid_fence_is_refused_for_it() {
     for provenance in [Provenance::Loose, Provenance::Listed] {
         assert_eq!(
             admitted_drawing("kanban-board", "mermaid", provenance).map(|one| one.provenance()),
-            Err(Refusal::ReviewedFence("mermaid"))
+            Err(fences::unclaimed())
         );
     }
 }
@@ -552,11 +552,31 @@ fn a_reviewed_plugin_claiming_the_mermaid_fence_is_admitted() {
     }
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn from_the_next_api_a_plugin_tisty_did_not_review_may_offer_to_draw_mermaid() {
+    let manifest = String::from_utf8(drawing("kanban-board", "mermaid")).unwrap();
+    let manifest = manifest.replace(r#""api":"1.0.0""#, r#""api":"1.1.0""#);
+    assert!(manifest.contains("1.1.0"));
+    for provenance in [Provenance::Loose, Provenance::Listed] {
+        let admission = admitted_guided(
+            "kanban-board",
+            &[one("ui.blocks", true)],
+            &[
+                ("manifest.json", manifest.as_bytes()),
+                ("chart.html", b"<p>x</p>"),
+            ],
+            provenance,
+        );
+        assert_eq!(admission.unwrap().manifest().contributes.blocks.len(), 1);
+    }
+}
+
 #[test]
 fn a_plugin_whose_own_id_is_mermaid_is_under_the_same_rule() {
     assert_eq!(
         admitted_drawing("mermaid", "mermaid", Provenance::Listed).map(|one| one.provenance()),
-        Err(Refusal::ReviewedFence("mermaid"))
+        Err(fences::unclaimed())
     );
     assert!(admitted_drawing("mermaid", "mermaid", Provenance::Reviewed).is_ok());
 }
@@ -647,7 +667,7 @@ fn an_update_without_the_review_its_older_version_had_is_refused_by_admit() {
     assert!(admitted_drawing("kanban-board", "mermaid", Provenance::Reviewed).is_ok());
     assert_eq!(
         admitted_drawing("kanban-board", "mermaid", Provenance::Loose).map(|one| one.provenance()),
-        Err(Refusal::ReviewedFence("mermaid"))
+        Err(fences::unclaimed())
     );
 }
 

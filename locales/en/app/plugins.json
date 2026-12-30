@@ -257,6 +257,7 @@
   "pluginBlocksOf": "{{name}} blocks",
   "pluginMermaidWhy": "Choose which plugin draws them.",
   "pluginMermaidOwn": "None: shown as code",
+  "pluginMermaidClosed": "In documents closed to plugins you will see the code.",
   "pluginNoWarningUnread": "Read what it can do and tick the box first.",
   "pluginNoUnverified": "It is unverified: confirm first that you want to install it.",
   "pluginNoAlreadyInstalled": "{{name}} is already installed.",

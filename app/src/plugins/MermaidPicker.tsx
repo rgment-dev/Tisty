@@ -15,12 +15,14 @@ export default function MermaidPicker({ plugins, working, onPick }: Props) {
   const drawing = blocksOf(plugins).find((one) => one.item.language === MERMAID)?.plugin.id;
   const own = able.some((one) => one.id === DIAGRAMS_PLUGIN);
   if (able.length <= (own ? 1 : 0)) return null;
+  const by = able.find((one) => one.id === drawing)?.provenance;
   return (
     <DrawerRow
       title={t("pluginMermaid")}
       value={drawing ?? ""}
       offered={able}
       nobody={!own || !drawing}
+      note={by === "loose" || by === "listed" ? t("pluginMermaidClosed") : undefined}
       working={working}
       onPick={onPick}
     />

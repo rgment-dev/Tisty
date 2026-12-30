@@ -360,8 +360,8 @@ pub fn admit_on(
         return Err(Refusal::ReservedId(manifest.id));
     }
     Stated::of(&manifest).fits(here)?;
-    if fences::claims(&manifest.contributes) && !fences::may_claim(provenance) {
-        return Err(Refusal::ReviewedFence(fences::MERMAID));
+    if fences::claims(&manifest.contributes) && !fences::may_claim(provenance, &manifest.api) {
+        return Err(fences::unclaimed());
     }
     let guides = guides(&manifest, package)?;
     let locales = locale::read(&manifest, package)?;

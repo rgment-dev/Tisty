@@ -27,10 +27,11 @@ const KEEPS_THE_WORDS_IN: &[&str] = &[
 /// Which plugin draws the mermaid fences here, and the language of the block at hand.
 pub(crate) type Drawn<'a> = (Option<&'a str>, &'a str);
 
-/// Whether it draws the mermaid fences in a document closed to plugins too, whoever made it. What it may still ask for
-/// counts as given: it would come with the words already read.
+/// Whether it draws the mermaid fences in a document closed to plugins too, whoever made it, once Tisty reviewed it. What
+/// it may still ask for counts as given: it would come with the words already read.
 pub(crate) fn everywhere(record: &Installed, drawer: Option<&str>) -> bool {
     drawer == Some(record.id.as_str())
+        && fences::reviewed(record.provenance)
         && holds(record, DRAWS)
         && record
             .declared

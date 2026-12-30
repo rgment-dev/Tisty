@@ -200,6 +200,28 @@ fn the_one_that_draws_the_diagrams_draws_them_everywhere_whoever_made_it() {
 }
 
 #[test]
+fn one_tisty_did_not_review_draws_the_diagrams_only_where_plugins_may_be() {
+    let mut state = State::default();
+    let open = plain(&mut state);
+    let closed = marked(&mut state);
+    ruled(&mut state, BOARD, Plugins::Hidden);
+    let private = diary(&mut state);
+    for provenance in [Provenance::Loose, Provenance::Listed] {
+        let one = plugin("charts", provenance, vec![grant(DRAWS, Reach::Everything)]);
+        assert!(!everywhere(&one, Some("charts")), "{provenance:?}");
+        let opens = |id| {
+            let drawn = (Some("charts"), fences::MERMAID);
+            opens_window(&state, &one, &state.docs[&id], drawn)
+        };
+        assert!(to(&state, &one, open) && opens(open), "{provenance:?}");
+        for shut in [closed, private] {
+            assert!(!opens(shut), "{provenance:?}");
+        }
+        assert!(!to(&state, &one, closed), "{provenance:?}");
+    }
+}
+
+#[test]
 fn nobody_draws_everywhere_while_a_permission_could_let_the_words_out() {
     let all = |ids: &[&str]| ids.iter().map(|id| grant(id, Reach::Everything)).collect();
     let kept_in = &KEEPS_THE_WORDS_IN[1..];
