@@ -788,6 +788,9 @@ mod given {
     }
 
     mod asked {
+        use tisty_plugin::calls::trees::MOST_ROWS;
+
+        use super::super::super::asked::Apart;
         use super::*;
 
         fn clients() -> (Place, FolderId) {
@@ -918,6 +921,61 @@ mod given {
             let state = (&*place.room.session.state, ground(&place.room));
             let now = standing_in(&paths.private(), &place.approved, &given, state);
             assert!(now[0].unsure.is_empty());
+        }
+
+        fn stood(place: &Place) -> Standing {
+            let session = &place.room.session;
+            let given = Given::read(
+                &session.state,
+                &session.paths.private(),
+                &session.paths.plugins(),
+            );
+            let state = (&*session.state, ground(&place.room));
+            standing_in(&session.paths.private(), &place.approved, &given, state).remove(0)
+        }
+
+        #[test]
+        fn one_that_is_held_goes_after_the_rows_and_tisty_says_why() {
+            let (mut place, work) = clients();
+            let ana = place.doc_saying(&card("ready", "ana"), Some(work));
+            let odd = place.doc_saying(&card("[ready, sealed]", "ben"), Some(work));
+            let gone = place.doc_saying(&card("ready", "zoe"), Some(work));
+            let docs = place.room.session.paths.docs();
+            std::fs::remove_file(tisty_core::docs::resolve(&docs, &gone).unwrap()).unwrap();
+            let row = json!({
+                "kind": "docs", "by": ["status"],
+                "where": { "fields": { "status": "ready" }, "beside": { "status": [] } },
+            });
+            assert_eq!(asks(&place, work, row), json!([group("ready", &[&ana])]));
+            let now = stood(&place);
+            assert!(now.asks);
+            let apart = BTreeMap::from([(odd, Apart::Strange), (gone, Apart::Unread)]);
+            assert_eq!(now.apart, apart);
+
+            let named = json!([super::row(&ana)]);
+            place.show("clients", Some(work), &named).unwrap();
+            let now = stood(&place);
+            assert!(!now.asks && now.apart.is_empty());
+        }
+
+        #[test]
+        fn what_does_not_fit_in_the_rows_of_a_tree_is_told_apart() {
+            let (mut place, work) = clients();
+            for at in 0..9 {
+                place.doc_saying(&card(["a", "b", "c"][at % 3], "x"), Some(work));
+            }
+            let mut rows = vec![json!({ "kind": "group", "name": "g", "rows": [] }); MOST_ROWS - 7];
+            rows.push(json!({ "kind": "docs", "where": {}, "by": ["status"] }));
+            place.show("clients", Some(work), &json!(rows)).unwrap();
+            let now = stood(&place);
+            let drawn: Vec<usize> = (now.rows.iter())
+                .map(|one| one.rows().len())
+                .filter(|many| *many > 0)
+                .collect();
+            assert_eq!(drawn, [3, 2]);
+            assert_eq!(now.rows.len() + 5, MOST_ROWS);
+            assert_eq!(now.apart.len(), 4);
+            assert!(now.apart.values().all(|why| *why == Apart::Full));
         }
 
         #[test]

@@ -4,6 +4,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use serde::Serialize;
 use tisty_core::api::documents::selecting::{self, Headers, Picked, Selection};
 use tisty_core::cache::Cache;
 use tisty_core::model::{DocId, Kept};
@@ -45,14 +46,29 @@ fn looked_for(docs: &TreeDocs) -> Result<Selection, Fault> {
     selection(filter, &|_| None, ROWS)
 }
 
+/// Why a document that a row asks for is after the rows and not in them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Apart {
+    /// Nobody could read what it says on this computer.
+    Unread,
+    /// It says something the row does not know, or two things that cannot both be.
+    Strange,
+    /// The tree has all the rows it may.
+    Full,
+}
+
+pub struct Answered {
+    pub rows: Vec<TreeRow>,
+    /// By the file of the document.
+    pub apart: BTreeMap<String, Apart>,
+}
+
 /// The rows with each document once: where a row names it, and otherwise in the first that asks for it.
-pub fn answered(
-    sight: &Sight<'_>,
-    (paths, computer): Ground<'_>,
-    rows: Vec<TreeRow>,
-) -> Vec<TreeRow> {
+pub fn answered(sight: &Sight<'_>, (paths, computer): Ground<'_>, rows: Vec<TreeRow>) -> Answered {
     if !any(&rows) {
-        return rows;
+        let apart = BTreeMap::new();
+        return Answered { rows, apart };
     }
     let mut named = BTreeSet::new();
     let many = counted(&rows, &mut named);
@@ -68,8 +84,14 @@ pub fn answered(
         computer,
         taken: named,
         left: MOST_ROWS.saturating_sub(many),
+        apart: BTreeMap::new(),
     };
-    answering.rows(rows)
+    let rows = answering.rows(rows);
+    let Answering {
+        mut apart, taken, ..
+    } = answering;
+    apart.retain(|file, _| !taken.contains(file));
+    Answered { rows, apart }
 }
 
 fn counted(rows: &[TreeRow], named: &mut BTreeSet<String>) -> usize {
@@ -93,6 +115,7 @@ struct Answering<'a> {
     /// The files of the documents a row has already.
     taken: BTreeSet<String>,
     left: usize,
+    apart: BTreeMap<String, Apart>,
 }
 
 struct Entry<'a> {
@@ -126,11 +149,21 @@ impl Answering<'_> {
             computer: self.computer,
             reaches: &|kept| reached.contains(&kept.id),
         };
-        let mut picked = wanted.over_read(&sight, &mut self.headers).picked;
+        let selected = wanted.over_read(&sight, &mut self.headers);
+        for (all, why) in [
+            (&selected.unread, Apart::Unread),
+            (&selected.strange, Apart::Strange),
+        ] {
+            self.leaves(all, why);
+        }
+        let mut picked = selected.picked;
         picked.retain(|one| !self.taken.contains(&one.kept.file));
         if !docs.by.is_empty() || docs.state.is_some() || docs.note.is_some() {
             let kept: Vec<&Kept> = picked.iter().map(|one| one.kept).collect();
             (self.headers).read(self.docs, self.cache.as_ref(), &kept);
+            let shut = |kept: &&Kept| self.headers.of(kept.id).is_none();
+            let unread: Vec<&Kept> = kept.into_iter().filter(shut).collect();
+            self.leaves(&unread, Apart::Unread);
         }
         let mut groups: BTreeMap<Place, (String, Vec<Entry<'_>>)> = BTreeMap::new();
         for one in &picked {
@@ -152,6 +185,11 @@ impl Answering<'_> {
             .collect()
     }
 
+    fn leaves(&mut self, docs: &[&Kept], why: Apart) {
+        let files = docs.iter().map(|kept| kept.file.clone());
+        self.apart.extend(files.map(|file| (file, why)));
+    }
+
     fn group(
         &mut self,
         docs: &TreeDocs,
@@ -162,10 +200,14 @@ impl Answering<'_> {
         sorted(docs.sort, &mut entries);
         let bare = docs.by.is_empty() || (heads && entries.len() == 1);
         let own = usize::from(!bare);
-        if self.left <= own {
+        let room = self.left.saturating_sub(own).min(entries.len());
+        let over: Vec<&Kept> = (entries.split_off(room).iter())
+            .map(|one| one.kept)
+            .collect();
+        self.leaves(&over, Apart::Full);
+        if entries.is_empty() {
             return Vec::new();
         }
-        entries.truncate(self.left - own);
         self.left -= entries.len() + own;
         (self.taken).extend(entries.iter().map(|one| one.kept.file.clone()));
         let rows = entries.into_iter().map(|one| one.row).collect();

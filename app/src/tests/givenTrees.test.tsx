@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { TreeRow } from "tisty-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
@@ -10,11 +10,14 @@ import { setOpen, setRunner } from "../plugins/host";
 import { readTrees } from "../plugins/trees";
 import Tree from "../ui/Tree";
 
-const ipc = vi.hoisted(() => ({ trees: [] as unknown[] }));
+const ipc = vi.hoisted(() => ({ trees: [] as unknown, asked: 0 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) => {
-    if (cmd === "plugin_trees") return Promise.resolve(ipc.trees);
+    if (cmd === "plugin_trees") {
+      ipc.asked += 1;
+      return Promise.resolve(ipc.trees);
+    }
     if (cmd === "places_rules") {
       const open = { makes: ["doc"], pages: true, moves: true, copies: true };
       return Promise.resolve({ plain: open, agents: open, ideas: open, diary: open });
@@ -183,5 +186,77 @@ describe("the rows of a plugin in a folder the person gave it", () => {
       [id, { command: "add" }],
       [id, { command: "add" }],
     ]);
+  });
+});
+
+describe("the rows that ask Tisty for documents", () => {
+  const many = Array.from({ length: 130 }, (_, n) => doc(`m${n}`, "H"));
+  const group = {
+    kind: "group",
+    name: "All",
+    rows: many.map(({ file }) => ({ kind: "doc", id: file })),
+  };
+  const asks = (more: Partial<TreeStanding> = {}): TreeStanding => ({
+    ...standing("alfa", "H", "h2"),
+    rows: [group as TreeRow],
+    asks: true,
+    ...more,
+  });
+  const shown = async (papers: Papers) => {
+    render(<Tree papers={papers} onOpen={vi.fn()} onFile={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: fill("openFolder", "Home") }));
+  };
+
+  it("show a hundred at once, say how many more there are and open them", async () => {
+    await stand([asks()]);
+    await shown({ ...PAPERS, docs: many });
+    expect(namedIn("H").filter((one) => one?.startsWith("m") && !one.includes(":"))).toHaveLength(
+      100,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: fill("moreHere", "30") }));
+
+    expect(namedIn("H")).toEqual(many.map(({ id }) => id));
+    await waitFor(() => expect(document.activeElement?.getAttribute("data-row")).toBe("m100"));
+  });
+
+  it("open what holds the document that is open", async () => {
+    await stand([asks()]);
+    const papers = { ...PAPERS, docs: many };
+    render(<Tree papers={papers} open="f-m120" onOpen={vi.fn()} onFile={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: fill("openFolder", "Home") }));
+    expect(namedIn("H")).toHaveLength(130);
+  });
+
+  it("draw every row at once where a plugin names each document", async () => {
+    await stand([asks({ asks: undefined })]);
+    await shown({ ...PAPERS, docs: many });
+    expect(namedIn("H")).toEqual(many.map(({ id }) => id));
+  });
+
+  it("say why one goes after them", async () => {
+    await stand([asks({ rows: rows("h2"), apart: { "f-h1": "strange" } })]);
+    await shown(PAPERS);
+    const row = screen.getByRole("button", { name: "raw h1" }).parentElement as HTMLElement;
+    expect(within(row).getByRole("img", { name: t("pluginTreeStrange") })).toBeTruthy();
+    expect(within(inside("H")).getAllByRole("img", { name: /Not sorted/ })).toHaveLength(1);
+  });
+
+  it("are asked for once more, and not once each, for what changes while Tisty answers", async () => {
+    let answer: (trees: TreeStanding[]) => void = () => {};
+    ipc.trees = new Promise((done) => {
+      answer = done;
+    });
+    ipc.asked = 0;
+    const all = [readTrees(), readTrees(), readTrees()];
+    expect(ipc.asked).toBe(1);
+    ipc.trees = [];
+    await act(async () => {
+      answer([]);
+      await Promise.all(all);
+    });
+    expect(ipc.asked).toBe(2);
+    await readTrees();
+    expect(ipc.asked).toBe(3);
   });
 });

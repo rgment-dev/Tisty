@@ -104,6 +104,12 @@ pub struct Standing {
     rows: Vec<TreeRow>,
     /// The documents that say something else than when the plugin told how they stood.
     unsure: Vec<String>,
+    /// Whether some of its rows ask for documents.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    asks: bool,
+    /// The documents its rows ask for that are after them, and why.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    apart: BTreeMap<String, asked::Apart>,
 }
 
 fn mark(kept: &Kept) -> String {
@@ -201,7 +207,8 @@ impl Sight<'_> {
         let rows = self.within(said);
         let now = self.marks(&rows);
         #[cfg(tisty_flag = "plugin_api_next")]
-        let rows = asked::answered(self, ground, rows);
+        let (asks, asked::Answered { rows, apart }) =
+            (asked::any(&rows), asked::answered(self, ground, rows));
         #[cfg(not(tisty_flag = "plugin_api_next"))]
         let _ = ground;
         let unsure = now
@@ -216,6 +223,10 @@ impl Sight<'_> {
             folder: self.spot.folder().map(|id| id.to_string()),
             rows,
             unsure,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            asks,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            apart,
         }
     }
 }
