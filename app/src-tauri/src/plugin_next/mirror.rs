@@ -20,7 +20,7 @@ use crate::plugin_bridge::{
 
 mod asked;
 pub mod here;
-pub mod kept;
+pub mod in_settings;
 mod list;
 pub mod pausing;
 pub mod setting;

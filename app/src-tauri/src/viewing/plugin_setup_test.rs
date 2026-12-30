@@ -33,11 +33,11 @@ const JUDGED: [(&str, &str); 17] = [
     ("plugin_secret_set", include_str!("../plugin_settings.rs")),
     (
         "plugin_mirrors_kept",
-        include_str!("../plugin_next/mirror/kept.rs"),
+        include_str!("../plugin_next/mirror/in_settings.rs"),
     ),
     (
         "plugin_mirror_pause",
-        include_str!("../plugin_next/mirror/kept.rs"),
+        include_str!("../plugin_next/mirror/in_settings.rs"),
     ),
 ];
 

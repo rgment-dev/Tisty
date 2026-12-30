@@ -419,5 +419,5 @@ pub fn plugin_mirror_pause(
 }
 
 #[cfg(test)]
-#[path = "kept_test.rs"]
+#[path = "in_settings_test.rs"]
 mod tests;

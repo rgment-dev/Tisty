@@ -207,9 +207,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_mirroring::plugin_mirrors_stuck,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::kept::plugin_mirrors_kept,
+        crate::plugin_next::mirror::in_settings::plugin_mirrors_kept,
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_next::mirror::kept::plugin_mirror_pause,
+        crate::plugin_next::mirror::in_settings::plugin_mirror_pause,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::setting::plugin_mirrored_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
