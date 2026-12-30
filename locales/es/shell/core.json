@@ -82,6 +82,7 @@
     "elsewhere": "Lo cambiaste en otro equipo. Espera tu sí en este.",
     "first": "Todavía no ha salido. Espera tu sí.",
     "asks": "Te pregunta cada vez.",
+    "runs": "Otro programa ejecutaría una parte al leerlo. Espera tu sí.",
     "unagreed": "Espera tu sí en este equipo.",
     "onlyBack": "Cambió en Tisty, y solo trae lo que hay en el archivo.",
     "notOut": "Cambió en Tisty y no sale: al complemento le falta tu permiso para escribir en esa carpeta.",

@@ -502,7 +502,7 @@ fn what_a_program_would_run_as_it_reads_a_file_waits_for_the_person_each_time() 
             room.doc(name, doc);
             assert_eq!(
                 room.round(),
-                [Act::Wait(Why::Asks)],
+                [Act::Wait(Why::Runs)],
                 "{name} {head:?} {doc:?}"
             );
             assert_eq!(room.says(name), None);
@@ -520,7 +520,7 @@ fn what_a_program_would_run_as_it_reads_a_file_waits_for_the_person_each_time() 
             room.doc(name, &format!("{doc}More.\n"));
             assert_eq!(
                 room.round(),
-                [Act::Wait(Why::Asks)],
+                [Act::Wait(Why::Runs)],
                 "once is not each time"
             );
         }

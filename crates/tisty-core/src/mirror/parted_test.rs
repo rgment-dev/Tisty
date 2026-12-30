@@ -860,7 +860,7 @@ fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
     let mut alone = room();
     alone.file("n.md", NOTES);
     alone.part("a", "n.md", (Kind::Line, "Now:"), "Now: !`whoami`");
-    assert_eq!(alone.round(), [Act::Wait(Why::Asks)]);
+    assert_eq!(alone.round(), [Act::Wait(Why::Runs)]);
     assert_eq!(alone.read("n.md"), NOTES);
     alone.says("a", "Now: `whoami`");
     assert_eq!(alone.round(), [Act::Write]);
@@ -872,7 +872,7 @@ fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
     assert_eq!(beside.round(), [Act::Write], "the person has it there");
 
     for (last, why) in [
-        ("\"hooks\": {} }", Why::Asks),
+        ("\"hooks\": {} }", Why::Runs),
         ("\"mcpServers\": {} }", Why::Connects),
     ] {
         let mut several = room();

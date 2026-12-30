@@ -82,6 +82,7 @@
     "elsewhere": "You changed it on another computer. It waits for your yes on this one.",
     "first": "It has not gone out yet. It waits for your yes.",
     "asks": "It asks you each time.",
+    "runs": "Another program would run part of it as it reads it. It waits for your yes.",
     "unagreed": "It waits for your yes on this computer.",
     "onlyBack": "It changed in Tisty, and it only brings what is in the file.",
     "notOut": "It changed in Tisty and does not go out: the plugin lacks your permission to write in that folder.",
