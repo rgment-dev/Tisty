@@ -9,6 +9,7 @@ use tisty_plugin::archive::{self, LIMITS, weighed};
 use tisty_plugin::backing::{self, Against, Backing, Backs, backs};
 use tisty_plugin::bundled::{OFFICIAL_ACCOUNT, Prints, carried};
 use tisty_plugin::documents::{DocumentType, Maker, Mode, Rewrite};
+use tisty_plugin::given;
 use tisty_plugin::install;
 use tisty_plugin::locale::Locales;
 use tisty_plugin::manifest::{Permission, Reach};
@@ -773,6 +774,7 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
     let _ = std::fs::remove_dir_all(&at);
     std::fs::rename(&part, &at)?;
     backing::keep(cache, &record.id, judged.backing.as_ref())?;
+    given::keep(cache, record)?;
     let records = records_at(cache);
     std::fs::create_dir_all(&records)?;
     std::fs::write(
@@ -1065,10 +1067,7 @@ fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
     if !tisty_plugin::manifest::id_well_formed(id) {
         return Err(Refusal::of("invalid"));
     }
-    std::fs::read(records_at(cache).join(format!("{id}.json")))
-        .ok()
-        .and_then(|bytes| Installed::read(&bytes))
-        .ok_or_else(|| Refusal::of("gone"))
+    tisty_plugin::approved::record(cache, id).ok_or_else(|| Refusal::of("gone"))
 }
 
 // Taken away whole: its secrets and its store first, so one that cannot be emptied changes nothing, and its record
@@ -1089,6 +1088,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
     }
     std::fs::remove_file(records_at(cache).join(format!("{}.json", record.id)))?;
+    let _ = given::forget(cache, &record.id);
     // One saved meanwhile, before the record was gone, would stay in the system with no one to let go of it.
     let _ = crate::plugin_secrets::forget(&paths.private(), &record.id);
     // Installed again later, it starts without the mark that stopped it, paused it or turned it off.
@@ -1312,12 +1312,28 @@ pub fn let_go_unserved(cache: &Path) {
     }
 }
 
+/// Before anything weighs or opens a plugin: what a Tisty without the next minor took out of its record.
+pub fn given_again(cache: &Path) {
+    for mut record in installed(cache) {
+        if given::put_back(cache, &mut record) {
+            let _ = recorded(cache, record);
+        }
+    }
+}
+
 fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
-    std::fs::write(
-        records_at(cache).join(format!("{}.json", record.id)),
-        serde_json::to_vec_pretty(&record).map_err(|_| Refusal::of("unwritable"))?,
-    )
-    .map_err(|_| Refusal::of("unwritable"))?;
+    let unwritable = || Refusal::of("unwritable");
+    let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
+    let was = tisty_plugin::approved::record(cache, &record.id);
+    given::keep(cache, &record).map_err(|_| unwritable())?;
+    let at = records_at(cache).join(format!("{}.json", record.id));
+    if std::fs::write(at, said).is_err() {
+        // What the person was told is not saved is not to come back given at the next start.
+        if let Some(was) = was {
+            let _ = given::keep(cache, &was);
+        }
+        return Err(unwritable());
+    }
     Ok(record)
 }
 

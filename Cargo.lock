@@ -5857,6 +5857,7 @@ dependencies = [
  "block2",
  "image",
  "jiff",
+ "libc",
  "log",
  "objc2",
  "objc2-app-kit",
@@ -5902,6 +5903,7 @@ dependencies = [
  "tisty-session",
  "tisty-share-proto",
  "tisty-sharing",
+ "tisty-talks",
  "tisty-webdav",
  "tokio",
  "toml",
@@ -6161,6 +6163,14 @@ dependencies = [
  "tisty-share-proto",
  "toml_edit",
  "ulid",
+]
+
+[[package]]
+name = "tisty-talks"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

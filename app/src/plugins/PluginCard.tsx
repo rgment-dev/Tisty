@@ -147,7 +147,7 @@ export default function PluginCard(props: Props) {
       },
     };
     const methods: Record<string, Method> = {
-      ...picturesBrought(reads(owner.id), gesture),
+      ...picturesBrought(reads(owner.id, hand), gesture),
       ...opens(owner.id, () => here, hand),
       ...textLinks(owner, hand, () => here),
       ...copies(owner.id, () => here, hand),

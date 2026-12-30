@@ -140,7 +140,7 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
     const methods: Record<string, Method> = {
-      ...picturesBrought(reads(owner.id), gesture),
+      ...picturesBrought(reads(owner.id, hand), gesture),
     };
     const went = wentBy(methods);
     typedIn(methods, kind, gesture);
