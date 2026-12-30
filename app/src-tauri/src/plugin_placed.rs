@@ -538,6 +538,41 @@ pub fn list(
     Ok(Listed::whole(all.ok_or(Refused::Failed)?))
 }
 
+/// The place of that name the person let the plugin read, for good or for this time.
+pub fn to_read(
+    app: &tauri::AppHandle,
+    window: &str,
+    record: &Installed,
+    place: &str,
+) -> Result<Placed, Refused> {
+    let (private, _) = session_of(app);
+    let (kept, for_once) = all_of(app, &private, &record.id, window)?;
+    readable(record, &kept, &for_once, place)
+}
+
+fn readable(
+    record: &Installed,
+    kept: &Places,
+    for_once: &Places,
+    place: &str,
+) -> Result<Placed, Refused> {
+    let mut why = Refused::Missing;
+    for (all, once) in [(kept, false), (for_once, true)] {
+        let Some(one) = all.get(place) else {
+            continue;
+        };
+        if !one.uses.contains(&PlaceUse::Read) {
+            why = Refused::Unapproved;
+            continue;
+        }
+        match may(record, &[PlaceUse::Read], one.kind, once) {
+            Ok(()) => return Ok(one.clone()),
+            Err(lacks) => why = lacks,
+        }
+    }
+    Err(why)
+}
+
 fn asked_now(
     placing: &Placing,
     approved: &Approved,

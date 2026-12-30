@@ -47,10 +47,10 @@ export interface FileAdded {
 export interface FileCard {
   /** How many bytes it holds. */
   readonly bytes: number;
-  /** When it last changed, in UTC. */
-  readonly changedAt: string;
-  /** When it last changed, in the person's language. */
-  readonly changedSaid: string;
+  /** When it last changed, in UTC, or null when nothing on this computer tells. */
+  readonly changedAt: string | null;
+  /** When it last changed, in the person's language, or null. */
+  readonly changedSaid: string | null;
   /** Its type, as image/png. */
   readonly media: string;
   /** Its type in the person's language. */

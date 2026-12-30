@@ -432,3 +432,36 @@ fn what_was_for_once_goes_with_its_page_or_its_window() {
     placing.closed("side");
     assert_eq!(left(), 1);
 }
+
+#[test]
+fn only_what_was_given_to_be_read_is_read_and_with_the_permission_for_it() {
+    let mut lab = Lab::new();
+    let at = lab.folder("notes");
+    let one = |id: &str, kind, uses: &[PlaceUse]| Placed {
+        id: id.to_owned(),
+        title: String::new(),
+        kind,
+        uses: uses.to_vec(),
+        at: at.clone(),
+        real: at.clone(),
+        suggested: None,
+        distro: None,
+    };
+    lab.kept
+        .keep(one("folder", PlaceKind::Folder, &[PlaceUse::Read]));
+    lab.kept
+        .keep(one("out", PlaceKind::Folder, &[PlaceUse::Out]));
+    let mut once = Places::default();
+    once.keep(one("file", PlaceKind::Files, &[PlaceUse::Read]));
+    let read = |granted: &[&str], place: &str| {
+        readable(&holding(granted), &lab.kept, &once, place).map(|one| one.id)
+    };
+    assert_eq!(read(&["files.read"], "folder").unwrap(), "folder");
+    assert_eq!(read(&["files.pick"], "file").unwrap(), "file");
+    assert!(matches!(
+        read(&["files.pick"], "folder"),
+        Err(Refused::Lacks(_))
+    ));
+    assert_eq!(read(&["files.read"], "out"), Err(Refused::Unapproved));
+    assert_eq!(read(&["files.read"], "other"), Err(Refused::Missing));
+}

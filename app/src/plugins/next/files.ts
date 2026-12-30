@@ -3,7 +3,7 @@ import { type PlacesShown, pluginPlacedPick, pluginPlacedYes } from "../../api/p
 import { askPerson, oneAtATime } from "../asking";
 import type { Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
-import { called } from "../methods";
+import { called, LONGEST_BOUNDED_IN_RUST } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { choseOnce, pageGone } from "../placesOnce";
 import { DOORS } from "../served";
@@ -11,6 +11,7 @@ import type { Family } from "./family";
 import type { PlaceCard, PlacesChosen } from "./types";
 
 export const PLACES_ASK = "places.ask";
+export const FILES_READ = "files.read";
 
 const DECLINED: PlacesChosen = { answer: "declined", items: [] };
 
@@ -58,15 +59,25 @@ async function askedOnce(
   return { answer: "done", items: [...shown.had, ...chosen] };
 }
 
-export const files: Family = (plugin, hand) => {
-  const [permission = "", ...beside] = DOORS[PLACES_ASK]?.any ?? [];
-  return {
-    [PLACES_ASK]: {
-      permission,
-      beside,
-      patient: true,
-      run: (args, signal, waiting) =>
-        oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting)),
-    },
-  };
+const openedBy = (name: string) => {
+  const [permission = "", ...beside] = DOORS[name]?.any ?? [];
+  return { permission, beside };
 };
+
+// Turning a large file into words, or a stopped disk waking up, takes longer than a call that only looks.
+const READ_WITHIN_MS = 60_000;
+
+export const files: Family = (plugin, hand) => ({
+  [PLACES_ASK]: {
+    ...openedBy(PLACES_ASK),
+    patient: true,
+    run: (args, signal, waiting) =>
+      oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting)),
+  },
+  [FILES_READ]: {
+    ...openedBy(FILES_READ),
+    longestAnswer: LONGEST_BOUNDED_IN_RUST,
+    within: READ_WITHIN_MS,
+    run: (args, signal) => called(plugin.id, FILES_READ, args, signal),
+  },
+});

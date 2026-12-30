@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { OpenPlugin } from "../api/pluginOpened";
+
+vi.mock("../api/plugins", () => ({
+  pluginCall: vi.fn(),
+  pluginCancel: vi.fn(async () => undefined),
+  callToken: () => "token",
+}));
+
+import { pluginCall } from "../api/plugins";
+import { adopt } from "../locales";
+import { mediaSaid, sizeSaid } from "../plugins/filesSaid";
+import { handOf } from "../plugins/gesture";
+import { called } from "../plugins/methods";
+import { FILES_READ, files } from "../plugins/next/files";
+import type { FileCard } from "../plugins/next/types";
+
+const call = vi.mocked(pluginCall);
+const plugin = { id: "acme", name: "Acme", granted: ["files.read"] } as unknown as OpenPlugin;
+
+beforeEach(() => {
+  adopt("en");
+  call.mockReset();
+});
+
+describe("the files a plugin lists", () => {
+  it("say their size, their date and their type to the person", async () => {
+    const one = { of: { place: "notes", file: "trip.ics" }, name: "trip.ics" };
+    const told = { ...one, media: "text/calendar", bytes: 48_211, changedAt: null };
+    call.mockResolvedValue({ items: [told], next: null });
+    const { items } = (await called("acme", "files.list", {})) as { items: FileCard[] };
+    expect(items).toEqual([
+      { ...told, mediaSaid: "ICS text", sizeSaid: "48 kB", changedSaid: null },
+    ]);
+  });
+
+  it("say a size in the unit that fits", () => {
+    expect([0, 1, 999, 1_000, 1_540_000, 999_999].map(sizeSaid)).toEqual([
+      "0 bytes",
+      "1 byte",
+      "999 bytes",
+      "1 kB",
+      "1.5 MB",
+      "1 MB",
+    ]);
+  });
+
+  it("say a type in the language of the person", () => {
+    adopt("es");
+    expect(mediaSaid("map.png", "image/png")).toBe("Imagen PNG");
+    expect(mediaSaid("LICENSE", "application/octet-stream")).toBe("Archivo");
+  });
+});
+
+describe("a file a plugin reads", () => {
+  const read = files(
+    plugin,
+    handOf(() => false),
+    () => true,
+  )[FILES_READ];
+
+  it("needs no press, and may be as long as a talk of many megabytes", async () => {
+    const said = { content: { form: "text", text: "hello" }, veiled: 0 };
+    call.mockResolvedValue(said);
+    expect(await read.run({ of: { place: "notes" }, form: "text" })).toEqual(said);
+    expect(read.longestAnswer).toBeGreaterThan(30_000_000);
+    expect(read).toMatchObject({
+      permission: "files.pick",
+      beside: ["files.attached", "files.read", "files.attached-content"],
+    });
+  });
+});

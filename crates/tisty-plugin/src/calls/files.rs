@@ -2,7 +2,7 @@ use serde::de::{Deserializer, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::things::{FileName, Outcome, Thing};
+use super::things::{FileName, LONGEST_PATH, Outcome, Thing};
 use super::{Call, Few, Listed, Maybe, Text};
 use crate::family::{Family, asks, permission, reads, writes};
 use crate::permission::Class;
@@ -47,10 +47,11 @@ pub const FAMILY: Family = Family {
         .may(&["platform.wsl"])
         .ready(),
         reads("places.list", &[]).ready(),
-        reads("files.list", &[ATTACHED, READ]),
+        reads("files.list", &[PICK, ATTACHED, READ]).ready(),
         asks("files.read", &[PICK, ATTACHED, READ, ATTACHED_CONTENT])
             .may(&["secrets.pass"])
-            .gives(),
+            .gives()
+            .ready(),
         writes("files.add", &[ADD]),
     ],
 };
@@ -196,7 +197,7 @@ pub struct PlacesAsk {
 pub struct PlaceCard {
     /// Its name for the other calls. Never where it is.
     pub place: String,
-    /// What the person sees it called.
+    /// What the person sees it called: of a file, its name with its ending.
     pub title: String,
     /// Whether it is files or a folder.
     pub kind: PlaceKind,
@@ -241,7 +242,7 @@ pub struct FilesList {
     pub deep: Maybe<bool>,
     /// What next said, for the page that follows.
     #[serde(default)]
-    pub after: Maybe<Text<LONGEST_AFTER>>,
+    pub after: Maybe<Text<LONGEST_PATH>>,
 }
 
 /// One file.
@@ -261,10 +262,10 @@ pub struct FileCard {
     pub bytes: u64,
     /// Its size in the person's language.
     pub size_said: String,
-    /// When it last changed, in UTC.
-    pub changed_at: String,
-    /// When it last changed, in the person's language.
-    pub changed_said: String,
+    /// When it last changed, in UTC, or null when nothing on this computer tells.
+    pub changed_at: Option<String>,
+    /// When it last changed, in the person's language, or null.
+    pub changed_said: Option<String>,
 }
 
 /// The form a file is given in. Tisty turns it into that form, so no plugin has to know the format.

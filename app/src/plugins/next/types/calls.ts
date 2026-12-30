@@ -238,8 +238,11 @@ export interface TistyMethods
   "places.list": { args: PlacesListArgs; value: ListOfPlaceCard };
   /**
    * Lists the files of a place, a document, a task or a folder. Those of a place need files.read,
-   * and those kept inside Tisty need files.attached. Sizes, dates and types come in the person's
-   * language too. Permission `files.attached` (medium) or `files.read` (risky). Since 1.1.
+   * or files.pick when it was chosen for once, and those kept inside Tisty need files.attached.
+   * What a link leads out to, what keeps passwords or keys and what the system asks the person
+   * about are left out. A page may come with fewer files, even none, and still have a next. Sizes,
+   * dates and types come in the person's language too. Permission `files.pick` (medium) or
+   * `files.attached` (medium) or `files.read` (risky). Since 1.1.
    */
   "files.list": { args: FilesListArgs; value: ListOfFileCard };
   /**
@@ -247,9 +250,10 @@ export interface TistyMethods
    * A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside
    * Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and
    * keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do
-   * with them. Permission `files.pick` (medium) or `files.attached` (medium) or `files.read`
-   * (risky) or `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too.
-   * Since 1.1.
+   * with them. It covers what it knows, and a password made of common words may still show. The
+   * print serves to compare on this computer, never with another. Permission `files.pick` (medium)
+   * or `files.attached` (medium) or `files.read` (risky) or `files.attached-content` (risky). Part
+   * of it needs `secrets.pass` (critical) too. Since 1.1.
    */
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
