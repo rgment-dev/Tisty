@@ -823,6 +823,7 @@ const WORDS = [
   "pluginAgentsWordsTitleSeveral",
   "pluginAgentsWords",
   "pluginAgentsWordsYes",
+  "pluginAgentsTalks",
   "pluginAgentsGoesTitle",
   "pluginAgentsGoesTitleSeveral",
   "pluginAgentsGoesHere",
