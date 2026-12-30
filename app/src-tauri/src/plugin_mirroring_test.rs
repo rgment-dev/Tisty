@@ -1,0 +1,78 @@
+use super::*;
+
+const QUICK: Pace = Pace {
+    calm: Duration::from_millis(10),
+    longest: Duration::from_millis(25),
+    busy: Duration::from_millis(50),
+    slowest: Duration::from_millis(500),
+};
+
+fn after(now: Instant, millis: u64) -> Instant {
+    now + Duration::from_millis(millis)
+}
+
+#[test]
+fn it_waits_for_calm_but_not_for_ever() {
+    let now = Instant::now();
+    let mut due = Due::began(now, &QUICK);
+    due.done(now, &QUICK);
+    due.woken(Wake::Stirred, now, &QUICK);
+    assert_eq!(due.at, after(now, 10));
+    due.woken(Wake::Stirred, after(now, 8), &QUICK);
+    assert_eq!(due.at, after(now, 18));
+    due.woken(Wake::Stirred, after(now, 17), &QUICK);
+    due.woken(Wake::Stirred, after(now, 24), &QUICK);
+    assert_eq!(due.at, after(now, 25), "a person who goes on typing");
+}
+
+#[test]
+fn one_put_off_goes_whole_when_it_was_asked_whole() {
+    let now = Instant::now();
+    let mut due = Due::began(now, &QUICK);
+    due.done(now, &QUICK);
+    due.woken(Wake::Look, now, &QUICK);
+    due.put_off(now, &QUICK);
+    assert_eq!((due.at, due.goes_whole()), (after(now, 50), true));
+}
+
+#[test]
+fn a_word_about_something_else_is_no_reason_to_go_whole_but_its_time_is() {
+    let now = Instant::now();
+    let mut due = Due::began(now, &QUICK);
+    assert!(due.goes_whole(), "nobody said a word in all that time");
+    due.woken(Wake::Stirred, now, &QUICK);
+    assert!(!due.goes_whole());
+    due.woken(Wake::Look, now, &QUICK);
+    assert!(due.goes_whole());
+    due.done(now, &QUICK);
+    due.woken(Wake::Stirred, now, &QUICK);
+    assert!(!due.goes_whole());
+}
+
+#[test]
+fn only_the_files_of_a_mirror_and_the_way_to_them_are_heard() {
+    let root = Path::new("home");
+    let files = inside(
+        root,
+        vec![root.join("skills/one/SKILL.md"), root.join("a.md")],
+    );
+    let counts = |at: &str| leads(Path::new(at), &files);
+    assert!(counts("a.md") && counts("skills") && counts("skills/one"));
+    assert!(!counts("projects") && !counts("skills/two") && !counts("a.md.tmp"));
+}
+
+#[test]
+fn a_folder_is_listened_to_only_while_a_mirror_goes_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (says, hears) = mpsc::channel();
+    let mut ears = Ears::default();
+    ears.listen([(root.clone(), vec![root.join("a.md")])].into(), &says);
+    let heard = || hears.recv_timeout(Duration::from_secs(20));
+    assert_eq!(heard(), Ok(Wake::Look), "what changed before it listened");
+    ears.listen([(root.clone(), vec![root.join("b.md")])].into(), &says);
+    let counted = ears.0[&root].0.read().unwrap().clone();
+    assert_eq!(counted, [Path::new("b.md")]);
+    ears.listen(BTreeMap::new(), &says);
+    assert!(ears.0.is_empty());
+}

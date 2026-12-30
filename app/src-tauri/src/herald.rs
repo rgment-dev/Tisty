@@ -369,6 +369,10 @@ pub fn watch(
             }
             let bell = stirring::rung(&paths);
             let nudged = nudge.taken();
+            #[cfg(tisty_flag = "plugin_api_next")]
+            if nudged || bell != heard {
+                crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Stirred);
+            }
             let plugins_hear = crate::plugin_events::wanted(&app);
             if bell == heard && round.elapsed() < EVERY && !(nudged && plugins_hear) {
                 if nudged {

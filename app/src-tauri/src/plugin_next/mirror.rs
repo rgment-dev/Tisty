@@ -15,6 +15,8 @@ use crate::{Session, held};
 
 mod asked;
 
+pub(crate) use asked::needs;
+
 const DOCS: &str = "docs.read";
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
@@ -53,7 +55,7 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
 }
 
 // What the plugin could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
-fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
+pub(crate) fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     doc_within(state, record, kept, permission)
         && (!holds(record, DOCS) || doc_reached(state, record, kept))
 }

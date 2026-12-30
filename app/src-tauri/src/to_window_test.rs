@@ -230,6 +230,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     here.push(ToWindow::PluginSend.name().to_string());
     here.push(ToWindow::PluginSettings(String::new()).name().to_string());
     here.push(ToWindow::PluginItems.name().to_string());
+    here.push(ToWindow::PluginMirrors.name().to_string());
     here.push(ToWindow::PluginPermission(None).name().to_string());
     here.push(ToWindow::PluginTrees.name().to_string());
     here.push(
@@ -292,7 +293,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     let mut there = told_keys_in_the_window();
     there.sort();
     assert_eq!(here, there);
-    assert_eq!(here.len(), 54);
+    assert_eq!(here.len(), 55);
 }
 
 fn sources(dir: &Path, found: &mut Vec<std::path::PathBuf>) {
