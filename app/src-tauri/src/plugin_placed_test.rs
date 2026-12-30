@@ -204,6 +204,33 @@ fn whether_the_person_is_asked_says_nothing_of_the_disk() {
 }
 
 #[test]
+fn one_in_a_distribution_that_is_another_now_is_asked_about_again() {
+    let mut lab = Lab::new();
+    lab.folder("notes");
+    let record = holding(&["files.read"]);
+    let (sheet, _) = lab.ask(&record, notes(&["read"])).unwrap();
+    let mut new = lab.say_yes(sheet).remove(0);
+    new.distro = Some(tied_to(&distro("Ubuntu")));
+    lab.kept.keep(new);
+    let (_, shown) = lab.ask(&record, notes(&["read"])).unwrap();
+    assert_eq!((shown.whole, shown.offers.len()), (false, 1));
+}
+
+#[test]
+fn files_never_take_the_room_of_the_folders_a_wildcard_looks_for() {
+    let lab = Lab::new();
+    lab.folder("notes-work");
+    for one in 0..=MOST_FOUND {
+        std::fs::write(lab.home.path().join(format!("notes-{one:03}")), "").unwrap();
+    }
+    let args = json!({ "kind": "folder", "uses": ["read"],
+        "suggest": [{ "place": "notes", "at": "{home}/notes-*" }] });
+    let (sheet, _) = lab.ask(&holding(&["files.read"]), args).unwrap();
+    let ids: Vec<&str> = sheet.offers.values().map(|one| one.id.as_str()).collect();
+    assert_eq!(ids, ["notes@notes-work"]);
+}
+
+#[test]
 fn a_whole_drive_is_not_called_by_its_share() {
     let temp = std::env::temp_dir();
     let root = temp.ancestors().last().unwrap();

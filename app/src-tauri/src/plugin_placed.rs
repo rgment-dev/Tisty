@@ -281,6 +281,7 @@ impl Look<'_> {
                     ..self.placed(id, at, &home)?
                 })
             })
+            .take(MOST_FOUND)
             .collect()
     }
 }
@@ -295,7 +296,6 @@ fn among(folder: &Path, starts: &str) -> Vec<(Option<String>, PathBuf)> {
         .filter(|name| name.starts_with(starts) && name.len() > starts.len())
         .collect();
     names.sort();
-    names.truncate(MOST_FOUND);
     names
         .into_iter()
         .map(|name| (Some(name.clone()), folder.join(name)))
@@ -371,7 +371,10 @@ fn sheet(
                         .as_ref()
                         .is_none_or(|told| told.at == one.at.as_str())
             })
-            .filter(|old| here.stands(old).state != PlaceState::Moved)
+            .filter(|old| {
+                let state = here.stands(old).state;
+                !matches!(state, PlaceState::Moved | PlaceState::Unset)
+            })
     };
     let all: Option<Vec<&Placed>> = match &again {
         Some(old) => {
@@ -658,17 +661,28 @@ pub fn plugin_placed_yes(
     let told = |why: Refused| {
         Refusal::of(match why {
             Refused::Full => "placesFull",
+            Refused::Cancelled => "stopped",
             _ => "unwritable",
         })
+    };
+    // Removed or changed since it was asked, it would find this waiting for it when it came back.
+    let still = || {
+        let now = approved.record(&id);
+        match now.is_some_and(|one| one.print == asked.print) {
+            true => Ok(()),
+            false => Err(Refused::Cancelled),
+        }
     };
     let chosen = if asked.once {
         let mut all = locked(&placing.once);
         let mine = all
             .entry((id.clone(), window.label().to_owned()))
             .or_default();
-        kept(mine, chosen)
+        still().and_then(|()| kept(mine, chosen))
     } else {
-        changed(&private, &id, |all| kept(all, chosen))
+        changed(&private, &id, |all| {
+            still().and_then(|()| kept(all, chosen))
+        })
     }
     .map_err(told)?;
     locked(&placing.sheets).remove(&id);

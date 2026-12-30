@@ -71,7 +71,7 @@ impl Described for PlacesAsk {
 impl Described for PlacesList {
     const TEXT: Text = Text {
         summary: "Lists the places outside Tisty the person chose for the plugin.",
-        description: "One chosen on another computer comes too, and says that nobody told where it goes on this one.",
+        description: "Each says how it stands on this computer now: one whose folder is gone, or whose Linux distribution is not running, comes too.",
         result: "places",
         refusals: &[INVALID],
         limits: &[],
@@ -80,7 +80,7 @@ impl Described for PlacesList {
 
     fn examples() -> Vec<Example<Listed<PlaceCard>>> {
         vec![Example {
-            name: "One that is not on this computer yet",
+            name: "One whose folder is not there",
             args: json!({}),
             value: Listed::whole(vec![PlaceCard {
                 place: "inbox".to_owned(),
@@ -88,7 +88,7 @@ impl Described for PlacesList {
                 kind: PlaceKind::Folder,
                 uses: vec![PlaceUse::Read],
                 once: false,
-                state: PlaceState::Unset,
+                state: PlaceState::Missing,
                 suggested: Some("inbox".to_owned()),
                 distro: None,
             }]),

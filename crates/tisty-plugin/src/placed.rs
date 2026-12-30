@@ -234,7 +234,7 @@ impl Places {
     pub fn keep(&mut self, mut new: Placed) {
         match self.0.iter_mut().find(|one| one.id == new.id) {
             Some(old) => {
-                if old.real == new.real && old.distro == new.distro {
+                if old.real == new.real && old.distro == new.distro && old.kind == new.kind {
                     let more: Vec<_> = old
                         .uses
                         .iter()

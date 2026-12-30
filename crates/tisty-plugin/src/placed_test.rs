@@ -168,6 +168,18 @@ fn what_a_place_may_do_grows_only_in_the_same_folder() {
     all.keep(placed("notes", there, &[PlaceUse::Out]));
     assert_eq!(all.get("notes").unwrap().uses, [PlaceUse::Out]);
     assert_eq!(all.iter().count(), 1);
+
+    // Files the person let it write, and then a folder of that same name.
+    let there = all.get("notes").unwrap().clone();
+    all.keep(Placed {
+        kind: match there.kind {
+            PlaceKind::Folder => PlaceKind::Files,
+            PlaceKind::Files => PlaceKind::Folder,
+        },
+        uses: vec![PlaceUse::Read],
+        ..there
+    });
+    assert_eq!(all.get("notes").unwrap().uses, [PlaceUse::Read]);
     assert!(all.forget("notes") && !all.forget("notes"));
 }
 

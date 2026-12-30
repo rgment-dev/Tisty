@@ -361,9 +361,10 @@ export function doorsOf(contract, before) {
       const ids = of.map(({ id }) => id);
       const any = `any: [${ids.map((id) => JSON.stringify(id)).join(", ")}]`;
       const flat = `  ${JSON.stringify(one.name)}: { ${any}, does: "${does}" },`;
-      return flat.length <= LONGEST_LINE
-        ? `${flat}\n`
-        : `  ${JSON.stringify(one.name)}: {\n    ${any},\n    does: "${does}",\n  },\n`;
+      if (flat.length <= LONGEST_LINE) return `${flat}\n`;
+      const each = ids.map((id) => `      ${JSON.stringify(id)},\n`).join("");
+      const list = `    ${any},`.length <= LONGEST_LINE ? any : `any: [\n${each}    ]`;
+      return `  ${JSON.stringify(one.name)}: {\n    ${list},\n    does: "${does}",\n  },\n`;
     })
     .sort();
   return `

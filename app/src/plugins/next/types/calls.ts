@@ -180,8 +180,9 @@ export interface TistyMethods extends Before.TistyMethods {
    */
   "places.ask": { args: PlacesAskArgs; value: PlacesChosen };
   /**
-   * Lists the places outside Tisty the person chose for the plugin. One chosen on another computer
-   * comes too, and says that nobody told where it goes on this one. No permission. Since 1.1.
+   * Lists the places outside Tisty the person chose for the plugin. Each says how it stands on this
+   * computer now: one whose folder is gone, or whose Linux distribution is not running, comes too.
+   * No permission. Since 1.1.
    */
   "places.list": { args: PlacesListArgs; value: ListOfPlaceCard };
   /**
