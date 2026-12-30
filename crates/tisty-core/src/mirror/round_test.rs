@@ -479,6 +479,90 @@ fn settings_that_connect_nothing_and_words_about_it_go_as_any_other() {
 }
 
 #[test]
+fn what_a_program_would_run_as_it_reads_a_file_waits_for_the_person_each_time() {
+    for (head, doc) in [
+        (Some("---\nname: x\n"), "hooks:\n  Stop: []\n---\nWords.\n"),
+        (Some("---\n"), "a: 1\r\nhooks: x\r\n---\r\nWords.\r\n"),
+        (Some("---\nabout: \"x\n"), "y\"\nhooks: x\n---\n"),
+        (Some("+++\n"), "[hooks]\n+++\nWords.\n"),
+        (None, "---\nhooks:\n  Stop: []\n---\nWords.\n"),
+        (None, "\u{feff}---\r\nhooks: x\r\n---\r\nWords.\r\n"),
+        (None, "---js\n{ a: 1 }\n---\n"),
+        (None, "Now: !`whoami`\n"),
+        (None, "```!\nwhoami\n```\n"),
+    ] {
+        for name in ["a.md", "a.mdc", "rules"] {
+            let mut room = room(BOTH);
+            room.form.head = head.map(str::to_owned);
+            room.doc(name, doc);
+            assert_eq!(
+                room.round(),
+                [Act::Wait(Why::Asks)],
+                "{name} {head:?} {doc:?}"
+            );
+            assert_eq!(room.says(name), None);
+
+            let whole = room.form.written(doc, Finish::default()).unwrap();
+            let yes = Answer {
+                keep: Side::Doc,
+                here: printed(&whole),
+                there: None,
+                anew: false,
+            };
+            room.book(|book, root| book.answer(&root.join(name), yes));
+            assert_eq!(room.round(), [Act::Write], "{name} {head:?} {doc:?}");
+            assert_eq!(room.round(), [Act::Rest]);
+            room.doc(name, &format!("{doc}More.\n"));
+            assert_eq!(
+                room.round(),
+                [Act::Wait(Why::Asks)],
+                "once is not each time"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_header_that_would_connect_a_program_goes_neither_way() {
+    let connects = "---\nmcpServers:\n  x: {}\n---\nWords.\n";
+    for (doc, file) in [(connects, None), ("Words.\n", Some(connects))] {
+        let mut room = room(BOTH);
+        room.doc("a.md", doc);
+        if let Some(file) = file {
+            room.file("a.md", file);
+        }
+        assert_eq!(room.round(), [Act::Wait(Why::Connects)]);
+        assert_eq!(
+            (room.docs["a.md"].as_str(), room.says("a.md").as_deref()),
+            (doc, file)
+        );
+    }
+    let mut parted = room(OUT);
+    parted.form.head = Some("---\nname: x\n".into());
+    parted.doc("a.md", "mcpServers: {}\n---\nWords.\n");
+    assert_eq!(parted.round(), [Act::Wait(Why::Connects)]);
+    assert_eq!(parted.says("a.md"), None);
+}
+
+#[test]
+fn two_changes_that_would_have_something_run_once_joined_are_not_joined() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n\ntwo\n\nthree\n");
+    assert_eq!(room.round(), [Act::Write]);
+    let (doc, file) = ("---\n\ntwo\n\nthree\n", "one\n\ntwo\n\nhooks: x\n");
+    room.doc("a.md", doc);
+    room.file("a.md", file);
+    assert_eq!(room.round(), [Act::Wait(Why::Both)]);
+    assert_eq!(
+        (
+            room.docs["a.md"].as_str(),
+            room.says("a.md").unwrap().as_str()
+        ),
+        (doc, file)
+    );
+}
+
+#[test]
 fn a_file_another_program_connects_after_is_left_as_it_is() {
     let mut room = room(BOTH);
     room.doc("settings.json", "{\"a\": 1}\n");

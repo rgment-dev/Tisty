@@ -11,7 +11,7 @@ use super::{
     decide, weigh,
 };
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::{Piece, connects_by_name, connects_by_words};
+use crate::pieces::{self, Piece, connects_by_name, connects_by_words};
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
@@ -408,7 +408,10 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
             ..Meant::waits(Why::Unfit)
         };
     };
-    let connects = |file: &[u8]| connects_by_words(&one.at, file);
+    let does = |file: &[u8]| pieces::does(&one.at, file);
+    let connects = |file: &[u8]| {
+        connects_by_words(&one.at, file) || does(file) == Some(pieces::Does::Connects)
+    };
     let known = connects_by_name(one.root, &one.at) || connects(&here);
     if known || now.as_deref().is_some_and(connects) {
         return Meant {
@@ -426,9 +429,14 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         };
     }
     let drift = weigh(base, &print, now);
+    // Whoever wrote each part of it, nobody saw what they are together: one that has something run waits each time.
+    let runs = does(&here) == Some(pieces::Does::Runs);
     let case = Case {
         ways: one.ways,
-        asks: one.asks,
+        asks: Ways {
+            out: one.asks.out || runs,
+            ..one.asks
+        },
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,
@@ -919,6 +927,10 @@ fn comes(
     let file = one.form.written(&words, finish).map_err(|_| Why::Unfit)?;
     if covered(&file) {
         return Err(Why::Covered);
+    }
+    // Made of both, it says what neither did alone.
+    if act == Act::Weave && pieces::does(&one.at, &file).is_some() {
+        return Err(Why::Both);
     }
     let does = Does::Bring {
         words,

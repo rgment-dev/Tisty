@@ -7,9 +7,9 @@ use std::path::Path;
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
 use super::round::{Meant, Round, Unnoted, away, covered, said, went};
-use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
+use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Ways, Why, decide};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::{Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
+use crate::pieces::{self, Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
 
 struct Look<'a> {
     piece: &'a Piece,
@@ -152,9 +152,14 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         }
         _ => drifted(&found, row, known, &here),
     };
+    // Only the piece: what the rest of the file has run is not of Tisty's making.
+    let runs = pieces::does(&one.at, look.words.as_bytes()).is_some();
     let case = Case {
         ways: one.ways,
-        asks: one.asks,
+        asks: Ways {
+            out: one.asks.out || runs,
+            ..one.asks
+        },
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,

@@ -13,7 +13,9 @@ mod section;
 mod settings;
 mod tree;
 
-pub(crate) use plugs::{declared, named as connects_by_name, said as connects_by_words};
+pub(crate) use plugs::{
+    Does, declared, does, named as connects_by_name, said as connects_by_words,
+};
 use settings::Sheet;
 
 const BOM: char = '\u{feff}';
