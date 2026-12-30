@@ -31,6 +31,8 @@ pub const FAMILY: Family = Family {
             "history.read",
             "platform.wsl",
         ])
+        // Nothing says when something runs or is read.
+        .outside()
         .ready()],
 };
 

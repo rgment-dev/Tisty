@@ -628,7 +628,11 @@ fn the_runs_of_all_the_lines_of_a_script_are_told_as_its_own() {
     room.ran(1, &keys[0], Outcome::Ran, Some(0), 100);
     room.ran(1, &keys[1], Outcome::Ran, Some(3), 300);
     room.ran(2, &keys[1], Outcome::TimedOut, None, 500);
-    room.ran(1, &other[0], Outcome::Ran, Some(0), 900);
+    room.ran(1, &other[0], Outcome::Ran, Some(0), 5_000);
+    for n in 0..12 {
+        let (key, ms) = if n < 8 { (0, 100) } else { (1, 900) };
+        room.ran(5, &keys[key], Outcome::Ran, Some(0), ms);
+    }
     let said = room
         .asked(&who, json!({ "of": { "script": "save.sh" } }))
         .unwrap();
@@ -645,9 +649,12 @@ fn the_runs_of_all_the_lines_of_a_script_are_told_as_its_own() {
         ]
     );
     let words: Vec<&str> = said.notes.iter().map(|one| one.said.as_str()).collect();
-    assert_eq!(words[0], "It ended well 1 of 3 times.");
-    // Of every line together, not of the last one called.
-    assert!(words.iter().any(|one| one.contains("300 ms")), "{words:?}");
+    assert_eq!(words[0], "It ended well 13 of 15 times.");
+    // Of every line together: each alone takes one of the two.
+    let speed = words
+        .iter()
+        .any(|one| one.contains("100 ms") && one.contains("900 ms"));
+    assert!(speed, "{words:?}");
 }
 
 #[test]
