@@ -154,7 +154,7 @@ pub struct TaskRead {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "What helps to understand it: pages, tickets, commits, and the tasks and documents the plugin reads. A session of an assistant, a folder of this computer and a file are never told.",
+            description = "What helps to understand it: pages, tickets, commits, and the tasks and documents the plugin reads. A session of an assistant, a folder or a file of a computer and an address with a key in it are never told.",
             extend("x-tisty-since" = "1.1")
         )
     )]
