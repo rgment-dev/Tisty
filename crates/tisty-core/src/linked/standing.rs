@@ -66,6 +66,10 @@ pub fn on_disk(at: &Path) -> Result<Option<Vec<u8>>, Fault> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
     };
+    // A pipe would keep whoever reads it waiting for good.
+    if !meta.is_file() {
+        return Err(Fault::Io("it is not a file".into()));
+    }
     if meta.len() > READ_AT_MOST {
         return Err(Fault::TooBig);
     }
