@@ -40,6 +40,10 @@ export interface HistoryRestoreArgs {
 
 /** How two things differ. */
 export interface Compared {
+  /** Whether what changed is longer than the lines told of it. */
+  readonly cut: boolean;
+  /** Whether how the lines end differs too, which no line shows. */
+  readonly endings: boolean;
   /** Each run of lines, in order. */
   readonly items: readonly Difference[];
   /** What to send back as after for the part that follows, or null when this is the last. */
@@ -108,8 +112,8 @@ export interface ThingRead {
 export interface VersionCard {
   /** When it was kept, in UTC. */
   readonly at: string;
-  /** Who made it. */
-  readonly by: MadeBy;
+  /** Who wrote it, or null when Tisty does not know. */
+  readonly by: MadeBy | null;
   /** How many bytes it holds. */
   readonly bytes: number;
   /** What it was called, or null. */

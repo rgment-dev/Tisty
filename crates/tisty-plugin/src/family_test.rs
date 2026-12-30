@@ -162,6 +162,37 @@ fn fifty_calls_are_named_once_and_none_was_there_before() {
     assert_eq!(ids.len(), rules().count() + TABLE.len());
 }
 
+/// What is published answers. A call that is not to go out with the rest is taken out of its family, and with it of the
+/// contract and the kit: there is no list of those left shut.
+///
+/// To see the count: `TISTY_FLAGS=plugin_api_next cargo test -p tisty-plugin --lib the_next_minor_goes_on -- --nocapture`
+#[test]
+fn the_next_minor_goes_on_only_with_every_call_answered() {
+    let missing: Vec<&str> = doors()
+        .filter(|one| !one.ready)
+        .map(|one| one.name)
+        .collect();
+    let all = doors().count();
+    println!("{} of {all} calls are answered", all - missing.len());
+    println!("{} are not yet: {}", missing.len(), missing.join(", "));
+    let off = include_str!("../../../features.toml")
+        .lines()
+        .any(|one| one.replace(' ', "") == "plugin_api_next=false");
+    assert!(off || missing.is_empty(), "nothing answers {missing:?}");
+}
+
+#[cfg(feature = "contract")]
+#[test]
+fn the_contract_tells_of_the_calls_there_are_and_of_no_other() {
+    let contract = crate::calls::contract::openrpc().unwrap();
+    let methods = contract["methods"].as_array().unwrap().iter();
+    let told: BTreeSet<&str> = methods
+        .filter(|one| one["x-tisty-since"] != "1.0")
+        .map(|one| one["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(told, doors().map(|one| one.name).collect());
+}
+
 #[test]
 fn every_permission_a_call_names_is_there() {
     for one in doors() {

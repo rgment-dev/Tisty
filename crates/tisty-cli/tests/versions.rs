@@ -5,9 +5,10 @@ use std::process::{Command, Stdio};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tisty_core::Op;
+use tisty_core::agent_left::AllLeft;
 use tisty_core::api::documents::entries::Led;
 use tisty_core::api::tasks::references::{Asked, RefKind, Reference};
-use tisty_core::event::{Entered, OWN, OwnKept, SCHEMA_VERSION, Thing, Whose};
+use tisty_core::event::{AgentLeft, Entered, OWN, OwnKept, SCHEMA_VERSION, Thing, Whose};
 use tisty_core::plugin_data::{self, PluginData};
 
 use crate::person;
@@ -631,6 +632,82 @@ fn ids_of_entries_cross_a_computer_on_an_earlier_release_and_lead_the_same_once_
     fresh.person().syncs().unwrap();
     fresh.person().syncs().unwrap();
     assert_eq!(led(&fresh.person(), id), told);
+}
+
+fn leaves_words(person: &person::Person, title: &str) -> AllLeft {
+    let of = Thing::Task(person.id_of(title));
+    let left = |start_here, compacted| Op::AgentLeft {
+        d: AgentLeft {
+            of: of.clone(),
+            start_here,
+            compacted,
+        },
+    };
+    person.wrote(vec![
+        left(Some(Some("go on".into())), Some(Some("summed".into()))),
+        left(Some(None), None),
+    ]);
+    let told = person.state().agent_left.clone();
+    assert_eq!(told.len(), 1);
+    told
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn an_earlier_release_opens_a_history_with_what_agents_leave_and_gives_it_back() {
+    if SCHEMA_VERSION > earlier_schema() {
+        return;
+    }
+    let earlier = Cli::earlier();
+    let title = "written by the earlier release";
+    earlier.ok(&[title]);
+    let person = person::Person::at(earlier.home.path());
+    let told = leaves_words(&person, title);
+    let store = earlier.home.path().join("data").join("store");
+    let before = snapshot(&store);
+
+    let seen = earlier.ok(&["ls", "all"]);
+    earlier.ok(&["still writing here"]);
+
+    assert!(seen.contains(title), "{seen}");
+    let after = snapshot(&store);
+    for (name, was) in &before {
+        assert!(
+            after.get(name).is_some_and(|now| now.starts_with(was)),
+            "an earlier release rewrote {name:?}, where this build put what agents leave"
+        );
+    }
+    assert_eq!(person.state().agent_left, told);
+    assert!(person.open().contains("still writing here"));
+}
+
+#[test]
+#[ignore = "needs an earlier release: .github/workflows/versions.yml provides one"]
+fn what_agents_leave_crosses_a_computer_on_an_earlier_release_and_appears_once_it_updates() {
+    if earlier_stops() {
+        return;
+    }
+    let shared = tempfile::tempdir().unwrap();
+    let (earlier, current) = written_in_turn(shared.path());
+    let title = "written by the earlier release";
+    let told = leaves_words(&current.person(), title);
+    current.person().syncs().unwrap();
+    earlier.run(&["sync"]);
+    earlier.ok(&["sync", "--confirm", &current.person().device(), "--force"]);
+
+    earlier.ok(&["sync"]);
+    earlier.ok(&["still writing here"]);
+    earlier.ok(&["sync"]);
+    current.person().syncs().unwrap();
+
+    assert_eq!(current.person().state().agent_left, told);
+    let updated = person::Person::at(earlier.home.path());
+    assert_eq!(updated.state().agent_left, told);
+    let fresh = Current::new();
+    fresh.person().shares_through(shared.path());
+    fresh.person().syncs().unwrap();
+    fresh.person().syncs().unwrap();
+    assert_eq!(fresh.person().state().agent_left, told);
 }
 
 fn sealed_in_turn(word: &str, needs: &str, said_by_this_build: impl FnOnce(&Path)) {

@@ -16,7 +16,7 @@ const NOTED: u32 = 1;
 const NAME: &str = "book.json";
 const TEXTS: &str = "texts";
 const ALONE: &str = "book.lock";
-const GOING: &str = "round.lock";
+const GOING: &str = "going.lock";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Row {
