@@ -40,7 +40,11 @@ pub struct Standing {
 impl Standing {
     fn of(home: &Path, approval: Approval) -> Self {
         Self {
-            lines: vec![format!("run-script --name {}", approval.key())],
+            lines: approval
+                .keys()
+                .iter()
+                .map(|key| format!("run-script --name {key}"))
+                .collect(),
             state: state(home, &approval),
             name: approval.name,
             place: approval.place,

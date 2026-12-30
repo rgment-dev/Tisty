@@ -220,3 +220,12 @@ fn a_document_nested_past_what_word_writes_is_refused() {
     assert!(said_by(&nested(200), "").unwrap().contains("word"));
     assert!(said_by(&nested(3000), "").is_none());
 }
+
+#[test]
+fn a_page_of_nothing_but_openings_takes_no_longer_than_it_is_long() {
+    let began = std::time::Instant::now();
+    for one in ["<", "<a", "<div/>"] {
+        tisty_core::arriving::from_html(&one.repeat(400_000));
+    }
+    assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
+}
