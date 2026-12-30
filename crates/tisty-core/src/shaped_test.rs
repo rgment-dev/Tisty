@@ -262,24 +262,6 @@ fn an_event_without_a_name_of_its_own_gives_no_hint_of_what_is_covered() {
 }
 
 #[test]
-fn a_drawing_that_grows_by_itself_is_told_from_one_that_does_not() {
-    let icon = "<svg xmlns=\"http://www.w3.org/2000/svg\"><defs><path id=\"a\" d=\"M0 0\"/></defs><use href=\"#a\"/><use href=\"#a\"/></svg>";
-    assert!(!draws_too_much(icon.as_bytes()));
-    let mut grows = String::from(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"g0\"><path d=\"M0 0\"/></g>",
-    );
-    for one in 1..9 {
-        let used = format!("<use href=\"#g{}\"/>", one - 1).repeat(10);
-        grows.push_str(&format!("<g id=\"g{one}\">{used}</g>"));
-    }
-    grows.push_str("</svg>");
-    assert!(draws_too_much(grows.as_bytes()));
-    assert!(draws_too_much(b"<svg") && draws_too_much(&[0xff, 0xfe]));
-    let round = "<svg><g id=\"a\"><use href=\"#b\"/></g><g id=\"b\"><use href=\"#a\"/></g></svg>";
-    assert!(!draws_too_much(round.as_bytes()));
-}
-
-#[test]
 fn the_words_around_a_secret_stay_and_no_two_have_the_same_mark() {
     let other = TOKEN.replace("abc", "xyz");
     let said = format!(

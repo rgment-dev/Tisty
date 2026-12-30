@@ -126,6 +126,66 @@ fn a_list_that_takes_long_hands_back_what_it_has_and_goes_on_from_there() {
     assert_eq!(told, ["1.md", "2.md", "3.md"]);
 }
 
+#[test]
+fn where_a_list_stops_says_nothing_of_what_is_shut() {
+    let lab = Lab::new();
+    for one in [
+        ".ssh/known_hosts",
+        "a.md",
+        "id_rsa",
+        "m/id_rsa",
+        "m/n.md",
+        "tisty/x",
+        "z.md",
+    ] {
+        lab.put(one, "x");
+    }
+    let (mut told, mut stops) = (Vec::new(), Vec::new());
+    let mut after = Vec::new();
+    lab.here(|here| {
+        loop {
+            let mut walk = Walk {
+                here,
+                place: "notes",
+                endings: None,
+                deep: true,
+                after: std::mem::take(&mut after),
+                unasked: &|_| None,
+                until: Instant::now(),
+                stopped: &|| false,
+                found: Vec::new(),
+                looked: 0,
+                last: Vec::new(),
+            };
+            let more = walk.through(&lab.place.real, &mut Vec::new());
+            told.extend(walk.found.into_iter().map(|one| one.name));
+            if !more || stops.len() > 20 {
+                break;
+            }
+            stops.push(walk.last.join("/"));
+            after = walk.last;
+        }
+    });
+    assert_eq!(told, ["a.md", "n.md", "z.md"]);
+    assert_eq!(stops, ["a.md", "m", "m/n.md"]);
+}
+
+#[test]
+fn a_file_is_there_only_under_its_own_name() {
+    let lab = Lab::new();
+    lab.put(".ssh/known_hosts", "x");
+    lab.put("note~1.md", "x");
+    assert_eq!(lab.take("note~1.md").unwrap(), b"x");
+    for other in [
+        "SSH~1/known_hosts",
+        "SSH~1/nothing",
+        ".ssh./known_hosts",
+        "NOTE~9.md",
+    ] {
+        assert_eq!(lab.take(other).err(), Some(Refused::Missing), "{other}");
+    }
+}
+
 fn every() -> Wanted {
     Wanted {
         endings: None,

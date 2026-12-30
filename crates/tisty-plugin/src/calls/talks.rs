@@ -383,7 +383,7 @@ pub struct TalkRead {
     pub items: Vec<TalkPiece>,
     /// What can be chosen now.
     pub options: Vec<TalkOption>,
-    /// How many passwords or keys are covered in it.
+    /// How many passwords or keys are covered in it: those Tisty recognizes, never one written in another way.
     pub veiled: u32,
     /// What to send back as after for the part that follows, or null when this is the last.
     pub next: Option<String>,

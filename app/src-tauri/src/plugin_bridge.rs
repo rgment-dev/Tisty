@@ -32,6 +32,7 @@ use tisty_plugin::record::{Installed, Standing};
 
 use crate::plugin_capture::Captures;
 use crate::plugin_journal::hand_named;
+use crate::plugin_letting;
 use crate::{Session, held};
 
 #[path = "plugin_bridge_agents.rs"]
@@ -592,7 +593,6 @@ pub enum Planned {
     Settings(Box<Installed>, crate::plugin_settings::Named),
     Distros,
     Sessions(crate::plugin_sessions::Asked),
-    Fetch(net::Asked),
     LinkedList(Vec<String>),
     LinkedGet(Vec<String>, String),
     LinkedCheck(String, Vec<String>, Option<String>),
@@ -840,12 +840,12 @@ fn planned(
             tisty_plugin::calls::read::<PlatformListWsl>(args)?;
             Ok(Planned::Distros)
         }
-        Method::NetworkFetch => Ok(Planned::Fetch(net::asked(record, args)?)),
         // Told from the session's settings and places, which a plan on the state does not hold.
         Method::SyncCheck
         | Method::LinksGetFile
         | Method::LinksGetPreview
-        | Method::NoticesShow => Err(Refused::Unknown.into()),
+        | Method::NoticesShow
+        | Method::NetworkFetch => Err(Refused::Unknown.into()),
         Method::AgentsCheck
         | Method::AgentsList
         | Method::AgentsGetWaiting
@@ -1004,10 +1004,6 @@ fn finished(
             json(&crate::plugin_sessions::told(asked, standing))
         }
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
-        Planned::Fetch(asked) => {
-            let key = net::keyed(&asked, brain)?;
-            net::fetched(asked, key, stopped).and_then(|said| json(&said))
-        }
         Planned::LinkedList(approved) => {
             let doors = Doors::here(&brain.ok_or(Refused::Failed)?.private());
             json(&linked::with_bases_here(|bases| {
@@ -1177,12 +1173,12 @@ pub fn call_until(
 #[tauri::command]
 pub async fn plugin_call(
     window: tauri::WebviewWindow,
-    calls: tauri::State<'_, Calls>,
     id: String,
     call: String,
     method: String,
     args: Value,
     hand: Option<String>,
+    page: Option<String>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
     let record = window
@@ -1194,20 +1190,21 @@ pub async fn plugin_call(
         return Err(Refused::Lacks(lacks).into());
     }
     let until = calls::patience(method);
-    let app = window.app_handle();
-    let (record, asked) = (Arc::new(record), Arc::new((args, hand)));
+    let (app, calls) = (window.app_handle(), window.state::<Calls>());
+    let (record, asked) = (Arc::new(record), Arc::new((args, hand, page)));
     calls::until_free(&calls, (&id, &call), until, |ticket| {
         let (app, label) = (app.clone(), window.label().to_owned());
         let (record, asked) = (Arc::clone(&record), Arc::clone(&asked));
         // Off the async runtime: a plugin keeping its calls busy never holds a thread the window needs.
         let work = tauri::async_runtime::spawn_blocking(move || {
-            let (args, hand) = &*asked;
+            let (args, hand, page) = &*asked;
             crate::UNFINISHED.of_window(&label, || {
                 answered(
                     &app,
                     &label,
                     &record,
                     (method, args, hand.as_deref()),
+                    page.as_deref(),
                     &ticket,
                 )
             })
@@ -1222,6 +1219,7 @@ pub(crate) fn answered(
     label: &str,
     record: &Installed,
     (method, args, hand): (Method, &Value, Option<&str>),
+    _page: Option<&str>,
     ticket: &Ticket,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -1237,26 +1235,24 @@ pub(crate) fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
-        let _asked =
-            (door.does != tisty_plugin::family::Does::Reads).then(|| crate::UNFINISHED.after());
-        let stopped = &stopped;
+        plugin_letting::next_allowed(&session, record, door.name).map_err(ended)?;
         let asked = crate::plugin_next::Asked {
             app,
             label,
             record,
             door,
             args,
+            page: _page,
+            hand,
             pressed: hand.is_some(),
-            stopped,
+            stopped: &stopped,
         };
-        let said = crate::plugin_next::answer(&asked).map_err(ended)?;
-        // What something says is told only to who may still have it. What is done is told as done.
-        let late = door.gives && stopped();
-        return if late {
-            Err(ended(Refused::Cancelled.into()))
-        } else {
-            Ok(said)
-        };
+        return crate::plugin_next::answered(&asked).map_err(ended);
+    }
+    let apart = plugin_letting::asked_apart(&session, record, method);
+    let apart = apart.map_err(|why| ended(why.into()))?;
+    if method == Method::NetworkFetch {
+        return net::call(app, record, args, &stopped).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);
@@ -1293,7 +1289,7 @@ pub(crate) fn answered(
     if writes {
         crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
     }
-    Ok(said)
+    Ok(plugin_letting::marked(said, apart))
 }
 
 #[tauri::command]

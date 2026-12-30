@@ -24,7 +24,7 @@ pub fn of(name: &str, bytes: &[u8]) -> Result<FileContent, Refused> {
         _ => return small(bytes),
     };
     // Neither is drawn here: it goes to Tisty's window, which hands on the pixels alone.
-    match bytes.len() > most || (media == "image/svg+xml" && draws_too_much(bytes)) {
+    match bytes.len() > most || (media == "image/svg+xml" && draws_too_much(bytes, &pixels)) {
         true => Err(Refused::TooBig),
         false => Ok(FileContent::Preview {
             bytes: STANDARD.encode(bytes),
@@ -33,6 +33,10 @@ pub fn of(name: &str, bytes: &[u8]) -> Result<FileContent, Refused> {
             height: 0,
         }),
     }
+}
+
+fn pixels(written: &str) -> Option<u64> {
+    pictures::pixels(&STANDARD.decode(written).ok()?)
 }
 
 fn small(bytes: &[u8]) -> Result<FileContent, Refused> {

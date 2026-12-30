@@ -10,6 +10,7 @@ export const NUMBERS: Readonly<Record<Refusal, number>> = {
   behind: 13,
   busy: 2,
   changed: 11,
+  declined: 18,
   denied: 1,
   failed: -32603,
   full: 6,
@@ -42,12 +43,18 @@ export interface Door {
 export const DOORS: Readonly<Record<string, Door>> = {
   // activity
   // clock
+  "clock.list": { any: ["clock.own"], does: "reads" },
+  "clock.set": { any: ["clock.own"], does: "writes" },
   // device
   // docs
   "docs.createFolder": { any: ["docs.organize"], does: "writes" },
   "docs.move": { any: ["docs.organize"], does: "writes" },
   "docs.setFields": { any: ["docs.organize"], does: "writes" },
   // drafts
+  "drafts.drop": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.get": { any: ["docs.add", "docs.write", "blocks.write"], does: "reads" },
+  "drafts.hold": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
   "files.list": { any: ["files.pick", "files.attached", "files.read"], does: "reads" },
   "files.read": {
@@ -90,4 +97,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // tasks
   "tasks.close": { any: ["tasks.close"], does: "writes" },
   "tasks.update": { any: ["tasks.change"], does: "writes" },
+  // texts
+  "texts.draw": { any: [], does: "reads" },
+  "texts.openLink": { any: ["ui.open"], does: "asks" },
+  // view
 };

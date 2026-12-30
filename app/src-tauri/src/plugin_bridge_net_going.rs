@@ -1,0 +1,180 @@
+use reqwest::header::{CONTENT_ENCODING, CONTENT_LANGUAGE, CONTENT_LOCATION, CONTENT_TYPE};
+
+use super::*;
+use crate::plugin_letting::{Letting, NO};
+use crate::plugin_sends::{Item, Leaves, Leaving, Pass, To, What};
+
+const OF_THE_BODY: [HeaderName; 4] = [
+    CONTENT_TYPE,
+    CONTENT_ENCODING,
+    CONTENT_LANGUAGE,
+    CONTENT_LOCATION,
+];
+
+/// One request as the person sees it and as it goes. Where a site sends it on, that is another.
+#[derive(Debug, Clone)]
+pub struct Going {
+    asked: Asked,
+    /// The site that sends it there, when it is not the one the plugin named.
+    from: Option<String>,
+    with_key: Option<String>,
+}
+
+impl Leaves for Going {
+    fn leaving(&self) -> Leaving {
+        let headers: String = self
+            .asked
+            .headers
+            .iter()
+            .map(|(name, value)| format!("{name}: {}\n", String::from_utf8_lossy(value.as_bytes())))
+            .collect();
+        let item = |what, said: &str| Item {
+            what,
+            name: String::new(),
+            bytes: said.as_bytes().into(),
+        };
+        let headers = (!headers.is_empty()).then(|| item(What::Headers, &headers));
+        let user = match self.asked.secret.as_ref().map(|sends| &sends.how) {
+            Some(How::Basic(user)) if !user.is_empty() => Some(item(What::User, user)),
+            _ => None,
+        };
+        let body = self.asked.body.as_ref().map(|body| item(What::Text, body));
+        Leaving {
+            to: To::site(
+                &self.asked.url,
+                self.asked.verb.as_str(),
+                self.from.as_deref(),
+            ),
+            items: user.into_iter().chain(headers).chain(body).collect(),
+            with_key: self.with_key.clone(),
+        }
+    }
+}
+
+pub fn call(
+    app: &tauri::AppHandle,
+    record: &Installed,
+    args: &Value,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Value, Fault> {
+    use tauri::Manager;
+    let asked = asked(record, args)?;
+    let letting = Letting::of(app, record, stopped)?;
+    let paths = crate::held(&app.state::<Mutex<crate::Session>>())
+        .paths
+        .clone();
+    // Held while the person reads too: told busy after their yes, they would have read it for nothing.
+    let _place = Place::taken(&SENDING, &asked.plugin)?;
+    let key = || keyed(&asked, Some(&paths));
+    if !letting.asks() {
+        let key = key()?;
+        let going = Going {
+            asked: asked.clone(),
+            from: None,
+            with_key: None,
+        };
+        let said = fetched(letting.out(going)?.spent().asked, key, stopped)?;
+        return Ok(super::super::json(&said)?);
+    }
+    let with_key = match &asked.secret {
+        Some(sends) => {
+            // Told before anyone is asked, and read again after the yes, which may come much later.
+            drop(key()?);
+            Some(named(&paths, sends)?)
+        }
+        None => None,
+    };
+    let first = Going {
+        asked: asked.clone(),
+        from: None,
+        with_key,
+    };
+    let send = |pass: Pass<Going>| {
+        let Going { asked, .. } = pass.spent();
+        let key = keyed(&asked, Some(&paths))?;
+        let client = afar::client_kept_to(|_| false).map_err(|_| Refused::Failed)?;
+        let going = asked.clone();
+        let Reached { said, to } = until(PATIENCE, stopped, sent(client, going, key))?;
+        let next = to.and_then(|to| sent_on(&asked, said.status, &to));
+        Ok((said, next))
+    };
+    let said = one_by_one(first, &|going| letting.out(going), &send)?;
+    Ok(super::super::json(&said)?)
+}
+
+fn named(paths: &Paths, sends: &Sends) -> Result<String, Refused> {
+    crate::plugin_open::approved_manifest(&paths.plugins(), &sends.record)
+        .and_then(|manifest| {
+            let mut all = manifest.contributes.settings.into_iter();
+            all.find(|one| one.id == sends.setting)
+        })
+        .map(|one| one.title)
+        .ok_or(Refused::Failed)
+}
+
+type Sent = (Fetched, Option<Asked>);
+
+// Each place it is sent on to is asked about by itself, and none is reached without its own yes. By then something did
+// go out, so without one the answer is what sent it on, as with a host that is not approved.
+fn one_by_one(
+    first: Going,
+    out: &dyn Fn(Going) -> Result<Pass<Going>, Fault>,
+    send: &dyn Fn(Pass<Going>) -> Result<Sent, Fault>,
+) -> Result<Fetched, Fault> {
+    let mut from = first.asked.url.host_str().map(str::to_owned);
+    let with_key = first.with_key.clone();
+    let (mut said, mut next) = send(out(first)?)?;
+    for _ in 0..afar::REDIRECTS {
+        let Some(asked) = next.take() else { break };
+        let host = asked.url.host_str().map(str::to_owned);
+        let going = Going {
+            asked,
+            from,
+            with_key: with_key.clone(),
+        };
+        from = host;
+        let pass = match out(going) {
+            Err(fault) if matches!(fault.why, NO | Refused::Busy) => break,
+            pass => pass?,
+        };
+        (said, next) = send(pass)?;
+    }
+    Ok(said)
+}
+
+/// What a browser would ask next, if the place it is sent on to is one this request may reach.
+fn sent_on(asked: &Asked, status: u16, to: &str) -> Option<Asked> {
+    let as_it_was = match status {
+        301 | 302 => asked.verb != reqwest::Method::POST,
+        303 => matches!(asked.verb, reqwest::Method::GET | reqwest::Method::HEAD),
+        307 | 308 => true,
+        _ => return None,
+    };
+    let mut url = asked.url.join(to).ok()?;
+    url.set_fragment(None);
+    let its_own = asked.url.host_str()?;
+    let hosts = match asked.secret {
+        Some(_) => vec![its_own.to_owned()],
+        None => asked.hosts.clone(),
+    };
+    if !within(&hosts, &url) {
+        return None;
+    }
+    let mut next = asked.clone();
+    if url.host_str() != Some(its_own) {
+        next.headers.remove(AUTHORIZATION);
+    }
+    if !as_it_was {
+        next.verb = reqwest::Method::GET;
+        next.body = None;
+        for name in OF_THE_BODY {
+            next.headers.remove(name);
+        }
+    }
+    next.url = url;
+    Some(next)
+}
+
+#[cfg(test)]
+#[path = "plugin_bridge_net_going_test.rs"]
+mod tests;

@@ -20,6 +20,8 @@ pub const FAMILIES: &[Family] = &[
     #[cfg(tisty_flag = "plugin_talks")]
     calls::talks::FAMILY,
     calls::tending::FAMILY,
+    calls::texts::FAMILY,
+    calls::views::FAMILY,
 ];
 
 const fn door(name: &'static str, does: Does, any: &'static [&'static str]) -> Door {

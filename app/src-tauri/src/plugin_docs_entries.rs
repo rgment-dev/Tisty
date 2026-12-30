@@ -13,9 +13,7 @@ use tisty_plugin::calls::docs::{DocsDeleteEntry, DocsUpdateEntry};
 use tisty_plugin::calls::{Fault, Lacks, read};
 use tisty_plugin::record::Installed;
 
-use super::{
-    Asked, Change, Hand, Ideas, Keeps, PERMISSION, Refused, Written, body, refused, shown_as,
-};
+use super::{Asked, Change, Hand, Ideas, Keeps, Refused, Written, body, refused, shown_as};
 use crate::Session;
 use crate::answers::laying::held_alone;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part};
@@ -31,13 +29,7 @@ pub fn leaving(
 ) -> Result<Looked, Fault> {
     admitted(record, Method::DocsDeleteEntry)?;
     caught_up(session)?;
-    let said = Asked {
-        session,
-        record,
-        opens: PERMISSION,
-        hand,
-        stopped,
-    };
+    let said = Asked::of(session, record, hand, stopped);
     said.shown(&read(args)?)
 }
 

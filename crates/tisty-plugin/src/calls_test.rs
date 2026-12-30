@@ -377,6 +377,8 @@ const REFUSALS: &[(Refused, &str, i32)] = &[
     (Refused::NotRunning, "not-running", 16),
     #[cfg(tisty_flag = "plugin_api_next")]
     (Refused::Off, "off", 17),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    (Refused::Declined, "declined", 18),
 ];
 
 #[test]

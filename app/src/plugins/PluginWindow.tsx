@@ -21,6 +21,7 @@ import { pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { leftUnsaved } from "../saving";
+import PluginAlarms from "../ui/PluginAlarms";
 import PluginApproved from "../ui/PluginApproved";
 import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
@@ -193,6 +194,7 @@ export default function PluginWindow({ id, permission }: Props) {
             pointed={settled ? pointed : null}
             onTurn={turn}
           />
+          <PluginAlarms id={id} kept={kept} working={working} onFailed={failed} />
           <PluginApproved
             id={id}
             kept={kept}

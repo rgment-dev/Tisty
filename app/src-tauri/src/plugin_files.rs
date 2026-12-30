@@ -19,7 +19,6 @@ use tisty_plugin::calls::files::{
 };
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
 use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Refused};
-use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
 
@@ -85,6 +84,9 @@ fn reached(
     // of what is shut.
     for step in inside.split('/') {
         at.push(step);
+        if Current::BACKSLASH_PATHS && reads_as_another(step) && !is_listed(&at) {
+            return Err(Refused::Missing);
+        }
         let told = std::fs::symlink_metadata(&at);
         let shut = |kind| here.barred(&at, kind);
         let barred = match &told {
@@ -103,7 +105,7 @@ fn reached(
             return Err(Refused::For(Cause::Link));
         }
     }
-    // Another way to write it, such as a short name of Windows, is refused as a link is: only one way is judged.
+    // Another way to write it is refused as a link is: only one way is judged.
     match same(&at.canonicalize().map_err(|why| missed(&why))?, &at) {
         true => Ok(at),
         false => Err(Refused::For(Cause::Link)),
@@ -117,6 +119,18 @@ fn unopened(state: PlaceState) -> Refused {
         PlaceState::Barred => Refused::Barred,
         _ => Refused::Missing,
     }
+}
+
+/// Windows takes a short name for the long one, and drops the dots a name ends with: a file is there under its own alone.
+fn reads_as_another(name: &str) -> bool {
+    name.contains('~') || name.ends_with(['.', ' '])
+}
+
+fn is_listed(at: &Path) -> bool {
+    let all = at
+        .parent()
+        .and_then(|folder| std::fs::read_dir(folder).ok());
+    all.is_some_and(|all| all.flatten().any(|one| same(&one.path(), at)))
 }
 
 fn missed(why: &std::io::Error) -> Refused {
@@ -204,13 +218,31 @@ impl Walk<'_> {
     fn one(&mut self, folder: &Path, way: &mut Vec<String>) -> bool {
         // On the way to the last one told, it is only gone through again.
         let on_the_way = self.after.starts_with(way);
+        if !on_the_way && way.as_slice() < self.after.as_slice() {
+            return false;
+        }
+        if (self.stopped)() {
+            return true;
+        }
+        let Some(name) = way.last().cloned() else {
+            return false;
+        };
+        let at = folder.join(&name);
+        let Ok(told) = std::fs::symlink_metadata(&at) else {
+            return false;
+        };
+        let kind = match told.is_dir() {
+            true => PlaceKind::Folder,
+            false => PlaceKind::Files,
+        };
+        // A list stops only at what it tells of.
+        if self.here.barred(&at, kind) {
+            return false;
+        }
         if !on_the_way {
-            if way.as_slice() < self.after.as_slice() {
-                return false;
-            }
             let late = self.looked > 0 && Instant::now() >= self.until;
             let full = self.found.len() >= MOST_LISTED || self.looked >= MOST_LOOKED;
-            if full || late || (self.stopped)() {
+            if full || late {
                 return true;
             }
             // What comes after could not be asked for from here.
@@ -220,23 +252,15 @@ impl Walk<'_> {
             self.looked += 1;
             self.last.clone_from(way);
         }
-        let Some(name) = way.last().cloned() else {
-            return false;
-        };
-        let at = folder.join(&name);
-        let Ok(told) = std::fs::symlink_metadata(&at) else {
-            return false;
-        };
         if told.is_dir() {
             // A junction says it is a folder, and still leads elsewhere.
             let led = std::fs::read_link(&at).is_ok();
             let goes = self.deep && way.len() < DEEPEST && !led && (self.unasked)(&at).is_none();
-            return goes && !self.here.barred(&at, PlaceKind::Folder) && self.through(&at, way);
+            return goes && self.through(&at, way);
         }
         if told.is_file()
             && *way != self.after
             && wants(self.endings.as_deref(), &name)
-            && closed::path(&at, false) != Some(Shut::Keys)
             && let Some(card) = card(self.place, Some(&way.join("/")), &at)
         {
             self.found.push(card);

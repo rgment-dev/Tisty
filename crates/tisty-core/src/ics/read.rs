@@ -2,6 +2,9 @@ use super::lines::{Line, line, unescaped, unfolded};
 
 pub const BYTES_AT_MOST: usize = 5 * 1024 * 1024;
 pub const ITEMS_AT_MOST: usize = 2000;
+/// Taken out of all the repeats of a calendar, or put in them.
+const LISTED_AT_MOST: usize = 50_000;
+const ZONE_AT_MOST: usize = 255;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -64,27 +67,50 @@ pub enum Unread {
 }
 
 fn stamp(line: &Line) -> Stamp {
-    let value = line.value.trim().to_string();
-    let date_only = line
-        .param("VALUE")
-        .is_some_and(|one| one.eq_ignore_ascii_case("DATE"))
-        || (value.len() == 8 && value.bytes().all(|one| one.is_ascii_digit()));
-    Stamp {
-        tz: line.param("TZID").map(str::to_string),
-        value,
-        date_only,
+    Written::of(line).stamp(&line.value)
+}
+
+fn short(zone: &str) -> &str {
+    let cut = zone.char_indices().nth(ZONE_AT_MOST);
+    cut.map_or(zone, |(at, _)| &zone[..at])
+}
+
+/// How a line writes each of its dates.
+struct Written<'a> {
+    tz: Option<&'a str>,
+    date_only: bool,
+}
+
+impl<'a> Written<'a> {
+    fn of(line: &'a Line) -> Self {
+        Self {
+            tz: line.param("TZID").map(short),
+            date_only: line
+                .param("VALUE")
+                .is_some_and(|one| one.eq_ignore_ascii_case("DATE")),
+        }
+    }
+
+    fn stamp(&self, value: &str) -> Stamp {
+        let value = value.trim();
+        let bare = value.len() == 8 && value.bytes().all(|one| one.is_ascii_digit());
+        Stamp {
+            value: value.to_owned(),
+            tz: self.tz.map(str::to_owned),
+            date_only: self.date_only || bare,
+        }
     }
 }
 
-// Several may come in one line, and one of a period says when it ends after its start.
-fn stamps(line: &Line) -> impl Iterator<Item = Stamp> {
-    line.value.split(',').map(|one| {
-        let value = one.split('/').next().unwrap_or(one).to_owned();
-        stamp(&Line {
-            value,
-            ..line.clone()
-        })
-    })
+/// Several may come in one line, and one of a period says when it ends after its start. None past how many are left.
+fn stamps(line: &Line, left: &mut usize) -> Option<Vec<Stamp>> {
+    let all = line.value.split(',').count();
+    let rest = left.checked_sub(all);
+    *left = rest.unwrap_or(0);
+    rest?;
+    let written = Written::of(line);
+    let starts = |one: &str| written.stamp(one.split('/').next().unwrap_or(one));
+    Some(line.value.split(',').map(starts).collect())
 }
 
 fn blank(kind: Kind) -> Item {
@@ -111,10 +137,10 @@ fn blank(kind: Kind) -> Item {
     }
 }
 
-/// The rule of a repeat told by several: nobody follows it, so it is not followed wrongly.
+/// The rule of a repeat told by several, or by too much: nobody follows it, so it is not followed wrongly.
 const UNFOLLOWED: &str = "FREQ=SEVERAL";
 
-fn took(item: &mut Item, line: &Line) {
+fn took(item: &mut Item, line: &Line, left: &mut usize) {
     match line.name.as_str() {
         "UID" => item.uid = Some(line.value.trim().to_string()).filter(|one| !one.is_empty()),
         "SUMMARY" => item.summary = unescaped(&line.value).trim().to_string(),
@@ -128,13 +154,17 @@ fn took(item: &mut Item, line: &Line) {
             item.rule = Some(line.value.trim().to_ascii_uppercase());
         }
         "RRULE" | "EXRULE" => item.rule = Some(UNFOLLOWED.to_owned()),
-        "EXDATE" => {
+        "EXDATE" | "RDATE" => {
             item.irregular = true;
-            item.without.extend(stamps(line));
-        }
-        "RDATE" => {
-            item.irregular = true;
-            item.also.extend(stamps(line));
+            let Some(listed) = stamps(line, left) else {
+                item.rule = Some(UNFOLLOWED.to_owned());
+                (item.without, item.also) = (Vec::new(), Vec::new());
+                return;
+            };
+            match line.name.as_str() {
+                "EXDATE" => item.without.extend(listed),
+                _ => item.also.extend(listed),
+            }
         }
         "RECURRENCE-ID" => {
             item.moved = true;
@@ -226,6 +256,7 @@ pub fn read(text: &str) -> Result<Calendar, Unread> {
     let mut items = Vec::new();
     let mut open: Option<Item> = None;
     let mut alarmed = false;
+    let mut left = LISTED_AT_MOST;
     for one in &lines {
         let block = one.value.trim().to_ascii_uppercase();
         match (one.name.as_str(), block.as_str()) {
@@ -250,7 +281,7 @@ pub fn read(text: &str) -> Result<Calendar, Unread> {
             _ if alarmed => {}
             _ => {
                 if let Some(item) = open.as_mut() {
-                    took(item, one);
+                    took(item, one, &mut left);
                 }
             }
         }

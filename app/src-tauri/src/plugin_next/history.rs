@@ -45,7 +45,7 @@ use crate::{Session, held};
 mod filed;
 mod outside;
 
-const READ: &str = "history.read";
+pub(super) const READ: &str = "history.read";
 const KEEP: &str = "history.keep";
 const RESTORE: &str = "history.restore";
 const DOCS: &str = "docs.read";
