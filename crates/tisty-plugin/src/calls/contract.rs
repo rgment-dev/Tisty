@@ -787,6 +787,7 @@ fn next(made: &mut Made) -> Result<(), String> {
     super::reviews::told::all(made)?;
     super::scripts::told::all(made)?;
     super::store::told::all(made)?;
+    #[cfg(tisty_flag = "plugin_talks")]
     super::talks::told::all(made)?;
     super::tending::told::all(made)?;
     Ok(())

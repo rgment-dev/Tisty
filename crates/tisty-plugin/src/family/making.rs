@@ -17,6 +17,7 @@ pub const FAMILIES: &[Family] = &[
     calls::scripts::FAMILY,
     calls::secrets::FAMILY,
     calls::store::FAMILY,
+    #[cfg(tisty_flag = "plugin_talks")]
     calls::talks::FAMILY,
     calls::tending::FAMILY,
 ];
@@ -72,6 +73,7 @@ impl Door {
         }
     }
 
+    #[expect(dead_code, reason = "`files.list` takes it back once it is answered")]
     pub(crate) const fn outside(self) -> Self {
         Self {
             outside: true,
@@ -112,6 +114,8 @@ pub(crate) const fn delicate(id: &'static str, class: Class) -> Promised {
 }
 
 impl Promised {
+    // Only talking asks for it, and it may be held back.
+    #[allow(dead_code)]
     pub(crate) const fn reviewed(self) -> Self {
         Self {
             rule: Rule {

@@ -281,3 +281,14 @@ fn what_no_event_says_wakes_only_what_is_made_with_it() {
     assert_eq!(seen.moved(around(1, Some("diagrams"))), [DOCS]);
     assert_eq!(seen.moved(around(2, Some("diagrams"))), [TASKS, DOCS]);
 }
+
+#[test]
+fn what_is_watched_is_never_told_as_pressed_and_always_waits_as_the_read_it_is() {
+    let args = json!({ "of": { "doc": "x" } });
+    for name in ["tasks.list", "docs.draw", "store.getAll", "history.list"] {
+        let method = Method::named(name).unwrap();
+        let (asked, with, hand) = by_itself(method, &args);
+        assert_eq!((asked, with, hand), (method, &args, None), "{name}");
+        assert!(patience(method).is_some(), "{name}");
+    }
+}

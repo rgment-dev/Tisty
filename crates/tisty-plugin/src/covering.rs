@@ -1,5 +1,6 @@
 use semver::Version;
 
+use crate::api::is_next;
 use crate::manifest::{Reach, Root};
 use crate::record::{Grant, Installed};
 
@@ -89,10 +90,6 @@ pub(crate) fn came_from(asked: &str) -> impl Iterator<Item = &str> {
         .iter()
         .filter(move |one| one.in_agents.contains(&asked) || one.whole.contains(&asked))
         .map(|one| one.was)
-}
-
-fn is_next(api: &Version) -> bool {
-    (api.major, api.minor) >= (1, 1)
 }
 
 fn crosses(installed: &Installed, api: &Version) -> bool {

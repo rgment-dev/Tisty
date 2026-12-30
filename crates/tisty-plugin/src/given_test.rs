@@ -100,6 +100,8 @@ fn nothing_is_kept_of_who_never_went_over_and_was_given_nothing_new() {
     assert!(forget(cache, "../out").is_err());
 }
 
+// Only talking asks for a review, and it may be held back.
+#[cfg(tisty_flag = "plugin_talks")]
 #[test]
 fn who_makes_a_plugin_may_try_what_only_a_reviewed_one_has_until_its_files_change() {
     use crate::permission::rule_of;

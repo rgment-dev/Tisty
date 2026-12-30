@@ -10,17 +10,15 @@ use tisty_core::api::documents::policy::{self, Index, Plugins};
 use tisty_core::api::links::{brainstorm, brainsty};
 use tisty_core::api::tasks::seats::standing_here;
 use tisty_core::api::tasks::task_docs;
-use tisty_core::model::{FlaggedIdea, FolderId, Kept};
-use tisty_core::{State, Task, TaskId};
+use tisty_core::model::{FolderId, Kept};
+use tisty_core::{State, Task};
 use tisty_plugin::api::SERVED;
 use tisty_plugin::bridge::{
     Kind, LINKED, Method, Seen, Target, holds, reaches, reaches_root, unlocks,
 };
 use tisty_plugin::calls::computer::{PlatformListWsl, SyncCheck, SyncMode, SyncState};
 pub use tisty_plugin::calls::docs::{Body, DocCard, DocRead, LONGEST_BODY};
-use tisty_plugin::calls::docs::{
-    DocsGet, DocsList, DocsListFolders, IdeaInstead, IdeaMark, IdeaReason, InsteadKind, MarkedIdea,
-};
+use tisty_plugin::calls::docs::{DocsGet, DocsList, DocsListFolders, MarkedIdea};
 use tisty_plugin::calls::linked::{LinkedAsk, LinkedCheck, LinkedGet, LinkedListArgs};
 use tisty_plugin::calls::links::{LinksGetCard, LinksGetNetwork};
 use tisty_plugin::calls::own::SettingsGet;
@@ -66,14 +64,19 @@ mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
 // What a plugin sends off this computer, kept here so only the bridge can call it.
+#[path = "plugin_bridge_marks.rs"]
+mod marks;
 #[path = "plugin_bridge_net.rs"]
 mod net;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]
-mod own_folders;
+pub(crate) mod own_folders;
 #[path = "plugin_bridge_process.rs"]
 pub mod process;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_promised.rs"]
+pub mod promised;
 #[path = "plugin_bridge_proposed.rs"]
 pub mod proposed;
 #[path = "plugin_bridge_search.rs"]
@@ -89,13 +92,11 @@ pub use words::{class_kept, own_kinds};
 
 pub(crate) use agents::undone;
 pub use asked::Approval;
-#[cfg(tisty_flag = "plugin_api_next")]
-pub use calls::Wait;
-#[cfg(any(test, tisty_flag = "plugin_api_next"))]
-pub use calls::until_free;
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
-pub use calls::{MOST_EARLY, MOST_RUNNING, patience};
+pub use calls::{MOST_EARLY, MOST_RUNNING};
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
+pub use calls::{patience, until_free};
 pub use lacks::FolderKept;
 use lacks::{Doors, Lacks};
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
@@ -441,37 +442,6 @@ fn own_root(state: &State, kept: &Kept) -> Option<Root> {
     tisty_core::api::syncing::agents::holds(state, kept).then_some(Root::Agents)
 }
 
-fn pointed(said: &str) -> IdeaInstead {
-    let (id, heading) = match said.split_once('#') {
-        Some((id, heading)) => (id, Some(heading.trim().to_owned())),
-        None => (said, None),
-    };
-    let task = heading.is_none() && id.parse::<TaskId>().is_ok();
-    IdeaInstead {
-        kind: if task {
-            InsteadKind::Task
-        } else {
-            InsteadKind::Doc
-        },
-        id: id.trim().to_owned(),
-        heading,
-    }
-}
-
-fn idea_marked(one: &FlaggedIdea) -> MarkedIdea {
-    MarkedIdea {
-        heading: one.idea.heading.clone(),
-        text: one.idea.text.clone(),
-        mark: IdeaMark {
-            at: one.mark.at.to_string(),
-            said: one.mark.body.clone(),
-            via: one.mark.via.as_deref().map(hand_named),
-            reason: one.mark.reason.as_deref().and_then(IdeaReason::named),
-            instead: one.mark.instead.as_deref().map(pointed),
-        },
-    }
-}
-
 fn doc_card(state: &State, record: &Installed, kept: &Kept) -> DocCard {
     let above = kept.page_of.and_then(|up| state.docs.get(&up));
     let reached = above.filter(|up| doc_reached(state, record, up));
@@ -769,7 +739,7 @@ fn planned(
                 doc_card(state, record, kept),
                 kept.file.clone(),
                 after.0.map_or(0, |after| after.0),
-                kept.ideas_flagged.iter().map(idea_marked).collect(),
+                marks::all(state, record, kept),
             ))
         }
         Method::DocsListEntries => Ok(Planned::Entries(entries::asked(state, record, args)?)),
@@ -1195,7 +1165,10 @@ pub fn call_until(
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);
     let words = Words::of(session, record);
-    finish_until(planned?, &paths, Some(&words), stopped)
+    let said = finish_until(planned?, &paths, Some(&words), stopped)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let said = promised::to(record, method, said);
+    Ok(said)
 }
 
 #[tauri::command]
@@ -1231,8 +1204,8 @@ pub async fn plugin_call(
                     &app,
                     &label,
                     &record,
-                    (method, args),
-                    (hand.as_deref(), page.as_deref()),
+                    (method, args, hand.as_deref()),
+                    page.as_deref(),
                     &ticket,
                 )
             })
@@ -1246,8 +1219,8 @@ pub(crate) fn answered(
     app: &tauri::AppHandle,
     label: &str,
     record: &Installed,
-    (method, args): (Method, &Value),
-    (hand, _page): (Option<&str>, Option<&str>),
+    (method, args, hand): (Method, &Value, Option<&str>),
+    _page: Option<&str>,
     ticket: &Ticket,
 ) -> Result<Value, Fault> {
     use tauri::Manager;

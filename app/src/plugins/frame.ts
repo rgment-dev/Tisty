@@ -23,6 +23,7 @@ import { HOLD_METHOD, writes } from "./methods";
 import { holdsWords } from "./next/drafts";
 import { WATCH_METHOD, watches } from "./next/live";
 import { asksPermissions } from "./permissions";
+import { pageGone } from "./placesOnce";
 import { hasPlayer } from "./players";
 import { API_VERSION } from "./served";
 import {
@@ -142,6 +143,7 @@ export function mountPlugin(
       if (option && acting) tellsLacking({ plugin: plugin.id, method, option, path, lacks });
     },
     onStopped: (fault) => {
+      pageGone(plugin.id);
       failing = fault !== undefined;
       live?.stop();
       // Whoever opens the document next waits for what was held for it too.

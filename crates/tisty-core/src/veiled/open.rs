@@ -334,6 +334,9 @@ pub(super) fn goes_on(view: &View, at: Range<usize>, all: &mut Left, found: &mut
                     && whole
                     && (drawn || !*doubted && (deep || !*apart))
                     && !(*doubted && value::names_something_else(item))
+                    // Under a title of passwords, each may have the name of what it opens.
+                    && !(*doubted && of != Name::Password && value::is_a_setting(item))
+                    && (deep || !value::is_a_day(item))
                     && !(one_of_them && item.ends_with(':'))
                     && value::is_secret(item, of, written);
                 if says {

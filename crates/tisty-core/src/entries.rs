@@ -5,6 +5,7 @@ use tisty_markdown::{Kind, front};
 use crate::brainstorm;
 use crate::diary::{blank_free, trailed};
 use crate::diary_day::{cuts, entered, noted};
+use crate::event::Idea;
 use crate::kinds::{self, Mode};
 
 // The heading a day is written under.
@@ -45,6 +46,27 @@ pub struct Piece {
     pub text: String,
     pub via: Option<String>,
     pub at: Option<String>,
+    /// What a note marked as a quote says, its first line apart from the words under it.
+    pub idea: Option<Idea>,
+}
+
+impl Piece {
+    /// The colour of a note that names one.
+    pub fn hue(&self) -> Option<&'static str> {
+        let idea = self.idea.as_ref()?;
+        tisty_markdown::idea_parts(&idea.heading).hue
+    }
+
+    /// The title of a note and its words under it, or all it says when it has none. What its first line
+    /// says is its title only when it names no date, colour or side.
+    pub fn apart(&self) -> (Option<&str>, &str) {
+        let Some(idea) = &self.idea else {
+            return (None, &self.text);
+        };
+        let titled =
+            !idea.heading.is_empty() && !tisty_markdown::idea_parts(&idea.heading).says_any();
+        (titled.then_some(idea.heading.as_str()), &idea.text)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -253,6 +275,7 @@ fn words(lines: &[&str], at: Range<usize>) -> Option<Piece> {
         lines: at,
         via: None,
         at: None,
+        idea: None,
     })
 }
 
@@ -266,6 +289,7 @@ fn signed(lines: &[&str], at: Range<usize>) -> Piece {
             .trim_start_matches('*')
             .split_once("**")
             .map(|(when, _)| when.to_owned()),
+        idea: None,
         lines: at,
     }
 }
@@ -285,6 +309,7 @@ fn note(lines: &[&str], at: Range<usize>) -> Piece {
         kind: PieceKind::Note,
         via: None,
         at: head.when.map(str::to_owned),
+        idea: quoted.then_some(idea),
         text,
         lines: at,
     }

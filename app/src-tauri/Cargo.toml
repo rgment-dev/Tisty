@@ -43,6 +43,8 @@ windows = { version = "0.62", features = [
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_JobObjects",
   "Win32_System_Recovery",
   "Win32_System_Registry",
   "Win32_System_Threading",
@@ -67,6 +69,7 @@ tisty-contracts = { path = "../../contracts/dist/rust" }
 tisty-envelope.workspace = true
 tisty-share-proto = { workspace = true, features = ["mint"] }
 tisty-sharing.workspace = true
+tisty-talks.workspace = true
 tisty-session.workspace = true
 tisty-help.workspace = true
 tisty-markdown = { workspace = true, features = ["default"] }
@@ -125,16 +128,13 @@ proptest.workspace = true
 # The updater is tried for real, in an app with no window.
 tauri = { version = "2", features = ["test"] }
 tisty-carrier = { workspace = true, features = ["testing"] }
-tisty-talks.workspace = true
 
 [target."cfg(windows)".dev-dependencies]
-windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Threading"] }
-
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-# Already in the tree through the standard bindings of others: what starts and ends an agent there.
-libc = "0.2"
+windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_System_Threading"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Already in the tree through the bindings of others: what starts and ends an agent there.
+libc = "0.2"
 objc2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSCalendar", "NSDictionary", "NSEnumerator", "NSError", "NSGeometry", "NSNotification", "NSObject", "NSOperation", "NSRange", "NSString", "NSURL", "NSURLRequest", "objc2-core-foundation"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSAccessibility", "NSEvent", "NSPrintInfo", "NSPrintOperation", "NSResponder", "NSWindow", "NSWorkspace"] }

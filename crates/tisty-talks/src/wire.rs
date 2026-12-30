@@ -3,10 +3,10 @@ use std::io::{BufRead, Error, ErrorKind, Read, Result};
 
 use serde_json::{Value, json};
 
+mod plain;
+
 /// A picture or a whole file may come in one message, and nothing longer does.
 pub const LONGEST_LINE: u64 = 32 * 1024 * 1024;
-/// What a line may be made of. Read, each part takes many times what it does written.
-const PARTS_AT_MOST: usize = 200_000;
 pub const NO_SUCH_METHOD: i64 = -32601;
 pub const SIGNED_OUT: i64 = -32000;
 
@@ -34,57 +34,60 @@ pub type Answer = std::result::Result<Value, i64>;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Unreadable;
 
+const SIGN: &[u8] = br#""jsonrpc""#;
+
 /// One line of the agent, or nothing when it is no message: some print a word of their own among them.
+/// Only what is signed is a message, read or not, so none is lost in silence that would have counted if it were read.
 pub fn read(line: &[u8]) -> std::result::Result<Option<Heard>, Unreadable> {
-    let line = mended(line);
-    let whole = (parts(&line) <= PARTS_AT_MOST)
-        .then(|| serde_json::from_slice(&line).ok())
-        .flatten();
-    match whole {
-        Some(Value::Object(said)) => Ok(heard(said)),
-        Some(_) => Ok(None),
+    let said = line.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(line);
+    let said = said.trim_ascii_start();
+    let several = said
+        .strip_prefix(b"[")
+        .is_some_and(|rest| rest.trim_ascii_start().starts_with(b"{"));
+    let signed = said.windows(SIGN.len()).any(|one| one == SIGN);
+    if !signed || !(several || said.starts_with(b"{")) {
+        return Ok(None);
+    }
+    match plain::read(&mended(said)) {
+        Some(Value::Object(said)) if said.get("jsonrpc").is_some_and(|it| it == "2.0") => {
+            heard(said)
+        }
         // Cut short with the agent, which is told by its end.
         None if !line.ends_with(b"\n") => Ok(None),
-        None => {
-            let sign = br#""jsonrpc""#;
-            let is_one = line.windows(sign.len()).any(|one| one == sign);
-            if is_one { Err(Unreadable) } else { Ok(None) }
-        }
+        _ => Err(Unreadable),
     }
 }
 
-fn heard(mut said: serde_json::Map<String, Value>) -> Option<Heard> {
+fn heard(
+    mut said: serde_json::Map<String, Value>,
+) -> std::result::Result<Option<Heard>, Unreadable> {
     let id = said.remove("id").filter(|id| !id.is_null());
     let params = said.remove("params").unwrap_or_default();
-    match (said.remove("method"), id) {
+    Ok(match (said.remove("method"), id) {
         (Some(Value::String(method)), Some(id)) => Some(Heard::Asked { id, method, params }),
         (Some(Value::String(method)), None) => Some(Heard::Told { method, params }),
-        (Some(_), _) | (None, None) => None,
+        (Some(_), _) => return Err(Unreadable),
+        (None, None) => None,
         (None, Some(id)) => {
             let answer = match (said.remove("error"), said.remove("result")) {
                 (Some(why), _) if !why.is_null() => Err(why["code"].as_i64().unwrap_or_default()),
-                (_, result) => Ok(result.unwrap_or_default()),
+                (_, Some(result)) => Ok(result),
+                (_, None) => Err(0),
             };
-            Some(Heard::Answered {
-                id: id.as_u64()?,
-                answer,
-            })
+            ours(&id).map(|id| Heard::Answered { id, answer })
         }
-    }
+    })
 }
 
-fn parts(line: &[u8]) -> usize {
-    let (mut parts, mut quoted, mut escaped) = (1, false, false);
-    for one in line {
-        match one {
-            _ if escaped => escaped = false,
-            b'\\' if quoted => escaped = true,
-            b'"' => quoted = !quoted,
-            b',' | b'[' | b'{' if !quoted => parts += 1,
-            _ => {}
-        }
+/// The number of a request of Tisty, which some say back as a word or with a point.
+fn ours(id: &Value) -> Option<u64> {
+    match id {
+        Value::String(word) => word.parse().ok(),
+        Value::Number(number) => number
+            .as_u64()
+            .or_else(|| number.to_string().strip_suffix(".0")?.parse().ok()),
+        _ => None,
     }
-    parts
 }
 
 /// Half a character, which JavaScript writes when it cuts an emoji in two and nothing else reads, as one that is not known.
