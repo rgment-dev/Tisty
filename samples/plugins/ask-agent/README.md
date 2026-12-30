@@ -5,7 +5,7 @@ something and keeps the answer as a document, if you want.
 
 It is as small as talking with an agent gets, and each thing it does is a piece
 apart that knows nothing of the others: one talks, one draws and one keeps.
-[Agent chat](../agent-chat) shows the rest of a conversation: its steps, its
+[Agent chat](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/agent-chat) shows the rest of a conversation: its steps, its
 plan, its options and what it is about.
 
 Write your question and choose the agent. The question waits in Tisty's own field
