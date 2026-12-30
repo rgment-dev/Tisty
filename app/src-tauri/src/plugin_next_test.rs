@@ -46,7 +46,12 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
 }
 
 /// They ask, and what is written after is not theirs to count.
-const ONLY_ASKS: &[&str] = &["history.get", "reviews.open", "texts.openLink"];
+const ONLY_ASKS: &[&str] = &[
+    "history.get",
+    "places.ask",
+    "reviews.open",
+    "texts.openLink",
+];
 
 /// They write once the person says yes, each in the file that counts it.
 const COUNTS_FROM_THE_YES: &[(&str, &str)] =
