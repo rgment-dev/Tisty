@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, let_go, round};
+use crate::mirror::{Act, Desk, Pause, foresee, let_go, round};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -162,7 +162,9 @@ impl World {
         let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
         let home = self.paths.data().join("mirrors");
         self.book.keep(&home).unwrap();
+        let seen = foresee(&home, &self.book, &things);
         let told = round(&home, &mut self.book, &things, &mut Nobody);
+        crate::mirror::round::tests::same(&seen, &told);
         told.into_iter().map(|one| one.act).collect()
     }
 
@@ -1270,7 +1272,7 @@ fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
             Err(Why::Failed)
         }
 
-        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
             self.0 += 1;
             match self.0 {
                 1 => Ok(()),
@@ -1559,7 +1561,7 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
             Err(Why::Failed)
         }
 
-        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
             let told = let_go(self.home, HERE, self.what, true, self.roots);
             assert_eq!(told, Err(crate::mirror::Unread::Busy));
             let mut book = Book::open(self.home, HERE).unwrap();
