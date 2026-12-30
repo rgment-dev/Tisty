@@ -545,6 +545,81 @@ fn a_rule_for_all_waits_its_first_time_here_and_the_old_book_is_told_nothing_of_
 }
 
 #[test]
+fn a_rule_for_all_let_out_before_does_not_ask_again_though_its_files_were_not_written_yet() {
+    let mut world = world(&["claude", "gemini"]);
+    let ready = world.doc(HERE, "global/rule/ready.md", "One.\n");
+    let away = world.doc(HERE, "global/rule/away.md", "One.\n");
+    world.doc(HERE, "global/rule/never.md", "One.\n");
+    world.ledger.take_rule(&ready, true);
+    world.ledger.take_rule(&away, true);
+    let id = world.id(&away);
+    world.apply(HERE, crate::event::Op::DocArchive { id });
+    world.going_over(&mut went());
+    world.new_round();
+    let written = [".claude/rules/ready.md", ".gemini/shared-ready.md"];
+    assert!(world.files().keys().eq(written), "{:?}", world.files());
+    world.apply(HERE, crate::event::Op::DocUnarchive { id });
+    world.new_round();
+    assert_eq!(world.files()[".claude/rules/away.md"], "One.\n");
+    assert_eq!(world.files().len(), 4, "the one never let out waits");
+}
+
+#[test]
+fn a_rule_for_all_taken_back_in_an_earlier_one_stops_and_one_let_out_here_since_goes_on() {
+    let mut world = world(&["claude"]);
+    let back = world.doc(HERE, "global/rule/back.md", "One.\n");
+    world.ledger.take_rule(&back, true);
+    let mut went = went();
+    world.going_over(&mut went);
+    let new = world.doc(HERE, "global/rule/new.md", "One.\n");
+    world.yes_to(&new, "One.\n");
+    let only_new: Vec<Act> = (world.new_round().into_iter())
+        .filter(|(at, _)| at.contains("new.md"))
+        .map(|(_, act)| act)
+        .collect();
+    assert_eq!(wrote(only_new), 1);
+    world.back_in_an_earlier_one();
+    world.ledger.take_rule(&back, false);
+    world.going_over(&mut went);
+    world.everything_edited();
+    world.new_round();
+    let files = world.files();
+    assert_eq!(files[".claude/rules/new.md"], "One.~\n");
+    assert_eq!(files[".claude/rules/back.md"], "One.\n", "taken back there");
+
+    world.back_in_an_earlier_one();
+    world.going_over(&mut went);
+    let mirror = named(&whose(), "all-rules");
+    let id = world.id(&back).to_string();
+    assert!(world.book.paused(&mirror, &id, "claude"), "still so");
+    world.book.pause(pause("all-rules", Some(id), None), false);
+    world.back_in_an_earlier_one();
+    world.going_over(&mut went);
+    world.new_round();
+    assert_eq!(world.files()[".claude/rules/back.md"], "One.~\n");
+}
+
+#[test]
+fn a_rule_for_all_the_old_book_already_holds_back_is_not_refused_there() {
+    let mut world = world(&["claude"]);
+    let known = world.doc(HERE, "global/rule/known.md", "One.\n");
+    world.ledger.take_rule(&known, true);
+    let mut went = went();
+    world.going_over(&mut went);
+    let new = world.doc(HERE, "global/rule/new.md", "One.\n");
+    for file in [&known, &new] {
+        let id = world.id(file).to_string();
+        world.book.pause(pause("all-rules", Some(id), None), true);
+    }
+    world.held_back(&went);
+    assert!(world.ledger.left(&known));
+    assert!(!world.ledger.left(&new), "it waits there by itself");
+    world.back_in_an_earlier_one();
+    assert_eq!(world.old_round(), []);
+    assert!(world.files().is_empty());
+}
+
+#[test]
 fn a_choice_goes_over_with_those_it_was_made_over_and_one_that_comes_later_asks_again() {
     let mut world = world(&["codex"]);
     let first = world.doc(HERE, "codex/rule/AGENTS.md", "The first.\n");

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::carried::{Carried, Room, links, room};
+use super::carried::{Carried, FOR_ALL, Room, links, room};
 use super::homes::KNOWN;
 use super::{Ledger, Refused};
 use crate::State;
@@ -26,6 +26,8 @@ pub struct Went {
     links: BTreeSet<String>,
     /// What the old book held back the last time it went over.
     paused: BTreeSet<Pause>,
+    /// The rules for every assistant the person had let out in the old book by then.
+    let_out: BTreeSet<Pause>,
 }
 
 /// The links that are not set yet, of those with a folder on this computer. One the person took away is not set again,
@@ -127,7 +129,15 @@ impl Went {
         let let_in = |one: &Pause| (one.doc.as_deref()).is_some_and(|doc| known.contains(doc));
         let unsaid = std::mem::take(&mut all.unsaid);
         let held: BTreeSet<Pause> = unsaid.iter().filter(|one| !let_in(one)).cloned().collect();
-        let refused = std::mem::take(&mut all.refused);
+        let mut refused = std::mem::take(&mut all.refused);
+        for (one, let_out) in &all.for_all {
+            match let_out {
+                true => drop(self.let_out.insert(one.clone())),
+                // Taken back in an earlier Tisty, which the new book cannot tell from one let out here since.
+                false if self.let_out.remove(one) => drop(refused.insert(one.clone())),
+                false => {}
+            }
+        }
         let now: BTreeSet<Pause> = refused.iter().chain(&unsaid).cloned().collect();
         all.refused = (refused.into_iter().chain(held))
             .filter(|one| !self.paused.contains(one))
@@ -180,7 +190,9 @@ impl Went {
         let ours = super::holding(state);
         for kept in state.docs.values().filter(|one| ours(one)) {
             let doc = kept.id.to_string();
-            let mut each = each.iter();
+            // The old book holds back by itself a rule nobody let out there.
+            let told = |key: &str| key != FOR_ALL || ledger.rule_taken(&kept.file);
+            let mut each = each.iter().filter(|(key, _, _)| told(key));
             if each.any(|(_, mirror, place)| alone.paused(mirror, &doc, place)) {
                 ledger.refuse(&kept.file);
             }

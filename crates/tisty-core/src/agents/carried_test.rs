@@ -319,7 +319,7 @@ impl World {
             root: self.docs.path(),
             cache: None,
             computer: &self.me(),
-            reaches: &|_, kept| in_agents(&self.state, kept),
+            reaches: &|_, kept| in_agents(&self.state, kept) && !self.state.held_away(kept),
             places: &places,
         };
         due(&here, &self.book)
@@ -395,6 +395,7 @@ impl World {
         let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
         let mut book = self.book.clone();
         let home = self.data.path().join("mirrors");
+        book.keep(&home).unwrap();
         let told = mirror::round(&home, &mut book, &things, &mut Nobody);
         self.book = book;
         told.into_iter()

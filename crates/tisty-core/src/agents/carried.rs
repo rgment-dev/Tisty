@@ -13,7 +13,7 @@ use crate::linked::{on_disk, path_key, printed};
 use crate::mirror::{Book, Due, Endings, Finish, Laid, Pause, Union, named};
 
 /// The link of the rules for every assistant. Each of them waits its first time on each computer.
-const FOR_ALL: &str = "all-rules";
+pub(super) const FOR_ALL: &str = "all-rules";
 
 /// The mirrors that stand for what Agents does, and where each of their places is suggested. Whoever sets one of them
 /// says it with these very words: said another way, it is another mirror and the person is asked again.
@@ -65,6 +65,8 @@ pub struct Carried {
     pub(super) unsaid: BTreeSet<Pause>,
     /// The document that a file is for, and those the person chose it over.
     chosen: Vec<(PathBuf, String, BTreeSet<String>)>,
+    /// Each rule for every assistant, and whether the person let it out here.
+    pub(super) for_all: Vec<(Pause, bool)>,
     /// Files Tisty wrote that no document of these mirrors goes to now. The person has not said what to do with them.
     pub behind: Vec<PathBuf>,
 }
@@ -90,6 +92,7 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
     let mut all = Carried {
         refused: turned_off(old, &links),
         behind: behind(old, &links, state, laid, &goes),
+        for_all: for_all(old, state),
         ..Carried::default()
     };
     for one in &goes {
@@ -143,6 +146,23 @@ fn going<'a>(old: &Old<'a>, links: &'a Links, state: &'a State, laid: &'a Laid) 
 
 pub(super) fn room<'a>(rooms: &'a [Room<'a>], place: &str) -> Option<&'a Room<'a>> {
     rooms.iter().find(|one| one.place == place)
+}
+
+// Also those that go nowhere today: let out here once, they do not ask again when they are back.
+fn for_all(old: &Old<'_>, state: &State) -> Vec<(Pause, bool)> {
+    let mirror = named(old.whose, FOR_ALL);
+    let ours = super::holding(state);
+    (state.docs.values())
+        .filter(|one| ours(one))
+        .map(|one| {
+            let of = Pause {
+                mirror: mirror.clone(),
+                doc: Some(one.id.to_string()),
+                place: None,
+            };
+            (of, old.ledger.rule_taken(&one.file))
+        })
+        .collect()
 }
 
 impl Carried {
@@ -220,6 +240,9 @@ impl Carried {
         }
         for one in self.refused.into_iter().chain(self.unsaid) {
             book.pause(one, true);
+        }
+        for (one, _) in self.for_all.iter().filter(|(_, let_out)| *let_out) {
+            book.let_out(&one.mirror, one.doc.as_deref().unwrap_or_default());
         }
         for (at, doc, over) in self.chosen {
             // Whoever wrote the file last knows what the person chose last.
