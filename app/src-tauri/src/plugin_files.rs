@@ -29,9 +29,12 @@ use crate::plugin_next::Asked;
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, on_this_computer, same};
 
+mod adding;
 mod attached;
 mod picture;
 mod wording;
+
+pub use adding::{Added, add};
 
 const MOST_LISTED: usize = 500;
 /// How much one call goes through before it hands back what it has, with where to go on.

@@ -9,6 +9,9 @@ use crate::{
     witness::{self, Fact, channel},
 };
 
+mod bringing;
+pub use bringing::{Brought, bring};
+
 pub const COPIED_UP_TO: u64 = 25 * 1024 * 1024;
 pub const COPIED_IN_DOC: u64 = 650 * 1024 * 1024;
 pub const HELD_UP_TO: u64 = 750 * 1024 * 1024;
@@ -30,6 +33,7 @@ pub enum Via {
     Imported,
     Parcel,
     Guide,
+    Plugin,
 }
 
 /// Why a name was retired, written with the retirement so the log can answer for it later.
@@ -56,6 +60,7 @@ impl Via {
             Via::Imported => "imported",
             Via::Parcel => "parcel",
             Via::Guide => "guide",
+            Via::Plugin => "plugin",
         }
     }
 }
@@ -301,7 +306,7 @@ const AT_A_TIME: usize = 64 * 1024;
 
 /// The bytes are never held whole: at the ceiling a document allows, reading one into memory and
 /// then reading what is already kept to compare against it costs twice the bytes for the file itself.
-fn poured(file: &mut std::fs::File, part: &Path, limit: u64) -> Result<(String, u64)> {
+fn poured(file: &mut dyn Read, part: &Path, limit: u64) -> Result<(String, u64)> {
     use std::io::Write;
 
     let mut out = std::fs::File::create(part)?;

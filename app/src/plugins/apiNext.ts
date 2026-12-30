@@ -49,6 +49,7 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "docs.setFields": { any: ["docs.organize"], does: "writes" },
   // drafts
   // files
+  "files.add": { any: ["files.add"], does: "writes" },
   "files.list": { any: ["files.pick", "files.attached", "files.read"], does: "reads" },
   "files.read": {
     any: ["files.pick", "files.attached", "files.read", "files.attached-content"],

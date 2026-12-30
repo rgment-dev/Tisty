@@ -796,10 +796,27 @@ impl State {
         crate::guarded::approved(self, event, d)
     }
 
+    // Every key is the one name an attachment has now, whatever shelf an older event put it on.
+    pub(crate) fn attach_kept(&mut self, event: &Event, d: &crate::event::Held) {
+        let vouched = crate::state::vouches_for_its_name(d);
+        let Some(at) = crate::attach::canonical(&d.at).filter(|_| vouched) else {
+            return;
+        };
+        let by = event.via.as_deref().and_then(crate::agent::plugin_in);
+        if let Some(by) = by.filter(|_| !self.kept.contains_key(&at)) {
+            self.brought.insert(at.clone(), by.to_owned());
+        }
+        let said = (d.sha256.to_ascii_lowercase(), d.bytes);
+        self.kept.insert(at.clone(), said);
+        let holders = self.holders.entry(at).or_default();
+        holders.insert(event.device.clone());
+    }
+
     pub(crate) fn attach_retired(&mut self, d: &str) {
         if let Some(at) = crate::attach::canonical(d) {
             self.retired.insert(at.clone());
             self.kept.remove(&at);
+            self.brought.remove(&at);
             self.holders.remove(&at);
         }
     }

@@ -267,8 +267,10 @@ export interface TistyMethods
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
    * Keeps a file inside Tisty, and tells how to show it in a document. The person is told, with a
-   * way to undo it. It is in no document until something writes what cite says. Permission
-   * `files.add` (medium). Since 1.1.
+   * way to undo it while nothing uses it. It is in no document until something writes what cite
+   * says. The same bytes the plugin brought before, or already sees, are not kept twice, and then
+   * nobody is told. Permission `files.add` (medium). Part of it needs `files.pick` (medium) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "files.add": { args: FilesAddArgs; value: FileAdded };
   /**

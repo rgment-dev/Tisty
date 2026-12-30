@@ -231,24 +231,36 @@ impl Described for FilesRead {
 impl Described for FilesAdd {
     const TEXT: Text = Text {
         summary: "Keeps a file inside Tisty, and tells how to show it in a document.",
-        description: "The person is told, with a way to undo it. It is in no document until something writes what cite says.",
+        description: "The person is told, with a way to undo it while nothing uses it. It is in no document until something writes what cite says. The same bytes the plugin brought before, or already sees, are not kept twice, and then nobody is told.",
         result: "added",
         refusals: &[
             DENIED,
             (
                 Refused::Invalid,
-                "The name or what it holds is missing or not well formed, or both from and bytes come.",
+                "The name or what it holds is missing or not well formed, both from and bytes come, or the name ends otherwise than the file of the place.",
             ),
+            UNAPPROVED,
             MISSING,
             BARRED,
+            STOPPED,
+            (
+                Refused::Behind,
+                "The file of the place is only in a cloud, or another computer of the person has a newer Tisty.",
+            ),
+            SWAPPED,
             (
                 Refused::Unfit,
-                "It is where a program keeps passwords or keys, or it lies outside the place by a link.",
+                "It is where a program keeps passwords or keys, it is a file of variables, it lies outside the place by a link, or from is neither words nor a file of a place.",
             ),
-            (Refused::TooBig, "It is larger than Tisty keeps."),
+            (Refused::TooBig, "It is larger than 25 MiB."),
             FULL,
         ],
-        limits: &[("bytesCharacters", LONGEST_BYTES as u64)],
+        limits: &[
+            ("bytesCharacters", LONGEST_BYTES as u64),
+            ("bytes", LARGEST_ADDED),
+            ("filesADay", MOST_ADDED_A_DAY as u64),
+            ("bytesADay", BYTES_ADDED_A_DAY),
+        ],
         ..NEXT
     };
 
@@ -258,8 +270,10 @@ impl Described for FilesAdd {
             args: json!({ "name": "list.txt", "from": { "text": "Bread" } }),
             value: FileAdded {
                 answer: Outcome::Done,
-                things: vec![thing(json!({ "attached": "files/list.txt" }))],
-                cite: Some("[list.txt](files/list.txt)".to_owned()),
+                things: vec![thing(
+                    json!({ "attached": "attachments/list-9c56a1f0b27e4d38.txt" }),
+                )],
+                cite: Some("![list.txt](list-9c56a1f0b27e4d38.txt)".to_owned()),
             },
         }]
     }

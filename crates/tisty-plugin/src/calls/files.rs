@@ -17,6 +17,9 @@ pub const LONGEST_PLACE: usize = 64;
 pub const LONGEST_AFTER: usize = 200;
 /// In base64, so a whole message still holds it.
 pub const LONGEST_BYTES: usize = 900_000;
+pub const LARGEST_ADDED: u64 = 25 * 1024 * 1024;
+pub const MOST_ADDED_A_DAY: usize = 2_000;
+pub const BYTES_ADDED_A_DAY: u64 = 1024 * 1024 * 1024;
 
 const PICK: &str = "files.pick";
 const READ: &str = "files.read";
@@ -30,7 +33,7 @@ pub const FAMILY: Family = Family {
         permission(READ, Class::Risky).ready(),
         permission(ATTACHED, Class::Medium).ready(),
         permission(ATTACHED_CONTENT, Class::Risky).ready(),
-        permission(ADD, Class::Medium),
+        permission(ADD, Class::Medium).ready(),
     ],
     doors: &[
         asks(
@@ -54,7 +57,7 @@ pub const FAMILY: Family = Family {
             .may(&["secrets.pass"])
             .gives()
             .ready(),
-        writes("files.add", &[ADD]),
+        writes("files.add", &[ADD]).may(&[PICK, READ]).ready(),
     ],
 };
 
@@ -393,9 +396,9 @@ pub struct FileRead {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct FilesAdd {
-    /// What it is called, with its ending.
+    /// What it is called, with its ending, which for a file of a place is the one it has there.
     pub name: FileName,
-    /// What it holds: loose words, or a file of a place. Left out, bytes says it.
+    /// What it holds: loose words, or a file of a place the plugin may read. Left out, bytes says it.
     #[serde(default)]
     pub from: Maybe<Thing>,
     /// What it holds, in base64. Left out, from says it.
@@ -409,7 +412,7 @@ pub struct FilesAdd {
 pub struct FileAdded {
     /// How it ended.
     pub answer: Outcome,
-    /// The file, to name it in the other calls.
+    /// The file, to name it in the other calls. What the plugin brought it may see with files.attached though nothing uses it yet.
     pub things: Vec<Thing>,
     /// The Markdown that shows it in a document, or null when it was not kept.
     pub cite: Option<String>,
