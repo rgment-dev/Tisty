@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use tisty_markdown::vocab;
+use tisty_markdown::{front, vocab};
 
 use crate::Refusal;
 use crate::contributes::{Block, bad, key_well_formed, keyed, title};
@@ -22,7 +22,9 @@ pub(crate) const LONGEST_FOLDER: usize = 40;
 pub struct Create {
     pub id: String,
     pub title: String,
-    pub language: String,
+    /// The block it writes. Without one, each of its starts is the text of a whole document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<Home>,
     pub starts: Vec<Start>,
@@ -50,7 +52,11 @@ pub struct Start {
 pub(crate) struct SaidCreate {
     id: String,
     title: String,
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     language: String,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    language: Option<String>,
     #[serde(default)]
     folder: Option<SaidHome>,
     starts: Vec<SaidStart>,
@@ -76,9 +82,28 @@ struct SaidStart {
     source: String,
 }
 
+impl SaidCreate {
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    fn language(&self) -> Option<&str> {
+        Some(&self.language)
+    }
+
+    #[cfg(tisty_flag = "plugin_api_next")]
+    fn language(&self) -> Option<&str> {
+        self.language.as_deref()
+    }
+
+    /// Whether it starts a document and no block of the plugin.
+    pub(crate) fn whole(&self) -> bool {
+        self.language().is_none()
+    }
+}
+
 pub(crate) fn read(said: Vec<SaidCreate>, blocks: &[Block]) -> Result<Vec<Create>, Refusal> {
     keyed(said, KIND, MOST, |one| {
-        if !blocks.iter().any(|block| block.language == one.language) {
+        let language = one.language().map(str::to_owned);
+        let declared = |wanted: &String| blocks.iter().any(|block| block.language == *wanted);
+        if !language.as_ref().is_none_or(declared) {
             return Err(bad(
                 KIND,
                 &one.id,
@@ -113,7 +138,7 @@ pub(crate) fn read(said: Vec<SaidCreate>, blocks: &[Block]) -> Result<Vec<Create
             one.id.clone(),
             Create {
                 title: title(one.title, KIND, &one.id)?,
-                language: one.language,
+                language,
                 folder,
                 starts,
                 id: one.id,
@@ -172,6 +197,15 @@ pub fn is_start(path: &str) -> bool {
         .is_some_and(|rest| rest.starts_with('/'))
 }
 
+// The document it starts is the person's, so it says it is of no type but one of the plugin's.
+fn of_its_own(said: &str, plugin: &str) -> bool {
+    let own = |kind: &String| {
+        kind.split_once('/')
+            .is_some_and(|(owner, _)| owner == plugin)
+    };
+    !front::diary(said) && !front::brainstorm(said) && front::kinds(said).iter().all(own)
+}
+
 fn text(file: &str, bytes: &[u8]) -> Result<String, Refusal> {
     let bad = |why: &'static str| Refusal::BadStart {
         file: file.to_owned(),
@@ -195,12 +229,9 @@ fn text(file: &str, bytes: &[u8]) -> Result<String, Refusal> {
 }
 
 pub(crate) fn judged(manifest: &Manifest, package: &Package) -> Result<(), Refusal> {
-    let starts = manifest
-        .contributes
-        .create
-        .iter()
-        .flat_map(|one| &one.starts);
-    for start in starts {
+    let creates = manifest.contributes.create.iter();
+    let starts = creates.flat_map(|one| one.starts.iter().map(move |start| (one, start)));
+    for (create, start) in starts {
         if !package.files().contains_key(&start.source) {
             return Err(Refusal::EntryMissing(start.source.clone()));
         }
@@ -214,7 +245,13 @@ pub(crate) fn judged(manifest: &Manifest, package: &Package) -> Result<(), Refus
                 file: file.clone(),
                 why: "not read with the package",
             })?;
-            text(&file, bytes)?;
+            let said = text(&file, bytes)?;
+            if create.language.is_none() && !of_its_own(&said, &manifest.id) {
+                return Err(Refusal::BadStart {
+                    file,
+                    why: "a type that is not the plugin's own",
+                });
+            }
         }
     }
     Ok(())
@@ -239,6 +276,12 @@ pub fn source_of(
         .and_then(|file| starts.get_key_value(&file))
         .or_else(|| starts.get_key_value(&start.source))?;
     text(file, bytes).ok()
+}
+
+/// The header of a document apart from the rest of it, since its title goes between the two.
+pub fn parted(source: &str) -> (&str, &str) {
+    let (header, rest) = source.split_at(front::span(source).map_or(0, |at| at.end));
+    (header, rest.trim_matches('\n'))
 }
 
 pub fn fenced(language: &str, source: &str) -> String {

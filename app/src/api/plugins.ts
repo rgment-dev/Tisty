@@ -275,6 +275,8 @@ export const pluginBlockOrder = (): Promise<number> => invoke("plugin_block_orde
 export interface PluginStarted {
   readonly source: string;
   readonly fence: string;
+  /** What goes over the title, in a document started whole. */
+  readonly header?: string;
 }
 
 export const pluginStart = (

@@ -129,7 +129,7 @@ fn withheld_takes_what_would_write_either_name_of_the_fence() {
     let writes = |language: &str| crate::create::Create {
         id: language.replace(':', "-"),
         title: "New".to_owned(),
-        language: language.to_owned(),
+        language: Some(language.to_owned()),
         folder: None,
         starts: Vec::new(),
     };
@@ -143,6 +143,8 @@ fn withheld_takes_what_would_write_either_name_of_the_fence() {
 
     withheld(&mut all);
 
-    let left: Vec<&str> = all.create.iter().map(|one| one.language.as_str()).collect();
+    let left: Vec<&str> = (all.create.iter())
+        .filter_map(|one| one.language.as_deref())
+        .collect();
     assert_eq!(left, ["kanban-board", "kanban-board:chart"]);
 }
