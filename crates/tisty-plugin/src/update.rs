@@ -4,6 +4,7 @@ use semver::Version;
 
 use crate::covering::{self, Answered};
 use crate::directory::{Directory, Offer, Release};
+use crate::given;
 use crate::install::warned_about;
 use crate::manifest::Reach;
 use crate::record::{Grant, Installed};
@@ -48,6 +49,13 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
         let mut before = installed.declared.iter();
         before.any(|one| (one.required || !grant.required) && one.covers(grant))
     };
+    // One that comes with Tisty is put again with nobody there to answer, as when the person goes back to an older Tisty and
+    // returns: what they answered to that very package holds. Any other asks as it comes, and may be new after a removal.
+    let last = given::answers(installed);
+    let said = |grant: &Grant| match incoming.came_with_tisty() {
+        true => last.as_ref()?.of(incoming.print(), grant),
+        false => None,
+    };
     let mut kept = Vec::new();
     let mut asks = Vec::new();
     for grant in incoming.offered().iter().map(Grant::of) {
@@ -61,7 +69,11 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
             None => match covering::answered(installed, &manifest.api, &grant) {
                 Answered::Given => kept.push(grant),
                 Answered::Refused => {}
-                Answered::Never => asks.push(grant),
+                Answered::Never => match said(&grant) {
+                    Some(Some(given)) => kept.push(given),
+                    Some(None) if !grant.required => {}
+                    _ => asks.push(grant),
+                },
             },
         }
     }
@@ -83,7 +95,7 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
             .cloned()
             .collect(),
         stated: Stated {
-            went_over: covering::went_over(installed),
+            answers: last,
             ..Stated::of(manifest)
         },
     };

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::api::NEXT;
-use crate::approved::names_a_file;
+use crate::approved::{self, names_a_file};
 use crate::covering;
 use crate::permission::TABLE;
 use crate::record::{Grant, Installed};
@@ -15,17 +15,65 @@ use crate::trust::Provenance;
 /// One file per plugin, beside the records and as closed to plugins as they are.
 pub const GIVEN: &str = "addon-given";
 
-#[derive(Debug, Default, Serialize, Deserialize)]
-struct Given {
-    /// The package it was given to: another one is another plugin's code.
+/// What the person answered to a package of 1.1.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answers {
+    /// The package it was: another one is another plugin's code.
     print: String,
     #[serde(default)]
     granted: Vec<Grant>,
+    #[serde(default)]
+    refused: Vec<Grant>,
+}
+
+impl Answers {
+    fn to(record: &Installed) -> Self {
+        let newer = |one: &&Grant| !TABLE.iter().any(|rule| rule.id == one.id);
+        let refused = |one: &&Grant| newer(one) && !record.has_granted(one);
+        Self {
+            print: record.print.clone(),
+            granted: record.granted.iter().filter(newer).cloned().collect(),
+            refused: record.declared.iter().filter(refused).cloned().collect(),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.granted.is_empty() && self.refused.is_empty()
+    }
+
+    /// What they said of that one, in the very same package: given, with the place they chose for it, or refused.
+    pub(crate) fn of(&self, print: &str, asked: &Grant) -> Option<Option<Grant>> {
+        let same = |all: &[Grant]| all.iter().find(|one| one.same_reach(asked)).cloned();
+        if self.print != print {
+            return None;
+        }
+        match same(&self.granted) {
+            Some(given) => Some(Some(Grant {
+                required: asked.required,
+                ..given
+            })),
+            None => same(&self.refused).map(|_| None),
+        }
+    }
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct Given {
+    #[serde(flatten)]
+    answers: Answers,
     #[serde(default)]
     tried: bool,
     /// Of the plugin and not of one package of it.
     #[serde(default)]
     went_over: bool,
+}
+
+/// What was answered to the last version of it that was of 1.1, if any was.
+pub(crate) fn answers(record: &Installed) -> Option<Answers> {
+    match covering::of_the_next(record) {
+        true => Some(Answers::to(record)),
+        false => record.stated.answers.clone(),
+    }
 }
 
 fn at(cache: &Path, id: &str) -> io::Result<PathBuf> {
@@ -50,22 +98,38 @@ fn read(cache: &Path, record: &Installed) -> Option<Given> {
 }
 
 fn of_this_package(cache: &Path, record: &Installed) -> Option<Given> {
-    read(cache, record).filter(|given| given.print == record.print)
+    read(cache, record).filter(|given| given.answers.print == record.print)
 }
 
-/// Written before the record it goes with, so that nothing taken back is ever brought back.
-pub fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
+/// Writes a record with this file before it, so that nothing taken back is ever brought back. When the record is not written,
+/// the file goes back to what the one on disk says, so nothing the person was told is not saved counts as answered.
+pub fn beside<E: From<io::Error>>(
+    cache: &Path,
+    record: &Installed,
+    write: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    let was = approved::record(cache, &record.id);
+    keep(cache, record)?;
+    write().inspect_err(|_| {
+        let _ = match was {
+            Some(was) => keep(cache, &was),
+            None => forget(cache, &record.id),
+        };
+    })
+}
+
+fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
     if !NEXT {
         return Ok(());
     }
-    let newer = |one: &&Grant| !TABLE.iter().any(|rule| rule.id == one.id);
+    let own = Answers::to(record);
+    let last = answers(record);
     let given = Given {
-        print: record.print.clone(),
-        granted: record.granted.iter().filter(newer).cloned().collect(),
         tried: record.stated.tried,
-        went_over: covering::went_over(record),
+        went_over: last.is_some(),
+        answers: last.filter(|_| own.is_empty()).unwrap_or(own),
     };
-    if given.granted.is_empty() && !given.tried && !given.went_over {
+    if given.answers.is_empty() && !given.tried && !given.went_over {
         return forget(cache, &record.id);
     }
     let at = at(cache, &record.id)?;
@@ -91,6 +155,7 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
         return false;
     };
     let gone: Vec<Grant> = given
+        .answers
         .granted
         .into_iter()
         .filter(|one| record.has_declared(one) && !record.has_granted(one))
@@ -102,9 +167,9 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
 /// The record with what only this file says of it.
 pub(crate) fn told(cache: &Path, mut record: Installed) -> Installed {
     if NEXT && let Some(given) = read(cache, &record) {
-        record.stated.went_over = given.went_over;
-        record.stated.tried =
-            record.provenance == Provenance::Loose && given.print == record.print && given.tried;
+        let same = given.answers.print == record.print;
+        record.stated.tried = given.tried && same && record.provenance == Provenance::Loose;
+        record.stated.answers = given.went_over.then_some(given.answers);
     }
     record
 }

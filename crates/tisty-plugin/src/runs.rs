@@ -2,6 +2,7 @@ use semver::{Comparator, Op, Prerelease, Version, VersionReq};
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
+use crate::given::Answers;
 use crate::manifest::{Manifest, Reach};
 use crate::permission::Rule;
 use crate::record::Grant;
@@ -75,9 +76,9 @@ pub struct Stated {
     /// Whether the person lets who makes it try here what only a reviewed one has. Never of the record: `given` keeps it.
     #[serde(skip)]
     pub tried: bool,
-    /// Whether a version of it already asked for 1.1, so nothing more comes given from what 1.0 had. As the one before, of `given`.
+    /// What the person answered to its last version of 1.1, though the one installed now is of 1.0. As the one before, of `given`.
     #[serde(skip)]
-    pub went_over: bool,
+    pub(crate) answers: Option<Answers>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

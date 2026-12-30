@@ -87,17 +87,19 @@ pub(crate) fn may_cover(installed: &Installed, asked: &str) -> bool {
     COVERINGS.iter().any(covers)
 }
 
-pub(crate) fn is_next(api: &Version) -> bool {
+fn is_next(api: &Version) -> bool {
     (api.major, api.minor) >= (1, 1)
 }
 
 fn crosses(installed: &Installed, api: &Version) -> bool {
-    !went_over(installed) && installed.api.starts_with("1.") && is_next(api)
+    // Once some version of it was of 1.1, whichever is installed now, it was answered then.
+    let went_over = of_the_next(installed) || installed.stated.answers.is_some();
+    !went_over && installed.api.starts_with("1.") && is_next(api)
 }
 
-/// Whether some version of it was already of 1.1, whichever is installed now: it was answered then.
-pub(crate) fn went_over(installed: &Installed) -> bool {
-    installed.stated.went_over || !Version::parse(&installed.api).is_ok_and(|was| !is_next(&was))
+/// One whose version nobody can read is taken for one, so nothing comes given over it.
+pub(crate) fn of_the_next(installed: &Installed) -> bool {
+    !Version::parse(&installed.api).is_ok_and(|was| !is_next(&was))
 }
 
 fn covers(was: &Grant, asked: &Grant) -> bool {

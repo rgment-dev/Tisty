@@ -90,7 +90,11 @@ fn nothing_is_kept_of_who_never_went_over_and_was_given_nothing_new() {
     };
     keep(cache, &record(&["tasks.close"])).unwrap();
     assert!(cache.join(GIVEN).join(format!("{ID}.json")).exists());
-    keep(cache, &record(&["tasks.read"])).unwrap();
+    let old = Installed {
+        declared: vec![grant("tasks.read")],
+        ..record(&["tasks.read"])
+    };
+    keep(cache, &old).unwrap();
     assert!(!cache.join(GIVEN).join(format!("{ID}.json")).exists());
     forget(cache, ID).unwrap();
     assert!(forget(cache, "../out").is_err());
@@ -144,20 +148,51 @@ fn a_plugin_that_went_over_once_is_known_whatever_version_an_older_tisty_put_aft
     let older = Installed {
         api: "1.0.0".to_owned(),
         print: "another".to_owned(),
+        declared: vec![grant("tasks.read")],
         ..record(&[])
     };
-    assert!(!told(cache, older.clone()).stated.went_over);
+    assert!(!told(cache, older.clone()).stated.answers.is_some());
     keep(cache, &record(&[])).unwrap();
     let after = told(cache, older.clone());
-    assert!(after.stated.went_over);
+    assert!(after.stated.answers.is_some());
     keep(cache, &after).unwrap();
-    assert!(told(cache, older.clone()).stated.went_over);
+    assert!(told(cache, older.clone()).stated.answers.is_some());
 
     std::fs::write(cache.join(GIVEN).join(format!("{ID}.json")), "{").unwrap();
     let unread = told(cache, older.clone());
-    assert!(unread.stated.went_over && !unread.stated.tried);
+    assert!(unread.stated.answers.is_some() && !unread.stated.tried);
 
     // Removed and put again it is new, and starts with nothing of before.
     forget(cache, ID).unwrap();
-    assert!(!told(cache, older).stated.went_over);
+    assert!(!told(cache, older).stated.answers.is_some());
+}
+
+#[test]
+fn a_record_that_was_not_written_leaves_the_answers_of_the_one_on_disk() {
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    std::fs::create_dir_all(cache.join(RECORDS)).unwrap();
+    let write = |record: &Installed| {
+        let at = cache.join(RECORDS).join(format!("{ID}.json"));
+        std::fs::write(at, serde_json::to_vec(record).unwrap())
+    };
+    let fails = || Err::<(), io::Error>(ErrorKind::PermissionDenied.into());
+    let now = |record: &Installed| told(cache, record.clone()).stated.answers;
+
+    let old = Installed {
+        api: "1.0.0".to_owned(),
+        print: "old".to_owned(),
+        declared: vec![grant("tasks.read")],
+        ..record(&["tasks.read"])
+    };
+    assert!(beside(cache, &record(&["tasks.close"]), fails).is_err());
+    assert!(now(&old).is_none());
+
+    beside(cache, &old, || write(&old)).unwrap();
+    assert!(beside(cache, &record(&["tasks.close"]), fails).is_err());
+    assert!(now(&old).is_none());
+
+    let new = record(&["tasks.close"]);
+    beside(cache, &new, || write(&new)).unwrap();
+    assert_eq!(now(&old), Some(Answers::to(&new)));
 }
