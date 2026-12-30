@@ -6,7 +6,6 @@ use std::sync::{Arc, Mutex};
 use serde_json::Value;
 use tisty_core::api::documents::selecting;
 use tisty_core::api::syncing::agents;
-use tisty_core::cache::Cache;
 use tisty_core::model::{DocId, Kept};
 use tisty_core::{DeviceId, Paths, State, Task};
 use tisty_plugin::bridge::Method;
@@ -122,7 +121,7 @@ impl Desk<'_> {
         };
         let reaches = |kept: &Kept| !(self.stopped)() && sees(kept);
         // Without it each header is read from its file.
-        let cache = Cache::open(self.paths.cache()).ok().flatten();
+        let cache = crate::session::index_of(self.paths);
         let selected = wanted.over(&selecting::Sight {
             state: self.state,
             root: &self.paths.docs(),

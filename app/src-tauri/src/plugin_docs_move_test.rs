@@ -906,7 +906,6 @@ fn an_idea_no_task_can_be_made_of_says_why() {
     }
 }
 
-#[cfg(not(tisty_flag = "plugin_api_next"))]
 #[test]
 fn a_task_is_closed_to_a_community_plugin_while_assistants_are_off() {
     let room = room();
@@ -924,12 +923,16 @@ fn a_task_is_closed_to_a_community_plugin_while_assistants_are_off() {
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
-fn a_task_is_made_for_a_community_plugin_while_assistants_are_off() {
+fn a_task_is_made_for_a_community_plugin_of_the_next_minor_while_assistants_are_off() {
     let room = room();
     let sheet = room.sheet(SHEET);
+    let newer = Installed {
+        api: "1.1.0".to_owned(),
+        ..guest()
+    };
 
     let said = room
-        .shift(&guest(), &sheet, SECOND, "task", None)
+        .shift(&newer, &sheet, SECOND, "task", None)
         .unwrap()
         .said;
 

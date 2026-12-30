@@ -665,6 +665,14 @@ export interface TistyMethods
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
   /**
+   * Searches the documents the plugin reads, best match first. It looks in titles and words with
+   * Tisty's own search, and never says that something out of reach matched. A locked or archived
+   * document is found only with docs.locked. In titles alone it counts for no limit, and a blank
+   * query gives what was changed last. Permission `docs.read` (minimal) or `docs.private` (risky).
+   * Part of it needs `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.search": { args: DocsSearchArgs; value: SomeOfDocFound };
+  /**
    * Reads the links between the tasks and the documents the plugin reaches. With the tags and the
    * files beside them. It is null while Tisty has not read the links yet. Permission `links.read`
    * (minimal). Since 1.0.
@@ -678,14 +686,6 @@ export interface TistyMethods
    * 1.0.
    */
   "links.getCard": { args: LinksGetCardArgs; value: LinkCard | null };
-  /**
-   * Searches the documents the plugin reads, best match first. It looks in titles and words with
-   * Tisty's own search, and never says that something out of reach matched. A locked or archived
-   * document is found only with docs.locked. In titles alone it counts for no limit, and a blank
-   * query gives what was changed last. Permission `docs.read` (minimal) or `docs.private` (risky).
-   * Part of it needs `docs.locked` (medium) too. Since 1.0.
-   */
-  "docs.search": { args: DocsSearchArgs; value: SomeOfDocFound };
   /**
    * Copies the whole path of one place of the document, for the person to open it. Once for a click
    * or a key in the card, within a second, and never out of the card. Tisty puts the person's own

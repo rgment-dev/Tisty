@@ -1355,7 +1355,7 @@ mod next {
                 "{twice}"
             );
         }
-        let unfit = json!({ "every": { "tags": ["two words"] } });
+        let unfit = json!({ "every": { "tags": ["!!"] } });
         assert_eq!(fault(&state, unfit), Some(Fault::invalid("every")));
     }
 

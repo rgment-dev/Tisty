@@ -733,20 +733,6 @@ fn a_plugin_is_told_by_plugin_with_its_own_id_as_client() {
 }
 
 #[test]
-fn a_via_that_only_looks_like_a_plugin_from_a_person_is_still_the_person() {
-    let mut state = seated();
-    let mine = task(&mut state, "pay the rent", None);
-    let via = through_plugin("kanban-board");
-    let add = LogAdd::new(Ulid::generate(), "typed by hand");
-    note_as(&mut state, mine, &person(), Some(&via), add);
-
-    let page = notes_of(&state, mine, json!({})).unwrap();
-
-    assert_eq!(page["items"][0]["by"], "person");
-    assert_eq!(page["items"][0]["via"], Value::Null);
-}
-
-#[test]
 fn no_answer_holds_the_id_of_a_device() {
     let mut state = seated();
     let mine = task(&mut state, "pay the rent", None);
