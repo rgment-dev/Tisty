@@ -160,14 +160,24 @@ fn counts(own: &[PathBuf], at: &Path) -> bool {
 }
 
 /// Looking into a distribution that is stopped would start it.
-fn runs(distro: &Distro) -> bool {
+fn runs(distro: &str) -> bool {
     static LAST: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
     if last.as_ref().is_none_or(|(at, _)| at.elapsed() >= RUNS_FOR) {
         *last = Some((Instant::now(), Current.running()));
     }
     last.as_ref()
-        .is_some_and(|(_, all)| all.contains(&distro.name))
+        .is_some_and(|(_, all)| all.iter().any(|one| one == distro))
+}
+
+/// Says each time it is asked whether that folder may be looked at. None when it is in a distribution nobody knows.
+pub fn awake(at: &Path) -> Option<impl Fn() -> bool + Send + 'static> {
+    let led = on_this_computer(|here| {
+        let led = here.into(at)?;
+        Ok(led.map(|(one, _)| one.name.clone()))
+    });
+    let distro = led.and_then(Result::<_, ()>::ok)?;
+    Some(move || distro.as_deref().is_none_or(runs))
 }
 
 /// Those of Tisty that hold the folder or are in it. The others may come and go and say nothing of it.
@@ -185,7 +195,7 @@ fn listens(one: &Placed, own: &[PathBuf]) -> Option<Ear> {
     let distro = one.distro.clone();
     let watch = watch(
         &one.at,
-        move || distro.as_ref().is_none_or(runs),
+        move || distro.as_ref().is_none_or(|one: &Distro| runs(&one.name)),
         move |inside| counts(&theirs, &real.join(inside)),
         move |_| says.store(true, Ordering::Release),
     );

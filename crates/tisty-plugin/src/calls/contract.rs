@@ -101,6 +101,8 @@ where
     /// What only part of the call needs, as one of the places it writes to.
     const MAY: &'static [&'static str] = &[];
     const ASKS_THE_PERSON: bool = false;
+    /// Only some plugins wait on the person in it, so it promises no time to any.
+    const MAY_ASK: bool = false;
 
     fn examples() -> Vec<Example<Self::Value>>;
 }
@@ -357,7 +359,25 @@ fn page_kind() -> Value {
     json!({ "description": "Which page of the plugin this is.", "oneOf": words })
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const NEAR: &str = "The task or the document the person had open, named as links.getCard takes it. Only in a view, and only when the plugin may read it.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const NEAR: &str = "The task or the document the person had open, named as links.getCard takes it. Only in a view, and only when the plugin may read it. One opened beside it hears of the next one with view.changed.";
+
 fn hello() -> Value {
+    let mut said = first_hello();
+    if api::NEXT {
+        said["properties"]["beside"] = json!({
+            "description": "That the view stands beside what the person has open, under a bar of Tisty's own with its title and the button that closes it. Only there.",
+            "type": "boolean",
+            "const": true,
+            "x-tisty-since": "1.1",
+        });
+    }
+    said
+}
+
+fn first_hello() -> Value {
     let of = |name: &str, said: &str| json!({ "description": said, "allOf": [{ "$ref": format!("#{SCHEMAS}/{name}") }] });
     json!({
         "description": "What Tisty says once to a page as it loads, by postMessage, with the only port it ever gives. Every call goes through that port, as a text in JSON-RPC 2.0.",
@@ -373,7 +393,7 @@ fn hello() -> Value {
             },
             "look": of("LookChangedArgs", "How Tisty looks now. look.changed tells the next one."),
             "near": {
-                "description": "The task or the document the person had open, named as links.getCard takes it. Only in a view, and only when the plugin may read it.",
+                "description": NEAR,
                 "type": "string",
             },
             "sheet": of("SheetChangedArgs", "The document a sheet shows. Only in a sheet."),
@@ -536,7 +556,7 @@ impl Made {
             }],
             "x-tisty-args": { "$ref": format!("#{SCHEMAS}/{args}") },
             "x-tisty-permissions": permissions,
-            "x-tisty-limits": limits(asks, writes(name) || does(Does::Writes), &text),
+            "x-tisty-limits": limits(asks || C::MAY_ASK, writes(name) || does(Does::Writes), &text),
             "x-tisty-since": text.since,
             "x-tisty-errors": whens,
         });
@@ -791,6 +811,8 @@ fn next(made: &mut Made) -> Result<(), String> {
     #[cfg(tisty_flag = "plugin_talks")]
     super::talks::told::all(made)?;
     super::tending::told::all(made)?;
+    super::texts::told::all(made)?;
+    super::views::told::all(made)?;
     Ok(())
 }
 

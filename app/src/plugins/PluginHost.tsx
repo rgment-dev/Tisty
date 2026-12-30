@@ -36,7 +36,7 @@ import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
 import { groupsDrawn, setGroups } from "./linksSeen";
 import { reads } from "./methods";
-import { nextMethods } from "./next";
+import { nextMethods, textLinks } from "./next";
 import { useNoticing } from "./next/noticing";
 import { useRinging } from "./next/ringing";
 import { notices, onPressed, openPressed } from "./noticing";
@@ -51,7 +51,15 @@ import {
   useOnDemand,
   wake,
 } from "./onDemand";
-import { type Found, opens, setOpener, setSectionOpener, type Thing, withinReach } from "./opening";
+import {
+  type Found,
+  opens,
+  setOpener,
+  setSectionOpener,
+  setViewOpener,
+  type Thing,
+  withinReach,
+} from "./opening";
 import { FOLDER_CHANGED } from "./PluginFolder";
 import PluginRunning from "./PluginRunning";
 import PluginShut from "./PluginShut";
@@ -79,7 +87,7 @@ const FOLDER_TOLD_TIMEOUT_MS = 2_000;
 interface Props {
   readonly load?: () => Promise<readonly OpenPlugin[]>;
   readonly onOpen?: (asked: Thing) => Found | undefined;
-  readonly onView?: (plugin: string, view: string) => void;
+  readonly onView?: (plugin: string, view: string, beside?: boolean) => void;
   readonly onFolder?: (root: FolderPlace) => void;
   readonly onSettings?: (section: SettingsSection) => void;
   readonly groups?: () => readonly LinkGroup[];
@@ -126,12 +134,14 @@ export default function PluginHost({
     setOpener((asked) => opened.current?.(asked));
     setPageOpener((root) => foldered.current?.(root));
     setSectionOpener((section) => sectioned.current?.(section));
+    setViewOpener((plugin, view, beside) => viewed.current?.(plugin, view, beside));
     setGroups(() => grouped.current?.() ?? []);
     return () => {
       answersKeys(false);
       setOpener(null);
       setPageOpener(null);
       setSectionOpener(null);
+      setViewOpener(null);
       setGroups(null);
     };
   }, []);
@@ -421,6 +431,8 @@ export default function PluginHost({
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),
             ...nextMethods(plugin, hand, commanded),
+            // One for each command, as any link: the plugin chose where these lead.
+            ...textLinks(plugin, gesture, commanded),
           },
           grants: grantsOf(plugin),
           off: plugin.off,

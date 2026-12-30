@@ -27,7 +27,7 @@ import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
 import { handOf } from "../plugins/gesture";
 import { files, PLACES_ASK } from "../plugins/next/files";
-import type { PlaceCard, PlacesChosen } from "../plugins/next/types";
+import type { PlaceCard, PlaceState, PlacesChosen, PlaceUse } from "../plugins/next/types";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/noes";
 import { pageGone } from "../plugins/placesOnce";
 import PluginAsking from "../ui/PluginAsking";
@@ -41,6 +41,7 @@ const yes = vi.mocked(pluginPlacedYes);
 const plugin = { id: "acme", name: "Acme", granted: ["files.read"], hears: [] };
 const offer = (name: string, over = {}) => ({
   ticket: `ticket-${name}`,
+  title: name,
   at: `C:/Users/me/${name}`,
   leads: null,
   there: true,
@@ -160,11 +161,14 @@ describe("a plugin that asks for a place", () => {
   });
 
   it("puts one place where the person says, and only one", async () => {
-    call.mockResolvedValue(shown({ again: "Notes" }));
+    call.mockResolvedValue(shown({ again: { title: "Claude", at: "C:/Users/me/.claude" } }));
     pick.mockResolvedValue([offer("mine")]);
     render(<PluginAsking />);
     const asked = ask();
     await settle();
+    const sheet = screen.getByRole("dialog");
+    expect(sheet.textContent).toContain(fill("pluginPlacesAgain", "Acme", "Claude"));
+    expect(sheet.textContent).toContain("C:/Users/me/.claude");
     await user.click(box("notes"));
     await user.click(screen.getByRole("button", { name: t("pluginPlacesLookFolder") }));
     expect((await found("mine")).checked).toBe(true);
@@ -172,6 +176,52 @@ describe("a plugin that asks for a place", () => {
     await user.click(allow(1));
     await asked;
     expect(yes).toHaveBeenCalledWith("acme", "sheet-1", ["ticket-mine"]);
+  });
+
+  it("says what a plugin calls a place always with where it is", async () => {
+    const claude = offer("claude", { title: "Claude\u202e", at: "C:/Users/me/.claude" });
+    call.mockResolvedValue(shown({ offers: [offer("notes"), claude] }));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    const named = screen.getByText(/^Claude/);
+    expect(named.textContent).not.toContain("\u202e");
+    expect(named.closest("li")?.textContent).toContain("C:/Users/me/.claude");
+    await user.click(screen.getByRole("button", { name: t("pluginTargetsNo") }));
+    await asked;
+  });
+
+  it("says where the place it asks anew about is once, though it is offered below too", async () => {
+    const at = "C:/Users/me/.claude";
+    const claude = offer("claude", { title: "Claude", at });
+    call.mockResolvedValue(shown({ again: { title: "Claude", at }, offers: [claude] }));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    expect(screen.getByRole("dialog").textContent?.split(at)).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: t("pluginTargetsNo") }));
+    await asked;
+  });
+
+  it.each([
+    ["another path", "C:/Users/me/notes"],
+    ["lines of its own", "Notes\n\n\nC:/Users/me/notes"],
+    ["text turned around", "Notes\u202e\u2066setoN"],
+    ["a name without end", "Notes ".repeat(400)],
+  ])("leaves the path whole and apart under a name that is %s", async (_, title) => {
+    const at = "C:/Users/me/.ssh2";
+    const odd = offer("odd", { title, at });
+    call.mockResolvedValue(shown({ again: { title, at }, offers: [odd] }));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    const row = screen.getByRole("checkbox").closest("li");
+    const paths = [...(row?.querySelectorAll(".font-mono") ?? [])];
+    expect(paths.map((one) => one.textContent)).toEqual([at]);
+    expect(paths[0]?.previousElementSibling?.className).toContain("block");
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/[\n\u202e\u2066]/);
+    await user.click(screen.getByRole("button", { name: t("pluginTargetsNo") }));
+    await asked;
   });
 
   it("stops asking after some noes in a row", async () => {
@@ -232,6 +282,8 @@ describe("a plugin that asks for a place", () => {
 });
 
 describe("the places of a plugin in Settings", () => {
+  const stands = (state: PlaceState) => ({ uses: ["read"] as PlaceUse[], state, distro: null });
+
   it("says so when they cannot be read, and not that there are none", async () => {
     vi.mocked(pluginPlaced).mockRejectedValue(new Error("torn"));
     render(<PluginPlaced id="acme" kept={{} as Kept} working={false} onTake={vi.fn()} />);
@@ -240,12 +292,15 @@ describe("the places of a plugin in Settings", () => {
 
   it("says how each stands and gives it back", async () => {
     vi.mocked(pluginPlaced).mockResolvedValue([
-      { place: "notes", at: "C:/Users/me/notes", uses: ["read"], state: "ready", distro: null },
-      { place: "gone", at: "D:/gone", uses: ["read"], state: "missing", distro: null },
+      { place: "notes", title: "notes", at: "C:/Users/me/notes", ...stands("ready") },
+      { place: "gone", title: "Archive", at: "D:/gone", ...stands("missing") },
     ]);
     const take = vi.fn();
     render(<PluginPlaced id="acme" kept={{} as Kept} working={false} onTake={take} />);
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByText("notes", { selector: "span" })).toBeNull();
+    const named = screen.getByText("Archive").closest("li");
+    expect(named?.textContent).toContain("D:/gone");
     screen.getByText(t("pluginPlacedMissing"));
     expect(screen.getAllByText(t("pluginPlacedRead"))).toHaveLength(2);
     await user.click(
