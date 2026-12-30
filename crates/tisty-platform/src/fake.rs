@@ -37,6 +37,7 @@ pub struct Said {
     pub bash: Option<PathBuf>,
     pub python: Option<(PathBuf, Vec<String>)>,
     pub wsl: Option<PathBuf>,
+    pub distros: HashMap<String, String>,
     pub outreaches: bool,
 }
 
@@ -265,6 +266,11 @@ impl Interpreters for System {
     fn wsl(&self) -> Option<PathBuf> {
         self.ask("interpreters.wsl");
         self.said.wsl.clone()
+    }
+
+    fn distro_named(&self, id: &str) -> Option<String> {
+        self.ask(format!("interpreters.distro_named {id}"));
+        self.said.distros.get(id).cloned()
     }
 }
 

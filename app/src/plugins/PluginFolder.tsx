@@ -6,13 +6,15 @@ import { fill } from "../locales";
 import { type Bridge, BridgeRefusal } from "./bridge";
 import {
   type FolderKept,
-  type FolderRoot,
+  type FolderPlace,
   openAsked,
   pageOf,
   pageStands,
   takeOpen,
+  toldAs,
   useOpenAsked,
 } from "./folders";
+import { useFolderWays } from "./folderWays";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { PING_METHOD } from "./health";
@@ -23,6 +25,7 @@ import { OPENS_WITHIN_MS } from "./PluginStage";
 import { pageMethods } from "./pageMethods";
 import { picturesBrought } from "./picturesBrought";
 import { settling } from "./settling";
+import { AGENTS_AT } from "./stands";
 import ViewLoading from "./ViewLoading";
 import WhoseView from "./WhoseView";
 
@@ -30,10 +33,10 @@ export const FOLDER_CHANGED = "folder.changed";
 const TOLD_TIMEOUT_MS = 2_000;
 
 /** What the window says when something in that folder changes and no document of it does. */
-const CHANGES: Readonly<Record<FolderRoot, string>> = { agents: AGENTS_CHANGED };
+const CHANGES: Readonly<Partial<Record<FolderPlace, string>>> = { [AGENTS_AT]: AGENTS_CHANGED };
 
 interface Props {
-  readonly root: FolderRoot;
+  readonly root: FolderPlace;
   readonly kept: FolderKept;
   /** Its id, or null while it is not made. */
   readonly folder: string | null;
@@ -49,14 +52,15 @@ const tell = (bridge: Bridge, told: FolderChangedArgs) => {
     void bridge.call(FOLDER_CHANGED, told, TOLD_TIMEOUT_MS).catch(() => undefined);
 };
 
-/** What shows on opening a folder of Tisty's own that a plugin keeps with a page. */
+/** What shows on opening a folder that a plugin shows with a page. */
 export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
   const { plugin, tree } = kept;
   const into = useRef<HTMLDivElement>(null);
   const mounted = useRef<PluginFrame | null>(null);
   const [busy, setBusy] = useState(true);
-  const at = useRef(folder);
-  at.current = folder;
+  const named = toldAs(root, folder, useFolderWays().chosen);
+  const at = useRef(named);
+  at.current = named;
   const owner = useRef(plugin);
   owner.current = plugin;
   const fails = useRef(onFailed);
@@ -156,7 +160,7 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
       return;
     }
     again.current();
-  }, [folder]);
+  }, [named]);
 
   const asked = useOpenAsked(root);
   useEffect(() => {
@@ -165,10 +169,11 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
 
   useEffect(() => {
     const changed = () => again.current();
-    window.addEventListener(CHANGES[root], changed);
+    const said = CHANGES[root];
+    if (said) window.addEventListener(said, changed);
     const back = onFocused(changed);
     return () => {
-      window.removeEventListener(CHANGES[root], changed);
+      if (said) window.removeEventListener(said, changed);
       void back.then((off) => off()).catch(() => undefined);
     };
   }, [root]);

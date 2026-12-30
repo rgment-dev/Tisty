@@ -14,7 +14,10 @@ use crate::policy;
 
 mod pattern;
 
-pub use pattern::{Pattern, Unfit, Wanted, Ways};
+pub use pattern::{ComputerMark, Pattern, Unfit, Wanted, Ways};
+
+/// What is kept of a header too long to keep: that there is one.
+const TOO_LONG: &str = "---";
 
 /// Whose computer the folder of a document is for: this one, or none in particular.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -47,6 +50,13 @@ pub struct Selection {
     /// Any of these; both leave out what is for another computer.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub computers: BTreeSet<Computer>,
+    /// What in a header says whose computer a document is for. One that has that field goes only where its folder says
+    /// the same: said by one of the two alone, or not alike, it is for nobody.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub marked: Option<ComputerMark>,
+    /// Only those first kept in Tisty on this computer, wherever they are now.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub made_here: bool,
     /// A header past the limits of `front::fields` says none, here as everywhere, so its document fits no field.
     #[serde(skip_serializing_if = "Wanted::is_empty")]
     pub fields: Wanted,
@@ -79,7 +89,8 @@ pub struct Picked<'a> {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Selected<'a> {
     pub picked: Vec<Picked<'a>>,
-    /// Those nobody can tell yet, as their files are in the cloud or do not open. They did not leave the selection.
+    /// Those nobody can tell yet: their files are in the cloud or do not open, a header past the limits hides whose
+    /// computer they are for, or an assistant that is gone made them. They did not leave the selection.
     pub unread: Vec<&'a Kept>,
 }
 
@@ -103,7 +114,8 @@ impl Selection {
         let mut selected = Selected::default();
         for kept in near {
             let header = headers.remove(&kept.id);
-            match header.is_none() && self.judges(state, kept) {
+            let told = header.as_deref().is_some_and(|one| self.tells(one));
+            match (!told && self.judges(state, kept)) || (self.made_here && homeless(state, kept)) {
                 true => selected.unread.push(kept),
                 false => selected.picked.extend(self.picked(state, kept, header)),
             }
@@ -111,9 +123,19 @@ impl Selection {
         selected
     }
 
-    /// What each named part takes of a body, or nothing when its fields say something else.
-    pub fn parts(&self, body: &str) -> Option<BTreeMap<String, String>> {
-        self.fields.caught(&front::fields(body))
+    /// What each named part takes of the words a document has now, or nothing when its header no longer says what is asked.
+    pub fn parts(
+        &self,
+        state: &State,
+        kept: &Kept,
+        body: &str,
+    ) -> Option<BTreeMap<String, String>> {
+        let header = front::span(body).map_or("", |at| &body[at]);
+        let fields = front::fields(header);
+        match self.tells(header) && self.agrees(state, kept, &fields) {
+            true => self.fields.caught(&fields),
+            false => None,
+        }
     }
 
     /// All that is known of a document with its file closed.
@@ -123,17 +145,44 @@ impl Selection {
             None => self.computers.contains(&Computer::Everyone),
             Some(one) => one == sight.computer && self.computers.contains(&Computer::This),
         };
+        // An assistant writes on the computer that hosts it, so what it made was made here too.
+        let made_here = || {
+            let by = kept.made_by.as_ref();
+            by.map(|one| sight.state.hosts.get(one).unwrap_or(one)) == Some(sight.computer)
+                || homeless(sight.state, kept)
+        };
         (self.docs.is_empty() || self.docs.contains(&kept.id))
             && self.parent.is_none_or(|id| kept.page_of == Some(id))
             && self.folder.is_none_or(|id| up.contains(&id))
             && self.tags.iter().all(|tag| kept.tags.contains(tag))
             && (self.computers.is_empty() || computer())
+            && (!self.made_here || made_here())
     }
 
     /// Whether only its header can tell if it is one of them.
     fn judges(&self, state: &State, kept: &Kept) -> bool {
         let unmarked = || kept.kinds.is_none() && policy::class_unread(state, kept) == policy::DOC;
-        !self.fields.is_empty() || (!self.kinds.is_empty() && unmarked())
+        !self.fields.is_empty() || self.mark().is_some() || (!self.kinds.is_empty() && unmarked())
+    }
+
+    // One past the limits may name a computer that cannot be read, and taken for one that names none it would go to all.
+    fn tells(&self, header: &str) -> bool {
+        self.mark().is_none() || !(header == TOO_LONG || front::past(header))
+    }
+
+    fn agrees(&self, state: &State, kept: &Kept, fields: &[front::Field]) -> bool {
+        self.mark()
+            .is_none_or(|one| one.agrees(fields, computer_of(state, &folders_up(state, kept))))
+    }
+
+    /// Whether its header and its folder say that a document is for one computer, as whoever asks declared it.
+    pub(crate) fn for_one_computer(&self, state: &State, kept: &Kept, body: &str) -> bool {
+        let there = |one: &ComputerMark| one.is_in(&front::fields(body));
+        self.mark().is_some_and(there) && computer_of(state, &folders_up(state, kept)).is_some()
+    }
+
+    fn mark(&self) -> Option<&ComputerMark> {
+        self.marked.as_ref().filter(|_| !self.computers.is_empty())
     }
 
     fn picked<'a>(
@@ -147,6 +196,9 @@ impl Selection {
             return None;
         }
         let fields = front::fields(said);
+        if !self.agrees(state, kept, &fields) {
+            return None;
+        }
         let parts = self.fields.caught(&fields)?;
         let head = !self.head.is_empty() && self.head.caught(&fields).is_some();
         Some(Picked {
@@ -170,14 +222,15 @@ impl Selection {
     }
 }
 
+/// Whether an assistant made it whose computer is not known any more, as when the person shut it out.
+fn homeless(state: &State, kept: &Kept) -> bool {
+    let by = kept.made_by.as_ref();
+    by.is_some_and(|one| state.assistants.contains(one) && !state.hosts.contains_key(one))
+}
+
 fn computer_of<'s>(state: &'s State, up: &[FolderId]) -> Option<&'s DeviceId> {
     up.iter()
         .find_map(|id| state.folders.get(id)?.computer.as_ref())
-}
-
-/// Whether the folder it is in, or any above, is for one computer.
-pub(crate) fn of_a_computer(state: &State, kept: &Kept) -> bool {
-    computer_of(state, &folders_up(state, kept)).is_some()
 }
 
 fn folders_up(state: &State, kept: &Kept) -> Vec<FolderId> {
@@ -224,8 +277,11 @@ fn opened(root: &Path, file: &str) -> Option<String> {
         return None;
     }
     let body = crate::docs::read(root, file).ok()?;
-    let header = front::span(&body).filter(|at| at.len() <= front::OWN_BLOCK_AT_MOST);
-    Some(header.map(|at| body[at].to_owned()).unwrap_or_default())
+    Some(match front::span(&body) {
+        Some(at) if at.len() <= front::OWN_BLOCK_AT_MOST => body[at].to_owned(),
+        Some(_) => TOO_LONG.to_owned(),
+        None => String::new(),
+    })
 }
 
 #[cfg(test)]

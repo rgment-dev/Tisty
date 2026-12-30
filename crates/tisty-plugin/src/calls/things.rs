@@ -271,6 +271,18 @@ pub enum ComputerOf {
     Everyone,
 }
 
+/// How a header says whose computer its document is for.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ComputerMark {
+    /// The field that says it.
+    pub field: Line<LONGEST_FIELD>,
+    /// How it says it, with {computer} where it names the computer, as on-{computer}.
+    #[serde(rename = "as")]
+    pub says: Line<LONGEST_WANTED>,
+}
+
 /// What a field has to say.
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
@@ -299,6 +311,12 @@ pub struct Filter {
     /// Whose computer its folder is for, any of these. Left out, any computer.
     #[serde(default)]
     pub computers: Maybe<Few<ComputerOf, MOST_COMPUTERS>>,
+    /// What in its header also says whose computer it is for. One that has that field goes only where its folder says the same computer, or none when the field names none. One without it goes as its folder. It counts only with computers.
+    #[serde(default)]
+    pub marked: Maybe<Box<ComputerMark>>,
+    /// Whether only those first kept in Tisty on this computer, wherever they are now.
+    #[serde(default, rename = "madeHere")]
+    pub made_here: bool,
     /// What its fields say, each the very same words or words with named parts, as {who}/notes/{name}. A part takes no /, and only the last one, as {name...}, takes the rest. Several are any of them, with the same parts.
     #[serde(default)]
     pub fields: Maybe<Named<FieldWanted, MOST_WANTED>>,

@@ -55,6 +55,7 @@ mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
+mod plugin_folders;
 mod plugin_frame;
 mod plugin_health;
 mod plugin_items;
@@ -80,6 +81,7 @@ mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
 mod plugin_swap;
+mod plugin_talked;
 mod plugin_tasks;
 mod plugin_trees;
 mod plugin_undo;
@@ -89,6 +91,7 @@ mod plugin_written;
 mod queued;
 mod quick_keys;
 mod reaching;
+pub mod recording;
 mod refused_leaving;
 mod refusing;
 mod rekeying;
@@ -1000,6 +1003,8 @@ pub fn run() {
         .manage(answers::cards::Glimpses::default())
         .manage(answers::clouding::Consenting::default())
         .manage(viewing::Views::default())
+        .manage(recording::Recorder::default())
+        .on_permission_request(|webview, what| recording::lets(&webview, &what))
         .manage(material::Backing::default())
         .manage(finishing::Finishers::default())
         .manage(plugin_sends::Door::default())

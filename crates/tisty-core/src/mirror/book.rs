@@ -229,8 +229,19 @@ impl Book {
         docs.insert(doc.to_owned());
     }
 
-    pub fn been(&self, from: &str, doc: &str) -> bool {
-        self.been.get(from).is_some_and(|docs| docs.contains(doc))
+    /// The person let this document out by this union here before, wherever it went or though it is in no place yet.
+    pub fn let_out(&mut self, mirror: &str, doc: &str) {
+        self.came_by(mirror, doc);
+    }
+
+    /// Whether it went to any place of that union, or the person let it out.
+    pub fn been(&self, mirror: &str, doc: &str) -> bool {
+        let of_it = |from: &str| {
+            let rest = from.strip_prefix(mirror);
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        };
+        let mut all = self.been.iter();
+        all.any(|(from, docs)| of_it(from) && docs.contains(doc))
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &Row> {

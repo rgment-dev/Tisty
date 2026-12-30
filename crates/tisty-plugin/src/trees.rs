@@ -1,17 +1,18 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
+use crate::api::NEXT;
 use crate::around::FolderOption;
 use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
 use crate::create::{Home, SaidHome, homed};
-use crate::manifest::Root;
+use crate::stands::Stands;
 
 pub const PERMISSION: &str = "ui.trees";
 /// Where the words of a note put the name a row brings.
 pub const SLOT: &str = "{name}";
 
 const KIND: &str = "trees";
-pub(crate) const MOST: usize = 1;
+pub(crate) const MOST: usize = if NEXT { 2 } else { 1 };
 pub(crate) const MOST_SECTIONS: usize = 12;
 pub(crate) const MOST_STATES: usize = 20;
 pub(crate) const MOST_NOTES: usize = 10;
@@ -68,7 +69,7 @@ pub struct Action {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tree {
     pub id: String,
-    pub root: Root,
+    pub root: Stands,
     #[serde(default)]
     pub sections: Vec<Section>,
     #[serde(default)]
@@ -114,9 +115,17 @@ pub(crate) struct SaidTree {
 }
 
 pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree>, Refusal> {
-    keyed(said, KIND, MOST, |one| {
-        let root = Root::named(&one.root)
+    let trees = keyed(said, KIND, MOST, |one| {
+        let root = Stands::named(&one.root)
             .ok_or_else(|| bad(KIND, &one.id, "its root is not a folder of Tisty's own"))?;
+        // A folder of the person's keeps the name, the look and the menu they know it by.
+        if root == Stands::Chosen && (one.folder.is_some() || !one.hides.is_empty()) {
+            return Err(bad(
+                KIND,
+                &one.id,
+                "it changes the look or the menu of a folder of the person's",
+            ));
+        }
         let sections = keyed(one.sections, "sections", MOST_SECTIONS, |it| {
             if it
                 .icon
@@ -181,7 +190,13 @@ pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree
                 hides: one.hides,
             },
         ))
-    })
+    })?;
+    for (at, one) in trees.iter().enumerate() {
+        if trees[..at].iter().any(|other| other.root == one.root) {
+            return Err(bad(KIND, &one.id, "its folder already has a tree"));
+        }
+    }
+    Ok(trees)
 }
 
 /// Whether the words of a note leave a place for a name; none when they carry any other brace.

@@ -12,11 +12,11 @@ use tisty_markdown::front;
 use super::route::{Astray, asked, laid};
 use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
 use crate::cache::Cache;
-use crate::event::{DeviceId, Op, Said, Whose};
+use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
 use crate::plugin_data::{Gone, Refused, Slot};
-use crate::selecting::{Selection, Sight, Wanted, of_a_computer};
+use crate::selecting::{Selection, Sight, Wanted};
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
@@ -42,7 +42,7 @@ pub struct Union {
     /// Words that were last the person's on another computer wait on this one each time.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub elsewhere: bool,
-    /// Each document waits, once on each computer, before it goes to a place for the first time.
+    /// Each document waits, once on each computer, before it first goes out. That yes is for every place of the union.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub first: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -401,7 +401,10 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 .or_insert_with(|| words(here.root, &one.kept.file));
             // The words that go out say where they go: a header read before them may be of others.
             let parts = body.clone().and_then(|body| {
-                let parts = union.of.parts(&body).ok_or(Why::Moving)?;
+                let parts = union
+                    .of
+                    .parts(here.state, one.kept, &body)
+                    .ok_or(Why::Moving)?;
                 Ok((body, parts))
             });
             match parts {
@@ -443,11 +446,11 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     ways: union.ways,
                     asks: union.asks,
                     elsewhere: union.elsewhere && !words_here(kept, here.computer),
-                    first: union.first && !book.been(&from, &doc),
+                    first: union.first && !book.been(&mirror, &doc),
                     born: (union.born.as_ref())
                         .map_or_else(Finish::default, |one| one.finish(body)),
                     plain,
-                    others: others(here.state, kept, body, &sign, grant),
+                    others: others(here.state, &union.of, kept, body, &sign, grant),
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
                     doc,
@@ -561,20 +564,26 @@ fn words_here(kept: &Kept, here: &DeviceId) -> bool {
 
 /// Whether something in it, or its being there, is not the person's nor let out by them. What an earlier Tisty took as
 /// approved still is.
-fn others(state: &State, kept: &Kept, body: &str, sign: &Hand, grant: &Grant) -> bool {
+fn others(
+    state: &State,
+    of: &Selection,
+    kept: &Kept,
+    body: &str,
+    sign: &Hand,
+    grant: &Grant,
+) -> bool {
     let told = kept.print.as_deref() == Some(crate::docs::print_of_text(body).as_str());
     let let_out = |one: &Hand| *one == Hand::Earlier || one == sign || grant.hands.contains(one);
     let placed = crate::agents::placed_by_person(state, kept);
-    !told || !placed || !kept.hands.iter().all(let_out) || unknowing(state, kept, body)
+    !told || !placed || !kept.hands.iter().all(let_out) || unknowing(state, of, kept, body)
 }
 
 /// An earlier Tisty that does not know what is for one computer may have written such words anew before it took them
 /// as approved.
-fn unknowing(state: &State, kept: &Kept, body: &str) -> bool {
+fn unknowing(state: &State, of: &Selection, kept: &Kept, body: &str) -> bool {
     kept.hands.contains(&Hand::Earlier)
         && !kept.agreed_knowing
-        && of_a_computer(state, kept)
-        && Said::of(body).knows_computers
+        && of.for_one_computer(state, kept, body)
 }
 
 #[cfg(test)]

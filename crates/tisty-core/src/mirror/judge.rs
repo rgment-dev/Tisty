@@ -94,7 +94,7 @@ pub struct Case<'a> {
     pub others: bool,
     /// Its words were last the person's on another computer, and here they wait each time.
     pub elsewhere: bool,
-    /// It never was in this place on this computer, and the first time waits.
+    /// Its union never took it anywhere on this computer, and the first time waits.
     pub first: bool,
     /// The document leaves no word in the file.
     pub blank: bool,
@@ -131,7 +131,7 @@ pub enum Why {
     /// The document was left with no words, and would empty its file or make one with none.
     Blank,
     Elsewhere,
-    /// It would go to this place for the first time on this computer.
+    /// Its union would take it out for the first time on this computer.
     First,
     /// Another document goes to the same file.
     Two,
