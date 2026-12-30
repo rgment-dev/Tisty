@@ -32,6 +32,7 @@ use tisty_plugin::record::{Installed, Standing};
 
 use crate::plugin_capture::Captures;
 use crate::plugin_journal::hand_named;
+use crate::plugin_letting;
 use crate::{Session, held};
 
 #[path = "plugin_bridge_agents.rs"]
@@ -589,7 +590,6 @@ pub enum Planned {
     Settings(Box<Installed>, crate::plugin_settings::Named),
     Distros,
     Sessions(crate::plugin_sessions::Asked),
-    Fetch(net::Asked),
     LinkedList(Vec<String>),
     LinkedGet(Vec<String>, String),
     LinkedCheck(String, Vec<String>, Option<String>),
@@ -837,12 +837,12 @@ fn planned(
             tisty_plugin::calls::read::<PlatformListWsl>(args)?;
             Ok(Planned::Distros)
         }
-        Method::NetworkFetch => Ok(Planned::Fetch(net::asked(record, args)?)),
         // Told from the session's settings and places, which a plan on the state does not hold.
         Method::SyncCheck
         | Method::LinksGetFile
         | Method::LinksGetPreview
-        | Method::NoticesShow => Err(Refused::Unknown.into()),
+        | Method::NoticesShow
+        | Method::NetworkFetch => Err(Refused::Unknown.into()),
         Method::AgentsCheck
         | Method::AgentsList
         | Method::AgentsGetWaiting
@@ -1001,10 +1001,6 @@ fn finished(
             json(&crate::plugin_sessions::told(asked, standing))
         }
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
-        Planned::Fetch(asked) => {
-            let key = net::keyed(&asked, brain)?;
-            net::fetched(asked, key, stopped).and_then(|said| json(&said))
-        }
         Planned::LinkedList(approved) => {
             let doors = Doors::here(&brain.ok_or(Refused::Failed)?.private());
             json(&linked::with_bases_here(|bases| {
@@ -1236,6 +1232,7 @@ pub(crate) fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
+        plugin_letting::next_allowed(&session, record, door.name).map_err(ended)?;
         let asked = crate::plugin_next::Asked {
             app,
             label,
@@ -1248,6 +1245,11 @@ pub(crate) fn answered(
             stopped: &stopped,
         };
         return crate::plugin_next::answered(&asked).map_err(ended);
+    }
+    let apart = plugin_letting::asked_apart(&session, record, method);
+    let apart = apart.map_err(|why| ended(why.into()))?;
+    if method == Method::NetworkFetch {
+        return net::call(app, record, args, &stopped).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);
@@ -1284,7 +1286,7 @@ pub(crate) fn answered(
     if writes {
         crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
     }
-    Ok(said)
+    Ok(plugin_letting::marked(said, apart))
 }
 
 #[tauri::command]

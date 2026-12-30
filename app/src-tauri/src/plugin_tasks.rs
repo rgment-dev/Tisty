@@ -3,9 +3,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::api::tasks::capture::Plan;
 use tisty_core::api::tasks::sourced;
-use tisty_core::event::{LogAdd, StepAdd, TaskAdd, Telling, Whence};
+use tisty_core::event::{Event, LogAdd, StepAdd, TaskAdd, Telling, Whence};
 use tisty_core::model::{DateSpec, ListId};
 use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, Task, TaskId};
 use tisty_plugin::bridge::{Method, Target, reaches};
@@ -356,15 +357,39 @@ fn created(state: &State, record: &Installed, args: &Value) -> Result<Planned, F
     })
 }
 
-/// What a page that made a task already answers, whoever made it: its id where the plugin reaches it, and nothing of it
-/// where it does not or the person let it go.
+/// What a page answers that made a task already, of those the plugin reaches: its id, or none where the person let it go.
 fn already_there(state: &State, record: &Installed, from: &str) -> Option<Result<Written, Fault>> {
-    let id = sourced::already(state, from)?;
+    let id = sourced::already_among(
+        state,
+        from,
+        |task| reached(record, task.list),
+        reached(record, None),
+    )?;
     let reachable = state
         .tasks
         .get(&id)
-        .filter(|task| !task.folded() && !task.is_dropped() && reached(record, task.list));
-    Some(said_of(reachable.map(|task| task.id), false).map(|said| Written { said, told: None }))
+        .filter(|task| !task.folded() && !task.is_dropped());
+    Some(nothing_made(reachable.map(|task| task.id)))
+}
+
+fn nothing_made(task: Option<TaskId>) -> Result<Written, Fault> {
+    said_of(task, false).map(|said| Written { said, told: None })
+}
+
+/// The same with the store held, whose history also tells what the plugin made itself and the person moved away or erased.
+fn there_by_now(
+    events: &[Event],
+    record: &Installed,
+    from: &str,
+) -> Option<Result<Written, Fault>> {
+    already_there(&State::replay(events), record, from).or_else(|| {
+        sourced::made_through(events, &through_plugin(&record.id), from).then(|| nothing_made(None))
+    })
+}
+
+/// Why a note no longer goes on that task, which may have been moved, closed or put away since it was planned.
+fn no_note_on(events: &[Event], record: &Installed, task: TaskId) -> Option<Refused> {
+    task_of(&State::replay(events), record, Id(task)).err()
 }
 
 fn said_of(task: Option<TaskId>, created: bool) -> Result<Value, Fault> {
@@ -445,18 +470,19 @@ fn written_here(now: &mut Session, record: &Installed, planned: Planned) -> Resu
         talks: crate::plugin_docs::converses(record),
     };
     let mut there = None;
+    let mut why = None;
     let written = now
         .words_from(whence, |now| {
             now.as_plugin(&record.id, |now| {
                 now.telling(telling, |now| {
                     now.commit_unless(ops, |events| match &from {
-                        // A note goes on a task that may have been moved, closed or put away since.
                         None if named != about => {
-                            task_of(&State::replay(events), record, Id(about)).is_err()
+                            why = no_note_on(events, record, about);
+                            why.is_some()
                         }
                         None => State::gone_from(events, about),
                         Some(from) => {
-                            there = already_there(&State::replay(events), record, from);
+                            there = there_by_now(events, record, from);
                             there.is_some()
                         }
                     })
@@ -466,7 +492,7 @@ fn written_here(now: &mut Session, record: &Installed, planned: Planned) -> Resu
         .map_err(unwritten)?;
     match there {
         Some(there) => there,
-        None if !written => Err(Refused::Missing.into()),
+        None if !written => Err(why.unwrap_or(Refused::Missing).into()),
         None => Ok(Written {
             said,
             told: Some(about),
@@ -485,15 +511,25 @@ pub fn written(
     let mut store = Store::open(paths.store(), agent.clone())
         .map_err(unwritten)?
         .signing_with(key)
-        .speaking_through(Some(tisty_core::api::mcp::agent::through_plugin(
-            &record.id,
-        )));
+        .speaking_through(Some(through_plugin(&record.id)));
     store.words_from(Some(Whence {
         way: None,
         talks: crate::plugin_docs::converses(record),
     }));
     store.telling(planned.telling);
     match planned.from {
+        None if planned.named != planned.about => {
+            let mut why = None;
+            store
+                .write_unless(planned.ops, |events| {
+                    why = no_note_on(events, record, planned.about);
+                    why.is_some()
+                })
+                .map_err(unwritten)?;
+            if let Some(why) = why {
+                return Err(why.into());
+            }
+        }
         None => {
             let about = planned.about;
             let written = store.write_on(planned.ops, about).map_err(unwritten)?;
@@ -506,7 +542,7 @@ pub fn written(
             // Looked at again with the store held: two calls at once must not both get through.
             store
                 .write_unless(planned.ops, |events| {
-                    there = already_there(&State::replay(events), record, &from);
+                    there = there_by_now(events, record, &from);
                     there.is_some()
                 })
                 .map_err(unwritten)?;

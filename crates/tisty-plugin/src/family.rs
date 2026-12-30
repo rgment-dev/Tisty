@@ -92,7 +92,35 @@ pub(crate) fn ready(name: &str) -> Option<&'static Door> {
 }
 
 pub(crate) fn waits(permission: &str) -> bool {
+    #[cfg(feature = "testing")]
+    if testing::EARLY.get() {
+        return false;
+    }
     promised().any(|one| one.rule.id == permission && !one.ready)
+}
+
+#[cfg(feature = "testing")]
+pub mod testing {
+    use std::cell::Cell;
+
+    thread_local! {
+        pub(super) static EARLY: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// No permission waits on this thread while what it gives is kept.
+    #[must_use]
+    pub struct Early(());
+
+    pub fn early() -> Early {
+        EARLY.set(true);
+        Early(())
+    }
+
+    impl Drop for Early {
+        fn drop(&mut self) {
+            EARLY.set(false);
+        }
+    }
 }
 
 #[cfg(all(test, tisty_flag = "plugin_api_next"))]
