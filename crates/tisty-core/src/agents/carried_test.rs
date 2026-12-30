@@ -652,6 +652,8 @@ fn the_links_read_as_mirrors_and_each_names_a_place_there_is() {
     assert_eq!(all.mirrors.len(), 17);
     for (key, one) in &all.mirrors {
         assert_eq!(one.fits(), Ok(()), "{key}");
+        let asks = !one.of.computers.is_empty() && one.of.marked.is_some();
+        assert!(asks, "{key}: one of another computer would go out here");
         for target in &one.to {
             assert!(all.places.contains_key(&target.place), "{key}");
         }

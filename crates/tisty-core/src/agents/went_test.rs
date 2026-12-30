@@ -700,7 +700,7 @@ fn what_went_over_is_read_only_by_the_computer_it_is_of() {
 /// Each reason 1.61.1 gives in `gate.rs` not to write a document, made before going over and again after it.
 type Reason = (&'static str, fn(&mut World, &str) -> String, Seen);
 
-const REASONS: [Reason; 11] = [
+const REASONS: [Reason; 12] = [
     ("of another computer", of_another, Seen::OtherComputer),
     ("not approved", not_approved, Seen::NotAgreed),
     ("placed by an agent", by_an_agent, Seen::PlacedByAgent),
@@ -717,6 +717,11 @@ const REASONS: [Reason; 11] = [
     (
         "a card approved without knowing of computers",
         unknowing,
+        Seen::NotAgreed,
+    ),
+    (
+        "the same in the folder of this computer",
+        unknowing_in_its_folder,
         Seen::NotAgreed,
     ),
     ("a hook", hook, Seen::HookWaiting),
@@ -792,6 +797,23 @@ fn unknowing(world: &mut World, name: &str) -> String {
     d.knows_computers = false;
     let id = world.id(&file);
     world.apply(HERE, crate::event::Op::DocSaid { id, d });
+    file
+}
+
+fn unknowing_in_its_folder(world: &mut World, name: &str) -> String {
+    let root = std::mem::replace(&mut world.root, ulid::Ulid::generate());
+    let d = crate::event::FolderAdd {
+        name: "Here".into(),
+        order: "a1".into(),
+        parent: Some(root),
+        icon: None,
+        color: None,
+        computer: Some(DeviceId(HERE.into())),
+    };
+    let id = world.root;
+    world.apply(HERE, crate::event::Op::FolderAdd { id, d });
+    let file = unknowing(world, name);
+    world.root = root;
     file
 }
 
