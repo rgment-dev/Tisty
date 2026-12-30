@@ -23,7 +23,8 @@ export interface DraftsHoldArgs {
   readonly draft?: string;
   /**
    * The print of the last text this page took: of what was there when the person began to write, or
-   * of a draft it goes on with. Typing does not change it. Of what is not there yet, none.
+   * of a draft it goes on with. Of an entry, its own or the one of its document. Typing does not
+   * change it. Of what is not there yet, none.
    */
   readonly print?: string;
   /**

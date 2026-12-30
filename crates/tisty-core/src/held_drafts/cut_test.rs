@@ -178,7 +178,7 @@ fn a_save_cut_at_any_step_loses_nothing_and_never_lands_twice() {
                 place = "words".into();
             }
             if step >= 3 {
-                drafts.landed(PLUGIN, &id).unwrap();
+                drafts.landed(PLUGIN, &id, None).unwrap();
             }
             drop(drafts);
             let next = HeldDrafts::of(room.path().to_owned());

@@ -106,7 +106,7 @@ impl Described for DraftsGet {
 impl Described for DraftsSave {
     const TEXT: Text = Text {
         summary: "Saves what is held.",
-        description: "If somebody else wrote meanwhile, Tisty puts both together and changes no byte nobody touched. When it cannot, it answers waiting and the draft stays.",
+        description: "If somebody else wrote meanwhile, Tisty puts both together and changes no byte nobody touched. When it cannot, it answers waiting and the draft stays. An entry of a type no plugin rewrites whole, as a day of the diary is, goes in only when the person typed all that is held.",
         result: "saved",
         refusals: &[DENIED, INVALID, MISSING, LOCKED, BEHIND],
         limits: &[],

@@ -96,7 +96,7 @@ pub struct DraftsHold {
     pub to: DraftFor,
     /// What is written so far, whole.
     pub text: String,
-    /// The print of the last text this page took: of what was there when the person began to write, or of a draft it goes on with. Typing does not change it. Of what is not there yet, none.
+    /// The print of the last text this page took: of what was there when the person began to write, or of a draft it goes on with. Of an entry, its own or the one of its document. Typing does not change it. Of what is not there yet, none.
     #[serde(default)]
     pub print: Maybe<String>,
     /// What was there when the person began to write, whole, instead of its print, for who kept the words and not the print.

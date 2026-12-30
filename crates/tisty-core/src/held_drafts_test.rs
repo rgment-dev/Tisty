@@ -586,7 +586,7 @@ fn landed_words_go_and_those_typed_meanwhile_stay() {
             at(2),
         )
         .unwrap();
-    let left = drafts.landed(PLUGIN, id).unwrap().unwrap();
+    let left = drafts.landed(PLUGIN, id, None).unwrap().unwrap();
     assert_eq!(
         (&left.to, left.base.as_ref()),
         (&doc(), Some(&base("first")))
@@ -596,7 +596,7 @@ fn landed_words_go_and_those_typed_meanwhile_stay() {
         Landing::Takes("first on".into())
     );
     drafts.sending(PLUGIN, id, sent("first on", doc())).unwrap();
-    assert_eq!(drafts.landed(PLUGIN, id).unwrap(), None);
+    assert_eq!(drafts.landed(PLUGIN, id, None).unwrap(), None);
     assert!(texts(room.path()).is_empty());
     let more = drafts
         .hold(
@@ -808,7 +808,7 @@ fn a_page_that_lacks_the_words_of_another_does_not_take_them_out_once_both_lande
         id = drafts.hold(PLUGIN, writer, said, at(1)).unwrap().draft.id;
     }
     drafts.sending(PLUGIN, &id, sent(both, doc())).unwrap();
-    assert_eq!(drafts.landed(PLUGIN, &id).unwrap(), None);
+    assert_eq!(drafts.landed(PLUGIN, &id, None).unwrap(), None);
     let more = "one\n\ntwo\n\nthree, right on\n";
     let said = says(Some(&id), &to, more, Some(&was));
     let held = drafts.hold(PLUGIN, "right", said, at(2)).unwrap().draft;
@@ -949,7 +949,7 @@ fn a_draft_set_apart_after_a_save_leaves_the_saved_words_of_the_other_page() {
             ..says(Some(&id), &to, &text, None)
         };
         drafts.hold(PLUGIN, "left", said, at(1)).unwrap();
-        drafts.landed(PLUGIN, &id).unwrap().unwrap();
+        drafts.landed(PLUGIN, &id, None).unwrap().unwrap();
         let own = hold("right", Some(&id), &right.replace("right", "right on"));
         assert_ne!(own.id, id);
         assert_eq!(
@@ -1058,7 +1058,7 @@ fn words_typed_since_a_save_was_decided_are_not_taken_for_landed_when_set_apart(
     drafts
         .sending(PLUGIN, &first.id, sent("one a\n", doc()))
         .unwrap();
-    let shared = drafts.landed(PLUGIN, &first.id).unwrap().unwrap();
+    let shared = drafts.landed(PLUGIN, &first.id, None).unwrap().unwrap();
     let said = Holding {
         print: Some(&shared.print()),
         ..says(id, &to, "one a b other\n", None)
@@ -1106,7 +1106,7 @@ fn a_draft_with_nothing_left_to_save_is_still_known_by_its_name() {
         .sending(PLUGIN, &held, sent("Slept well", doc()))
         .unwrap();
     assert!(drafts.at_rest(PLUGIN, &held).is_none());
-    drafts.landed(PLUGIN, &held).unwrap();
+    drafts.landed(PLUGIN, &held, None).unwrap();
 
     assert_eq!(drafts.at_rest(PLUGIN, &held).unwrap().text, "Slept well");
     assert!(drafts.at_rest("other", &held).is_none());

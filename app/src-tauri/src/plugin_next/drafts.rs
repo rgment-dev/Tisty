@@ -1,3 +1,4 @@
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
@@ -18,12 +19,12 @@ use tisty_plugin::calls::drafts::{
     TheBlock, WhenClosed,
 };
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
-use tisty_plugin::calls::{Fault, Listed, Refused, read};
+use tisty_plugin::calls::{Fault, Lacks, Listed, Refused, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
 use crate::plugin_bridge::{Approved, doc_judged, doc_named, doc_writable, json};
-use crate::plugin_docs::drafted::{Drafted, may, sayable};
+use crate::plugin_docs::drafted::{self, Drafted, Said, may, sayable};
 use crate::plugin_docs::{self, Hand, Written};
 use crate::viewing::known_block::is_doubtful;
 use crate::viewing::plugin_window::{self, Put};
@@ -35,6 +36,8 @@ const BLOCKS: &str = "blocks.write";
 /// What every call of the family moves for who watches it.
 const AREA: &str = "drafts";
 const LOOSE: &str = "~loose";
+/// How many versions of a document are looked in for the entry a page read: it read it not long ago.
+const LOOKED_BACK: usize = 40;
 
 /// The one keeper of what plugins hold on this computer: two of them would not know what the other told a page.
 pub struct Drafts {
@@ -239,18 +242,34 @@ impl Desk<'_> {
             }
             (placed, None) => placed?,
         };
+        // An entry may be known by another of its ids since: it is the same place.
+        let to = match &there {
+            Some(there) if self.is_one_entry(&there.to, &to) => there.to.clone(),
+            None if matches!(to, To::Entry { .. }) => {
+                let known = self.drafts.places(&self.key).map_err(refused)?;
+                let same = known.into_iter().find(|one| self.is_one_entry(one, &to));
+                same.unwrap_or(to)
+            }
+            _ => to,
+        };
         let over = was.0.as_deref().map(docs::print_of_text);
         let print = print.0.as_deref();
-        if let Some(now) = now.as_deref().filter(|_| matches!(to, To::Doc { .. })) {
-            let now = docs::print_of_text(now);
-            if over.as_deref().or(print) == Some(&now) {
-                self.drafts.undone(&self.key, self.writer, &to, &now);
+        if let Some(now) = now.as_deref().filter(|_| !matches!(to, To::Block { .. })) {
+            let mut stands = vec![docs::print_of_text(now)];
+            if let (To::Entry { doc, entry }, None) = (&to, &over) {
+                let said = self.entry(doc, entry);
+                stands = said.map_or(Vec::new(), |one| vec![one.print, one.whole]);
+            }
+            let over = over.as_deref().or(print);
+            if let Some(over) = over.filter(|over| stands.iter().any(|one| one == over)) {
+                self.drafts.undone(&self.key, self.writer, &to, over);
             }
         }
         let after = match (&to, &was.0) {
-            (To::Doc { .. }, None) => self
-                .drafts
-                .after_landing(&self.key, self.writer, &to, print),
+            (To::Doc { .. } | To::Entry { .. }, None) => {
+                self.drafts
+                    .after_landing(&self.key, self.writer, &to, print)
+            }
             _ => None,
         };
         let base = match (&was.0, print, &now) {
@@ -289,22 +308,33 @@ impl Desk<'_> {
 
     /// Whether the document of a draft is still one the plugin writes, only locked, put away or in the trash.
     fn is_aside(&self, there: &Draft, to: &DraftFor) -> bool {
-        let To::Doc { doc: file } = &there.to else {
-            return false;
+        let (file, one) = match &there.to {
+            To::Doc { doc } => (doc, None),
+            To::Entry { doc, entry } => (doc, Some(entry.as_str())),
+            _ => return false,
         };
         let DraftFor::Of {
             of:
                 Thing::Doc {
                     doc,
-                    entry: None,
+                    entry,
                     version: None,
                 },
         } = to
         else {
             return false;
         };
+        let same = match (one, entry) {
+            (None, None) => true,
+            (Some(_), Some(entry)) => {
+                let (doc, entry) = (file.clone(), entry.as_str().to_owned());
+                self.is_one_entry(&there.to, &To::Entry { doc, entry })
+            }
+            _ => false,
+        };
         let now = held(self.session);
         doc.as_str() == file
+            && same
             && may(self.record, &[DOCS]).is_ok()
             && doc_named(&now.state, file)
                 .is_none_or(|kept| doc_judged(&now.state, self.record, kept, DOCS, false))
@@ -331,6 +361,17 @@ impl Desk<'_> {
 
     /// What the document said under that print, now or before: a page may have read it right before it changed.
     fn said_then(&self, to: &To, print: &str, now: &str) -> Option<Base> {
+        if let To::Entry { doc, entry } = to {
+            let said = self.entry(doc, entry)?;
+            let words = match said.print == print || said.whole == print {
+                true => said.words,
+                false => self.entry_said_then(doc, entry, print)?,
+            };
+            return Some(Base {
+                print: print.to_owned(),
+                ..Base::of(&words)
+            });
+        }
         let text = match docs::print_of_text(now) == print {
             true => now.to_owned(),
             false => {
@@ -362,12 +403,26 @@ impl Desk<'_> {
                 let now = self.docs().open(&doc)?;
                 Ok((To::Doc { doc }, Some(now)))
             }
-            // Entries have no lasting name yet, and one by its place would take the words of another.
             DraftFor::Of {
-                of: Thing::Doc { version: None, .. },
+                of:
+                    Thing::Doc {
+                        doc,
+                        entry: Some(entry),
+                        version: None,
+                    },
             } => {
-                may(self.record, &[DOCS])?;
-                Err(Refused::Unfit.into())
+                let doc = doc.as_str().to_owned();
+                self.docs().open_in_part(&doc)?;
+                // By its place, it would take the words of another once one goes in or out.
+                if !entries::is_id(entry.as_str()) {
+                    return Err(Fault::invalid("to"));
+                }
+                if self.holds_none(&doc) {
+                    return Err(Refused::Unfit.into());
+                }
+                let said = self.entry(&doc, entry.as_str()).ok_or(Refused::Missing)?;
+                let entry = said.id;
+                Ok((To::Entry { doc, entry }, Some(said.words)))
             }
             DraftFor::Of { .. } => Err(Fault::invalid("to")),
             DraftFor::Block {
@@ -402,7 +457,7 @@ impl Desk<'_> {
     fn now_of(&self, draft: &Draft) -> Result<Now, Fault> {
         let missing = || Fault::from(Refused::Missing);
         match &draft.to {
-            To::Doc { doc } => {
+            To::Doc { doc } | To::Entry { doc, .. } => {
                 may(self.record, &[DOCS]).map_err(|_| missing())?;
                 let now = held(self.session);
                 let Some(kept) = doc_named(&now.state, doc) else {
@@ -412,11 +467,16 @@ impl Desk<'_> {
                     return Err(missing());
                 }
                 let root = now.paths.docs();
-                // One that cannot be read just now is still there, saying who knows what.
-                Ok(match docs::read(&root, doc) {
-                    Err(why) if why.held_open() => Some(String::new()),
-                    now => now.ok(),
-                })
+                let body = match docs::read(&root, doc) {
+                    // One that cannot be read just now is still there, saying who knows what.
+                    Err(why) if why.held_open() => return Ok(Some(String::new())),
+                    body => body.ok(),
+                };
+                let To::Entry { entry, .. } = &draft.to else {
+                    return Ok(body);
+                };
+                let said = body.and_then(|body| drafted::said(&now, kept, &body, entry));
+                Ok(said.map(|one| one.words))
             }
             To::Block { doc, .. } => {
                 may(self.record, &[BLOCKS]).map_err(|_| missing())?;
@@ -440,7 +500,74 @@ impl Desk<'_> {
                 .takes(kind, title.is_some(), *note)
                 .map(|_| None)
                 .map_err(|_| missing()),
-            To::Entry { .. } => Err(missing()),
+        }
+    }
+
+    /// What an entry says now, or none once it is gone.
+    fn entry(&self, doc: &str, entry: &str) -> Option<Said> {
+        let now = held(self.session);
+        let kept = doc_named(&now.state, doc)?;
+        let body = docs::read(&now.paths.docs(), doc).ok()?;
+        drafted::said(&now, kept, &body, entry)
+    }
+
+    /// What an entry said under that print, its own or the one its document had.
+    fn entry_said_then(&self, doc: &str, entry: &str, print: &str) -> Option<String> {
+        let data = held(self.session).paths.data().to_owned();
+        if let Some(body) = history::read(&data, doc, print) {
+            let now = held(self.session);
+            let kept = doc_named(&now.state, doc)?;
+            return Some(drafted::said(&now, kept, &body, entry)?.words);
+        }
+        let class = {
+            let now = held(self.session);
+            policy::class_unread(&now.state, doc_named(&now.state, doc)?).to_owned()
+        };
+        let all = history::versions(&data, doc).into_iter();
+        let mut bodies = all
+            .take(LOOKED_BACK)
+            .filter_map(|one| history::read(&data, doc, &one.print));
+        bodies.find_map(|body| {
+            let by = Cut::of(&class, &body);
+            entries::words(&body, by, entries::place_of(&body, by, print)?).ok()
+        })
+    }
+
+    fn holds_none(&self, doc: &str) -> bool {
+        let now = held(self.session);
+        doc_named(&now.state, doc).is_some_and(|kept| drafted::holds_none(&now, kept))
+    }
+
+    fn is_one_entry(&self, one: &To, other: &To) -> bool {
+        let (
+            To::Entry { doc, entry },
+            To::Entry {
+                doc: of,
+                entry: known,
+            },
+        ) = (one, other)
+        else {
+            return false;
+        };
+        let id = |entry: &str| self.entry(doc, entry).map(|one| one.id);
+        doc == of && (entry == known || id(entry).is_some_and(|one| id(known) == Some(one)))
+    }
+
+    /// A draft as its entry would have it: a day puts the headings of its words under its own.
+    fn as_put(&self, draft: &Draft) -> Draft {
+        let To::Entry { doc, .. } = &draft.to else {
+            return draft.clone();
+        };
+        let now = held(self.session);
+        let class = doc_named(&now.state, doc).map(|kept| policy::class_unread(&now.state, kept));
+        let by = Cut::of(class.unwrap_or(policy::DOC), "");
+        Draft {
+            text: entries::put(by, &draft.text),
+            base: draft.base.clone().map(|base| Base {
+                text: entries::put(by, &base.text),
+                ..base
+            }),
+            ..draft.clone()
         }
     }
 
@@ -472,7 +599,7 @@ impl Desk<'_> {
         };
         Ok(DraftCard {
             print: draft.print(),
-            state: match held_drafts::stands(&draft, now) {
+            state: match held_drafts::stands(&self.as_put(&draft), now) {
                 Stands::Same => DraftState::Same,
                 Stands::Changed => DraftState::Changed,
                 Stands::Lost => DraftState::Lost,
@@ -504,14 +631,10 @@ impl Desk<'_> {
         all.reverse();
         let wanted = |to: &To| match (&of, to) {
             (None, _) => true,
-            (
-                Some((doc, Some(entry))),
-                To::Entry {
-                    doc: at,
-                    entry: one,
-                },
-            ) => doc == at && entry == one,
-            (Some((_, Some(_))), _) => false,
+            (Some((doc, Some(entry))), to) => {
+                let (doc, entry) = (doc.clone(), entry.clone());
+                self.is_one_entry(to, &To::Entry { doc, entry })
+            }
             (Some((doc, None)), to) => to.doc() == Some(doc),
         };
         let mut items = Vec::new();
@@ -543,46 +666,50 @@ impl Desk<'_> {
         if let Ok((draft, _)) = self.found(name)
             && draft.sent.as_ref().is_some_and(|sent| self.reads(sent))
         {
-            self.landed(&draft);
+            self.landed(&draft, None);
         }
         if let Some(draft) = self.at_rest(name) {
             let now = self.now_of(&draft)?;
+            let told = || self.drafts.told_by(&self.key, self.writer, name);
             let settled = match &draft.to {
                 To::Doc { doc } => {
                     now.ok_or(Refused::Missing)?;
-                    done(doc, self.drafts.told_by(&self.key, self.writer, name))?
+                    done(doc, told())?
                 }
                 To::Block { doc, .. } => done(doc, None)?,
-                To::Entry { .. } | To::New { .. } => nothing(Outcome::Done),
+                To::Entry { doc, entry } => {
+                    now.ok_or(Refused::Missing)?;
+                    self.done_in((doc, entry), told())?
+                }
+                To::New { .. } => nothing(Outcome::Done),
             };
             return Ok(Saved { settled, did: None });
         }
         let (draft, now) = self.found(name)?;
-        match &draft.to {
-            To::Doc { doc } => {
-                let saved = self.in_doc(&draft, doc, now)?;
-                // Nobody goes on from what Tisty saves by itself.
-                if let Some(print) = saved
-                    .settled
-                    .print
-                    .as_deref()
-                    .filter(|_| !self.writer.is_empty())
-                {
-                    self.drafts.saved_by(&self.key, self.writer, name, print);
-                }
-                Ok(saved)
-            }
-            To::Block { .. } => self.in_block(&draft, now),
+        let saved = match &draft.to {
+            To::Doc { doc } => self.in_doc(&draft, doc, now)?,
+            To::Block { .. } => return self.in_block(&draft, now),
             // The rest of one that is there already goes in it, and not in another that says it all again.
-            To::New { .. } if draft.is_half_in() => Ok(Saved {
-                settled: waiting(),
-                did: None,
-            }),
+            To::New { .. } if draft.is_half_in() => {
+                return Ok(Saved {
+                    settled: waiting(),
+                    did: None,
+                });
+            }
             To::New {
                 kind, title, note, ..
-            } => self.anew(&draft, kind, title.as_deref(), *note),
-            To::Entry { .. } => Err(Refused::Unfit.into()),
+            } => return self.anew(&draft, kind, title.as_deref(), *note),
+            To::Entry { doc, entry } => {
+                now.ok_or(Refused::Missing)?;
+                self.in_entry(&draft, (doc, entry))?
+            }
+        };
+        // Nobody goes on from what Tisty saves by itself.
+        let print = saved.settled.print.as_deref();
+        if let Some(print) = print.filter(|_| !self.writer.is_empty()) {
+            self.drafts.saved_by(&self.key, self.writer, name, print);
         }
+        Ok(saved)
     }
 
     fn hand_of(&self, draft: &Draft) -> Hand {
@@ -608,9 +735,10 @@ impl Desk<'_> {
         sent.map_err(refused)
     }
 
-    fn landed(&self, draft: &Draft) {
+    /// `told` is the print its place goes by for whoever wrote them, when it is not that of the document.
+    fn landed(&self, draft: &Draft, told: Option<&str>) {
         // Written already: refused now, the page would write it twice. The next run finds it landed.
-        let landed = self.drafts.landed(&self.key, &draft.id);
+        let landed = self.drafts.landed(&self.key, &draft.id, told);
         untold("a saved draft is held a while longer", landed.err());
     }
 
@@ -651,16 +779,89 @@ impl Desk<'_> {
                 });
         if let Some(settled) = stays {
             if settled.answer == Outcome::Done {
-                self.landed(draft);
+                self.landed(draft, None);
             }
             return Ok(Saved { settled, did: None });
         }
         let written = written?;
-        self.landed(draft);
+        self.landed(draft, None);
         let print = written.said["print"].as_str().map(str::to_owned);
         Ok(Saved {
             settled: done(doc, print)?,
             did: Some(Did::Written(written)),
+        })
+    }
+
+    fn in_entry(&self, draft: &Draft, of: (&str, &str)) -> Result<Saved, Fault> {
+        // Where the plugin cannot rewrite the document by itself, an entry changes only by the hand of the person.
+        if draft.by.hand.is_none() && self.docs().open(of.0).is_err() {
+            self.docs().open_in_part(of.0)?;
+            return Err(Refused::Lacks(Lacks::GESTURE).into());
+        }
+        let put = self.as_put(draft);
+        let stays = Cell::new(None);
+        let told = RefCell::new(None);
+        let make = |one: &Said| match held_drafts::landing(&put, Some(&one.words)) {
+            Landing::Takes(words) => Ok(words),
+            Landing::There => {
+                self.sending(draft, of.0, one.whole.clone(), 0)?;
+                told.replace(Some(one.print.clone()));
+                stays.set(Some(Outcome::Done));
+                Err(Refused::Changed.into())
+            }
+            Landing::Waits | Landing::Lost => {
+                stays.set(Some(Outcome::Waiting));
+                Err(Refused::Changed.into())
+            }
+        };
+        let tried = |one: &Said| match held_drafts::landing(&put, Some(&one.words)) {
+            Landing::Takes(words) => Ok(words),
+            _ => Err(Refused::Changed.into()),
+        };
+        let will = self.docs().entry_would_say(of, &tried);
+        let will = will
+            .map(|whole| docs::print_of_text(&whole))
+            .unwrap_or_default();
+        let read_so = self.ever_read(of.0, &will);
+        // Looked up before the document is in hand; for another text than that one, what it was is not known.
+        let about = |whole: &str, entry: &str| {
+            let print = docs::print_of_text(whole);
+            let had = usize::from(read_so || print != will);
+            self.sending(draft, of.0, print, had)?;
+            told.replace(Some(entry.to_owned()));
+            Ok(())
+        };
+        let written = self
+            .docs()
+            .entry_written(of, &self.hand_of(draft), &make, &about);
+        let did = match stays.take() {
+            Some(Outcome::Done) => None,
+            Some(_) => {
+                return Ok(Saved {
+                    settled: waiting(),
+                    did: None,
+                });
+            }
+            None => Some(Did::Written(written?)),
+        };
+        // Not the one it goes by now: another may have written in it since, and the page never read that.
+        let told = told.into_inner();
+        self.landed(draft, told.as_deref());
+        Ok(Saved {
+            settled: self.done_in(of, told)?,
+            did,
+        })
+    }
+
+    fn done_in(&self, (doc, entry): (&str, &str), print: Option<String>) -> Result<Settled, Fault> {
+        let Some(said) = self.entry(doc, entry) else {
+            return done(doc, print);
+        };
+        let thing = said!({ "doc": doc, "entry": said.id });
+        let thing = serde_json::from_value(thing).map_err(|_| Refused::Failed)?;
+        Ok(Settled {
+            things: vec![thing],
+            ..done(doc, print)?
         })
     }
 
@@ -682,7 +883,7 @@ impl Desk<'_> {
                 let had = times(was, kind, &draft.text);
                 self.sending(draft, doc, docs::print_of_text(was), had)
             })?;
-        self.landed(draft);
+        self.landed(draft, None);
         let print = written.said["print"].as_str().map(str::to_owned);
         Ok(Saved {
             settled: done(&written.doc, print)?,
@@ -707,7 +908,7 @@ impl Desk<'_> {
             Landing::There => {
                 let print = docs::print_of_text(&self.body(doc).ok_or(Refused::Missing)?);
                 self.sending(draft, doc, print, 0)?;
-                self.landed(draft);
+                self.landed(draft, None);
                 return Ok(Saved {
                     settled: done(doc, None)?,
                     did: None,
@@ -743,7 +944,7 @@ impl Desk<'_> {
         let settled = match put.says {
             Some(_) => waiting(),
             None => {
-                self.landed(draft);
+                self.landed(draft, None);
                 done(doc, None)?
             }
         };
@@ -1081,7 +1282,7 @@ pub fn plugin_page_gone(window: tauri::WebviewWindow, page: String) {
     gone(window.app_handle(), |one| one == page);
 }
 
-/// That page was given the whole of a document again.
+/// That page was given again all that a document or its entries say, each by its print.
 #[tauri::command(async)]
 pub fn plugin_page_read(
     window: tauri::WebviewWindow,
@@ -1089,11 +1290,13 @@ pub fn plugin_page_read(
     drafts: tauri::State<'_, Drafts>,
     id: String,
     page: String,
-    print: String,
+    prints: Vec<String>,
 ) {
     if let Some(record) = approved.record(&id) {
         let page = writer(window.label(), Some(&page));
-        drafts.held.read_again(&key_of(&record), &page, &print);
+        for print in &prints {
+            drafts.held.read_again(&key_of(&record), &page, print);
+        }
     }
 }
 

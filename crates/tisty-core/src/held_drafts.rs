@@ -445,6 +445,15 @@ impl HeldDrafts {
         }
     }
 
+    /// Every place a plugin holds words for, or held them in this run.
+    pub fn places(&self, plugin: &str) -> Answer<Vec<To>> {
+        let home = self.home(plugin)?;
+        let live = &mut *self.turn();
+        let mut all: Vec<To> = live.every(&home)?.into_iter().map(|one| one.to).collect();
+        all.extend(live.resting(&home).cloned());
+        Ok(all)
+    }
+
     /// All a plugin holds, the last written first; `writer` may take any of them from here on.
     pub fn all(&self, plugin: &str, writer: &str) -> Answer<Vec<Draft>> {
         let home = self.home(plugin)?;
@@ -487,13 +496,14 @@ impl HeldDrafts {
         Ok(live.sent(&home, draft, sent)?)
     }
 
-    /// The words that went out are in the document. Any typed meanwhile stay held, over the ones that landed.
-    pub fn landed(&self, plugin: &str, id: &str) -> Answer<Option<Draft>> {
+    /// The words that went out are in the document. Any typed meanwhile stay held, over the ones that landed. `told` is
+    /// the print the page hears of it, when it is not the one of the whole document.
+    pub fn landed(&self, plugin: &str, id: &str, told: Option<&str>) -> Answer<Option<Draft>> {
         let home = self.home(plugin)?;
         let live = &mut *self.turn();
         let draft = found(live, &home, id)?;
         match draft.sent.clone() {
-            Some(sent) => over_what_landed(live, &home, draft, sent),
+            Some(sent) => over_what_landed(live, &home, draft, sent, told),
             None => Err(Refused::Missing),
         }
     }
@@ -516,7 +526,7 @@ impl HeldDrafts {
         for one in live.every(&home)? {
             let sent = one.sent.clone();
             match sent.filter(|sent| landed.get(&one.id) == Some(sent)) {
-                Some(sent) => left.extend(over_what_landed(live, &home, one, sent)?),
+                Some(sent) => left.extend(over_what_landed(live, &home, one, sent, None)?),
                 None => left.push(one),
             }
         }
@@ -632,8 +642,9 @@ fn over_what_landed(
     home: &Path,
     draft: Draft,
     sent: Sent,
+    told: Option<&str>,
 ) -> Answer<Option<Draft>> {
-    live.landed(home, &draft.id, &sent.print);
+    live.landed(home, &draft.id, told.unwrap_or(&sent.print));
     let left = Draft {
         to: sent.to,
         base: Some(Base::of(&sent.text)),

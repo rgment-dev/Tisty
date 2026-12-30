@@ -213,7 +213,7 @@ impl Room<'_> {
         }
         let id = out.id;
         self.place = out.whole;
-        let left = self.drafts.landed(PLUGIN, &id).unwrap();
+        let left = self.drafts.landed(PLUGIN, &id, None).unwrap();
         let left = left.map(|left| left.text);
         self.story
             .push(format!("{id} landed, {:?}, left {left:?}", self.place));

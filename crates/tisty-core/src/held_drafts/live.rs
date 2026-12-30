@@ -269,6 +269,11 @@ impl Live {
         self.rests.get(&named(home, id))
     }
 
+    pub fn resting<'a>(&'a self, home: &'a Path) -> impl Iterator<Item = &'a To> {
+        let rests = self.rests.iter();
+        rests.filter_map(move |(at, rest)| at.starts_with(home).then_some(&rest.draft.to))
+    }
+
     pub fn rests(&mut self, home: &Path, draft: Draft, begun: bool) {
         self.rests
             .insert(named(home, &draft.id), Rest { draft, begun });

@@ -128,12 +128,7 @@ impl Asked<'_> {
         self.judged(now, of.id, Ideas::InPlace, |was| {
             let by = By::of(class, was);
             let at = placed(now, kept, (was, by), of)?;
-            make(was, by, at).map_err(|why| match why {
-                Unchanged::Gone => Refused::Missing.into(),
-                Unchanged::Breaks => Refused::Unfit.into(),
-                Unchanged::Whole => Fault::invalid("keepNotes"),
-                Unchanged::NotANote => Fault::invalid("text"),
-            })
+            make(was, by, at).map_err(unchanged)
         })
     }
 
@@ -154,6 +149,15 @@ impl Asked<'_> {
         let title = doc_named(&now.state, of.id).and_then(|kept| kept.title.clone());
         let sides = (Some(goes.as_bytes()), None);
         Ok(asked_in_part("", "strikes", Path::new(""), title, sides))
+    }
+}
+
+fn unchanged(why: Unchanged) -> Fault {
+    match why {
+        Unchanged::Gone => Refused::Missing.into(),
+        Unchanged::Breaks => Refused::Unfit.into(),
+        Unchanged::Whole => Fault::invalid("keepNotes"),
+        Unchanged::NotANote => Fault::invalid("text"),
     }
 }
 
@@ -196,6 +200,9 @@ fn names_by_id(entry: &str) -> bool {
     cfg!(tisty_flag = "plugin_api_next") && entries::is_id(entry)
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_entries_drafted.rs"]
+pub mod drafted;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_docs_entries_next.rs"]
 mod next;

@@ -441,19 +441,6 @@ fn a_document_out_of_reach_is_told_as_one_that_is_not_there() {
 }
 
 #[test]
-fn an_entry_waits_for_a_name_that_lasts() {
-    let room = room();
-    let doc = room.doc("# Ideas\n\n## one\n\nwords\n");
-    let to = said!({ "of": { "doc": doc, "entry": "0" } });
-    let args = said!({ "to": to, "text": "other", "print": room.print(&doc) });
-    let page = Page::one("page");
-    let held = room.call(&scribe(), page, "drafts.hold", args);
-
-    assert_eq!(held, Err(Refused::Unfit));
-    assert!(room.texts(&scribe()).is_empty());
-}
-
-#[test]
 fn what_cannot_be_held_is_refused_by_what_is_wrong_with_it() {
     let room = room();
     let doc = room.doc(BODY);
@@ -1026,3 +1013,7 @@ fn what_is_typed_while_the_page_writes_its_block_itself_stays_in_one_draft() {
 
 #[path = "drafts_attack_test.rs"]
 mod attack;
+#[path = "drafts_entries_attack_test.rs"]
+mod entries_attack;
+#[path = "drafts_entries_test.rs"]
+mod entries_held;
