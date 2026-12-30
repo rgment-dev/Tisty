@@ -61,6 +61,8 @@ describe("the plugin API contract against the window", () => {
     expect(asking.length).toBeGreaterThan(0);
     expect(answered.length).toBeGreaterThan(asking.length);
     for (const method of answered) {
+      // From 1.1 on the person may be asked first, so it promises no time.
+      if (PLUGIN_API_NEXT && method.name === "network.fetch") continue;
       // The window of a block writes this one itself, apart from the ones Tisty does.
       const written = writes(method.name) || method.name === "block.update";
       const within = reads("p")[method.name]?.within ?? CALL_TIMEOUT_MS;
@@ -83,7 +85,7 @@ describe("the refusals of the contract against the window", () => {
     const published = Object.fromEntries(
       Object.entries(CONTRACT.components.errors).map(([word, { code }]) => [word, code]),
     );
-    expect(NUMBERS).toEqual({ ...published, ...(PLUGIN_API_NEXT && { off: 17 }) });
+    expect(NUMBERS).toEqual({ ...published, ...(PLUGIN_API_NEXT && { off: 17, declined: 18 }) });
   });
 
   it("tells a call Rust cancelled as a timeout", () => {
