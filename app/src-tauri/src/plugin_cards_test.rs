@@ -70,6 +70,7 @@ fn bringing(id: &str, provenance: Provenance, granted: Vec<Grant>) -> (Installed
         draws_mermaid: false,
         lent_everywhere: false,
         sleeps: false,
+        speaks_next: false,
         together: false,
         granted: vec![],
         off: vec![],
