@@ -332,13 +332,12 @@ pub(super) fn is_this_one(parent: u32) -> bool {
     let this = std::env::current_exe().and_then(std::fs::canonicalize);
     let theirs = program_of(parent).map(std::fs::canonicalize);
     let same = matches!((this, theirs), (Ok(this), Some(Ok(theirs))) if this == theirs);
-    // The system counts up at each program that starts or takes the place of another, so one that became Tisty later is told.
+    // The system numbers each program that starts or takes the place of another, so one that became Tisty later is told.
     let (Some(this), Some(theirs)) = (turn_of(std::process::id()), turn_of(parent)) else {
         return false;
     };
-    // Older systems do not say what the parent was as it started this one.
-    let of_it = this.of_parent == theirs.turn || this.of_parent == 0;
-    same && of_it && theirs.turn < this.turn
+    // Zero where the system does not say it yet, and there nobody can be told from one that became Tisty later.
+    same && this.of_parent != 0 && this.of_parent == theirs.turn
 }
 
 #[allow(unsafe_code)]
