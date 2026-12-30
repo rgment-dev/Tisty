@@ -1,7 +1,8 @@
+use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -49,6 +50,17 @@ impl From<std::io::Error> for Ended {
     }
 }
 
+static LISTENED: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
+
+/// Whether a sign-in of Tisty's is waiting at that port of this computer now.
+pub fn listens_at(port: u16) -> bool {
+    listened().contains(&port)
+}
+
+fn listened() -> MutexGuard<'static, BTreeSet<u16>> {
+    LISTENED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 pub struct Loopback {
     pub state: String,
     pub port: u16,
@@ -64,8 +76,10 @@ impl Loopback {
             true => paired()?,
             false => alone()?,
         };
+        let state = random_text(24)?;
+        listened().insert(port);
         Ok(Self {
-            state: random_text(24)?,
+            state,
             port,
             who,
             listeners,
@@ -123,6 +137,14 @@ impl Loopback {
                 Heard::Refused(refused)
             }
         }
+    }
+}
+
+impl Drop for Loopback {
+    fn drop(&mut self) {
+        let mut listened = listened();
+        self.listeners.clear();
+        listened.remove(&self.port);
     }
 }
 

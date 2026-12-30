@@ -6,3 +6,4 @@
 "NSNetworkVolumesUsageDescription" = "Tisty copia un archivo de un disco de red a su propio almacén cuando lo adjuntas, y lee los commits del PR de una tarea desde un repositorio git guardado ahí. Un complemento lee o cambia archivos ahí solo si se lo permites.";
 "NSMicrophoneUsageDescription" = "Tisty graba audio solo cuando un complemento te pide una grabación y tú la empiezas en la ventana que se abre.";
 "NSCameraUsageDescription" = "Tisty usa la cámara solo cuando un complemento te pide una foto y tú la enciendes en la ventana que se abre.";
+"NSLocalNetworkUsageDescription" = "Tisty se conecta a un equipo de tu red solo cuando le das su dirección a un complemento.";
