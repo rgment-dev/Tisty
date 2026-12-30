@@ -2,10 +2,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use tisty_markdown::refs::{Kind, Ref};
 
+use super::Subject;
 use super::gate::{Gate, task_at};
 use super::labels;
-use super::names::Meant;
-use super::{About, Subject};
 use crate::links::Brain;
 use crate::model::{DocId, Kept, Task, TaskId};
 use crate::references::{Aim, Gathered, Origin, gathered, linked_in};
@@ -110,8 +109,7 @@ pub(super) fn found<'a>(gate: &Gate<'a>, subject: Subject<'a>) -> Found<'a> {
     }
 }
 
-/// What a document's own words lead to. What another person wrote is followed by its address alone: by a title they could
-/// name whatever they liked.
+/// What a document's own words lead to. What another person wrote is followed only where it is written as a link.
 fn written_in<'a>(gate: &Gate<'a>, kept: &'a Kept) -> Vec<Gathered> {
     let state = gate.state();
     let docs = gate.asking.paths.docs();
@@ -129,26 +127,12 @@ fn written_in<'a>(gate: &Gate<'a>, kept: &'a Kept) -> Vec<Gathered> {
         let ids = body.split(|one: char| !one.is_ascii_alphanumeric());
         let ids = ids.filter_map(|one| gate.task(one.parse().ok()?));
         links.extend(ids.take(LINKS_AT_MOST).map(|one| address(task_at(one))));
-        let titled = leads.titles.iter().filter_map(|named| titled(gate, named));
-        links.extend(titled.map(address));
+        let named = leads.named.iter().filter_map(|one| gate.called(one));
+        links.extend(named.map(address));
     }
     let mut all = linked_in(state, links);
     all.retain(|one| !leads_to(gate, one, kept.id));
     all
-}
-
-// Two things of one title are told apart by nothing, so neither is meant.
-fn titled(gate: &Gate, named: &[String]) -> Option<String> {
-    let told = named.iter().find_map(|one| match gate.meant(one) {
-        Meant::Told(all) => Some(all),
-        _ => None,
-    })?;
-    let mut docs = told.into_iter().filter_map(|one| match one {
-        About::Doc(id) => gate.doc(id),
-        About::Task(_) => None,
-    });
-    let one = docs.next()?;
-    docs.next().is_none().then(|| gate.doc_at(one))
 }
 
 fn leads_to(gate: &Gate, one: &Gathered, doc: DocId) -> bool {

@@ -60,7 +60,6 @@ fn what_is_hidden_is_not_named_however_a_link_to_it_is_written() {
         format!("see tisty:doc/{file}, and"),
         format!("tisty://task/Quokka plan?id={task}"),
         format!("`tisty:doc/{file}`"),
-        "[[Quokka plan]] and [[ quokka PLAN ]]".to_owned(),
     ] {
         let all = told_in(&desk, &format!("Before {link} after\n\nLast line\n"));
         let low = all.to_lowercase();
@@ -234,6 +233,100 @@ fn the_outline_of_a_huge_document_gives_the_lines_it_has_on_the_disk() {
     assert!(!words.contains("MIIEvQ") && !words.contains("Quokka"));
 }
 
+#[test]
+fn a_link_that_is_told_leads_to_nothing_kept_from_agents() {
+    let mut desk = Desk::new();
+    let (task, doc) = hides(&mut desk, "Quokka plan");
+    let shown = desk.doc("shown-0001", "Shown", "Nothing.\n");
+    let file = "quokkafile-0001";
+    for at in [
+        format!("tisty:doc/{file}"),
+        format!("tisty:doc/{file}#part"),
+        format!("tisty:doc/{doc}"),
+        format!("tisty:task/{task}"),
+        format!("tisty://doc/Any words?id={file}"),
+        format!("tisty://task?id={task}"),
+        "tisty:doc/quokkafile&#45;0001".to_owned(),
+        "tisty&#58;doc/quokkafile%2D0001".to_owned(),
+    ] {
+        let body = format!(
+            "[a]({at}) ![b](<{at}>) [c][1] <{at}> {at} <a href=\"{at}\">d</a> [[{file}]] \
+             [e](tisty:doc/shown-0001)\n\n[1]: {at}\n"
+        );
+        let told = desk.asked(|asking| {
+            let told = Gate::new(asking, About::Doc(shown)).whole(&body);
+            (attack_again::leads_away(asking, &told), told)
+        });
+        assert!(!told.0, "{at}\n{}", told.1);
+    }
+    let kept = "[e](tisty:doc/shown-0001) [[shown-0001]]\n";
+    let told = desk.asked(|asking| Gate::new(asking, About::Doc(shown)).whole(kept));
+    assert_eq!(told, kept);
+}
+
+#[test]
+fn the_id_and_the_file_of_what_is_kept_from_agents_are_nowhere_in_what_is_told() {
+    let mut desk = Desk::new();
+    let (task, doc) = hides(&mut desk, "Quokka plan");
+    for mark in [
+        task.to_string(),
+        doc.to_string(),
+        "quokkafile-0001".to_owned(),
+    ] {
+        for around in [
+            "X",
+            "aXb",
+            "%20X",
+            "x_X_x",
+            "`X`",
+            "[[X|words]]",
+            "https://example.com/?next=%20X&b",
+            "éXé",
+            "[X](https://example.com/X)",
+        ] {
+            for mark in [mark.clone(), mark.to_uppercase(), mark.to_lowercase()] {
+                let line = around.replace('X', &mark);
+                let all = told_in(&desk, &format!("Before\n\n{line}\n\nLast line\n"));
+                let low = all.to_lowercase();
+
+                assert!(!low.contains(&mark.to_lowercase()), "{line}\n{all}");
+                assert!(all.contains("Last line"), "{line}\n{all}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_file_whose_name_begins_as_a_hidden_one_is_still_told() {
+    let mut desk = Desk::new();
+    let task = desk.task("Quokka plan");
+    desk.say(Op::TaskHide { id: task });
+    desk.paged(task, None, "dev_a-1000", "Nothing.\n");
+    desk.doc("dev_a-10001", "Shown", "Nothing.\n");
+    let line = "[Shown](tisty:doc/dev_a-10001)";
+
+    let all = told_in(&desk, &format!("{line}\n"));
+
+    assert!(all.contains(line), "{all}");
+}
+
+#[test]
+fn what_the_person_wrote_in_their_own_words_is_told_as_they_wrote_it() {
+    let mut desk = Desk::new();
+    hides(&mut desk, "Quokka merger");
+    let body = "Quokka merger closes in May. See [[Quokka merger]].\n";
+
+    let doc = desk.doc("open-0001", "About the Quokka merger", body);
+    let said = desk.about(About::Doc(doc)).unwrap();
+
+    assert!(said.words.ends_with(body), "{}", said.words);
+    assert!(
+        said.words
+            .starts_with("# Document: About the Quokka merger\n")
+    );
+    assert_eq!(said.index, None);
+}
+
 const PASSWORD: &str = "Tr0ub4dor9xQz7Lm";
 
 #[test]
@@ -280,61 +373,9 @@ fn a_link_as_a_tag_ends_where_its_own_tag_closes() {
 
     assert!(!all.contains("merger"), "{all}");
     assert!(all.contains(" after"), "{all}");
-}
 
-#[test]
-fn a_hidden_title_is_known_however_its_accents_are_written() {
-    let mut desk = Desk::new();
-    hides(&mut desk, "Reunión secreta");
-    for name in [
-        "Reunio\u{301}n secreta",
-        "Reunion secreta",
-        "REUNIÓN  Secreta",
-    ] {
-        let all = told_in(&desk, &format!("See [[{name}]]\n"));
-
-        assert!(!all.to_lowercase().contains("secreta"), "{name}\n{all}");
-    }
-}
-
-#[test]
-fn titles_that_differ_only_in_their_marks_are_told_apart() {
-    let mut desk = Desk::new();
-    desk.doc("cplus-0001", "C++", "Nothing.\n");
-    hides(&mut desk, "C#");
-
-    let all = told_in(&desk, "First [[C#]] then [[C++]].\n");
-
-    assert!(!all.contains("C#"), "{all}");
-    assert!(all.contains("[[C++]]"), "{all}");
-}
-
-#[test]
-fn a_hidden_title_said_again_goes_too_when_it_was_linked_by_title() {
-    let mut desk = Desk::new();
-    hides(&mut desk, "Quokka merger");
-
-    let all = told_in(
-        &desk,
-        "See [[Quokka merger]].\n\nQuokka merger closes in May.\n\nLast line\n",
-    );
-
-    assert!(!all.contains("merger"), "{all}");
-    assert!(all.contains("Last line"), "{all}");
-}
-
-#[test]
-fn a_hidden_title_without_blanks_is_looked_for_too() {
-    let mut desk = Desk::new();
-    hides(&mut desk, "秘密計画書");
-
-    let all = told_in(
-        &desk,
-        "[x](tisty:doc/quokkafile-0001)\n\n次の秘密計画書は五月\n\n最後の行\n",
-    );
-
-    assert!(!all.contains("秘密計画書"), "{all}");
-    assert!(all.contains("最後の行"), "{all}");
+    let body = "<audio src=\"files/a.mp3\"> between <a href=\"https://example.com/\">b</a>\n";
+    assert_eq!(labels::bare(body), " between b\n");
 }
 
 #[test]
@@ -362,28 +403,6 @@ fn a_web_address_keeps_the_bracket_it_opened() {
 
     assert!(index.contains(at), "{index}");
     assert!(!index.contains(&format!("{at})")), "{index}");
-}
-
-#[test]
-fn a_title_that_two_things_share_is_not_kept_as_the_address_of_either() {
-    let mut desk = Desk::new();
-    let task = desk.task("Launch");
-    let doc = desk.doc("launch-0001", "Launch", "Nothing.\n");
-    let left = |desk: &Desk| match desk.leaves(About::Doc(doc), Some("Start with [[Launch]]"), None)
-    {
-        Some(Op::AgentLeft { d }) => d.start_here.flatten().unwrap(),
-        other => panic!("{other:?}"),
-    };
-
-    let one = left(&desk);
-    desk.doc("launch-0002", "Launch", "Nothing.\n");
-    let two = left(&desk);
-
-    assert_eq!(one, "Start with tisty:doc/launch-0001");
-    assert!(
-        !two.contains("tisty:") && !two.contains(&task.to_string()),
-        "{two}"
-    );
 }
 
 #[test]

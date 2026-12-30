@@ -82,13 +82,6 @@ const NAMED: &[&str] = &[
     "<a href=AT>Zebra name</a>",
     "<a href = \"AT\">Zebra name</a>",
     "<a href=\"AT\"><b>x</b> Zebra name</a>",
-    "[[Zebra name#Plan]]",
-    "[[Zebra name|that one]]",
-    "`[[Zebra name]]`",
-    "```\n[[Zebra name]]\n```",
-    "---\nup: \"[[Zebra name]]\"\n---\n\nWords",
-    "<!-- [[Zebra name]] --> Words",
-    "[see [[Zebra name]]](https://example.com/a)",
 ];
 
 #[test]

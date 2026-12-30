@@ -134,28 +134,6 @@ fn a_link_only_a_page_draws_names_nothing_hidden() {
 }
 
 #[test]
-fn a_link_by_title_hides_titles_with_marks_of_their_own() {
-    let mut leaks = Vec::new();
-    for (title, form) in [
-        ("[WIP] zebra", "[[[WIP] zebra]]"),
-        ("Zebra [draft]", "[[Zebra [draft]]]"),
-        ("Zebra #3 plan", "[[Zebra #3 plan]]"),
-        ("Zebra #3 plan", "[[Zebra #3 plan#Heading]]"),
-        ("Zebra | plan", "[[Zebra | plan]]"),
-        ("A & zebra", "[[A &amp; zebra]]"),
-        ("Zebra name", "[[Zebra  name]]"),
-        ("Zebra name", "[[Zebra\u{200b} name]]"),
-        ("Zebra name", "[[**Zebra name**]]"),
-        ("Zebra name", "[[Zebra name.md]]"),
-        ("Zebra name", "[[Zebra\nname]]"),
-    ] {
-        let told = leaks_of(title, form, "zebra");
-        leaks.extend(told.into_iter().map(|one| format!("{title:?} / {one}")));
-    }
-    none(leaks);
-}
-
-#[test]
 fn the_index_gives_no_hidden_address_inside_another() {
     let mut leaks = leaks_of(
         "Zebra name",
@@ -241,7 +219,6 @@ fn what_was_left_before_the_hiding_names_nothing_wherever_it_was_cut() {
         "![Zebra name](TASK)",
         "<a href=\"TASK\">Zebra name</a>",
         "<a title=\"Zebra name\" href=\"TASK\">x</a>",
-        "[[Zebra name]]",
         "[x](TASK \"Zebra name\")",
         "[Zebra name][1]\n\n[1]: TASK",
         "tisty://task/My zebra name?id=ID",
@@ -289,7 +266,7 @@ fn a_diary_in_the_trash_is_not_named() {
         with: None,
     });
     assert!(!desk.state().docs.contains_key(&book));
-    let text = "[Zebra diary](tisty:doc/dia-0001) and [[Zebra diary]]";
+    let text = "[Zebra diary](tisty:doc/dia-0001) and dia-0001";
     let (task, doc) = said_everywhere(&mut desk, text);
     let mut leaks = lines_with(&task, "zebra");
     leaks.extend(lines_with(&doc, "zebra"));
@@ -415,7 +392,7 @@ fn the_headings_of_a_huge_document_name_nothing_hidden_and_no_secret() {
     let mut shut = Shut::new("Zebra name");
     let long = "w".repeat(190);
     let heads = shut.written(&format!(
-        "## [Zebra name](TASK)\n\n## [[Zebra name]]\n\n## [Zebra\nname](DOC)\n\n\
+        "## [Zebra name](TASK)\n\n## [Zebra\nname](DOC)\n\n\
          ## {long} [Zebra name](TASK)\n\n## password: {WORD}\n\n## {long} {}\n\n\
          ## [Zebra name][1]\n\n[1]: TASK\n\n## <a href=\"DOC\">Zebra name</a>\n\n",
         key()
@@ -571,7 +548,9 @@ fn odd_text_never_panics_nor_tells_a_hidden_address() {
                 ("said", gate.said(text, 40)),
                 ("kept", gate.to_keep(text, 40)),
             ];
-            let bad = told.iter().find(|(_, one)| one.contains("zebrafile"));
+            let bad = told
+                .iter()
+                .find(|(_, one)| one.contains("zebrafile") || leads_away(asking, one));
             leaks.extend(bad.map(|(name, one)| format!("{text:?} / {name} / {one:?}")));
         }
         leaks
@@ -587,6 +566,23 @@ fn odd_text_never_panics_nor_tells_a_hidden_address() {
         assert!(said.is_ok(), "{text:?}");
         shut.desk.events.pop();
     }
+}
+
+/// Whether the app, reading what was told, finds a link to something an agent may not open.
+pub(super) fn leads_away(asking: &Asking, told: &str) -> bool {
+    let drawn = tisty_markdown::drawn(told).links;
+    let read = crate::refs::extract(told).into_iter().map(|one| one.target);
+    drawn.into_iter().map(|one| one.to).chain(read).any(|at| {
+        let about = match crate::references::Aim::at(asking.state, &at) {
+            crate::references::Aim::Task(id) => About::Task(id),
+            crate::references::Aim::Doc { id, .. } => match id.parse() {
+                Ok(id) => About::Doc(id),
+                Err(_) => return false,
+            },
+            _ => return false,
+        };
+        matches!(context(asking, about), Err(Refused::KeptFromAgents))
+    })
 }
 
 fn quick(papers: usize, forms: &[&str]) {
@@ -670,7 +666,7 @@ fn hostile_addresses_are_read_quickly() {
 }
 
 #[test]
-fn many_links_by_title_with_many_documents_are_read_quickly() {
+fn many_names_in_brackets_with_many_documents_are_read_quickly() {
     quick(300, &["[[wNNN]] "]);
 }
 

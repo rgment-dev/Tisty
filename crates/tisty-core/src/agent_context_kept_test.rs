@@ -119,7 +119,7 @@ fn names_of(hidden: TaskId, dropped: TaskId, sheltered: TaskId, diary: &str) -> 
     format!(
         "[Zebra hidden](tisty:task/{hidden}) [Zebra dropped](tisty:task/{dropped}) \
          [Zebra part](tisty:task/{sheltered}) <a href=\"tisty:doc/{diary}\">Zebra diary</a> \
-         [[Zebra diary]] [[Zebra hidden]] [[Zebra dropped]]"
+         [[dia-0001]]"
     )
 }
 
@@ -224,8 +224,8 @@ fn a_document_that_asks_first_or_is_closed_is_never_named_nor_told() {
         let mut desk = Desk::new();
         let task = desk.task("Seen");
         let doc = desk.doc("shut-0001", "Zebra paper", "# Zebra paper\n\nZebra words\n");
-        let link = format!("[Zebra paper](tisty:doc/shut-0001) [[Zebra paper]] {doc}");
-        desk.describes(task, "[Zebra paper](tisty:doc/shut-0001) [[Zebra paper]]");
+        let link = format!("[Zebra paper](tisty:doc/shut-0001) [[shut-0001]] {doc}");
+        desk.describes(task, "[Zebra paper](tisty:doc/shut-0001) [[shut-0001]]");
         desk.note(task, &link.replace(&doc.to_string(), ""));
         desk.refers(task, "web", "tisty:doc/shut-0001", "Zebra reference");
         desk.clock = crate::policy::POLICY_FROM.as_second() + 60;
@@ -259,13 +259,9 @@ fn another_persons_document_is_told_by_its_author_and_address_and_chooses_nothin
         Some("Ana"),
     );
     let mine = desk.task("Mine");
-    desk.note(mine, "read [this](tisty:doc/ana-0001) and [[Quokka title]]");
+    desk.note(mine, "read [this](tisty:doc/ana-0001) and it");
     desk.describes(mine, "[Quokka title](tisty:doc/ana-0001)");
-    let paper = desk.doc(
-        "my-0002",
-        "Paper",
-        "[x](tisty:doc/ana-0001) [[Quokka title]]\n",
-    );
+    let paper = desk.doc("my-0002", "Paper", "[x](tisty:doc/ana-0001)\n");
 
     for about in [About::Task(mine), About::Doc(paper)] {
         let said = desk.about(about).unwrap();

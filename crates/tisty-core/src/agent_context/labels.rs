@@ -129,13 +129,18 @@ fn tagged(text: &str, lower: &str, at: usize, closes: &[usize]) -> Option<Range<
     let (opens, ends) = opens
         .filter_map(|(nth, _)| Some((from + nth, tag_ends(text, from + nth)?)))
         .find(|(_, ends)| *ends > at)?;
-    let link =
-        lower[opens..].starts_with("<a") && !lower.as_bytes()[opens + 2].is_ascii_alphanumeric();
+    let link = opens_a_link(&lower[opens..]);
     let shut = closes.get(closes.partition_point(|one| *one < ends));
     Some(match shut.filter(|_| link) {
         Some(shut) => opens..shut + near(text, *shut).find('>').map_or(0, |nth| nth + 1),
         None => opens..ends,
     })
+}
+
+/// Whether the tag here is a link, and not another whose name begins the same.
+fn opens_a_link(lower: &str) -> bool {
+    let name = lower.strip_prefix("<a");
+    name.is_some_and(|rest| !rest.starts_with(|one: char| one.is_ascii_alphanumeric()))
 }
 
 /// Where each link written as a tag closes, and not another tag whose name begins the same.
@@ -154,7 +159,7 @@ fn anchored(text: &str) -> Vec<Labelled> {
         let ends = tag_ends(text, at)?;
         let (from, long) = valued(&lower[at..ends], &["href", "src"])?;
         let shut = closes.get(closes.partition_point(|one| *one < ends));
-        let link = lower[at..].starts_with("<a");
+        let link = opens_a_link(&lower[at..]);
         let (label, end) = match shut.filter(|_| link) {
             Some(shut) => (
                 ends..*shut,
@@ -457,32 +462,13 @@ pub(super) fn bare(text: &str) -> String {
     out
 }
 
-/// Every link by title, wherever it is written, with what may be the title within it, the whole of it first.
-fn titled(text: &str) -> impl Iterator<Item = (Range<usize>, Vec<&str>)> {
-    const PARTS: usize = 8;
+/// Each name between double brackets, and where it opens.
+fn named(text: &str) -> impl Iterator<Item = (usize, &str)> {
     text.match_indices("[[").filter_map(|(at, _)| {
         let inside = near(text, at + 2);
-        let mut long = inside.find("]]")?;
-        while inside[long + 2..].starts_with(']') {
-            long += 1;
-        }
-        let inside = &inside[..long];
-        let marks = inside.match_indices(['#', '|']).take(PARTS);
-        let mut named = vec![inside];
-        named.extend(marks.map(|(nth, _)| &inside[..nth]));
-        Some((at..at + 2 + long + 2, named))
+        let name = inside[..inside.find("]]")?].trim();
+        (!name.is_empty() && !name.contains(['\n', '['])).then_some((at, name))
     })
-}
-
-/// Each link by title of a text, with what may be the title within it.
-pub(super) fn titles_in(text: &str) -> impl Iterator<Item = Vec<&str>> {
-    titled(text).map(|(_, named)| named)
-}
-
-/// The text with each link by title saying what `told` gives for it, wherever it is written and whatever it adds.
-pub(super) fn retitled(text: &str, told: impl Fn(&[&str]) -> Option<String>) -> String {
-    let read = |(at, named): (Range<usize>, Vec<&str>)| Some((at, told(&named)?));
-    swapped(text, covered(titled(text).filter_map(read).collect()))
 }
 
 /// Words that were cut, without the address the cut left in half.
@@ -518,8 +504,8 @@ fn web_address(said: &str) -> &str {
 /// Where a text leads.
 pub(super) struct Leads {
     pub(super) links: Vec<Ref>,
-    /// What it links by title, with each thing that may be the title.
-    pub(super) titles: Vec<Vec<String>>,
+    /// What it names between double brackets.
+    pub(super) named: Vec<String>,
 }
 
 /// Read once from end to end, and never past the first `most` links.
@@ -571,14 +557,14 @@ pub(super) fn leads(text: &str, most: usize) -> Leads {
     }
     links.sort_by_key(|(at, _)| *at);
     links.truncate(most);
-    let titles = titled(text)
-        .filter(|(at, _)| !within(&taken, at.start))
+    let named = named(text)
+        .filter(|(at, _)| !within(&taken, *at))
         .take(most)
-        .map(|(_, named)| named.into_iter().map(str::to_owned).collect())
+        .map(|(_, name)| name.to_owned())
         .collect();
     Leads {
         links: links.into_iter().map(|(_, one)| one).collect(),
-        titles,
+        named,
     }
 }
 

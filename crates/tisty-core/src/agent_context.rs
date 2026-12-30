@@ -1,8 +1,14 @@
 //! What an agent is told of a document or a task before it reads anything else: the memory of what was noted about it, an
 //! index of what it leads to, and its own words. Read from what is noted in Tisty and nothing else, by fixed rules.
 //!
-//! What the person hides, the diary, what asks before it opens and what reads as a secret never go in. What another person
-//! wrote goes with whose it is and where it stands, and never in the memory or the index with its words.
+//! What the person hides, the diary and what asks before it opens are kept from agents, in four rules:
+//! a. The memory and the index have a line only for what may be told, and read the same with and without the rest.
+//! b. A link or an address of Tisty's is told only when it leads to something that may be told.
+//! c. The id and the file of what is kept from agents are nowhere in what is told, not even inside another word.
+//! d. What the person wrote in their own words in something that may be told is told as they wrote it, whatever it names.
+//!
+//! What reads as a secret is told under a mark. What another person wrote goes with whose it is and where it stands, and
+//! never in the memory or the index with its words.
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
