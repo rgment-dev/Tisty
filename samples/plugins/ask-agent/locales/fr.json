@@ -1,0 +1,13 @@
+{
+  "name": "Demander à un agent",
+  "description": "Pose une question à l'un de vos agents et garde la réponse en document si vous voulez.",
+  "keywords": ["agents", "questions", "réponses"],
+  "about": "Écrivez une question et choisissez lequel de vos agents y répond. La question attend dans le champ de Tisty jusqu'à ce que vous l'envoyiez, et la réponse s'affiche ici comme un document, avec ses tableaux, son code et ses formules.\n\nSi une réponse mérite d'être gardée, un bouton en fait un document. Le plugin n'envoie aucun message de lui-même et ne lit aucun de vos documents.",
+  "permissions": {
+    "docs.add": "Garder une réponse dans un nouveau document.",
+    "talks.open": "Ouvrir une conversation avec l'agent que vous choisissez et montrer sa réponse.",
+    "ui.open": "Ouvrir ce vers quoi mène une réponse.",
+    "ui.views": "Ajouter la vue où vous posez vos questions."
+  },
+  "views": { "ask": "Demander à un agent" }
+}

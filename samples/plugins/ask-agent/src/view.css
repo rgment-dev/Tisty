@@ -1,0 +1,20 @@
+.ask {
+  display: grid;
+  gap: 8px;
+  max-width: 820px;
+  margin-bottom: 12px;
+}
+
+.ask textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.ask button {
+  justify-self: start;
+}
+
+.tisty-words {
+  max-width: 820px;
+  margin-bottom: 12px;
+}

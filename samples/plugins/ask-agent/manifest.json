@@ -1,0 +1,28 @@
+{
+  "id": "ask-agent",
+  "name": "Ask an agent",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Asks one of your agents something, and keeps the answer as a document if you want.",
+  "categories": ["integrations"],
+  "keywords": ["agents", "questions", "answers"],
+  "about": "Write a question and choose which of your agents answers it. The question waits in Tisty's own field until you send it, and the answer shows here as a document would, with its tables, code and formulas.\n\nIf an answer is worth keeping, one button makes it a document. The plugin sends no message by itself and reads none of your documents.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/ask-agent",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    { "id": "docs.add", "required": false, "why": "Keep an answer as a new document." },
+    {
+      "id": "talks.open",
+      "required": true,
+      "why": "Open a conversation with the agent you choose, and show its answer."
+    },
+    { "id": "ui.open", "required": false, "why": "Open what an answer links to." },
+    { "id": "ui.views", "required": true, "why": "Add the view where you ask." }
+  ],
+  "contributes": {
+    "views": [{ "id": "ask", "title": "Ask an agent", "icon": "robot", "entry": "view.html" }]
+  }
+}
