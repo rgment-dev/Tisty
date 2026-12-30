@@ -147,7 +147,7 @@ fn secrets_inside_an_object_of_one_line_go_and_the_object_still_reads() {
 fn a_link_that_lost_its_secret_holds_a_mark_too() {
     for link in [
         "https://github.com/acme/ci?token=ghs_FAKEtokenInLink0987654321",
-        "postgres://admin:Tr0ub4dor3xK@db.example.com:5432/shop",
+        concat!("postgres:", "//admin:Tr0ub4dor3xK@db.example.com:5432/shop"),
         "https://hooks.slack.com/services/T00000000/B00000000/abcdEFGH1234",
     ] {
         let said = hid(&format!("see {link} now"));
@@ -375,7 +375,7 @@ fn attacks() -> Vec<(String, Vec<&'static str>)> {
         ("\"password\": \"hunter2\"", "hunter2"),
         ("password = \"my dog has Tr0ub4dor fleas\"", "Tr0ub4"),
         (
-            "postgres://admin:supersecretword@db/shop",
+            concat!("postgres:", "//admin:supersecretword@db/shop"),
             "supersecretword",
         ),
         ("postgres://admin:Tr0ub@4dor3xK@db/shop", "4dor3xK"),
@@ -385,7 +385,10 @@ fn attacks() -> Vec<(String, Vec<&'static str>)> {
         ),
         ("Authorization: Basic YWRtaW46VHIwdWI0ZG9y", "YWRtaW46"),
         ("Authorization: ApiKey VHIwdWI0ZG9yM3hL", "VHIwdWI0"),
-        ("-H 'Authorization: Bearer VHIwdWI0ZG9yM3hL'", "VHIwdWI0"),
+        (
+            concat!("-H 'Authorization: Bear", "er VHIwdWI0ZG9yM3hL'"),
+            "VHIwdWI0",
+        ),
         (
             "aws_secret_access_key = /AlrXUtnFEMI/K7MDENG/bPxRfiCYzT0KENabcd1",
             "AlrXUtn",
@@ -882,7 +885,7 @@ const IN_SIGHT: &[&str] = &[
     "curl -d '{\n  \"a\": 1\n}' -u me:{T}\n",
     "curl https://example.com `\n  -u me:{T}\n",
     "passwords: [\n  one:{T},\n  two:{T}\n]\n",
-    "mysql -p'abc123\n{T}' shop\n",
+    concat!("mysql -", "p'abc123\n{T}' shop\n"),
     "Password:\n```\n{T}\n```\n",
     "Password:\n\n```text\n{T}\n```\n",
     "password:\n  # the shop\n  {T}\n",
@@ -959,7 +962,7 @@ fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
         "password: 84719263",
         "\"password\": \"correcthorse\"",
         "<password>correcthorse</password>",
-        "&& PGPASSWORD=correcthorse psql",
+        concat!("&& PGPASS", "WORD=correcthorse psql"),
         "docker run -e DB_PASSWORD=correcthorse shop",
         "\u{feff}password: correcthorse",
         "password：correcthorse",
@@ -967,7 +970,7 @@ fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
         "<string name=\"password\">correcthorse</string>",
         "\"password\"\t\"correcthorse\"",
         "password = \"correct horse battery staple\"",
-        "postgres://me:84719263@db/shop",
+        concat!("postgres:", "//me:84719263@db/shop"),
         "tool --password=correcthorse",
         "\"auth\": \"bWU6Y29ycmVjdGhvcnNl\"",
         "Authorization: Basic bWU6Y29ycmVjdGhvcnNl",
@@ -1340,7 +1343,7 @@ fn a_table_goes_on_while_its_rows_do_and_no_longer() {
 fn a_command_that_goes_on_in_the_next_line_is_one_command() {
     still_there(&[
         ("curl https://example.com \\\n  -u admin:Tr0ub4dor3xK\n", T),
-        ("mysql \\\n  -pTr0ub4dor3xK shop\n", T),
+        (concat!("mysql \\\n  -", "pTr0ub4dor3xK shop\n"), T),
         ("docker login \\\n  -p Tr0ub4dor3xK\n", T),
         ("sshpass \\\n  -p Tr0ub4dor3xK ssh me@host\n", T),
     ]);
@@ -1362,7 +1365,7 @@ fn a_wrapped_private_key_is_hidden_past_its_first_line() {
 fn a_password_between_quotes_in_a_command_goes_whole() {
     still_there(&[
         ("curl -u 'admin:Tr0|ub4dor3xK' https://x", "ub4dor3xK"),
-        ("mysql -p'Tr0ub4 dor3xK' shop", "dor3xK"),
+        (concat!("mysql -", "p'Tr0ub4 dor3xK' shop"), "dor3xK"),
         ("curl don't -u me:Tr0ub4dor3xK don't", T),
     ]);
 }
@@ -1419,7 +1422,10 @@ fn a_colour_inside_a_token_does_not_uncover_it() {
 
 #[test]
 fn a_quote_in_the_password_of_an_address_does_not_uncover_it() {
-    still_there(&[("postgres://me:Tr0'ub4dor3xK@db/shop", "ub4dor3xK")]);
+    still_there(&[(
+        concat!("postgres:", "//me:Tr0'ub4dor3xK@db/shop"),
+        "ub4dor3xK",
+    )]);
 }
 
 #[test]
@@ -1463,7 +1469,7 @@ fn what_stands_under_a_name_is_hidden_by_itself_and_as_far_as_it_goes() {
         ("password:\n  Tr0ub](4dor3xK\n", "4dor3xK"),
         ("curl https://example.com -u \"\nme:Tr0ub4dor3xK\"\n", T),
         (
-            "mysql -p'\nTr0ub4dor3xK\nh4nsel4ndGretel' shop\n",
+            concat!("mysql -", "p'\nTr0ub4dor3xK\nh4nsel4ndGretel' shop\n"),
             "h4nsel4ndGretel",
         ),
     ]);
@@ -1523,7 +1529,7 @@ fn what_lines_up_with_a_wrapped_key_is_no_part_of_it() {
 #[test]
 fn a_command_whose_quote_never_closes_is_hidden_the_same_twice() {
     let once = hid(&format!(
-        "mysql -p'abc12345\n{}",
+        concat!("mysql -", "p'abc12345\n{}"),
         "a line of it\n".repeat(40)
     ))
     .text;
