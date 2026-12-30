@@ -718,8 +718,9 @@ fn it_goes_in_as_the_persons_only_when_every_word_came_from_their_hand() {
     assert!(told_of(&room(), &who, &[("a", Some("ideas"))]));
     // Said again as it was, with no hand behind, it is still what the person typed.
     assert!(!told_of(&room(), &who, &[("a", typed), ("a", None)]));
-    // One of somebody else is told whoever typed it.
-    assert!(told_of(&room(), &scribe(), &[("a", typed)]));
+    // Whoever's plugin it is.
+    assert!(!told_of(&room(), &scribe(), &[("a", typed)]));
+    assert!(told_of(&room(), &scribe(), &[("a", None)]));
 }
 
 #[test]
