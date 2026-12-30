@@ -802,6 +802,169 @@ fn what_the_union_says_of_its_files_reaches_each_of_them() {
     assert_eq!(script.asks, union.asks);
 }
 
+// Another computer of the person's, which writes in the same log.
+fn elsewhere() -> DeviceId {
+    DeviceId("dev_other".into())
+}
+
+fn away_by(world: &World, id: DocId, body: &str, by: DeviceId, via: Option<String>) {
+    let file = world.state().docs[&id].file.clone();
+    docs::write(&world.paths.docs(), &file, body).unwrap();
+    let mut other = Store::open(world.paths.store(), by)
+        .unwrap()
+        .speaking_through(via);
+    other.words_from(Some(Whence::by(Way::Typed)));
+    let d = Said::of(body);
+    other.append(Op::DocSaid { id, d }).unwrap();
+}
+
+fn away(world: &World, id: DocId, body: &str) {
+    away_by(world, id, body, elsewhere(), None);
+}
+
+fn asks_elsewhere() -> Union {
+    Union {
+        elsewhere: true,
+        ..plain()
+    }
+}
+
+#[test]
+fn what_was_let_out_here_once_goes_on_when_another_computer_changes_it() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    world.with(&asks_elsewhere());
+    assert_eq!(world.turn(), [Act::Write]);
+    for more in ["two\n", "three\n"] {
+        away(&world, id, &format!("{NOTES}{more}"));
+        assert_eq!(world.turn(), [Act::Write], "{more}");
+    }
+}
+
+#[test]
+fn a_yes_here_to_what_another_computer_wrote_is_given_once() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let first = format!("{NOTES}two\n");
+    away(&world, id, &first);
+    world.with(&asks_elsewhere());
+    let waits = Act::Wait(Why::Elsewhere);
+    assert_eq!(world.turn(), [waits]);
+    let at = world.due().due[0].at.clone();
+    let yes = crate::mirror::Answer {
+        keep: crate::mirror::Side::Doc,
+        here: printed(first.as_bytes()),
+        there: None,
+        anew: false,
+    };
+    world.book.answer(&at, yes);
+    assert_eq!(world.turn(), [Act::Write]);
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn a_file_that_said_the_same_already_is_no_yes_to_another_computer() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let first = format!("{NOTES}two\n");
+    away(&world, id, &first);
+    world.with(&asks_elsewhere());
+    let at = world.due().due[0].at.clone();
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(&at, &first).unwrap();
+    assert_eq!(world.turn(), [Act::Note]);
+    assert_eq!(world.turn(), [Act::Rest]);
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Elsewhere)]);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), first);
+}
+
+#[test]
+fn a_file_whose_lines_only_end_another_way_is_no_yes_to_another_computer() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let first = format!("{NOTES}two\n");
+    away(&world, id, &first);
+    let mut union = asks_elsewhere();
+    union.to[0].place = "plain".into();
+    world.with(&union);
+    let at = world.due().due[0].at.clone();
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(&at, first.replace('\n', "\r\n")).unwrap();
+    assert_eq!(world.turn(), [Act::Write]);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), first);
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Elsewhere)]);
+}
+
+#[test]
+fn what_a_program_changed_on_another_computer_waits_here_though_it_was_let_out() {
+    let agent = DeviceId("dev_agent".into());
+    let plugin = crate::agent::through_plugin("one.example");
+    for (by, via) in [(agent.clone(), None), (elsewhere(), Some(plugin))] {
+        let mut world = World::new();
+        let id = world.doc(NOTES);
+        world.with(&asks_elsewhere());
+        assert_eq!(world.turn(), [Act::Write]);
+        let mut joins = Store::open(world.paths.store(), agent.clone()).unwrap();
+        let d = agent.clone();
+        let k = Some(crate::event::DeviceKind::Agent);
+        joins.append(Op::DeviceJoin { d, k, p: None }).unwrap();
+        away_by(&world, id, &format!("{NOTES}two\n"), by, via);
+        assert_eq!(world.turn(), [Act::Wait(Why::Others)]);
+    }
+}
+
+#[test]
+fn what_is_for_one_computer_waits_each_time_another_changes_it() {
+    let mut world = World::new();
+    let folder = ulid::Ulid::generate();
+    let d = FolderAdd {
+        name: "Here".into(),
+        order: "a0".into(),
+        parent: None,
+        icon: None,
+        color: None,
+        computer: Some(DeviceId(HERE.into())),
+    };
+    world.append(Op::FolderAdd { id: folder, d }, Way::Typed);
+    let body = format!("---\nkind: note\nwhere: home/here\nlives: on-{HERE}\n---\n# One\n");
+    let id = world.doc_in(&body, Some(folder));
+    let mut union = asks_elsewhere();
+    union.of.computers = [Computer::This].into();
+    let says = Pattern::read("on-{computer}").unwrap();
+    union.of.marked = Some(ComputerMark::new("Lives".into(), says).unwrap());
+    world.with(&union);
+    assert_eq!(world.turn(), [Act::Write]);
+    for more in ["two\n", "three\n"] {
+        away(&world, id, &format!("{body}{more}"));
+        assert_eq!(world.turn(), [Act::Wait(Why::Elsewhere)], "{more}");
+    }
+}
+
+#[test]
+fn what_was_paused_or_let_go_here_stays_so_when_another_computer_changes_it() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    world.with(&asks_elsewhere());
+    assert_eq!(world.turn(), [Act::Write]);
+    let at = world.due().due[0].at.clone();
+    let what = Pause {
+        mirror: named(&whose(), "m"),
+        doc: Some(id.to_string()),
+        place: None,
+    };
+    world.book.pause(what, true);
+    away(&world, id, &format!("{NOTES}two\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Paused)]);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), NOTES);
+    std::fs::remove_file(&at).unwrap();
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Paused)]);
+    assert!(!at.exists());
+}
+
 #[test]
 fn words_approved_on_another_computer_wait_here_where_the_union_says_so() {
     let mut world = World::new();
