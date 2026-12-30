@@ -80,6 +80,7 @@ fn opened(id: &str, modes: Vec<Capture>) -> Opened {
         draws_mermaid: false,
         lent_everywhere: false,
         sleeps: false,
+        speaks_next: false,
         together: false,
         off: Vec::new(),
         granted: vec![PERMISSION.to_owned()],

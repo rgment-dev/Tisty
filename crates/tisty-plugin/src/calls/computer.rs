@@ -204,9 +204,15 @@ pub enum SecretSent {
 #[serde(deny_unknown_fields)]
 pub struct NetworkFetch {
     #[cfg_attr(
-        feature = "contract",
+        all(feature = "contract", not(tisty_flag = "plugin_api_next")),
         schemars(
             description = "An https address, on its own port and with no user in it, of a host the person approved."
+        )
+    )]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(
+            description = "An https address, on its own port and with no user in it, of a host the person approved, or any address of a site they gave with network.askSite."
         )
     )]
     pub url: Text<LONGEST_URL>,

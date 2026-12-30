@@ -254,7 +254,7 @@ fn translated(strings: &str) -> Vec<(&str, &str)> {
 #[test]
 fn every_usage_description_of_info_plist_is_translated_once_in_each_language() {
     let keys = usage_keys(include_str!("../../Info.plist"));
-    assert_eq!(keys.len(), 7, "{keys:?}");
+    assert_eq!(keys.len(), 8, "{keys:?}");
     for (language, strings) in [
         ("es", include_str!("../../macos/es.lproj/InfoPlist.strings")),
         ("fr", include_str!("../../macos/fr.lproj/InfoPlist.strings")),

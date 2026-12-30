@@ -357,7 +357,8 @@ export interface TistyMethods
    * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
    * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
    * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `secrets.pass` (critical) and `files.read` (risky) too. Since 1.1.
+   * it needs `secrets.pass` (critical) and `docs.read` (minimal) and `files.read` (risky) too.
+   * Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -367,8 +368,8 @@ export interface TistyMethods
    * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
    * file, neither is written until the person chooses, with reviews.open, and their choice is kept
    * on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Part of it needs `files.read` (risky) too. Since
-   * 1.1.
+   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -394,8 +395,10 @@ export interface TistyMethods
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**
    * Asks the person for an address the plugin may connect to. They write it, or take the one
-   * proposed, and see it whole. This computer or their own network needs network.local. Permission
-   * `network.site` (risky) or `network.local` (risky). Since 1.1.
+   * proposed, and see it whole. Out on the internet it is https and needs network.site. This
+   * computer or their own network needs network.local, and may be http. Where it leads is looked at
+   * again each time something is sent. One already given is not asked again, unless the plugin has
+   * talked with an agent. Permission `network.site` (risky) or `network.local` (risky). Since 1.1.
    */
   "network.askSite": { args: NetworkAskSiteArgs; value: SiteGiven };
   /**
