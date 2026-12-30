@@ -72,6 +72,7 @@ describe("a file a plugin reads", () => {
     const said = { content: { form: "text", text: "hello" }, veiled: 0 };
     call.mockResolvedValue(said);
     expect(await read.run({ of: { place: "notes" }, form: "text" })).toEqual(said);
+    expect(read.within).toBeGreaterThanOrEqual(600_000);
     expect(read.longestAnswer).toBeGreaterThan(30_000_000);
     expect(read).toMatchObject({
       waits: true,

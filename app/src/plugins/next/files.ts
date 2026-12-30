@@ -63,8 +63,9 @@ const openedBy = (name: string) => {
   return { permission, beside };
 };
 
-// Turning a large file into words, or a stopped disk waking up, takes longer than a call that only looks.
-const READ_WITHIN_MS = 60_000;
+// A plugin is told that this never runs out of time, and large files are read one after another. It is only an end for
+// a disk that never answers.
+const READ_WITHIN_MS = 600_000;
 
 export const files: Family = (plugin, hand) => ({
   [PLACES_ASK]: {
