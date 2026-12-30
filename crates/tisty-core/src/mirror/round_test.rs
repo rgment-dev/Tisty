@@ -1325,11 +1325,12 @@ fn a_disk_that_goes_away_while_files_are_let_go_keeps_those_left_known() {
     let [first, second] = all.as_slice() else {
         panic!("both files are let go");
     };
-    let told = first.taken(&room.home, &mut book).unwrap();
+    let mut went = BTreeSet::new();
+    let told = first.taken(&room.home, &mut book, &mut went).unwrap();
     assert_eq!(told.act, Act::Leave);
     std::fs::rename(&room.root, room.root.with_file_name("away")).unwrap();
     std::fs::create_dir_all(&room.root).unwrap();
-    let told = second.taken(&room.home, &mut book).unwrap();
+    let told = second.taken(&room.home, &mut book, &mut went).unwrap();
     assert_eq!(told.act, Act::Wait(Why::NoPlace));
     assert!(book.row(&second.row.at).is_some() && book.row(&first.row.at).is_none());
 }
@@ -1491,4 +1492,35 @@ fn nothing_is_let_go_while_a_round_writes_and_nothing_is_left_halfway() {
     let told: Vec<Act> = room.lets_go().unwrap().iter().map(|one| one.act).collect();
     assert_eq!(told, [Act::Leave; 2], "with the round over, both go");
     assert_eq!((room.says("a.md"), room.says("b.md")), (None, None));
+}
+
+#[test]
+fn a_file_known_by_two_names_the_disk_takes_for_one_is_let_go_of_by_both() {
+    let mut room = room(BOTH);
+    let (one, other) = ("A\u{3a3} b.md", "a\u{3c3} b.md");
+    room.doc(one, "x\n");
+    room.doc("z.md", "z\n");
+    room.round();
+    if room.says(other).is_none() {
+        return;
+    }
+    let again = |book: &mut Book, root: &Path| {
+        let row = book.row(&root.join(one)).unwrap().clone();
+        let at = root.join(other);
+        book.agree(&root.with_file_name("mirrors"), Row { at, ..row }, "x\n")
+            .unwrap();
+    };
+    room.book(again);
+    assert_eq!(
+        Book::open(&room.home, "dev_here").unwrap().rows().count(),
+        3
+    );
+
+    let told: Vec<Act> = room.lets_go().unwrap().iter().map(|one| one.act).collect();
+    assert_eq!(told, [Act::Leave; 2]);
+    assert_eq!(room.says(one), None);
+    assert_eq!(
+        Book::open(&room.home, "dev_here").unwrap().rows().count(),
+        0
+    );
 }

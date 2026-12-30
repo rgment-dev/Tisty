@@ -589,9 +589,10 @@ pub fn let_go(
     let untold: Vec<Stood> = untold
         .map(|row| left(row, Act::Wait(Why::Moving)))
         .collect();
+    let mut went = BTreeSet::new();
     let told = letting(&book.clone(), what, roots)
         .into_iter()
-        .filter_map(|one| one.taken(home, &mut book))
+        .filter_map(|one| one.taken(home, &mut book, &mut went))
         .chain(untold)
         .collect();
     if book != was {
@@ -634,13 +635,17 @@ fn letting<'a>(
 }
 
 impl Letting<'_> {
-    fn taken(&self, home: &Path, book: &mut Book) -> Option<Stood> {
+    /// `went` are the files taken away so far: the book may know one by two names, or by several pieces.
+    fn taken(&self, home: &Path, book: &mut Book, went: &mut BTreeSet<String>) -> Option<Stood> {
         let at = &self.row.at;
+        let name = one_name(at);
         let took = match (self.root, self.gone) {
             // The only file it had: thrown away, or on a disk that is not here.
             (Some(_), 1) => Err(Why::Gone),
             // It was there a moment ago: forgotten now, nobody would keep it once its disk is back.
-            (Some(_), 0) if self.there && !at.exists() => Err(Why::NoPlace),
+            (Some(_), 0) if self.there && !went.contains(&name) && !at.exists() => {
+                Err(Why::NoPlace)
+            }
             (Some(root), 0) => take(home, book, root, self.row, &[]),
             _ => Err(Why::NoPlace),
         };
@@ -649,6 +654,9 @@ impl Letting<'_> {
             Ok(false) => return None,
             Err(why) => Act::Wait(why),
         };
+        if act == Act::Leave && !at.exists() {
+            went.insert(name);
+        }
         Some(left(self.row, act))
     }
 }
