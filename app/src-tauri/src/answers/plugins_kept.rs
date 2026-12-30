@@ -1,13 +1,13 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tisty_core::api::programs::plugin_data;
-use tisty_core::event::{OWN, Op, OwnLetGo};
+use tisty_core::event::{OWN, Op, OwnLetGo, Whose};
 use tisty_plugin::record::Installed;
 
 use super::record_of;
-use crate::plugin_synced::whose;
+use crate::plugin_synced::{by_hand, whose};
 use crate::session::caught_up;
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
@@ -20,22 +20,37 @@ pub struct Room {
 
 /// What a plugin keeps, for the person to see and let go of.
 #[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct DataKept {
     here: Room,
     synced: Room,
+    /// On all their computers too, what one installed by hand with the same id kept: it does not see it.
+    by_hand: Room,
     /// Of what it keeps on all their computers, how much counts for the limit, and the limit.
     taken: usize,
     most: usize,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Part {
+    Here,
+    Synced,
+    ByHand,
+}
+
 fn kept(session: &Session, record: &Installed) -> Result<DataKept, tisty_plugin::calls::Refused> {
-    let held = session.state.plugin_data.usage(&whose(record), OWN);
-    Ok(DataKept {
-        here: here(&session.paths.private(), &record.id)?,
-        synced: Room {
+    let far = |whose: &Whose| {
+        let held = session.state.plugin_data.usage(whose, OWN);
+        Room {
             keys: held.keys,
             bytes: held.bytes,
-        },
+        }
+    };
+    Ok(DataKept {
+        here: here(&session.paths.private(), &record.id)?,
+        synced: far(&whose(record)),
+        by_hand: by_hand(record).as_ref().map(far).unwrap_or_default(),
         taken: session.state.room_taken(&whose(record), OWN).bytes,
         most: plugin_data::LARGEST_DRAWER,
     })
@@ -54,8 +69,7 @@ fn here(private: &Path, id: &str) -> Result<Room, tisty_plugin::calls::Refused> 
 }
 
 /// What it kept for every computer goes from each of them. The person's own word, and never the plugin's.
-pub(super) fn let_go(session: &mut Session, record: &Installed) -> tisty_core::Result<()> {
-    let whose = whose(record);
+pub(super) fn let_go(session: &mut Session, whose: Whose) -> tisty_core::Result<()> {
     if session.state.plugin_data.usage(&whose, OWN).keys == 0 {
         return Ok(());
     }
@@ -83,11 +97,11 @@ pub fn plugin_data(
     kept(&now, &record).map_err(|_| Refusal::of("unreadable"))
 }
 
-/// Lets go of what a plugin keeps on this computer, or of what it keeps for all of them.
+/// Lets go of one part of what a plugin keeps, and of no other.
 #[tauri::command(async)]
 pub fn plugin_data_clear(
     id: String,
-    synced: bool,
+    part: Part,
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
@@ -96,9 +110,10 @@ pub fn plugin_data_clear(
     caught_up(&session)?;
     let mut now = held(&session);
     let record = record_of(&now.paths.plugins(), &id)?;
-    match synced {
-        true => let_go(&mut now, &record).map_err(Refusal::from)?,
-        false => crate::plugin_own::emptied(&now.paths.private(), &id)
+    match part {
+        Part::Synced => let_go(&mut now, whose(&record))?,
+        Part::ByHand => by_hand(&record).map_or(Ok(()), |whose| let_go(&mut now, whose))?,
+        Part::Here => crate::plugin_own::emptied(&now.paths.private(), &id)
             .map_err(|_| Refusal::of("unwritable"))?,
     }
     drop(now);

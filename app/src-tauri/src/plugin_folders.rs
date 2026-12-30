@@ -18,6 +18,7 @@ use crate::answers::plugins::{name_of, path_of};
 use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_open::Opened;
+use crate::plugin_own::unread;
 use crate::plugin_sheets::only_main;
 use crate::{Answer, Refusal, Session, held};
 
@@ -31,6 +32,9 @@ static CHOOSING: Mutex<()> = Mutex::new(());
 pub struct Chosen {
     #[serde(default)]
     folders: BTreeMap<FolderId, Option<String>>,
+    /// What a later Tisty says besides, carried as it came.
+    #[serde(flatten)]
+    more: BTreeMap<String, serde_json::Value>,
 }
 
 impl Chosen {
@@ -50,7 +54,12 @@ impl Chosen {
     fn write(&self, private: &Path) -> tisty_core::Result<()> {
         std::fs::create_dir_all(private)?;
         let bytes = serde_json::to_vec_pretty(self)?;
-        tisty_core::store::write_atomic(&private.join(FILE), &bytes)
+        let at = private.join(FILE);
+        // One that says nothing here is never written over: what the person chose may be nowhere else.
+        if std::fs::read(&at).is_ok_and(|was| serde_json::from_slice::<Self>(&was).is_err()) {
+            std::fs::rename(&at, unread(&at))?;
+        }
+        tisty_core::store::write_atomic(&at, &bytes)
     }
 
     /// The nearest word on a folder, its own or that of one above it, and where it was said.

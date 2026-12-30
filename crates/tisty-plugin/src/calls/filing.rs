@@ -16,30 +16,60 @@ const ORGANIZE: &str = "docs.organize";
 pub const FAMILY: Family = Family {
     permissions: &[
         narrowed(ADD, Class::Medium, Narrowing::OptionalFolder),
-        narrowed(ORGANIZE, Class::Medium, Narrowing::OptionalFolder),
+        narrowed(ORGANIZE, Class::Medium, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("docs.setFields", &[ORGANIZE]),
-        writes("docs.move", &[ORGANIZE]),
-        writes("docs.createFolder", &[ORGANIZE]),
+        writes("docs.setFields", &[ORGANIZE]).ready(),
+        writes("docs.move", &[ORGANIZE]).ready(),
+        writes("docs.createFolder", &[ORGANIZE]).ready(),
     ],
 };
 
+/// Which header of a document.
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum Header {
+    /// The one of the document, which is made when it has none.
+    #[default]
+    Document,
+    /// The one its words begin with, under that of the document. It is never made.
+    Words,
+}
+
+/// What changes in one document.
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct DocsSetFields {
+pub struct FieldsOf {
     /// The id of the document, as docs.list gives it.
     pub id: Text<LONGEST_DOC_ID>,
+    /// The print docs.get or the last write gave: it changes only while it still names what the document says. Left out, whatever it says now.
+    #[serde(default)]
+    pub print: Maybe<String>,
+    /// Which header the fields are in. Left out, that of the document.
+    #[serde(default)]
+    pub header: Maybe<Header>,
     /// What each field is to say, by its name, or null to take it out. Those left out stay.
     #[serde(default)]
     pub fields: Maybe<Named<Option<FieldValue>>>,
     /// The tags to put on it, without #.
     #[serde(default)]
     pub add_tags: Maybe<Few<Line<LONGEST_TAG>, MOST_TAGS>>,
-    /// The tags to take off it, without #.
+    /// The tags to take off it, without #. One written in its words is not taken off.
     #[serde(default)]
     pub remove_tags: Maybe<Few<Line<LONGEST_TAG>, MOST_TAGS>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DocsSetFields {
+    /// The documents and what changes in each. All of them change, or none.
+    pub items: Few<FieldsOf, MOST_MOVED>,
+    /// Whether only to tell if it can be done, with nothing written.
+    #[serde(default)]
+    pub r#try: Maybe<bool>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -4,20 +4,13 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::agents::Way;
 use crate::pieces::{By, Kind};
 
 const PLAYING: &str = "open::tests::playing_an_agent";
 const PART: &str = "TISTY_TALKS_PART";
 const LONG: Duration = Duration::from_secs(30);
 
-const WAY: Way = Way {
-    client: "a-test",
-    program: "",
-    args: &["--exact", PLAYING, "--ignored", "--nocapture"],
-    named: &[],
-    asks: None,
-};
+const ARGS: [&str; 4] = ["--exact", PLAYING, "--ignored", "--nocapture"];
 
 struct Told(Arc<AtomicBool>);
 
@@ -41,8 +34,9 @@ fn trial(part: &'static str, errand: fn(&Path) -> Errand, patience: Patience) ->
     let let_go = Arc::new(AtomicBool::new(false));
     let turns = Arc::new(AtomicUsize::new(0));
     let opening = Opening {
-        way: &WAY,
+        knows: &[],
         program: std::env::current_exe().unwrap(),
+        args: ARGS.map(str::to_owned).to_vec(),
         room: room.path().to_path_buf(),
         errand: errand(room.path()),
         patience,
@@ -69,6 +63,7 @@ fn talk(room: &Path) -> Errand {
     Errand::Talk {
         folder: room.to_path_buf(),
         resume: None,
+        cut: false,
     }
 }
 
@@ -291,8 +286,9 @@ fn one_told_to_stop_that_goes_on_is_ended() {
 fn whoever_is_told_may_close_it() {
     let room = tempfile::tempdir().unwrap();
     let opening = Opening {
-        way: &WAY,
+        knows: &[],
         program: std::env::current_exe().unwrap(),
+        args: ARGS.map(str::to_owned).to_vec(),
         room: room.path().to_path_buf(),
         errand: talk(room.path()),
         patience: Patience {

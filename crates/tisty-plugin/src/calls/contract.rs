@@ -546,6 +546,10 @@ impl Made {
         if door.is_some_and(|one| !one.ready) {
             method["x-tisty-not-yet"] = json!(true);
         }
+        #[cfg(tisty_flag = "plugin_api_next")]
+        if crate::watching::may_be_watched(name) {
+            method["x-tisty-watch"] = json!(true);
+        }
         if let Some(going) = self.going.iter().find(|one| one.name == name) {
             method["deprecated"] = json!(true);
             method["x-tisty-deprecated"] = json!(going);
@@ -783,6 +787,7 @@ fn next(made: &mut Made) -> Result<(), String> {
     super::reviews::told::all(made)?;
     super::scripts::told::all(made)?;
     super::store::told::all(made)?;
+    #[cfg(tisty_flag = "plugin_talks")]
     super::talks::told::all(made)?;
     super::tending::told::all(made)?;
     Ok(())

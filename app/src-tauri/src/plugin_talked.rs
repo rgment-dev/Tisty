@@ -1,5 +1,7 @@
+use std::collections::BTreeSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 const TALKED: &str = "addon-talked";
 
@@ -9,9 +11,9 @@ fn mark(private: &Path, id: &str) -> PathBuf {
 }
 
 /// Kept before the plugin reads the first word of an agent: whoever cannot keep it hands over nothing.
-// Until the pieces that talk and send are in, nobody writes it nor asks for it.
-#[allow(dead_code)]
+#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
 pub fn keep(private: &Path, id: &str) -> tisty_core::Result<()> {
+    known().these.insert(id.to_owned());
     let at = mark(private, id);
     std::fs::create_dir_all(private.join(TALKED))?;
     tisty_core::store::write_atomic(&at, b"")
@@ -27,8 +29,47 @@ pub fn ever(private: &Path, id: &str) -> bool {
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     match std::fs::remove_file(mark(private, id)) {
         Err(why) if why.kind() != ErrorKind::NotFound => Err(why),
-        _ => Ok(()),
+        _ => {
+            known().these.remove(id);
+            Ok(())
+        }
     }
+}
+
+/// Those that talked, held at hand because every write of a plugin asks.
+#[derive(Default)]
+struct Known {
+    these: BTreeSet<String>,
+    /// Nobody could tell which, so any of them may have.
+    any: bool,
+}
+
+static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
+
+fn known() -> MutexGuard<'static, Known> {
+    KNOWN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Read once, as Tisty starts.
+pub fn remembered(private: &Path) {
+    let all =
+        std::fs::read_dir(private.join(TALKED)).and_then(Iterator::collect::<Result<Vec<_>, _>>);
+    let mut known = known();
+    match all {
+        Ok(all) => {
+            let names = all
+                .into_iter()
+                .filter_map(|one| one.file_name().into_string().ok());
+            known.these.extend(names);
+        }
+        Err(why) => known.any |= why.kind() != ErrorKind::NotFound,
+    }
+}
+
+/// As `ever`, by what was read as Tisty started and what talked since.
+pub fn talked(id: &str) -> bool {
+    let known = known();
+    known.any || known.these.contains(id)
 }
 
 #[cfg(test)]

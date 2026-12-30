@@ -401,6 +401,32 @@ test("a call the next minor takes away is an error of the types, not a call less
   assert.throws(() => gainedOf(contract, less), /no longer says what the minor before it does/);
 });
 
+test("what the next minor no longer asks for is written anew, with all that holds a shape it changed", () => {
+  const next = grown((it) => {
+    const { schemas } = it.components;
+    schemas.DocsDrawArgs.required = schemas.DocsDrawArgs.required.filter((one) => one !== "print");
+    schemas.IdeaInstead.properties.gone = { type: "boolean" };
+    schemas.IdeaInstead.required.push("gone");
+  });
+  const files = gainedOf(contract, next);
+  const said = Object.values(files).join("\n");
+  assert.match(said, /^export interface DocsDrawArgs extends Omit<Before\.DocsDrawArgs, "print"> \{$/m);
+  assert.match(said, /^ {2}readonly print\?: string;$/m);
+  assert.match(said, /^export interface IdeaInstead extends Before\.IdeaInstead \{$/m);
+  assert.match(said, /^export interface IdeaMark extends Omit<Before\.IdeaMark, "instead"> \{$/m);
+  assert.match(files["calls.ts"], /^ {2}"docs\.get": /m);
+  assert.doesNotMatch(files["calls.ts"], /^ {2}"tasks\.list": /m);
+});
+
+test("a named object of any keys says what each of them holds", () => {
+  const next = grown((it) => {
+    it.components.schemas.Held = { type: "object", additionalProperties: { type: "number" } };
+    it.components.schemas.Bare = { type: "object", additionalProperties: false };
+  });
+  assert.match(wholeOf(next), /^export type Held = Readonly<Record<string, number>>;$/m);
+  assert.match(wholeOf(next), /^export type Bare = Record<string, never>;$/m);
+});
+
 test("only a call that already answers is a door the window lets through", () => {
   assert.match(doorsOf(grown(), contract), /^ {2}"clock\.look": \{ any: \[.*\], does: "\w+" \},$/m);
   const waiting = grown((it) => (it.methods.at(-1)["x-tisty-not-yet"] = true));

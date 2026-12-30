@@ -61,7 +61,7 @@ fn from(asked: MirrorFrom, finds: Finds<'_>) -> Result<Selection, Fault> {
         return Err(Refused::Unfit.into());
     }
     let things = match asked {
-        MirrorFrom::Every { every, .. } => return selection(every, finds, "from"),
+        MirrorFrom::Every { every, .. } => return selection(*every, finds, "from"),
         MirrorFrom::Things { things, .. } => things.into_iter().collect::<Vec<_>>(),
     };
     if let [Thing::Folder { folder }] = things.as_slice() {

@@ -755,7 +755,11 @@ fn laid_down(
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
     crate::plugin_sites::forget(private, &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_placed::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
+    #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+    crate::plugin_next::talks::forget(private, &record.id)?;
     written(cache, record, judged)
 }
 
@@ -1083,7 +1087,11 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_sites::forget(&paths.private(), &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_placed::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
+    #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+    crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
     crate::plugin_trees::forget(&paths.private(), &record.id);
     crate::plugin_folders::forget(&paths.private(), &record.id)?;
     crate::plugin_bridge::proposed::disown(&paths.private(), &record.id);
@@ -1130,7 +1138,7 @@ pub fn plugin_remove(
     if everywhere == Some(true) {
         // What another computer left meanwhile goes too.
         crate::session::caught_up(&session)?;
-        kept::let_go(&mut held(&session), &record)?;
+        kept::let_go(&mut held(&session), crate::plugin_synced::whose(&record))?;
     }
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let _ = everywhere;
@@ -1230,6 +1238,8 @@ pub fn plugin_grant(
     #[cfg(tisty_flag = "plugin_api_next")]
     let changed = record.clone();
     app.state::<crate::plugin_bridge::Approved>().renew(record);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::live::moved(app, tisty_plugin::watching::REACH, Some(&id));
     drop(now);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::history::heard(&session, &changed);

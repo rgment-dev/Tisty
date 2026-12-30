@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 
-fn sheet_with_a_mark(room: &Room, who: &Installed) -> (Doc, Idea) {
+pub(super) fn sheet_with_a_mark(room: &Room, who: &Installed) -> (Doc, Idea) {
     let doc = ideas_sheet(room, who);
     let idea = brainstorm::ideas_on(&room.body(&doc)).remove(0);
     crate::held(&room.session)
