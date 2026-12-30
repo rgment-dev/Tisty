@@ -21,11 +21,13 @@ use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes, MirrorSet, MirrorWay
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::MIRROR;
 use ulid::Ulid;
 
 use super::here::{Ground, named};
 use super::list::{Looked, says, standing_of, thing, to};
 use crate::plugin_bridge::Approved;
+use crate::plugin_next::live::moved;
 use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::plugin_synced::whose;
 use crate::{Answer, Refusal, Session, held};
@@ -34,6 +36,8 @@ use crate::{Answer, Refusal, Session, held};
 const DRAWER: &str = tisty_core::api::syncing::mirror::DRAWER;
 /// How many changes one answer tells, and how many files the person is shown by name.
 const MOST_TOLD: usize = 200;
+/// It is in the log, and this computer could not write down the yes.
+const HALF: &str = "mirrorsHalf";
 
 /// What the person is being asked, by plugin.
 #[derive(Default)]
@@ -618,13 +622,14 @@ pub fn plugin_mirrored_yes(
         .filter(|one| one.ticket == sheet && one.window == window.label())
         .cloned()
         .ok_or_else(|| Refusal::of("stopped"))?;
-    let told = agreed(
-        &session,
-        &asked,
-        &record()?,
-        &|| approved.record(&id),
-        &on_this_one,
-    )?;
+    let record = record()?;
+    let still = || approved.record(&id);
+    let told = agreed(&session, &asked, &record, &still, &on_this_one);
+    // Kept by half, it changed too.
+    if told.as_ref().map_or_else(|why| why.code == HALF, |_| true) {
+        moved(&app, MIRROR, Some(&id));
+    }
+    let told = told?;
     setting.sheets().remove(&id);
     Ok(told)
 }
@@ -671,7 +676,7 @@ fn agreed(
         prints(&session.state, &names)
     };
     // Cut before this, it is set and nothing moves: on this computer it still waits for a yes, and that is what is said.
-    let half = || Refusal::of("mirrorsHalf");
+    let half = || Refusal::of(HALF);
     let machine = looked.machine().ok_or_else(half)?;
     Book::change(&looked.home(), machine, |all| {
         *all = granted(std::mem::take(all), &book);
