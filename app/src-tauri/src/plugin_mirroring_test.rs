@@ -169,6 +169,10 @@ fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round
     room.writes("One.md", "# One\n\nMine.\n");
     assert_eq!(turns(), 1, "it waits, with nothing written");
     assert_eq!((turns(), turns()), (0, 0));
+    std::thread::sleep(Duration::from_millis(20));
+    room.writes("One.md", "# One\n\nMine again.\n");
+    assert_eq!(turns(), 1, "it still waits, and says something else");
+    assert_eq!(turns(), 0);
     room.writes("One.md", "# One\n\nFirst.\n");
     assert_eq!(turns(), 1, "it waits no more");
     assert_eq!(turns(), 0);
