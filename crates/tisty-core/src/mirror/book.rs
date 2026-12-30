@@ -155,6 +155,11 @@ fn folded(one: char) -> char {
     only(up.to_lowercase().collect::<Vec<_>>().into_iter()).unwrap_or(one)
 }
 
+/// What a book keeps of the person's words. The copies of their own files beside it are theirs, and stay.
+pub(crate) fn kept_files(home: &Path) -> [PathBuf; 2] {
+    [home.join(NAME), home.join(TEXTS)]
+}
+
 impl Book {
     pub fn fresh(here: &str) -> Self {
         Self {

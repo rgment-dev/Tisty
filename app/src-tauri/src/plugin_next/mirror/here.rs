@@ -51,6 +51,7 @@ pub fn named(state: &State) -> BTreeSet<(Whose, String)> {
 }
 
 impl<'a> Ground<'a> {
+    /// `records` are the plugins the person wants on. What any other one set waits.
     pub fn of(
         on: &'a Computer<'a>,
         paths: &'a Paths,
@@ -95,7 +96,8 @@ impl<'a> Ground<'a> {
         mirror::due(&here, book)
     }
 
-    /// Asked again right before a file is written, taken away or brought: `from` is what signs it.
+    /// Asked again right before a file is written, taken away or brought, of a `Ground` made then: this one tells of the
+    /// places as they were when it was made. `from` is what signs the file.
     // The round of the app is who asks it, and it is not here yet.
     #[cfg_attr(not(test), expect(dead_code))]
     pub fn stands(&self, state: &State, from: &str, at: &Path) -> Result<(), Why> {
@@ -208,12 +210,16 @@ fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent
 /// What agents read as orders, wherever it is.
 const ORDERS: &[&str] = &[
     "agents.md",
+    "agents.override.md",
     "agent.md",
     "claude.md",
     "claude.local.md",
     "gemini.md",
     "skill.md",
     "copilot-instructions.md",
+    ".cursorrules",
+    ".windsurfrules",
+    ".clinerules",
 ];
 
 /// The permission a file takes besides the one to write it, and the use its place has to have.
@@ -221,7 +227,9 @@ fn beyond(at: &Path) -> Option<(&'static str, PlaceUse)> {
     if closed::path(at, false) == Some(Shut::Runs) {
         return Some(("mirror.runnable", PlaceUse::Runnable));
     }
-    let name = at.file_name()?.to_string_lossy().to_lowercase();
+    // macOS takes `ſ` for an `s`, which lower case leaves apart.
+    let name = at.file_name()?.to_string_lossy();
+    let name = name.to_uppercase().to_lowercase();
     let ending = name.rsplit_once('.').map_or("", |(_, ending)| ending);
     let hidden = || {
         let mut above = at.ancestors().skip(1);

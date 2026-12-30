@@ -201,3 +201,96 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         }
     }
 }
+
+#[test]
+fn the_file_a_deleted_document_left_is_told_and_so_is_its_mirror() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    room.rounds(&record);
+    assert!(at.join("Trip.md").exists());
+    assert_eq!(stood(&told(&room, &record)), [MirrorState::InStep]);
+
+    room.drops(&doc);
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::Behind]);
+    assert!(cards[0].of.is_none());
+    let file = json!({ "place": "notes", "file": "Trip.md" });
+    assert_eq!(json!(cards[0].ends[0].to), file);
+}
+
+#[test]
+fn a_mirror_whose_document_the_plugin_reaches_no_more_is_told_with_nothing_in_it() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    room.rounds(&record);
+    room.locks(&doc);
+    let cards = told(&room, &record);
+    assert_eq!(stood(&cards), [MirrorState::InStep]);
+    assert!(cards[0].of.is_none() && cards[0].ends.is_empty());
+}
+
+#[test]
+fn the_folder_a_place_led_to_before_is_not_looked_at() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let (before, now) = (room.folder("before"), room.folder("now"));
+    room.gives("notes", &before, &["out", "in"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    room.rounds(&record);
+    room.gives("notes", &now, &["out", "in"]);
+    let cards = told(&room, &record);
+    let ends = &cards[0].ends;
+    let old = ends.iter().find(|one| one.state == MirrorState::Behind);
+    let old = old.unwrap();
+    assert_eq!(json!(old.to), json!({ "place": "notes" }));
+    assert_eq!(old.changed_at, None);
+}
+
+#[test]
+fn a_document_that_cannot_be_read_does_not_wait_for_a_yes() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
+    room.keeps(&record, union);
+    let file = tisty_core::docs::resolve(&room.now().1.docs(), &doc).unwrap();
+    let most = usize::try_from(tisty_core::docs::BODY_AT_MOST).unwrap();
+    std::fs::write(file, "a".repeat(most + 1)).unwrap();
+    assert_eq!(stood(&told(&room, &record)), [MirrorState::Cannot]);
+}
+
+#[test]
+fn a_plugin_that_is_off_keeps_nothing() {
+    let room = Room::new();
+    let looked = Looked::of(&room.session);
+    let mut other = holding(EVERY);
+    other.id = "kanban-board".into();
+    let cache = looked.paths.plugins();
+    let at = cache.join(tisty_plugin::record::RECORDS);
+    std::fs::create_dir_all(&at).unwrap();
+    std::fs::write(at.join("kanban-board.json"), json!(other).to_string()).unwrap();
+    let ids = |community| {
+        let all = crate::plugin_open::all_wanted(&cache, community);
+        all.into_iter().map(|one| one.id).collect::<Vec<_>>()
+    };
+    assert_eq!(ids(true), ["kanban-board"]);
+    assert!(ids(false).is_empty());
+    let off = cache.join(tisty_plugin::record::TURNED_OFF);
+    std::fs::create_dir_all(&off).unwrap();
+    std::fs::write(off.join("kanban-board"), "").unwrap();
+    assert!(ids(true).is_empty());
+}

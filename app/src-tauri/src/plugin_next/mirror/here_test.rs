@@ -2,7 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use tisty_core::Op;
-use tisty_core::api::syncing::mirror::{Act, Grant, foresee, named as mirror_of, signed};
+use tisty_core::api::syncing::mirror::{
+    Act, Desk, Grant, foresee, named as mirror_of, round, signed,
+};
 use tisty_core::event::{DocAdd, Said, Way, Whence};
 use tisty_plugin::family::testing::{Early, early};
 use ulid::Ulid;
@@ -121,9 +123,49 @@ impl Room {
         self.asks(record, |ground| ground.laid(&state, &here, &self.book))
     }
 
-    fn now(&self) -> (Arc<State>, Paths) {
+    pub fn now(&self) -> (Arc<State>, Paths) {
         let now = held(&self.session);
         (Arc::clone(&now.state), now.paths.clone())
+    }
+
+    /// All there is to do, with the places judged again before each file.
+    pub fn rounds(&mut self, record: &Installed) {
+        struct Asks<'a>(&'a Ground<'a>, &'a State);
+        impl Desk for Asks<'_> {
+            fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+                Err(Why::Failed)
+            }
+
+            fn stands(&mut self, from: &str, _: &str, at: &Path) -> Result<(), Why> {
+                self.0.stands(self.1, from, at)
+            }
+        }
+        let laid = self.laid(record);
+        let things: Vec<_> = laid.due.iter().map(|one| one.thing()).collect();
+        let (state, paths) = self.now();
+        let mut book = self.book.clone();
+        book.keep(&paths.mirrors()).unwrap();
+        self.asks(record, |ground| {
+            let mut desk = Asks(ground, &state);
+            round(&paths.mirrors(), &mut book, &things, &mut desk);
+        });
+        self.book = book;
+    }
+
+    fn known(&self, file: &str) -> Ulid {
+        let (state, _) = self.now();
+        let kept = state.docs.values().find(|one| one.file == file);
+        kept.unwrap().id
+    }
+
+    pub fn drops(&self, file: &str) {
+        let id = self.known(file);
+        held(&self.session).commit(Op::DocDelete { id }).unwrap();
+    }
+
+    pub fn locks(&self, file: &str) {
+        let id = self.known(file);
+        held(&self.session).commit(Op::DocLock { id }).unwrap();
     }
 
     fn whys(&self, record: &Installed) -> Vec<Why> {
@@ -138,12 +180,7 @@ pub(crate) fn to(at: &str) -> Value {
 }
 
 pub(crate) fn of_docs(room: &Room, ids: &[&str], at: &str, ways: (bool, bool)) -> Value {
-    let id = |file: &&str| {
-        let (state, _) = room.now();
-        let kept = state.docs.values().find(|one| one.file == **file);
-        kept.unwrap().id
-    };
-    let docs: Vec<_> = ids.iter().map(id).collect();
+    let docs: Vec<_> = ids.iter().map(|file| room.known(file)).collect();
     let mut said = to(at);
     said["of"] = json!({ "docs": docs });
     said["ways"] = json!({ "out": ways.0, "back": ways.1 });
@@ -216,6 +253,8 @@ fn a_plugin_that_is_gone_or_came_by_hand_keeps_nothing_of_another() {
 fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own_by_the_file() {
     for (file, permission, uses) in [
         ("AGENTS.md", "mirror.obeyed", "obeyed"),
+        ("ſkill.md", "mirror.obeyed", "obeyed"),
+        (".cursorrules", "mirror.obeyed", "obeyed"),
         (".codex/prompts/{title}.md", "mirror.obeyed", "obeyed"),
         ("rules/{title}.mdc", "mirror.obeyed", "obeyed"),
         ("{title}.sh", "mirror.runnable", "runnable"),

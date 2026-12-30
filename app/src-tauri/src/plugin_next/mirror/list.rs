@@ -38,6 +38,7 @@ pub struct Looked {
     pub paths: tisty_core::Paths,
     pub here: DeviceId,
     pub lang: &'static str,
+    community: bool,
 }
 
 impl Looked {
@@ -48,6 +49,7 @@ impl Looked {
             paths: now.paths.clone(),
             here: now.config.device_id.clone(),
             lang: crate::native::lang(now.locale.as_deref()),
+            community: crate::answers::plugins::community_on(&now),
         }
     }
 
@@ -59,9 +61,10 @@ impl Looked {
         Book::open(&self.home(), &self.here.0).map_err(|_| Refused::Failed)
     }
 
-    /// Every plugin installed, since two of them may name one file. The one that asks counts as it is let in now.
+    /// Every plugin the person wants on, since two of them may name one file. The one that asks counts as it is let in
+    /// now.
     pub fn records(&self, record: &Installed) -> Vec<Installed> {
-        let mut all = tisty_plugin::approved::installed(&self.paths.plugins());
+        let mut all = crate::plugin_open::all_wanted(&self.paths.plugins(), self.community);
         all.retain(|one| one.id != record.id);
         all.push(record.clone());
         all
@@ -121,7 +124,10 @@ fn page(
 
 // It ends in a mark, or it would come back trimmed.
 fn place_of(card: &MirrorCard) -> String {
-    let of = json!(card.of).to_string();
+    // Several may have no document any more, and then each is told by its files.
+    let files = || card.ends.iter().map(|one| json!(one.to)).collect();
+    let of = card.of.as_ref().map_or_else(files, |of| json!(of));
+    let of = of.to_string();
     let print = tisty_plugin::package::sha256(of.as_bytes());
     format!("{}/{}.", card.mirror, &print[..16])
 }
@@ -178,12 +184,13 @@ pub fn cards(
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
         let of_it = all.range((set.key.to_owned(), None)..);
         let of_it: Vec<_> = of_it.take_while(|((key, _), _)| key == set.key).collect();
-        if of_it.is_empty() {
-            let act = whole.map_or(Act::Rest, |one| Act::Wait(one.why));
-            cards.push(teller.empty(set.key, way, act));
-        }
+        let before = cards.len();
         for ((_, doc), ends) in of_it {
             cards.extend(teller.card(set.key, doc.as_deref(), way, ends));
+        }
+        if cards.len() == before {
+            let act = whole.map_or(Act::Rest, |one| Act::Wait(one.why));
+            cards.push(teller.empty(set.key, way, act));
         }
     }
     Ok(cards)
@@ -305,9 +312,9 @@ impl Teller<'_> {
         ends: &[End],
     ) -> Option<MirrorCard> {
         let of = match doc {
-            // One the plugin does not reach is not there for it.
-            Some(doc) => Some(self.thing(doc)?),
-            None => None,
+            // A document that is gone may have left its file, and one the plugin does not reach is not told of.
+            Some(doc) if !self.gone(doc) => Some(self.thing(doc)?),
+            _ => None,
         };
         let stands = ends.iter().map(|one| self.stands(one));
         let (state, key) = stands.max_by_key(|(state, _)| weight(*state))?;
@@ -327,6 +334,11 @@ impl Teller<'_> {
 
     fn reads(&self, place: &str) -> bool {
         self.ground.may(self.mine, place, IN)
+    }
+
+    fn gone(&self, doc: &str) -> bool {
+        let id = doc.parse::<DocId>();
+        id.is_ok_and(|id| !self.looked.state.docs.contains_key(&id))
     }
 
     /// What a file says is only for who may bring it: told that it changed, or that it already said the same, a
@@ -350,7 +362,7 @@ impl Teller<'_> {
                         | Why::Away
                 )
         );
-        match of_the_file && !self.reads(&one.place) {
+        match one.at.is_some() && of_the_file && !self.reads(&one.place) {
             true => (MirrorState::Waiting, "waits"),
             false => told,
         }
@@ -365,7 +377,9 @@ impl Teller<'_> {
             to["file"] = file.to_string_lossy().replace('\\', "/").into();
         }
         let at = one.at.as_ref();
-        let changed = at.filter(|_| self.reads(&one.place)).and_then(|at| {
+        // A folder the place led to before is not looked at any more.
+        let read = at.filter(|_| inside.is_some() && self.reads(&one.place));
+        let changed = read.and_then(|at| {
             let told = std::fs::metadata(at).ok()?.modified().ok()?;
             jiff::Timestamp::try_from(told).ok()
         });
