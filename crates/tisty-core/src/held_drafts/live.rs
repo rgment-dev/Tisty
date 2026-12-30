@@ -272,7 +272,9 @@ impl Live {
     }
 
     pub fn told_by(&self, home: &Path, id: &str, writer: &str) -> Option<String> {
-        self.page(home, id, writer)?.saved.clone()
+        let page = self.page(home, id, writer)?;
+        // With nothing left to hold it never went out: its place stays under the print the page gave.
+        page.saved.clone().or_else(|| page.print.clone())
     }
 
     pub fn landed_from(

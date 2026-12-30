@@ -727,3 +727,20 @@ fn a_first_entry_not_written_is_not_taken_for_one_an_older_document_says() {
     assert!(reads(Timestamp::UNIX_EPOCH));
     assert!(!reads(Timestamp::now()));
 }
+
+#[test]
+fn a_save_of_words_typed_and_taken_out_tells_the_print_the_page_had() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(LINES);
+    let print = room.print(&doc);
+    let mine = LINES.replace("first", "first, mine");
+    let draft = hold_of(&room, PAGE, &doc, (&mine, &print), None);
+    hold_of(&room, PAGE, &doc, (LINES, &print), Some(&draft));
+    let saved = save(&room, &who, PAGE, &draft).unwrap();
+    assert_eq!(
+        (&saved["answer"], &saved["print"]),
+        (&"done".into(), &print.as_str().into())
+    );
+    assert_eq!(room.body(&doc), LINES);
+}
