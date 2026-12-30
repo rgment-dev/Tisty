@@ -173,6 +173,72 @@ fn who_may_not_read_documents_is_told_no_name_of_a_file() {
 }
 
 #[test]
+fn how_files_stand_says_nothing_of_a_title_to_who_may_not_read_documents() {
+    let said = |may: &[&str], titles: [&str; 2]| {
+        let mut room = Room::new();
+        let record = holding(may);
+        let docs = titles.map(|title| room.doc(title));
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "in", "read"]);
+        std::fs::write(at.join("Kept.md"), "mine\n").unwrap();
+        let ids = [docs[0].as_str(), docs[1].as_str()];
+        let union = of_docs(&room, &ids, "{title}.md", (true, true));
+        room.keeps(&record, union);
+        let tells = |room: &Room| {
+            let mut all: Vec<_> = told(room, &record)
+                .iter()
+                .map(|one| json!(one).to_string())
+                .map(|one| one.replace(&docs[0], "one").replace(&docs[1], "other"))
+                .collect();
+            all.sort();
+            all
+        };
+        let mut all = vec![tells(&room)];
+        room.rounds(&record);
+        all.push(tells(&room));
+        room.titles(&docs[0], "Another");
+        all.push(tells(&room));
+        room.rounds(&record);
+        all.push(tells(&room));
+        all
+    };
+    let less = ["mirror.out", "mirror.in", "files.read"];
+    let more = [&less[..], &["docs.read"]].concat();
+    let plain = ["Trip", "Plans"];
+    for titles in [
+        ["Trip", "Trip"],
+        ["Trip", "AGENTS"],
+        ["Trip", "a: b"],
+        ["Trip", "Kept"],
+    ] {
+        assert_eq!(said(&less, titles), said(&less, plain), "{titles:?}");
+        assert_ne!(said(&more, titles), said(&more, plain), "{titles:?}");
+    }
+}
+
+#[test]
+fn a_mirror_that_chooses_by_a_field_tells_which_only_to_who_may_read_documents() {
+    for (of, when) in [
+        (json!({ "fields": { "mood": "sad" } }), json!({})),
+        (json!({ "kinds": ["doc"] }), json!({ "mood": "sad" })),
+    ] {
+        let mut room = Room::new();
+        room.writes("---\nmood: sad\n---\n# Trip\n");
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out"]);
+        let record = holding(EVERY);
+        let mut union = to("{title}.md");
+        union["of"] = of;
+        union["to"][0]["when"] = when;
+        room.keeps(&record, union);
+        assert_eq!(told(&room, &record)[0].ends.len(), 1);
+        let cards = told(&room, &holding(&["mirror.out"]));
+        assert_eq!(cards.len(), 1);
+        assert!(cards[0].of.is_none() && cards[0].ends.is_empty());
+    }
+}
+
+#[test]
 fn a_plugin_is_told_nothing_of_the_mirrors_of_another() {
     let mut room = Room::new();
     let record = holding(EVERY);

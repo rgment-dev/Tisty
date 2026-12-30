@@ -57,7 +57,18 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
             .all(|permission| reached(state, record, kept, permission))
             .then_some(kept.id)
     };
-    asked::union_of(one, &finds)
+    let union = asked::union_of(one, &finds)?;
+    if chosen_by_words(&union) && !holds(record, DOCS) {
+        return Err(lacks::of(record, DOCS).into());
+    }
+    Ok(union)
+}
+
+/// Whether which documents it takes, or where each goes, says what is in them.
+fn chosen_by_words(union: &Union) -> bool {
+    let of = &union.of;
+    let header = !of.fields.is_empty() || !of.beside.is_empty() || of.marked.is_some();
+    header || !of.tags.is_empty() || union.to.iter().any(|one| !one.when.is_empty())
 }
 
 // What the plugin could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.

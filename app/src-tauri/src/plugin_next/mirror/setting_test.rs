@@ -150,13 +150,96 @@ fn to_try_says_no_title_nor_field_to_who_may_not_read_documents() {
     let mut args = of(&[&doc], "both");
     args["try"] = true.into();
     let done = desk.asks(&record, args).unwrap().done.unwrap();
-    assert_eq!(done.changes[0].does, MirrorDoes::Create);
+    assert_eq!(done.changes[0].does, MirrorDoes::Wait);
     assert_eq!(json!(done.changes[0].to), json!({ "place": "notes" }));
     assert!(!json!(done).to_string().contains("Trip"), "{done:?}");
     let shown = desk.shows(&record, of(&[&doc], "both"));
     assert!(
         shown.mirrors[0].some[0].at.ends_with("Trip.md"),
         "the person sees it"
+    );
+}
+
+#[test]
+fn what_comes_of_asking_says_nothing_of_a_title_to_who_may_not_read_documents() {
+    let said = |may: &[&str], title: &str| {
+        let mut desk = Desk::new(&["out", "in", "read"]);
+        let record = holding(may);
+        let folder = desk.room.folder("notes");
+        std::fs::write(folder.join("Kept.md"), "mine\n").unwrap();
+        let taken = desk.room.doc("Taken");
+        desk.shows(&record, of(&[&taken], "both"));
+        desk.agrees(&record).unwrap();
+
+        let doc = desk.room.doc(title);
+        let mut args = of(&[&doc], "both");
+        args["mirrors"][0]["mirror"] = "second".into();
+        let mut tries = args.clone();
+        tries["try"] = true.into();
+        let tried = match desk.asks(&record, tries) {
+            Ok(shown) => json!(shown.done),
+            Err(why) => return format!("{:?}", why.why),
+        };
+        desk.shows(&record, args);
+        let yes = desk.agrees(&record).unwrap();
+        json!([tried, yes]).to_string().replace(&doc, "it")
+    };
+    let less = ["mirror.out", "mirror.in", "files.read"];
+    let more = [&less[..], &["docs.read"]].concat();
+    for title in ["Taken", "AGENTS", "a: b", "Kept"] {
+        assert_eq!(said(&less, title), said(&less, "Plans"), "{title}");
+        assert_ne!(said(&more, title), said(&more, "Plans"), "{title}");
+    }
+}
+
+#[test]
+fn a_file_with_a_name_of_its_own_is_refused_to_who_may_not_read_documents_too() {
+    let mut desk = Desk::new(&["out"]);
+    let doc = desk.room.doc("Trip");
+    let mut args = of(&[&doc], "out");
+    args["mirrors"][0]["to"][0]["path"] = "AGENTS.md".into();
+    let why = desk.asks(&holding(&["mirror.out"]), args).unwrap_err();
+    assert_eq!(why.why, Refused::Unfit);
+}
+
+#[test]
+fn a_file_that_connects_a_program_to_an_agent_is_refused_whatever_the_permission() {
+    let mut desk = Desk::new(&["out", "in", "obeyed", "runnable"]);
+    let record = holding(&[EVERY, &["mirror.obeyed", "mirror.runnable"]].concat());
+    let doc = desk.room.doc("Trip");
+    for way in ["out", "in", "both"] {
+        let mut args = of(&[&doc], way);
+        args["mirrors"][0]["to"][0]["path"] = "mcp.json".into();
+        let why = desk.asks(&record, args).unwrap_err();
+        assert_eq!(why.why, Refused::Unfit, "{way}");
+    }
+}
+
+#[test]
+fn to_choose_by_what_documents_say_takes_reading_them() {
+    let desk = Desk::new(&["out"]);
+    let mut by_place = of(&[], "out");
+    by_place["mirrors"][0]["from"] = json!({ "every": { "kinds": ["doc"] } });
+    let asks = |every: Value, when: Value| {
+        let mut args = by_place.clone();
+        args["mirrors"][0]["from"]["every"] = every;
+        args["mirrors"][0]["to"][0]["when"] = when;
+        args["try"] = true.into();
+        args
+    };
+    let less = holding(&["mirror.out"]);
+    for args in [
+        asks(json!({ "fields": { "mood": "sad" } }), Value::Null),
+        asks(json!({ "tags": ["sad"] }), Value::Null),
+        asks(json!({ "kinds": ["doc"] }), json!({ "mood": "sad" })),
+    ] {
+        let why = desk.asks(&less, args.clone()).unwrap_err().why;
+        assert!(matches!(why, Refused::Lacks(_)), "{args} {why:?}");
+        assert!(desk.asks(&holding(EVERY), args).is_ok());
+    }
+    assert!(
+        desk.asks(&less, asks(json!({ "kinds": ["doc"] }), Value::Null))
+            .is_ok()
     );
 }
 

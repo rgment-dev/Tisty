@@ -181,8 +181,19 @@ pub fn cards(
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
     let seen = foresee(&looked.home(), book, &things);
     let mine = whose(record);
-    let rivals = rivals(&laid);
-    let all = gathered(state, &laid, &seen, book, &rivals, &mine, ground);
+    // What a document says names its files, so how they stand would tell it to who may not read documents.
+    let names = holds(record, super::DOCS);
+    let rivals = match names {
+        true => rivals(&laid),
+        false => Rivals::new(),
+    };
+    let mut all = gathered(state, &laid, &seen, book, &rivals, &mine, (ground, names));
+    if !names {
+        for ends in all.values_mut() {
+            ends.sort_by(|a, b| a.place.cmp(&b.place));
+            ends.dedup_by(|a, b| a.place == b.place);
+        }
+    }
     let teller = Teller {
         looked,
         record,
@@ -203,6 +214,11 @@ pub fn cards(
             .held
             .iter()
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
+        if !names && super::chosen_by_words(union) {
+            let act = whole.map_or(Act::Write, |one| Act::Wait(one.why));
+            cards.push(teller.empty(set.key, way, act));
+            continue;
+        }
         let of_it = all.range((set.key.to_owned(), None)..);
         let of_it: Vec<_> = of_it.take_while(|((key, _), _)| key == set.key).collect();
         let before = cards.len();
@@ -228,8 +244,9 @@ fn gathered(
     book: &Book,
     rivals: &Rivals,
     mine: &Whose,
-    ground: &Ground<'_>,
+    (ground, names): (&Ground<'_>, bool),
 ) -> Gathered {
+    let may_read = |by: &Whose, place: &str| names && ground.reads(by, place);
     let mut all = Gathered::new();
     let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
@@ -239,7 +256,7 @@ fn gathered(
             place: place.to_owned(),
             at: at.map(Path::to_owned),
             root: ground.root(&by, place),
-            reads: ground.reads(&by, place),
+            reads: may_read(&by, place),
             stands: told,
         };
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
@@ -247,14 +264,16 @@ fn gathered(
     };
     let reads = |from: &str| {
         let whose = unsigned(from).filter(|(by, _, _)| by == mine);
-        whose.is_some_and(|(by, _, place)| ground.reads(&by, place))
+        whose.is_some_and(|(by, _, place)| may_read(&by, place))
     };
     // Which document has a file may come from what was in it before, so here it is by the names and the person's word.
-    let unseen = |paused: bool, at: &Path, doc: &str| {
-        let others = rivals.get(&path_key(at)).filter(|all| all.len() > 1);
-        let shared = others.is_some_and(|all| {
-            let all = all.iter().map(String::as_str);
-            book.chosen(at, all) != Some(doc)
+    let unseen = |paused: bool, at: Option<&Path>, doc: &str| {
+        let shared = at.is_some_and(|at| {
+            let others = rivals.get(&path_key(at)).filter(|all| all.len() > 1);
+            others.is_some_and(|all| {
+                let all = all.iter().map(String::as_str);
+                book.chosen(at, all) != Some(doc)
+            })
         });
         match (shared, paused) {
             (true, _) => stands(Act::Wait(Why::Two)),
@@ -266,7 +285,7 @@ fn gathered(
     for (due, seen) in laid.due.iter().zip(now) {
         let told = match reads(due.from()) {
             true => stands(seen.act),
-            false => unseen(due.thing().paused, &seen.at, &seen.doc),
+            false => unseen(due.thing().paused, Some(&seen.at), &seen.doc),
         };
         put(due.from(), Some(&seen.doc), Some(&seen.at), told);
     }
@@ -283,9 +302,7 @@ fn gathered(
     let read_somewhere = |mirror: &str| {
         let mut all = state.mirrors().filter(|one| one.name() == mirror);
         let to = all.find_map(|one| one.union).map(|union| union.to);
-        to.into_iter()
-            .flatten()
-            .any(|to| ground.reads(mine, &to.place))
+        to.into_iter().flatten().any(|to| may_read(mine, &to.place))
     };
     for one in &laid.held {
         let doc = one.doc.map(|doc| doc.to_string());
@@ -294,10 +311,11 @@ fn gathered(
         }
         if let Some(place) = &one.place {
             let from = format!("{}/{place}", one.mirror);
-            let told = match (&doc, &one.at) {
-                (Some(doc), Some(at)) if one.why == Why::Two && !reads(&from) => {
+            let two = one.why == Why::Two && !reads(&from);
+            let told = match &doc {
+                Some(doc) if two || !names => {
                     let paused = book.paused(&one.mirror, doc, place);
-                    unseen(paused, at, doc)
+                    unseen(paused, one.at.as_deref(), doc)
                 }
                 _ => stands(Act::Wait(one.why)),
             };
