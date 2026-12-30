@@ -35,6 +35,10 @@ fn said(status: u16) -> Fetched {
         status,
         headers: BTreeMap::new(),
         body: cut(String::new()),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        content: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        next: None,
     }
 }
 
@@ -244,7 +248,7 @@ fn what_goes_on_is_what_a_browser_would_send() {
     }
     let next = on(308, "https://cdn.example.com/a");
     assert_eq!(next.verb, reqwest::Method::POST);
-    assert_eq!(next.body.as_deref(), Some("hola"));
+    assert_eq!(next.body, Some(Load::text("hola")));
     assert!(next.headers.contains_key("content-type"));
     assert!(!next.headers.contains_key(AUTHORIZATION));
 
@@ -252,7 +256,7 @@ fn what_goes_on_is_what_a_browser_would_send() {
     put.verb = reqwest::Method::PUT;
     let next = sent_on(&put, 302, "/v2").unwrap();
     assert_eq!(next.verb, reqwest::Method::PUT);
-    assert_eq!(next.body.as_deref(), Some("hola"));
+    assert_eq!(next.body, Some(Load::text("hola")));
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]

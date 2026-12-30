@@ -57,7 +57,7 @@ impl Described for PlatformListWsl {
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again. Once a plugin has talked with an agent, the person sees each request whole and lets it out, and so with each place it is sent on to, however long they take. A no to one of those leaves the redirect as the answer, since the request before it did go.";
+const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. A GET or a HEAD that gets no whole answer goes again by itself, twice at most and within the same time. Anything else goes once, and may have reached the host though it fails, so think before sending it again. Once a plugin has talked with an agent, the person sees each request whole and lets it out, and so with each place it is sent on to, however long they take, and none goes again by itself. A no to one of those leaves the redirect as the answer, since the request before it did go.";
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const UNFIT: &str = "The person has not saved the secret, or saved it for another host.";
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -65,7 +65,15 @@ const UNFIT: &str = "The person has not saved the secret, or saved it for anothe
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const WRONG: &str = "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const WRONG: &str = "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from. Or an account goes beside a secret or a header with a key.";
+const WRONG: &str = "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from. Or an account goes beside a secret or a header with a key, bytes goes beside body or is no base64, waitSeconds is out of its limits, or after goes beside anything but url and account.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const CROWDED: &str = "Two requests of the plugin are under way, or four of every plugin together.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const CROWDED: &str = "Two requests of the plugin are under way, or four of every plugin together. Those with waitSeconds past answerMs are counted apart: one of the plugin, and four together.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const LATE: &str = "There was no whole answer within answerMs, or the host could not be reached.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const LATE: &str = "There was no whole answer within answerMs, or waitSeconds when it is given, or the host could not be reached.";
 
 impl Described for NetworkFetch {
     const MAY_ASK: bool = cfg!(tisty_flag = "plugin_api_next");
@@ -83,13 +91,12 @@ impl Described for NetworkFetch {
             (Refused::Invalid, WRONG),
             (Refused::Unfit, UNFIT),
             (Refused::TooBig, "What it sends passes the limit."),
+            (Refused::Busy, CROWDED),
+            (Refused::Failed, LATE),
+            #[cfg(tisty_flag = "plugin_api_next")]
             (
-                Refused::Busy,
-                "Two requests of the plugin are under way, or four of every plugin together.",
-            ),
-            (
-                Refused::Failed,
-                "There was no whole answer within answerMs, or the host could not be reached.",
+                Refused::Missing,
+                "What next said is not kept any more: ask for the address again.",
             ),
             #[cfg(tisty_flag = "plugin_api_next")]
             (
@@ -102,6 +109,10 @@ impl Described for NetworkFetch {
             ("sentBytes", LONGEST_SENT as u64),
             ("headers", MOST_HEADERS as u64),
             ("requests", 2),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            ("bytesCharacters", crate::calls::files::LONGEST_BYTES as u64),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            ("answerBytes", crate::calls::network::LONGEST_FETCHED as u64),
         ],
     };
 
@@ -113,6 +124,10 @@ impl Described for NetworkFetch {
                 text: "[]".to_owned(),
                 cut: false,
             },
+            #[cfg(tisty_flag = "plugin_api_next")]
+            content: None,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            next: None,
         };
         vec![
             Example {
@@ -124,6 +139,22 @@ impl Described for NetworkFetch {
                 name: "With a secret the person saved",
                 args: json!({ "url": "https://api.example.com/mine", "secret": { "as": "bearer", "setting": "token" } }),
                 value: nothing(),
+            },
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Example {
+                name: "A picture, from a server that takes long",
+                args: json!({ "url": "https://maps.example.com/tile.png", "form": "bytes", "waitSeconds": 60 }),
+                value: Fetched {
+                    headers: BTreeMap::from([("content-type".to_owned(), "image/png".to_owned())]),
+                    body: Body {
+                        text: String::new(),
+                        cut: false,
+                    },
+                    content: Some(crate::calls::files::FileContent::Bytes {
+                        bytes: "iVBORw0KGgo=".to_owned(),
+                    }),
+                    ..nothing()
+                },
             },
         ]
     }
