@@ -487,6 +487,31 @@ fn a_title_becomes_a_name_every_system_takes() {
 }
 
 #[test]
+fn a_file_that_connects_a_program_to_an_agent_is_held_by_its_name() {
+    for (at, why) in [
+        ("mcp.json", Some(Why::Connects)),
+        (".mcp.json", Some(Why::Connects)),
+        (".continue/mcpServers/one.yaml", Some(Why::Connects)),
+        (".vscode/mCp.json", Some(Why::Connects)),
+        (".mCp.json", Some(Why::Connects)),
+        ("streamCpu.json", None),
+        ("mcp-builder/scripts/connections.py", None),
+        ("my-mcp-server/settings.json", None),
+        ("settings.json", None),
+        ("mcp.md", None),
+    ] {
+        let mut world = World::new();
+        world.doc("# One\n");
+        let mut union = plain();
+        union.of = serde_json::from_value(json!({ "kinds": ["doc"] })).unwrap();
+        union.to[0].at = at.into();
+        world.with(&union);
+        let held: Vec<_> = world.due().held.iter().map(|one| one.why).collect();
+        assert_eq!(held, Vec::from_iter(why), "{at}");
+    }
+}
+
+#[test]
 fn what_the_plugin_may_not_read_now_is_not_even_counted() {
     let mut world = World::new();
     world.doc(NOTES);

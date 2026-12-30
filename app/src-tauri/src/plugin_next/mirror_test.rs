@@ -4,6 +4,7 @@ use tisty_core::{Op, Paths};
 use ulid::Ulid;
 
 use super::*;
+use crate::held;
 use crate::housed::Housed;
 
 struct Room {
@@ -58,7 +59,10 @@ impl Room {
         let args = json!({ "mirrors": [
             { "from": { "things": [{ "doc": doc }] }, "to": [{ "place": "inbox" }], "way": way },
         ] });
-        let why = set(&self.session, record, &args).unwrap_err();
+        let setting = setting::Setting::default();
+        let args = read::<MirrorSet>(&args).unwrap();
+        let tries = &setting::on_this_one;
+        let why = setting::ask(&self.session, &setting, record, "main", args, tries).unwrap_err();
         assert_eq!(held(&self.session).state.mirrors().count(), 0);
         why
     }
