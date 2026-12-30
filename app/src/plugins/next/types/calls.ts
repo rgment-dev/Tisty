@@ -221,8 +221,9 @@ export interface TistyMethods
    * Records sound or takes a photo, and keeps it as a file inside Tisty. A window of Tisty records:
    * it says who asks, a sign is in sight while it goes on, and the person stops it when they want.
    * The plugin learns of the file only once the person accepts it, and closing the page that asked
-   * ends it. Nothing uses the file until the plugin puts it in a document or a task. Permission
-   * `device.record` (risky). Since 1.1.
+   * ends it. Once the person accepts, the file stays in Tisty even if that page closes before the
+   * answer comes. Nothing uses the file until the plugin puts it in a document or a task.
+   * Permission `device.record` (risky). Since 1.1.
    */
   "device.record": { args: DeviceRecordArgs; value: Settled };
   /**

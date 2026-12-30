@@ -18,7 +18,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for DeviceRecord {
     const TEXT: Text = Text {
         summary: "Records sound or takes a photo, and keeps it as a file inside Tisty.",
-        description: "A window of Tisty records: it says who asks, a sign is in sight while it goes on, and the person stops it when they want. The plugin learns of the file only once the person accepts it, and closing the page that asked ends it. Nothing uses the file until the plugin puts it in a document or a task.",
+        description: "A window of Tisty records: it says who asks, a sign is in sight while it goes on, and the person stops it when they want. The plugin learns of the file only once the person accepts it, and closing the page that asked ends it. Once the person accepts, the file stays in Tisty even if that page closes before the answer comes. Nothing uses the file until the plugin puts it in a document or a task.",
         result: "recorded",
         refusals: &[
             NO_CLICK,
@@ -27,6 +27,10 @@ impl Described for DeviceRecord {
             (
                 Refused::Absent,
                 "This computer has no microphone or no camera.",
+            ),
+            (
+                Refused::Busy,
+                "Another recording is in front of the person, asked for by this plugin or by another.",
             ),
         ],
         limits: &[("secondsMost", LONGEST_SECONDS as u64)],
