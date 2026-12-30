@@ -82,6 +82,10 @@ impl Place {
         }
     }
 
+    pub fn real(&self) -> &Path {
+        &self.real
+    }
+
     // One in a distro is looked at there as it starts: from here it would start the distro only to look.
     fn stands(&self) -> bool {
         self.in_a_distro
@@ -497,6 +501,22 @@ pub fn follow(home: &Path, state: &crate::state::State) {
                 one.away = away;
                 let _ = written(home, &one);
             }
+        }
+    }
+}
+
+/// Stops every script of this owner whose folder is no longer one the person lets it work in. Given again, it takes a
+/// new yes.
+pub fn places_left(home: &Path, owner: &str, given: &dyn Fn(&Place, Option<&Distro>) -> bool) {
+    for name in names(home, owner) {
+        let _alone = alone();
+        let Kept::Here(mut one) = kept(home, owner, &name) else {
+            continue;
+        };
+        let left = |place: &Place| !given(place, one.distro.as_ref());
+        if one.rest != Some(Rest::PlaceTaken) && one.place.as_ref().is_some_and(left) {
+            one.rest = Some(Rest::PlaceTaken);
+            let _ = written(home, &one);
         }
     }
 }

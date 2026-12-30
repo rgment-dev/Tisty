@@ -117,6 +117,11 @@ fn read(private: &Path, id: &str) -> Result<Places, Refused> {
     }
 }
 
+/// The places a plugin was given for good. None of those for one time alone is among them.
+pub fn lasting(private: &Path, id: &str) -> Result<Places, Refused> {
+    read(private, id)
+}
+
 fn changed<T>(
     private: &Path,
     id: &str,
@@ -695,6 +700,9 @@ pub fn plugin_placed_yes(
         })
     }
     .map_err(told)?;
+    if !asked.once {
+        crate::plugin_next::scripts::places_changed(&app, &id);
+    }
     locked(&placing.sheets).remove(&id);
     on_this_computer(|here| {
         chosen
@@ -767,7 +775,9 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
         all.forget(&place);
         Ok(())
     })
-    .map_err(|_| Refusal::of("unwritable"))
+    .map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugin_next::scripts::places_changed(&app, &id);
+    Ok(())
 }
 
 /// The page that asked is gone, and with it what was for one time alone.

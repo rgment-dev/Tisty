@@ -1,7 +1,8 @@
 //! Scripts the person approves once: what they are shown of each, what their yes keeps, and how others call it.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
@@ -18,6 +19,7 @@ use tisty_core::api::syncing::agents::{extension, hook_run};
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::event;
 use tisty_plugin::bridge::holds;
+use tisty_plugin::calls::files::{PlaceKind, PlaceState};
 use tisty_plugin::calls::scripts::{
     MOST_KEPT, ProcessesDrop, ProcessesKeep, ProcessesList, SCRIPTS_AT_MOST, SECONDS, ScriptAnswer,
     ScriptAsked, ScriptCall, ScriptCalls, ScriptCard, ScriptEnd, ScriptLine, ScriptOn, ScriptRow,
@@ -25,16 +27,19 @@ use tisty_plugin::calls::scripts::{
 };
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, read};
+use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 
 use super::{Asked, store};
 use crate::plugin_bridge::process::ends_a_line_unseen;
 use crate::plugin_bridge::proposed::plain_to_see;
-use crate::plugin_bridge::{Approved, json};
+use crate::plugin_bridge::{Approved, json, lacks};
+use crate::plugin_placed::standing::{self, Here, on_this_computer};
 use crate::viewing::plugin_setup;
-use crate::{Answer, Refusal, Session, held};
+use crate::{Answer, Refusal, Session, held, plugin_placed};
 
 const KEEP: &str = "processes.keep";
+const WSL: &str = "platform.wsl";
 
 /// What the person is being asked, by plugin. A newer question of its own takes the place of the one before.
 static ASKING: Mutex<BTreeMap<String, Question>> = Mutex::new(BTreeMap::new());
@@ -73,6 +78,8 @@ pub struct Shown {
     with: String,
     /// The folder it works in, or none when that is an empty one of Tisty's or its caller's.
     at: Option<String>,
+    /// Where that leads, when a link is on the way.
+    leads: Option<String>,
     caller: bool,
     distro: Option<String>,
     /// Whom it runs as in there, which may be root.
@@ -110,12 +117,16 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     if held(&session).behind() {
         let _ = crate::plugin_bridge::caught_up(&session);
     }
-    let home = held(&session).paths.plugins();
+    let paths = held(&session).paths.clone();
+    let home = paths.plugins();
     let owner = &asked.record.id;
     match asked.door.name {
         "processes.keep" => {
             let near = Near {
-                placed: &nowhere,
+                placed: &|id| {
+                    on_this_computer(|here| given(&paths.private(), asked.record, here, id))
+                        .ok_or(Refused::Failed)?
+                },
                 hung: &|of| {
                     let state = &held(&session).state;
                     Ok(hanging(state, store::hung(state, asked.record, of)?))
@@ -152,8 +163,67 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
 /// Where a place of the plugin's is, and the Linux distribution it is in.
 type Placed<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
 
-fn nowhere(_: &str) -> Result<(Place, Option<Distro>), Refused> {
-    Err(Refused::Missing)
+/// The folder the person gave under that name, looked at right now: it is the one they are shown and the one it works in.
+fn given(
+    private: &Path,
+    record: &Installed,
+    here: &Here<'_>,
+    id: &str,
+) -> Result<(Place, Option<Distro>), Refused> {
+    let all = plugin_placed::lasting(private, &record.id)?;
+    let one = all.get(id).ok_or(Refused::Missing)?;
+    if one.distro.is_some() && !holds(record, WSL) {
+        return Err(lacks::of(record, WSL));
+    }
+    if one.kind != PlaceKind::Folder {
+        return Err(Refused::Unfit);
+    }
+    match here.stands(one).state {
+        PlaceState::Ready => {}
+        PlaceState::Missing | PlaceState::Unset | PlaceState::NotHere => {
+            return Err(Refused::Missing);
+        }
+        PlaceState::Barred => return Err(Refused::Barred),
+        PlaceState::Moved => return Err(Refused::Changed),
+        PlaceState::Stopped => return Err(Refused::NotRunning),
+    }
+    let looked = |why: std::io::Error| match why.kind() {
+        ErrorKind::NotFound | ErrorKind::NotADirectory => Refused::Missing,
+        ErrorKind::PermissionDenied => Refused::Barred,
+        _ => Refused::Failed,
+    };
+    if let Some(distro) = &one.distro {
+        let distro = Distro::of(&distro.id).map_err(looked)?;
+        let place = Place::within(id, &distro, &one.at).map_err(looked)?;
+        return Ok((place, Some(distro)));
+    }
+    let place = Place::of(id, &one.at).map_err(looked)?;
+    // It led somewhere else between the two looks.
+    match standing::same(place.real(), &one.real) {
+        true => Ok((place, None)),
+        false => Err(Refused::Changed),
+    }
+}
+
+fn still_given(all: &Places, place: &Place, distro: Option<&Distro>) -> bool {
+    all.get(&place.id).is_some_and(|one| {
+        let apart =
+            |its: &Distro| Some(its.id.as_str()) == one.distro.as_ref().map(|one| one.id.as_str());
+        distro.map_or(one.distro.is_none(), apart) && place.is_at(&one.at, distro)
+    })
+}
+
+/// The person gave a folder to this plugin or took one back: what ran in one that is not its any more stops.
+pub fn places_changed(app: &tauri::AppHandle, id: &str) {
+    let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
+    left_without(&paths.plugins(), &paths.private(), id);
+}
+
+// Places that cannot be read now say nothing of what the person took back.
+fn left_without(home: &Path, private: &Path, id: &str) {
+    if let Ok(all) = plugin_placed::lasting(private, id) {
+        scripts::places_left(home, id, &|place, distro| still_given(&all, place, distro));
+    }
 }
 
 /// What a script would hang from, with its name for the person.
@@ -396,7 +466,11 @@ fn question(
     };
     let names: Vec<String> = wanted.iter().map(|taken| taken.one.name.clone()).collect();
     let covered = |one: &Wanted| match scripts::kept(home, owner, &one.name) {
-        Kept::Here(before) => before.covers(one) && !changed(&one.name),
+        Kept::Here(before) => {
+            before.covers(one)
+                && !changed(&one.name)
+                && before.rest != Some(scripts::Rest::PlaceTaken)
+        }
         Kept::Absent | Kept::Unread => false,
     };
     let new: Vec<Taken> = wanted
@@ -452,6 +526,7 @@ fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
         script: String::from_utf8_lossy(&plain_to_see(one.script.as_bytes())).into_owned(),
         with: runs_with(one)?,
         at: one.place.as_ref().map(|place| plain(&place.at)),
+        leads: one.place.as_ref().and_then(leads),
         caller: one.manner.where_called,
         distro: one.distro.as_ref().map(|distro| distro.name.clone()),
         user: one.distro.as_ref().map(|distro| distro.user.clone()),
@@ -465,6 +540,12 @@ fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
         secret: known_secret(&one.script),
         secret_in_lines: said.any(|text| known_secret(&text)),
     })
+}
+
+// Told only when it is not where the person was told it is.
+fn leads(place: &Place) -> Option<String> {
+    let (real, at) = (standing::shown(place.real()), standing::shown(&place.at));
+    (!standing::same(Path::new(&real), Path::new(&at))).then_some(real)
 }
 
 fn calls(home: &Path, owner: &str, names: &[String]) -> Vec<ScriptCalls> {
@@ -566,6 +647,8 @@ pub struct Seen {
     at: Option<String>,
     distro: Option<String>,
     state: ScriptState,
+    /// The person took back the folder it works in.
+    taken: bool,
     /// Whether the plugin still has the permission. Without it none runs.
     allowed: bool,
 }
@@ -576,6 +659,7 @@ fn seen(home: &Path, owner: &str) -> Vec<Seen> {
     scripts::standing(home, owner)
         .into_iter()
         .map(|one| Seen {
+            taken: one.state == Stands::PlaceTaken,
             state: state_of(one.state),
             at: one.place.map(|place| plain(&place.at)),
             distro: one.distro,
@@ -655,12 +739,13 @@ pub fn plugin_scripts_yes(
     id: String,
     ticket: String,
 ) -> Answer<Vec<ScriptCalls>> {
-    let home = held(&session).paths.plugins();
-    agreed(&home, approved.record(&id), (&id, &ticket, window.label()))
+    let paths = held(&session).paths.clone();
+    let homes = (paths.plugins(), paths.private());
+    agreed(&homes, approved.record(&id), (&id, &ticket, window.label()))
 }
 
 fn agreed(
-    home: &Path,
+    (home, private): &(PathBuf, PathBuf),
     now: Option<Installed>,
     (id, ticket, window): (&str, &str, &str),
 ) -> Answer<Vec<ScriptCalls>> {
@@ -674,8 +759,18 @@ fn agreed(
             now.as_ref().is_some_and(same)
         })
         .ok_or_else(|| Refusal::of("stopped"))?;
+    let places = plugin_placed::lasting(private, id).map_err(|_| Refusal::of("unwritable"))?;
+    let given = |one: &Wanted| {
+        let its = |place| still_given(&places, place, one.distro.as_ref());
+        one.place.as_ref().is_none_or(its)
+    };
+    if !question.shown.iter().all(given) {
+        return Err(Refusal::of("stopped"));
+    }
     scripts::approve_all(home, &question.shown, jiff::Timestamp::now())
         .map_err(|_| Refusal::of("unwritable"))?;
+    // One taken back while it was being written is stopped here, or by whoever took it back.
+    left_without(home, private, id);
     let items = calls(home, id, &question.names);
     asking.remove(id);
     Ok(items)

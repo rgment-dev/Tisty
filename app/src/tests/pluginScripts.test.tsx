@@ -42,6 +42,7 @@ const script = (over: Partial<ScriptShown> = {}): ScriptShown => ({
   script: "tar czf notes.tgz .",
   with: "/bin/bash",
   at: null,
+  leads: null,
   caller: false,
   distro: null,
   user: null,
@@ -245,6 +246,20 @@ describe("scripts a plugin asks the person to approve", () => {
     expect(yes).not.toHaveBeenCalled();
     expect(await keep()).toEqual({ answer: "declined", items: [] });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("say the folder they work in, and where it leads when it is a link", async () => {
+    const [at, leads] = ["/home/ana/archive", "/mnt/disk/archive"];
+    const scripts = [script({ name: "a.sh", at }), script({ name: "b.sh", at, leads })];
+    call.mockResolvedValue(sheet({ scripts }));
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+    const said = document.body.textContent ?? "";
+    expect(said.split(at)).toHaveLength(3);
+    expect(said.split(`${t("pluginPlacesLeads")} ${leads}`)).toHaveLength(2);
+    await userEvent.click(button("pluginScriptsNo"));
+    await asked;
   });
 
   it("fold what each line answers under what it may do, unless some of it cannot be seen", async () => {

@@ -295,6 +295,58 @@ fn a_script_waits_with_what_it_hangs_from_in_the_trash_and_goes_with_it_for_good
 }
 
 #[test]
+fn a_script_of_a_folder_no_longer_given_stops_and_no_other_does() {
+    let home = Home::new();
+    let folder = tempfile::tempdir().unwrap();
+    let (leaf, script) = pick("true", "exit 0");
+    let named = |one: &str| leaf.replacen('s', one, 1);
+    let mut one = wanted("caller", &named("in"), &script);
+    one.place = Some(Place::of("archive", folder.path()).unwrap());
+    let approval = home.approves(&one);
+    home.approves(&wanted("caller", &named("free"), &script));
+    set_rest(home.home(), "caller", &named("in"), Some(Rest::Paused)).unwrap();
+
+    let at = |given: &Path| {
+        let given = given.to_owned();
+        places_left(home.home(), "caller", &|place, distro| {
+            place.is_at(&given, distro)
+        });
+        standing(home.home(), "caller")
+            .into_iter()
+            .map(|one| one.state)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(at(folder.path()), [State::Runs, State::Paused]);
+    assert_eq!(at(home.home()), [State::Runs, State::PlaceTaken]);
+    assert_eq!(at(folder.path()), [State::Runs, State::PlaceTaken]);
+    let Kept::Here(now) = kept(home.home(), "caller", &approval.name) else {
+        panic!("the yes went with its folder");
+    };
+    assert_eq!(home.refused(&now), NotRun::Place);
+}
+
+#[test]
+fn a_folder_of_a_distro_is_known_by_either_way_to_it() {
+    let distro = Distro {
+        id: "0a".into(),
+        name: "Ubuntu".into(),
+        user: "ana".into(),
+    };
+    let place = Place {
+        id: "far".into(),
+        at: "/home/ana/notes".into(),
+        real: "/srv/notes".into(),
+        in_a_distro: true,
+    };
+    let is = |at: &str, distro| place.is_at(Path::new(at), distro);
+    assert!(is(r"\\wsl.localhost\Ubuntu\home\ana\notes", Some(&distro)));
+    assert!(is(r"\\WSL$\ubuntu\home\ana\notes", Some(&distro)));
+    assert!(!is(r"\\wsl.localhost\Debian\home\ana\notes", Some(&distro)));
+    assert!(!is(r"\\wsl.localhost\Ubuntu\srv\notes", Some(&distro)));
+    assert!(!is("/home/ana/notes", None));
+}
+
+#[test]
 fn until_the_new_yes_is_written_the_earlier_copy_is_the_one_that_runs() {
     let home = Home::new();
     let first = home.approves(&saying("first"));

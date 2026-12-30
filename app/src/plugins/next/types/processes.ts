@@ -134,8 +134,10 @@ export interface ScriptAsked {
    */
   readonly of?: Thing;
   /**
-   * A place, as places.list names it. One inside a Linux distribution of WSL has the script run in
-   * that distribution, and needs platform.wsl.
+   * A folder the person gave for good, as places.list names it. Whatever it was given for, the
+   * script may write there. One inside a Linux distribution of WSL has the script run in that
+   * distribution, and needs platform.wsl. Once the person takes that folder back or gives another
+   * under that name, the script stops, and runs again only with a new yes.
    */
   readonly place?: string;
   /** How long it may take, in seconds. Left out, a minute. */

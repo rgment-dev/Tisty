@@ -51,6 +51,8 @@ export interface ScriptShown {
   readonly with: string;
   /** The folder it works in, when it is one of the person's. */
   readonly at: string | null;
+  /** Where that leads, when a link is on the way. */
+  readonly leads: string | null;
   /** It works in the folder of whoever calls it. */
   readonly caller: boolean;
   readonly distro: string | null;
@@ -93,6 +95,8 @@ export interface ScriptSeen {
   readonly at: string | null;
   readonly distro: string | null;
   readonly state: ScriptState;
+  /** The person took back the folder it works in. */
+  readonly taken: boolean;
   /** Whether the plugin still has the permission. Without it none runs. */
   readonly allowed: boolean;
 }

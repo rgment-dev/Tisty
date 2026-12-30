@@ -141,7 +141,17 @@ function Way({ line }: Readonly<{ line: ScriptLine }>) {
 
 const whereOf = (one: ScriptShown) => {
   if (one.caller) return t("pluginScriptCaller");
-  return one.at ? <PathSaid at={one.at} /> : t("pluginScriptEmpty");
+  if (!one.at) return t("pluginScriptEmpty");
+  return (
+    <>
+      <PathSaid at={one.at} />
+      {one.leads && (
+        <span className="block">
+          {t("pluginPlacesLeads")} <PathSaid at={one.leads} />
+        </span>
+      )}
+    </>
+  );
 };
 
 function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {

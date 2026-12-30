@@ -25,6 +25,11 @@ const STATE = {
   unreadable: "pluginScriptUnreadable",
 } as const;
 
+const stateOf = ({ allowed, taken, state }: ScriptSeen) => {
+  if (!allowed) return "pluginScriptNotAllowed";
+  return taken ? "pluginScriptPlaceTaken" : STATE[state];
+};
+
 // The rest do not run until something else is mended, so there is nothing to pause.
 const mayPause = ({ state, allowed }: ScriptSeen) =>
   allowed && (state === "ready" || state === "paused");
@@ -59,10 +64,7 @@ export default function PluginScripts({ id, kept, working, onPause, onTake }: Pr
               <span className="min-w-0 flex-1">
                 <PathSaid at={one.name} />
                 <span className="block text-faint">
-                  {[
-                    t(one.allowed ? STATE[one.state] : "pluginScriptNotAllowed"),
-                    one.distro && plainToSee(one.distro),
-                  ]
+                  {[t(stateOf(one)), one.distro && plainToSee(one.distro)]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>

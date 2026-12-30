@@ -588,6 +588,7 @@
   "pluginScriptReady": "Activo",
   "pluginScriptPaused": "En pausa",
   "pluginScriptPlaceMissing": "No corre: su carpeta ya no está",
+  "pluginScriptPlaceTaken": "No corre: le quitaste su carpeta. Para que vuelva, el complemento tiene que pedírtelo otra vez.",
   "pluginScriptDistroMissing": "No corre: ese Linux ya no está en este equipo",
   "pluginScriptChanged": "No corre: su archivo cambió. El complemento tiene que pedirte permiso otra vez",
   "pluginScriptNoProgram": "No corre: falta el programa que lo ejecuta",

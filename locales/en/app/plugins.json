@@ -588,6 +588,7 @@
   "pluginScriptReady": "On",
   "pluginScriptPaused": "Paused",
   "pluginScriptPlaceMissing": "Not running: its folder is gone",
+  "pluginScriptPlaceTaken": "Does not run: you took its folder back. To run it again, the plugin has to ask you again.",
   "pluginScriptDistroMissing": "Not running: that Linux is no longer on this computer",
   "pluginScriptChanged": "Not running: its file changed. The plugin has to ask you again",
   "pluginScriptNoProgram": "Not running: the program that runs it is missing",

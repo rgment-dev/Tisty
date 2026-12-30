@@ -177,6 +177,16 @@ impl Place {
         }
     }
 
+    /// Whether it is the folder this computer knows by that path, inside `distro` when there is one.
+    pub fn is_at(&self, at: &Path, distro: Option<&Distro>) -> bool {
+        match distro {
+            Some(distro) => distro
+                .inner(at)
+                .is_some_and(|one| self.at == Path::new(&one)),
+            None => !self.in_a_distro && self.at == at,
+        }
+    }
+
     /// Whether looking at it from here could start a distro, or wait for one.
     pub(super) fn on_a_distros_share(&self) -> bool {
         self.at.to_str().is_some_and(|at| share_of(at).is_some())

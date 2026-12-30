@@ -58,7 +58,15 @@ impl Described for ProcessesKeep {
             BARRED,
             (
                 Refused::Unfit,
-                "Nothing on this computer runs that kind of script, or it would not be shown as it runs.",
+                "Nothing on this computer runs that kind of script, it would not be shown as it runs, or its place is no folder.",
+            ),
+            (
+                Refused::Changed,
+                "Its place leads somewhere else now, so the person has to choose it again.",
+            ),
+            (
+                Refused::NotRunning,
+                "Its place is inside a Linux distribution that is not running.",
             ),
             (
                 Refused::TooBig,
