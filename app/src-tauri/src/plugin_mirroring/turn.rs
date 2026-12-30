@@ -270,7 +270,7 @@ impl Table<'_> {
     }
 
     /// The plugin that keeps this file, once all that let it be laid still holds.
-    fn record(&self, from: &str, at: &Path, ways: Ways) -> Result<(&Owner, Installed), Why> {
+    fn record(&self, from: &str, at: &Path, ways: Ways) -> Result<Installed, Why> {
         let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
         let record = (self.ground.standing)(&by).ok_or(Why::Off)?;
         // Another Tisty may have written since, and what it cannot read now it goes by as it was.
@@ -281,6 +281,11 @@ impl Table<'_> {
         let owner = self.owners.get(&set.name()).ok_or(Why::Unread)?;
         if set.print() != owner.print {
             return Err(Why::Unagreed);
+        }
+        let folder = owner.union.of.folder;
+        let sees = |one: &str| folder.is_none_or(|id| folder_seen(seen.state(), &record, id, one));
+        if !needs(ways).all(sees) {
+            return Err(Why::Moving);
         }
         // Looked at anew for each file: a distribution may have been shut down since, and a folder be another one.
         let stands = self.ground.looks(|on| {
@@ -293,7 +298,7 @@ impl Table<'_> {
             }
         });
         stands.unwrap_or(Err(Why::Failed))?;
-        Ok((owner, record))
+        Ok(record)
     }
 }
 
@@ -301,15 +306,11 @@ impl Desk for Table<'_> {
     fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
         let ways = self.ways(from, doc, at);
-        let (owner, record) = self.record(from, at, ways)?;
+        let record = self.record(from, at, ways)?;
         let state = held(self.ground.session).state.clone();
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
         let still = |kept: &Kept| {
-            let sees = |one: &str| {
-                let folder = owner.union.of.folder;
-                folder.is_none_or(|id| folder_seen(&state, &record, id, one))
-            };
-            let may = |one: &str| sees(one) && reached(&state, &record, kept, one);
+            let may = |one: &str| reached(&state, &record, kept, one);
             !state.held_away(kept) && needs(ways).all(may)
         };
         if !kept.is_some_and(still) {
@@ -321,7 +322,7 @@ impl Desk for Table<'_> {
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         let (from, at) = self.last.take().ok_or(Why::Failed)?;
-        let (_, record) = self.record(&from, &at, self.ways(&from, doc, &at))?;
+        let record = self.record(&from, &at, self.ways(&from, doc, &at))?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
         let stirred = brought(self.ground.session, &record, id, &from, was, &will)?;

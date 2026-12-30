@@ -4,7 +4,7 @@ use std::process::{Command, Stdio};
 use serde_json::json;
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Set, Shape, Target, Ways};
-use tisty_core::event::{DocAdd, FolderAdd, Said, Way, Whence};
+use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::selecting::Selection;
 use tisty_core::{Op, Paths};
@@ -466,6 +466,52 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
         })
     });
     assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_folder_it_stops_seeing_halfway_is_written_no_more_though_the_document_is_seen() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    let below = Ulid::generate();
+    let d = FolderAdd {
+        name: "Below".into(),
+        order: "a0".into(),
+        parent: Some(room.folder),
+        icon: None,
+        color: None,
+        computer: None,
+    };
+    let moved = Filed {
+        folder: Some(Some(below)),
+        page_of: None,
+        order: None,
+    };
+    let ops = [Op::FolderAdd { id: below, d }, Op::DocMove { id, d: moved }];
+    held(&room.session).commit_all(ops.into()).unwrap();
+    let mut less = serde_json::to_value(every_way(&whose())).unwrap();
+    for all in ["declared", "granted"] {
+        less[all][0]["reach"] = json!({ "folder": below.to_string() });
+    }
+    let less = Installed::read(less.to_string().as_bytes()).unwrap();
+    {
+        let now = held(&room.session);
+        assert!(reached(
+            &now.state,
+            &less,
+            &now.state.docs[&id],
+            "mirror.out"
+        ));
+    }
+    let seen = Cell::new(0);
+    let told = room.round_with(&|one| {
+        seen.set(seen.get() + 1);
+        Some(match seen.get() {
+            1 => every_way(one),
+            _ => less.clone(),
+        })
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Moving)]);
     assert_eq!(room.says("One.md"), None);
 }
 
