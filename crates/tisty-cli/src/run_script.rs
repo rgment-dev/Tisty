@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
 use tisty_core::api::mcp::hook_runs::{self, Outcome, Run};
-use tisty_core::api::programs::scripts::answers::{self, Asked, Reply, Row};
+use tisty_core::api::programs::scripts::answers::{self, Asked, On, Reply, Row};
 use tisty_core::api::programs::scripts::{self, Approval, Kept, Line, NotRun, Ready, Rest};
 use tisty_core::processes::{Ends, Held, Ran};
 use tisty_core::witness::{self, Fact, channel};
@@ -228,6 +228,8 @@ fn ended(
                     None
                 }
             };
+            let code = done.ran.as_ref().ok().and_then(|ran| ran.code);
+            call.foreseen = code.map(|code| rows.iter().any(|row| row.on == On::Code(code)));
             (done.ran, reply)
         }
     };

@@ -1389,4 +1389,17 @@ fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
     home.paused();
     quiet(&call(":told", "{}\n"));
     assert!(!home.ran());
+    let kept: Vec<_> = home
+        .calls()
+        .iter()
+        .map(|run| (run.code, run.foreseen))
+        .collect();
+    for one in [
+        (Some(2), None),
+        (Some(2), Some(true)),
+        (Some(5), Some(false)),
+        (None, None),
+    ] {
+        assert!(kept.contains(&one), "{one:?} in {kept:?}");
+    }
 }
