@@ -94,7 +94,7 @@ function Picking({
             <Side head={t("reviewTheirs")} said={one.theirs} />
           </div>
           <fieldset className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
-            <legend className="sr-only">{t("reviewKeep")}</legend>
+            <legend className="sr-only">{t("reviewPartKeep")}</legend>
             {PICKS.map(({ pick, word }) => (
               <label key={pick} className="flex items-center gap-1.5">
                 <input
@@ -280,7 +280,7 @@ export default function ReviewWindow({
           <span className="text-faint"> · {stamped(shown.at, minute)}</span>
         </p>
         {shown.why && (
-          <p className="mt-1 text-soft">{fill("reviewWhy", by, plainToSee(shown.why))}</p>
+          <p className="mt-1 text-soft">{fill("reviewReason", by, plainToSee(shown.why))}</p>
         )}
         {shown.runs && !over && <p className="mt-2 text-hue-amber">{t("reviewRuns")}</p>}
         {shut && !over && <p className="mt-2 text-hue-amber">{saidPlainly(shut)}</p>}

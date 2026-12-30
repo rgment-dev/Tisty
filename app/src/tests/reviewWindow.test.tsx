@@ -104,7 +104,7 @@ describe("the window of what a plugin proposed", () => {
     expect(screen.getByRole("dialog", { name: fill("reviewChangeTitle", "acme") })).toBeTruthy();
     expect(dialog().textContent).toContain("words of now");
     expect(dialog().textContent).toContain("words proposed");
-    expect(dialog().textContent).toContain(fill("reviewWhy", "acme", "the map was missing"));
+    expect(dialog().textContent).toContain(fill("reviewReason", "acme", "the map was missing"));
     expect(dialog().textContent).toContain(t("reviewHereKept"));
 
     await press("reviewTake");
