@@ -373,7 +373,7 @@
   "pluginPlacedObeyed": "Cambiar textos que otro programa obedece",
   "pluginPlacedRunnable": "Cambiar lo que otro programa ejecuta",
   "pluginPlacedMissing": "Ahora no está en este equipo.",
-  "pluginPlacedUnset": "En este equipo todavía no elegiste dónde.",
+  "pluginPlacedUnset": "Su distribución de Linux ya no está en este equipo.",
   "pluginPlacedNotHere": "Dijiste que no va en este equipo.",
   "pluginPlacedBarred": "El sistema no deja que Tisty entre ahí.",
   "pluginPlacedMoved": "Ahora lleva a otro sitio. Tisty no escribe ahí hasta que lo elijas otra vez.",
