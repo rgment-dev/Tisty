@@ -108,6 +108,7 @@ fn a_path_goes_neither_up_nor_elsewhere() {
 fn a_filter_takes_one_pattern_or_several_for_each_field() {
     let asked = json!({
         "kinds": ["ideas", "acme/card"], "computers": ["this", "everyone"], "tags": ["trip"],
+        "marked": { "field": "place", "as": "on-{computer}" }, "madeHere": true,
         "fields": { "agent": "{who}/skill/{name...}", "status": ["ready", "done"] },
     });
     let filter: Filter = from_value(asked).unwrap();
@@ -122,6 +123,9 @@ fn a_filter_takes_one_pattern_or_several_for_each_field() {
         json!({ "head": many }),
         json!({ "fields": { "status": "x".repeat(LONGEST_WANTED + 1) } }),
         json!({ "computers": ["other"] }),
+        json!({ "marked": { "field": "place" } }),
+        json!({ "marked": { "field": "place", "as": "on-{computer}", "whose": "this" } }),
+        json!({ "madeHere": "yes" }),
         json!({ "fields": { "status": 3 } }),
         json!({ "fields": { "status": vec!["x"; MOST_WAYS + 1] } }),
         json!({ "from": "2026-12-21" }),

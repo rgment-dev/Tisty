@@ -168,8 +168,27 @@ pub fn folders(state: &State, record: &Installed) -> Listed<FolderCard> {
         parent: one.parent.filter(|up| told(*up)).map(|up| up.to_string()),
         icon: one.icon.clone(),
         color: one.color.clone(),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        shown: false,
     });
     Listed::whole(cards.collect())
+}
+
+/// The same, each with whether the person has the plugin show it.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn folders_given(
+    state: &State,
+    record: &Installed,
+    given: &crate::plugin_folders::Given<'_>,
+) -> Listed<FolderCard> {
+    let mut all = folders(state, record);
+    for one in &mut all.items {
+        one.shown = one
+            .id
+            .parse()
+            .is_ok_and(|id| given.is_of(id, &record.id) && folder_reached(state, record, id));
+    }
+    all
 }
 
 pub fn folder_reached(state: &State, record: &Installed, id: FolderId) -> bool {

@@ -130,13 +130,16 @@ describe("the rows", () => {
     }
   });
 
-  it("offer every row, except the sheets with none to choose, the types of document with none declared, transparency with no material, and relay, the row for community plugins and the folder shelf while their flags are off", () => {
+  it("offer every row, except the sheets and folders with none to choose, the types of document with none declared, transparency with no material, and relay, the row for community plugins and the folder shelf while their flags are off", () => {
     for (const id of ROW_IDS) {
       const { shelf } = ROWS[id];
       const expected =
         id === "relay"
           ? PICK_UP_AND_RELAY
-          : id === "pluginSheets" || id === "docTypes" || id === "translucent"
+          : id === "pluginSheets" ||
+              id === "pluginFolders" ||
+              id === "docTypes" ||
+              id === "translucent"
             ? false
             : id === "rightBar"
               ? OFFERED.rightBar
