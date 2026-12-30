@@ -1,0 +1,14 @@
+{
+  "name": "Tableau de tâches",
+  "description": "Montre vos tâches dans un tableau, avec une colonne pour chacune de vos listes.",
+  "keywords": ["tableau", "kanban", "listes"],
+  "about": "Montre vos tâches ouvertes dans une colonne par liste, et ce que vous avez fait aujourd'hui dans une de plus. Faites glisser une tâche vers une autre colonne pour la changer de liste, ou vers la dernière pour la terminer.\n\nIl ne garde rien et n'envoie rien.",
+  "permissions": {
+    "tasks.read": "Montrer vos tâches et vos listes.",
+    "tasks.change": "Changer une tâche de liste quand vous la déplacez.",
+    "tasks.close": "Terminer une tâche, ou la rouvrir, quand vous la déplacez.",
+    "ui.open": "Ouvrir une tâche quand vous appuyez dessus.",
+    "ui.views": "Ajouter la vue du tableau."
+  },
+  "views": { "board": "Tableau de tâches" }
+}

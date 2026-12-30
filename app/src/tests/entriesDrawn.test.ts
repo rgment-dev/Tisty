@@ -16,7 +16,7 @@ vi.mock("../plugins/lending", async (real) => ({
   lentIn,
 }));
 
-const { entriesDrawn } = await import("../plugins/entriesDrawn");
+const { entriesDrawn, textDrawn } = await import("../plugins/entriesDrawn");
 const { pictureKey } = await import("../plugins/pictures");
 
 const DRAWER = {
@@ -397,5 +397,54 @@ describe("the pictures, sounds and films of a document", () => {
     );
     expect(all.length).toBe(ids.length * 2);
     expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe("a text of the plugin's own, finished by the window", () => {
+  const own = async (html: string, text = "x") => (await textDrawn({ html }, text, "talker")).html;
+
+  it("looks for nothing its words name and says only the words", async () => {
+    lent["attachments/a-1a2b3c4d.png"] = { src: FROM, wide: 40, tall: 30, framed: false };
+    const html = await own(
+      [
+        alone(file("attachments/a-1a2b3c4d.png", "a photo")),
+        alone(file("attachments/b-1a2b3c4d.pdf", "a bill", 'data-file="card"')),
+        alone(file("attachments/c-1a2b3c4d.mp3", "a song")),
+        '<p><a data-link="9" data-to="tisty:doc/dev_a-0002">Trips</a></p>',
+      ].join(""),
+    );
+    expect(invoked).not.toHaveBeenCalled();
+    expect(playable).not.toHaveBeenCalled();
+    for (const one of ["attachments", "src=", "data-to", "data-glance", "dev_a-0002", "width"])
+      expect(html).not.toContain(one);
+    for (const one of ["a photo", "a bill", "a song", "Trips"]) expect(html).toContain(one);
+  });
+
+  it("draws the same whether what it names is there or not", async () => {
+    const said = alone(file("attachments/a-1a2b3c4d.png", "a photo"));
+    const without = await own(said);
+    lent["attachments/a-1a2b3c4d.png"] = { src: FROM, wide: 40, tall: 30, framed: false };
+    expect(await own(said)).toBe(without);
+  });
+
+  it("leaves a widget as its code and offers nothing to open it", async () => {
+    const html = await own(
+      '<figure class="code" data-widget="0"><pre><code class="language-html">let a = 1</code></pre></figure>',
+    );
+    expect(html).toContain("let");
+    expect(html).not.toMatch(/data-widget|data-link|doc-card/);
+  });
+
+  it("lets out nothing that leads away or runs", async () => {
+    const html = await own(
+      '<p onclick="go()"><img src="https://b.org/b.png" alt="b"><b style="background:url(https://c.org)">c</b></p><iframe src="/talker/@player/a"></iframe><script>1</script>',
+    );
+    expect(html).toBe('<p><img alt="b"><b>c</b></p>');
+  });
+
+  it("asks nobody whom its blocks go to: only the one of the diagrams draws them", async () => {
+    await own(FENCE);
+    expect(lentIn).not.toHaveBeenCalled();
+    expect(invoked).not.toHaveBeenCalled();
   });
 });

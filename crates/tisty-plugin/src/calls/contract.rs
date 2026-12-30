@@ -101,6 +101,8 @@ where
     /// What only part of the call needs, as one of the places it writes to.
     const MAY: &'static [&'static str] = &[];
     const ASKS_THE_PERSON: bool = false;
+    /// Only some plugins wait on the person in it, so it promises no time to any.
+    const MAY_ASK: bool = false;
 
     fn examples() -> Vec<Example<Self::Value>>;
 }
@@ -554,7 +556,7 @@ impl Made {
             }],
             "x-tisty-args": { "$ref": format!("#{SCHEMAS}/{args}") },
             "x-tisty-permissions": permissions,
-            "x-tisty-limits": limits(asks, writes(name) || does(Does::Writes), &text),
+            "x-tisty-limits": limits(asks || C::MAY_ASK, writes(name) || does(Does::Writes), &text),
             "x-tisty-since": text.since,
             "x-tisty-errors": whens,
         });
@@ -808,6 +810,7 @@ fn next(made: &mut Made) -> Result<(), String> {
     #[cfg(tisty_flag = "plugin_talks")]
     super::talks::told::all(made)?;
     super::tending::told::all(made)?;
+    super::texts::told::all(made)?;
     super::views::told::all(made)?;
     Ok(())
 }
