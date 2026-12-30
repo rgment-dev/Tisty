@@ -396,12 +396,16 @@ impl World {
     }
 
     pub(crate) fn new_round(&mut self) -> BTreeMap<String, Act> {
+        self.new_round_to(&mut Nobody)
+    }
+
+    pub(crate) fn new_round_to(&mut self, desk: &mut impl Desk) -> BTreeMap<String, Act> {
         let laid = self.laid();
         let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
         let mut book = self.book.clone();
         let home = self.data.path().join("mirrors");
         book.keep(&home).unwrap();
-        let told = mirror::round(&home, &mut book, &things, &mut Nobody);
+        let told = mirror::round(&home, &mut book, &things, desk);
         self.book = book;
         told.into_iter()
             .map(|one| {

@@ -3,7 +3,7 @@ use super::*;
 use crate::agents::{Kind, Seen, Standing, doc_of, meant_for};
 use crate::event::DeviceId;
 use crate::linked::printed;
-use crate::mirror::{Act, Answer, Side};
+use crate::mirror::{Act, Answer, Desk, Side, Why};
 
 const SAID: &str = "machine-here";
 
@@ -352,6 +352,69 @@ fn arrives_with(world: &mut World, opened: &[&str]) -> BTreeSet<String> {
     world.book = Book::open(&home, SAID).unwrap();
     let place = |one: &String| one.rsplit_once('/').unwrap().1.to_owned();
     left.iter().map(place).collect()
+}
+
+#[derive(Default)]
+struct Heard(Vec<String>);
+
+impl Desk for Heard {
+    fn bring(&mut self, _: &str, _: &str, words: &str) -> Result<(), Why> {
+        self.0.push(words.to_owned());
+        Ok(())
+    }
+}
+
+// Nobody but the person lets in what a file says since, and what no document keeps is not even told of.
+#[test]
+fn a_file_changed_outside_waits_for_the_person_who_keeps_either_side() {
+    for keep in [Side::Doc, Side::File] {
+        let (mut world, mut heard) = (world(&["claude"]), Heard::default());
+        let file = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+        world.old_round();
+        world.ledger.keep(world.data.path()).unwrap();
+        world.sets_the_links();
+        assert!(world.goes_over_until(Stage::Over));
+
+        world.put(".claude/CLAUDE.md", "Mine.\n");
+        world.put(".claude/rules/own.md", "Never brought.\n");
+        let (files, body) = (world.files(), world.body(&file));
+        for _ in 0..2 {
+            let told = world.new_round_to(&mut heard);
+            let told: Vec<_> = told.into_iter().collect();
+            let named = format!(".claude/CLAUDE.md {}", world.id(&file));
+            assert_eq!(told, [(named, Act::Wait(Why::Asks))], "{keep:?}");
+            assert_eq!(world.files(), files, "{keep:?}");
+            assert_eq!(world.body(&file), body, "{keep:?}");
+            assert!(heard.0.is_empty(), "{keep:?}");
+        }
+
+        let laid = world.laid();
+        let at = laid.due[0].thing().at;
+        let here = printed(b"One.\n");
+        let there = Some(printed(b"Mine.\n"));
+        world.book.answer(
+            &at,
+            Answer {
+                keep,
+                here,
+                there,
+                anew: false,
+            },
+        );
+        let told: Vec<Act> = world.new_round_to(&mut heard).into_values().collect();
+        match keep {
+            Side::Doc => {
+                assert_eq!(told, [Act::Write]);
+                assert!(heard.0.is_empty());
+                assert_eq!(world.files()[".claude/CLAUDE.md"], "One.\n");
+            }
+            Side::File => {
+                assert_eq!(told, [Act::Bring]);
+                assert!(heard.0.len() == 1 && heard.0[0].ends_with("Mine.\n"));
+                assert_eq!(world.files(), files);
+            }
+        }
+    }
 }
 
 #[test]
