@@ -681,11 +681,14 @@ pub fn plugin_placed_yes(
         }
     };
     let chosen = if asked.once {
-        let mut all = locked(&placing.once);
-        let mine = all
-            .entry((id.clone(), window.label().to_owned()))
-            .or_default();
-        still().and_then(|()| kept(mine, chosen))
+        // Asked before the lock, which the window's thread takes: the answer may wait for the disk.
+        still().and_then(|()| {
+            let mut all = locked(&placing.once);
+            let mine = all
+                .entry((id.clone(), window.label().to_owned()))
+                .or_default();
+            kept(mine, chosen)
+        })
     } else {
         changed(&private, &id, |all| {
             still().and_then(|()| kept(all, chosen))
