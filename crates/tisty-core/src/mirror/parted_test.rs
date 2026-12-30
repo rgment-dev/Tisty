@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::linked::tests::linked_folder;
-use crate::mirror::{Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, let_go, round};
+use crate::mirror::{Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, foresee, let_go, round};
 use crate::pieces::Made;
 
 const HERE: &str = "dev_here";
@@ -45,6 +45,22 @@ struct Room {
     ways: Ways,
 }
 
+fn files_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut all = BTreeMap::new();
+    let mut folders = vec![folder.to_owned()];
+    while let Some(folder) = folders.pop() {
+        for one in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            match one.path().is_dir() {
+                true => folders.push(one.path()),
+                false => {
+                    drop(all.insert(one.path(), std::fs::read(one.path()).unwrap_or_default()))
+                }
+            }
+        }
+    }
+    all
+}
+
 struct Then<F: FnMut()>(Option<F>);
 
 impl<F: FnMut()> Desk for Then<F> {
@@ -52,7 +68,7 @@ impl<F: FnMut()> Desk for Then<F> {
         Err(Why::Failed)
     }
 
-    fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+    fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
         if let Some(mut does) = self.0.take() {
             does();
         }
@@ -110,9 +126,8 @@ impl Room {
         self.root.join(name).exists()
     }
 
-    fn stood_with(&self, desk: &mut impl Desk) -> Vec<Stood> {
-        let things: Vec<Thing> = self
-            .all
+    fn things(&self) -> Vec<Thing<'_>> {
+        self.all
             .iter()
             .map(|one| Thing {
                 from: one.from,
@@ -132,13 +147,29 @@ impl Room {
                 plain: false,
                 part: one.part.as_ref(),
             })
-            .collect();
-        let mut book = self.open();
-        round(&self.home, &mut book, &things, desk)
+            .collect()
     }
 
+    fn stood_with(&self, desk: &mut impl Desk) -> Vec<Stood> {
+        let mut book = self.open();
+        round(&self.home, &mut book, &self.things(), desk)
+    }
+
+    /// Each one is also foreseen first, which has to say the same of every piece and leave all as it was.
     fn round(&self) -> Vec<Act> {
+        let disk = || (files_in(&self.home), files_in(&self.root));
+        let before = disk();
+        let seen = foresee(&self.home, &self.open(), &self.things());
+        assert_eq!(disk(), before, "to foresee moves nothing");
         let told = self.stood_with(&mut Then(None::<fn()>));
+        let of_seen = seen
+            .iter()
+            .map(|one| (&one.doc, &one.at, &one.part, one.act));
+        let of_told = told
+            .iter()
+            .map(|one| (&one.doc, &one.at, &one.part, one.act));
+        let (of_seen, of_told): (Vec<_>, Vec<_>) = (of_seen.collect(), of_told.collect());
+        assert_eq!(of_seen, of_told);
         told.into_iter().map(|one| one.act).collect()
     }
 
@@ -1898,5 +1929,22 @@ fn a_section_and_a_line_of_tisty_in_one_file_change_and_go_in_any_order() {
             assert_eq!(room.taken(one), [Ok(true)], "{order:?} {one}");
         }
         assert_eq!(room.read("n.md"), NOTES, "{order:?}");
+    }
+}
+
+#[test]
+fn an_item_two_documents_leave_at_once_is_foreseen_to_go() {
+    for [first, second] in [["a", "b"], ["b", "a"]] {
+        let mut room = room();
+        room.file("s.json", SETTINGS);
+        room.part(first, "s.json", LIST, "\"ours\"");
+        assert_eq!(room.round(), [Act::Write]);
+        room.part(second, "s.json", LIST, "\"ours\"");
+        assert_eq!(room.round(), [Act::Rest, Act::Note]);
+        for doc in [first, second] {
+            room.one(doc).file = "t.json".to_owned();
+        }
+        assert_eq!(room.round(), [Act::Write, Act::Note, Act::Leave]);
+        assert_eq!(room.read("s.json"), SETTINGS);
     }
 }

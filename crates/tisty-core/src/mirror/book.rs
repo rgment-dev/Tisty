@@ -531,6 +531,14 @@ impl Book {
 
     /// Takes up what was cut, by what each file says now. One that cannot be read waits.
     pub(super) fn taken_up(&mut self, home: &Path) {
+        for file in self.resumed() {
+            self.said(home, &file);
+        }
+    }
+
+    /// The same, only remembered. Which files it was about.
+    pub(super) fn resumed(&mut self) -> Vec<String> {
+        let mut told = Vec::new();
         for (key, one) in std::mem::take(&mut self.begun) {
             let now = match crate::holes::a_hole(&one.at) {
                 true => None,
@@ -543,8 +551,9 @@ impl Book {
             if self.landed(&one, now.as_deref()) {
                 self.done(one);
             }
-            self.said(home, &key);
+            told.push(key);
         }
+        told
     }
 
     /// The pieces nobody could tell yet whether they are in their file.
