@@ -116,7 +116,7 @@ const LINKED = ["linked.status", "linked.read", "linked.write", "linked.resolve"
 
 export const linkedOf = ({ granted, off }: Pick<OpenPlugin, "granted" | "off">) =>
   LINKED.find((one) => granted.includes(one)) ??
-  LINKED.find((one) => off?.includes(one)) ??
+  LINKED.find((one) => off?.some(({ id }) => id === one)) ??
   LINKED[0];
 
 export const DRAFTS = {

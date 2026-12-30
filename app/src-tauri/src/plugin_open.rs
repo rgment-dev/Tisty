@@ -25,6 +25,15 @@ use crate::{Session, held};
 const HEAR: &str = "events.hear";
 const BLOCKS: &str = "ui.blocks";
 
+/// What it asks for that the person left off and can turn on in Settings.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Off {
+    pub id: String,
+    // Nobody asked them yet, so it is no answer of theirs.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unasked: bool,
+}
+
 #[derive(Debug, Serialize, PartialEq)]
 pub struct Opened {
     pub id: String,
@@ -35,7 +44,7 @@ pub struct Opened {
     pub provenance: &'static str,
     pub contributes: Contributes,
     pub granted: Vec<String>,
-    pub off: Vec<String>,
+    pub off: Vec<Off>,
     // What the window shows of the plugin, by language; it falls back to `en`, then to `name` and the titles.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub locales: Locales,
@@ -216,7 +225,14 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
         provenance: crate::answers::plugins::provenance_name(record.provenance),
         contributes: manifest.contributes,
         granted,
-        off: record.off().iter().map(|one| one.id.clone()).collect(),
+        off: record
+            .off()
+            .into_iter()
+            .map(|one| Off {
+                id: one.id.clone(),
+                unasked: record.is_unasked(one),
+            })
+            .collect(),
         sleeps: !manifest.awake,
         hears: heard(record),
         theme: manifest.theme.as_ref().map(painted),

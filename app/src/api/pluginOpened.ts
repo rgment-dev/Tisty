@@ -26,6 +26,12 @@ export interface Contributes {
   readonly cards?: readonly PluginCard[];
 }
 
+/** A permission the person left off. One nobody asked them about yet is no answer of theirs. */
+export interface LeftOff {
+  readonly id: string;
+  readonly unasked?: boolean;
+}
+
 export interface OpenPlugin {
   readonly id: string;
   // The mark of the installed package: with another one, its frames start again.
@@ -36,7 +42,7 @@ export interface OpenPlugin {
   readonly contributes: Contributes;
   readonly granted: readonly string[];
   // What it asks for that the person left off and can turn on in Settings.
-  readonly off?: readonly string[];
+  readonly off?: readonly LeftOff[];
   // By language; the window falls back to "en", then to `name` and the manifest's titles.
   readonly locales?: Readonly<Record<string, PluginLocale>>;
   // It may draw the `mermaid` and `mmd` fences. Only the one the person has draw them carries those blocks.

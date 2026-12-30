@@ -8,6 +8,7 @@ vi.mock("../api/plugins", () => ({
   pluginStanding: vi.fn(),
 }));
 
+import type { LeftOff } from "../api/pluginOpened";
 import { pluginCall, pluginStanding } from "../api/plugins";
 import { BridgeRefusal, type Methods, openBridge, type Wiring } from "../plugins/bridge";
 import { reads } from "../plugins/methods";
@@ -30,7 +31,7 @@ function heard(wiring: Wiring, method: string, args: unknown = {}): Promise<unkn
   });
 }
 
-const wired = (methods: Methods, granted: readonly string[], off?: readonly string[]): Wiring => ({
+const wired = (methods: Methods, granted: readonly string[], off?: readonly LeftOff[]): Wiring => ({
   methods,
   grants: new Map(granted.map((permission) => [permission, { permission }])),
   off,
@@ -59,8 +60,15 @@ afterEach(() => {
 });
 
 describe("a call refused for a permission", () => {
+  it("never says the plugin does not ask for one nobody answered yet", () => {
+    const lacks = { by: "person", permission: "docs.write", ask: "now" } as const;
+    expect(wordsOf("denied", lacks)).toBe(wordsOf("denied", { ...lacks, ask: "settings" }));
+    expect(wordsOf("denied", lacks)).not.toBe(wordsOf("denied", { ...lacks, ask: "never" }));
+  });
+
   it.each([
-    [["linked.read"], "settings"],
+    [[{ id: "linked.read" }], "settings"],
+    [[{ id: "linked.read", unasked: true }], "now"],
     [undefined, "never"],
   ] as const)("says the person did not give it, and %j can still give it: %s", async (off, ask) => {
     expect(await heard(wired(reads("p"), [], off), "linked.get")).toEqual(
@@ -104,7 +112,7 @@ describe("a call refused for a permission", () => {
 });
 
 describe("permissions.check", () => {
-  const asked = (args: unknown, granted: readonly string[] = [], off?: readonly string[]) =>
+  const asked = (args: unknown, granted: readonly string[] = [], off?: readonly LeftOff[]) =>
     asksPermissions("p", wired({ ...reads("p"), ...inWindow }, granted, off))[CHECK_METHOD].run(
       args,
     );
@@ -130,8 +138,11 @@ describe("permissions.check", () => {
   it("answers for the methods only the window knows", async () => {
     standing.mockRejectedValue({ code: -32601, message: "unknown" });
     expect(await asked({ method: "sync.run" }, ["sync.run"])).toEqual({ lacks: null });
-    expect(await asked({ method: "sync.run" }, [], ["sync.run"])).toEqual({
+    expect(await asked({ method: "sync.run" }, [], [{ id: "sync.run" }])).toEqual({
       lacks: { by: "person", permission: "sync.run", ask: "settings" },
+    });
+    expect(await asked({ method: "sync.run" }, [], [{ id: "sync.run", unasked: true }])).toEqual({
+      lacks: { by: "person", permission: "sync.run", ask: "now" },
     });
   });
 

@@ -1,4 +1,5 @@
 import type { Lacks } from "tisty-api";
+import type { LeftOff } from "../api/pluginOpened";
 import { queued } from "../saving";
 import type { Hand, Press } from "./gesture";
 import type { Refusal, RefusalData } from "./next/types";
@@ -100,7 +101,7 @@ export type Methods = Readonly<Record<string, Method>>;
 export interface Wiring {
   methods: Methods;
   grants: Grants;
-  off?: readonly string[];
+  off?: readonly LeftOff[];
   // Whether the person is at it now, only to tell them what a call of theirs lacks.
   acting?: () => boolean;
   // Whether the person already left the page, which may stay a moment more to say its last words.
@@ -229,11 +230,11 @@ function allowed(method: Method, grant: Grant, args: unknown) {
   return reached !== undefined && grant.within.includes(reached);
 }
 
-export const ungranted = (permission: string, off: readonly string[] = []): Lacks => ({
-  by: "person",
-  permission,
-  ask: off.includes(permission) ? "settings" : "never",
-});
+export function ungranted(permission: string, off: readonly LeftOff[] = []): Lacks {
+  const left = off.find((one) => one.id === permission);
+  if (!left) return { by: "person", permission, ask: "never" };
+  return { by: "person", permission, ask: left.unasked ? "now" : "settings" };
+}
 
 function cutOff<T>(work: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -351,7 +352,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       const ways = [permission, ...beside];
       const grant = ways.map((one) => wiring.grants.get(one)).find((one) => one !== undefined);
       if (!grant) {
-        const lacking = ways.find((one) => wiring.off?.includes(one));
+        const lacking = ways.find((one) => wiring.off?.some((left) => left.id === one));
         return no("denied", { lacks: ungranted(lacking ?? permission, wiring.off) });
       }
       if (!allowed(method, grant, params)) return no("missing");
