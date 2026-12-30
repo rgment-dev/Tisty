@@ -73,8 +73,8 @@ fn declared(permission: &str, reach: Reach) -> Installed {
 }
 
 struct Room {
-    _tmp: tempfile::TempDir,
     session: Mutex<Session>,
+    _tmp: tempfile::TempDir,
 }
 
 impl Room {
