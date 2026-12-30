@@ -163,6 +163,15 @@ impl Room {
         held(&self.session).commit(Op::DocDelete { id }).unwrap();
     }
 
+    pub fn archives(&self, file: &str, on: bool) {
+        let id = self.known(file);
+        let op = match on {
+            true => Op::DocArchive { id },
+            false => Op::DocUnarchive { id },
+        };
+        held(&self.session).commit(op).unwrap();
+    }
+
     pub fn locks(&self, file: &str) {
         let id = self.known(file);
         held(&self.session).commit(Op::DocLock { id }).unwrap();

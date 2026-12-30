@@ -162,11 +162,12 @@ pub fn cards(
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
     let seen = foresee(&looked.home(), book, &things);
     let mine = whose(record);
-    let all = gathered(&laid, &seen, book, &mine, ground);
+    let rivals = rivals(&laid);
+    let all = gathered(state, &laid, &seen, book, &rivals, &mine, ground);
     let teller = Teller {
         looked,
         record,
-        rivals: rivals(&laid),
+        rivals,
     };
     let mut cards = Vec::new();
     for set in state.mirrors().filter(|set| *set.whose == mine) {
@@ -199,10 +200,14 @@ pub fn cards(
 
 type Gathered = BTreeMap<(String, Option<String>), Vec<End>>;
 
+type Rivals = BTreeMap<String, BTreeSet<String>>;
+
 fn gathered(
+    state: &State,
     laid: &Laid,
     seen: &[Foreseen],
     book: &Book,
+    rivals: &Rivals,
     mine: &Whose,
     ground: &Ground<'_>,
 ) -> Gathered {
@@ -225,11 +230,24 @@ fn gathered(
         let whose = unsigned(from).filter(|(by, _, _)| by == mine);
         whose.is_some_and(|(by, _, place)| ground.reads(&by, place))
     };
+    // Which document has a file may come from what was in it before, so here it is by the names and the person's word.
+    let unseen = |paused: bool, at: &Path, doc: &str| {
+        let others = rivals.get(&path_key(at)).filter(|all| all.len() > 1);
+        let shared = others.is_some_and(|all| {
+            let all = all.iter().map(String::as_str);
+            book.chosen(at, all) != Some(doc)
+        });
+        match (shared, paused) {
+            (true, _) => stands(Act::Wait(Why::Two)),
+            (_, true) => stands(Act::Wait(Why::Paused)),
+            _ => GOES,
+        }
+    };
     let (now, left) = seen.split_at(laid.due.len());
     for (due, seen) in laid.due.iter().zip(now) {
         let told = match reads(due.from()) {
             true => stands(seen.act),
-            false => unseen(due.thing().paused, seen.act),
+            false => unseen(due.thing().paused, &seen.at, &seen.doc),
         };
         put(due.from(), Some(&seen.doc), Some(&seen.at), told);
     }
@@ -242,11 +260,29 @@ fn gathered(
             put(&row.from, Some(&row.doc), Some(&row.at), behind);
         }
     }
+    // Only of a document whose file Tisty left is it known that it was put away.
+    let read_somewhere = |mirror: &str| {
+        let mut all = state.mirrors().filter(|one| one.name() == mirror);
+        let to = all.find_map(|one| one.union).map(|union| union.to);
+        to.into_iter()
+            .flatten()
+            .any(|to| ground.reads(mine, &to.place))
+    };
     for one in &laid.held {
         let doc = one.doc.map(|doc| doc.to_string());
+        if one.why == Why::Archived && !read_somewhere(&one.mirror) {
+            continue;
+        }
         if let Some(place) = &one.place {
             let from = format!("{}/{place}", one.mirror);
-            put(&from, doc.as_deref(), None, stands(Act::Wait(one.why)));
+            let told = match (&doc, &one.at) {
+                (Some(doc), Some(at)) if one.why == Why::Two && !reads(&from) => {
+                    let paused = book.paused(&one.mirror, doc, place);
+                    unseen(paused, at, doc)
+                }
+                _ => stands(Act::Wait(one.why)),
+            };
+            put(&from, doc.as_deref(), one.at.as_deref(), told);
         } else if doc.is_some() {
             // It is of all its places at once.
             put(
@@ -261,11 +297,13 @@ fn gathered(
 }
 
 /// The things that go to each file, whoever's the mirror is.
-fn rivals(laid: &Laid) -> BTreeMap<String, BTreeSet<String>> {
-    let mut all: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    for one in &laid.due {
-        let docs = all.entry(path_key(one.at())).or_default();
-        docs.insert(one.id.to_string());
+fn rivals(laid: &Laid) -> Rivals {
+    let due = laid.due.iter().map(|one| (one.at(), one.id));
+    let held = laid.held.iter();
+    let held = held.filter_map(|one| Some((one.at.as_deref()?, one.doc?)));
+    let mut all = Rivals::new();
+    for (at, doc) in due.chain(held) {
+        all.entry(path_key(at)).or_default().insert(doc.to_string());
     }
     all
 }
@@ -273,7 +311,7 @@ fn rivals(laid: &Laid) -> BTreeMap<String, BTreeSet<String>> {
 struct Teller<'a> {
     looked: &'a Looked,
     record: &'a Installed,
-    rivals: BTreeMap<String, BTreeSet<String>>,
+    rivals: Rivals,
 }
 
 impl Teller<'_> {
@@ -373,14 +411,8 @@ impl Teller<'_> {
 }
 
 /// The same words whatever the file says, and whether there is one or not: told apart in any way, also by what comes
-/// later, a plugin that only writes there could guess at it. Only what the names and the person say is told.
-fn unseen(paused: bool, act: Act) -> Stands {
-    match act {
-        Act::Wait(Why::Two) => stands(act),
-        _ if paused => stands(Act::Wait(Why::Paused)),
-        _ => (MirrorState::ToWrite, "goes"),
-    }
-}
+/// later, a plugin that only writes there could guess at it.
+const GOES: Stands = (MirrorState::ToWrite, "goes");
 
 fn stands(act: Act) -> Stands {
     use MirrorState as State;

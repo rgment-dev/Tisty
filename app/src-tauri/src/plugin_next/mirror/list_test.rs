@@ -108,12 +108,26 @@ fn who_only_writes_there_is_told_the_same_whatever_is_in_the_file_and_after_it()
         all.push(told(&room, &record));
         std::fs::remove_file(at.join("Trip.md")).unwrap();
         all.push(told(&room, &record));
+        room.archives(&doc, true);
+        all.push(told(&room, &record));
+        room.archives(&doc, false);
+        let second = room.doc("Trip");
+        let mut union = of_docs(&room, &[&doc, &second], "{title}.md", (true, false));
+        // Whoever waits its first time leaves the file to the one that had it.
+        union["first"] = true.into();
+        room.keeps(&record, union);
+        all.push(told(&room, &record));
+        room.rounds(&record);
+        all.push(told(&room, &record));
         room.titles(&doc, "Other");
         room.rounds(&record);
         all.push(told(&room, &record));
         room.drops(&doc);
         all.push(told(&room, &record));
-        json!(all).to_string().replace(&doc, "it")
+        let shared = |cards: &[MirrorCard]| stood(cards) == [MirrorState::Shared; 2];
+        assert!(all.iter().any(|one| shared(one)), "{all:?}");
+        let all = json!(all).to_string();
+        all.replace(&doc, "it").replace(&second, "the second")
     };
     for first in [false, true] {
         let nothing = said(first, None);
