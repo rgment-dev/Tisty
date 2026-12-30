@@ -433,10 +433,8 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
     let runs = does(&here) == Some(pieces::Does::Runs);
     let case = Case {
         ways: one.ways,
-        asks: Ways {
-            out: one.asks.out || runs,
-            ..one.asks
-        },
+        asks: one.asks,
+        runs,
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,

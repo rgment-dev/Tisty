@@ -7,7 +7,7 @@ use std::path::Path;
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
 use super::round::{Meant, Round, Unnoted, away, covered, said, went};
-use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Ways, Why, decide};
+use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{self, Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
 
@@ -155,10 +155,8 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
     let runs = has_run(one, look, left)?;
     let case = Case {
         ways: one.ways,
-        asks: Ways {
-            out: one.asks.out || runs,
-            ..one.asks
-        },
+        asks: one.asks,
+        runs,
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,
