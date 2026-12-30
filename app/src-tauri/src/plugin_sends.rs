@@ -123,7 +123,7 @@ pub enum What {
     Script,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
     pub what: What,
     pub name: String,

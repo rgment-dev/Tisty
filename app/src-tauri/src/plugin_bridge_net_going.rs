@@ -28,19 +28,17 @@ impl Leaves for Going {
             .iter()
             .map(|(name, value)| format!("{name}: {}\n", String::from_utf8_lossy(value.as_bytes())))
             .collect();
-        let load = |what, bytes| Item {
+        let item = |what, said: &str| Item {
             what,
             name: String::new(),
-            bytes,
+            bytes: said.as_bytes().into(),
         };
-        let item = |what, said: &str| load(what, said.as_bytes().into());
         let headers = (!headers.is_empty()).then(|| item(What::Headers, &headers));
         let user = match self.asked.secret.as_ref().map(|sends| &sends.how) {
             Some(How::Basic(user)) if !user.is_empty() => Some(item(What::User, user)),
             _ => None,
         };
-        let body = self.asked.body.as_ref();
-        let body = body.map(|body| load(body.what, body.bytes.clone()));
+        let body = self.asked.body.iter().flat_map(|body| body.shown.clone());
         Leaving {
             to: To::site(
                 &self.asked.url,
@@ -53,8 +51,10 @@ impl Leaves for Going {
     }
 }
 
+#[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))]
 pub fn call(
     app: &tauri::AppHandle,
+    label: &str,
     record: &Installed,
     args: &Value,
     stopped: &dyn Fn() -> bool,
@@ -71,15 +71,26 @@ pub fn call(
         return Ok(super::super::json(&said)?);
     }
     let asked = asked(record, args)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let reader = carried::Reader::of(app, label, record, &asked)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let stopped = &|| stopped() || !reader.stands();
     let letting = Letting::of(app, record, stopped)?;
     // Held while the person reads too: told busy after their yes, they would have read it for nothing.
     let _place = Place::for_as_long(asked.patience, &asked.plugin)?;
-    let out = |going| letting.out(going);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let (asked, veiled) = carried::brought(asked, &|of| reader.read(of, stopped))?;
+    let out = |going| {
+        let pass = letting.out(going)?;
+        #[cfg(tisty_flag = "plugin_api_next")]
+        reader.still(stopped)?;
+        Ok(pass)
+    };
     #[cfg(tisty_flag = "plugin_api_next")]
     let whose = kept::Whose::of(&asked);
     let said = let_go(asked, letting.asks(), &paths(), &out, stopped)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    let said = kept::first(whose, said);
+    let said = kept::first(whose, Fetched { veiled, ..said });
     let said = super::super::json(&said)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let said = super::super::promised::to(record, Method::NetworkFetch, said);

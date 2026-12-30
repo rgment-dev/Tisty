@@ -2,11 +2,15 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::Few;
 use super::docs::Body;
 #[cfg(tisty_flag = "plugin_api_next")]
 use super::files::{FileContent, LONGEST_BYTES};
 #[cfg(tisty_flag = "plugin_api_next")]
-use super::network::{AnswerForm, LONGEST_NEXT};
+use super::network::{AnswerForm, LONGEST_NEXT, MOST_PARTS, SentPart};
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::things::Thing;
 use super::{Call, Listed, Maybe, Text};
 
 pub const LONGEST_URL: usize = 4_096;
@@ -271,6 +275,26 @@ pub struct NetworkFetch {
     )]
     pub bytes: Maybe<Text<LONGEST_BYTES>>,
     #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "A file to send in place of body, as files.list names it: of a place, or kept inside Tisty. The plugin needs what files.read needs for it. Its type goes in content-type, unless the plugin says one."
+        )
+    )]
+    pub file: Maybe<Thing>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "The parts of a form to send in place of body, as a page sends one with files. Tisty says its content-type."
+        )
+    )]
+    pub parts: Maybe<Few<SentPart, MOST_PARTS>>,
+    #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default, rename = "waitSeconds")]
     #[cfg_attr(
         feature = "contract",
@@ -344,6 +368,15 @@ pub struct Fetched {
         )
     )]
     pub next: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "How many passwords or keys went covered in the files it sent."
+        )
+    )]
+    pub veiled: u32,
 }
 
 impl Call for SyncCheck {

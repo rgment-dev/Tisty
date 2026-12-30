@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use reqwest::Url;
+#[cfg(tisty_flag = "plugin_api_next")]
+use reqwest::header::CONTENT_TYPE;
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, LOCATION};
 use serde_json::Value;
 use tisty_core::Paths;
@@ -24,7 +26,7 @@ use zeroize::Zeroizing;
 
 use super::{LONGEST_BODY, Refused, admitted, cut, lacks};
 use crate::afar;
-use crate::plugin_sends::What;
+use crate::plugin_sends::{Item, What};
 
 #[path = "plugin_bridge_net_going.rs"]
 mod going;
@@ -33,11 +35,17 @@ pub use going::call;
 #[path = "plugin_bridge_net_account.rs"]
 pub mod account;
 #[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_net_carried.rs"]
+mod carried;
+#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_net_given.rs"]
 mod given;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_net_kept.rs"]
 mod kept;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_net_shaped.rs"]
+mod shaped;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub use kept::forget;
 
@@ -115,21 +123,33 @@ pub struct Asked {
     pub account: Option<account::Named>,
     #[cfg(tisty_flag = "plugin_api_next")]
     pub form: Option<AnswerForm>,
+    /// What Tisty reads for it before it goes, in place of a body.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub brings: Option<carried::Brings>,
 }
 
-/// What it carries, and what the person is told it is.
+/// What it carries, and what the person is shown of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Load {
-    pub what: What,
+    pub shown: Vec<Item>,
     pub bytes: Arc<[u8]>,
 }
 
 impl Load {
-    fn text(said: &str) -> Self {
+    fn of(what: What, name: String, bytes: Arc<[u8]>) -> Self {
+        let shown = Item {
+            what,
+            name,
+            bytes: bytes.clone(),
+        };
         Self {
-            what: What::Text,
-            bytes: said.as_bytes().into(),
+            shown: vec![shown],
+            bytes,
         }
+    }
+
+    fn text(said: &str) -> Self {
+        Self::of(What::Text, String::new(), said.as_bytes().into())
     }
 }
 
@@ -179,6 +199,9 @@ impl Hidden {
         ];
         // As some write it in JSON.
         all.push(Zeroizing::new(all[1].replace('/', "\\/")));
+        // And in a page.
+        let paged = secret.replace('&', "&amp;").replace('<', "&lt;");
+        all.push(Zeroizing::new(paged.replace('>', "&gt;")));
         if let How::Basic(user) = how {
             all.push(paired(user, secret));
         }
@@ -192,6 +215,14 @@ impl Hidden {
             .iter()
             .filter(|one| said.contains(one.as_str()))
             .fold(said.clone(), |now, one| now.replace(one.as_str(), HIDDEN))
+    }
+
+    /// Whether one is there once the marks that keep a letter from meaning something else are taken away.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    fn shows_in(&self, said: &str) -> bool {
+        let bare = |said: &str| Zeroizing::new(said.replace('\\', ""));
+        let said = bare(said);
+        self.0.iter().any(|one| said.contains(bare(one).as_str()))
     }
 
     /// The same before its letters are known, where each may be written with two bytes, or with four.
@@ -396,6 +427,8 @@ fn verb(said: Verb) -> reqwest::Method {
 fn later(said: &NetworkFetch) -> Option<&'static str> {
     let all = [
         ("bytes", said.bytes.0.is_some()),
+        ("file", said.file.0.is_some()),
+        ("parts", said.parts.0.is_some()),
         ("waitSeconds", said.wait_seconds.0.is_some()),
         ("form", said.form.0.is_some()),
         ("after", said.after.0.is_some()),
@@ -445,17 +478,13 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     }
     let body = body.as_deref().map(Load::text);
     #[cfg(tisty_flag = "plugin_api_next")]
-    let body = match said.bytes.0 {
-        Some(_) if bare || body.is_some() => return Err(Fault::invalid("bytes")),
-        Some(bytes) => Some(Load {
-            what: What::File,
-            bytes: BASE64_STANDARD
-                .decode(bytes.as_str())
-                .map_err(|_| Fault::invalid("bytes"))?
-                .into(),
-        }),
-        None => body,
-    };
+    let carried::Carried { body, brings } = carried::said(carried::Said {
+        sends: !bare,
+        body,
+        bytes: said.bytes.0,
+        file: said.file.0,
+        parts: said.parts.0,
+    })?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let patience = match said.wait_seconds.0 {
         Some(long) if !(1..=LONGEST_WAIT_SECONDS).contains(&long) => {
@@ -467,6 +496,10 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let patience = PATIENCE;
     let headers = headers(said.headers.0.unwrap_or_default())?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if matches!(brings, Some(carried::Brings::Parts(_))) && headers.contains_key(CONTENT_TYPE) {
+        return Err(Fault::invalid("headers"));
+    }
     // A secret is saved for one host of the manifest, on its own port: no site the person gave is that one.
     #[cfg(tisty_flag = "plugin_api_next")]
     if given.is_some() && said.secret.0.is_some() {
@@ -496,6 +529,8 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
         account,
         #[cfg(tisty_flag = "plugin_api_next")]
         form: said.form.0,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        brings,
     })
 }
 
@@ -647,7 +682,11 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
     }
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(form) = asked.form.filter(|_| bytes.len() <= most) {
-        let content = kept::shaped(form, answer.headers(), &bytes, hidden.as_ref()).await;
+        let from = shaped::From {
+            url: answer.url(),
+            headers: answer.headers(),
+        };
+        let content = shaped::shaped(form, from, &bytes, hidden.as_ref()).await;
         if content.is_some() {
             let said = Fetched {
                 status,
@@ -655,6 +694,7 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
                 body: kept::nothing(),
                 content,
                 next: None,
+                veiled: 0,
             };
             return Ok(Reached { said, to });
         }
@@ -678,6 +718,8 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
         content: None,
         #[cfg(tisty_flag = "plugin_api_next")]
         next: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        veiled: 0,
     };
     Ok(Reached { said, to })
 }

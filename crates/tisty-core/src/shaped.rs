@@ -166,14 +166,20 @@ fn rows(text: &str, sign: char) -> Option<Vec<Vec<String>>> {
     (!quoted).then_some(all)
 }
 
+/// What a text of values holds, as JSON would write it, with nothing covered: for one that is not the person's.
+pub fn bare(text: &str, ending: &str) -> Result<Value, Unshaped> {
+    let value = values(text, ending).ok_or(Unshaped::Unfit)?;
+    match counted(&value) > MOST_VALUES {
+        true => Err(Unshaped::TooMuch),
+        false => Ok(value),
+    }
+}
+
 /// What a file of values holds, as JSON would write it.
 pub fn data(text: &str, name: &str, seals: Seals<'_>) -> Result<Shaped<Value>, Unshaped> {
     let ending = ending(name);
     let hides = Hides::of(name);
-    let value = values(text, &ending).ok_or(Unshaped::Unfit)?;
-    if counted(&value) > MOST_VALUES {
-        return Err(Unshaped::TooMuch);
-    }
+    let value = bare(text, &ending)?;
     // Written as JSON it loses what gave some of them away: how it was written, and in which order.
     let shown = veiled(text, hides, &seals(0));
     let left = match shown.found.is_empty() {
