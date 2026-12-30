@@ -132,27 +132,35 @@ fn last_lines(whole: &str) -> String {
 
 /// The names a call was given that may be of files of variables, all of them since it began.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct About(BTreeSet<String>);
+pub struct About {
+    names: BTreeSet<String>,
+    /// Whether what was said of it before is gone.
+    lost: bool,
+}
 
 impl About {
     pub(crate) fn note(&mut self, name: &str) {
         let mut parts = name.as_bytes().windows(4);
         let may = parts.any(|part| part.eq_ignore_ascii_case(b".env"));
-        if may && !self.crowded() && !self.0.contains(name) {
+        if may && self.names.len() < NAMES_AT_MOST && !self.names.contains(name) {
             // The end is what tells of which kind it is.
             let from = name.len().saturating_sub(LONGEST_NAME);
-            self.0
+            self.names
                 .insert(name[name.ceil_char_boundary(from)..].to_owned());
         }
     }
 
-    /// Whether there were more than are kept, so nobody knows what it is about.
-    pub fn crowded(&self) -> bool {
-        self.0.len() >= NAMES_AT_MOST
+    pub(crate) fn lose(&mut self) {
+        self.lost = true;
+    }
+
+    /// Whether nobody knows all it is about: its beginning is gone, or there were more names than are kept.
+    pub fn unsure(&self) -> bool {
+        self.lost || self.names.len() >= NAMES_AT_MOST
     }
 
     pub fn names(&self) -> impl Iterator<Item = &str> {
-        self.0.iter().map(String::as_str)
+        self.names.iter().map(String::as_str)
     }
 
     fn weight(&self) -> usize {

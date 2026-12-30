@@ -898,9 +898,9 @@ impl Talk {
             return self.unknown();
         };
         self.call_told(said, first);
-        let id = self
-            .log
-            .named(&format!("tool {call}"), || Kind::Did(acp::no_tool()));
+        let name = format!("tool {call}");
+        let lost = !first && self.log.called(&name).is_none();
+        let id = self.log.named(&name, || Kind::Did(acp::no_tool()));
         let stopping = self.stopping;
         self.log.change(id, |kind| {
             if let Kind::Did(tool) = kind {
@@ -908,6 +908,9 @@ impl Talk {
                     let about = std::mem::take(&mut tool.about);
                     *tool = acp::no_tool();
                     tool.about = about;
+                }
+                if lost {
+                    tool.about.lose();
                 }
                 acp::tool_told(tool, said);
                 tool.unended |= stopping;

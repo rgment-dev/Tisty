@@ -245,7 +245,7 @@ fn did(id: String, tool: &Tool, hidden: &mut Hidden<'_>) -> TalkPiece {
         _ if tool.unended => End::Cut,
         Step::Done | Step::Failed => End::Whole,
     };
-    let hides_all = match tool.about.crowded() {
+    let hides_all = match tool.about.unsure() {
         true => Hides::Every,
         false => hides(tool.about.names()),
     };

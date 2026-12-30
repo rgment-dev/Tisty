@@ -640,6 +640,7 @@ fn a_file_of_variables_is_known_by_what_the_tool_was_called_with() {
         json!({ "command": "cat .env" }),
         json!({ "command": ["sh", "-c", "cat prod.env|sort"] }),
         json!({ "of": { "file_path": "C:\\work\\prod.env" } }),
+        json!({ "files": { ".env": "one" } }),
     ] {
         let mut runs = tool("completed", "Show the settings", &output);
         runs["rawInput"] = asked.clone();
@@ -783,4 +784,23 @@ fn a_call_with_more_names_than_are_kept_is_covered_whole() {
         .collect::<String>();
     runs["rawInput"] = json!({ "command": format!("ls {many}; cat .env") });
     assert!(!heard_of(runs).contains(SAID_BARE));
+}
+
+#[test]
+fn a_call_whose_beginning_was_let_go_of_is_covered_whole() {
+    let mut talk = working();
+    update(&mut talk, tool("in_progress", "cat .env", ""));
+    let rows = "word ".repeat(50_000);
+    for _ in 0..40 {
+        says(&mut talk, &format!("{rows}\n"));
+    }
+    let content = json!([{ "type": "content", "content": { "type": "text", "text": format!("STRIPE={SAID_BARE}\n") } }]);
+    update(
+        &mut talk,
+        json!({ "sessionUpdate": "tool_call_update", "toolCallId": "1", "status": "completed", "content": content }),
+    );
+    turn_ends(&mut talk, "end_turn");
+    let last = talk.log().pieces().map(|one| one.changed).max().unwrap();
+    let said = all(&told(&talk, last - 1, false));
+    assert!(said.contains("tool") && !said.contains(SAID_BARE), "{said}");
 }

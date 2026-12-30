@@ -304,7 +304,12 @@ fn called_with(said: &Value, about: &mut About) {
             }
         }
         Value::Array(each) => each.iter().for_each(|one| called_with(one, about)),
-        Value::Object(each) => each.values().for_each(|one| called_with(one, about)),
+        Value::Object(each) => {
+            for (name, one) in each {
+                names(name).for_each(|name| about.note(name));
+                called_with(one, about);
+            }
+        }
         _ => {}
     }
 }
