@@ -25,6 +25,7 @@ const OVER_EACH_AT_MOST: usize = 3;
 const LOOKED_AFTER: Duration = Duration::from_millis(250);
 /// With none running there is nothing to end, only what was said to let go of.
 const LOOKED_AT_REST_AFTER: Duration = Duration::from_secs(5);
+const START: &str = "start-";
 const QUIET_FOR: jiff::SignedDuration = jiff::SignedDuration::from_secs(10);
 
 /// What a plugin may do with a conversation, asked again before each thing and all the while one is open.
@@ -91,6 +92,8 @@ pub struct Talking {
     pub folder: PathBuf,
     /// Those Tisty made for it.
     own: PathBuf,
+    /// Where its program began.
+    start: PathBuf,
     tidy: AtomicBool,
     pub open: Open,
     works: Mutex<Option<Works>>,
@@ -197,8 +200,8 @@ impl Talking {
 
     /// Its folders go once it is over, unless something was left in them.
     fn tidied(&self) {
-        for one in ["start", "work", ""] {
-            let _ = std::fs::remove_dir(self.own.join(one));
+        for one in [&self.start, &self.own.join("work"), &self.own] {
+            let _ = std::fs::remove_dir(one);
         }
     }
 
@@ -277,8 +280,9 @@ impl Talks {
             Some(folder) => folder,
             None => asked.folder.unwrap_or_else(|| own.join("work")),
         };
-        // Where it starts it reads how to behave, so no other conversation may have written there.
-        let room = own.join("start");
+        // Where it starts it reads how to behave and Windows looks for programs, so nothing may be there, not even what it left
+        // itself on an earlier day.
+        let room = own.join(format!("{START}{}", ulid::Ulid::generate()));
         std::fs::create_dir_all(&folder).map_err(|_| Refused::Failed)?;
         std::fs::create_dir_all(&room).map_err(|_| Refused::Failed)?;
         let at = Arc::new(Mutex::new(jiff::Timestamp::now()));
@@ -287,7 +291,7 @@ impl Talks {
             knows: asked.knows,
             program: asked.program.clone(),
             args: asked.agent.args.clone(),
-            room,
+            room: room.clone(),
             errand: Errand::Talk {
                 folder: folder.clone(),
                 cut: asked.earlier.as_ref().is_some_and(|one| one.cut),
@@ -311,6 +315,7 @@ impl Talks {
             of: asked.of,
             folder,
             own,
+            start: room,
             tidy: AtomicBool::new(false),
             open,
             works: Mutex::default(),
