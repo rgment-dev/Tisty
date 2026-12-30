@@ -2127,6 +2127,28 @@ test("the kit of the next minor", async (t) => {
     ]);
   });
 
+  await t.test("a draft that is gone already is let go of, and what is typed meanwhile goes in another", async () => {
+    const [{ draftFor }, { bridge, Refused }] = await inPage("draft.ts");
+    let why = "missing";
+    let drafts = 0;
+    bridge.answer = async (method) => {
+      if (method === "drafts.hold") return { draft: `d${++drafts}` };
+      await new Promise((done) => setTimeout(done, 5));
+      throw new Refused(why);
+    };
+    const draft = draftFor({ kind: "demo/note" });
+    await draft.hold("a");
+    const dropping = draft.drop();
+    await eventually(() => bridge.calls.length === 2, "it is being let go of");
+    await Promise.all([dropping, draft.hold("b")]);
+    const to = { kind: "demo/note" };
+    assert.deepEqual(bridge.calls.at(-1), ["drafts.hold", { to, text: "b" }]);
+    why = "denied";
+    await assert.rejects(draft.drop(), { why });
+    await draft.hold("c");
+    assert.deepEqual(bridge.calls.at(-1), ["drafts.hold", { to, text: "c", draft: "d2" }]);
+  });
+
   await t.test("what was left is found by its place, and who may not write left nothing", async () => {
     const [{ draftFor }, { bridge, Refused }] = await inPage("draft.ts");
     const doc = "2026-01-01-trip.md";

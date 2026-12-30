@@ -1,9 +1,9 @@
 diff --git a/draft.ts b/draft.ts
 new file mode 100644
-index 0000000..1f5ee97
+index 0000000..0bb6e01
 --- /dev/null
 +++ b/draft.ts
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,101 @@
 +import type { DraftCard, DraftFor, Settled } from "tisty-api";
 +import { call, Refused } from "./bridge.ts";
 +
@@ -20,6 +20,11 @@ index 0000000..1f5ee97
 +
 +const placeOf = ({ of, kind }: DraftFor): string =>
 +  JSON.stringify([kind, Object.entries(of ?? {}).sort()]);
++
++function goneAlready(error: unknown): Pick<Settled, "answer"> {
++  if (error instanceof Refused && error.why === "missing") return { answer: "done" };
++  throw error;
++}
 +
 +/** What the person writes for one place, which Tisty keeps until it is saved: closing the page loses nothing. */
 +export function draftFor(to: DraftFor): Draft {
@@ -53,7 +58,7 @@ index 0000000..1f5ee97
 +  }
 +
 +  /** Lets go of what there was as this call began, once it is done. What is typed meanwhile waits in line. */
-+  function letGo(asked: Promise<Settled>, goesOn: boolean): Promise<void> {
++  function letGo(asked: Promise<Pick<Settled, "answer">>, goesOn: boolean): Promise<void> {
 +    const before = latest;
 +    line = asked.then(({ answer }) => {
 +      if (answer !== "done") return;
@@ -96,7 +101,7 @@ index 0000000..1f5ee97
 +    async drop() {
 +      await caughtUp(() => {});
 +      if (name === null) latest = null;
-+      else await letGo(call("drafts.drop", { draft: name }), false);
++      else await letGo(call("drafts.drop", { draft: name }).catch(goneAlready), false);
 +    },
 +  };
 +}
