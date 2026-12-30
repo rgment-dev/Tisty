@@ -86,7 +86,7 @@ export const ALLOWED = [
   { file: "app/src/Quick.tsx", has: "mode.official)", why: "Identity: the capture says whose mode it is and where it writes, unless it comes with Tisty." },
   { file: "app/src/Quick.tsx", has: "!chosen.official", why: "Identity: the capture says whose mode it is and where it writes, unless it comes with Tisty." },
   { file: "app/src/plugins/PluginWindow.tsx", has: "warningFor(kept?.row.official", why: "Trust: what comes with Tisty is asked about with no warning of a stranger." },
-  { file: "app/src/plugins/PluginWindow.tsx", has: "pluginRemoveBack", why: "Removed, the installer's copy can be brought back." },
+  { file: "app/src/plugins/PluginWindow.tsx", has: "back: kept?.row.official", why: "Removed, the installer's copy can be brought back." },
   { file: "app/src/plugins/PluginWindow.tsx", has: 'row.why === "unbacked" && !row.official', why: "Identity: says whether it is Tisty's own or where it came from." },
   { file: "app/src/plugins/PluginWindow.tsx", has: "FROM_WORD[row.provenance]", why: "Identity: says whether it is Tisty's own or where it came from." },
   { file: "app/src/plugins/captures.ts", has: "typeof mode.official", why: "Whether a kept capture reads whole." },
