@@ -11,7 +11,7 @@ export interface ReviewsListArgs {
   readonly after?: string;
   /** Only these. Left out, all. */
   readonly kinds?: readonly ReviewKind[];
-  /** What it is about, or a folder for all in it. Left out, all. */
+  /** The document it is about, or a folder for all in it. Left out, all. */
   readonly of?: Thing;
 }
 
@@ -31,8 +31,8 @@ export interface ReviewsProposeArgs {
   /** What it is to say, whole, in Markdown. */
   readonly text: string;
   /**
-   * What it is about: a document or an entry to change, or the folder for a new document. Left out,
-   * a new document with no folder.
+   * What it is about: a document to change, or the folder for a new document. Left out, a new
+   * document with no folder.
    */
   readonly of?: Thing;
   /**
@@ -90,15 +90,11 @@ export type ReviewKind =
   /** Somebody proposes a change. */
   | "change"
   /** Somebody proposes something new. */
-  | "new"
-  /** Both sides of a mirror changed. */
-  | "clash"
-  /** Something is about to leave Tisty. */
-  | "leaving";
+  | "new";
 
 /** What the window marks for the person to begin with. They decide. */
 export type ReviewLeaning =
-  /** Take what is proposed, or what came from outside. */
+  /** Take what is proposed. */
   | "take"
   /** Leave it as it is in Tisty. */
   | "leave"
