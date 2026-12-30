@@ -42,12 +42,18 @@ export interface Door {
 export const DOORS: Readonly<Record<string, Door>> = {
   // activity
   // clock
+  "clock.list": { any: ["clock.own"], does: "reads" },
+  "clock.set": { any: ["clock.own"], does: "writes" },
   // device
   // docs
   "docs.createFolder": { any: ["docs.organize"], does: "writes" },
   "docs.move": { any: ["docs.organize"], does: "writes" },
   "docs.setFields": { any: ["docs.organize"], does: "writes" },
   // drafts
+  "drafts.drop": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.get": { any: ["docs.add", "docs.write", "blocks.write"], does: "reads" },
+  "drafts.hold": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
   // history
   "history.compare": { any: [], does: "asks" },
@@ -78,8 +84,14 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "processes.keep": { any: ["processes.keep"], does: "asks" },
   "processes.list": { any: ["processes.keep"], does: "reads" },
   // reviews
+  "reviews.drop": { any: ["reviews.propose"], does: "writes" },
+  "reviews.list": { any: ["reviews.read"], does: "reads" },
+  "reviews.open": { any: ["reviews.read"], does: "asks" },
+  "reviews.propose": { any: ["reviews.propose"], does: "writes" },
   // store
   "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },
   // talks
   // tasks
+  "tasks.close": { any: ["tasks.close"], does: "writes" },
+  "tasks.update": { any: ["tasks.change"], does: "writes" },
 };

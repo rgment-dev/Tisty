@@ -15,6 +15,7 @@ use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
+use crate::pieces::{Piece, Unfit};
 use crate::plugin_data::{Gone, Refused, Slot};
 use crate::selecting::{Selection, Sight, Wanted};
 use crate::{Error, State};
@@ -61,6 +62,9 @@ pub struct Target {
     pub when: Wanted,
     #[serde(default)]
     pub form: Shape,
+    /// Only this piece of the file, whose rest is somebody else's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<Piece>,
 }
 
 impl Target {
@@ -88,6 +92,10 @@ pub enum Unset {
     /// Nothing says how a new file is, or two words say it.
     Born,
     At(Astray),
+    /// The file its name says takes no such piece.
+    Piece(Unfit),
+    /// A piece only goes out, with no fixed words above it.
+    Alone,
     Kept(Refused),
 }
 
@@ -124,9 +132,18 @@ impl Union {
             if one.place.is_empty() || one.place.len() > LONGEST_KEY {
                 return Err(Unset::Targets);
             }
-            if !files.insert((&one.place, one.at.to_lowercase())) {
+            let (place, file) = (one.place.as_str(), one.at.to_lowercase());
+            let mut others = files.iter();
+            // Several pieces of one file are several things; the whole of it leaves no room for them.
+            let part = one.part.as_ref().map(|part| (part.kind, part.name()));
+            let twice = others.any(|(there, other, beside): &(&str, String, Option<_>)| {
+                (*there, other) == (place, &file)
+                    && (beside.is_none() || part.is_none() || *beside == part)
+            });
+            if twice {
                 return Err(Unset::Twice);
             }
+            files.insert((place, file, part));
             if (one.form.head.as_deref()).is_some_and(|head| head.contains('\r')) {
                 return Err(Unset::Endings);
             }
@@ -140,7 +157,13 @@ impl Union {
                 }
                 parts.insert(name, "a".to_owned());
             }
-            laid(&one.at, &parts).map_err(Unset::At)?;
+            let sample = laid(&one.at, &parts).map_err(Unset::At)?;
+            if let Some(part) = &one.part {
+                if self.ways.back || one.form.head.is_some() {
+                    return Err(Unset::Alone);
+                }
+                part.fits(&sample).map_err(Unset::Piece)?;
+            }
         }
         Ok(())
     }
@@ -289,6 +312,7 @@ pub struct Due {
     plain: bool,
     paused: bool,
     partly: bool,
+    part: Option<Piece>,
 }
 
 impl Due {
@@ -309,6 +333,7 @@ impl Due {
             plain: self.plain,
             paused: self.paused,
             partly: self.partly,
+            part: self.part.as_ref(),
         }
     }
 }
@@ -476,6 +501,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     others: others(here.state, &union.of, kept, body, &sign, grant),
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
+                    part: target.part.clone(),
                     doc,
                 });
             }
@@ -505,8 +531,9 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
 
 // The file is another document's, which is still there and nobody could look at now: not seen, it did not let it go.
 fn of_another(state: &State, book: &Book, seen: &BTreeSet<DocId>, one: &Due) -> bool {
-    let chosen = book.chosen(&one.at, []);
-    let wrote = book.row(&one.at).map(|row| row.doc.as_str());
+    let thing = one.thing();
+    let chosen = book.chosen(thing.spot(), []);
+    let wrote = book.row(thing.spot()).map(|row| row.doc.as_str());
     chosen != Some(one.doc.as_str())
         && [chosen, wrote]
             .into_iter()

@@ -15,7 +15,8 @@ import type {
   Stored,
 } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
-import type { ClockRangArgs, ClockSetArgs } from "./clock";
+import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
+import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
 import type { DeviceRecordArgs } from "./device";
 import type {
   DocDrawn,
@@ -172,6 +173,8 @@ export interface RefusalData extends Before.RefusalData {
 export interface TistyMethods
   extends Omit<
     Before.TistyMethods,
+    | "card.copyPath"
+    | "card.openMenu"
     | "docs.addEntry"
     | "docs.append"
     | "docs.create"
@@ -196,9 +199,17 @@ export interface TistyMethods
   "activity.get": { args: ActivityGetArgs; value: Activity };
   /**
    * Asks Tisty to wake the plugin at a time, once or again and again, or to stop. The person sees
-   * it in Settings. Permission `clock.own` (minimal). Since 1.1.
+   * it in Settings and may turn it off there: from then on it is declined, under that name. All the
+   * alarms of a plugin wake it a limited number of times a day, and what does not fit comes once
+   * the next day. Permission `clock.own` (minimal). Since 1.1.
    */
   "clock.set": { args: ClockSetArgs; value: Opened };
+  /**
+   * Lists the alarms the plugin has set. Its own and no other's. One that has come and does not
+   * repeat is not there, and one the person turned off is. Permission `clock.own` (minimal). Since
+   * 1.1.
+   */
+  "clock.list": { args: ClockListArgs; value: ListOfClockAlarm };
   /**
    * Records sound or takes a photo, and keeps it as a file inside Tisty. A sign is in sight while
    * it records, and the person stops it when they want. Permission `device.record` (risky). Since
@@ -207,25 +218,29 @@ export interface TistyMethods
   "device.record": { args: DeviceRecordArgs; value: Settled };
   /**
    * Holds what the person is writing, so nothing is lost before it is saved. For a document, an
-   * entry, or an entry that is not there yet. Tisty shares it among windows and, if the page
-   * closes, saves it when it goes in cleanly and keeps it when it does not. It needs what writing
-   * there needs. Permission `docs.add` (medium) or `docs.write` (medium). Since 1.1.
+   * entry, the block a window has open, or an entry that is not there yet. Tisty shares it among
+   * windows: what two of them type is put together where it fits, and is two drafts where it does
+   * not. Once the page closes it does what whenClosed says. Each place needs its own permission:
+   * docs.write for a document or an entry, blocks.write for a block and docs.add for what is not
+   * there yet. Permission `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium).
+   * Since 1.1.
    */
   "drafts.hold": { args: DraftsHoldArgs; value: DraftCard };
   /**
-   * Lists what the plugin holds and has not saved. What lost its place comes too. Permission
-   * `docs.add` (medium) or `docs.write` (medium). Since 1.1.
+   * Lists what the plugin holds and has not saved. The last one written goes last. What lost its
+   * place comes too. Those of a place the plugin may not write in do not. Permission `docs.add`
+   * (medium) or `docs.write` (medium) or `blocks.write` (medium). Since 1.1.
    */
   "drafts.get": { args: DraftsGetArgs; value: ListOfDraftCard };
   /**
-   * Saves what is held. If somebody else wrote meanwhile, Tisty puts both together. When it cannot,
-   * it answers waiting and the person decides. Permission `docs.add` (medium) or `docs.write`
-   * (medium). Since 1.1.
+   * Saves what is held. If somebody else wrote meanwhile, Tisty puts both together and changes no
+   * byte nobody touched. When it cannot, it answers waiting and the draft stays. Permission
+   * `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium). Since 1.1.
    */
   "drafts.save": { args: DraftsSaveArgs; value: Settled };
   /**
    * Lets go of what is held, without saving it.  Permission `docs.add` (medium) or `docs.write`
-   * (medium). Since 1.1.
+   * (medium) or `blocks.write` (medium). Since 1.1.
    */
   "drafts.drop": { args: DraftsDropArgs; value: Settled };
   /**
@@ -335,7 +350,7 @@ export interface TistyMethods
    * mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it
    * runs and its settings. Permission `mirror.in` (risky) or `mirror.out` (critical) or
    * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `secrets.pass`
-   * (critical) too. Since 1.1.
+   * (critical) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -344,7 +359,7 @@ export interface TistyMethods
    * to keep is told too, on its own. When two documents go to one file, neither is written until
    * the person chooses, with reviews.open, and their choice is kept on that computer. Permission
    * `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
-   * `mirror.runnable` (critical). Since 1.1.
+   * `mirror.runnable` (critical). Part of it needs `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -382,13 +397,16 @@ export interface TistyMethods
   "network.signIn": { args: NetworkSignInArgs; value: SignedIn };
   /**
    * Proposes a change to a document, or a new one, without writing it. It waits until the person
-   * takes it or leaves it, so it always answers waiting. Permission `reviews.propose` (minimal).
-   * Since 1.1.
+   * takes it or leaves it, on the computer where it was proposed. It answers done, and nothing
+   * waits, when the document says so already. Without docs.read it always answers waiting, so it
+   * tells nothing of the document, and one that cannot be taken the person can only leave.
+   * Permission `reviews.propose` (minimal). Since 1.1.
    */
   "reviews.propose": { args: ReviewsProposeArgs; value: Settled };
   /**
-   * Lists what waits for the person to decide. Only of what the plugin may read. Permission
-   * `reviews.read` (medium). Since 1.1.
+   * Lists what waits for the person to decide. Only of what the plugin may read, the newest first.
+   * What it proposed itself comes too, and what is out of its reach is neither told nor counted.
+   * Permission `reviews.read` (medium). Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**
@@ -498,9 +516,9 @@ export interface TistyMethods
    */
   "tasks.update": { args: TasksUpdateArgs; value: Settled };
   /**
-   * Closes a task as done, or opens it again. One that repeats goes on to its next day. The person
-   * is told, with a way to undo it, unless they did it with a click right before. Permission
-   * `tasks.close` (medium). Since 1.1.
+   * Closes a task as done, or opens it again. One that repeats goes on to its next day, and that
+   * one comes back too. The person is told, with a way to undo it, unless they did it with a click
+   * right before. Permission `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
   /**
@@ -592,6 +610,20 @@ export interface TistyMethods
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
   /**
+   * Copies the whole path of one place of the document, for the person to open it. Once for a click
+   * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
+   * folder where the plugin sees {home}, and the plugin never receives the whole path. Permission
+   * `ui.cards` (minimal) and `ui.copy` (medium). Since 1.0.
+   */
+  "card.copyPath": { args: CardCopyPathArgs; value: null };
+  /**
+   * Opens Tisty's own menu of one place of the document, to pause or resume it. It opens once for a
+   * click or a key in the card, within a second, and never out of the card. Tisty draws it, names
+   * the place and does what the person chooses. It answers the same whatever they choose, or if
+   * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
+   */
+  "card.openMenu": { args: CardOpenMenuArgs; value: null };
+  /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each
    * thing it hangs from. Permission `store.own` (minimal) or `store.synced` (minimal). Since 1.0.
@@ -631,8 +663,8 @@ export interface TistyMethods
 export interface PluginMethods extends Before.PluginMethods {
   /**
    * Tells the plugin that a time it asked for has come. With no page open, Tisty opens the one out
-   * of sight. What passed while Tisty was closed comes when it opens. Permission `clock.own`
-   * (minimal). Since 1.1.
+   * of sight. What passed while Tisty was closed comes when it opens. One that no page could hear
+   * is told again within minutes. Permission `clock.own` (minimal). Since 1.1.
    */
   "clock.rang": { args: ClockRangArgs; value: null };
   /**

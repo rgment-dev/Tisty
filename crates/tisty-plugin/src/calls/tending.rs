@@ -14,12 +14,12 @@ const CLOSE: &str = "tasks.close";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        narrowed(CHANGE, Class::Medium, Narrowing::OptionalList),
-        narrowed(CLOSE, Class::Medium, Narrowing::OptionalList),
+        narrowed(CHANGE, Class::Medium, Narrowing::OptionalList).ready(),
+        narrowed(CLOSE, Class::Medium, Narrowing::OptionalList).ready(),
     ],
     doors: &[
-        writes("tasks.update", &[CHANGE]),
-        writes("tasks.close", &[CLOSE]),
+        writes("tasks.update", &[CHANGE]).ready(),
+        writes("tasks.close", &[CLOSE]).ready(),
     ],
 };
 
@@ -63,7 +63,7 @@ pub struct TasksUpdate {
     /// How it is put first, or null for no way.
     #[serde(default)]
     pub priority: Change<Priority>,
-    /// When it is to ring, in the person's own time. These take the place of those it had.
+    /// When it is to ring, each with its hour, in the person's own time. These take the place of those it had.
     #[serde(default)]
     pub reminders: Maybe<Few<Day, MOST_REMINDERS>>,
     /// The tags to put on it, without #.

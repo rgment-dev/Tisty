@@ -1,7 +1,7 @@
-use tisty_markdown::diagrams::{Seek, sought_in};
+use tisty_markdown::diagrams::{Seek, as_read, sought_in};
 
 use super::{Draft, To};
-use crate::merge::merged;
+use crate::merge::bytes::{alike, joined, written_over};
 
 /// What saving a draft does to its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,7 +28,11 @@ pub fn stands(draft: &Draft, now: Option<&str>) -> Stands {
     match (&draft.to, now) {
         (To::New { .. }, _) => Stands::Same,
         (_, None) => Stands::Lost,
-        (_, Some(now)) => match draft.base.as_ref().is_some_and(|base| base.text == now) {
+        (_, Some(now)) => match draft
+            .base
+            .as_ref()
+            .is_some_and(|base| alike(&base.text, now))
+        {
             true => Stands::Same,
             false => Stands::Changed,
         },
@@ -43,16 +47,21 @@ pub fn landing(draft: &Draft, now: Option<&str>) -> Landing {
     let Some(now) = now else {
         return Landing::Lost;
     };
-    if now == text {
+    // A block is written back with an end to its last line, whatever the page said.
+    let same = |one: &str, other: &str| match draft.to.weaves() {
+        true => alike(one, other),
+        false => as_read(one) == as_read(other),
+    };
+    if same(now, text) {
         return Landing::There;
     }
     let Some(base) = &draft.base else {
         return Landing::Waits;
     };
-    if base.text == now {
-        return Landing::Takes(text.clone());
+    if same(&base.text, now) {
+        return Landing::Takes(written_over(now, text));
     }
-    let whole = draft.to.weaves().then(|| merged(&base.text, text, now));
+    let whole = draft.to.weaves().then(|| joined(&base.text, text, now));
     whole.flatten().map_or(Landing::Waits, Landing::Takes)
 }
 
@@ -66,20 +75,46 @@ pub fn on_closing(draft: &Draft, now: Option<&str>) -> Landing {
 
 /// What the block a draft was written over says now: the one that still reads as it did, or whatever took its place.
 pub fn block_now(draft: &Draft, body: &str) -> Option<String> {
+    Some(block_at(draft, body)?.says)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Block {
+    /// Its place among those of its language.
+    pub nth: usize,
+    pub says: String,
+    /// Whether it could be no other: of several that said the same, one more or one less leaves it in doubt.
+    pub sure: bool,
+}
+
+pub fn block_at(draft: &Draft, body: &str) -> Option<Block> {
     let To::Block { language, nth, .. } = &draft.to else {
         return None;
     };
     let all = sought_in(body, Seek::Fence(language));
+    let twin = draft.base.as_ref().and_then(|base| base.twin);
     let reads = |said: &str| {
-        all.iter()
-            .enumerate()
-            .filter(|(_, one)| one.source == said)
-            .min_by_key(|(at, _)| at.abs_diff(*nth))
-            .map(|(_, one)| one.source.to_owned())
+        let said = as_read(said);
+        let same = all.iter().enumerate();
+        let same = same.filter(|(_, one)| as_read(&one.source) == said);
+        let same: Vec<usize> = same.map(|(at, _)| at).collect();
+        let own = twin.filter(|twin| twin.of == same.len());
+        let own = own.and_then(|twin| same.get(twin.nth));
+        let near = same.iter().min_by_key(|at| at.abs_diff(*nth))?;
+        let alone = same.len() == 1 && twin.is_none_or(|twin| twin.of < 2);
+        Some((*own.unwrap_or(near), own.is_some() || alone))
     };
     let was = draft.base.as_ref().and_then(|base| reads(&base.text));
-    was.or_else(|| reads(&draft.text))
-        .or_else(|| all.get(*nth).map(|one| one.source.to_owned()))
+    // Its own words elsewhere are its own only once they went out: another block may say them too.
+    let went = || Some((reads(&draft.sent.as_ref()?.text)?.0, true));
+    // Changed since, it is the one in its place, as far as none was put in or taken out.
+    let there = || Some((*nth, twin.is_none_or(|twin| twin.all == all.len())));
+    let (nth, sure) = was.or_else(went).or_else(there)?;
+    Some(Block {
+        nth,
+        says: all.get(nth)?.source.to_owned(),
+        sure,
+    })
 }
 
 /// The one change that turns a text into another: what it takes out, from where to where, and what it puts in.
