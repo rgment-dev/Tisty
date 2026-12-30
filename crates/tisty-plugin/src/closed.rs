@@ -148,8 +148,13 @@ fn wide(name: &str) -> String {
     name.to_uppercase().to_lowercase()
 }
 
+// Windows takes `credentials::$DATA` for credentials.
+fn itself(name: &str) -> &str {
+    name.split_once(':').map_or(name, |(name, _)| name)
+}
+
 pub fn file(name: &str) -> Option<Shut> {
-    let quiet = wide(name);
+    let quiet = wide(itself(name));
     let ending = quiet.rsplit_once('.').map_or("", |(_, ending)| ending);
     let keys = KEY_FILES.contains(&quiet.as_str())
         || KEY_ENDINGS.contains(&ending)
@@ -172,7 +177,7 @@ fn told_apart(folders: &[String], file: &str) -> bool {
 }
 
 pub fn folder(name: &str) -> Option<Shut> {
-    match KEY_FOLDERS.contains(&wide(name).as_str()) {
+    match KEY_FOLDERS.contains(&wide(itself(name)).as_str()) {
         true => Some(Shut::Keys),
         false => folder_denied(name, Case::Folded).then_some(Shut::Runs),
     }

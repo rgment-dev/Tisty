@@ -246,6 +246,12 @@ describe("the entry of a plugin in the sidebar", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("wears the line the plugin draws by itself", () => {
+    setOpen([plugin("alpha", { views: [{ ...BOARD, icon: "path:M3 3h18v18" }] })]);
+    render(<SidePluginViews chosen={{ named: "tasks" }} onChoose={() => {}} />);
+    expect(screen.getByRole("button").querySelector('path[d="M3 3h18v18"]')).toBeTruthy();
+  });
+
   it("says what its number means, and nothing of it without a number", async () => {
     setOpen([plugin("alpha", { views: [BOARD] })]);
     render(<SidePluginViews chosen={{ named: "tasks" }} onChoose={() => {}} />);

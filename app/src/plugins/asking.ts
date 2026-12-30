@@ -8,9 +8,12 @@ import type {
   Lacks,
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
+import type { AccountSite } from "../api/pluginAccounts";
 import type { SiteLooked } from "../api/pluginGivenSites";
+import type { MirrorsShown } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
+import type { ScriptShown } from "../api/pluginScripts";
 import type { ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./bridge";
 import type { ReviewLeaning } from "./next/types";
@@ -43,6 +46,13 @@ export interface PlacesAsked {
   pick(): Promise<readonly PlaceOffer[]>;
 }
 
+/** What a plugin wants Tisty to keep in step from now on: which documents, with which files and in which ways. */
+export interface MirrorsAsked {
+  readonly kind: "mirrors";
+  readonly plugin: string;
+  readonly shown: MirrorsShown;
+}
+
 /** An address a plugin wants to connect to; `look` tells where the one the person wrote leads. */
 export interface SiteAsked {
   readonly kind: "site";
@@ -53,6 +63,19 @@ export interface SiteAsked {
   /** Tisty asks for each thing this plugin sends. */
   readonly asks: boolean;
   look(said: string): Promise<SiteLooked>;
+}
+
+/** An account a plugin wants the person to sign in to, in their own browser. */
+export interface AccountAsked {
+  readonly kind: "account";
+  readonly plugin: string;
+  readonly service: string;
+  readonly sites: readonly AccountSite[];
+  readonly scopes: readonly string[];
+  /** Tisty asks for each thing this plugin sends. */
+  readonly asks: boolean;
+  /** Gives it up while the browser is open. */
+  leave(): Promise<void>;
 }
 
 // A file as it stands and as it would be left, for the person to see before it changes.
@@ -99,6 +122,13 @@ export interface ProcessAsked {
   readonly seconds: number;
   // Set for a hook the person tries: it is a script of theirs, run here or in a WSL distribution.
   readonly hook?: { readonly distro: string | null };
+}
+
+/** Scripts that other programs may run from then on, whenever they want. */
+export interface ScriptsAsked {
+  readonly kind: "scripts";
+  readonly plugin: string;
+  readonly scripts: readonly ScriptShown[];
 }
 
 export interface TogetherAsked {
@@ -268,9 +298,12 @@ export type Asked = AskedBy &
   (
     | TargetsAsked
     | PlacesAsked
+    | MirrorsAsked
     | SiteAsked
+    | AccountAsked
     | WriteAsked
     | ProcessAsked
+    | ScriptsAsked
     | TogetherAsked
     | PermissionAsked
     | AgentsAsked

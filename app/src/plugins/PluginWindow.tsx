@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold } from "../api/events";
+import { pluginAccountForget } from "../api/pluginAccounts";
 import { pluginGivenSiteForget } from "../api/pluginGivenSites";
 import {
   type Asked,
@@ -17,11 +18,13 @@ import {
   pluginTurnOn,
 } from "../api/pluginKeeping";
 import { pluginPlacedForget } from "../api/pluginPlaces";
+import { pluginScriptForget, pluginScriptPause } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
 import { pluginHistoryLetGo, pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { leftUnsaved } from "../saving";
+import PluginAccounts from "../ui/PluginAccounts";
 import PluginAlarms from "../ui/PluginAlarms";
 import PluginApproved from "../ui/PluginApproved";
 import PluginData from "../ui/PluginData";
@@ -31,6 +34,7 @@ import PluginInstall from "../ui/PluginInstall";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
 import PluginPlaced from "../ui/PluginPlaced";
 import { useRemoving } from "../ui/PluginRemoving";
+import PluginScripts from "../ui/PluginScripts";
 import PluginSettings from "../ui/PluginSettings";
 import PluginSites from "../ui/PluginSites";
 import PluginStanding, { standsWell } from "../ui/PluginStanding";
@@ -213,6 +217,17 @@ export default function PluginWindow({ id, permission }: Props) {
             onTake={(site) => doing(pluginSiteWithdraw(id, site), fill("pluginSitesTaken", site))}
           />
           {PLUGIN_API_NEXT && (
+            <PluginScripts
+              id={id}
+              kept={kept}
+              working={working}
+              onPause={(script, paused) => doing(pluginScriptPause(id, script, paused))}
+              onTake={(script) =>
+                doing(pluginScriptForget(id, script), fill("pluginScriptTaken", script))
+              }
+            />
+          )}
+          {PLUGIN_API_NEXT && (
             <PluginPlaced
               id={id}
               kept={kept}
@@ -235,6 +250,16 @@ export default function PluginWindow({ id, permission }: Props) {
               working={working}
               onTake={(site) =>
                 doing(pluginGivenSiteForget(id, site), fill("pluginGivenSitesTaken", site))
+              }
+            />
+          )}
+          {PLUGIN_API_NEXT && (
+            <PluginAccounts
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(one) =>
+                doing(pluginAccountForget(id, one.name), fill("pluginAccountsTaken", one.service))
               }
             />
           )}

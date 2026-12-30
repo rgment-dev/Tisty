@@ -160,7 +160,7 @@ export interface MirrorBorn {
 
 /** One thing a mirror keeps in step, or the mirror itself while it has none. */
 export interface MirrorCard {
-  /** Each file it is kept in. */
+  /** Each file it is kept in. Without docs.read, each place once. */
   readonly ends: readonly MirrorEnd[];
   /** What can be done. */
   readonly may: readonly MirrorMay[];
@@ -169,8 +169,8 @@ export interface MirrorCard {
   /** Whether it is a file no mirror keeps that came since the last time they were asked for. */
   readonly new: boolean;
   /**
-   * What it keeps. Null when it is only outside, and when the mirror has nothing to keep yet, which
-   * has no ends either.
+   * What it keeps. Null when it is only outside, when the mirror has nothing to keep yet, and when
+   * it chooses by what they say and the plugin has no docs.read. Those two have no ends either.
    */
   readonly of: Thing | null;
   /** What reviews.open takes to show it, or null when nothing waits. */
@@ -189,7 +189,7 @@ export interface MirrorChange {
   readonly does: MirrorDoes;
   /** What in Tisty, or null when it is not there yet. */
   readonly of: Thing | null;
-  /** The file. */
+  /** The file. Without docs.read only its place, as the name may say what is in the document. */
   readonly to: Thing;
 }
 
@@ -231,13 +231,15 @@ export interface MirrorEnd {
   readonly changedAt: string | null;
   /** The piece of it, or null when it is all of it. */
   readonly part: FilePart | null;
-  /** The other documents that go to the same file. Empty when it goes alone. */
+  /**
+   * The other documents that go to the same file. Empty when it goes alone, and without docs.read.
+   */
   readonly rivals: readonly Thing[];
   /** How it stands and why, in the person's language. */
   readonly said: string;
   /** How it stands. */
   readonly state: MirrorState;
-  /** The file. */
+  /** The file. Without docs.read only its place, as the name may say what is in the document. */
   readonly to: Thing;
 }
 
@@ -256,7 +258,7 @@ export type MirrorFrom =
     }
   /** Whatever meets a filter. */
   | {
-      /** The filter. */
+      /** The filter. One that looks at tags or at what a header says needs docs.read. */
       readonly every: Filter;
       /** Whether they all go in one file, one after another. Only outwards. */
       readonly joined?: boolean;
@@ -293,8 +295,8 @@ export type MirrorState =
   /** The person paused it. */
   | "paused"
   /**
-   * Tisty has not written it yet, or the plugin may not know: with neither mirror.in nor files.read
-   * in that place, it is told this whatever the file says.
+   * Tisty has not written it yet, or the plugin may not know: without docs.read, or with neither
+   * mirror.in nor files.read in that place, it is told this whatever is there.
    */
   | "to-write"
   /** It waits for the person's yes. */
@@ -345,14 +347,16 @@ export interface MirrorTo {
   /**
    * The file in it. It may name {title}, {id}, the parts the filter took and any field, as
    * {status}/{title}.md. A part takes no /, unless it is asked for as {name...}. A thing that does
-   * not say that field, or says several things in it, waits. Left out, each keeps its name.
+   * not say that field, or says several things in it, waits. One that connects a program to an
+   * agent over MCP, by its name or by what it says, is never kept, whatever the permission. Left
+   * out, each keeps its name.
    */
   readonly path?: Inside;
   /** What of each document goes to the file. Left out, all of it. */
   readonly takes?: MirrorTakes;
   /**
    * What the fields of a thing say for it to go here. Several values are any of them. Left out, all
-   * go.
+   * go. It needs docs.read.
    */
   readonly when?: Readonly<Record<string, string | number | boolean | readonly string[]>>;
 }
@@ -374,8 +378,9 @@ export interface MirrorsSet {
   /** How it ended. Done too when it only tried. */
   readonly answer: Outcome;
   /**
-   * What changed, or what would. With try, a file no mirror keeps yet is told only to who has
-   * files.read, and more says that there are others.
+   * What changed, or what would. Without docs.read each is told once in each place, as wait,
+   * whatever comes of it. With try, a file no mirror keeps yet is told only to who has files.read,
+   * and more says that there are others.
    */
   readonly changes: readonly MirrorChange[];
   /** The names of the mirrors, in the order they were asked for. Empty when none is kept. */
