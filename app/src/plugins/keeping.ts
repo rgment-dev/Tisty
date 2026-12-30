@@ -99,11 +99,22 @@ export const typeSaid = (type: string): string => {
   return word ? t(word) : type;
 };
 
+// Each line has where the person signs in, where the key comes from and the hosts it goes to.
+const accountHosts = (lines: readonly string[]): readonly string[] => [
+  ...new Set(
+    lines.flatMap((line) =>
+      line.split(" ").map((one) => (one.includes("://") ? new URL(one).host : one)),
+    ),
+  ),
+];
+
 export const reachSaid = (asked: Asked): string | undefined => {
   const reach = asked.reach;
   if (reach === "everything" || reach === "diary") return undefined;
   if (diaryOnly(asked) && asked.id in IN_THE_DIARY) return undefined;
   if ("root" in reach) return t("pluginReachAgents");
+  if ("hosts" in reach && asked.id === "network.signIn")
+    return fill("pluginAccountsOf", accountHosts(reach.hosts).join(", "));
   if ("hosts" in reach) return fill("pluginHosts", reach.hosts.join(", "));
   if ("event" in reach) return HEARD[reach.event] ? t(HEARD[reach.event]) : reach.event;
   if ("type" in reach) return fill("pluginReachType", typeSaid(reach.type));
@@ -128,7 +139,8 @@ const LINK_LEAVES: Leaving = { said: "pluginLinkLeaves", under: "ui.open" };
 export const leavingBy = (asked: readonly Pick<Asked, "id">[]): readonly Leaving[] => {
   const asks = (...ids: string[]) => asked.some((one) => ids.includes(one.id));
   return [
-    ...(asks("ui.sheets-others") && asks("network.fetch", "network.site", "network.local")
+    ...(asks("ui.sheets-others") &&
+    asks("network.fetch", "network.site", "network.local", "network.signIn")
       ? [SHEET_LEAVES]
       : []),
     ...(asks("docs.write") && asks("ui.open") && asks("docs.read", "docs.private")

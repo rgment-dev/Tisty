@@ -68,7 +68,7 @@ mod links;
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
 #[path = "plugin_bridge_net.rs"]
-mod net;
+pub(crate) mod net;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]

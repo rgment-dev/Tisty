@@ -8,6 +8,7 @@ import type {
   Lacks,
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
+import type { AccountSite } from "../api/pluginAccounts";
 import type { SiteLooked } from "../api/pluginGivenSites";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
@@ -53,6 +54,19 @@ export interface SiteAsked {
   /** Tisty asks for each thing this plugin sends. */
   readonly asks: boolean;
   look(said: string): Promise<SiteLooked>;
+}
+
+/** An account a plugin wants the person to sign in to, in their own browser. */
+export interface AccountAsked {
+  readonly kind: "account";
+  readonly plugin: string;
+  readonly service: string;
+  readonly sites: readonly AccountSite[];
+  readonly scopes: readonly string[];
+  /** Tisty asks for each thing this plugin sends. */
+  readonly asks: boolean;
+  /** Gives it up while the browser is open. */
+  leave(): Promise<void>;
 }
 
 // A file as it stands and as it would be left, for the person to see before it changes.
@@ -267,6 +281,7 @@ export type Asked = AskedBy &
     | TargetsAsked
     | PlacesAsked
     | SiteAsked
+    | AccountAsked
     | WriteAsked
     | ProcessAsked
     | TogetherAsked

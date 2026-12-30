@@ -4,6 +4,7 @@ use semver::{Op, Version, VersionReq};
 use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
+use crate::accounts::{self, SaidService};
 use crate::api;
 use crate::bars;
 use crate::brought;
@@ -203,6 +204,10 @@ struct SaidPermission {
     root: Option<String>,
     #[serde(default)]
     hosts: Option<Vec<String>>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    accounts: Option<Vec<SaidService>>,
     #[serde(default)]
     event: Option<String>,
     #[serde(default)]
@@ -482,10 +487,18 @@ fn permission(said: SaidPermission) -> Result<Permission, Refusal> {
 }
 
 fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let accounts = (
+        said.accounts.is_some(),
+        said.accounts.as_deref().unwrap_or(&[]),
+    );
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let accounts: (bool, &[SaidService]) = (false, &[]);
     let given = [
         ("list", said.list.is_some()),
         ("folder", said.folder.is_some()),
         ("hosts", said.hosts.is_some()),
+        ("accounts", accounts.0),
         ("event", said.event.is_some()),
         ("kind", said.kind.is_some()),
     ];
@@ -544,6 +557,7 @@ fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
             Some(_) => Err(unfitting("folder")),
         },
         Narrowing::RequiredHosts => hosts(rule, said.hosts.as_deref().unwrap_or_default()),
+        Narrowing::RequiredAccounts => accounts::reach(rule, accounts.1),
         Narrowing::RequiredEvent => said
             .event
             .as_deref()

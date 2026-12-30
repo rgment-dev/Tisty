@@ -45,6 +45,8 @@ mod pdf;
 mod pieces;
 mod platform;
 mod plugged;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_accounts;
 mod plugin_agents;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_aside;
@@ -87,6 +89,8 @@ mod plugin_sends;
 mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_sign_in;
 mod plugin_sites;
 mod plugin_swap;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -925,6 +929,8 @@ pub(crate) fn opened(
     app.manage(plugin_placed::Placing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_given_sites::Giving::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_sign_in::Signing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 

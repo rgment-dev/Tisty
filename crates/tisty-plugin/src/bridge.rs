@@ -431,7 +431,11 @@ impl Method {
                 &[crate::calls::store::SYNCED]
             }
             #[cfg(tisty_flag = "plugin_api_next")]
-            Self::NetworkFetch => &[crate::calls::network::SITE, crate::calls::network::LOCAL],
+            Self::NetworkFetch => &[
+                crate::calls::network::SITE,
+                crate::calls::network::LOCAL,
+                crate::calls::network::SIGN_IN,
+            ],
             Self::Next(door) => door.others(),
             _ => &[],
         }

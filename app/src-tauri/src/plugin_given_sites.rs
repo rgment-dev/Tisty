@@ -431,7 +431,7 @@ pub fn plugin_site_yes(
 }
 
 // One that is gone has nothing here, and nothing is written anew for it.
-fn private_of(session: &Mutex<Session>, id: &str) -> Answer<PathBuf> {
+pub(crate) fn private_of(session: &Mutex<Session>, id: &str) -> Answer<PathBuf> {
     let paths = held(session).paths.clone();
     tisty_plugin::approved::record(&paths.plugins(), id)
         .map(|_| paths.private())

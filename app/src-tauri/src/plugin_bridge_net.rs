@@ -27,6 +27,9 @@ use crate::afar;
 mod going;
 pub use going::call;
 #[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_net_account.rs"]
+pub mod account;
+#[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_net_given.rs"]
 mod given;
 
@@ -90,6 +93,8 @@ pub struct Asked {
     /// Set when no approved host has it, so only a site the person gave would.
     #[cfg(tisty_flag = "plugin_api_next")]
     pub given: Option<given::May>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub account: Option<account::Named>,
 }
 
 #[derive(Debug, Clone)]
@@ -207,7 +212,17 @@ fn sends(record: &Installed, said: SecretSent, beside: &HeaderMap) -> Result<Sen
 }
 
 /// Reads the secret a call names, once Tisty's own locks are let go: the system may stop to ask the person.
-fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
+#[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))]
+fn keyed(
+    asked: &Asked,
+    paths: Option<&Paths>,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Option<Key>, Fault> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(name) = &asked.account {
+        let private = paths.ok_or(Refused::Failed)?.private();
+        return Ok(Some(account::keyed(&private, asked, name, stopped)?));
+    }
     let Some(sends) = &asked.secret else {
         return Ok(None);
     };
@@ -311,9 +326,20 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     let said: NetworkFetch = read(args)?;
     let mut url = Url::parse(said.url.as_str()).map_err(|_| Fault::invalid("url"))?;
     let hosts = share::hosts(record);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let account = said.account.0.map(|name| account::Named {
+        name: name.into_string(),
+        given: tisty_plugin::accounts::given(record),
+    });
+    // An account opens the hosts of the accounts, and nothing else does with one.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let hosts = match &account {
+        Some(account) => account.hosts(record)?,
+        None => hosts,
+    };
     let listed = within(&hosts, &url);
     #[cfg(tisty_flag = "plugin_api_next")]
-    let given = given::may(record).filter(|_| !listed);
+    let given = given::may(record).filter(|_| !listed && account.is_none());
     #[cfg(tisty_flag = "plugin_api_next")]
     let listed = listed || given.is_some();
     if !listed {
@@ -335,6 +361,10 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     if given.is_some() && said.secret.0.is_some() {
         return Err(Fault::invalid("secret"));
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if account.is_some() {
+        account::alone(said.secret.0.is_some(), &headers)?;
+    }
     let secret = said
         .secret
         .0
@@ -350,6 +380,8 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
         secret,
         #[cfg(tisty_flag = "plugin_api_next")]
         given,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        account,
     })
 }
 

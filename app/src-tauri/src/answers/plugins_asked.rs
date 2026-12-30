@@ -36,6 +36,7 @@ pub(super) fn chosen_as(id: &str, reach: &Reach) -> Option<&'static str> {
         Narrowing::OptionalFolder => Some("folder"),
         Narrowing::Nothing
         | Narrowing::RequiredHosts
+        | Narrowing::RequiredAccounts
         | Narrowing::RequiredEvent
         | Narrowing::RequiredType => None,
     }

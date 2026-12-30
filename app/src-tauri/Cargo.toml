@@ -91,6 +91,7 @@ qrcode.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 toml_edit.workspace = true
+idna = "1"
 jiff.workspace = true
 ulid.workspace = true
 semver.workspace = true

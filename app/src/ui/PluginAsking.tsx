@@ -16,6 +16,7 @@ import {
   type WriteAsked,
 } from "../plugins/asking";
 import { canOf } from "../plugins/keeping";
+import AccountAsking from "./AccountAsking";
 import AgentsFirst from "./AgentsFirst";
 import {
   Answers,
@@ -478,6 +479,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
+  if (asked.kind === "account") return <AccountAsking asked={asked} question={question} />;
   if (asked.kind === "site") return <SiteAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }

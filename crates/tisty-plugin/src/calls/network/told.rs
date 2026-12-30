@@ -45,19 +45,9 @@ impl Described for NetworkAskSite {
 impl Described for NetworkSignIn {
     const TEXT: Text = Text {
         summary: "Lets the person sign in to an account of a service.",
-        description: "Tisty opens their browser and keeps the key. The plugin never sees it, nor the password: it names the account in network.fetch.",
+        description: "Tisty opens their browser and keeps the key. The plugin never sees it, nor the password: it names the account in network.fetch, which needs no other permission for it. The key goes only to the hosts the manifest gives for that account, and the person sees them all. When a new version adds one, they sign in again before it goes there. Tisty renews the key while the service lets it. The plugin can do with the account all that the service lets that key do.",
         result: "account",
-        refusals: &[
-            NO_CLICK,
-            INVALID,
-            BARRED,
-            (
-                Refused::Unfit,
-                "The service does not sign in the way Tisty knows.",
-            ),
-            (Refused::Cancelled, "The person did not finish in time."),
-            FULL,
-        ],
+        refusals: &[NO_CLICK, INVALID, BARRED, FULL],
         limits: &[],
         ..NEXT
     };
@@ -65,7 +55,7 @@ impl Described for NetworkSignIn {
     fn examples() -> Vec<Example<SignedIn>> {
         vec![Example {
             name: "A calendar",
-            args: json!({ "signInAt": "https://auth.example.com/authorize", "keyFrom": "https://auth.example.com/token", "client": "calendar-plugin", "scopes": ["events.read"] }),
+            args: json!({ "signInAt": "https://auth.example.com/authorize", "client": "calendar-plugin", "scopes": ["events.read"] }),
             value: SignedIn {
                 answer: Outcome::Done,
                 account: Some("a-1".to_owned()),

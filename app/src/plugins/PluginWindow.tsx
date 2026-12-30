@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold } from "../api/events";
+import { pluginAccountForget } from "../api/pluginAccounts";
 import { pluginGivenSiteForget } from "../api/pluginGivenSites";
 import {
   type Asked,
@@ -22,6 +23,7 @@ import { pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { leftUnsaved } from "../saving";
+import PluginAccounts from "../ui/PluginAccounts";
 import PluginAlarms from "../ui/PluginAlarms";
 import PluginApproved from "../ui/PluginApproved";
 import PluginData from "../ui/PluginData";
@@ -228,6 +230,16 @@ export default function PluginWindow({ id, permission }: Props) {
               working={working}
               onTake={(site) =>
                 doing(pluginGivenSiteForget(id, site), fill("pluginGivenSitesTaken", site))
+              }
+            />
+          )}
+          {PLUGIN_API_NEXT && (
+            <PluginAccounts
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(one) =>
+                doing(pluginAccountForget(id, one.name), fill("pluginAccountsTaken", one.service))
               }
             />
           )}
