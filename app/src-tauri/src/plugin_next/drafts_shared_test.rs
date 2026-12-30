@@ -472,7 +472,8 @@ fn pages_that_write_at_the_same_time_lose_no_word_they_were_told_of() {
                     let mut dice = Dice(hand * 31 + round * 7 + 77);
                     let name = format!("page{hand}");
                     let page = Page::one(&name);
-                    let (mut text, mut print) = (room.body(doc), room.print(doc));
+                    let mut text = room.body(doc);
+                    let mut print = docs::print_of_text(&text);
                     let mut draft: Option<String> = None;
                     for turn in 0..30 {
                         let word = format!("w{hand}{turn:03}");
@@ -663,4 +664,66 @@ fn words_put_back_after_somebody_took_them_out_go_in_again() {
         assert_eq!(save(&room, &who, PAGE, &next).unwrap()["answer"], "done");
         assert_eq!(room.body(&doc), mine);
     }
+}
+
+#[test]
+fn a_page_that_types_through_its_save_keeps_what_another_wrote_though_it_is_told_of_it() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(LINES);
+    let print = room.print(&doc);
+    let mine = LINES.replace("first", "first, mine");
+    let draft = hold_of(&room, PAGE, &doc, (&mine, &print), None);
+    room.else_writes(&doc, &LINES.replace("second", "second, theirs"));
+    let sent = room.drafts.one(&key_of(&who), &draft).unwrap();
+    assert!(doc_written_and_cut(&room, &who, &draft));
+    let during = mine.replace("mine", "mine and more");
+    hold_of(&room, PAGE, &doc, (&during, &print), Some(&draft));
+    room.at(&who, PAGE, |desk| desk.landed(&sent));
+    let told = room.print(&doc);
+    room.drafts.read_again(&key_of(&who), PAGE.name, &told);
+
+    let after = mine.replace("mine", "mine and more yet");
+    let next = hold_of(&room, PAGE, &doc, (&after, &told), None);
+    assert_eq!(save(&room, &who, PAGE, &next).unwrap()["answer"], "done");
+    assert_eq!(room.body(&doc), after.replace("second", "second, theirs"));
+}
+
+#[test]
+fn a_save_said_twice_tells_its_print_though_the_page_read_the_document_since() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(LINES);
+    let mine = LINES.replace("first", "first, mine");
+    let draft = hold_of(&room, PAGE, &doc, (&mine, &room.print(&doc)), None);
+    let saved = save(&room, &who, PAGE, &draft).unwrap();
+    let print = room.print(&doc);
+    assert_eq!(saved["print"], print.as_str());
+    room.drafts.read_again(&key_of(&who), PAGE.name, &print);
+    assert_eq!(save(&room, &who, PAGE, &draft).unwrap(), saved);
+}
+
+#[test]
+fn a_first_entry_not_written_is_not_taken_for_one_an_older_document_says() {
+    let room = room();
+    let who = scribe();
+    let words = said!({ "to": new_of("ideas", false), "text": "the same" });
+    let older = held_as(&room, &who, PAGE, words);
+    save(&room, &who, PAGE, &older).unwrap();
+    let sent = |at: Timestamp| Sent {
+        text: "the same".to_owned(),
+        doc: String::new(),
+        print: String::new(),
+        to: To::New {
+            kind: "ideas".to_owned(),
+            title: None,
+            note: false,
+            fields: std::collections::BTreeMap::new(),
+        },
+        had: 0,
+        at: Some(at),
+    };
+    let reads = |at: Timestamp| room.at(&who, PAGE, |desk| desk.reads(&sent(at)));
+    assert!(reads(Timestamp::UNIX_EPOCH));
+    assert!(!reads(Timestamp::now()));
 }

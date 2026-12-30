@@ -80,8 +80,10 @@ export function holdsWords(
         return bridge.stopped;
       },
       call: async (method, args, ...rest) => {
+        // Said only once the page has it: until then, what it holds is over what it had.
+        const answer = await bridge.call(method, args, ...rest);
         await reads((args as { value?: unknown } | undefined)?.value);
-        return bridge.call(method, args, ...rest);
+        return answer;
       },
     }),
     // One still in line when its page goes is written all the same, and is to be held before the page is said to be gone.

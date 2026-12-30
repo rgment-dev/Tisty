@@ -73,6 +73,8 @@ struct Page {
     closed: WhenClosed,
     /// How the place read once words of this draft landed there, until the page is given what it says.
     landed: Option<String>,
+    /// The print this page was told when it saved them, which it may ask for again.
+    saved: Option<String>,
 }
 
 impl Page {
@@ -243,6 +245,7 @@ impl Live {
         let at = named(home, id);
         for page in self.pages.values_mut().filter_map(|page| page.get_mut(&at)) {
             page.landed = Some(print.to_owned());
+            page.saved = page.landed.clone();
             for one in page.every() {
                 if let Some(out) = one.out.take() {
                     one.base = Some(Base::of(&out));
@@ -263,11 +266,13 @@ impl Live {
     /// Which print a page was told its place reads by once its words landed.
     pub fn saved_by(&mut self, home: &Path, id: &str, writer: &str, print: &str) {
         let page = self.pages.entry(writer.to_owned()).or_default();
-        page.entry(named(home, id)).or_default().landed = Some(print.to_owned());
+        let page = page.entry(named(home, id)).or_default();
+        page.landed = Some(print.to_owned());
+        page.saved = page.landed.clone();
     }
 
     pub fn told_by(&self, home: &Path, id: &str, writer: &str) -> Option<String> {
-        self.page(home, id, writer)?.landed.clone()
+        self.page(home, id, writer)?.saved.clone()
     }
 
     pub fn landed_from(
@@ -345,9 +350,11 @@ impl Live {
         }
     }
 
+    /// Only for a draft at rest: a page that typed on through its save has its own words under that print, not the place's.
     pub fn read_again(&mut self, home: &Path, writer: &str, print: &str) {
         let pages = self.pages.get_mut(writer).into_iter().flatten();
-        for (_, page) in pages.filter(|(at, _)| at.starts_with(home)) {
+        let rests = &self.rests;
+        for (_, page) in pages.filter(|(at, _)| at.starts_with(home) && rests.contains_key(*at)) {
             if page.landed.as_deref() == Some(print) {
                 page.landed = None;
                 page.print.take_if(|had| had == print);

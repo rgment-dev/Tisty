@@ -819,7 +819,11 @@ impl Desk<'_> {
         let root = now.paths.docs();
         // The document that took it may not have been there when it was said.
         let of = |kept: &&Kept| match sent.doc.is_empty() {
-            true => policy::class_unread(&now.state, kept) == kind,
+            true => {
+                let made = |at| kept.made.is_some_and(|made| made >= at);
+                let since = sent.at.is_none_or(made);
+                since && policy::class_unread(&now.state, kept) == kind
+            }
             false => kept.file == sent.doc,
         };
         let files: Vec<String> = now
