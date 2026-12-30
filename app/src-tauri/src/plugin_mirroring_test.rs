@@ -82,3 +82,23 @@ fn a_folder_is_listened_to_only_while_a_mirror_goes_there() {
     ears.listen(BTreeMap::new(), &says);
     assert!(ears.0.is_empty());
 }
+
+// Where the system gives no notice of a folder it is looked at every half a minute, so this may take that long.
+#[test]
+fn a_file_of_a_mirror_written_outside_is_heard_and_another_is_not() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let (says, hears) = mpsc::channel();
+    let mut ears = Ears::default();
+    ears.listen([(root.clone(), vec![root.join("a.md")])].into(), &says);
+    let within = |seconds| hears.recv_timeout(Duration::from_secs(seconds));
+    assert_eq!(
+        within(20),
+        Ok(Wake::Look),
+        "what changed before it listened"
+    );
+    std::fs::write(root.join("other.md"), "x").unwrap();
+    assert!(within(4).is_err());
+    std::fs::write(root.join("a.md"), "x").unwrap();
+    assert_eq!(within(60), Ok(Wake::Look));
+}
