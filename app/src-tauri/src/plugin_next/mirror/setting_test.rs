@@ -4,6 +4,30 @@ use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 use super::super::here::tests::{EVERY, Room, holding, holding_in};
 use super::*;
 
+/// Shows a computer to who looks at it.
+pub(crate) type Shows<'a> = &'a dyn Fn(&mut dyn FnMut(&Computer<'_>));
+
+/// Asked by a plugin, shown to the person and said yes to, as the window does it.
+pub(crate) fn set_by_the_person(
+    session: &Mutex<Session>,
+    record: &Installed,
+    args: Value,
+    shows: Shows<'_>,
+) {
+    let setting = Setting::default();
+    let tries: Tries<'_> = &|looked, record, all| {
+        let mut told = None;
+        shows(&mut |on| told = Some(tried(looked, on, record, all)));
+        told.unwrap()
+    };
+    let args = serde_json::from_value(args).unwrap();
+    let shown = ask(session, &setting, record, "main", args, tries).unwrap();
+    assert!(shown.done.is_none(), "it is asked");
+    let sheet = setting.sheets().values().next().unwrap().clone();
+    let on = (session, &Unfinished::default());
+    agreed(on, &sheet, record, &|| Some(record.clone()), tries).unwrap();
+}
+
 struct Desk {
     room: Room,
     setting: Setting,

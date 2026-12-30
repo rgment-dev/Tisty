@@ -28,16 +28,18 @@ const ANY: &[&str] = &[IN, OUT, OBEYED, RUNNABLE];
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        narrowed(IN, Class::Risky, Narrowing::OptionalFolder),
-        narrowed(OUT, Class::Critical, Narrowing::OptionalFolder),
-        delicate(OBEYED, Class::Critical),
-        delicate(RUNNABLE, Class::Critical),
+        narrowed(IN, Class::Risky, Narrowing::OptionalFolder).ready(),
+        narrowed(OUT, Class::Critical, Narrowing::OptionalFolder).ready(),
+        delicate(OBEYED, Class::Critical).ready(),
+        delicate(RUNNABLE, Class::Critical).ready(),
     ],
     doors: &[
-        asks("mirror.set", ANY).may(&["secrets.pass", DOCS, FILES]),
-        reads("mirror.list", ANY).may(&[DOCS, FILES]),
-        writes("mirror.run", ANY),
-        writes("mirror.pause", ANY),
+        asks("mirror.set", ANY)
+            .may(&["secrets.pass", DOCS, FILES])
+            .ready(),
+        reads("mirror.list", ANY).may(&[DOCS, FILES]).ready(),
+        writes("mirror.run", ANY).ready(),
+        writes("mirror.pause", ANY).ready(),
         asks("mirror.drop", ANY),
         hears("mirror.shape", ANY),
     ],
