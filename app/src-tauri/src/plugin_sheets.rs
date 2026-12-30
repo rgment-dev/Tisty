@@ -319,7 +319,7 @@ fn only_reads(record: &Installed) -> bool {
 /// The card of whoever a type is of stands by itself. That of any other, whoever made it, only once the person chose it.
 fn carded_by<'a>(chosen: &Chosen, kind: &str, offers: &'a [Offer]) -> Option<&'a Offer> {
     let its = |id: &str| offers.iter().find(|one| one.plugin == id);
-    let own = || owner_of(kind).and_then(its);
+    let own = || its(owner_of(kind).unwrap_or(kind));
     match chosen.kinds.get(&format!("{CARD}{kind}")) {
         Some(None) => None,
         Some(Some(id)) => its(id).or_else(own),

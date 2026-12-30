@@ -251,7 +251,7 @@ export default function PluginCard(props: Props) {
         const path = await pressed(() => whole(asked));
         const at = pointIn(mount.frame, x, y);
         if ("path" in asked) now.current.onMenu(path, at);
-        else if (here) setMenu({ ...asked, path, at });
+        else if (here && !now.current.asleep) setMenu({ ...asked, path, at });
         return null;
       },
     };
@@ -305,6 +305,10 @@ export default function PluginCard(props: Props) {
     const frame = into.current?.querySelector("iframe");
     if (frame && title) frame.title = title;
   }, [title, runsAs, mounted.card, mounted.entry, file]);
+
+  useEffect(() => {
+    if (asleep) setMenu(null);
+  }, [asleep]);
 
   const first = useRef(true);
   useEffect(() => {

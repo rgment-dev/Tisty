@@ -853,7 +853,7 @@ pub fn plugin_placed_show(
     file: Option<String>,
 ) -> Answer<()> {
     let at = pointed((&window, &app), &approved, (&id, &place, file))?;
-    let at = at.ok_or_else(|| Refusal::of("missing"))?;
+    let at = at.ok_or_else(|| Refusal::of("gone"))?;
     crate::show(Path::new(&at), &at)
 }
 

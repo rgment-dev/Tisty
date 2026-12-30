@@ -9,6 +9,7 @@ import type {
   Row,
   Warning,
 } from "../api/pluginKeeping";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { chainOf, fill, t, type Word } from "../locales";
 import { saidPlainly } from "../refusal";
 
@@ -18,7 +19,13 @@ const keyOf = (prefix: string, parts: string[]): string => prefix + parts.map(ca
 
 const known = (key: string): key is Word => t(key as Word) !== key;
 
+const WIDER: Readonly<Record<string, Word>> = PLUGIN_API_NEXT
+  ? { "ui.cards": "pluginCanCardsAnywhere" }
+  : {};
+
 export const canOf = (id: string): string => {
+  const wider = WIDER[id];
+  if (wider) return t(wider);
   const key = keyOf("pluginCan", id.split(/[.-]/));
   return known(key) ? t(key) : id;
 };

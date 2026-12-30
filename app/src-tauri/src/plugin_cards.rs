@@ -74,7 +74,10 @@ impl Cards {
         })
     }
 
-    fn has_one(&self, plugin: &str, root: Stands) -> bool {
+    fn has_one(&self, approved: &Approved, plugin: &str, root: Stands) -> bool {
+        if !approved.record(plugin).is_some_and(|one| may_show(&one)) {
+            return false;
+        }
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         open.iter()
             .any(|one| one.plugin == plugin && one.cards.iter().any(|card| card.root == root))
@@ -140,7 +143,7 @@ pub fn plugin_card(
     card_over((&cards, &sheets), &approved, choice, (&state, &paths), kept)
 }
 
-/// The folder goes before the type. One whose plugin has no card for it leaves room for that of the type.
+/// The folder goes before the type. One whose plugin has no card for it, or may show none, leaves room for that of the type.
 fn card_over(
     (cards, sheets): (&Cards, &Sheets),
     approved: &Approved,
@@ -150,7 +153,7 @@ fn card_over(
 ) -> Option<Mounted> {
     let of_agents = agents::holds(state, kept);
     let folder = shower(state, kept, || sheets.keeper(approved, chosen), given);
-    match folder.filter(|(plugin, root)| of_agents || cards.has_one(plugin, *root)) {
+    match folder.filter(|(plugin, root)| of_agents || cards.has_one(approved, plugin, *root)) {
         Some((plugin, root)) => cards.for_doc(approved, (&plugin, root), state, kept),
         None if of_agents => None,
         None => {

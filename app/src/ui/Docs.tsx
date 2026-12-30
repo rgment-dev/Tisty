@@ -633,7 +633,7 @@ export default function Docs({
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
   const laidHere = still || ofAgent;
-  const standsAt = JSON.stringify([bolted, own?.folder, own?.pageOf, own?.kinds]);
+  const standsAt = JSON.stringify([fresh, bolted, own?.folder, own?.pageOf, own?.kinds]);
   const givenHere = useGivenCard(open && !ofAgent ? open.file : "", standsAt);
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
@@ -870,7 +870,7 @@ export default function Docs({
     )
   );
   const cardPage = { locked: bolted, flush, held, reread, onError };
-  // No other view of a document has room for its card.
+  // No other view of a document of the agents has room for its card.
   const roomForCard = !ownSheet && !settling;
   const cardNext =
     ahead && ahead.file !== open?.file ? cardAheadOf(ahead, known, cardPage, cardDrawn) : null;
@@ -1014,6 +1014,8 @@ export default function Docs({
     sheetHere.turn(true);
     onError(fill("pluginSheetStopped", name));
   };
+  const mounted = cardPlain ? null : givenHere.mounted;
+  const given = { page: cardPage, stands: saved, onKept, writing: !onlyRead, mounted };
   const keptHere = keptNow && open && !clashed && heldOpen !== open.file && !stalledOn(open.file);
   return (
     <main
@@ -1159,14 +1161,17 @@ export default function Docs({
             {settling ? (
               <PluginOpening key={open.file} />
             ) : shows ? (
-              <PluginSheet
-                key={open.file}
-                file={open.file}
-                mounted={shows}
-                body={body}
-                saved={saved}
-                onFailed={sheetFailed}
-              />
+              <>
+                <GivenCard key={open.id} {...given} open={open} tight onFailed={givenHere.failed} />
+                <PluginSheet
+                  key={open.file}
+                  file={open.file}
+                  mounted={shows}
+                  body={body}
+                  saved={saved}
+                  onFailed={sheetFailed}
+                />
+              </>
             ) : (
               Sheet && (
                 <Sheet
@@ -1231,13 +1236,7 @@ export default function Docs({
                         onGone={cardGone}
                         onFailed={sheetFailed}
                       />
-                      <GivenCard
-                        key={open.file}
-                        {...{ open, page: cardPage, stands: saved, onKept }}
-                        mounted={staged || cardPlain ? null : givenHere.mounted}
-                        writing={!onlyRead}
-                        onFailed={sheetFailed}
-                      />
+                      <GivenCard key={open.file} open={open} {...given} onFailed={sheetFailed} />
                     </>
                   }
                   belowFolds={!above}

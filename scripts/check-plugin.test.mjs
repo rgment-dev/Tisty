@@ -2073,7 +2073,7 @@ test("the kit of the next minor", async (t) => {
     const uses = {
       permissions: [{ id: "tasks.read" }, { id: "clock.own" }],
       uses: ["mermaid@13"],
-      contributes: { trees: [{ id: "one" }, wide], cards: [wide], create: [{ id: "letter" }], bars: [{ when: { mirror: "kept", folder: "chosen" } }, { when: { filter: {}, locked: false } }] },
+      contributes: { trees: [{ id: "one" }, wide], cards: [wide, { id: "bill", root: "type", kind: "other/bill" }], create: [{ id: "letter" }], bars: [{ when: { mirror: "kept", folder: "chosen" } }, { when: { filter: {}, locked: false } }] },
     };
     const told = (api, calls) => behind({ api, ...uses }, calls).map((one) => /^the plugin uses (.+), which came with the API 1\.1, and manifest\.json asks for 1\.0\.0: say "api": "1\.1\.0" and "tisty": ">=1\.62\.0"$/.exec(one)?.[1] ?? one);
     assert.deepEqual(told("1.0.0", new Set(["tasks.list", "store.getAll"])), [
@@ -2085,6 +2085,7 @@ test("the kit of the next minor", async (t) => {
       "an option that waits for a mirror",
       "trees over the folders the person chooses",
       "cards over the folders the person chooses",
+      "a card over a type of document",
       "mermaid@13 and draws none of its blocks",
       "store.getAll",
     ]);

@@ -412,6 +412,14 @@ mod given {
         over_type(id, RECIPE, false, Some(Reach::Everything))
     }
 
+    /// The same, once the person took back the cards and the rest goes on.
+    fn with_no_cards((mut record, opened): (Installed, Opened)) -> (Installed, Opened) {
+        record.granted.retain(|one| one.id != PERMISSION);
+        let asked = record.declared.iter_mut().find(|one| one.id == PERMISSION);
+        asked.unwrap().required = false;
+        (record, opened)
+    }
+
     fn recipe(room: &mut Room, folder: Option<Ulid>) -> String {
         let (id, file) = doc(room, folder, None);
         let state = std::sync::Arc::make_mut(&mut room.session.state);
@@ -501,11 +509,7 @@ mod given {
             let all = [over_type("cookbook", RECIPE, false, reach)];
             assert_eq!(whose(&room, &file, (&Chosen::default(), &[]), &all), None);
         }
-        let (mut record, opened) = everywhere("cookbook");
-        record.granted.retain(|one| one.id != PERMISSION);
-        let asked = record.declared.iter_mut().find(|one| one.id == PERMISSION);
-        asked.unwrap().required = false;
-        let all = [(record, opened)];
+        let all = [with_no_cards(everywhere("cookbook"))];
         assert_eq!(whose(&room, &file, (&Chosen::default(), &[]), &all), None);
     }
 
@@ -526,6 +530,8 @@ mod given {
         // It shows the folder some other way, with no card for what is in it.
         let bare = over_type("clients", "clients/one", false, Some(Reach::Everything));
         assert_eq!(whose(bare), of("cookbook", "type"));
+        let rows = with_no_cards(bringing_one("clients", Some(Reach::Everything)));
+        assert_eq!(whose(rows), of("cookbook", "type"));
     }
 
     #[test]
