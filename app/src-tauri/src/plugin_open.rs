@@ -56,6 +56,9 @@ pub struct Opened {
     pub lent_everywhere: bool,
     // Its page out of sight closes while nobody uses it, unless its manifest keeps it awake.
     pub sleeps: bool,
+    // It asks for 1.1, so what came with it is answered. One made for 1.0 is refused that, as it was promised.
+    #[serde(rename = "speaksNext", skip_serializing_if = "std::ops::Not::not")]
+    pub speaks_next: bool,
     // Tisty's own: their frames share an address, and with it a process, until one of them hangs.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub together: bool,
@@ -243,6 +246,7 @@ pub(crate) fn opened(cache: &Path, record: &Installed, backs: Backs<'_>) -> Opti
             })
             .collect(),
         sleeps: !manifest.awake,
+        speaks_next: record.speaks_next(),
         hears: heard(record),
         theme: manifest.theme.as_ref().map(painted),
         uses: manifest.uses,

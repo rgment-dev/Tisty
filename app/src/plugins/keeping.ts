@@ -134,7 +134,9 @@ const LINK_LEAVES: Leaving = { said: "pluginLinkLeaves", under: "ui.open" };
 export const leavingBy = (asked: readonly Pick<Asked, "id">[]): readonly Leaving[] => {
   const asks = (...ids: string[]) => asked.some((one) => ids.includes(one.id));
   return [
-    ...(asks("ui.sheets-others") && asks("network.fetch") ? [SHEET_LEAVES] : []),
+    ...(asks("ui.sheets-others") && asks("network.fetch", "network.site", "network.local")
+      ? [SHEET_LEAVES]
+      : []),
     ...(asks("docs.write") && asks("ui.open") && asks("docs.read", "docs.private")
       ? [LINK_LEAVES]
       : []),
