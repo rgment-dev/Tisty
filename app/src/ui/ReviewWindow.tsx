@@ -15,7 +15,6 @@ import { Trouble } from "./AskingParts";
 import ComparedLines from "./ComparedLines";
 import Modal from "./Modal";
 import { mild, strong } from "./Rows";
-import { proposedBy } from "./ShareWay";
 import { useSeenToEnd } from "./seenToEnd";
 import { MILD } from "./Tidied";
 import { plainToSee } from "./unseen";
@@ -229,7 +228,7 @@ export default function ReviewWindow({
   // Words under a veil, or not read to the end, could be anything.
   const waits = !ready || looking || !leaves || shown.veiled || (!!long && read !== leaves?.looked);
   const leads = LEADS[stands];
-  const by = plainToSee(proposedBy(shown));
+  const by = plainToSee(shown.by);
   const foot: ReactNode = (
     <>
       {(trouble || unread) && (

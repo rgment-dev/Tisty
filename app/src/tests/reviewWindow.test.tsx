@@ -66,7 +66,6 @@ const radios = (word: Word) => screen.getAllByRole("radio", { name: t(word) });
 const one = (review: string, by: string, title = "Minutes"): ReviewTold => ({
   review,
   by,
-  loose: false,
   title,
 });
 

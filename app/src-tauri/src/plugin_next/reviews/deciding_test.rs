@@ -368,7 +368,7 @@ fn what_is_told_is_of_one_document_one_folder_or_of_none() {
     let into = room.lay_new(Some(folder), DOS, 3);
     let loose = room.lay_new(None, TRES, 4);
     let tell = |doc: Option<&str>, folder: Option<FolderId>| {
-        told(&crate::held(&room.session), doc, folder)
+        told(&crate::held(&room.session), |_| None, doc, folder)
             .ok()
             .unwrap()
             .into_iter()
@@ -383,7 +383,12 @@ fn what_is_told_is_of_one_document_one_folder_or_of_none() {
     );
     assert_eq!(tell(None, Some(folder)), [by(&into, WHO)]);
     assert_eq!(tell(None, None), [by(&loose, WHO)]);
-    let unknown = told(&crate::held(&room.session), Some("nothing.md"), None);
+    let unknown = told(
+        &crate::held(&room.session),
+        |_| None,
+        Some("nothing.md"),
+        None,
+    );
     assert_eq!(unknown.err().unwrap().code, "noSuchDoc");
 }
 
@@ -425,7 +430,9 @@ fn a_secret_in_torn_lines_or_in_the_title_comes_covered() {
 
     let torn = look(&room, Some(&who), id);
     let titled = look(&room, Some(&who), id_of(&new));
-    let listed = told(&crate::held(&room.session), None, None).ok().unwrap();
+    let listed = told(&crate::held(&room.session), |_| None, None, None)
+        .ok()
+        .unwrap();
 
     assert_eq!(torn.stands, Stands::Torn);
     assert!(torn.veiled);
@@ -544,4 +551,27 @@ fn talking() -> Installed {
     who.declared.push(talks.clone());
     who.granted.push(talks);
     who
+}
+
+#[test]
+fn a_proposal_is_named_after_who_made_it_and_never_after_another_under_its_id() {
+    let room = room();
+    let page = room.page(UNO);
+    let id = id_of(&room.lay_on(&page, UNO, DOS, 1));
+    let titled = |provenance| {
+        let mut one = record(WHO, provenance, all_of_it().granted);
+        one.name = "Minutes keeper".to_owned();
+        one
+    };
+    let (theirs, by_hand) = (titled(Provenance::Reviewed), titled(Provenance::Loose));
+
+    for (here, name) in [(&theirs, "Minutes keeper"), (&by_hand, WHO)] {
+        let session = crate::held(&room.session);
+        let told = told(&session, |_| Some(here.clone()), Some(&page.file), None);
+        assert_eq!(told.ok().unwrap()[0].by, name);
+        assert_eq!(
+            shown(&session, Some(here), id, &[], false).unwrap().by,
+            name
+        );
+    }
 }

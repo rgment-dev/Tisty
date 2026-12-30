@@ -23,10 +23,8 @@ export interface ReviewLeaves {
 /** What a plugin proposed, as the person is to see it. */
 export interface ReviewShown {
   readonly review: string;
-  /** The id of the plugin it comes from. */
+  /** The name of the plugin it comes from, or its id when it is not here. */
   readonly by: string;
-  /** Put in by hand: not the one published under that id. */
-  readonly loose: boolean;
   readonly title: string;
   readonly folder: string | null;
   readonly new: boolean;
@@ -51,7 +49,6 @@ export interface ReviewShown {
 export interface ReviewTold {
   readonly review: string;
   readonly by: string;
-  readonly loose: boolean;
   readonly title: string;
 }
 

@@ -14,7 +14,6 @@ import {
 } from "../reviewSettling";
 import ReviewWindow from "./ReviewWindow";
 import { BAR } from "./SaveBars";
-import { proposedBy } from "./ShareWay";
 import { useSettled } from "./settled";
 import { plainToSee } from "./unseen";
 import WaitingRow from "./WaitingRow";
@@ -95,8 +94,8 @@ function Opened({
 /** One line however many wait, so nobody fills the screen with them: who proposes, and what or how many. */
 const saidOf = (told: readonly ReviewTold[], inDoc: boolean): string => {
   const [first] = told;
-  const by = new Set(told.map((one) => `${one.loose} ${one.by}`));
-  const name = first && by.size === 1 ? plainToSee(proposedBy(first)) : null;
+  const by = new Set(told.map((one) => one.by));
+  const name = first && by.size === 1 ? plainToSee(first.by) : null;
   if (told.length > 1) {
     return name
       ? perCount(inDoc ? "reviewChangesBy" : "reviewNewBy", told.length, { name })

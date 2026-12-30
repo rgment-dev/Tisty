@@ -10,7 +10,7 @@ use tisty_core::api::documents::places::Making;
 use tisty_core::api::documents::policy;
 use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
-use tisty_core::event::{Thing as Kept, Whose};
+use tisty_core::event::Thing as Kept;
 use tisty_core::i18n;
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_plugin::bridge::{Kind as Types, Target, holds, reaches};
@@ -21,7 +21,6 @@ use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
-use tisty_plugin::trust::Provenance;
 
 use super::{Asked, reached};
 use crate::answers::agent_changes::veiled_text;
@@ -29,6 +28,7 @@ use crate::plugin_bridge::why::{failed, unread};
 use crate::plugin_bridge::{caught_up, doc_named, folders_up, own_kinds};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
+use crate::plugin_synced::whose;
 use crate::{Session, held, native};
 
 pub mod deciding;
@@ -55,14 +55,6 @@ struct Desk<'a> {
     session: &'a Mutex<Session>,
     record: &'a Installed,
     stopped: &'a dyn Fn() -> bool,
-}
-
-/// One the person installed by hand can take any id, and never passes for the one published under it.
-pub(super) fn whose(record: &Installed) -> Whose {
-    Whose {
-        plugin: record.id.clone(),
-        loose: record.provenance == Provenance::Loose,
-    }
 }
 
 /// Where something waits: in a document, or in the folder something new would go to.

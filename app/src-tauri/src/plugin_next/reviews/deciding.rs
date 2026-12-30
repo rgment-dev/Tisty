@@ -10,7 +10,7 @@ use tisty_core::api::documents::history::{LINES_AT_MOST, Side, between, by_lines
 use tisty_core::api::documents::merge::{Pick, lines::Hand};
 use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::syncing::agents;
-use tisty_core::event::{Thing, Way, Whence};
+use tisty_core::event::{Thing, Way, Whence, Whose};
 use tisty_core::model::{FolderId, Kept};
 use tisty_core::witness::channel;
 use tisty_plugin::calls::{Fault, Refused};
@@ -163,10 +163,8 @@ fn looked(was: &str, will: &str, bared: bool) -> Looked {
 #[serde(rename_all = "camelCase")]
 pub struct ReviewShown {
     review: String,
-    /// The plugin it comes from.
+    /// The name of the plugin it comes from, or its id when that very one is not here.
     by: String,
-    /// The person had put it in by hand, so it is not the one published under that id.
-    loose: bool,
     /// What the document is called now, or what the new one would be.
     title: String,
     /// The folder something new would go in.
@@ -191,7 +189,6 @@ pub struct ReviewShown {
 pub struct ReviewTold {
     review: String,
     by: String,
-    loose: bool,
     title: String,
 }
 
@@ -377,8 +374,7 @@ fn shown(
     let folder = site.folder.and_then(|at| now.state.folders.get(&at));
     Ok(ReviewShown {
         review: awaiting::Name::Proposed(id).to_string(),
-        by: proposal.card.by.plugin.clone(),
-        loose: proposal.card.by.loose,
+        by: named_here(record, &proposal.card.by),
         title: veiled_text(&title),
         folder: folder.map(|one| one.name.clone()),
         new,
@@ -496,7 +492,12 @@ fn left(now: &Session, id: Ulid, print: &str) -> Answer<()> {
 }
 
 /// What plugins proposed about one document, or to make in one folder; with neither, what goes in no folder.
-fn told(now: &Session, doc: Option<&str>, folder: Option<FolderId>) -> Answer<Vec<ReviewTold>> {
+fn told(
+    now: &Session,
+    here: impl Fn(&str) -> Option<Installed>,
+    doc: Option<&str>,
+    folder: Option<FolderId>,
+) -> Answer<Vec<ReviewTold>> {
     let of = match doc {
         Some(file) => {
             let kept = now.state.docs.values().find(|one| one.file == file);
@@ -513,11 +514,16 @@ fn told(now: &Session, doc: Option<&str>, folder: Option<FolderId>) -> Answer<Ve
         .into_iter()
         .map(|one| ReviewTold {
             review: awaiting::Name::Proposed(one.id).to_string(),
-            by: one.by.plugin,
-            loose: one.by.loose,
+            by: named_here(here(&one.by.plugin).as_ref(), &one.by),
             title: veiled_text(&one.title),
         })
         .collect())
+}
+
+/// Another may be here by now under the same id, and it proposed nothing.
+fn named_here(record: Option<&Installed>, by: &Whose) -> String {
+    let same = record.filter(|record| whose(record) == *by);
+    same.map_or_else(|| by.plugin.clone(), |record| record.name.clone())
 }
 
 fn named(review: &str) -> Answer<Ulid> {
@@ -592,6 +598,7 @@ pub fn review_leave(
 pub fn reviews_told(
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
+    approved: tauri::State<'_, Approved>,
     doc: Option<String>,
     folder: Option<String>,
 ) -> Answer<Vec<ReviewTold>> {
@@ -599,7 +606,8 @@ pub fn reviews_told(
     let folder = folder
         .map(|at| at.parse().map_err(|_| Refusal::of("noSuchFolder")))
         .transpose()?;
-    told(&held(&session), doc.as_deref(), folder)
+    let here = |id: &str| approved.record(id);
+    told(&held(&session), here, doc.as_deref(), folder)
 }
 
 #[cfg(test)]
