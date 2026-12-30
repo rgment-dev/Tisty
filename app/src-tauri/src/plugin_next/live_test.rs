@@ -334,6 +334,46 @@ fn what_agents_ask_for_moves_when_it_comes_and_when_it_is_settled() {
 }
 
 #[test]
+fn a_written_document_is_told_to_who_reads_its_past_without_reading_documents() {
+    use tisty_core::event::{DeviceId, DocAdd, Event, Op};
+    use tisty_core::model::{DocId, FolderId};
+    let id = DocId::generate();
+    let added = Op::DocAdd {
+        id,
+        d: DocAdd {
+            file: "2026-12-30-sheet.md".to_owned(),
+            ..DocAdd::default()
+        },
+    };
+    let empty = State::default();
+    let mut now = empty.clone();
+    let from = DeviceId("another_one".to_owned());
+    now.apply(&Event::new(from, jiff::Timestamp::now(), added));
+    let nothing = Written::default();
+    let mut doc = Written::default();
+    doc.docs.insert(id);
+    let mut folder = Written::default();
+    folder.folders.insert(FolderId::generate());
+
+    for permission in [history::READ, reviews::READ] {
+        let record = holding(&[permission]);
+        let moved = |written, states| papers_moved(&record, permission, written, states);
+        assert!(moved(&doc, (&now, &now)), "{permission}");
+        assert!(moved(&doc, (&empty, &now)), "{permission}");
+        assert!(moved(&doc, (&now, &empty)), "{permission}");
+        assert!(moved(&folder, (&now, &now)), "{permission}");
+        assert!(!moved(&doc, (&empty, &empty)), "{permission}");
+        assert!(!moved(&nothing, (&now, &now)), "{permission}");
+        assert!(!papers_moved(
+            &holding(&["docs.read"]),
+            permission,
+            &doc,
+            (&now, &now)
+        ));
+    }
+}
+
+#[test]
 fn what_no_event_says_wakes_only_what_is_made_with_it() {
     let around = |day, diagrams: Option<&str>| {
         Some(Around {

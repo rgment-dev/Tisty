@@ -14,11 +14,14 @@ use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::live::LiveKind;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::{DOCS, LINKS, REACH, REVIEWS, SETTINGS, STORE, SYNC, TASKS, watched};
+use tisty_plugin::watching::{
+    DOCS, HISTORY, LINKS, REACH, REVIEWS, SETTINGS, STORE, SYNC, TASKS, watched,
+};
 
-use super::Asked;
-use super::reviews::READ;
-use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, patience, until_free};
+use super::{Asked, history, reviews};
+use crate::plugin_bridge::{
+    Approved, Calls, answered, caught_up, doc_within, lacks, patience, until_free,
+};
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
 use crate::plugin_synced::whose;
@@ -166,7 +169,10 @@ pub fn tells(
             areas.extend(judged.then_some(REACH));
             areas.extend(Named::moved(&paths, states, &record).then_some(SETTINGS));
             areas.extend(kept_moved(states, &record).then_some(STORE));
-            areas.extend((waits && holds(&record, READ)).then_some(REVIEWS));
+            let papers = |permission| papers_moved(&record, permission, written, states);
+            areas.extend(papers(history::READ).then_some(HISTORY));
+            let reviews = waits && holds(&record, reviews::READ) || papers(reviews::READ);
+            areas.extend(reviews.then_some(REVIEWS));
             (!areas.is_empty()).then_some((id, areas))
         })
         .collect();
@@ -187,6 +193,22 @@ pub fn tells(
 fn kept_moved((was, now): (&State, &State), record: &Installed) -> bool {
     let whose = whose(record);
     was.plugin_data.drawer(&whose, OWN) != now.plugin_data.drawer(&whose, OWN)
+}
+
+/// Whether a document was written that a permission of its own reaches: who holds it may not read documents, and is told of
+/// none. Too much here only reads again, and the page hears nothing when it is as it was.
+fn papers_moved(
+    record: &Installed,
+    permission: &str,
+    written: &Written,
+    (was, now): (&State, &State),
+) -> bool {
+    let within = |state: &State| {
+        let mut docs = written.docs.iter().filter_map(|id| state.docs.get(id));
+        docs.any(|kept| doc_within(state, record, kept, permission))
+    };
+    holds(record, permission)
+        && (written.unread || !written.folders.is_empty() || within(was) || within(now))
 }
 
 /// Whether what agents ask to change or to make is no longer what it was: what plugins propose is in no log.

@@ -47,9 +47,12 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
 
 /// What also changes with no call that writes it, and is said to have moved where it does.
 const MOVED_APART: &[&str] = &[
+    tisty_plugin::watching::HISTORY,
     tisty_plugin::watching::PLACES,
     tisty_plugin::watching::REVIEWS,
     tisty_plugin::watching::STORE,
+    CLOCK,
+    DRAFTS,
     TASKS,
     WORDS,
 ];
@@ -79,6 +82,7 @@ fn only_what_writes_says_by_itself_that_something_changed() {
     for name in [
         "tasks.update",
         "docs.move",
+        "drafts.hold",
         "history.list",
         "history.restore",
         "live.changed",
