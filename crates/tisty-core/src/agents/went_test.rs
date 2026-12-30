@@ -2,7 +2,8 @@ use super::super::carried::tests::*;
 use super::*;
 use crate::agents::{Kind, Seen, Standing, doc_of, meant_for};
 use crate::event::DeviceId;
-use crate::mirror::Act;
+use crate::linked::printed;
+use crate::mirror::{Act, Answer, Side};
 
 const SAID: &str = "machine-here";
 
@@ -64,6 +65,18 @@ impl World {
         let (name, said) = set.map(|one| (one.name(), one.print())).unwrap();
         let hands = BTreeSet::new();
         self.book.grant(&name, Some(Grant { said, hands }));
+    }
+
+    /// The person lets one go out for the first time, to every place it waits for.
+    fn yes_to(&mut self, file: &str, said: &str) {
+        let id = self.id(file);
+        for due in (self.laid().due.iter()).filter(|one| one.id == id) {
+            let at = due.thing().at;
+            let there = std::fs::read(&at).ok().map(|now| printed(&now));
+            let here = printed(said.as_bytes());
+            let keep = Side::Doc;
+            self.book.answer(&at, Answer { keep, here, there });
+        }
     }
 
     /// Another computer with the same log and a home of its own, where Agents was let in too.
@@ -249,6 +262,7 @@ fn back_from_an_earlier_one_what_was_resumed_goes_on_and_what_was_refused_there_
     world.book.pause(pause("claude-rules", doc, None), false);
     // Applied on the new side alone, so the old book never heard of it.
     let later = world.doc(HERE, "global/rule/c.md", "One.\n");
+    world.yes_to(&later, "One.\n");
     world.new_round();
     assert_eq!(world.files().len(), 3);
 
@@ -487,6 +501,7 @@ fn the_old_round_sees_as_settled_what_the_mirror_wrote_and_takes_no_base() {
     let file = world.doc(HERE, "global/rule/style.md", "One.\n");
     world.ledger.take_rule(&file, true);
     world.going_over(&mut went());
+    world.yes_to(&file, "One.\n");
     let ledger = world.ledger.clone();
     assert_eq!(wrote(world.new_round().into_values()), 2);
     let told = world.old_round();
@@ -496,6 +511,82 @@ fn the_old_round_sees_as_settled_what_the_mirror_wrote_and_takes_no_base() {
     let took = crate::agents::adopted(&data, &mut world.ledger, &target, &file);
     assert!(!took);
     assert_eq!(world.ledger, ledger);
+}
+
+#[test]
+fn a_rule_for_all_waits_its_first_time_here_and_the_old_book_is_told_nothing_of_it() {
+    let mut world = world(&["claude", "gemini"]);
+    let was = world.doc(HERE, "global/rule/was.md", "One.\n");
+    world.ledger.take_rule(&was, true);
+    let back = world.doc(HERE, "global/rule/back.md", "One.\n");
+    world.ledger.take_rule(&back, true);
+    world.old_round();
+    world.ledger.take_rule(&back, false);
+    let mut went = went();
+    world.going_over(&mut went);
+    let new = world.doc(HERE, "global/rule/new.md", "One.\n");
+    world.everything_edited();
+    let ledger = world.ledger.clone();
+    world.new_round();
+    let files = world.files();
+    assert_eq!(files[".claude/rules/was.md"], "One.~\n");
+    assert_eq!(
+        files[".claude/rules/back.md"], "One.\n",
+        "it was taken back"
+    );
+    assert_eq!(files.len(), 4, "the new one waits");
+    world.held_back(&went);
+    let back = std::mem::replace(&mut world.ledger, ledger);
+    assert_eq!(back.rule_taken(&new), world.ledger.rule_taken(&new));
+    assert!(!back.left(&new), "nobody stopped it");
+    world.yes_to(&new, "One.~\n");
+    world.new_round();
+    assert_eq!(world.files()[".gemini/shared-new.md"], "One.~\n");
+}
+
+#[test]
+fn a_choice_goes_over_with_those_it_was_made_over_and_one_that_comes_later_asks_again() {
+    let mut world = world(&["codex"]);
+    let first = world.doc(HERE, "codex/rule/AGENTS.md", "The first.\n");
+    let second = world.doc(HERE, "codex/rule/AGENTS.md", "The chosen.\n");
+    let place = crate::linked::path_key(&world.at(".codex/AGENTS.md"));
+    world.ledger.choose(&place, &second, [first]);
+    world.old_round();
+    world.going_over(&mut went());
+    world.everything_edited();
+    world.new_round();
+    assert_eq!(world.files()[".codex/AGENTS.md"], "The chosen.~\n");
+    world.doc(HERE, "codex/rule/AGENTS.md", "The third.\n");
+    world.everything_edited();
+    assert_eq!(wrote(world.new_round().into_values()), 0);
+    assert_eq!(world.files()[".codex/AGENTS.md"], "The chosen.~\n");
+}
+
+#[test]
+fn one_marked_for_this_computer_goes_on_in_its_folder_and_stops_once_marked_for_another() {
+    let mut world = world(&["claude"]);
+    let id = ulid::Ulid::generate();
+    let d = crate::event::FolderAdd {
+        name: "Here".into(),
+        order: "a1".into(),
+        parent: Some(world.root),
+        icon: None,
+        color: None,
+        computer: Some(DeviceId(HERE.into())),
+    };
+    world.apply(HERE, crate::event::Op::FolderAdd { id, d });
+    world.root = id;
+    let body = |to: &str| meant_for(&body_of("a"), Some(&DeviceId(to.into()))).unwrap();
+    let file = world.doc_as(HERE, &body(HERE), true);
+    world.old_round();
+    world.going_over(&mut went());
+    world.everything_edited();
+    world.new_round();
+    assert_eq!(world.files()[".claude/rules/a.md"], "One.~\n");
+    let there = body(THERE).replace("One.", "Of the other.");
+    world.says(HERE, &file, &there, true);
+    world.new_round();
+    assert_eq!(world.files()[".claude/rules/a.md"], "One.~\n");
 }
 
 fn only_holds(was: &Ledger, now: &Ledger, name: &str) {
@@ -621,12 +712,7 @@ const REASONS: [Reason; 11] = [
 ];
 
 /// What a document made after going over still gets past. It may not be turned on while there is any.
-const OPEN: [&str; 4] = [
-    "a card for a computer in a common folder",
-    "a card approved without knowing of computers",
-    "for all and nobody applied it",
-    "a flag nobody knows",
-];
+const OPEN: [&str; 1] = ["a flag nobody knows"];
 
 fn rule(name: &str) -> String {
     format!("claude/rule/rules/{name}.md")

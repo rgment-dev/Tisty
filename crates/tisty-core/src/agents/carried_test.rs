@@ -1,5 +1,5 @@
 use super::*;
-use crate::agents::{Asked, Standing, doc_of, gate, holds as in_agents, round};
+use crate::agents::{Asked, GLOBAL, Kind, Standing, doc_of, gate, holds as in_agents, round};
 use crate::event::{DeviceId, DocAdd, Event, FolderAdd, Op, Said};
 use crate::mirror::{self, Act, Desk, Grant, Here, Place, Why, due};
 use crate::model::FolderId;

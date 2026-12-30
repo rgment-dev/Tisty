@@ -114,7 +114,7 @@ impl Went {
             if same && here && free {
                 let said = set.print();
                 let hands = BTreeSet::new();
-                book.grant(&set.name(), Some(Grant { said, hands }));
+                book.began(&set.name(), Grant { said, hands });
                 self.links.insert(set.key.to_owned());
             }
         }

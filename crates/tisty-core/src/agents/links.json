@@ -20,6 +20,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "claude/rule/CLAUDE.md"
         }
@@ -56,6 +60,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "claude/rule/rules/{name...}"
         }
@@ -92,6 +100,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "claude/skill/{name...}"
         }
@@ -128,6 +140,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "codex/rule/AGENTS.md"
         }
@@ -164,6 +180,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "codex/rule/AGENTS.override.md"
         }
@@ -200,6 +220,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "codex/skill/{name...}"
         }
@@ -236,6 +260,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "dsh/skill/{name...}"
         }
@@ -272,6 +300,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "copilot/rule/copilot-instructions.md"
         }
@@ -308,6 +340,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "copilot/rule/instructions/{name...}"
         }
@@ -344,6 +380,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "copilot/skill/{name...}"
         }
@@ -380,6 +420,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "gemini/rule/tisty-rules.md"
         }
@@ -416,6 +460,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "gemini/rule/tisty-memory.md"
         }
@@ -452,6 +500,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "gemini/skill/{name...}"
         }
@@ -488,6 +540,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "cursor/skill/{name...}"
         }
@@ -524,6 +580,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "dsh/rule/AGENTS.md"
         }
@@ -560,6 +620,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "global/rule/{name}.md"
         }
@@ -605,6 +669,7 @@
         "back": true
       },
       "elsewhere": true,
+      "first": true,
       "born": {
         "field": "agent",
         "crlf": "crlf",
@@ -619,6 +684,10 @@
           "this",
           "everyone"
         ],
+        "marked": {
+          "field": "agent",
+          "as": "on-{computer}"
+        },
         "fields": {
           "agent": "global/skill/{name...}"
         }

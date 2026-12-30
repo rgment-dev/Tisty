@@ -6,13 +6,13 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use super::{Card, GLOBAL, Gate, Kind, Ledger, Target};
+use super::{Card, Gate, Ledger, Seen, Target};
 use crate::State;
 use crate::event::Whose;
 use crate::linked::{on_disk, path_key, printed};
 use crate::mirror::{Book, Due, Endings, Finish, Laid, Pause, Union, named};
 
-/// The link of the rules for every assistant, each of which needs its own yes on each computer.
+/// The link of the rules for every assistant. Each of them waits its first time on each computer.
 const FOR_ALL: &str = "all-rules";
 
 /// The mirrors that stand for what Agents does, and where each of their places is suggested. Whoever sets one of them
@@ -63,7 +63,8 @@ pub struct Carried {
     pub(super) refused: BTreeSet<Pause>,
     /// What waits for an answer nobody gave yet.
     pub(super) unsaid: BTreeSet<Pause>,
-    chosen: Vec<(PathBuf, String)>,
+    /// The document that a file is for, and those the person chose it over.
+    chosen: Vec<(PathBuf, String, BTreeSet<String>)>,
     /// Files Tisty wrote that no document of these mirrors goes to now. The person has not said what to do with them.
     pub behind: Vec<PathBuf>,
 }
@@ -96,13 +97,14 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
         let holds = one.target.and_then(holder) == Some(one.file);
         if holds && one.two {
             let thing = one.due.thing();
-            all.chosen.push((thing.at, thing.doc.to_owned()));
+            let over = rivals(old, one, &goes);
+            all.chosen.push((thing.at, thing.doc.to_owned(), over));
         }
         if !holds || !one.target.is_some_and(|at| old.ledger.syncs(&at.assistant)) {
             all.pause(old, one, holds);
         }
     }
-    all.pause_unseen(old, &links, state, laid, &goes);
+    all.pause_unseen(old, &links, state, &goes);
     Some(all)
 }
 
@@ -156,8 +158,16 @@ impl Carried {
             self.refused.insert(pause(None));
             return;
         }
-        if unanswered(old.ledger, one.file, thing.words) {
+        if awaits(old.ledger, one.file) {
             self.unsaid.insert(pause(None));
+            return;
+        }
+        let waits = old.gate.seen(one.file) == Some(Seen::WaitingHere);
+        if one.key == FOR_ALL && waits && !old.ledger.rule_taken(one.file) {
+            // Its first time waits by itself. One already written was let in and then taken back.
+            if known(old, one).is_some() {
+                self.refused.insert(pause(None));
+            }
             return;
         }
         let place = one.due.place.as_str();
@@ -177,14 +187,7 @@ impl Carried {
     }
 
     // In the cloud, archived or for an assistant that is not here yet, a document goes nowhere today and may tomorrow.
-    fn pause_unseen(
-        &mut self,
-        old: &Old<'_>,
-        links: &Links,
-        state: &State,
-        laid: &Laid,
-        goes: &[Goes<'_>],
-    ) {
+    fn pause_unseen(&mut self, old: &Old<'_>, links: &Links, state: &State, goes: &[Goes<'_>]) {
         let seen: BTreeSet<_> = goes.iter().map(|one| one.due.id).collect();
         let pause = |key: &str, doc: String| Pause {
             mirror: named(old.whose, key),
@@ -199,13 +202,6 @@ impl Carried {
                 (false, false) => continue,
             };
             into.extend((links.mirrors.keys()).map(|key| pause(key, kept.id.to_string())));
-        }
-        let for_all = named(old.whose, FOR_ALL);
-        for id in (laid.held.iter()).filter_map(|one| one.doc.filter(|_| one.mirror == for_all)) {
-            let taken = (state.docs.get(&id)).is_some_and(|one| old.ledger.rule_taken(&one.file));
-            if !taken {
-                self.unsaid.insert(pause(FOR_ALL, id.to_string()));
-            }
         }
     }
 
@@ -223,9 +219,9 @@ impl Carried {
         for one in self.refused.into_iter().chain(self.unsaid) {
             book.pause(one, true);
         }
-        for (at, doc) in self.chosen {
-            if book.chosen(&at).is_none() {
-                book.choose(&at, &doc);
+        for (at, doc, over) in self.chosen {
+            if book.chosen(&at, []).is_none() {
+                book.choose(&at, &doc, over.iter().map(String::as_str));
             }
         }
     }
@@ -268,12 +264,17 @@ fn finish(card: &Card, plain: bool) -> Finish {
     }
 }
 
-/// Nobody said «apply here» yet to one that needs it.
-fn unanswered(ledger: &Ledger, file: &str, words: &str) -> bool {
-    let for_all = Card::of(words).is_some_and(|one| one.level == GLOBAL && one.kind == Kind::Rule);
-    awaits(ledger, file) || (for_all && !ledger.rule_taken(file))
+// One that comes later, or waited that day, was not weighed in the choice, so the person is asked again.
+fn rivals(old: &Old<'_>, one: &Goes<'_>, goes: &[Goes<'_>]) -> BTreeSet<String> {
+    let at = path_key(&one.at);
+    (goes.iter())
+        .filter(|other| other.file != one.file && path_key(&other.at) == at)
+        .filter(|other| old.gate.seen(other.file) == Some(Seen::Admitted))
+        .map(|other| other.due.thing().doc.to_owned())
+        .collect()
 }
 
+/// Nobody said «apply here» yet to one that needs it.
 fn awaits(ledger: &Ledger, file: &str) -> bool {
     ledger.waits(file) && !ledger.took(file)
 }
