@@ -5,6 +5,7 @@ import type { ScriptsAsked } from "../plugins/asking";
 import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
 import PathSaid from "./PathSaid";
+import { hides, inShort, shownLines } from "./scriptWays";
 import { useSeenToEnd } from "./seenToEnd";
 import { plainToSee } from "./unseen";
 import WholeScript from "./WholeScript";
@@ -28,8 +29,6 @@ const whenOf = ({ when = [] }: ScriptTable) =>
         : fill(there ? "pluginScriptVar" : "pluginScriptNoVar", plainToSee(of.var)),
     )
     .join(" ");
-
-const shownLines = (text: string) => text.split("\n").map(plainToSee).join("\n");
 
 function Said({ text }: Readonly<{ text: string }>) {
   return (
@@ -114,7 +113,7 @@ function Way({ line }: Readonly<{ line: ScriptLine }>) {
   const covered = answers.some(({ when = [] }) => when.length === 0);
   return (
     <li className="px-3 py-2 text-[12.5px] text-soft">
-      <p className="font-medium text-ink">{line.name}</p>
+      <p className="font-medium text-ink">{plainToSee(line.name)}</p>
       {Object.entries(line.vars).map(([name, said]) => (
         <Said key={name} text={plainToSee(`${name}=${said}`)} />
       ))}
@@ -140,6 +139,7 @@ function One({ one }: Readonly<{ one: ScriptShown }>) {
     one.again && t("pluginScriptAgain"),
     one.keeps.length > 0 && fill("pluginScriptKeeps", one.keeps.join(", ")),
     one.distro && t("pluginScriptDistroPath"),
+    hides(one.lines) && t("pluginScriptHides"),
   ].filter((said): said is string => typeof said === "string");
   return (
     <section aria-label={plainToSee(one.name)} className="mt-4 border-t border-hair pt-3">
@@ -169,14 +169,19 @@ function One({ one }: Readonly<{ one: ScriptShown }>) {
       ))}
       <WholeScript flat text={one.script} />
       {one.lines.length > 0 && (
-        <>
-          <p className="mt-3 text-[12.5px] text-soft">{t("pluginScriptWays")}</p>
-          <ul className="mt-1.5 divide-y divide-hair rounded-[10px] border border-hair">
+        <details
+          open={hides(one.lines)}
+          className="mt-3 rounded-[10px] border border-hair text-[12.5px]"
+        >
+          <summary className="cursor-pointer px-3 py-2 leading-relaxed text-ink">
+            {inShort(one.lines)}
+          </summary>
+          <ul className="divide-y divide-hair border-t border-hair">
             {one.lines.map((line) => (
               <Way key={line.name} line={line} />
             ))}
           </ul>
-        </>
+        </details>
       )}
     </section>
   );

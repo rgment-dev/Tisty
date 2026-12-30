@@ -94,7 +94,7 @@ pub enum ScriptOn {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ScriptSays {
-    /// The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them inside a JSON string: their first 2000 characters. Empty, nothing is written.
+    /// The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them inside a JSON string: their first 2000 characters, with no spaces or line ends around them. Empty, nothing is written.
     pub text: Sought<LONGEST_SAID>,
     /// What goes in that spot when the script wrote no errors. Left out, nothing.
     #[serde(default)]

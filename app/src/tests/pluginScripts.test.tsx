@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import type { ScriptShown, ScriptsSheet } from "../api/pluginScripts";
+import type { ScriptLine, ScriptRow, ScriptShown, ScriptsSheet } from "../api/pluginScripts";
 
 vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn(),
@@ -147,6 +147,7 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptCaller"),
       t("pluginScriptAgain"),
       t("pluginScriptDistroPath"),
+      t("pluginScriptHides"),
       fill("pluginScriptKeeps", "PYTHONPATH"),
       "A=1⟨U+000A⟩B=2",
       "STYLE=sh⟨U+202E⟩ort",
@@ -175,6 +176,56 @@ describe("scripts a plugin asks the person to approve", () => {
     expect(yes).not.toHaveBeenCalled();
     expect(await keep()).toEqual({ answer: "declined", items: [] });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("fold what each line answers under what it may do, unless some of it cannot be seen", async () => {
+    const line = (name: string, over: Partial<ScriptLine> = {}): ScriptLine => ({
+      name,
+      vars: {},
+      answers: [],
+      ...over,
+    });
+    const says = (text: string): ScriptRow => ({
+      on: { code: 2 },
+      output: { text: { text, silent: "" } },
+      errors: "as-is",
+    });
+    const nine = Array.from({ length: 9 }, (_, at) =>
+      line(`way-${at}`, { answers: [{ rows: [says("{}")] }] }),
+    );
+    const quiet: ScriptRow = { on: "late", output: "nothing", errors: "as-is" };
+    const all = line("all", {
+      vars: { STYLE: "short" },
+      answers: [{ when: [{ of: { var: "X" }, there: true }], rows: null }, { rows: [quiet] }],
+    });
+    const lines = [
+      [line("plain")],
+      nine,
+      [all],
+      [line("odd", { answers: [{ rows: [says("a\u202eb")] }] })],
+    ];
+    const named = lines.map((one, at) => script({ name: `${at}.sh`, lines: one }));
+    call.mockResolvedValue(sheet({ scripts: named }));
+    render(<PluginAsking />);
+    void keep();
+    await settle();
+
+    const folds = [...document.querySelectorAll("details")];
+    expect(folds.map((one) => one.querySelector("summary")?.textContent)).toEqual([
+      [t("pluginScriptWay"), t("pluginScriptPlain")].join(" · "),
+      [fill("pluginScriptWays", "9"), t("pluginScriptMaySay")].join(" · "),
+      [
+        t("pluginScriptWay"),
+        t("pluginScriptMaySkip"),
+        t("pluginScriptMayCode"),
+        t("pluginScriptMayQuiet"),
+        t("pluginScriptMayVars"),
+      ].join(" · "),
+      [t("pluginScriptWay"), t("pluginScriptMaySay")].join(" · "),
+    ]);
+    expect(folds.map((one) => one.open)).toEqual([false, false, false, true]);
+    expect(screen.getAllByText(t("pluginScriptHides"))).toHaveLength(1);
+    await userEvent.click(button("pluginScriptsNo"));
   });
 
   it("are not asked again when they were approved, nor without a click", async () => {

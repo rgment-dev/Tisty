@@ -75,6 +75,9 @@ fn the_scripts_errors_fit_whole_in_a_json_string_and_cannot_open_another_hole() 
         let read: Value = serde_json::from_str(&out(reply)).unwrap();
         assert_eq!(read["deny"], said);
     }
+    let edged = asked.reply(&rows, On::Code(2), b"", b"\n  two\r\nlines \r\n");
+    let read: Value = serde_json::from_str(&out(edged)).unwrap();
+    assert_eq!(read["deny"], "two\r\nlines");
     let silent = asked.reply(&rows, On::Code(2), b"", b" \n");
     let read: Value = serde_json::from_str(&out(silent)).unwrap();
     assert_eq!(read["deny"], "no \"reason\"");

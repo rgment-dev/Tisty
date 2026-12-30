@@ -163,7 +163,8 @@ export interface ScriptRow {
 export interface ScriptSays {
   /**
    * The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them
-   * inside a JSON string: their first 2000 characters. Empty, nothing is written.
+   * inside a JSON string: their first 2000 characters, with no spaces or line ends around them.
+   * Empty, nothing is written.
    */
   readonly text: string;
   /** What goes in that spot when the script wrote no errors. Left out, nothing. */

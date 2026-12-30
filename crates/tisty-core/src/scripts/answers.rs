@@ -284,9 +284,9 @@ impl Answer {
             Self::Nothing => Vec::new(),
             Self::Text { text, silent } => {
                 let said = String::from_utf8_lossy(errors);
-                let said: String = match said.trim().is_empty() {
-                    true => silent.clone(),
-                    false => said.chars().take(SAID_CHARS).collect(),
+                let said: String = match said.trim() {
+                    "" => silent.clone(),
+                    said => said.chars().take(SAID_CHARS).collect(),
                 };
                 let quoted = Value::from(said.as_str()).to_string();
                 let inside = &quoted[1..quoted.len() - 1];
