@@ -368,7 +368,7 @@
         "Tisty genera el contenido y muestra los cambios a la persona. El plugin recibe solo el resultado de cada archivo.",
         "Todos los cambios van en una sola pregunta y la persona puede excluir cualquiera. Si uno no se puede escribir, los demás continúan.",
         "Si se envía un solo archivo y el cambio no se puede proponer, la llamada se rechaza con un error. Con varios, el motivo llega en el resultado de cada archivo.",
-        "Un cambio que la persona rechazó no se vuelve a preguntar. Después de tres rechazos seguidos, no se pregunta nada hasta que Tisty se abra otra vez. En ambos casos, el resultado es `declined`."
+        "Un cambio que la persona rechazó no se vuelve a preguntar. Después de tres rechazos seguidos, no se pregunta nada. Las dos cosas duran hasta que la persona ejecute un comando del plugin o Tisty se abra otra vez. En ambos casos, el resultado es `declined`."
       ],
       "params": {
         "changes": "Archivos que se escriben o se eliminan, de 1 a 50. Cada uno puede aparecer una sola vez."

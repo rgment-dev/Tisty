@@ -368,7 +368,7 @@
         "Tisty generates the content and shows the changes to the person. The plugin receives only the result for each file.",
         "All changes go in a single question, and the person can exclude any of them. If one cannot be written, the rest continue.",
         "If a single file is sent and the change cannot be proposed, the call is refused with an error. With several, the reason is given in the result for each file.",
-        "A change the person refused is not asked for again. After three refusals in a row, nothing is asked until Tisty is opened again. In both cases, the result is `declined`."
+        "A change the person refused is not asked for again. After three refusals in a row, nothing is asked. Both last until the person runs a command of the plugin or Tisty is opened again. In both cases, the result is `declined`."
       ],
       "params": {
         "changes": "Files to write or delete, from 1 to 50. Each one can appear only once."
