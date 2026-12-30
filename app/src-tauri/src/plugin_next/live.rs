@@ -9,17 +9,18 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 use tisty_core::State;
 use tisty_core::api::documents::docs::print_of_text;
-use tisty_core::event::{Layer, Written};
+use tisty_core::event::{Layer, OWN, Written};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::live::LiveKind;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, SYNC, TASKS, watched};
+use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, STORE, SYNC, TASKS, watched};
 
 use super::Asked;
 use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, patience, until_free};
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
+use crate::plugin_synced::whose;
 use crate::to_window::{Moved, ToWindow};
 use crate::{Session, held};
 
@@ -162,6 +163,7 @@ pub fn tells(
             let mut areas: Vec<_> = layers.into_iter().map(Layer::name).collect();
             areas.extend(judged.then_some(REACH));
             areas.extend(Named::moved(&paths, states, &record).then_some(SETTINGS));
+            areas.extend(kept_moved(states, &record).then_some(STORE));
             (!areas.is_empty()).then_some((id, areas))
         })
         .collect();
@@ -176,6 +178,12 @@ pub fn tells(
         }
     }
     true
+}
+
+/// Whether what a plugin keeps on every computer is no longer as it was, whoever wrote it and wherever.
+fn kept_moved((was, now): (&State, &State), record: &Installed) -> bool {
+    let whose = whose(record);
+    was.plugin_data.drawer(&whose, OWN) != now.plugin_data.drawer(&whose, OWN)
 }
 
 /// The links were read again. Only who was told of a save since may find others in them.

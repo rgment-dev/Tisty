@@ -266,6 +266,41 @@ fn what_a_type_of_document_lets_out_reaches_every_plugin_that_watches() {
 }
 
 #[test]
+fn what_a_plugin_keeps_on_every_computer_moves_for_it_alone_wherever_it_was_written() {
+    use tisty_core::event::{DeviceId, Event, Op, OwnKept};
+    let record = holding(&[]);
+    let kept = |was: &State, whose, drawer: &str, value| {
+        let d = OwnKept {
+            whose,
+            drawer: drawer.to_owned(),
+            of: None,
+            key: "zoom".to_owned(),
+            value,
+        };
+        let from = DeviceId("another_one".to_owned());
+        let mut now = was.clone();
+        now.apply(&Event::new(from, jiff::Timestamp::now(), Op::OwnKept { d }));
+        now
+    };
+    let before = State::default();
+    assert!(!kept_moved((&before, &before), &record));
+    let after = kept(&before, whose(&record), OWN, Some(json!(1)));
+    assert!(kept_moved((&before, &after), &record));
+    let changed = kept(&after, whose(&record), OWN, Some(json!(2)));
+    assert!(kept_moved((&after, &changed), &record));
+    let gone = kept(&changed, whose(&record), OWN, None);
+    assert!(kept_moved((&changed, &gone), &record));
+
+    let mut other = whose(&record);
+    other.plugin = "another".to_owned();
+    for (theirs, drawer) in [(other, OWN), (whose(&record), "tisty")] {
+        let now = kept(&after, theirs, drawer, Some(json!(1)));
+        assert_ne!(now.plugin_data, after.plugin_data);
+        assert!(!kept_moved((&after, &now), &record), "{drawer}");
+    }
+}
+
+#[test]
 fn what_no_event_says_wakes_only_what_is_made_with_it() {
     let around = |day, diagrams: Option<&str>| {
         Some(Around {
