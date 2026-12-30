@@ -57,6 +57,10 @@ const mine = await tisty(t, { without: ["tasks.write"] });
 assert.equal(await mine.command("add-review"), false);
 ```
 
+`npm run check` requires each call that needs a permission to be refused with `denied` in some integration test: use `without`, or `refuses("denied")` as its answer. Another refusal, such as `busy`, does not count.
+
+Each refusal brings the sentence Tisty would show, and in the tests it is a sample one. That is why `saidOf` returns it, and not the text you prepared for when there is none.
+
 ## What it does not check
 
 The simulated Tisty is not the application. Before publishing, install the plugin in Tisty and look at the interface, the menus and the notices.

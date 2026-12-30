@@ -155,6 +155,8 @@ A template is the initial content of one of the plugin's blocks, kept in a file 
 
 Settings appear in **Settings › Plugins**. They can be a switch, a list of options, a text, a number, a folder, a task list or a key.
 
+To let the person choose a folder of Tisty, use a setting of kind `folder`. `settings.get` gives you its id, or `null` until they choose one, and you do not need to ask to read their documents. A folder of the computer is chosen with `places.ask`.
+
 Keys are stored in the system and the plugin cannot read them. When it needs to use one, Tisty sends it directly to the site declared in the manifest.
 
 ## Folder of agents

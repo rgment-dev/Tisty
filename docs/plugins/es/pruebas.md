@@ -57,6 +57,10 @@ const mine = await tisty(t, { without: ["tasks.write"] });
 assert.equal(await mine.command("add-review"), false);
 ```
 
+`npm run check` exige que cada llamada que necesita un permiso se rechace con `denied` en alguna prueba de integración: usa `without`, o `refuses("denied")` como respuesta. Otro rechazo, como `busy`, no cuenta.
+
+Cada rechazo trae la frase que mostraría Tisty, y en las pruebas es una de ejemplo. Por eso `saidOf` la devuelve, y no el texto que preparaste para cuando no hay ninguna.
+
 ## Qué no comprueba
 
 El Tisty simulado no es la aplicación. Antes de publicar, instala el plugin en Tisty y revisa la interfaz, los menús y los avisos.
