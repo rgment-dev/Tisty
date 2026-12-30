@@ -52,7 +52,6 @@ fn a_no_is_told_as_one() {
 
 // Each call says here whether it writes inside Tisty, so one that comes later is not let out unasked by an oversight.
 const STAYS: &[&str] = &[
-    "agents.keep",
     "agents.openImport",
     "agents.setMeterMark",
     "docs.addEntry",

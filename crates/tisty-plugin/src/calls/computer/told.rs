@@ -57,7 +57,7 @@ impl Described for PlatformListWsl {
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again. Once a plugin has talked with an agent, the person sees each request whole and lets it out, and so with each place it is sent on to, however long they take.";
+const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again. Once a plugin has talked with an agent, the person sees each request whole and lets it out, and so with each place it is sent on to, however long they take. A no to one of those leaves the redirect as the answer, since the request before it did go.";
 
 impl Described for NetworkFetch {
     const MAY_ASK: bool = cfg!(tisty_flag = "plugin_api_next");

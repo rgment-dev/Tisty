@@ -36,6 +36,7 @@ pub fn goes_beyond(method: Method) -> bool {
         Method::ProcessesRun
             | Method::LinkedPropose
             | Method::LinkedResolve
+            | Method::AgentsKeep
             | Method::AgentsResolveChange
             | Method::AgentsSetHere
             | Method::AgentsAddLead

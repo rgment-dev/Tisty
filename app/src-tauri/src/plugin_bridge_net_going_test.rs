@@ -133,7 +133,15 @@ fn each_place_it_is_sent_on_to_is_asked_about() {
 }
 
 #[test]
-fn a_no_sends_nothing_there() {
+fn a_no_to_the_first_sends_nothing() {
+    let out = |_: Going| allowed(Answered::Declined);
+    let send = |_: Pass<Going>| panic!("it went out");
+    let fault = one_by_one(going(post()), &out, &send).unwrap_err();
+    assert_eq!(fault.why, NO);
+}
+
+#[test]
+fn a_no_to_where_it_is_sent_on_sends_nothing_there_and_tells_what_did_go() {
     let sent = RefCell::new(Vec::new());
     let out = |going: Going| match going.from.is_some() {
         true => allowed(Answered::Declined),
@@ -145,9 +153,9 @@ fn a_no_sends_nothing_there() {
         Ok((said(307), sent_on(&asked, 307, "https://cdn.example.com/a")))
     };
 
-    let fault = one_by_one(going(post()), &out, &send).unwrap_err();
+    let last = one_by_one(going(post()), &out, &send).unwrap_or_else(|_| panic!());
 
-    assert_eq!(fault.why, NO);
+    assert_eq!(last.status, 307);
     assert_eq!(sent.into_inner(), [AT]);
 }
 

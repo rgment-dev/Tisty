@@ -390,6 +390,21 @@ fn a_key_in_a_text_of_two_bytes_a_letter_is_told() {
 }
 
 #[test]
+fn a_key_after_a_return_alone_is_covered_where_it_is_shown() {
+    for text in [
+        format!("a=1\rTOKEN={KEY}\nlast=2\n"),
+        format!("\r\ra=1\r\r\nb=2\r\nTOKEN={KEY}\r\nlast=2"),
+        format!("\r\r\nTOKEN={KEY}\r"),
+    ] {
+        let seen = seen("a.txt", text.as_bytes());
+        for row in seen.piece(0).unwrap().rows {
+            assert_eq!(row.key, row.text.contains(KEY), "{text:?} {row:?}");
+        }
+        assert_eq!(seen.keys.len(), 1);
+    }
+}
+
+#[test]
 fn a_key_after_a_return_alone_is_told() {
     let text = format!("name=ana\rTOKEN={KEY}\rlast=1");
 

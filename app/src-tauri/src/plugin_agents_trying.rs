@@ -133,23 +133,28 @@ fn printed(asked: &Asked) -> String {
     files::printed(all.join("\0").as_bytes())
 }
 
-/// The yes to that ticket: the very script the person read runs, once, held until it ends.
+/// What the window of what leaves asks of that run, in which Linux too.
 pub fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
     let Shown {
         name,
         with,
         script,
         seconds,
+        distro,
         ..
     } = WAITING.of(plugin, ticket)?.shown;
     Ok(Script {
         name,
-        with,
+        with: match distro {
+            Some(distro) => format!("{with} (WSL, {distro})"),
+            None => with,
+        },
         said: script,
         seconds: seconds.into(),
     })
 }
 
+/// The yes to that ticket: the very script the person read runs, once, held until it ends.
 pub fn run(
     session: &Mutex<Session>,
     record: &Installed,

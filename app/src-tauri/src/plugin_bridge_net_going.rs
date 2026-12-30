@@ -1,7 +1,7 @@
 use reqwest::header::{CONTENT_ENCODING, CONTENT_LANGUAGE, CONTENT_LOCATION, CONTENT_TYPE};
 
 use super::*;
-use crate::plugin_letting::Letting;
+use crate::plugin_letting::{Letting, NO};
 use crate::plugin_sends::{Item, Leaves, Leaving, Pass, To, What};
 
 const OF_THE_BODY: [HeaderName; 4] = [
@@ -110,27 +110,32 @@ fn named(paths: &Paths, sends: &Sends) -> Result<String, Refused> {
 
 type Sent = (Fetched, Option<Asked>);
 
-// Each place it is sent on to is asked about by itself, and none is reached without its own yes.
+// Each place it is sent on to is asked about by itself, and none is reached without its own yes. By then something did
+// go out, so without one the answer is what sent it on, as with a host that is not approved.
 fn one_by_one(
     first: Going,
     out: &dyn Fn(Going) -> Result<Pass<Going>, Fault>,
     send: &dyn Fn(Pass<Going>) -> Result<Sent, Fault>,
 ) -> Result<Fetched, Fault> {
-    let mut going = first;
+    let mut from = first.asked.url.host_str().map(str::to_owned);
+    let with_key = first.with_key.clone();
+    let (mut said, mut next) = send(out(first)?)?;
     for _ in 0..afar::REDIRECTS {
-        let from = going.asked.url.host_str().map(str::to_owned);
-        let with_key = going.with_key.clone();
-        let (said, next) = send(out(going)?)?;
-        let Some(asked) = next else {
-            return Ok(said);
-        };
-        going = Going {
+        let Some(asked) = next.take() else { break };
+        let host = asked.url.host_str().map(str::to_owned);
+        let going = Going {
             asked,
             from,
-            with_key,
+            with_key: with_key.clone(),
         };
+        from = host;
+        let pass = match out(going) {
+            Err(fault) if matches!(fault.why, NO | Refused::Busy) => break,
+            pass => pass?,
+        };
+        (said, next) = send(pass)?;
     }
-    Ok(send(out(going)?)?.0)
+    Ok(said)
 }
 
 /// What a browser would ask next, if the place it is sent on to is one this request may reach.
