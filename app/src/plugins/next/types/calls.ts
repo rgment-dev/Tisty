@@ -18,7 +18,7 @@ import type {
   SaidData,
   Stored,
 } from "tisty-api";
-import type { Activity, ActivityGetArgs } from "./activity";
+import type { Activities, ActivityGetArgs } from "./activity";
 import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
 import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
 import type { DeviceRecordArgs } from "./device";
@@ -237,11 +237,17 @@ export interface TistyMethods
    */
   "docs.list": { args: DocsListArgs; value: DocsListed };
   /**
-   * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
-   * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
-   * of them comes apart in notes. Permission `activity.read` (medium). Since 1.1.
+   * Tells what happened to some things: how often each changed, was read or run, and by whom. It
+   * needs what reading each thing needs. Day by day, with no gaps. They are facts, and what Tisty
+   * thinks of them comes apart in notes, score and parts. Runs and reads are kept for thirty days,
+   * and only those of this computer. Nothing is told of the time the plugin could not have read a
+   * thing, and what is not known is null, never zero. One that is not there or is out of reach
+   * comes with a null activity, and any other refusal is of the whole call. Permission
+   * `activity.read` (medium). Part of it needs `docs.read` (minimal) and `docs.private` (risky) and
+   * `tasks.read` (minimal) and `tasks.journal` (medium) and `history.read` (risky) and
+   * `platform.wsl` (critical) too. Since 1.1.
    */
-  "activity.get": { args: ActivityGetArgs; value: Activity };
+  "activity.get": { args: ActivityGetArgs; value: Activities };
   /**
    * Asks Tisty to wake the plugin at a time, once or again and again, or to stop. The person sees
    * it in Settings and may turn it off there: from then on it is declined, under that name. Only an

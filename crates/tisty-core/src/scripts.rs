@@ -57,6 +57,8 @@ const WITHIN_VAR: &str = "TISTY_SCRIPTS";
 
 pub const SCRIPT_AT_MOST: usize = 1024 * 1024;
 pub const LONGEST_SECONDS: u32 = 600;
+/// Where in the cache the calls of approved scripts are kept, apart from those of hooks.
+pub const CALLS: &str = "script-calls";
 
 /// A folder the person let whoever asks work in, by the name of that yes and by what it led to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

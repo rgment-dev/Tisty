@@ -21,7 +21,7 @@ use crate::mcp::plugin_guides::community_said;
 const PERMISSION: &str = "processes.keep";
 const IN_A_DISTRO: &str = "platform.wsl";
 const HEARD_AT_MOST: usize = 16 * 1024 * 1024;
-const RUNS: &str = "script-calls";
+const RUNS: &str = scripts::CALLS;
 const BY_A_PROGRAM: &str = "program";
 /// Never 2, which some callers read as «stop what you were doing».
 const NOT_RUN: u8 = 1;
