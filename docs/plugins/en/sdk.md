@@ -56,14 +56,22 @@ const stop = await watch("tasks.list", {}, (value) => {
 
 Since the API 1.1.
 
-`draftFor(place)` returns the draft of what the person writes for a document, an entry or an entry that does not exist yet. Tisty keeps it, so closing the page loses nothing. It requires `docs.add` or `docs.write`.
+`draftFor(place, { whenClosed })` returns the draft of what the person writes for a document, an entry, an entry that does not exist yet or the open block. Tisty keeps it, so closing the page loses nothing. It requires `docs.add` or `docs.write`. The open block, `draftFor({ block: "open" })`, requires `blocks.write`.
 
 | Function | Description |
 | :-- | :-- |
-| `left()` | Returns the text left without saving the last time, or `null`. |
-| `hold(text, print)` | Gives Tisty everything written so far. `print` identifies what was there when the person began, if there was anything. |
-| `save()` | Saves the draft. Returns `null` if there was nothing to save. |
-| `drop()` | Discards the draft. |
+| `draft.left()` | Returns the text left without saving the last time, or `null`. |
+| `draft.hold(text, print)` | Gives Tisty everything written so far. `print` identifies what was there when the person began, if there was anything. |
+| `draft.drop()` | Discards the draft. |
+| `saveDraft(draft)` | Saves the draft. Returns `null` if there was nothing to save. |
+
+`whenClosed` says what Tisty does with the draft when the page closes:
+
+| Value | What it does |
+| :-- | :-- |
+| `save` | Saves it if it clashes with nothing, and keeps it otherwise. This is the default. |
+| `keep` | Keeps it without asking. |
+| `ask` | Keeps it, and the window of a block asks the person before it closes. |
 
 ## draw.ts
 

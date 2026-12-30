@@ -56,14 +56,22 @@ const stop = await watch("tasks.list", {}, (value) => {
 
 Desde la API 1.1.
 
-`draftFor(lugar)` devuelve el borrador de lo que la persona escribe para un documento, una entrada o una entrada que todavía no existe. Tisty lo conserva, así que cerrar la página no pierde nada. Requiere `docs.add` o `docs.write`.
+`draftFor(lugar, { whenClosed })` devuelve el borrador de lo que la persona escribe para un documento, una entrada, una entrada que todavía no existe o el bloque abierto. Tisty lo conserva, así que cerrar la página no pierde nada. Requiere `docs.add` o `docs.write`. El bloque abierto, `draftFor({ block: "open" })`, requiere `blocks.write`.
 
 | Función | Descripción |
 | :-- | :-- |
-| `left()` | Devuelve el texto que quedó sin guardar la última vez, o `null`. |
-| `hold(texto, huella)` | Le da a Tisty todo lo escrito hasta ahora. `huella` identifica lo que había cuando la persona empezó, si había algo. |
-| `save()` | Guarda el borrador. Devuelve `null` si no había nada que guardar. |
-| `drop()` | Descarta el borrador. |
+| `draft.left()` | Devuelve el texto que quedó sin guardar la última vez, o `null`. |
+| `draft.hold(texto, huella)` | Le da a Tisty todo lo escrito hasta ahora. `huella` identifica lo que había cuando la persona empezó, si había algo. |
+| `draft.drop()` | Descarta el borrador. |
+| `saveDraft(draft)` | Guarda el borrador. Devuelve `null` si no había nada que guardar. |
+
+`whenClosed` indica qué hace Tisty con el borrador al cerrarse la página:
+
+| Valor | Qué hace |
+| :-- | :-- |
+| `save` | Lo guarda si no choca con nada y, si choca, lo conserva. Es lo que hace si no indicas nada. |
+| `keep` | Lo conserva sin preguntar. |
+| `ask` | Lo conserva, y la ventana de un bloque pregunta a la persona antes de cerrarse. |
 
 ## draw.ts
 

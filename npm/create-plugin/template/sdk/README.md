@@ -178,9 +178,10 @@ changes with none of them open: without it, only an open view hears.
 - A page where the person writes keeps each change until Tisty says it is done,
   and sends one at a time. What goes in a document it gives to `draftFor`, in
   `sdk/draft.ts`, under `docs.add` or `docs.write`: Tisty holds it with
-  `drafts.hold`, and saves it if the page goes. A block's
-  window that has only `blocks.write` says with `block.hold` that one is left, so
-  Tisty asks before it closes. Anything else goes in `store.set`.
+  `drafts.hold`, and saves it if the page goes. The window of a block gives it to
+  `draftFor({ block: "open" }, { whenClosed: "ask" })`, under `blocks.write`: it
+  is kept, and Tisty asks before that window closes. Anything else goes in
+  `store.set`.
 
 ## Talk to Tisty
 
