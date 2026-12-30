@@ -93,6 +93,17 @@ fn only_what_writes_says_by_itself_that_something_changed() {
 }
 
 #[test]
+fn leaving_waits_for_what_writes_and_never_for_what_is_only_read() {
+    let door = |name| tisty_plugin::family::door(name).unwrap();
+    for name in ["files.list", "files.read", "history.get", "history.compare"] {
+        assert!(!holds_leaving(door(name)), "{name}");
+    }
+    for name in ["files.add", "docs.move", "tasks.update", "history.restore"] {
+        assert!(holds_leaving(door(name)), "{name}");
+    }
+}
+
+#[test]
 fn a_mirror_is_there_only_once_tisty_keeps_it_in_step_by_itself() {
     let set = doors().find(|one| one.name == "mirror.set").unwrap();
     assert!(

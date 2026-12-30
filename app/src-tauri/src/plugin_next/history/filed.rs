@@ -119,7 +119,10 @@ impl Filed<'_> {
         if !(self.given)(&from) {
             return Err(Refused::Missing.into());
         }
-        let told = (self.words)(&bytes).ok();
+        let told = match (self.words)(&bytes) {
+            Err(Refused::Cancelled) => return Err(Refused::Cancelled.into()),
+            told => told.ok(),
+        };
         let hides = told.as_ref().filter(|told| told.veiled > 0);
         Ok(Copy {
             version: (self.called)(kept.n, told.as_ref()),

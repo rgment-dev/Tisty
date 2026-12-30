@@ -111,11 +111,16 @@ fn moves(door: &Door) -> Option<&'static str> {
     (door.does == Does::Writes && ![TASKS, WORDS, DRAFTS].contains(&area)).then_some(area)
 }
 
+/// Whether leaving waits for it. What only hands over what something says leaves nothing half done, though it may ask the
+/// person first.
+fn holds_leaving(door: &Door) -> bool {
+    !door.gives
+}
+
 /// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
 /// done is told as done.
 pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let writes = asked.door.does != Does::Reads;
-    let _asked = writes.then(|| crate::UNFINISHED.after());
+    let _asked = holds_leaving(asked.door).then(|| crate::UNFINISHED.after());
     let said = answer(asked)?;
     match asked.door.gives && (asked.stopped)() {
         true => Err(Refused::Cancelled.into()),

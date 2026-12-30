@@ -88,7 +88,13 @@ impl Lab {
         let key = VeilKey::here(&self.room.paths().private()).unwrap();
         let of = format!("scribe\0agents\0{file}");
         let bytes = linked::read_kept(&self.room.paths().mirrors(), &at, n).unwrap_or_default();
-        let told = told_of(&key, &of, file.rsplit('/').next().unwrap(), &bytes).ok();
+        let told = told_of(
+            &key,
+            &of,
+            (file.rsplit('/').next().unwrap(), &bytes),
+            &|| false,
+        )
+        .ok();
         let version = called(&key, &of, n, told.as_ref());
         json!({ "place": "agents", "file": file, "version": version })
     }

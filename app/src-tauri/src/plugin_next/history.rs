@@ -395,6 +395,7 @@ impl Past<'_> {
             mirrors: &mirrors,
             record: self.record,
             for_once: self.for_once,
+            stopped: self.stopped,
             reads: &reads,
             keeps: &keeps,
         })
@@ -421,9 +422,11 @@ impl Past<'_> {
                 return Err(Fault::invalid("of"));
             }
             let after = asked.after.0.as_ref().map(|after| after.as_str());
-            return self.outside(&named, (Some(READ), Wants::Copies), |file| {
+            let all = self.outside(&named, (Some(READ), Wants::Copies), |file| {
                 file.listed(after)
-            });
+            })?;
+            self.going()?;
+            return Ok(all);
         }
         let (id, None) = named_in(&asked.of)? else {
             return Err(Fault::invalid("of"));

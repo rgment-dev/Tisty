@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tisty_core::api::sharing::veiled::{VeilKey, unnumbered};
+use tisty_core::api::sharing::veiled::{Stopped, VeilKey, unnumbered};
 use tisty_core::api::syncing::linked::{self, Origin};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
@@ -72,6 +72,7 @@ pub(super) struct Outside<'a> {
     pub mirrors: &'a Path,
     pub record: &'a Installed,
     pub for_once: &'a dyn Fn() -> Places,
+    pub stopped: &'a dyn Fn() -> bool,
     /// Whether a document is one it may see so, or none when it is nowhere any more.
     pub reads: &'a dyn Fn(&str) -> Option<bool>,
     /// The documents its own mirrors keep in a file of that place.
@@ -175,7 +176,7 @@ impl Outside<'_> {
             one.judged()?;
             let at = self.shelved_as(&one.at(), place);
             let name = at.file_name().unwrap_or_default().to_string_lossy();
-            let words = |bytes: &[u8]| told_of(&key, &of, &name, bytes);
+            let words = |bytes: &[u8]| told_of(&key, &of, (&name, bytes), self.stopped);
             let called = |n: u64, told: Option<&Told>| called(&key, &of, n, told);
             // Asked again right before anything is given or written: it may have been taken back meanwhile.
             let still = || match given()? == as_given {
@@ -238,8 +239,13 @@ fn unwritten(why: linked::Fault) -> Refused {
 }
 
 /// What some bytes of a file say, covered, and a print that says nothing of what is.
-fn told_of(key: &VeilKey, of: &str, name: &str, bytes: &[u8]) -> Result<Told, Refused> {
-    let (covered, many) = plugin_files::covered(name, bytes, &key.seal(of))?;
+fn told_of(
+    key: &VeilKey,
+    of: &str,
+    (name, bytes): (&str, &[u8]),
+    stopped: Stopped<'_>,
+) -> Result<Told, Refused> {
+    let (covered, many) = plugin_files::covered(name, bytes, &key.seal(of), stopped)?;
     Ok(Told {
         print: match many {
             0 => key.print(of, bytes),
