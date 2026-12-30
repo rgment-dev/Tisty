@@ -13,6 +13,7 @@ pub const FAMILIES: &[Family] = &[
     calls::live::FAMILY,
     calls::mirror::FAMILY,
     calls::network::FAMILY,
+    calls::noticed::FAMILY,
     calls::reviews::FAMILY,
     calls::scripts::FAMILY,
     calls::secrets::FAMILY,

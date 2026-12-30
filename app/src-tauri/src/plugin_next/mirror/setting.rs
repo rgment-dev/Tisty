@@ -274,16 +274,26 @@ fn tried(
         let were = self::prints(state, &names);
         names.iter().map(|name| were.get(name).cloned()).collect()
     };
-    // A yes from before is not enough by itself: another computer may have set something else meanwhile.
-    let mut same = names.iter().map(|name| (name, prints.get(name)));
-    let agreed = ops.is_empty()
-        && same
-            .all(|(name, print)| print.is_some_and(|print| before.granted(name, print).is_some()));
     let records = looked.records(record);
     // Those it goes to no more are named to the person too.
     let both = named(&then).into_iter().chain(named(state)).collect();
     let ground = Ground::of(on, &looked.paths, &records, both);
-    let book = granted(before.clone(), &prints);
+    let to = all.iter().flat_map(|(_, union)| &union.to);
+    let roots: BTreeMap<String, PathBuf> = to
+        .filter_map(|one| Some((one.place.clone(), ground.root(&by, &one.place)?)))
+        .collect();
+    // A yes from before is not enough by itself: another computer may have set something else meanwhile, or a place may
+    // lead elsewhere now.
+    let led = |union: &Union, grant: &Grant| {
+        let mut to = union.to.iter().map(|one| &one.place);
+        to.all(|place| (roots.get(place)).is_some_and(|root| grant.reaches(place, root)))
+    };
+    let agreed = ops.is_empty()
+        && names.iter().zip(all).all(|(name, (_, union))| {
+            let grant = prints.get(name).and_then(|one| before.granted(name, one));
+            grant.is_some_and(|grant| led(union, grant))
+        });
+    let book = granted(before.clone(), &prints, &names, (all, &roots));
     let laid = ground.laid(&then, &looked.here, &book);
     let unions = all.iter().map(|(_, union)| union);
     let mine: BTreeMap<String, &Union> = names.iter().cloned().zip(unions).collect();
@@ -298,22 +308,15 @@ fn tried(
         return Err(Refused::Full.into());
     }
     let mut mirrors = Vec::new();
-    let mut roots = BTreeMap::new();
     // Every document is read for it, so it is done once.
     let laid_before = std::cell::LazyCell::new(|| ground.laid(state, &looked.here, &before));
     for (key, union) in all {
         let name = mirror_of(&by, key);
         let old = state.mirrors().find(|one| one.name() == name);
         let was = old.and_then(|one| {
-            let print = one.print();
-            let agreed = before.granted(&name, &print).is_some();
-            one.union.filter(|_| agreed)
+            let grant = before.granted(&name, &one.print())?;
+            Some((one.union?, grant))
         });
-        for one in &union.to {
-            if let Some(root) = ground.root(&by, &one.place) {
-                roots.insert(one.place.clone(), root);
-            }
-        }
         let mut some = files(looked, &ground, &laid, &seen, (&book, &name));
         let there = some.iter().filter(|one| one.does != ShownDoes::Removes);
         let many = there.count();
@@ -329,7 +332,7 @@ fn tried(
             places: places(&ground, record, union, was.as_ref()),
             some,
             more,
-            was: was.map(|was| ShownWas {
+            was: was.map(|(was, _)| ShownWas {
                 docs: laid_before.docs_of(&name),
                 gone: gone(looked, record, &was, union),
             }),
@@ -373,15 +376,26 @@ fn prints(state: &State, names: &[String]) -> BTreeMap<String, String> {
     all.filter(|(name, _)| names.contains(name)).collect()
 }
 
-fn granted(mut book: Book, prints: &BTreeMap<String, String>) -> Book {
-    for (name, print) in prints {
-        // One said yes to already keeps whose words the person let out with it.
-        if book.granted(name, print).is_some() {
+/// The yes to each as it reads now, and to each of its places where it leads now.
+fn granted(
+    mut book: Book,
+    prints: &BTreeMap<String, String>,
+    names: &[String],
+    (all, roots): (&Asked, &BTreeMap<String, PathBuf>),
+) -> Book {
+    for (name, (_, union)) in names.iter().zip(all) {
+        let Some(print) = prints.get(name) else {
             continue;
-        }
+        };
+        // One said yes to already keeps whose words the person let out with it.
+        let had = book.granted(name, print).cloned();
+        let to = union.to.iter().map(|one| &one.place);
         let grant = Grant {
             said: print.clone(),
-            ..Grant::default()
+            hands: had.map(|one| one.hands).unwrap_or_default(),
+            roots: to
+                .filter_map(|place| Some((place.clone(), roots.get(place)?.clone())))
+                .collect(),
         };
         book.grant(name, Some(grant));
     }
@@ -529,13 +543,15 @@ fn places(
     ground: &Ground<'_>,
     record: &Installed,
     union: &Union,
-    was: Option<&Union>,
+    was: Option<&(Union, &Grant)>,
 ) -> Vec<ShownPlace> {
     let mut seen = BTreeSet::new();
     let all = union.to.iter().filter(|one| seen.insert(&one.place));
     all.filter_map(|one| {
         let (title, root) = ground.called(&whose(record), &one.place)?;
-        let known = |was: &Union| was.to.iter().any(|old| old.place == one.place);
+        let known = |(was, grant): &(Union, &Grant)| {
+            was.to.iter().any(|old| old.place == one.place) && grant.reaches(&one.place, &root)
+        };
         Some(ShownPlace {
             title,
             at: shown(&root),
@@ -741,6 +757,7 @@ pub fn plugin_mirrored_yes(
     // Kept by half, it changed too.
     if told.as_ref().map_or_else(|why| why.code == HALF, |_| true) {
         moved(&app, MIRROR, Some(&id));
+        crate::plugin_mirroring::noted(&app);
     }
     let told = told?;
     setting.sheets().remove(&id);
@@ -799,7 +816,12 @@ fn agreed(
     let half = || Refusal::of(HALF);
     let machine = looked.machine().ok_or_else(half)?;
     Book::change(&looked.home(), machine, |all| {
-        *all = granted(std::mem::take(all), &book);
+        *all = granted(
+            std::mem::take(all),
+            &book,
+            &names,
+            (&asked.all, &asked.roots),
+        );
     })
     .map_err(|_| half())?;
     let keys = asked.all.iter().map(|(key, _)| key.clone()).collect();

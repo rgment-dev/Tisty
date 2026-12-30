@@ -16,7 +16,6 @@ use crate::plugin_synced::whose;
 /// Who asks. What the person paused goes on only when they say it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Who {
-    // Settings and the menu of a view are who say it, and neither does yet.
     Person,
     Plugin,
 }

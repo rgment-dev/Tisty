@@ -1,8 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { MirrorsSet, MirrorWay } from "../plugins/next/types";
 
-/** Why no folder that a plugin keeps up to date moves on this computer. */
-export type MirrorsStuck = "unread" | "newer" | "before";
+/** Why folders that a plugin keeps up to date stand still on this computer: all of them, or those of some plugins. */
+export type MirrorsStuck =
+  | { readonly why: "unread" | "newer" }
+  | { readonly why: "unready"; readonly plugins: readonly string[] };
 
 export const pluginMirrorsStuck = (): Promise<MirrorsStuck | null> =>
   invoke("plugin_mirrors_stuck");
