@@ -661,8 +661,14 @@ fn a_line_made_to_take_long_does_not() {
         "password #",
         "password *",
         "# password ",
+        "password=\"hunter2x\";",
+        "\"\u{1}\" + /*",
     ] {
-        let sized = |size: usize| format!("{{\"a\":\"{}", piece.repeat(size / piece.len()));
+        // Half of it blank past the last one, which nothing may read again for each of the others.
+        let sized = |size: usize| {
+            let said = piece.repeat(size / piece.len());
+            format!("{{\"a\":\"{said}{}", " ".repeat(size / 2))
+        };
         let took = |text: &str| {
             let began = std::time::Instant::now();
             hid(text);
@@ -1812,6 +1818,11 @@ fn whatever_is_joined_to_a_piece_of_a_secret_goes_with_it() {
         "$env:API_KEY={T}`\n{P}\nport = 1\n",
         "tool --password {T}`\n{P}\nport = 1\n",
         "+const password = \"{T}\" +\n+  \"{P}\";\n+port = 1\n",
+        "const password = \"{T}\" +\n  // the other half\n\n  \"{P}\";\nport = 1\n",
+        "password = (\"{T}\"\n  # the other half\n  \"{P}\")\nport = 1\n",
+        "password = \"{T}\" /* one */ + /* two */ \"{P}\";\nport = 1\n",
+        "password = (\"{T}\" \"{M}\" \"{P}\")\nport = 1\n",
+        "char *password = \"{T}\" \"{M}\" \"{P}\";\nport = 1\n",
         "{\"content\":\"password = \\\"{T}\\\" +\\n  \\\"{P}\\\"\\nport = 1\\n\"}",
     ] {
         let said = hid(&pieced(text));
@@ -1836,6 +1847,14 @@ fn what_only_stands_beside_a_secret_stays() {
         ("+password = \"{T}\"\n+\"hello\"\n", "+\"hello\""),
         ("`API_KEY={T}`\nHello there\n", "\nHello there"),
         (
+            "$env:API_KEY = \"{T}\"\n& \"C:\\Shop\\shop.exe\" --sync\n",
+            "& \"C:\\Shop\\shop.exe\" --sync",
+        ),
+        (
+            "PGPASSWORD=\"{T}\" \"$HOME/bin/psql\" shop\n",
+            "\"$HOME/bin/psql\"",
+        ),
+        (
             "curl -u \"ana:{T}\" \\\n  \"https://example.com/files\"\n",
             "example.com/files",
         ),
@@ -1848,6 +1867,14 @@ fn what_only_stands_beside_a_secret_stays() {
         assert!(!said.text.contains(&pieced("{T}")), "{}", said.text);
         assert!(said.text.contains(&pieced(stays)), "{}", said.text);
     }
+}
+
+#[test]
+fn a_secret_inside_of_a_joined_string_keeps_its_name() {
+    let text = "password = \"{T}\" +\n  \"one&token={P}\"\n";
+    let said = hid(&pieced(text));
+    assert!(!said.text.contains(&pieced("{P}")), "{}", said.text);
+    assert!(names(&said).iter().all(|one| !one.is_empty()), "{said:?}");
 }
 
 #[test]
@@ -1874,7 +1901,7 @@ fn a_private_key_that_a_shell_writes_row_by_row_goes_whole() {
 
 #[test]
 fn a_key_behind_a_sign_that_only_looks_like_one_of_a_shell_stays_hidden() {
-    let row = "MIIEvQIB".repeat(6);
+    let row = format!("{}Qz09", "MIIEvQIB".repeat(6));
     let begins = format!("{0}BEGIN PRIVATE KEY", "-".repeat(5));
     for (before, after) in [
         ("\"", ">"),
@@ -1882,6 +1909,9 @@ fn a_key_behind_a_sign_that_only_looks_like_one_of_a_shell_stays_hidden() {
         ("'", "<br>"),
         ("\"", "\" | "),
         ("echo '", "' >"),
+        ("echo '", "' | tee k; echo '"),
+        ("echo '", "' | tee "),
+        ("'", "' | Set-Content k; '"),
     ] {
         let text = format!("{before}{begins}{after}{row}\n");
         assert!(!hid(&text).text.contains(&row), "{text}");

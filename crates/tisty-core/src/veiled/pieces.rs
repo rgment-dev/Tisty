@@ -29,6 +29,7 @@ enum How {
 
 // The longest first, where one starts as another does.
 const SIGNS: [&str; 8] = ["++", "+", "..", ".", "||", "<>", "&", "~"];
+const LONGEST_COMMENT: usize = 256;
 const CARRIES_ON: [&str; 4] = ["\\", "`", "_", "^"];
 const BEFORE_A_STRING: [&str; 10] = ["", "b", "r", "f", "u", "L", "$", "@", "rb", "br"];
 
@@ -44,7 +45,12 @@ pub(super) fn find(view: &View, before: Option<Goes>, found: &mut Vec<Hidden>) -
                 more: true,
             });
         };
-        let mut piece = goes.take().and_then(|goes| first(line, goes));
+        let before = goes.take();
+        let mut piece = before.and_then(|goes| first(line, goes));
+        // Nothing of it stands here, and what comes next is still joined.
+        let waits = before.filter(|goes| {
+            matches!(goes.how, How::On | How::Within) && uncommented(undecorated(line)).is_empty()
+        });
         let mut at = 0;
         loop {
             let last = match piece.take() {
@@ -71,6 +77,7 @@ pub(super) fn find(view: &View, before: Option<Goes>, found: &mut Vec<Hidden>) -
                 hide(at..line.len());
             }
         }
+        goes = goes.or(waits);
     }
     goes
 }
@@ -86,6 +93,8 @@ struct Piece {
     within: bool,
     /// Two strings in a row are one here, with a sign that the line goes on.
     set: bool,
+    /// The same in one line, where no shell would take the second one for another word.
+    in_a_row: bool,
 }
 
 fn hidden(line: &str, from: usize) -> Option<Piece> {
@@ -94,14 +103,18 @@ fn hidden(line: &str, from: usize) -> Option<Piece> {
     let ends = long.map_or(line.len(), |long| start + long);
     let quote = line[ends..].chars().next().filter(|one| is_quote(*one));
     let opens = quote.and_then(|quote| line[..start].rfind(quote));
-    let before = opens.map_or("", |at| line[..at].trim_end());
+    let up_to = opens.map_or("", |at| &line[..at]);
+    let before = up_to.trim_end();
+    let within = before.ends_with('(');
+    let set = before.ends_with('=');
     Some(Piece {
         hides: start..ends,
         ends,
         whole: opens.is_some_and(|at| at + 1 == start),
         is_all: true,
-        within: before.ends_with('('),
-        set: before.ends_with('='),
+        within,
+        set,
+        in_a_row: within || (set && before.len() < up_to.len()),
     })
 }
 
@@ -119,15 +132,19 @@ fn first(line: &str, goes: Goes) -> Option<Piece> {
             is_all: true,
             within: false,
             set: false,
+            in_a_row: false,
         });
     }
     let signed = signed(bare);
-    if goes.how == How::Maybe && signed.is_none() {
+    // At the start of a line `& "one"` runs a program.
+    let runs = bare.trim_start().starts_with('&');
+    if goes.how == How::Maybe && (signed.is_none() || runs) {
         return None;
     }
     let mut piece = string(line, signed.unwrap_or(bare), goes.whole)?;
     piece.within = goes.how == How::Within;
     piece.set = goes.how == How::On;
+    piece.in_a_row = piece.within;
     Some(piece)
 }
 
@@ -152,7 +169,18 @@ fn after(line: &str, last: &Piece) -> (Option<Piece>, Option<Goes>) {
     let Some(past) = rest.strip_prefix(is_quote) else {
         return (None, None);
     };
+    let past = past_a_comment(past);
+    let next = |text| {
+        string(line, text, last.whole).map(|next| Piece {
+            within: last.within,
+            in_a_row: last.in_a_row,
+            ..next
+        })
+    };
     let Some(joined) = signed(past) else {
+        if last.in_a_row && opens(past.trim_start()).is_some() {
+            return (next(past), None);
+        }
         let said = uncommented(past);
         let how = match said {
             "" if last.within => How::Within,
@@ -162,15 +190,12 @@ fn after(line: &str, last: &Piece) -> (Option<Piece>, Option<Goes>) {
         };
         return (None, goes(how));
     };
+    let joined = past_a_comment(joined);
     let said = uncommented(joined);
     if said.is_empty() || CARRIES_ON.contains(&said) {
         return (None, goes(How::On));
     }
-    let next = string(line, joined, last.whole).map(|next| Piece {
-        within: last.within,
-        ..next
-    });
-    (next, None)
+    (next(joined), None)
 }
 
 /// What stands past a sign that joins two strings.
@@ -185,12 +210,25 @@ fn signed(text: &str) -> Option<&str> {
     (reads || opens(past).is_some()).then_some(past)
 }
 
+/// What is written past the blanks, with the ones at its end only when it is more than a sign.
 fn uncommented(text: &str) -> &str {
-    let bare = text.trim();
-    match ["//", "/*", "#"].iter().any(|one| bare.starts_with(one)) {
-        true => "",
-        false => bare,
+    let bare = text.trim_start();
+    if ["//", "/*", "#"].iter().any(|one| bare.starts_with(one)) {
+        return "";
     }
+    let sign = CARRIES_ON.into_iter().find(|one| bare.starts_with(one));
+    sign.filter(|one| bare[one.len()..].trim_start().is_empty())
+        .unwrap_or(bare)
+}
+
+// "one" /* the first half */ + "two"
+fn past_a_comment(text: &str) -> &str {
+    let past = || {
+        let said = text.trim_start().strip_prefix("/*")?;
+        let ends = said[..said.floor_char_boundary(LONGEST_COMMENT)].find("*/")?;
+        Some(&said[ends + 2..])
+    };
+    past().unwrap_or(text)
 }
 
 // Where the words of a string start, and its quote.
@@ -222,5 +260,6 @@ fn string(line: &str, text: &str, whole: bool) -> Option<Piece> {
         is_all: long.is_none(),
         within: false,
         set: false,
+        in_a_row: false,
     })
 }

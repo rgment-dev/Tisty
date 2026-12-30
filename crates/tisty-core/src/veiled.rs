@@ -462,6 +462,9 @@ fn joined(mut all: Vec<Hidden>) -> Vec<Hidden> {
             Some(last) if one.at.start < last.at.end => {
                 last.at.end = last.at.end.max(one.at.end);
                 last.more &= one.more;
+                if last.named.is_empty() {
+                    last.named = one.named;
+                }
             }
             _ => out.push(one),
         }

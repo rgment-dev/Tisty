@@ -186,14 +186,19 @@ fn goes_to_a_file(rest: &str, in_a_shell: bool) -> bool {
     if bare.len() == rest.len() && !in_a_shell {
         return false;
     }
+    let holds_a_row = |text: &str| {
+        text.split(|one: char| !one.is_ascii() || !of_a_key(one as u8))
+            .any(|one| one.len() >= ROW)
+    };
     if let Some(next) = bare.strip_prefix('|') {
         let next = next.trim_start().to_ascii_lowercase();
-        return WRITES_WHAT_COMES.iter().any(|one| next.starts_with(one));
+        return WRITES_WHAT_COMES.iter().any(|one| next.starts_with(one))
+            && !next.contains([';', '&', '|'])
+            && !next.contains("----")
+            && !holds_a_row(&next);
     }
     let file = bare.trim_start_matches('>');
-    let of_the_key = file
-        .split(|one: char| !one.is_ascii() || !of_a_key(one as u8))
-        .any(|one| one.len() >= ROW);
+    let of_the_key = holds_a_row(file);
     let file = file.trim_matches([' ', ')', '"', '\'']);
     file.len() < bare.len()
         && bare.starts_with('>')
