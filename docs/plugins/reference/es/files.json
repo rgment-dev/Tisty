@@ -123,7 +123,8 @@
         "read": "Lee lo que hay. Requiere `files.read`, o `files.pick` si el lugar es para una sola vez.",
         "in": "Trae a Tisty lo que hay. Requiere `mirror.in`.",
         "out": "Escribe ahí. Requiere `mirror.out`.",
-        "runnable": "Escribe ahí lo que otro programa ejecuta, y su configuración. Requiere `mirror.runnable`."
+        "runnable": "Escribe ahí lo que otro programa ejecuta, y su configuración. Requiere `mirror.runnable`.",
+        "obeyed": "Escribe ahí textos que otro programa lee y obedece. Requiere `mirror.obeyed`."
       }
     },
     "PlacesChosen": {

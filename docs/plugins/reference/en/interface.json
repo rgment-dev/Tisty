@@ -405,7 +405,8 @@
       ],
       "params": {
         "rows": "All the rows. Each call completely replaces those of the previous one.",
-        "tree": "Id given to these rows under `trees` in the manifest."
+        "tree": "Id given to these rows under `trees` in the manifest.",
+        "folder": "Id of the folder these rows go in, only for a tree whose folder the person chooses. The person has to have the plugin show it, and the plugin has to be able to read it."
       },
       "errors": {
         "denied": "The plugin does not have the `ui.trees` permission.",
@@ -767,7 +768,8 @@
       "is": "Parameters of `tree.show`.",
       "fields": {
         "rows": "All the rows. Each call completely replaces those of the previous one.",
-        "tree": "Id given to these rows under `trees` in the manifest."
+        "tree": "Id given to these rows under `trees` in the manifest.",
+        "folder": "Id of the folder these rows go in, only for a tree whose folder the person chooses. The person has to have the plugin show it, and the plugin has to be able to read it."
       }
     }
   }

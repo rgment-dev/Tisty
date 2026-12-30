@@ -53,14 +53,11 @@ export function idle({ node, seen }) {
   ];
 }
 
-// live.ts stops what it watches, and a page that never asks it to has nothing to test.
-const OF_THE_KIT = new Set(["live.drop"]);
-
 export function oneWay(calls, { methods, permissions }, seen) {
   const heard = seen.filter((one) => one.test.startsWith("tests/integration/")).flatMap((one) => one.calls);
   const did = (method, refused) => heard.some((one) => one.method === method && one.refused === refused);
   const askedFor = (method) => methods[method].filter((id) => permissions.some((one) => one.id === id));
-  return [...calls].filter((one) => !OF_THE_KIT.has(one)).sort().flatMap((method) => [
+  return [...calls].sort().flatMap((method) => [
     ...(did(method, null) ? [] : [`tests/integration/ never has ${method} answered`]),
     ...(methods[method].length === 0 || did(method, "denied") ? [] : [`tests/integration/ never has ${method} denied: open the plugin without ${askedFor(method).join(" and ")}`]),
   ]);

@@ -123,7 +123,8 @@
         "read": "Reads what is there. It needs `files.read`, or `files.pick` when the place is for once.",
         "in": "Brings what is there into Tisty. It needs `mirror.in`.",
         "out": "Writes there. It needs `mirror.out`.",
-        "runnable": "Writes there what another program runs, and its settings. It needs `mirror.runnable`."
+        "runnable": "Writes there what another program runs, and its settings. It needs `mirror.runnable`.",
+        "obeyed": "Writes there texts that another program reads and obeys. It needs `mirror.obeyed`."
       }
     },
     "PlacesChosen": {
