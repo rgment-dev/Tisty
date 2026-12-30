@@ -8,6 +8,21 @@ use crate::calls::things::told::{
 };
 use crate::calls::things::{Maker, Outcome};
 
+type Said = (Refused, &'static str);
+
+const UNAPPROVED: Said = (
+    Refused::Unapproved,
+    "The person did not choose that place for this, or it leads somewhere else now.",
+);
+const NOT_RUNNING: Said = (
+    Refused::NotRunning,
+    "The place is in a Linux distribution that is not running.",
+);
+const SHUT: Said = (
+    Refused::Unfit,
+    "It is where a program keeps passwords or keys, or it lies outside the place by a link.",
+);
+
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
 }
@@ -48,9 +63,16 @@ impl Described for HistoryKeep {
 impl Described for HistoryList {
     const TEXT: Text = Text {
         summary: "Lists the versions there are of something, the latest first.",
-        description: "It needs what reading the thing needs. Of a document of a type kept apart, as the diary, only with docs.private for it.",
+        description: "It needs what reading the thing needs. Of a document of a type kept apart, as the diary, only with docs.private for it. Of a file of a place, those Tisty kept each time it wrote over it, which stay on this computer. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening.",
         result: "versions",
-        refusals: &[DENIED, INVALID, MISSING, BEHIND],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            BARRED,
+            BEHIND,
+            (Refused::Unfit, "It is a file of a place."),
+        ],
         limits: &[],
         ..NEXT
     };
@@ -83,7 +105,11 @@ impl Described for HistoryGet {
             INVALID,
             MISSING,
             BEHIND,
-            (Refused::Unfit, "It is not text."),
+            UNAPPROVED,
+            (
+                Refused::Unfit,
+                "It is not text, or it is a file where a program keeps passwords or keys.",
+            ),
         ],
         limits: &[],
         ..NEXT
@@ -107,7 +133,7 @@ impl Described for HistoryGet {
 impl Described for HistoryCompare {
     const TEXT: Text = Text {
         summary: "Tells how two things differ, line by line.",
-        description: "Versions, documents, files, own data or loose words, in any mix. It needs what reading each of them needs.",
+        description: "Versions, documents, files, own data or loose words, in any mix. It needs what reading each of them needs. A file outside Tisty is compared with its passwords and keys covered, so one that changed is not told.",
         result: "differences",
         refusals: &[
             (Refused::Denied, "The plugin may not read one of them."),
@@ -115,7 +141,12 @@ impl Described for HistoryCompare {
             MISSING,
             BARRED,
             BEHIND,
-            (Refused::Unfit, "One of them is not text."),
+            UNAPPROVED,
+            NOT_RUNNING,
+            (
+                Refused::Unfit,
+                "One of them is not text, or it is a file where a program keeps passwords or keys.",
+            ),
             (
                 Refused::TooBig,
                 "One of them is larger than Tisty compares.",
@@ -148,9 +179,20 @@ impl Described for HistoryCompare {
 impl Described for HistoryRestore {
     const TEXT: Text = Text {
         summary: "Proposes to go back to a version.",
-        description: "It needs what reading the thing needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version.",
+        description: "It needs what reading the thing needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version. A copy of a file of a place cannot be gone back to yet.",
         result: "restored",
-        refusals: &[NO_CLICK, INVALID, MISSING, BARRED, CHANGED, LOCKED, BEHIND],
+        refusals: &[
+            NO_CLICK,
+            INVALID,
+            MISSING,
+            BARRED,
+            CHANGED,
+            LOCKED,
+            BEHIND,
+            UNAPPROVED,
+            NOT_RUNNING,
+            SHUT,
+        ],
         limits: &[],
         ..NEXT
     };

@@ -3,6 +3,8 @@
 //! what the disk holds, every write leaves a backup of what it covered and lands atomically.
 //! Nothing here knows whose file it is: AGENTS brings its own folders, consent and documents.
 
+pub use crate::docs::READ_AT_MOST;
+
 mod book;
 mod kept;
 mod standing;

@@ -569,6 +569,24 @@ pub fn list(
     Ok(Listed::whole(all.ok_or(Refused::Failed)?))
 }
 
+/// The place of that name the person chose for good, when it may do all of that in it.
+pub fn lasting(
+    private: &Path,
+    record: &Installed,
+    uses: &[PlaceUse],
+    place: &str,
+) -> Result<Placed, Refused> {
+    let one = read(private, &record.id)?
+        .get(place)
+        .cloned()
+        .ok_or(Refused::Missing)?;
+    may(record, uses, one.kind, false)?;
+    match uses.iter().all(|all| one.uses.contains(all)) {
+        true => Ok(one),
+        false => Err(Refused::Unapproved),
+    }
+}
+
 /// The place of that name the person let the plugin read, for good or for this time.
 pub fn to_read(
     app: &tauri::AppHandle,

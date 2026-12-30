@@ -296,19 +296,23 @@ export interface TistyMethods
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
    * Lists the versions there are of something, the latest first. It needs what reading the thing
-   * needs. Of a document of a type kept apart, as the diary, only with docs.private for it.
-   * Permission `history.read` (risky). Since 1.1.
+   * needs. Of a document of a type kept apart, as the diary, only with docs.private for it. Of a
+   * file of a place, those Tisty kept each time it wrote over it, which stay on this computer. They
+   * are given though the place does not open now; with none to give, it is refused by what keeps
+   * the place from opening. Permission `history.read` (risky). Part of it needs `files.read`
+   * (risky) too. Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
    * Reads what something said in one of its versions. It needs what reading the thing needs.
    * Passwords and keys come covered when it was a file outside Tisty. Permission `history.read`
-   * (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
+   * (risky). Part of it needs `files.read` (risky) and `secrets.pass` (critical) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
    * Tells how two things differ, line by line. Versions, documents, files, own data or loose words,
-   * in any mix. It needs what reading each of them needs. No permission. Part of it needs
+   * in any mix. It needs what reading each of them needs. A file outside Tisty is compared with its
+   * passwords and keys covered, so one that changed is not told. No permission. Part of it needs
    * `history.read` (risky) and `docs.read` (minimal) and `files.read` (risky) and
    * `files.attached-content` (risky) and `store.own` (minimal) and `secrets.pass` (critical) too.
    * Since 1.1.
@@ -316,8 +320,8 @@ export interface TistyMethods
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
    * Proposes to go back to a version. It needs what reading the thing needs. Tisty shows the person
-   * how they differ, and they decide. What it says now is kept as one more version. Permission
-   * `history.restore` (medium). Since 1.1.
+   * how they differ, and they decide. What it says now is kept as one more version. A copy of a
+   * file of a place cannot be gone back to yet. Permission `history.restore` (medium). Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**

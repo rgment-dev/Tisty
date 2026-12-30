@@ -1781,3 +1781,15 @@ fn a_private_key_drawn_at_random_never_shows() {
     let shown = left.iter().take(8).cloned().collect::<Vec<_>>().join("\n");
     assert!(left.is_empty(), "{}:\n{shown}", left.len());
 }
+
+#[test]
+fn a_mark_without_its_number_leaves_only_dots_and_dots_typed_by_hand_stay() {
+    let seal = Seal::new([7; 32], "one");
+    let text = format!("a {} b {} \u{2022}\u{2022} c", seal.mark(0), seal.mark(1));
+
+    assert_eq!(
+        unnumbered(&text),
+        format!("a {DOTS} b {DOTS} \u{2022}\u{2022} c")
+    );
+    assert_eq!(unnumbered("nothing"), "nothing");
+}

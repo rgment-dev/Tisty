@@ -93,6 +93,18 @@ pub fn holds_a_mark(text: &str) -> bool {
     marks_in(text).next().is_some() || (escaped && marks_in(&View::of(text).text).next().is_some())
 }
 
+/// The text with only the dots of each mark, to set side by side two texts whose marks count from other places.
+pub fn unnumbered(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    for mark in marks_in(text) {
+        out.push_str(&text[from..mark.start + DOTS.len()]);
+        from = mark.end;
+    }
+    out.push_str(&text[from..]);
+    out
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hides {
     /// What reads as a secret.

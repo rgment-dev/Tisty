@@ -160,6 +160,11 @@ impl Paths {
         self.private().join("addon-drafts")
     }
 
+    /// What each mirror last left in its files, and what the person said of them on this computer.
+    pub fn mirrors(&self) -> PathBuf {
+        self.private().join("mirrors")
+    }
+
     /// What plugins propose and waits for the person, on this computer alone.
     pub fn proposals(&self) -> PathBuf {
         self.private().join("proposals")

@@ -10,6 +10,7 @@ use tisty_core::api::documents::history::{self, Side as LineSide, named};
 use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::{from_a_plugin, veils_in};
+use tisty_core::api::sharing::veiled::{holds_a_mark, unnumbered};
 use tisty_core::model::Kept;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
@@ -23,6 +24,8 @@ use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingR
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::record::Installed;
 
+use self::filed::Filed;
+use self::outside::{Named, Outside};
 use super::Asked;
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
@@ -36,6 +39,9 @@ use crate::plugin_journal::hand_named;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
+
+mod filed;
+mod outside;
 
 const READ: &str = "history.read";
 const KEEP: &str = "history.keep";
@@ -246,7 +252,32 @@ impl Past<'_> {
         Ok(done(made, None))
     }
 
+    fn outside<T>(
+        &self,
+        named: &Named<'_>,
+        look: impl FnOnce(&Filed<'_>) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
+        let (private, mirrors) = {
+            let now = held(self.session);
+            (now.paths.private(), now.paths.mirrors())
+        };
+        let outside = Outside {
+            private: &private,
+            mirrors: &mirrors,
+            record: self.record,
+        };
+        self.going()?;
+        outside.on(named, look)
+    }
+
     fn listed(&self, asked: &HistoryList) -> Result<Listed<VersionCard>, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            if named.version.is_some() {
+                return Err(Fault::invalid("of"));
+            }
+            let after = asked.after.0.as_ref().map(|after| after.as_str());
+            return self.outside(&named, |file| file.listed(after));
+        }
         let (id, None) = named_in(&asked.of)? else {
             return Err(Fault::invalid("of"));
         };
@@ -292,6 +323,19 @@ impl Past<'_> {
     }
 
     fn got(&self, asked: &HistoryGet) -> Result<ThingRead, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
+            let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
+            let told = self.outside(&named, |file| file.then(version))?;
+            let (text, next) = part(&told.covered, from);
+            return Ok(ThingRead {
+                of: asked.of.clone(),
+                text,
+                veiled: told.veiled,
+                print: told.print,
+                next,
+            });
+        }
         let (id, print) = of_a_version(&asked.of)?;
         let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
         let doc = self.doc(id, READ)?;
@@ -310,6 +354,16 @@ impl Past<'_> {
     fn side(&self, of: &Thing) -> Result<Side, Fault> {
         if let Thing::Text { text } = of {
             return Ok(Side::Loose(text.as_str().to_owned()));
+        }
+        if let Some(named) = outside::named(of) {
+            if named.version.is_some() && !holds(self.record, READ) {
+                return Err(lacks::of(self.record, READ).into());
+            }
+            let told = self.outside(&named, |file| match named.version {
+                Some(version) => file.then(version),
+                None => file.now(),
+            });
+            return Ok(Side::File(told?));
         }
         let (id, version) = named_in(of)?;
         let needs = version.map_or(DOCS, |_| READ);
@@ -499,14 +553,35 @@ fn covered(text: &str) -> (String, u32) {
     (whole, many)
 }
 
-/// What is compared: something Tisty keeps, or words the plugin brought.
+/// What is compared: something Tisty keeps, words the plugin brought, or a file outside.
 enum Side {
     Kept(String),
     Loose(String),
+    File(Told),
+}
+
+/// What a file outside says, or said, with every password and key under a mark.
+#[derive(Debug)]
+struct Told {
+    covered: String,
+    /// How many marks it has.
+    veiled: u32,
+    /// Names what it says, and nobody works out from it what is covered.
+    print: String,
+}
+
+impl Told {
+    /// The marks go by their place, so without their number one more of them leaves the lines after it as they were.
+    fn unnumbered(&self) -> (String, BTreeMap<String, String>) {
+        let covered = self.covered.lines().filter(|line| holds_a_mark(line));
+        let veils = covered.map(unnumbered).map(|one| (one.clone(), one));
+        (unnumbered(&self.covered), veils.collect())
+    }
 }
 
 fn differences(was: Side, now: Side, from: usize) -> Result<Compared, Fault> {
-    // Told apart from words the plugin brings, a covered line would say whether it guessed what it covers.
+    // Told apart from what the plugin brings or may have written, a covered line would say whether it guessed what it
+    // covers.
     let as_covered = |kept: &str| {
         let shown = veils_in(kept).into_values();
         (
@@ -520,15 +595,16 @@ fn differences(was: Side, now: Side, from: usize) -> Result<Compared, Fault> {
             veils.extend(veils_in(&now));
             (was, now, veils)
         }
-        (Side::Kept(was), Side::Loose(now)) => {
-            let (was, veils) = as_covered(&was);
+        (was, now) => {
+            let side = |one| match one {
+                Side::Kept(kept) => as_covered(&kept),
+                Side::File(told) => told.unnumbered(),
+                Side::Loose(text) => (unnumbered(&text), BTreeMap::new()),
+            };
+            let ((was, mut veils), (now, more)) = (side(was), side(now));
+            veils.extend(more);
             (was, now, veils)
         }
-        (Side::Loose(was), Side::Kept(now)) => {
-            let (now, veils) = as_covered(&now);
-            (was, now, veils)
-        }
-        (Side::Loose(was), Side::Loose(now)) => (was, now, BTreeMap::new()),
     };
     let lines = history::by_lines(was.as_bytes(), now.as_bytes());
     let mut out = Compared {

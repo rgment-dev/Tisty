@@ -15,7 +15,7 @@ const TRES: &str = "# Acta\n\ntres\n";
 const DIARY_UNO: &str = "---\ndiary: on\n---\n\nquerido uno\n";
 const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 
-struct Room {
+pub(super) struct Room {
     session: Housed<Mutex<Session>>,
 }
 
@@ -24,7 +24,7 @@ struct Page {
     file: String,
 }
 
-fn room() -> Room {
+pub(super) fn room() -> Room {
     let session = Housed::new(|at| {
         let paths = Paths::new(at.join("data"), at.join("config"));
         std::fs::create_dir_all(paths.docs()).unwrap();
@@ -61,7 +61,7 @@ fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
     }
 }
 
-fn holding(permissions: &[&str]) -> Installed {
+pub(super) fn holding(permissions: &[&str]) -> Installed {
     let granted = permissions
         .iter()
         .map(|one| grant(one, Reach::Everything))
@@ -105,7 +105,7 @@ fn prints_in(said: &Value) -> Vec<String> {
 }
 
 impl Room {
-    fn paths(&self) -> Paths {
+    pub(super) fn paths(&self) -> Paths {
         crate::held(&self.session).paths.clone()
     }
 
@@ -257,7 +257,7 @@ impl Room {
         }
     }
 
-    fn call(&self, who: &Installed, name: &str, args: Value) -> Result<Value, Fault> {
+    pub(super) fn call(&self, who: &Installed, name: &str, args: Value) -> Result<Value, Fault> {
         self.past(who).answered(name, &args)
     }
 
