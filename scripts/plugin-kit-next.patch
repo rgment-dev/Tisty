@@ -1,5 +1,144 @@
+diff --git a/draft.ts b/draft.ts
+new file mode 100644
+index 0000000..eb4f654
+--- /dev/null
++++ b/draft.ts
+@@ -0,0 +1,76 @@
++import type { DraftFor, Settled } from "tisty-api";
++import { call, Refused } from "./bridge.ts";
++
++export interface Draft {
++  /** What was left without saving the last time, to go on with it, or null. Who may not write left nothing. */
++  left(): Promise<string | null>;
++  /** Gives Tisty all that is written so far. `print` names what was there when the person began, if anything was. */
++  hold(text: string, print?: string | null): Promise<void>;
++  /** Saves it, with its last words. Null when there was nothing to save. One the person declines stays held. */
++  save(): Promise<Settled | null>;
++  /** Lets go of it. */
++  drop(): Promise<void>;
++}
++
++/** What the person writes for one place, which Tisty keeps until it is saved: closing the page loses nothing. */
++export function draftFor(to: DraftFor): Draft {
++  let name: string | null = null;
++  let latest: { readonly text: string; readonly print?: string } | null = null;
++  let line: Promise<void> = Promise.resolve();
++  let isQueued = false;
++
++  // One call at a time: what is typed while one waits goes in it.
++  function send(): Promise<void> {
++    if (isQueued) return line;
++    isQueued = true;
++    line = line
++      .catch(() => {})
++      .then(async () => {
++        isQueued = false;
++        if (latest === null) return;
++        const known = name === null ? {} : { draft: name };
++        name = (await call("drafts.hold", { to, ...latest, ...known })).draft;
++      });
++    return line;
++  }
++
++  return {
++    async left() {
++      try {
++        const { items } = await call("drafts.get", to.of === undefined ? {} : { of: to.of });
++        const mine = items.findLast((one) => to.kind === undefined || one.to.kind === to.kind);
++        if (mine === undefined || latest !== null) return null;
++        name = mine.draft;
++        return mine.text;
++      } catch (error) {
++        if (error instanceof Refused && error.why === "denied") return null;
++        throw error;
++      }
++    },
++    hold(text, print = null) {
++      latest = print === null ? { text } : { text, print };
++      return send();
++    },
++    async save() {
++      // What could not be held before is tried once more, so nothing is saved without its last words.
++      await line.catch(send);
++      if (name === null) return null;
++      const [draft, saved] = [name, latest];
++      const saving = call("drafts.save", { draft });
++      // What is typed meanwhile waits in line, and goes in a draft of its own.
++      line = saving.then(({ answer }) => {
++        if (answer === "declined") return;
++        name = null;
++        if (latest === saved) latest = null;
++      });
++      await line;
++      return saving;
++    },
++    async drop() {
++      await line.catch(() => {});
++      if (name !== null) await call("drafts.drop", { draft: name });
++      name = null;
++      latest = null;
++    },
++  };
++}
+diff --git a/live.ts b/live.ts
+new file mode 100644
+index 0000000..bf1eb81
+--- /dev/null
++++ b/live.ts
+@@ -0,0 +1,51 @@
++import type { LiveChangedArgs, TistyMethods } from "tisty-api";
++import { call, onAsked, unminded } from "./bridge.ts";
++
++type Hear = (args: LiveChangedArgs) => void;
++
++const hearing = new Map<string, Hear>();
++// What Tisty tells of a watch before the page knows its name.
++const early = new Map<string, LiveChangedArgs[]>();
++
++onAsked("live.changed", (args) => {
++  const hear = hearing.get(args.watch);
++  if (hear) hear(args);
++  else early.set(args.watch, [...(early.get(args.watch) ?? []), args]);
++});
++
++const itemsOf = (value: unknown): readonly unknown[] =>
++  (value as { readonly items?: readonly unknown[] } | null)?.items ?? [];
++
++const idOf = (item: unknown): unknown => (item as { readonly id?: unknown } | null)?.id ?? item;
++
++/** What there was and what came after: an item with an id already there takes its place. */
++function joined<V>(before: V, more: V): V {
++  const items = new Map([...itemsOf(before), ...itemsOf(more)].map((one) => [idOf(one), one]));
++  return { ...more, items: [...items.values()] };
++}
++
++/**
++ * Reads something now and hears it again each time it changes, always whole. `hear` gets null when it can no longer be read.
++ * What it gives back stops it, and closing the page does too.
++ */
++export async function watch<M extends keyof TistyMethods>(
++  method: M,
++  args: TistyMethods[M]["args"],
++  hear: (value: TistyMethods[M]["value"] | null) => void,
++): Promise<() => void> {
++  type Value = TistyMethods[M]["value"];
++  let last: Value | null = null;
++  const { watch: name } = await call("live.watch", { method, args: { ...args } });
++  const take: Hear = ({ kind, value }) => {
++    if (kind === "over") last = null;
++    else last = kind === "more" && last !== null ? joined(last, value as Value) : (value as Value);
++    hear(last);
++  };
++  hearing.set(name, take);
++  for (const one of early.get(name) ?? []) take(one);
++  early.delete(name);
++  return () => {
++    hearing.set(name, () => {});
++    unminded(call("live.drop", { watch: name }));
++  };
++}
 diff --git a/reading.mjs b/reading.mjs
-index 4c75fde49..84e06090b 100644
+index 4c75fde..84e0609 100644
 --- a/reading.mjs
 +++ b/reading.mjs
 @@ -236,7 +236,7 @@ export function read(built) {
@@ -11,8 +150,37 @@ index 4c75fde49..84e06090b 100644
      ...contributes.views.map((one) => one.entry),
      ...added(contributes, "sheets").map((one) => one.entry),
      ...added(contributes, "cards").map((one) => one.entry),
+diff --git a/simulated.d.mts b/simulated.d.mts
+index 5316d8d..ce2755e 100644
+--- a/simulated.d.mts
++++ b/simulated.d.mts
+@@ -1,6 +1,6 @@
+ import type { TestContext } from "node:test";
+ import type { Frame } from "playwright-core";
+-import type { Hello, Look, PluginMethods, Refusal, TistyMethods } from "tisty-api";
++import type { Hello, LiveKind, Look, PluginMethods, Refusal, TistyMethods } from "tisty-api";
+ 
+ type Refuses = () => never;
+ type Answer<M extends keyof TistyMethods> =
+@@ -53,6 +53,16 @@ export interface Mine {
+     method: M,
+     args: PluginMethods[M]["args"],
+   ): Promise<Told>;
++  /**
++   * Tells a page a new value of what it watches with `live.watch`, once it has the first one: what `answers` says of
++   * that call. `args` tells one from another when it watches the same call twice.
++   */
++  change<M extends keyof TistyMethods>(
++    page: Frame,
++    method: M,
++    value: TistyMethods[M]["value"] | null,
++    how?: { kind?: LiveKind; args?: Partial<TistyMethods[M]["args"]> },
++  ): Promise<void>;
+   /** Runs a command of the manifest, on what the person ran it, and tells whether it was done. */
+   command(id: string, on?: Omit<PluginMethods["command.run"]["args"], "command">): Promise<boolean>;
+ }
 diff --git a/simulated.mjs b/simulated.mjs
-index 14146586e..b599b7b5c 100644
+index 1414658..92c03ea 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
 @@ -430,7 +430,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
@@ -44,11 +212,12 @@ index 14146586e..b599b7b5c 100644
  const saidOf = (error) => `What Tisty says of ${error}, in the language of the person.`;
  
  export const wired = ({ ok, value, error, data }) =>
-@@ -467,13 +480,22 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -467,13 +480,25 @@ export async function simulated({ built, told, without = [], answers = {}, langu
    }
  
    const answered = answering({ told, granted, answers, broken });
 +  let watches = 0;
++  const watching = [];
  
    const taken = async (page, entry, kind, { id, method, args }) => {
      const call = { method, args: null, refused: null };
@@ -64,12 +233,37 @@ index 14146586e..b599b7b5c 100644
 +    }
      if (!said.ok) call.refused = said.error;
      await page.evaluate(([to, what]) => window.tisty.reply(to, what), [id, wired(said)]);
-+    if (first) await page.evaluate((what) => void window.tisty.ask("live.changed", what), first);
++    if (!first) return;
++    await page.evaluate((what) => void window.tisty.ask("live.changed", what), first);
++    watching.push({ page, watch: first.watch, method: args.method, args: args.args ?? {} });
    };
  
    const hearing = async (page, entry, kind) => {
+@@ -529,7 +554,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+     }
+     if (broken.length > 0) throw broken[0];
+   };
+-  return { open, close, calls, scripts };
++  return { open, close, calls, scripts, watching };
+ }
+ 
+ /// Looks again until it is so: what a page asks of Tisty, or draws, comes a moment after what set it off.
+@@ -594,6 +619,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
+       return one.frame;
+     },
+     ask: (view, method, args = null) => reply(views.get(view), method, args),
++    change: async (view, method, value, { kind = "whole", args = {} } = {}) => {
++      const one = views.get(view);
++      const isIt = (of) => of.page === one.page && of.method === method && Object.entries(args).every(([key, is]) => JSON.stringify(of.args[key]) === JSON.stringify(is));
++      // Only once it has the first answer, or that one would come after and undo this.
++      await eventually(() => mine.watching.some(isIt), `the page watches ${method}`);
++      await reply(one, "live.changed", { watch: mine.watching.findLast(isIt).watch, kind, value });
++    },
+     command: async (command, on = {}) => {
+       return (await reply(await main(), "command.run", { ...on, command })).ok;
+     },
 diff --git a/testing.mjs b/testing.mjs
-index 74352f924..49518a470 100644
+index 74352f9..49518a4 100644
 --- a/testing.mjs
 +++ b/testing.mjs
 @@ -53,11 +53,14 @@ export function idle({ node, seen }) {
