@@ -59,6 +59,9 @@ pub mod files;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_folders.rs"]
 pub mod folders;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_hidden.rs"]
+pub mod hidden;
 #[path = "plugin_bridge_lacks.rs"]
 pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
@@ -74,7 +77,7 @@ mod listing;
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
 #[path = "plugin_bridge_net.rs"]
-mod net;
+pub(crate) mod net;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]
@@ -523,7 +526,7 @@ pub struct Sight {
 
 // An index a step behind may still hold a task or document gone from the state: only a tag or a file passes unknown.
 impl Sight {
-    fn shows(&self, id: &str) -> bool {
+    pub(crate) fn shows(&self, id: &str) -> bool {
         self.shown.contains(id)
             || (!self.known.contains(id) && (id.starts_with('#') || id.contains('/')))
     }
@@ -1349,7 +1352,7 @@ pub async fn plugin_standing(
         Ok::<_, Refused>(said.or_else(|| match method {
             Method::LinksGetPreview => files::shared_shut(&private, shared.as_deref()),
             _ if notices::answers(method) => notices::lacking_now(&app),
-            _ => None,
+            _ => plugin_letting::lacking(&private, &record, method),
         }))
     });
     Ok(said.await.map_err(|_| Refused::Failed)??)

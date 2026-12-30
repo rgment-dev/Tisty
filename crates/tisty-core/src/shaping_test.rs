@@ -18,10 +18,10 @@ fn at(by: &str) -> Cut {
     Cut::At(by.into())
 }
 
-// A time of its own for every writing, so the stamp always differs.
+// A time of its own for every writing, so the stamp always differs, and years ago, so a slow test never catches up with it.
 fn later() -> SystemTime {
-    static TURN: AtomicU64 = AtomicU64::new(10);
-    SystemTime::now() + Duration::from_secs(TURN.fetch_add(10, Ordering::Relaxed))
+    static TURN: AtomicU64 = AtomicU64::new(1_000_000_000);
+    SystemTime::UNIX_EPOCH + Duration::from_secs(TURN.fetch_add(10, Ordering::Relaxed))
 }
 
 fn dated(at: &Path, when: SystemTime) {

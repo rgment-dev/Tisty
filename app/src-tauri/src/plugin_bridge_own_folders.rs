@@ -39,6 +39,12 @@ impl OwnFolders {
             .any(|one| own.contains(&one))
     }
 
+    /// Each of them by name, for whoever judges far more paths than can be resolved.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn all(&self) -> Vec<PathBuf> {
+        self.all.get_or_init(all_here).clone()
+    }
+
     fn named(&self, at: &Path) -> bool {
         self.all
             .get_or_init(all_here)
