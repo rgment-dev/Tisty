@@ -1,0 +1,19 @@
+{
+  "name": "Discussion avec un agent",
+  "description": "Discute avec les agents que vous avez connectés, dans une vue à part.",
+  "keywords": ["agents", "discussion", "conversation"],
+  "about": "Ouvre une conversation avec un agent que vous avez connecté à Tisty et montre ce qu'il dit et fait au fur et à mesure. Commencez depuis le menu d'un document ou d'une tâche pour en parler : Tisty donne à l'agent ce qu'il lui faut, et le plugin dit seulement lequel. Vous écrivez dans le champ de Tisty, et c'est à Tisty que vous répondez quand l'agent vous interroge.\n\nSi vous le demandez, il enregistre une conversation comme document dans le dossier de votre choix, et Tisty y ajoute la suite. Il n'envoie aucun message de lui-même.",
+  "permissions": {
+    "docs.read": "Savoir de quel document vous voulez parler. Le plugin ne lit pas ce qu'il dit.",
+    "tasks.read": "Savoir de quelle tâche vous voulez parler. Le plugin ne lit pas ce qu'elle dit.",
+    "ui.bars": "Ajouter l'option au menu d'un document et d'une tâche.",
+    "ui.commands": "Exécuter cette option du menu.",
+    "ui.open": "Montrer la conversation à côté du document.",
+    "mirror.in": "Enregistrer une conversation comme document, dans le dossier de votre choix.",
+    "talks.open": "Ouvrir une conversation avec l'agent de votre choix et l'afficher.",
+    "ui.views": "Ajouter la vue de vos conversations."
+  },
+  "commands": { "talk": "Discuter avec un agent" },
+  "bars": { "talk-doc": "En discuter avec un agent", "talk-task": "En discuter avec un agent" },
+  "views": { "chat": "Discussion avec un agent" }
+}

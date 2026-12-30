@@ -1,0 +1,63 @@
+{
+  "id": "agent-chat",
+  "name": "Agent chat",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Talks with the agents you connected, in a view of its own.",
+  "categories": ["integrations"],
+  "keywords": ["agents", "chat", "conversation"],
+  "about": "Opens a conversation with an agent you connected to Tisty and shows what it says and does as it goes. Begin from the menu of a document or a task to talk about it: Tisty gives the agent what it needs of it, and the plugin only says which one. You write in Tisty's own field, and what the agent asks you, you answer to Tisty.\n\nIf you ask it to, it saves a conversation as a document in the folder you choose, and Tisty adds what is said later. It sends no message by itself.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/agent-chat",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    {
+      "id": "docs.read",
+      "required": false,
+      "why": "Know which document you want to talk about. The plugin does not read what it says."
+    },
+    {
+      "id": "mirror.in",
+      "required": false,
+      "why": "Save a conversation as a document, in the folder you choose."
+    },
+    {
+      "id": "talks.open",
+      "required": true,
+      "why": "Open a conversation with an agent you choose, and show it."
+    },
+    {
+      "id": "tasks.read",
+      "required": false,
+      "why": "Know which task you want to talk about. The plugin does not read what it says."
+    },
+    {
+      "id": "ui.bars",
+      "required": false,
+      "why": "Add the option to the menu of a document and of a task."
+    },
+    { "id": "ui.commands", "required": false, "why": "Run that option of the menu." },
+    { "id": "ui.open", "required": false, "why": "Show the conversation beside the document." },
+    { "id": "ui.views", "required": true, "why": "Add the view of your conversations." }
+  ],
+  "contributes": {
+    "commands": [{ "id": "talk", "title": "Talk with an agent" }],
+    "bars": [
+      {
+        "id": "talk-doc",
+        "title": "Talk with an agent about it",
+        "where": "doc",
+        "command": "talk"
+      },
+      {
+        "id": "talk-task",
+        "title": "Talk with an agent about it",
+        "where": "task",
+        "command": "talk"
+      }
+    ],
+    "views": [{ "id": "chat", "title": "Agent chat", "icon": "robot", "entry": "view.html" }]
+  }
+}

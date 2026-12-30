@@ -1,0 +1,22 @@
+{
+  "name": "Chat con agentes",
+  "description": "Conversa con los agentes que conectaste, en una vista propia.",
+  "keywords": ["agentes", "chat", "conversación"],
+  "about": "Abre una conversación con un agente que conectaste a Tisty y muestra lo que dice y hace mientras trabaja. Empieza desde el menú de un documento o de una tarea para hablar de eso: Tisty le da al agente lo que necesita, y el complemento solo dice cuál es. Escribes en el campo de Tisty, y lo que el agente te pregunta se lo contestas a Tisty.\n\nSi se lo pides, guarda una conversación como documento en la carpeta que elijas, y Tisty agrega lo que se diga después. No envía ningún mensaje por su cuenta.",
+  "permissions": {
+    "docs.read": "Saber de qué documento quieres hablar. El complemento no lee lo que dice.",
+    "tasks.read": "Saber de qué tarea quieres hablar. El complemento no lee lo que dice.",
+    "ui.bars": "Agregar la opción al menú de un documento y de una tarea.",
+    "ui.commands": "Ejecutar esa opción del menú.",
+    "ui.open": "Mostrar la conversación al lado del documento.",
+    "mirror.in": "Guardar una conversación como documento, en la carpeta que elijas.",
+    "talks.open": "Abrir una conversación con el agente que elijas y mostrarla.",
+    "ui.views": "Agregar la vista de tus conversaciones."
+  },
+  "commands": { "talk": "Conversar con un agente" },
+  "bars": {
+    "talk-doc": "Conversar con un agente sobre esto",
+    "talk-task": "Conversar con un agente sobre esto"
+  },
+  "views": { "chat": "Chat con agentes" }
+}
