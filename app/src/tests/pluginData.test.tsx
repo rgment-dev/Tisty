@@ -1,14 +1,18 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { DataKept, DataPart, Kept } from "../api/pluginKeeping";
+import type { DataKept, DataPart, Kept, Staying } from "../api/pluginKeeping";
 import { weigh } from "../format";
-import { fill, t } from "../locales";
+import { fill, perCount, t, told } from "../locales";
 import { asksSure } from "../sure";
 import PluginData from "../ui/PluginData";
 import { type Said, useRemoving } from "../ui/PluginRemoving";
 
-const ipc = vi.hoisted(() => ({ data: null as unknown, broken: false }));
+const ipc = vi.hoisted(() => ({
+  data: null as unknown,
+  staying: null as unknown,
+  broken: false,
+}));
 
 vi.mock("../featureFlags", async (real) => ({
   ...(await real<typeof import("../featureFlags")>()),
@@ -16,7 +20,9 @@ vi.mock("../featureFlags", async (real) => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string) =>
-    ipc.broken ? Promise.reject(new Error(cmd)) : Promise.resolve(ipc.data),
+    ipc.broken
+      ? Promise.reject(new Error(cmd))
+      : Promise.resolve(cmd === "plugin_staying" ? ipc.staying : ipc.data),
 }));
 
 const holding = (here: number, synced: number): DataKept => ({
@@ -34,6 +40,7 @@ beforeEach(() => {
   sure = [];
   yes = true;
   ipc.broken = false;
+  ipc.staying = { versions: 0, unsaved: 0, proposed: 0 } satisfies Staying;
   asksSure((said) => {
     sure.push(said);
     return Promise.resolve(yes);
@@ -58,7 +65,8 @@ it("shows how much it saved for every computer and of how much, and lets go of i
   section((part) => cleared.push(part));
 
   const all = (await screen.findByText(t("pluginDataAll"))).closest("li") as HTMLElement;
-  expect(all.textContent).toContain(fill("pluginDataMost", weigh(2_048), weigh(1024 * 1024)));
+  const [name, counts, most] = [weigh(4_096), weigh(2_048), weigh(1024 * 1024)];
+  expect(all.textContent).toContain(told("pluginDataCounts", { name, counts, most }));
   yes = false;
   await userEvent.click(within(all).getByRole("button"));
   expect(sure).toEqual([fill("pluginDataClearAll", "Tidy")]);
@@ -83,6 +91,13 @@ it("shows apart what one installed by hand saved, and lets go of that alone", as
   await userEvent.click(within(row).getByRole("button"));
   await waitFor(() => expect(cleared).toEqual(["byHand"]));
   expect(sure).toEqual([fill("pluginDataClearByHand", "Tidy")]);
+});
+
+it("tells of its limit alone when all it saved for every computer counts for it", async () => {
+  ipc.data = { ...holding(0, 4_096), taken: 4_096 };
+  section(() => {});
+  const all = (await screen.findByText(t("pluginDataAll"))).closest("li") as HTMLElement;
+  expect(all.textContent).toContain(fill("pluginDataMost", weigh(4_096), weigh(1024 * 1024)));
 });
 
 it("says nothing of one that saved nothing", async () => {
@@ -111,6 +126,20 @@ const asked = async () => {
   await userEvent.click(screen.getByRole("button", { name: "go" }));
   return said;
 };
+
+it("tells what stays once it is gone, with nothing to tick", async () => {
+  ipc.data = { ...holding(0, 0), byHand: { keys: 1, bytes: 4_096 } };
+  ipc.staying = { versions: 3, unsaved: 2, proposed: 4 } satisfies Staying;
+  const said = await asked();
+
+  expect(await screen.findByText(perCount("pluginRemoveVersions", 3))).toBeTruthy();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByText(perCount("pluginRemoveUnsaved", 2))).toBeTruthy();
+  expect(screen.getByText(perCount("pluginRemoveProposed", 4))).toBeTruthy();
+  expect(screen.getByText(fill("pluginRemoveByHand", weigh(4_096)))).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: t("pluginRemove") }));
+  await waitFor(() => expect(said).toEqual([{ everywhere: false }]));
+});
 
 it("asks apart for the other computers, unticked, when it saved something for them", async () => {
   ipc.data = holding(0, 4_096);

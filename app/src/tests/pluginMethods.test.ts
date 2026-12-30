@@ -22,7 +22,16 @@ import { t } from "../locales";
 import { BridgeRefusal, granted, openBridge, type Refusal } from "../plugins/bridge";
 import { handOf } from "../plugins/gesture";
 import { setGroups } from "../plugins/linksSeen";
-import { DRAFTS, KEEPS, READS, reads, SENDS, SHOWS, WRITES } from "../plugins/methods";
+import {
+  DRAFTS,
+  KEEPS,
+  READS,
+  reads,
+  SENDS,
+  SENT_WITHIN_MS,
+  SHOWS,
+  WRITES,
+} from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
 import { drawnHere } from "../plugins/pictured";
 import { DOORS, NUMBERS } from "../plugins/served";
@@ -95,6 +104,39 @@ describe("reads", () => {
       ["ui.views", "ui.sheets", "ui.sheets-others"],
     ]);
   });
+
+  it.runIf(PLUGIN_API_NEXT)(
+    "lets a request wait for the person, and tells who waits on it",
+    async () => {
+      vi.useFakeTimers();
+      try {
+        let answer = (_: unknown) => {};
+        call.mockReturnValue(
+          new Promise((done) => {
+            answer = done;
+          }),
+        );
+        const waited: Promise<unknown>[] = [];
+        const waiting = <T>(asked: Promise<T>) => {
+          waited.push(asked);
+          return asked;
+        };
+        const { run, within } = reads("kanban-board")["network.fetch"];
+        const said = run({}, undefined, waiting);
+
+        await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS - 1);
+        expect(waited).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(waited).toHaveLength(1);
+        expect(within).toBeGreaterThan(60 * 60 * 1000);
+
+        answer({ status: 200 });
+        await expect(said).resolves.toEqual({ status: 200 });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("asks tasks.read to search tasks and docs.read to search documents", () => {
     const methods = reads("kanban-board");
@@ -369,9 +411,12 @@ describe("reads", () => {
     expect((error as BridgeRefusal).code).not.toBe("failed");
   });
 
-  it("gives a longer while only to what draws a document", () => {
+  it("gives a longer while only to what draws a document, and to what the person may be asked about", () => {
     const slow = Object.entries(reads("p")).filter(([, one]) => one.within !== undefined);
-    expect(slow.map(([name, one]) => [name, one.within])).toEqual([["docs.draw", 30_000]]);
+    expect(slow.map(([name, one]) => [name, one.within])).toEqual([
+      ["docs.draw", 30_000],
+      ...(PLUGIN_API_NEXT ? [["network.fetch", 24 * 60 * 60 * 1000]] : []),
+    ]);
   });
 
   it("gives room past a plugin's own cap only to the network and the pictures", () => {

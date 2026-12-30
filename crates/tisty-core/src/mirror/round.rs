@@ -408,9 +408,9 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
             ..Meant::waits(Why::Unfit)
         };
     };
-    let sides = [now.as_deref(), Some(here.as_slice())];
-    let mut sides = sides.into_iter().flatten();
-    if connects_by_name(one.root, &one.at) || sides.any(|file| connects_by_words(&one.at, file)) {
+    let connects = |file: &[u8]| connects_by_words(&one.at, file);
+    let known = connects_by_name(one.root, &one.at) || connects(&here);
+    if known || now.as_deref().is_some_and(connects) {
         return Meant {
             there: seen,
             ..Meant::waits(Why::Connects)

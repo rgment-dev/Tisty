@@ -113,6 +113,10 @@ export const pluginCites = (id: string, doc: string, to: string): Promise<void> 
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
   invoke("plugin_standing", { id, method, path: path ?? null });
 
+/** Whether the person lets assistants in, or null for a plugin that may not know. */
+export const pluginAssistants = (id: string): Promise<boolean | null> =>
+  invoke("plugin_assistants", { id });
+
 export interface FolderKept {
   readonly folder: string;
   readonly ask: Lacks["ask"] | null;
@@ -196,8 +200,12 @@ export const pluginAgentsEntry = (id: string, ticket: string): Promise<AgentsWri
   invoke("plugin_agents_entry", { id, ticket });
 
 // The yes to trying the hook that ticket showed; `call` names the run, so the window can stop it.
-export const pluginAgentsTry = (id: string, ticket: string, call: string): Promise<HookRan> =>
-  invoke("plugin_agents_try", { id, ticket, call });
+export const pluginAgentsTry = (
+  id: string,
+  ticket: string,
+  call: string,
+  apart: boolean,
+): Promise<HookRan> => invoke("plugin_agents_try", { id, ticket, call, apart });
 
 // What the person approved, and where it is on this computer: null when it has no such place now.
 export interface LinkedApproval {
@@ -219,8 +227,12 @@ export const pluginsInForce = (): Promise<OpenPlugin[]> => invoke("plugins_in_fo
 export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
 
 // The yes to the script that ticket showed, which runs now; `call` names the run, so the window can stop it.
-export const pluginProcessYes = (id: string, ticket: string, call: string): Promise<ProcessRan> =>
-  invoke("plugin_process_yes", { id, ticket, call });
+export const pluginProcessYes = (
+  id: string,
+  ticket: string,
+  call: string,
+  apart: boolean,
+): Promise<ProcessRan> => invoke("plugin_process_yes", { id, ticket, call, apart });
 
 export interface PluginRun {
   readonly run: string;
@@ -394,7 +406,7 @@ export type SendTo =
   | { readonly kind: "folder"; readonly at: string };
 
 export interface SendItem {
-  readonly what: "file" | "text" | "headers" | "script";
+  readonly what: "file" | "text" | "headers" | "user" | "script";
   readonly name: string;
   readonly weighs: number;
   readonly kind: "text" | "picture" | "bytes";

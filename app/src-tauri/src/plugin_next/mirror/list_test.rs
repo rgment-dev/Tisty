@@ -229,6 +229,7 @@ fn a_mirror_that_chooses_by_a_field_tells_which_only_to_who_may_read_documents()
         let record = holding(EVERY);
         let mut union = to("{title}.md");
         union["of"] = of;
+        union["ways"] = json!({ "out": true, "back": false });
         union["to"][0]["when"] = when;
         room.keeps(&record, union);
         assert_eq!(told(&room, &record)[0].ends.len(), 1);

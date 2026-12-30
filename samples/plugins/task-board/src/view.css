@@ -1,0 +1,72 @@
+.board {
+  display: flex;
+  gap: 12px;
+  min-height: 320px;
+}
+
+/* Only the lists scroll, so what is done is always there to drop a task on. */
+.lists {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.lists,
+.last {
+  display: flex;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+
+.column {
+  flex: 0 0 232px;
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--tisty-hover);
+}
+
+.column[data-over] {
+  background: var(--tisty-active);
+}
+
+.column h2 {
+  margin: 0 4px 10px;
+  font-size: 1em;
+}
+
+.column ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  cursor: grab;
+}
+
+.task select {
+  max-width: 100%;
+  padding: 2px 4px;
+  border-color: transparent;
+  background: none;
+  color: var(--tisty-soft);
+  font-size: 0.88em;
+}
+
+.task select:hover {
+  border-color: var(--tisty-line);
+}
+
+/* It says again the column the card is in. A finger has no way to hover, so there it always shows. */
+@media not all and (any-pointer: coarse) {
+  .task:not(:hover, :focus-within) select {
+    opacity: 0;
+  }
+}
