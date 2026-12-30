@@ -813,4 +813,4 @@ pub async fn plugin_history_yes(
 
 #[cfg(test)]
 #[path = "history_test.rs"]
-mod tests;
+pub(crate) mod tests;

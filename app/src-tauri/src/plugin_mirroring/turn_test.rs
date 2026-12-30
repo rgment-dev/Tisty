@@ -491,6 +491,40 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
 }
 
 #[test]
+fn the_history_gives_who_brings_a_file_what_a_round_wrote_over() {
+    let room = Room::asked(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.goes();
+    for words in ["# One\n\nSecond.\n", "# One\n\nThird.\n"] {
+        room.types(id, words);
+        room.goes();
+    }
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nThird.\n");
+
+    let past = |permissions: &[&str], name: &str, of: serde_json::Value| {
+        let who = holding(&whose().plugin, permissions);
+        crate::plugin_next::history::tests::told(&room.session, &who, name, json!({ "of": of }))
+    };
+    let reads = ["history.read", "mirror.in", "docs.read"];
+    let of = json!({ "place": "notes", "file": "One.md" });
+    let said = past(&reads, "history.list", of.clone()).unwrap();
+    let all = said["items"].as_array().unwrap();
+    let says = |one: &serde_json::Value| {
+        let got = past(&reads, "history.get", one["of"].clone()).unwrap();
+        got["text"].as_str().unwrap().to_owned()
+    };
+    let says: Vec<_> = all.iter().map(says).collect();
+    assert_eq!(says, ["# One\n\nSecond.\n", "# One\n\nFirst.\n"]);
+
+    let blind = past(&["history.read", "mirror.in"], "history.list", of).unwrap();
+    assert_eq!(
+        blind["items"],
+        json!([]),
+        "it may read none of its documents"
+    );
+}
+
+#[test]
 fn a_folder_it_stops_seeing_halfway_is_written_no_more_though_the_document_is_seen() {
     let room = Room::new(BOTH);
     let id = room.doc("# One\n\nFirst.\n");
