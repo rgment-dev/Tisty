@@ -13,9 +13,23 @@ export { known, markup } from "tisty-editor/read";
 const ROOM = 24;
 const PRESSED_PAST = 30;
 
+// What a plugin draws by itself, as Rust took it: the line of one path, with nothing in it but commands and numbers.
+const TRACED = /^path:([Mm][MLHVCSQTAZmlhvcsqtaz\d .,+-]{1,1023})$/;
+
 export default function Glyph({ name, className = "h-4 w-4" }: Props) {
   const drawn = markup(name);
   if (!drawn) {
+    const traced = TRACED.exec(name)?.[1];
+    if (traced)
+      return (
+        <svg
+          viewBox={`0 0 ${ROOM} ${ROOM}`}
+          aria-hidden="true"
+          className={`glyph shrink-0 ${className}`}
+        >
+          <path d={traced} />
+        </svg>
+      );
     if (!onlyMark(name)) return null;
     return <Mark name={name} className={className} />;
   }

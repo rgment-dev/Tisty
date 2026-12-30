@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::bridge::holds;
-use crate::contributes::{ICONS, bad, keyed, title};
+use crate::contributes::{bad, keyed, title};
+use crate::icons;
 use crate::manifest::text_well_formed;
 use crate::record::Installed;
 
@@ -48,7 +49,7 @@ pub(crate) struct SaidCapture {
 
 pub(crate) fn read(said: Vec<SaidCapture>) -> Result<Vec<Capture>, Refusal> {
     keyed(said, KIND, MOST, |one| {
-        if !ICONS.contains(&one.icon.as_str()) {
+        if !icons::fits(&one.icon) {
             return Err(bad(KIND, &one.id, "its icon is not one Tisty draws"));
         }
         if one.most.is_some_and(|most| !(1..=LONGEST).contains(&most)) {

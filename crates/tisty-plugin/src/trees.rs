@@ -3,8 +3,9 @@ use serde::{Deserialize, Serialize};
 use crate::Refusal;
 use crate::api::NEXT;
 use crate::around::FolderOption;
-use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
+use crate::contributes::{Command, bad, entry, keyed, title};
 use crate::create::{Home, SaidHome, homed};
+use crate::icons;
 use crate::stands::Stands;
 
 pub const PERMISSION: &str = "ui.trees";
@@ -127,11 +128,7 @@ pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree
             ));
         }
         let sections = keyed(one.sections, "sections", MOST_SECTIONS, |it| {
-            if it
-                .icon
-                .as_deref()
-                .is_some_and(|icon| !ICONS.contains(&icon))
-            {
+            if it.icon.as_deref().is_some_and(|icon| !icons::fits(icon)) {
                 return Err(bad("sections", &it.id, "its icon is not one Tisty draws"));
             }
             let title = title(it.title, "sections", &it.id)?;

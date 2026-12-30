@@ -8,8 +8,9 @@ use crate::api;
 use crate::bars;
 use crate::brought;
 use crate::classified;
-use crate::contributes::{self, Contributes, ICONS, MAIN_ENTRY, SaidContributes, key_well_formed};
+use crate::contributes::{self, Contributes, MAIN_ENTRY, SaidContributes, key_well_formed};
 use crate::documents::{self, DocumentType, SaidDocument};
+use crate::icons;
 use crate::libraries::{self, Bundled, Library, SHARED, SaidBundled};
 use crate::license;
 use crate::permission::{EVENTS, Narrowing, Rule, rule_of};
@@ -258,11 +259,7 @@ fn judged(
     {
         return Err(Refusal::BadField("about"));
     }
-    if said
-        .icon
-        .as_deref()
-        .is_some_and(|one| !ICONS.contains(&one))
-    {
+    if said.icon.as_deref().is_some_and(|one| !icons::fits(one)) {
         return Err(Refusal::BadField("icon"));
     }
     let author = author(required(said.author, "author")?)?;
@@ -293,7 +290,8 @@ fn judged(
     let theme = said.theme.map(themed).transpose()?.flatten();
     let documents = documents::read(said.documents, &id)?;
     let contributes = contributes::read(contributes, &id, &permissions, &documents)?;
-    brought::asked_for(&api, &permissions, &contributes)?;
+    let icon = said.icon.as_deref();
+    brought::asked_for(&api, &permissions, &contributes, icon)?;
     libraries::lent(&api, &uses, &bundles, &contributes.blocks, shared)?;
     if let Some(bar) = bars::typeless(&contributes.bars, &documents) {
         return Err(contributes::bad(

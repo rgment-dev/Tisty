@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Refusal;
-use crate::contributes::{Command, ICONS, bad, key_well_formed, keyed, title};
+use crate::contributes::{Command, bad, key_well_formed, keyed, title};
 use crate::documents::DocumentType;
+use crate::icons;
 
 const KIND: &str = "bars";
 pub const MOST: usize = 20;
@@ -107,11 +108,7 @@ pub(crate) fn read(
     keyed(said, KIND, MOST, |one| {
         let wrong = |why| bad(KIND, &one.id, why);
         runs(&one, commands).map_err(wrong)?;
-        if one
-            .icon
-            .as_deref()
-            .is_some_and(|icon| !ICONS.contains(&icon))
-        {
+        if one.icon.as_deref().is_some_and(|icon| !icons::fits(icon)) {
             return Err(wrong("its icon is not one Tisty draws"));
         }
         let when = one
