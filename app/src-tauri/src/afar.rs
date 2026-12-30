@@ -63,6 +63,10 @@ pub fn reaches_outside(address: &reqwest::Url) -> bool {
     }
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "afar_home.rs"]
+pub mod home;
+
 type Lookup = dyn Fn(&str) -> std::io::Result<Vec<IpAddr>> + Send + Sync;
 
 fn looked_up(name: &str) -> std::io::Result<Vec<IpAddr>> {
@@ -100,7 +104,16 @@ impl reqwest::dns::Resolve for Pinned {
 /// names, before trusting any of it: a request to this machine or its network, past every check here. So who a server
 /// is gets weighed in this process alone, against the roots this machine keeps.
 fn roots() -> &'static [reqwest::Certificate] {
-    static ROOTS: OnceLock<Vec<reqwest::Certificate>> = OnceLock::new();
+    static READ: OnceLock<Vec<reqwest::Certificate>> = OnceLock::new();
+    READ.get_or_init(|| {
+        let all = trusted().iter();
+        all.filter_map(|one| reqwest::Certificate::from_der(one).ok())
+            .collect()
+    })
+}
+
+fn trusted() -> &'static [Root] {
+    static ROOTS: OnceLock<Vec<Root>> = OnceLock::new();
     ROOTS.get_or_init(|| {
         let kept = rustls_native_certs::load_native_certs().certs;
         let no = Current.turned_down();
@@ -114,7 +127,6 @@ fn roots() -> &'static [reqwest::Certificate] {
         .into_iter()
         // One that does not read would leave the client with none.
         .filter(|one| read.add(one.clone()).is_ok())
-        .filter_map(|one| reqwest::Certificate::from_der(&one).ok())
         .collect()
     })
 }
@@ -160,7 +172,11 @@ pub fn client_kept_to(
         let named = matches!(to.host(), Some(url::Host::Domain(_)));
         hops < REDIRECTS && lets(to) && (named || reaches_outside(to))
     };
-    building(Arc::new(looked_up), kept).referer(false).build()
+    building(Arc::new(looked_up), kept)
+        .referer(false)
+        // What was let out once goes out once.
+        .retry(reqwest::retry::never())
+        .build()
 }
 
 fn client_looking_up(
