@@ -289,7 +289,7 @@ pub enum MirrorState {
     InStep,
     /// The person paused it.
     Paused,
-    /// Tisty has not written it yet.
+    /// Tisty has not written it yet, or the plugin may not know: with neither mirror.in nor files.read in that place, it is told this whatever the file says.
     ToWrite,
     /// It waits for the person's yes.
     Waiting,
@@ -362,7 +362,7 @@ pub struct MirrorEnd {
     pub against: Option<PartAgainst>,
     /// The other documents that go to the same file. Empty when it goes alone.
     pub rivals: Vec<Thing>,
-    /// When the file last changed, in UTC, or null when there is none.
+    /// When the file last changed, in UTC. Null when there is none, or when the plugin may not know.
     pub changed_at: Option<String>,
     /// How it stands and why, in the person's language.
     pub said: String,

@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::syncing::linked::path_key;
-use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Ways, Why, foresee};
+use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Why, foresee};
 use tisty_core::api::syncing::mirror::{Thing as Kept, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::DocId;
@@ -27,17 +27,13 @@ use crate::{Session, held};
 /// How many go in one page.
 const A_PAGE: usize = 200;
 
-const IN: Ways = Ways {
-    out: false,
-    back: true,
-};
-
 /// What a call of the mirrors looks at, taken in one breath: nothing on the disk is read with the session held.
 pub struct Looked {
     pub state: Arc<State>,
     pub paths: tisty_core::Paths,
     pub here: DeviceId,
     pub lang: &'static str,
+    machine: Option<String>,
     community: bool,
 }
 
@@ -49,6 +45,7 @@ impl Looked {
             paths: now.paths.clone(),
             here: now.config.device_id.clone(),
             lang: crate::native::lang(now.locale.as_deref()),
+            machine: tisty_core::machine::here(),
             community: crate::answers::plugins::community_on(&now),
         }
     }
@@ -58,7 +55,9 @@ impl Looked {
     }
 
     pub fn book(&self) -> Result<Book, Refused> {
-        Book::open(&self.home(), &self.here.0).map_err(|_| Refused::Failed)
+        // By the machine and not by the name in the settings, which goes along when they are copied to another one.
+        let machine = self.machine.as_deref().ok_or(Refused::Failed)?;
+        Book::open(&self.home(), machine).map_err(|_| Refused::Failed)
     }
 
     /// Every plugin the person wants on, since two of them may name one file. The one that asks counts as it is let in
@@ -145,8 +144,12 @@ struct End {
     place: String,
     at: Option<PathBuf>,
     root: Option<PathBuf>,
-    act: Act,
+    /// Whether the plugin may know what the file says.
+    reads: bool,
+    stands: Stands,
 }
+
+type Stands = (MirrorState, &'static str);
 
 pub fn cards(
     looked: &Looked,
@@ -162,9 +165,7 @@ pub fn cards(
     let all = gathered(&laid, &seen, book, &mine, ground);
     let teller = Teller {
         looked,
-        ground,
         record,
-        mine: &mine,
         rivals: rivals(&laid),
     };
     let mut cards = Vec::new();
@@ -206,7 +207,7 @@ fn gathered(
     ground: &Ground<'_>,
 ) -> Gathered {
     let mut all = Gathered::new();
-    let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, act: Act| {
+    let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
             return;
         };
@@ -214,49 +215,45 @@ fn gathered(
             place: place.to_owned(),
             at: at.map(Path::to_owned),
             root: ground.root(&by, place),
-            act,
+            reads: ground.reads(&by, place),
+            stands: told,
         };
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
         ends.or_default().push(end);
     };
+    let reads = |from: &str| {
+        let whose = unsigned(from).filter(|(by, _, _)| by == mine);
+        whose.is_some_and(|(by, _, place)| ground.reads(&by, place))
+    };
     let (now, left) = seen.split_at(laid.due.len());
     for (due, seen) in laid.due.iter().zip(now) {
-        put(due.from(), Some(&seen.doc), Some(&seen.at), seen.act);
+        let told = match reads(due.from()) {
+            true => stands(seen.act),
+            false => unseen(due.thing().paused, seen.act),
+        };
+        put(due.from(), Some(&seen.doc), Some(&seen.at), told);
     }
     let mut told = BTreeSet::new();
-    for one in left {
-        if let Some(row) = book.row(&one.at) {
-            told.insert(path_key(&one.at));
-            put(
-                &row.from,
-                Some(&one.doc),
-                Some(&one.at),
-                Act::Wait(Why::Behind),
-            );
-        }
-    }
-    for row in laid.left(book) {
-        if !told.contains(&path_key(&row.at)) {
-            put(
-                &row.from,
-                Some(&row.doc),
-                Some(&row.at),
-                Act::Wait(Why::Behind),
-            );
+    let left = left.iter().filter_map(|one| book.row(&one.at));
+    for row in left.chain(laid.left(book)) {
+        // That Tisty left it there tells what was in it before.
+        if reads(&row.from) && told.insert(path_key(&row.at)) {
+            let behind = stands(Act::Wait(Why::Behind));
+            put(&row.from, Some(&row.doc), Some(&row.at), behind);
         }
     }
     for one in &laid.held {
         let doc = one.doc.map(|doc| doc.to_string());
         if let Some(place) = &one.place {
             let from = format!("{}/{place}", one.mirror);
-            put(&from, doc.as_deref(), None, Act::Wait(one.why));
+            put(&from, doc.as_deref(), None, stands(Act::Wait(one.why)));
         } else if doc.is_some() {
             // It is of all its places at once.
             put(
                 &format!("{}/", one.mirror),
                 doc.as_deref(),
                 None,
-                Act::Wait(one.why),
+                stands(Act::Wait(one.why)),
             );
         }
     }
@@ -275,9 +272,7 @@ fn rivals(laid: &Laid) -> BTreeMap<String, BTreeSet<String>> {
 
 struct Teller<'a> {
     looked: &'a Looked,
-    ground: &'a Ground<'a>,
     record: &'a Installed,
-    mine: &'a Whose,
     rivals: BTreeMap<String, BTreeSet<String>>,
 }
 
@@ -316,7 +311,7 @@ impl Teller<'_> {
             Some(doc) if !self.gone(doc) => Some(self.thing(doc)?),
             _ => None,
         };
-        let stands = ends.iter().map(|one| self.stands(one));
+        let stands = ends.iter().map(|one| one.stands);
         let (state, key) = stands.max_by_key(|(state, _)| weight(*state))?;
         let ends = ends.iter().filter_map(|one| self.end(one, doc)).collect();
         Some(MirrorCard {
@@ -332,44 +327,13 @@ impl Teller<'_> {
         })
     }
 
-    fn reads(&self, place: &str) -> bool {
-        self.ground.may(self.mine, place, IN)
-    }
-
     fn gone(&self, doc: &str) -> bool {
         let id = doc.parse::<DocId>();
         id.is_ok_and(|id| !self.looked.state.docs.contains_key(&id))
     }
 
-    /// What a file says is only for who may bring it: told that it changed, or that it already said the same, a
-    /// plugin that only writes there could guess at it.
-    fn stands(&self, one: &End) -> (MirrorState, &'static str) {
-        let told = stands(one.act);
-        let of_the_file = matches!(
-            one.act,
-            Act::Note
-                | Act::Wait(
-                    Why::Stranger
-                        | Why::Older
-                        | Why::Both
-                        | Why::OnlyOut
-                        | Why::Gone
-                        | Why::Emptied
-                        | Why::Secret
-                        | Why::Unfit
-                        | Why::TooBig
-                        | Why::Linked
-                        | Why::Away
-                )
-        );
-        match one.at.is_some() && of_the_file && !self.reads(&one.place) {
-            true => (MirrorState::Waiting, "waits"),
-            false => told,
-        }
-    }
-
     fn end(&self, one: &End, doc: Option<&str>) -> Option<MirrorEnd> {
-        let (state, key) = self.stands(one);
+        let (state, key) = one.stands;
         let inside = one.at.as_ref().zip(one.root.as_ref());
         let inside = inside.and_then(|(at, root)| at.strip_prefix(root).ok());
         let mut to = json!({ "place": one.place });
@@ -378,7 +342,7 @@ impl Teller<'_> {
         }
         let at = one.at.as_ref();
         // A folder the place led to before is not looked at any more.
-        let read = at.filter(|_| inside.is_some() && self.reads(&one.place));
+        let read = at.filter(|_| inside.is_some() && one.reads);
         let changed = read.and_then(|at| {
             let told = std::fs::metadata(at).ok()?.modified().ok()?;
             jiff::Timestamp::try_from(told).ok()
@@ -408,7 +372,17 @@ impl Teller<'_> {
     }
 }
 
-fn stands(act: Act) -> (MirrorState, &'static str) {
+/// The same words whatever the file says, and whether there is one or not: told apart in any way, also by what comes
+/// later, a plugin that only writes there could guess at it. Only what the names and the person say is told.
+fn unseen(paused: bool, act: Act) -> Stands {
+    match act {
+        Act::Wait(Why::Two) => stands(act),
+        _ if paused => stands(Act::Wait(Why::Paused)),
+        _ => (MirrorState::ToWrite, "goes"),
+    }
+}
+
+fn stands(act: Act) -> Stands {
     use MirrorState as State;
     let why = match act {
         Act::Rest | Act::Note => return (State::InStep, "inStep"),
@@ -424,6 +398,7 @@ fn stands(act: Act) -> (MirrorState, &'static str) {
         Why::First => (State::Waiting, "first"),
         Why::Asks => (State::Waiting, "asks"),
         Why::Unagreed => (State::Waiting, "unagreed"),
+        Why::Off => (State::Waiting, "off"),
         Why::OnlyBack => (State::Waiting, "onlyBack"),
         Why::OnlyOut => (State::ChangedOutside, "outside"),
         Why::Older => (State::ChangedOutside, "older"),

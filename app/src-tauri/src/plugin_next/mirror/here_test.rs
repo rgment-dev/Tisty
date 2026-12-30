@@ -41,7 +41,7 @@ impl Room {
             std::fs::create_dir_all(paths.docs()).unwrap();
             Mutex::new(Session::at(paths).unwrap())
         });
-        let book = Book::fresh(&held(&session).config.device_id.0);
+        let book = Book::fresh(&tisty_core::machine::here().unwrap());
         // With no dot in front: agents take what is under one as orders.
         let away = tempfile::Builder::new().prefix("away").tempdir().unwrap();
         Self {
@@ -168,6 +168,17 @@ impl Room {
         held(&self.session).commit(Op::DocLock { id }).unwrap();
     }
 
+    pub fn titles(&self, file: &str, title: &str) {
+        let id = self.known(file);
+        let mut now = held(&self.session);
+        let body = format!("# {title}\n");
+        let at = tisty_core::docs::resolve(&now.paths.docs(), file).unwrap();
+        std::fs::write(at, &body).unwrap();
+        now.store.words_from(Some(Whence::by(Way::Typed)));
+        let d = Said::of(&body);
+        now.commit(Op::DocSaid { id, d }).unwrap();
+    }
+
     fn whys(&self, record: &Installed) -> Vec<Why> {
         let laid = self.laid(record);
         assert!(laid.due.is_empty(), "{laid:?}");
@@ -243,10 +254,10 @@ fn a_plugin_that_is_gone_or_came_by_hand_keeps_nothing_of_another() {
     room.keeps(&record, union);
     let mut loose = record.clone();
     loose.provenance = tisty_plugin::trust::Provenance::Loose;
-    assert_eq!(room.whys(&loose), [Why::Unagreed]);
+    assert_eq!(room.whys(&loose), [Why::Off]);
     let mut other = record;
     other.id = "two.example".into();
-    assert_eq!(room.whys(&other), [Why::Unagreed]);
+    assert_eq!(room.whys(&other), [Why::Off]);
 }
 
 #[test]
@@ -268,11 +279,41 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own_by_the_file() {
         let union = of_docs(&room, &[&doc], file, (true, false));
         room.keeps(&holding(&more), union);
         room.gives("notes", &at, &["out", uses]);
-        assert_eq!(room.whys(&holding(EVERY)), [Why::Barred], "{file}");
+        assert_eq!(room.whys(&holding(EVERY)), [Why::Unagreed], "{file}");
         assert_eq!(room.laid(&holding(&more)).due.len(), 1, "{file}");
         room.gives("notes", &at, &["out"]);
-        assert_eq!(room.whys(&holding(&more)), [Why::Barred], "{file}");
+        assert_eq!(room.whys(&holding(&more)), [Why::Unagreed], "{file}");
     }
+}
+
+#[test]
+fn all_that_goes_where_the_person_said_it_is_obeyed_takes_that_permission() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    let union = of_docs(&room, &[&doc], "{title}.txt", (true, false));
+    room.keeps(&holding(EVERY), union);
+    room.gives("notes", &at, &["out", "obeyed"]);
+    assert_eq!(room.whys(&holding(EVERY)), [Why::Unagreed]);
+    let more = holding(&[EVERY, &["mirror.obeyed"]].concat());
+    assert_eq!(room.laid(&more).due.len(), 1);
+}
+
+#[test]
+fn a_file_that_comes_to_be_obeyed_by_its_name_waits_and_is_never_written() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("notes");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    room.rounds(&record);
+    assert!(at.join("notes.md").exists());
+    room.titles(&doc, "AGENTS");
+    assert_eq!(room.whys(&record), [Why::Unagreed]);
+    room.rounds(&record);
+    assert!(at.join("notes.md").exists() && !at.join("AGENTS.md").exists());
 }
 
 #[test]
@@ -307,7 +348,7 @@ fn what_let_a_file_be_written_is_asked_again_as_it_is_then() {
     };
     assert_eq!(stands(&room, &record, &from, &file), Ok(()));
     let run = file.with_file_name("run.sh");
-    assert_eq!(stands(&room, &record, &from, &run), Err(Why::Barred));
+    assert_eq!(stands(&room, &record, &from, &run), Err(Why::Unagreed));
     let out = room.away.path().join("Trip.md");
     assert_eq!(stands(&room, &record, &from, &out), Err(Why::Moved));
     let less = holding(&["docs.read"]);

@@ -20,6 +20,9 @@ use super::{asked, reached_when};
 use crate::plugin_placed::standing::{self, Here as Computer};
 use crate::plugin_synced::whose;
 
+const OBEYED: &str = "mirror.obeyed";
+const RUNNABLE: &str = "mirror.runnable";
+
 /// A folder the person gave a plugin, as it stands now.
 struct Lent {
     root: PathBuf,
@@ -63,7 +66,7 @@ impl<'a> Ground<'a> {
         let look = |(by, place): (Whose, String)| {
             let lent = match plugins.iter().any(|(one, _)| *one == by) {
                 true => lent(on, &private, &by.plugin, &place),
-                false => Err(Why::Unagreed),
+                false => Err(Why::Off),
             };
             ((by, place), lent)
         };
@@ -122,7 +125,7 @@ impl<'a> Ground<'a> {
     }
 
     fn place(&self, by: &Whose, place: &str, ways: Ways) -> Result<Place, Why> {
-        let record = self.record(by).ok_or(Why::Unagreed)?;
+        let record = self.record(by).ok_or(Why::Off)?;
         if !asked::needs(ways).all(|one| holds(record, one)) {
             return Err(Why::Unagreed);
         }
@@ -141,8 +144,13 @@ impl<'a> Ground<'a> {
         self.lent(by, place).ok().map(|lent| lent.root.clone())
     }
 
-    pub fn may(&self, by: &Whose, place: &str, ways: Ways) -> bool {
-        self.place(by, place, ways).is_ok()
+    /// Whether the plugin may know what a file there says, and so anything that depends on it.
+    pub fn reads(&self, by: &Whose, place: &str) -> bool {
+        let Some((record, lent)) = self.record(by).zip(self.lent(by, place).ok()) else {
+            return false;
+        };
+        let may = |permission, one| holds(record, permission) && lent.uses.contains(&one);
+        may("mirror.in", PlaceUse::In) || may("files.read", PlaceUse::Read)
     }
 
     fn lent(&self, by: &Whose, place: &str) -> Result<&Lent, Why> {
@@ -151,18 +159,27 @@ impl<'a> Ground<'a> {
     }
 
     /// Whether one file may be kept there. What another program obeys or runs takes a yes of its own, and Tisty is who
-    /// tells it, by the file: the plugin is never asked.
+    /// tells it, by where the file ends up: the plugin is never asked, and the name may be another one each time.
     fn lets(&self, by: &Whose, place: &str, at: &Path, ways: Ways) -> Result<(), Why> {
         if self.barred(at) {
             return Err(Why::Barred);
         }
-        let Some((permission, what)) = beyond(at).filter(|_| ways.out) else {
+        if !ways.out {
             return Ok(());
+        }
+        let lent = self.lent(by, place)?;
+        let given = |one: PlaceUse| lent.uses.contains(&one);
+        let (permission, takes) = match closed::path(at, false) {
+            Some(Shut::Runs) => (RUNNABLE, PlaceUse::Runnable),
+            Some(Shut::Obeys) => (OBEYED, PlaceUse::Obeyed),
+            // The person said that what is there is obeyed, whatever its name.
+            _ if given(PlaceUse::Obeyed) => (OBEYED, PlaceUse::Obeyed),
+            _ => return Ok(()),
         };
-        let record = self.record(by).ok_or(Why::Unagreed)?;
-        match holds(record, permission) && self.lent(by, place)?.uses.contains(&what) {
+        let record = self.record(by).ok_or(Why::Off)?;
+        match holds(record, permission) && given(takes) {
             true => Ok(()),
-            false => Err(Why::Barred),
+            false => Err(Why::Unagreed),
         }
     }
 
@@ -205,42 +222,6 @@ fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent
         }),
         (None, None) => Err(Why::Failed),
     }
-}
-
-/// What agents read as orders, wherever it is.
-const ORDERS: &[&str] = &[
-    "agents.md",
-    "agents.override.md",
-    "agent.md",
-    "claude.md",
-    "claude.local.md",
-    "gemini.md",
-    "skill.md",
-    "copilot-instructions.md",
-    ".cursorrules",
-    ".windsurfrules",
-    ".clinerules",
-];
-
-/// The permission a file takes besides the one to write it, and the use its place has to have.
-fn beyond(at: &Path) -> Option<(&'static str, PlaceUse)> {
-    if closed::path(at, false) == Some(Shut::Runs) {
-        return Some(("mirror.runnable", PlaceUse::Runnable));
-    }
-    // macOS takes `ſ` for an `s`, which lower case leaves apart.
-    let name = at.file_name()?.to_string_lossy();
-    let name = name.to_uppercase().to_lowercase();
-    let ending = name.rsplit_once('.').map_or("", |(_, ending)| ending);
-    let hidden = || {
-        let mut above = at.ancestors().skip(1);
-        above.any(|one| {
-            let name = one.file_name().map(|name| name.to_string_lossy());
-            name.is_some_and(|name| name.starts_with('.'))
-        })
-    };
-    let markdown = matches!(ending, "md" | "markdown");
-    let obeyed = ending == "mdc" || ORDERS.contains(&name.as_str()) || (markdown && hidden());
-    obeyed.then_some(("mirror.obeyed", PlaceUse::Obeyed))
 }
 
 #[cfg(test)]

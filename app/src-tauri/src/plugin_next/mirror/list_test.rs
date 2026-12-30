@@ -63,33 +63,63 @@ fn a_mirror_with_nothing_or_with_no_place_is_told_too() {
 }
 
 #[test]
-fn what_a_file_says_is_told_only_to_who_may_bring_it() {
-    for (words, reads) in [
-        ("other\n", Some(MirrorState::ChangedOutside)),
-        ("# Trip\n", Some(MirrorState::InStep)),
-        ("other\n", None),
-        ("# Trip\n", None),
+fn what_a_file_says_is_told_to_who_may_bring_it_or_read_it() {
+    for (uses, more) in [
+        (["out", "in"], "mirror.in"),
+        (["out", "read"], "files.read"),
     ] {
+        for (words, state) in [
+            ("other\n", MirrorState::ChangedOutside),
+            ("# Trip\n", MirrorState::InStep),
+        ] {
+            let mut room = Room::new();
+            let record = holding(&["mirror.out", "docs.read", more]);
+            let doc = room.doc("Trip");
+            let at = room.folder("notes");
+            room.gives("notes", &at, &uses);
+            std::fs::write(at.join("Trip.md"), words).unwrap();
+            let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+            room.keeps(&record, union);
+            let cards = told(&room, &record);
+            assert_eq!(cards[0].state, state, "{more} {words:?}");
+            assert!(cards[0].ends[0].changed_at.is_some());
+        }
+    }
+}
+
+#[test]
+fn who_only_writes_there_is_told_the_same_whatever_is_in_the_file_and_after_it() {
+    let said = |first: bool, found: Option<&str>| {
         let mut room = Room::new();
         let record = holding(EVERY);
         let doc = room.doc("Trip");
         let at = room.folder("notes");
-        let uses: &[&str] = if reads.is_some() {
-            &["out", "in"]
-        } else {
-            &["out"]
-        };
-        room.gives("notes", &at, uses);
-        std::fs::write(at.join("Trip.md"), words).unwrap();
-        let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+        room.gives("notes", &at, &["out"]);
+        if let Some(words) = found {
+            std::fs::write(at.join("Trip.md"), words).unwrap();
+        }
+        let mut union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+        union["first"] = first.into();
         room.keeps(&record, union);
-        let cards = told(&room, &record);
-        assert_eq!(
-            cards[0].state,
-            reads.unwrap_or(MirrorState::Waiting),
-            "{words:?}"
-        );
-        assert_eq!(cards[0].ends[0].changed_at.is_some(), reads.is_some());
+        let mut all = vec![told(&room, &record)];
+        room.rounds(&record);
+        all.push(told(&room, &record));
+        std::fs::write(at.join("Trip.md"), "mine\n").unwrap();
+        all.push(told(&room, &record));
+        std::fs::remove_file(at.join("Trip.md")).unwrap();
+        all.push(told(&room, &record));
+        room.titles(&doc, "Other");
+        room.rounds(&record);
+        all.push(told(&room, &record));
+        room.drops(&doc);
+        all.push(told(&room, &record));
+        json!(all).to_string().replace(&doc, "it")
+    };
+    for first in [false, true] {
+        let nothing = said(first, None);
+        assert_eq!(said(first, Some("# Trip\n")), nothing);
+        assert_eq!(said(first, Some("other\n")), nothing);
+        assert_eq!(said(first, Some("")), nothing);
     }
 }
 
@@ -180,6 +210,7 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         Why::Archived,
         Why::Behind,
         Why::Unagreed,
+        Why::Off,
         Why::Astray,
         Why::Moved,
         Why::Unchosen,
@@ -192,7 +223,7 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         .chain([Act::Rest, Act::Write]);
     let keys: BTreeSet<&str> = acts
         .map(|act| stands(act).1)
-        .chain(["waits", "nothing"])
+        .chain(["goes", "nothing"])
         .collect();
     for lang in ["en", "es", "fr"] {
         for key in &keys {
