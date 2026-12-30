@@ -36,6 +36,7 @@ import {
 import ChangeAsking from "./ChangeAsking";
 import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
+import MirrorsAsking from "./MirrorsAsking";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
 import PlacesAsking from "./PlacesAsking";
@@ -475,6 +476,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
+  if (asked.kind === "mirrors") return <MirrorsAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }
 

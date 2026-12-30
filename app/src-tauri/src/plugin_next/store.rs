@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use serde_json::{Value, json as said};
 use tisty_core::api::programs::plugin_data::{self, Slot};
-use tisty_core::event::{self, OWN};
+use tisty_core::event::{self, OWN, Op};
 use tisty_core::state::State;
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::own::{Deleted, Key, StoreDelete, StoreGet, StoreList, StoreSet, Stored};
@@ -411,32 +411,44 @@ impl<'a> Store<'a> {
             return Err(Refused::Cancelled.into());
         }
         let by = session.store.device().clone();
-        let whose = whose(self.record);
         let now = Timestamp::now();
         let ops = session
             .state
-            .keeping(&by, now, &whose, OWN, asked)
+            .keeping(&by, now, &whose(self.record), OWN, asked)
             .map_err(|why| refused(why, now))?;
-        if ops.is_empty() {
-            return Ok(());
-        }
-        let (today, spends) = (plugin_data::day_of(now), plugin_data::spends(&ops));
-        if spends > 0 && session.spent.on(&whose, today) + spends > plugin_data::MOST_A_DAY {
-            return Err(refused(plugin_data::Refused::Spent, now));
-        }
-        let began = session.writes();
-        // Dated after all the store holds: the last word stands, and another computer's clock may be ahead.
-        session
-            .as_plugin(&self.record.id, |session| session.commit_last(ops))
-            .map_err(plugin_own::held_or_failed)?;
-        // No window shows any of it, so none has to read its tasks again.
-        session.answered_fully(began);
-        session.spent.more(whose, today, spends);
-        Ok(())
+        keep(&mut session, self.record, OWN, now, ops)
     }
 }
 
-fn refused(why: plugin_data::Refused, now: Timestamp) -> Fault {
+/// Writes in the log what a plugin has every computer keep, while the day has room for it. Each drawer has its own day.
+pub(super) fn keep(
+    session: &mut Session,
+    record: &Installed,
+    drawer: &'static str,
+    now: Timestamp,
+    ops: Vec<Op>,
+) -> Result<(), Fault> {
+    if ops.is_empty() {
+        return Ok(());
+    }
+    let whose = whose(record);
+    let (today, spends) = (plugin_data::day_of(now), plugin_data::spends(&ops));
+    let spent = session.spent.on(&whose, drawer, today);
+    if spends > 0 && spent + spends > plugin_data::MOST_A_DAY {
+        return Err(refused(plugin_data::Refused::Spent, now));
+    }
+    let began = session.writes();
+    // Dated after all the store holds: the last word stands, and another computer's clock may be ahead.
+    session
+        .as_plugin(&record.id, |session| session.commit_last(ops))
+        .map_err(plugin_own::held_or_failed)?;
+    // No window shows any of it, so none has to read its tasks again.
+    session.answered_fully(began);
+    session.spent.more(whose, drawer, today, spends);
+    Ok(())
+}
+
+pub(super) fn refused(why: plugin_data::Refused, now: Timestamp) -> Fault {
     match why {
         plugin_data::Refused::Invalid => Refused::Invalid.into(),
         plugin_data::Refused::Missing => Refused::Missing.into(),

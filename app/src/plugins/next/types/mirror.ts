@@ -83,7 +83,10 @@ export type ComputerOf =
   /** None in particular. */
   | "everyone";
 
-/** A piece of a file, when the rest of it is not the mirror's. */
+/**
+ * A piece of a file, when the rest of it is not the mirror's. A file of another format, as TOML or
+ * YAML, answers unfit to it, and can only be kept whole.
+ */
 export interface FilePart {
   /**
    * Where it is: the path of the key or of the list, with dots, the heading, or what the line
@@ -282,7 +285,9 @@ export type MirrorDoes =
 export interface MirrorEnd {
   /** What else holds that piece, or null. */
   readonly against: PartAgainst | null;
-  /** When the file last changed, in UTC, or null when there is none. */
+  /**
+   * When the file last changed, in UTC. Null when there is none, or when the plugin may not know.
+   */
   readonly changedAt: string | null;
   /** The piece of it, or null when it is all of it. */
   readonly part: FilePart | null;
@@ -347,7 +352,10 @@ export type MirrorState =
   | "in-step"
   /** The person paused it. */
   | "paused"
-  /** Tisty has not written it yet. */
+  /**
+   * Tisty has not written it yet, or the plugin may not know: with neither mirror.in nor files.read
+   * in that place, it is told this whatever the file says.
+   */
   | "to-write"
   /** It waits for the person's yes. */
   | "waiting"
@@ -449,13 +457,15 @@ export type PartAgainst =
 
 /** Which piece of a file. */
 export type PartKind =
-  /** What a key holds, in JSON, TOML or YAML. */
+  /** What a key holds, in a JSON file. */
   | "key"
-  /** One line. */
+  /** One line, in a Markdown or a plain text file. */
   | "line"
-  /** What goes under a heading. */
+  /** What goes under a heading, in a Markdown file. */
   | "section"
-  /** One item of a list, which Tisty marks as its own. It never touches those of the person. */
+  /**
+   * One item of a list, in a JSON file. Tisty knows its own, and never touches those of the person.
+   */
   | "item";
 
 /** What a piece is to be turned into. */

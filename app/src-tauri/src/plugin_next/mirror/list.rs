@@ -1,0 +1,518 @@
+//! What a plugin is told of its mirrors: each thing with its files, how they stand and why, in the person's words.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use serde_json::json;
+use tisty_core::State;
+use tisty_core::api::syncing::linked::path_key;
+use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Why, foresee};
+use tisty_core::api::syncing::mirror::{Thing as Kept, unsigned};
+use tisty_core::event::{DeviceId, Whose};
+use tisty_core::model::DocId;
+use tisty_plugin::calls::mirror::{
+    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorState, MirrorWay,
+};
+use tisty_plugin::calls::things::Thing;
+use tisty_plugin::calls::{Fault, Listed, Refused};
+use tisty_plugin::record::Installed;
+
+use super::here::{Ground, named};
+use crate::plugin_bridge::{doc_named, folders_up};
+use crate::plugin_placed::standing::on_this_computer;
+use crate::plugin_synced::whose;
+use crate::{Session, held};
+
+/// How many go in one page.
+const A_PAGE: usize = 200;
+
+/// What a call of the mirrors looks at, taken in one breath: nothing on the disk is read with the session held.
+pub struct Looked {
+    pub state: Arc<State>,
+    pub paths: tisty_core::Paths,
+    pub here: DeviceId,
+    pub lang: &'static str,
+    machine: Option<String>,
+    community: bool,
+}
+
+impl Looked {
+    pub fn of(session: &Mutex<Session>) -> Self {
+        let now = held(session);
+        Self {
+            state: Arc::clone(&now.state),
+            paths: now.paths.clone(),
+            here: now.config.device_id.clone(),
+            lang: crate::native::lang(now.locale.as_deref()),
+            machine: tisty_core::machine::here(),
+            community: crate::answers::plugins::community_on(&now),
+        }
+    }
+
+    pub fn machine(&self) -> Option<&str> {
+        self.machine.as_deref()
+    }
+
+    pub fn home(&self) -> PathBuf {
+        self.paths.mirrors()
+    }
+
+    pub fn book(&self) -> Result<Book, Refused> {
+        // By the machine and not by the name in the settings, which goes along when they are copied to another one.
+        let machine = self.machine().ok_or(Refused::Failed)?;
+        Book::open(&self.home(), machine).map_err(|_| Refused::Failed)
+    }
+
+    /// Every plugin the person wants on, since two of them may name one file. The one that asks counts as it is let in
+    /// now.
+    pub fn records(&self, record: &Installed) -> Vec<Installed> {
+        let mut all = crate::plugin_open::all_wanted(&self.paths.plugins(), self.community);
+        all.retain(|one| one.id != record.id);
+        all.push(record.clone());
+        all
+    }
+}
+
+pub fn list(
+    session: &Mutex<Session>,
+    record: &Installed,
+    asked: MirrorList,
+) -> Result<Listed<MirrorCard>, Fault> {
+    let looked = Looked::of(session);
+    let records = looked.records(record);
+    let cards = on_this_computer(|on| {
+        let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
+        cards(&looked, &ground, record, &looked.book()?)
+    });
+    page(&looked.state, cards.ok_or(Refused::Failed)??, asked)
+}
+
+fn page(
+    state: &State,
+    mut cards: Vec<MirrorCard>,
+    asked: MirrorList,
+) -> Result<Listed<MirrorCard>, Fault> {
+    // The files nobody keeps come with what brings a file that has no document.
+    if asked.unjoined.0 == Some(true) {
+        return Err(Refused::Unfit.into());
+    }
+    if let Some(one) = &asked.mirror.0 {
+        cards.retain(|card| card.mirror == one.as_str());
+        if cards.is_empty() {
+            return Err(Refused::Missing.into());
+        }
+    }
+    if let Some(of) = &asked.of.0 {
+        cards.retain(|card| {
+            card.of
+                .as_ref()
+                .is_some_and(|one| one == of || inside(state, one, of))
+        });
+    }
+    let from = match &asked.after.0 {
+        Some(after) => {
+            let at = cards
+                .iter()
+                .position(|card| place_of(card) == after.as_str());
+            at.ok_or_else(|| Fault::invalid("after"))? + 1
+        }
+        None => 0,
+    };
+    let more = cards.len() > from + A_PAGE;
+    let items: Vec<_> = cards.into_iter().skip(from).take(A_PAGE).collect();
+    let next = items.last().filter(|_| more).map(place_of);
+    Ok(Listed { items, next })
+}
+
+// It ends in a mark, or it would come back trimmed.
+fn place_of(card: &MirrorCard) -> String {
+    // Several may have no document any more, and then each is told by its files.
+    let files = || card.ends.iter().map(|one| json!(one.to)).collect();
+    let of = card.of.as_ref().map_or_else(files, |of| json!(of));
+    let of = of.to_string();
+    let print = tisty_plugin::package::sha256(of.as_bytes());
+    format!("{}/{}.", card.mirror, &print[..16])
+}
+
+fn inside(state: &State, one: &Thing, of: &Thing) -> bool {
+    let (Thing::Doc { doc, .. }, Thing::Folder { folder }) = (one, of) else {
+        return false;
+    };
+    doc_named(state, doc.as_str())
+        .is_some_and(|kept| folders_up(state, kept.folder).contains(&folder.0.to_string()))
+}
+
+/// One file of one thing, before it is said to anybody.
+struct End {
+    place: String,
+    at: Option<PathBuf>,
+    root: Option<PathBuf>,
+    /// Whether the plugin may know what the file says.
+    reads: bool,
+    stands: Stands,
+}
+
+type Stands = (MirrorState, &'static str);
+
+pub fn cards(
+    looked: &Looked,
+    ground: &Ground<'_>,
+    record: &Installed,
+    book: &Book,
+) -> Result<Vec<MirrorCard>, Refused> {
+    let state = &looked.state;
+    let laid = ground.laid(state, &looked.here, book);
+    let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
+    let seen = foresee(&looked.home(), book, &things);
+    let mine = whose(record);
+    let rivals = rivals(&laid);
+    let all = gathered(state, &laid, &seen, book, &rivals, &mine, ground);
+    let teller = Teller {
+        looked,
+        record,
+        rivals,
+    };
+    let mut cards = Vec::new();
+    for set in state.mirrors().filter(|set| *set.whose == mine) {
+        let Some(union) = &set.union else {
+            cards.push(teller.empty(set.key, MirrorWay::Both, Act::Wait(Why::Unread)));
+            continue;
+        };
+        let way = match (union.ways.out, union.ways.back) {
+            (true, false) => MirrorWay::Out,
+            (false, true) => MirrorWay::In,
+            _ => MirrorWay::Both,
+        };
+        let whole = laid
+            .held
+            .iter()
+            .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
+        let of_it = all.range((set.key.to_owned(), None)..);
+        let of_it: Vec<_> = of_it.take_while(|((key, _), _)| key == set.key).collect();
+        let before = cards.len();
+        for ((_, doc), ends) in of_it {
+            cards.extend(teller.card(set.key, doc.as_deref(), way, ends));
+        }
+        if cards.len() == before {
+            let act = whole.map_or(Act::Rest, |one| Act::Wait(one.why));
+            cards.push(teller.empty(set.key, way, act));
+        }
+    }
+    Ok(cards)
+}
+
+type Gathered = BTreeMap<(String, Option<String>), Vec<End>>;
+
+type Rivals = BTreeMap<String, BTreeSet<String>>;
+
+fn gathered(
+    state: &State,
+    laid: &Laid,
+    seen: &[Foreseen],
+    book: &Book,
+    rivals: &Rivals,
+    mine: &Whose,
+    ground: &Ground<'_>,
+) -> Gathered {
+    let mut all = Gathered::new();
+    let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands| {
+        let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
+            return;
+        };
+        let end = End {
+            place: place.to_owned(),
+            at: at.map(Path::to_owned),
+            root: ground.root(&by, place),
+            reads: ground.reads(&by, place),
+            stands: told,
+        };
+        let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
+        ends.or_default().push(end);
+    };
+    let reads = |from: &str| {
+        let whose = unsigned(from).filter(|(by, _, _)| by == mine);
+        whose.is_some_and(|(by, _, place)| ground.reads(&by, place))
+    };
+    // Which document has a file may come from what was in it before, so here it is by the names and the person's word.
+    let unseen = |paused: bool, at: &Path, doc: &str| {
+        let others = rivals.get(&path_key(at)).filter(|all| all.len() > 1);
+        let shared = others.is_some_and(|all| {
+            let all = all.iter().map(String::as_str);
+            book.chosen(at, all) != Some(doc)
+        });
+        match (shared, paused) {
+            (true, _) => stands(Act::Wait(Why::Two)),
+            (_, true) => stands(Act::Wait(Why::Paused)),
+            _ => GOES,
+        }
+    };
+    let (now, left) = seen.split_at(laid.due.len());
+    for (due, seen) in laid.due.iter().zip(now) {
+        let told = match reads(due.from()) {
+            true => stands(seen.act),
+            false => unseen(due.thing().paused, &seen.at, &seen.doc),
+        };
+        put(due.from(), Some(&seen.doc), Some(&seen.at), told);
+    }
+    let mut told = BTreeSet::new();
+    let left = left.iter().filter_map(|one| book.row(&one.at));
+    for row in left.chain(laid.left(book)) {
+        // That Tisty left it there tells what was in it before.
+        if reads(&row.from) && told.insert(path_key(&row.at)) {
+            let behind = stands(Act::Wait(Why::Behind));
+            put(&row.from, Some(&row.doc), Some(&row.at), behind);
+        }
+    }
+    // Only of a document whose file Tisty left is it known that it was put away.
+    let read_somewhere = |mirror: &str| {
+        let mut all = state.mirrors().filter(|one| one.name() == mirror);
+        let to = all.find_map(|one| one.union).map(|union| union.to);
+        to.into_iter()
+            .flatten()
+            .any(|to| ground.reads(mine, &to.place))
+    };
+    for one in &laid.held {
+        let doc = one.doc.map(|doc| doc.to_string());
+        if one.why == Why::Archived && !read_somewhere(&one.mirror) {
+            continue;
+        }
+        if let Some(place) = &one.place {
+            let from = format!("{}/{place}", one.mirror);
+            let told = match (&doc, &one.at) {
+                (Some(doc), Some(at)) if one.why == Why::Two && !reads(&from) => {
+                    let paused = book.paused(&one.mirror, doc, place);
+                    unseen(paused, at, doc)
+                }
+                _ => stands(Act::Wait(one.why)),
+            };
+            put(&from, doc.as_deref(), one.at.as_deref(), told);
+        } else if doc.is_some() {
+            // It is of all its places at once.
+            put(
+                &format!("{}/", one.mirror),
+                doc.as_deref(),
+                None,
+                stands(Act::Wait(one.why)),
+            );
+        }
+    }
+    all
+}
+
+/// The things that go to each file, whoever's the mirror is.
+fn rivals(laid: &Laid) -> Rivals {
+    let due = laid.due.iter().map(|one| (one.at(), one.id));
+    let held = laid.held.iter().filter(|one| one.why == Why::Two);
+    let held = held.filter_map(|one| Some((one.at.as_deref()?, one.doc?)));
+    let mut all = Rivals::new();
+    for (at, doc) in due.chain(held) {
+        all.entry(path_key(at)).or_default().insert(doc.to_string());
+    }
+    all
+}
+
+struct Teller<'a> {
+    looked: &'a Looked,
+    record: &'a Installed,
+    rivals: Rivals,
+}
+
+impl Teller<'_> {
+    fn says(&self, key: &str) -> String {
+        says(self.looked.lang, key)
+    }
+
+    fn empty(&self, mirror: &str, way: MirrorWay, act: Act) -> MirrorCard {
+        let (state, key) = match act {
+            Act::Rest => (MirrorState::InStep, "nothing"),
+            act => stands(act),
+        };
+        MirrorCard {
+            mirror: mirror.to_owned(),
+            of: None,
+            way,
+            state,
+            said: self.says(key),
+            may: may(state),
+            review: None,
+            ends: Vec::new(),
+            new: false,
+        }
+    }
+
+    fn card(
+        &self,
+        mirror: &str,
+        doc: Option<&str>,
+        way: MirrorWay,
+        ends: &[End],
+    ) -> Option<MirrorCard> {
+        let of = match doc {
+            // A document that is gone may have left its file, and one the plugin does not reach is not told of.
+            Some(doc) if !self.gone(doc) => Some(self.thing(doc)?),
+            _ => None,
+        };
+        let stands = ends.iter().map(|one| one.stands);
+        let (state, key) = stands.max_by_key(|(state, _)| weight(*state))?;
+        let ends = ends.iter().filter_map(|one| self.end(one, doc)).collect();
+        Some(MirrorCard {
+            mirror: mirror.to_owned(),
+            of,
+            way,
+            state,
+            said: self.says(key),
+            may: may(state),
+            review: None,
+            ends,
+            new: false,
+        })
+    }
+
+    fn gone(&self, doc: &str) -> bool {
+        let id = doc.parse::<DocId>();
+        id.is_ok_and(|id| !self.looked.state.docs.contains_key(&id))
+    }
+
+    fn end(&self, one: &End, doc: Option<&str>) -> Option<MirrorEnd> {
+        let (state, key) = one.stands;
+        let (at, root) = (one.at.as_deref(), one.root.as_deref());
+        let inside = at
+            .zip(root)
+            .and_then(|(at, root)| at.strip_prefix(root).ok());
+        // A folder the place led to before is not looked at any more.
+        let read = at.filter(|_| inside.is_some() && one.reads);
+        let changed = read.and_then(|at| {
+            let told = std::fs::metadata(at).ok()?.modified().ok()?;
+            jiff::Timestamp::try_from(told).ok()
+        });
+        let others = at.and_then(|at| self.rivals.get(&path_key(at)));
+        let rivals = others.into_iter().flatten();
+        Some(MirrorEnd {
+            to: to(&one.place, root, at)?,
+            part: None,
+            state,
+            against: None,
+            rivals: rivals
+                .filter(|other| Some(other.as_str()) != doc)
+                .filter_map(|other| self.thing(other))
+                .collect(),
+            changed_at: changed.map(|at| at.to_string()),
+            said: self.says(key),
+        })
+    }
+
+    fn thing(&self, doc: &str) -> Option<Thing> {
+        thing(&self.looked.state, self.record, doc)
+    }
+}
+
+pub fn says(lang: &str, key: &str) -> String {
+    tisty_core::i18n::t(lang, &format!("core.mirror.{key}")).to_owned()
+}
+
+/// A document as a plugin names it, or nothing when it does not reach it.
+pub fn thing(state: &State, record: &Installed, doc: &str) -> Option<Thing> {
+    let id: DocId = doc.parse().ok()?;
+    let kept = state.docs.get(&id)?;
+    super::seen_by(state, record, kept)
+        .then(|| serde_json::from_value(json!({ "doc": kept.file })).ok())
+        .flatten()
+}
+
+/// A file as a plugin names it: by its place, never by where it is.
+pub fn to(place: &str, root: Option<&Path>, at: Option<&Path>) -> Option<Thing> {
+    let mut to = json!({ "place": place });
+    let inside = at
+        .zip(root)
+        .and_then(|(at, root)| at.strip_prefix(root).ok());
+    if let Some(file) = inside {
+        to["file"] = file.to_string_lossy().replace('\\', "/").into();
+    }
+    serde_json::from_value(to).ok()
+}
+
+/// The word for how a file stands.
+pub fn standing_of(act: Act) -> &'static str {
+    stands(act).1
+}
+
+/// The same words whatever the file says, and whether there is one or not: told apart in any way, also by what comes
+/// later, a plugin that only writes there could guess at it.
+const GOES: Stands = (MirrorState::ToWrite, "goes");
+
+fn stands(act: Act) -> Stands {
+    use MirrorState as State;
+    let why = match act {
+        Act::Rest | Act::Note => return (State::InStep, "inStep"),
+        Act::Write | Act::Bring | Act::Weave | Act::Leave => return (State::ToWrite, "toWrite"),
+        Act::Wait(why) => why,
+    };
+    match why {
+        Why::Moving => (State::ToWrite, "toWrite"),
+        Why::Paused => (State::Paused, "paused"),
+        Why::Archived => (State::Paused, "archived"),
+        Why::Others => (State::Waiting, "others"),
+        Why::Elsewhere => (State::Waiting, "elsewhere"),
+        Why::First => (State::Waiting, "first"),
+        Why::Asks => (State::Waiting, "asks"),
+        Why::Unagreed => (State::Waiting, "unagreed"),
+        Why::Off => (State::Waiting, "off"),
+        Why::OnlyBack => (State::Waiting, "onlyBack"),
+        Why::OnlyOut => (State::ChangedOutside, "outside"),
+        Why::Older => (State::ChangedOutside, "older"),
+        Why::Stranger => (State::ChangedOutside, "stranger"),
+        Why::Both => (State::ChangedBoth, "both"),
+        Why::Gone => (State::Missing, "gone"),
+        Why::Blank | Why::Emptied => (State::Blank, "blank"),
+        Why::Two => (State::Shared, "two"),
+        Why::Behind => (State::Behind, "behind"),
+        Why::NoPlace => (State::NoPlace, "noPlace"),
+        Why::Away => (State::NoPlace, "away"),
+        Why::Unchosen | Why::NotHere => (State::Unplaced, "unplaced"),
+        Why::Moved => (State::Unplaced, "moved"),
+        Why::Shut => (State::Cannot, "shut"),
+        Why::Secret | Why::Covered => (State::Cannot, "secret"),
+        Why::Astray => (State::Cannot, "astray"),
+        Why::Repeated => (State::Cannot, "repeated"),
+        Why::Connects => (State::Cannot, "connects"),
+        Why::Barred => (State::Cannot, "barred"),
+        Why::Linked | Why::TooBig | Why::Unfit | Why::Unread | Why::Failed => {
+            (State::Cannot, "cannot")
+        }
+    }
+}
+
+/// Which one is told of a thing with several files.
+fn weight(state: MirrorState) -> usize {
+    use MirrorState as State;
+    match state {
+        State::InStep | State::Unjoined => 0,
+        State::Paused => 1,
+        State::ToWrite => 2,
+        State::Behind => 3,
+        State::Unplaced => 4,
+        State::NoPlace => 5,
+        State::Waiting => 6,
+        State::Blank => 7,
+        State::Missing => 8,
+        State::ChangedOutside => 9,
+        State::ChangedBoth => 10,
+        State::Shared => 11,
+        State::Cannot => 12,
+    }
+}
+
+fn may(state: MirrorState) -> Vec<MirrorMay> {
+    let first = match state {
+        MirrorState::ToWrite => Some(MirrorMay::Run),
+        MirrorState::Unplaced => Some(MirrorMay::Place),
+        _ => None,
+    };
+    let always = [MirrorMay::Pause, MirrorMay::Drop];
+    first.into_iter().chain(always).collect()
+}
+
+#[cfg(test)]
+#[path = "list_test.rs"]
+mod tests;

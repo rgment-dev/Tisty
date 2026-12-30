@@ -315,3 +315,13 @@ fn every_folder_of_the_installed_tisty_is_its_own() {
     assert!(all.iter().all(|one| Current.home().as_ref() != Some(one)));
     assert!(super::own_settings().contains(&installed_settings));
 }
+
+#[test]
+fn leaving_takes_what_the_mirrors_remember_and_not_the_copies_of_the_person_s_files() {
+    let p = paths();
+    let swept = p.swept_on_leaving();
+
+    assert!(swept.contains(&p.mirrors().join("book.json")), "{swept:?}");
+    assert!(swept.contains(&p.mirrors().join("texts")), "{swept:?}");
+    assert!(!swept.contains(&p.mirrors()), "{swept:?}");
+}

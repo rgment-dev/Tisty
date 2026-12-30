@@ -26,20 +26,21 @@ pub fn by_hand(record: &Installed) -> Option<Whose> {
     (!now.loose).then_some(Whose { loose: true, ..now })
 }
 
-/// What each plugin wrote for every computer since Tisty opened, by the day of this one's clock. The log dates it after
-/// another computer's, and one that runs ahead would leave today's always empty.
+/// What each plugin wrote for every computer since Tisty opened, by the drawer it is in and the day of this one's clock.
+/// The log dates it after another computer's, and one that runs ahead would leave today's always empty.
 #[derive(Debug, Default)]
-pub struct Spent(BTreeMap<Whose, (Date, usize)>);
+pub struct Spent(BTreeMap<(Whose, &'static str), (Date, usize)>);
 
 impl Spent {
-    pub fn on(&self, whose: &Whose, day: Date) -> usize {
-        let today = self.0.get(whose).filter(|(on, _)| *on == day);
+    pub fn on(&self, whose: &Whose, drawer: &'static str, day: Date) -> usize {
+        let of = (whose.clone(), drawer);
+        let today = self.0.get(&of).filter(|(on, _)| *on == day);
         today.map_or(0, |(_, bytes)| *bytes)
     }
 
-    pub fn more(&mut self, whose: Whose, day: Date, bytes: usize) {
-        let all = self.on(&whose, day).saturating_add(bytes);
-        self.0.insert(whose, (day, all));
+    pub fn more(&mut self, whose: Whose, drawer: &'static str, day: Date, bytes: usize) {
+        let all = self.on(&whose, drawer, day).saturating_add(bytes);
+        self.0.insert((whose, drawer), (day, all));
     }
 }
 

@@ -921,6 +921,8 @@ pub(crate) fn opened(
     app.manage(Perched(perched));
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_placed::Placing::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_next::mirror::setting::Setting::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 

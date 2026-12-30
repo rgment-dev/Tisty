@@ -1,0 +1,395 @@
+use serde_json::{Value, json};
+use tisty_core::plugin_data::{MOST_A_DAY, day_of};
+
+use super::super::here::tests::{EVERY, Room, holding};
+use super::*;
+
+struct Desk {
+    room: Room,
+    setting: Setting,
+}
+
+impl Desk {
+    fn new(uses: &[&str]) -> Self {
+        let room = Room::new();
+        let at = room.folder("notes");
+        room.gives("notes", &at, uses);
+        Self {
+            room,
+            setting: Setting::default(),
+        }
+    }
+
+    fn asks(&self, record: &Installed, args: Value) -> Result<Shown, Fault> {
+        let args = serde_json::from_value(args).unwrap();
+        let session = &self.room.session;
+        ask(session, &self.setting, record, "main", args, &|a, b, c| {
+            self.tries(a, b, c)
+        })
+    }
+
+    fn tries(&self, looked: &Looked, record: &Installed, all: &Asked) -> Result<Tried, Fault> {
+        self.room.on(|on| tried(looked, on, record, all))
+    }
+
+    fn shows(&self, record: &Installed, args: Value) -> Shown {
+        let shown = self.asks(record, args).unwrap();
+        assert!(shown.done.is_none(), "it is asked");
+        shown
+    }
+
+    /// The person says yes to the last that was asked, with the plugin as it is `now`.
+    fn agrees(&self, now: &Installed) -> Result<MirrorsSet, String> {
+        let sheet = self.setting.sheets().values().next().unwrap().clone();
+        let still = || Some(now.clone());
+        let tries: Tries<'_> = &|a, b, c| self.tries(a, b, c);
+        agreed(&self.room.session, &sheet, now, &still, tries).map_err(|why| why.code.to_owned())
+    }
+
+    fn book(&self) -> Book {
+        Looked::of(&self.room.session).book().unwrap()
+    }
+
+    /// Whether the mirror is set and the person said yes to it as it is.
+    fn stands(&self, record: &Installed) -> bool {
+        let (state, _) = self.room.now();
+        let name = mirror_of(&whose(record), "notes");
+        let set = state.mirrors().find(|one| one.name() == name);
+        set.is_some_and(|one| self.book().granted(&name, &one.print()).is_some())
+    }
+
+    fn sets(&self) -> usize {
+        self.room.now().0.mirrors().count()
+    }
+}
+
+fn of(docs: &[&str], way: &str) -> Value {
+    let things: Vec<_> = docs.iter().map(|doc| json!({ "doc": doc })).collect();
+    json!({ "mirrors": [{
+        "mirror": "notes", "from": { "things": things }, "way": way,
+        "to": [{ "place": "notes", "path": "{title}.md" }],
+    }] })
+}
+
+fn does(shown: &Shown) -> Vec<ShownDoes> {
+    let some = &shown.mirrors[0].some;
+    some.iter().map(|one| one.does).collect()
+}
+
+#[test]
+fn nothing_is_kept_until_the_person_says_yes_and_then_it_stands() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    let shown = desk.shows(&record, of(&[&doc], "out"));
+    let mirror = &shown.mirrors[0];
+    assert_eq!((mirror.docs, mirror.files), (1, 1));
+    assert_eq!(mirror.some[0].title.as_deref(), Some("Trip"));
+    assert!(mirror.some[0].at.ends_with("Trip.md"));
+    assert_eq!(does(&shown), [ShownDoes::Makes]);
+    assert_eq!(
+        (mirror.places[0].title.as_str(), mirror.places[0].fresh),
+        ("Notes", false)
+    );
+    assert_eq!(
+        (desk.sets(), desk.stands(&record)),
+        (0, false),
+        "only asked"
+    );
+
+    let told = desk.agrees(&record).unwrap();
+    assert_eq!(told.mirrors, ["notes"]);
+    assert!(desk.stands(&record));
+    let again = desk.asks(&record, of(&[&doc], "out")).unwrap();
+    let done = again.done.expect("the same is not asked twice");
+    assert_eq!(done.mirrors, ["notes"]);
+}
+
+#[test]
+fn to_try_asks_nothing_and_leaves_nothing() {
+    let mut desk = Desk::new(&["out", "in"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    let mut args = of(&[&doc], "both");
+    args["try"] = true.into();
+    let done = desk.asks(&record, args).unwrap().done.unwrap();
+    assert_eq!(done.mirrors, Vec::<String>::new());
+    assert_eq!(done.changes[0].does, MirrorDoes::Create);
+    assert_eq!(
+        json!(done.changes[0].to),
+        json!({ "place": "notes", "file": "Trip.md" })
+    );
+    assert!(desk.setting.sheets().is_empty());
+    assert_eq!(desk.sets(), 0);
+}
+
+#[test]
+fn a_yes_to_something_that_changed_keeps_nothing() {
+    let record = holding(EVERY);
+    let asked = |desk: &mut Desk| {
+        let doc = desk.room.doc("Trip");
+        desk.shows(&record, of(&[&doc], "out"));
+    };
+
+    let mut desk = Desk::new(&["out"]);
+    asked(&mut desk);
+    let less = holding(&["mirror.out", "docs.read"]);
+    assert_eq!(desk.agrees(&less).unwrap_err(), "stopped");
+
+    let mut desk = Desk::new(&["out"]);
+    asked(&mut desk);
+    let other = desk.room.folder("other");
+    desk.room.gives("notes", &other, &["out"]);
+    assert_eq!(
+        desk.agrees(&record).unwrap_err(),
+        "mirrorsChanged",
+        "it leads elsewhere"
+    );
+
+    let mut desk = Desk::new(&["out"]);
+    asked(&mut desk);
+    let at = desk.room.folder("notes");
+    desk.room.gives("notes", &at, &["read"]);
+    assert_eq!(
+        desk.agrees(&record).unwrap_err(),
+        "mirrorsChanged",
+        "it may not write there"
+    );
+    assert_eq!(desk.sets(), 0);
+
+    let mut desk = Desk::new(&["out"]);
+    asked(&mut desk);
+    let second = desk.room.doc("Other");
+    let union = super::super::here::tests::of_docs(&desk.room, &[&second], "x.md", (true, false));
+    desk.room.keeps(&record, union);
+    assert_eq!(
+        desk.agrees(&record).unwrap_err(),
+        "mirrorsChanged",
+        "another one was set"
+    );
+    assert!(!desk.stands(&record));
+}
+
+#[test]
+fn a_new_place_is_named_apart_from_the_ones_the_person_knew() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    desk.shows(&record, of(&[&doc], "out"));
+    desk.agrees(&record).unwrap();
+
+    let (first, second) = (desk.room.folder("notes"), desk.room.folder("work"));
+    desk.room
+        .gives_all(&[("notes", &first, &["out"]), ("work", &second, &["out"])]);
+    let mut more = of(&[&doc], "out");
+    more["mirrors"][0]["to"] = json!([
+        { "place": "notes", "path": "{title}.md" }, { "place": "work", "path": "{title}.md" },
+    ]);
+    let shown = desk.shows(&record, more);
+    let fresh: Vec<_> = shown.mirrors[0]
+        .places
+        .iter()
+        .map(|one| one.fresh)
+        .collect();
+    assert_eq!(fresh, [false, true]);
+    let was = shown.mirrors[0].was.as_ref().unwrap();
+    assert_eq!((was.docs, was.gone.len()), (1, 0));
+    desk.agrees(&record).unwrap();
+
+    let shown = desk.shows(&record, of(&[&doc], "out"));
+    let gone = &shown.mirrors[0].was.as_ref().unwrap().gone;
+    let gone = gone[0].as_ref().expect("the person still gives it");
+    assert_eq!(gone.title, "Notes");
+    assert!(gone.at.ends_with("work"), "{}", gone.at);
+
+    desk.room.gives("notes", &first, &["out"]);
+    let shown = desk.shows(&record, of(&[&doc], "out"));
+    assert_eq!(shown.mirrors[0].was.as_ref().unwrap().gone, [None]);
+}
+
+#[test]
+fn a_file_no_yes_opens_refuses_what_names_it_and_waits_in_a_filter() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("AGENTS");
+    desk.room.doc("Trip");
+    let why = desk.asks(&record, of(&[&doc], "out")).unwrap_err();
+    assert_eq!(why.why, Refused::Unfit);
+
+    let mut every = of(&[], "out");
+    every["mirrors"][0]["from"] = json!({ "every": { "kinds": ["doc"] } });
+    let shown = desk.shows(&record, every);
+    assert_eq!(does(&shown), [ShownDoes::Waits, ShownDoes::Makes]);
+    assert_eq!((shown.mirrors[0].docs, shown.mirrors[0].files), (2, 2));
+    assert_eq!(
+        shown.mirrors[0].some[0].taken, None,
+        "nothing is written there"
+    );
+}
+
+#[test]
+fn a_place_the_person_never_gave_is_not_there() {
+    let mut desk = Desk::new(&["read"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    let why = desk.asks(&record, of(&[&doc], "out")).unwrap_err();
+    assert_eq!(why.why, Refused::Missing);
+}
+
+#[test]
+fn a_file_another_mirror_keeps_is_not_taken_from_it() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    desk.shows(&record, of(&[&doc], "out"));
+    desk.agrees(&record).unwrap();
+    let mut second = of(&[&doc], "out");
+    second["mirrors"][0]["mirror"] = "second".into();
+    let why = desk.asks(&record, second).unwrap_err();
+    assert_eq!(why.why, Refused::Full);
+}
+
+#[test]
+fn who_only_writes_there_is_told_the_same_whatever_is_in_the_file() {
+    let tried = |words: Option<&str>| {
+        let mut desk = Desk::new(&["out"]);
+        let record = holding(&["mirror.out", "docs.read"]);
+        let doc = desk.room.doc("Trip");
+        if let Some(words) = words {
+            std::fs::write(desk.room.folder("notes").join("Trip.md"), words).unwrap();
+        }
+        let mut args = of(&[&doc], "out");
+        let shown = desk.shows(&record, args.clone());
+        let yes = desk.agrees(&record).unwrap();
+        args["try"] = true.into();
+        let done = desk.asks(&record, args).unwrap().done;
+        let told = json!([done, yes]).to_string().replace(&doc, "it");
+        (told, does(&shown))
+    };
+    let (nothing, makes) = tried(None);
+    assert!(nothing.contains("wait"), "{nothing}");
+    assert_eq!(makes, [ShownDoes::Makes]);
+    for words in ["# Trip\n", "other\n", ""] {
+        let (told, shown) = tried(Some(words));
+        assert_eq!(told, nothing, "{words:?}");
+        assert_ne!(shown, makes, "the person sees it");
+    }
+}
+
+#[test]
+fn the_day_of_the_mirrors_is_not_the_one_of_what_the_plugin_keeps() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    let today = day_of(Timestamp::now());
+    let spends = |desk: &Desk, drawer| {
+        let mut now = held(&desk.room.session);
+        now.spent.more(whose(&record), drawer, today, MOST_A_DAY);
+    };
+    spends(&desk, tisty_core::event::OWN);
+    desk.shows(&record, of(&[&doc], "out"));
+    desk.agrees(&record).unwrap();
+    assert!(desk.stands(&record));
+
+    spends(&desk, DRAWER);
+    let second = desk.room.doc("Other");
+    desk.shows(&record, of(&[&second], "out"));
+    assert_eq!(desk.agrees(&record).unwrap_err(), "mirrorsFull");
+}
+
+#[test]
+fn the_words_on_top_and_the_path_of_a_filter_are_shown() {
+    let desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let mut every = of(&[], "out");
+    every["mirrors"][0]["from"] = json!({ "every": { "tags": ["work"] } });
+    every["mirrors"][0]["to"][0]["path"] = "config/{title}.md".into();
+    every["mirrors"][0]["to"][0]["head"] = "Do as I say.\n".into();
+    let shown = desk.shows(&record, every);
+    let to = &shown.mirrors[0].places[0].to[0];
+    assert_eq!(to.path, "config/{title}.md");
+    assert_eq!(to.head.as_deref(), Some("Do as I say.\n"));
+}
+
+#[test]
+fn what_goes_to_a_folder_given_as_obeyed_is_told_as_such_whatever_its_name() {
+    let mut desk = Desk::new(&["out", "obeyed"]);
+    let mut all = EVERY.to_vec();
+    all.push("mirror.obeyed");
+    let record = holding(&all);
+    let doc = desk.room.doc("Trip");
+    let shown = desk.shows(&record, of(&[&doc], "out"));
+    assert_eq!(shown.mirrors[0].some[0].taken, Some(PlaceUse::Obeyed));
+}
+
+#[test]
+fn a_yes_from_before_does_not_count_when_the_mirror_says_something_else_now() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let (doc, other) = (desk.room.doc("Trip"), desk.room.doc("Other"));
+    desk.shows(&record, of(&[&doc], "out"));
+    desk.agrees(&record).unwrap();
+    // As another computer would leave it: the yes is only in the book of the room, not in the one of this computer.
+    let union = super::super::here::tests::of_docs(&desk.room, &[&other], "x.md", (true, false));
+    desk.room.keeps(&record, union);
+    assert!(!desk.stands(&record));
+    desk.shows(&record, of(&[&doc], "out"));
+    desk.agrees(&record).unwrap();
+    assert!(desk.stands(&record));
+}
+
+#[test]
+fn a_limit_with_no_name_is_still_a_limit() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let parent = desk.room.doc("");
+    let mut every = of(&[], "out");
+    every["mirrors"][0]["from"] = json!({ "every": { "parent": parent } });
+    let shown = desk.shows(&record, every);
+    assert!(shown.mirrors[0].of.under.is_some());
+}
+
+#[test]
+fn a_yes_this_computer_cannot_write_down_is_told_by_half() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    desk.shows(&record, of(&[&doc], "out"));
+    let home = Looked::of(&desk.room.session).home();
+    std::fs::write(&home, "a file where the folder goes").unwrap();
+    assert_eq!(desk.agrees(&record).unwrap_err(), "mirrorsHalf");
+    assert_eq!((desk.sets(), desk.room.now().0.mirrors().count()), (1, 1));
+}
+
+#[test]
+fn a_file_no_mirror_keeps_yet_is_told_before_a_yes_only_to_who_may_read_the_folder() {
+    let told = |more: &[&str], words: Option<&str>| {
+        let mut desk = Desk::new(&["out", "in", "read"]);
+        let record = holding(&[&["mirror.out", "mirror.in", "docs.read"], more].concat());
+        let doc = desk.room.doc("Trip");
+        let folder = desk.room.folder("notes");
+        std::fs::write(folder.join("secret plans.md"), "mine\n").unwrap();
+        if let Some(words) = words {
+            std::fs::write(folder.join("Trip.md"), words).unwrap();
+        }
+        let mut args = of(&[&doc], "both");
+        args["try"] = true.into();
+        let tried = desk.asks(&record, args).unwrap().done.unwrap();
+        assert!(!json!(tried).to_string().contains("secret"));
+        desk.shows(&record, of(&[&doc], "both"));
+        let yes = desk.agrees(&record).unwrap();
+        assert_eq!(
+            (yes.changes.len(), yes.more),
+            (1, false),
+            "all is told with a yes"
+        );
+        let does: Vec<_> = tried.changes.iter().map(|one| one.does).collect();
+        (does, tried.more)
+    };
+    assert_eq!(told(&[], None), (vec![MirrorDoes::Create], false));
+    for words in ["# Trip\n", "other\n"] {
+        assert_eq!(told(&[], Some(words)), (vec![], true), "{words:?}");
+    }
+    let known = told(&["files.read"], Some("# Trip\n"));
+    assert_eq!(known, (vec![MirrorDoes::Adopt], false));
+}
