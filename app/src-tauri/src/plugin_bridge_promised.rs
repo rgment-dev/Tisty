@@ -23,6 +23,7 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
             }
         }
         Method::DocsDraw => without(&mut said, &["print"]),
+        Method::NetworkFetch => without(&mut said, &["content", "next"]),
         Method::DocsUpdate
         | Method::DocsAppend
         | Method::DocsAddEntry

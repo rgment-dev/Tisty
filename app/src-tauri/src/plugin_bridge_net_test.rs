@@ -193,13 +193,16 @@ fn asking(url: Url, verb: reqwest::Method, body: Option<&str>) -> Asked {
             HeaderName::from_static("x-key"),
             HeaderValue::from_static("k"),
         )]),
-        body: body.map(str::to_owned),
+        body: body.map(Load::text),
         hosts: Vec::new(),
+        patience: PATIENCE,
         secret: None,
         #[cfg(tisty_flag = "plugin_api_next")]
         given: None,
         #[cfg(tisty_flag = "plugin_api_next")]
         account: None,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        form: None,
     }
 }
 
@@ -221,8 +224,11 @@ fn the_answer_tells_its_status_its_text_and_only_the_headers_named() {
     .unwrap()
     .said;
 
+    let mut said = serde_json::to_value(&said).unwrap();
+    let later = ["content", "next"].map(|name| said.as_object_mut().unwrap().remove(name));
+    assert!(later.into_iter().flatten().all(|one| one.is_null()));
     assert_eq!(
-        serde_json::to_value(&said).unwrap(),
+        said,
         json!({
             "status": 201,
             "headers": {"content-type": "application/json"},
@@ -334,16 +340,17 @@ fn a_call_stopped_before_it_begins_asks_nothing() {
 #[test]
 fn only_so_many_requests_are_in_flight_and_one_plugin_never_takes_them_all() {
     static ROOM: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let taken = |plugin: &str| Place::taken(&ROOM, plugin, MOST_SENDING_EACH);
     let mut held: Vec<Place> = (0..MOST_SENDING_EACH)
-        .map(|_| Place::taken(&ROOM, "one").unwrap())
+        .map(|_| taken("one").unwrap())
         .collect();
-    assert_eq!(Place::taken(&ROOM, "one").err(), Some(Refused::Busy));
+    assert_eq!(taken("one").err(), Some(Refused::Busy));
     for n in held.len()..MOST_SENDING {
-        held.push(Place::taken(&ROOM, &format!("other-{n}")).unwrap());
+        held.push(taken(&format!("other-{n}")).unwrap());
     }
-    assert_eq!(Place::taken(&ROOM, "last").err(), Some(Refused::Busy));
+    assert_eq!(taken("last").err(), Some(Refused::Busy));
     drop(held);
-    assert!(Place::taken(&ROOM, "one").is_ok());
+    assert!(taken("one").is_ok());
     assert!(ROOM.lock().unwrap().is_empty());
     const { assert!(MOST_SENDING * 2 <= super::super::MOST_RUNNING) };
     const { assert!(MOST_SENDING_EACH < MOST_SENDING) };
