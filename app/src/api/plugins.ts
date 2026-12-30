@@ -29,6 +29,12 @@ export const callToken = (): string =>
     one.toString(16).padStart(2, "0"),
   ).join("");
 
+/** What the person did right before a write: the type of the sheet they did it in, and the document it had in view. */
+export interface HandAt {
+  readonly kind: string;
+  readonly doc?: string;
+}
+
 // Rust holds what each plugin was approved for and answers only within that reach.
 // `call` names this one call, so the window can stop it in Rust once it stops waiting.
 export const pluginCall = (
@@ -36,7 +42,7 @@ export const pluginCall = (
   method: string,
   args: unknown,
   call: string = callToken(),
-  sheet?: string,
+  hand?: HandAt,
   page?: string,
 ) =>
   invoke<unknown>("plugin_call", {
@@ -44,7 +50,7 @@ export const pluginCall = (
     call,
     method,
     args: args ?? null,
-    ...(sheet && { hand: sheet }),
+    ...(hand && { hand }),
     ...(page && { page }),
   });
 
@@ -83,8 +89,8 @@ export const pluginWatchJudged = (id: string, watch: string): Promise<void> =>
 export const pluginUnwatch = (id: string, watch: string): Promise<void> =>
   invoke("plugin_unwatch", { id, watch });
 
-export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promise<DocWritten> =>
-  invoke("plugin_entry_yes", { id, args, hand: sheet });
+export const pluginEntryYes = (id: string, args: unknown, hand: HandAt): Promise<DocWritten> =>
+  invoke("plugin_entry_yes", { id, args, hand });
 
 /** The person said yes to the version they were shown; `over` names what the document said then. */
 export const pluginHistoryYes = (id: string, args: unknown, over: string): Promise<Settled> =>

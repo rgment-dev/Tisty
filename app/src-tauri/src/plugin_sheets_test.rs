@@ -319,6 +319,26 @@ fn a_plugin_draws_the_diary_by_choice_only_once_the_person_said_so() {
 }
 
 #[test]
+fn one_of_tistys_that_draws_the_type_of_another_was_not_chosen() {
+    let granted = docs_grants("diary", true, true);
+    let ideas = showing("ideas", Provenance::ReviewedToChangeTisty, "diary", granted);
+    let (sheets, approved) = kept_in(std::slice::from_ref(&ideas));
+    let chose = |chosen: &Chosen| sheets.chose(&approved, chosen, "diary", &ideas.0);
+
+    assert!(!chose(&Chosen::default()));
+    assert!(chose(&chosen_for(Some("ideas"))));
+}
+
+#[test]
+fn the_one_that_makes_a_type_needs_no_choice_to_draw_it() {
+    let (sheets, approved) = kept_in(&[notebook(true, true), reader(true, true)]);
+    let chose = |who: &Installed| sheets.chose(&approved, &Chosen::default(), OWN_KIND, who);
+
+    assert!(chose(&notebook(true, true).0));
+    assert!(!chose(&reader(true, true).0));
+}
+
+#[test]
 fn the_official_one_needs_no_choice_and_loses_it_to_the_one_chosen() {
     let (sheets, approved) = kept_in(&[community_diary("scribe"), official_diary()]);
     let diary = official_diary().0;

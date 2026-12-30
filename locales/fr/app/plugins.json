@@ -199,7 +199,7 @@
   "pluginCanUiCards": "Afficher une carte au-dessus des documents d'un dossier de Tisty",
   "pluginCanUiSheets": "Afficher à sa façon les documents de son propre type",
   "pluginCanUiSheetsOthers": "Prendre la place d'une feuille qui n'est pas la sienne : ce que tu y écris passe par l'extension",
-  "pluginCanUiTrees": "Placer des lignes dans la barre latérale, dans le dossier des agents",
+  "pluginCanUiTrees": "Placer des lignes dans la barre latérale, dans le dossier qu'elle affiche",
   "pluginCanFilesPick": "Ouvrir le fichier que tu choisis, une seule fois",
   "pluginCanFilesRead": "Lire tout ce que contient le dossier que tu choisis, et ce qui s'y ajoutera",
   "pluginCanFilesAttached": "Voir la liste et un aperçu des fichiers gardés dans tes documents et tes tâches",

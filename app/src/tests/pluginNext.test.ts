@@ -94,7 +94,7 @@ describe("the calls of the next minor", () => {
     await answerTo("tasks.close", ["tasks.close"], gesture);
     expect(call.mock.calls).toEqual([
       ["acme", "files.add", {}, "token"],
-      ["acme", "tasks.close", {}, "token", "pressed"],
+      ["acme", "tasks.close", {}, "token", { kind: "pressed" }],
       ["acme", "tasks.close", {}, "token"],
     ]);
   });
@@ -114,7 +114,7 @@ describe("the calls of the next minor", () => {
     expect(call.mock.calls).toEqual([
       ["acme", "tasks.close", {}, "token"],
       ["acme", "tasks.close", {}, "token"],
-      ["acme", "tasks.close", {}, "token", "pressed"],
+      ["acme", "tasks.close", {}, "token", { kind: "pressed" }],
     ]);
   });
 

@@ -85,7 +85,7 @@ impl<'de> Deserialize<'de> for FileName {
     }
 }
 
-/// One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same way, and says which ones it takes. Naming one gives no right over it: a call never hands over what the plugin could not read by itself.
+/// One thing of the person's or of the plugin's. A call that takes any of several kinds of thing takes them this way, and says which; one that takes a single kind asks for its id alone. Naming one gives no right over it: a call never hands over what the plugin could not read by itself.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
@@ -170,7 +170,7 @@ pub enum Thing {
     },
     /// A conversation with an agent.
     Talk {
-        /// The conversation, as talks.list names it.
+        /// The conversation, by its id.
         talk: Id,
     },
     /// What waits for the person to decide: what is proposed.
@@ -316,7 +316,7 @@ pub struct Filter {
     /// The id of a document, for its pages.
     #[serde(default)]
     pub parent: Maybe<Text<LONGEST_DOC_ID>>,
-    /// Any of these types, as the manifest that declares each names it, or diary, ideas and doc for Tisty's own.
+    /// Any of these types, as docs.get tells each in kind.
     #[serde(default)]
     pub kinds: Maybe<Few<Text<LONGEST_KIND>, MOST_KINDS>>,
     /// The tags it wears, all of them, without #.
