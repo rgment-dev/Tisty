@@ -1,0 +1,47 @@
+{
+  "id": "voice-notes",
+  "name": "Voice notes",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Keeps your recordings by day, with what you write about each one.",
+  "categories": ["writing"],
+  "keywords": ["audio", "recordings", "journal"],
+  "about": "Keeps recordings in a document of its own, under the day you add them, and plays them there. Choose a sound file, write what it is about and save it.\n\nWhat you have not saved waits for you if you close it. It connects to nothing.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/voice-notes",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "documents": [
+    {
+      "kind": "voice-notes/log",
+      "title": "Voice notes",
+      "marker": { "field": "kind", "value": "voice-notes/log" },
+      "madeBy": "person",
+      "write": { "mode": "append-dated", "rewrite": "no", "attach": true }
+    }
+  ],
+  "permissions": [
+    { "id": "docs.read", "required": true, "why": "Show your notes and play them." },
+    { "id": "docs.write", "required": false, "why": "Save the notes you write." },
+    { "id": "files.pick", "required": false, "why": "Take the recording you choose." },
+    { "id": "files.add", "required": false, "why": "Keep the recording in Tisty." },
+    { "id": "activity.read", "required": false, "why": "Count the days you left a note." },
+    { "id": "ui.open", "required": false, "why": "Open what a note leads to." },
+    {
+      "id": "ui.sheets",
+      "required": true,
+      "kind": "voice-notes/log",
+      "why": "Show your notes day by day."
+    }
+  ],
+  "contributes": {
+    "sheets": [
+      {
+        "kind": "voice-notes/log",
+        "entry": "sheet.html",
+        "row": { "title": "Voice notes", "icon": "pencil" }
+      }
+    ]
+  }
+}
