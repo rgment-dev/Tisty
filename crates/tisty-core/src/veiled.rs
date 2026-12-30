@@ -168,6 +168,13 @@ pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
     Veiler::new(hides, seal.clone()).part(text)
 }
 
+/// The same, asking between some lines and others whether whoever waits for it still does. None when nobody does.
+pub fn veiled_while(text: &str, hides: Hides, seal: &Seal, stopped: Stopped<'_>) -> Option<Veiled> {
+    Veiler::new(hides, seal.clone()).whole(text, stopped)
+}
+
+pub type Stopped<'a> = &'a dyn Fn() -> bool;
+
 /// What reads as a secret in a file, named and by its line, with nothing hidden.
 pub fn told(bytes: &[u8]) -> Vec<Found> {
     told_whole(bytes).found
@@ -181,19 +188,24 @@ pub struct Told {
 }
 
 pub fn told_whole(bytes: &[u8]) -> Told {
+    told_while(bytes, &|| false).unwrap_or_default()
+}
+
+/// The same, or none once nobody waits for it.
+pub fn told_while(bytes: &[u8], stopped: Stopped<'_>) -> Option<Told> {
     let read = |text: &str| {
         let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
-        let found = veiler.part(text).found;
-        (found, veiler.holds)
+        let found = veiler.whole(text, stopped)?.found;
+        Some((found, veiler.holds))
     };
-    let (mut found, mut lines) = read(&words(bytes));
+    let (mut found, mut lines) = read(&words(bytes))?;
     // An empty byte says that some letters take two, or only makes it look so: what any way of reading shows is told.
     if bytes.contains(&0) {
         let bare: Vec<u8> = bytes.iter().copied().filter(|one| *one != 0).collect();
-        let mut more = vec![read(&letters(bytes))];
+        let mut more = vec![read(&letters(bytes))?];
         // Without them the names of a program run into each other and read as anything.
         if is_text(&bare) {
-            more.push(read(&letters(&bare)));
+            more.push(read(&letters(&bare))?);
         }
         for (others, held) in more {
             for one in others {
@@ -217,7 +229,7 @@ pub fn told_whole(bytes: &[u8]) -> Told {
         });
         lines.push(key.line);
     }
-    Told { found, lines }
+    Some(Told { found, lines })
 }
 
 fn is_text(bytes: &[u8]) -> bool {
@@ -339,6 +351,27 @@ impl Veiler {
         })
     }
 
+    fn whole(&mut self, text: &str, stopped: Stopped<'_>) -> Option<Veiled> {
+        let mut all = Veiled {
+            text: String::with_capacity(text.len()),
+            found: Vec::new(),
+        };
+        let mut rest = text;
+        while !rest.is_empty() {
+            if stopped() {
+                return None;
+            }
+            let most = rest.floor_char_boundary(AT_A_TIME);
+            let ends = rest[most..].find('\n').map(|long| most + long + 1);
+            let (lines, then) = rest.split_at(ends.unwrap_or(rest.len()));
+            let said = self.part(lines);
+            all.text.push_str(&said.text);
+            all.found.extend(said.found);
+            rest = then;
+        }
+        Some(all)
+    }
+
     /// The next lines, whole ones: a secret cut in the middle of a line would not read as one.
     pub fn part(&mut self, lines: &str) -> Veiled {
         let mut said = Veiled {
@@ -442,6 +475,7 @@ impl Veiler {
 }
 
 const MOST_LOOKS: usize = 6;
+const AT_A_TIME: usize = 64 * 1024;
 
 // Stands for what is hidden while the rest is looked at, a byte for each of its own.
 const HIDDEN: char = '\u{1}';
