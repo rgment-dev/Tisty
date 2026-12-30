@@ -34,6 +34,18 @@ fn a_card_carries_each_reason_in_the_languages_its_package_says_it() {
 }
 
 #[test]
+fn only_one_made_for_the_next_minor_is_said_to_open_links_of_its_own() {
+    let own = |api: &str, id: &str| {
+        let given = grant(id, Reach::Everything);
+        let kept = record(ID, api, Provenance::Loose);
+        let told = serde_json::to_value(granted(&given, &kept)).unwrap();
+        told["ownLinks"] == true
+    };
+    assert_eq!(own("1.1.0", "ui.open"), tisty_plugin::api::NEXT);
+    assert!(!own("1.0.0", "ui.open") && !own("1.1.0", "tasks.read"));
+}
+
+#[test]
 fn what_was_left_off_keeps_its_reason_in_each_language_while_its_package_is_the_approved_one() {
     let folder = in_spanish(&[perm("store.own", true), perm("tasks.read", false)]);
     let cache = tempfile::tempdir().unwrap();

@@ -402,20 +402,67 @@ fn a_document_changed_on_the_disk_of_another_or_of_a_task_is_nobodys() {
 }
 
 #[test]
-fn one_that_talked_has_each_link_seen_and_no_site_let_through_for_good() {
+fn a_site_is_let_through_for_good_only_from_a_document_the_plugin_never_wrote_in() {
     let room = tempfile::tempdir().unwrap();
     plugin_sites::keep(room.path(), "one", "a.example").unwrap();
     let to = Url::parse(WEB).unwrap();
-    for own_words in [false, true] {
-        let shown = |id: &str, talks| {
-            to_show(room.path(), id, (&to, own_words), talks).map(|one| one.link().unwrap())
-        };
-        assert!(shown("one", false).is_none());
+    let shown = |id: &str, stands, talks| {
+        to_show(room.path(), id, (&to, stands), talks).map(|one| one.link().unwrap())
+    };
+    assert!(shown("one", Stands::InADocument, false).is_none());
+    let other = shown("two", Stands::InADocument, false).unwrap();
+    assert_eq!(
+        (other.site.as_deref(), other.own_words),
+        (Some("a.example"), false)
+    );
 
-        let talked = shown("one", true).unwrap();
-        assert_eq!((talked.site, talked.own_words), (None, own_words));
-        let other = shown("two", false).unwrap();
-        assert_eq!(other.site.as_deref(), Some("a.example"));
+    for (stands, talks) in [
+        (Stands::InADocument, true),
+        (Stands::ItMayHaveWritten, false),
+        (Stands::ItMayHaveWritten, true),
+        (Stands::InItsText, false),
+        (Stands::InItsText, true),
+    ] {
+        for id in ["one", "two"] {
+            let seen = shown(id, stands, talks).unwrap();
+            let own_words = stands == Stands::InItsText;
+            assert_eq!(
+                (seen.site, seen.own_words),
+                (None, own_words),
+                "{id} {stands:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_document_may_hold_words_of_a_plugin_it_wrote_in_and_so_may_the_page_of_a_task() {
+    let mut one = kept();
+    assert_eq!(Stands::of(&one, "kanban-board"), Stands::InADocument);
+    for hand in [
+        Hand::Plugin("other-board".to_owned()),
+        Hand::Sheet("other-board".to_owned()),
+        Hand::Assistant,
+    ] {
+        one.hands.insert(hand);
+    }
+    assert_eq!(Stands::of(&one, "kanban-board"), Stands::InADocument);
+    for hand in [
+        Hand::Plugin("kanban-board".to_owned()),
+        Hand::Sheet("kanban-board".to_owned()),
+    ] {
+        let mut its = one.clone();
+        its.hands.insert(hand);
+        assert_eq!(Stands::of(&its, "kanban-board"), Stands::ItMayHaveWritten);
+    }
+    let pages: [fn(&mut Kept); 2] = [
+        |one| one.task_of = Some(Ulid::generate()),
+        |one| one.step_of = Some(Ulid::generate()),
+    ];
+    for of_a_task in pages {
+        let mut page = kept();
+        of_a_task(&mut page);
+        assert_eq!(Stands::of(&page, "kanban-board"), Stands::ItMayHaveWritten);
     }
 }
 

@@ -259,7 +259,7 @@
   "pluginSheetAskKeep": "Seguir con {{name}}",
   "pluginSheetAskUse": "Usar {{name}}",
   "pluginSheetLeaves": "Pide mostrar documentos de un tipo que no es suyo y conectarse a internet: lo que escribas en ellos puede salir de este equipo.",
-  "pluginLinkLeaves": "Pide escribir en documentos y abrir sus enlaces en el navegador: lo que lea puede salir de este equipo.",
+  "pluginLinkLeaves": "Puede abrir en el navegador enlaces que escribe el propio complemento: lo que lea puede salir de este equipo.",
   "pluginNoMalformed": "El paquete no es un complemento que Tisty pueda leer: su manifiesto o sus archivos están mal.",
   "pluginNoMissing": "Su manifiesto no dice {{name}}, y todo complemento tiene que decirlo. No se instala.",
   "pluginNoLicense": "Está, o trae algo, bajo una licencia que Tisty no acepta: {{name}}.",
