@@ -1014,6 +1014,8 @@ pub fn run() {
         .setup(|app| {
             #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
             app.manage(plugin_next::talks::Talks::default());
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            app.manage(plugin_next::talks::settling::Tries::default());
             settled(app)
         })
         .on_window_event(window_event)

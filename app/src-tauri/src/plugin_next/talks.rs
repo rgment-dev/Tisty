@@ -1,7 +1,7 @@
 //! Conversations between a plugin and an agent of the person's. Those that ask the person first are the window's to
 //! begin, so from here they are not there.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -14,6 +14,7 @@ use tisty_plugin::calls::talks::{
 use tisty_plugin::calls::things::{Opened, Outcome, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::record::Installed;
+use tisty_talks::agents::FAMILIAR;
 use tisty_talks::open::{Open, Opening, Patience};
 use tisty_talks::pieces::By;
 use tisty_talks::talk::{self, Beside, Errand, State, Why};
@@ -22,16 +23,19 @@ use super::Asked;
 use crate::Session;
 use crate::platform::{Current, Lead};
 use crate::plugin_bridge::Approved;
-use crate::wiring::talkers::{Talker, talkers};
+use crate::wiring::talkers::found;
 
+pub mod added;
 mod covering;
 mod held;
 pub mod kept;
 pub mod opening;
+pub mod settling;
 mod told;
 
+use added::{Added, All};
 pub use held::Talks;
-use held::{Field, Places, Rights, Talking};
+use held::{Field, Judge, May, Places, Rights, Talking};
 
 /// Long enough for one to begin and say who it is, with the person waiting for the list.
 const LOOKED_WITHIN: Duration = Duration::from_secs(20);
@@ -48,14 +52,19 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
         "talks.check" => {
             let TalksCheck {} = read(args)?;
-            check(&rooms, asked.stopped)
+            check(own, &private, &rooms, asked.stopped)
         }
         "talks.list" => list(&talks, own, &private, &read(args)?),
         "talks.get" => get(&talks, own, rights, &read(args)?),
         "talks.fill" => fill(&talks, own, read(args)?),
         "talks.send" => {
             let brought = |thing: &Thing| brought(asked, thing);
-            send(&talks, own, rights, read(args)?, &brought, asked.stopped)
+            let with = Sending {
+                private: &private,
+                brought: &brought,
+                stopped: asked.stopped,
+            };
+            send(&talks, own, rights, read(args)?, &with)
         }
         "talks.stop" => stop(&talks, own, &read(args)?),
         "talks.close" => close(&talks, own, &private, &read(args)?),
@@ -103,16 +112,14 @@ fn list(
 }
 
 fn card(one: &Talking) -> TalkCard {
-    let (state, asks, resumes) = one
-        .open
-        .read(|talk| (talk.state(), talk.asks_first(), talk.can_be_resumed()));
+    let (state, resumes) = one.open.read(|talk| (talk.state(), talk.can_be_resumed()));
     TalkCard {
         talk: one.id,
         agent: one.name.clone(),
         title: one.title.clone(),
         of: one.of.clone(),
         state: told::state(state),
-        asks,
+        asks: one.asks(),
         resumes,
         at: one.at(),
     }
@@ -131,7 +138,7 @@ fn get(talks: &Talks, own: &str, rights: Rights, asked: &TalksGet) -> Result<Val
     let mut value = said(TalkRead {
         talk: one.id,
         state: told.state,
-        asks: told.asks,
+        asks: told.asks && one.asks(),
         items: told.items,
         options: told.options,
         veiled: told.veiled,
@@ -169,13 +176,18 @@ fn fill(talks: &Talks, own: &str, asked: TalksFill) -> Result<Value, Fault> {
     done()
 }
 
+struct Sending<'a> {
+    private: &'a std::path::Path,
+    brought: &'a dyn Fn(&Thing) -> Result<Beside, Fault>,
+    stopped: &'a dyn Fn() -> bool,
+}
+
 fn send(
     talks: &Talks,
     own: &str,
     rights: Rights,
     asked: TalksSend,
-    brought: &dyn Fn(&Thing) -> Result<Beside, Fault>,
-    stopped: &dyn Fn() -> bool,
+    with: &Sending<'_>,
 ) -> Result<Value, Fault> {
     if !rights.send {
         return Err(Refused::Off.into());
@@ -183,14 +195,29 @@ fn send(
     let one = talks.one(own, asked.talk)?;
     running(&one)?;
     let things: Vec<Thing> = asked.things.0.unwrap_or_default().into_iter().collect();
-    let beside = things.iter().map(brought).collect::<Result<Vec<_>, _>>()?;
+    let beside = things
+        .iter()
+        .map(with.brought)
+        .collect::<Result<Vec<_>, _>>()?;
     // Asked at the very moment it goes: a leave taken back while it waited for its turn is no leave.
-    one.open.with(|talk| match stopped() {
-        true => Err(Refused::Cancelled),
-        false => talk
-            .say(By::Plugin, asked.text.as_str(), &beside)
-            .map_err(not_sent),
-    })?;
+    let all = added::all(with.private).map_err(|_| Refused::Failed)?;
+    let mut theirs = all.open_to(own);
+    let agent = theirs.find(|now| now.id == one.agent).ok_or(Refused::Off)?;
+    if !agent.asks(&one.program) {
+        return Err(Refused::Unfit.into());
+    }
+    let go = || {
+        one.open.with(|talk| match (with.stopped)() {
+            true => Err(Refused::Cancelled),
+            false => talk
+                .say(By::Plugin, asked.text.as_str(), &beside)
+                .map_err(not_sent),
+        })
+    };
+    let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
+    let day = now.date();
+    let went = added::one_more(with.private, own, agent, day, go).map_err(|_| Refused::Failed)?;
+    went.ok_or(Refused::Full)??;
     done()
 }
 
@@ -228,11 +255,13 @@ fn stop(talks: &Talks, own: &str, asked: &TalksStop) -> Result<Value, Fault> {
     let one = talks.one(own, asked.talk)?;
     running(&one)?;
     // With nothing being answered it would only say no, in the person's place, to what the agent asks them.
-    one.open.with(|talk| {
-        if talk.answers().is_some() {
-            talk.stop();
-        }
-    });
+    if one.open.read(|talk| talk.answers().is_some()) {
+        one.open.with(|talk| {
+            if talk.answers().is_some() {
+                talk.stop();
+            }
+        });
+    }
     done()
 }
 
@@ -254,16 +283,22 @@ fn close(
 }
 
 /// Each one is started for a moment, only to hear who it is and whether the person is in.
-fn check(rooms: &std::path::Path, stopped: &dyn Fn() -> bool) -> Result<Value, Fault> {
+fn check(
+    own: &str,
+    private: &std::path::Path,
+    rooms: &std::path::Path,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Value, Fault> {
+    let known = added::all(private).map_err(|_| Refused::Failed)?;
     // Empty and of this look alone: what is found where an agent starts tells it how to behave.
     let room = rooms.join(format!("look-{}", ulid::Ulid::generate()));
     std::fs::create_dir_all(&room).map_err(|_| Refused::Failed)?;
     let mut all = Vec::new();
-    for one in talkers() {
+    for one in known.open_to(own) {
         if stopped() {
             break;
         }
-        all.push(checked(&one, &room, stopped));
+        all.push(checked(one, &room, stopped));
     }
     let _ = std::fs::remove_dir_all(&room);
     if stopped() {
@@ -279,63 +314,101 @@ fn check(rooms: &std::path::Path, stopped: &dyn Fn() -> bool) -> Result<Value, F
 }
 
 fn checked(
-    one: &Talker,
+    one: &Added,
     room: &std::path::Path,
     stopped: &dyn Fn() -> bool,
 ) -> (TalkAgent, &'static str) {
     let mut agent = TalkAgent {
-        agent: one.way.client.to_owned(),
+        agent: one.id.clone(),
         name: one.name.clone(),
         ready: AgentReady::Lacking,
         takes: Vec::new(),
         asks: false,
         said: String::new(),
     };
-    let Some(program) = one.program.clone() else {
+    let Some(program) = found(&one.command) else {
         return (agent, "lacking");
     };
-    let opening = Opening {
-        way: one.way,
-        program,
-        room: room.to_path_buf(),
-        errand: Errand::Look,
-        patience: Patience {
-            begins: LOOKED_WITHIN,
-            ..Patience::default()
-        },
-    };
-    let Ok(open) = Open::begin(opening, &|command| Current.led(command), Box::new(|| {})) else {
+    let Some(seen) = Seen::of(program.clone(), &one.args, room, stopped) else {
         return (agent, "not-started");
     };
-    while open.is_running() {
-        if stopped() {
-            open.end();
-            open.wait();
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    let (state, resumes, images, asks) = open.read(|talk| {
-        (
-            talk.state(),
-            talk.can_be_resumed(),
-            talk.takes_pictures(),
-            talk.can_be_checked(),
-        )
-    });
-    agent.asks = asks;
-    agent.takes.extend(resumes.then_some(AgentTakes::Resume));
-    let line = tisty_core::api::mcp::resuming::clients().any(|client| client == one.way.client);
+    // The plugin is told so only when the person tried this very command and saw it too.
+    agent.asks = seen.asks && one.asks(&program);
     agent
         .takes
-        .extend((resumes && line).then_some(AgentTakes::HandOff));
-    agent.takes.extend(images.then_some(AgentTakes::Images));
-    let (ready, word) = match state {
-        State::Closed(Why::Done) => (AgentReady::Unsure, "unsure"),
-        State::Closed(Why::SignedOut) => (AgentReady::SignedOut, "signed-out"),
-        _ => (AgentReady::Lacking, "not-started"),
-    };
+        .extend(seen.resumes.then_some(AgentTakes::Resume));
+    let line = |client| tisty_core::api::mcp::resuming::clients().any(|one| one == client);
+    let line = seen.resumes && seen.client.is_some_and(line);
+    agent.takes.extend(line.then_some(AgentTakes::HandOff));
+    agent
+        .takes
+        .extend(seen.images.then_some(AgentTakes::Images));
+    let (ready, word) = seen.stands();
     agent.ready = ready;
     (agent, word)
+}
+
+/// What an agent says of itself when it is started for a moment, with no message spent.
+struct Seen {
+    state: State,
+    name: Option<String>,
+    client: Option<&'static str>,
+    resumes: bool,
+    images: bool,
+    /// Whether Tisty knows how to tell that it asks first.
+    asks: bool,
+}
+
+impl Seen {
+    fn of(
+        program: std::path::PathBuf,
+        args: &[String],
+        room: &std::path::Path,
+        stopped: &dyn Fn() -> bool,
+    ) -> Option<Self> {
+        let opening = Opening {
+            knows: &FAMILIAR,
+            program,
+            args: args.to_vec(),
+            room: room.to_path_buf(),
+            errand: Errand::Look,
+            patience: Patience {
+                begins: LOOKED_WITHIN,
+                ..Patience::default()
+            },
+        };
+        let lead = |command| Current.led(command);
+        let open = Open::begin(opening, &lead, Box::new(|| {})).ok()?;
+        while open.is_running() {
+            if stopped() {
+                open.end();
+                open.wait();
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        Some(open.read(|talk| Self {
+            state: talk.state(),
+            name: talk.name().map(str::to_owned),
+            client: talk.client(),
+            resumes: talk.can_be_resumed(),
+            images: talk.takes_pictures(),
+            asks: talk.can_be_checked(),
+        }))
+    }
+
+    const fn stands(&self) -> (AgentReady, &'static str) {
+        match self.state {
+            State::Closed(Why::Done) => (AgentReady::Unsure, "unsure"),
+            State::Closed(Why::SignedOut) => (AgentReady::SignedOut, "signed-out"),
+            _ => (AgentReady::Lacking, "not-started"),
+        }
+    }
+}
+
+/// Goes with the rest of what the plugin keeps, and never before.
+pub fn forget(private: &std::path::Path, plugin: &str) -> std::io::Result<()> {
+    kept::forget(private, plugin)?;
+    added::forget(private, plugin)
 }
 
 /// Where each conversation keeps what it needs, on this computer alone.
@@ -347,10 +420,24 @@ fn places(session: &Session) -> Places {
 }
 
 /// What a plugin may do now, by what the person let it and not by what it had when it began.
-fn judge(app: &tauri::AppHandle) -> Arc<dyn Fn(&str) -> Rights + Send + Sync> {
+fn judge(app: &tauri::AppHandle, private: std::path::PathBuf) -> Judge {
     let app = app.clone();
-    Arc::new(move |plugin| {
-        let record: Option<Installed> = app.state::<Approved>().record(plugin);
-        record.as_ref().map(Rights::of).unwrap_or_default()
+    // Read while the person writes it, it may fail for a moment, and that takes nothing back.
+    let last = Mutex::new(added::all(&private).unwrap_or_default());
+    Arc::new(move |one| {
+        let record: Option<Installed> = app.state::<Approved>().record(&one.plugin);
+        let mut last = last.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Ok(now) = added::all(&private) {
+            *last = now;
+        }
+        May {
+            rights: record.as_ref().map(Rights::of).unwrap_or_default(),
+            agent: with(&last, one),
+        }
     })
+}
+
+fn with(all: &All, one: &Talking) -> Option<Added> {
+    let mut theirs = all.open_to(&one.plugin);
+    theirs.find(|now| now.id == one.agent).cloned()
 }

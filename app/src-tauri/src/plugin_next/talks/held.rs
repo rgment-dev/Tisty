@@ -5,16 +5,17 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Id, Refused};
 use tisty_plugin::record::Installed;
-use tisty_talks::agents::Way;
+use tisty_talks::agents::Familiar;
 use tisty_talks::open::{Held, Open, Opening, Patience, Tell};
 use tisty_talks::pieces::By;
-use tisty_talks::talk::{Errand, Talk};
+use tisty_talks::talk::{Errand, State, Talk};
 
+use super::added::{Added, Limits};
 use super::kept::{self, Earlier};
 
 pub const OPEN_AT_MOST: usize = 6;
@@ -56,10 +57,34 @@ pub struct Field {
     pub things: Vec<Thing>,
 }
 
+/// The answer it is at, and how long it has worked on it.
+#[derive(Debug, Clone, Copy)]
+struct Works {
+    turn: u64,
+    spent: Duration,
+    at: Instant,
+}
+
+impl Works {
+    /// What it waits for the person is not its own time, and does not give it back what it had spent.
+    fn seen(before: Option<Self>, turn: u64, working: bool, at: Instant) -> Self {
+        let same = before.filter(|one| one.turn == turn);
+        let spent = same.map_or(Duration::ZERO, |one| match working {
+            true => one.spent + at.duration_since(one.at),
+            false => one.spent,
+        });
+        Self { turn, spent, at }
+    }
+}
+
 pub struct Talking {
     pub id: Id,
     pub plugin: String,
-    pub client: &'static str,
+    /// The one the person added, by the name the registry gives it.
+    pub agent: String,
+    pub program: PathBuf,
+    /// Whether that very program was seen to ask first, as it was last looked at.
+    pub checked: AtomicBool,
     pub name: String,
     pub title: Option<String>,
     pub of: Option<Thing>,
@@ -68,6 +93,8 @@ pub struct Talking {
     own: PathBuf,
     tidy: AtomicBool,
     pub open: Open,
+    works: Mutex<Option<Works>>,
+    leaving: AtomicBool,
     field: Mutex<Field>,
     at: Arc<Mutex<jiff::Timestamp>>,
     /// The session already kept to go on with, and whether something in it was cut.
@@ -78,9 +105,9 @@ pub struct Talking {
 
 pub struct Asked {
     pub plugin: String,
-    pub way: &'static Way,
+    pub agent: Added,
     pub program: PathBuf,
-    pub name: String,
+    pub knows: &'static [Familiar],
     pub title: Option<String>,
     pub of: Option<Thing>,
     /// One earlier, to go on with.
@@ -97,7 +124,14 @@ pub struct Places {
     pub rooms: PathBuf,
 }
 
-type Judge = Arc<dyn Fn(&str) -> Rights + Send + Sync>;
+/// What the plugin of a conversation may do now, and the agent as the person has it now, if they still let the plugin have it.
+#[derive(Default)]
+pub struct May {
+    pub rights: Rights,
+    pub agent: Option<Added>,
+}
+
+pub type Judge = Arc<dyn Fn(&Talking) -> May + Send + Sync>;
 pub type Lead<'a> = &'a dyn Fn(Command) -> std::io::Result<Held>;
 
 #[derive(Default)]
@@ -120,6 +154,41 @@ fn held<T>(one: &Mutex<T>) -> MutexGuard<'_, T> {
 impl Talking {
     pub fn at(&self) -> String {
         held(&self.at).to_string()
+    }
+
+    /// Whether Tisty can tell, now, that it asks before it acts.
+    pub fn asks(&self) -> bool {
+        self.checked.load(Ordering::Relaxed) && self.open.read(Talk::asks_first)
+    }
+
+    /// Cuts an answer that takes too long, and closes what nobody goes on with.
+    fn within(self: &Arc<Self>, limits: Limits) {
+        let minutes = |many: u32| Duration::from_secs(60 * u64::from(many));
+        let (state, turn) = self.open.read(|talk| (talk.state(), talk.turn()));
+        let working = state == State::Working;
+        let works = {
+            let mut works = held(&self.works);
+            *works = turn.map(|turn| Works::seen(*works, turn, working, Instant::now()));
+            *works
+        };
+        if let Some(one) = works.filter(|_| working) {
+            if one.spent >= minutes(limits.answers) {
+                // Looked at again as it is told, for by now it may be at another, or stopping already.
+                self.open.with(|talk| {
+                    if talk.turn() == Some(one.turn) && !talk.is_stopping() {
+                        talk.stop();
+                    }
+                });
+            }
+            return;
+        }
+        let quiet = jiff::Timestamp::now().duration_since(*held(&self.at));
+        let quiet = Duration::try_from(quiet).unwrap_or_default();
+        let waits = matches!(state, State::Resting | State::Asking);
+        if waits && quiet >= minutes(limits.rests) && !self.leaving.swap(true, Ordering::Relaxed) {
+            let one = Arc::clone(self);
+            std::thread::spawn(move || one.open.close());
+        }
     }
 
     pub fn fill(&self, field: Field) {
@@ -148,7 +217,7 @@ impl Talking {
         }
         let one = Earlier {
             talk: self.id,
-            client: self.client.to_owned(),
+            client: self.agent.clone(),
             name: self.name.clone(),
             session,
             cut,
@@ -215,8 +284,9 @@ impl Talks {
         let at = Arc::new(Mutex::new(jiff::Timestamp::now()));
         let said = Arc::clone(&at);
         let opening = Opening {
-            way: asked.way,
-            program: asked.program,
+            knows: asked.knows,
+            program: asked.program.clone(),
+            args: asked.agent.args.clone(),
             room,
             errand: Errand::Talk {
                 folder: folder.clone(),
@@ -233,14 +303,18 @@ impl Talks {
         let one = Arc::new(Talking {
             id,
             plugin: asked.plugin,
-            client: asked.way.client,
-            name: asked.name,
+            checked: AtomicBool::new(asked.agent.asks(&asked.program)),
+            agent: asked.agent.id,
+            program: asked.program,
+            name: asked.agent.name,
             title: asked.title,
             of: asked.of,
             folder,
             own,
             tidy: AtomicBool::new(false),
             open,
+            works: Mutex::default(),
+            leaving: AtomicBool::new(false),
             field: Mutex::default(),
             at,
             kept: Mutex::default(),
@@ -284,15 +358,18 @@ fn watched(inside: &Weak<Mutex<Inside>>, private: &Path, judge: &Judge) {
         all.sort_by_cached_key(|one| std::cmp::Reverse(*held(&one.at)));
         let mut over: BTreeMap<&str, usize> = BTreeMap::new();
         for one in &all {
-            let may = judge(&one.plugin);
-            if may.open {
+            let May { rights, agent } = judge(one);
+            let agent = agent.filter(|_| rights.open);
+            let checked = agent.as_ref().is_some_and(|now| now.asks(&one.program));
+            one.checked.store(checked, Ordering::Relaxed);
+            if agent.is_some() {
                 one.keep(private);
             }
             let quiet = jiff::Timestamp::now().duration_since(*held(&one.at));
             if quiet > QUIET_FOR && one.open.read(Talk::is_midway_at_rest) {
                 one.open.with(Talk::settle);
             }
-            let mut gone = !may.open;
+            let mut gone = agent.is_none();
             if !one.open.is_running() {
                 let many = over.entry(&one.plugin).or_default();
                 *many += 1;
@@ -312,8 +389,12 @@ fn watched(inside: &Weak<Mutex<Inside>>, private: &Path, judge: &Judge) {
                 if all.get(&one.id.0).is_some_and(|now| Arc::ptr_eq(now, one)) {
                     all.remove(&one.id.0);
                 }
-            } else if !may.send && one.open.read(|talk| talk.answers() == Some(By::Plugin)) {
+            } else if !(rights.send && checked)
+                && one.open.read(|talk| talk.answers() == Some(By::Plugin))
+            {
                 one.open.with(Talk::stop);
+            } else if let Some(agent) = agent.filter(|_| one.open.is_running()) {
+                one.within(agent.limits);
             }
         }
     }

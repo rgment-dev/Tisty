@@ -65,7 +65,7 @@ pub enum AgentTakes {
     Images,
 }
 
-/// An agent the person connected.
+/// An agent the person added to Tisty and lets the plugin talk with.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct TalkAgent {

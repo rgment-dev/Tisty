@@ -7,17 +7,15 @@ use crate::pieces::{Step, TEXT_AT_MOST};
 
 const NAME: &str = "asking-acp";
 
-/// One that says who it is and asks first, as none of those Tisty opens does yet.
-static ASKING: agents::Way = agents::Way {
+/// One that says who it is and asks first.
+static ASKING: [agents::Familiar; 1] = [agents::Familiar {
+    named: "asking-acp",
     client: "asking",
-    program: "asking-acp",
-    args: &[],
-    named: &["asking-acp"],
-    asks: Some(agents::Asks {
+    asks: agents::Asks {
         option: "mode",
         modes: &["default", "plan"],
-    }),
-};
+    },
+}];
 const SESSION: &str = "session-1";
 
 #[derive(Clone, Copy)]
@@ -1155,4 +1153,17 @@ fn a_flood_of_calls_neither_grows_nor_slows_without_end() {
 
     assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
     assert!(talk.log().pieces().count() < 80_000);
+}
+
+#[test]
+fn each_answer_is_told_from_the_one_before() {
+    let mut talk = opened();
+    assert_eq!(talk.turn(), None);
+    let prompt = turn(&mut talk, By::Person);
+    let first = talk.turn();
+    assert!(first.is_some());
+    ended(&mut talk, &prompt, "end_turn");
+    assert_eq!(talk.turn(), None);
+    turn(&mut talk, By::Person);
+    assert!(talk.turn().is_some() && talk.turn() != first);
 }

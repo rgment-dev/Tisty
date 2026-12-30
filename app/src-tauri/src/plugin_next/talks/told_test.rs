@@ -7,17 +7,15 @@ use tisty_talks::talk::Errand;
 
 use super::*;
 
-/// One that says who it is and asks first, as none of those Tisty opens does yet.
-static ASKING: agents::Way = agents::Way {
+/// One that says who it is and asks first.
+static ASKING: [agents::Familiar; 1] = [agents::Familiar {
+    named: "asking-acp",
     client: "asking",
-    program: "asking-acp",
-    args: &[],
-    named: &["asking-acp"],
-    asks: Some(agents::Asks {
+    asks: agents::Asks {
         option: "mode",
         modes: &["default", "plan"],
-    }),
-};
+    },
+}];
 
 fn hear(talk: &mut Talk, mut said: Value) {
     said["jsonrpc"] = "2.0".into();

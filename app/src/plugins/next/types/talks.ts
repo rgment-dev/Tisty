@@ -120,7 +120,7 @@ export interface ListOfTalkCard {
   readonly next: string | null;
 }
 
-/** An agent the person connected. */
+/** An agent the person added to Tisty and lets the plugin talk with. */
 export interface TalkAgent {
   /** Its name for talks.open. */
   readonly agent: string;

@@ -1,13 +1,11 @@
-/// How an agent is opened, and how Tisty tells that it asks before it acts.
+/// One Tisty knows by the name it gives itself when it answers, whoever added it and however it is started. Any other is
+/// talked with just the same, but nobody can tell whether it asks first, so only the person sends to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Way {
-    /// The client it is in Tisty's own list of them.
+pub struct Familiar {
+    pub named: &'static str,
+    /// The client it is in Tisty's own list of them, by which its conversations are gone on with elsewhere.
     pub client: &'static str,
-    pub program: &'static str,
-    pub args: &'static [&'static str],
-    /// What it calls itself when it answers. Another name is another program, of which nothing is known.
-    pub named: &'static [&'static str],
-    pub asks: Option<Asks>,
+    pub asks: Asks,
 }
 
 /// The modes in which it asks first. The first is the one Tisty puts it in.
@@ -17,19 +15,15 @@ pub struct Asks {
     pub modes: &'static [&'static str],
 }
 
-/// Only those whose maker says in writing that another program may start them so. With no `asks`, nobody but the person
-/// sends to it.
-pub const WAYS: [Way; 1] = [Way {
-    client: "copilot",
-    program: "copilot",
-    args: &["--acp", "--stdio"],
-    named: &[],
-    asks: None,
+/// Only what was seen to ask. No standard name of a mode says it, for each agent gives its own.
+pub static FAMILIAR: [Familiar; 1] = [Familiar {
+    named: "@agentclientprotocol/claude-agent-acp",
+    client: "claude-code",
+    asks: Asks {
+        option: "mode",
+        modes: &["default", "plan"],
+    },
 }];
-
-pub fn way(client: &str) -> Option<&'static Way> {
-    WAYS.iter().find(|one| one.client == client)
-}
 
 /// What an agent leaves to those it starts, by which another would take itself for part of its session.
 /// Only these go: where the person keeps their settings and their keys is theirs to say.

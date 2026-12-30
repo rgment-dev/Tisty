@@ -31,8 +31,8 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 
 impl Described for TalksCheck {
     const TEXT: Text = Text {
-        summary: "Tells the agents the person connected, and what each one takes.",
-        description: "Tisty starts each one to know, so it needs a click. Only a plugin Tisty reviewed has any of these calls: to any other they come off, unless the person turned them on in Settings for one they are making.",
+        summary: "Tells the agents the person lets the plugin talk with, and what each one takes.",
+        description: "The person adds each one in Settings and says there which plugins may have it: a new plugin has none. No plugin is told what runs. Tisty starts each one to know, so it needs a click. Only a plugin Tisty reviewed has any of these calls: to any other they come off, unless the person turned them on in Settings for one they are making.",
         result: "agents",
         refusals: &[NO_CLICK, INVALID, OFF],
         limits: &[],

@@ -6,6 +6,7 @@ use std::time::Instant;
 use serde_json::{Value, json};
 use tisty_talks::agents::Asks;
 
+use super::super::added;
 use super::*;
 use crate::platform::{Current, Lead as _};
 use crate::plugin_next::talks::told;
@@ -15,16 +16,34 @@ const PART: &str = "TISTY_TALKS_AGENT";
 const ALIVE: &str = "TISTY_TALKS_ALIVE";
 const LONG: Duration = Duration::from_secs(40);
 
-static WAY: Way = Way {
+const ARGS: [&str; 4] = ["--exact", PLAYING, "--ignored", "--nocapture"];
+
+static KNOWS: [Familiar; 1] = [Familiar {
+    named: "a-test",
     client: "a-test",
-    program: "",
-    args: &["--exact", PLAYING, "--ignored", "--nocapture"],
-    named: &["a-test"],
-    asks: Some(Asks {
+    asks: Asks {
         option: "mode",
         modes: &["default"],
-    }),
-};
+    },
+}];
+
+fn mine() -> Added {
+    let program = std::env::current_exe().unwrap();
+    let mut one = Added {
+        id: "mine".to_owned(),
+        name: "A test".to_owned(),
+        command: program.to_string_lossy().into_owned(),
+        args: ARGS.map(str::to_owned).to_vec(),
+        works: added::Works::Apart,
+        limits: Limits::default(),
+        plugins: ["one", "two"].map(str::to_owned).into(),
+        on: true,
+        tried: None,
+    };
+    let print = one.print(&program);
+    one.tried = Some(added::Tried { print, asks: true });
+    one
+}
 
 #[test]
 #[ignore = "an agent the other tests start, in a process of its own"]
@@ -70,7 +89,7 @@ fn playing_an_agent() {
                     continue;
                 }
                 let mut server = std::process::Command::new(std::env::current_exe().unwrap());
-                server.args(WAY.args).env(PART, "a server");
+                server.args(ARGS).env(PART, "a server");
                 server.stdin(Stdio::null()).stdout(Stdio::null());
                 #[expect(clippy::zombie_processes, reason = "it is there to be left behind")]
                 server.spawn().unwrap();
@@ -97,16 +116,26 @@ struct Trial {
 impl Trial {
     fn new() -> Self {
         let room = tempfile::tempdir().unwrap();
+        let private = room.path().join("private");
+        added::change(&private, |all| {
+            all.on = true;
+            all.agents.push(mine());
+        })
+        .unwrap();
         Self {
             talks: Talks::default(),
             places: Places {
-                private: room.path().join("private"),
+                private,
                 rooms: room.path().join("rooms"),
             },
             open: Arc::new(true.into()),
             send: Arc::new(true.into()),
             room,
         }
+    }
+
+    fn person(&self, changes: impl FnOnce(&mut Added)) {
+        added::change(&self.places.private, |all| changes(&mut all.agents[0])).unwrap();
     }
 
     fn alive(&self) -> PathBuf {
@@ -116,9 +145,9 @@ impl Trial {
     fn begin(&self, plugin: &str, earlier: Option<Earlier>) -> Result<Arc<Talking>, Refused> {
         let asked = Asked {
             plugin: plugin.to_owned(),
-            way: &WAY,
+            agent: mine(),
             program: std::env::current_exe().unwrap(),
-            name: "A test".to_owned(),
+            knows: &KNOWS,
             title: None,
             of: None,
             earlier,
@@ -131,10 +160,16 @@ impl Trial {
             Current.led(command)
         };
         let (open, send) = (Arc::clone(&self.open), Arc::clone(&self.send));
-        let judge = Arc::new(move |_: &str| Rights {
-            open: open.load(Ordering::SeqCst),
-            send: send.load(Ordering::SeqCst),
-            keys: false,
+        let private = self.places.private.clone();
+        let judge = Arc::new(move |one: &Talking| {
+            let all = added::all(&private).unwrap();
+            let agent = all.open_to(&one.plugin).next().cloned();
+            let rights = Rights {
+                open: open.load(Ordering::SeqCst),
+                send: send.load(Ordering::SeqCst),
+                keys: false,
+            };
+            May { rights, agent }
         });
         self.talks
             .begin(asked, &self.places, &lead, judge, Box::new(|| {}))
@@ -292,8 +327,85 @@ fn sending_is_nothing_without_the_leave_to_open() {
     assert!(!only.open && !only.send);
 }
 
+fn goes(one: &Talking) {
+    until("it goes", || !one.open.is_running());
+}
+
+#[test]
+fn an_agent_the_person_takes_from_the_plugin_or_turns_off_ends_at_once() {
+    let ways: [fn(&mut Added); 2] = [
+        |one| {
+            one.plugins.remove("one");
+        },
+        |one| one.on = false,
+    ];
+    for way in ways {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        one.open
+            .with(|talk| talk.say(By::Person, "stay", &[]))
+            .unwrap();
+        until("what it started is there", || trial.alive().exists());
+        trial.person(way);
+        goes(&one);
+        let left = std::fs::read(trial.alive()).ok();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(std::fs::read(trial.alive()).ok(), left);
+    }
+}
+
+#[test]
+fn with_another_command_only_the_person_goes_on() {
+    let trial = Trial::new();
+    let one = trial.at_rest();
+    assert!(one.asks());
+    trial.person(|one| one.args.push("--more".to_owned()));
+    until("it is told", || !one.asks());
+    assert!(one.open.is_running());
+    assert!(
+        one.open
+            .with(|talk| talk.say(By::Person, "hello", &[]))
+            .is_ok()
+    );
+}
+
+#[test]
+fn what_it_waits_for_the_person_neither_counts_nor_begins_again() {
+    let start = Instant::now();
+    let after = |minutes: u64| start + Duration::from_secs(60 * minutes);
+    let seen = |before, working, minutes| Some(Works::seen(before, 7, working, after(minutes)));
+
+    let one = seen(seen(None, true, 0), true, 9);
+    let waited = seen(seen(one, false, 9), false, 60);
+    let on = seen(waited, true, 61).unwrap();
+    assert_eq!(on.spent, Duration::from_secs(60 * 10));
+    assert_eq!(
+        Works::seen(Some(on), 8, true, after(70)).spent,
+        Duration::ZERO
+    );
+}
+
+#[test]
+fn an_answer_too_long_is_cut_and_one_nobody_goes_on_with_closes() {
+    let trial = Trial::new();
+    let one = trial.at_rest();
+    one.open
+        .with(|talk| talk.say(By::Person, "hello", &[]))
+        .unwrap();
+    until("it answers", || rests(&one));
+    one.open
+        .with(|talk| talk.say(By::Person, "stay", &[]))
+        .unwrap();
+    trial.person(|one| one.limits.answers = 0);
+    until("it is cut", || rests(&one));
+    assert!(one.open.is_running());
+    trial.person(|one| one.limits.rests = 0);
+    goes(&one);
+    assert_eq!(kept::earlier(&trial.places.private, "one").len(), 1);
+}
+
 mod answers {
-    use super::super::super::{close, get, list, send, stop};
+    use super::super::super::{Sending, close, get, list, send, stop};
     use super::*;
     use tisty_plugin::calls::{Fault, read};
     use tisty_talks::talk::Beside;
@@ -314,7 +426,12 @@ mod answers {
 
     fn sent(trial: &Trial, own: &str, may: Rights, args: &Value) -> Option<Refused> {
         let asked = read(args).unwrap();
-        let done = send(&trial.talks, own, may, asked, &nothing, &|| false);
+        let with = Sending {
+            private: &trial.places.private,
+            brought: &nothing,
+            stopped: &|| false,
+        };
+        let done = send(&trial.talks, own, may, asked, &with);
         done.err().map(|fault| fault.why)
     }
 
@@ -337,12 +454,71 @@ mod answers {
     }
 
     #[test]
+    fn a_plugin_sends_so_many_a_day_and_none_to_one_nobody_saw_ask() {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        let args = json!({ "talk": one.id, "text": "hello" });
+        trial.person(|one| one.limits.alone = 1);
+        assert_eq!(sent(&trial, "one", SENDS, &args), None);
+        until("it answers", || rests(&one));
+        assert_eq!(sent(&trial, "one", SENDS, &args), Some(Refused::Full));
+
+        trial.person(|one| {
+            one.limits.alone = 9;
+            one.tried = None;
+        });
+        assert_eq!(sent(&trial, "one", SENDS, &args), Some(Refused::Unfit));
+    }
+
+    #[test]
+    fn an_agent_taken_away_while_what_goes_along_was_read_hears_nothing() {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        let asked = json!({ "talk": one.id, "text": "hello", "things": [{ "task": one.id }] });
+        let slow = |_: &Thing| {
+            trial.person(|one| {
+                one.plugins.remove("one");
+            });
+            Ok(Beside::Text("a document".to_owned()))
+        };
+        let with = Sending {
+            private: &trial.places.private,
+            brought: &slow,
+            stopped: &|| false,
+        };
+        let done = send(&trial.talks, "one", SENDS, read(&asked).unwrap(), &with);
+        assert_eq!(done.err().map(|fault| fault.why), Some(Refused::Off));
+        assert!(said(&one).is_empty());
+    }
+
+    #[test]
+    fn stopping_what_is_not_answering_does_not_count_as_using_it() {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        std::thread::sleep(Duration::from_millis(300));
+        let before = one.at();
+        stop(
+            &trial.talks,
+            "one",
+            &read(&json!({ "talk": one.id })).unwrap(),
+        )
+        .unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(one.at(), before);
+    }
+
+    #[test]
     fn a_leave_taken_back_while_the_message_waited_is_no_leave() {
         let trial = Trial::new();
         let one = trial.at_rest();
         let asked = read(&json!({ "talk": one.id, "text": "hello" })).unwrap();
 
-        let done = send(&trial.talks, "one", SENDS, asked, &nothing, &|| true);
+        let with = Sending {
+            private: &trial.places.private,
+            brought: &nothing,
+            stopped: &|| true,
+        };
+        let done = send(&trial.talks, "one", SENDS, asked, &with);
 
         assert_eq!(done.err().map(|fault| fault.why), Some(Refused::Cancelled));
         assert!(rests(&one));

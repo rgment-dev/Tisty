@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::acp::{self, Call, Greeted};
 pub use crate::acp::{Choice, Command, Offered, Wants};
-use crate::agents::Way;
+use crate::agents::{Asks, Familiar};
 use crate::pieces::{Attached, By, Kind, Log, Notice};
 use crate::wire::{self, Answer, Heard};
 
@@ -139,7 +139,7 @@ enum Waits {
 
 #[derive(Debug)]
 pub struct Talk {
-    way: Way,
+    knows: &'static [Familiar],
     errand: Errand,
     state: State,
     can: Greeted,
@@ -166,9 +166,9 @@ pub struct Talk {
 }
 
 impl Talk {
-    pub fn begin(way: &Way, errand: Errand) -> Self {
+    pub fn begin(knows: &'static [Familiar], errand: Errand) -> Self {
         let mut talk = Self {
-            way: *way,
+            knows,
             log: Log::of(matches!(errand, Errand::Talk { cut: true, .. })),
             errand,
             state: State::Opening,
@@ -233,16 +233,25 @@ impl Talk {
 
     /// Whether that choice is what says if it asks first, which no plugin may touch.
     pub fn guards(&self, choice: &str) -> bool {
-        self.way.asks.is_some_and(|asks| asks.option == choice) || choice == "mode"
+        self.how_it_asks().is_some_and(|asks| asks.option == choice) || choice == "mode"
     }
 
     /// Whether Tisty can tell, now, that the agent asks before it acts.
     pub fn asks_first(&self) -> bool {
-        self.known() && self.mode.as_deref().is_some_and(|mode| self.asks_in(mode))
+        self.mode.as_deref().is_some_and(|mode| self.asks_in(mode))
     }
 
     fn asks_in(&self, mode: &str) -> bool {
-        self.way.asks.is_some_and(|asks| asks.modes.contains(&mode))
+        self.how_it_asks()
+            .is_some_and(|asks| asks.modes.contains(&mode))
+    }
+
+    /// Which of its answers is going on, to tell it from the one before.
+    pub fn turn(&self) -> Option<u64> {
+        let turn = |one: &Waits| matches!(one, Waits::Turn(_));
+        self.waits
+            .iter()
+            .find_map(|(id, one)| turn(one).then_some(*id))
     }
 
     /// Whose message it is answering now.
@@ -255,14 +264,26 @@ impl Talk {
 
     /// Whether it is an agent of which Tisty knows how to tell if it asks first.
     pub fn can_be_checked(&self) -> bool {
-        self.known() && self.way.asks.is_some()
+        self.known().is_some()
     }
 
-    fn known(&self) -> bool {
-        self.can
-            .name
-            .as_deref()
-            .is_some_and(|name| self.way.named.contains(&name))
+    /// What it calls itself. Its own word, and nothing else is known of who it is.
+    pub fn name(&self) -> Option<&str> {
+        self.can.name.as_deref()
+    }
+
+    /// The client it is in Tisty's own list, when it is one Tisty knows.
+    pub fn client(&self) -> Option<&'static str> {
+        self.known().map(|one| one.client)
+    }
+
+    fn known(&self) -> Option<&'static Familiar> {
+        let name = self.name()?;
+        self.knows.iter().find(|one| one.named == name)
+    }
+
+    fn how_it_asks(&self) -> Option<Asks> {
+        self.known().map(|one| one.asks)
     }
 
     pub fn is_stopping(&self) -> bool {
@@ -545,7 +566,7 @@ impl Talk {
         self.doubt();
         self.voice = None;
         // Even one gone on with is put in it: it comes back in the mode it was left in.
-        let asks = self.way.asks.filter(|_| self.known() && !self.asks_first());
+        let asks = self.how_it_asks().filter(|_| !self.asks_first());
         let Some((asks, mode)) = asks.and_then(|asks| Some((asks, *asks.modes.first()?))) else {
             self.state = State::Resting;
             return;
@@ -586,7 +607,7 @@ impl Talk {
         if !said["configOptions"].is_null() {
             self.chosen(said);
         } else if self.choices.is_empty() && !self.moved && (said.is_object() || said.is_null()) {
-            let mode = self.way.asks.and_then(|asks| asks.modes.first());
+            let mode = self.how_it_asks().and_then(|asks| asks.modes.first());
             self.in_mode(mode.map(|mode| (*mode).to_owned()));
         }
     }
@@ -594,8 +615,7 @@ impl Talk {
     // Only that it no longer asks is worth believing of one that comes late.
     fn said_late(&mut self, said: &Value) {
         let mode = self
-            .way
-            .asks
+            .how_it_asks()
             .and_then(|asks| acp::only_value(said, asks.option));
         if mode.as_deref().is_some_and(|mode| !self.asks_in(mode)) {
             self.in_mode(mode);
@@ -607,7 +627,7 @@ impl Talk {
             return;
         }
         self.choices = acp::choices(said).unwrap_or_default();
-        let Some(asks) = self.way.asks else {
+        let Some(asks) = self.how_it_asks() else {
             return;
         };
         // One that no longer says its mode, or says two, says none.

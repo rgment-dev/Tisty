@@ -1,7 +1,7 @@
 //! What the person reads before a conversation opens, and what their yes opens.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
@@ -10,15 +10,16 @@ use tauri::Manager;
 use tisty_plugin::calls::talks::{TalkOpened, TalksOpen};
 use tisty_plugin::calls::things::{Outcome, Thing};
 use tisty_plugin::calls::{Fault, Refused, read};
+use tisty_talks::agents::FAMILIAR;
 use tisty_talks::open::Patience;
 
+use super::added::{self, Added, Works};
 use super::held::{Asked, Rights};
 use super::kept::{self, Earlier};
 use super::{Talks, judge, places};
 use crate::platform::{Current, Lead};
 use crate::plugin_bridge::Approved;
 use crate::plugin_capture::only;
-use crate::wiring::talkers::talkers;
 use crate::{Session, held};
 
 const TOLD_IN: &str = "main";
@@ -28,9 +29,12 @@ const TOLD_IN: &str = "main";
 pub struct Choice {
     agent: String,
     name: String,
-    /// The very program that would run.
+    /// The very program that would run, and what it is told as it starts.
     program: String,
-    /// Whether Tisty knows how to tell that it asks first.
+    args: Vec<String>,
+    /// Where it may write.
+    works: Works,
+    /// Whether it was seen to ask before it acts, started as it is now.
     asks: bool,
 }
 
@@ -40,8 +44,6 @@ pub struct Choice {
 pub struct Looked {
     ticket: String,
     agents: Vec<Choice>,
-    /// Where it may write, when it is no empty folder of Tisty's.
-    folder: Option<String>,
     of: Option<Thing>,
     /// Whether it goes on with one, all of which the plugin will hear.
     again: bool,
@@ -51,8 +53,8 @@ struct Waiting {
     ticket: String,
     of: Option<Thing>,
     earlier: Option<Earlier>,
-    /// Each with the very program they were shown.
-    agents: Vec<(&'static str, PathBuf)>,
+    /// Each as they were shown it: its name in the registry, and the print of what would run.
+    shown: Vec<(String, String)>,
 }
 
 // One of each plugin waits at most, and a newer one of its own takes its place.
@@ -98,44 +100,53 @@ fn look(app: &tauri::AppHandle, id: &str, args: &Value) -> Result<Looked, Fault>
     };
     let wanted = earlier.as_ref().map(|one| one.client.clone());
     let wanted = wanted.or_else(|| asked.agent.0.map(|one| one.as_str().to_owned()));
-    let found = talkers().into_iter().filter_map(|one| {
-        let named = wanted
-            .as_ref()
-            .is_none_or(|wanted| wanted == one.way.client);
-        let program = one.program.filter(|_| named)?;
-        Some((one.way, one.name, program))
-    });
-    let found: Vec<_> = found.collect();
+    let all = added::all(&private).map_err(|_| Refused::Failed)?;
+    let named = |one: &&Added| wanted.as_ref().is_none_or(|wanted| *wanted == one.id);
+    let found = all.open_to(id).filter(named);
+    let found: Vec<_> = found
+        .filter_map(|one| Some((one, found_program(one)?)))
+        .collect();
     if found.is_empty() {
         return Err(Refused::NotRunning.into());
     }
     let ticket = ulid::Ulid::generate().to_string();
+    let goes_on_in = earlier.as_ref().map(|one| Works::In(one.folder.clone()));
     let looked = Looked {
         ticket: ticket.clone(),
         agents: found
             .iter()
-            .map(|(way, name, program)| Choice {
-                agent: way.client.to_owned(),
-                name: name.clone(),
+            .map(|(one, program)| Choice {
+                agent: one.id.clone(),
+                name: one.name.clone(),
                 program: program.to_string_lossy().into_owned(),
-                asks: way.asks.is_some(),
+                args: one.args.clone(),
+                works: goes_on_in.clone().unwrap_or_else(|| one.works.clone()),
+                asks: one.asks(program),
             })
             .collect(),
-        folder: None,
         of: about(asked.of.0.clone(), earlier.as_ref()),
         again: earlier.is_some(),
     };
+    let shown = found
+        .iter()
+        .map(|(one, program)| (one.id.clone(), shown(one, program)));
     let waiting = Waiting {
         ticket,
         of: asked.of.0,
         earlier,
-        agents: found
-            .into_iter()
-            .map(|(way, _, program)| (way.client, program))
-            .collect(),
+        shown: shown.collect(),
     };
     self::waiting().insert(id.to_owned(), waiting);
     Ok(looked)
+}
+
+fn found_program(one: &Added) -> Option<PathBuf> {
+    crate::wiring::talkers::found(&one.command)
+}
+
+/// All that was read of it before the yes: what runs and where it writes.
+fn shown(one: &Added, program: &Path) -> String {
+    format!("{} {:?}", one.print(program), one.works)
 }
 
 fn waiting() -> std::sync::MutexGuard<'static, BTreeMap<String, Waiting>> {
@@ -150,9 +161,10 @@ pub async fn plugin_talk_yes(
     id: String,
     ticket: String,
     agent: String,
+    folder: Option<PathBuf>,
 ) -> Result<TalkOpened, Fault> {
     only(&window, TOLD_IN).map_err(|_| Refused::Unknown)?;
-    tauri::async_runtime::spawn_blocking(move || yes(&app, &id, &ticket, &agent))
+    tauri::async_runtime::spawn_blocking(move || yes(&app, &id, &ticket, &agent, folder))
         .await
         .map_err(|_| Refused::Failed)?
 }
@@ -162,47 +174,96 @@ fn about(now: Option<Thing>, earlier: Option<&Earlier>) -> Option<Thing> {
     now.or_else(|| earlier?.of.clone())
 }
 
-fn yes(app: &tauri::AppHandle, id: &str, ticket: &str, agent: &str) -> Result<TalkOpened, Fault> {
+fn yes(
+    app: &tauri::AppHandle,
+    id: &str,
+    ticket: &str,
+    agent: &str,
+    folder: Option<PathBuf>,
+) -> Result<TalkOpened, Fault> {
     // The yes comes later than the call, so it is asked again, in the same place.
     allowed(app, id)?;
-    let shown = waiting()
+    let said = waiting()
         .remove(id)
         .filter(|one| one.ticket == ticket)
         .ok_or(Refused::Missing)?;
-    let mut programs = shown.agents.into_iter();
-    let program = programs.find(|(client, _)| *client == agent);
-    let (_, program) = program.ok_or(Refused::Missing)?;
-    let mut found = talkers().into_iter();
-    let one = found.find(|one| one.way.client == agent);
+    let read = said.shown.iter().find(|(one, _)| one == agent);
+    let (_, read) = read.ok_or(Refused::Missing)?;
+    let places = places(&held(&app.state::<Mutex<Session>>()));
+    let all = added::all(&places.private).map_err(|_| Refused::Failed)?;
+    let one = all.open_to(id).find(|one| one.id == agent);
     let one = one.ok_or(Refused::NotRunning)?;
-    // Their yes was to that program and to no other found since under its name.
-    if one.program.as_ref() != Some(&program) {
+    let program = found_program(one).ok_or(Refused::NotRunning)?;
+    // Their yes was to that program, told that and writing there, and to nothing put in its place since.
+    if shown(one, &program) != *read {
         return Err(Refused::Changed.into());
     }
-    let places = places(&held(&app.state::<Mutex<Session>>()));
+    let folder = match &said.earlier {
+        // Of those it went on in, only Tisty's own is made again.
+        Some(earlier) if earlier.folder.starts_with(&places.rooms) => None,
+        Some(earlier) => writes_in(&Works::In(earlier.folder.clone()), None)?,
+        None => writes_in(&one.works, folder)?,
+    };
     let asked = Asked {
         plugin: id.to_owned(),
-        way: one.way,
+        agent: one.clone(),
         program,
-        name: one.name,
-        title: shown.earlier.as_ref().and_then(|one| one.title.clone()),
-        of: about(shown.of, shown.earlier.as_ref()),
-        earlier: shown.earlier,
-        folder: None,
+        knows: &FAMILIAR,
+        title: said.earlier.as_ref().and_then(|one| one.title.clone()),
+        of: about(said.of, said.earlier.as_ref()),
+        earlier: said.earlier,
+        folder,
         patience: Patience::default(),
     };
     let lead = |command| Current.led(command);
     let talks = app.state::<Talks>();
-    let opened = talks.begin(asked, &places, &lead, judge(app), Box::new(|| {}))?;
+    let opened = talks.begin(
+        asked,
+        &places,
+        &lead,
+        judge(app, places.private.clone()),
+        Box::new(|| {}),
+    )?;
     Ok(TalkOpened {
         answer: Outcome::Done,
         talk: Some(opened.id),
     })
 }
 
+/// The folder it writes in, or none for one of its own. One that is not there is said, and never made.
+fn writes_in(works: &Works, said: Option<PathBuf>) -> Result<Option<PathBuf>, Refused> {
+    let folder = match works {
+        Works::Apart => return Ok(None),
+        Works::In(folder) => folder.clone(),
+        Works::Asks => said.ok_or(Refused::Missing)?,
+    };
+    match folder.is_absolute() && folder.is_dir() {
+        true => Ok(Some(folder)),
+        false => Err(Refused::Missing),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_writes_where_the_person_said_and_nowhere_else() {
+        let room = tempfile::tempdir().unwrap();
+        let (here, gone) = (room.path().to_path_buf(), room.path().join("gone"));
+        let other = Some(std::env::temp_dir());
+
+        assert_eq!(writes_in(&Works::Apart, other.clone()), Ok(None));
+        let same = Works::In(here.clone());
+        assert_eq!(writes_in(&same, other.clone()), Ok(Some(here.clone())));
+        assert_eq!(writes_in(&Works::Asks, None), Err(Refused::Missing));
+        let asked = writes_in(&Works::Asks, Some(here.clone()));
+        assert_eq!(asked, Ok(Some(here)));
+        for lost in [gone, "work".into()] {
+            let lost = writes_in(&Works::In(lost), other.clone());
+            assert_eq!(lost, Err(Refused::Missing));
+        }
+    }
 
     #[test]
     fn one_gone_on_with_is_still_about_what_it_was() {

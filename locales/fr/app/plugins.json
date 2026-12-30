@@ -712,7 +712,7 @@
   "pluginTalkOldestGone": "Le début de cette conversation n'est plus là.",
   "pluginTalkSignedOut": "Tu n'es pas connecté à cet agent. Connecte-toi depuis son propre programme.",
   "pluginTalkStopped": "Arrêté.",
-  "pluginTalkLacking": "Cet agent est ici, mais il manque le programme dont Tisty a besoin pour lui parler.",
+  "pluginTalkLacking": "Le programme de cet agent n'est pas là où tu l'as indiqué, ou n'est plus sur cet ordinateur.",
   "pluginTalkNotStarted": "Cet agent n'a pas pu démarrer.",
   "pluginTalkUnsure": "Il démarre. On saura s'il peut répondre à l'ouverture d'une conversation."
 }

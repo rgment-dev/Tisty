@@ -1,30 +1,34 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use tisty_talks::agents::{WAYS, Way};
+use super::here;
 
-use super::{catalog, here};
-
-/// An agent that is here and Tisty knows how to talk with.
-pub struct Talker {
-    pub way: &'static Way,
-    pub name: String,
-    /// What runs to talk with it. None when the agent is here and what it needs for this is not.
-    pub program: Option<PathBuf>,
+/// The very file a command runs: that file when it is said whole, and otherwise what the person's own terminal would find.
+pub fn found(command: &str) -> Option<PathBuf> {
+    let said = Path::new(command);
+    if said.is_absolute() {
+        return said.is_file().then(|| said.to_path_buf());
+    }
+    // One said halfway would hang from wherever Tisty happens to run.
+    if command.contains(['/', '\\', ':']) || command.trim().is_empty() {
+        return None;
+    }
+    here()?.on_path(command).filter(|at| at.is_absolute())
 }
 
-pub fn talkers() -> Vec<Talker> {
-    let Some(place) = here() else {
-        return Vec::new();
-    };
-    let known = catalog::all();
-    let found = WAYS.iter().filter_map(|way| {
-        let client = known.iter().find(|one| one.id == way.client)?;
-        let program = place.on_path(way.program);
-        (program.is_some() || client.installed(&place)).then(|| Talker {
-            way,
-            name: client.name.clone(),
-            program,
-        })
-    });
-    found.collect()
+#[cfg(test)]
+mod tests {
+    use super::found;
+
+    #[test]
+    fn a_program_is_found_by_its_name_or_by_where_it_is_and_never_halfway() {
+        let this = std::env::current_exe().unwrap();
+        assert_eq!(found(&this.to_string_lossy()), Some(this.clone()));
+        let gone = this.with_file_name("no-such-program");
+        assert_eq!(found(&gone.to_string_lossy()), None);
+        for halfway in ["./mine", "tools/mine", "..\\mine", "", " "] {
+            assert_eq!(found(halfway), None, "{halfway}");
+        }
+        assert_eq!(found("definitely-not-a-program-tisty"), None);
+        assert!(["cmd", "sh"].into_iter().any(|one| found(one).is_some()));
+    }
 }
