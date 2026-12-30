@@ -373,13 +373,13 @@ mod to_a_site_the_person_gave {
     }
 
     #[test]
-    fn a_no_to_any_of_them_is_heard_by_nobody_there() {
+    fn a_no_to_any_of_them_is_heard_by_nobody_there_and_tells_what_did_go() {
         let site = sending_on();
         site.give();
         assert_eq!(site.asks(true, 0), (Err(NO), vec!["/a".to_owned()]));
         assert!(site.heard().is_empty());
         let (said, shown) = site.asks(true, 1);
-        assert_eq!((said, shown.len()), (Err(NO), 2));
+        assert_eq!((said, shown.len()), (Ok(307), 2));
         assert_eq!(site.heard(), ["/a"]);
     }
 
