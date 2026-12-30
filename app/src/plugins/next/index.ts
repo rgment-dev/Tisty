@@ -3,6 +3,7 @@ import { activity } from "./activity";
 import { clock } from "./clock";
 import { device } from "./device";
 import { drafts } from "./drafts";
+import { earlier } from "./earlier";
 import type { Family } from "./family";
 import { files } from "./files";
 import { filing } from "./filing";
@@ -27,6 +28,7 @@ const FAMILIES: readonly Family[] = [
   mirror,
   network,
   reviews,
+  earlier,
   scripts,
   talks,
   tending,

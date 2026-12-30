@@ -47,10 +47,14 @@ import type {
 import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
 import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
 import type {
+  EarlierDropped,
+  ListOfEarlierScript,
   ListOfScriptCard,
   ProcessesDropArgs,
+  ProcessesDropEarlierArgs,
   ProcessesKeepArgs,
   ProcessesListArgs,
+  ProcessesListEarlierArgs,
   ScriptsKept,
 } from "./processes";
 import type {
@@ -379,6 +383,21 @@ export interface TistyMethods
    * Permission `processes.keep` (critical). Since 1.1.
    */
   "processes.drop": { args: ProcessesDropArgs; value: Settled };
+  /**
+   * Lists the scripts the person approved before 1.1, which other programs still run. They are of
+   * no plugin, so any that holds the permission sees them. Without platform.wsl, those inside a
+   * Linux distribution are left out. Nothing is started to tell it. Permission `processes.keep`
+   * (critical). Part of it needs `platform.wsl` (critical) too. Since 1.1.
+   */
+  "processes.listEarlier": { args: ProcessesListEarlierArgs; value: ListOfEarlierScript };
+  /**
+   * Asks the person to take back scripts they approved before 1.1. It always asks, since nobody
+   * kept which plugin they were approved for. The question tells each one, the programs it runs in
+   * and the files that change. If one of them changed between the question and the yes, nothing is
+   * done and the call is refused as changed. Permission `processes.keep` (critical). Part of it
+   * needs `platform.wsl` (critical) too. Since 1.1.
+   */
+  "processes.dropEarlier": { args: ProcessesDropEarlierArgs; value: EarlierDropped };
   /**
    * Reads what the plugin keeps, with what each hangs from. One name on every task it was kept for,
    * or all there is, in pages. What hangs from something the plugin may not read, or that is in the

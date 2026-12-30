@@ -8,6 +8,7 @@ import type {
   Lacks,
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
+import type { EarlierShown } from "../api/pluginEarlier";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { ScriptShown } from "../api/pluginScripts";
 import { BridgeRefusal } from "./bridge";
@@ -81,6 +82,14 @@ export interface ScriptsAsked {
   readonly kind: "scripts";
   readonly plugin: string;
   readonly scripts: readonly ScriptShown[];
+}
+
+/** Scripts approved before 1.1 that a plugin wants to take back. */
+export interface EarlierAsked {
+  readonly kind: "earlier";
+  readonly plugin: string;
+  readonly replaced: boolean;
+  readonly scripts: readonly EarlierShown[];
 }
 
 export interface TogetherAsked {
@@ -243,6 +252,7 @@ export type Asked = AskedBy &
     | WriteAsked
     | ProcessAsked
     | ScriptsAsked
+    | EarlierAsked
     | TogetherAsked
     | PermissionAsked
     | AgentsAsked

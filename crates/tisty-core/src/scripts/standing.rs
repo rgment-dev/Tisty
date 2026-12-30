@@ -98,14 +98,24 @@ pub fn standing(home: &Path, owner: &str) -> Vec<Standing> {
         .collect()
 }
 
+/// A yes given before `run-script` was there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Earlier {
+    /// The distro it runs in by its id, which is what tells it from another of the same name.
+    pub distro_id: Option<String>,
+    /// The programs it was approved for, as Tisty writes them down.
+    pub callers: Vec<String>,
+    pub standing: Standing,
+}
+
 /// The yeses given before `run-script` was there, on this computer and in its distros. They keep the line, the copy and
 /// the words they had: they are only read here.
-pub fn earlier(data: &Path, here: &str) -> Vec<Standing> {
+pub fn earlier(data: &Path, here: &str) -> Vec<Earlier> {
     let mine = Ledger::mine(data, here).into_iter().map(|one| (one, None));
     let distros = Ledger::distros(data)
         .into_iter()
         .filter_map(|id| Some((Ledger::of_distro(data, here, &id)?, Some(id))));
-    let mut all: Vec<Standing> = mine
+    let mut all: Vec<Earlier> = mine
         .chain(distros)
         .flat_map(|(ledger, id)| {
             let scripts = ledger.scripts(data);
@@ -116,22 +126,27 @@ pub fn earlier(data: &Path, here: &str) -> Vec<Standing> {
                 .or_else(|| id.clone());
             ledger
                 .hooks()
-                .map(|(_, yes)| Standing {
-                    name: yes.name.clone(),
-                    lines: earlier_lines(yes, id.as_deref()),
-                    place: None,
-                    distro: distro.clone(),
-                    seconds: Some(yes.timeout),
-                    at: None,
-                    state: match gone {
-                        true => State::DistroGone,
-                        false => earlier_state(&scripts, yes, id.is_some()),
+                .map(|(_, yes)| Earlier {
+                    distro_id: id.clone(),
+                    callers: yes.agents.clone(),
+                    standing: Standing {
+                        name: yes.name.clone(),
+                        lines: earlier_lines(yes, id.as_deref()),
+                        place: None,
+                        distro: distro.clone(),
+                        seconds: Some(yes.timeout),
+                        at: None,
+                        state: match gone {
+                            true => State::DistroGone,
+                            false => earlier_state(&scripts, yes, id.is_some()),
+                        },
                     },
                 })
                 .collect::<Vec<_>>()
         })
         .collect();
-    all.sort_by(|one, other| (&one.distro, &one.name).cmp(&(&other.distro, &other.name)));
+    let order = |one: &Earlier| (one.standing.distro.clone(), one.standing.name.clone());
+    all.sort_by_key(order);
     all
 }
 

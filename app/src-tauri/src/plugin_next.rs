@@ -8,6 +8,7 @@ mod activity;
 mod clock;
 mod device;
 mod drafts;
+pub mod earlier;
 mod files;
 mod filing;
 pub mod history;
@@ -46,6 +47,7 @@ fn answers(name: &str) -> Option<Answers> {
         "tasks.update" | "tasks.close" => tending::answer,
         "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
+        "processes.listEarlier" | "processes.dropEarlier" => earlier::answer,
         _ => match name.split_once('.')?.0 {
             "activity" => activity::answer,
             "clock" => clock::answer,

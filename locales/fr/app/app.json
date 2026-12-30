@@ -3711,6 +3711,7 @@
   "gone": "Cela n'est plus là.",
   "denied": "Cette extension n'a pas l'autorisation de le faire.",
   "stopped": "L'extension s'est arrêtée avant la fin.",
+  "earlierChanged": "L'un de ces scripts a changé depuis son affichage. Aucun n'a été retiré : redemande-le.",
   "busy": "Tisty est encore occupé par une autre demande du même type. Attends qu'elle se termine.",
   "failed": "Cela n'a pas fonctionné. Réessaie.",
   "invalid": "Tisty n'a pas compris cette demande.",

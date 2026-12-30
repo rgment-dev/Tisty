@@ -521,7 +521,7 @@ fn cards(
     }
 }
 
-fn state_of(one: Stands) -> ScriptState {
+pub(super) fn state_of(one: Stands) -> ScriptState {
     match one {
         Stands::Runs => ScriptState::Ready,
         Stands::Paused => ScriptState::Paused,

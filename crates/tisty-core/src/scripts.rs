@@ -24,7 +24,7 @@ pub use calling::{MARKS, known_agent, marked_agent};
 pub use distro::Distro;
 pub use manner::{Line, Manner};
 pub use shells::{Written, written as written_for_shells};
-pub use standing::{Standing, State, earlier, standing};
+pub use standing::{Earlier, Standing, State, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";

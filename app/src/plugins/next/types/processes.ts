@@ -6,6 +6,20 @@ export interface ProcessesDropArgs {
   readonly script: string;
 }
 
+export interface ProcessesDropEarlierArgs {
+  /**
+   * Which ones, as processes.listEarlier names them. The person says yes to all of them at once,
+   * and to no other.
+   */
+  readonly scripts: readonly string[];
+  /**
+   * Whether something else is already in the place of each. Then only the approval goes, and one a
+   * program still calls stays. Left out, Tisty also takes out of the files of those programs what
+   * calls them, and on this computer it puts back there what the person had before.
+   */
+  readonly replaced?: boolean;
+}
+
 export interface ProcessesKeepArgs {
   /** The scripts, in one question for all of them. All are approved, or none. */
   readonly scripts: readonly ScriptAsked[];
@@ -14,6 +28,63 @@ export interface ProcessesKeepArgs {
 export interface ProcessesListArgs {
   /** One script, by its name. Left out, all the plugin has approved. */
   readonly script?: string;
+}
+
+export type ProcessesListEarlierArgs = Record<string, never>;
+
+/** How a request to take back earlier scripts ended. */
+export interface EarlierDropped {
+  /** How it ended. It is done when the person said yes, though one of them may have stayed. */
+  readonly answer: Outcome;
+  /** Each one, in the order they were named. None when the person said no. */
+  readonly items: readonly EarlierEnd[];
+}
+
+/** How one of them ended. */
+export interface EarlierEnd {
+  /**
+   * Whether its approval is gone. When it is not, it goes on running as before: a program calls it
+   * still, it changed meanwhile, or a file could not be read or written.
+   */
+  readonly dropped: boolean;
+  /** Which one, as it was named. */
+  readonly earlier: string;
+}
+
+/**
+ * A script the person approved in a Tisty before 1.1, when only Tisty put them where other programs
+ * call them. Which plugin asked for it was not kept.
+ */
+export interface EarlierScript {
+  /**
+   * The Linux distribution of WSL it runs in, by its name, or null when it runs on this computer.
+   */
+  readonly distro: string | null;
+  /**
+   * What processes.dropEarlier names it by. Two of the same name, one in a Linux distribution, have
+   * each their own.
+   */
+  readonly earlier: string;
+  /** The programs it was approved for, as the person knows them. */
+  readonly programs: readonly string[];
+  /** Its name. */
+  readonly script: string;
+  /** How long it may take, in seconds, or null when that cannot be read. */
+  readonly seconds: number | null;
+  /** Whether a call would run it now. */
+  readonly state: ScriptState;
+}
+
+/** One page of a list that can be read to its end. */
+export interface ListOfEarlierScript {
+  /** What this page holds. */
+  readonly items: readonly EarlierScript[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
 }
 
 /** One page of a list that can be read to its end. */
