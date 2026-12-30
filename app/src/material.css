@@ -49,7 +49,7 @@
     & [data-shell] > aside::before {
       content: none;
     }
-    & [data-pane] {
+    & :is([data-pane], [data-companion]) {
       background: var(--look-ground);
       background-attachment: fixed;
     }

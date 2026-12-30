@@ -14,7 +14,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for NetworkAskSite {
     const TEXT: Text = Text {
         summary: "Asks the person for an address the plugin may connect to.",
-        description: "They write it, or take the one proposed, and see it whole. This computer or their own network needs network.local.",
+        description: "They write it, or take the one proposed, and see it whole. Out on the internet it is https and needs network.site. This computer or their own network needs network.local, and may be http. Where it leads is looked at again each time something is sent. One already given is not asked again, unless the plugin has talked with an agent.",
         result: "site",
         refusals: &[
             NO_CLICK,
@@ -35,7 +35,7 @@ impl Described for NetworkAskSite {
             args: json!({ "address": "https://notes.example.com", "why": "To publish what you choose." }),
             value: SiteGiven {
                 answer: Outcome::Done,
-                address: Some("https://notes.example.com".to_owned()),
+                address: Some("https://notes.example.com/".to_owned()),
                 local: false,
             },
         }]

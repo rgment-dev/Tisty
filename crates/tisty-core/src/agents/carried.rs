@@ -286,11 +286,14 @@ impl Carried {
         for one in self.refused.into_iter().chain(self.unsaid) {
             book.pause(one, true);
         }
-        for (one, _) in self.for_all.iter().filter(|(_, let_out)| *let_out) {
-            book.let_out(&one.mirror, one.doc.as_deref().unwrap_or_default());
-        }
-        for (mirror, doc) in &self.taken {
-            book.let_out(mirror, doc);
+        let for_all = self.for_all.iter().filter(|(_, let_out)| *let_out);
+        let for_all = for_all.map(|(one, _)| (&one.mirror, one.doc.as_deref().unwrap_or_default()));
+        let taken = (self.taken.iter()).map(|(mirror, doc)| (mirror, doc.as_str()));
+        for (mirror, doc) in for_all.chain(taken) {
+            // What the person let out went with their yes.
+            if !book.is_spent(mirror) {
+                book.let_out(mirror, doc);
+            }
         }
         for (at, doc, over) in self.chosen {
             // Whoever wrote the file last knows what the person chose last.

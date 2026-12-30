@@ -78,8 +78,8 @@ impl World {
     fn agrees(&mut self, key: &str) {
         let set = self.state.mirrors().find(|one| one.key == key);
         let (name, said) = set.map(|one| (one.name(), one.print())).unwrap();
-        let hands = BTreeSet::new();
-        self.book.grant(&name, Some(Grant { said, hands }));
+        let grant = self.yes(said);
+        self.book.grant(&name, Some(grant));
     }
 
     /// The person lets one go out for the first time, to every place it waits for.
@@ -858,8 +858,8 @@ fn what_is_stopped_after_going_over_stays_so_in_an_earlier_one_and_no_permission
         for (key, _) in links().mirrors {
             let one = world.state.mirrors().find(|one| one.key == key);
             if let Some((mirror, said)) = one.map(|one| (one.name(), one.print())) {
-                let hands = BTreeSet::new();
-                world.book.grant(&mirror, Some(Grant { said, hands }));
+                let grant = world.yes(said);
+                world.book.grant(&mirror, Some(grant));
             }
         }
         world.held_back(&went);
@@ -897,6 +897,115 @@ fn a_link_said_another_way_with_the_yes_of_the_person_stops_nothing_in_the_old_b
     let before = world.ledger.clone();
     world.held_back(&went);
     assert_eq!(world.ledger, before);
+}
+
+impl World {
+    /// The places of each link where nothing goes for lack of a yes.
+    fn asks(&self) -> BTreeSet<String> {
+        let held = self.laid().held.into_iter();
+        let asks = held.filter(|one| one.why == Why::Unagreed);
+        asks.map(|one| one.place.unwrap_or(one.mirror)).collect()
+    }
+}
+
+#[test]
+fn the_yes_from_before_is_for_the_folders_the_old_round_had_and_asks_nothing_there() {
+    for (name, scene) in SCENES {
+        let mut world = scene();
+        world.old_round();
+        world.going_over(&mut went());
+        assert_eq!(world.asks(), BTreeSet::new(), "{name}");
+    }
+
+    let mut world = world(&["claude", "codex"]);
+    world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    world.doc(HERE, "codex/rule/AGENTS.md", "One.\n");
+    world.sets_the_links();
+    let mut roots = world.roots();
+    let before = world.at("before");
+    std::fs::create_dir_all(&before).unwrap();
+    for (place, root, _) in &mut roots {
+        if *place == "codex" {
+            root.clone_from(&before);
+        }
+    }
+    let at = (&world.state, &whose());
+    went().agree(&world.ledger, &rooms(&roots), at, &mut world.book);
+    assert_eq!(world.asks(), ["codex".to_owned()].into());
+}
+
+#[test]
+fn removed_and_installed_again_nothing_goes_until_the_person_says_yes_again() {
+    // Removed before it went over, as an earlier Tisty leaves it, and after.
+    for over in [false, true] {
+        let mut world = world(&["claude"]);
+        let file = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+        world.old_round();
+        world.ledger.keep(world.data.path()).unwrap();
+        world.sets_the_links();
+        if over {
+            assert!(world.goes_over_until(Stage::Over));
+            assert_eq!(world.asks(), BTreeSet::new());
+        }
+        let home = world.data.path().join("mirrors");
+        Book::take_back(&home, SAID, |book| book.ungrant_all(&whose())).unwrap();
+        spent(&home, SAID, &whose(), None).unwrap();
+        world.book = Book::open(&home, SAID).unwrap();
+        if !over {
+            assert!(world.goes_over_until(Stage::Over));
+        }
+        arrives(&mut world);
+
+        world.now_says(&file, "One.", "Two.");
+        assert_eq!(wrote(world.new_round().into_values()), 0, "{over}");
+        assert_eq!(world.files()[".claude/CLAUDE.md"], "One.\n", "{over}");
+        world.agrees("claude-main");
+        arrives(&mut world);
+        assert_eq!(wrote(world.new_round().into_values()), 1, "{over}");
+        assert_eq!(world.files()[".claude/CLAUDE.md"], "Two.\n", "{over}");
+    }
+}
+
+#[test]
+fn a_rule_for_all_let_out_before_it_was_removed_asks_its_first_time_again() {
+    for removed in [false, true] {
+        let mut world = world(&["claude"]);
+        let file = world.doc(HERE, "global/rule/for-all.md", "One.\n");
+        world.ledger.take_rule(&file, true);
+        world.ledger.keep(world.data.path()).unwrap();
+        world.sets_the_links();
+        if removed {
+            spent(&world.data.path().join("mirrors"), SAID, &whose(), None).unwrap();
+        }
+        assert!(world.goes_over_until(Stage::Over));
+        world.agrees(FOR_ALL);
+        let id = world.id(&file).to_string();
+        let been = world.book.been(&named(&whose(), FOR_ALL), &id);
+        assert_eq!(been, !removed);
+    }
+}
+
+#[test]
+fn a_place_taken_away_before_its_folder_is_back_gets_no_yes_when_it_arrives() {
+    for taken in [false, true] {
+        let mut world = world(&["claude", "codex"]);
+        world.doc(HERE, "codex/rule/AGENTS.md", "One.\n");
+        world.old_round();
+        world.ledger.keep(world.data.path()).unwrap();
+        world.places.retain(|one| *one != "codex");
+        world.sets_the_links();
+        assert!(world.goes_over_until(Stage::Over));
+        arrives(&mut world);
+        if taken {
+            let home = world.data.path().join("mirrors");
+            Book::take_back(&home, SAID, |book| book.ungrant_place(&whose(), "codex")).unwrap();
+            spent(&home, SAID, &whose(), Some("codex")).unwrap();
+            world.book = Book::open(&home, SAID).unwrap();
+        }
+        world.places.push("codex");
+        arrives(&mut world);
+        assert_eq!(world.asks().contains("codex"), taken);
+    }
 }
 
 #[test]

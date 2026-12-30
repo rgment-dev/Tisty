@@ -83,6 +83,9 @@ struct Rules {
     /// The version of the API that brought each call, for those the first one lacked.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     came: BTreeMap<String, String>,
+    /// The calls live.watch takes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    watched: Vec<String>,
     /// What Tisty holds each call to besides its permission.
     calls: BTreeMap<String, Held>,
     manifest: Shape,
@@ -216,6 +219,7 @@ fn rules() -> Result<Rules, String> {
         also: also()?,
         may: may()?,
         came: came(&contract),
+        watched: watched(&contract),
         calls: calls_held(&contract),
         manifest: shape(&contract),
         categories: &classified::CATEGORIES,
@@ -380,6 +384,13 @@ fn came(contract: &Value) -> BTreeMap<String, String> {
     each.filter_map(|method| Some((method["name"].as_str()?, method["x-tisty-since"].as_str()?)))
         .filter(|(_, since)| *since != FIRST)
         .map(|(name, since)| (name.to_owned(), since.to_owned()))
+        .collect()
+}
+
+fn watched(contract: &Value) -> Vec<String> {
+    let each = contract["methods"].as_array().into_iter().flatten();
+    each.filter(|method| method["x-tisty-watch"] == true)
+        .filter_map(|method| Some(method["name"].as_str()?.to_owned()))
         .collect()
 }
 

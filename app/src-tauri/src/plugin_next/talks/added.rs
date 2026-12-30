@@ -148,18 +148,27 @@ pub fn change<T>(private: &Path, with: impl FnOnce(&mut All) -> T) -> Result<T> 
 
 /// A plugin that goes takes its leave with it: one that comes back begins with none.
 pub fn forget(private: &Path, plugin: &str) -> Result<()> {
+    taken_from(private, plugin).map(|_| ())
+}
+
+/// Takes a plugin off every agent, and says which it had.
+pub fn taken_from(private: &Path, plugin: &str) -> Result<Vec<String>> {
     let names = |one: &Added| one.plugins.contains(plugin);
     match all(private) {
         // One that cannot be read opens nothing, and keeps nobody from taking a plugin away.
-        Err(why) if broken(&why) => return Ok(()),
+        Err(why) if broken(&why) => return Ok(Vec::new()),
         Err(why) => return Err(why),
-        Ok(all) if !all.agents.iter().any(names) => return Ok(()),
+        Ok(all) if !all.agents.iter().any(names) => return Ok(Vec::new()),
         Ok(_) => {}
     }
     change(private, |all| {
+        let mut had = Vec::new();
         for one in &mut all.agents {
-            one.plugins.remove(plugin);
+            if one.plugins.remove(plugin) {
+                had.push(one.id.clone());
+            }
         }
+        had
     })
 }
 
@@ -204,16 +213,21 @@ impl Sent {
     }
 }
 
-/// Has a plugin send one more to that agent, if the day still holds one. Counted before it goes, so no crash gives it back.
+/// Has a plugin send one more to an agent, if the day still holds one. The agent is asked for with the turn taken, so a leave
+/// the person was taking back is no leave. Counted before it goes, so no crash gives it back.
 /// `None` when the day is full.
 pub fn one_more<T, E>(
     private: &Path,
     plugin: &str,
-    agent: &Added,
     day: jiff::civil::Date,
+    agent: impl FnOnce(&All) -> std::result::Result<Added, E>,
     send: impl FnOnce() -> std::result::Result<T, E>,
 ) -> Result<Option<std::result::Result<T, E>>> {
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let agent = match agent(&all(private)?) {
+        Ok(agent) => agent,
+        Err(why) => return Ok(Some(Err(why))),
+    };
     let at = private.join(SENT);
     let mut sent = Sent::read(&at, day.to_string())?;
     if sent.lost {

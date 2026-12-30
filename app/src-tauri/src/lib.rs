@@ -59,12 +59,15 @@ mod plugin_docs;
 mod plugin_events;
 mod plugin_folders;
 mod plugin_frame;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_given_sites;
 mod plugin_health;
 mod plugin_items;
 mod plugin_journal;
 mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
+mod plugin_letting;
 mod plugin_media;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_mirroring;
@@ -926,6 +929,8 @@ pub(crate) fn opened(
     app.manage(plugin_placed::Placing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_next::mirror::setting::Setting::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_given_sites::Giving::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 

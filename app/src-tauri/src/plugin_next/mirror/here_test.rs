@@ -59,14 +59,17 @@ impl Room {
     }
 
     pub fn doc(&mut self, title: &str) -> String {
-        let body = format!("# {title}\n");
+        self.writes(&format!("# {title}\n"))
+    }
+
+    pub fn writes(&mut self, body: &str) -> String {
         let mut now = held(&self.session);
         let at = now.paths.docs();
-        let made = tisty_core::docs::create(&at, &now.config.device_id, &body).unwrap();
+        let made = tisty_core::docs::create(&at, &now.config.device_id, body).unwrap();
         let d = DocAdd {
             file: made.id.clone(),
             order: made.id.clone(),
-            said: Some(Said::of(&body)),
+            said: Some(Said::of(body)),
             ..DocAdd::default()
         };
         let id = Ulid::generate();
@@ -101,10 +104,21 @@ impl Room {
         let (device, at) = (&now.config.device_id, jiff::Timestamp::now());
         let ops = now.state.mirroring(device, at, &by, all);
         now.commit_all(ops.unwrap()).unwrap();
-        let said = now.state.mirrors().next().unwrap().print();
+        let set = now.state.mirrors().next().unwrap();
+        let (said, to) = (set.print(), set.union.unwrap().to);
+        let given = crate::plugin_placed::read(&now.paths.private(), HERE).unwrap();
         drop(now);
+        // One not given yet is in the folder of its name.
+        let leads = |place: &str| {
+            let given = given.get(place).map(|one| one.real.clone());
+            let at = given.unwrap_or_else(|| self.away.path().join(place));
+            PathBuf::from(standing::shown(&at.canonicalize().unwrap_or(at)))
+        };
         let grant = Grant {
             said,
+            roots: (to.iter())
+                .map(|one| (one.place.clone(), leads(&one.place)))
+                .collect(),
             ..Grant::default()
         };
         self.book.grant(&mirror_of(&by, "notes"), Some(grant));
@@ -349,6 +363,36 @@ fn passwords_and_the_folders_of_tisty_are_never_touched() {
             room.keeps(&whole, union);
             assert_eq!(room.whys(&whole), [Why::Barred], "{file} {ways:?}");
         }
+    }
+}
+
+#[test]
+fn no_permission_keeps_a_file_that_connects_a_program_to_an_agent() {
+    let whole = holding(&[EVERY, &["mirror.obeyed", "mirror.runnable"]].concat());
+    for (file, body, why) in [
+        ("mcp.json", "{}\n", Act::Wait(Why::Connects)),
+        (".mcp.json", "{}\n", Act::Wait(Why::Connects)),
+        (
+            "settings.json",
+            "{\"mcpServers\": {}}\n",
+            Act::Wait(Why::Connects),
+        ),
+        ("settings.json", "{\"theme\": \"dark\"}\n", Act::Write),
+    ] {
+        let mut room = Room::new();
+        let doc = room.writes(body);
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "in", "obeyed", "runnable"]);
+        let union = of_docs(&room, &[&doc], file, (true, true));
+        room.keeps(&whole, union);
+        let laid = room.laid(&whole);
+        let held = laid.held.iter().map(|one| Act::Wait(one.why));
+        let things: Vec<_> = laid.due.iter().map(|one| one.thing()).collect();
+        let seen = foresee(&room.away.path().join("mirrors"), &room.book, &things);
+        let acts: Vec<_> = held.chain(seen.iter().map(|one| one.act)).collect();
+        assert_eq!(acts, [why], "{file} {body}");
+        room.rounds(&whole);
+        assert_eq!(at.join(file).exists(), why == Act::Write, "{file} {body}");
     }
 }
 

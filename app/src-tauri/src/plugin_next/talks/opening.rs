@@ -199,9 +199,7 @@ fn yes(
         return Err(Refused::Changed.into());
     }
     let folder = match &said.earlier {
-        // Of those it went on in, only Tisty's own is made again.
-        Some(earlier) if earlier.folder.starts_with(&places.rooms) => None,
-        Some(earlier) => writes_in(&Works::In(earlier.folder.clone()), None)?,
+        Some(earlier) => goes_on_in(earlier, &places.rooms)?,
         None => writes_in(&one.works, folder)?,
     };
     let asked = Asked {
@@ -230,6 +228,14 @@ fn yes(
     })
 }
 
+/// The one it wrote in, if it is still there. Of those only Tisty's own is made again.
+fn goes_on_in(earlier: &Earlier, rooms: &Path) -> Result<Option<PathBuf>, Refused> {
+    match earlier.folder.starts_with(rooms) {
+        true => Ok(None),
+        false => writes_in(&Works::In(earlier.folder.clone()), None),
+    }
+}
+
 /// The folder it writes in, or none for one of its own. One that is not there is said, and never made.
 fn writes_in(works: &Works, said: Option<PathBuf>) -> Result<Option<PathBuf>, Refused> {
     let folder = match works {
@@ -246,6 +252,34 @@ fn writes_in(works: &Works, said: Option<PathBuf>) -> Result<Option<PathBuf>, Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_goes_on_only_where_the_folder_of_the_person_still_is() {
+        let room = tempfile::tempdir().unwrap();
+        let (rooms, theirs) = (room.path().join("rooms"), room.path().join("site"));
+        std::fs::create_dir(&theirs).unwrap();
+        let of = |folder: PathBuf| Earlier {
+            talk: tisty_plugin::calls::Id(ulid::Ulid::generate()),
+            client: "a".to_owned(),
+            name: "A".to_owned(),
+            session: "one".to_owned(),
+            cut: false,
+            folder,
+            title: None,
+            of: None,
+            at: String::new(),
+        };
+        let went = goes_on_in(&of(theirs.clone()), &rooms);
+        assert_eq!(went, Ok(Some(theirs.clone())));
+        std::fs::remove_dir(&theirs).unwrap();
+        let went = goes_on_in(&of(theirs.clone()), &rooms);
+        assert_eq!(went, Err(Refused::Missing));
+        assert!(!theirs.exists());
+        assert_eq!(
+            goes_on_in(&of(rooms.join("gone").join("work")), &rooms),
+            Ok(None)
+        );
+    }
 
     #[test]
     fn it_writes_where_the_person_said_and_nowhere_else() {

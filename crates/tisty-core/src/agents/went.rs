@@ -13,7 +13,7 @@ use super::{Ledger, Refused};
 use crate::State;
 use crate::event::Whose;
 use crate::linked::{Fault, shelved, shelved_too};
-use crate::mirror::{Book, DRAWER, Grant, Laid, Pause, Union, Why, named, signed};
+use crate::mirror::{Book, DRAWER, Grant, Laid, Pause, Target, Union, Unread, Why, named, signed};
 use crate::plugin_data::Slot;
 
 const NAMED: &str = "went.json";
@@ -83,6 +83,27 @@ pub fn go_over(
     lay: &dyn Fn(&Book) -> Laid,
 ) -> Option<Ledger> {
     over(old, state, (data, home, here), lay, Stage::Over)
+}
+
+/// The person removed Agents, or took one place away from it: what they had said yes to in the old book is asked again
+/// if it ever comes back.
+pub fn spent(home: &Path, here: &str, whose: &Whose, place: Option<&str>) -> Result<(), Unread> {
+    let done = Book::change(home, here, |book| {
+        for (key, link) in links().mirrors {
+            let mirror = named(whose, &key);
+            if place.is_none() {
+                book.never_began(&mirror, None);
+            }
+            let to = link.to.iter().map(|to| to.place.as_str());
+            for one in to.filter(|one| place.is_none_or(|place| place == *one)) {
+                book.never_began(&mirror, Some(one));
+            }
+        }
+    });
+    match done {
+        Err(Unread::Damaged) => Ok(()),
+        told => told,
+    }
 }
 
 /// The last thing kept before it is cut.
@@ -288,9 +309,37 @@ impl Went {
             let free = !taken_away(state, whose, set.key) && !self.links.contains(set.key);
             if same && here && free {
                 let said = set.print();
-                let hands = BTreeSet::new();
-                book.began(&set.name(), Grant { said, hands });
+                let grant = Grant {
+                    said,
+                    ..Grant::default()
+                };
+                book.began(&set.name(), grant);
                 self.links.insert(set.key.to_owned());
+            }
+            if same && !taken_away(state, whose, set.key) {
+                self.led(
+                    &set.name(),
+                    set.union.iter().flat_map(|one| &one.to),
+                    rooms,
+                    book,
+                );
+            }
+        }
+    }
+
+    /// The person gave it for the folders the old round had: a place that leads elsewhere now asks them. One that cannot
+    /// be opened yet gets it when it arrives.
+    fn led<'a>(
+        &self,
+        mirror: &str,
+        to: impl Iterator<Item = &'a Target>,
+        rooms: &[Room<'_>],
+        book: &mut Book,
+    ) {
+        for place in to.map(|one| one.place.as_str()) {
+            let old = room(rooms, place).filter(|_| !self.copied.contains(place));
+            if let Some(root) = old.and_then(|one| one.root.canonicalize().ok()) {
+                book.began_at(mirror, place, root);
             }
         }
     }

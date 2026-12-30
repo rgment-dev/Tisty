@@ -16,6 +16,7 @@ use tisty_core::api::syncing::mirror::{
 };
 use tisty_core::event::Op;
 use tisty_core::model::DocId;
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes, MirrorSet, MirrorWay, MirrorsSet};
 use tisty_plugin::calls::things::Outcome;
@@ -30,6 +31,7 @@ use crate::plugin_bridge::Approved;
 use crate::plugin_next::live::moved;
 use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
 use crate::plugin_synced::whose;
+use crate::unfinished::Unfinished;
 use crate::{Answer, Refusal, Session, held};
 
 /// The one the log keeps the mirrors in, whose day is apart from what a plugin keeps for itself.
@@ -272,42 +274,47 @@ fn tried(
         let were = self::prints(state, &names);
         names.iter().map(|name| were.get(name).cloned()).collect()
     };
-    // A yes from before is not enough by itself: another computer may have set something else meanwhile.
-    let mut same = names.iter().map(|name| (name, prints.get(name)));
-    let agreed = ops.is_empty()
-        && same
-            .all(|(name, print)| print.is_some_and(|print| before.granted(name, print).is_some()));
     let records = looked.records(record);
     // Those it goes to no more are named to the person too.
     let both = named(&then).into_iter().chain(named(state)).collect();
     let ground = Ground::of(on, &looked.paths, &records, both);
-    let book = granted(before.clone(), &prints);
+    let to = all.iter().flat_map(|(_, union)| &union.to);
+    let roots: BTreeMap<String, PathBuf> = to
+        .filter_map(|one| Some((one.place.clone(), ground.root(&by, &one.place)?)))
+        .collect();
+    // A yes from before is not enough by itself: another computer may have set something else meanwhile, or a place may
+    // lead elsewhere now.
+    let led = |union: &Union, grant: &Grant| {
+        let mut to = union.to.iter().map(|one| &one.place);
+        to.all(|place| (roots.get(place)).is_some_and(|root| grant.reaches(place, root)))
+    };
+    let agreed = ops.is_empty()
+        && names.iter().zip(all).all(|(name, (_, union))| {
+            let grant = prints.get(name).and_then(|one| before.granted(name, one));
+            grant.is_some_and(|grant| led(union, grant))
+        });
+    let book = granted(before.clone(), &prints, &names, (all, &roots));
     let laid = ground.laid(&then, &looked.here, &book);
     let unions = all.iter().map(|(_, union)| union);
     let mine: BTreeMap<String, &Union> = names.iter().cloned().zip(unions).collect();
-    refused(&laid.held, &mine)?;
+    let names = holds(record, super::DOCS);
+    refused(&laid.held, &mine, names)?;
     let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
     let seen = foresee(&looked.home(), &book, &things);
-    if shares(&laid, &mine) {
+    // That two go to one file tells that they say the same, so to who may not read them it is only shown to the person.
+    if names && shares(&laid, &mine) {
         return Err(Refused::Full.into());
     }
     let mut mirrors = Vec::new();
-    let mut roots = BTreeMap::new();
     // Every document is read for it, so it is done once.
     let laid_before = std::cell::LazyCell::new(|| ground.laid(state, &looked.here, &before));
     for (key, union) in all {
         let name = mirror_of(&by, key);
         let old = state.mirrors().find(|one| one.name() == name);
         let was = old.and_then(|one| {
-            let print = one.print();
-            let agreed = before.granted(&name, &print).is_some();
-            one.union.filter(|_| agreed)
+            let grant = before.granted(&name, &one.print())?;
+            Some((one.union?, grant))
         });
-        for one in &union.to {
-            if let Some(root) = ground.root(&by, &one.place) {
-                roots.insert(one.place.clone(), root);
-            }
-        }
         let mut some = files(looked, &ground, &laid, &seen, (&book, &name));
         let there = some.iter().filter(|one| one.does != ShownDoes::Removes);
         let many = there.count();
@@ -323,13 +330,16 @@ fn tried(
             places: places(&ground, record, union, was.as_ref()),
             some,
             more,
-            was: was.map(|was| ShownWas {
+            was: was.map(|(was, _)| ShownWas {
                 docs: laid_before.docs_of(&name),
                 gone: gone(looked, record, &was, union),
             }),
         });
     }
-    let (changes, more) = changes(looked, &ground, record, &laid, &seen, (&book, &mine));
+    let (changes, more) = match names {
+        true => changes(looked, &ground, record, &laid, &seen, (&book, &mine)),
+        false => unnamed(looked, record, &laid, &mine),
+    };
     Ok(Tried {
         mirrors,
         changes,
@@ -364,15 +374,26 @@ fn prints(state: &State, names: &[String]) -> BTreeMap<String, String> {
     all.filter(|(name, _)| names.contains(name)).collect()
 }
 
-fn granted(mut book: Book, prints: &BTreeMap<String, String>) -> Book {
-    for (name, print) in prints {
-        // One said yes to already keeps whose words the person let out with it.
-        if book.granted(name, print).is_some() {
+/// The yes to each as it reads now, and to each of its places where it leads now.
+fn granted(
+    mut book: Book,
+    prints: &BTreeMap<String, String>,
+    names: &[String],
+    (all, roots): (&Asked, &BTreeMap<String, PathBuf>),
+) -> Book {
+    for (name, (_, union)) in names.iter().zip(all) {
+        let Some(print) = prints.get(name) else {
             continue;
-        }
+        };
+        // One said yes to already keeps whose words the person let out with it.
+        let had = book.granted(name, print).cloned();
+        let to = union.to.iter().map(|one| &one.place);
         let grant = Grant {
             said: print.clone(),
-            ..Grant::default()
+            hands: had.map(|one| one.hands).unwrap_or_default(),
+            roots: to
+                .filter_map(|place| Some((place.clone(), roots.get(place)?.clone())))
+                .collect(),
         };
         book.grant(name, Some(grant));
     }
@@ -380,15 +401,22 @@ fn granted(mut book: Book, prints: &BTreeMap<String, String>) -> Book {
 }
 
 /// What keeps the whole of it from being set. Of a filter, one document that cannot go only waits: its title may be any.
-fn refused(held: &[Held], mine: &BTreeMap<String, &Union>) -> Result<(), Fault> {
+fn refused(held: &[Held], mine: &BTreeMap<String, &Union>, names: bool) -> Result<(), Fault> {
+    // One that the document names would tell what it says.
+    let told = |union: &Union, place: &str| {
+        let mut to = union.to.iter().filter(|one| one.place == place);
+        names || to.all(|one| !one.at.contains('{'))
+    };
     for one in held {
-        let Some((union, _)) = mine.get(&one.mirror).zip(one.place.as_ref()) else {
+        let Some((union, place)) = mine.get(&one.mirror).zip(one.place.as_ref()) else {
             continue;
         };
         let why = match (one.why, one.doc) {
             (Why::NoPlace | Why::Moved | Why::Shut | Why::Failed, None) => Refused::Barred,
             (_, None) => Refused::Missing,
-            (Why::Barred | Why::Unagreed | Why::Astray, Some(_)) if !union.of.docs.is_empty() => {
+            (Why::Barred | Why::Unagreed | Why::Astray | Why::Connects, Some(_))
+                if !union.of.docs.is_empty() && told(union, place) =>
+            {
                 Refused::Unfit
             }
             _ => continue,
@@ -494,13 +522,15 @@ fn places(
     ground: &Ground<'_>,
     record: &Installed,
     union: &Union,
-    was: Option<&Union>,
+    was: Option<&(Union, &Grant)>,
 ) -> Vec<ShownPlace> {
     let mut seen = BTreeSet::new();
     let all = union.to.iter().filter(|one| seen.insert(&one.place));
     all.filter_map(|one| {
         let (title, root) = ground.called(&whose(record), &one.place)?;
-        let known = |was: &Union| was.to.iter().any(|old| old.place == one.place);
+        let known = |(was, grant): &(Union, &Grant)| {
+            was.to.iter().any(|old| old.place == one.place) && grant.reaches(&one.place, &root)
+        };
         Some(ShownPlace {
             title,
             at: shown(&root),
@@ -562,6 +592,38 @@ fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFi
     }
 }
 
+/// What is told to who may not read documents: that each waits in each place, the same whatever it says.
+fn unnamed(
+    looked: &Looked,
+    record: &Installed,
+    laid: &Laid,
+    mine: &BTreeMap<String, &Union>,
+) -> (Vec<Told>, bool) {
+    let due = laid.due.iter();
+    let due = due.map(|one| (&one.mirror, one.id, one.place.as_str()));
+    let held = laid.held.iter().filter_map(|one| {
+        let (doc, place) = one.doc.zip(one.place.as_deref())?;
+        Some((&one.mirror, doc, place))
+    });
+    let all: BTreeSet<_> = (due.chain(held))
+        .filter(|(mirror, _, _)| mine.contains_key(*mirror))
+        .map(|(_, doc, place)| (doc, place))
+        .collect();
+    let all: Vec<_> = (all.into_iter())
+        .filter_map(|(doc, place)| {
+            let change = MirrorChange {
+                of: Some(thing(&looked.state, record, &doc.to_string())?),
+                to: to(record, place, None, None)?,
+                does: MirrorDoes::Wait,
+            };
+            let hushed = false;
+            Some(Told { change, hushed })
+        })
+        .collect();
+    let more = all.len() > MOST_TOLD;
+    (all.into_iter().take(MOST_TOLD).collect(), more)
+}
+
 /// What the plugin is told of it. What only a look at the file says is for who may read there: any other is told that it
 /// waits, whatever is there, and never which ones Tisty had written.
 fn changes(
@@ -583,7 +645,10 @@ fn changes(
         let of = thing(&looked.state, record, doc);
         let unkept = there && book.row(at).is_none();
         let hushed = unkept && ground.reads(&by, place) && !ground.reads_all(&by, place);
-        if let Some(((does, of), to)) = does.zip(of).zip(to(place, root.as_deref(), Some(at))) {
+        if let Some(((does, of), to)) =
+            does.zip(of)
+                .zip(to(record, place, root.as_deref(), Some(at)))
+        {
             let key = (doc.to_owned(), place.to_owned(), at.to_owned());
             all.insert(
                 key,
@@ -659,7 +724,15 @@ pub fn plugin_mirrored_yes(
         .ok_or_else(|| Refusal::of("stopped"))?;
     let record = record()?;
     let still = || approved.record(&id);
-    let told = agreed(&session, &asked, &record, &still, &on_this_one);
+    // From the yes on it writes, and closing Tisty waits for that. It never waits for the question.
+    let all = &crate::UNFINISHED;
+    let told = agreed(
+        (session.inner(), all),
+        &asked,
+        &record,
+        &still,
+        &on_this_one,
+    );
     // Kept by half, it changed too.
     if told.as_ref().map_or_else(|why| why.code == HALF, |_| true) {
         moved(&app, MIRROR, Some(&id));
@@ -671,12 +744,13 @@ pub fn plugin_mirrored_yes(
 }
 
 fn agreed(
-    session: &Mutex<Session>,
+    (session, unfinished): (&Mutex<Session>, &Unfinished),
     asked: &Sheet,
     record: &Installed,
     now: &dyn Fn() -> Option<Installed>,
     tries: Tries<'_>,
 ) -> Answer<MirrorsSet> {
+    let _asked = unfinished.after();
     crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
     let looked = Looked::of(session);
     if *record != asked.record {
@@ -715,7 +789,12 @@ fn agreed(
     let half = || Refusal::of(HALF);
     let machine = looked.machine().ok_or_else(half)?;
     Book::change(&looked.home(), machine, |all| {
-        *all = granted(std::mem::take(all), &book);
+        *all = granted(
+            std::mem::take(all),
+            &book,
+            &names,
+            (&asked.all, &asked.roots),
+        );
     })
     .map_err(|_| half())?;
     let keys = asked.all.iter().map(|(key, _)| key.clone()).collect();

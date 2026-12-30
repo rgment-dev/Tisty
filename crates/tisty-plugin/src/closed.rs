@@ -15,6 +15,7 @@ pub enum Shut {
 
 const KEY_FILES: &[&str] = &[
     ".claude.json",
+    ".envrc",
     "auth.json",
     ".credentials.json",
     "credentials.json",
@@ -81,6 +82,21 @@ const KEY_ENDINGS: &[&str] = &[
     "agilekeychain",
     "opvault",
     "gpg",
+    "pem",
+    "key",
+    "env",
+];
+
+// Under one of these, beneath a dot, a program takes any file as its orders, whatever its ending.
+const ORDER_FOLDERS: &[&str] = &[
+    "rules",
+    "commands",
+    "prompts",
+    "agents",
+    "skills",
+    "instructions",
+    "steering",
+    "workflows",
 ];
 
 const KEY_FOLDERS: &[&str] = &[
@@ -121,6 +137,8 @@ const KEY_PATHS: &[&[&str]] = &[
     &[".config", "google-chrome-beta"],
     &[".config", "google-chrome-unstable"],
     &[".config", "gh"],
+    &[".config", "github-copilot"],
+    &["local", "github-copilot"],
     &[".config", "op"],
     &["snap", "chromium"],
     &["snap", "firefox"],
@@ -153,7 +171,8 @@ pub fn file(name: &str) -> Option<Shut> {
     let ending = quiet.rsplit_once('.').map_or("", |(_, ending)| ending);
     let keys = KEY_FILES.contains(&quiet.as_str())
         || KEY_ENDINGS.contains(&ending)
-        || (quiet.starts_with("id_") && !quiet.contains('.'));
+        || (quiet.starts_with("id_") && !quiet.contains('.'))
+        || variables(&quiet);
     match keys {
         true => Some(Shut::Keys),
         false if denied(name, Case::Folded) => Some(Shut::Runs),
@@ -161,14 +180,26 @@ pub fn file(name: &str) -> Option<Shut> {
     }
 }
 
+// `.env`, and each copy of it for one place or another.
+fn variables(quiet: &str) -> bool {
+    let rest = quiet.strip_prefix(".env");
+    rest.is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+}
+
 fn orders(quiet: &str) -> bool {
     ORDERS.contains(&quiet) || ORDER_ENDINGS.iter().any(|one| quiet.ends_with(one))
 }
 
-// Those programs keep what they obey in a folder of their own, under a dot, by whatever name.
-fn told_apart(folders: &[String], file: &str) -> bool {
+// Those programs keep what they obey in a folder of their own, under a dot, by whatever name. One says there too which
+// programs run with no question.
+fn told_apart(folders: &[String], file: &str) -> Option<Shut> {
+    if file.ends_with(".rules") && folders.iter().any(|one| one == "rules") {
+        return Some(Shut::Runs);
+    }
+    let own = folders.iter().position(|one| one.starts_with('.'))?;
     let markdown = [".md", ".markdown"].iter().any(|one| file.ends_with(one));
-    markdown && folders.iter().any(|one| one.starts_with('.'))
+    let ordering = (folders[own..].iter()).any(|one| ORDER_FOLDERS.contains(&one.as_str()));
+    (markdown || ordering).then_some(Shut::Obeys)
 }
 
 pub fn folder(name: &str) -> Option<Shut> {
@@ -200,8 +231,8 @@ pub fn path(at: &Path, is_folder: bool) -> Option<Shut> {
     let own = names[folders..].iter().filter_map(|one| file(one)).max();
     let told = names[folders..]
         .iter()
-        .any(|one| told_apart(&names[..folders], one));
-    above.max(own).max(told.then_some(Shut::Obeys))
+        .find_map(|one| told_apart(&names[..folders], one));
+    above.max(own).max(told)
 }
 
 #[cfg(test)]

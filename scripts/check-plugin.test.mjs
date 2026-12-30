@@ -1912,8 +1912,9 @@ const WATCHES = `window.addEventListener("message", (event) => {
     write(\`\${params.watch}=\${params.kind}\${JSON.stringify(params.value)}\`);
     port.postMessage(JSON.stringify({ jsonrpc: "2.0", id, result: null }));
   };
-  for (const [at, method] of ["tasks.list", "docs.get", "network.fetch", "live.watch", "tasks.burn", "tasks.create"].entries()) {
-    port.postMessage(JSON.stringify({ jsonrpc: "2.0", id: at + 1, method: "live.watch", params: { method } }));
+  const all = [["tasks.list"], ["docs.get"], ["network.fetch"], ["live.watch"], ["tasks.burn"], ["tasks.create"], ["files.read"], ["tasks.list", { after: "2" }], ["docs.draw"]];
+  for (const [at, [method, args]] of all.entries()) {
+    port.postMessage(JSON.stringify({ jsonrpc: "2.0", id: at + 1, method: "live.watch", params: { method, args } }));
   }
 });`;
 
@@ -1973,16 +1974,16 @@ test("the kit of the next minor", async (t) => {
   await t.test("brings what is watched whole the first time, under the permission of its own call, and counts it as asked", async () => {
     const { built, told } = packed("page-watches", { "view.html": page(), "view.js": WATCHES });
     const permissions = ["tasks.read", "tasks.write", "docs.read", "network.fetch"].map((id) => ({ id }));
-    const methods = { "live.watch": [], "tasks.list": ["tasks.read"], "tasks.create": ["tasks.write"], "docs.get": ["docs.read"], "network.fetch": ["network.fetch"] };
-    const mine = await (await its("simulated.mjs")).simulated({ built, told: { ...told, permissions, methods }, without: ["docs.read"], answers: { "tasks.list": () => [1] } });
+    const methods = { "live.watch": [], "tasks.list": ["tasks.read"], "tasks.create": ["tasks.write"], "docs.get": ["docs.read"], "network.fetch": ["network.fetch"], "files.read": ["tasks.read"], "docs.draw": ["tasks.read"] };
+    const mine = await (await its("simulated.mjs")).simulated({ built, told: { ...told, permissions, methods }, without: ["docs.read"], answers: { "tasks.list": () => [1], "docs.draw": () => [2] } });
     try {
       const { frame } = await mine.open("view.html");
       await frame.getByText("w-1=whole[1]").waitFor({ timeout: 5000 });
-      await frame.getByText("6:unfit").waitFor({ timeout: 5000 });
+      await frame.getByText("w-2=whole[2]").waitFor({ timeout: 5000 });
       const words = (await frame.locator("body").innerText()).split(" ").filter((one) => /^\d:/.test(one));
-      assert.deepEqual(words.sort(), ["1:w-1", "2:denied", "3:unfit", "4:unfit", "5:unfit", "6:unfit"]);
+      assert.deepEqual(words.sort(), ["1:w-1", "2:denied", "3:unfit", "4:unfit", "5:unfit", "6:unfit", "7:unfit", "8:invalid", "9:w-2"]);
       const beside = mine.calls.filter(({ method }) => method !== "live.watch");
-      assert.deepEqual(beside.map(({ method, refused }) => [method, refused]), [["tasks.list", null], ["docs.get", "denied"]]);
+      assert.deepEqual(beside.map(({ method, refused }) => [method, refused]), [["tasks.list", null], ["docs.get", "denied"], ["docs.draw", null]]);
     } finally {
       await mine.close();
     }
@@ -2045,6 +2046,27 @@ test("the kit of the next minor", async (t) => {
     await Promise.all([...kept, held]);
   });
 
+  await t.test("what waits for the person to let it out keeps no reading waiting, and only two go at once", async () => {
+    const names = ["line.ts", "patience.ts", "does.ts"];
+    const alone = write(mkdtempSync(join(scratch, "sent-")), Object.fromEntries(names.map((name) => [name, readFileSync(join(folder, name), "utf8")])));
+    const [{ isRead, openLine }, { patienceFor }] = await Promise.all(names.map((name) => import(pathToFileURL(join(alone, name)).href)));
+    assert.deepEqual([isRead("network.fetch"), patienceFor("network.fetch")], [false, null]);
+    const { methods } = JSON.parse(readFileSync(join(folder, "rules.json"), "utf8"));
+    assert.deepEqual(Object.keys(methods).filter((name) => isRead(name) && patienceFor(name) === null), []);
+
+    const line = openLine(() => false);
+    const lets = [];
+    const sent = Array.from({ length: 3 }, () => line("network.fetch", () => new Promise((letOut) => lets.push(letOut))));
+    assert.equal(await line("tasks.list", async () => "read"), "read");
+    assert.equal(lets.length, 2);
+    lets[0]();
+    await sent[0];
+    await new Promise((soon) => setTimeout(soon));
+    assert.equal(lets.length, 3);
+    for (const letOut of lets) letOut();
+    await Promise.all(sent);
+  });
+
   await t.test("says what a plugin uses of a later API than the one it asks for", async () => {
     const { behind, read: readNext } = await its("reading.mjs");
     const wide = { id: "all", root: "chosen" };
@@ -2087,26 +2109,26 @@ test("the kit of the next minor", async (t) => {
   });
 
   await t.test("a draft goes one call at a time, and is saved with its last words even after one was refused", async () => {
-    const [{ draftFor }, { bridge, Refused }] = await inPage("draft.ts");
+    const [{ draftFor, saveDraft }, { bridge, Refused }] = await inPage("draft.ts");
     let isRefusing = true;
     bridge.answer = async (method) => {
       if (method === "drafts.hold" && isRefusing) throw new Refused("busy");
       return method === "drafts.save" ? { answer: "done" } : { draft: "d1" };
     };
     const draft = draftFor({ kind: "demo/note" });
-    assert.equal(await draft.save(), null);
+    assert.equal(await saveDraft(draft), null);
     const typed = ["a", "ab", "abc"].map((text) => draft.hold(text));
     await assert.rejects(Promise.all(typed), { why: "busy" });
     isRefusing = false;
-    assert.deepEqual(await draft.save(), { answer: "done" });
+    assert.deepEqual(await saveDraft(draft), { answer: "done" });
     const held = bridge.calls.filter(([method]) => method === "drafts.hold").map(([, { text }]) => text);
     assert.deepEqual([held.at(-1), held.length], ["abc", 2]);
     assert.deepEqual(bridge.calls.at(-1), ["drafts.save", { draft: "d1" }]);
-    assert.equal(await draft.save(), null);
+    assert.equal(await saveDraft(draft), null);
   });
 
   await t.test("what is typed while a draft is saved goes on in it, and one that waits for the person or is declined stays held", async () => {
-    const [{ draftFor }, { bridge }] = await inPage("draft.ts");
+    const [{ draftFor, saveDraft }, { bridge }] = await inPage("draft.ts");
     let [drafts, answer] = [0, "declined"];
     let saved = () => {};
     bridge.answer = (method, { draft }) => {
@@ -2117,19 +2139,19 @@ test("the kit of the next minor", async (t) => {
     await draft.hold("a");
     for (const said of ["declined", "waiting"]) {
       answer = said;
-      const kept = draft.save();
+      const kept = saveDraft(draft);
       await new Promise((done) => setTimeout(done, 5));
       saved();
       assert.deepEqual(await kept, { answer: said });
     }
     await draft.hold("a and more");
     answer = "done";
-    const saving = draft.save();
+    const saving = saveDraft(draft);
     await new Promise((done) => setTimeout(done, 5));
     const held = draft.hold("b");
     saved();
     await Promise.all([saving, held]);
-    const rest = draft.save();
+    const rest = saveDraft(draft);
     await new Promise((done) => setTimeout(done, 5));
     saved();
     await rest;
@@ -2148,7 +2170,7 @@ test("the kit of the next minor", async (t) => {
   });
 
   await t.test("nothing typed is lost while a draft waits to be saved or is let go of", async () => {
-    const [{ draftFor }, { bridge }] = await inPage("draft.ts");
+    const [{ draftFor, saveDraft }, { bridge }] = await inPage("draft.ts");
     const waiting = [];
     let drafts = 0;
     bridge.answer = (method, { draft }) => new Promise((done) => waiting.push(() => done(method === "drafts.hold" ? { draft: draft ?? `d${++drafts}` } : { answer: "done" })));
@@ -2161,7 +2183,7 @@ test("the kit of the next minor", async (t) => {
     const draft = draftFor({ kind: "demo/note" });
     const typed = [draft.hold("a")];
     await eventually(() => waiting.length === 1, "the first is on its way");
-    const saving = draft.save();
+    const saving = saveDraft(draft);
     typed.push(draft.hold("ab"));
     await answers(3);
     await Promise.all([...typed, saving]);
@@ -2173,7 +2195,7 @@ test("the kit of the next minor", async (t) => {
     const after = draft.hold("d");
     await answers(2);
     await Promise.all([dropping, after]);
-    const saved = draft.save();
+    const saved = saveDraft(draft);
     await answers(1);
     assert.deepEqual(await saved, { answer: "done" });
     assert.deepEqual(bridge.calls.map(([method, { text, draft: name }]) => [method, text ?? name]), [
@@ -2208,13 +2230,15 @@ test("the kit of the next minor", async (t) => {
   await t.test("what was left is found by its place, and who may not write left nothing", async () => {
     const [{ draftFor }, { bridge, Refused }] = await inPage("draft.ts");
     const doc = "2026-01-01-trip.md";
-    const left = (draft, to, text, at) => ({ draft, to, text, at: `2026-01-0${at}T10:00:00Z` });
+    const left = (draft, to, text, at) => ({ draft, to, text, at: `2026-01-0${at}T10:00:00Z`, print: `p-${draft}` });
     const items = [
       left("d5", { of: { doc, entry: "e-3" } }, "An entry", 5),
       left("d2", { kind: "demo/note" }, "Mine", 4),
       left("d1", { kind: "demo/other" }, "Other", 3),
       left("d3", { kind: "demo/note" }, "Mine before", 2),
       left("d4", { of: { doc } }, "The document", 1),
+      left("d6", { block: "open" }, "A block", 6),
+      left("d7", { kind: "demo/note", note: true }, "A short note", 7),
     ];
     bridge.answer = async () => ({ items, next: null });
     const draft = draftFor({ kind: "demo/note" });
@@ -2224,11 +2248,183 @@ test("the kit of the next minor", async (t) => {
     assert.equal(await draftFor({ of: { doc } }).left(), "The document");
     assert.equal(await draftFor({ of: { entry: "e-3", doc } }).left(), "An entry");
     assert.equal(await draftFor({ of: { doc, entry: "e-4" } }).left(), null);
+    assert.equal(await draftFor({ kind: "demo/note", note: true, title: "Notes" }).left(), "A short note");
+    const block = draftFor({ block: "open" }, { whenClosed: "ask" });
+    assert.equal(await block.left(), "A block");
+    bridge.answer = async (method) => (method === "drafts.hold" ? { draft: "d6" } : { answer: "done" });
+    await block.hold("More of it");
+    const to = { block: "open" };
+    assert.deepEqual(bridge.calls.at(-1), ["drafts.hold", { to, text: "More of it", print: "p-d6", draft: "d6", whenClosed: "ask" }]);
+    await block.drop();
+    await block.hold("Another");
+    assert.deepEqual(bridge.calls.at(-1), ["drafts.hold", { to, text: "Another", whenClosed: "ask" }]);
     bridge.answer = async () => { throw new Refused("denied"); };
     assert.equal(await draft.left(), null);
     bridge.answer = async () => { throw new Refused("failed"); };
     await assert.rejects(draft.left(), { why: "failed" });
   });
+
+  const MOVES = `import { dragging } from "./drag.js";
+const told = (window.told = []);
+document.body.style.margin = "0";
+const lists = document.createElement("div");
+lists.className = "lists";
+lists.style.cssText = "display:flex;width:500px;overflow-x:auto";
+const cards = dragging((what, where) => told.push(what + " to " + where), (where) => "On " + where);
+for (const name of ["one", "two", "three", "four"]) {
+  const place = document.createElement("section");
+  place.id = name;
+  place.style.cssText = "flex:0 0 200px;height:200px";
+  cards.land(place, name);
+  lists.append(place);
+}
+const card = document.createElement("div");
+card.id = "card";
+card.innerHTML = '<button type="button">Paint</button><select><option>a<option>b</select>';
+card.querySelector("button").onclick = () => told.push("pressed");
+card.querySelector("select").value = "b";
+cards.take(card, () => "an older one");
+cards.take(card, () => "paint");
+cards.take(lists, () => "every list");
+lists.style.color = "rgb(1, 2, 3)";
+document.body.append(lists);
+document.getElementById("one").append(card);
+const old = document.createElement("div");
+old.draggable = true;
+old.textContent = "The drag of the browser";
+old.style.cssText = "width:200px;height:40px";
+const well = document.createElement("div");
+well.style.cssText = "width:200px;height:80px";
+well.ondragover = (event) => { told.push("over"); event.preventDefault(); };
+well.ondrop = () => told.push("dropped");
+old.ondragstart = (event) => event.dataTransfer.setData("text/plain", "x");
+old.ondragend = () => told.push("ended");
+document.body.append(old, well);`;
+  const moving = async (work) => {
+    const bare = (name) => stripTypeScriptTypes(readFileSync(join(folder, name), "utf8")).replace("./draw.ts", "./draw.js");
+    const { built, told } = packed("moves", { ...view(), "view.html": page('<script type="module" src="./moves.js"></script>'), "draw.js": bare("draw.ts"), "drag.js": bare("drag.ts"), "moves.js": MOVES });
+    const mine = await (await its("simulated.mjs")).simulated({ built, told });
+    try {
+      const { frame } = await mine.open("view.html");
+      await frame.locator("#card").waitFor();
+      const { mouse, keyboard } = frame.page();
+      const told = () => frame.evaluate(() => window.told.splice(0));
+      const middleOf = async (what) => {
+        const { x, y, width, height } = await frame.locator(what).boundingBox();
+        return [x + width / 2, y + height / 2];
+      };
+      const press = async () => {
+        await frame.getByRole("button", { name: "Paint" }).hover();
+        await mouse.down();
+      };
+      const still = async () => {
+        await eventually(async () => (await frame.locator("[data-taken], [data-over], [inert]").count()) === 0, "nothing is left of the drag");
+        assert.equal(await frame.evaluate(() => document.documentElement.style.cursor), "");
+        assert.deepEqual(await told(), []);
+      };
+      await work({ frame, mouse, keyboard, told, middleOf, press, still });
+    } finally {
+      await mine.close();
+    }
+  };
+
+  await t.test("what is dragged lands where it is left, and a press is still a press", () =>
+    moving(async ({ frame, mouse, told, middleOf, press, still }) => {
+      await press();
+      await mouse.move(...(await middleOf("#two")), { steps: 6 });
+      assert.equal(await frame.locator("[data-over]").getAttribute("id"), "two");
+      assert.equal(await frame.locator("[inert]").count(), 1);
+      assert.equal(await frame.locator("[inert]").evaluate((one) => getComputedStyle(one).color), "rgb(1, 2, 3)");
+      assert.equal(await frame.locator("[inert] select").inputValue(), "b");
+      await mouse.up();
+      assert.deepEqual(await told(), ["paint to two"]);
+      await still();
+      await frame.getByRole("button", { name: "Paint" }).click();
+      assert.deepEqual(await told(), ["pressed"]);
+      await press();
+      await mouse.move(...(await middleOf("#two")), { steps: 6 });
+      await mouse.move(...(await middleOf("#one")), { steps: 6 });
+      await mouse.up();
+      await still();
+    }));
+
+  await t.test("a drag that is let go of, taken away or left outside moves nothing", () =>
+    moving(async ({ frame, mouse, keyboard, told, middleOf, press, still }) => {
+      const over = async () => {
+        await press();
+        await mouse.move(...(await middleOf("#two")), { steps: 6 });
+        await frame.locator("#two[data-over]").waitFor();
+      };
+      await over();
+      await keyboard.press("Escape");
+      await frame.locator("[data-taken]").waitFor({ state: "detached" });
+      await mouse.up();
+      await still();
+      for (const goes of ["blur", "pagehide", "pointercancel"]) {
+        await over();
+        await frame.evaluate((name) => dispatchEvent(new Event(name)), goes);
+        await frame.locator("[data-taken]").waitFor({ state: "detached" });
+        await mouse.up();
+        await still();
+      }
+      await over();
+      const { x, y } = await frame.locator("body").boundingBox();
+      await mouse.move(x - 60, y + 80, { steps: 4 });
+      await mouse.up();
+      await frame.evaluate(() => dispatchEvent(new Event("blur")));
+      await frame.getByRole("button", { name: "Paint" }).press("Enter");
+      assert.deepEqual(await told(), ["pressed"]);
+      await mouse.move(x + 60, y + 80, { steps: 4 });
+      await still();
+      await frame.getByRole("button", { name: "Paint" }).click();
+      assert.deepEqual(await told(), ["pressed"]);
+      await over();
+      await frame.evaluate(() => document.getElementById("card").remove());
+      await still();
+      await mouse.up();
+      await still();
+    }));
+
+  await t.test("what scrolls goes on by itself while something is held near its edge", () =>
+    moving(async ({ frame, mouse, told, middleOf, press }) => {
+      await press();
+      const [, y] = await middleOf("#two");
+      const { x, width } = await frame.locator(".lists").boundingBox();
+      await mouse.move(x + width - 10, y, { steps: 6 });
+      await frame.waitForFunction(() => document.querySelector(".lists").scrollLeft === 300);
+      await frame.locator("#four[data-over]").waitFor();
+      await mouse.up();
+      assert.deepEqual(await told(), ["paint to four"]);
+    }));
+
+  await t.test("the keys take it, go from place to place, leave it and let go of it", () =>
+    moving(async ({ frame, keyboard, told, still }) => {
+      const words = () => frame.getByRole("status").innerText();
+      await frame.getByRole("button", { name: "Paint" }).focus();
+      await keyboard.press("ArrowRight");
+      await still();
+      for (const key of ["Alt+ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight"]) await keyboard.press(key);
+      assert.equal(await words(), "On four");
+      await keyboard.press("ArrowLeft");
+      await keyboard.press("Space");
+      assert.deepEqual(await told(), ["paint to three"]);
+      await still();
+      for (const key of ["Alt+ArrowRight", "Escape", "Alt+ArrowRight", "ArrowLeft", "Enter", "Alt+ArrowRight", "Tab"]) await keyboard.press(key);
+      assert.equal(await words(), "");
+      await still();
+      await frame.getByRole("combobox").press("Alt+ArrowRight");
+      await still();
+    }));
+
+  await t.test("the drag of the browser never lands, as in Tisty", () =>
+    moving(async ({ frame, mouse, told, middleOf }) => {
+      await frame.getByText("The drag of the browser").hover();
+      await mouse.down();
+      await mouse.move(...(await middleOf("body > div:last-of-type")), { steps: 8 });
+      await mouse.up();
+      await frame.waitForFunction(() => window.told.length > 0);
+      assert.deepEqual(await told(), ["ended"]);
+    }));
 
   await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm", async () => {
     assert.deepEqual((await its("testing.mjs")).oneWay(calling("live.drop"), { permissions: [], methods: { "live.drop": [] } }, []), []);

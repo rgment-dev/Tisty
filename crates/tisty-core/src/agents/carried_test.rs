@@ -380,11 +380,20 @@ impl World {
             .map(|one| (one.name(), one.print()))
             .collect();
         for (name, said) in yes {
-            let grant = Grant {
-                said,
-                ..Grant::default()
-            };
+            let grant = self.yes(said);
             self.book.grant(&name, Some(grant));
+        }
+    }
+
+    /// The person's yes to what reads so, in every folder of the scene, there or not yet.
+    pub(crate) fn yes(&self, said: String) -> Grant {
+        let home = self.at("").canonicalize().unwrap();
+        let roots =
+            (PLACES.iter()).map(|(place, folder, _)| (place.to_string(), home.join(folder)));
+        Grant {
+            said,
+            roots: roots.collect(),
+            ..Grant::default()
         }
     }
 
