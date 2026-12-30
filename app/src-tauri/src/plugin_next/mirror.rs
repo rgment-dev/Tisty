@@ -14,6 +14,7 @@ use crate::plugin_bridge::{caught_up, doc_named, doc_reached, doc_within, lacks}
 use crate::{Session, held};
 
 mod asked;
+pub mod shape;
 
 const DOCS: &str = "docs.read";
 

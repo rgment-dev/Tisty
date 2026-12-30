@@ -133,7 +133,7 @@ fn answering(captures: &Captures, how: Ended) -> impl FnOnce(Handed) -> bool + '
 }
 
 fn nothing_waits(captures: &Captures) {
-    assert!(captures.waiting.lock().unwrap().is_empty());
+    assert!(captures.waiting.none());
 }
 
 #[test]

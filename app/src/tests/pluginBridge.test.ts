@@ -14,6 +14,7 @@ import { CAPTURE_METHOD } from "../plugins/captures";
 import { EVENTS_METHOD } from "../plugins/events";
 import { PING_METHOD } from "../plugins/health";
 import { COMMAND_METHOD } from "../plugins/host";
+import { SHAPE_METHOD } from "../plugins/next/shaping";
 import { wordsOf } from "../plugins/saying";
 
 const nap = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -956,7 +957,7 @@ describe("the clock of what Tisty awaits from the plugin", () => {
     read: { permission: "read", run: () => nap(ms).then(() => "read") },
   });
 
-  it.each([COMMAND_METHOD, CAPTURE_METHOD, EVENTS_METHOD])(
+  it.each([COMMAND_METHOD, CAPTURE_METHOD, EVENTS_METHOD, SHAPE_METHOD])(
     "stops for %s while Tisty owes it an answer, which it may need to give its own",
     async (work) => {
       const { bridge, say, settled } = connect(reading(160), { timeoutMs: 200 });
