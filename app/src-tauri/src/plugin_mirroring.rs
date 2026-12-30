@@ -377,17 +377,16 @@ fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
     let Some(machine) = tisty_core::machine::here() else {
         return Ran::Nothing;
     };
-    let ran = on_this_computer(|on| {
-        turn::round(&Ground {
-            session,
-            machine: &machine,
-            on,
-            standing: &|whose| standing(app, session, whose),
-            before: &unready,
-            wrote: &|stirred| wrote_in(app, stirred),
-        })
-    });
-    ran.unwrap_or(Ran::Nothing)
+    turn::round(&Ground {
+        session,
+        machine: &machine,
+        on: &|look| {
+            on_this_computer(|on| look(on));
+        },
+        standing: &|whose| standing(app, session, whose),
+        before: &unready,
+        wrote: &|stirred| wrote_in(app, stirred),
+    })
 }
 
 /// Open in this window, and still wanted by what is on the disk: another Tisty may have turned it off.

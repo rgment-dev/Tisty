@@ -37,6 +37,8 @@ pub(crate) struct Room {
     _away: Option<tempfile::TempDir>,
     /// The permissions of the mirrors wait for the whole of 1.1.
     early: Cell<Option<Early>>,
+    /// How many times what is outside Tisty was looked at.
+    looks: Cell<usize>,
 }
 
 fn whose() -> Whose {
@@ -89,6 +91,7 @@ impl Room {
             ways,
             _away: None,
             early: Cell::new(Some(early())),
+            looks: Cell::new(0),
         }
     }
 
@@ -229,12 +232,16 @@ impl Room {
         before: &dyn Fn(&Aside, &Path) -> BTreeSet<String>,
         wrote: &dyn Fn(Stirred),
     ) -> Ran {
-        let linux = Linux {
-            registered: &Vec::new,
-            running: &Vec::new,
-            inside: &|_| None,
+        let on = |look: Look<'_>| {
+            self.looks.set(self.looks.get() + 1);
+            let linux = Linux {
+                registered: &Vec::new,
+                running: &Vec::new,
+                inside: &|_| None,
+            };
+            let home = self.at.join("home");
+            look(&Computer::with(home, &|_| None, &|_| false, linux));
         };
-        let on = Computer::with(self.at.join("home"), &|_| None, &|_| false, linux);
         round(&Ground {
             session: &self.session,
             machine: MACHINE,
@@ -595,6 +602,16 @@ fn a_file_of_one_that_is_not_in_order_is_not_for_another_to_take() {
     let told = room.round_after(&|_, _| [first.clone()].into());
     assert!(told.stood.is_empty());
     assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn what_is_outside_is_looked_at_anew_for_each_file() {
+    let room = Room::new(OUT_ALONE);
+    for name in ["One", "Two"] {
+        room.doc(&format!("# {name}\n\nFirst.\n"));
+    }
+    assert_eq!(room.acts(), [Act::Write, Act::Write]);
+    assert_eq!(room.looks.get(), 3);
 }
 
 #[test]

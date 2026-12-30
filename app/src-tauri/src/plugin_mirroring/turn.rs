@@ -27,12 +27,15 @@ use crate::{Session, held};
 // Not the one the engine takes for the files alone: this one is held from the first look at the book.
 const TURN: &str = "turn.lock";
 pub const BOOK: &str = "book.json";
+/// What is done with this computer as it is right then.
+pub type Look<'l> = &'l mut dyn FnMut(&Computer<'_>);
+
 /// What a round asks of the app, each time anew: any of it may have changed since the last look.
 pub struct Ground<'a> {
     pub session: &'a Mutex<Session>,
     pub machine: &'a str,
-    /// What there is outside Tisty on this computer.
-    pub on: &'a Computer<'a>,
+    /// Shows what there is outside Tisty on this computer, looked at anew each time.
+    pub on: &'a dyn Fn(Look<'_>),
     /// Puts in order what has to be before anything moves, such as the notes of an earlier Tisty, and gives back the
     /// mirrors it could not. Those stand still, and no other for them.
     pub before: &'a dyn Fn(&Aside, &Path) -> BTreeSet<String>,
@@ -40,6 +43,15 @@ pub struct Ground<'a> {
     pub standing: &'a dyn Fn(&Whose) -> Option<Installed>,
     /// Told of each document that took words from outside, for whoever has it open.
     pub wrote: &'a dyn Fn(Stirred),
+}
+
+impl Ground<'_> {
+    /// `None` when nobody can tell where the person's folders are.
+    fn looks<T>(&self, how: impl Fn(&Computer<'_>) -> T) -> Option<T> {
+        let mut seen = None;
+        (self.on)(&mut |on| seen = Some(how(on)));
+        seen
+    }
 }
 
 /// Why nothing at all moves on this computer, until it is mended.
@@ -114,9 +126,13 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let owners = owners(seen.state());
     let whose: BTreeSet<&Whose> = owners.values().map(|one| &one.whose).collect();
     let records: Vec<Installed> = whose.into_iter().filter_map(ground.standing).collect();
-    let places = named(seen.state());
-    let judge = Judge::of(ground.on, seen.paths(), &records, places);
-    let mut laid = judge.laid(seen.state(), seen.device(), &book);
+    let laid = ground.looks(|on| {
+        let judge = Judge::of(on, seen.paths(), &records, named(seen.state()));
+        judge.laid(seen.state(), seen.device(), &book)
+    });
+    let Some(mut laid) = laid else {
+        return Ran::Nothing;
+    };
     // A file that one of those goes to is not for another to take while they stand still.
     let kept: BTreeSet<String> = (laid.due.iter())
         .filter(|one| unready.contains(&one.mirror))
@@ -197,13 +213,17 @@ impl Table<'_> {
         if set.print() != owner.print {
             return Err(Why::Unagreed);
         }
-        let places = BTreeSet::from([(by.clone(), place.to_owned())]);
-        let records = std::slice::from_ref(&record);
-        let judge = Judge::of(self.ground.on, seen.paths(), records, places);
-        judge.stands(seen.state(), from, at)?;
-        if judge.root(&by, place).as_ref() != self.roots.get(from) {
-            return Err(Why::Moved);
-        }
+        // Looked at anew for each file: a distribution may have been shut down since, and a folder be another one.
+        let stands = self.ground.looks(|on| {
+            let places = BTreeSet::from([(by.clone(), place.to_owned())]);
+            let judge = Judge::of(on, seen.paths(), std::slice::from_ref(&record), places);
+            judge.stands(seen.state(), from, at)?;
+            match judge.root(&by, place).as_ref() == self.roots.get(from) {
+                true => Ok(()),
+                false => Err(Why::Moved),
+            }
+        });
+        stands.unwrap_or(Err(Why::Failed))?;
         Ok((owner, record))
     }
 }
