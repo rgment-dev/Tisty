@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use tisty_core::api::sharing::veiled::VeilKey;
-use tisty_core::api::syncing::linked;
+use tisty_core::api::syncing::linked::{self, Origin};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::things::{Inside, Thing};
@@ -63,6 +63,10 @@ pub(super) struct Outside<'a> {
     pub mirrors: &'a Path,
     pub record: &'a Installed,
     pub for_once: &'a dyn Fn() -> Places,
+    /// Whether every document those words came from is one it may see so.
+    pub from: &'a dyn Fn(&Origin) -> bool,
+    /// It sees only what came from some documents, and not whatever was there.
+    pub held_to_some: bool,
 }
 
 impl Outside<'_> {
@@ -101,7 +105,8 @@ impl Outside<'_> {
                 return Err(Refused::For(Cause::Link).into());
             }
             let was = coming.was.as_deref().map(linked::printed);
-            linked::write_over(self.mirrors, at, &coming.will, Some(&was)).map_err(unwritten)?;
+            linked::write_from(self.mirrors, at, &coming.will, Some(&was), &coming.from)
+                .map_err(unwritten)?;
             Ok(coming)
         })
     }
@@ -131,15 +136,22 @@ impl Outside<'_> {
         look: impl FnOnce(&Found<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
         let (private, record) = (self.private, self.record);
+        let lasting = |one| plugin_placed::lasting(private, record, &[one], named.place);
         let given = || match wants {
-            Wants::Copies => {
-                plugin_placed::lasting(private, record, &[PlaceUse::Read], named.place)
-            }
+            Wants::Copies => match lasting(PlaceUse::Read) {
+                Ok(place) => Ok((place, self.held_to_some)),
+                // Bringing what a file says already shows it, but only what came from what it may see.
+                Err(why) => lasting(PlaceUse::In)
+                    .map(|place| (place, true))
+                    .map_err(|_| why),
+            },
             Wants::Now => {
                 plugin_placed::to_read_among(private, record, &(self.for_once)(), named.place)
+                    .map(|place| (place, false))
             }
         };
-        let place = given()?;
+        let as_given = given()?;
+        let (place, some) = &as_given;
         let key = VeilKey::here(self.private).map_err(|_| Refused::Failed)?;
         let of = format!(
             "{}\0{}\0{}",
@@ -147,9 +159,9 @@ impl Outside<'_> {
             named.place,
             named.file.unwrap_or("")
         );
-        plugin_files::within(self.private, &place, named.file, |one| {
+        plugin_files::within(self.private, place, named.file, |one| {
             one.judged()?;
-            let at = self.shelved_as(&one.at(), &place);
+            let at = self.shelved_as(&one.at(), place);
             let name = at.file_name().unwrap_or_default().to_string_lossy();
             let words = |bytes: &[u8]| {
                 let (covered, many) = plugin_files::covered(&name, bytes, &key.seal(&of))?;
@@ -160,7 +172,7 @@ impl Outside<'_> {
                 })
             };
             // Asked again right before anything is given or written: it may have been taken back meanwhile.
-            let still = || match given()? == place {
+            let still = || match given()? == as_given {
                 true => Ok(one.judged()?),
                 false => Err(Refused::Changed.into()),
             };
@@ -169,13 +181,14 @@ impl Outside<'_> {
                 at: &at,
                 place: named.place,
                 file: named.file,
+                given: some.then_some(self.from),
                 away: one.away(),
                 words: &words,
                 says: &|| one.says(),
             };
             look(&Found {
                 file: &file,
-                place: &place,
+                place,
                 root: one.root(),
                 still: &still,
             })

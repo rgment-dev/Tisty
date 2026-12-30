@@ -21,10 +21,10 @@ pub const FAMILY: Family = Family {
     doors: &[
         writes("history.keep", &[KEEP]).may(&["files.read"]).ready(),
         reads("history.list", &[READ])
-            .may(&["docs.read", "files.read"])
+            .may(&["docs.read", "files.read", "mirror.in"])
             .ready(),
         asks("history.get", &[READ])
-            .may(&["docs.read", "files.read", "secrets.pass"])
+            .may(&["docs.read", "files.read", "mirror.in", "secrets.pass"])
             .gives()
             .ready(),
         asks("history.compare", &[])
@@ -32,6 +32,7 @@ pub const FAMILY: Family = Family {
                 READ,
                 "docs.read",
                 "files.read",
+                "mirror.in",
                 "reviews.propose",
                 "reviews.read",
                 "secrets.pass",
@@ -42,6 +43,7 @@ pub const FAMILY: Family = Family {
             .may(&[
                 "docs.read",
                 "files.read",
+                "mirror.in",
                 "mirror.out",
                 "mirror.obeyed",
                 "mirror.runnable",

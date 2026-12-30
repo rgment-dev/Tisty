@@ -17,7 +17,8 @@ pub use kept::{
     read_kept, said_from, say_anew, say_from, say_or_drop, shelved,
 };
 pub use standing::{
-    Stand, emptied_up, escapes, on_disk, printed, remove, restore, stand, weigh, write, write_over,
+    Stand, emptied_up, escapes, on_disk, printed, remove, restore, stand, weigh, write, write_from,
+    write_over,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

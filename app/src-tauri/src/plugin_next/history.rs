@@ -11,6 +11,7 @@ use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::{from_a_plugin, veiled_text, veils_in};
 use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, holds_a_mark, unnumbered, veiled};
+use tisty_core::api::syncing::linked::Origin;
 use tisty_core::model::Kept;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
@@ -224,9 +225,14 @@ impl Past<'_> {
                 return Err(Refused::Unfit.into());
             }
             let name = asked.name.0.as_ref().map(|name| name.as_str());
-            self.whole(KEEP)?;
+            if !holds_whole(self.record, KEEP) {
+                return Err(lacks::of(self.record, KEEP).into());
+            }
             let kept = |file: &Filed<'_>| file.keep(named.version, name);
-            return Ok(done(self.outside(&named, Wants::Copies, kept)?, None));
+            return Ok(done(
+                self.outside(&named, (Some(KEEP), Wants::Copies), kept)?,
+                None,
+            ));
         }
         let (id, version) = named_in(&asked.of)?;
         let name = asked.name.0.as_ref().map(|name| name.as_str());
@@ -271,22 +277,33 @@ impl Past<'_> {
     fn outside<T>(
         &self,
         named: &Named<'_>,
-        wants: Wants,
+        (permission, wants): (Option<&'static str>, Wants),
         look: impl FnOnce(&Filed<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
         self.going()?;
-        self.places(|outside| outside.on(named, wants, look))
+        self.places(permission, |outside| outside.on(named, wants, look))
     }
 
-    /// One held to a folder of documents says nothing of a file outside.
-    fn whole(&self, permission: &'static str) -> Result<(), Fault> {
-        match holds_whole(self.record, permission) {
-            true => Ok(()),
-            false => Err(lacks::of(self.record, permission).into()),
+    /// One held to a folder of documents sees of a file outside only what came from them.
+    fn places<T>(
+        &self,
+        permission: Option<&'static str>,
+        does: impl FnOnce(&Outside<'_>) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
+        if let Some(needs) = permission.filter(|needs| !holds(self.record, needs)) {
+            return Err(lacks::of(self.record, needs).into());
         }
-    }
-
-    fn places<T>(&self, does: impl FnOnce(&Outside<'_>) -> T) -> T {
+        let permission = permission.unwrap_or(READ);
+        let from = |docs: &Origin| {
+            let Some(docs) = docs.as_ref().filter(|docs| !docs.is_empty()) else {
+                return false;
+            };
+            let now = held(self.session);
+            docs.iter().all(|file| {
+                doc_named(&now.state, file)
+                    .is_some_and(|kept| read_through(&now, self.record, kept, permission))
+            })
+        };
         let (private, mirrors) = {
             let now = held(self.session);
             (now.paths.private(), now.paths.mirrors())
@@ -296,14 +313,17 @@ impl Past<'_> {
             mirrors: &mirrors,
             record: self.record,
             for_once: self.for_once,
+            from: &from,
+            held_to_some: !holds_whole(self.record, permission),
         })
     }
 
     fn returning(&self, named: &Named<'_>, over: Option<&str>) -> Result<(Coming, Settled), Fault> {
         let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
-        self.whole(RESTORE)?;
         self.going()?;
-        let coming = self.places(|outside| outside.returning(named, version, over))?;
+        let coming = self.places(Some(RESTORE), |outside| {
+            outside.returning(named, version, over)
+        })?;
         let mut said = json!({ "place": named.place });
         if let Some(file) = named.file {
             said["file"] = json!(file);
@@ -319,8 +339,9 @@ impl Past<'_> {
                 return Err(Fault::invalid("of"));
             }
             let after = asked.after.0.as_ref().map(|after| after.as_str());
-            self.whole(READ)?;
-            return self.outside(&named, Wants::Copies, |file| file.listed(after));
+            return self.outside(&named, (Some(READ), Wants::Copies), |file| {
+                file.listed(after)
+            });
         }
         let (id, None) = named_in(&asked.of)? else {
             return Err(Fault::invalid("of"));
@@ -370,8 +391,9 @@ impl Past<'_> {
         if let Some(named) = outside::named(&asked.of) {
             let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
             let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
-            self.whole(READ)?;
-            let told = self.outside(&named, Wants::Copies, |file| file.then(version))?;
+            let told = self.outside(&named, (Some(READ), Wants::Copies), |file| {
+                file.then(version)
+            })?;
             let (text, next) = part(&told.covered, from);
             return Ok(ThingRead {
                 of: asked.of.clone(),
@@ -414,12 +436,11 @@ impl Past<'_> {
             }));
         }
         if let Some(named) = outside::named(of) {
-            if named.version.is_some() {
-                self.whole(READ)?;
-            }
             let told = match named.version {
-                Some(version) => self.outside(&named, Wants::Copies, |file| file.then(version)),
-                None => self.outside(&named, Wants::Now, |file| file.now()),
+                Some(version) => self.outside(&named, (Some(READ), Wants::Copies), |file| {
+                    file.then(version)
+                }),
+                None => self.outside(&named, (None, Wants::Now), |file| file.now()),
             };
             return Ok(Side::File(told?));
         }

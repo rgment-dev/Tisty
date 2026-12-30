@@ -19,9 +19,9 @@ pub(super) struct Room {
     session: Housed<Mutex<Session>>,
 }
 
-struct Page {
+pub(super) struct Page {
     id: Ulid,
-    file: String,
+    pub(super) file: String,
 }
 
 pub(super) fn room() -> Room {
@@ -109,7 +109,7 @@ impl Room {
         crate::held(&self.session).paths.clone()
     }
 
-    fn page_in(&self, body: &str, folder: Option<Ulid>) -> Page {
+    pub(super) fn page_in(&self, body: &str, folder: Option<Ulid>) -> Page {
         let mut now = crate::held(&self.session);
         let made =
             tisty_core::docs::create(&now.paths.docs(), &now.config.device_id, body).unwrap();
@@ -129,7 +129,7 @@ impl Room {
         self.page_in(body, None)
     }
 
-    fn folder(&self, name: &str) -> Ulid {
+    pub(super) fn folder(&self, name: &str) -> Ulid {
         let id = Ulid::generate();
         let d = FolderAdd {
             name: name.into(),

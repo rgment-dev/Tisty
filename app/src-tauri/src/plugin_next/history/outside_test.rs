@@ -285,34 +285,124 @@ fn copies_kept_under_other_capitals_are_found_only_where_the_system_tells_none_a
     assert_eq!(found, usize::from(Current::NAMES_FOLD_CASE));
 }
 
+impl Lab {
+    fn writes_from(&self, says: &str, docs: &[&str]) {
+        let root = PathBuf::from(standing::shown(&self.folder().canonicalize().unwrap()));
+        let at = FILE.split('/').fold(root, |at, step| at.join(step));
+        let docs = Some(docs.iter().map(|one| (*one).to_owned()).collect());
+        let home = self.room.paths().mirrors();
+        linked::write_from(&home, &at, says.as_bytes(), None, &docs).unwrap();
+    }
+
+    fn versions(&self, who: &Installed) -> Vec<String> {
+        let said = self
+            .room
+            .call(who, "history.list", json!({ "of": now(FILE) }));
+        let said = said.unwrap();
+        let all = said["items"].as_array().unwrap().iter();
+        all.map(|one| one["of"]["version"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    /// Its five first copies come from: nobody knows, the folder, elsewhere, both and the folder.
+    fn written_from_some(uses: &[PlaceUse]) -> (Self, String) {
+        let lab = Self::with(PlaceKind::Folder, uses);
+        let folder = lab.room.folder("Work");
+        let here = lab.room.page_in("# Here\n", Some(folder)).file;
+        let there = lab.room.page_in("# There\n", None).file;
+        lab.writes(FILE, "before\n");
+        lab.writes_from("one\n", &[&here]);
+        lab.writes_from("two\n", &[&there]);
+        lab.writes_from("three\n", &[&here, &there]);
+        lab.writes_from("four\n", &[&here]);
+        lab.writes_from("five\n", &[&there]);
+        (lab, folder.to_string())
+    }
+}
+
 #[test]
-fn a_permission_held_to_a_folder_of_documents_opens_no_copy() {
-    let lab = Lab::new();
-    lab.writes(FILE, "one\n");
-    lab.writes(FILE, "two\n");
-    let reads = grant("files.read", Reach::Everything);
-    let narrow = grant("history.read", Reach::Folder("Work".to_owned()));
-    let chosen = Grant {
-        within: Some("Work".to_owned()),
-        ..grant("history.read", Reach::Everything)
+fn a_permission_held_to_a_folder_gives_the_copies_that_came_from_its_documents() {
+    let (lab, folder) = Lab::written_from_some(WRITES);
+    let whole = |id| grant(id, Reach::Everything);
+    let within = |id| Grant {
+        within: Some(folder.clone()),
+        ..whole(id)
+    };
+    let narrow = |id| grant(id, Reach::Folder(folder.clone()));
+    let with = |held: [Grant; 2]| {
+        let mut all = ["files.read", "docs.read", "mirror.out"]
+            .map(whole)
+            .to_vec();
+        all.extend(held);
+        record("scribe", Provenance::Reviewed, all)
     };
 
-    for held in [narrow, chosen] {
-        let who = record("scribe", Provenance::Reviewed, vec![reads.clone(), held]);
-        for (name, args) in [
-            ("history.list", json!({ "of": now(FILE) })),
-            ("history.get", json!({ "of": then("1") })),
-            (
-                "history.compare",
-                json!({ "was": then("1"), "now": now(FILE) }),
-            ),
-        ] {
-            let said = lab.room.call(&who, name, args).unwrap_err();
-            assert_eq!(said.why, Refused::Denied, "{name}");
+    for who in [
+        with(["history.read", "history.restore"].map(narrow)),
+        with(["history.read", "history.restore"].map(within)),
+    ] {
+        assert_eq!(lab.versions(&who), ["5", "2"]);
+        let get = |version| {
+            lab.room
+                .call(&who, "history.get", json!({ "of": then(version) }))
+        };
+        assert_eq!(get("2").unwrap()["text"], "one\n");
+        for hidden in ["1", "3", "4", "6"] {
+            assert_eq!(get(hidden).unwrap_err().why, Refused::Missing, "{hidden}");
+            let back = asks(&lab, &who, then(hidden)).unwrap_err();
+            assert_eq!(back.why, Refused::Missing, "{hidden}");
         }
-        let now_alone = json!({ "was": { "text": "two" }, "now": now(FILE) });
-        lab.room.call(&who, "history.compare", now_alone).unwrap();
+        asks(&lab, &who, then("2")).unwrap();
     }
+    assert_eq!(lab.versions(&reader()), ["5", "4", "3", "2", "1"]);
+}
+
+#[test]
+fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
+    let (lab, folder) = Lab::written_from_some(WRITES);
+    let looked = asks(&lab, &writer(), then("2")).unwrap();
+    says_yes(
+        &lab,
+        &writer(),
+        then("2"),
+        looked["ticket"].as_str().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(lab.says(FILE), "one\n");
+    lab.writes(FILE, "six\n");
+
+    let all = ["files.read", "docs.read"].map(|id| grant(id, Reach::Everything));
+    let narrow = grant("history.read", Reach::Folder(folder));
+    let who = record(
+        "scribe",
+        Provenance::Reviewed,
+        all.into_iter().chain([narrow]).collect(),
+    );
+    assert_eq!(lab.versions(&who), ["5", "2"]);
+    lab.writes_from("seven\n", &[]);
+    assert_eq!(lab.versions(&who), ["8", "5", "2"]);
+}
+
+#[test]
+fn who_brings_what_a_file_says_sees_the_copies_of_what_it_may_read() {
+    let (lab, folder) = Lab::written_from_some(&[PlaceUse::In]);
+    let who = holding(&["history.read", "mirror.in", "docs.read"]);
+    assert_eq!(lab.versions(&who), ["5", "4", "3", "2"]);
+    let mut narrow = who.clone();
+    narrow.granted[2] = grant("docs.read", Reach::Folder(folder));
+    assert_eq!(lab.versions(&narrow), ["5", "2"]);
+
+    let refused = |who: &Installed| {
+        lab.room
+            .call(who, "history.list", json!({ "of": now(FILE) }))
+            .unwrap_err()
+            .why
+    };
+    assert_eq!(refused(&reader()), Refused::Unapproved);
+    assert_eq!(
+        refused(&holding(&["history.read", "docs.read"])),
+        Refused::Denied
+    );
 }
 
 #[test]

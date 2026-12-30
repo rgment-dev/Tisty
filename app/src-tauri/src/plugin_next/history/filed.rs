@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
-use tisty_core::api::syncing::linked::{self, Kept};
+use tisty_core::api::syncing::linked::{self, Kept, Origin};
 use tisty_plugin::calls::history::VersionCard;
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused};
@@ -19,6 +19,8 @@ pub(super) struct Filed<'a> {
     pub file: Option<&'a str>,
     /// What some bytes of it say, and the same with every password and key covered.
     pub words: &'a dyn Fn(&[u8]) -> Result<Told, Refused>,
+    /// Which of its copies may be told of, by the documents they came from. None when it is all of them.
+    pub given: Option<&'a dyn Fn(&Origin) -> bool>,
     /// Why its place does not open now, if it does not. The copies are Tisty's and are given all the same.
     pub away: Option<Refused>,
     /// What it says now, or none when it is not there.
@@ -31,6 +33,7 @@ pub(super) struct Coming {
     pub at: PathBuf,
     pub was: Option<Vec<u8>>,
     pub will: Vec<u8>,
+    pub from: Origin,
     /// What the plugin is told of it once it is there.
     pub print: String,
 }
@@ -62,7 +65,11 @@ impl Filed<'_> {
     }
 
     fn copies(&self) -> Vec<Kept> {
-        linked::kept(self.home, self.at)
+        let mut all = linked::kept(self.home, self.at);
+        if self.given.is_some() {
+            all.retain(|one| self.copy(one.n).is_ok());
+        }
+        all
     }
 
     pub fn listed(&self, after: Option<&str>) -> Result<Listed<VersionCard>, Fault> {
@@ -95,13 +102,22 @@ impl Filed<'_> {
         })
     }
 
-    fn copy(&self, version: &str) -> Result<Vec<u8>, Fault> {
-        let copy = numbered(version).ok_or(Refused::Missing)?;
-        linked::read_kept(self.home, self.at, copy).map_err(|_| Refused::Missing.into())
+    /// One it may not be told of is answered as one that is not there.
+    fn copy(&self, n: u64) -> Result<(Vec<u8>, Origin), Fault> {
+        let copy = linked::read_kept(self.home, self.at, n).map_err(|_| Refused::Missing)?;
+        let from = linked::kept_from(self.home, self.at, n, &copy);
+        match self.given.is_none_or(|given| given(&from)) {
+            true => Ok((copy, from)),
+            false => Err(Refused::Missing.into()),
+        }
+    }
+
+    fn named(&self, version: &str) -> Result<(Vec<u8>, Origin), Fault> {
+        self.copy(numbered(version).ok_or(Refused::Missing)?)
     }
 
     pub fn then(&self, version: &str) -> Result<Told, Fault> {
-        Ok((self.words)(&self.copy(version)?)?)
+        Ok((self.words)(&self.named(version)?.0)?)
     }
 
     /// Only words: the person has to see what they say yes to, on each side.
@@ -110,7 +126,7 @@ impl Filed<'_> {
             return Err(why.into());
         }
         let was = (self.says)()?;
-        let will = self.copy(version)?;
+        let (will, from) = self.named(version)?;
         if let Some(was) = &was {
             (self.words)(was)?;
         }
@@ -119,6 +135,7 @@ impl Filed<'_> {
             print: (self.words)(&will)?.print,
             was,
             will,
+            from,
         })
     }
 
@@ -128,16 +145,18 @@ impl Filed<'_> {
         let failed = |_| Fault::from(Refused::Failed);
         let copy = match version {
             Some(version) => {
-                self.copy(version)?;
-                numbered(version).ok_or(Refused::Missing)?
+                let copy = numbered(version).ok_or(Refused::Missing)?;
+                self.copy(copy)?;
+                copy
             }
             None => {
                 let now = (self.says)()?.ok_or(Refused::Missing)?;
                 (self.words)(&now)?;
+                let from = linked::said_from(self.home, self.at);
                 if name.is_some() && named(&all) >= linked::KEPT_AT_MOST {
                     return Err(Refused::Full.into());
                 }
-                linked::keep(self.home, self.at, &now, None).map_err(failed)?
+                linked::keep(self.home, self.at, &now, from.as_ref()).map_err(failed)?
             }
         };
         if let Some(name) = name {
