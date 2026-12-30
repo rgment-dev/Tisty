@@ -147,7 +147,7 @@ pub struct TreeDocs {
     #[serde(rename = "where")]
     #[cfg_attr(feature = "contract", schemars(with = "Filter"))]
     pub filter: Value,
-    /// The parts or the fields that say what goes together, up to 3, under what the last one says. Left out, they go one after another. A document that lacks one is in no group, and goes after the rows as any other. With head, a group of one is only its document.
+    /// The parts or the fields that say what goes together, up to 3. They make one group and not one inside another, called what the last one says. Left out, they go one after another. A document that lacks one is in no group, and goes after the rows as any other. With head, a group of one is only its document.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "contract", schemars(length(max = MOST_BY)))]
     pub by: Vec<String>,
