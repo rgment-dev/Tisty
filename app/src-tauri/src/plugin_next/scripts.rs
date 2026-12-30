@@ -55,6 +55,8 @@ struct Question {
     window: String,
     /// What the yes keeps, just as it was shown.
     shown: Vec<Wanted>,
+    /// What runs each of those, as it was shown.
+    with: Vec<String>,
     /// All it asked for, in its order, with what was approved before.
     names: Vec<String>,
 }
@@ -89,6 +91,8 @@ pub struct Shown {
     lines: Vec<Line>,
     /// Whether the person approved another one of this name before.
     again: bool,
+    /// Whether they had it paused, also if the plugin dropped it since.
+    paused: bool,
     /// Where and when it will be used, as its plugin says it.
     used: Option<String>,
     /// The name of what it hangs from, and is taken back with.
@@ -145,7 +149,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         "processes.drop" => {
             let one = read::<ProcessesDrop>(asked.args)?.script;
-            match scripts::forget(&home, owner, one.as_str()) {
+            match scripts::dropped(&home, owner, one.as_str()) {
                 Ok(true) => Ok(json(&Settled {
                     answer: Outcome::Done,
                     things: Vec::new(),
@@ -449,8 +453,8 @@ fn runs_with(one: &Wanted) -> Result<String, Refused> {
         let inside = hook_run::linux_interpreter(ending).ok_or(Refused::Unfit)?;
         return Ok(inside.0.to_owned());
     }
-    let (program, _) = hook_run::interpreter(ending).map_err(|_| Refused::Unfit)?;
-    Ok(plain(&program))
+    let runner = scripts::Runner::of(&one.name, None).ok_or(Refused::Unfit)?;
+    Ok(plain(&runner.program))
 }
 
 fn plain(at: &Path) -> String {
@@ -470,7 +474,7 @@ fn question(
     let standing = scripts::standing(home, owner);
     let changed = |name: &str| {
         let one = standing.iter().find(|one| one.name == name);
-        one.is_some_and(|one| one.state == Stands::Changed)
+        one.is_some_and(|one| matches!(one.state, Stands::Changed | Stands::NoInterpreter))
     };
     let names: Vec<String> = wanted.iter().map(|taken| taken.one.name.clone()).collect();
     let covered = |one: &Wanted| match scripts::kept(home, owner, &one.name) {
@@ -492,7 +496,11 @@ fn question(
     }
     let scripts = new
         .iter()
-        .map(|taken| shown(taken, known(&taken.one.name)))
+        .map(|taken| {
+            let name = &taken.one.name;
+            let paused = scripts::was_paused(home, owner, name);
+            shown(taken, known(name), paused)
+        })
         .collect::<Result<Vec<_>, _>>()?;
     // Other words do not make another question of one the person said no to, and another thing of the same name does.
     let bare: Vec<Shown> = scripts
@@ -517,6 +525,7 @@ fn question(
         },
     };
     let question = Question {
+        with: sheet.scripts.iter().map(|one| one.with.clone()).collect(),
         ticket,
         print: record.print.clone(),
         window: window.to_owned(),
@@ -526,7 +535,7 @@ fn question(
     Ok((question, sheet))
 }
 
-fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
+fn shown(taken: &Taken, again: bool, paused: bool) -> Result<Shown, Refused> {
     let one = &taken.one;
     let mut said = one.manner.lines.iter().flat_map(texts);
     Ok(Shown {
@@ -542,6 +551,7 @@ fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
         keeps: one.manner.keeps.iter().cloned().collect(),
         lines: one.manner.lines.clone(),
         again,
+        paused,
         used: taken.used.clone(),
         hangs: taken.hangs.clone(),
         changes_line_ends: scripts::changes_line_ends(one),
@@ -778,7 +788,10 @@ fn agreed(
         let its = |place| still_given(&places, place, one.distro.as_ref());
         one.place.as_ref().is_none_or(its)
     };
-    if !question.shown.iter().all(given) {
+    // What runs each is found again to be kept, and has to be the one the person read.
+    let same = |(one, with): (&Wanted, &String)| runs_with(one).is_ok_and(|now| now == *with);
+    let mut shown = question.shown.iter().zip(&question.with);
+    if !question.shown.iter().all(given) || !shown.all(same) {
         return Err(Refusal::of("stopped"));
     }
     scripts::approve_all(home, &question.shown, jiff::Timestamp::now())

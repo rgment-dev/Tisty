@@ -237,15 +237,19 @@ export interface ScriptLine {
 }
 
 /**
- * Keeps an answer from coming again and again. Kept back, the caller is told nothing and all is
- * well.
+ * Keeps an answer from coming again and again, as when a mail program calls for each message and is
+ * to answer once in each conversation. It remembers what it said for a week. Kept back, the caller
+ * is told nothing and all is well.
  */
 export interface ScriptRepeat {
   /** The fields of what the caller sends in that tell one of its rounds from another. */
   readonly by: readonly string[];
   /** How often it may come. */
   readonly times: ScriptTimes;
-  /** The field where the caller itself says whether it had this answer just before. */
+  /**
+   * The field where the caller itself says whether it had this answer just before, as one that
+   * tries again may.
+   */
   readonly told?: string;
 }
 
@@ -301,7 +305,7 @@ export type ScriptState =
   | "distro-missing"
   /** What Tisty keeps of it is not what the person approved. It takes a new yes. */
   | "changed"
-  /** Nothing on this computer runs that kind of script now. */
+  /** The program that ran it when the person approved it is not there now. It takes a new yes. */
   | "no-program"
   /** This version of Tisty cannot read what was approved. It can still be dropped. */
   | "unreadable";

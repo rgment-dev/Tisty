@@ -51,6 +51,7 @@ const script = (over: Partial<ScriptShown> = {}): ScriptShown => ({
   keeps: [],
   lines: [],
   again: false,
+  paused: false,
   used: null,
   hangs: null,
   changesLineEnds: false,
@@ -260,6 +261,17 @@ describe("scripts a plugin asks the person to approve", () => {
     const said = document.body.textContent ?? "";
     expect(said.split(at)).toHaveLength(3);
     expect(said.split(`${t("pluginPlacesLeads")} ${leads}`)).toHaveLength(2);
+    await userEvent.click(button("pluginScriptsNo"));
+    await asked;
+  });
+
+  it("remind the person that they had one paused", async () => {
+    call.mockResolvedValue(sheet({ scripts: [script({ again: true, paused: true })] }));
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+    expect(screen.getByText(t("pluginScriptWasPaused"))).toBeTruthy();
+    expect(screen.queryByText(t("pluginScriptAgain"))).toBeNull();
     await userEvent.click(button("pluginScriptsNo"));
     await asked;
   });

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use reqwest::Url;
-use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue};
+use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue, LOCATION};
 use serde_json::Value;
 use tisty_core::Paths;
 use tisty_plugin::bridge::Method;
@@ -22,6 +22,10 @@ use zeroize::Zeroizing;
 
 use super::{LONGEST_BODY, Refused, admitted, cut, lacks};
 use crate::afar;
+
+#[path = "plugin_bridge_net_going.rs"]
+mod going;
+pub use going::call;
 
 // For the whole call, its answer read included, and under the window's own limit: the plugin hears what happened.
 const PATIENCE: Duration = Duration::from_secs(8);
@@ -70,7 +74,7 @@ const TOLD: &[&str] = &[
     "retry-after",
 ];
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Asked {
     pub plugin: String,
     pub verb: reqwest::Method,
@@ -82,7 +86,7 @@ pub struct Asked {
     pub secret: Option<Sends>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Sends {
     record: Box<Installed>,
     setting: String,
@@ -90,7 +94,7 @@ pub struct Sends {
     how: How,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum How {
     Bearer,
     Basic(String),
@@ -197,7 +201,7 @@ fn sends(record: &Installed, said: SecretSent, beside: &HeaderMap) -> Result<Sen
 }
 
 /// Reads the secret a call names, once Tisty's own locks are let go: the system may stop to ask the person.
-pub fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
+fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
     let Some(sends) = &asked.secret else {
         return Ok(None);
     };
@@ -369,15 +373,17 @@ fn followed(hosts: Vec<String>, key: Option<&Key>) -> impl Fn(&Url) -> bool + Se
     move |to| within(&hosts, to)
 }
 
-pub fn fetched(
-    asked: Asked,
-    key: Option<Key>,
-    stopped: &dyn Fn() -> bool,
-) -> Result<Fetched, Refused> {
-    let _place = Place::taken(&SENDING, &asked.plugin)?;
+fn fetched(asked: Asked, key: Option<Key>, stopped: &dyn Fn() -> bool) -> Result<Fetched, Refused> {
     let follows = followed(asked.hosts.clone(), key.as_ref());
     let client = afar::client_kept_to(follows).map_err(|_| Refused::Failed)?;
-    until(PATIENCE, stopped, sent(client, asked, key))
+    Ok(until(PATIENCE, stopped, sent(client, asked, key))?.said)
+}
+
+#[derive(Debug)]
+struct Reached {
+    said: Fetched,
+    /// Where it was sent on to, as the host wrote it: what the plugin is told may have a secret hidden in it.
+    to: Option<String>,
 }
 
 // Dropping the work is what ends it, wherever it was: greeting, sending, following a redirect or reading the answer.
@@ -412,7 +418,7 @@ fn until<T>(
     said
 }
 
-async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result<Fetched, Refused> {
+async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result<Reached, Refused> {
     let mut request = client.request(asked.verb, asked.url).headers(asked.headers);
     let mut hidden = None;
     if let Some(key) = key {
@@ -428,6 +434,11 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
     }
     let mut answer = request.send().await.map_err(|_| Refused::Failed)?;
     let status = answer.status().as_u16();
+    let to = answer
+        .headers()
+        .get(LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
     let headers = TOLD
         .iter()
         .filter_map(|name| {
@@ -450,11 +461,12 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
     }
     let mut body = cut(said);
     body.cut |= stopped;
-    Ok(Fetched {
+    let said = Fetched {
         status,
         headers,
         body,
-    })
+    };
+    Ok(Reached { said, to })
 }
 
 #[cfg(test)]

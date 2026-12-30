@@ -33,7 +33,7 @@ use crate::{Session, held, native};
 
 pub mod deciding;
 
-const READ: &str = "reviews.read";
+pub(super) const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
 const DOCS: &str = "docs.read";
 

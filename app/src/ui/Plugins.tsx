@@ -27,7 +27,7 @@ import {
   pluginTurnOn,
   type Row,
 } from "../api/pluginKeeping";
-import { pluginScripts, pluginScriptsOff } from "../api/pluginScripts";
+import { pluginScripts, pluginScriptsOff, type ScriptSeen } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
 import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
@@ -44,8 +44,10 @@ import Modal from "./Modal";
 import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
+import PluginMirrorsStuck from "./PluginMirrorsStuck";
 import { useRemoving } from "./PluginRemoving";
 import { AuthorsGuide } from "./PluginsInvite";
+import PluginsLeft from "./PluginsLeft";
 import { Feedback, Heeded, Note, NoteButton } from "./RowNotes";
 import { Band, Knob, Line, mild, strong } from "./Rows";
 import StillAsking from "./StillAsking";
@@ -245,7 +247,9 @@ export default function Plugins({ tell, fail }: Props) {
   const goOn = async ({ id, name }: Row) => {
     if (!PLUGIN_API_NEXT) return;
     const all = (await pluginScripts(id)) ?? [];
-    const going = all.filter((one) => one.allowed && one.state === "ready").length;
+    // What keeps one from running now may end later. One they paused goes on only when they say so.
+    const goes = ({ state }: ScriptSeen) => state !== "paused" && state !== "unreadable";
+    const going = all.filter((one) => one.allowed && goes(one)).length;
     if (going === 0) return;
     const said = fill(
       going === 1 ? "pluginScriptGoesOn" : "pluginScriptsGoOn",
@@ -369,6 +373,7 @@ export default function Plugins({ tell, fail }: Props) {
           </Note>
         </div>
       )}
+      {PLUGIN_API_NEXT && <PluginMirrorsStuck />}
       {(COMMUNITY_PLUGINS || theirs.length > 0) && (
         <section aria-label={t("pluginsFromCommunity")}>
           <Band
@@ -446,6 +451,7 @@ export default function Plugins({ tell, fail }: Props) {
         working={working}
         onPick={(id) => doing("plugins", pluginDrawsMermaid(id).then(reopened))}
       />
+      <PluginsLeft from={listed} />
     </div>
   );
 }

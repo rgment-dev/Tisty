@@ -29,6 +29,7 @@ const LONGEST_FIELD: usize = 64;
 const LONGEST_TITLE: usize = 160;
 const TITLE: &str = "title";
 const ID: &str = "id";
+const LOOSE: &str = "loose:";
 
 /// One written by a later Tisty that asks for more is not read at all: read in part, it would write something else.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,13 +172,25 @@ impl Union {
 
 /// Who set it and by what name, the same on every computer. One installed by hand never passes for the published one.
 pub fn named(whose: &Whose, key: &str) -> String {
-    let loose = if whose.loose { "loose:" } else { "" };
+    let loose = if whose.loose { LOOSE } else { "" };
     format!("{loose}{}/{key}", whose.plugin)
 }
 
 /// How words that come back from a place are signed. They may go out there again, and to no other place on their own.
 pub fn signed(mirror: &str, place: &str) -> String {
     format!("{mirror}/{place}")
+}
+
+/// Who set it, the name of the union and the place, out of what `signed` says.
+pub fn unsigned(from: &str) -> Option<(Whose, &str, &str)> {
+    let (loose, rest) = match from.strip_prefix(LOOSE) {
+        Some(rest) => (true, rest),
+        None => (false, from),
+    };
+    let (plugin, rest) = rest.split_once('/')?;
+    let (key, place) = rest.split_once('/')?;
+    let plugin = plugin.to_owned();
+    Some((Whose { plugin, loose }, key, place))
 }
 
 fn a_field(name: &str) -> bool {
@@ -272,16 +285,21 @@ impl State {
     }
 }
 
+/// Whether a file of a place, given by whose it is, the place and the whole path, may go those ways.
+pub type Lets<'a> = &'a dyn Fn(&Whose, &str, &Path, Ways) -> Result<(), Why>;
+
 /// This computer as it is now, never as it was when a union was set.
 pub struct Here<'a> {
     pub state: &'a State,
     pub root: &'a Path,
     pub cache: Option<&'a Cache>,
     pub computer: &'a DeviceId,
-    /// Which documents whoever set the union may read.
-    pub reaches: &'a dyn Fn(&Whose, &Kept) -> bool,
-    /// The folder a place is here, or why nothing may be done in it.
-    pub places: &'a dyn Fn(&Whose, &str) -> Result<Place, Why>,
+    /// Which documents whoever set the union may take, in the ways it goes.
+    pub reaches: &'a dyn Fn(&Whose, &Kept, Ways) -> bool,
+    /// The folder a place is here, links followed, or why nothing may go those ways in it.
+    pub places: &'a dyn Fn(&Whose, &str, Ways) -> Result<Place, Why>,
+    /// Why one file of a place may not be kept, by where it ends up.
+    pub lets: Lets<'a>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -316,6 +334,15 @@ pub struct Due {
 }
 
 impl Due {
+    pub fn at(&self) -> &Path {
+        &self.at
+    }
+
+    /// The folder its place is here.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn thing(&self) -> Thing<'_> {
         Thing {
             from: &self.from,
@@ -357,6 +384,25 @@ pub struct Laid {
 }
 
 impl Laid {
+    /// Leaves out what goes to one of these files, told by `path_key`. No file of a document that has one there, or had,
+    /// is taken for left behind meanwhile.
+    pub fn stand_still(&mut self, files: &BTreeSet<String>, book: &Book) {
+        let still = |at: &Path| files.contains(&path_key(at));
+        let had = book.rows().filter(|row| still(&row.at));
+        let mut whose: BTreeSet<(String, String)> =
+            had.map(|row| (row.from.clone(), row.doc.clone())).collect();
+        self.due.retain(|one| {
+            let stays = !still(&one.at);
+            if !stays {
+                whose.insert((one.from.clone(), one.doc.clone()));
+            }
+            stays
+        });
+        for one in &mut self.due {
+            one.partly |= whose.contains(&(one.from.clone(), one.doc.clone()));
+        }
+    }
+
     /// Files kept for a document that is in its union no more, or is nowhere, and those of a folder its place led to
     /// before. They stay until the person says.
     pub fn left<'b>(&self, book: &'b Book) -> Vec<&'b Row> {
@@ -419,7 +465,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             root: here.root,
             cache: here.cache,
             computer: here.computer,
-            reaches: &|kept| (here.reaches)(set.whose, kept),
+            reaches: &|kept| (here.reaches)(set.whose, kept, union.ways),
         });
         let unread = selected.unread.iter();
         laid.held
@@ -458,7 +504,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         }
         for target in &union.to {
             let place = target.place.as_str();
-            let Place { root, plain } = match (here.places)(set.whose, place) {
+            let Place { root, plain } = match (here.places)(set.whose, place, union.ways) {
                 Ok(place) => place,
                 Err(why) => {
                     laid.held.push(held(Some(place), None, why));
@@ -477,6 +523,12 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                         .push(held(Some(place), Some(kept.id), Why::Astray));
                     continue;
                 };
+                let to = root.join(&at);
+                if let Err(why) = (here.lets)(set.whose, place, &to, union.ways) {
+                    let of = Some(kept.id);
+                    laid.held.push(held(Some(place), of, why));
+                    continue;
+                }
                 let doc = kept.id.to_string();
                 let been = book.been(&mirror, &doc);
                 laid.due.push(Due {
@@ -486,7 +538,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     id: kept.id,
                     words: body.clone(),
                     form: target.form.of(&at),
-                    at: root.join(at),
+                    at: to,
                     root: root.clone(),
                     ways: union.ways,
                     asks: union.asks,
