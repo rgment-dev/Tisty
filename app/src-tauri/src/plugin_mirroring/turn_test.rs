@@ -121,6 +121,7 @@ impl Room {
                 at: "{title}.md".into(),
                 when: Default::default(),
                 form: Shape::default(),
+                part: None,
             }],
             ways: self.ways,
             asks: Ways::default(),
