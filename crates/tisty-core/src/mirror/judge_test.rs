@@ -257,6 +257,7 @@ fn the_first_time_waits_though_both_sides_already_say_the_same() {
         (Drift::New, None, Act::Write),
         (Drift::Doc, None, Act::Write),
         (Drift::Agreed, Some(here.as_str()), Act::Note),
+        (Drift::Same, Some(here.as_str()), Act::Rest),
     ] {
         let first = Act::Wait(Why::First);
         assert_eq!(decide(&drift, &here, &case(BOTH, None)), first);
@@ -265,6 +266,7 @@ fn the_first_time_waits_though_both_sides_already_say_the_same() {
     }
     let back = decide(&Drift::Agreed, &here, &case(BACK, None));
     assert_eq!(back, Act::Note, "nothing goes out");
+    assert_eq!(decide(&Drift::Same, &here, &case(BACK, None)), Act::Rest);
     let both = Drift::Both { now: has("f") };
     assert_eq!(
         decide(&both, &here, &case(BOTH, None)),

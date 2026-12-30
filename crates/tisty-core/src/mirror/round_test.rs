@@ -27,6 +27,7 @@ struct Room {
     /// Those that wait for the person, and those they paused.
     waits: BTreeSet<&'static str>,
     paused: BTreeSet<&'static str>,
+    first: bool,
     plain: bool,
     form: Form,
 }
@@ -56,6 +57,7 @@ fn room(ways: Ways) -> Room {
         others: false,
         waits: BTreeSet::new(),
         paused: BTreeSet::new(),
+        first: false,
         plain: false,
         form: Form::default(),
     }
@@ -89,7 +91,7 @@ impl Room {
                 ways: self.ways,
                 asks: Ways::default(),
                 elsewhere: false,
-                first: false,
+                first: self.first,
                 born: Finish::default(),
                 plain: self.plain,
                 others: self.others || self.waits.contains(doc.as_str()),
@@ -631,4 +633,17 @@ fn a_file_known_by_its_print_takes_its_words_at_the_first_look() {
     room.doc("a.md", "one\n\nTWO\n");
     assert_eq!(room.round(), [Act::Weave]);
     assert_eq!(room.docs["a.md"], "ONE\n\nTWO\n");
+}
+
+#[test]
+fn a_file_that_only_ends_its_lines_another_way_waits_its_first_time_too() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.file("a.md", "one\r\n");
+    (room.plain, room.first) = (true, true);
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger)]);
+    assert_eq!(room.says("a.md").unwrap(), "one\r\n");
+    room.first = false;
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.says("a.md").unwrap(), "one\n");
 }

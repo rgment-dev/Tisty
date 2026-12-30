@@ -167,20 +167,22 @@ pub enum Why {
 }
 
 pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
+    let first = case.first && case.ways.out;
     let there = match drift {
-        Drift::Same => return Act::Rest,
-        Drift::Agreed if !(case.first && case.ways.out) => return Act::Note,
+        Drift::Same if !first => return Act::Rest,
+        Drift::Agreed if !first => return Act::Note,
         Drift::File { now }
         | Drift::Both { now }
         | Drift::Stranger { now }
         | Drift::Older { now } => Some(printed(now)),
-        Drift::Agreed => Some(here.to_owned()),
+        Drift::Same | Drift::Agreed => Some(here.to_owned()),
         Drift::New | Drift::Doc | Drift::Gone => None,
     };
     let told = case
         .answer
         .filter(|one| one.here == here && (there.is_none() || one.there == there));
     match told.map(|one| one.keep) {
+        Some(_) if *drift == Drift::Same => return Act::Rest,
         Some(_) if *drift == Drift::Agreed => return Act::Note,
         Some(Side::Doc) if case.ways.out => return Act::Write,
         Some(Side::File) if case.ways.back && there.is_some() => return Act::Bring,
@@ -191,7 +193,7 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
         Drift::New | Drift::Doc if case.blank => Act::Wait(Why::Blank),
         Drift::New | Drift::Doc if case.others => Act::Wait(Why::Others),
         Drift::New | Drift::Doc if case.elsewhere => Act::Wait(Why::Elsewhere),
-        Drift::New | Drift::Doc | Drift::Agreed if case.first => Act::Wait(Why::First),
+        Drift::New | Drift::Doc | Drift::Same | Drift::Agreed if first => Act::Wait(Why::First),
         Drift::New | Drift::Doc if case.asks.out => Act::Wait(Why::Asks),
         Drift::New | Drift::Doc => Act::Write,
         Drift::File { .. } if !case.ways.back => Act::Wait(Why::OnlyOut),

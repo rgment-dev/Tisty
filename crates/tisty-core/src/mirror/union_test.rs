@@ -1025,3 +1025,34 @@ fn a_document_waits_its_first_time_in_each_place_and_then_goes_on() {
     let far = plain();
     assert!(!far.first && !serde_json::to_string(&far).unwrap().contains("first"));
 }
+
+#[test]
+fn a_file_another_union_kept_waits_and_one_approved_goes_on_after_a_backup() {
+    let mut world = World::new();
+    world.doc(NOTES);
+    world.with(&plain());
+    assert_eq!(world.turn(), [Act::Write]);
+    let gone = vec![("m".to_owned(), None)];
+    let by = world.store.device().clone();
+    let ops = world
+        .state()
+        .mirroring(&by, Timestamp::now(), &whose(), gone);
+    world.store.append_batch(ops.unwrap()).unwrap();
+    let mut union = plain();
+    union.first = true;
+    world.set("n", &union).unwrap();
+    world.agree("n", &[]);
+    assert_eq!(world.turn(), [Act::Wait(Why::First)]);
+    assert_eq!(world.turn(), [Act::Wait(Why::First)], "resting is no yes");
+    let at = world.due().due[0].at.clone();
+    let print = printed(NOTES.as_bytes());
+    let yes = crate::mirror::Answer {
+        keep: crate::mirror::Side::Doc,
+        here: print.clone(),
+        there: Some(print),
+    };
+    world.book.answer(&at, yes);
+    assert_eq!(world.turn(), [Act::Rest]);
+    world.book.forget_bases();
+    assert_eq!(world.turn(), [Act::Note], "they said yes to it once");
+}

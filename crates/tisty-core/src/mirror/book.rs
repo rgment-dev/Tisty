@@ -76,6 +76,9 @@ pub struct Book {
     /// The unions that began here with a yes the person had given before. It is said once, and stays said.
     #[serde(default)]
     began: BTreeSet<String>,
+    /// The documents that have been in each place of a union, though their files are known no more.
+    #[serde(default)]
+    been: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// A book that is there and cannot be read: begun again, it would forget what the person paused and said no to.
@@ -134,10 +137,20 @@ impl Book {
         self.rows.get(&path_key(at))
     }
 
-    pub(super) fn kept_by(&mut self, at: &Path, from: &str) {
+    pub(super) fn kept_by(&mut self, at: &Path, from: &str, doc: &str) {
         if let Some(row) = self.rows.get_mut(&path_key(at)) {
             row.from = from.to_owned();
+            self.came_by(from, doc);
         }
+    }
+
+    fn came_by(&mut self, from: &str, doc: &str) {
+        let docs = self.been.entry(from.to_owned()).or_default();
+        docs.insert(doc.to_owned());
+    }
+
+    pub fn been(&self, from: &str, doc: &str) -> bool {
+        self.been.get(from).is_some_and(|docs| docs.contains(doc))
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &Row> {
@@ -155,6 +168,7 @@ impl Book {
         }
         let key = path_key(&row.at);
         self.answers.remove(&key);
+        self.came_by(&row.from, &row.doc);
         self.rows.insert(key, row);
         Ok(())
     }
@@ -171,6 +185,7 @@ impl Book {
             words: String::new(),
             finish,
         };
+        self.came_by(from, doc);
         self.rows.insert(path_key(at), row);
     }
 

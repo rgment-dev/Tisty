@@ -185,9 +185,11 @@ fn stood(home: &Path, book: &mut Book, one: &Thing, desk: &mut impl Desk, emptie
             if book.row(&one.at).is_some_and(|row| row.words.is_empty()) {
                 let _ = noted(home, book, one, &here, finish);
             }
-            book.kept_by(&one.at, one.from);
+            book.kept_by(&one.at, one.from, one.doc);
             return act;
         }
+        // The first time is the person's to say, even where only the ends of the lines would change.
+        Act::Wait(_) if one.first && one.ways.out => return act,
         Act::Wait(_) if only_finish(one, &drift).is_none() => return act,
         Act::Note => noted(home, book, one, &here, finish),
         Act::Write => write(home, book, one, &here, seen, finish),

@@ -421,11 +421,6 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             let from = signed(&mirror, place);
             let sign = Hand::Mirror(from.clone());
             laid.looked.insert(from.clone(), root.clone());
-            let been: BTreeSet<&str> = book
-                .rows()
-                .filter(|row| row.from == from)
-                .map(|row| row.doc.as_str())
-                .collect();
             for (kept, body, parts) in &docs {
                 if !target.takes(body) {
                     continue;
@@ -448,7 +443,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     ways: union.ways,
                     asks: union.asks,
                     elsewhere: union.elsewhere && !words_here(kept, here.computer),
-                    first: union.first && !been.contains(doc.as_str()),
+                    first: union.first && !book.been(&from, &doc),
                     born: (union.born.as_ref())
                         .map_or_else(Finish::default, |one| one.finish(body)),
                     plain,
