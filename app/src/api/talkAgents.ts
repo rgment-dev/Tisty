@@ -32,6 +32,8 @@ export interface TalkAgent extends Said {
 }
 
 export interface TalkAgents {
+  /** Whether any can be opened on this version of the system. */
+  here: boolean;
   on: boolean;
   agents: TalkAgent[];
 }
@@ -97,4 +99,5 @@ export const talkAgentOn = (id: string, on: boolean): Promise<void> =>
   asked("talk_agent_on", { id, on });
 export const talkAgentKeep = (id: string | null, said: Said): Promise<TalkAgent> =>
   asked("talk_agent_keep", { id, said });
+export const talkAgentRemove = (id: string): Promise<void> => asked("talk_agent_remove", { id });
 export const talkAgentTry = (said: Said): Promise<Tried> => asked("talk_agent_try", { said });

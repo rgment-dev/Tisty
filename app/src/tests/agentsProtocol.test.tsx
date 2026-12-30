@@ -27,6 +27,7 @@ const core = vi.hoisted(() => ({
   folder: "D:\\notes" as string | null,
   reads: true,
   lists: true,
+  here: true,
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: () => Promise.resolve(core.folder) }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -34,7 +35,8 @@ vi.mock("@tauri-apps/api/core", () => ({
     core.calls.push({ cmd, args });
     if (cmd === "talk_agents" && !core.reads)
       return Promise.reject({ code: 11, message: "unreadable" });
-    if (cmd === "talk_agents") return Promise.resolve({ on: core.on, agents: core.agents });
+    if (cmd === "talk_agents")
+      return Promise.resolve({ here: core.here, on: core.on, agents: core.agents });
     if (cmd === "talk_agents_on") core.on = args.on as boolean;
     if (cmd === "talk_agent_try") return core.tries();
     if (cmd === "talk_agent_keep") return core.keeps();
@@ -99,6 +101,7 @@ beforeEach(() => {
   core.folder = "D:\\notes";
   core.reads = true;
   core.lists = true;
+  core.here = true;
   core.tries = () => Promise.resolve(seen());
   core.keeps = () => Promise.resolve(agent());
 });
@@ -143,13 +146,15 @@ describe("the list", () => {
     core.agents = [
       agent(),
       agent({ id: "b", name: "Unsure", asks: false, plugins: [] }),
+      agent({ id: "e", name: "Alone", plugins: [] }),
       agent({ id: "c", name: "Untried", asks: null }),
       agent({ id: "d", name: "Gone", asks: null, program: null }),
     ];
     shown();
     const row = async (name: string) => within(await screen.findByRole("listitem", { name }));
     expect((await row("Mine")).getByText("mine --acp")).toBeTruthy();
-    expect((await row("Mine")).getByText(t("talkAgentAsks"))).toBeTruthy();
+    expect((await row("Mine")).getByText(t("talkAgentWrites"))).toBeTruthy();
+    expect((await row("Alone")).getByText(t("talkAgentAsks"))).toBeTruthy();
     expect(await (await row("Mine")).findByText(fill("talkAgentUsedBy", "Talker"))).toBeTruthy();
     expect((await row("Unsure")).getByText(t("talkAgentAsksNot"))).toBeTruthy();
     expect((await row("Unsure")).getByText(t("talkAgentUnused"))).toBeTruthy();
@@ -185,6 +190,51 @@ describe("what it cannot do or does not know", () => {
     await userEvent.click(screen.getByLabelText("paused"));
     await press(t("saveIt"));
     expect(sent("talk_agent_keep")[0]?.said).toMatchObject({ plugins: [] });
+  });
+});
+
+describe("a system that cannot hold one", () => {
+  it("is told so in a sentence, with no switch that does nothing", async () => {
+    core.here = false;
+    core.agents = [agent()];
+    shown();
+    expect(await screen.findByText(t("talkAgentsNotHere"))).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText("Mine")).toBeNull();
+  });
+});
+
+describe("removing one", () => {
+  const editing = async () => {
+    core.agents = [agent()];
+    shown();
+    const edit = fill("talkAgentEditNamed", "Mine");
+    await userEvent.click(await screen.findByRole("button", { name: edit }));
+    await press(t("talkAgentRemove"));
+    return within(await screen.findByRole("dialog"));
+  };
+
+  it("is only there to one already added, and nothing goes without a yes", async () => {
+    await adding();
+    expect(screen.queryByRole("button", { name: t("talkAgentRemove") })).toBeNull();
+    await press(t("cancel"));
+
+    core.agents = [agent()];
+    const asks = await editing();
+    expect(asks.getByText(t("talkAgentRemoveLead"))).toBeTruthy();
+    expect(asks.getByText(t("talkAgentRemoveOne"))).toBeTruthy();
+    expect(asks.getByText(t("talkAgentRemoveTwo"))).toBeTruthy();
+    await userEvent.click(asks.getByRole("button", { name: t("cancel") }));
+    expect(sent("talk_agent_remove")).toEqual([]);
+    expect(screen.getByLabelText(t("talkAgentName"))).toBeTruthy();
+  });
+
+  it("goes on a yes, back to the list", async () => {
+    const asks = await editing();
+    core.agents = [];
+    await userEvent.click(asks.getByRole("button", { name: t("remove") }));
+    expect(sent("talk_agent_remove")).toEqual([{ id: "a" }]);
+    expect(await screen.findByText(t("talkAgentsNone"))).toBeTruthy();
   });
 });
 

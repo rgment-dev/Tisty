@@ -29,10 +29,12 @@ const talkersNow = async (): Promise<Talker[]> => {
   return asks.map(({ id, name }) => ({ id, name }));
 };
 
-const asksWord = ({ program, asks }: TalkAgent): Word => {
+/** Whether the plugins may write to it or only the person, and why. */
+const whoWrites = ({ program, asks, plugins }: TalkAgent): Word => {
   if (program === null) return "talkAgentGone";
   if (asks === null) return "talkAgentUntried";
-  return asks ? "talkAgentAsks" : "talkAgentAsksNot";
+  if (!asks) return "talkAgentAsksNot";
+  return plugins.length > 0 ? "talkAgentWrites" : "talkAgentAsks";
 };
 
 export default function AgentsProtocol({ busy, quietly, fail }: Props) {
@@ -66,6 +68,14 @@ export default function AgentsProtocol({ busy, quietly, fail }: Props) {
           void look();
         }}
       />
+    );
+  }
+
+  if (now && !now.here) {
+    return (
+      <section className="mb-3 rounded-[10px] border border-hair px-4 py-1 [&>[data-line]]:border-b-0">
+        <Line row="talkAgents" why={t("talkAgentsNotHere")} which="talkAgents" />
+      </section>
     );
   }
 
@@ -104,7 +114,7 @@ export default function AgentsProtocol({ busy, quietly, fail }: Props) {
                       agent.program === null ? "text-urgent" : "text-soft"
                     }`}
                   >
-                    {t(asksWord(agent))}
+                    {t(whoWrites(agent))}
                   </span>
                   <span className="block text-[11.5px] leading-snug text-faint">
                     {users(agent)}

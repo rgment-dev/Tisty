@@ -8,13 +8,16 @@ import {
   TalkAgentRefused,
   type Tried,
   talkAgentKeep,
+  talkAgentRemove,
   talkAgentTry,
   type Works,
 } from "../api/talkAgents";
 import { fill, t, type Word } from "../locales";
 import { saidPlainly } from "../refusal";
+import { useCareful } from "./Careful";
+import type { Danger } from "./dangers";
 import { Note } from "./RowNotes";
-import { mild, strong } from "./Rows";
+import { mild, risky, strong } from "./Rows";
 
 export interface Talker {
   id: string;
@@ -60,6 +63,13 @@ const fits = (limits: Limits): boolean =>
     const said = limits[one];
     return Number.isInteger(said) && said >= least && said <= most;
   });
+
+const REMOVING = (name: string): Danger => ({
+  title: fill("talkAgentRemoveNamed", name),
+  lead: t("talkAgentRemoveLead"),
+  points: [t("talkAgentRemoveOne"), t("talkAgentRemoveTwo")],
+  go: t("remove"),
+});
 
 interface Trouble {
   field?: Field;
@@ -137,6 +147,19 @@ export default function AgentsProtocolForm({ agent, talkers, onClose, onKept }: 
     setDoing("keeping");
     try {
       await talkAgentKeep(agent?.id ?? null, now());
+      onKept();
+    } catch (e) {
+      setTrouble(troubleOf(e));
+      setDoing(undefined);
+    }
+  };
+  const careful = useCareful();
+  const remove = async (one: TalkAgent) => {
+    if (!(await careful.ask(REMOVING(one.name)))) return;
+    another();
+    setDoing("keeping");
+    try {
+      await talkAgentRemove(one.id);
       onKept();
     } catch (e) {
       setTrouble(troubleOf(e));
@@ -318,6 +341,19 @@ export default function AgentsProtocolForm({ agent, talkers, onClose, onKept }: 
           {t("saveIt")}
         </button>
       </div>
+      {agent && (
+        <div className="mt-4 border-t border-hair pt-3">
+          {careful.shown}
+          <button
+            type="button"
+            disabled={doing === "keeping"}
+            onClick={() => void remove(agent)}
+            className={risky}
+          >
+            {t("talkAgentRemove")}
+          </button>
+        </div>
+      )}
     </form>
   );
 }
