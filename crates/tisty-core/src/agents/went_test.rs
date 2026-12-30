@@ -8,7 +8,7 @@ use crate::mirror::{Act, Answer, Side};
 const SAID: &str = "machine-here";
 
 impl World {
-    fn going_over(&mut self, went: &mut Went) {
+    pub(crate) fn going_over(&mut self, went: &mut Went) {
         let roots = self.roots();
         let rooms = rooms(&roots);
         let by = DeviceId(self.me.into());
@@ -40,11 +40,25 @@ impl World {
     }
 
     /// What an earlier Tisty makes of the ledger the first time it keeps it.
-    fn back_in_an_earlier_one(&mut self) {
+    pub(crate) fn back_in_an_earlier_one(&mut self) {
         let mut said = serde_json::to_value(&self.ledger).unwrap();
         said.as_object_mut().unwrap().remove("held");
         self.ledger = serde_json::from_value(said).unwrap();
         assert!(!self.ledger.went_over());
+    }
+
+    pub(crate) fn in_a_folder_of(&mut self, computer: &str) {
+        let id = ulid::Ulid::generate();
+        let d = crate::event::FolderAdd {
+            name: "Here".into(),
+            order: "a1".into(),
+            parent: Some(self.root),
+            icon: None,
+            color: None,
+            computer: Some(DeviceId(computer.into())),
+        };
+        self.apply(HERE, crate::event::Op::FolderAdd { id, d });
+        self.root = id;
     }
 
     fn takes_away(&mut self, key: &str) {
@@ -68,7 +82,7 @@ impl World {
     }
 
     /// The person lets one go out for the first time, to every place it waits for.
-    fn yes_to(&mut self, file: &str, said: &str) {
+    pub(crate) fn yes_to(&mut self, file: &str, said: &str) {
         let id = self.id(file);
         for due in (self.laid().due.iter()).filter(|one| one.id == id) {
             let at = due.thing().at;
@@ -200,6 +214,44 @@ fn two_computers_that_go_over_before_they_meet_both_go_on() {
         assert_eq!(wrote(world.new_round().into_values()), 1);
         assert!(world.files()[at].ends_with(".~\n"));
     }
+}
+
+#[test]
+fn what_the_person_took_from_another_computer_goes_over_as_let_out() {
+    let mut world = world(&["claude"]);
+    let took = world.doc(THERE, "claude/rule/rules/took.md", "One.\n");
+    let away = world.doc(THERE, "claude/rule/rules/away.md", "One.\n");
+    let never = world.doc(THERE, "claude/rule/rules/never.md", "One.\n");
+    let rule = world.doc(THERE, "global/rule/rule.md", "One.\n");
+    for file in [&took, &away, &rule] {
+        world.ledger.take(file, true);
+    }
+    let id = world.id(&away);
+    world.apply(HERE, crate::event::Op::DocArchive { id });
+    world.going_over(&mut went());
+    let been = |key: &str, file: &str| {
+        let doc = world.id(file).to_string();
+        world.book.been(&named(&whose(), key), &doc)
+    };
+    assert!(been("claude-rules", &took) && !been("codex-main", &took));
+    assert!(been("claude-rules", &away) && been("codex-main", &away));
+    assert!(!been("claude-rules", &never));
+    assert!(!been("all-rules", &rule), "it needs its own yes");
+}
+
+#[test]
+fn words_of_another_computer_for_this_one_wait_each_time() {
+    let mut world = world(&["claude"]);
+    world.in_a_folder_of(HERE);
+    let body = meant_for(&body_of("a"), Some(&DeviceId(HERE.into()))).unwrap();
+    let file = world.doc_as(HERE, &body, true);
+    world.old_round();
+    let before = world.files();
+    world.going_over(&mut went());
+    world.says(THERE, &file, &body.replace("One.", "Two."), true);
+    assert_eq!(world.old_round(), []);
+    assert_eq!(wrote(world.new_round().into_values()), 0);
+    assert_eq!(world.files(), before);
 }
 
 #[test]
@@ -663,17 +715,7 @@ fn a_choice_made_again_in_an_earlier_one_is_the_one_that_stands() {
 #[test]
 fn one_marked_for_this_computer_goes_on_in_its_folder_and_stops_once_marked_for_another() {
     let mut world = world(&["claude"]);
-    let id = ulid::Ulid::generate();
-    let d = crate::event::FolderAdd {
-        name: "Here".into(),
-        order: "a1".into(),
-        parent: Some(world.root),
-        icon: None,
-        color: None,
-        computer: Some(DeviceId(HERE.into())),
-    };
-    world.apply(HERE, crate::event::Op::FolderAdd { id, d });
-    world.root = id;
+    world.in_a_folder_of(HERE);
     let body = |to: &str| meant_for(&body_of("a"), Some(&DeviceId(to.into()))).unwrap();
     let file = world.doc_as(HERE, &body(HERE), true);
     world.old_round();

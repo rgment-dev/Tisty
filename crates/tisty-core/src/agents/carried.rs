@@ -11,6 +11,7 @@ use crate::State;
 use crate::event::Whose;
 use crate::linked::{on_disk, path_key, printed};
 use crate::mirror::{Book, Due, Endings, Finish, Laid, Pause, Union, named};
+use crate::model::DocId;
 
 /// The link of the rules for every assistant. Each of them waits its first time on each computer.
 pub(super) const FOR_ALL: &str = "all-rules";
@@ -67,6 +68,8 @@ pub struct Carried {
     chosen: Vec<(PathBuf, String, BTreeSet<String>)>,
     /// Each rule for every assistant, and whether the person let it out here.
     pub(super) for_all: Vec<(Pause, bool)>,
+    /// What the person let in here of another computer, by the link and the document it goes on with.
+    taken: BTreeSet<(String, String)>,
     /// Files Tisty wrote that no document of these mirrors goes to now. The person has not said what to do with them.
     pub behind: Vec<PathBuf>,
 }
@@ -93,6 +96,7 @@ pub fn carried(old: &Old<'_>, state: &State, laid: &Laid) -> Option<Carried> {
         refused: turned_off(old, &links),
         behind: behind(old, &links, state, laid, &goes),
         for_all: for_all(old, state),
+        taken: taken(old, &links, state, &goes),
         ..Carried::default()
     };
     for one in &goes {
@@ -161,6 +165,31 @@ fn for_all(old: &Old<'_>, state: &State) -> Vec<(Pause, bool)> {
                 place: None,
             };
             (of, old.ledger.rule_taken(&one.file))
+        })
+        .collect()
+}
+
+// A document that goes nowhere today is told to every link: nobody knows yet which will take it.
+fn taken(
+    old: &Old<'_>,
+    links: &Links,
+    state: &State,
+    goes: &[Goes<'_>],
+) -> BTreeSet<(String, String)> {
+    let mut by: BTreeMap<DocId, BTreeSet<&str>> = BTreeMap::new();
+    for one in goes {
+        by.entry(one.due.id).or_default().insert(one.key);
+    }
+    let every: BTreeSet<&str> = links.mirrors.keys().map(String::as_str).collect();
+    let ours = super::holding(state);
+    (state.docs.values())
+        .filter(|one| ours(one) && old.ledger.took(&one.file))
+        .flat_map(|one| {
+            let keys = by.get(&one.id).unwrap_or(&every).clone();
+            // A rule for all asks its own yes, told apart.
+            (keys.into_iter())
+                .filter(|key| *key != FOR_ALL)
+                .map(|key| (named(old.whose, key), one.id.to_string()))
         })
         .collect()
 }
@@ -243,6 +272,9 @@ impl Carried {
         }
         for (one, _) in self.for_all.iter().filter(|(_, let_out)| *let_out) {
             book.let_out(&one.mirror, one.doc.as_deref().unwrap_or_default());
+        }
+        for (mirror, doc) in &self.taken {
+            book.let_out(mirror, doc);
         }
         for (at, doc, over) in self.chosen {
             // Whoever wrote the file last knows what the person chose last.
