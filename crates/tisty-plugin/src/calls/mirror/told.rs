@@ -34,11 +34,11 @@ impl Described for MirrorSet {
             BARRED,
             (
                 Refused::Unfit,
-                "One of them cannot be kept, and nothing was: a path that leaves its place, a file that would need mirror.obeyed or mirror.runnable, or one Tisty never touches.",
+                "One of them cannot be kept, and nothing was: a path that leaves its place, a file that would need mirror.obeyed or mirror.runnable, or one Tisty never touches. With a filter, such a file only waits.",
             ),
             (
                 Refused::Changed,
-                "A file changed while the person looked, so nothing was written.",
+                "One of the mirrors, its place or what the plugin may do changed while the person looked, so nothing was kept.",
             ),
             (
                 Refused::Full,

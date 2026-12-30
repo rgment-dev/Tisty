@@ -441,6 +441,8 @@ impl Method {
             Self::StoreGet | Self::StoreSet | Self::StoreDelete | Self::StoreList => {
                 &[crate::calls::store::SYNCED]
             }
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::NetworkFetch => &[crate::calls::network::SITE, crate::calls::network::LOCAL],
             Self::Next(door) => door.others(),
             _ => &[],
         }

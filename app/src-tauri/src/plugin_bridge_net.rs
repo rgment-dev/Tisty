@@ -26,6 +26,9 @@ use crate::afar;
 #[path = "plugin_bridge_net_going.rs"]
 mod going;
 pub use going::call;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_net_given.rs"]
+mod given;
 
 // For the whole call, its answer read included, and under the window's own limit: the plugin hears what happened.
 const PATIENCE: Duration = Duration::from_secs(8);
@@ -84,6 +87,9 @@ pub struct Asked {
     pub hosts: Vec<String>,
     /// Which secret goes with it, and how: never the secret.
     pub secret: Option<Sends>,
+    /// Set when no approved host has it, so only a site the person gave would.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub given: Option<given::May>,
 }
 
 #[derive(Debug, Clone)]
@@ -305,7 +311,12 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
     let said: NetworkFetch = read(args)?;
     let mut url = Url::parse(said.url.as_str()).map_err(|_| Fault::invalid("url"))?;
     let hosts = share::hosts(record);
-    if !within(&hosts, &url) {
+    let listed = within(&hosts, &url);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let given = given::may(record).filter(|_| !listed);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let listed = listed || given.is_some();
+    if !listed {
         return Err(Refused::Lacks(lacks::Lacks::host()).into());
     }
     url.set_fragment(None);
@@ -319,6 +330,11 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
         return Err(Refused::TooBig.into());
     }
     let headers = headers(said.headers.0.unwrap_or_default())?;
+    // A secret is saved for one host of the manifest, on its own port: no site the person gave is that one.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if given.is_some() && said.secret.0.is_some() {
+        return Err(Fault::invalid("secret"));
+    }
     let secret = said
         .secret
         .0
@@ -332,6 +348,8 @@ pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
         body,
         hosts,
         secret,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        given,
     })
 }
 
@@ -373,10 +391,16 @@ fn followed(hosts: Vec<String>, key: Option<&Key>) -> impl Fn(&Url) -> bool + Se
     move |to| within(&hosts, to)
 }
 
-fn fetched(asked: Asked, key: Option<Key>, stopped: &dyn Fn() -> bool) -> Result<Fetched, Refused> {
-    let follows = followed(asked.hosts.clone(), key.as_ref());
-    let client = afar::client_kept_to(follows).map_err(|_| Refused::Failed)?;
-    Ok(until(PATIENCE, stopped, sent(client, asked, key))?.said)
+fn fetched(
+    asked: Asked,
+    key: Option<Key>,
+    follows: bool,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Reached, Refused> {
+    let lets = followed(asked.hosts.clone(), key.as_ref());
+    let client =
+        afar::client_kept_to(move |to| follows && lets(to)).map_err(|_| Refused::Failed)?;
+    until(PATIENCE, stopped, sent(client, asked, key))
 }
 
 #[derive(Debug)]
@@ -432,7 +456,14 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
     if let Some(body) = asked.body {
         request = request.body(body);
     }
-    let mut answer = request.send().await.map_err(|_| Refused::Failed)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let unsent = |why: reqwest::Error| match asked.given.is_some() && given::moved(&why) {
+        true => Refused::Unfit,
+        false => Refused::Failed,
+    };
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let unsent = |_: reqwest::Error| Refused::Failed;
+    let mut answer = request.send().await.map_err(unsent)?;
     let status = answer.status().as_u16();
     let to = answer
         .headers()
