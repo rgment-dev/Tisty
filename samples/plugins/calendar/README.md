@@ -3,9 +3,10 @@
 A plugin for [Tisty](https://www.tisty.app/) that shows a month with your open
 tasks on their days.
 
-Drag a task to another day. With the keyboard, Alt and an arrow take it, the arrows
-go from day to day and Enter leaves it. Tick it when it is done, or press it to open
-it. Moving a task changes the day it is for, and leaves its deadline alone.
+Drag a task to another day. With the keyboard, Alt and an arrow take it, the
+arrows go from day to day and Enter leaves it. Tick it when it is done, or press
+it to open it. Moving a task changes the day it is for, and leaves its deadline
+alone.
 
 You can also be told each morning how many tasks the day has. The plugin connects
 to nothing.
