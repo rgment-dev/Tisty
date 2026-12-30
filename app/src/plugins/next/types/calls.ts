@@ -291,10 +291,11 @@ export interface TistyMethods
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
    * Lists what the plugin's mirrors keep in step, and how each thing stands. Each comes with the
-   * worst of its files, why, and what can be done, in the person's language. When two documents go
-   * to one file, neither is written until the person chooses, with reviews.open, and their choice
-   * is kept on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or
-   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Since 1.1.
+   * worst of its files, why, and what can be done, in the person's language. A mirror with nothing
+   * to keep is told too, on its own. When two documents go to one file, neither is written until
+   * the person chooses, with reviews.open, and their choice is kept on that computer. Permission
+   * `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
