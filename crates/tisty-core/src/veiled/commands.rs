@@ -69,12 +69,13 @@ impl Going {
 
 pub(super) fn find(view: &View, found: &mut Vec<Hidden>, before: &[Going]) -> Vec<Going> {
     let text = view.text.as_str();
+    let carried = goes_on(text);
     let mut going: Vec<Going> = Vec::new();
     for one in before {
         let from = match one.quoted {
             Some(quoted) => match still_quoted(view, one, quoted, found) {
                 Ok(from) => {
-                    said_by(view, from, one.nth, false, found, &mut going);
+                    said_by(view, from, one.nth, false, found, &mut going, carried);
                     continue;
                 }
                 Err(next) => {
@@ -84,14 +85,14 @@ pub(super) fn find(view: &View, found: &mut Vec<Hidden>, before: &[Going]) -> Ve
             },
             None => 0,
         };
-        said_by(view, from, one.nth, one.due, found, &mut going);
+        said_by(view, from, one.nth, one.due, found, &mut going, carried);
     }
     for (nth, (command, _)) in COMMANDS.iter().enumerate() {
         let mut done = 0;
         for (at, _) in text.match_indices(command) {
             if at >= done {
                 let from = at + command.len();
-                done = said_by(view, from, nth, false, found, &mut going);
+                done = said_by(view, from, nth, false, found, &mut going, carried);
             }
         }
     }
@@ -153,6 +154,7 @@ fn said_by(
     due: bool,
     found: &mut Vec<Hidden>,
     going: &mut Vec<Going>,
+    carried: bool,
 ) -> usize {
     let text = view.text.as_str();
     let (command, flag) = &COMMANDS[nth];
@@ -175,8 +177,8 @@ fn said_by(
     let ends = reach(view, from);
     let quoted = left_open(&text[from..ends])
         // One with nothing after it is the sign that the command goes on.
-        .filter(|(quote, _)| !is_a_sign(text[from + quote..].trim()))
-        .filter(|_| text[ends..].trim().is_empty())
+        .filter(|(quote, _)| !is_only_a_sign(&text[from + quote..]))
+        .filter(|_| text[ends..].trim_start().is_empty())
         .map(|(quote, with)| Quoted {
             with,
             // Hidden before: whoever hid it knew how far it went.
@@ -188,7 +190,7 @@ fn said_by(
             }),
             left: MOST_QUOTED,
         });
-    if quoted.is_some() || goes_on(text) {
+    if quoted.is_some() || carried {
         Going { nth, due, quoted }.join(going);
     }
     at
@@ -243,6 +245,12 @@ fn goes_on(text: &str) -> bool {
 
 fn is_a_sign(word: &str) -> bool {
     matches!(word, "\\" | "`" | "^" | "")
+}
+
+fn is_only_a_sign(text: &str) -> bool {
+    let bare = text.trim_start();
+    let past = bare.strip_prefix(['\\', '`', '^']).unwrap_or(bare);
+    past.trim_start().is_empty()
 }
 
 // The next word as a shell reads it: what is between quotes is not cut, wherever in the word they open.
@@ -329,7 +337,7 @@ fn after_a_flag(view: &View, from: usize, flag: &Flag, due: bool) -> (Option<Ran
     // One that stops at the sign goes on in the next line.
     let given = |at: Option<Range<usize>>| match at.filter(|at| !is_a_sign(&text[at.clone()])) {
         Some(at) => {
-            let cut = text[at.clone()].ends_with('\\') && text[at.end..].trim().is_empty();
+            let cut = text[at.clone()].ends_with('\\') && text[at.end..].trim_start().is_empty();
             (value::was_chosen(&text[at.clone()]).then_some(at), cut)
         }
         None => (None, true),

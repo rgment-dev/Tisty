@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Kept } from "../api/pluginKeeping";
 import { type PlaceSeen, pluginPlaced } from "../api/pluginPlaces";
 import { t } from "../locales";
-import PathSaid from "./PathSaid";
+import PlaceSaid from "./PlaceSaid";
 import { placeStateSaid, placeUsesGiven } from "./placeWords";
 import { Group, mild } from "./Rows";
 
@@ -45,7 +45,7 @@ export default function PluginPlaced({ id, kept, working, onTake }: Props) {
               className="flex items-start gap-3 border-b border-hair py-2 text-[11.5px]"
             >
               <span className="min-w-0 flex-1">
-                <PathSaid at={one.at} />
+                <PlaceSaid title={one.title} at={one.at} />
                 <span className="block text-soft">{placeUsesGiven(one.uses)}</span>
                 {state && <span className="block text-faint">{state}</span>}
               </span>

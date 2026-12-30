@@ -2,6 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::process::{Command, Stdio};
 
 use serde_json::json;
+use tisty_core::api::syncing::linked::printed;
 use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Shape, Target, Ways};
 use tisty_core::event::{DocAdd, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
@@ -130,14 +131,31 @@ impl Room {
 
     /// A turn over that file was cut, and the folder it has to go back to is not here.
     fn waits_halfway(&self, named: &str) -> PathBuf {
+        self.cut(named, &self.at.join("gone"), None)
+    }
+
+    /// A turn that wrote that file and was cut before it ended. `was` is what the file said before it.
+    fn cut(&self, named: &str, root: &Path, was: Option<&str>) -> PathBuf {
+        let print = |words: &str| printed(words.as_bytes());
         let cut = self.home().join("turn-1");
         std::fs::create_dir_all(&cut).unwrap();
-        let real = self.out.canonicalize().unwrap();
-        let at = PathBuf::from(crate::plugin_placed::standing::shown(&real)).join(named);
-        let step = json!({ "root": self.at.join("gone"), "at": at, "was": null, "will": "abc" });
+        let will = self.says(named).map(|now| print(&now));
+        let step = json!({
+            "root": root, "at": self.shown().join(named), "was": was.map(print),
+            "will": will.unwrap_or_else(|| "abc".into()),
+        });
         let note = json!({ "v": 1, "steps": [step] });
         std::fs::write(cut.join("note.json"), note.to_string()).unwrap();
+        if let Some(was) = was {
+            std::fs::write(cut.join("0"), was).unwrap();
+        }
         cut
+    }
+
+    /// The folder outside, as the round spells it.
+    fn shown(&self) -> PathBuf {
+        let real = self.out.canonicalize().unwrap();
+        PathBuf::from(crate::plugin_placed::standing::shown(&real))
     }
 
     fn sets(&self, union: Option<Union>) {
@@ -514,6 +532,21 @@ fn a_file_left_halfway_that_cannot_go_back_is_not_written_and_another_is() {
     std::fs::write(cut.join("note.json"), json!({ "v": 99 }).to_string()).unwrap();
     let ran = room.goes();
     assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
+}
+
+#[test]
+fn a_file_left_halfway_that_says_what_its_document_does_brings_nothing_once_it_goes_back() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nSecond.\n");
+    room.writes("One.md", "# One\n\nSecond.\n");
+    let was = Some("# One\n\nFirst.\n");
+    room.cut("One.md", &room.at.join("away"), was);
+    assert_eq!(room.acts(), []);
+
+    room.cut("One.md", &room.shown(), was);
+    room.round();
+    assert_eq!(room.says("One.md").as_deref(), was);
+    assert_eq!(room.body(id), "# One\n\nSecond.\n");
 }
 
 #[test]

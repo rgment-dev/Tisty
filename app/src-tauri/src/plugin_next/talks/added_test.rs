@@ -97,9 +97,13 @@ fn a_day_holds_so_many_and_another_day_as_many_again() {
     agent.limits.alone = 2;
     let day = jiff::civil::date(2026, 12, 30);
     let send = |agent: &Added, day, goes: bool| {
-        let went = one_more(room.path(), "one", agent, day, || {
-            goes.then_some(()).ok_or(())
-        });
+        let went = one_more(
+            room.path(),
+            "one",
+            day,
+            |_| Ok(agent.clone()),
+            || goes.then_some(()).ok_or(()),
+        );
         went.unwrap()
     };
 
@@ -120,7 +124,16 @@ fn what_one_plugin_sends_is_not_taken_from_another() {
     let mut agent = one("a");
     agent.limits.alone = 1;
     let day = jiff::civil::date(2026, 12, 30);
-    let send = |plugin| one_more(room.path(), plugin, &agent, day, || Ok::<_, ()>(())).unwrap();
+    let send = |plugin| {
+        one_more(
+            room.path(),
+            plugin,
+            day,
+            |_| Ok(agent.clone()),
+            || Ok::<_, ()>(()),
+        )
+        .unwrap()
+    };
     assert!(send("one").is_some() && send("one").is_none());
     assert!(send("two").is_some());
 }
@@ -132,8 +145,29 @@ fn a_count_that_is_lost_fills_that_day_and_no_other() {
         let agent = one("a");
         let day = jiff::civil::date(2026, 12, 30);
         std::fs::write(room.path().join(SENT), broken).unwrap();
-        let send = |day| one_more(room.path(), "one", &agent, day, || Ok::<_, ()>(())).unwrap();
+        let send = |day| {
+            one_more(
+                room.path(),
+                "one",
+                day,
+                |_| Ok(agent.clone()),
+                || Ok::<_, ()>(()),
+            )
+            .unwrap()
+        };
         assert!(send(day).is_none() && send(day).is_none());
         assert!(send(day.tomorrow().unwrap()).is_some());
     }
+}
+
+#[test]
+fn an_agent_that_is_refused_counts_for_nothing() {
+    let room = tempfile::tempdir().unwrap();
+    let mut agent = one("a");
+    agent.limits.alone = 1;
+    let day = jiff::civil::date(2026, 12, 30);
+    let no = one_more(room.path(), "one", day, |_| Err("no"), || Ok(()));
+    assert_eq!(no.unwrap(), Some(Err("no")));
+    let yes = one_more(room.path(), "one", day, |_| Ok(agent), || Ok::<_, ()>(()));
+    assert_eq!(yes.unwrap(), Some(Ok(())));
 }
