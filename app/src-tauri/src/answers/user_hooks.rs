@@ -869,17 +869,40 @@ pub struct HookMeter {
 }
 
 // Two computers may each have a hook of the same name: the one registered here goes first.
+/// Each document that is one, by the name its calls are kept under, and first of each name the one those are told of.
 fn hook_files(session: &impl Reads) -> Vec<(String, String)> {
+    hook_files_of(session, |_| true)
+}
+
+pub(crate) fn hook_files_of(
+    session: &impl Reads,
+    keeps: impl Fn(&Card) -> bool,
+) -> Vec<(String, String)> {
     let ledger = Ledger::open(session.paths().data(), &super::agents_sync::here());
     let mut files: Vec<(String, String)> = super::agents_sync::bodies(session)
         .into_iter()
         .filter_map(|(file, body)| {
             let card = Card::of(&body)?;
-            card.trigger.is_some().then_some((card.name, file))
+            (card.trigger.is_some() && keeps(&card)).then_some((card.name, file))
         })
         .collect();
     files.sort_by_key(|(_, file)| ledger.hook_yes(file).is_none());
     files
+}
+
+/// Every name something was let run under here or in a distro, and the document that was let.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn hook_yeses(session: &impl Reads) -> Vec<(String, String)> {
+    let data = session.paths().data();
+    let here = Ledger::open(data, &super::agents_sync::here());
+    let all = distro_ledgers(data).into_iter().chain([here]);
+    let yeses = all.flat_map(|ledger| {
+        let hooks = ledger.hooks();
+        hooks
+            .map(|(file, yes)| (yes.name.clone(), file.to_owned()))
+            .collect::<Vec<_>>()
+    });
+    yeses.collect()
 }
 
 #[tauri::command]

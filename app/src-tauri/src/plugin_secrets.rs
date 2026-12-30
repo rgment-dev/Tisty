@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,17 @@ use zeroize::{Zeroize, Zeroizing};
 use crate::reaching::{plugin_secrets, plugin_secrets_noted};
 
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+static CHANGED: AtomicU64 = AtomicU64::new(0);
+
+/// It moves each time a secret or an account may have been taken back, so whoever is sending looks again.
+pub fn turn() -> u64 {
+    CHANGED.load(Ordering::SeqCst)
+}
+
+/// Only once it is written, or whoever is sending would look while it is still there and never again.
+pub fn changed() {
+    CHANGED.fetch_add(1, Ordering::SeqCst);
+}
 
 fn alone() -> MutexGuard<'static, ()> {
     ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
@@ -60,11 +72,15 @@ fn noted(private: &Path, id: &str, index: &Index) -> Result<(), Hitch> {
         std::fs::create_dir_all(folder)?;
     }
     let said = serde_json::to_vec(index).map_err(|e| Hitch::Broke(e.to_string()))?;
-    tisty_core::store::write_atomic(&at, &said).map_err(|e| Hitch::Broke(e.to_string()))
+    let noted = tisty_core::store::write_atomic(&at, &said);
+    changed();
+    noted.map_err(|e| Hitch::Broke(e.to_string()))
 }
 
 fn unnoted(at: &Path) -> std::io::Result<()> {
-    match std::fs::remove_file(at) {
+    let gone = std::fs::remove_file(at);
+    changed();
+    match gone {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),
     }

@@ -50,6 +50,7 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
             }
         }
         Method::LinksGetCard => without(&mut said, &["relations"]),
+        Method::NetworkFetch => without(&mut said, &["content", "next"]),
         Method::DocsSearch => {
             for one in each(&mut said, "items") {
                 without(one, &["above"]);
