@@ -6053,6 +6053,7 @@ dependencies = [
  "base64 0.23.1",
  "jiff",
  "minisign-verify",
+ "roxmltree",
  "schemars 1.2.3",
  "semver",
  "serde",

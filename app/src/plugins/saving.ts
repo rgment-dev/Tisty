@@ -17,38 +17,61 @@ const PICTURES = { png: "image/png", jpg: "image/jpeg", svg: null } as const;
 const WORDS = ["csv", "txt", "md"] as const;
 const WORDS_NEXT = ["json", "ics", "opml", "html"] as const;
 const ONLY_BYTES = ["gif", "webp", "zip"] as const;
+// What Tisty writes from a table, and nobody else.
+const TABLED = ["xlsx"] as const;
 const KINDS: readonly SaveKind[] = [
   "png",
   "jpg",
   "svg",
   ...WORDS,
-  ...(PLUGIN_API_NEXT ? [...WORDS_NEXT, ...ONLY_BYTES] : []),
+  ...(PLUGIN_API_NEXT ? [...WORDS_NEXT, ...ONLY_BYTES, ...TABLED] : []),
 ];
-const ASKED = ["kind", "name", "text", ...(PLUGIN_API_NEXT ? (["bytes"] as const) : [])] as const;
+const ASKED = [
+  "kind",
+  "name",
+  "text",
+  ...(PLUGIN_API_NEXT ? (["bytes", "table"] as const) : []),
+] as const;
 
 const HALVED = /\p{Surrogate}/gu;
 
 const isPicture = (kind: SaveKind): kind is keyof typeof PICTURES => kind in PICTURES;
 
 type Asked = Pick<UiSaveArgs, "kind" | "name"> &
-  ({ readonly text: string } | { readonly bytes: string });
+  ({ readonly text: string } | { readonly bytes: string } | { readonly table: string });
 
 const oneOf = <K extends SaveKind>(kinds: readonly K[], kind: unknown): kind is K =>
   kinds.some((one) => one === kind);
 
+// A number that is none would go as nothing, and the person would find an empty cell.
+const tabled = (table: unknown): string | undefined => {
+  try {
+    return JSON.stringify(table, (_, one: unknown) => {
+      if (typeof one === "number" && !Number.isFinite(one)) throw new BridgeRefusal("invalid");
+      return one;
+    });
+  } catch {
+    return undefined;
+  }
+};
+
 const askedOf = (args: unknown): Asked => {
-  const { kind, name, text, bytes } = argued(args, ASKED);
-  const said = text === undefined ? { bytes } : { text };
-  const [content] = Object.values(said);
-  const both = text !== undefined && bytes !== undefined;
+  const { kind, name, text, bytes, table } = argued(args, ASKED);
+  const given = [text, bytes, table].filter((one) => one !== undefined).length;
+  const content = text ?? bytes ?? tabled(table);
   const nameless = name === undefined;
-  if (!oneOf(KINDS, kind) || both || typeof content !== "string")
+  if (!oneOf(KINDS, kind) || given !== 1 || typeof content !== "string")
     throw new BridgeRefusal("invalid");
+  if (oneOf(TABLED, kind) !== (table !== undefined)) throw new BridgeRefusal("invalid");
   if (text !== undefined && oneOf(ONLY_BYTES, kind)) throw new BridgeRefusal("invalid");
   if (!nameless && (typeof name !== "string" || name.length > LONGEST_NAME))
     throw new BridgeRefusal("invalid");
   if (content.length > LONGEST_TEXT) throw new BridgeRefusal("too-big");
-  return { kind, ...(said as { text: string } | { bytes: string }), ...(nameless ? {} : { name }) };
+  const named = nameless ? {} : { name };
+  if (text !== undefined) return { kind, text: content, ...named };
+  return bytes !== undefined
+    ? { kind, bytes: content, ...named }
+    : { kind, table: content, ...named };
 };
 
 // Words beside it in a `switch` are what a drawing keeps for who cannot show its HTML.
@@ -90,6 +113,10 @@ type Save = (plugin: string, name: string) => Promise<Answered>;
 // What Tisty paints or cleans goes as it leaves it, and what the plugin made goes to be judged.
 const saveOf = async (asked: Asked): Promise<Save> => {
   const { kind } = asked;
+  if ("table" in asked) {
+    const { table } = asked;
+    return (plugin, name) => pluginSaveMade(plugin, name, kind, { table });
+  }
   const text = "text" in asked ? asked.text : kind === "svg" ? spelled(asked.bytes) : undefined;
   if (text !== undefined && (isPicture(kind) || oneOf(WORDS, kind))) {
     const bytes = Array.from(await made(kind, text));
@@ -103,6 +130,8 @@ const JUDGED: readonly unknown[] = ["saveOtherKind", "saveRuns", "saveHolds", "s
 
 const whyNot = (error: unknown): BridgeRefusal => {
   const { code, name } = (error ?? {}) as { readonly code?: string; readonly name?: string };
+  if (code === "invalid" && name !== undefined)
+    return new BridgeRefusal("invalid", { data: { field: name } });
   if (code === undefined || !JUDGED.includes(code)) return saidBy(error);
   return new BridgeRefusal("unfit", { reason: { code, ...(name === undefined ? {} : { name }) } });
 };
