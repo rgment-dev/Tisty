@@ -48,9 +48,9 @@ pub struct ActivityDay {
     pub day: String,
     /// How many times it changed, or null when that is not known: the day has not come, or it was not there yet or out of reach of the plugin.
     pub changes: Option<u32>,
-    /// How many times it was read to be put to use, or null when that is not known: Tisty does not see who reads a thing like it, the person does not let it look, or the day is before since. Zero is that Tisty looked and nobody did.
+    /// How many times it was read to be put to use, or null when that is not known: Tisty does not see who reads a thing like it, the person does not let it look, its text is not here yet, or the day is before since. Zero is that Tisty looked and nobody did.
     pub reads: Option<u32>,
-    /// How many times it was called to run, also while the person had it off, or null when that is not known: it is not something that runs, or the day is before since. Zero is that nothing called it.
+    /// How many times it was called to run, also while the person had it off, or null when that is not known: it is not something that runs, its text is not here yet, or the day is before since. Zero is that nothing called it.
     pub runs: Option<u32>,
     /// How many of those did not end well. Null when runs is.
     pub failed: Option<u32>,

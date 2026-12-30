@@ -80,14 +80,14 @@ export interface ActivityDay {
   readonly failed: number | null;
   /**
    * How many times it was read to be put to use, or null when that is not known: Tisty does not see
-   * who reads a thing like it, the person does not let it look, or the day is before since. Zero is
-   * that Tisty looked and nobody did.
+   * who reads a thing like it, the person does not let it look, its text is not here yet, or the
+   * day is before since. Zero is that Tisty looked and nobody did.
    */
   readonly reads: number | null;
   /**
    * How many times it was called to run, also while the person had it off, or null when that is not
-   * known: it is not something that runs, or the day is before since. Zero is that nothing called
-   * it.
+   * known: it is not something that runs, its text is not here yet, or the day is before since.
+   * Zero is that nothing called it.
    */
   readonly runs: number | null;
   /** How many words it had at the end of the day, or null when that is not known. */

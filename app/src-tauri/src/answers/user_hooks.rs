@@ -870,13 +870,20 @@ pub struct HookMeter {
 
 // Two computers may each have a hook of the same name: the one registered here goes first.
 /// Each document that is one, by the name its calls are kept under, and first of each name the one those are told of.
-pub(crate) fn hook_files(session: &impl Reads) -> Vec<(String, String)> {
+fn hook_files(session: &impl Reads) -> Vec<(String, String)> {
+    hook_files_of(session, |_| true)
+}
+
+pub(crate) fn hook_files_of(
+    session: &impl Reads,
+    keeps: impl Fn(&Card) -> bool,
+) -> Vec<(String, String)> {
     let ledger = Ledger::open(session.paths().data(), &super::agents_sync::here());
     let mut files: Vec<(String, String)> = super::agents_sync::bodies(session)
         .into_iter()
         .filter_map(|(file, body)| {
             let card = Card::of(&body)?;
-            card.trigger.is_some().then_some((card.name, file))
+            (card.trigger.is_some() && keeps(&card)).then_some((card.name, file))
         })
         .collect();
     files.sort_by_key(|(_, file)| ledger.hook_yes(file).is_none());

@@ -1,4 +1,4 @@
-use std::cell::OnceCell;
+use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
@@ -19,7 +19,7 @@ use tisty_core::api::tasks::seats;
 use tisty_core::api::tasks::story::{Chapter, Page, story};
 use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, Kept, Task, TaskId};
-use tisty_core::{Event, Paths, State};
+use tisty_core::{Event, Op, Paths, State};
 use tisty_plugin::bridge::{PRIVATE, READ as DOCS, Target, holds, reaches};
 use tisty_plugin::calls::activity::{
     Activities, Activity, ActivityDay, ActivityGet, ActivityItem, ActivityNote, Deed, DeedKind,
@@ -32,7 +32,7 @@ use tisty_plugin::record::Installed;
 use super::Asked;
 use crate::answers::agents_sync::here;
 use crate::answers::papers::still_coming;
-use crate::answers::skill_meter::{self, Skills};
+use crate::answers::skill_meter::{self, Skills, bodies_away};
 use crate::answers::tasks::unheld_log;
 use crate::answers::user_hooks::{self, HookMeter};
 use crate::plugin_bridge::why::told;
@@ -91,6 +91,7 @@ struct Seen {
     hooks: OnceCell<Hooks>,
     skills: OnceCell<Skills>,
     scripts: OnceCell<Calls>,
+    taken_out: OnceCell<Option<Timestamp>>,
 }
 
 /// All that was written, and how it stands.
@@ -103,6 +104,8 @@ struct Whole {
 struct Hooks {
     /// The name the calls of each are kept under and its document, first the one those are told of.
     files: Vec<(String, String)>,
+    /// Those the archive holds, the same way.
+    away: Vec<(String, String)>,
     meters: Vec<HookMeter>,
     calls: Calls,
     marks: Marks,
@@ -160,7 +163,9 @@ struct Facts {
 /// A document as it stands and the writes of it that are told.
 struct Doc<'a> {
     kept: &'a Kept,
-    says: &'a str,
+    /// `None` where it cannot be read now.
+    says: Option<&'a str>,
+    prints: &'a BTreeSet<String>,
     writes: &'a [history::Logged],
     since: Option<Timestamp>,
 }
@@ -251,8 +256,14 @@ impl Looked<'_> {
         self.seen.hooks.get_or_init(|| {
             let seen = Aside::of(&held(self.session));
             let cache = seen.paths().cache();
+            let away = bodies_away(&seen).into_iter().filter_map(|(file, body)| {
+                let card = Card::of(&body)?;
+                card.trigger.is_some().then_some((card.name, file))
+            });
+            let here = |card: &Card| kept_here(card, seen.device());
             Hooks {
-                files: user_hooks::hook_files(&seen),
+                away: away.collect(),
+                files: user_hooks::hook_files_of(&seen, here),
                 meters: user_hooks::hook_meters(self.session, Period::Month),
                 calls: hook_runs::read_calls(cache, self.month()),
                 marks: hook_meter::marks(cache, self.now),
@@ -283,23 +294,30 @@ impl Looked<'_> {
             .ok_or(Refused::Missing)?;
         let since = doc_since(log, self.record, kept);
         let coming = || still_coming(self.session, &kept.file);
-        let says = tisty_session::reading::doc(&paths.docs(), &kept.file, coming).map_err(told)?;
-        let writes: Vec<history::Logged> = history::logged(log, kept.id)
-            .into_iter()
-            .filter(|one| told_from(since, one.wrote))
-            .collect();
+        // One not here yet, or that another program holds, still has what the log tells of it.
+        let says = match tisty_session::reading::doc(&paths.docs(), &kept.file, coming) {
+            Ok(says) => Some(says),
+            Err(refused) => match told(refused) {
+                fault if fault.why == Refused::Missing => return Err(fault),
+                _ => None,
+            },
+        };
+        let mut writes = history::logged(log, kept.id);
+        let named = writes.iter().map(|one| one.print.clone());
+        let prints = named.chain(says.as_deref().map(print_of_text)).collect();
+        writes.retain(|one| told_from(since, one.wrote));
         let doc = Doc {
             kept,
-            says: &says,
+            says: says.as_deref(),
+            prints: &prints,
             writes: &writes,
             since,
         };
         let mut facts = self.written(&doc, window)?;
         let me = held(self.session).config.device_id.clone();
-        // One kept for another computer neither runs nor is read on this one, and that is not a zero.
-        let runs_here = |card: &Card| card.computer.as_ref().is_none_or(|one| *one == me);
-        let card = Card::of(&says).filter(|_| agents::holds(state, kept));
-        if let Some(card) = card.filter(runs_here) {
+        let card = says.as_deref().and_then(Card::of);
+        let card = card.filter(|card| agents::holds(state, kept) && kept_here(card, &me));
+        if let Some(card) = card {
             self.going()?;
             match card.trigger {
                 Some(_) => self.hooked(&doc, &mut facts)?,
@@ -323,6 +341,42 @@ impl Looked<'_> {
             .all(|file| doc_named(state, file).is_some_and(|kept| self.reaches_doc(state, kept))))
     }
 
+    /// Since when nothing out of reach has had its name: a call says what it was called and not of which document.
+    fn alone_since(&self, away: &[String]) -> Result<Option<Timestamp>, Fault> {
+        let Whole { log, state, .. } = self.whole()?;
+        let kept = away.iter().filter_map(|file| doc_named(state, file));
+        let hidden = kept.filter(|kept| !self.reaches_doc(state, kept));
+        let put_away = hidden.filter_map(|kept| {
+            reached_since(log, &[kept.id].into(), |then| {
+                then.docs.get(&kept.id).map(|was| then.held_away(was))
+            })
+        });
+        Ok(put_away.max().max(self.taken_out(log)))
+    }
+
+    /// When the last one of Agents out of reach was deleted. What it was called went with it.
+    fn taken_out(&self, log: &[Event]) -> Option<Timestamp> {
+        let looked = || {
+            let deleted = log.iter().rev().filter_map(|event| match event.op {
+                Op::DocDelete { id } => Some((id, event.timestamp)),
+                _ => None,
+            });
+            let mut lately = deleted.take_while(|(_, at)| *at >= self.month());
+            let hidden = |id: DocId| {
+                let hidden = Cell::new(false);
+                reached_since(log, &[id].into(), |then| {
+                    let was = then.docs.get(&id)?;
+                    let within = |one| doc_judged(then, self.record, was, one, false);
+                    hidden.set(agents::holds(then, was) && !(within(DOCS) && within(READ)));
+                    Some(true)
+                });
+                hidden.get()
+            };
+            lately.find(|(id, _)| hidden(*id)).map(|(_, at)| at)
+        };
+        *self.seen.taken_out.get_or_init(looked)
+    }
+
     /// What a version said, while its text is kept.
     fn text_of(&self, kept: &Kept, print: &str) -> Option<String> {
         let paths = &self.seen.whole.get()?.paths;
@@ -340,12 +394,15 @@ impl Looked<'_> {
             says,
             writes,
             since,
+            ..
         } = *doc;
         let state = &self.whole()?.state;
         let versions = self.reads_history(kept)?;
-        let print = print_of_text(says);
+        let print = says.map(print_of_text);
         let mut counted: BTreeMap<&str, Option<u32>> = BTreeMap::new();
-        counted.insert(&print, Some(words_in(says)));
+        if let (Some(print), Some(says)) = (&print, says) {
+            counted.insert(print, Some(words_in(says)));
+        }
         let today = window.day_of(self.now);
         let mut words = BTreeMap::new();
         let mut last: Option<&history::Logged> = None;
@@ -356,7 +413,7 @@ impl Looked<'_> {
             }
             // What it says now is what it can read, whoever wrote it and whether the log names it yet.
             let standing = match day == today && since.is_some() {
-                true => Some(print.as_str()),
+                true => print.as_deref(),
                 false => last.map(|one| one.print.as_str()),
             };
             let Some(stood) = standing else {
@@ -426,7 +483,9 @@ impl Looked<'_> {
         if !self.reaches_all(called.docs.iter())? {
             return Ok(());
         }
+        let alone = self.alone_since(&called.away)?;
         let since = doc.since.map(|since| since.max(self.month()));
+        let since = since.max(alone).filter(|_| doc.since.is_some());
         let runs = runs.into_iter().filter(|run| told_from(since, run.at));
         facts.all.extend(runs.map(read_by));
         facts.read = since;
@@ -436,6 +495,7 @@ impl Looked<'_> {
     fn hooked(&self, doc: &Doc<'_>, facts: &mut Facts) -> Result<(), Fault> {
         let Hooks {
             files,
+            away,
             meters,
             calls,
             marks,
@@ -458,7 +518,25 @@ impl Looked<'_> {
             .filter(|run| run.hook() == name && told_from(counted, run.at()))
             .collect();
         let since = doc.since.max(counted).filter(|_| doc.since.is_some());
-        let own = all.iter().filter(|run| told_from(since, run.at()));
+        let away: Vec<String> = away
+            .iter()
+            .filter(|(one, _)| one == name)
+            .map(|(_, file)| file.clone())
+            .collect();
+        let alone = self.alone_since(&away)?;
+        let prints: BTreeSet<String> = doc
+            .prints
+            .iter()
+            .filter_map(|print| hook_runs::version_of(print))
+            .collect();
+        // While something out of reach had its name, only a call that says the print it ran under says whose it is.
+        let of_it = |run: &Run| {
+            alone.is_none_or(|alone| run.at() >= alone)
+                || run.version().is_some_and(|one| prints.contains(one))
+        };
+        let own = all
+            .iter()
+            .filter(|run| told_from(since, run.at()) && of_it(run));
         let whole = own.clone().count() == all.len();
         facts.ran = since;
         facts.all.extend(own.map(|run| {
@@ -621,6 +699,11 @@ impl Fact {
             failed: false,
         }
     }
+}
+
+/// One kept for another computer neither runs nor is read on this one.
+fn kept_here(card: &Card, me: &DeviceId) -> bool {
+    card.computer.as_ref().is_none_or(|one| one == me)
 }
 
 fn told_from(since: Option<Timestamp>, at: Timestamp) -> bool {

@@ -127,12 +127,17 @@ impl Room {
         Page { id, file: made.id }
     }
 
+    fn at(&self, page: &Page) -> std::path::PathBuf {
+        let docs = held(&self.session).paths.docs();
+        docs.join(format!("{}.md", page.file))
+    }
+
+    fn body(&self, page: &Page) -> String {
+        std::fs::read_to_string(self.at(page)).unwrap()
+    }
+
     fn says(&self, page: &Page, body: &str) {
-        let at = held(&self.session)
-            .paths
-            .docs()
-            .join(format!("{}.md", page.file));
-        std::fs::write(at, body).unwrap();
+        std::fs::write(self.at(page), body).unwrap();
         self.commit(Op::DocSaid {
             id: page.id,
             d: Said::of(body),
@@ -629,10 +634,15 @@ mod of_agents {
     }
 
     fn call(desk: &Desk, minutes: i64, outcome: Outcome) {
+        called_as(desk, minutes, outcome, None);
+    }
+
+    fn called_as(desk: &Desk, minutes: i64, outcome: Outcome, version: Option<String>) {
         let at = desk.room.now.as_second() - minutes * 60;
         let at = Timestamp::from_second(at).unwrap();
         let mut run = hook_runs::Run::asked(at, "guard.sh", "claude-code", "before-tool");
         run.outcome = outcome;
+        run.version = version;
         run.took_ms = Some(20);
         run.code = Some(2);
         let cache = held(&desk.room.session).paths.cache().to_path_buf();
@@ -766,6 +776,107 @@ mod of_agents {
         let held = told("es", &[SignalKind::Secret]);
         assert_eq!(held[0].said, "Su script parece llevar una credencial.");
         assert_eq!((held[0].score, held.len()), (Some(1), parts.len() + 1));
+    }
+
+    fn runs(said: &Activity) -> Option<u32> {
+        said.days
+            .iter()
+            .filter_map(|day| day.runs)
+            .reduce(|one, other| one + other)
+    }
+
+    fn folder_in_agents(desk: &Desk, name: &str) -> FolderId {
+        let root = root_of(&held(&desk.room.session).state).unwrap();
+        let id = Ulid::generate();
+        let d = folder(name, Some(root));
+        desk.room.commit(Op::FolderAdd { id, d });
+        id
+    }
+
+    #[test]
+    fn what_a_hidden_namesake_ran_stays_hidden_once_it_is_put_away_or_deleted() {
+        for deleted in [false, true] {
+            let mut desk = desk(|_| {});
+            let mine = folder_in_agents(&desk, "Mine");
+            let hidden = hook(&desk, None);
+            let page = hook(&desk, Some(mine));
+            desk.room
+                .says(&page, &format!("{}# mine\n", desk.room.body(&page)));
+            let print = print_of_text(&desk.room.body(&page));
+            let foreign = hook_runs::version_of("0123456789abcdef");
+            let who = within(mine, &[DOCS, READ]);
+            let gone = match deleted {
+                true => Op::DocDelete { id: hidden.id },
+                false => Op::DocArchive { id: hidden.id },
+            };
+            desk.room.commit(gone);
+            let before = held(&desk.room.session)
+                .log()
+                .unwrap()
+                .last()
+                .unwrap()
+                .timestamp;
+            desk.room.now = before;
+            // Both came while the hidden one stood, though the clock of the test is too short to tell it by days.
+            let at = before
+                .checked_sub(jiff::SignedDuration::from_millis(1))
+                .unwrap();
+            let cache = held(&desk.room.session).paths.cache().to_path_buf();
+            for version in [foreign, hook_runs::version_of(&print), None] {
+                let mut run = hook_runs::Run::asked(at, "guard.sh", "claude-code", "before-tool");
+                run.outcome = Outcome::Ran;
+                run.version = version;
+                assert!(hook_runs::kept(&cache, &run));
+            }
+            let said = desk.room.of(&who, &page).unwrap();
+            assert_eq!(runs(&said), Some(1), "deleted: {deleted}");
+            assert!(said.notes.is_empty());
+            later(&mut desk, 1);
+            call(&desk, 5, Outcome::Ran);
+            assert_eq!(runs(&desk.room.of(&who, &page).unwrap()), Some(2));
+        }
+    }
+
+    #[test]
+    fn a_namesake_of_another_computer_hides_nothing_of_this_one() {
+        let mut desk = desk(|_| {});
+        let mine = folder_in_agents(&desk, "Mine");
+        hook_on(&desk, None, Some(&DeviceId("0000000000000000".to_owned())));
+        let page = hook(&desk, Some(mine));
+        later(&mut desk, 1);
+        call(&desk, 5, Outcome::Ran);
+        let said = desk.room.of(&within(mine, &[DOCS, READ]), &page).unwrap();
+        assert_eq!(runs(&said), Some(1));
+    }
+
+    #[test]
+    fn one_whose_text_cannot_be_read_does_not_refuse_the_rest() {
+        let desk = desk(|_| {});
+        let (page, whole) = (hook(&desk, None), hook(&desk, None));
+        let at = desk.room.at(&page);
+        std::fs::File::create(at)
+            .unwrap()
+            .set_len(200 << 20)
+            .unwrap();
+        let of = json!([{ "doc": page.file }, { "doc": whole.file }]);
+        let said = desk.room.all(&in_agents(), json!({ "of": of })).unwrap();
+        let told = said[0].activity.as_ref().unwrap();
+        let today = told.days.last().unwrap();
+        assert_eq!(
+            (today.changes, today.words, today.runs),
+            (Some(1), None, None)
+        );
+        assert!(
+            said[1]
+                .activity
+                .as_ref()
+                .unwrap()
+                .days
+                .last()
+                .unwrap()
+                .words
+                .is_some()
+        );
     }
 
     #[test]
