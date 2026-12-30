@@ -1,6 +1,7 @@
 import type { DateSpec, Repeat } from "./core";
 import type { Standing } from "./deadlines";
 import { type Counted, fill, filled, locale, perCount, t, type Word } from "./locales";
+import { weighed } from "./previews";
 
 type Formats = {
   day: Intl.DateTimeFormat;
@@ -303,4 +304,7 @@ export function wroteAt(at: string, tz?: string, now = new Date(), reader = here
 const cityOf = (tz: string): string => (tz.split("/").pop() ?? tz).replace(/_/g, " ");
 
 // Every size the window shows is weighed by the same rule, wherever it is asked for.
-export { weighed as weigh } from "./previews";
+export const weigh = (bytes: number): string =>
+  weighed(bytes).replace(/\d+\.\d/, (many) =>
+    new Intl.NumberFormat(locale(), { minimumFractionDigits: 1 }).format(Number(many)),
+  );

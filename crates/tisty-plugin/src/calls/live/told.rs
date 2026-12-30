@@ -32,6 +32,7 @@ impl Described for LiveWatch {
                 "What it names is not there, or is out of the reach of the plugin.",
             ),
             (Refused::Unfit, "That call cannot be watched."),
+            (Refused::TooBig, "What it sends passes the limit."),
             (Refused::Full, "The page watches too many things."),
         ],
         limits: &[("timeoutMs", READ_WITHIN_MS)],

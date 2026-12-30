@@ -66,6 +66,7 @@ type Wiring = {
   grants: Map<string, unknown>;
   onActed?: () => void;
   onStopped?: () => void;
+  onUnheld?: (method: string, args: unknown) => Promise<unknown>;
   acting: () => boolean;
 };
 export const framing = { overAPort: false };

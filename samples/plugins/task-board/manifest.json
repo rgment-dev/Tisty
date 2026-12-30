@@ -1,0 +1,33 @@
+{
+  "id": "task-board",
+  "name": "Task board",
+  "version": "0.1.0",
+  "api": "1.1.0",
+  "description": "Shows your tasks as a board, with a column for each of your lists.",
+  "categories": ["planning"],
+  "keywords": ["board", "kanban", "lists"],
+  "about": "Shows your open tasks in a column for each of your lists, and what you did today in one more. Drag a task to another column to change its list, or to the last one to complete it.\n\nIt keeps nothing of its own and sends nothing out.",
+  "author": { "name": "Your name", "url": "https://example.com" },
+  "repository": "https://example.com/task-board",
+  "license": "MIT",
+  "tisty": ">=1.62.0",
+  "platforms": ["windows", "macos"],
+  "permissions": [
+    { "id": "tasks.read", "required": true, "why": "Show your tasks and your lists." },
+    {
+      "id": "tasks.change",
+      "required": false,
+      "why": "Change the list of a task when you move it."
+    },
+    {
+      "id": "tasks.close",
+      "required": false,
+      "why": "Complete a task, or open it again, when you move it."
+    },
+    { "id": "ui.open", "required": false, "why": "Open a task when you press it." },
+    { "id": "ui.views", "required": true, "why": "Add the view of the board." }
+  ],
+  "contributes": {
+    "views": [{ "id": "board", "title": "Task board", "icon": "kanban", "entry": "view.html" }]
+  }
+}

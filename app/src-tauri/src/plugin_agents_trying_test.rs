@@ -243,3 +243,32 @@ fn lacking(permission: &'static str, ask: tisty_plugin::calls::Ask) -> Refused {
         ask,
     })
 }
+
+#[test]
+fn what_leaves_says_in_which_linux_it_would_run() {
+    for (distro, with) in [(None, "bash"), (Some("Ubuntu"), "bash (WSL, Ubuntu)")] {
+        let ticket = WAITING.put(
+            "try-which-linux",
+            Asked {
+                file: "f".to_owned(),
+                distro: distro.map(str::to_owned),
+                print: "p".to_owned(),
+                shown: Shown {
+                    name: "a.sh".to_owned(),
+                    with: "bash".to_owned(),
+                    script: "echo hi\n".to_owned(),
+                    lines: 1,
+                    seconds: 30,
+                    distro: distro.map(str::to_owned),
+                },
+            },
+        );
+        let script = leaving("try-which-linux", &ticket).unwrap();
+        assert_eq!(
+            (script.with.as_str(), script.said.as_str()),
+            (with, "echo hi\n")
+        );
+        assert_eq!(script.seconds, 30);
+    }
+    disown("try-which-linux");
+}

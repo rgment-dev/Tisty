@@ -225,7 +225,9 @@ export type MirrorDoes =
 export interface MirrorEnd {
   /** What else holds that piece, or null. */
   readonly against: PartAgainst | null;
-  /** When the file last changed, in UTC, or null when there is none. */
+  /**
+   * When the file last changed, in UTC. Null when there is none, or when the plugin may not know.
+   */
   readonly changedAt: string | null;
   /** The piece of it, or null when it is all of it. */
   readonly part: FilePart | null;
@@ -290,7 +292,10 @@ export type MirrorState =
   | "in-step"
   /** The person paused it. */
   | "paused"
-  /** Tisty has not written it yet. */
+  /**
+   * Tisty has not written it yet, or the plugin may not know: with neither mirror.in nor files.read
+   * in that place, it is told this whatever the file says.
+   */
   | "to-write"
   /** It waits for the person's yes. */
   | "waiting"

@@ -230,6 +230,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     here.push(ToWindow::PluginSend.name().to_string());
     here.push(ToWindow::PluginSettings(String::new()).name().to_string());
     here.push(ToWindow::PluginItems.name().to_string());
+    here.push(ToWindow::PluginMirrors.name().to_string());
     let moved = crate::to_window::Moved {
         area: "",
         plugin: None,
