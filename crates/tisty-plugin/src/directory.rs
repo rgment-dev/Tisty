@@ -304,7 +304,7 @@ impl Release {
         let stated = Stated {
             tisty: Some(manifest::tisty(&self.tisty)?),
             platforms,
-            whys: Vec::new(),
+            ..Stated::default()
         };
         stated.fits(here)?;
         api::served(&self.api)?;

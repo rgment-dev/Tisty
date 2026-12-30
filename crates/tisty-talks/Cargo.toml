@@ -1,0 +1,18 @@
+[package]
+name = "tisty-talks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Its own reading of the protocol: the official crate turns on serde_json's `preserve_order` for all of Tisty.
+[dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
