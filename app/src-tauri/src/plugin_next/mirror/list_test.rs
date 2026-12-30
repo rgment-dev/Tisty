@@ -349,14 +349,9 @@ fn one_that_may_not_go_to_the_file_shares_it_with_nobody() {
         at: Some("AGENTS.md".into()),
         why,
     };
-    let laid = Laid {
-        held: vec![one(Why::Unagreed), one(Why::Barred)],
-        ..Laid::default()
-    };
+    let mut laid = Laid::default();
+    laid.held = vec![one(Why::Unagreed), one(Why::Barred)];
     assert!(rivals(&laid).is_empty());
-    let laid = Laid {
-        held: vec![one(Why::Two), one(Why::Two)],
-        ..Laid::default()
-    };
+    laid.held = vec![one(Why::Two), one(Why::Two)];
     assert_eq!(rivals(&laid)[&path_key(Path::new("AGENTS.md"))].len(), 2);
 }
