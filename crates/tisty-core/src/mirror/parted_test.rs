@@ -1931,3 +1931,20 @@ fn a_section_and_a_line_of_tisty_in_one_file_change_and_go_in_any_order() {
         assert_eq!(room.read("n.md"), NOTES, "{order:?}");
     }
 }
+
+#[test]
+fn an_item_two_documents_leave_at_once_is_foreseen_to_go() {
+    for [first, second] in [["a", "b"], ["b", "a"]] {
+        let mut room = room();
+        room.file("s.json", SETTINGS);
+        room.part(first, "s.json", LIST, "\"ours\"");
+        assert_eq!(room.round(), [Act::Write]);
+        room.part(second, "s.json", LIST, "\"ours\"");
+        assert_eq!(room.round(), [Act::Rest, Act::Note]);
+        for doc in [first, second] {
+            room.one(doc).file = "t.json".to_owned();
+        }
+        assert_eq!(room.round(), [Act::Write, Act::Note, Act::Leave]);
+        assert_eq!(room.read("s.json"), SETTINGS);
+    }
+}

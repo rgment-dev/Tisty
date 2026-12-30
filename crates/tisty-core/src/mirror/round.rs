@@ -162,13 +162,12 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
         })
         .collect();
     let acts: Vec<Act> = seen.iter().map(|one| one.act).collect();
-    let book = &book;
-    let left = behind(book, things, &acts);
+    let left = behind(&book, things, &acts);
     seen.extend(left.into_iter().filter_map(|(row, one, _)| {
         let there = match (&row.part, escapes(one.root, &row.at)) {
-            (Some(_), _) => parted::as_left(book, one.root, &row, &ahead),
+            (Some(_), _) => parted::leaves(&mut ahead, &mut book, one.root, &row),
             (None, true) => Err(Why::Linked),
-            (None, false) => as_left(book, &row.at),
+            (None, false) => as_left(&book, &row.at),
         };
         let act = match &there {
             Ok(None) => return None,
