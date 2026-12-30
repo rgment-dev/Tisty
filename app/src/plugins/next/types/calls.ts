@@ -107,6 +107,8 @@ import type {
 } from "./talks";
 import type { TasksCloseArgs, TasksUpdateArgs } from "./tasks";
 import type { TreeShowArgs } from "./tree";
+import type { UiOpenArgs } from "./ui";
+import type { ViewChangedArgs } from "./view";
 
 /** Why a call was refused. None of them counts against the plugin. */
 export type Refusal =
@@ -187,6 +189,7 @@ export interface TistyMethods
     | "store.list"
     | "store.set"
     | "tree.show"
+    | "ui.open"
   > {
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
@@ -328,10 +331,11 @@ export interface TistyMethods
   /**
    * Asks for something Tisty holds, and hears of it each time it changes. Any call marked
    * x-tisty-watch: one that reads what Tisty already knows, with the permission of that call.
-   * live.changed brings it whole the first time, and again on each change: with no pages, nothing
-   * twice and nothing old. docs.draw always draws what the document says now, whatever the print.
-   * It ends when the page closes, and a page watches up to 16 things. Neither the network nor a
-   * program can be watched. No permission. Since 1.1.
+   * live.changed brings it the first time and on each change, every page in one, and says nothing
+   * when it is as it was. Of what only grows, a change brings only what is new or changed.
+   * docs.draw always draws what the document says now, whatever the print. It ends when the page
+   * closes, and a page watches up to 16 things. Neither the network nor a program can be watched.
+   * No permission. Since 1.1.
    */
   "live.watch": { args: LiveWatchArgs; value: Watching };
   /** Stops watching. One that is over already is no error. No permission. Since 1.1. */
@@ -655,6 +659,15 @@ export interface TistyMethods
    * id. Permission `ui.trees` (minimal). Part of it needs `ui.commands` (minimal) too. Since 1.0.
    */
   "tree.show": { args: TreeShowArgs; value: null };
+  /**
+   * Opens a task, a document, its earlier versions, a tag, a file, the plugin's own settings, the
+   * page of its folder or one of its views in Tisty. It answers the same whether or not there is
+   * such a thing, so a plugin learns nothing it could not read. A file, the earlier versions of a
+   * document, the plugin's own settings and its views open only right after the person presses
+   * something in the page. Permission `ui.open` (minimal). Part of it needs `ui.views` (minimal)
+   * too. Since 1.0.
+   */
+  "ui.open": { args: UiOpenArgs; value: null };
 }
 
 export interface PluginMethods extends Before.PluginMethods {
@@ -676,4 +689,11 @@ export interface PluginMethods extends Before.PluginMethods {
    * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.shape": { args: MirrorShapeArgs; value: Shaped };
+  /**
+   * Tells a view that stands beside what the person has open that they went to another. Only to a
+   * view opened with beside, whose hello brings the first one. It comes once for each change the
+   * plugin may know of, so going between two things it may not read tells nothing. Knowing which
+   * one it is gives no permission to read it. Permission `ui.views` (minimal). Since 1.1.
+   */
+  "view.changed": { args: ViewChangedArgs; value: null };
 }

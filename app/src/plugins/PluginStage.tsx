@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { PluginAhead } from "tisty-api";
 import { fill, t } from "../locales";
 import { allAhead, allowedOf } from "./ahead";
-import { useBeside } from "./besideOf";
 import { mountPlugin } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
 import { official, useHosted, viewNames, viewOf } from "./host";
 import { escapesIn } from "./keyed";
 import { givesTheKeys } from "./keysKept";
 import { reads } from "./methods";
+import { useNearTold } from "./nearTold";
 import { leaves } from "./opening";
 import { usePageHeld } from "./pageHeld";
 import { pageMethods } from "./pageMethods";
@@ -42,11 +42,20 @@ interface Props {
   readonly plugin?: string;
   readonly view?: string;
   readonly near?: string;
+  /** It stands beside what the person has open, under a bar that whoever lays it draws. */
+  readonly beside?: boolean;
   readonly onGone: () => void;
   readonly onLeave?: () => void;
 }
 
-export default function PluginStage({ plugin, view, near: asked, onGone, onLeave }: Props) {
+export default function PluginStage({
+  plugin,
+  view,
+  near: asked,
+  beside = false,
+  onGone,
+  onLeave,
+}: Props) {
   const into = useRef<HTMLDivElement>(null);
   const [covered, setCovered] = useState(true);
   const [busy, setBusy] = useState(true);
@@ -70,7 +79,7 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
 
   const seen = shown !== undefined;
   useEffect(() => {
-    if (!seen) return;
+    if (!seen || beside) return;
     // Escape leaves it from anywhere in the window, not only from inside its page. Heard after the rest of the window,
     // so a menu or a dialog open over the view shuts first.
     const leave = (e: KeyboardEvent) => {
@@ -81,11 +90,13 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
     };
     window.addEventListener("keydown", leave);
     return () => window.removeEventListener("keydown", leave);
-  }, [seen]);
+  }, [seen, beside]);
 
   const owner = shown?.plugin;
   const { runs, held } = usePageHeld(owner);
-  const { known, near } = useBeside(owner?.id, asked);
+  const { known, near, say, tells } = useNearTold(owner?.id, asked, beside);
+  // A page that stands beside stays as the person goes from one thing to another, and is told of each.
+  const opensWith = beside ? undefined : near;
   const entry = shown?.item.entry;
   const ownHeader = shown?.item.header === "own";
   const opening = shown?.item.opening ?? "tisty";
@@ -103,9 +114,10 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
     const hand = handWhile(() => here, gesture);
     const reading = picturesBrought(reads(owner.id, hand), gesture);
     const grants = may.grants;
+    const now = beside ? say() : opensWith;
     const early = allowedOf(asks.current, reading, grants, ({ method, args }) => ({
       ...args,
-      ...(method === NEAR && near !== undefined && { near }),
+      ...(method === NEAR && now !== undefined && { near: now }),
     }));
     const covers = opening === "until-asked" && Object.keys(early).length > 0;
     const ahead = allAhead(reading, early, OPENS_WITHIN_MS, () => setCovered(false));
@@ -118,7 +130,13 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
     }, OPENS_WITHIN_MS);
     const mounted = mountPlugin(
       into.current,
-      { id: owner.id, page: "view", entry, hears: owner.hears, near },
+      {
+        id: owner.id,
+        page: "view",
+        entry,
+        hears: owner.hears,
+        ...(beside ? { beside: say } : { near: now }),
+      },
       {
         methods: {
           ...settled.methods,
@@ -142,23 +160,25 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
         },
       },
     );
+    tells(beside ? mounted : null);
     mounted.frame.className = "h-full w-full border-0";
     mounted.frame.addEventListener("load", settled.loaded, { once: true });
-    if (ownHeader) focusOnceLoaded(mounted.frame);
+    if (ownHeader && !beside) focusOnceLoaded(mounted.frame);
     return () => {
       here = false;
       clearTimeout(late);
+      tells(null);
       settled.stop();
       ahead.stop();
       mounted.stop();
     };
-  }, [runs, entry, known, near, ownHeader, opening, times]);
+  }, [runs, entry, known, opensWith, beside, say, tells, ownHeader, opening, times]);
 
   if (!shown) return null;
   const [title, whose] = viewNames(shown);
   return (
     <section aria-label={shown.item.title} className="relative flex h-full min-h-0 flex-col">
-      {ownHeader ? (
+      {beside ? null : ownHeader ? (
         <div
           data-tauri-drag-region
           className="absolute inset-x-0 top-0 z-10 flex h-11 items-center justify-end pr-[120px] pl-4"

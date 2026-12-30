@@ -168,6 +168,31 @@ export const pluginsListed = (): Promise<Listed> => invoke("plugins_listed");
 export const pluginRemove = (id: string, everywhere = false): Promise<void> =>
   invoke("plugin_remove", { id, ...(everywhere && { everywhere }) });
 
+/** What outlives a plugin: the versions it gave a name, and words it never saved. */
+export interface Staying {
+  readonly versions: number;
+  readonly unsaved: number;
+}
+
+export const pluginStaying = (id: string): Promise<Staying | null> =>
+  invoke("plugin_staying", { id });
+
+/** Words the person wrote in a plugin that is gone, never saved. */
+export interface LeftText {
+  readonly id: string;
+  readonly plugin: string;
+  readonly to: "doc" | "new";
+  /** None when the document is here no more; empty when it has no title. */
+  readonly title: string | null;
+  readonly text: string;
+  readonly at: string;
+}
+
+export const pluginsLeft = (): Promise<LeftText[] | null> => invoke("plugins_left");
+
+export const pluginsLeftLetGo = (ids: readonly string[]): Promise<void> =>
+  invoke("plugins_left_let_go", { ids });
+
 export interface Room {
   keys: number;
   bytes: number;
