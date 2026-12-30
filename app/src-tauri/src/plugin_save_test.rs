@@ -283,7 +283,7 @@ mod made {
     }
 
     fn refused(made: Made, kind: SaveKind) -> (&'static str, Option<String>) {
-        let why = made.judged(kind).err().expect("it is refused");
+        let why = made.judged(kind).expect_err("it is refused");
         (why.code, why.name)
     }
 
