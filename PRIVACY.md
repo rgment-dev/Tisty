@@ -124,9 +124,10 @@ visible instead of making it for you.
   exported. The alike pairs come from rules and a fixed Spanish–English word
   list that ships with Tisty; nothing is learned from what you write.
 - **The read cache** — `read.db`, in Tisty's cache on this computer: a copy of
-  your tasks, documents, assistants' notes and proposals, so the window and
-  assistants read them fast. It is rebuilt from your log, is not encrypted, and
-  is never synced, backed up, put in a parcel or shared by link.
+  your tasks, documents, assistants' notes and proposals, and of what plugins
+  save for all your computers, so the window and assistants read them fast. It
+  is rebuilt from your log, is not encrypted, and is never synced, backed up,
+  put in a parcel or shared by link.
 - **Where your repositories are, and their commits** — so a pull request kept on
   a task can show its commits, Tisty reads them from the git already on this
   computer: the commits of its branch, with their author, date, message and the
@@ -221,6 +222,13 @@ visible instead of making it for you.
   to 64 KB, and it is not encrypted. It goes once you send it or empty the box,
   or when you remove the Diary plugin. It is never synced, backed up, put in a
   parcel or shared by link.
+- **What you write in a plugin and have not saved** — a plugin may ask Tisty to
+  hold your words until they are in their document. They are kept as you type in
+  `private/addon-drafts/` on this computer, and they are not encrypted. They go
+  once they are saved, once you let go of them, or when their document is
+  deleted for good. If you remove the plugin they are yours: they wait in
+  Settings › Plugins until you delete them. They are never synced, backed up,
+  put in a parcel or shared by link.
 - **Words a save refused** — if a document got locked or too long while you
   were writing, or a table's change came after you left its page or while that
   same place was changing, Tisty keeps what it could not save in the window's
@@ -1294,15 +1302,15 @@ Diagrams, Diary and Ideas. They come with all their permissions already given,
 and none of them asks for the one to connect to the internet. In Settings ›
 Plugins you see those permissions, take any of them back, and remove the
 plugins you do not use; they have no switch to turn them off. Removing one
-deletes what it had saved, never your tasks or documents, and an update does not
-bring it back. One you install again shows you its permissions first, with the
-optional ones left for you to mark. If a new version of one asks for a new
-permission, even an optional one, it stays closed until you answer. The one
-exception is the first time an installer brings one you already had: its new
-permissions come given, once, and what you had turned off stays off until you
-turn it on. Plugins made by others stay out until you turn on **Allow community
-plugins**, which is off by default. What follows holds for Tisty's own and for
-theirs.
+deletes what it had saved on this computer, never your tasks or documents, and
+an update does not bring it back. One you install again shows you its
+permissions first, with the optional ones left for you to mark. If a new
+version of one asks for a new permission, even an optional one, it stays closed
+until you answer. The one exception is the first time an installer brings one
+you already had: its new permissions come given, once, and what you had turned
+off stays off until you turn it on. Plugins made by others stay out until you
+turn on **Allow community plugins**, which is off by default. What follows
+holds for Tisty's own and for theirs.
 
 - **A plugin reaches only the servers you approved.** It runs in a frame of its
   own, under a policy that lets it load and fetch nothing but its own package's
@@ -1312,14 +1320,75 @@ theirs.
   WebRTC is blocked in that frame and in any frame it makes, since that policy
   does not govern it. A plugin may declare the hosts it would talk to, behind the
   `network.fetch` permission; with your yes, Tisty sends its requests for it, over
-  `https` and to those hosts alone, never to this computer or your own network,
+  `https` and to those hosts alone, never to this computer or your own network
+  unless you allow that apart, as told below,
   and follows a redirect only to another of them. Your router's own address on
   the internet counts as outside, so a host you approved could lead a connection
   there; nothing is sent unless it proves with a certificate that it is that
   host. Such a server gets what the plugin sends, your address on the internet
   and Tisty's version, under that plugin's terms. Tisty adds no cookie and no
-  account, and keeps no copy. Without that permission, a plugin sends nothing
-  off this computer.
+  account, and keeps no copy. Without that permission, nothing a plugin has
+  leaves this computer, except what it may save for all your computers, as
+  told next.
+- **What a plugin saves for itself.** With `store.own`, it stays on this
+  computer, in `private/addon-store/`, never synced. With `store.synced`, a
+  permission of its own, what the plugin chooses goes into the log of your
+  store, like your tasks: to every place you sync with, readable by whoever can
+  read your store there, into a backup zip, and never into a parcel or a link.
+  It can be about one of your tasks, documents, entries or folders, and the
+  plugin sees it only while it may read that one. Each value is up to 16 KB, 1 MB
+  in all for a plugin, not counting what goes with tasks already closed. If you
+  take the permission back, a copy stays on this computer for the plugin and
+  your other computers keep theirs.
+  The plugin's own window in Settings › Plugins says how much it saved, here and
+  for all your computers, and deletes either. Removing the plugin deletes what
+  is on this computer, and asks whether to delete it on the others too. The log
+  does not forget: what was deleted no longer reaches the plugin, and its
+  earlier values stay in the files of the log.
+- **An address you give a plugin.** With `network.site`, a plugin may ask for
+  one site you write or accept, and with `network.local`, for a program on this
+  computer or a device on your own network. Tisty shows the address and where it
+  leads before you say yes. To do that it looks the name up on the internet once
+  you press **Continue**, so whoever owns the name can see that, even if you then
+  say no. The plugin can then read from any page of that site and send data to
+  it, on that port alone, under that site's terms. On your own network the
+  connection may be unencrypted, and the dialog says so. What you allowed stays
+  in `private/addon-given-sites/` on this computer, never synced, and you take it
+  back in the plugin's settings.
+- **An account you sign in to for a plugin.** With `network.signIn`, a plugin may
+  ask you to sign in to an account of yours in a service its manifest names. A
+  dialog of Tisty's says where you sign in, what the plugin asks that service for
+  and every site the key will go to. You sign in on the service's own page, in
+  your browser: neither Tisty nor the plugin sees your password. The service
+  gives Tisty a key, which Tisty keeps where it keeps the other keys you save for
+  a plugin, renews with that service when it runs out, and sends only to the
+  sites you saw. The plugin never gets it, but it can read and change in your
+  account all that the service allows, and it reads what the service answers.
+  A note beside it says which accounts there are and where each key goes. None of
+  it is synced or put in a backup. **Sign out**, in the plugin's settings, or
+  removing the plugin erases the key from this computer. To take the permission
+  away in the service too, do it on its own page.
+- **Files a plugin keeps in step.** With `mirror.out` and `mirror.in`, a plugin
+  may ask Tisty to keep documents of yours as files in a folder you choose, to
+  bring files from there into Tisty, or both. Before anything moves, a dialog of
+  Tisty's shows the folder, the files and which way they go, and your yes counts
+  for this computer alone. From then on it goes on while Tisty is open, also for
+  documents that appear later if you agreed to those. A file in that folder is
+  like any other: any program on this computer can read it, and if a cloud
+  program keeps the folder in step, so can that provider. Tisty leaves out a file
+  or a document with a password or key it recognizes. What a plugin or an
+  assistant wrote does not go out without your yes.
+  What the plugin set up goes into the log of your store, so your other computers
+  know of it and ask you there. The folder you chose stays in
+  `private/addon-places/`, and your yes, what you paused, and the words both
+  sides had when they last agreed, in `private/mirrors/`, on this computer and
+  never synced. Tisty keeps there a copy of what it writes over. If you pause it
+  or remove the plugin, the files stay where they are.
+- **What a plugin leaves waiting.** What it proposes to change in a document
+  waits in `private/proposals/`, and the times it asked to be woken, in
+  `private/addon-alarms/`, both on this computer and never synced. A version it
+  keeps of a document sits with that document's other earlier versions, and one
+  with a name stays there if you remove the plugin.
 - **How you sync.** With `sync.read`, a plugin sees whether this computer
   syncs through a folder, a cloud or not at all, and when it last did: never
   the place, the provider or the account. With `sync.run` it may set out a
