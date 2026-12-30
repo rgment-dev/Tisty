@@ -2,19 +2,35 @@ import { expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
 const { called } = vi.hoisted(() => ({ called: vi.fn() }));
-vi.mock("../plugins/methods", () => ({ called }));
+vi.mock("../api/plugins", () => ({
+  pluginCall: called,
+  pluginCancel: vi.fn(async () => undefined),
+  callToken: () => "token",
+}));
+vi.mock("../plugins/served", async (real) => ({
+  ...(await real<typeof import("../plugins/served")>()),
+  DOORS: {
+    "talks.get": { any: ["talks.open"], does: "reads" },
+    "talks.check": { any: ["talks.open"], does: "asks" },
+    "talks.open": { any: ["talks.open"], does: "asks" },
+  },
+}));
 
 import { t } from "../locales";
 import { handOf } from "../plugins/gesture";
-import { talks } from "../plugins/next/talks";
+import { reads } from "../plugins/methods";
+import { nextMethods } from "../plugins/next";
 
 const plugin = { id: "acme", name: "Acme" } as unknown as OpenPlugin;
-const methods = (pressed: boolean) =>
-  talks(
+// As the host puts them together, so what goes straight to Rust would show if it won.
+const methods = (pressed: boolean) => ({
+  ...reads(plugin.id),
+  ...nextMethods(
     plugin,
     handOf(() => pressed),
     () => true,
-  );
+  ),
+});
 
 it("says what Tisty tells of a conversation in the person's language, and leaves the rest as it came", async () => {
   const said = { kind: "said", id: "1", text: "hello" };
@@ -31,4 +47,8 @@ it("says what Tisty tells of a conversation in the person's language, and leaves
 it("starts no agent to look at it unless the person pressed something", async () => {
   await expect(methods(false)["talks.check"]?.run({})).rejects.toMatchObject({ message: "denied" });
   expect(called).not.toHaveBeenCalled();
+});
+
+it("asks the person for nothing by a call whose window is not there yet", () => {
+  expect(methods(true)).not.toHaveProperty(["talks.open"]);
 });

@@ -1,3 +1,5 @@
+use proptest::collection::vec;
+use proptest::prelude::*;
 use serde_json::{Value, json};
 use tisty_talks::agents;
 use tisty_talks::pieces::By;
@@ -378,4 +380,216 @@ fn a_long_one_comes_in_parts_and_ends_when_it_is_over() {
     }
     assert_eq!(said, 20);
     assert!(parts > 3);
+}
+
+/// What the agent says in one go. It ends each by itself, and only what stops it cuts one anywhere.
+#[derive(Debug, Clone)]
+enum Block {
+    Said(String),
+    Thought(String),
+    Tool(String),
+}
+
+const SECRETS: [&str; 2] = [
+    "ghp_q7Zk3Xw9Lm2Rt8Vb5Nc1Yd6Hf4Js0PaGeUiB",
+    "ghp_T4uWn8KxE1sBz6QvM3jRc9LoYh7Dg2Fp5AaV",
+];
+const FRAGMENT: usize = 8;
+const WEIGHS: &str = "a line that weighs..\n";
+
+fn blocks() -> impl Strategy<Value = Vec<Block>> {
+    let line = prop_oneof![
+        1 => (0..1000_u32).prop_map(|one| format!("an ordinary line {one}")),
+        2 => (0..2_usize).prop_map(|one| format!("use {}", SECRETS[one])),
+        1 => Just("ñandú — café 🦫".to_owned()),
+    ];
+    let text = (vec(line, 1..6), any::<bool>())
+        .prop_map(|(lines, ends)| lines.join("\n") + if ends { "\n" } else { "" });
+    let block = (0..3_u8, text).prop_map(|(which, text)| match which {
+        0 => Block::Said(text),
+        1 => Block::Thought(text),
+        _ => Block::Tool(text),
+    });
+    // Now and then the first is so long that it goes on in another piece, wherever that falls.
+    let bulk = prop_oneof![7 => Just(0_usize), 1 => 12_460..12_484_usize];
+    (vec(block, 1..5), bulk).prop_map(|(mut blocks, bulk)| {
+        if let Block::Said(text) | Block::Thought(text) = &mut blocks[0] {
+            text.insert_str(0, &WEIGHS.repeat(bulk));
+        }
+        blocks
+    })
+}
+
+struct Reader {
+    then: u64,
+    held: std::collections::BTreeMap<String, String>,
+}
+
+impl Reader {
+    fn new() -> Self {
+        Self {
+            then: 0,
+            held: std::collections::BTreeMap::new(),
+        }
+    }
+
+    fn reads(&mut self, talk: &Talk) {
+        for _ in 0..50 {
+            let one = told(talk, self.then, false);
+            let heard = all(&one).replace("a line that weighs..\\n", "");
+            for secret in SECRETS {
+                for at in 0..=secret.len() - FRAGMENT {
+                    let part = &secret[at..at + FRAGMENT];
+                    assert!(!heard.contains(part), "{part} got out");
+                }
+            }
+            for item in one.items {
+                let (id, text) = match item {
+                    TalkPiece::Said { id, text } | TalkPiece::Thought { id, text } => (id, text),
+                    TalkPiece::Tool { id, output, .. } => (id, output.unwrap_or_default()),
+                    _ => continue,
+                };
+                self.held.insert(id, text);
+            }
+            match one.next {
+                Some(next) if next != self.then => self.then = next,
+                _ => return,
+            }
+        }
+        panic!("it never comes to the end");
+    }
+}
+
+struct Agent<'a> {
+    talk: &'a mut Talk,
+    number: usize,
+}
+
+impl Agent<'_> {
+    fn says(&mut self, block: &Block, words: &str, so_far: &str) {
+        let content = json!({ "type": "text", "text": words });
+        let id = self.number.to_string();
+        let said =
+            |kind: &str| json!({ "sessionUpdate": kind, "messageId": id, "content": content });
+        match block {
+            Block::Said(_) => update(self.talk, said("agent_message_chunk")),
+            Block::Thought(_) => update(self.talk, said("agent_thought_chunk")),
+            Block::Tool(_) => {
+                let mut told = tool("in_progress", "run", so_far);
+                told["toolCallId"] = id.into();
+                update(self.talk, told);
+            }
+        }
+    }
+
+    fn ends(&mut self, block: &Block, status: &str) {
+        if let Block::Tool(_) = block {
+            let id = self.number.to_string();
+            let ended =
+                json!({ "sessionUpdate": "tool_call_update", "toolCallId": id, "status": status });
+            update(self.talk, ended);
+        }
+        self.number += 1;
+    }
+}
+
+fn words_of(block: &Block) -> &str {
+    match block {
+        Block::Said(text) | Block::Thought(text) | Block::Tool(text) => text,
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(96))]
+
+    /// The agent is taken to be honest and the plugin is not: it may stop, close, go on again and read at any time.
+    #[test]
+    fn no_part_of_a_password_gets_out_and_no_other_line_is_missing(
+        blocks in blocks(),
+        sizes in vec(5..60_usize, 1..12),
+        reads in vec(any::<bool>(), 1..9),
+        stops in prop_oneof![1 => Just(None), 4 => (0..24_usize).prop_map(Some)],
+        after in 0..4_usize,
+        ending in 0..5_usize,
+    ) {
+        let mut talk = working();
+        let mut reader = Reader::new();
+        let mut spoken: Vec<Block> = Vec::new();
+        let (mut nth, mut left_after) = (0_usize, None);
+        let mut agent = Agent { talk: &mut talk, number: 10 };
+        'all: for block in &blocks {
+            let words = words_of(block);
+            // What weighs comes at once, for it is where it ends that matters.
+            let mut at = words.len().saturating_sub(400);
+            while !words.is_char_boundary(at) { at -= 1; }
+            let mut from = 0;
+            loop {
+                if at > from {
+                    agent.says(block, &words[from..at], &words[..at]);
+                }
+                nth += 1;
+                if reads[nth % reads.len()] {
+                    reader.reads(agent.talk);
+                }
+                if stops == Some(nth) {
+                    agent.talk.stop();
+                    left_after = Some(after);
+                }
+                let over = at == words.len();
+                let cut = left_after.is_some_and(|left| left == 0);
+                if over || cut {
+                    let so_far = words[..at].to_owned();
+                    spoken.push(match block {
+                        Block::Said(_) => Block::Said(so_far),
+                        Block::Thought(_) => Block::Thought(so_far),
+                        Block::Tool(_) => Block::Tool(so_far),
+                    });
+                    agent.ends(block, if cut { "failed" } else { "completed" });
+                    reader.reads(agent.talk);
+                    if cut {
+                        break 'all;
+                    }
+                    break;
+                }
+                left_after = left_after.map(|left| left.saturating_sub(1));
+                from = at;
+                at = (at + sizes[nth % sizes.len()]).min(words.len());
+                while !words.is_char_boundary(at) { at += 1; }
+            }
+        }
+        let stopped = left_after.is_some();
+        match (stopped, ending) {
+            (true, 0) => turn_ends(&mut talk, "cancelled"),
+            (true, 1) | (false, _) => turn_ends(&mut talk, "end_turn"),
+            (true, 2) => talk.over(tisty_talks::talk::Why::Gone),
+            (true, 3) => {
+                hear(&mut talk, json!({ "id": 3, "error": { "code": 1, "message": "x" } }));
+            }
+            _ => {}
+        }
+        reader.reads(&talk);
+        if !stopped {
+            let held: Vec<&String> = reader.held.values().collect();
+            let held = held.into_iter().map(String::as_str).collect::<Vec<_>>().join("\n");
+            for line in spoken.iter().flat_map(|one| words_of(one).rsplit(WEIGHS).next().unwrap().lines()) {
+                if !SECRETS.iter().any(|one| line.contains(one)) {
+                    prop_assert!(held.contains(line), "{line} is missing");
+                }
+            }
+        }
+
+        let errand = Errand::Talk { folder: "room".into(), resume: Some("s".to_owned()), cut: talk.log().was_cut() };
+        let mut again = Talk::begin(agents::way("claude-code").unwrap(), errand);
+        let greeted = json!({ "protocolVersion": 1, "agentCapabilities": { "loadSession": true } });
+        hear(&mut again, json!({ "id": 1, "result": greeted }));
+        let mut reader = Reader::new();
+        let mut agent = Agent { talk: &mut again, number: 10 };
+        for block in &spoken {
+            agent.says(block, words_of(block), words_of(block));
+            reader.reads(agent.talk);
+            agent.ends(block, "completed");
+        }
+        hear(&mut again, json!({ "id": 2, "result": {} }));
+        reader.reads(&again);
+    }
 }

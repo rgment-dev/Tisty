@@ -242,6 +242,7 @@ impl Log {
 
     pub(crate) fn stops(&mut self, stopping: bool) {
         self.stopping = stopping;
+        self.cut |= stopping;
     }
 
     pub fn pieces(&self) -> impl Iterator<Item = &Piece> {
