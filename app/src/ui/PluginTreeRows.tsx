@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import type { Filed, Folded } from "../api/documents";
+import { fill } from "../locales";
 import { AddMenu, AgentHeading, type RowOf } from "./AgentGroupRows";
 import type { SkillGroup } from "./agentRows";
 import RowDot from "./RowDot";
@@ -10,6 +11,8 @@ export interface TreeDraw {
   step: number;
   rowOf: RowOf;
   sections: Sections;
+  /// What waits behind a row that says how many it is, by its key.
+  more: { open: (key: string) => boolean; show: (key: string) => void };
   paper: (doc: Filed, depth: number) => ReactNode;
   skill: (group: SkillGroup, depth: number) => ReactNode;
   branch: (folder: Folded, depth: number, rows: readonly LaidRow[]) => ReactNode;
@@ -102,6 +105,27 @@ function ActionRow({
   );
 }
 
+function MoreRow({
+  many,
+  at,
+  depth,
+  draw,
+}: Readonly<{ many: number; at: string; depth: number; draw: TreeDraw }>) {
+  return (
+    <li>
+      <button
+        type="button"
+        {...draw.rowOf(at)}
+        onClick={() => draw.more.show(at)}
+        className="flex w-full items-center rounded-md py-1 pr-2 text-left text-[13px] text-faint hover:bg-hover hover:text-soft"
+        style={{ paddingLeft: `${8 + depth * draw.step + 24}px` }}
+      >
+        {fill("moreHere", String(many))}
+      </button>
+    </li>
+  );
+}
+
 /// The rows a plugin put in a folder of Tisty's own, each drawn with the piece Tisty draws its own with.
 export default function PluginTreeRows({
   rows,
@@ -119,6 +143,19 @@ export default function PluginTreeRows({
       const at = `${scope}:action:${row.id}`;
       return <ActionRow key={at} row={row} at={at} depth={depth} draw={draw} />;
     }
+    if (row.is === "more")
+      return draw.more.open(row.key) ? (
+        <PluginTreeRows
+          key={row.key}
+          rows={row.rows}
+          folder={folder}
+          scope={`${scope}/${row.key}`}
+          depth={depth}
+          draw={draw}
+        />
+      ) : (
+        <MoreRow key={row.key} many={row.rows.length} at={row.key} depth={depth} draw={draw} />
+      );
     if (row.is === "section")
       return (
         <Section key={row.id} row={row} folder={folder} scope={scope} depth={depth} draw={draw} />

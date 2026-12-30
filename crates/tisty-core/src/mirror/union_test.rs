@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, let_go, round};
+use crate::mirror::{Act, Desk, Pause, foresee, let_go, round};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -130,8 +130,12 @@ impl World {
                 root: &self.paths.docs(),
                 cache: None,
                 computer: &DeviceId(HERE.into()),
-                reaches,
-                places: &|_, place| match place {
+                reaches: &|by, kept, _| reaches(by, kept),
+                lets: &|_, _, at, _| match at.ends_with("shut.md") {
+                    true => Err(Why::Barred),
+                    false => Ok(()),
+                },
+                places: &|_, place, _| match place {
                     "away" => Err(Why::NoPlace),
                     "moved" => Err(Why::Moved),
                     _ => Ok(Place {
@@ -150,7 +154,9 @@ impl World {
         let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
         let home = self.paths.data().join("mirrors");
         self.book.keep(&home).unwrap();
+        let seen = foresee(&home, &self.book, &things);
         let told = round(&home, &mut self.book, &things, &mut Nobody);
+        crate::mirror::round::tests::same(&seen, &told);
         told.into_iter().map(|one| one.act).collect()
     }
 
@@ -1283,7 +1289,7 @@ fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
             Err(Why::Failed)
         }
 
-        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
             self.0 += 1;
             match self.0 {
                 1 => Ok(()),
@@ -1599,7 +1605,7 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
             Err(Why::Failed)
         }
 
-        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
             let told = let_go(self.home, HERE, self.what, true, self.roots);
             assert_eq!(told, Err(crate::mirror::Unread::Busy));
             let mut book = Book::open(self.home, HERE).unwrap();
@@ -1633,4 +1639,107 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
     assert_eq!(told[0].act, Act::Write);
     let told = let_go(&home, HERE, &what, true, &roots).unwrap();
     assert_eq!(told[0].act, Act::Leave);
+}
+
+#[test]
+fn a_file_that_may_not_be_kept_where_it_ends_up_waits_alone() {
+    let mut world = World::new();
+    let plans = world.doc(NOTES);
+    let shut = world.doc(&NOTES.replace("plans", "shut"));
+    world.with(&plain());
+    let laid = world.due();
+    let due: Vec<&DocId> = laid.due.iter().map(|one| &one.id).collect();
+    assert_eq!(due, [&plans]);
+    let held: Vec<_> = laid.held.iter().map(|one| (&one.doc, one.why)).collect();
+    assert_eq!(held, [(&Some(shut), Why::Barred)]);
+    assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn what_signs_a_file_says_again_who_set_it_its_union_and_its_place() {
+    for loose in [false, true] {
+        let by = Whose {
+            plugin: "one.example".into(),
+            loose,
+        };
+        let from = signed(&named(&by, "notes"), "codex@Ubuntu");
+        assert_eq!(unsigned(&from), Some((by, "notes", "codex@Ubuntu")));
+    }
+    assert_eq!(unsigned("one.example/notes"), None);
+}
+
+fn pieces_to(to: serde_json::Value) -> Union {
+    read(json!({
+        "of": { "kinds": ["note"] },
+        "to": to,
+        "ways": { "out": true, "back": false },
+    }))
+}
+
+fn one_piece(at: &str, kind: &str, way: &str) -> serde_json::Value {
+    json!({ "place": "out", "at": at, "part": { "kind": kind, "at": way } })
+}
+
+#[test]
+fn a_file_takes_several_pieces_and_never_the_same_twice_nor_whole_beside_them() {
+    let theme = one_piece("s.json", "key", "theme");
+    let whole = json!({ "place": "out", "at": "S.json" });
+    let apart = json!([theme, one_piece("s.json", "key", "size")]);
+    assert_eq!(pieces_to(apart).fits(), Ok(()));
+    for twice in [
+        json!([theme, theme]),
+        json!([theme, one_piece("S.json", "key", "theme")]),
+        json!([theme, whole]),
+        json!([whole, theme]),
+    ] {
+        assert_eq!(
+            pieces_to(twice.clone()).fits(),
+            Err(Unset::Twice),
+            "{twice}"
+        );
+    }
+}
+
+#[test]
+fn a_piece_written_two_ways_is_the_same_piece() {
+    let to = json!([
+        one_piece("s.json", "key", "a.b"),
+        one_piece("s.json", "key", "\"a\".b"),
+    ]);
+    assert_eq!(pieces_to(to).fits(), Err(Unset::Twice));
+}
+
+#[test]
+fn a_piece_only_goes_out_with_nothing_above_it_to_a_file_that_takes_it() {
+    let theme = one_piece("s.json", "key", "theme");
+    let mut both = pieces_to(json!([theme]));
+    both.ways.back = true;
+    assert_eq!(both.fits(), Err(Unset::Alone));
+    let mut headed = theme.clone();
+    headed["form"] = json!({ "head": "---\n" });
+    assert_eq!(pieces_to(json!([headed])).fits(), Err(Unset::Alone));
+    for (at, kind, way, why) in [
+        ("s.md", "key", "theme", Unfit::Format),
+        ("s.md", "item", "list", Unfit::Format),
+        ("s.json", "line", "export A", Unfit::Format),
+        ("s.json", "key", "mcpServers.mine", Unfit::Connects),
+        ("mcp.json", "item", "list", Unfit::Connects),
+        ("s.json", "key", "a..b", Unfit::At),
+    ] {
+        let to = json!([one_piece(at, kind, way)]);
+        assert_eq!(pieces_to(to).fits(), Err(Unset::Piece(why)), "{at} {way}");
+    }
+}
+
+#[test]
+fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
+    let whole = serde_json::to_value(plain()).unwrap();
+    assert!(!whole.to_string().contains("\"part\":"), "{whole}");
+    let parted = pieces_to(json!([one_piece("s.json", "key", "theme")]));
+    let said = serde_json::to_value(&parted).unwrap();
+    assert_eq!(
+        said["to"][0]["part"],
+        json!({ "kind": "key", "at": "theme" })
+    );
+    assert_eq!(read(said), parted);
 }

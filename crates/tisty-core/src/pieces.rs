@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 mod json;
 mod plugs;
 mod prose;
+mod section;
 mod settings;
 mod tree;
 
@@ -23,6 +24,8 @@ pub enum Kind {
     Key,
     /// In a file of words.
     Line,
+    /// What goes under a heading, in Markdown.
+    Section,
     /// One of a list, in JSON.
     Item,
 }
@@ -31,7 +34,8 @@ pub enum Kind {
 #[serde(deny_unknown_fields)]
 pub struct Piece {
     pub kind: Kind,
-    /// The way to the key or to the list, with dots, and in quotes a name that has one; or what the line starts with.
+    /// The way to the key or to the list, with dots, and in quotes a name that has one; the heading; or what the line starts
+    /// with.
     pub at: String,
 }
 
@@ -143,8 +147,19 @@ fn takes(kind: Kind, file: &Path) -> bool {
     let all: &[&str] = match kind {
         Kind::Key | Kind::Item => &["json", "jsonc", "code-workspace"],
         Kind::Line => &["md", "markdown", "mdc", "txt"],
+        Kind::Section => &["md", "markdown", "mdc"],
     };
     all.contains(&ending.as_str())
+}
+
+/// Whether the file says nothing any more, not even a note.
+pub(crate) fn wordless(file: &Path, text: &str) -> bool {
+    let bare = text.trim_start_matches(BOM).trim();
+    let hollow = || {
+        let root = json::read(bare).and_then(|one| one.members().map(<[_]>::len));
+        root == Some(0) && json::comments(bare).is_empty()
+    };
+    bare.is_empty() || takes(Kind::Key, file) && hollow()
 }
 
 #[derive(Debug, Clone)]
@@ -198,11 +213,21 @@ impl Piece {
             return Err(Unfit::At);
         }
         match self.kind {
-            Kind::Line => Ok(()),
+            Kind::Section if !section::heading_fits(at) => Err(Unfit::At),
+            Kind::Line | Kind::Section => Ok(()),
             Kind::Key | Kind::Item if plugs::on_the_way(file, &self.steps()?) => {
                 Err(Unfit::Connects)
             }
             Kind::Key | Kind::Item => Ok(()),
+        }
+    }
+
+    /// The same however its way is written.
+    pub(crate) fn name(&self) -> String {
+        match (self.kind, self.steps()) {
+            (Kind::Key | Kind::Item, Ok(steps)) => serde_json::Value::from(steps).to_string(),
+            (Kind::Section, _) => section::name(&self.at),
+            _ => self.at.clone(),
         }
     }
 
@@ -245,7 +270,7 @@ impl Piece {
         let mut holder = self.steps()?;
         let name = match self.kind {
             Kind::Key => holder.pop(),
-            Kind::Line | Kind::Item => None,
+            Kind::Line | Kind::Section | Kind::Item => None,
         };
         Ok((holder, name))
     }
@@ -253,6 +278,7 @@ impl Piece {
     fn worded(&self, words: &str) -> Result<String, Unfit> {
         match self.kind {
             Kind::Line => prose::a_line(words, &self.at),
+            Kind::Section => section::words_of(words),
             Kind::Key | Kind::Item => {
                 let words = words.trim();
                 match json::read(words) {
@@ -266,6 +292,7 @@ impl Piece {
     fn seen(&self, text: &str, left: Option<&str>, words: Option<&str>) -> Result<Seen, Unfit> {
         match self.kind {
             Kind::Line => Ok(prose::lines_seen(text, &self.at, left, words)),
+            Kind::Section => Ok(section::seen(text, &self.at, left, words)),
             Kind::Key | Kind::Item => Sheet::read(text, &self.way()?)?.seen(left, words),
         }
     }
@@ -359,6 +386,7 @@ impl Piece {
         };
         let now = match self.kind {
             Kind::Line => prose::line_taken(text, hit, made),
+            Kind::Section => section::taken(text, &self.at, hit, made)?,
             Kind::Key | Kind::Item => Sheet::read(text, &self.way()?)?.take(hit, made)?,
         };
         self.sound(text, &now)?;
@@ -370,7 +398,8 @@ impl Piece {
         let (Some(mine), Some(made)) = (&mut left.made, &was.made) else {
             return;
         };
-        if [self.kind, gone.kind].contains(&Kind::Line) {
+        let settings = |kind| matches!(kind, Kind::Key | Kind::Item);
+        if !settings(self.kind) || !settings(gone.kind) {
             return;
         }
         let (Ok((here, _)), Ok((there, _))) = (self.way(), gone.way()) else {
@@ -388,6 +417,7 @@ impl Piece {
     fn laid(&self, text: &str, words: &str) -> Result<Laid, Unfit> {
         match self.kind {
             Kind::Line => Ok(prose::line_put(text, words)),
+            Kind::Section => section::put(text, &self.at, words),
             Kind::Key | Kind::Item => Sheet::read(text, &self.way()?)?.put(words),
         }
     }
@@ -398,13 +428,14 @@ impl Piece {
                 let (head, tail) = (&text[..hit.span.start], &text[hit.span.end..]);
                 Ok((format!("{head}{words}{tail}"), words.to_owned()))
             }
+            Kind::Section => section::changed(text, &self.at, hit, words),
             Kind::Key | Kind::Item => Sheet::read(text, &self.way()?)?.change(hit, words),
         }
     }
 
     fn sound(&self, was: &str, now: &str) -> Result<(), Unfit> {
-        // What some programs read before the words, which no line may change.
-        if self.kind == Kind::Line {
+        // What some programs read before the words, which no piece of a text may change.
+        if matches!(self.kind, Kind::Line | Kind::Section) {
             let same = prose::header(was).trim_end() == prose::header(now).trim_end();
             return same.then_some(()).ok_or(Unfit::Place);
         }

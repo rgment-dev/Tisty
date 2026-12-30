@@ -84,6 +84,15 @@ fn what_an_older_permission_gave_is_given_and_what_was_refused_stays_refused() {
 }
 
 #[test]
+fn who_answered_what_waited_among_agents_is_never_let_see_what_waits_everywhere() {
+    let was = before(&["agents.resolve"], &[]);
+    let everywhere = grant("reviews.read", false, Reach::Everything);
+    assert_eq!(to_next(&was, &everywhere), Answered::Never);
+    let there = grant("reviews.read", false, Reach::Root(Root::Agents));
+    assert_eq!(to_next(&was, &there), Answered::Given);
+}
+
+#[test]
 fn one_it_now_needs_and_was_refused_is_asked_for() {
     let was = before(&[], &["agents.import"]);
     let needed = grant("files.read", true, Reach::Everything);
