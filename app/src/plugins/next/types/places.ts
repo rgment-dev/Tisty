@@ -74,7 +74,7 @@ export type PlaceState =
   | "ready"
   /** It was chosen, and it is not there now. */
   | "missing"
-  /** It was chosen on another computer, and nobody said where it goes on this one. */
+  /** Where it goes on this computer is not known, as when its Linux distribution is gone. */
   | "unset"
   /** The person said it does not go on this computer. */
   | "not-here"
