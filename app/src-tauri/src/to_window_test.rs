@@ -21,6 +21,7 @@ fn unit_words() -> Vec<(ToWindow, &'static str)> {
         (ToWindow::Jotted, "jotted"),
         (ToWindow::LinkQuestion, "linkquestion"),
         (ToWindow::Parting, "parting"),
+        (ToWindow::Reviews, "reviews"),
         (ToWindow::Rung, "rung"),
         (ToWindow::Brain, "brain"),
         (ToWindow::ShowTask, "showtask"),

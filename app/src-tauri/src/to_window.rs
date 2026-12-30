@@ -67,6 +67,9 @@ pub(crate) enum ToWindow {
     PluginTask(crate::plugin_tasks::Told),
     PluginTrees,
     PluginUndoable(crate::plugin_undo::Offered),
+    /// Something waits for the person that did not, or no longer does.
+    #[allow(dead_code)]
+    Reviews,
     PluginRuns(Vec<crate::plugin_bridge::process::going::Going>),
     PluginSend,
     PluginSettings(String),
@@ -141,6 +144,7 @@ impl ToWindow {
             Self::PluginTask(_) => "pluginTask",
             Self::PluginTrees => "pluginTrees",
             Self::PluginUndoable(_) => "pluginUndoable",
+            Self::Reviews => "reviews",
             Self::PluginRuns(_) => "pluginRuns",
             Self::PluginSend => "pluginSend",
             Self::PluginSettings(_) => "pluginSettings",
@@ -203,6 +207,12 @@ pub(crate) fn wrote_in<R: Runtime>(by: &impl Emitter<R>, stirred: Stirred) {
 pub(crate) fn wrote_beyond<R: Runtime>(by: &impl Emitter<R>) {
     let _ = ToWindow::Stirred(None).everywhere(by);
     let _ = ToWindow::Rung.to(by, "main");
+}
+
+/// Tisty laid something to wait for the person, or took it back, with no window asking.
+#[allow(dead_code)]
+pub(crate) fn reviews_moved<R: Runtime>(by: &impl Emitter<R>) {
+    let _ = ToWindow::Reviews.to(by, "main");
 }
 
 #[cfg(test)]

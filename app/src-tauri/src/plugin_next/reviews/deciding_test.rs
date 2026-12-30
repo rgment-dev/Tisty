@@ -1,6 +1,9 @@
+use super::super::{Brought, became, heard, unwait, wait};
 use tisty_core::Op;
+use tisty_core::api::documents::awaiting::Became;
 use tisty_core::api::documents::docs::print_of_text;
 use tisty_core::event::{Thing, Whose};
+use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::trust::Provenance;
 
 use super::super::tests::{
@@ -592,4 +595,150 @@ fn what_a_blind_proposal_could_not_be_is_said_to_the_person_and_never_written() 
     assert!(take(&room, Some(&who), id, &[], &saw(&shown)).is_err());
 
     assert_eq!(room.body(&rule), RULE);
+}
+
+const BROUGHT: &str = "history.restore";
+
+fn bringing(reach: Reach) -> Installed {
+    let mut who = record(WHO, Provenance::Reviewed, Vec::new());
+    let grant = tisty_plugin::record::Grant {
+        id: BROUGHT.to_owned(),
+        reach,
+        ..all_of_it().granted[0].clone()
+    };
+    who.declared.push(grant.clone());
+    who.granted.push(grant);
+    who
+}
+
+fn brought(
+    room: &Room,
+    who: &Installed,
+    of: &Thing,
+    since: &str,
+    text: &str,
+    instead: Option<&str>,
+) -> Result<Option<String>, Refused> {
+    let brought = Brought {
+        record: who,
+        through: BROUGHT,
+        of: Some(of),
+        since: Some(since),
+        text,
+        why: Some("notes/minutes.md"),
+        instead,
+    };
+    wait(&crate::held(&room.session), &brought).map_err(|fault| fault.why)
+}
+
+fn ended(room: &Room, who: &Installed, name: &str) -> Became {
+    became(&crate::held(&room.session), who, name)
+}
+
+#[test]
+fn what_tisty_brings_waits_under_its_own_permission_and_says_how_it_ended() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    let page = room.page(UNO);
+    let of = Thing::Doc(page.id);
+    let name = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
+    assert_eq!(room.body(&page), UNO);
+    assert_eq!(ended(&room, &who, &name), Became::Waits);
+
+    let seen = saw(&look(&room, Some(&who), id_of(&name)));
+    take(&room, Some(&who), id_of(&name), &[], &seen).unwrap();
+
+    assert_eq!(room.body(&page), DOS);
+    assert_eq!(ended(&room, &who, &name), Became::Taken);
+    let another = record("other.one", Provenance::Reviewed, Vec::new());
+    assert_eq!(ended(&room, &another, &name), Became::Gone);
+    heard(&crate::held(&room.session), &who, &name).unwrap();
+    assert_eq!(ended(&room, &who, &name), Became::Gone);
+}
+
+#[test]
+fn a_no_to_what_tisty_brought_is_told_as_one_and_leaves_the_document() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    let page = room.page(UNO);
+    let of = Thing::Doc(page.id);
+    let name = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
+
+    let now = crate::held(&room.session);
+    left(&now, id_of(&name), &print_of_text(DOS)).unwrap();
+    drop(now);
+
+    assert_eq!(room.body(&page), UNO);
+    assert_eq!(ended(&room, &who, &name), Became::Left);
+}
+
+#[test]
+fn what_both_sides_changed_since_they_agreed_is_put_together() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    let page = room.page(MINE_BELOW);
+    let of = Thing::Doc(page.id);
+
+    let name = brought(&room, &who, &of, BASE, THEIRS, None)
+        .unwrap()
+        .unwrap();
+
+    let shown = look(&room, Some(&who), id_of(&name));
+    assert_eq!(shown.stands, Stands::Joins);
+    assert_eq!(shown.leaves.unwrap().text, print_of_text(BOTH));
+}
+
+#[test]
+fn a_newer_one_takes_the_place_of_the_one_it_names() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    let page = room.page(UNO);
+    let of = Thing::Doc(page.id);
+    let first = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
+
+    let second = brought(&room, &who, &of, UNO, TRES, Some(&first))
+        .unwrap()
+        .unwrap();
+
+    assert!(!waits(&room, id_of(&first)) && waits(&room, id_of(&second)));
+    assert_eq!(ended(&room, &who, &first), Became::Gone);
+    assert!(unwait(&crate::held(&room.session), &who, &second).unwrap());
+    assert_eq!(brought(&room, &who, &of, UNO, UNO, None), Ok(None));
+}
+
+#[test]
+fn without_the_permission_it_came_under_it_neither_waits_nor_is_taken() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    let page = room.page(UNO);
+    let of = Thing::Doc(page.id);
+    let name = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
+    let taken_away = all_of_it();
+
+    assert_eq!(
+        brought(&room, &taken_away, &of, UNO, TRES, None),
+        Err(Refused::Missing)
+    );
+    let shown = look(&room, Some(&taken_away), id_of(&name));
+    assert_eq!(shown.shut.map(|why| why.code), Some("reviewOutOfReach"));
+}
+
+#[test]
+fn a_rule_is_brought_only_by_who_was_let_into_the_folder_of_assistants_and_stays_one() {
+    let room = room();
+    let inside = bringing(Reach::Root(Root::Agents));
+    let rule = room.page_in(RULE, Some(room.assistants()));
+    let of = Thing::Doc(rule.id);
+    let outside = bringing(Reach::Everything);
+
+    assert!(brought(&room, &outside, &of, RULE, OTHER_RULE, None).is_err());
+    assert_eq!(
+        brought(&room, &inside, &of, RULE, UNO, None),
+        Err(Refused::Unfit)
+    );
+    assert!(
+        brought(&room, &inside, &of, RULE, OTHER_RULE, None)
+            .unwrap()
+            .is_some()
+    );
 }

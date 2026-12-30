@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::documents::awaiting::{
-    self, After, Asked as Proposing, By, Kind, Name, Proposed, Shelf, Waits,
+    self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Waits,
 };
 use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::places::Making;
@@ -117,11 +117,11 @@ fn with_agents(now: &Session, proposed: Vec<awaiting::Card>) -> Vec<Waits> {
 /// What a proposal has to be when it is made, and still be when the person says yes to it.
 fn fits_a_change(
     now: &Session,
-    record: &Installed,
+    (record, permission): (&Installed, &str),
     kept: &Paper,
     (was, will): (&str, &str),
 ) -> Result<(), Fault> {
-    open_to_change(now, Some((record, PROPOSE)), kept).and_then(|opened| {
+    open_to_change(now, Some((record, permission)), kept).and_then(|opened| {
         let class = policy::class_held(&now.paths.docs(), &now.state, kept);
         stays_as_it_is(opened, class, (was, will), Ideas::AsTheyAre)
     })?;
@@ -145,6 +145,107 @@ fn fits_something_new(
     }
     crate::answers::placing::may_make(now, folder, None, Making::Doc)
         .map_err(|_| Refused::Unfit.into())
+}
+
+/// Words Tisty brings for a plugin under another of its permissions, to wait here for the person.
+pub struct Brought<'a> {
+    pub record: &'a Installed,
+    /// The permission they come under. Without it, or out of its reach, neither do they wait nor can they be taken.
+    pub through: &'static str,
+    /// The document they change, with the words both sides last agreed on; or the folder for a new one, and none.
+    pub of: Option<&'a Kept>,
+    pub since: Option<&'a str>,
+    pub text: &'a str,
+    pub why: Option<&'a str>,
+    /// The name of an earlier one of the same plugin that these replace.
+    pub instead: Option<&'a str>,
+}
+
+/// Leaves them waiting and gives their name; none when both sides say the same. `to_window::reviews_moved` tells the window.
+#[allow(dead_code)]
+pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Fault> {
+    let Brought {
+        record, through, ..
+    } = *brought;
+    let text = docs::settled(body(brought.text)?);
+    match (brought.of, brought.since) {
+        (Some(Kept::Doc(id)), Some(_)) => {
+            let there = now.state.docs.get(id);
+            let kept = there
+                .filter(|kept| within(now, record, through, Place::In(kept)))
+                .ok_or(Refused::Missing)?;
+            let was = docs::read(&now.paths.docs(), &kept.file).map_err(unread)?;
+            fits_a_change(now, (record, through), kept, (&was, &text))?;
+        }
+        (Some(Kept::Folder(_)) | None, None) => {
+            let folder = match brought.of {
+                Some(Kept::Folder(id)) => Some(*id),
+                _ => None,
+            };
+            if !within(now, record, through, Place::Into(folder)) {
+                return Err(Refused::Missing.into());
+            }
+            fits_something_new(now, record, folder, &text)?;
+        }
+        _ => return Err(Refused::Unfit.into()),
+    }
+    let since = brought.since.map(print_of_text);
+    let why = brought.why.map(veiled_text);
+    let asking = Proposing {
+        by: &whose(record),
+        of: brought.of,
+        text: &text,
+        now: brought.since,
+        read: since.as_deref(),
+        why: why.as_deref(),
+        at: jiff::Timestamp::now(),
+        through: Some(through),
+        instead: brought.instead.and_then(proposed_as),
+    };
+    match Shelf::of(&now.paths).propose(&asking).map_err(failed)? {
+        Proposed::As(id) => Ok(Some(Name::Proposed(id).to_string())),
+        Proposed::Same => Ok(None),
+        Proposed::Changed | Proposed::Unfit => Err(Refused::Unfit.into()),
+        Proposed::TooLong => Err(Refused::TooBig.into()),
+        Proposed::Full => Err(Refused::Full.into()),
+    }
+}
+
+/// How what `wait` left ended, even with Tisty closed in between.
+#[allow(dead_code)]
+pub fn became(now: &Session, record: &Installed, name: &str) -> Became {
+    proposed_as(name).map_or(Became::Gone, |id| {
+        Shelf::of(&now.paths).became(id, &whose(record))
+    })
+}
+
+/// Whoever left it waiting has noted how it ended.
+#[allow(dead_code)]
+pub fn heard(now: &Session, record: &Installed, name: &str) -> Result<(), Fault> {
+    match proposed_as(name) {
+        Some(id) => Shelf::of(&now.paths)
+            .heard(id, &whose(record))
+            .map_err(failed),
+        None => Ok(()),
+    }
+}
+
+/// It takes back what it left, as when both sides came to say the same.
+#[allow(dead_code)]
+pub fn unwait(now: &Session, record: &Installed, name: &str) -> Result<bool, Fault> {
+    match proposed_as(name) {
+        Some(id) => Shelf::of(&now.paths)
+            .take_back(id, &whose(record))
+            .map_err(failed),
+        None => Ok(false),
+    }
+}
+
+fn proposed_as(name: &str) -> Option<ulid::Ulid> {
+    match name.parse() {
+        Ok(Name::Proposed(id)) => Some(id),
+        _ => None,
+    }
 }
 
 impl Desk<'_> {
@@ -192,6 +293,8 @@ impl Desk<'_> {
             read: read.filter(|_| self.reads()),
             why: why.as_deref(),
             at: jiff::Timestamp::now(),
+            through: None,
+            instead: None,
         };
         let (answer, review) = match shelf.propose(&asking).map_err(failed)? {
             Proposed::As(id) => (Outcome::Waiting, Some(Name::Proposed(id).to_string())),
@@ -249,7 +352,7 @@ impl Desk<'_> {
         let print = print_of_text(&was);
         match self.reads() {
             true if print != read => return Err(Fault::changed(print)),
-            true => fits_a_change(now, self.record, kept, (&was, text))?,
+            true => fits_a_change(now, (self.record, PROPOSE), kept, (&was, text))?,
             // Refused for what the document is, it would learn that; the yes judges it again and the window says why.
             false if self.never_fits(text) => return Err(Refused::Unfit.into()),
             false => {}
