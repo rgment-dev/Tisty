@@ -13,7 +13,7 @@ use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::Thing as Kept;
 use tisty_core::i18n;
 use tisty_core::model::{FolderId, Kept as Paper};
-use tisty_plugin::bridge::{Kind as Types, Target, holds, reaches};
+use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
 use tisty_plugin::calls::reviews::{
     ReviewCard, ReviewKind, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsPropose,
 };
@@ -227,6 +227,13 @@ impl Desk<'_> {
         holds(self.record, DOCS)
     }
 
+    /// By its own words, whatever document they were for.
+    fn never_fits(&self, text: &str) -> bool {
+        let let_in = holds_root(self.record, PROPOSE, Root::Agents);
+        agents::claimed(text) && !let_in
+            || Card::of(text).is_some() && agents::proposable(text, text).is_err()
+    }
+
     fn over_a_doc(
         &self,
         now: &Session,
@@ -240,10 +247,13 @@ impl Desk<'_> {
             .ok_or(Refused::Missing)?;
         let was = docs::read(&now.paths.docs(), &kept.file).map_err(unread)?;
         let print = print_of_text(&was);
-        if self.reads() && print != read {
-            return Err(Fault::changed(print));
+        match self.reads() {
+            true if print != read => return Err(Fault::changed(print)),
+            true => fits_a_change(now, self.record, kept, (&was, text))?,
+            // Refused for what the document is, it would learn that; the yes judges it again and the window says why.
+            false if self.never_fits(text) => return Err(Refused::Unfit.into()),
+            false => {}
         }
-        fits_a_change(now, self.record, kept, (&was, text))?;
         Ok((Kept::Doc(kept.id), was))
     }
 

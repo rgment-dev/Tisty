@@ -575,3 +575,21 @@ fn a_proposal_is_named_after_who_made_it_and_never_after_another_under_its_id() 
         );
     }
 }
+
+#[test]
+fn what_a_blind_proposal_could_not_be_is_said_to_the_person_and_never_written() {
+    let room = room();
+    let rule = room.page_in(RULE, Some(room.assistants()));
+    let reach = tisty_plugin::manifest::Reach::Root(tisty_plugin::manifest::Root::Agents);
+    let mut who = let_into_assistants();
+    who.granted
+        .retain(|one| one.reach == reach && one.id == PROPOSE);
+    let moved = RULE.replace("rule/a.md", "rule/b.md");
+    let id = id_of(&room.lay_on(&rule, RULE, &moved, 1));
+
+    let shown = look(&room, Some(&who), id);
+    assert_eq!(shown.shut.as_ref().map(|why| why.code), Some("reviewUnfit"));
+    assert!(take(&room, Some(&who), id, &[], &saw(&shown)).is_err());
+
+    assert_eq!(room.body(&rule), RULE);
+}

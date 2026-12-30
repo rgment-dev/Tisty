@@ -433,6 +433,48 @@ fn who_may_not_read_a_document_hears_the_same_whatever_it_guesses_of_it() {
     assert_eq!(room.body(&page), UNO);
 }
 
+fn blind_among_assistants() -> Installed {
+    let reach = Reach::Root(Root::Agents);
+    granted(&[(READ, reach.clone()), (PROPOSE, reach)])
+}
+
+#[test]
+fn who_may_not_read_a_document_hears_nothing_of_its_type_its_header_or_its_lock() {
+    let room = room();
+    let typed = room.page("---\nscribe: minutes\ntype: scribe/minutes\n---\n\nuno\n");
+    let ideas = room.page(SHEET);
+    let locked = room.page(UNO);
+    let rule = room.page_in(RULE, Some(room.assistants()));
+    room.commit(Op::DocLock { id: locked.id });
+    let mut unlocks = blind();
+    let unlock = grant("docs.locked", Reach::Everything);
+    unlocks.declared.push(unlock.clone());
+    unlocks.granted.push(unlock);
+    let another_place = RULE.replace("rule/a.md", "rule/b.md");
+
+    for (who, page, text) in [
+        (blind(), &typed, UNO),
+        (blind(), &ideas, UNO),
+        (blind(), &rule, UNO),
+        (unlocks, &locked, DOS),
+        (blind_among_assistants(), &rule, OTHER_RULE),
+        (blind_among_assistants(), &rule, another_place.as_str()),
+        (blind_among_assistants(), &rule, UNO),
+    ] {
+        let said = room.call(&who, "reviews.propose", change(page, DOS, text));
+        let answer = said.map(|said| said["answer"].clone());
+        assert_eq!(
+            answer.map_err(|fault| fault.why),
+            Ok(json!("waiting")),
+            "{text}"
+        );
+    }
+    for page in [&typed, &rule, &ideas] {
+        let args = change(page, DOS, OTHER_RULE);
+        assert_eq!(room.no(&blind(), "reviews.propose", args), Refused::Unfit);
+    }
+}
+
 #[test]
 fn who_may_not_read_a_document_hears_nothing_of_what_became_of_another_proposal() {
     let room = room();
@@ -1128,7 +1170,9 @@ fn no_other_reach_proposes_a_change_to_a_rule() {
             .call(&who, "reviews.propose", args.clone())
             .unwrap_err();
         assert_eq!(fault.why, Refused::Unfit);
-        assert_eq!(fault.reason.unwrap().code, "agentDocNotForPlugins");
+        let why = fault.reason.map(|reason| reason.code);
+        let told = holds(&who, DOCS).then_some("agentDocNotForPlugins");
+        assert_eq!(why.as_deref(), told);
     }
     assert_eq!(
         room.no(&over(mine), "reviews.propose", args),

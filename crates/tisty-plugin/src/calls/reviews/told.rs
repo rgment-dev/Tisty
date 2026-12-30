@@ -23,7 +23,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for ReviewsPropose {
     const TEXT: Text = Text {
         summary: "Proposes a change to a document, or a new one, without writing it.",
-        description: "It waits until the person takes it or leaves it, on the computer where it was proposed. It answers done, and nothing waits, when the document says so already. Without docs.read it always answers waiting, so it tells nothing of what the document says.",
+        description: "It waits until the person takes it or leaves it, on the computer where it was proposed. It answers done, and nothing waits, when the document says so already. Without docs.read it always answers waiting, so it tells nothing of the document, and one that cannot be taken the person can only leave.",
         result: "proposed",
         refusals: &[
             DENIED,
