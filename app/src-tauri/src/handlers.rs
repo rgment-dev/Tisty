@@ -85,6 +85,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::live::plugin_unwatch,
         #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::drafts::plugin_page_gone,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::drafts::plugin_page_read,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::history::plugin_history_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::reviews::deciding::review_shown,
@@ -116,6 +120,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_linked_approve,
         answers::plugins::plugin_linked_approved,
         answers::plugins::plugin_linked_withdraw,
+        answers::plugins::sites::plugin_sites,
+        answers::plugins::sites::plugin_site_withdraw,
         plugin_bridge::agents::plugin_linked_yes,
         plugin_bridge::agents::plugin_agents_yes,
         plugin_bridge::agents::plugin_agents_write,
@@ -144,6 +150,12 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_capture::plugin_captures,
         plugin_capture::plugin_capture,
         plugin_capture::plugin_captured,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::clock::plugin_rang,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::clock::plugin_alarms,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::clock::plugin_alarm_turn,
         plugin_written::plugin_capture_written,
         plugin_create::plugin_start,
         plugin_health::plugin_answered,
@@ -158,6 +170,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_items::plugin_sees,
         plugin_media::plugin_media,
         plugin_bridge::aimed::plugin_cites,
+        plugin_bridge::aimed::plugin_follow,
         plugin_bridge::aimed::plugin_link,
         plugin_rounds::plugin_round,
         plugin_rounds::plugin_round_held,

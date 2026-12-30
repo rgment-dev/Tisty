@@ -14,6 +14,10 @@ export const OPENING_MS = STARTS_WITHIN_MS + CALL_TIMEOUT_MS;
 export const takesCaptures = (plugin: OpenPlugin): boolean =>
   (offered(plugin).captures ?? []).length > 0;
 
+/** Its page opens out of sight for what is captured or for a time it asked for, and closes once idle. */
+export const opensWhenAsked = (plugin: OpenPlugin): boolean =>
+  takesCaptures(plugin) || plugin.granted.includes("clock.own");
+
 // One with views hears through those the person has open, and what is captured opens its page on demand.
 export function inTheBack(plugin: OpenPlugin): boolean {
   if (plugin.sleeps === false) return true;
