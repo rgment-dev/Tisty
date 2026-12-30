@@ -1,6 +1,6 @@
 import type { EntryDeleted } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginEntryYes } from "../api/plugins";
+import { type HandAt, pluginEntryYes } from "../api/plugins";
 import { askPerson, oneAtATime, type WriteAsked } from "./asking";
 import type { Methods, Waiting } from "./bridge";
 import { type Hand, handless } from "./gesture";
@@ -13,7 +13,7 @@ type Shown = Omit<WriteAsked, "kind" | "plugin">;
 // No memory of a no: the person pressed for this one, and may have closed the window to look at the entry again.
 async function deleted(
   plugin: OpenPlugin,
-  sheet: string,
+  at: HandAt,
   hand: Hand,
   args: unknown,
   signal?: AbortSignal,
@@ -21,7 +21,7 @@ async function deleted(
 ): Promise<EntryDeleted> {
   const claim = await hand.claimToAsk();
   if (!claim) throw handless();
-  const shown = (await called(plugin.id, DELETE_ENTRY, args, signal, sheet)) as Shown;
+  const shown = (await called(plugin.id, DELETE_ENTRY, args, signal, at)) as Shown;
   if (!claim()) throw handless();
   let ended: EntryDeleted = {
     answer: "declined",
@@ -29,21 +29,21 @@ async function deleted(
   };
   const take = async () => {
     try {
-      const { print } = await pluginEntryYes(plugin.id, args, sheet);
+      const { print } = await pluginEntryYes(plugin.id, args, at);
       ended = { answer: "done", print };
     } catch (problem) {
       ended = { ...ended, answer: "failed" };
       throw problem;
     }
   };
-  const { does, at, title, lines, onlyEndings, endings, cut } = shown;
+  const { does, at: where, title, lines, onlyEndings, endings, cut } = shown;
   await waiting(
     askPerson(
       {
         kind: "write",
         plugin: plugin.name,
         from: plugin,
-        ...{ does, at, title, lines, onlyEndings, endings, cut },
+        ...{ does, at: where, title, lines, onlyEndings, endings, cut },
       },
       take,
       signal,
@@ -55,11 +55,11 @@ async function deleted(
 }
 
 /** What a page may take out of a document, once the person read what goes. */
-export const deletesEntries = (plugin: OpenPlugin, sheet: string, hand: Hand): Methods => ({
+export const deletesEntries = (plugin: OpenPlugin, at: HandAt, hand: Hand): Methods => ({
   [DELETE_ENTRY]: {
     permission: "docs.write",
     patient: true,
     run: (args, signal, waiting) =>
-      oneAtATime(plugin.id, () => deleted(plugin, sheet, hand, args, signal, waiting)),
+      oneAtATime(plugin.id, () => deleted(plugin, at, hand, args, signal, waiting)),
   },
 });

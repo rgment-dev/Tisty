@@ -241,7 +241,7 @@ impl Asked<'_> {
         })?;
         let (by, at, placed) = to.ok_or(Refused::Failed)?;
         let known = knowing(&mut now, &change.file, &change.was, by, &placed, &[]);
-        let whose = self.whose(shown_as(change.class, &change.was));
+        let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         let file = change.file.clone();
         let mut written = now.knowing(known, |now| self.put(now, alone, change, whose))?;
         let whole = docs::read(&now.paths.docs(), &file).unwrap_or_default();
@@ -311,7 +311,7 @@ impl Asked<'_> {
         })?;
         let (by, id, placed) = read_by.ok_or(Refused::Failed)?;
         let known = knowing(&mut now, &change.file, &change.was, by, &placed, &[]);
-        let whose = self.whose(shown_as(change.class, &change.was));
+        let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         let (file, will) = (change.file.clone(), change.will.clone());
         let mut written = match change.was == change.will {
             true => super::written(&file, &change.was, &change.was, whose.told())?,
@@ -374,7 +374,7 @@ impl Asked<'_> {
             let ids = read.named.into_iter().map(|one| (one.at, one.ids));
             ids.collect()
         });
-        let whose = self.whose(shown_as(change.class, &change.was));
+        let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         let (file, was) = (change.file.clone(), change.was.clone());
         let approved = agent_rewrite::approved(&now, &file, &was);
         let written = now.knowing(known, |now| {

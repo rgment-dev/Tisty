@@ -1,6 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type { EntryGoes } from "tisty-api";
+import type { Filter } from "./shared";
 
 export interface DocsAddEntryArgs extends Omit<Before.DocsAddEntryArgs, "kind"> {
   /**
@@ -43,6 +44,13 @@ export interface DocsDrawArgs extends Omit<Before.DocsDrawArgs, "print"> {
   readonly print?: string;
 }
 
+export interface DocsListArgs extends Before.DocsListArgs {
+  /** Only those that meet it. Left out, all of them. */
+  readonly every?: Filter;
+  /** Whether each comes with what its headers say. Left out, without it. */
+  readonly fields?: boolean;
+}
+
 export interface DocsMoveArgs {
   /** The ids of the documents, as docs.list gives them. */
   readonly ids: readonly string[];
@@ -81,6 +89,13 @@ export interface DocsRemoveEntriesArgs {
   readonly id: string;
 }
 
+export interface DocsSearchArgs extends Before.DocsSearchArgs {
+  /** Only those that meet it. One whose header cannot be read now is left out. */
+  readonly every?: Filter;
+  /** Where to look. Left out, in all they say. */
+  readonly in?: SoughtIn;
+}
+
 export interface DocsSetFieldsArgs {
   /** The documents and what changes in each. All of them change, or none. */
   readonly items: readonly FieldsOf[];
@@ -98,6 +113,31 @@ export interface DocsUpdateEntryArgs extends Omit<Before.DocsUpdateEntryArgs, "t
    * only a note may be left empty. Left out, its words stay.
    */
   readonly text?: string;
+}
+
+/** Why nobody can tell whether a document meets a filter. */
+export type ApartWhy =
+  /** What it says cannot be read on this computer now. */
+  | "unread"
+  /** It says something beside does not name, or two things that cannot both be. */
+  | "strange";
+
+/** The document another is a page of. */
+export interface DocAbove {
+  /** Its id. */
+  readonly id: string;
+  /** The language it is written in, or null when it says none. */
+  readonly language: string | null;
+  /** Its title, or null when it has none. */
+  readonly title: string | null;
+}
+
+/** A document that may meet the filter, or may not. */
+export interface DocApart {
+  /** Its id. */
+  readonly id: string;
+  /** Why it is not told. */
+  readonly why: ApartWhy;
 }
 
 export interface DocDrawn extends Before.DocDrawn {
@@ -118,6 +158,51 @@ export interface DocEntry extends Omit<Before.DocEntry, "pieces"> {
   readonly print: string | null;
   /** What it holds, in order. An entry with nothing under its heading has none. */
   readonly pieces: readonly DocPiece[];
+}
+
+export interface DocFound extends Before.DocFound {
+  /** The document it is a page of, or null: it is none's, or the plugin may not read that one. */
+  readonly above: DocAbove | null;
+}
+
+/** A document of a list, with what its headers say when they are asked for. */
+export interface DocListed {
+  /** The document it is a page of, or null: it is none's, or the plugin may not read that one. */
+  readonly above: DocAbove | null;
+  /** Whether it is archived, by itself or by what holds it. */
+  readonly archived: boolean;
+  /** When it was last written, or null when that is not known. */
+  readonly changedAt: string | null;
+  /** When it was made, or null when that is not known. */
+  readonly createdAt: string | null;
+  /** What docs.get gives as fields, or null when they were not asked for or cannot be read now. */
+  readonly fields: FieldsRead | null;
+  /** Whether an assistant left a mark on it that waits for the person. */
+  readonly flagged: boolean;
+  /** The id of the folder it is in, or null when it is loose. */
+  readonly folder: string | null;
+  /** The id of the document, the same the links and the other calls name it by. */
+  readonly id: string;
+  /**
+   * One of doc, diary and ideas, or the plugin's own type as it declared it. Another plugin's reads
+   * doc.
+   */
+  readonly kind: string;
+  /** The language it is written in, or null when it says none. */
+  readonly language: string | null;
+  /** Whether it is locked, by itself or by what holds it. */
+  readonly locked: boolean;
+  /**
+   * The id of the document it is a page of, or null: it is none's, or the plugin may not read that
+   * one.
+   */
+  readonly pageOf: string | null;
+  /** Its tags. */
+  readonly tags: readonly string[];
+  /** Its title, or null when it has none. */
+  readonly title: string | null;
+  /** What docs.get gives as wordsFields, or null. */
+  readonly wordsFields: FieldsRead | null;
 }
 
 export interface DocPiece extends Before.DocPiece {
@@ -155,6 +240,16 @@ export interface DocRead extends Omit<Before.DocRead, "ideasFlagged"> {
 export interface DocWritten extends Before.DocWritten {
   /** The entry that was written, or null when the call names none by an id that lasts. */
   readonly entry: EntryNow | null;
+}
+
+/** One page of the documents. */
+export interface DocsListed {
+  /** Those of this page nobody can tell yet if every takes in. They have not left it. */
+  readonly apart: readonly DocApart[];
+  /** What this page holds. */
+  readonly items: readonly DocListed[];
+  /** What to send back as after for the page that follows, or null when this is the last. */
+  readonly next: string | null;
 }
 
 export interface EntryMoved extends Before.EntryMoved {
@@ -253,3 +348,18 @@ export type NoteHue =
   | "lavender"
   | "violet"
   | "magenta";
+
+export interface SomeOfDocFound extends Omit<Before.SomeOfDocFound, "items"> {
+  /** What fits. */
+  readonly items: readonly DocFound[];
+}
+
+/** Where words are looked for. */
+export type SoughtIn =
+  /** In their titles and in what they say. */
+  | "all"
+  /**
+   * In their titles and in that of the document each is a page of. It opens no document, so it may
+   * be asked at every key. Blank, it gives those changed last.
+   */
+  | "titles";
