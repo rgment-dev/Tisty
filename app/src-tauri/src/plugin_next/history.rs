@@ -27,7 +27,7 @@ use tisty_plugin::record::Installed;
 
 use self::filed::{Coming, Filed};
 use self::outside::{Named, Outside, Wants};
-use super::{Asked, reached, read_through};
+use super::{Asked, reached, read_through, reviews};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::still_coming;
@@ -403,6 +403,16 @@ impl Past<'_> {
         if let Thing::Text { text } = of {
             return Ok(Side::Loose(text.as_str().to_owned()));
         }
+        if let Thing::Review { review } = of {
+            let words = reviews::words(&held(self.session), self.record, review.as_str())?;
+            // It may be the plugin's own, so it is told apart from what is kept as a guess would be.
+            let shown = veiled(&words, Hides::Known, &Seal::new([0; 32], ""));
+            return Ok(Side::File(Told {
+                covered: shown.text,
+                veiled: u32::try_from(shown.found.len()).unwrap_or(u32::MAX),
+                print: String::new(),
+            }));
+        }
         if let Some(named) = outside::named(of) {
             if named.version.is_some() {
                 self.whole(READ)?;
@@ -604,7 +614,7 @@ fn part(whole: &str, from: usize) -> (String, Option<String>) {
     (text, next)
 }
 
-/// What is compared: something Tisty keeps, words the plugin brought, or a file outside.
+/// What is compared: something Tisty keeps, words the plugin brought, or a file outside or a proposal.
 enum Side {
     Kept(String),
     Loose(String),

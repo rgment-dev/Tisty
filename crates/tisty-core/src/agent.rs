@@ -792,12 +792,38 @@ pub fn veils_in(text: &str) -> BTreeMap<String, String> {
     // What an assistant is refused for is never shown either.
     let lines: Vec<&str> = text.lines().collect();
     for told in secrets_in(text.as_bytes()) {
-        if let Some(line) = lines.get(told.line - 1) {
-            let veil = || format!("{}{VEIL}", told.named);
-            veils.entry((*line).to_string()).or_insert_with(veil);
+        let Some((line, rest)) = lines.get(told.line - 1..).and_then(<[_]>::split_first) else {
+            continue;
+        };
+        let veil = || format!("{}{VEIL}", told.named);
+        veils.entry((*line).to_string()).or_insert_with(veil);
+        if opens_a_private_key(line) {
+            for one in key_goes_on(rest)
+                .iter()
+                .filter(|one| !one.trim().is_empty())
+            {
+                veils
+                    .entry((*one).to_string())
+                    .or_insert_with(|| VEIL.to_string());
+            }
         }
     }
     veils
+}
+
+/// The lines of a private key after the one that opens it, to its last.
+fn key_goes_on<'a, 'b>(rest: &'b [&'a str]) -> &'b [&'a str] {
+    let next = rest.iter().position(|one| opens_a_private_key(one));
+    let own = &rest[..next.unwrap_or(rest.len())];
+    // Some keys leave a blank line after their header, so only one with no end stops at it.
+    let last = match own.iter().position(|one| one.contains("-----END")) {
+        Some(end) => end + 1,
+        None => {
+            let blank = own.iter().position(|one| one.trim().is_empty());
+            blank.unwrap_or(own.len())
+        }
+    };
+    &own[..last]
 }
 
 /// Whether the file itself, not its name, is something an assistant is allowed to copy.

@@ -1195,6 +1195,68 @@ fn a_right_guess_of_a_covered_line_is_told_as_different_as_a_wrong_one() {
     }
 }
 
+fn proposed(room: &Room, who: &Installed, page: &Page, text: &str) -> Value {
+    use tisty_core::api::documents::awaiting::{Asked, Name, Proposed, Shelf};
+    let now = room.body(page);
+    let by = crate::plugin_synced::whose(who);
+    let of = tisty_core::event::Thing::Doc(page.id);
+    let laid = Shelf::of(&room.paths()).propose(&Asked {
+        by: &by,
+        of: Some(&of),
+        text,
+        now: Some(&now),
+        read: Some(&print_of_text(&now)),
+        why: None,
+        at: jiff::Timestamp::now(),
+        through: None,
+        taken: None,
+        instead: None,
+    });
+    let Proposed::As(id) = laid.unwrap() else {
+        panic!("it does not wait");
+    };
+    json!({ "review": Name::Proposed(id).to_string() })
+}
+
+#[test]
+fn what_is_proposed_is_compared_for_who_proposed_it_or_reads_what_waits() {
+    let room = room();
+    let page = room.page(UNO);
+    let proposes = holding(&[DOCS, "reviews.propose"]);
+    let waits = proposed(&room, &proposes, &page, DOS);
+    let args = json!({ "was": of(&page), "now": waits });
+
+    let said = room.ok(&proposes, "history.compare", args.clone());
+    assert_eq!(changes(&said), ["same", "removed", "added"], "{said}");
+
+    let mut another = proposes.clone();
+    another.id = "another-one".to_owned();
+    let refused = room.no(&another, "history.compare", args.clone());
+    assert_eq!(refused, Refused::Missing);
+    let mut reads = holding(&[DOCS, "reviews.read"]);
+    reads.id = "another-one".to_owned();
+    room.ok(&reads, "history.compare", args);
+    let version = json!({ "of": waits });
+    assert_eq!(room.no(&reads, "history.get", version), Refused::Unfit);
+}
+
+#[test]
+fn a_right_guess_put_in_a_proposal_is_told_as_different_as_a_wrong_one() {
+    let room = room();
+    let who = holding(&[DOCS, "reviews.propose"]);
+    let holding = |token: &str| format!("first\ntoken: {token}\nlast\n");
+    let page = room.page(&holding(TOKEN));
+    let mut told = Vec::new();
+    for guess in [TOKEN.to_owned(), TOKEN.replace('a', "z")] {
+        let waits = proposed(&room, &who, &page, &(holding(&guess) + "more\n"));
+        let args = json!({ "was": of(&page), "now": waits });
+        let said = room.ok(&who, "history.compare", args);
+        assert!(!said.to_string().contains(&guess), "{said}");
+        told.push(said);
+    }
+    assert_eq!(told[0], told[1]);
+}
+
 #[test]
 fn two_versions_tell_a_key_that_stayed_from_one_that_changed() {
     let room = room();

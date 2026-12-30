@@ -28,7 +28,14 @@ pub const FAMILY: Family = Family {
             .gives()
             .ready(),
         asks("history.compare", &[])
-            .may(&[READ, "docs.read", "files.read", "secrets.pass"])
+            .may(&[
+                READ,
+                "docs.read",
+                "files.read",
+                "reviews.propose",
+                "reviews.read",
+                "secrets.pass",
+            ])
             .gives()
             .ready(),
         asks("history.restore", &[RESTORE])
@@ -112,7 +119,7 @@ pub struct HistoryGet {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryCompare {
-    /// What it was: a document, a file of a place, a version of one or loose words.
+    /// What it was: a document, a file of a place, a version of one, something proposed or loose words.
     pub was: Thing,
     /// What it is, any of the same.
     pub now: Thing,

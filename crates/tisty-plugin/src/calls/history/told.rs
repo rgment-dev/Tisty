@@ -148,7 +148,7 @@ impl Described for HistoryGet {
 impl Described for HistoryCompare {
     const TEXT: Text = Text {
         summary: "Tells how two documents, files, versions or texts differ, line by line.",
-        description: "Documents, files of a place, versions of them or loose words, in any mix. It needs what reading each of them needs. A file outside Tisty is compared with its passwords and keys covered, so one that changed is not told.",
+        description: "Documents, files of a place, versions of them, what is proposed or loose words, in any mix. It needs what reading each of them needs; something proposed, that the plugin proposed it itself or reviews.read. A file outside Tisty and what is proposed are compared with their passwords and keys covered, so one that changed is not told.",
         result: "differences",
         refusals: &[
             (Refused::Denied, "The plugin may not read one of them."),
@@ -160,7 +160,7 @@ impl Described for HistoryCompare {
             NOT_RUNNING,
             (
                 Refused::Unfit,
-                "One of them is neither a document as a whole, nor a file of a place, nor loose words, or it is not text, or it is a file where a program keeps passwords or keys.",
+                "One of them is neither a document as a whole, nor a file of a place, nor something proposed, nor loose words, or it is not text, or it is a file where a program keeps passwords or keys.",
             ),
             (
                 Refused::TooBig,

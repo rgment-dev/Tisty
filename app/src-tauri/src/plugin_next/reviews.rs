@@ -324,6 +324,25 @@ pub fn heard(now: &Session, record: &Installed, name: &str) -> Result<(), Fault>
     }
 }
 
+/// What something that waits says, for who may be shown it. To be covered by whoever hands it on.
+pub fn words(now: &Session, record: &Installed, name: &str) -> Result<String, Fault> {
+    let name: Name = name.parse().map_err(|()| Refused::Missing)?;
+    let shelf = Shelf::of(&now.paths);
+    let all = with_agents(now, shelf.cards().map_err(failed)?);
+    let mut all = all.iter().filter(|one| one.name == name);
+    if !all.any(|one| shown(now, record, one)) {
+        return Err(Refused::Missing.into());
+    }
+    let said = match name {
+        Name::Proposed(id) => shelf.read(id).map(|one| one.text),
+        Name::AgentChange(id) => now.state.proposals.get(&id).map(|one| one.body.clone()),
+        // It may be several files, and none of them is what waits by itself.
+        Name::AgentDraft(_) => return Err(Refused::Unfit.into()),
+        Name::Other(_) => None,
+    };
+    said.ok_or_else(|| Refused::Missing.into())
+}
+
 /// It takes back what it left, as when both sides came to say the same.
 #[allow(dead_code)]
 pub fn unwait(now: &Session, record: &Installed, name: &str) -> Result<bool, Fault> {
