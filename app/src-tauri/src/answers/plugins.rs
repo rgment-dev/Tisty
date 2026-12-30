@@ -33,7 +33,7 @@ pub use asked::{Asked, key_of};
 use asked::{asked, chosen_as};
 #[path = "plugins_rows.rs"]
 mod rows;
-pub use rows::Row;
+pub use rows::{Row, who};
 #[path = "plugins_updates.rs"]
 pub mod updates;
 use rows::{row_of, says_of};
@@ -747,6 +747,7 @@ fn laid_down(
     judged: &Judged,
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
+    crate::plugin_sites::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
     written(cache, record, judged)
 }
@@ -1077,6 +1078,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     let cache = &paths.plugins();
     crate::plugin_secrets::forget(&paths.private(), &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
+    crate::plugin_sites::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
     crate::plugin_trees::forget(&paths.private(), &record.id);
     crate::plugin_folders::forget(&paths.private(), &record.id)?;
@@ -1274,6 +1276,32 @@ pub fn plugin_linked_withdraw(
     approved.renew(withdrawn_linked(&now.paths.plugins(), &id, &pattern)?);
     drop(now);
     plugin_setup::tell(&app, window.label(), Changed::taken(&id, &pattern));
+    Ok(())
+}
+
+/// The sites the person lets that plugin open without asking.
+#[tauri::command(async)]
+pub fn plugin_sites(
+    id: String,
+    session: tauri::State<'_, Mutex<Session>>,
+) -> Answer<std::collections::BTreeSet<String>> {
+    let paths = held(&session).paths.clone();
+    record_of(&paths.plugins(), &id)?;
+    Ok(crate::plugin_sites::always(&paths.private(), &id))
+}
+
+#[tauri::command(async)]
+pub fn plugin_site_withdraw(
+    id: String,
+    site: String,
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    session: tauri::State<'_, Mutex<Session>>,
+) -> Answer<()> {
+    plugin_setup::main_or_its_own(&window, &id)?;
+    let private = held(&session).paths.private();
+    crate::plugin_sites::withdraw(&private, &id, &site)?;
+    plugin_setup::tell(&app, window.label(), Changed::of(&id));
     Ok(())
 }
 
