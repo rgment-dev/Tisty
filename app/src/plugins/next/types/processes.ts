@@ -120,7 +120,9 @@ export interface ScriptLine {
   readonly line: string;
   /**
    * What it answers its caller. The first whose conditions hold is the one that counts. Left out,
-   * all is handed on as the script writes it.
+   * all is handed on as the script writes it. With them nothing goes out until the script ends, and
+   * of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field,
+   * the caller has ten seconds to send in all it has, up to 16 MB.
    */
   readonly answers?: readonly ScriptAnswer[];
   /**
@@ -161,7 +163,7 @@ export interface ScriptRow {
 export interface ScriptSays {
   /**
    * The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them
-   * inside a JSON string. Empty, nothing is written.
+   * inside a JSON string: their first 2000 characters. Empty, nothing is written.
    */
   readonly text: string;
   /** What goes in that spot when the script wrote no errors. Left out, nothing. */

@@ -778,10 +778,11 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
     given::keep(cache, record)?;
     let records = records_at(cache);
     std::fs::create_dir_all(&records)?;
-    std::fs::write(
-        records.join(format!("{}.json", record.id)),
-        serde_json::to_vec_pretty(record)?,
+    tisty_core::store::write_atomic(
+        &records.join(format!("{}.json", record.id)),
+        &serde_json::to_vec_pretty(record)?,
     )
+    .map_err(std::io::Error::other)
 }
 
 /// Closing the dialog without installing lets go of what it judged.
@@ -1075,9 +1076,9 @@ fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
 // before its package. The system may refuse to let go of a secret, so that goes before anything is lost.
 pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io::Result<()> {
     let cache = &paths.plugins();
+    crate::plugin_secrets::forget(&paths.private(), &record.id)?;
     // Another plugin installed under its id would find what the person approved for this one.
     tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
-    crate::plugin_secrets::forget(&paths.private(), &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
     crate::plugin_trees::forget(&paths.private(), &record.id);
@@ -1330,7 +1331,8 @@ fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
     let was = tisty_plugin::approved::record(cache, &record.id);
     given::keep(cache, &record).map_err(|_| unwritable())?;
     let at = records_at(cache).join(format!("{}.json", record.id));
-    if std::fs::write(at, said).is_err() {
+    // Whole at once: a script that runs reads it meanwhile, and half of it would say that the plugin is gone.
+    if tisty_core::store::write_atomic(&at, &said).is_err() {
         // What the person was told is not saved is not to come back given at the next start.
         if let Some(was) = was {
             let _ = given::keep(cache, &was);

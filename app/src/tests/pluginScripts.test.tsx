@@ -111,7 +111,7 @@ describe("scripts a plugin asks the person to approve", () => {
     const lines = [
       {
         name: "nightly",
-        vars: { STYLE: "sh\u202eort" },
+        vars: { A: "1\nB=2", STYLE: "sh\u202eort" },
         answers: [
           { when: [{ of: { var: "HOLIDAY" }, there: true }], rows: null },
           {
@@ -119,15 +119,14 @@ describe("scripts a plugin asks the person to approve", () => {
             rows: [
               {
                 on: { code: 2 },
-                output: { text: { text: "stop: {{errors}}", silent: "no reason" } },
+                output: { text: { text: "stop: {{errors}}", silent: "no\nreason" } },
                 errors: "nothing",
                 code: 0,
-                repeat: { times: "once" },
+                repeat: { times: "once", by: ["session", "turn"], told: "again" },
               },
               { on: "late", output: "as-is", errors: "as-is" },
             ],
           },
-          { rows: [] },
         ],
       },
     ] as const;
@@ -149,21 +148,27 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptAgain"),
       t("pluginScriptDistroPath"),
       fill("pluginScriptKeeps", "PYTHONPATH"),
+      "A=1⟨U+000A⟩B=2",
       "STYLE=sh⟨U+202E⟩ort",
       fill("pluginScriptVar", "HOLIDAY"),
       t("pluginScriptSkips"),
       fill("pluginScriptNoField", "stop"),
       fill("pluginScriptCode", "2"),
       "stop: {{errors}}",
-      "no reason",
       t("pluginScriptErrorsNone"),
-      fill("pluginScriptAnswers", "0"),
-      t("pluginScriptOnce"),
+      `${t("pluginScriptOnce")} ${fill("pluginScriptRounds", "session, turn")}`,
+      fill("pluginScriptTold", "again"),
+      t("pluginScriptHeld"),
+      t("pluginScriptErrorsAsIs"),
+      t("pluginScriptRest"),
+      t("pluginScriptWhole"),
       t("pluginScriptLate"),
       t("pluginScriptOtherwise"),
       t("pluginScriptAsIs"),
     ])
       expect(screen.getByText(said)).toBeTruthy();
+    expect(screen.getAllByText(fill("pluginScriptAnswers", "0"))).toHaveLength(2);
+    expect(document.body.textContent).toContain("no\nreason");
     await userEvent.click(button("pluginScriptsNo"));
 
     expect(await asked).toEqual({ answer: "declined", items: [] });

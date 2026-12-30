@@ -280,14 +280,24 @@ fn texts(line: &Line) -> Vec<String> {
         .vars
         .iter()
         .flat_map(|(name, said)| [said.clone(), format!("{name}={said}")]);
-    let rows = line.answers.iter().flat_map(|one| &one.rows).flatten();
-    let said = rows
+    let when = line.answers.iter().flat_map(|one| &one.when);
+    let named = when.map(|one| match &one.of {
+        Of::Field(name) | Of::Var(name) => name.clone(),
+    });
+    let rows = || line.answers.iter().flat_map(|one| &one.rows).flatten();
+    let rounds = rows()
+        .filter_map(|row| row.repeat.as_ref())
+        .flat_map(|one| one.by.iter().chain(&one.told).cloned());
+    let said = rows()
         .flat_map(|row| [&row.output, &row.errors])
         .filter_map(|one| match one {
             Says::Text { text, silent } => Some([text.clone(), silent.clone()]),
             Says::AsIs | Says::Nothing => None,
         });
-    vars.chain(said.flatten()).collect()
+    vars.chain(named)
+        .chain(rounds)
+        .chain(said.flatten())
+        .collect()
 }
 
 fn runs_with(one: &Wanted) -> Result<String, Refused> {
@@ -453,9 +463,13 @@ pub struct Seen {
     at: Option<String>,
     distro: Option<String>,
     state: ScriptState,
+    /// Whether the plugin still has the permission. Without it none runs.
+    allowed: bool,
 }
 
 fn seen(home: &Path, owner: &str) -> Vec<Seen> {
+    let record = tisty_plugin::approved::record(home, owner);
+    let allowed = record.is_some_and(|one| holds(&one, KEEP));
     scripts::standing(home, owner)
         .into_iter()
         .map(|one| Seen {
@@ -463,6 +477,7 @@ fn seen(home: &Path, owner: &str) -> Vec<Seen> {
             at: one.place.map(|place| plain(&place.at)),
             distro: one.distro,
             name: one.name,
+            allowed,
         })
         .collect()
 }

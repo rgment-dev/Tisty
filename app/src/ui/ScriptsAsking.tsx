@@ -29,65 +29,103 @@ const whenOf = ({ when = [] }: ScriptTable) =>
     )
     .join(" ");
 
+const shownLines = (text: string) => text.split("\n").map(plainToSee).join("\n");
+
 function Said({ text }: Readonly<{ text: string }>) {
   return (
     <pre className="mt-0.5 whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed text-ink [overflow-wrap:anywhere]">
-      {plainToSee(text)}
+      {text}
     </pre>
   );
 }
 
+const WORDS = {
+  output: ["pluginScriptAsIs", "pluginScriptOutputNone", "pluginScriptOutput"],
+  errors: ["pluginScriptErrorsAsIs", "pluginScriptErrorsNone", "pluginScriptErrors"],
+} as const;
+
 function Words({ row, of }: Readonly<{ row: ScriptRow; of: "output" | "errors" }>) {
+  const [asIs, none, says] = WORDS[of];
   const said = row[of];
-  const output = of === "output";
-  if (said === "as-is") return null;
-  if (said === "nothing")
-    return <p>{t(output ? "pluginScriptOutputNone" : "pluginScriptErrorsNone")}</p>;
+  if (said === "nothing" || (said === "as-is" && row.on === "not-run")) return <p>{t(none)}</p>;
+  if (said === "as-is") return <p>{t(asIs)}</p>;
   return (
     <div>
-      {t(output ? "pluginScriptOutput" : "pluginScriptErrors")}
-      <Said text={said.text.text} />
+      {t(says)}
+      <Said text={shownLines(said.text.text)} />
       {said.text.silent && (
         <>
           {t("pluginScriptSilent")}
-          <Said text={said.text.silent} />
+          <Said text={shownLines(said.text.silent)} />
         </>
       )}
     </div>
   );
 }
 
+// One that ran out of time, or never ran, has no code of its own.
+function codeSaid({ on, code }: ScriptRow): string {
+  if (code === undefined && on === "any-other") return t("pluginScriptSameCode");
+  const own = typeof on === "string" ? 0 : on.code;
+  return fill("pluginScriptAnswers", String(code ?? own));
+}
+
+function Repeats({ repeat }: Readonly<{ repeat: NonNullable<ScriptRow["repeat"]> }>) {
+  const { times, by, told } = repeat;
+  return (
+    <>
+      <p>
+        {t(REPEATS[times])} {fill("pluginScriptRounds", by.map(plainToSee).join(", "))}
+      </p>
+      {told && <p>{fill("pluginScriptTold", plainToSee(told))}</p>}
+      <p>{t("pluginScriptHeld")}</p>
+    </>
+  );
+}
+
+const ENDINGS = ["any-other", "late", "not-run"] as const;
+
 function Table({ table, first }: Readonly<{ table: ScriptTable; first: boolean }>) {
   const when = whenOf(table) || (first ? "" : t("pluginScriptOtherwise"));
+  const { rows } = table;
+  const all = ENDINGS.every((end) => rows?.some((row) => row.on === end));
   return (
     <div className="mt-1.5">
       {when && <p className="text-ink">{when}</p>}
-      {table.rows === null && <p>{t("pluginScriptSkips")}</p>}
-      {table.rows?.length === 0 && <p>{t("pluginScriptAsIs")}</p>}
-      {table.rows?.map((row) => (
+      {rows === null && <p>{t("pluginScriptSkips")}</p>}
+      {rows?.map((row) => (
         <div key={endOf(row)} className="mt-1 border-l border-hair pl-3">
           <p className="text-ink">{endOf(row)}</p>
           <Words row={row} of="output" />
           <Words row={row} of="errors" />
-          {row.code !== undefined && <p>{fill("pluginScriptAnswers", String(row.code))}</p>}
-          {row.repeat && <p>{t(REPEATS[row.repeat.times])}</p>}
+          <p>{codeSaid(row)}</p>
+          {row.repeat && <Repeats repeat={row.repeat} />}
         </div>
       ))}
+      {rows && !all && (
+        <p className="mt-1">{t(rows.length > 0 ? "pluginScriptRest" : "pluginScriptWhole")}</p>
+      )}
     </div>
   );
 }
 
 function Way({ line }: Readonly<{ line: ScriptLine }>) {
-  const vars = Object.entries(line.vars);
+  const { answers } = line;
+  const covered = answers.some(({ when = [] }) => when.length === 0);
   return (
     <li className="px-3 py-2 text-[12.5px] text-soft">
       <p className="font-medium text-ink">{line.name}</p>
-      {vars.length > 0 && <Said text={vars.map(([name, said]) => `${name}=${said}`).join("\n")} />}
-      {line.answers.length === 0 && <p>{t("pluginScriptAsIs")}</p>}
-      {line.answers.map((table, at) => (
+      {Object.entries(line.vars).map(([name, said]) => (
+        <Said key={name} text={plainToSee(`${name}=${said}`)} />
+      ))}
+      {answers.map((table, at) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the first that fits answers, so its place is what it is
         <Table key={at} table={table} first={at === 0} />
       ))}
+      {!covered && answers.length > 0 && (
+        <p className="mt-1.5 text-ink">{t("pluginScriptOtherwise")}</p>
+      )}
+      {!covered && <p>{t("pluginScriptWhole")}</p>}
     </li>
   );
 }

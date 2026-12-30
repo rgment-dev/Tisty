@@ -15,6 +15,7 @@ const one = (name: string, state: ScriptSeen["state"]): ScriptSeen => ({
   state,
   at: null,
   distro: null,
+  allowed: true,
 });
 
 const draw = () => {
@@ -35,6 +36,7 @@ it("lets the person pause, let go on and take back each script a plugin may have
     one("a.sh", "ready"),
     one("b.sh", "paused"),
     one("c.sh", "place-missing"),
+    { ...one("d.sh", "ready"), allowed: false },
   ]);
   const { onPause, onTake } = draw();
 
@@ -48,7 +50,9 @@ it("lets the person pause, let go on and take back each script a plugin may have
   ]);
   expect(onTake.mock.calls).toEqual([["c.sh"]]);
   expect(screen.getByText(t("pluginScriptPlaceMissing"))).toBeTruthy();
-  expect(screen.queryByRole("button", { name: `${t("pluginScriptPause")}: c.sh` })).toBeNull();
+  expect(screen.getByText(t("pluginScriptNotAllowed"))).toBeTruthy();
+  for (const name of ["c.sh", "d.sh"])
+    expect(screen.queryByRole("button", { name: `${t("pluginScriptPause")}: ${name}` })).toBeNull();
 });
 
 it("says nothing of a plugin with none", async () => {

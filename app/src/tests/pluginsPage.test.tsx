@@ -262,9 +262,15 @@ describe("Settings > Plugins", () => {
     const asked = vi.fn(async (_said: string) => true);
     asksSure(asked);
     flags.next = true;
-    const script = (state: string) => ({ name: `${state}.sh`, state, at: null, distro: null });
+    const script = (state: string, allowed = true) => ({
+      name: `${state}.sh`,
+      state,
+      allowed,
+      at: null,
+      distro: null,
+    });
     try {
-      ipc.scripts = [script("paused")];
+      ipc.scripts = [script("paused"), script("ready", false)];
       await mount(listing([row(), row({ id: "acme.two", name: "Second" })]));
       await userEvent.click(plugin("acme.tidy").getByRole("switch"));
       await waitFor(() => expect(called("plugin_scripts")).toHaveLength(1));

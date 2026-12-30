@@ -25,7 +25,8 @@ const STATE = {
 } as const;
 
 // The rest do not run until something else is mended, so there is nothing to pause.
-const mayPause = ({ state }: ScriptSeen) => state === "ready" || state === "paused";
+const mayPause = ({ state, allowed }: ScriptSeen) =>
+  allowed && (state === "ready" || state === "paused");
 
 /** The scripts the person lets other programs run for one plugin, each with its pause and its way back. */
 export default function PluginScripts({ id, kept, working, onPause, onTake }: Props) {
@@ -57,7 +58,10 @@ export default function PluginScripts({ id, kept, working, onPause, onTake }: Pr
               <span className="min-w-0 flex-1">
                 <PathSaid at={one.name} />
                 <span className="block text-faint">
-                  {[t(STATE[one.state]), one.distro && plainToSee(one.distro)]
+                  {[
+                    t(one.allowed ? STATE[one.state] : "pluginScriptNotAllowed"),
+                    one.distro && plainToSee(one.distro),
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>

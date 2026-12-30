@@ -14,7 +14,13 @@ export interface ScriptRow {
   readonly output: ScriptWords;
   readonly errors: ScriptWords;
   readonly code?: number;
-  readonly repeat?: { readonly times: "once" | "not-twice" };
+  readonly repeat?: {
+    readonly times: "once" | "not-twice";
+    /** What tells one round of the caller from another. */
+    readonly by: readonly string[];
+    /** Where the caller itself says whether it had this answer just before. */
+    readonly told?: string;
+  };
 }
 
 /** What a line answers while some conditions hold. With no rows the script does not run. */
@@ -67,6 +73,8 @@ export interface ScriptSeen {
   readonly at: string | null;
   readonly distro: string | null;
   readonly state: ScriptState;
+  /** Whether the plugin still has the permission. Without it none runs. */
+  readonly allowed: boolean;
 }
 
 export const pluginScripts = (id: string): Promise<readonly ScriptSeen[]> =>

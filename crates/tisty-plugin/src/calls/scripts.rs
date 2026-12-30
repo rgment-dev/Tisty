@@ -94,7 +94,7 @@ pub enum ScriptOn {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ScriptSays {
-    /// The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them inside a JSON string. Empty, nothing is written.
+    /// The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them inside a JSON string: their first 2000 characters. Empty, nothing is written.
     pub text: Sought<LONGEST_SAID>,
     /// What goes in that spot when the script wrote no errors. Left out, nothing.
     #[serde(default)]
@@ -170,7 +170,7 @@ pub struct ScriptLine {
     /// The variables the script finds when it is called this way. None may say where code is loaded from.
     #[serde(default)]
     pub vars: Maybe<Named<Sought<LONGEST_SAID>, MOST_VARS>>,
-    /// What it answers its caller. The first whose conditions hold is the one that counts. Left out, all is handed on as the script writes it.
+    /// What it answers its caller. The first whose conditions hold is the one that counts. Left out, all is handed on as the script writes it. With them nothing goes out until the script ends, and of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field, the caller has ten seconds to send in all it has, up to 16 MB.
     #[serde(default)]
     pub answers: Maybe<Few<ScriptAnswer, MOST_ANSWERS>>,
 }

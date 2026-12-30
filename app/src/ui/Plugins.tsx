@@ -244,7 +244,7 @@ export default function Plugins({ tell, fail }: Props) {
   const goOn = async ({ id, name }: Row) => {
     if (!PLUGIN_API_NEXT) return;
     const all = (await pluginScripts(id)) ?? [];
-    const going = all.filter((one) => one.state === "ready").length;
+    const going = all.filter((one) => one.allowed && one.state === "ready").length;
     if (going === 0) return;
     const said = fill(
       going === 1 ? "pluginScriptGoesOn" : "pluginScriptsGoOn",

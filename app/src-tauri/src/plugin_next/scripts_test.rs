@@ -180,7 +180,11 @@ fn a_secret_is_refused_in_the_script_and_in_what_its_lines_say() {
     let rows = |row: Value| of(json!({ "line": "a", "answers": [{ "rows": [row] }] }));
     let output = rows(json!({ "on": 1, "output": { "text": secret } }));
     let errors = rows(json!({ "on": 1, "errors": { "text": "x", "silent": secret } }));
-    for args in [script, of(line), output, errors] {
+    let when =
+        of(json!({ "line": "a", "answers": [{ "when": [{ "field": secret, "there": true }] }] }));
+    let round =
+        rows(json!({ "on": 1, "repeat": { "times": "once", "by": ["x"], "told": secret } }));
+    for args in [script, of(line), output, errors, when, round] {
         assert_eq!(why(args), Refused::For(Cause::Secret));
     }
 }
