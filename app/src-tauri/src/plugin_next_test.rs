@@ -47,6 +47,7 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
 
 /// They ask, and what is written after is not theirs to count.
 const ONLY_ASKS: &[&str] = &[
+    "history.compare",
     "history.get",
     "places.ask",
     "reviews.open",
