@@ -4,8 +4,9 @@ use serde_json::{Map, Value};
 use crate::Refusal;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::calls::things::Filter;
-use crate::contributes::{Command, ICONS, bad, key_well_formed, keyed, title};
+use crate::contributes::{Command, bad, key_well_formed, keyed, title};
 use crate::documents::DocumentType;
+use crate::icons;
 #[cfg(tisty_flag = "plugin_api_next")]
 use crate::manifest::Permission;
 
@@ -137,6 +138,10 @@ pub(crate) struct SaidBar {
     #[serde(default)]
     menu: bool,
     #[serde(default)]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     icon: Option<String>,
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(with = "Option<When>"))]
@@ -157,11 +162,7 @@ pub(crate) fn read(
     keyed(said, KIND, MOST, |one| {
         let wrong = |why| bad(KIND, &one.id, why);
         runs(&one, commands).map_err(wrong)?;
-        if one
-            .icon
-            .as_deref()
-            .is_some_and(|icon| !ICONS.contains(&icon))
-        {
+        if one.icon.as_deref().is_some_and(|icon| !icons::fits(icon)) {
             return Err(wrong("its icon is not one Tisty draws"));
         }
         let when = one

@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::api::syncing::mirror::{Grant as Yes, Pause, named as mirror_of};
 use tisty_core::event::{DocAdd, FolderAdd};
+use tisty_plugin::family::testing::{Early, early};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
@@ -15,6 +16,7 @@ const READY: &str = "---\nstate: ready\n---\nWords.";
 
 struct Room {
     session: Session,
+    _early: Early,
     _tmp: tempfile::TempDir,
 }
 
@@ -24,6 +26,7 @@ fn room() -> Room {
     std::fs::create_dir_all(paths.docs()).unwrap();
     Room {
         session: Session::at(paths).unwrap(),
+        _early: early(),
         _tmp: tmp,
     }
 }
