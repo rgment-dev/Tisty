@@ -60,6 +60,7 @@ fn changing<'a>(
         why: None,
         at: at(0),
         through: None,
+        runs: false,
         instead: None,
     }
 }
@@ -74,6 +75,7 @@ fn making<'a>(by: &'a Whose, text: &'a str) -> Asked<'a> {
         why: None,
         at: at(0),
         through: None,
+        runs: false,
         instead: None,
     }
 }
@@ -98,6 +100,7 @@ fn card(id: Ulid, by: &Whose, of: Option<Thing>, text: &str, bytes: u64) -> Card
         bytes,
         agreed: None,
         through: None,
+        runs: false,
     }
 }
 
@@ -1524,6 +1527,7 @@ fn how_one_ended_is_kept_until_heard_or_ninety_days_pass() {
     let read = print_of_text("now\n");
     let laid = |text| Asked {
         through: Some("mirror.in"),
+        runs: false,
         ..changing(&by, &doc, "now\n", &read, text)
     };
     let (heard, forgotten) = (put(&shelf, &laid("one\n")), put(&shelf, &laid("two\n")));
@@ -1554,6 +1558,7 @@ fn an_ending_that_cannot_be_read_now_is_not_told_as_taken_back() {
         &shelf,
         &Asked {
             through: Some("mirror.in"),
+            runs: false,
             ..changing(&by, &doc, "now\n", &read, "one\n")
         },
     );

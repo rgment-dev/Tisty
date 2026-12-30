@@ -226,6 +226,7 @@ impl Room {
             why: None,
             at: at(second),
             through: None,
+            runs: false,
             instead: None,
         };
         match Shelf::of(&self.paths()).propose(&asked).unwrap() {
@@ -357,7 +358,7 @@ impl Room {
         self.ok(who, "reviews.list", args)
     }
 
-    fn card_of(&self, who: &Installed, review: &str) -> Value {
+    pub(super) fn card_of(&self, who: &Installed, review: &str) -> Value {
         self.listed(who, json!({}))["items"]
             .as_array()
             .unwrap()
@@ -1110,6 +1111,59 @@ fn a_plugins_change_to_a_hook_says_that_it_runs() {
     let review = room.proposes(&let_into_assistants(), change(&hook, HOOK, OTHER_HOOK));
 
     says_it_runs(&room, &review);
+}
+
+#[test]
+fn who_only_proposes_follows_its_own_and_nothing_else() {
+    let spread = spread();
+    let everywhere = granted(&[(PROPOSE, Reach::Everything)]);
+    let own = [
+        &spread.near,
+        &spread.far,
+        &spread.new_near,
+        &spread.new_far,
+        &spread.loose,
+    ];
+    spread.sees(&everywhere, &own);
+    let there = granted(&[(PROPOSE, over_that(spread.a))]);
+    spread.sees(&there, &[&spread.near, &spread.new_near]);
+    let reads_too = granted(&[(PROPOSE, Reach::Everything), (DOCS, Reach::Everything)]);
+    spread.sees(&reads_too, &own);
+    let mut another = everywhere;
+    another.id = "another-one".to_owned();
+    spread.sees(&another, &[]);
+}
+
+#[test]
+fn how_a_proposal_ended_is_told_to_who_made_it_alone() {
+    let room = room();
+    let who = granted(&[(PROPOSE, Reach::Everything)]);
+    let page = room.page(UNO);
+    let [took, left, same] =
+        [DOS, TRES, "# Another\n"].map(|text| room.lay_on(&page, UNO, text, 1));
+    let told = |review: &str| room.ok(&who, "reviews.outcome", json!({ "review": review }));
+    assert_eq!(told(&took), json!({ "answer": "waiting" }));
+
+    let shelf = Shelf::of(&room.paths());
+    let id = |review: &str| proposed_as(review).unwrap();
+    shelf.settle(id(&took), true).unwrap();
+    shelf.settle(id(&left), false).unwrap();
+
+    assert_eq!(told(&took), json!({ "answer": "done" }));
+    assert_eq!(told(&left), json!({ "answer": "declined" }));
+    let mut another = granted(&[(PROPOSE, Reach::Everything)]);
+    another.id = "another-one".to_owned();
+    for (who, review) in [
+        (&another, &took),
+        (&another, &same),
+        (&who, &"r-1".to_owned()),
+    ] {
+        let asked = json!({ "review": review });
+        assert_eq!(room.no(who, "reviews.outcome", asked), Refused::Missing);
+    }
+    room.ok(&who, "reviews.drop", json!({ "review": same }));
+    let asked = json!({ "review": same });
+    assert_eq!(room.no(&who, "reviews.outcome", asked), Refused::Missing);
 }
 
 #[test]

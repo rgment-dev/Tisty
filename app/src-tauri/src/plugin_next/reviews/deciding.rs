@@ -17,7 +17,7 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
-use super::{PROPOSE, Place, a_hook, fits_a_change, fits_something_new, whose, within};
+use super::{PROPOSE, Place, fits_a_change, fits_something_new, is_run, whose, within};
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync::Line;
 use crate::answers::papers::{made_as, written_by_hand};
@@ -361,7 +361,7 @@ fn shown(
         Stands::There | Stands::Lost => None,
         _ => may_land(now, record, &proposal, &site, will).err(),
     };
-    let runs = a_hook(will);
+    let runs = is_run(&proposal.card, will);
     let leaves = lands.map(|lands| {
         let looked = looked(site.now.as_deref().unwrap_or_default(), &lands.text, bared);
         veiled |= looked.veiled;
@@ -496,7 +496,12 @@ fn left(now: &Session, id: Ulid, print: &str) -> Answer<()> {
         .map_err(|e| kept_fault(e, "what waits could not be read"))?;
     let card = cards.iter().find(|one| one.id == id).ok_or_else(gone)?;
     match card.print == print {
-        true => settled(&shelf, id, says_it(now, &shelf, id)),
+        // To who proposed it by itself a no is a no: any other answer would tell what the document says.
+        true => settled(
+            &shelf,
+            id,
+            card.through.is_some() && says_it(now, &shelf, id),
+        ),
         false => Err(Refusal::of("reviewChanged")),
     }
 }

@@ -106,7 +106,8 @@ export const reviews: Family = (plugin, hand) => {
     [PROPOSE_METHOD]: { permission: PROPOSE_METHOD, run: told(PROPOSE_METHOD) },
     [DROP_METHOD]: { permission: PROPOSE_METHOD, run: told(DROP_METHOD) },
     [OPEN_METHOD]: {
-      permission: "reviews.read",
+      permission: PROPOSE_METHOD,
+      beside: ["reviews.read"],
       patient: true,
       run: (args, signal, waiting) => oneAtATime(plugin.id, () => opened(args, signal, waiting)),
     },

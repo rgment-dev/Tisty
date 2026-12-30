@@ -3,10 +3,10 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
+use crate::calls::things::Maker;
 use crate::calls::things::told::{
     AT, BEHIND, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, NO_CLICK,
 };
-use crate::calls::things::{Maker, Outcome};
 
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
@@ -16,6 +16,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<ReviewsPropose>()?;
     made.method::<ReviewsList>()?;
     made.method::<ReviewsOpen>()?;
+    made.method::<ReviewsOutcome>()?;
     made.method::<ReviewsDrop>()?;
     Ok(())
 }
@@ -63,7 +64,7 @@ impl Described for ReviewsPropose {
 impl Described for ReviewsList {
     const TEXT: Text = Text {
         summary: "Lists what waits for the person to decide.",
-        description: "Only of what the plugin may read, the newest first. What it proposed itself comes too, and what is out of its reach is neither told nor counted.",
+        description: "The newest first. With reviews.read, of all that the plugin may read; with reviews.propose alone, only what it proposed itself. What is out of its reach is neither told nor counted.",
         result: "reviews",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -97,7 +98,7 @@ impl Described for ReviewsList {
 impl Described for ReviewsOpen {
     const TEXT: Text = Text {
         summary: "Opens the window where the person decides.",
-        description: "It may mark an answer to begin with, and the person decides. It never tells what they chose: reviews.list no longer brings it once they have.",
+        description: "It may mark an answer to begin with, and the person decides. With reviews.propose alone it opens only what the plugin proposed itself. It never tells what they chose: reviews.list no longer brings it once they have, and reviews.outcome tells how one of its own ended.",
         result: "opened",
         refusals: &[DENIED, NO_CLICK, INVALID, MISSING, CHANGED],
         limits: &[],
@@ -109,6 +110,34 @@ impl Described for ReviewsOpen {
             name: "With one marked",
             args: json!({ "review": "r-41", "print": "9f3a", "suggest": "merge" }),
             value: Opened {
+                answer: Outcome::Done,
+            },
+        }]
+    }
+}
+
+impl Described for ReviewsOutcome {
+    const TEXT: Text = Text {
+        summary: "Tells how something the plugin itself proposed ended.",
+        description: "It answers waiting until the person decides, then done or declined, and nothing of what they saw or wrote. It can be asked for 90 days after they decide.",
+        result: "outcome",
+        refusals: &[
+            DENIED,
+            INVALID,
+            (
+                Refused::Missing,
+                "It was taken back, what it was about is gone, or it is not the plugin's.",
+            ),
+        ],
+        limits: &[],
+        ..NEXT
+    };
+
+    fn examples() -> Vec<Example<ReviewOutcome>> {
+        vec![Example {
+            name: "One the person took",
+            args: json!({ "review": "r-41" }),
+            value: ReviewOutcome {
                 answer: Outcome::Done,
             },
         }]

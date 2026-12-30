@@ -627,6 +627,7 @@ fn brought(
         text,
         why: Some("notes/minutes.md"),
         instead,
+        goes_to: None,
     };
     wait(&crate::held(&room.session), &brought).map_err(|fault| fault.why)
 }
@@ -670,6 +671,57 @@ fn a_no_to_what_tisty_brought_is_told_as_one_and_leaves_the_document() {
 
     assert_eq!(room.body(&page), UNO);
     assert_eq!(ended(&room, &who, &name), Became::Left);
+}
+
+#[test]
+fn a_no_to_a_plugin_is_a_no_whatever_the_document_says_by_then() {
+    let room = room();
+    let page = room.page(UNO);
+    let name = room.lay_on(&page, UNO, DOS, 1);
+    room.file_says(&page, DOS);
+
+    left(
+        &crate::held(&room.session),
+        id_of(&name),
+        &print_of_text(DOS),
+    )
+    .unwrap();
+
+    assert_eq!(ended(&room, &all_of_it(), &name), Became::Left);
+}
+
+#[test]
+fn what_goes_to_a_file_another_program_runs_says_so_whoever_writes_it() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    for (goes_to, runs) in [("/notes/minutes.md", false), ("/tools/clean.sh", true)] {
+        let page = room.page(UNO);
+        let of = Thing::Doc(page.id);
+        let brought = Brought {
+            record: &who,
+            through: BROUGHT,
+            of: Some(&of),
+            since: Some(UNO),
+            text: DOS,
+            why: None,
+            instead: None,
+            goes_to: Some(std::path::Path::new(goes_to)),
+        };
+        let name = wait(&crate::held(&room.session), &brought)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            look(&room, Some(&who), id_of(&name)).runs,
+            runs,
+            "{goes_to}"
+        );
+        let notes = &room.card_of(&all_of_it(), &name)["notes"];
+        assert_eq!(
+            notes.as_array().unwrap().len(),
+            usize::from(runs),
+            "{goes_to}"
+        );
+    }
 }
 
 #[test]
