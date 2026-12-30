@@ -1,6 +1,6 @@
 diff --git a/draft.ts b/draft.ts
 new file mode 100644
-index 0000000..002dd6c
+index 0000000..554ebe4
 --- /dev/null
 +++ b/draft.ts
 @@ -0,0 +1,94 @@
@@ -12,7 +12,7 @@ index 0000000..002dd6c
 +  left(): Promise<string | null>;
 +  /** Gives Tisty all that is written so far. `print` names what was there when the person began, if anything was. */
 +  hold(text: string, print?: string | null): Promise<void>;
-+  /** Saves it, with its last words. Null when there was nothing to save. One the person declines stays held. */
++  /** Saves it, with its last words. Null when there was nothing to save. Until it is done it stays held: while it waits for the person, or if they decline. */
 +  save(): Promise<Settled | null>;
 +  /** Lets go of it. */
 +  drop(): Promise<void>;
@@ -53,10 +53,10 @@ index 0000000..002dd6c
 +  }
 +
 +  /** Lets go of what there was as this call began. What is typed meanwhile waits in line, and goes in a draft of its own. */
-+  function letGo(isGone: Promise<boolean>): Promise<void> {
++  function letGo(asked: Promise<Pick<Settled, "answer">>): Promise<void> {
 +    const before = latest;
-+    line = isGone.then((gone) => {
-+      if (!gone) return;
++    line = asked.then(({ answer }) => {
++      if (answer !== "done") return;
 +      name = null;
 +      if (latest === before) latest = null;
 +    });
@@ -88,13 +88,13 @@ index 0000000..002dd6c
 +      await caughtUp(send);
 +      if (name === null) return null;
 +      const saving = call("drafts.save", { draft: name });
-+      await letGo(saving.then(({ answer }) => answer !== "declined"));
++      await letGo(saving);
 +      return saving;
 +    },
 +    async drop() {
 +      await caughtUp(() => {});
-+      const dropping = name === null ? Promise.resolve() : call("drafts.drop", { draft: name });
-+      await letGo(dropping.then(() => true));
++      if (name === null) latest = null;
++      else await letGo(call("drafts.drop", { draft: name }));
 +    },
 +  };
 +}

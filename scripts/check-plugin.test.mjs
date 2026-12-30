@@ -2049,7 +2049,7 @@ test("the kit of the next minor", async (t) => {
     assert.equal(await draft.save(), null);
   });
 
-  await t.test("what is typed while a draft is saved goes in another, and one the person declines stays held", async () => {
+  await t.test("what is typed while a draft is saved goes in another, and one that waits for the person or is declined stays held", async () => {
     const [{ draftFor }, { bridge }] = await inPage("draft.ts");
     let [drafts, answer] = [0, "declined"];
     let saved = () => {};
@@ -2059,10 +2059,14 @@ test("the kit of the next minor", async (t) => {
     };
     const draft = draftFor({ kind: "demo/note" });
     await draft.hold("a");
-    const declined = draft.save();
-    await new Promise((done) => setTimeout(done, 5));
-    saved();
-    assert.deepEqual(await declined, { answer: "declined" });
+    for (const said of ["declined", "waiting"]) {
+      answer = said;
+      const kept = draft.save();
+      await new Promise((done) => setTimeout(done, 5));
+      saved();
+      assert.deepEqual(await kept, { answer: said });
+    }
+    await draft.hold("a and more");
     answer = "done";
     const saving = draft.save();
     await new Promise((done) => setTimeout(done, 5));
@@ -2073,6 +2077,8 @@ test("the kit of the next minor", async (t) => {
     assert.deepEqual(bridge.calls, [
       ["drafts.hold", { to, text: "a" }],
       ["drafts.save", { draft: "d1" }],
+      ["drafts.save", { draft: "d1" }],
+      ["drafts.hold", { to, text: "a and more", draft: "d1" }],
       ["drafts.save", { draft: "d1" }],
       ["drafts.hold", { to, text: "b" }],
     ]);
