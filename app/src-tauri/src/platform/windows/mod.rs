@@ -10,7 +10,7 @@ mod folder_guard;
 #[cfg(feature = "isolation-probe")]
 pub mod frame_probe;
 mod global_shortcut;
-#[cfg(any(test, tisty_flag = "plugin_api_next"))]
+#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
 mod lead;
 mod lifecycle;
 mod links;

@@ -5,7 +5,19 @@ use crate::agents;
 use crate::pieces::Tool;
 use crate::pieces::{Step, TEXT_AT_MOST};
 
-const CLAUDE: &str = "@agentclientprotocol/claude-agent-acp";
+const NAME: &str = "asking-acp";
+
+/// One that says who it is and asks first, as none of those Tisty opens does yet.
+static ASKING: agents::Way = agents::Way {
+    client: "asking",
+    program: "asking-acp",
+    args: &[],
+    named: &["asking-acp"],
+    asks: Some(agents::Asks {
+        option: "mode",
+        modes: &["default", "plan"],
+    }),
+};
 const SESSION: &str = "session-1";
 
 #[derive(Clone, Copy)]
@@ -29,7 +41,7 @@ struct Agent {
 impl Default for Agent {
     fn default() -> Self {
         Self {
-            name: CLAUDE,
+            name: NAME,
             version: 1,
             can: json!({ "loadSession": true }),
             set: Set::Takes,
@@ -111,7 +123,7 @@ fn begin(resume: Option<&str>) -> Talk {
         resume: resume.map(str::to_owned),
         cut: false,
     };
-    Talk::begin(agents::way("claude-code").unwrap(), errand)
+    Talk::begin(&ASKING, errand)
 }
 
 fn opened_with(agent: Agent) -> Talk {

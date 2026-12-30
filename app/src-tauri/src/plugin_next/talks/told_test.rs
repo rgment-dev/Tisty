@@ -7,6 +7,18 @@ use tisty_talks::talk::Errand;
 
 use super::*;
 
+/// One that says who it is and asks first, as none of those Tisty opens does yet.
+static ASKING: agents::Way = agents::Way {
+    client: "asking",
+    program: "asking-acp",
+    args: &[],
+    named: &["asking-acp"],
+    asks: Some(agents::Asks {
+        option: "mode",
+        modes: &["default", "plan"],
+    }),
+};
+
 fn hear(talk: &mut Talk, mut said: Value) {
     said["jsonrpc"] = "2.0".into();
     let line = format!("{said}\n");
@@ -35,8 +47,8 @@ fn working() -> Talk {
         resume: None,
         cut: false,
     };
-    let mut talk = Talk::begin(agents::way("claude-code").unwrap(), errand);
-    let who = "@agentclientprotocol/claude-agent-acp";
+    let mut talk = Talk::begin(&ASKING, errand);
+    let who = "asking-acp";
     hear(
         &mut talk,
         json!({ "id": 1, "result": { "protocolVersion": 1, "agentInfo": { "name": who } } }),
@@ -324,7 +336,7 @@ fn one_gone_on_with_that_was_cut_tells_no_line_that_may_be_half() {
             resume: Some("s".to_owned()),
             cut,
         };
-        let mut talk = Talk::begin(agents::way("claude-code").unwrap(), errand);
+        let mut talk = Talk::begin(&ASKING, errand);
         let can = json!({ "loadSession": true });
         hear(
             &mut talk,
@@ -579,7 +591,7 @@ proptest! {
         }
 
         let errand = Errand::Talk { folder: "room".into(), resume: Some("s".to_owned()), cut: talk.log().was_cut() };
-        let mut again = Talk::begin(agents::way("claude-code").unwrap(), errand);
+        let mut again = Talk::begin(&ASKING, errand);
         let greeted = json!({ "protocolVersion": 1, "agentCapabilities": { "loadSession": true } });
         hear(&mut again, json!({ "id": 1, "result": greeted }));
         let mut reader = Reader::new();

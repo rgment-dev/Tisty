@@ -71,7 +71,7 @@ jobs:
             part: clippy
           - os: windows-latest
             part: flags
-            flags: relay,phone,community_plugins,plugin_api_next
+            flags: relay,phone,community_plugins,plugin_api_next,plugin_talks
           - os: windows-latest
             part: no community
             flags: -community_plugins
@@ -114,7 +114,7 @@ jobs:
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
       - if: matrix.part != 'clippy' && !matrix.flags
         run: cargo nextest run --workspace --no-tests=pass ${{ matrix.part && format('--partition count:{0}', matrix.part) || '' }}
-      # features.toml ships relay, phone and plugin_api_next off and community_plugins on; TISTY_FLAGS builds the other side of each here, so it does not rot.
+      # features.toml ships relay, phone, plugin_api_next and plugin_talks off and community_plugins on; TISTY_FLAGS builds the other side of each here, so it does not rot.
       - name: The build with these flags still builds
         if: matrix.flags
         env:
@@ -167,17 +167,17 @@ jobs:
       - run: cargo nextest run --workspace --no-tests=pass
       - name: The build with every flag on still builds
         env:
-          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin -p tisty-gui --all-targets -- -D warnings
       # Built with the probe, so the step after this one compiles nothing again.
       - name: Every GUI test passes with every flag on
         env:
-          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
         run: cargo nextest run -p tisty-gui --features isolation-probe --no-fail-fast
       - name: WebKit holds a plugin's frame apart from the window
         timeout-minutes: 15
         env:
-          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
           TISTY_ISOLATION_PROBE: 1
         run: cargo test -p tisty-gui --features isolation-probe --test isolation_macos
 
@@ -225,7 +225,7 @@ jobs:
       - name: Every test of the crates that read the flags passes with every flag on
         if: needs.changes.outputs.rust == 'true'
         env:
-          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next
+          TISTY_FLAGS: relay,phone,community_plugins,plugin_api_next,plugin_talks
         run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-cli -p tisty-plugin -p tisty-check-plugin
       - name: Every test of the crates that read the flags passes with community plugins off
         if: needs.changes.outputs.rust == 'true'
@@ -486,7 +486,7 @@ jobs:
       matrix:
         include:
           - named: every flag on
-            flags: relay,phone,community_plugins,plugin_api_next
+            flags: relay,phone,community_plugins,plugin_api_next,plugin_talks
           - named: community plugins off
             flags: -community_plugins
     defaults:

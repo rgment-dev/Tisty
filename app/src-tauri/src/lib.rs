@@ -619,14 +619,14 @@ const ROUND_WAITED_OUT: std::time::Duration = std::time::Duration::from_secs(120
 pub use leaving::{asked_to_unreach, unreach};
 
 // With the flag off nothing opens an agent, and cargo would ask for the crate to go.
-#[cfg(not(any(test, tisty_flag = "plugin_api_next")))]
+#[cfg(not(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))))]
 use tisty_talks as _;
 
 /// Whether this Tisty was started by another only to hold an agent, which it has done by now.
 pub fn held_for_another() -> bool {
-    #[cfg(any(test, tisty_flag = "plugin_api_next"))]
+    #[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
     return platform::Lead::held_for_another(&platform::Current);
-    #[cfg(not(any(test, tisty_flag = "plugin_api_next")))]
+    #[cfg(not(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))))]
     false
 }
 
@@ -1012,7 +1012,7 @@ pub fn run() {
     let window = engine::origin(context.config());
     plugin_frame::hearing(plugin_frame::served(plugged::plugged(), &window))
         .setup(|app| {
-            #[cfg(tisty_flag = "plugin_api_next")]
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
             app.manage(plugin_next::talks::Talks::default());
             settled(app)
         })

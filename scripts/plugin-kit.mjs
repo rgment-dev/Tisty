@@ -68,6 +68,8 @@ export function packageOf(types, contract, license) {
 }
 
 const FLAG = "plugin_api_next";
+// The window knows the calls to talk even while they are held back; whoever writes a plugin is told of them once they are not.
+const WHOLE = `${FLAG},plugin_talks`;
 
 function told(what, flags = `-${FLAG}`) {
   const ran = spawnSync("cargo", ["run", "-q", "-p", "tisty-check-plugin", "--", what], {
@@ -113,7 +115,7 @@ function kitOf(contract, rules) {
 function made() {
   const src = join(API, "src");
   // Asked first, so what cargo leaves built is the one that ships.
-  const ahead = JSON.parse(told("--contract", FLAG));
+  const ahead = JSON.parse(told("--contract", WHOLE));
   const said = told("--contract");
   const contract = JSON.parse(said);
   const wrong = judged(contract, ahead);

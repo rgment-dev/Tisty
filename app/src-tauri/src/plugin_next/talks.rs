@@ -324,7 +324,7 @@ fn checked(
     });
     agent.asks = asks;
     agent.takes.extend(resumes.then_some(AgentTakes::Resume));
-    let line = tisty_core::resuming::clients().any(|client| client == one.way.client);
+    let line = tisty_core::api::mcp::resuming::clients().any(|client| client == one.way.client);
     agent
         .takes
         .extend((resumes && line).then_some(AgentTakes::HandOff));

@@ -11,7 +11,7 @@ fn mark(private: &Path, id: &str) -> PathBuf {
 }
 
 /// Kept before the plugin reads the first word of an agent: whoever cannot keep it hands over nothing.
-#[cfg(any(test, tisty_flag = "plugin_api_next"))]
+#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
 pub fn keep(private: &Path, id: &str) -> tisty_core::Result<()> {
     known().these.insert(id.to_owned());
     let at = mark(private, id);

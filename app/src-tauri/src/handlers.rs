@@ -1,5 +1,3 @@
-#[cfg(tisty_flag = "plugin_api_next")]
-use crate::plugin_next;
 use crate::recording;
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
@@ -169,10 +167,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         viewing::plugin_window::plugin_block,
         viewing::plugin_window::plugin_block_order,
         plugin_lending::plugin_blocks_lent,
-        #[cfg(tisty_flag = "plugin_api_next")]
-        plugin_next::talks::opening::plugin_talk_look,
-        #[cfg(tisty_flag = "plugin_api_next")]
-        plugin_next::talks::opening::plugin_talk_yes,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::opening::plugin_talk_look,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::opening::plugin_talk_yes,
         answers::directory::directory_open,
         answers::directory::directory_refresh,
         answers::directory::directory_install,

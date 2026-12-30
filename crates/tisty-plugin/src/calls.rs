@@ -73,7 +73,7 @@ pub mod scripts;
 pub mod secrets;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod store;
-#[cfg(tisty_flag = "plugin_api_next")]
+#[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
 pub mod talks;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod tending;

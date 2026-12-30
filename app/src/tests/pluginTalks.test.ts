@@ -2,6 +2,10 @@ import { expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
 const { called } = vi.hoisted(() => ({ called: vi.fn() }));
+vi.mock("../featureFlags", async (real) => ({
+  ...(await real<typeof import("../featureFlags")>()),
+  PLUGIN_TALKS: true,
+}));
 vi.mock("../api/plugins", () => ({
   pluginCall: called,
   pluginCancel: vi.fn(async () => undefined),

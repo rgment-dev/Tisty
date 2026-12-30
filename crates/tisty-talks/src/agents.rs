@@ -17,40 +17,15 @@ pub struct Asks {
     pub modes: &'static [&'static str],
 }
 
-/// Only what was seen to work, or what its own guide gives. With no `asks`, nobody but the person sends to it.
-pub const WAYS: [Way; 4] = [
-    Way {
-        client: "claude-code",
-        program: "claude-agent-acp",
-        args: &[],
-        named: &["@agentclientprotocol/claude-agent-acp"],
-        asks: Some(Asks {
-            option: "mode",
-            modes: &["default", "plan"],
-        }),
-    },
-    Way {
-        client: "codex",
-        program: "codex-acp",
-        args: &[],
-        named: &[],
-        asks: None,
-    },
-    Way {
-        client: "gemini-cli",
-        program: "gemini",
-        args: &["--acp"],
-        named: &[],
-        asks: None,
-    },
-    Way {
-        client: "copilot",
-        program: "copilot",
-        args: &["--acp", "--stdio"],
-        named: &[],
-        asks: None,
-    },
-];
+/// Only those whose maker says in writing that another program may start them so. With no `asks`, nobody but the person
+/// sends to it.
+pub const WAYS: [Way; 1] = [Way {
+    client: "copilot",
+    program: "copilot",
+    args: &["--acp", "--stdio"],
+    named: &[],
+    asks: None,
+}];
 
 pub fn way(client: &str) -> Option<&'static Way> {
     WAYS.iter().find(|one| one.client == client)
