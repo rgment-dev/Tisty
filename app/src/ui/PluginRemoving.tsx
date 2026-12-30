@@ -1,0 +1,90 @@
+import { type ReactElement, useRef, useState } from "react";
+import { pluginData } from "../api/pluginKeeping";
+import { PLUGIN_API_NEXT } from "../featureFlags";
+import { weigh } from "../format";
+import { fill, t } from "../locales";
+import { sure } from "../sure";
+import { Ticked } from "./MendAsk";
+import Modal from "./Modal";
+import { mild, risky } from "./Rows";
+
+interface Asked {
+  readonly name: string;
+  readonly back: boolean;
+  readonly bytes: number;
+  readonly answer: (said: Said | null) => void;
+}
+
+/** The person's yes, with whether what the plugin saved for their other computers goes too. */
+export interface Said {
+  readonly everywhere: boolean;
+}
+
+interface Whom {
+  readonly id: string;
+  readonly name: string;
+  /** Whether it can be installed again whenever they want. */
+  readonly back: boolean;
+}
+
+/** Asks before a plugin is removed: in a dialog of its own only when it saved something for the other computers. */
+export function useRemoving(): {
+  ask: (whom: Whom) => Promise<Said | null>;
+  dialog: ReactElement | null;
+} {
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const ask = async ({ id, name, back }: Whom) => {
+    const data = PLUGIN_API_NEXT ? await pluginData(id).catch(() => "unread" as const) : null;
+    const bytes = data === "unread" ? 0 : (data?.synced.bytes ?? 0);
+    if (bytes > 0) {
+      return new Promise<Said | null>((done) => {
+        const answer = (said: Said | null) => {
+          setAsked(null);
+          done(said);
+        };
+        setAsked({ name, back, bytes, answer });
+      });
+    }
+    // With no word of what the others have, only what goes from here is promised.
+    const said =
+      data === "unread"
+        ? `${fill("pluginRemoveTitle", name)} ${t("pluginRemoveHere")}`
+        : fill("pluginRemoveSure", name);
+    const whole = back ? `${said} ${t("pluginRemoveBack")}` : said;
+    const yes = await sure(whole, { yes: t("pluginRemove"), no: t("cancel") });
+    return yes ? { everywhere: false } : null;
+  };
+  return { ask, dialog: asked && <Removing {...asked} /> };
+}
+
+function Removing({ name, back, bytes, answer }: Asked) {
+  const [everywhere, setEverywhere] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
+  return (
+    <Modal
+      title={fill("pluginRemoveTitle", name)}
+      onClose={() => answer(null)}
+      first={cancel}
+      foot={
+        <div className="flex justify-end gap-2">
+          <button ref={cancel} type="button" onClick={() => answer(null)} className={mild}>
+            {t("cancel")}
+          </button>
+          <button type="button" onClick={() => answer({ everywhere })} className={risky}>
+            {t("pluginRemove")}
+          </button>
+        </div>
+      }
+    >
+      <p className="mb-4 text-[13px] leading-relaxed">
+        {t("pluginRemoveHere")}
+        {back && ` ${t("pluginRemoveBack")}`}
+      </p>
+      <div className="text-[12.5px]">
+        <Ticked on={everywhere} onTurn={setEverywhere} label={t("pluginRemoveAll")}>
+          {fill("pluginRemoveAllWhy", weigh(bytes))}
+        </Ticked>
+      </div>
+    </Modal>
+  );
+}

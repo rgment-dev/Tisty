@@ -2795,6 +2795,100 @@ fn what_plugins_keep_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() 
 }
 
 #[test]
+fn what_agents_leave_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() {
+    let f = loaded();
+    let other = Ulid::generate();
+    let doc = Ulid::generate();
+    let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
+    store
+        .append_batch(vec![
+            Op::TaskAdd {
+                id: other,
+                d: TaskAdd::new("another card", "a1"),
+            },
+            a_leaf(doc, "a3f1-0009", None, false),
+        ])
+        .unwrap();
+    let mut state = project(&f.store_root, &f.cache_dir).unwrap();
+    let mut cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+    let leaves = |of, start: Option<Option<&str>>, summed: Option<Option<&str>>| Op::AgentLeft {
+        d: crate::event::AgentLeft {
+            of,
+            start_here: start.map(|one| one.map(str::to_owned)),
+            compacted: summed.map(|one| one.map(str::to_owned)),
+        },
+    };
+    let task = crate::event::Thing::Task;
+
+    for op in [
+        leaves(task(f.task), Some(Some("go on")), None),
+        leaves(task(other), Some(Some("there")), Some(Some("summed"))),
+        leaves(crate::event::Thing::Doc(doc), None, Some(Some("of a doc"))),
+        leaves(task(f.task), Some(Some("further")), Some(Some("more"))),
+        leaves(task(other), Some(None), None),
+        leaves(task(other), None, Some(None)),
+        Op::TaskDelete { id: f.task },
+        leaves(crate::event::Thing::Doc(doc), None, Some(None)),
+    ] {
+        let said = format!("{op:?}");
+        let event = store.append(op).unwrap();
+        state.apply(&event);
+        let now = step_over(Some(&mut cache), &state, &[event], &f.store_root);
+
+        let read = cache.load(&now, true).expect("the cache was thrown out");
+        let replayed = State::replay(&store::read_all(&f.store_root).unwrap());
+        assert_eq!(read.agent_left, replayed.agent_left, "after {said}");
+        assert_eq!(read.agent_left, state.agent_left, "after {said}");
+    }
+    assert!(state.agent_left.is_empty());
+}
+
+#[test]
+fn what_agents_left_about_a_document_reads_back_after_the_cache_is_built_again() {
+    let f = loaded();
+    let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
+    let (kept, gone) = (Ulid::generate(), Ulid::generate());
+    let left = |id| Op::AgentLeft {
+        d: crate::event::AgentLeft {
+            of: crate::event::Thing::Doc(id),
+            start_here: Some(Some("go on".into())),
+            compacted: None,
+        },
+    };
+    store
+        .append_batch(vec![
+            a_leaf(kept, "a3f1-0001", None, false),
+            a_leaf(gone, "a3f1-0002", None, false),
+            left(kept),
+            left(gone),
+        ])
+        .unwrap();
+    project(&f.store_root, &f.cache_dir).unwrap();
+    let read_back = |held: usize, after: &str| {
+        let state = project(&f.store_root, &f.cache_dir).unwrap();
+        let replayed = State::replay(&store::read_all(&f.store_root).unwrap());
+        let cache = Cache::open(&f.cache_dir).unwrap().unwrap();
+        let read = cache.load(&fingerprint(&f.store_root), true).unwrap();
+        assert_eq!(state.agent_left, replayed.agent_left, "after {after}");
+        assert_eq!(read.agent_left, replayed.agent_left, "after {after}");
+        assert_eq!(read.agent_left.len(), held, "after {after}");
+    };
+
+    let thrown = store
+        .append(Op::DocTrash {
+            id: gone,
+            with: None,
+        })
+        .unwrap()
+        .timestamp;
+    read_back(2, "trash");
+    store.append(Op::DocPurge { id: gone, thrown }).unwrap();
+    read_back(1, "purge");
+    store.append(Op::DocDelete { id: kept }).unwrap();
+    read_back(0, "delete");
+}
+
+#[test]
 fn what_another_computer_kept_for_a_plugin_is_caught_up_without_reading_the_log_again() {
     let f = loaded();
     let mut theirs = Store::open(&f.store_root, DeviceId("dev_b".into())).unwrap();
