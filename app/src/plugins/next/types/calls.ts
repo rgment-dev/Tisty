@@ -1,7 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type { Deleted, ListOfKey, SaidData, Stored } from "tisty-api";
-import type { Activity, ActivityGetArgs } from "./activity";
+import type { Activities, ActivityGetArgs } from "./activity";
 import type { ClockRangArgs, ClockSetArgs } from "./clock";
 import type { DeviceRecordArgs } from "./device";
 import type { DocsCreateFolderArgs, DocsMoveArgs, DocsSetFieldsArgs } from "./docs";
@@ -145,14 +145,16 @@ export interface TistyMethods
     "store.delete" | "store.get" | "store.list" | "store.set" | "tree.show"
   > {
   /**
-   * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
-   * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
-   * of them comes apart in notes. Runs and reads are kept for thirty days, and only those of this
-   * computer. Nothing is told of the time the plugin could not have read it. Permission
+   * Tells what happened to some things: how often each changed, was read or run, and by whom. It
+   * needs what reading each thing needs. Day by day, with no gaps. They are facts, and what Tisty
+   * thinks of them comes apart in notes, score and parts. Runs and reads are kept for thirty days,
+   * and only those of this computer. Nothing is told of the time the plugin could not have read a
+   * thing, and what is not known is null, never zero. One that is not there or is out of reach
+   * comes with a null activity, and any other refusal is of the whole call. Permission
    * `activity.read` (medium). Part of it needs `docs.read` (minimal) and `docs.private` (risky) and
    * `tasks.read` (minimal) and `tasks.journal` (medium) and `history.read` (risky) too. Since 1.1.
    */
-  "activity.get": { args: ActivityGetArgs; value: Activity };
+  "activity.get": { args: ActivityGetArgs; value: Activities };
   /**
    * Asks Tisty to wake the plugin at a time, once or again and again, or to stop. The person sees
    * it in Settings. Permission `clock.own` (minimal). Since 1.1.

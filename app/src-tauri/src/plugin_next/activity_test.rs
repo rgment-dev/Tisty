@@ -1,10 +1,13 @@
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::api::documents::docs;
+use tisty_core::api::mcp::hook_meter::{Declared, Graded, Signal, SignalKind};
+use tisty_core::api::mcp::hook_runs::Outcome;
 use tisty_core::event::{
     DocAdd, Filed, FolderAdd, ListAdd, LogAdd, Said, StepAdd, TaskAdd, TaskMove,
 };
 use tisty_core::model::{FolderId, ListId};
+use tisty_plugin::calls::activity::RunEnd;
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
@@ -19,6 +22,7 @@ const DAY: i64 = 24 * 60 * 60;
 
 struct Room {
     session: Housed<Mutex<Session>>,
+    homes: Option<Homes>,
     now: Timestamp,
 }
 
@@ -37,6 +41,7 @@ fn room() -> Room {
     });
     Room {
         session,
+        homes: None,
         now: Timestamp::now(),
     }
 }
@@ -155,17 +160,30 @@ impl Room {
         id
     }
 
-    fn asked(&self, who: &Installed, args: Value) -> Result<Activity, Refused> {
-        let looked = Looked {
+    fn looked<'a>(&'a self, who: &'a Installed) -> Looked<'a> {
+        Looked {
             session: &self.session,
             record: who,
             stopped: &|| false,
             here: HERE,
+            homes: self.homes.as_ref(),
             now: self.now,
             zone: TimeZone::UTC,
-        };
+            seen: Seen::default(),
+        }
+    }
+
+    fn all(&self, who: &Installed, args: Value) -> Result<Vec<ActivityItem>, Refused> {
         let args = read(&args).map_err(|fault: Fault| fault.why)?;
-        looked.told(args).map_err(|fault| fault.why)
+        let said = self.looked(who).told(args).map_err(|fault| fault.why)?;
+        Ok(said.items)
+    }
+
+    /// Of one thing alone, and one that is not there as refused, to say it in a line.
+    fn asked(&self, who: &Installed, mut args: Value) -> Result<Activity, Refused> {
+        args["of"] = json!([args["of"].take()]);
+        let [one] = <[_; 1]>::try_from(self.all(who, args)?).unwrap();
+        one.activity.ok_or(Refused::Missing)
     }
 
     fn of(&self, who: &Installed, page: &Page) -> Result<Activity, Refused> {
@@ -209,7 +227,7 @@ impl Room {
 }
 
 fn changes(said: &Activity) -> u32 {
-    said.days.iter().map(|day| day.changes).sum()
+    said.days.iter().filter_map(|day| day.changes).sum()
 }
 
 #[test]
@@ -219,10 +237,14 @@ fn each_day_is_told_and_one_with_nothing_is_zero() {
     let said = room.of(&everywhere(&[DOCS, READ]), &page).unwrap();
     assert_eq!(said.days.len(), 31);
     let (today, before) = said.days.split_last().unwrap();
-    assert_eq!((today.changes, today.words), (1, Some(4)));
-    assert!(before.iter().all(|day| {
-        (day.changes, day.reads, day.runs, day.failed, day.words) == (0, 0, 0, 0, None)
-    }));
+    assert_eq!((today.changes, today.words), (Some(1), Some(4)));
+    assert_eq!((today.reads, today.runs, today.failed), (None, None, None));
+    assert!(
+        before
+            .iter()
+            .all(|day| (day.changes, day.words) == (None, None))
+    );
+    assert_eq!(said.since, None);
     let whole = room.now.to_zoned_datetime(TimeZone::UTC).date();
     assert_eq!(today.day, whole.to_string());
 }
@@ -417,7 +439,7 @@ fn a_script_tells_its_runs_and_nothing_of_agents() {
     room.ran(1, "scribe:save.sh", Outcome::TurnedOff, None, 1);
     room.ran(1, "other:save.sh", Outcome::Ran, Some(0), 1);
     let said = of().unwrap();
-    let sum = |of: fn(&ActivityDay) -> u32| said.days.iter().map(of).sum::<u32>();
+    let sum = |of: fn(&ActivityDay) -> Option<u32>| said.days.iter().filter_map(of).sum::<u32>();
     assert_eq!((sum(|day| day.runs), sum(|day| day.failed)), (21, 2));
     assert!(said.latest.iter().all(|one| one.by == outside()));
     assert_eq!(said.score, None);
@@ -434,14 +456,7 @@ fn a_script_tells_its_runs_and_nothing_of_agents() {
 fn another_plugin_is_never_named() {
     let room = room();
     let who = everywhere(&[READ]);
-    let looked = Looked {
-        session: &room.session,
-        record: &who,
-        stopped: &|| false,
-        here: HERE,
-        now: room.now,
-        zone: TimeZone::UTC,
-    };
+    let looked = room.looked(&who);
     let state = held(&room.session).state.clone();
     let by = |via| looked.made_by(&state, None, Some(via)).name;
     assert_eq!(by("plugin:scribe").as_deref(), Some("scribe"));
@@ -450,9 +465,111 @@ fn another_plugin_is_never_named() {
 
 #[test]
 fn how_long_it_took_is_said_as_the_person_writes_it() {
-    assert_eq!(spent("en", 940), "940 ms");
-    assert_eq!(spent("en", 2_340), "2.3 s");
-    assert_eq!(spent("es", 9_960), "10,0 s");
+    assert_eq!(weighed::spent("en", 940), "940 ms");
+    assert_eq!(weighed::spent("en", 2_340), "2.3 s");
+    assert_eq!(weighed::spent("es", 9_960), "10,0 s");
+}
+
+#[test]
+fn several_are_told_in_their_order_and_what_is_not_there_as_what_is_out_of_reach() {
+    let room = room();
+    let (mine, other) = (room.folder("Mine"), room.folder("Other"));
+    let who = within(mine, &[DOCS, TASKS, READ]);
+    let near = room.page("# A\n", Some(mine));
+    let far = room.page("# B\n", Some(other));
+    let task = room.task(None);
+    let of = json!([
+        { "doc": far.file }, { "doc": near.file }, { "doc": "nowhere" },
+        { "task": task.to_string() }, { "script": "none.sh" }, { "doc": near.file },
+    ]);
+    let said = room.all(&who, json!({ "of": of })).unwrap();
+    let there: Vec<bool> = said.iter().map(|one| one.activity.is_some()).collect();
+    assert_eq!(there, [false, true, false, false, false, true]);
+    let named: Vec<Value> = said.iter().map(|one| json!(one.of)).collect();
+    assert_eq!(json!(named), of);
+}
+
+#[test]
+fn none_or_too_many_things_are_refused() {
+    let room = room();
+    let who = everywhere(&[DOCS, READ]);
+    let of = |many: usize| room.all(&who, json!({ "of": vec![json!({ "doc": "x" }); many] }));
+    assert!(matches!(of(0), Err(Refused::Invalid)));
+    assert_eq!(of(50).unwrap().len(), 50);
+    assert!(matches!(of(51), Err(Refused::Invalid)));
+}
+
+#[test]
+fn a_moment_leaves_out_what_came_before_it_and_what_came_at_the_last() {
+    let mut room = room();
+    room.now = "2026-12-29T20:00:00Z".parse().unwrap();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    let cache = held(&room.session).paths.cache().join(scripts::CALLS);
+    for at in ["09:00", "14:00", "15:30", "18:00"] {
+        let at: Timestamp = format!("2026-12-29T{at}:00Z").parse().unwrap();
+        let mut run = hook_runs::Run::asked(at, "scribe:save.sh", "program", "");
+        run.outcome = Outcome::Ran;
+        assert!(hook_runs::kept(&cache, &run));
+    }
+    let runs = |from: &str, to: Option<&str>| {
+        let mut args = json!({ "of": { "script": "save.sh" }, "from": from });
+        if let Some(to) = to {
+            args["to"] = json!(to);
+        }
+        let said = room.asked(&who, args)?;
+        Ok(said.days.iter().map(|day| day.runs).collect::<Vec<_>>())
+    };
+    assert_eq!(runs("2026-12-29", None), Ok(vec![Some(4)]));
+    assert_eq!(runs("2026-12-29T14:00", None), Ok(vec![Some(3)]));
+    assert_eq!(
+        runs("2026-12-29T14:00", Some("2026-12-29T18:00")),
+        Ok(vec![Some(2)])
+    );
+    assert_eq!(
+        runs("2026-12-28T23:00", Some("2026-12-29T00:00")),
+        Ok(vec![Some(0)])
+    );
+    assert_eq!(
+        runs("2026-12-29T14:00", Some("2026-12-29T14:00")),
+        Err(Refused::Invalid)
+    );
+    assert_eq!(
+        runs("2026-12-29", Some("2026-12-30")),
+        Ok(vec![Some(4), None])
+    );
+    assert_eq!(runs("2026-11-20", Some("2026-11-20")), Ok(vec![None]));
+}
+
+#[test]
+fn a_version_is_named_as_its_history_does_and_one_it_lost_is_left_out() {
+    let graded = |version: &str| Graded {
+        version: version.to_owned(),
+        grade: Some(4),
+    };
+    let prints = ["abcdefghijklmnop", "zzzzzzzzzzzzzzzz"];
+    let told = weighed::versions(
+        &[graded("abcdefghijkl"), graded("nowhere")],
+        prints.into_iter(),
+    );
+    let named: Vec<&str> = told.iter().map(|one| one.version.as_str()).collect();
+    assert_eq!(named, ["abcdefghijklmnop"]);
+}
+
+#[test]
+fn how_each_run_ended_is_told() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    room.ran(3, "scribe:save.sh", Outcome::NoInterpreter, None, 1);
+    room.ran(2, "scribe:save.sh", Outcome::TurnedOff, None, 1);
+    room.ran(1, "scribe:save.sh", Outcome::TimedOut, None, 1);
+    let said = room
+        .asked(&who, json!({ "of": { "script": "save.sh" } }))
+        .unwrap();
+    let ends: Vec<Option<RunEnd>> = said.latest.iter().map(|one| one.ended).collect();
+    let told = [RunEnd::TimedOut, RunEnd::Off, RunEnd::NotStarted];
+    assert_eq!(ends, told.map(Some));
 }
 
 mod of_agents {
@@ -483,6 +600,7 @@ mod of_agents {
         Desk {
             room: Room {
                 session: Housed::new(|_| Mutex::new(session)),
+                homes: Some(made.homes),
                 now: Timestamp::now(),
             },
             _left: made._tmp,
@@ -495,13 +613,17 @@ mod of_agents {
     }
 
     fn hook(desk: &Desk, folder: Option<FolderId>) -> Page {
+        hook_on(desk, folder, None)
+    }
+
+    fn hook_on(desk: &Desk, folder: Option<FolderId>, computer: Option<&DeviceId>) -> Page {
         let trigger = Trigger {
             event: Moment::BeforeTool,
             tools: Tools::Shell,
             timeout: 20,
             agents: vec!["claude".to_owned()],
         };
-        let body = hook_doc("guard.sh", None, &trigger, "exit 2\n").unwrap();
+        let body = hook_doc("guard.sh", computer, &trigger, "exit 2\n").unwrap();
         let root = root_of(&held(&desk.room.session).state).unwrap();
         desk.room.page(&body, Some(folder.unwrap_or(root)))
     }
@@ -535,7 +657,8 @@ mod of_agents {
             .remove(0)
             .meter;
         assert_eq!(meter.times.calls, 40);
-        let sum = |of: fn(&ActivityDay) -> u32| said.days.iter().map(of).sum::<u32>();
+        let sum =
+            |of: fn(&ActivityDay) -> Option<u32>| said.days.iter().filter_map(of).sum::<u32>();
         assert_eq!(sum(|day| day.runs), meter.times.calls);
         assert_eq!(sum(|day| day.failed), meter.times.unchecked);
         assert_eq!(said.score, meter.score.and_then(|one| one.grade));
@@ -559,12 +682,13 @@ mod of_agents {
         call(&desk, 5, Outcome::Ran);
         let runs = |who: &Installed| {
             let said = desk.room.of(who, &page).unwrap();
-            said.days.iter().map(|day| day.runs).sum::<u32>()
+            (said.days.last().unwrap().runs, said.since.is_some())
         };
-        assert_eq!(runs(&within(mine, &[DOCS, READ])), 1);
+        let narrow = within(mine, &[DOCS, READ]);
+        assert_eq!(runs(&narrow), (Some(1), true));
         hook(&desk, None);
-        assert_eq!(runs(&within(mine, &[DOCS, READ])), 0);
-        assert_eq!(runs(&in_agents()), 1);
+        assert_eq!(runs(&narrow), (None, false));
+        assert_eq!(runs(&in_agents()), (Some(1), true));
     }
 
     #[test]
@@ -587,8 +711,9 @@ mod of_agents {
             d: d(root),
         });
         let said = desk.room.of(&in_agents(), &page).unwrap();
-        assert!(said.days.iter().all(|day| day.runs == 0));
-        assert!(said.notes.is_empty() && said.score.is_none());
+        assert!(said.days.iter().all(|day| day.runs.unwrap_or(0) == 0));
+        assert_eq!(said.days.last().unwrap().runs, Some(0));
+        assert!(said.notes.is_empty() && said.parts.is_empty() && said.score.is_none());
     }
 
     #[test]
@@ -597,8 +722,70 @@ mod of_agents {
         call(&desk, 90, Outcome::Ran);
         let page = hook(&desk, None);
         let said = desk.room.of(&in_agents(), &page).unwrap();
-        assert!(said.days.iter().all(|day| day.runs == 0));
-        assert!(said.notes.is_empty() && said.score.is_none());
+        assert!(said.days.iter().all(|day| day.runs.unwrap_or(0) == 0));
+        assert_eq!(said.days.last().unwrap().runs, Some(0));
+        assert!(said.notes.is_empty() && said.parts.is_empty() && said.score.is_none());
+    }
+
+    #[test]
+    fn a_score_says_what_it_is_made_of_and_what_holds_it_down() {
+        let desk = desk(|_| {});
+        for n in 0..120 {
+            let outcome = if n % 10 == 0 {
+                Outcome::TimedOut
+            } else {
+                Outcome::Ran
+            };
+            call(&desk, 1 + n * 60, outcome);
+        }
+        let cache = held(&desk.room.session).paths.cache().to_path_buf();
+        let calls = hook_runs::read_calls(&cache, desk.room.ago(30));
+        let told = |lang: &str, kinds: &[SignalKind]| {
+            let declared = Declared {
+                event: "before-tool".to_owned(),
+                tools: "any".to_owned(),
+                silent: vec!["codex".to_owned()],
+                signals: Some(kinds.iter().map(|one| Signal::of(*one)).collect()),
+                ..Declared::default()
+            };
+            let zone = TimeZone::UTC;
+            let meters = hook_meter::measured_with(&calls, desk.room.now, &zone, &|_| {
+                Some(declared.clone())
+            });
+            let score = meters[0].score.as_ref().unwrap();
+            weighed::parts(lang, &meters[0], score)
+        };
+        let parts = told("en", &[]);
+        let words: Vec<&str> = parts.iter().map(|one| one.said.as_str()).collect();
+        assert_eq!(words[0], "12 of 120 calls went through unchecked.");
+        assert_eq!(words[1], "It stopped 108 calls.");
+        assert_eq!(words[3], "Codex is on its list and never called it.");
+        let advice = "Check it: some program does not run it as you allowed.";
+        assert_eq!(parts[0].advice.as_deref(), Some(advice));
+        assert!((1..=5).contains(&parts[0].score.unwrap()));
+        let held = told("es", &[SignalKind::Secret]);
+        assert_eq!(held[0].said, "Su script parece llevar una credencial.");
+        assert_eq!((held[0].score, held.len()), (Some(1), parts.len() + 1));
+    }
+
+    #[test]
+    fn a_hook_nobody_called_tells_zero_and_not_that_it_is_unknown() {
+        let mut desk = desk(|_| {});
+        let page = hook(&desk, None);
+        later(&mut desk, 2);
+        let said = desk.room.of(&in_agents(), &page).unwrap();
+        let last: Vec<_> = said.days[27..].iter().map(|day| day.runs).collect();
+        assert_eq!(last, [None, Some(0), Some(0), Some(0)]);
+        assert!(said.since.is_some());
+    }
+
+    #[test]
+    fn a_hook_of_another_computer_tells_nothing_of_this_one() {
+        let desk = desk(|_| {});
+        let other = DeviceId("0000000000000000".to_owned());
+        let page = hook_on(&desk, None, Some(&other));
+        let said = desk.room.of(&in_agents(), &page).unwrap();
+        assert!(said.since.is_none() && said.days.iter().all(|day| day.runs.is_none()));
     }
 
     #[test]
@@ -620,15 +807,19 @@ mod of_agents {
             let run = SkillRun::of(at, "claude-code", "pdf-forms", by).unwrap();
             assert!(skill_runs::kept(&cache, &run));
         }
-        let reads = || {
+        let told = || {
             let args = json!({ "of": { "doc": file } });
-            let said = desk.room.asked(&in_agents(), args).unwrap();
-            said.days.iter().map(|day| day.reads).sum::<u32>()
+            desk.room.asked(&in_agents(), args).unwrap()
         };
+        let reads = || told().days.iter().rev().nth(1).unwrap().reads;
         let data = held(&desk.room.session).paths.data().to_path_buf();
         assert!(Ledger::open(&data, HERE).consented());
-        assert_eq!(reads(), 2);
+        assert_eq!(reads(), Some(2));
+        let days = told().days;
+        assert_eq!((days[0].reads, days[30].reads), (None, Some(0)));
+        assert!(told().unseen.is_empty());
         held(&desk.room.session).config.skill_use = Some(false);
-        assert_eq!(reads(), 0);
+        assert_eq!(reads(), None);
+        assert_eq!(told().since, None);
     }
 }
