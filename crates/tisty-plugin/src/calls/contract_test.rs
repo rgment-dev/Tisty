@@ -573,7 +573,6 @@ fn every_param_has_a_description_and_the_required_ones_come_first() {
         "permissions.changed",
         "ping",
         "places.list",
-        "processes.listEarlier",
         "platform.listWsl",
         "settings.changed",
         "settings.get",

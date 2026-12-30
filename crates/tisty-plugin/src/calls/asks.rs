@@ -126,7 +126,7 @@ pub struct ProcessesRun {
     #[cfg_attr(
         feature = "contract",
         schemars(
-            description = "What the script reads from its standard input, up to 1 MB of UTF-8. The person may look at it before they say yes. Left out, it reads nothing.",
+            description = "What the script reads from its standard input, up to 1 MB of UTF-8, as long as the whole call fits in one message. The person may look at it before they say yes. Left out, it reads nothing.",
             extend("x-tisty-since" = "1.1")
         )
     )]

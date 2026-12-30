@@ -32,12 +32,6 @@ pub const FAMILY: Family = Family {
             .ready(),
         reads("processes.list", &[KEEP]).ready(),
         writes("processes.drop", &[KEEP]).ready(),
-        reads("processes.listEarlier", &[KEEP])
-            .may(&["platform.wsl"])
-            .ready(),
-        asks("processes.dropEarlier", &[KEEP])
-            .may(&["platform.wsl"])
-            .ready(),
     ],
 };
 
@@ -354,9 +348,6 @@ impl Call for ProcessesDrop {
     const NAME: &'static str = "processes.drop";
     type Value = Settled;
 }
-
-mod earlier;
-pub use earlier::*;
 
 #[cfg(feature = "contract")]
 pub(super) mod told;

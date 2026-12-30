@@ -199,6 +199,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::scripts::plugin_scripts_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::earlier::plugin_earlier,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::earlier::plugin_earlier_look,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::earlier::plugin_earlier_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::scripts::plugin_script_forget,

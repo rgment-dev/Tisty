@@ -1,9 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { EarlierEnd } from "../plugins/next/types";
+import type { ScriptState } from "../plugins/next/types";
 
-/** A script approved before 1.1, as the person reads it before it is taken back. */
-export interface EarlierShown {
+/** A script approved before each kept which plugin asked for it. */
+export interface EarlierSeen {
+  /** What names it: two of the same name, one in a distribution, have each their own. */
   readonly earlier: string;
+  readonly name: string;
+  readonly distro: string | null;
+  readonly programs: readonly string[];
+  readonly state: ScriptState;
+}
+
+/** One of them, as the person reads it before it is taken back. */
+export interface EarlierShown {
   readonly name: string;
   readonly distro: string | null;
   /** That distribution is no longer on this computer. */
@@ -19,18 +28,14 @@ export interface EarlierShown {
 
 export interface EarlierSheet {
   readonly ticket: string;
-  /** The same for the same question, so the window knows one the person already said no to. */
-  readonly print: string;
-  /** Something else is in their place: only the approval goes. */
-  readonly replaced: boolean;
-  readonly scripts: readonly EarlierShown[];
+  readonly script: EarlierShown;
 }
 
-export interface EarlierDone {
-  readonly items: readonly EarlierEnd[];
-  /** The files that call one still, or its name when Tisty could not get to it. */
-  readonly left: readonly string[];
-}
+export const pluginEarlier = (): Promise<readonly EarlierSeen[]> => invoke("plugin_earlier");
 
-export const pluginEarlierYes = (id: string, ticket: string): Promise<EarlierDone> =>
-  invoke("plugin_earlier_yes", { id, ticket });
+export const pluginEarlierLook = (earlier: string): Promise<EarlierSheet> =>
+  invoke("plugin_earlier_look", { earlier });
+
+/** What still calls it, and keeps it approved: none when it is gone. */
+export const pluginEarlierYes = (ticket: string): Promise<readonly string[]> =>
+  invoke("plugin_earlier_yes", { ticket });

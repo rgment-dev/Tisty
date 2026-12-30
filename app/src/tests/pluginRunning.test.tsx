@@ -205,6 +205,33 @@ describe("a plugin asks to run a script", () => {
     await answered;
   });
 
+  it("shows a table with tabs and lines ended as in Windows as what it is", async () => {
+    render(<PluginAsking />);
+    const input = "milk\t2\r\nbread\t1\r\n";
+    call.mockResolvedValue(looked({ input }));
+    const answered = run();
+
+    const dialog = await screen.findByRole("dialog");
+    const fold = dialog.querySelector("details");
+    expect(fold?.open).toBe(false);
+    expect(fold?.querySelector("pre")?.textContent).toBe(input);
+    expect(dialog.textContent).not.toContain(t("pluginRunInputHides"));
+
+    await answer("pluginRunNo");
+    await answered;
+  });
+
+  it.runIf(PLUGIN_API_NEXT)("has room for all a script may write, each character escaped", () => {
+    const most = "\u001b".repeat(1024 * 1024 + 64 * 1024);
+    const { longestAnswer } = runs(
+      plugin(),
+      handOf(() => true),
+    )[RUN_METHOD];
+    expect(longestAnswer).toBeGreaterThan(
+      JSON.stringify({ output: { text: most } }).length + 1_000,
+    );
+  });
+
   it("runs on a yes and tells the plugin the result, and neither a script path nor the ticket", async () => {
     render(<PluginAsking />);
     call.mockResolvedValue(looked());

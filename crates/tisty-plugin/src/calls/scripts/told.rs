@@ -9,8 +9,6 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<ProcessesKeep>()?;
     made.method::<ProcessesList>()?;
     made.method::<ProcessesDrop>()?;
-    made.method::<ProcessesListEarlier>()?;
-    made.method::<ProcessesDropEarlier>()?;
     Ok(())
 }
 
@@ -156,81 +154,5 @@ impl Described for ProcessesDrop {
                 review: None,
             },
         }]
-    }
-}
-
-impl Described for ProcessesListEarlier {
-    const TEXT: Text = Text {
-        summary: "Lists the scripts the person approved before 1.1, which other programs still run.",
-        description: "They are of no plugin, so any that holds the permission sees them. Without platform.wsl, those inside a Linux distribution are left out. Nothing is started to tell it.",
-        result: "scripts",
-        refusals: &[DENIED, INVALID],
-        limits: &[],
-        ..NEXT
-    };
-
-    fn examples() -> Vec<Example<Listed<EarlierScript>>> {
-        vec![Example {
-            name: "One an editor runs",
-            args: json!({}),
-            value: Listed::whole(vec![EarlierScript {
-                earlier: "check.sh".to_owned(),
-                script: "check.sh".to_owned(),
-                distro: None,
-                programs: vec!["Editor".to_owned()],
-                seconds: Some(20),
-                state: ScriptState::Ready,
-            }]),
-        }]
-    }
-}
-
-impl Described for ProcessesDropEarlier {
-    const TEXT: Text = Text {
-        summary: "Asks the person to take back scripts they approved before 1.1.",
-        description: "It always asks, since nobody kept which plugin they were approved for. The question tells each one, the programs it runs in and the files that change. If one of them changed between the question and the yes, nothing is done and the call is refused as changed.",
-        result: "dropped",
-        refusals: &[
-            (
-                Refused::Denied,
-                "The plugin lacks the permission, or platform.wsl for one inside a Linux distribution, or the person pressed nothing right before.",
-            ),
-            INVALID,
-            MISSING,
-            (
-                Refused::Unfit,
-                "With replaced, a program of this computer still calls one of them, or its file cannot be read.",
-            ),
-            (
-                Refused::Changed,
-                "One of them changed while the person looked at the question.",
-            ),
-        ],
-        limits: &[("scripts", MOST_EARLIER as u64)],
-        ..NEXT
-    };
-
-    fn examples() -> Vec<Example<EarlierDropped>> {
-        vec![
-            Example {
-                name: "One the person does not want any more",
-                args: json!({ "scripts": ["check.sh"] }),
-                value: EarlierDropped {
-                    answer: Outcome::Done,
-                    items: vec![EarlierEnd {
-                        earlier: "check.sh".to_owned(),
-                        dropped: true,
-                    }],
-                },
-            },
-            Example {
-                name: "One whose place another script already took, and the person says no",
-                args: json!({ "scripts": ["check.sh"], "replaced": true }),
-                value: EarlierDropped {
-                    answer: Outcome::Declined,
-                    items: vec![],
-                },
-            },
-        ]
     }
 }

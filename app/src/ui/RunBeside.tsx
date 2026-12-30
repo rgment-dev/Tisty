@@ -2,7 +2,6 @@ import type { RunWorks } from "../api/plugins";
 import { weigh } from "../format";
 import { locale, perCount, t } from "../locales";
 import PathSaid from "./PathSaid";
-import { shownLines } from "./scriptWays";
 import { plainToSee } from "./unseen";
 
 /** The rows of a list of facts that say where it runs. */
@@ -49,11 +48,18 @@ export function RunTells({ user, output }: RunWorks) {
   );
 }
 
+// A tab and the end of a line are seen as what they are, whichever system wrote them.
+const spelled = (text: string) =>
+  text
+    .split(/(\t|\r?\n)/)
+    .map((one, n) => (n % 2 === 0 ? plainToSee(one) : one))
+    .join("");
+
 const linesOf = (text: string) => text.replace(/\n$/, "").split("\n").length;
 
 /** What the script is sent: folded, but for one with something in it that would not be seen. */
 export function RunInput({ text, secret }: Readonly<{ text: string; secret: boolean }>) {
-  const shown = shownLines(text);
+  const shown = spelled(text);
   const hides = shown !== text;
   const lines = linesOf(text);
   const size = perCount("pluginSendLines", lines, { count: lines.toLocaleString(locale()) });

@@ -34,14 +34,6 @@ impl Which {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Goes {
-    /// With its entries, and the person's own come back.
-    Whole,
-    /// Only the yes, once nothing calls it.
-    Yes,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Stays {
     /// It is not what the person was shown.
@@ -117,23 +109,17 @@ pub(crate) fn place_of(which: &Which) -> Result<Option<Place>, Stays> {
     place.map(Some).map_err(|_| Stays::Unreached)
 }
 
+/// With its entries, and the person's own come back.
 // The yes is the last to go: while anything calls it, it stays, so no program is left calling what is not there.
-pub(crate) fn withdrawn(
-    data: &Path,
-    one: &Earlier,
-    goes: Goes,
-    place: Option<&Place>,
-) -> Result<(), Stays> {
+pub(crate) fn withdrawn(data: &Path, one: &Earlier, place: Option<&Place>) -> Result<(), Stays> {
     let mut ledger = ledger_of(data, one.which.distro.as_deref()).ok_or(Stays::Unreached)?;
     let file = match ledger.hook_named(&one.which.name) {
         Some((file, yes)) if *yes == one.yes => file.to_owned(),
         _ => return Err(Stays::Changed),
     };
     if let Some(place) = place {
-        if goes == Goes::Whole {
-            may_go(&ledger, &file, one, place)?;
-            whole(data, &mut ledger, &file, one, place)?;
-        }
+        may_go(&ledger, &file, one, place)?;
+        whole(data, &mut ledger, &file, one, place)?;
         let left = callers(place, one).ok_or(Stays::Unreached)?;
         if !left.is_empty() {
             return Err(Stays::Called(left.into_iter().map(|one| one.at).collect()));

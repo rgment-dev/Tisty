@@ -14,7 +14,7 @@ interface Props {
   readonly onTake: (name: string) => void;
 }
 
-const STATE = {
+export const SCRIPT_STATE = {
   ready: "pluginScriptReady",
   paused: "pluginScriptPaused",
   away: "pluginScriptAway",
@@ -27,7 +27,7 @@ const STATE = {
 
 const stateOf = ({ allowed, taken, state }: ScriptSeen) => {
   if (!allowed) return "pluginScriptNotAllowed";
-  return taken ? "pluginScriptPlaceTaken" : STATE[state];
+  return taken ? "pluginScriptPlaceTaken" : SCRIPT_STATE[state];
 };
 
 // The rest do not run until something else is mended, so there is nothing to pause.

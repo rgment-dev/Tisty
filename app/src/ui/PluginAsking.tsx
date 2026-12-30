@@ -35,7 +35,6 @@ import {
 } from "./AskingParts";
 import ChangeAsking from "./ChangeAsking";
 import DraftAsking from "./DraftAsking";
-import EarlierAsking from "./EarlierAsking";
 import EntryAsking from "./EntryAsking";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
@@ -482,7 +481,6 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "scripts") return <ScriptsAsking asked={asked} question={question} />;
-  if (asked.kind === "earlier") return <EarlierAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
