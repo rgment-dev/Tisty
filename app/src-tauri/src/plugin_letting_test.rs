@@ -146,3 +146,18 @@ fn only_the_window_is_told_that_it_is_asked_elsewhere() {
         json!({"ticket": "T", "askedApart": true})
     );
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_that_talked_makes_no_mirror_write_what_the_person_is_not_shown() {
+    let board = board("it-keeps-a-mirror");
+    for (name, shown) in [
+        ("mirror.run", false),
+        ("mirror.pause", false),
+        ("mirror.set", true),
+    ] {
+        assert!(next_goes_beyond(name), "{name}");
+        assert_eq!(unseen_or_not(&board, name, true).is_ok(), shown, "{name}");
+        assert_eq!(unseen_or_not(&board, name, false), Ok(()), "{name}");
+    }
+}
