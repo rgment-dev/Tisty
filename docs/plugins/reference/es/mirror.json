@@ -130,7 +130,8 @@
         "shaped": "Si el plugin convierte los archivos a Markdown y de vuelta, con `mirror.shape`. Si se omite, lo hace Tisty.",
         "asks": "En qué sentido preguntar a la persona cada vez. Si se omite, en ninguno, salvo lo que siempre espera.",
         "born": "Cómo es un archivo nuevo.",
-        "elsewhere": "Si lo que la persona aprobó en otro equipo espera su aprobación en cada uno."
+        "elsewhere": "Si lo que la persona aprobó en otro equipo espera su aprobación en cada uno.",
+        "first": "Si cada cosa espera la aprobación de la persona antes de salir por primera vez, en cada equipo. Esa aprobación vale para todos los lugares de la sincronización, y después la cosa sale sin preguntar."
       }
     },
     "MirrorFrom": {
@@ -269,7 +270,8 @@
         "said": "Estado y motivo, en el idioma de la persona.",
         "state": "Estado del archivo.",
         "to": "El archivo.",
-        "rivals": "Los otros documentos que van al mismo archivo. Vacío si va solo."
+        "rivals": "Los otros documentos que van al mismo archivo. Vacío si va solo.",
+        "changedAt": "Cuándo cambió el archivo por última vez, en UTC, o `null` si no hay archivo."
       }
     },
     "PartAgainst": {

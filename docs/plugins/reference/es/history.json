@@ -513,7 +513,9 @@
       "fields": {
         "items": "Cada grupo de líneas, en orden.",
         "next": "Valor que se envía en `after` para obtener la parte siguiente. Es `null` en la última.",
-        "veiled": "Cuántas contraseñas o claves están tapadas."
+        "veiled": "Cuántas contraseñas o claves están tapadas.",
+        "cut": "Si el texto de lo que cambió está cortado porque es demasiado largo.",
+        "endings": "Si también son distintos los finales de línea, algo que ninguna línea muestra."
       }
     },
     "Difference": {

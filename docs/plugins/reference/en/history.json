@@ -513,7 +513,9 @@
       "fields": {
         "items": "Each group of lines, in order.",
         "next": "Value to send in `after` to get the next part. It is `null` on the last one.",
-        "veiled": "How many passwords or keys are covered."
+        "veiled": "How many passwords or keys are covered.",
+        "cut": "Whether the text of what changed is cut because it is too long.",
+        "endings": "Whether the line endings differ too, which no line shows."
       }
     },
     "Difference": {

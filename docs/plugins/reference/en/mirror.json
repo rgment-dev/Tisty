@@ -130,7 +130,8 @@
         "shaped": "Whether the plugin converts the files to Markdown and back, with `mirror.shape`. If omitted, Tisty does it.",
         "asks": "In which direction to ask the person every time. If omitted, in neither, except for what always waits.",
         "born": "What a new file is like.",
-        "elsewhere": "Whether what the person approved on another computer waits for their approval on each one."
+        "elsewhere": "Whether what the person approved on another computer waits for their approval on each one.",
+        "first": "Whether each thing waits for the person's approval before it first goes out, on each computer. That approval covers all the places of the mirror, and after it the thing goes out on its own."
       }
     },
     "MirrorFrom": {
@@ -269,7 +270,8 @@
         "said": "State and reason, in the person's language.",
         "state": "State of the file.",
         "to": "The file.",
-        "rivals": "The other documents that go to the same file. Empty if it goes alone."
+        "rivals": "The other documents that go to the same file. Empty if it goes alone.",
+        "changedAt": "When the file last changed, in UTC, or `null` if there is no file."
       }
     },
     "PartAgainst": {
