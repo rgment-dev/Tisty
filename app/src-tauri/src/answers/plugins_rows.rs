@@ -128,11 +128,15 @@ pub(super) fn row_of(
             reason: one.reason,
             why: one.why.clone(),
         }),
-        granted: record.granted.iter().map(granted).collect(),
+        granted: record
+            .granted
+            .iter()
+            .map(|one| granted(one, record))
+            .collect(),
         off: record
             .off()
             .into_iter()
-            .map(|one| offered(one, &record.stated, locales))
+            .map(|one| offered(one, record, locales))
             .collect(),
     }
 }

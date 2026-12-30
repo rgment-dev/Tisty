@@ -125,22 +125,25 @@ const SHEET_LEAVES: Leaving = { said: "pluginSheetLeaves", under: "ui.sheets-oth
 const LINK_LEAVES: Leaving = { said: "pluginLinkLeaves", under: "ui.open" };
 
 /** What is said when the permissions together let something of the person's leave this computer. */
-export const leavingBy = (asked: readonly Pick<Asked, "id">[]): readonly Leaving[] => {
+export const leavingBy = (asked: readonly Pick<Asked, "id" | "ownLinks">[]): readonly Leaving[] => {
   const asks = (...ids: string[]) => asked.some((one) => ids.includes(one.id));
+  const readsDocs = asks("docs.read", "docs.private");
+  // A link may say what was read, in a document the plugin writes or in a text of its own.
+  const links =
+    (asks("ui.open") && asks("docs.write") && readsDocs) ||
+    (asked.some((one) => one.ownLinks) && (readsDocs || asks("tasks.read")));
   return [
     ...(asks("ui.sheets-others") && asks("network.fetch", "network.site", "network.local")
       ? [SHEET_LEAVES]
       : []),
-    ...(asks("docs.write") && asks("ui.open") && asks("docs.read", "docs.private")
-      ? [LINK_LEAVES]
-      : []),
+    ...(links ? [LINK_LEAVES] : []),
   ];
 };
 
 /** What of that only holds once those are given too. */
 export const leavingWith = (
-  has: readonly Pick<Asked, "id">[],
-  asked: readonly Pick<Asked, "id">[],
+  has: readonly Pick<Asked, "id" | "ownLinks">[],
+  asked: readonly Pick<Asked, "id" | "ownLinks">[],
 ): readonly Leaving[] => {
   const already = leavingBy(has);
   return leavingBy([...has, ...asked]).filter((one) => !already.includes(one));
