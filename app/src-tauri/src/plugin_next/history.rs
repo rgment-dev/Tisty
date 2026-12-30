@@ -27,7 +27,7 @@ use tisty_plugin::record::Installed;
 
 use self::filed::Filed;
 use self::outside::{Named, Outside, Wants};
-use super::{Asked, reached};
+use super::{Asked, reached, read_through};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::still_coming;
@@ -188,9 +188,17 @@ impl Past<'_> {
     }
 
     fn doc(&self, id: &str, permission: &str) -> Result<Doc, Fault> {
+        let told = permission != KEEP;
+        let reads = || [DOCS, PRIVATE].iter().any(|one| holds(self.record, one));
+        if told && !reads() {
+            return Err(lacks::of(self.record, DOCS).into());
+        }
         let now = held(self.session);
         let kept = doc_named(&now.state, id)
-            .filter(|kept| reached(&now, self.record, kept, permission))
+            .filter(|kept| match told {
+                true => read_through(&now, self.record, kept, permission),
+                false => reached(&now, self.record, kept, permission),
+            })
             .ok_or(Refused::Missing)?;
         Ok(Doc {
             file: kept.file.clone(),
@@ -368,9 +376,8 @@ impl Past<'_> {
         }
         let (id, version) = named_in(of)?;
         let needs = version.map_or(DOCS, |_| READ);
-        let private = version.is_none() && holds(self.record, PRIVATE);
-        if !holds(self.record, needs) && !private {
-            return Err(lacks::of(self.record, needs).into());
+        if version.is_some() && !holds(self.record, READ) {
+            return Err(lacks::of(self.record, READ).into());
         }
         let doc = self.doc(id, needs)?;
         let now = self.says(&doc)?;

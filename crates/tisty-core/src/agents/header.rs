@@ -114,6 +114,118 @@ pub fn skill_head(words: &str) -> &str {
     &words[..lines[..=shut].iter().map(|one| one.len()).sum()]
 }
 
+/// What new words do to the name an assistant calls a skill by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Renamed {
+    No,
+    To(String),
+    /// Assistants may each read another name there.
+    Unsure,
+}
+
+pub fn renamed(was: &str, will: &str) -> Renamed {
+    let (was, will) = (headed(was), headed(will));
+    if was == will {
+        return Renamed::No;
+    }
+    let Header::Closed(will) = will else {
+        return Renamed::Unsure;
+    };
+    let was = match was {
+        Header::Closed(lines) => lines,
+        Header::Open(_) => Vec::new(),
+    };
+    let new = |line: &&&str| !was.contains(*line);
+    // With every key set in, none of them stands where a name is looked for.
+    let first = will.iter().find(|line| says(line));
+    if first.is_some_and(|line| line.starts_with([' ', '\t']))
+        || !will.iter().filter(new).all(|line| is_plain(line))
+    {
+        return Renamed::Unsure;
+    }
+    let (had, has) = (names_in(&was), names_in(&will));
+    match has.as_slice() {
+        same if same == had => Renamed::No,
+        [] => Renamed::No,
+        // A letter no name has, or a blank only some take off, is read by each in its way.
+        [one] if one.iter().all(|line| line.is_ascii()) => {
+            name_read(&value(one, NAME)).map_or(Renamed::Unsure, Renamed::To)
+        }
+        _ => Renamed::Unsure,
+    }
+}
+
+/// What stands above the words of a skill, with no line that opens it. One that never closes goes on to the end for some.
+#[derive(PartialEq, Eq)]
+enum Header<'a> {
+    Closed(Vec<&'a str>),
+    Open(&'a str),
+}
+
+fn headed(body: &str) -> Header<'_> {
+    let words = front::span(body).map_or(body, |at| &body[at.end..]);
+    // Some readers pass over what is blank above a header.
+    let words = words.trim_start_matches(|one: char| one.is_whitespace() || one == '\u{feff}');
+    let head = skill_head(words);
+    if head.is_empty() && words.starts_with("---") {
+        return Header::Open(words);
+    }
+    let lines = head.split_inclusive('\n').skip(1);
+    Header::Closed(
+        lines
+            .map(|line| line.trim_end_matches(['\r', '\n']))
+            .collect(),
+    )
+}
+
+fn names_in<'a>(lines: &[&'a str]) -> Vec<Vec<Cow<'a, str>>> {
+    let lines: Vec<Cow<'_, str>> = lines.iter().map(|line| (*line).into()).collect();
+    (0..lines.len())
+        .filter(|at| keyed(&lines[*at], NAME).is_some())
+        .map(|at| lines[at..past(&lines, at)].to_vec())
+        .collect()
+}
+
+fn name_read(said: &str) -> Option<String> {
+    let bare = |one: char| one.is_ascii_alphanumeric() || one == '-';
+    let in_a_base = ["0x", "0o", "0b"].iter().any(|base| said.starts_with(base));
+    let is_word = said.starts_with(|one: char| one.is_ascii_digit())
+        && said.chars().all(bare)
+        && said.contains(|one: char| one.is_ascii_alphabetic())
+        && !in_a_base
+        && said.parse::<f64>().is_err();
+    match is_word {
+        true => Some(said.to_owned()),
+        false => reads_as(said),
+    }
+}
+
+fn says(line: &&&str) -> bool {
+    let line = line.trim();
+    !line.is_empty() && !line.starts_with('#')
+}
+
+// Its key is one YAML reads as it is written, so none stands for another, and nothing in it begins another line.
+fn is_plain(line: &str) -> bool {
+    let breaks = |one: char| one.is_control() && one != '\t' || "\u{2028}\u{2029}".contains(one);
+    if line.contains(breaks) {
+        return false;
+    }
+    let bare = line.trim_end();
+    let goes_on = bare.starts_with([' ', '\t', '#']) || bare.starts_with("- ");
+    if bare.is_empty() || goes_on || ["-", "---"].contains(&bare) {
+        return true;
+    }
+    bare.split_once(':').is_some_and(|(key, said)| {
+        let key = key.trim_end();
+        !key.is_empty()
+            && key
+                .chars()
+                .all(|one| one.is_ascii_alphanumeric() || "-_".contains(one))
+            && (said.is_empty() || said.starts_with([' ', '\t']))
+    })
+}
+
 /// The key as the line writes it, and what follows it.
 pub(super) fn keyed<'a>(line: &'a str, key: &str) -> Option<(&'a str, &'a str)> {
     let (named, said) = line.split_once(':')?;

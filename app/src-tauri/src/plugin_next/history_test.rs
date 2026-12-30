@@ -689,7 +689,7 @@ fn a_change_longer_than_is_told_says_it_was_cut() {
 }
 
 #[test]
-fn a_document_as_it_is_needs_docs_read_and_a_version_needs_history_read() {
+fn a_version_needs_history_read_and_what_reading_its_document_needs() {
     let room = room();
     let page = room.page(UNO);
     room.person_writes(&page, DOS);
@@ -705,7 +705,18 @@ fn a_document_as_it_is_needs_docs_read_and_a_version_needs_history_read() {
     assert_eq!(lacks(&holding(&[READ]), now.clone()), DOCS);
     assert_eq!(lacks(&holding(&[DOCS]), version.clone()), READ);
     room.ok(&holding(&[DOCS]), "history.compare", now);
-    room.ok(&holding(&[READ]), "history.compare", version);
+    assert_eq!(lacks(&holding(&[READ]), version), DOCS);
+    for (name, at) in [
+        ("history.list", of(&page)),
+        ("history.get", then(&page, UNO)),
+    ] {
+        let fault = room.call(&holding(&[READ]), name, json!({ "of": at }));
+        let fault = fault.unwrap_err();
+        assert_eq!(fault.data.unwrap()["lacks"]["permission"], DOCS, "{name}");
+    }
+    let goes = json!({ "of": then(&page, UNO) });
+    let fault = room.call(&holding(&[RESTORE]), RESTORE, goes).unwrap_err();
+    assert_eq!(fault.data.unwrap()["lacks"]["permission"], DOCS);
     let both = args(then(&page, UNO), of(&page));
     let said = room.ok(&all_of_it(), "history.compare", both);
     assert_eq!(said["items"][1]["change"], "removed", "{said}");
@@ -751,14 +762,6 @@ fn a_folder_narrowed_for_reading_documents_narrows_their_history() {
         room.no(&who, KEEP, json!({ "of": of(&outside) })),
         Refused::Missing
     );
-
-    let without = holding(&[READ]);
-    room.ok(
-        &without,
-        "history.get",
-        json!({ "of": then(&outside, UNO) }),
-    );
-    room.ok(&without, "history.list", json!({ "of": of(&outside) }));
 }
 
 #[test]
@@ -959,6 +962,9 @@ fn each_permission_narrowed_to_its_folder_holds_alone() {
         room.was(page, &all_of_it(), UNO, DOS);
     }
     let who = narrowed(&[
+        (DOCS, folders[0]),
+        (DOCS, folders[1]),
+        (DOCS, folders[2]),
         (READ, folders[0]),
         (KEEP, folders[1]),
         (RESTORE, folders[2]),
@@ -1376,8 +1382,8 @@ fn assistants(room: &Room) -> Ulid {
 }
 
 fn let_into_assistants() -> Installed {
-    let granted = vec![grant(RESTORE, Reach::Root(Root::Agents))];
-    record(WHO, Provenance::Reviewed, granted)
+    let granted = [DOCS, RESTORE].map(|id| grant(id, Reach::Root(Root::Agents)));
+    record(WHO, Provenance::Reviewed, granted.to_vec())
 }
 
 fn goes_back(room: &Room, who: &Installed, page: &Page, to: &str) {
@@ -1397,7 +1403,7 @@ fn let_into_the_folder_of_assistants_a_rule_goes_back_on_the_yes() {
     let room = room();
     let robots = assistants(&room);
     let mut reading = let_into_assistants();
-    let read = grant(DOCS, Reach::Root(Root::Agents));
+    let read = grant(DOCS, Reach::Everything);
     reading.declared.push(read.clone());
     reading.granted.push(read);
     let deeper = robots_folder(&room, "inner", None, Some(robots));
@@ -1435,7 +1441,8 @@ fn the_folder_of_assistants_opens_to_no_other_reach() {
     let held = |reach: Reach, within: Option<Ulid>| {
         let mut one = grant(RESTORE, reach);
         one.within = within.map(|id| id.to_string());
-        record(WHO, Provenance::Reviewed, vec![one])
+        let read = grant(DOCS, Reach::Everything);
+        record(WHO, Provenance::Reviewed, vec![read, one])
     };
     let narrowed = held(Reach::Everything, Some(inner));
     let by_folder = held(Reach::Folder(inner.to_string()), None);

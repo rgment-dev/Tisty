@@ -154,3 +154,69 @@ fn the_header_of_a_skill_ends_where_it_closes() {
         assert_eq!(skill_head(none), "");
     }
 }
+
+#[test]
+fn a_new_name_is_told_only_when_every_reader_reads_the_same() {
+    let was = skill("---\nname: pr\ndescription: >\n  Opens PRs\n---\nDo it.\n");
+    let to = |line: &str| renamed(&was, &was.replace("name: pr", line));
+
+    for same in [
+        was.clone(),
+        was.replace("Do it", "Do that"),
+        was.replace("Opens", "Closes"),
+        was.replace("name: pr\n", ""),
+        was.replace("name: pr", "name: pr\nallowed-tools: Bash(git *)"),
+        was.replace('\n', "\r\n"),
+    ] {
+        assert_eq!(renamed(&was, &same), Renamed::No, "{same}");
+    }
+    for line in [
+        "name: review",
+        "Name: 'review'",
+        "name: >\n  review",
+        "\nname: review",
+    ] {
+        assert_eq!(to(line), Renamed::To("review".to_owned()), "{line}");
+    }
+    for line in [
+        "name:",
+        "name: &a review",
+        "name: review # pr",
+        "name: pr\nname: review",
+        "name: pr\n\"na\\u006de\": review",
+        "name: pr\n? name\n: review",
+        "name: pr\n<<: *a",
+        "name: pr\n{name: review}",
+        "name: pr\n...",
+        "name: pr\nmodel: x\u{2028}name: review",
+        "name: pr\nmodel: x\u{85}name: review",
+        "name: pr\nmodel: x\rname: review",
+        "name: review\u{a0}",
+        "name: 1e-5",
+        "name: 0x1f",
+        "name: 2026",
+    ] {
+        assert_eq!(to(line), Renamed::Unsure, "{line}");
+    }
+    assert_eq!(to("name: 3d-tools"), Renamed::To("3d-tools".to_owned()));
+    let named = |name: &str| skill(&format!("---\nname: {name}\n---\nDo it.\n"));
+    assert_eq!(
+        renamed(&named("café"), &named("review\u{a0}")),
+        Renamed::Unsure
+    );
+    let odd = skill("---\r\n\"name\": pr\r\nallowed-tools: [\r\n  Read\r\n]\r\n---\r\nDo it.\r\n");
+    let mended = odd.replace("\r\n", "\n").replace("Do it", "Do that");
+    assert_eq!(renamed(&odd, &mended), Renamed::No);
+    for whole in [
+        "---\n name: review\n description: x\n---\nDo it.\n",
+        "---\n# mine\n name: review\n---\nDo it.\n",
+        "---\nname: review\n\nDo it.\n",
+    ] {
+        assert_eq!(renamed(&was, &skill(whole)), Renamed::Unsure, "{whole}");
+    }
+    let bare = skill("Do it.\n");
+    for above in ["", "\n", "\u{feff}", " \n"] {
+        let will = skill(&format!("{above}---\nname: review\n---\nDo it.\n"));
+        assert_eq!(renamed(&bare, &will), Renamed::To("review".to_owned()));
+    }
+}

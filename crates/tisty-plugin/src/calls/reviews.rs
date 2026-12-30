@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::things::{MadeBy, Opened, Settled, Thing};
+use super::things::{MadeBy, Opened, Outcome, Settled, Thing};
 use super::{Call, Few, Line, Listed, Maybe, Text, Words};
 use crate::family::{Family, asks, narrowed, reads, writes};
 use crate::permission::{Class, Narrowing};
@@ -21,8 +21,13 @@ pub const FAMILY: Family = Family {
     ],
     doors: &[
         writes("reviews.propose", &[PROPOSE]).ready(),
-        reads("reviews.list", &[READ]).ready(),
-        asks("reviews.open", &[READ]).ready(),
+        reads("reviews.list", &[PROPOSE, READ])
+            .may(&["docs.read"])
+            .ready(),
+        asks("reviews.open", &[PROPOSE, READ])
+            .may(&["docs.read"])
+            .ready(),
+        reads("reviews.outcome", &[PROPOSE]).ready(),
         writes("reviews.drop", &[PROPOSE]).ready(),
     ],
 };
@@ -137,6 +142,22 @@ pub struct ReviewsDrop {
     pub review: Text<LONGEST_REVIEW>,
 }
 
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ReviewsOutcome {
+    /// Which one, as reviews.propose named it.
+    pub review: Text<LONGEST_REVIEW>,
+}
+
+/// How something the plugin proposed ended.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ReviewOutcome {
+    /// Done when the person took it, declined when they left it, and waiting until they decide.
+    pub answer: Outcome,
+}
+
 impl Call for ReviewsPropose {
     const NAME: &'static str = "reviews.propose";
     type Value = Settled;
@@ -150,6 +171,11 @@ impl Call for ReviewsList {
 impl Call for ReviewsOpen {
     const NAME: &'static str = "reviews.open";
     type Value = Opened;
+}
+
+impl Call for ReviewsOutcome {
+    const NAME: &'static str = "reviews.outcome";
+    type Value = ReviewOutcome;
 }
 
 impl Call for ReviewsDrop {

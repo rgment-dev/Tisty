@@ -171,7 +171,8 @@ pub fn tells(
             areas.extend(kept_moved(states, &record).then_some(STORE));
             let papers = |permission| papers_moved(&record, permission, written, states);
             areas.extend(papers(history::READ).then_some(HISTORY));
-            let reviews = waits && holds(&record, reviews::READ) || papers(reviews::READ);
+            let reviews = waits && holds(&record, reviews::READ)
+                || reviews::OF_ITS_OWN.into_iter().any(papers);
             areas.extend(reviews.then_some(REVIEWS));
             (!areas.is_empty()).then_some((id, areas))
         })
