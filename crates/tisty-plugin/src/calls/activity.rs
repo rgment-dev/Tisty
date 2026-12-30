@@ -2,13 +2,13 @@ use serde::{Deserialize, Serialize};
 
 use super::things::{MadeBy, Thing};
 use super::{Call, Maybe, WholeDay};
-use crate::family::{Family, permission, reads};
-use crate::permission::Class;
+use crate::family::{Family, narrowed, reads};
+use crate::permission::{Class, Narrowing};
 
 const READ: &str = "activity.read";
 
 pub const FAMILY: Family = Family {
-    permissions: &[permission(READ, Class::Medium)],
+    permissions: &[narrowed(READ, Class::Medium, Narrowing::OptionalFolder)],
     doors: &[reads("activity.get", &[READ])],
 };
 
