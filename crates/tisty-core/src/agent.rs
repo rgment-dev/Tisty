@@ -786,31 +786,15 @@ pub fn veiled_text(text: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
-/// Each line of a text that carries a secret, with what may be shown in its place. A private key goes to its last line.
+/// Each line of a text that carries a secret, with what may be shown in its place.
 pub fn veils_in(text: &str) -> BTreeMap<String, String> {
+    let mut veils = crate::veiled::lines_veiled(text);
+    // What an assistant is refused for is never shown either.
     let lines: Vec<&str> = text.lines().collect();
-    let mut veils = BTreeMap::new();
     for told in secrets_in(text.as_bytes()) {
-        let first = told.line - 1;
-        let Some(line) = lines.get(first) else {
-            continue;
-        };
-        veils.insert((*line).to_string(), format!("{}{VEIL}", told.named));
-        if opens_a_private_key(line) {
-            let rest = &lines[first + 1..];
-            let next = rest.iter().position(|one| opens_a_private_key(one));
-            let own = &rest[..next.unwrap_or(rest.len())];
-            // Some keys leave a blank line after their header, so only one with no end stops at it.
-            let last = match own.iter().position(|one| one.contains("-----END")) {
-                Some(end) => end + 1,
-                None => {
-                    let blank = own.iter().position(|one| one.trim().is_empty());
-                    blank.unwrap_or(own.len())
-                }
-            };
-            for one in own[..last].iter().filter(|one| !one.trim().is_empty()) {
-                veils.insert((*one).to_string(), VEIL.to_string());
-            }
+        if let Some(line) = lines.get(told.line - 1) {
+            let veil = || format!("{}{VEIL}", told.named);
+            veils.entry((*line).to_string()).or_insert_with(veil);
         }
     }
     veils

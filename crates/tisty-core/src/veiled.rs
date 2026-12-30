@@ -2,6 +2,7 @@
 //! is told apart from any other on every computer, and nothing of the secret can be worked out from it.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use sha2::{Digest, Sha256};
@@ -168,6 +169,24 @@ pub struct Veiled {
 /// The text with each secret under a mark.
 pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
     Veiler::new(hides, seal.clone()).part(text)
+}
+
+/// Each line that holds some of a secret, with what is shown in its place: how it is called where it begins, and only
+/// dots where it goes on.
+pub fn lines_veiled(text: &str) -> BTreeMap<String, String> {
+    let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
+    let mut veils = BTreeMap::new();
+    for line in text.split_inclusive('\n') {
+        let before = veiler.holds.len();
+        let found = veiler.part(line).found;
+        let bare = line.strip_suffix('\n').unwrap_or(line);
+        let bare = bare.strip_suffix('\r').unwrap_or(bare);
+        if veiler.holds.len() > before && !bare.trim().is_empty() {
+            let named = found.first().map_or("", |one| one.named.as_str());
+            veils.insert(bare.to_owned(), format!("{named}{DOTS}"));
+        }
+    }
+    veils
 }
 
 /// What reads as a secret in a file, named and by its line, with nothing hidden.

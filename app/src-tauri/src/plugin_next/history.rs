@@ -9,8 +9,8 @@ use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::history::{self, Side as LineSide, named};
 use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
-use tisty_core::api::mcp::agent::{from_a_plugin, veils_in};
-use tisty_core::api::sharing::veiled::{Hides, Seal, holds_a_mark, unnumbered, veiled};
+use tisty_core::api::mcp::agent::{from_a_plugin, veiled_text, veils_in};
+use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, holds_a_mark, unnumbered, veiled};
 use tisty_core::model::Kept;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
@@ -352,13 +352,16 @@ impl Past<'_> {
         let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
         let doc = self.doc(id, READ)?;
         let then = self.version(&doc, print, &self.says(&doc)?)?;
-        let (covered, veiled) = covered(&then);
-        let (text, next) = part(&covered, from);
+        let private = held(self.session).paths.private();
+        let key = VeilKey::here(&private).map_err(|_| Refused::Failed)?;
+        let seal = key.seal(format!("{}\0{}", self.record.id, doc.file));
+        let covered = veiled(&then, Hides::Known, &seal);
+        let (text, next) = part(&covered.text, from);
         Ok(ThingRead {
             of: thing(&doc.file, Some(print))?,
             text,
             print: print.to_owned(),
-            veiled,
+            veiled: u32::try_from(covered.found.len()).unwrap_or(u32::MAX),
             next,
         })
     }
@@ -548,20 +551,6 @@ fn part(whole: &str, from: usize) -> (String, Option<String>) {
     (text, next)
 }
 
-fn covered(text: &str) -> (String, u32) {
-    let veils = veils_in(text);
-    let mut many = 0;
-    let lines = text.split('\n').map(|line| {
-        let bare = line.strip_suffix('\r').unwrap_or(line);
-        veils.get(bare).map_or(line, |veil| {
-            many += 1;
-            veil.as_str()
-        })
-    });
-    let whole = lines.collect::<Vec<_>>().join("\n");
-    (whole, many)
-}
-
 /// What is compared: something Tisty keeps, words the plugin brought, or a file outside.
 enum Side {
     Kept(String),
@@ -597,7 +586,7 @@ fn as_covered(kept: &str, outside: bool) -> (String, BTreeMap<String, String>) {
     let (text, mut veils) = without_numbers(&first);
     let more = veils_in(&text).into_values();
     veils.extend(more.map(|one| (one.clone(), one)));
-    (covered(&text).0, veils)
+    (veiled_text(&text), veils)
 }
 
 fn differences(was: Side, now: Side, from: usize) -> Result<Compared, Fault> {

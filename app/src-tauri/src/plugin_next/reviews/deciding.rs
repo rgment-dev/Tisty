@@ -1,4 +1,5 @@
 //! What waits, as the person sees it, and the only yes and no there are to it.
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -114,7 +115,6 @@ pub(super) struct Long {
 
 /// Compared with nothing covered, so a line whose secret changes is told as one that does.
 fn looked(was: &str, will: &str, bared: bool) -> Looked {
-    let plain = |text: &str| String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned();
     let (was, will) = (plain(was), plain(will));
     let mut veils = veils_in(&was);
     veils.extend(veils_in(&will));
@@ -298,12 +298,19 @@ fn refusal(fault: Fault) -> Refusal {
     }
 }
 
-fn seen(text: &str, bared: bool) -> String {
-    let plain = String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned();
-    match bared {
-        true => plain,
-        false => veiled_text(&plain),
-    }
+fn plain(text: &str) -> String {
+    String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned()
+}
+
+/// A piece of some texts, covered as each of them is whole: a line of a key says nothing of it by itself.
+fn piece_covered(piece: &str, veils: &BTreeMap<String, String>) -> String {
+    let own = veils_in(piece);
+    let lines = piece.split('\n').map(|line| {
+        let bare = line.strip_suffix('\r').unwrap_or(line);
+        let veil = veils.get(bare).or_else(|| own.get(bare));
+        veil.map_or(line, String::as_str)
+    });
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 fn gone() -> Refusal {
@@ -332,16 +339,36 @@ fn shown(
             (Stands::Torn, torn.collect())
         }
     };
-    let covers = |text: &str| !bared && seen(text, false) != seen(text, true);
-    let mut veiled = torn
-        .iter()
-        .any(|one| [one.was, one.mine, one.theirs].into_iter().any(covers));
+    let mut veils = BTreeMap::new();
+    if !bared && !torn.is_empty() {
+        let whole = [
+            proposal.base.as_deref(),
+            site.now.as_deref(),
+            Some(proposal.text.as_str()),
+        ];
+        veils.extend(
+            whole
+                .into_iter()
+                .flatten()
+                .flat_map(|one| veils_in(&plain(one))),
+        );
+    }
+    let mut veiled = false;
+    let mut seen = |piece: &str| {
+        let plain = plain(piece);
+        if bared {
+            return plain;
+        }
+        let covered = piece_covered(&plain, &veils);
+        veiled |= covered != plain;
+        covered
+    };
     let torn = torn
         .into_iter()
         .map(|one| Torn {
-            was: seen(one.was, bared),
-            mine: seen(one.mine, bared),
-            theirs: seen(one.theirs, bared),
+            was: seen(one.was),
+            mine: seen(one.mine),
+            theirs: seen(one.theirs),
         })
         .collect();
     let title = match site.kept {
