@@ -499,6 +499,8 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     continue;
                 };
                 let doc = one.of.to_string();
+                let been = book.been(&mirror, &doc);
+                let for_one = |kept| union.of.for_one_computer(here.state, kept, body);
                 laid.due.push(Due {
                     mirror: mirror.clone(),
                     from: from.clone(),
@@ -510,8 +512,11 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     root: root.clone(),
                     ways: union.ways,
                     asks: union.asks,
-                    elsewhere: union.elsewhere && !one.by.here(here.computer),
-                    first: union.first && !book.been(&mirror, &doc),
+                    // Let out here once, it goes on; what is for one computer waits each time.
+                    elsewhere: union.elsewhere
+                        && !one.by.here(here.computer)
+                        && (!been || matches!(one.by, By::Doc(kept) if for_one(kept))),
+                    first: union.first && !been,
                     born: (union.born.as_ref())
                         .map_or_else(Finish::default, |one| one.finish(body)),
                     plain,
