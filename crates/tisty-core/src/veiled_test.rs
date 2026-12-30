@@ -1936,6 +1936,23 @@ fn a_key_behind_a_sign_that_only_looks_like_one_of_a_shell_stays_hidden() {
 }
 
 #[test]
+fn every_line_of_a_key_is_told_however_its_letters_are_written() {
+    let key = pem("PRIVATE KEY", true);
+    let two: Vec<u8> = key.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let before = "hello there\n".repeat(60).into_bytes();
+    for (file, first) in [
+        (key.clone().into_bytes(), 1),
+        (two.clone(), 1),
+        ([before.clone(), two].concat(), 61),
+        ([before, b"\0\n".to_vec(), key.into()].concat(), 62),
+    ] {
+        let told = told_whole(&file);
+        assert_eq!(told.found.len(), 1);
+        assert_eq!(told.lines, Vec::from_iter(first..first + 4));
+    }
+}
+
+#[test]
 fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
     let two = |text: &str, read: fn(u16) -> [u8; 2]| -> Vec<u8> {
         text.encode_utf16().flat_map(read).collect()

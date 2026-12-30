@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
-import type { Settled } from "../plugins/next/types";
+import type { Opened, Settled } from "../plugins/next/types";
 import type { Official } from "../plugins/went";
 import type { OpenPlugin } from "./pluginOpened";
 
@@ -98,6 +98,14 @@ export const pluginLink = (id: string, args: unknown): Promise<Aimed> =>
 /** Opens in the browser the link a plugin names, once the person saw its whole address or if they wrote it. */
 export const pluginFollow = (id: string, args: unknown, call: string): Promise<void> =>
   invoke("plugin_follow", { id, args: args ?? null, call });
+
+/** Where a link of a text the plugin drew leads: for this window alone. */
+export const pluginTextLink = (id: string, args: unknown): Promise<string> =>
+  invoke("plugin_text_link", { id, args: args ?? null });
+
+/** Opens in the browser a link of such a text, once the person saw its whole address, and says whether it did. */
+export const pluginTextFollow = (id: string, args: unknown, call: string): Promise<Opened> =>
+  invoke("plugin_text_follow", { id, args: args ?? null, call });
 
 /** The sites the person lets that plugin open without asking. */
 export const pluginSites = (id: string): Promise<readonly string[]> =>
@@ -200,8 +208,12 @@ export const pluginAgentsEntry = (id: string, ticket: string): Promise<AgentsWri
   invoke("plugin_agents_entry", { id, ticket });
 
 // The yes to trying the hook that ticket showed; `call` names the run, so the window can stop it.
-export const pluginAgentsTry = (id: string, ticket: string, call: string): Promise<HookRan> =>
-  invoke("plugin_agents_try", { id, ticket, call });
+export const pluginAgentsTry = (
+  id: string,
+  ticket: string,
+  call: string,
+  apart: boolean,
+): Promise<HookRan> => invoke("plugin_agents_try", { id, ticket, call, apart });
 
 // What the person approved, and where it is on this computer: null when it has no such place now.
 export interface LinkedApproval {
@@ -223,8 +235,12 @@ export const pluginsInForce = (): Promise<OpenPlugin[]> => invoke("plugins_in_fo
 export const agentsKept = (): Promise<boolean> => invoke("agents_kept");
 
 // The yes to the script that ticket showed, which runs now; `call` names the run, so the window can stop it.
-export const pluginProcessYes = (id: string, ticket: string, call: string): Promise<ProcessRan> =>
-  invoke("plugin_process_yes", { id, ticket, call });
+export const pluginProcessYes = (
+  id: string,
+  ticket: string,
+  call: string,
+  apart: boolean,
+): Promise<ProcessRan> => invoke("plugin_process_yes", { id, ticket, call, apart });
 
 export interface PluginRun {
   readonly run: string;
@@ -398,7 +414,7 @@ export type SendTo =
   | { readonly kind: "folder"; readonly at: string };
 
 export interface SendItem {
-  readonly what: "file" | "text" | "headers" | "script";
+  readonly what: "file" | "text" | "headers" | "user" | "script";
   readonly name: string;
   readonly weighs: number;
   readonly kind: "text" | "picture" | "bytes";
@@ -429,6 +445,8 @@ export interface PluginSend {
   readonly withKey: string | null;
   /** Whether it opens a link the person pressed, and the site they may let through from now on. */
   readonly link: boolean;
+  /** Whether the plugin gave the words it is in, which no document says. */
+  readonly ownWords: boolean;
   readonly site: string | null;
 }
 

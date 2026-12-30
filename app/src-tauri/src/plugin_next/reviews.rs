@@ -14,7 +14,7 @@ use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::Thing as Kept;
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_core::witness::{self, Fact, channel};
-use tisty_markdown::front::{self, kinds_in};
+use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::reviews::{
@@ -31,6 +31,7 @@ use tisty_plugin::watching::REVIEWS;
 use super::{Asked, reached, read_through};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::why::{failed, unread};
+use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_bridge::{
     cards, caught_up, doc_named, doc_reached, doc_within, folders_up, own_kinds,
 };

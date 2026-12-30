@@ -4,7 +4,7 @@ use tisty_plugin::record::Installed;
 
 use super::words::Words;
 use super::{Approved, Refused, proposed};
-use crate::Session;
+use crate::{Session, plugin_letting};
 
 /// The person said yes to the proposal that ticket showed them.
 #[tauri::command]
@@ -97,6 +97,7 @@ async fn said_yes<T: Send + 'static>(
     let (moved, done) = crate::elsewhere(move || {
         let _asked = crate::UNFINISHED.after();
         let session = app.state::<Mutex<Session>>();
+        plugin_letting::allowed_now(&session, &record)?;
         write(&session, &record)
     })
     .await?

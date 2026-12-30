@@ -66,7 +66,15 @@ impl Described for ReviewsList {
         summary: "Lists what waits for the person to decide.",
         description: "The newest first. With reviews.read, of all that the plugin may read; with reviews.propose alone, only what it proposed itself. What is out of its reach is neither told nor counted.",
         result: "reviews",
-        refusals: &[DENIED, INVALID, MISSING],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "It is neither a document as a whole nor a folder.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
@@ -78,6 +86,7 @@ impl Described for ReviewsList {
             value: Listed::whole(vec![ReviewCard {
                 review: "r-41".to_owned(),
                 kind: ReviewKind::Change,
+                doc_kind: Some("doc".to_owned()),
                 of: Some(thing(json!({ "doc": DOC }))),
                 by: MadeBy {
                     kind: Maker::Agent,

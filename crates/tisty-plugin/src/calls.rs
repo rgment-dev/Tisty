@@ -78,7 +78,11 @@ pub mod talks;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod tending;
 #[cfg(tisty_flag = "plugin_api_next")]
+pub mod texts;
+#[cfg(tisty_flag = "plugin_api_next")]
 pub mod things;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod views;
 
 pub use answers::{Answer, Answered, Listed, Partly};
 pub use fault::{Cause, Fault, Reason};

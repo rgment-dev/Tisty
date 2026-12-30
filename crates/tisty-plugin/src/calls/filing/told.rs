@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::told::{BEHIND, DENIED, DOC, ID, INVALID, LOCKED, MISSING, NEXT, OFF};
+use crate::calls::things::told::{BEHIND, BUSY, DENIED, DOC, ID, INVALID, LOCKED, MISSING, NEXT};
 use crate::calls::things::{Outcome, Thing};
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -39,7 +39,8 @@ impl Described for DocsSetFields {
                 "A document is not one whose header a plugin may change.",
             ),
             BEHIND,
-            OFF,
+            BUSY,
+            (Refused::TooBig, "A document would pass 500 KB."),
         ],
         limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT
@@ -74,7 +75,6 @@ impl Described for DocsMove {
                 "A document does not go there, or it would come within a permission that does not reach it where it is.",
             ),
             BEHIND,
-            OFF,
         ],
         limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT
@@ -109,7 +109,6 @@ impl Described for DocsCreateFolder {
                 "No folder of a plugin's goes there, or it is one of Tisty's own.",
             ),
             BEHIND,
-            OFF,
         ],
         limits: &[],
         ..NEXT

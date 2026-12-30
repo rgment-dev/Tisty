@@ -10,6 +10,7 @@ export const NUMBERS: Readonly<Record<Refusal, number>> = {
   behind: 13,
   busy: 2,
   changed: 11,
+  declined: 18,
   denied: 1,
   failed: -32603,
   full: 6,
@@ -92,4 +93,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // tasks
   "tasks.close": { any: ["tasks.close"], does: "writes" },
   "tasks.update": { any: ["tasks.change"], does: "writes" },
+  // texts
+  "texts.draw": { any: [], does: "reads" },
+  "texts.openLink": { any: ["ui.open"], does: "asks" },
+  // view
 };

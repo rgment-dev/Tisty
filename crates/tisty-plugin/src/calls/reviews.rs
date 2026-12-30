@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::things::{MadeBy, Opened, Outcome, Settled, Thing};
+use super::things::{MadeBy, Outcome, Settled, Thing};
 use super::{Call, Few, Line, Listed, Maybe, Text, Words};
 use crate::family::{Family, asks, narrowed, reads, writes};
 use crate::permission::{Class, Narrowing};
@@ -9,7 +9,7 @@ pub const LONGEST_REVIEW: usize = 64;
 pub const LONGEST_WHY: usize = 200;
 pub const LONGEST_PROPOSED: usize = 200_000;
 pub const LONGEST_AFTER: usize = 200;
-pub const MOST_REVIEW_KINDS: usize = 4;
+pub const MOST_REVIEW_KINDS: usize = 2;
 
 const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
@@ -36,7 +36,7 @@ pub const FAMILY: Family = Family {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReviewsPropose {
-    /// What it is about: a document or an entry to change, or the folder for a new document. Left out, a new document with no folder.
+    /// What it is about: a document to change, or the folder for a new document. Left out, a new document with no folder.
     #[serde(default)]
     pub of: Maybe<Thing>,
     /// What it is to say, whole, in Markdown.
@@ -59,8 +59,12 @@ pub enum ReviewKind {
     /// Somebody proposes something new.
     New,
     /// Both sides of a mirror changed.
+    #[serde(skip_deserializing)]
+    #[cfg_attr(feature = "contract", schemars(skip))]
     Clash,
     /// Something is about to leave Tisty.
+    #[serde(skip_deserializing)]
+    #[cfg_attr(feature = "contract", schemars(skip))]
     Leaving,
 }
 
@@ -98,7 +102,7 @@ pub struct ReviewCard {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReviewsList {
-    /// What it is about, or a folder for all in it. Left out, all.
+    /// The document it is about, or a folder for all in it. Left out, all.
     #[serde(default)]
     pub of: Maybe<Thing>,
     /// Only these. Left out, all.
@@ -114,7 +118,7 @@ pub struct ReviewsList {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ReviewLeaning {
-    /// Take what is proposed, or what came from outside.
+    /// Take what is proposed.
     Take,
     /// Leave it as it is in Tisty.
     Leave,

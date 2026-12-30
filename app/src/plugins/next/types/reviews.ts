@@ -11,7 +11,7 @@ export interface ReviewsListArgs {
   readonly after?: string;
   /** Only these. Left out, all. */
   readonly kinds?: readonly ReviewKind[];
-  /** What it is about, or a folder for all in it. Left out, all. */
+  /** The document it is about, or a folder for all in it. Left out, all. */
   readonly of?: Thing;
 }
 
@@ -36,8 +36,8 @@ export interface ReviewsProposeArgs {
   /** What it is to say, whole, in Markdown. */
   readonly text: string;
   /**
-   * What it is about: a document or an entry to change, or the folder for a new document. Left out,
-   * a new document with no folder.
+   * What it is about: a document to change, or the folder for a new document. Left out, a new
+   * document with no folder.
    */
   readonly of?: Thing;
   /**
@@ -67,6 +67,11 @@ export interface ReviewCard {
   readonly at: string;
   /** Who it comes from. */
   readonly by: MadeBy;
+  /**
+   * What the document is or would be, as docs.list says it in kind. Null for one the plugin may not
+   * read.
+   */
+  readonly doc_kind: string | null;
   /** What waits. */
   readonly kind: ReviewKind;
   /** Whether the plugin itself proposed it, so it may take it back. */
@@ -95,23 +100,29 @@ export type ReviewKind =
   /** Somebody proposes a change. */
   | "change"
   /** Somebody proposes something new. */
-  | "new"
-  /** Both sides of a mirror changed. */
-  | "clash"
-  /** Something is about to leave Tisty. */
-  | "leaving";
+  | "new";
 
 /** What the window marks for the person to begin with. They decide. */
 export type ReviewLeaning =
-  /** Take what is proposed, or what came from outside. */
+  /** Take what is proposed. */
   | "take"
   /** Leave it as it is in Tisty. */
   | "leave"
   /** Put both together. */
   | "merge";
 
+/** How opening the window ended. */
+export interface ReviewOpened {
+  /** Done once it was opened, whatever they chose there. */
+  readonly answer: Outcome;
+  /** The document made there, when it was a new one and the plugin may read it. */
+  readonly things: readonly Thing[];
+}
+
 /** How something the plugin proposed ended. */
 export interface ReviewOutcome {
   /** Done when the person took it, declined when they left it, and waiting until they decide. */
   readonly answer: Outcome;
+  /** The document made from it, when it proposed a new one and the plugin may read it. */
+  readonly things: readonly Thing[];
 }
