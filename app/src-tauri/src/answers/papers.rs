@@ -484,6 +484,17 @@ pub(crate) fn made_with(
     page_of: Option<tisty_core::model::DocId>,
     seed: &str,
 ) -> Answer<tisty_core::api::documents::docs::Doc> {
+    made_as(session, ulid::Ulid::generate(), folder, page_of, seed)
+}
+
+/// The same under an id chosen before, so what asks for it twice makes it once.
+pub(crate) fn made_as(
+    session: &mut Session,
+    id: tisty_core::model::DocId,
+    folder: Option<tisty_core::model::FolderId>,
+    page_of: Option<tisty_core::model::DocId>,
+    seed: &str,
+) -> Answer<tisty_core::api::documents::docs::Doc> {
     let made = tisty_core::api::documents::docs::create_by(
         &session.paths.docs(),
         &session.writer(),
@@ -502,7 +513,7 @@ pub(crate) fn made_with(
     );
     let signed_as = signing(&session.state);
     let added = Op::DocAdd {
-        id: ulid::Ulid::generate(),
+        id,
         d: tisty_core::event::DocAdd {
             step_of: None,
             wrote: None,

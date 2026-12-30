@@ -32,12 +32,18 @@ use crate::{Answer, Refusal, Session, elsewhere, held};
 mod asked;
 pub use asked::{Asked, key_of};
 use asked::{asked, chosen_as};
+#[path = "plugins_places.rs"]
+mod places;
+pub use places::Places;
+pub(crate) use places::{path_of, places_in};
 #[path = "plugins_rows.rs"]
 mod rows;
-pub use rows::Row;
+pub use rows::{Row, who};
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugins_kept.rs"]
 pub mod kept;
+#[path = "plugins_sites.rs"]
+pub mod sites;
 #[path = "plugins_updates.rs"]
 pub mod updates;
 use rows::{row_of, says_of};
@@ -753,9 +759,12 @@ fn laid_down(
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
     tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
+    crate::plugin_sites::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::drafts::left_behind(private, &record.id);
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(private, &record.id)?;
     written(cache, record, judged)
@@ -806,14 +815,16 @@ pub fn plugin_forget(looking: tauri::State<'_, Looking>) {
 pub async fn plugin_install(
     print: String,
     marked: Marked,
-    session: tauri::State<'_, Mutex<Session>>,
+    app: tauri::AppHandle,
     looking: tauri::State<'_, Looking>,
 ) -> Answer<String> {
+    use tauri::Manager;
     let judged = looking
         .take()
         .filter(|kept| kept.admission.print() == print)
         .ok_or_else(|| Refusal::of("lookAgain"))?;
     let (private, cache, chosen) = {
+        let session = app.state::<Mutex<Session>>();
         let now = held(&session);
         let cache = now.paths.plugins();
         let chosen = chosen_record(&judged, &marked, community_on(&now), &cache, &now.state);
@@ -836,6 +847,8 @@ pub async fn plugin_install(
     let unmarked = cache.clone();
     elsewhere(move || {
         let _alone = crate::plugin_bundled::alone();
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::clock::forget(&app, &record.id)?;
         laid_down(&private, &cache, &record, &judged)
     })
     .await?
@@ -1091,6 +1104,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     // Another plugin installed under its id would find what the person approved for this one.
     tisty_core::api::programs::scripts::forget_all(cache, &record.id)?;
     crate::plugin_own::forget(&paths.private(), &record.id)?;
+    crate::plugin_sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
@@ -1109,6 +1123,8 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
     }
     std::fs::remove_file(records_at(cache).join(format!("{}.json", record.id)))?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::drafts::left_behind(&paths.private(), &record.id);
     let _ = given::forget(cache, &record.id);
     // One saved meanwhile, before the record was gone, would stay in the system with no one to let go of it.
     let _ = crate::plugin_secrets::forget(&paths.private(), &record.id);
@@ -1146,6 +1162,8 @@ pub fn plugin_remove(
     }
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let _ = everywhere;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
     removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     plugin_setup::closed(&app, &id);
@@ -1366,66 +1384,10 @@ fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
     Ok(record)
 }
 
-#[derive(Serialize)]
-pub struct Place {
-    id: String,
-    name: String,
-}
-
-#[derive(Serialize)]
-pub struct Places {
-    lists: Vec<Place>,
-    folders: Vec<Place>,
-}
-
-// Two folders may share a name under different parents, so each is shown by its path.
-pub(crate) fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> String {
-    let mut names = Vec::new();
-    let mut at = Some(from);
-    while let Some(id) = at {
-        let Some(folder) = state.folders.get(&id) else {
-            break;
-        };
-        if names.len() > state.folders.len() {
-            break;
-        }
-        names.push(folder.name.as_str());
-        at = folder.parent;
-    }
-    names.reverse();
-    names.join(" / ")
-}
-
 /// The lists and folders a permission can be narrowed to, by their names now and their ids for keeps.
 #[tauri::command(async)]
 pub fn plugin_places(session: tauri::State<'_, Mutex<Session>>) -> Answer<Places> {
     Ok(places_in(&held(&session)))
-}
-
-pub(crate) fn places_in(now: &Session) -> Places {
-    let mut lists: Vec<Place> = now
-        .state
-        .lists
-        .iter()
-        .filter(|(_, list)| !list.archived)
-        .map(|(id, list)| Place {
-            id: id.to_string(),
-            name: list.name.clone(),
-        })
-        .collect();
-    let mut folders: Vec<Place> = now
-        .state
-        .folders
-        .iter()
-        .filter(|(id, folder)| !folder.archived && now.state.shows_folder(**id))
-        .map(|(id, _)| Place {
-            id: id.to_string(),
-            name: path_of(&now.state, *id),
-        })
-        .collect();
-    lists.sort_by(|a, b| a.name.cmp(&b.name));
-    folders.sort_by(|a, b| a.name.cmp(&b.name));
-    Places { lists, folders }
 }
 
 #[tauri::command(async)]

@@ -43,6 +43,7 @@ import PlacesAsking from "./PlacesAsking";
 import PluginAgentsAsking from "./PluginAgentsAsking";
 import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
+import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
 import { useRestInert } from "./restInert";
 import ScriptsAsking from "./ScriptsAsking";
@@ -474,6 +475,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
+  if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "scripts") return <ScriptsAsking asked={asked} question={question} />;
   if (asked.kind === "earlier") return <EarlierAsking asked={asked} question={question} />;

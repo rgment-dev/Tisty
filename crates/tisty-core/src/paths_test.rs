@@ -84,7 +84,7 @@ fn leaving_takes_the_settings_and_not_what_proves_the_store_is_its_own() {
         "leaving would keep what plugins stored on this computer: {swept:?}"
     );
     assert!(
-        swept.contains(&p.plugins_that_talked()),
+        swept.contains(&p.plugins_that_talked()) && swept.contains(&p.plugin_sites()),
         "leaving would keep which plugins talked with an agent: {swept:?}"
     );
     assert!(
@@ -297,6 +297,7 @@ fn leaving_takes_the_installed_plugins_with_it() {
     let p = paths();
 
     assert!(p.swept_on_leaving().contains(&p.plugins()));
+    assert!(p.swept_on_leaving().contains(&p.plugin_alarms()));
 }
 
 #[test]
