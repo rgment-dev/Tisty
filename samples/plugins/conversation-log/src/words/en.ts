@@ -14,5 +14,7 @@ export const en = {
     unset: (title: string) => `Say where “${title}” is on this computer.`,
     "not-here": (title: string) => `“${title}” is not on this computer.`,
     barred: (title: string) => `The system does not let Tisty into “${title}”.`,
+    moved: (title: string) => `“${title}” is somewhere else now. Choose it again.`,
+    stopped: (title: string) => `“${title}” is in a Linux that is not running.`,
   },
 };

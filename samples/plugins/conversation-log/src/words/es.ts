@@ -16,5 +16,7 @@ export const es: Words = {
     unset: (title) => `Di dónde está «${title}» en este equipo.`,
     "not-here": (title) => `«${title}» no está en este equipo.`,
     barred: (title) => `El sistema no deja entrar a Tisty en «${title}».`,
+    moved: (title) => `«${title}» está ahora en otro sitio. Elígela otra vez.`,
+    stopped: (title) => `«${title}» está en un Linux que no está en marcha.`,
   },
 };

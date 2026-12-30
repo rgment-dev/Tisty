@@ -12,6 +12,8 @@ export const source = (said: Partial<PlaceCard> = {}): PlaceCard => ({
   uses: ["in"],
   once: false,
   state: "ready",
+  distro: null,
+  suggested: null,
   ...said,
 });
 
