@@ -108,6 +108,7 @@ import type {
   TalksStopArgs,
 } from "./talks";
 import type { TasksCloseArgs, TasksUpdateArgs } from "./tasks";
+import type { TextDrawn, TextsDrawArgs, TextsOpenLinkArgs } from "./texts";
 import type { TreeShowArgs } from "./tree";
 import type { UiOpenArgs } from "./ui";
 import type { ViewChangedArgs } from "./view";
@@ -515,6 +516,24 @@ export interface TistyMethods
    * right before. Permission `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
+  /**
+   * Draws a Markdown text the plugin already has, with no document behind it. The same HTML
+   * docs.draw gives, to be seen with words.css of the sdk: its formulas as MathML, its code in
+   * color and its diagrams drawn, in the light or dark Tisty wears now. What the text names is
+   * never opened, whether it is there or not: a document, a task, a file, a picture or a sound is a
+   * link with the words written in the text, a widget is its code, and nothing is asked of the
+   * internet. Put it on the page as it comes. A text said little by little is drawn whole again
+   * each time. No permission. Since 1.1.
+   */
+  "texts.draw": { args: TextsDrawArgs; value: TextDrawn };
+  /**
+   * Opens one link of a text texts.draw drew, by its number. Once for a click or a key in the frame
+   * that asks, within a second. An address of the internet or of mail is shown whole to the person
+   * first, who says whether it opens, unless they already let the plugin open the plain pages of
+   * that site. A document, a task or a file opens only when the plugin already reaches it, and the
+   * answer is the same when it does not. Permission `ui.open` (minimal). Since 1.1.
+   */
+  "texts.openLink": { args: TextsOpenLinkArgs; value: Opened };
   /**
    * Reads one document the plugin reaches. A locked or archived document is read only with
    * docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs

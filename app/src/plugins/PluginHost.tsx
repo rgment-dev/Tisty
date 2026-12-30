@@ -36,7 +36,7 @@ import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
 import { groupsDrawn, setGroups } from "./linksSeen";
 import { reads } from "./methods";
-import { nextMethods } from "./next";
+import { nextMethods, textLinks } from "./next";
 import { useRinging } from "./next/ringing";
 import { useShaping } from "./next/shaping";
 import { notices, onPressed, openPressed } from "./noticing";
@@ -431,6 +431,8 @@ export default function PluginHost({
             ...rounds(plugin.id, commanded),
             ...notices(plugin.id),
             ...nextMethods(plugin, hand, commanded),
+            // One for each command, as any link: the plugin chose where these lead.
+            ...textLinks(plugin, gesture, commanded),
           },
           grants: grantsOf(plugin),
           off: plugin.off,
