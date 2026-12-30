@@ -526,6 +526,7 @@
   "pluginScriptMayCode": "may end with a code that is not the script's",
   "pluginScriptMayQuiet": "may leave out what the script writes",
   "pluginScriptMayVars": "gives it fixed variables",
+  "pluginScriptVars": "It runs with these variables, which may change what the programs it uses do:",
   "pluginScriptHides": "The ways to call it have characters that cannot be seen. Here they are shown by their code.",
   "pluginScriptMayHush": "may not tell when the script does not run or runs out of time",
   "pluginScriptOnceBlind": "With none of those fields, it answers this every time.",
