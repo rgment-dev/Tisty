@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -71,18 +72,37 @@ impl Drafts {
 /// One installed by hand can take any id, so it never reads what the published one holds.
 fn key_of(record: &Installed) -> String {
     match record.provenance {
-        Provenance::Loose => format!("{}{LOOSE}", record.id),
+        Provenance::Loose => loose(&record.id),
         _ => record.id.clone(),
     }
 }
 
-/// A plugin that is gone leaves its words to the person, apart from any plugin that takes its id later.
-pub fn left_behind(paths: &tisty_core::Paths, record: &Installed) {
-    let left = HeldDrafts::at(paths).left_behind(&key_of(record));
-    untold(
-        "the words a removed plugin held stay where it left them",
-        left.err(),
-    );
+fn loose(id: &str) -> String {
+    format!("{id}{LOOSE}")
+}
+
+/// A plugin that is gone leaves its words to the person, apart from any plugin that takes its id later. Asked again before
+/// one is installed: whoever was there may have been removed by a Tisty that knew nothing of them, or cut halfway.
+pub fn left_behind(private: &Path, id: &str) {
+    let drafts = HeldDrafts::of(tisty_core::Paths::plugin_drafts_in(private));
+    for key in [id.to_owned(), loose(id)] {
+        untold(
+            "the words a removed plugin held stay where it left them",
+            drafts.left_behind(&key).err(),
+        );
+    }
+}
+
+/// The same plugin, installed by hand until now and published from here on, takes along what it holds.
+pub fn turned(paths: &tisty_core::Paths, was: &Installed, now: &Installed) {
+    let (from, to) = (key_of(was), key_of(now));
+    if from != to {
+        let taken = HeldDrafts::at(paths).taken_along(&from, &to);
+        untold(
+            "the words an updated plugin held stay where it left them",
+            taken.err(),
+        );
+    }
 }
 
 /// A document deleted for good takes with it what plugins hold for it.
@@ -190,6 +210,13 @@ impl Desk<'_> {
             (placed, None) => placed?,
         };
         let print = print.0.as_deref();
+        if let Some(now) = now.as_deref().filter(|_| matches!(to, To::Doc { .. })) {
+            let now = docs::print_of_text(now);
+            let over = was.0.as_deref().map(docs::print_of_text);
+            if over.as_deref().or(print) == Some(&now) {
+                self.drafts.undone(&self.key, self.writer, &to, &now);
+            }
+        }
         let after = match (&to, &was.0) {
             (To::Doc { .. }, None) => self
                 .drafts
@@ -199,7 +226,7 @@ impl Desk<'_> {
         let base = match (&was.0, print, &now) {
             // Of what is not there yet, nothing was there before.
             _ if to.is_new() => None,
-            _ if after.is_some() => after,
+            _ if after.is_some() => after.flatten(),
             (Some(was), _, _) => Some(Base::of(was)),
             (None, Some(print), Some(now)) => self.said_then(&to, print, now),
             (None, None, Some(now)) if matches!(to, To::Block { .. }) => Some(Base::of(now)),
@@ -492,8 +519,8 @@ impl Desk<'_> {
             let now = self.now_of(&draft)?;
             let settled = match &draft.to {
                 To::Doc { doc } => {
-                    let now = now.ok_or(Refused::Missing)?;
-                    done(doc, Some(docs::print_of_text(&now)))?
+                    now.ok_or(Refused::Missing)?;
+                    done(doc, self.drafts.told_by(&self.key, self.writer, name))?
                 }
                 To::Block { doc, .. } => done(doc, None)?,
                 To::Entry { .. } | To::New { .. } => nothing(Outcome::Done),
@@ -502,7 +529,19 @@ impl Desk<'_> {
         }
         let (draft, now) = self.found(name)?;
         match &draft.to {
-            To::Doc { doc } => self.in_doc(&draft, doc, now),
+            To::Doc { doc } => {
+                let saved = self.in_doc(&draft, doc, now)?;
+                // Nobody goes on from what Tisty saves by itself.
+                if let Some(print) = saved
+                    .settled
+                    .print
+                    .as_deref()
+                    .filter(|_| !self.writer.is_empty())
+                {
+                    self.drafts.saved_by(&self.key, self.writer, name, print);
+                }
+                Ok(saved)
+            }
             To::Block { .. } => self.in_block(&draft, now),
             // The rest of one that is there already goes in it, and not in another that says it all again.
             To::New { .. } if draft.is_half_in() => Ok(Saved {
@@ -533,6 +572,7 @@ impl Desk<'_> {
             print,
             to: draft.to.clone(),
             had,
+            at: Some(Timestamp::now()),
         };
         let sent = self.drafts.sending(&self.key, &draft.id, sent);
         sent.map_err(refused)
@@ -743,6 +783,12 @@ impl Desk<'_> {
 
     /// What the run before left: a save it did not live to tell of, and what was to be saved once its page closed.
     fn begin(&self) -> Result<Vec<Did>, Fault> {
+        // An update cut halfway: nobody can say any more that they are this one's.
+        let other = match self.record.provenance {
+            Provenance::Loose => self.record.id.clone(),
+            _ => loose(&self.record.id),
+        };
+        self.drafts.left_behind(&other).map_err(refused)?;
         let reads = |sent: &Sent| self.reads(sent);
         let left = self.drafts.settled(&self.key, reads).map_err(refused)?;
         let left = left.iter().map(|one| one.id.as_str());
@@ -776,12 +822,36 @@ impl Desk<'_> {
             true => policy::class_unread(&now.state, kept) == kind,
             false => kept.file == sent.doc,
         };
-        now.state.papers().filter(of).any(|kept| {
-            docs::read(&root, &kept.file)
-                .is_ok_and(|body| times(&body, kind, &sent.text) > sent.had)
+        let files: Vec<String> = now
+            .state
+            .papers()
+            .filter(of)
+            .map(|one| one.file.clone())
+            .collect();
+        let data = now.paths.data().to_owned();
+        drop(now);
+        let says = |body: &str| times(body, kind, &sent.text) > sent.had;
+        files.iter().any(|file| {
+            docs::read(&root, file).is_ok_and(|body| says(&body))
+                || said_since(&data, file, sent.at, says)
         })
     }
 }
+
+/// Whether a document said so from then on, though it does no more: somebody took it out since.
+fn said_since(
+    data: &Path,
+    file: &str,
+    since: Option<Timestamp>,
+    says: impl Fn(&str) -> bool,
+) -> bool {
+    let all = history::versions(data, file).into_iter();
+    let later = all.filter(|one| since.is_some_and(|since| one.replaced >= since));
+    let mut bodies = later.filter_map(|one| history::read(data, file, &one.print));
+    bodies.any(|body| says(&body))
+}
+
+const _: () = assert!(LONGEST_HELD == held_drafts::MOST_CHARS);
 
 /// How many times a document says these words and nothing else in their lines, as it has them and as its entries show
 /// them.

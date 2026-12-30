@@ -204,6 +204,7 @@ impl Room<'_> {
                 print: crate::docs::print_of_text(&out.whole),
                 to: self.to.clone(),
                 had: 0,
+                at: None,
             };
             out.sent = self.drafts.sending(PLUGIN, &out.id, sent).is_ok();
             self.story.push(format!("{} sent {}", out.id, out.sent));

@@ -312,3 +312,29 @@ fn a_page_whose_words_only_hold_the_letters_of_a_draft_does_not_take_its_lines_o
         assert!(all.iter().any(there), "{first:?} {second:?}: {all:?}");
     }
 }
+
+#[test]
+fn a_page_that_takes_another_draft_by_its_print_goes_on_from_it() {
+    for lands in [false, true] {
+        let room = tempfile::tempdir().unwrap();
+        let drafts = again(room.path());
+        let (was, to) = (base("one line\n"), doc());
+        let theirs = says(None, &to, "one line of a\n", Some(&was));
+        let theirs = drafts.hold(PLUGIN, "a", theirs, at(1)).unwrap().draft;
+        let mine = says(Some(&theirs.id), &to, "one line of b\n", Some(&was));
+        let mine = drafts.hold(PLUGIN, "b", mine, at(2)).unwrap().draft;
+        assert_ne!(mine.id, theirs.id);
+        if lands {
+            let sent = sent("one line of b\n", doc());
+            drafts.sending(PLUGIN, &mine.id, sent).unwrap();
+            drafts.landed(PLUGIN, &mine.id).unwrap();
+        }
+        drafts.all(PLUGIN, "b").unwrap();
+        let print = theirs.print();
+        let mut said = says(Some(&theirs.id), &to, "one line of a, and on\n", None);
+        said.print = Some(&print);
+        let held = drafts.hold(PLUGIN, "b", said, at(9)).unwrap().draft;
+        assert_eq!(held.id, theirs.id, "landed: {lands}");
+        assert!(held.base.is_some(), "landed: {lands}");
+    }
+}

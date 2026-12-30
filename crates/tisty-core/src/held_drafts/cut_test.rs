@@ -53,6 +53,7 @@ fn sent(text: &str) -> Sent {
         print: crate::docs::print_of_text(text),
         to: doc(),
         had: 0,
+        at: None,
     }
 }
 

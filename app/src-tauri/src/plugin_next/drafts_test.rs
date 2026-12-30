@@ -115,9 +115,10 @@ impl Room {
     }
 
     fn else_writes(&self, doc: &str, body: &str) {
-        let saved =
-            crate::answers::laying::saved(&self.session, doc.into(), body.into(), None, None, None);
-        assert!(saved.is_ok());
+        let since = Some(self.print(doc));
+        let (doc, body) = (doc.to_owned(), body.to_owned());
+        let saved = crate::answers::laying::saved(&self.session, doc, body, None, since, None);
+        assert!(saved.is_ok(), "{:?}", saved.err());
     }
 
     /// Tisty starts again: only what is on the disk is there.
@@ -625,6 +626,7 @@ fn a_new_entry_cut_right_after_it_was_written_is_not_written_twice() {
                     print: String::new(),
                     to: kept.to.clone(),
                     had,
+                    at: None,
                 };
                 assert!(had >= was, "{kind}");
                 let sending = |out| room.drafts.sending(&key_of(&who), &held.draft.id, out);
@@ -659,6 +661,7 @@ fn words_that_were_there_before_do_not_pass_for_the_ones_that_never_went_in() {
         print: docs::print_of_text(&body),
         to: kept.to.clone(),
         had: times(&body, "ideas", &kept.text),
+        at: None,
     };
     room.drafts.sending(&key_of(&who), id, out).unwrap();
     room.again();
@@ -867,7 +870,7 @@ fn a_plugin_removed_leaves_its_words_apart_and_a_document_deleted_takes_them() {
     let paths = paths_of(&room.session);
     purged(&paths, &doc);
     assert_eq!(room.texts(&who), [other.as_str()]);
-    left_behind(&paths, &who);
+    left_behind(&paths.private(), &who.id);
     room.again();
 
     assert!(room.texts(&who).is_empty());

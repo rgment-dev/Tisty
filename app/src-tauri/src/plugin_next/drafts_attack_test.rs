@@ -1052,3 +1052,6 @@ fn what_is_typed_during_a_save_and_after_it_does_not_take_out_what_another_wrote
     assert_eq!(save(&room, &who, PAGE, &draft).unwrap()["answer"], "done");
     assert_eq!(room.body(&doc), after.replace("one", "one, theirs"));
 }
+
+#[path = "drafts_shared_test.rs"]
+mod shared;

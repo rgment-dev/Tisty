@@ -62,6 +62,7 @@ fn sent(text: &str, to: To) -> Sent {
         print: crate::docs::print_of_text(text),
         to,
         had: 0,
+        at: None,
     }
 }
 
@@ -745,7 +746,7 @@ fn a_full_house_refuses_a_new_one_and_never_the_words_of_one_begun() {
             .hold(PLUGIN, "page", says(Some(id), &new(), "xyz", None), at(3))
             .is_ok()
     );
-    let long = "x".repeat(LONGEST + 1);
+    let long = "x".repeat(MOST_CHARS + 1);
     assert!(matches!(
         drafts.hold(PLUGIN, "page", says(Some(id), &new(), &long, None), at(4)),
         Err(Refused::TooBig)
@@ -1150,6 +1151,7 @@ fn whoever_looks_whether_a_save_landed_may_wait_for_one_that_is_going_out() {
     let held = held_over(&drafts, "Slept well");
     let out = Sent {
         had: 2,
+        at: None,
         ..sent("Slept well", doc())
     };
     drafts.sending(PLUGIN, &held, out.clone()).unwrap();

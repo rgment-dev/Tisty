@@ -145,7 +145,11 @@ impl Paths {
 
     /// Apart from `drafts`, whose files an earlier release reads as its own.
     pub fn plugin_drafts(&self) -> PathBuf {
-        self.private().join("addon-drafts")
+        Self::plugin_drafts_in(&self.private())
+    }
+
+    pub fn plugin_drafts_in(private: &Path) -> PathBuf {
+        private.join("addon-drafts")
     }
 
     /// What plugins propose and waits for the person, on this computer alone.

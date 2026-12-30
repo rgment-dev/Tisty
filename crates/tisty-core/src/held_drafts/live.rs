@@ -82,6 +82,17 @@ impl Page {
         known.into_iter().flatten().any(|one| one == print)
     }
 
+    /// The text this page has under that print: what it said last, or was given if it said nothing. Never the one words of
+    /// others were put together in, which it may not have taken.
+    fn knows(&self, print: Option<&str>) -> Option<&Known> {
+        match print {
+            Some(print) if !self.goes_with(print) => {
+                self.told.iter().rev().find(|one| one.print == print)
+            }
+            _ => self.said.as_ref().or_else(|| self.told.back()),
+        }
+    }
+
     fn told(&mut self, one: Known) {
         self.told.retain(|other| other.print != one.print);
         self.told.push_back(one);
@@ -164,15 +175,15 @@ impl Live {
     pub fn over(&self, home: &Path, writer: &str, was: &Draft, said: &Holding<'_>) -> Option<Over> {
         let (print, place) = (said.print, said.base);
         let page = self.page(home, &was.id, writer);
-        let own = page.filter(|page| print.is_none_or(|print| page.goes_with(print)));
-        if let Some(said) = own.and_then(|page| page.said.clone()) {
-            return Some(Over::Held(said));
+        if let Some(known) = page.and_then(|page| page.knows(print)) {
+            return Some(Over::Held(known.clone()));
+        }
+        // It goes on after a save, from words nobody knows.
+        if page.is_some_and(|page| print.is_some_and(|print| page.goes_with(print))) {
+            return None;
         }
         let Some(print) = print else {
-            // With no print, it goes on from the last words of this draft it was given.
-            let given = page.and_then(|page| page.told.back().cloned());
-            let given = given.map(Over::Held);
-            return given.or_else(|| was.base.clone().map(Over::Place));
+            return was.base.clone().map(Over::Place);
         };
         // A print names one text alone, so it does not matter which page was given it.
         let at = named(home, &was.id);
@@ -249,29 +260,36 @@ impl Live {
             .insert(named(home, &draft.id), Rest { draft, begun });
     }
 
+    /// Which print a page was told its place reads by once its words landed.
+    pub fn saved_by(&mut self, home: &Path, id: &str, writer: &str, print: &str) {
+        let page = self.pages.entry(writer.to_owned()).or_default();
+        page.entry(named(home, id)).or_default().landed = Some(print.to_owned());
+    }
+
+    pub fn told_by(&self, home: &Path, id: &str, writer: &str) -> Option<String> {
+        self.page(home, id, writer)?.landed.clone()
+    }
+
     pub fn landed_from(
         &self,
         home: &Path,
         writer: &str,
         to: &To,
         print: Option<&str>,
-    ) -> Option<Base> {
+    ) -> Option<Option<Base>> {
         let pages = self.pages.get(writer)?.iter();
-        let mine = pages.filter(|(at, page)| at.starts_with(home) && page.said.is_some());
-        let rests = mine.filter_map(|(at, page)| Some((page, self.rests.get(at)?)));
+        let landed = pages.filter(|(at, page)| at.starts_with(home) && page.landed.is_some());
+        let rests = landed.filter_map(|(at, page)| Some((page, self.rests.get(at)?)));
         let same = rests.filter(|(page, rest)| {
-            page.landed.is_some()
-                && rest.draft.to == *to
-                && print.is_none_or(|print| page.goes_with(print))
+            let goes = print.is_none_or(|print| page.goes_with(print));
+            rest.draft.to == *to && (goes || page.knows(print).is_some())
         });
-        let (page, rest) = same.max_by_key(|(_, rest)| rest.draft.at)?;
-        Some(Base {
-            print: print
-                .or(page.print.as_deref())
-                .unwrap_or_default()
-                .to_owned(),
-            ..Base::of(&rest.draft.text)
-        })
+        let (page, _) = same.max_by_key(|(_, rest)| rest.draft.at)?;
+        let print = print.or(page.print.as_deref()).unwrap_or_default();
+        Some(page.knows(Some(print)).map(|known| Base {
+            print: print.to_owned(),
+            ..Base::of(&known.text)
+        }))
     }
 
     /// The page goes on under a name whose words were not its own, and its own are in another.
@@ -288,7 +306,7 @@ impl Live {
         at
     }
 
-    /// The one a page means by that name: its own, set apart from it, while there is one, and then the one it was given.
+    /// The one a page means by that name: the one it took, whose print it gives, and if not its own, set apart from it.
     pub fn meant(
         &mut self,
         home: &Path,
@@ -297,12 +315,34 @@ impl Live {
         print: Option<&str>,
     ) -> Result<String> {
         let own = self.gone_to(id, writer);
-        if own == id || self.rest(home, &own).is_some() || self.read(home, &own)?.is_some() {
+        if own == id {
             return Ok(own);
         }
         let named = self.read(home, id)?;
-        let given = named.is_some_and(|one| print == Some(one.print().as_str()));
-        Ok(if given { id.to_owned() } else { own })
+        if named.is_some_and(|one| print == Some(one.print().as_str())) {
+            self.went.remove(&(writer.to_owned(), id.to_owned()));
+            return Ok(id.to_owned());
+        }
+        Ok(own)
+    }
+
+    pub fn undone(&mut self, home: &Path, writer: &str, to: &To, print: &str) {
+        let Some(pages) = self.pages.get_mut(writer) else {
+            return;
+        };
+        let is = |print: &str, one: &Option<String>| one.as_deref() == Some(print);
+        let over: Vec<PathBuf> = pages
+            .iter()
+            .filter(|(at, page)| at.starts_with(home) && is(print, &page.print))
+            .filter(|(_, page)| page.landed.is_some() && !is(print, &page.landed))
+            .map(|(at, _)| at.clone())
+            .collect();
+        for at in over {
+            if self.rests.get(&at).is_some_and(|rest| rest.draft.to == *to) {
+                self.rests.remove(&at);
+                pages.remove(&at);
+            }
+        }
     }
 
     pub fn read_again(&mut self, home: &Path, writer: &str, print: &str) {

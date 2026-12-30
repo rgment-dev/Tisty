@@ -13,10 +13,11 @@ const READ = "docs.get";
 
 type Asked = Pick<Bridge, "call" | "stopped">;
 
-// Only what says a whole document names it: a list of its entries has a print and no id.
+// Only what says a whole document names it: a list of its entries has a print and no id, and one that does not fit is cut.
 const wholeOf = (value: unknown): string | undefined => {
-  const { id, print } = (value ?? {}) as { id?: unknown; print?: unknown };
-  return typeof id === "string" && typeof print === "string" ? print : undefined;
+  const { id, print, body, next } = (value ?? {}) as Record<string, unknown>;
+  const cut = Boolean(next) || (body as { cut?: unknown } | undefined)?.cut === true;
+  return typeof id === "string" && typeof print === "string" && !cut ? print : undefined;
 };
 
 /** What a page holds for the person: each of its calls says which page it is, and Tisty hears when it is gone. */

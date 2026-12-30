@@ -168,12 +168,16 @@ describe("the words a page holds", () => {
     await expect(page.methods["docs.get"].run({ id: "d1" })).resolves.toEqual(doc);
     await bridge.call("live.changed", { watch: "w", kind: "whole", value: doc }, 5);
     await bridge.call("live.changed", { watch: "w", kind: "whole", value: { items: [] } });
+    const part = { ...doc, print: "q" };
+    const cut = { ...part, body: { text: "on", cut: true } };
+    for (const value of [cut, { ...part, next: "2" }])
+      await bridge.call("live.changed", { watch: "w", kind: "whole", value });
 
     expect(read.mock.calls).toEqual([
       ["acme", pageOf(1), "p"],
       ["acme", pageOf(1), "p"],
     ]);
-    expect(told).toHaveBeenCalledTimes(2);
+    expect(told).toHaveBeenCalledTimes(4);
     expect(told).toHaveBeenCalledWith("live.changed", expect.anything(), 5);
   });
 

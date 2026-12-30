@@ -750,6 +750,8 @@ fn laid_down(
 ) -> std::io::Result<()> {
     crate::plugin_own::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::drafts::left_behind(private, &record.id);
     written(cache, record, judged)
 }
 
@@ -1091,7 +1093,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     }
     std::fs::remove_file(records_at(cache).join(format!("{}.json", record.id)))?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::drafts::left_behind(paths, record);
+    crate::plugin_next::drafts::left_behind(&paths.private(), &record.id);
     let _ = given::forget(cache, &record.id);
     // One saved meanwhile, before the record was gone, would stay in the system with no one to let go of it.
     let _ = crate::plugin_secrets::forget(&paths.private(), &record.id);
