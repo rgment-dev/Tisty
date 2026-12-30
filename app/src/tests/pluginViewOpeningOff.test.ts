@@ -39,6 +39,7 @@ describe("ui.open with a view while the next API is off", () => {
           blocks: [],
         },
         granted: ["ui.open", "ui.views"],
+        speaksNext: true,
       },
     ]);
     const open = opens(
