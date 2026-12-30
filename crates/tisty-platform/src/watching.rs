@@ -39,13 +39,15 @@ impl Drop for Watch {
     }
 }
 
-/// The folder may be missing: it is heard of once it is there.
+/// The folder may be missing: it is heard of once it is there. While `may` says no, nothing touches the disk for it.
 pub fn watch(
     at: &Path,
+    may: impl Fn() -> bool + Send + 'static,
     counts: impl Fn(&Path) -> bool + Send + Sync + 'static,
     hears: impl FnMut(Heard) + Send + 'static,
 ) -> io::Result<Watch> {
-    paced(at, PACE, |at| Current.gives_notice(at), counts, hears)
+    let asks = (may, |at: &Path| Current.gives_notice(at));
+    paced(at, PACE, asks, counts, hears)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -90,7 +92,10 @@ enum Said {
 fn paced(
     at: &Path,
     pace: Pace,
-    noticed: impl Fn(&Path) -> bool + Send + 'static,
+    (may, noticed): (
+        impl Fn() -> bool + Send + 'static,
+        impl Fn(&Path) -> bool + Send + 'static,
+    ),
     counts: impl Fn(&Path) -> bool + Send + Sync + 'static,
     hears: impl FnMut(Heard) + Send + 'static,
 ) -> io::Result<Watch> {
@@ -99,6 +104,7 @@ fn paced(
     let mut watching = Watching {
         at: at.to_path_buf(),
         pace,
+        may: Box::new(may),
         noticed: Box::new(noticed),
         counts: Arc::new(counts),
         hears: Box::new(hears),
@@ -155,12 +161,16 @@ struct Standing {
     which: Which,
     notices: Option<RecommendedWatcher>,
     print: Option<u64>,
+    /// When the last look began, and how long it took.
+    seen: Instant,
+    took: Duration,
     look_at: Instant,
 }
 
 struct Watching {
     at: PathBuf,
     pace: Pace,
+    may: Box<dyn Fn() -> bool + Send>,
     noticed: Box<dyn Fn(&Path) -> bool + Send>,
     counts: Arc<Counts>,
     hears: Box<dyn FnMut(Heard) + Send>,
@@ -210,6 +220,7 @@ impl Watching {
     fn due(&mut self) {
         let passed = |at: Instant| at <= Instant::now();
         if self.stir.told_at(&self.pace).is_some_and(passed) {
+            self.catch_up();
             self.stir = Stir::default();
             self.tell(Heard::Changed);
         }
@@ -221,6 +232,33 @@ impl Watching {
         }
     }
 
+    /// Sees what it is about to tell, or the next look would find it and tell it again.
+    fn catch_up(&mut self) {
+        self.settle();
+        let behind = self.stands.as_ref().filter(|one| {
+            // Where a look takes long, told twice is better than looking all the time.
+            one.notices.is_some() && one.seen.elapsed() >= one.took * 10
+        });
+        let Some(real) = behind.map(|one| one.which.real.clone()) else {
+            return;
+        };
+        if (self.may)() {
+            self.sees(&real);
+        }
+    }
+
+    /// Whether it is not as it was the last time.
+    fn sees(&mut self, real: &Path) -> bool {
+        let seen = Instant::now();
+        let (print, took) = self.print_of(real);
+        let Some(stands) = &mut self.stands else {
+            return false;
+        };
+        stands.look_at = Instant::now() + self.pace.next_look(stands.notices.is_some(), took);
+        (stands.seen, stands.took) = (seen, took);
+        std::mem::replace(&mut stands.print, print) != print
+    }
+
     fn tell(&mut self, what: Heard) {
         if !self.over.load(Ordering::Acquire) {
             (self.hears)(what);
@@ -229,6 +267,10 @@ impl Watching {
 
     /// Stands on the folder that is there now, unless it already does.
     fn settle(&mut self) {
+        self.same_at = Instant::now() + self.pace.same;
+        if !(self.may)() {
+            return;
+        }
         let now = Which::at(&self.at);
         let same = match (&self.stands, &now) {
             (Some(stands), Some(now)) => stands.which.same(now, stands.notices.is_some()),
@@ -255,12 +297,15 @@ impl Watching {
             true => self.listens(&which.real),
             false => None,
         };
+        let seen = Instant::now();
         let (print, took) = self.print_of(&which.real);
         let look_at = Instant::now() + self.pace.next_look(notices.is_some(), took);
         self.stands = Some(Standing {
             which,
             notices,
             print,
+            seen,
+            took,
             look_at,
         });
     }
@@ -277,15 +322,15 @@ impl Watching {
         let Some(real) = self.stands.as_ref().map(|one| one.which.real.clone()) else {
             return;
         };
-        let (print, took) = self.print_of(&real);
-        let Some(stands) = &mut self.stands else {
+        if !(self.may)() {
+            if let Some(stands) = &mut self.stands {
+                stands.look_at = Instant::now() + self.pace.round;
+            }
             return;
-        };
-        if stands.print != print {
-            stands.print = print;
+        }
+        if self.sees(&real) {
             self.stir.stirred(Instant::now());
         }
-        stands.look_at = Instant::now() + self.pace.next_look(stands.notices.is_some(), took);
     }
 
     fn print_of(&self, real: &Path) -> (Option<u64>, Duration) {

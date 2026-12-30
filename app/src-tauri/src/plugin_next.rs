@@ -21,6 +21,7 @@ pub mod history;
 pub mod live;
 pub mod mirror;
 mod network;
+pub(crate) mod noticed;
 pub mod reviews;
 mod scripts;
 pub mod selected;

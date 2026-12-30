@@ -44,6 +44,7 @@ fn a_link_is_not_followed_out_of_the_folder() {
     let (hears, heard) = channel();
     let _watch = watch(
         room.path(),
+        || true,
         |_| true,
         move |one| {
             let _ = hears.send(one);
