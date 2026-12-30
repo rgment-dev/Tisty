@@ -8,7 +8,7 @@ fn row(at: &Path, words: &str) -> Row {
         doc: "d".into(),
         said: print.clone(),
         file: print.clone(),
-        before: None,
+        before: Vec::new(),
         words: print,
         finish: Finish::default(),
     }

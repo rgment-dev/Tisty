@@ -1,4 +1,5 @@
 use super::draft::{Draft, DraftId};
+use super::left::AgentLeft;
 use super::own::{OwnKept, OwnLetGo};
 use super::refer::Refer;
 use super::words::{Handing, Resolve};
@@ -275,6 +276,9 @@ pub enum Op {
     OwnKept { d: OwnKept },
     #[serde(rename = "own.let_go")]
     OwnLetGo { d: OwnLetGo },
+    /// What an agent leaves the next one about a document or a task. A build that does not know it skips it.
+    #[serde(rename = "agent.left")]
+    AgentLeft { d: AgentLeft },
     #[serde(rename = "doc.lock")]
     DocLock { id: DocId },
     #[serde(rename = "doc.unlock")]
@@ -511,6 +515,7 @@ impl Op {
                 | Op::RelayShow { .. }
                 | Op::OwnKept { .. }
                 | Op::OwnLetGo { .. }
+                | Op::AgentLeft { .. }
                 | Op::Signed { .. }
                 | Op::SharingKept { .. }
                 | Op::SharingForgotten { .. }
@@ -572,6 +577,7 @@ impl Op {
                 | Op::RelayShow { .. }
                 | Op::OwnKept { .. }
                 | Op::OwnLetGo { .. }
+                | Op::AgentLeft { .. }
                 | Op::TaskPaged { .. }
                 | Op::StepSaid { .. }
                 | Op::StepUnsaid { .. }
@@ -682,6 +688,7 @@ impl Op {
             | Op::AgentDraft { .. }
             | Op::OwnKept { .. }
             | Op::OwnLetGo { .. }
+            | Op::AgentLeft { .. }
             | Op::RelayShow { .. } => self,
         }
     }
@@ -877,6 +884,7 @@ impl Op {
             | Op::AgentDraft { .. }
             | Op::OwnKept { .. }
             | Op::OwnLetGo { .. }
+            | Op::AgentLeft { .. }
             | Op::RelayShow { .. } => None,
         }
     }

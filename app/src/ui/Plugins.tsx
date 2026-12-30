@@ -44,6 +44,7 @@ import Modal from "./Modal";
 import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
+import { useRemoving } from "./PluginRemoving";
 import { AuthorsGuide } from "./PluginsInvite";
 import { Feedback, Heeded, Note, NoteButton } from "./RowNotes";
 import { Band, Knob, Line, mild, strong } from "./Rows";
@@ -259,12 +260,12 @@ export default function Plugins({ tell, fail }: Props) {
     const start = () => (row.failed ? pluginsResume() : pluginTurnOn(row.id)).then(reopened);
     doing(besides(isOwn(row)), on ? start() : stop(row.id).then(() => goOn(row)));
   };
+  const removing = useRemoving();
   const remove = async (row: Row) => {
-    const said = fill("pluginRemoveSure", row.name);
-    const back = isOwn(row) ? `${said} ${t("pluginRemoveBack")}` : said;
-    if (!(await sure(back, { yes: t("pluginRemove"), no: t("cancel") }))) return;
+    const said = await removing.ask({ id: row.id, name: row.name, back: isOwn(row) });
+    if (!said) return;
     letGo(row.id);
-    const removed = pluginRemove(row.id).then(reopened);
+    const removed = pluginRemove(row.id, said.everywhere).then(reopened);
     doing(besides(isOwn(row)), removed, fill("pluginRemoved", row.name));
   };
 
@@ -284,7 +285,10 @@ export default function Plugins({ tell, fail }: Props) {
     working,
     onTurn: turned,
     onConfigure: configure,
-    onRemove: (row: Row) => void remove(row),
+    onRemove: (row: Row) =>
+      void remove(row).catch((problem) =>
+        fail({ card: besides(isOwn(row)), text: troubleOf(problem) }),
+      ),
     onUpdate: update,
   };
   // What a plugin may do is asked here, so a plugin's theme never dresses this page or its dialogs.
@@ -326,6 +330,7 @@ export default function Plugins({ tell, fail }: Props) {
           }}
         />
       )}
+      {removing.dialog}
       {refused && (
         <Modal
           title={t(refused.keeps ? "pluginUpdateRefusedTitle" : "pluginRefusedTitle")}

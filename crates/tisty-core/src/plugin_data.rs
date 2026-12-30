@@ -309,7 +309,12 @@ impl State {
         let was = self.room_taken(whose, drawer);
         let mut now_held: BTreeMap<Slot, Option<Value>> = BTreeMap::new();
         for (slot, value) in asked {
-            if !key_ok(&slot.key) || matches!(slot.of, Some(Thing::Unknown(_))) {
+            let nameless = match &slot.of {
+                Some(Thing::Entry(_, entry)) => entry.is_empty(),
+                Some(Thing::Unknown(_)) => true,
+                _ => false,
+            };
+            if !key_ok(&slot.key) || nameless {
                 return Err(Refused::Invalid);
             }
             if value

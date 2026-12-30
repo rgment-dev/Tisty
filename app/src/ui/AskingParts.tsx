@@ -105,7 +105,7 @@ export type Change = Omit<WriteAsked, "kind" | "plugin">;
 export const movedIn = (asked: Change) => asked.lines.filter((line) => line.side !== "same").length;
 
 /** Those that change a document of Tisty, whose history keeps what it said. */
-export const IN_TISTY: ReadonlySet<Change["does"]> = new Set(["takes", "strikes"]);
+export const IN_TISTY: ReadonlySet<Change["does"]> = new Set(["takes", "strikes", "returns"]);
 
 // Questions about a file that already says what the document says: no line of it moves.
 export const SAYS_SAME: Partial<
