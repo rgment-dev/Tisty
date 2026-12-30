@@ -89,30 +89,73 @@ pub fn declared(head: &str) -> bool {
 
 /// The same of a whole file: only together its words and what a plugin puts on top of them may be a header.
 pub fn does(at: &Path, file: &[u8]) -> Option<Does> {
+    told(&prose_of(at, file)?)
+}
+
+fn prose_of(at: &Path, file: &[u8]) -> Option<String> {
     let prose = !(ends_in(at, &SETTINGS) || ends_in(at, &CODE));
     let text = std::str::from_utf8(file).ok().filter(|_| prose)?;
-    told(&text.replace("\r\n", "\n").replace('\r', "\n"))
+    Some(text.replace("\r\n", "\n").replace('\r', "\n"))
 }
 
 /// The lines of it a program would run, counted from the first, to show them to whoever says yes. All of a header, which
 /// may say it in a roundabout way, and all of a block.
 pub fn runs_in(at: &Path, file: &[u8]) -> Vec<Range<usize>> {
-    if does(at, file) != Some(Does::Runs) {
-        return Vec::new();
+    let text = prose_of(at, file).filter(|text| told(text) == Some(Does::Runs));
+    text.map_or_else(Vec::new, |text| running(&text))
+}
+
+/// What the file does once it says `now` that it did not when it said `was`: what somebody had in it and stays as it
+/// was is not of who writes the rest.
+pub fn adds(at: &Path, was: &str, now: &str) -> Option<Does> {
+    let (was, now) = (prose_of(at, was.as_bytes())?, prose_of(at, now.as_bytes())?);
+    let connecting = |text: &str| {
+        let lines = names_in_header(top(text), connects).then(|| header(text));
+        lines.map(|lines| said_in(text, [lines]))
+    };
+    if connecting(&now).is_some_and(|now| connecting(&was) != Some(now)) {
+        return Some(Does::Connects);
     }
-    let text = String::from_utf8_lossy(file);
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut had = said_in(&was, running(&was));
+    for line in said_in(&now, running(&now)) {
+        match had.iter().position(|one| *one == line) {
+            Some(at) => drop(had.swap_remove(at)),
+            None => return Some(Does::Runs),
+        }
+    }
+    None
+}
+
+/// The lines of those that say something.
+fn said_in(text: &str, lines: impl IntoIterator<Item = Range<usize>>) -> Vec<String> {
     let all: Vec<&str> = text.split('\n').collect();
-    let top = text.trim_start_matches(super::BOM).trim_start();
-    let runs = |name: &str| name.eq_ignore_ascii_case("hooks");
+    let told = lines.into_iter().flat_map(|one| &all[one]);
+    told.filter(|one| !one.trim().is_empty())
+        .map(|one| (*one).to_owned())
+        .collect()
+}
+
+fn top(text: &str) -> &str {
+    text.trim_start_matches(super::BOM).trim_start()
+}
+
+/// The lines of what opens the text, down to the one that closes it, or all of them.
+fn header(text: &str) -> Range<usize> {
+    let top = top(text);
+    let from = text[..text.len() - top.len()].matches('\n').count();
+    let fence = top.get(..3).unwrap_or_default();
+    let ends = text.split('\n').skip(from + 1).position(|one| one == fence);
+    from..ends.map_or_else(|| text.split('\n').count(), |many| from + many + 2)
+}
+
+fn running(text: &str) -> Vec<Range<usize>> {
+    let all: Vec<&str> = text.split('\n').collect();
     let mut told = Vec::new();
     let mut at = 0;
-    if in_code(top) || names_in_header(top, runs) {
-        let from = text[..text.len() - top.len()].matches('\n').count();
-        let fence = top.get(..3).unwrap_or_default();
-        let ends = all.iter().skip(from + 1).position(|one| *one == fence);
-        at = ends.map_or(all.len(), |many| from + many + 2);
-        told.push(from..at);
+    if runs_on_top(top(text)) {
+        let header = header(text);
+        at = header.end;
+        told.push(header);
     }
     while at < all.len() {
         let from = at;
@@ -130,15 +173,17 @@ pub fn runs_in(at: &Path, file: &[u8]) -> Vec<Range<usize>> {
     told
 }
 
+fn runs_on_top(top: &str) -> bool {
+    in_code(top) || names_in_header(top, |name| name.eq_ignore_ascii_case("hooks"))
+}
+
 /// In a header, by what it declares, and anywhere, by what some programs run as they read it.
 fn told(text: &str) -> Option<Does> {
-    let top = text.trim_start_matches(super::BOM).trim_start();
-    let runs = |name: &str| name.eq_ignore_ascii_case("hooks");
-    if names_in_header(top, connects) {
+    if names_in_header(top(text), connects) {
         return Some(Does::Connects);
     }
     let marked = text.contains("!`") || text.contains("```!");
-    (marked || in_code(top) || names_in_header(top, runs)).then_some(Does::Runs)
+    (marked || runs_on_top(top(text))).then_some(Does::Runs)
 }
 
 fn names_in_header(top: &str, is: impl Fn(&str) -> bool) -> bool {

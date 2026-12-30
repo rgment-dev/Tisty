@@ -187,6 +187,8 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         (Act::Bring | Act::Weave | Act::Leave, ..) => return Err(Why::Failed),
     };
     let (text, left) = put(one, look, left.as_ref())?;
+    // Also over what somebody made of it: a yes to those words opens no connection.
+    new_runs(&one.at, &look.text, &text)?;
     Ok(Judged {
         act,
         will: Some((text, kept(one, look, left))),
@@ -195,15 +197,20 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
     })
 }
 
-/// Whether a program would run something after it, by the piece alone or by what it makes with others. What the rest of
-/// the file had before is not of Tisty's making.
+/// Whether a program would run something once the piece is there that it did not before, by the piece alone or by what it
+/// makes with the rest. What the file did already is not of Tisty's making.
 fn has_run(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Result<bool, Why> {
-    let does = |text: &str| pieces::does(&one.at, text.as_bytes());
-    let after = put(one, look, left).ok();
-    let made = after.and_then(|(text, _)| does(&text).filter(|_| does(&look.text).is_none()));
-    match made {
+    match put(one, look, left).ok() {
+        Some((text, _)) => new_runs(&one.at, &look.text, &text),
+        // Whatever stops it from being put is told by who judges it.
+        None => Ok(false),
+    }
+}
+
+fn new_runs(file: &Path, was: &str, now: &str) -> Result<bool, Why> {
+    match pieces::adds(file, was, now) {
         Some(pieces::Does::Connects) => Err(Why::Connects),
-        made => Ok(made.is_some() || does(&look.words).is_some()),
+        adds => Ok(adds.is_some()),
     }
 }
 
@@ -368,10 +375,14 @@ fn taking(book: &Book, root: &Path, row: &Row, ahead: &Ahead) -> Result<Taking, 
         Err(Refused::Gone) if part.piece.kind != Kind::Item => return Ok(Taking::Nothing),
         Err(_) => return Err(Why::Behind),
     };
-    Ok(match heir_of(book, row) {
-        Some(heir) => Taking::Handed(heir),
-        None => Taking::Out { was, now },
-    })
+    if let Some(heir) = heir_of(book, row) {
+        return Ok(Taking::Handed(heir));
+    }
+    // Without the line over it, what was only words may be a header.
+    match new_runs(file, &was, &now)? {
+        true => Err(Why::Runs),
+        false => Ok(Taking::Out { was, now }),
+    }
 }
 
 /// What `take_away` would take, by its print, done only to `ahead` and to a book nobody keeps.

@@ -887,6 +887,84 @@ fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
 }
 
 #[test]
+fn what_the_person_has_that_runs_lets_nothing_else_run_or_connect() {
+    const QUOTE: (Kind, &str) = (Kind::Line, "\"");
+    let hooks = "\"hooks\": {} }";
+    let servers = "\"mcpServers\": {} }";
+    for (theirs, line, why) in [
+        ("{\nNow: !`date`\n", servers, Why::Connects),
+        ("{\nNow: !`date`\n", hooks, Why::Runs),
+        (
+            "{ \"mcpServers\": { \"mine\": {} },\n",
+            servers,
+            Why::Connects,
+        ),
+        ("Now: !`date`\n", "\" !`whoami`", Why::Runs),
+        ("Now: !`date`\n```!\ndate\n", "\" whoami", Why::Runs),
+    ] {
+        let mut room = room();
+        room.file("n.md", theirs);
+        room.part("a", "n.md", QUOTE, line);
+        assert_eq!(room.round(), [Act::Wait(why)], "{theirs:?} {line}");
+        assert_eq!(room.read("n.md"), theirs);
+        room.answer("a", None);
+        if why == Why::Connects {
+            assert_eq!(
+                room.round(),
+                [Act::Wait(why)],
+                "no yes opens it: {theirs:?}"
+            );
+            assert_eq!(room.read("n.md"), theirs);
+            continue;
+        }
+        assert_eq!(room.round(), [Act::Write], "{theirs:?} {line}");
+        assert_eq!(room.round(), [Act::Rest]);
+        assert_eq!(room.taken("a"), [Ok(true)]);
+        assert_eq!(room.read("n.md"), theirs);
+        room.says("a", &format!("{line} again"));
+        assert_eq!(
+            room.round(),
+            [Act::Wait(why)],
+            "put again, it is asked again"
+        );
+    }
+}
+
+#[test]
+fn what_the_person_has_that_runs_and_stays_as_it_was_stops_no_piece() {
+    for theirs in [
+        "---\nhooks: x\n---\nWords.\n",
+        "Now: !`date`\n\n```!\ndate\n```\n",
+        "---\nmcpServers: x\n---\nNow: !`date`\n",
+    ] {
+        let mut room = room();
+        room.file("n.md", theirs);
+        room.part("a", "n.md", RULE, "export A=1");
+        assert_eq!(room.round(), [Act::Write], "{theirs:?}");
+        room.says("a", "export A=2");
+        assert_eq!(room.round(), [Act::Write], "{theirs:?}");
+        assert_eq!(room.taken("a"), [Ok(true)]);
+        assert_eq!(room.read("n.md"), theirs);
+        assert_eq!(room.round(), [Act::Write], "put again: {theirs:?}");
+    }
+}
+
+#[test]
+fn a_piece_that_hides_a_header_by_being_over_it_is_not_taken_away() {
+    let mut room = room();
+    room.file("n.md", "");
+    room.part("a", "n.md", RULE, "export A=1");
+    room.part("b", "n.md", (Kind::Line, "{"), "{ \"hooks\": {} }");
+    assert_eq!(
+        room.round(),
+        [Act::Write; 2],
+        "only words, under another line"
+    );
+    assert_eq!(room.taken("a"), [Err(Why::Runs)]);
+    assert_eq!(room.read("n.md"), "export A=1\n{ \"hooks\": {} }\n");
+}
+
+#[test]
 fn a_file_that_cannot_be_read_for_what_it_is_waits_untouched() {
     for bytes in [&b"{\"a\": \"\xff\"}"[..], b"{\"a\": ", b"[1, 2]"] {
         let mut room = room();
