@@ -1,13 +1,16 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type { Owner, Priority, TaskStatus } from "tisty-api";
+import type { SheetChangedArgs } from "./sheet";
 
-export interface Hello extends Before.Hello {
+export interface Hello extends Omit<Before.Hello, "sheet"> {
   /**
    * That the view stands beside what the person has open, under a bar of Tisty's own with its title
    * and the button that closes it. Only there.
    */
   readonly beside?: true;
+  /** The document a sheet shows. Only in a sheet. */
+  readonly sheet?: SheetChangedArgs;
 }
 
 /** Some days in a row. With neither end, any day. */

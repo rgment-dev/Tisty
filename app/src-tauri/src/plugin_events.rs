@@ -174,6 +174,9 @@ fn papers_told(record: &Installed, written: &Written, was: &State, now: &State) 
         || put_away_with(record, &written.folders, was, now)
 }
 
+/// A page is one or two under its document, and a loop two computers made ends here.
+const MOST_ABOVE: usize = 8;
+
 /// Which of them changed, for a plugin that takes their names. One that changed out of its reach is not even counted.
 fn docs_told(
     record: &Installed,
@@ -181,7 +184,8 @@ fn docs_told(
     was: &State,
     now: &State,
 ) -> Option<Partly<TaskChange>> {
-    if !papers_told(record, written, was, now) {
+    let told = papers_told(record, written, was, now);
+    if !told && !record.speaks_next() {
         return None;
     }
     let unsaid = Partly {
@@ -189,7 +193,7 @@ fn docs_told(
         more: true,
     };
     let moved = put_away_with(record, &written.folders, was, now);
-    if !record.speaks_next() || written.unread || moved {
+    if told && (!record.speaks_next() || written.unread || moved) {
         return Some(unsaid);
     }
     let within = |state: &State, id: &DocId| {
@@ -207,13 +211,33 @@ fn docs_told(
         let id = after.or(before)?;
         Some(TaskChange { id, change })
     };
-    let items: Vec<TaskChange> = written.docs.iter().filter_map(one).collect();
+    let mut items: Vec<TaskChange> = written.docs.iter().filter_map(one).collect();
+    // What shuts, puts away or moves a document does it to its pages too, and only the document is written.
+    let under = |state: &State| {
+        let its = state.docs.values().filter(|kept| {
+            let up = |kept: &&Kept| kept.page_of.and_then(|up| state.docs.get(&up));
+            let mut above = std::iter::successors(up(kept), up).take(MOST_ABOVE);
+            above.any(|up| written.docs.contains(&up.id))
+        });
+        its.map(|kept| kept.id).collect::<BTreeSet<DocId>>()
+    };
+    let mut pages = under(was);
+    pages.append(&mut under(now));
+    let pages = pages.iter().filter(|id| !written.docs.contains(*id));
+    items.extend(
+        pages
+            .filter_map(one)
+            .filter(|page| page.change != Became::Changed),
+    );
     // What it reaches of a folder changed too, and folders are not named.
     let folders = written.folders.iter().any(|id| {
         let told =
             |state: &State| state.folders.contains_key(id) && folder_reached(state, record, *id);
         told(was) || told(now)
     });
+    if !told && items.is_empty() {
+        return None;
+    }
     Some(
         match folders || items.is_empty() || items.len() > MOST_CHANGES {
             true => unsaid,

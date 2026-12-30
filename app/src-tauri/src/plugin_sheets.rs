@@ -3,6 +3,8 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_core::api::documents::diary::month_of;
 use tisty_core::api::documents::docs;
 #[cfg(tisty_flag = "plugin_api_next")]
 use tisty_core::api::documents::entries::By;
@@ -210,7 +212,10 @@ impl Sheets {
         #[cfg(tisty_flag = "plugin_api_next")]
         let next = record.speaks_next();
         #[cfg(tisty_flag = "plugin_api_next")]
-        let current = (next && By::of(&sheet.kind, "") == By::Days).then(|| today.to_string());
+        let current = (next
+            && By::of(&sheet.kind, "") == By::Days
+            && month_of(state, kept) == Some((today.year(), today.month())))
+        .then(|| today.to_string());
         Some(Mounted {
             plugin: record.id,
             kind: sheet.kind,

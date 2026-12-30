@@ -60,6 +60,11 @@ export interface TasksUpdateArgs {
   readonly title?: string;
 }
 
+export interface ListOfTaskRecord extends Omit<Before.ListOfTaskRecord, "items"> {
+  /** What this page holds. */
+  readonly items: readonly TaskRecord[];
+}
+
 /** One step to add, change or take out. */
 export interface StepChange {
   /** Whether it is ticked. */
@@ -80,6 +85,11 @@ export interface TaskRead extends Before.TaskRead {
   readonly references: readonly TaskReference[];
   /** When it is to ring, soonest first, each written as day is. */
   readonly reminders: readonly string[];
+}
+
+export interface TaskRecord extends Before.TaskRecord {
+  /** What it is, in a word: pr, issue or pending today, and others later. */
+  readonly type: string;
 }
 
 /** Something that helps to understand a task or one of its steps. */

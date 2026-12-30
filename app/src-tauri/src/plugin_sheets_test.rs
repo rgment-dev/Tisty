@@ -1049,8 +1049,18 @@ fn a_page_names_what_it_is_of_and_its_day_to_a_plugin_of_the_next_minor_alone() 
         let file = held(&room.session).state.docs[&book].file.clone();
         assert_eq!(named, next.then(|| (file, Some("The book".to_owned()))));
         assert_eq!((loose.parent, loose.current), (None, None));
-        assert_eq!(under.current, None);
-        assert_eq!(dated.current, next.then(|| "2026-12-21".to_owned()));
+        assert_eq!((under.current, dated.doc), (None, room.file(day)));
+        let now = held(&room.session);
+        let kept = &now.state.docs[&day];
+        let (year, month) = month_of(&now.state, kept).unwrap();
+        let first = jiff::civil::date(year, month, 1);
+        let on = |today| {
+            let (chosen, docs) = (Chosen::default(), now.paths.docs());
+            let got = sheets.for_doc(&approved, &chosen, &docs, &now.state, kept, today);
+            got.unwrap().sheet.current
+        };
+        assert_eq!(on(first), next.then(|| first.to_string()));
+        assert_eq!(on(first.yesterday().unwrap()), None);
     }
 }
 

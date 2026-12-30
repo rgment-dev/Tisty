@@ -23,7 +23,8 @@ const listener = (plugin: string, hears: EventKind[]): Listener => ({
     heard: true,
   },
 });
-const says = (kind: string) => pages[0].call("live.changed", { kind });
+const says = (kind: string, value: unknown = null) =>
+  pages[0].call("live.changed", { kind, value });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -44,16 +45,54 @@ describe("a kind the plugin hears by what it would read", () => {
     hall.join("one", listener("acme", ["reviews"]));
     expect(runs).toHaveBeenCalledWith({ method: "reviews.list" });
 
-    await says("whole");
+    await says("whole", ["a"]);
+    await says("whole", ["a"]);
+    await vi.advanceTimersByTimeAsync(0);
     expect(heard).toEqual([]);
 
-    await says("whole");
+    await says("whole", ["b"]);
     await vi.advanceTimersByTimeAsync(0);
     expect(heard).toEqual([{ kind: "reviews", items: [], more: true }]);
 
     await says("over");
     await vi.advanceTimersByTimeAsync(0);
     expect(heard).toHaveLength(1);
+  });
+
+  it("is watched again once it ended or could not be read, and told only if it is another by then", async () => {
+    const hall = watching(openHall());
+    hall.join("one", listener("acme", ["reviews"]));
+    await says("whole", ["a"]);
+    for (const code of ["failed", "full", "stopped"]) runs.mockRejectedValueOnce({ code });
+    await says("over");
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(runs).toHaveBeenCalledTimes(5);
+    await says("whole", ["a"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(heard).toEqual([]);
+    await says("over");
+    await vi.advanceTimersByTimeAsync(5_000);
+    await says("whole", ["b"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(heard).toHaveLength(1);
+  });
+
+  it("is told when it is first read long after the page read it by itself", async () => {
+    const hall = watching(openHall());
+    hall.join("one", listener("acme", ["reviews"]));
+    await vi.advanceTimersByTimeAsync(6_000);
+    await says("whole", ["b"]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(heard).toHaveLength(1);
+  });
+
+  it("asks for nothing more once its last page left", async () => {
+    const hall = watching(openHall());
+    const leaves = hall.join("one", listener("acme", ["reviews"]));
+    leaves();
+    await says("over");
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(runs).toHaveBeenCalledTimes(1);
   });
 
   it("is read once for every page of a plugin, until the last one leaves", () => {

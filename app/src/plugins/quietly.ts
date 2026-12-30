@@ -3,6 +3,8 @@ import { type Hall, UNSAID, WATCHED_KINDS, type WatchedKind } from "./events";
 import { WATCH_METHOD, watches } from "./next/live";
 
 const AGAIN_MS = 5_000;
+const MOST_APART_MS = 5 * 60_000;
+const PROMPT_MS = 1_000;
 
 interface Kept {
   frames: number;
@@ -50,17 +52,43 @@ export function watching(hall: Hall): Hall {
   };
 }
 
+// Any other says that the plugin may not read it, and what it hears changes when it may again.
+const PASSING: ReadonlySet<unknown> = new Set([
+  "busy",
+  "timeout",
+  "failed",
+  "behind",
+  "changed",
+  "full",
+  "stopped",
+]);
+
 function follows(hall: Hall, plugin: string, kind: WatchedKind): () => void {
   const method = WATCHED_KINDS[kind];
-  let read = false;
+  const since = performance.now();
+  let known: string | undefined;
+  let missed = 0;
+  let gone = false;
   let late: ReturnType<typeof setTimeout> | undefined;
-  // The first answer is what the page reads by itself as it opens, and one that is over has nothing more to say.
+
+  const hears = (said: string) => {
+    // The page reads it by itself as it opens. Read long after that, it may be another already.
+    const stale = known === undefined ? performance.now() - since > PROMPT_MS : said !== known;
+    known = said;
+    missed = 0;
+    if (stale) hall.tell(kind, { [plugin]: UNSAID });
+  };
+  const again = () => {
+    if (gone) return;
+    clearTimeout(late);
+    late = setTimeout(begin, Math.min(AGAIN_MS * 2 ** missed, MOST_APART_MS));
+    missed += 1;
+  };
   const page = {
     stopped: false,
-    call: async (_: string, said: unknown) => {
-      if ((said as { kind?: string }).kind === "over") return;
-      if (read) hall.tell(kind, { [plugin]: UNSAID });
-      read = true;
+    call: async (_: string, said: { kind: string; value: unknown }) => {
+      if (said.kind === "over") again();
+      else hears(JSON.stringify(said.value));
     },
   } as unknown as Pick<Bridge, "call" | "stopped">;
   const { methods, stop } = watches(
@@ -70,11 +98,12 @@ function follows(hall: Hall, plugin: string, kind: WatchedKind): () => void {
   );
   const begin = () => {
     methods[WATCH_METHOD].run({ method }).catch((error: { code?: string }) => {
-      if (error.code === "busy" || error.code === "timeout") late = setTimeout(begin, AGAIN_MS);
+      if (PASSING.has(error.code)) again();
     });
   };
   begin();
   return () => {
+    gone = true;
     clearTimeout(late);
     stop();
   };

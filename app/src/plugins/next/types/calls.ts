@@ -1,6 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type {
+  CommandDone,
   Deleted,
   DocsAddEntryArgs,
   DocsAppendArgs,
@@ -19,11 +20,13 @@ import type {
   SomeOfTaskFound,
   Stored,
   TasksGetArgs,
+  TasksListRecordsArgs,
   TaskWritten,
 } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
 import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
 import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
+import type { CommandRunArgs } from "./command";
 import type { DeviceRecordArgs } from "./device";
 import type {
   DocDrawn,
@@ -49,6 +52,7 @@ import type {
   DraftsSaveArgs,
   ListOfDraftCard,
 } from "./drafts";
+import type { EventsChangedArgs } from "./events";
 import type {
   FileAdded,
   FileRead,
@@ -99,6 +103,7 @@ import type {
   ReviewsProposeArgs,
 } from "./reviews";
 import type { Opened, Settled } from "./shared";
+import type { SheetChangedArgs } from "./sheet";
 import type {
   ListOfStoreCard,
   StoreDeleteArgs,
@@ -124,6 +129,7 @@ import type {
   TalksStopArgs,
 } from "./talks";
 import type {
+  ListOfTaskRecord,
   TaskRead,
   TasksCloseArgs,
   TasksCreateArgs,
@@ -224,6 +230,7 @@ export interface TistyMethods
     | "tasks.create"
     | "tasks.get"
     | "tasks.list"
+    | "tasks.listRecords"
     | "tasks.search"
     | "tree.show"
     | "ui.open"
@@ -665,6 +672,14 @@ export interface TistyMethods
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
   /**
+   * Searches the documents the plugin reads, best match first. It looks in titles and words with
+   * Tisty's own search, and never says that something out of reach matched. A locked or archived
+   * document is found only with docs.locked. In titles alone it counts for no limit, and a blank
+   * query gives what was changed last. Permission `docs.read` (minimal) or `docs.private` (risky).
+   * Part of it needs `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.search": { args: DocsSearchArgs; value: SomeOfDocFound };
+  /**
    * Reads the links between the tasks and the documents the plugin reaches. With the tags and the
    * files beside them. It is null while Tisty has not read the links yet. Permission `links.read`
    * (minimal). Since 1.0.
@@ -678,14 +693,6 @@ export interface TistyMethods
    * 1.0.
    */
   "links.getCard": { args: LinksGetCardArgs; value: LinkCard | null };
-  /**
-   * Searches the documents the plugin reads, best match first. It looks in titles and words with
-   * Tisty's own search, and never says that something out of reach matched. A locked or archived
-   * document is found only with docs.locked. In titles alone it counts for no limit, and a blank
-   * query gives what was changed last. Permission `docs.read` (minimal) or `docs.private` (risky).
-   * Part of it needs `docs.locked` (medium) too. Since 1.0.
-   */
-  "docs.search": { args: DocsSearchArgs; value: SomeOfDocFound };
   /**
    * Copies the whole path of one place of the document, for the person to open it. Once for a click
    * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
@@ -762,6 +769,11 @@ export interface TistyMethods
    */
   "tasks.create": { args: TasksCreateArgs; value: TaskWritten };
   /**
+   * Lists the pull requests, issues and pending items filed on a task. Each comes as it stands now.
+   * Permission `tasks.journal` (medium) and `tasks.read` (minimal). Since 1.0.
+   */
+  "tasks.listRecords": { args: TasksListRecordsArgs; value: ListOfTaskRecord };
+  /**
    * Searches the tasks the plugin reads, open and done. It finds a task by what tasks.get tells of
    * it: its title, description, tags, steps and, where docs.read reaches it, its page. It never
    * says that something out of reach matched. Permission `tasks.read` (minimal). Part of it needs
@@ -789,7 +801,8 @@ export interface TistyMethods
   "ui.open": { args: UiOpenArgs; value: null };
 }
 
-export interface PluginMethods extends Before.PluginMethods {
+export interface PluginMethods
+  extends Omit<Before.PluginMethods, "command.run" | "events.changed" | "sheet.changed"> {
   /**
    * Tells the plugin that a time it asked for has come. With no page open, Tisty opens the one out
    * of sight. What passed while Tisty was closed comes when it opens. One that no page could hear
@@ -827,4 +840,29 @@ export interface PluginMethods extends Before.PluginMethods {
    * one it is gives no permission to read it. Permission `ui.views` (minimal). Since 1.1.
    */
   "view.changed": { args: ViewChangedArgs; value: null };
+  /**
+   * Tells the plugin that something changed, here or on another computer. It says how things ended,
+   * not each step, and it opens the page out of sight to say it, save to a plugin with views and no
+   * commands, trees, awake or sharing of its own, which hears only in the ones open. Read once when
+   * a page opens. Of a kind it may not read it hears nothing, and of documents and folders only
+   * when one it may read changed. While the page has not answered one, the next ones of its kind
+   * are told together. Permission `events.hear` (minimal). Since 1.0.
+   */
+  "events.changed": { args: EventsChangedArgs; value: null };
+  /**
+   * Runs one of the plugin's commands, which the person chose. Answer when it is done, with null
+   * unless it opened a menu. If it fails, Tisty tells the person that the plugin did not do it.
+   * When it failed because Tisty refused one of its calls meanwhile, answer with the code and the
+   * message of that refusal, and Tisty tells them why in its own words; it shows no words of the
+   * plugin. Until then the plugin may open and ask what a click of the person lets it. Permission
+   * `ui.commands` (minimal). Since 1.0.
+   */
+  "command.run": { args: CommandRunArgs; value: CommandDone | null };
+  /**
+   * Tells a sheet to look at its document again. It comes when any of these changes, and with the
+   * same ones when the document says something else: read it then with docs.get. The first ones
+   * come in the hello of the page, as sheet. Permission `ui.sheets` (medium) or `ui.sheets-others`
+   * (risky). Since 1.0.
+   */
+  "sheet.changed": { args: SheetChangedArgs; value: null };
 }

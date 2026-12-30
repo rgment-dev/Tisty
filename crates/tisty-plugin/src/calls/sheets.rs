@@ -66,7 +66,7 @@ pub struct SheetChanged {
         feature = "contract",
         schemars(
             with = "super::Maybe<String>",
-            description = "The day of the entry the person would write now, for a document written by days, whatever its kind. docs.listEntries gives it with that date once it is written. Left out in any other document.",
+            description = "The day of the entry the person would write now, in the page that takes it of a document written by days, whatever its kind. docs.listEntries gives it with that date once it is written. Left out in any other document or page.",
             extend("x-tisty-since" = "1.1")
         )
     )]

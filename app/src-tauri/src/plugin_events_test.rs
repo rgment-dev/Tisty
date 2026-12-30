@@ -534,6 +534,44 @@ mod named {
     }
 
     #[test]
+    fn the_pages_that_go_or_come_with_a_document_are_named_with_it() {
+        let mut state = State::default();
+        let book = doc(&mut state, None);
+        let page = Ulid::generate();
+        let d = DocAdd {
+            file: format!("dev_a-{page}"),
+            order: "a0".into(),
+            page_of: Some(book),
+            said: Some(Said::of("Words\n")),
+            ..DocAdd::default()
+        };
+        apply(&mut state, 2, Op::DocAdd { id: page, d });
+        let locked = shut(&state, book);
+        let record = reads("1.1.0", Reach::Everything);
+        let told = |was: &State, now: &State| {
+            let said = docs_told(&record, &of(&[book], &[]), was, now).unwrap();
+            assert!(!said.more);
+            let mut all: Vec<_> = said
+                .items
+                .into_iter()
+                .map(|one| (one.id, one.change))
+                .collect();
+            all.sort_by(|one, other| one.0.cmp(&other.0));
+            all
+        };
+        let both = |change: Became| {
+            let mut all = [book, page].map(|id| (format!("dev_a-{id}"), change));
+            all.sort_by(|one, other| one.0.cmp(&other.0));
+            all.to_vec()
+        };
+
+        assert_eq!(told(&state, &locked), both(Became::Removed));
+        assert_eq!(told(&locked, &state), both(Became::Created));
+        let alone = vec![(format!("dev_a-{book}"), Became::Changed)];
+        assert_eq!(told(&state, &state), alone);
+    }
+
+    #[test]
     fn one_made_for_the_first_minor_is_told_only_that_some_changed() {
         let mut state = State::default();
         let id = doc(&mut state, None);

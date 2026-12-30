@@ -1,7 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 
-export interface UiOpenArgs extends Omit<Before.UiOpenArgs, "kind"> {
+export interface UiOpenArgs extends Omit<Before.UiOpenArgs, "kind" | "section"> {
   /**
    * Whether the view stands beside what the person has open instead of in its place. It stays while
    * they go from one thing to another, and view.changed tells it which. One at a time: another
@@ -11,6 +11,11 @@ export interface UiOpenArgs extends Omit<Before.UiOpenArgs, "kind"> {
   readonly beside?: boolean;
   /** What to open. */
   readonly kind: OpenKind;
+  /**
+   * A page of the settings of Tisty instead of the plugin's own window. Only for settings, and
+   * under the same rule of the click.
+   */
+  readonly section?: SettingsSection;
 }
 
 /** What Tisty opens. */
@@ -46,3 +51,16 @@ export type OpenKind =
    * otherwise nothing opens.
    */
   | "view";
+
+/** A page of the settings of Tisty. */
+export type SettingsSection =
+  /** What Tisty writes for the agents of this computer, and in whose folders. */
+  | "agents"
+  /** How Tisty looks, and its language. Since 1.1. */
+  | "window"
+  /** When and how Tisty tells the person of something. Since 1.1. */
+  | "notices"
+  /** How documents are written and signed. Since 1.1. */
+  | "writing"
+  /** What Tisty keeps on this computer, and how much it weighs. Since 1.1. */
+  | "storage";
