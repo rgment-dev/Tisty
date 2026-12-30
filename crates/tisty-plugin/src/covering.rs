@@ -26,7 +26,7 @@ const COVERINGS: &[Covering] = &[
     Covering {
         was: "agents.resolve",
         in_agents: &["history.read", "history.restore", "reviews.read"],
-        whole: &[],
+        whole: &["mirror.in"],
     },
     Covering {
         was: "agents.write",

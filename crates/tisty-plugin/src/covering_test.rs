@@ -84,10 +84,54 @@ fn what_an_older_permission_gave_is_given_and_what_was_refused_stays_refused() {
 }
 
 #[test]
+fn who_answered_what_waited_among_agents_is_never_let_see_what_waits_everywhere() {
+    let was = before(&["agents.resolve"], &[]);
+    let everywhere = grant("reviews.read", false, Reach::Everything);
+    assert_eq!(to_next(&was, &everywhere), Answered::Never);
+    let there = grant("reviews.read", false, Reach::Root(Root::Agents));
+    assert_eq!(to_next(&was, &there), Answered::Given);
+}
+
+#[test]
 fn one_it_now_needs_and_was_refused_is_asked_for() {
     let was = before(&[], &["agents.import"]);
     let needed = grant("files.read", true, Reach::Everything);
     assert_eq!(to_next(&was, &needed), Answered::Never);
+}
+
+#[test]
+fn who_refused_to_bring_files_may_settle_a_change_and_still_has_none_read() {
+    let was = before(&["agents.resolve"], &["agents.import"]);
+    for required in [false, true] {
+        let comes = grant("mirror.in", required, Reach::Everything);
+        assert_eq!(to_next(&was, &comes), Answered::Given);
+    }
+    let read = |required| to_next(&was, &grant("files.read", required, Reach::Everything));
+    assert_eq!(read(false), Answered::Refused);
+    assert_eq!(read(true), Answered::Never);
+}
+
+#[test]
+fn writing_to_the_files_lets_nothing_come_from_them() {
+    let was = before(&["agents.write"], &["agents.resolve", "agents.import"]);
+    for id in ["mirror.in", "files.read"] {
+        let asked = grant(id, false, Reach::Everything);
+        assert_eq!(to_next(&was, &asked), Answered::Refused, "{id}");
+    }
+}
+
+#[test]
+fn no_mirror_names_a_file_it_does_not_keep_without_files_read() {
+    for name in ["mirror.set", "mirror.list"] {
+        let door = family::door(name).unwrap();
+        assert!(door.may.contains(&"files.read"), "{name}");
+        assert!(!door.any.contains(&"files.read"), "{name}");
+    }
+}
+
+#[test]
+fn nothing_comes_in_before_the_person_is_asked() {
+    assert_eq!(family::door("mirror.set").unwrap().does, family::Does::Asks);
 }
 
 #[test]
@@ -174,6 +218,9 @@ const PLACES: &str = "Without a place it reaches nothing. Each place was chosen 
     those Tisty used: only what they allowed and used on that computer, in sight in Settings, where once taken away it \
     never returns, and given on one computer it is worth nothing on another, not even with the book copied.";
 
+const COMES_IN: &str = "What agents.resolve let in, one yes at a time, or what agents.import brought. Without a place it \
+    reaches nothing, and nothing comes from one before the person says yes to the mirror, told which way it goes.";
+
 const GIVEN_WHOLE: &[Whole] = &[
     Whole {
         id: "store.own",
@@ -197,7 +244,7 @@ const GIVEN_WHOLE: &[Whole] = &[
     },
     Whole {
         id: "mirror.in",
-        why: PLACES,
+        why: COMES_IN,
         proved_by: &["mirror.set", "mirror.run"],
     },
     Whole {
