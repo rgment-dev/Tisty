@@ -18,7 +18,6 @@ use crate::answers::plugins::{name_of, path_of};
 use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_open::Opened;
-use crate::plugin_own::unread;
 use crate::plugin_sheets::only_main;
 use crate::{Answer, Refusal, Session, held};
 
@@ -39,27 +38,7 @@ pub struct Chosen {
 
 impl Chosen {
     fn read(private: &Path) -> Self {
-        Self::to_change(private).unwrap_or_default()
-    }
-
-    // One that is there and cannot be read now would be written over with nothing of what the person said before.
-    fn to_change(private: &Path) -> std::io::Result<Self> {
-        match std::fs::read(private.join(FILE)) {
-            Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
-            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(why) => Err(why),
-        }
-    }
-
-    fn write(&self, private: &Path) -> tisty_core::Result<()> {
-        std::fs::create_dir_all(private)?;
-        let bytes = serde_json::to_vec_pretty(self)?;
-        let at = private.join(FILE);
-        // One that says nothing here is never written over: what the person chose may be nowhere else.
-        if std::fs::read(&at).is_ok_and(|was| serde_json::from_slice::<Self>(&was).is_err()) {
-            std::fs::rename(&at, unread(&at))?;
-        }
-        tisty_core::store::write_atomic(&at, &bytes)
+        crate::kept_choice::read(&private.join(FILE)).unwrap_or_default()
     }
 
     /// The nearest word on a folder, its own or that of one above it, and where it was said.
@@ -127,14 +106,7 @@ impl<'a> Given<'a> {
 }
 
 fn changed(private: &Path, change: impl FnOnce(&mut Chosen)) -> tisty_core::Result<()> {
-    let _one = CHOOSING.lock().unwrap_or_else(PoisonError::into_inner);
-    let was = Chosen::to_change(private)?;
-    let mut now = was.clone();
-    change(&mut now);
-    match now == was {
-        true => Ok(()),
-        false => now.write(private),
-    }
+    crate::kept_choice::changed(&private.join(FILE), &CHOOSING, change)
 }
 
 /// Only a plugin taken away is forgotten: one turned off finds its folders again.

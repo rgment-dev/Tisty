@@ -57,6 +57,11 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
             json!({"cards": [card]}),
             "a card over the folders chosen",
         ),
+        (
+            "ui.blocks",
+            json!({"blocks": [{"language": "csv", "title": "Table", "entry": "table.html"}]}),
+            "a block of a language that is nobody's",
+        ),
     ] {
         assert_eq!(behind(read("1.0.0", &[permission], adds.clone())), what);
         let asked = read("1.1.0", &[permission], adds);

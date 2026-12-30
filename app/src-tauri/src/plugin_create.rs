@@ -19,7 +19,7 @@ pub struct Started {
 fn started(
     cache: &Path,
     record: &Installed,
-    draws_mermaid: bool,
+    draws: impl Fn(&str) -> bool,
     (create, start): (&str, &str),
     tongue: &str,
 ) -> Option<Started> {
@@ -27,9 +27,11 @@ fn started(
         return None;
     }
     let (mut manifest, package) = approved::package(cache, record)?;
-    if !draws_mermaid {
+    if !draws(fences::MERMAID) {
         fences::withheld(&mut manifest.contributes);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    fences::left_to_chosen(&mut manifest.contributes, &draws);
     let language = manifest
         .contributes
         .create
@@ -61,7 +63,16 @@ pub fn plugin_start(
         let drawer = now.config.plugins_mermaid.as_deref();
         (now.paths.plugins(), drawer == Some(plugin.as_str()))
     };
-    started(&cache, &record, draws_mermaid, (&create, &start), &tongue)
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let chosen = crate::plugin_drawers::Chosen::read(&held(&session).paths.private());
+    let draws = |language: &str| {
+        #[cfg(tisty_flag = "plugin_api_next")]
+        if chosen.is_of(language, &plugin) {
+            return true;
+        }
+        draws_mermaid && fences::is_mermaid(language)
+    };
+    started(&cache, &record, draws, (&create, &start), &tongue)
         .ok_or_else(|| Refusal::of("notAllowed"))
 }
 

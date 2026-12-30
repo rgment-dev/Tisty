@@ -612,7 +612,7 @@ fn a_plugin_may_be_named_after_a_code_language_and_draws_only_under_its_name() {
         assert!(
             matches!(
                 manifest::read(&drawing(id, id)),
-                Err(Refusal::BadContribution { .. })
+                Err(Refusal::BadContribution { .. } | Refusal::ApiBehind { .. })
             ),
             "{id}"
         );

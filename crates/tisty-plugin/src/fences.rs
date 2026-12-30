@@ -19,6 +19,29 @@ pub fn never_handed(language: &str) -> bool {
     NEVER_HANDED.contains(&language)
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+const LONGEST_LANGUAGE: usize = 32;
+
+/// A language that is nobody's, such as `csv` or `dot`: any plugin may offer to draw its blocks, and one does once the
+/// person says which.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn open_to_any(language: &str) -> bool {
+    let told = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "+-#._".contains(c);
+    language.len() <= LONGEST_LANGUAGE
+        && language.starts_with(|c: char| c.is_ascii_lowercase())
+        && language.chars().all(told)
+        && !is_mermaid(language)
+        && !never_handed(language)
+}
+
+/// Takes out the blocks of the languages that are nobody's, but for those the person has it draw.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn left_to_chosen(contributes: &mut Contributes, draws: impl Fn(&str) -> bool) {
+    let stays = |language: &str| !open_to_any(language) || draws(language);
+    contributes.blocks.retain(|one| stays(&one.language));
+    contributes.create.retain(|one| stays(&one.language));
+}
+
 pub fn claims(contributes: &Contributes) -> bool {
     contributes.blocks.iter().any(|one| one.language == MERMAID)
 }

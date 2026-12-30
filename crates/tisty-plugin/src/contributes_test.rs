@@ -4,13 +4,16 @@ use crate::manifest;
 const ALL: &str = r#"{"id":"ui.commands","why":"It needs it.","required":true},{"id":"ui.views","why":"It needs it.","required":true},
     {"id":"ui.bars","why":"It needs it.","required":true},{"id":"ui.blocks","why":"It needs it.","required":true}"#;
 
-fn manifest_with(permissions: &str, contributes: &str) -> Result<manifest::Manifest, Refusal> {
-    let bytes = format!(
+fn said_with(permissions: &str, contributes: &str) -> String {
+    format!(
         r#"{{"id":"kanban-board","name":"Kanban","version":"1.0.0","api":"1.0.0",
         "description":"A board.","author":{{"name":"Ana","url":"https://example.com"}},"repository":"https://example.com/kanban","license":"MIT","tisty":">=1.0.0","platforms":["windows","macos","linux"],
         "permissions":[{permissions}],"contributes":{contributes}}}"#
-    );
-    manifest::read(bytes.as_bytes())
+    )
+}
+
+fn manifest_with(permissions: &str, contributes: &str) -> Result<manifest::Manifest, Refusal> {
+    manifest::read(said_with(permissions, contributes).as_bytes())
 }
 
 fn read_all(contributes: &str) -> Result<Contributes, Refusal> {
@@ -390,16 +393,39 @@ fn a_bar_where_other_than_doc_or_tasks_does_not_parse() {
     }
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_language_that_is_nobodys_may_be_offered_with_the_next_minor() {
+    let next = |language: &str| {
+        let said = said_with(ALL, &block(language)).replace(r#""api":"1.0.0""#, r#""api":"1.1.0""#);
+        manifest::read(said.as_bytes()).map(|one| one.contributes)
+    };
+    for language in ["python", "csv", "c++", "vega-lite", "kanban-board"] {
+        assert!(next(language).is_ok(), "{language}");
+    }
+    let long = "a".repeat(33);
+    for language in [
+        "Python", "3d", "a b", "a`b", "ñ", "-x", "mmd", "math", &long,
+    ] {
+        bad_one(next(language), "blocks");
+    }
+}
+
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+#[test]
+fn a_language_that_is_nobodys_is_not_a_plugins_to_draw() {
+    for language in ["python", "kanban", "kanban-board", "other-plugin"] {
+        bad_one(read_all(&block(language)), "blocks");
+    }
+}
+
 #[test]
 fn a_block_language_is_mermaid_or_the_plugin_id_a_colon_and_a_name() {
     for language in ["kanban-board:chart", "kanban-board:a-1", "mermaid"] {
         assert!(read_all(&block(language)).is_ok(), "{language}");
     }
     for language in [
-        "kanban-board",
-        "other-plugin",
         "other-plugin:chart",
-        "python",
         "mmd",
         "widget",
         "math",
@@ -409,7 +435,6 @@ fn a_block_language_is_mermaid_or_the_plugin_id_a_colon_and_a_name() {
         "kanban-board:bad_name",
         "kanban-board:-x",
         "kanban-board:a:b",
-        "kanban",
         "",
         ":chart",
     ] {

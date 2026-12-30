@@ -254,6 +254,7 @@
   "pluginNoReviewedFence": "It wants to draw the {{name}} blocks, and only a plugin Tisty reviewed may. It does not install.",
   "pluginNoOwnFolder": "It asks for files in Tisty's own folders ({{name}}), and no plugin reaches them that way. It does not install.",
   "pluginMermaid": "Mermaid diagrams",
+  "pluginBlocksOf": "{{name}} blocks",
   "pluginMermaidWhy": "Choose which plugin draws them.",
   "pluginMermaidOwn": "None: shown as code",
   "pluginNoWarningUnread": "Read what it can do and tick the box first.",

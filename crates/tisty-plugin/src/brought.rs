@@ -43,6 +43,13 @@ pub(crate) fn asked_for(
                 .any(chosen)
                 .then_some("a card over the folders chosen")
         });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let what = what.or_else(|| {
+        let mut blocks = contributes.blocks.iter();
+        blocks
+            .any(|one| crate::fences::open_to_any(&one.language))
+            .then_some("a block of a language that is nobody's")
+    });
     match what {
         Some(what) => Err(Refusal::ApiBehind { what, api: BY }),
         None => Ok(()),

@@ -54,6 +54,11 @@ pub fn found(
 ) -> Result<Value, Refused> {
     let mut languages = crate::plugin_open::languages_of(&paths.plugins(), &asked.record, drawer)
         .ok_or(Refused::Failed)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        let chosen = crate::plugin_drawers::Chosen::read(&paths.private());
+        languages.retain(|one| chosen.leaves(one, &asked.record.id));
+    }
     if let Some(wanted) = &asked.language {
         languages.retain(|one| one == wanted);
         if languages.is_empty() {

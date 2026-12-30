@@ -376,16 +376,21 @@ pub fn plugins_in_force(
     session: tauri::State<'_, Mutex<Session>>,
     approved: tauri::State<'_, Approved>,
 ) -> Vec<Opened> {
-    let (cache, drawer) = {
+    let (paths, drawer) = {
         let now = held(&session);
-        (now.paths.plugins(), now.config.plugins_mermaid.clone())
+        (now.paths.clone(), now.config.plugins_mermaid.clone())
     };
-    in_force(
+    let cache = paths.plugins();
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
+    let mut all = in_force(
         &cache,
         &approved,
         drawer.as_deref(),
         &crate::plugin_bundled::backs_at(&cache),
-    )
+    );
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_drawers::Chosen::read(&paths.private()).kept_to_all(all.iter_mut());
+    all
 }
 
 #[tauri::command(async)]
@@ -444,6 +449,9 @@ pub fn plugins_open(
         now.keep(|config| config.plugins_mermaid = Some(first.to_owned()))
             .is_ok()
     });
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_drawers::Chosen::read(&now.paths.private())
+        .kept_to_all(all.iter_mut().map(|(_, one)| one));
     approved.keep(all.iter().map(|(record, _)| record.clone()));
     approved.catch_up(|kept| as_written(&cache, kept));
     sheets.keep(all.iter().map(|(record, one)| (record, one)));
