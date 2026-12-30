@@ -3,9 +3,13 @@ use tisty_markdown::diagrams::Place;
 use super::*;
 use crate::viewing::{Fenced, Paper};
 
-const JUDGED: [(&str, &str); 14] = [
+const JUDGED: [(&str, &str); 15] = [
     ("plugin_kept", include_str!("../answers/plugins.rs")),
-    ("plugin_remove", include_str!("../answers/plugins.rs")),
+    (
+        "plugin_remove",
+        include_str!("../answers/plugins_removing.rs"),
+    ),
+    ("plugin_staying", include_str!("../answers/plugins_left.rs")),
     ("plugin_data", include_str!("../answers/plugins_kept.rs")),
     (
         "plugin_data_clear",
@@ -190,6 +194,17 @@ fn every_command_that_keeps_a_plugin_asks_first_which_window_calls_it() {
     for (command, source) in JUDGED {
         assert!(
             body_of(command, source).contains("plugin_setup::main_or_"),
+            "{command} answers any window"
+        );
+    }
+}
+
+#[test]
+fn what_removed_plugins_left_is_told_and_let_go_of_in_the_main_window_alone() {
+    let source = include_str!("../answers/plugins_left.rs");
+    for command in ["plugins_left", "plugins_left_let_go"] {
+        assert!(
+            body_of(command, source).contains("plugin_sheets::only_main(&window)?"),
             "{command} answers any window"
         );
     }

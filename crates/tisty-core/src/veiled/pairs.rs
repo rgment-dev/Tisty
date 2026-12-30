@@ -537,8 +537,12 @@ impl Reading<'_> {
         let bare = whole.trim_end_matches([',', ';', ')', ']', '}', '.', ':', '>', '*']);
         let argued =
             bare.len() < whole.len() && whole.ends_with([',', ')']) && !whole.contains('(');
-        let left = self.text[ends..].trim_start();
-        let alone = left.is_empty() || left.starts_with('#');
+        let after = self.view.next(('w', 0), ends, || {
+            let long = self.view.text[ends..].find(|one: char| !one.is_whitespace())?;
+            Some(ends + long)
+        });
+        let after = after.filter(|at| *at < self.text.len());
+        let alone = after.is_none_or(|at| self.text[at..].starts_with('#'));
         // password = one of several words
         let words = &self.text[at..self.line.words.max(at)];
         let several = words.len() <= FARTHEST && words.contains(' ') && !words.contains(is_quote);
@@ -584,7 +588,7 @@ impl Reading<'_> {
         let call = &near[..quote];
         let letter = matches!(
             call,
-            "b" | "r" | "f" | "u" | "L" | "@" | "$" | "br" | "rb" | "r#" | "br#" | "&"
+            "b" | "r" | "f" | "u" | "L" | "@" | "$" | "br" | "rb" | "r#" | "br#" | "&" | "("
         );
         let quiet = call.to_ascii_lowercase();
         let asks = [

@@ -37,7 +37,7 @@ use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
 
-const READ: &str = "history.read";
+pub(super) const READ: &str = "history.read";
 const KEEP: &str = "history.keep";
 const RESTORE: &str = "history.restore";
 const DOCS: &str = "docs.read";

@@ -9,17 +9,22 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 use tisty_core::State;
 use tisty_core::api::documents::docs::print_of_text;
-use tisty_core::event::{Layer, Written};
-use tisty_plugin::bridge::Method;
+use tisty_core::event::{Layer, OWN, Written};
+use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::live::LiveKind;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, SYNC, TASKS, watched};
+use tisty_plugin::watching::{
+    DOCS, HISTORY, LINKS, REACH, REVIEWS, SETTINGS, STORE, SYNC, TASKS, watched,
+};
 
-use super::{Asked, reviews};
-use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, patience, until_free};
+use super::{Asked, history, reviews};
+use crate::plugin_bridge::{
+    Approved, Calls, answered, caught_up, doc_within, lacks, patience, until_free,
+};
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
+use crate::plugin_synced::whose;
 use crate::to_window::{Moved, ToWindow};
 use crate::{Session, held};
 
@@ -152,9 +157,8 @@ pub fn tells(
     let approved = app.state::<Approved>();
     // What the person lets plugins see of a type of document is of no layer, and reaches them all.
     let judged = plugin_events::types_judged(states);
+    let waits = waits_moved(states);
     let paths = held(&app.state::<Mutex<Session>>()).paths.clone();
-    // A draft of an agent waits with the rest, and is of no layer either.
-    let drafted = states.0.drafts != states.1.drafts;
     let told: Vec<(String, Vec<&'static str>)> = watches
         .plugins()
         .into_iter()
@@ -163,8 +167,13 @@ pub fn tells(
             let layers = plugin_events::touched(&record, written, (before, &now), states);
             let mut areas: Vec<_> = layers.into_iter().map(Layer::name).collect();
             areas.extend(judged.then_some(REACH));
-            areas.extend(drafted.then_some(reviews::AREA));
             areas.extend(Named::moved(&paths, states, &record).then_some(SETTINGS));
+            areas.extend(kept_moved(states, &record).then_some(STORE));
+            let papers = |permission| papers_moved(&record, permission, written, states);
+            areas.extend(papers(history::READ).then_some(HISTORY));
+            let reviews = waits && holds(&record, reviews::READ)
+                || reviews::OF_ITS_OWN.into_iter().any(papers);
+            areas.extend(reviews.then_some(REVIEWS));
             (!areas.is_empty()).then_some((id, areas))
         })
         .collect();
@@ -179,6 +188,33 @@ pub fn tells(
         }
     }
     true
+}
+
+/// Whether what a plugin keeps on every computer is no longer as it was, whoever wrote it and wherever.
+fn kept_moved((was, now): (&State, &State), record: &Installed) -> bool {
+    let whose = whose(record);
+    was.plugin_data.drawer(&whose, OWN) != now.plugin_data.drawer(&whose, OWN)
+}
+
+/// Whether a document was written that a permission of its own reaches: who holds it may not read documents, and is told of
+/// none. Too much here only reads again, and the page hears nothing when it is as it was.
+fn papers_moved(
+    record: &Installed,
+    permission: &str,
+    written: &Written,
+    (was, now): (&State, &State),
+) -> bool {
+    let within = |state: &State| {
+        let mut docs = written.docs.iter().filter_map(|id| state.docs.get(id));
+        docs.any(|kept| doc_within(state, record, kept, permission))
+    };
+    holds(record, permission)
+        && (written.unread || !written.folders.is_empty() || within(was) || within(now))
+}
+
+/// Whether what agents ask to change or to make is no longer what it was: what plugins propose is in no log.
+fn waits_moved((was, now): (&State, &State)) -> bool {
+    (&was.proposals, &was.drafts) != (&now.proposals, &now.drafts)
 }
 
 /// The links were read again. Only who was told of a save since may find others in them.
