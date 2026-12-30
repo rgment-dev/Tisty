@@ -307,6 +307,15 @@ pub struct FolderCard {
         schemars(description = "The name of its colour, or null.")
     )]
     pub color: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Whether the person has the plugin show this very folder. What is under it goes with it.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub shown: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

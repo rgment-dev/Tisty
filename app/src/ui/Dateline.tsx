@@ -67,6 +67,31 @@ const formatted = (at: Date, form: keyof typeof FORMATS): string => {
 
 export const longDay = (at: Date): string => formatted(at, "long");
 
+interface MadeAt {
+  readonly tongueMade?: number | null;
+  readonly made?: number | null;
+  readonly wrote?: number | null;
+}
+
+/** What the date line says of a document, whose facts are null while they are still being asked. */
+export const datedOf = (
+  body: string,
+  facts: MadeAt | null,
+  onDay: Dated["onDay"] | undefined,
+): Dated => ({
+  day: dayIn(body),
+  // Every language says the day its first one was made, until one of them is given another.
+  made: facts ? (facts.tongueMade ?? facts.made ?? null) : undefined,
+  wrote: facts?.wrote ?? null,
+  ...(onDay && { onDay }),
+});
+
+/** That day as whatever leaves Tisty says it. */
+export const datelineOf = (dated: Dated): { said: string; day: string } | undefined => {
+  const day = shownDay(dated);
+  return day ? { said: longDay(day), day: civilDay(day) } : undefined;
+};
+
 export const editedSaid = (wrote: number, now = new Date()): string => {
   const at = new Date(wrote * 1000);
   const clock = formatted(at, "clock");
