@@ -46,6 +46,8 @@ mod pieces;
 mod platform;
 mod plugged;
 mod plugin_agents;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_aside;
 mod plugin_bridge;
 mod plugin_bridge_platform;
 mod plugin_bundled;
@@ -81,6 +83,8 @@ mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
 mod plugin_swap;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_synced;
 mod plugin_talked;
 mod plugin_tasks;
 mod plugin_trees;

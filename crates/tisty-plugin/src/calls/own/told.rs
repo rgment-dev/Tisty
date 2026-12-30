@@ -9,6 +9,53 @@ use crate::calls::contract::{Described, Example, Text, Who};
 use crate::own::{LARGEST_STORE, LARGEST_VALUE, LONGEST_KEY, MOST_KEYS};
 
 const KEY: &str = "zoom";
+const NEXT: bool = cfg!(tisty_flag = "plugin_api_next");
+
+const fn now_or_next<T: Copy>(now: T, next: T) -> T {
+    if NEXT { next } else { now }
+}
+
+type Said = &'static [(Refused, &'static str)];
+
+const LACKS: (Refused, &str) = (Refused::Denied, "The plugin lacks the permission.");
+const NO_THING: (Refused, &str) = (
+    Refused::Missing,
+    "What it hangs from is not there, or is out of the reach of the plugin.",
+);
+const HELD: Said = &[
+    LACKS,
+    (Refused::Invalid, "The key is missing or is not a name."),
+];
+const HELD_NEXT: Said = &[
+    LACKS,
+    (
+        Refused::Invalid,
+        "An argument is missing, unknown or not well formed.",
+    ),
+    NO_THING,
+];
+const SET: Said = &[
+    LACKS,
+    (
+        Refused::Invalid,
+        "The key is missing or is not a name, or the value is missing.",
+    ),
+    (Refused::TooBig, "The value passes the limit."),
+    (Refused::Full, "It would hold too many names or too much."),
+];
+const SET_NEXT: Said = &[
+    LACKS,
+    (
+        Refused::Invalid,
+        "The key is missing or is not a name, the value is missing, or nothing can hang from what it names.",
+    ),
+    NO_THING,
+    (Refused::TooBig, "The value passes the limit."),
+    (
+        Refused::Full,
+        "It would hold too many names or too much, or it wrote all it may in a day: then data.kind is quota, and data.untilAt says when it may again.",
+    ),
+];
 
 impl JsonSchema for Key {
     fn inline_schema() -> bool {
@@ -27,14 +74,14 @@ impl JsonSchema for Key {
 impl Described for StoreGet {
     const TEXT: Text = Text {
         summary: "Reads what the plugin kept under a name.",
-        description: "What a plugin keeps is its own, stays on this computer and leaves with the plugin.",
+        description: now_or_next(
+            "What a plugin keeps is its own, stays on this computer and leaves with the plugin.",
+            "What a plugin keeps is its own and stays on this computer, or goes to the person's others when it was kept with sync. A name is one for each thing it hangs from.",
+        ),
         who: Who::Tisty,
         since: "1.0",
         result: "stored",
-        refusals: &[
-            (Refused::Denied, "The plugin lacks the permission."),
-            (Refused::Invalid, "The key is missing or is not a name."),
-        ],
+        refusals: now_or_next(HELD, HELD_NEXT),
         limits: &[],
     };
 
@@ -57,32 +104,52 @@ impl Described for StoreGet {
 impl Described for StoreSet {
     const TEXT: Text = Text {
         summary: "Keeps something under a name, in place of what was there.",
-        description: "It is never synced to the person's other computers, so a plugin has to work with nothing kept.",
+        description: now_or_next(
+            "It is never synced to the person's other computers, so a plugin has to work with nothing kept.",
+            "With sync it goes to the person's other computers: of two that keep the same name, the last one stands, and two that keep different names never step on each other. Tisty holds each version of it for good, so keep what is settled, not each step on the way. Kept again with sync as false, it stays here and leaves the others. What hangs from a task that repeats goes on with its next turn, when it is synced.",
+        ),
         who: Who::Tisty,
         since: "1.0",
         result: "nothing",
-        refusals: &[
-            (Refused::Denied, "The plugin lacks the permission."),
-            (
-                Refused::Invalid,
-                "The key is missing or is not a name, or the value is missing.",
-            ),
-            (Refused::TooBig, "The value passes the limit."),
-            (Refused::Full, "It would hold too many names or too much."),
-        ],
-        limits: &[
-            ("valueBytes", LARGEST_VALUE as u64),
-            ("storeBytes", LARGEST_STORE as u64),
-            ("keys", MOST_KEYS as u64),
-        ],
+        refusals: now_or_next(SET, SET_NEXT),
+        limits: now_or_next(
+            &[
+                ("valueBytes", LARGEST_VALUE as u64),
+                ("storeBytes", LARGEST_STORE as u64),
+                ("keys", MOST_KEYS as u64),
+            ],
+            &[
+                ("valueBytes", LARGEST_VALUE as u64),
+                ("storeBytes", LARGEST_STORE as u64),
+                ("keys", MOST_KEYS as u64),
+                ("hungKeysMost", 10_000),
+                ("syncedValueBytes", 16 * 1024),
+                ("syncedStoreBytes", 1024 * 1024),
+                ("syncedKeysMost", 10_000),
+                ("syncedDayBytes", 4 * 1024 * 1024),
+            ],
+        ),
     };
 
     fn examples() -> Vec<Example<()>> {
-        vec![Example {
+        let mut all = vec![Example {
             name: "How near the view is",
             args: json!({ "key": KEY, "value": 1.5 }),
             value: (),
-        }]
+        }];
+        if NEXT {
+            all.push(Example {
+                name: "The column of a card, on every computer",
+                args: json!({
+                    "key": "column",
+                    "value": "doing",
+                    "of": { "task": "01JH2Z8Q4W3N7RV5KX0M9TCDEF" },
+                    "sync": true
+                }),
+                value: (),
+            });
+        }
+        all
     }
 }
 
@@ -93,10 +160,7 @@ impl Described for StoreDelete {
         who: Who::Tisty,
         since: "1.0",
         result: "deleted",
-        refusals: &[
-            (Refused::Denied, "The plugin lacks the permission."),
-            (Refused::Invalid, "The key is missing or is not a name."),
-        ],
+        refusals: now_or_next(HELD, HELD_NEXT),
         limits: &[],
     };
 
@@ -116,7 +180,10 @@ impl Described for StoreList {
         who: Who::Tisty,
         since: "1.0",
         result: "keys",
-        refusals: &[(Refused::Denied, "The plugin lacks the permission.")],
+        refusals: now_or_next(
+            &[(Refused::Denied, "The plugin lacks the permission.")],
+            HELD_NEXT,
+        ),
         limits: &[],
     };
 
