@@ -276,7 +276,7 @@ pub(super) fn opened(root: &Path, at: &Path) -> Result<(BufReader<File>, Metadat
     Ok((BufReader::new(file), told))
 }
 
-fn stamp_of(told: &Metadata) -> Option<(u64, i64)> {
+pub(super) fn stamp_of(told: &Metadata) -> Option<(u64, i64)> {
     let when = told.modified().ok()?;
     let when = when.duration_since(UNIX_EPOCH).ok()?;
     Some((told.len(), when.as_nanos() as i64))

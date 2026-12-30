@@ -4,22 +4,29 @@ use std::path::Path;
 
 use sha2::{Digest, Sha256};
 
-use super::reading::opened;
+use super::reading::{opened, stamp_of};
 use super::{Begun, Look, One, Reading, Why, hexed, joined};
 
-/// Its print, as `linked::printed` says it of the same bytes, with the file never whole in memory.
+/// Its print, as `linked::printed` says it of the same bytes, with the file never whole in memory. One written meanwhile
+/// has none.
 pub fn print_of(root: &Path, at: &Path) -> Result<String, Why> {
     use std::io::BufRead;
-    let (mut file, _) = opened(root, at)?;
-    let mut print = Sha256::new();
+    let (mut file, was) = opened(root, at)?;
+    let (mut print, mut long) = (Sha256::new(), 0);
     loop {
         let near = file.fill_buf()?;
         if near.is_empty() {
-            return Ok(hexed(&print.finalize()));
+            break;
         }
         print.update(near);
         let some = near.len();
+        long += some as u64;
         file.consume(some);
+    }
+    let (_, now) = opened(root, at)?;
+    match long == was.len() && stamp_of(&was) == stamp_of(&now) {
+        true => Ok(hexed(&print.finalize())),
+        false => Err(Why::Changed),
     }
 }
 
