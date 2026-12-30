@@ -1,0 +1,781 @@
+//! A name that says secret and what is written beside it, in any of the ways a file, a command or a person writes one.
+
+use std::ops::Range;
+
+use super::open::{Open, a_table, goes_on, indent_of, undecorated};
+use super::value::{self, Name, Written};
+use super::view::{NOTHING, View};
+use super::{HIDDEN, Hidden, names};
+
+const LONGEST_NAME: usize = 128;
+const FARTHEST: usize = 64;
+const LONGEST_USUAL: usize = 1024;
+
+fn of_a_name(one: char) -> bool {
+    one.is_alphanumeric() || matches!(one, '_' | '-' | '.')
+}
+
+pub(super) fn is_quote(one: char) -> bool {
+    matches!(one, '"' | '\'' | '`')
+}
+
+fn is_blank(one: char) -> bool {
+    matches!(one, ' ' | '\t' | NOTHING)
+}
+
+/// Each line by itself, those a string writes out too, which end what they opened with it.
+pub(super) fn find(view: &View, found: &mut Vec<Hidden>, open: &mut Option<Open>) {
+    let whole = view.text.as_str();
+    let mut own = None;
+    let within = view.holds_lines();
+    let open = if within { &mut own } else { open };
+    let (mut from, mut done) = (0, 0);
+    loop {
+        let ends = whole[from..]
+            .find('\n')
+            .map_or(whole.len(), |long| from + long);
+        if from > 0 && open.is_some() {
+            let string = view.string_ends(from, view.depth(from - 1));
+            let to = string.map_or(ends, |at| at.min(ends));
+            goes_on(view, from..to, open, found);
+        }
+        // The first line of a string starts where the string does, not where the object does.
+        let begins = match from {
+            0 if within => view.string_opens(ends),
+            _ => from,
+        };
+        let line = Line { view, begins, ends };
+        done = line.names(done.max(from), found, open).max(done);
+        if ends == whole.len() {
+            return;
+        }
+        from = ends + 1;
+    }
+}
+
+struct Line<'a> {
+    view: &'a View,
+    begins: usize,
+    ends: usize,
+}
+
+impl Line<'_> {
+    fn names(&self, from: usize, found: &mut Vec<Hidden>, open: &mut Option<Open>) -> usize {
+        let mut from = from;
+        if from >= self.ends {
+            return from;
+        }
+        let view = self.view;
+        let text = &view.text[..self.ends];
+        let mut before = "";
+        while let Some(start) = text
+            .get(from..)
+            .and_then(|rest| rest.find(of_a_name))
+            .map(|at| from + at)
+        {
+            let long = text[start..].find(|one| !of_a_name(one));
+            let end = long.map_or(text.len(), |long| start + long);
+            let last = std::mem::replace(&mut before, &text[start..end]);
+            let near = start - from <= 1;
+            from = end;
+            if end - start > LONGEST_NAME {
+                continue;
+            }
+            let name = &text[start..end];
+            let Some(said) = names::of(name, if near { last } else { "" }) else {
+                continue;
+            };
+            let reading = Reading {
+                view,
+                text,
+                begins: self.begins,
+                start,
+                end,
+                said,
+            };
+            let told = reading.value();
+            let holds = open.as_ref().is_some_and(Open::holds);
+            match told {
+                Some(Told::Each(all)) => {
+                    from = all.last().map_or(end, |one| one.end).max(end);
+                    found.extend(all.into_iter().map(|at| Hidden::new(view.span(at), name)));
+                }
+                Some(Told::At(at)) => {
+                    from = at.end.max(end);
+                    found.push(Hidden::new(view.span(at), name));
+                }
+                Some(Told::Open(at, next)) => {
+                    from = at.end.max(end);
+                    if !at.is_empty() {
+                        found.push(Hidden::new(view.span(at), name));
+                    }
+                    if !holds {
+                        *open = Some(next);
+                    }
+                }
+                None if !holds => {
+                    if let Some(next) = reading.left_for_later() {
+                        *open = Some(next);
+                    }
+                }
+                None => {}
+            }
+        }
+        from
+    }
+}
+
+enum Told {
+    At(Range<usize>),
+    /// The things of a list.
+    Each(Vec<Range<usize>>),
+    /// As far as this line goes, and what the next ones have to finish.
+    Open(Range<usize>, Open),
+}
+
+struct Reading<'a> {
+    view: &'a View,
+    /// Up to the end of its line.
+    text: &'a str,
+    begins: usize,
+    start: usize,
+    end: usize,
+    said: Name,
+}
+
+impl Reading<'_> {
+    fn name(&self) -> &str {
+        &self.text[self.start..self.end]
+    }
+
+    fn past(&self, at: usize, skips: impl Fn(char) -> bool) -> usize {
+        let long: usize = self.text[at..]
+            .chars()
+            .take(FARTHEST)
+            .take_while(|one| skips(*one))
+            .map(char::len_utf8)
+            .sum();
+        at + long
+    }
+
+    fn near(&self, at: usize) -> &str {
+        &self.text[at..self.text.floor_char_boundary(at + FARTHEST)]
+    }
+
+    // What stands before the name in its line, without what a listing puts there.
+    fn before(&self) -> &str {
+        let near = self
+            .text
+            .floor_char_boundary(self.start.saturating_sub(FARTHEST));
+        let before = &self.text[near..self.start];
+        let before = before
+            .rfind(['\n', '\r', '"', '\'', ';', '\u{feff}'])
+            .map_or(before, |at| {
+                let one = before[at..].chars().next().map_or(1, char::len_utf8);
+                &before[at + one..]
+            });
+        undecorated(before).trim()
+    }
+
+    fn opens_its_line(&self) -> bool {
+        matches!(
+            self.before().trim_start_matches('#').trim(),
+            "" | "export"
+                | "set"
+                | "ENV"
+                | "ARG"
+                | "-"
+                | "- export"
+                | "declare -x"
+                | "$env:"
+                | "$"
+                | "$ export"
+        )
+    }
+
+    fn value(&self) -> Option<Told> {
+        let shuts = |one: char| is_quote(one) || matches!(one, ']' | '*' | ')') || is_blank(one);
+        let after = self.past(self.end, shuts);
+        let between = &self.text[self.end..after];
+        // PASSWORD 'one': the quote opens what comes, it does not shut the name.
+        let opens = between
+            .starts_with(is_blank)
+            .then(|| between.find(is_quote))
+            .flatten();
+        let (after, between) = match opens {
+            Some(at) if between[..at].chars().all(is_blank) => (self.end + at, &between[..at]),
+            _ => (after, between),
+        };
+        let shut = between.contains(is_quote);
+        let rest = &self.text[after..];
+        let mut spaced = between.contains(is_blank);
+        let opened = self.text[..self.start].ends_with("${");
+        let (mark, step) = match rest.as_bytes() {
+            [b':', b'-' | b'=' | b'?', ..] if opened => return self.usual(after + 2),
+            [b':', b'=', ..] | [b'=', b'>', ..] => (':', 2),
+            [b':', b':', ..] => return None,
+            [b':', ..] => (':', 1),
+            [b'=', b'=', b'=', ..] => ('=', 3),
+            [b'=', b'=', ..] => ('=', 2),
+            [b'=', ..] => ('=', 1),
+            [b'?', b':', ..] => (':', 2),
+            [b'>', ..] if self.text[..self.start].ends_with('<') => ('>', 1),
+            [b'|', b' ', ..] if spaced => ('|', 1),
+            [b',', ..] if shut && self.is_an_argument() => (',', 1),
+            _ => return self.with_no_mark(after, shut, spaced),
+        };
+        let mut at = self.past(after + step, |one| is_blank(one) || one == '*');
+        spaced |= at > after + step;
+        let mut typed = false;
+        if mark == ':' && step == 1 {
+            if let Some(past) = self.past_its_type(at) {
+                at = past;
+                typed = true;
+            } else if let Some(next) = self.block(at) {
+                return Some(Told::Open(at..at, next));
+            }
+            at = self.past_an_anchor(at);
+        }
+        let loud = self.name().to_ascii_uppercase();
+        if ["AUTHORIZATION", "AUTH", "TOKEN"]
+            .iter()
+            .any(|one| loud.ends_with(one))
+        {
+            at = self.past_the_scheme(at);
+        }
+        if mark == '|' {
+            return self.cell(at);
+        }
+        let setting = mark == '=' && !spaced && !shut && self.is_a_setting();
+        let line = !typed && !shut && self.opens_its_line();
+        if let Some(told) = self.three_quotes(at, shut || mark == '=' || typed) {
+            return Some(told);
+        }
+        self.said_at(at, setting, line, mark == '>')
+    }
+
+    // NAME=one, wherever a shell or an address takes it.
+    fn is_a_setting(&self) -> bool {
+        let loud = self.name().chars().all(|one| !one.is_lowercase());
+        let joined = self.text[..self.start].ends_with(['&', '?', ';']);
+        loud || joined || self.name().starts_with('-') || self.opens_its_line()
+    }
+
+    // ${DB_PASSWORD:-one}
+    fn usual(&self, at: usize) -> Option<Told> {
+        let near = &self.text[at..self.text.floor_char_boundary(at + LONGEST_USUAL)];
+        let long = near.find('}')?;
+        self.judged(at..at + long, Written::Setting)
+    }
+
+    fn cell(&self, at: usize) -> Option<Told> {
+        let ends = self.text[at..]
+            .find(['|', '"'])
+            .map_or(self.text.len(), |long| at + long);
+        let cell = self.text[at..ends].trim_matches(|one| is_quote(one) || is_blank(one));
+        let from = cell.as_ptr() as usize - self.text.as_ptr() as usize;
+        (value::mixes(cell).digit && !cell.contains(' '))
+            .then(|| self.judged(from..from + cell.len(), Written::Loose))?
+    }
+
+    fn with_no_mark(&self, after: usize, shut: bool, spaced: bool) -> Option<Told> {
+        let rest = &self.text[after..];
+        // Else, or not, the one written there: env.PASSWORD || 'one'
+        for other in ["|| ", "?? ", "or ", "!= ", "!== "] {
+            if let Some(near) = rest.strip_prefix(other)
+                && near.starts_with(is_quote)
+            {
+                let quote = after + other.len();
+                return self.judged(quote + 1..self.closes(quote), Written::Quoted);
+            }
+        }
+        // setPassword("one")
+        let sure = self.said != Name::Perhaps;
+        if sure && !shut && !spaced && rest.starts_with('(') && rest[1..].starts_with(is_quote) {
+            return self.judged(after + 2..self.closes(after + 1), Written::Loose);
+        }
+        if let Some(sibling) = self.sibling(after, shut) {
+            return self.judged(sibling, Written::Quoted);
+        }
+        if shut {
+            return None;
+        }
+        let beside = spaced.then(|| self.beside(after)).flatten();
+        beside.or_else(|| self.in_words(self.end))
+    }
+
+    // define('DB_PASSWORD', 'one'): a name between quotes and the next thing the call is given.
+    fn is_an_argument(&self) -> bool {
+        let before = self.text[..self.start]
+            .trim_end_matches(is_quote)
+            .trim_end();
+        let Some(call) = before.strip_suffix('(') else {
+            return false;
+        };
+        let near = &call[call.floor_char_boundary(call.len().saturating_sub(24))..];
+        let word = near
+            .rsplit(|one: char| !of_a_name(one))
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        [
+            "def", "set", "put", "add", "header", "append", "insert", "env", "get",
+        ]
+        .iter()
+        .any(|one| word.contains(one))
+    }
+
+    // Only what gives a value opens them: at the end of a sentence they close.
+    fn three_quotes(&self, at: usize, gives: bool) -> Option<Told> {
+        let rest = &self.text[at..];
+        let with = ["\"\"\"", "'''"]
+            .into_iter()
+            .find(|one| rest.starts_with(one))?;
+        let level = self.view.level(at);
+        let same = (1..3).all(|nth| self.view.level(at + nth) == level);
+        let from = at + with.len();
+        let gives = gives || self.text[from..].starts_with(char::is_alphanumeric);
+        if !gives || !same {
+            return None;
+        }
+        let after = &self.view.text[from..];
+        if let Some(long) = after.find(with) {
+            return Some(Told::At(from..from + long));
+        }
+        if let Some(ends) = self.view.string_ends(from, level.saturating_sub(1)) {
+            return Some(Told::At(from..ends));
+        }
+        let left = &self.text[from..];
+        if !left.is_empty() && left.trim_matches(HIDDEN).is_empty() {
+            return None;
+        }
+        let next = Open::Quotes {
+            with,
+            named: self.name().to_owned(),
+            marked: !left.trim().is_empty(),
+        };
+        let at = if left.trim().is_empty() {
+            from..from
+        } else {
+            from..self.text.len()
+        };
+        Some(Told::Open(at, next))
+    }
+
+    fn said_at(&self, at: usize, setting: bool, line: bool, tagged: bool) -> Option<Told> {
+        let rest = &self.text[at..];
+        // ["one", "two"]
+        let listed = self.past(at, |one| one == '[' || is_blank(one));
+        if listed > at && self.text[listed..].starts_with(is_quote) {
+            return self.each(listed);
+        }
+        if let Some(quote) = self.quoted(at) {
+            return self.judged(quote + 1..self.closes(quote), Written::Quoted);
+        }
+        if rest.starts_with('{') && self.said == Name::Password {
+            let near = &rest[..rest.floor_char_boundary(256)];
+            let long = near
+                .find('}')
+                .filter(|long| !near[..*long].contains([':', '"', ' ']));
+            if let Some(long) = long {
+                return self.judged(at + 1..at + long, Written::Quoted);
+            }
+        }
+        // <password>one</password>, never Hidden<Password> {
+        let ends = match tagged {
+            true => at + rest.find("</")?,
+            false => self.ends(at),
+        };
+        let whole = &rest[..ends - at];
+        let bare = whole.trim_end_matches([',', ';', ')', ']', '}', '.', ':', '>', '*']);
+        let argued =
+            bare.len() < whole.len() && whole.ends_with([',', ')']) && !whole.contains('(');
+        let left = self.text[ends..].trim_start();
+        let alone = left.is_empty() || left.starts_with('#');
+        // password = one of several words
+        let words = self.text[at..].trim_end();
+        let several = words.len() <= FARTHEST && words.contains(' ') && !words.contains(is_quote);
+        if line && several && self.said == Name::Password {
+            let whole = words.split(" #").next().unwrap_or(words).trim_end();
+            let told = self.judged(at..at + whole.len(), Written::Quoted);
+            if told.is_some() {
+                return told;
+            }
+        }
+        let (written, long) = match (setting && !argued, tagged) {
+            (true, _) => (Written::Setting, whole.len()),
+            (_, true) => (Written::Quoted, bare.len()),
+            _ if line && alone && bare.len() == whole.len() => (Written::Line, bare.len()),
+            _ => (Written::Loose, bare.len()),
+        };
+        self.judged(at..at + long, written)
+    }
+
+    // As many as there are up to where the list closes, or the line ends.
+    fn each(&self, first: usize) -> Option<Told> {
+        let (mut all, mut at) = (Vec::new(), first);
+        while self.text[at..].starts_with(is_quote) {
+            let ends = self.closes(at);
+            if let Some(Told::At(one)) = self.judged(at + 1..ends, Written::Quoted) {
+                all.push(one);
+            }
+            if ends + 1 > self.text.len() {
+                break;
+            }
+            at = self.past(ends + 1, |one| one == ',' || is_blank(one));
+        }
+        (!all.is_empty()).then_some(Told::Each(all))
+    }
+
+    // A quote, or one a letter or a call of the language stands before: b"one", String::from("one").
+    fn quoted(&self, at: usize) -> Option<usize> {
+        let near = self.near(at);
+        if near.starts_with(is_quote) {
+            return Some(at);
+        }
+        let quote = near.find(is_quote)?;
+        let call = &near[..quote];
+        let letter = matches!(
+            call,
+            "b" | "r" | "f" | "u" | "L" | "@" | "$" | "br" | "rb" | "r#" | "br#" | "&"
+        );
+        let quiet = call.to_ascii_lowercase();
+        let asks = [
+            "env", "get", "arg", "find", "read", "prompt", "input", "t(", "config",
+        ]
+        .iter()
+        .any(|one| quiet.contains(one));
+        let called = !asks
+            && call.ends_with('(')
+            && call.starts_with(|one: char| one.is_ascii_alphabetic() || one == '[')
+            && call[..call.len() - 1].chars().all(|one| {
+                one.is_alphanumeric() || matches!(one, '_' | ':' | '.' | ' ' | '!' | '[' | ']')
+            });
+        (letter || called).then_some(at + quote)
+    }
+
+    // The same quote, of the string this one is in or of any around it.
+    fn closes(&self, quote: usize) -> usize {
+        let whole = self.view.text.as_str();
+        let with = whole[quote..].chars().next().unwrap_or('"');
+        let level = self.view.level(quote);
+        let mut shut = self.view.quote(with, quote + 1, level);
+        // 'it''s one'
+        while with == '\''
+            && let Some(at) = shut
+            && at > quote + 1
+            && whole[at + 1..].starts_with('\'')
+            && whole[at + 2..].starts_with(char::is_alphanumeric)
+        {
+            shut = self.view.quote(with, at + 2, level);
+        }
+        // The other two mean nothing to the string around them, which may end before they close.
+        let around = match with {
+            '"' => None,
+            _ => self.view.string_ends(quote + 1, u32::MAX),
+        };
+        let first = match (shut, around) {
+            (Some(shut), Some(around)) => Some(shut.min(around)),
+            (shut, around) => shut.or(around),
+        };
+        let ends = self.text.len();
+        let shut = first.unwrap_or(ends).max(quote + 1);
+        // Past its line only when the line break is inside the same quotes.
+        let holds = with == '"' && ends < whole.len() && self.view.depth(ends) >= level;
+        if shut > ends && !holds {
+            ends.max(quote + 1)
+        } else {
+            shut
+        }
+    }
+
+    // Where nothing says so, a value goes on until what could not be part of it.
+    fn ends(&self, at: usize) -> usize {
+        let ends = self.view.next(('.', 0), at, || Some(self.ends_from(at)));
+        ends.unwrap_or(self.text.len()).min(self.text.len())
+    }
+
+    fn ends_from(&self, at: usize) -> usize {
+        let rest = &self.text[at..];
+        let mut last = ' ';
+        let mut slashes = 0;
+        for (long, one) in rest.char_indices() {
+            let after = &rest[long + one.len_utf8()..];
+            let joins = last.is_alphanumeric() && after.starts_with(char::is_alphanumeric);
+            if one == '\\' {
+                slashes += 1;
+                if slashes == 1 && self.view.escapes_at(at + long) {
+                    return at + long;
+                }
+                continue;
+            }
+            slashes = 0;
+            let ends = match one {
+                '"' => !joins || self.view.closes_an_object(at + long),
+                '`' | '\'' => !joins,
+                '<' => after.starts_with('/') || after.starts_with("br"),
+                '&' | ';' | ',' | '|' => another_follows(after),
+                one => one.is_whitespace() || one == NOTHING,
+            };
+            if ends {
+                return at + long;
+            }
+            last = one;
+        }
+        self.text.len()
+    }
+
+    // password: str = "one"
+    fn past_its_type(&self, at: usize) -> Option<usize> {
+        let near = self.near(at);
+        let long = near.find(" = ")?;
+        let of_a_type = |one: char| {
+            one.is_alphanumeric()
+                || matches!(
+                    one,
+                    '_' | '<' | '>' | '[' | ']' | '|' | '.' | ',' | ' ' | '&' | '\'' | '?' | ':'
+                )
+        };
+        let said = near[..long].chars().all(of_a_type)
+            && near.starts_with(|one: char| one.is_ascii_alphabetic() || one == '&');
+        said.then_some(at + long + 3)
+    }
+
+    // password: &db one
+    fn past_an_anchor(&self, at: usize) -> usize {
+        let near = self.near(at);
+        if !near.starts_with(['&', '!']) {
+            return at;
+        }
+        let word = near.find(' ').unwrap_or(0);
+        let plain = near[..word]
+            .chars()
+            .skip(1)
+            .all(|one| of_a_name(one) || one == '!');
+        if plain && word > 1 {
+            self.past(at + word, is_blank)
+        } else {
+            at
+        }
+    }
+
+    fn past_the_scheme(&self, at: usize) -> usize {
+        let from = at + usize::from(self.text[at..].starts_with(is_quote));
+        let word: usize = self.text[from..]
+            .bytes()
+            .take(16)
+            .take_while(|one| one.is_ascii_alphabetic() || *one == b'-')
+            .count();
+        let schemes = [
+            "bearer", "basic", "token", "apikey", "api-key", "key", "digest",
+        ];
+        let said = schemes.contains(&self.text[from..from + word].to_ascii_lowercase().as_str());
+        match said && self.text[from + word..].starts_with(' ') {
+            true => self.past(from + word, |one| one == ' '),
+            false => at,
+        }
+    }
+
+    fn indent(&self) -> usize {
+        indent_of(&self.text[self.begins.min(self.start)..])
+    }
+
+    // password: | and its lines further in.
+    fn block(&self, at: usize) -> Option<Open> {
+        let near = self.near(at);
+        if self.said == Name::Perhaps || !near.starts_with(['|', '>']) {
+            return None;
+        }
+        let after =
+            near[1..].trim_start_matches(['-', '+', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+        let bare = after.trim_start();
+        let opens = bare.is_empty() || (bare.len() < after.len() && bare.starts_with('#'));
+        opens.then(|| Open::Block {
+            indent: self.indent(),
+            named: self.name().to_owned(),
+            marked: false,
+        })
+    }
+
+    // {"name": "DB_PASSWORD", "value": "one"}, <add key="Password" value="one"/>
+    fn sibling(&self, after: usize, shut: bool) -> Option<Range<usize>> {
+        if !shut && !self.text[after..].starts_with("</") {
+            return None;
+        }
+        let near = &self.text[after..self.text.floor_char_boundary(after + 2 * FARTHEST)];
+        let at = after + beside_a_name(near)?;
+        if self.text[at..].starts_with(is_quote) {
+            return Some(at + 1..self.closes(at));
+        }
+        let ends =
+            |one: char| one.is_whitespace() || is_quote(one) || matches!(one, '<' | ',' | '}');
+        let long = self.view.next(('<', 0), at, || {
+            let long = self.text[at..].find(ends);
+            Some(long.map_or(self.text.len(), |long| at + long))
+        });
+        Some(at..long.unwrap_or(self.text.len()).min(self.text.len()))
+    }
+
+    fn left_for_later(&self) -> Option<Open> {
+        if self.is_the_value_of_a_name() {
+            return Some(Open::name(self.name()));
+        }
+        if self.said == Name::Perhaps {
+            return None;
+        }
+        let shuts = |one: char| is_quote(one) || is_blank(one) || one == '*';
+        let after = self.past(self.end, shuts);
+        if let Some(rest) = self.text[after..].strip_prefix(':')
+            && self.opens_its_line()
+            && matches!(rest.trim_matches(['*', ' ', '\r']), "" | "[")
+        {
+            return Some(Open::Under {
+                listed: rest.contains('['),
+                indent: self.indent(),
+                named: self.name().to_owned(),
+            });
+        }
+        // A column of a table has nothing else in its cell.
+        let sep = [',', ';', '\t', '|'];
+        let left = self.text[self.begins.min(self.start)..self.start]
+            .trim_end_matches(|one| is_quote(one) || one == ' ');
+        let right = self.text[self.end..].trim_start_matches(|one| is_quote(one) || one == ' ');
+        let edge = |one: &str, found: bool| one.is_empty() || one.ends_with('\n') || found;
+        if self.said != Name::Password
+            || !edge(left, left.ends_with(sep))
+            || !(right.is_empty() || right.starts_with(sep))
+        {
+            return None;
+        }
+        a_table(
+            undecorated(&self.text[self.begins.min(self.start)..]),
+            self.name(),
+        )
+    }
+
+    fn is_the_value_of_a_name(&self) -> bool {
+        let shuts = |one: char| is_quote(one) || matches!(one, ',' | ' ' | '\r' | '{');
+        let after = &self.text[self.past(self.end, shuts)..];
+        let ends =
+            after.is_empty() || after == "</key>" || after == "</name>" || after.starts_with('#');
+        let near = self.text.floor_char_boundary(self.start.saturating_sub(16));
+        let before =
+            self.text[near..self.start].trim_end_matches(|one| is_quote(one) || one == ' ');
+        let said = before.strip_suffix([':', '=', '>']).unwrap_or(before);
+        let marked = said.len() < before.len();
+        let said = said
+            .trim_end_matches(|one| is_quote(one) || one == ' ')
+            .to_ascii_lowercase();
+        ends && ((marked && (said.ends_with("name") || said.ends_with("key")))
+            || said.ends_with("variable"))
+    }
+
+    // --password one, machine a login b password one, set PASSWORD one
+    fn beside(&self, at: usize) -> Option<Told> {
+        let flag = self.name().starts_with('-');
+        if self.text[at..].starts_with(is_quote) {
+            let to = self.closes(at);
+            let said = value::mixes(&self.view.text[at + 1..to]);
+            return (flag || (said.digit && !said.space))
+                .then(|| self.judged(at + 1..to, Written::Quoted))?;
+        }
+        let to = self.ends(at);
+        let word = self.text[at..to].trim_end_matches([',', ';', ')', '.', ':']);
+        let near = &self.text[self
+            .text
+            .floor_char_boundary(self.start.saturating_sub(FARTHEST))
+            ..self.start];
+        let before = self.before();
+        let given = ["set", "set -gx", "set -x", "setx", "setenv", "ENV"].contains(&before);
+        let alone = before.is_empty() && self.text[to..].trim().is_empty();
+        let said = value::mixes(word);
+        let known = flag || given || near.contains("login ") || (alone && said.digit);
+        if !known && !said.all() {
+            return None;
+        }
+        let written = if known {
+            Written::Setting
+        } else {
+            Written::Loose
+        };
+        self.judged(at..at + word.len(), written)
+    }
+
+    // The password of the wifi is one. Password (work): one
+    fn in_words(&self, at: usize) -> Option<Told> {
+        if self.said == Name::Perhaps {
+            return None;
+        }
+        let near = self.near(at);
+        let mark = [" is ", " es ", " est ", ": ", " - ", " = ", " → "]
+            .iter()
+            .filter_map(|one| near.find(one).map(|at| (at, at + one.len())))
+            .min()?;
+        let words = &near[..mark.0];
+        let plain = words.split_whitespace().count() <= 4
+            && words
+                .chars()
+                .all(|one| one.is_alphanumeric() || matches!(one, ' ' | '(' | ')' | '_' | '-'));
+        if !plain {
+            return None;
+        }
+        let from = self.past(at + mark.1, |one| {
+            is_blank(one) || is_quote(one) || one == '*'
+        });
+        let to = self.ends(from).max(from);
+        let word = self.text[from..to].trim_end_matches([',', ';', ')', '.', ':', '*', '!', '?']);
+        let said = value::mixes(word);
+        let chosen = !word.starts_with("0x")
+            && !word.contains('=')
+            && said.digit
+            && (said.lower || said.upper)
+            && (word.len() >= 8 || said.all());
+        chosen.then(|| self.judged(from..from + word.len(), Written::Loose))?
+    }
+
+    fn judged(&self, at: Range<usize>, written: Written) -> Option<Told> {
+        value::is_secret(self.view.text.get(at.clone())?, self.said, written)
+            .then_some(Told::At(at))
+    }
+}
+
+fn another_follows(after: &str) -> bool {
+    let said = after
+        .bytes()
+        .take(40)
+        .take_while(|one| {
+            one.is_ascii_alphanumeric() || matches!(one, b'_' | b'-' | b' ' | b'.' | b'"')
+        })
+        .count();
+    after.is_empty() || (said > 0 && after[said..].starts_with(['=', ':']))
+}
+
+/// Where the value starts, when what comes next is the value of the name just said.
+pub(super) fn beside_a_name(text: &str) -> Option<usize> {
+    let skip = |text: &str| {
+        let left =
+            |one: char| is_quote(one) || one.is_whitespace() || matches!(one, ',' | '<' | NOTHING);
+        text.len() - text.trim_start_matches(left).len()
+    };
+    let mut at = skip(text);
+    for tag in ["/key>", "/name>"] {
+        if text[at..].starts_with(tag) {
+            at += tag.len();
+            at += skip(&text[at..]);
+        }
+    }
+    let rest = &text[at..];
+    if let Some(tag) = ["string>", "value>"]
+        .iter()
+        .find(|one| rest.starts_with(**one))
+    {
+        return Some(at + tag.len());
+    }
+    let word = ["value", "default"].into_iter().find(|one| {
+        rest.get(..one.len())
+            .is_some_and(|said| said.eq_ignore_ascii_case(one))
+    })?;
+    let bare = rest[word.len()..].trim_start_matches(|one: char| is_quote(one) || one == ' ');
+    let bare = bare.strip_prefix([':', '='])?.trim_start_matches(' ');
+    Some(text.len() - bare.len())
+}

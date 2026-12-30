@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { type FolderKept, type FolderRoot, pageOf, useFolderKept, useOpenAsked } from "./folders";
+import { type FolderKept, type FolderPlace, pageOf, useFolderKept, useOpenAsked } from "./folders";
 import PluginFolder from "./PluginFolder";
 
 interface Props {
-  readonly root: FolderRoot;
+  readonly root: FolderPlace;
   /** Its id, or null while it is not made. */
   readonly folder: string | null;
   /** What the folder shows as any other, with nobody to give it a page or when the page fails. */
@@ -24,7 +24,7 @@ function Page({ root, folder, otherwise, kept }: PageProps) {
   return <PluginFolder root={root} kept={kept} folder={folder} onFailed={() => setFailed(true)} />;
 }
 
-/** What opens with a folder of Tisty's own: the page of the plugin that keeps it, or the folder itself. */
+/** What opens with a folder: the page of the plugin that shows it, or the folder itself. */
 export default function FolderPage({ onMade, ...at }: Props) {
   const kept = useFolderKept(at.root);
   const { folder } = at;
@@ -32,5 +32,5 @@ export default function FolderPage({ onMade, ...at }: Props) {
     if (folder !== null) onMade(folder);
   }, [folder, onMade]);
   if (!kept?.tree.page) return at.otherwise;
-  return <Page key={pageOf(kept)} {...at} kept={kept} />;
+  return <Page key={`${at.root} ${pageOf(kept)}`} {...at} kept={kept} />;
 }

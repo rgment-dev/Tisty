@@ -1079,6 +1079,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
     crate::plugin_trees::forget(&paths.private(), &record.id);
+    crate::plugin_folders::forget(&paths.private(), &record.id)?;
     crate::plugin_bridge::proposed::disown(&paths.private(), &record.id);
     crate::plugin_agents::resolve::disown(&record.id);
     crate::plugin_agents::write::disown(&record.id);
@@ -1328,7 +1329,7 @@ pub struct Places {
 }
 
 // Two folders may share a name under different parents, so each is shown by its path.
-fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> String {
+pub(crate) fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> String {
     let mut names = Vec::new();
     let mut at = Some(from);
     while let Some(id) = at {

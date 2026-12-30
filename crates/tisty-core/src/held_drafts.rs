@@ -1,0 +1,550 @@
+//! What the person is writing through a plugin and has not saved, kept on this computer alone and never lost to a page
+//! that closes: two words that do not fit together are two drafts, and only a drop or a landing takes one away.
+mod file;
+mod landing;
+mod live;
+
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use ulid::Ulid;
+
+use crate::merge::merged;
+
+pub use landing::{Landing, Stands, block_now, landing, on_closing, stands};
+use live::{Known, Live, Over};
+
+pub const LONGEST: usize = 1024 * 1024;
+/// Of one plugin. One already begun goes on past it, and so do words that would not fit into another.
+pub const MOST: usize = 200;
+const LEFT: &str = ".left";
+
+/// Where the words go once saved.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "in", rename_all = "lowercase")]
+pub enum To {
+    Doc {
+        doc: String,
+    },
+    Entry {
+        doc: String,
+        entry: String,
+    },
+    /// Its place among those of its language is only a hint: one put above it moves it.
+    Block {
+        doc: String,
+        language: String,
+        nth: usize,
+    },
+    /// Not there yet, nor maybe the document that will take it.
+    New {
+        kind: String,
+        /// How to name the document that takes it, if there is none yet.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        note: bool,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        fields: BTreeMap<String, Value>,
+    },
+}
+
+impl To {
+    pub fn doc(&self) -> Option<&str> {
+        match self {
+            Self::Doc { doc } | Self::Entry { doc, .. } | Self::Block { doc, .. } => Some(doc),
+            Self::New { .. } => None,
+        }
+    }
+
+    pub fn is_new(&self) -> bool {
+        matches!(self, Self::New { .. })
+    }
+
+    /// Where words said for `said` go when they were going here, or nothing when it is another place.
+    fn goes(&self, said: &Self) -> Option<Self> {
+        match (self, said) {
+            (Self::New { .. }, _) => Some(said.clone()),
+            (_, Self::New { .. }) => Some(self.clone()),
+            (
+                Self::Block { doc, language, .. },
+                Self::Block {
+                    doc: other,
+                    language: spoken,
+                    ..
+                },
+            ) => (doc == other && language == spoken).then(|| said.clone()),
+            _ => (self == said).then(|| said.clone()),
+        }
+    }
+
+    // Two halves of a drawing or a table of data can each be right and make nothing together.
+    fn weaves(&self) -> bool {
+        !matches!(self, Self::Block { .. })
+    }
+}
+
+/// What Tisty does by itself with the words once the page that holds them closes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WhenClosed {
+    #[default]
+    Save,
+    /// They wait where they are, and nobody is asked.
+    Keep,
+    Ask,
+}
+
+impl WhenClosed {
+    fn saves(&self) -> bool {
+        *self == Self::Save
+    }
+}
+
+/// What the place said when the person began to write there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Base {
+    pub text: String,
+    pub print: String,
+}
+
+impl Base {
+    pub fn of(text: &str) -> Self {
+        Self {
+            text: text.to_owned(),
+            print: crate::docs::print_of_text(text),
+        }
+    }
+}
+
+/// A save that went out: the words it carried and how the document would read with them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Sent {
+    pub text: String,
+    pub doc: String,
+    pub print: String,
+    /// Where the words are once they land.
+    pub to: To,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Draft {
+    pub id: String,
+    pub plugin: String,
+    pub to: To,
+    pub text: String,
+    pub base: Option<Base>,
+    pub at: Timestamp,
+    pub closed: WhenClosed,
+    pub sent: Option<Sent>,
+}
+
+impl Draft {
+    /// What a page that takes these words says it writes over.
+    pub fn print(&self) -> String {
+        crate::docs::print_of_text(&self.text)
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Holding<'a> {
+    pub draft: Option<&'a str>,
+    pub to: &'a To,
+    pub text: &'a str,
+    /// Of the last text the page took, the place's or the draft's, and not of what it typed since.
+    pub print: Option<&'a str>,
+    /// What the place said, when that print is of it.
+    pub base: Option<&'a Base>,
+    pub closed: WhenClosed,
+}
+
+/// What is held after a word: with nothing on the disk when it says what the place already does.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Held {
+    pub draft: Draft,
+    pub kept: bool,
+}
+
+#[derive(Debug)]
+pub enum Refused {
+    Invalid,
+    Missing,
+    TooBig,
+    Full,
+    Unkept(crate::Error),
+}
+
+impl From<crate::Error> for Refused {
+    fn from(why: crate::Error) -> Self {
+        Self::Unkept(why)
+    }
+}
+
+type Answer<T> = std::result::Result<T, Refused>;
+
+pub struct HeldDrafts {
+    folder: PathBuf,
+    live: Mutex<Live>,
+}
+
+fn plain(name: &str) -> bool {
+    let mut parts = Path::new(name).components();
+    matches!(parts.next(), Some(Component::Normal(_)))
+        && parts.next().is_none()
+        && !name.starts_with('.')
+}
+
+fn id_ok(id: &str) -> bool {
+    id.parse::<Ulid>().is_ok_and(|one| one.to_string() == id)
+}
+
+fn blank(to: &To, text: &str) -> bool {
+    to.is_new() && text.trim().is_empty()
+}
+
+impl HeldDrafts {
+    pub fn at(paths: &crate::Paths) -> Self {
+        Self::of(paths.plugin_drafts())
+    }
+
+    pub fn of(folder: PathBuf) -> Self {
+        Self {
+            folder,
+            live: Mutex::default(),
+        }
+    }
+
+    fn turn(&self) -> MutexGuard<'_, Live> {
+        self.live.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn home(&self, plugin: &str) -> Answer<PathBuf> {
+        match plain(plugin) {
+            true => Ok(self.folder.join(plugin)),
+            false => Err(Refused::Invalid),
+        }
+    }
+
+    /// Keeps what a page says it holds. `writer` is that page: what it last said tells its words from another page's.
+    pub fn hold(
+        &self,
+        plugin: &str,
+        writer: &str,
+        said: Holding<'_>,
+        now: Timestamp,
+    ) -> Answer<Held> {
+        let home = self.home(plugin)?;
+        if said.text.len() > LONGEST {
+            return Err(Refused::TooBig);
+        }
+        let said = Holding {
+            print: said.print.or(said.base.map(|base| base.print.as_str())),
+            ..said
+        };
+        let live = &mut *self.turn();
+        let named = match said.draft {
+            Some(id) if !id_ok(id) => return Err(Refused::Invalid),
+            Some(id) => Some(live.gone_to(id, writer)),
+            None => None,
+        };
+        let there = match &named {
+            Some(id) => live.read(&home, id)?,
+            None if said.to.is_new() => None,
+            None => live.in_the_same_place(&home, &said, writer)?,
+        };
+        let rest = named.as_ref().and_then(|id| live.rest(&home, id).cloned());
+        let (was, begun) = match (there, rest) {
+            (Some(was), _) => (Some(was), true),
+            (None, Some(rest)) => (Some(rest.draft), rest.begun),
+            (None, None) => (None, false),
+        };
+        let to = was.as_ref().and_then(|was| was.to.goes(said.to));
+        let (Some(was), Some(to)) = (was, to) else {
+            return fresh(live, &home, plugin, writer, named, said, now);
+        };
+        let over = live.over(&home, writer, &was, said.print, said.base);
+        let fits = over
+            .as_ref()
+            .and_then(|over| together(over, &was, said.text));
+        let fits = fits.filter(|(text, _)| text.len() <= LONGEST);
+        let said_over = match &over {
+            Some(Over::Held(known)) => known.with(said.text),
+            Some(Over::Place(base)) => Known::place(base).with(said.text),
+            None => Known::loose(said.text, said.base),
+        };
+        let draft = match fits {
+            Some((text, base)) => Draft {
+                to,
+                text,
+                base,
+                at: now,
+                closed: live.closing(&home, &was.id, writer, said.closed),
+                ..was.clone()
+            },
+            None => Draft {
+                id: Ulid::generate().to_string(),
+                plugin: was.plugin.clone(),
+                to,
+                text: said.text.to_owned(),
+                base: said_over.base.clone(),
+                at: now,
+                closed: said.closed,
+                sent: None,
+            },
+        };
+        let kept = held(live, &home, &was, &draft, begun)?;
+        if draft.id != was.id {
+            live.went(&was.id, writer, &draft.id);
+        }
+        live.said(&home, writer, said_over, &said, &draft);
+        Ok(Held { draft, kept })
+    }
+
+    /// All a plugin holds, the last written first; `writer` may take any of them from here on.
+    pub fn all(&self, plugin: &str, writer: &str) -> Answer<Vec<Draft>> {
+        let home = self.home(plugin)?;
+        let live = &mut *self.turn();
+        let all = live.every(&home)?;
+        for one in &all {
+            live.told(&home, writer, one);
+        }
+        Ok(all)
+    }
+
+    pub fn one(&self, plugin: &str, id: &str) -> Answer<Draft> {
+        let home = self.home(plugin)?;
+        found(&mut self.turn(), &home, id)
+    }
+
+    /// Lets go of the words for good.
+    pub fn drop(&self, plugin: &str, id: &str) -> Answer<()> {
+        let home = self.home(plugin)?;
+        let live = &mut *self.turn();
+        found(live, &home, id)?;
+        live.taken_away(&home, id)?;
+        Ok(())
+    }
+
+    /// Said, and on the disk, before the document is written: cut right after, the next run knows the words landed and
+    /// does not write them twice. A place that says them already takes this and `landed` too, never a drop: words typed
+    /// since would go with it.
+    pub fn sending(&self, plugin: &str, id: &str, sent: Sent) -> Answer<()> {
+        let home = self.home(plugin)?;
+        let live = &mut *self.turn();
+        let draft = found(live, &home, id)?;
+        Ok(live.sent(&home, draft, sent)?)
+    }
+
+    /// The words that went out are in the document. Any typed meanwhile stay held, over the ones that landed.
+    pub fn landed(&self, plugin: &str, id: &str) -> Answer<Option<Draft>> {
+        let home = self.home(plugin)?;
+        let live = &mut *self.turn();
+        let draft = found(live, &home, id)?;
+        match draft.sent.clone() {
+            Some(sent) => over_what_landed(live, &home, draft, sent),
+            None => Err(Refused::Missing),
+        }
+    }
+
+    /// What a run that was cut left sent: `reads` says whether that document holds, or held, that print.
+    pub fn settled(&self, plugin: &str, reads: impl Fn(&Sent) -> bool) -> Answer<Vec<Draft>> {
+        let home = self.home(plugin)?;
+        let live = &mut *self.turn();
+        file::swept(&home);
+        let mut left = Vec::new();
+        for one in live.every(&home)? {
+            match one.sent.clone().filter(&reads) {
+                Some(sent) => left.extend(over_what_landed(live, &home, one, sent)?),
+                None => left.push(one),
+            }
+        }
+        Ok(left)
+    }
+
+    /// A document deleted for good takes its words from every plugin's drafts, and from those left to the person.
+    pub fn purged(&self, doc: &str) -> Answer<()> {
+        let live = &mut *self.turn();
+        for home in file::homes(&self.folder)? {
+            for one in live.every(&home)? {
+                if one.to.doc() == Some(doc) {
+                    live.taken_away(&home, &one.id)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// A page that is gone says nothing more, so what it last said is forgotten; its words stay.
+    pub fn closed(&self, writer: &str) {
+        self.turn().closed(writer);
+    }
+
+    /// A removed plugin's words are the person's: they wait for them apart, where no plugin given its id reads them.
+    pub fn left_behind(&self, plugin: &str) -> Answer<usize> {
+        let home = self.home(plugin)?;
+        let live = &mut *self.turn();
+        let all = live.every(&home)?;
+        let left = self.folder.join(LEFT);
+        for one in &all {
+            live.whole(&left, one)?;
+            live.taken_away(&home, &one.id)?;
+        }
+        file::swept(&home);
+        let _ = std::fs::remove_dir(&home);
+        Ok(all.len())
+    }
+
+    pub fn left(&self) -> Answer<Vec<Draft>> {
+        Ok(self.turn().every(&self.folder.join(LEFT))?)
+    }
+
+    pub fn left_let_go(&self, id: &str) -> Answer<()> {
+        let left = self.folder.join(LEFT);
+        let live = &mut *self.turn();
+        found(live, &left, id)?;
+        Ok(live.taken_away(&left, id)?)
+    }
+}
+
+fn found(live: &mut Live, home: &Path, id: &str) -> Answer<Draft> {
+    match id_ok(id) {
+        true => live.read(home, id)?.ok_or(Refused::Missing),
+        false => Err(Refused::Invalid),
+    }
+}
+
+fn over_what_landed(
+    live: &mut Live,
+    home: &Path,
+    draft: Draft,
+    sent: Sent,
+) -> Answer<Option<Draft>> {
+    live.landed(home, &draft.id);
+    let left = Draft {
+        to: sent.to,
+        base: Some(Base::of(&sent.text)),
+        sent: None,
+        ..draft
+    };
+    if left.text == sent.text {
+        live.taken_away(home, &left.id)?;
+        live.rests(home, left, true);
+        return Ok(None);
+    }
+    live.whole(home, &left)?;
+    Ok(Some(left))
+}
+
+fn fresh(
+    live: &mut Live,
+    home: &Path,
+    plugin: &str,
+    writer: &str,
+    named: Option<String>,
+    said: Holding<'_>,
+    now: Timestamp,
+) -> Answer<Held> {
+    // Never under the name it came with: that may be of a file this release cannot read.
+    let under = || live.under(home, named.as_deref()?, writer);
+    let draft = Draft {
+        id: Ulid::generate().to_string(),
+        plugin: plugin.to_owned(),
+        to: said.to.clone(),
+        text: said.text.to_owned(),
+        base: said.base.cloned().or_else(under),
+        at: now,
+        closed: said.closed,
+        sent: None,
+    };
+    let kept = !says_nothing(&draft);
+    if kept {
+        in_room(live, home)?;
+        live.whole(home, &draft)?;
+    } else {
+        live.rests(home, draft.clone(), false);
+    }
+    if let Some(was) = named {
+        live.went(&was, writer, &draft.id);
+    }
+    live.said(home, writer, Known::of(&draft), &said, &draft);
+    Ok(Held { draft, kept })
+}
+
+fn in_room(live: &mut Live, home: &Path) -> Answer<()> {
+    match live.every(home)?.len() < MOST {
+        true => Ok(()),
+        false => Err(Refused::Full),
+    }
+}
+
+/// Whether the draft is on the disk once this is done.
+fn held(live: &mut Live, home: &Path, was: &Draft, draft: &Draft, begun: bool) -> Answer<bool> {
+    let on_disk = draft.id == was.id && live.rest(home, &was.id).is_none();
+    if says_nothing(draft) && draft.sent.is_none() {
+        if on_disk {
+            live.taken_away(home, &draft.id)?;
+        }
+        live.rests(home, draft.clone(), begun);
+        return Ok(false);
+    }
+    if on_disk {
+        live.changed(home, was, draft)?;
+        return Ok(true);
+    }
+    if !begun {
+        in_room(live, home)?;
+    }
+    live.whole(home, draft)?;
+    Ok(true)
+}
+
+fn says_nothing(draft: &Draft) -> bool {
+    let as_it_was = draft
+        .base
+        .as_ref()
+        .is_some_and(|base| base.text == draft.text);
+    as_it_was || blank(&draft.to, &draft.text)
+}
+
+/// The words of both and what is under them, or none when they do not fit.
+fn together(over: &Over, was: &Draft, text: &str) -> Option<(String, Option<Base>)> {
+    let kept = || Some((was.text.clone(), was.base.clone()));
+    let taken = |base: Option<&Base>| Some((text.to_owned(), base.cloned()));
+    let weaves = was.to.weaves();
+    match over {
+        _ if was.text == text => kept(),
+        Over::Held(known) if known.text == text => kept(),
+        Over::Held(known) if known.text == was.text => taken(was.base.as_ref()),
+        Over::Held(known) if weaves => {
+            Some((merged(&known.text, text, &was.text)?, was.base.clone()))
+        }
+        Over::Place(base) if base.text == text => kept(),
+        Over::Place(base) if base.text == was.text || says_nothing(was) => taken(Some(base)),
+        Over::Place(base) if weaves => {
+            // The words held come up to what the place says now before any other joins them.
+            let under = was.base.as_ref()?;
+            let up = match under.text == base.text {
+                true => was.text.clone(),
+                false => merged(&under.text, &was.text, &base.text)?,
+            };
+            Some((merged(&base.text, text, &up)?, Some(base.clone())))
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[path = "held_drafts_test.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "held_drafts/cut_test.rs"]
+mod cut;
+
+#[cfg(test)]
+#[path = "held_drafts/windows_test.rs"]
+mod windows;

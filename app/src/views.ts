@@ -3,7 +3,7 @@ import type { Axis } from "./archive";
 import type { List, Reading, View } from "./core";
 import { ahead, every, repeating, turnOf, unlisted } from "./examples";
 import { fill, t } from "./locales";
-import type { FolderRoot } from "./plugins/folders";
+import type { FolderPlace } from "./plugins/folders";
 import { openPlugins, viewOf } from "./plugins/host";
 import type { RowId, Shelf } from "./settingsRows";
 
@@ -83,7 +83,7 @@ export interface Chosen {
   named?: Named;
   doc?: string;
   /// A folder of Tisty's own whose page opens even before the folder is made.
-  root?: FolderRoot;
+  root?: FolderPlace;
   near?: string;
   besideTask?: string;
   /// Where the person was before a view of a plugin, which goes back there.

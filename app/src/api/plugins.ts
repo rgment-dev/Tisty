@@ -326,3 +326,83 @@ export type BlockAsked =
 
 export const pluginBlock = (asked: BlockAsked): Promise<string | null> =>
   invoke("plugin_block", { asked });
+
+export type SendTo =
+  | {
+      readonly kind: "site";
+      readonly host: string;
+      readonly address: string;
+      readonly verb: string;
+      readonly from: string | null;
+    }
+  /** Its host is empty for what has no site, such as a mail to write. */
+  | { readonly kind: "browser"; readonly host: string; readonly address: string }
+  | {
+      readonly kind: "script";
+      readonly name: string;
+      readonly with: string;
+      readonly seconds: number;
+    }
+  | { readonly kind: "folder"; readonly at: string };
+
+export interface SendItem {
+  readonly what: "file" | "text" | "headers" | "script";
+  readonly name: string;
+  readonly weighs: number;
+  readonly kind: "text" | "picture" | "bytes";
+  /** What its first bytes say it is; none when they say nothing known. */
+  readonly label: string | null;
+  readonly misnamed: boolean;
+  readonly lines: number;
+  readonly begins: string;
+}
+
+export interface SendKey {
+  /** None when it is in the address. */
+  readonly item: number | null;
+  readonly line: number | null;
+  readonly named: string;
+}
+
+/** What a plugin that talked with an agent wants to send off this computer, as Rust holds it. */
+export interface PluginSend {
+  readonly ticket: string;
+  readonly plugin: Required<Pick<OpenPlugin, "id" | "name" | "provenance">>;
+  readonly withdrawn: boolean;
+  readonly to: SendTo;
+  readonly items: readonly SendItem[];
+  /** The first ones, and how many more there are. */
+  readonly keys: readonly SendKey[];
+  readonly keysMore: number;
+  readonly withKey: string | null;
+}
+
+export interface SendRow {
+  readonly line: number;
+  readonly goesOn: boolean;
+  readonly key: boolean;
+  readonly text: string;
+}
+
+export interface SendPiece {
+  readonly page: number;
+  readonly of: number;
+  readonly rows: readonly SendRow[];
+}
+
+export const pluginSend = (): Promise<PluginSend | null> => invoke("plugin_send");
+
+export const pluginSendAnswer = (ticket: string, yes: boolean): Promise<void> =>
+  invoke("plugin_send_answer", { ticket, yes });
+
+export const pluginSendPiece = (ticket: string, item: number, page: number): Promise<SendPiece> =>
+  invoke("plugin_send_piece", { ticket, item, page });
+
+export const pluginSendFind = (
+  ticket: string,
+  item: number,
+  sought: { readonly line: number } | { readonly words: string; readonly after: number | null },
+): Promise<number | null> => invoke("plugin_send_find", { ticket, item, ...sought });
+
+export const pluginSendPicture = (ticket: string, item: number): Promise<string | null> =>
+  invoke("plugin_send_picture", { ticket, item });

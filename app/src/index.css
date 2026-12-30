@@ -575,6 +575,19 @@ label:has(> input.sr-only:focus-visible) {
 .lent-above:empty {
   display: none;
 }
+/* Over a document of a folder the person gave a plugin: as wide as its page, and nothing while the card draws nothing. */
+.lively-room > .given-above {
+  width: round(down, 100%, 1px);
+  max-width: var(--measure-across, 672px);
+}
+.given-above:has(> [data-empty]) {
+  padding: 0;
+  border: 0;
+}
+.given-above:not(:has(> [data-empty])) ~ .tisty-sheet {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
 .card-coming {
   position: sticky;
   top: 0;
@@ -1739,6 +1752,11 @@ label:has(> input.sr-only:focus-visible) {
 
 html[data-previewing] [data-chrome] {
   display: none;
+}
+
+/* Over every picture and menu goes what a plugin would send, and over it only what closes the window. */
+html[data-sending] [data-chrome] {
+  z-index: 95;
 }
 
 .brainstorm-mark {

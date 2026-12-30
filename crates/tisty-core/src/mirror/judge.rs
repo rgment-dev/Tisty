@@ -55,11 +55,17 @@ pub fn weigh(base: Option<&Row>, here: &str, now: Option<Vec<u8>>) -> Drift {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ways {
     pub out: bool,
     pub back: bool,
+}
+
+impl Ways {
+    pub(super) fn none(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,9 +88,13 @@ pub struct Answer {
 pub struct Case<'a> {
     pub ways: Ways,
     /// The person chose to be asked each time, or what is written gets run.
-    pub asks: bool,
+    pub asks: Ways,
     /// The document holds words of others that the person has not let out this way.
     pub others: bool,
+    /// Its words were last the person's on another computer, and here they wait each time.
+    pub elsewhere: bool,
+    /// The document leaves no word in the file.
+    pub blank: bool,
     pub answer: Option<&'a Answer>,
 }
 
@@ -96,6 +106,8 @@ pub enum Act {
     Write,
     Bring,
     Weave,
+    /// The document goes to another file now, and this one, as Tisty left it, was taken away with a copy kept.
+    Leave,
     Wait(Why),
 }
 
@@ -113,6 +125,9 @@ pub enum Why {
     Older,
     /// The file was left with no words: more often a write cut halfway than somebody's choice.
     Emptied,
+    /// The document was left with no words, and would empty its file or make one with none.
+    Blank,
+    Elsewhere,
     /// Another document goes to the same file.
     Two,
     /// The folder is not here: a disk away, not files thrown away.
@@ -128,6 +143,8 @@ pub enum Why {
     /// Something wrote it while it was being looked at.
     Moving,
     Paused,
+    /// The document goes to another file now, and somebody wrote in this one since.
+    Behind,
     /// Said by a later Tisty, in words this one does not know.
     Unread,
     /// The person has not said yes on this computer to what it says now.
@@ -136,6 +153,12 @@ pub enum Why {
     Astray,
     /// The place leads somewhere else now, and the person has not chosen again.
     Moved,
+    /// The person has not chosen a folder for the place on this computer.
+    Unchosen,
+    /// The person said that the place is not for this computer.
+    NotHere,
+    /// The system lets nobody into the place.
+    Shut,
     Failed,
 }
 
@@ -159,22 +182,28 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
     }
     match drift {
         Drift::New | Drift::Doc if !case.ways.out => Act::Wait(Why::OnlyBack),
+        Drift::New | Drift::Doc if case.blank => Act::Wait(Why::Blank),
         Drift::New | Drift::Doc if case.others => Act::Wait(Why::Others),
-        Drift::New | Drift::Doc if case.asks => Act::Wait(Why::Asks),
+        Drift::New | Drift::Doc if case.elsewhere => Act::Wait(Why::Elsewhere),
+        Drift::New | Drift::Doc if case.asks.out => Act::Wait(Why::Asks),
         Drift::New | Drift::Doc => Act::Write,
         Drift::File { .. } if !case.ways.back => Act::Wait(Why::OnlyOut),
         Drift::File { now } | Drift::Both { now } if wordless(now) => Act::Wait(Why::Emptied),
-        Drift::File { .. } if case.asks => Act::Wait(Why::Asks),
+        Drift::File { .. } if case.asks.back => Act::Wait(Why::Asks),
         Drift::File { .. } => Act::Bring,
-        Drift::Both { .. } if case.ways.out && case.ways.back && !case.others && !case.asks => {
-            Act::Weave
-        }
+        Drift::Both { .. } if joins(case) => Act::Weave,
         Drift::Both { .. } => Act::Wait(Why::Both),
         Drift::Stranger { .. } => Act::Wait(Why::Stranger),
         Drift::Older { .. } => Act::Wait(Why::Older),
         Drift::Gone => Act::Wait(Why::Gone),
         Drift::Same | Drift::Agreed => Act::Rest,
     }
+}
+
+// Joining writes both sides, so it needs all that each way needs on its own.
+fn joins(case: &Case<'_>) -> bool {
+    let free = case.asks.none() && !(case.others || case.elsewhere || case.blank);
+    case.ways.out && case.ways.back && free
 }
 
 fn wordless(now: &[u8]) -> bool {

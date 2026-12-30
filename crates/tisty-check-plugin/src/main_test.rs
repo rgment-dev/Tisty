@@ -539,3 +539,17 @@ fn the_rules_tell_the_icons_and_what_may_only_be_optional() {
     assert!(holds(&said.manifest.card_shows, "proposal"));
     assert_eq!(said.manifest.limits["titleCharacters"], 60);
 }
+
+#[test]
+fn the_rules_tell_which_version_brought_what_the_first_one_lacked() {
+    let came = rules().unwrap().came;
+
+    assert!(!came.contains_key("tasks.list"));
+    assert_eq!(came.contains_key("live.watch"), api::NEXT);
+    assert_eq!(came.contains_key("live.changed"), api::NEXT);
+    assert!(came.values().all(|since| {
+        api::SINCE
+            .iter()
+            .any(|((major, minor), _)| *since == format!("{major}.{minor}") && *since != FIRST)
+    }));
+}

@@ -42,6 +42,12 @@ interface Paper {
   readonly file: string;
 }
 
+/** Keeps the words not saved yet, before a card writes in the document. */
+export const settledOn = async (page: Page): Promise<void> => {
+  await page.flush();
+  if (page.held.current) return Promise.reject({ code: "unsavedStays" });
+};
+
 export const cardFor = (agent: Opened, paper: Paper | undefined, page: Page): CardProps | null =>
   agent.doc && paper
     ? {
@@ -52,10 +58,7 @@ export const cardFor = (agent: Opened, paper: Paper | undefined, page: Page): Ca
         editing: agent.editing,
         locked: page.locked,
         onEdit: agent.onEdit,
-        onSettle: async () => {
-          await page.flush();
-          if (page.held.current) return Promise.reject({ code: "unsavedStays" });
-        },
+        onSettle: () => settledOn(page),
         onTaken: async () => {
           await page.reread(paper.file);
         },

@@ -3,6 +3,7 @@ use super::*;
 fn row(at: &Path, words: &str) -> Row {
     let print = printed(words.as_bytes());
     Row {
+        from: String::new(),
         at: at.to_path_buf(),
         doc: "d".into(),
         said: print.clone(),
@@ -17,7 +18,7 @@ fn row(at: &Path, words: &str) -> Row {
 fn it_comes_back_as_it_was_kept_with_the_words_both_sides_said() {
     let home = tempfile::tempdir().unwrap();
     let at = home.path().join("a.md");
-    let mut book = Book::open(home.path()).unwrap();
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
     book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
     book.choose(&at, "d");
     book.pause(
@@ -30,7 +31,7 @@ fn it_comes_back_as_it_was_kept_with_the_words_both_sides_said() {
     );
     book.keep(home.path()).unwrap();
 
-    let mut again = Book::open(home.path()).unwrap();
+    let mut again = Book::open(home.path(), "dev_here").unwrap();
     assert_eq!(again, book);
     assert_eq!(again.words(home.path(), &at).as_deref(), Some("one\n"));
     assert!(again.paused("m", "d", "anywhere") && !again.paused("m", "other", "anywhere"));
@@ -56,7 +57,7 @@ fn a_book_that_cannot_be_read_is_never_begun_again() {
         (r#"{"v":2}"#, Unread::Newer),
     ] {
         std::fs::write(&at, said).unwrap();
-        assert_eq!(Book::open(home.path()), Err(why));
+        assert_eq!(Book::open(home.path(), "dev_here"), Err(why));
         assert_eq!(std::fs::read_to_string(&at).unwrap(), said);
     }
 }
@@ -65,7 +66,7 @@ fn a_book_that_cannot_be_read_is_never_begun_again() {
 fn words_damaged_on_the_disk_are_no_base() {
     let home = tempfile::tempdir().unwrap();
     let at = home.path().join("a.md");
-    let mut book = Book::open(home.path()).unwrap();
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
     book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
     let text = home.path().join(TEXTS).join(printed(b"one\n"));
     std::fs::write(text, "other\n").unwrap();
@@ -76,7 +77,7 @@ fn words_damaged_on_the_disk_are_no_base() {
 fn going_back_to_a_backup_forgets_what_was_said_and_keeps_what_the_person_chose() {
     let home = tempfile::tempdir().unwrap();
     let at = home.path().join("a.md");
-    let mut book = Book::open(home.path()).unwrap();
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
     book.agree(home.path(), row(&at, "one\n"), "one\n").unwrap();
     let pause = Pause {
         mirror: "m".into(),
@@ -90,4 +91,20 @@ fn going_back_to_a_backup_forgets_what_was_said_and_keeps_what_the_person_chose(
     assert!(book.paused("m", "x", "p") && !book.paused("m", "x", "q"));
     book.pause(pause, false);
     assert!(!book.paused("m", "x", "p"));
+}
+
+#[test]
+fn a_book_of_another_computer_says_yes_to_nothing_here() {
+    let home = tempfile::tempdir().unwrap();
+    let mut book = Book::open(home.path(), "dev_here").unwrap();
+    let grant = Grant {
+        said: "print".into(),
+        ..Grant::default()
+    };
+    book.grant("one/m", Some(grant));
+    book.keep(home.path()).unwrap();
+    let again = Book::open(home.path(), "dev_here").unwrap();
+    assert!(again.granted("one/m", "print").is_some());
+    let copied = Book::open(home.path(), "dev_other").unwrap();
+    assert_eq!(copied, Book::fresh("dev_other"));
 }

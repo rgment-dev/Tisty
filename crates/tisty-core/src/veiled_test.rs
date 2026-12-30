@@ -1,0 +1,1055 @@
+use super::*;
+use crate::agent::secrets_in;
+
+const TOKEN: &str = "ghp_FAKEsecretTOKEN1234567890abcdefgh";
+
+fn seal() -> Seal {
+    Seal::new([7; 32], "place/notes.md")
+}
+
+fn hid(text: &str) -> Veiled {
+    veiled(text, Hides::Known, &seal())
+}
+
+fn names(said: &Veiled) -> Vec<&str> {
+    said.found.iter().map(|one| one.named.as_str()).collect()
+}
+
+fn pem(kind: &str, end: bool) -> String {
+    let dashes = "-".repeat(5);
+    let row = format!("{}Qz09+/=a", "MIIEvQIB".repeat(8));
+    let tail = match end {
+        true => format!("{dashes}END {kind}{dashes}"),
+        false => String::new(),
+    };
+    format!("{dashes}BEGIN {kind}{dashes}\n{row}\n{row}\n{tail}")
+}
+
+#[test]
+fn each_secret_goes_under_a_mark_and_is_told_by_name_and_line() {
+    let said = hid(&format!(
+        "# Notes\nDB_PASSWORD=Tr0ub4dor3xK\nSMTP_PASSWORD=h4nsel4ndGretel\nsee {TOKEN} here\n"
+    ));
+
+    assert_eq!(names(&said), ["DB_PASSWORD", "SMTP_PASSWORD", "ghp_"]);
+    assert_eq!(
+        said.found.iter().map(|one| one.line).collect::<Vec<_>>(),
+        [2, 3, 4]
+    );
+    for gone in ["Tr0ub4dor3xK", "h4nsel4ndGretel", TOKEN] {
+        assert!(!said.text.contains(gone), "{}", said.text);
+    }
+    assert!(said.text.starts_with("# Notes\nDB_PASSWORD=••••••••"));
+    assert!(said.text.ends_with(" here\n"));
+    assert!(holds_a_mark(&said.text));
+}
+
+#[test]
+fn a_text_with_no_secret_is_left_as_it_is() {
+    for clean in [
+        "",
+        "Su clave de contacto PGP: 0xAB12CD34.",
+        "API_TOKEN=${API_TOKEN}\nMAX_TOKENS=1048576\n",
+        "https://example.com/api?code=200&key=value&session=fall",
+        "{\"author\":\"juan2024perez\",\"hotkey\":\"Ctrl+Shift+Alt+F12+Something9\"}",
+        "{\"signature\":\"EqRkCkYIBRgCKkBabcDEF1234567890ghiJKL\",\"author_check\":\"abcDEF1234567890abcDEF1234567890\"}",
+        "-----BEGIN CERTIFICATE-----\nMIIEvQIBADANBgkqhkiG9w0B\n-----END CERTIFICATE-----\n",
+    ] {
+        let said = hid(clean);
+        assert_eq!(said.text, clean);
+        assert!(said.found.is_empty(), "{clean}");
+        assert!(!holds_a_mark(&said.text));
+    }
+}
+
+#[test]
+fn dots_typed_by_hand_are_no_mark() {
+    for typed in [
+        "••••••••",
+        "••••••••4f2k9q7m1x3c5v8w",
+        "•••••••••••••••• 0000000000000000",
+        "••••••••4f2k",
+        "••••••••ñandú y pingüino",
+    ] {
+        assert!(!holds_a_mark(typed), "{typed}");
+    }
+}
+
+#[test]
+fn the_same_text_of_the_same_place_reads_the_same_twice() {
+    let text = format!("one {TOKEN}\ntwo PASSWORD=Tr0ub4dor3xK\n");
+    assert_eq!(hid(&text), hid(&text));
+}
+
+#[test]
+fn a_mark_says_nothing_of_what_it_hides() {
+    let one = hid("PASSWORD=Tr0ub4dor3xK");
+    let other = hid("PASSWORD=h4nsel4ndGretel");
+    assert_eq!(one.text, other.text);
+
+    let elsewhere = veiled(
+        "PASSWORD=Tr0ub4dor3xK",
+        Hides::Known,
+        &Seal::new([7; 32], "place/other.md"),
+    );
+    assert_ne!(one.text, elsewhere.text);
+}
+
+#[test]
+fn a_mark_is_known_on_a_computer_that_did_not_give_it() {
+    let theirs = Seal::new([9; 32], "another computer");
+    let said = veiled(TOKEN, Hides::Known, &theirs);
+    assert!(holds_a_mark(&format!(
+        "pasted into a document: {}.",
+        said.text
+    )));
+}
+
+#[test]
+fn what_is_hidden_already_stays_as_it_is() {
+    let once = hid(&format!("API_KEY={TOKEN}\nPASSWORD: Tr0ub4dor3xK\n"));
+    let twice = hid(&once.text);
+    assert_eq!(twice.text, once.text);
+    assert!(twice.found.is_empty());
+}
+
+#[test]
+fn secrets_inside_an_object_of_one_line_go_and_the_object_still_reads() {
+    let line = serde_json::json!({
+        "password": "Tr0ub4dor3xK",
+        "said": "export DB_PASSWORD=h4nsel4ndGretel\ncurl -H 'Authorization: Bearer abcDEF123456ghiJKL789012mno' https://u:p4ssw0rdLarga@host.example.com/x?token=abcDEF1234567890",
+        "nested": "{\"api_key\":\"abcDEF1234567890\"}",
+        "kept": "words",
+    })
+    .to_string();
+
+    let said = hid(&line);
+
+    for gone in [
+        "Tr0ub4dor3xK",
+        "h4nsel4ndGretel",
+        "abcDEF1234",
+        "p4ssw0rdLarga",
+    ] {
+        assert!(!said.text.contains(gone), "{gone}: {}", said.text);
+    }
+    let read: serde_json::Value = serde_json::from_str(&said.text).unwrap();
+    assert_eq!(read["kept"], "words");
+    assert!(
+        read["said"]
+            .as_str()
+            .unwrap()
+            .contains("host.example.com/x")
+    );
+}
+
+#[test]
+fn a_link_that_lost_its_secret_holds_a_mark_too() {
+    for link in [
+        "https://github.com/acme/ci?token=ghs_FAKEtokenInLink0987654321",
+        "postgres://admin:Tr0ub4dor3xK@db.example.com:5432/shop",
+        "https://hooks.slack.com/services/T00000000/B00000000/abcdEFGH1234",
+    ] {
+        let said = hid(&format!("see {link} now"));
+        assert!(holds_a_mark(&said.text), "{}", said.text);
+        assert!(said.text.ends_with(" now"), "{}", said.text);
+    }
+}
+
+#[test]
+fn a_private_key_goes_whole_and_the_words_around_it_stay() {
+    for end in [true, false] {
+        let key = pem("RSA PRIVATE KEY", end);
+        let said = hid(&format!("before\n{key}\nafter all of it\n"));
+        assert!(said.text.starts_with("before\n••••••••"), "{}", said.text);
+        assert!(said.text.ends_with("\nafter all of it\n"), "{}", said.text);
+        assert!(!said.text.contains("MIIEvQIB"), "{}", said.text);
+        assert_eq!(names(&said), ["PRIVATE KEY"]);
+    }
+}
+
+#[test]
+fn a_private_key_inside_a_string_leaves_the_object_whole() {
+    for end in [true, false] {
+        let line = serde_json::json!({ "said": pem("PRIVATE KEY", end), "kept": "words" });
+        let said = hid(&line.to_string());
+        assert!(!said.text.contains("MIIEvQIB"), "{}", said.text);
+        let read: serde_json::Value = serde_json::from_str(&said.text).unwrap();
+        assert_eq!(read["kept"], "words");
+    }
+}
+
+#[test]
+fn a_key_that_would_fall_between_two_parts_is_hidden_before_it_is_cut() {
+    let text = format!("{}{TOKEN} end", "word ".repeat(2_000));
+    let said = hid(&text).text;
+    let at = said.floor_char_boundary(10_010);
+    let (one, other) = said.split_at(at);
+    for part in [one, other] {
+        assert!(!part.contains("FAKE") && !part.contains("TOKEN"));
+    }
+}
+
+#[test]
+fn a_file_of_variables_hides_every_value() {
+    for name in [
+        ".env",
+        ".env.local",
+        "production.ENV",
+        ".ENV",
+        ".envrc",
+        ".env_local",
+        ".env-prod",
+        "app.env.local",
+        "shop/.env",
+        "shop\\.env.production",
+    ] {
+        assert_eq!(Hides::of(name), Hides::Every, "{name}");
+    }
+    for name in [
+        "env",
+        "environment.md",
+        "notes.env.md",
+        ".env/notes.md",
+        ".environment",
+    ] {
+        assert_eq!(Hides::of(name), Hides::Known, "{name}");
+    }
+
+    let text = "# Shop\nPORT=3000\nexport NAME=\"two words\" # a note\n#OLD=plainvalue\nLONG=\"first\nsecond \\\" third\nlast\"\nEMPTY=\nloose\nAFTER='x'\n";
+    let said = veiled(text, Hides::Every, &seal());
+
+    assert_eq!(
+        names(&said),
+        ["PORT", "NAME", "OLD", "LONG", "", "AFTER"],
+        "{}",
+        said.text
+    );
+    for gone in [
+        "3000",
+        "two words",
+        "plainvalue",
+        "first",
+        "second",
+        "last",
+        "loose",
+        "'x'",
+    ] {
+        assert!(!said.text.contains(gone), "{gone}: {}", said.text);
+    }
+    assert!(said.text.starts_with("# Shop\nPORT=••••••••"));
+    assert!(said.text.contains("\nEMPTY=\n"));
+    assert_eq!(said.found.last().unwrap().line, 10);
+}
+
+#[test]
+fn four_megabytes_in_lines_are_hidden_in_one_go() {
+    let line = serde_json::json!({
+        "type": "said", "text": "some words and https://example.com/a?b=c ".repeat(20),
+    })
+    .to_string();
+    let mut text = format!("{line}\n").repeat(4 * 1024 * 1024 / line.len());
+    text.push_str(TOKEN);
+
+    let began = std::time::Instant::now();
+    let said = hid(&text);
+
+    assert_eq!(names(&said), ["ghp_"]);
+    assert!(began.elapsed().as_secs() < 30, "{:?}", began.elapsed());
+}
+
+fn dashed(said: &str) -> String {
+    let dashes = "-".repeat(5);
+    format!("{dashes}{said}{dashes}")
+}
+
+const ROW: &str = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj";
+
+// Each text with what must not be left of it.
+fn attacks() -> Vec<(String, Vec<&'static str>)> {
+    let open = dashed("BEGIN PRIVATE KEY");
+    let shut = dashed("END PRIVATE KEY");
+    let rsa = dashed("BEGIN RSA PRIVATE KEY");
+    let half: String = ROW.chars().take(32).collect();
+    let mut all: Vec<(String, Vec<&'static str>)> = vec![
+        (format!("{open}\n{ROW}\n{ROW}"), vec!["MIIEvQ"]),
+        (format!("{rsa}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,0A1B2C\n\n{ROW}\n{ROW}\n"), vec!["MIIEvQ"]),
+        (format!("{rsa}\nVersion: 1\nComment: mine\n\n{ROW}\nabc=\n"), vec!["MIIEvQ", "abc="]),
+        (format!("   1→{open}\n   2→{ROW}\n   3→{ROW}\n"), vec!["MIIEvQ"]),
+        (format!("{open}<br>{ROW}<br>{ROW}"), vec!["MIIEvQ"]),
+        (format!("\t{open}\n\t{ROW}\n\t{ROW}\n"), vec!["MIIEvQ"]),
+        (format!("[\n  \"{open}\",\n  \"{ROW}\",\n  \"{ROW}\"\n]"), vec!["MIIEvQ"]),
+        (format!("- {open}\n- {ROW}\n- {ROW}\n"), vec!["MIIEvQ"]),
+        (format!("> {open}\n> {ROW}\n> {ROW}\n> {shut}\n"), vec!["MIIEvQ"]),
+        (format!("{open}\n{half}\n{half}\n"), vec!["MIIEvQ"]),
+        (format!("{open} {ROW} {ROW} {shut} after"), vec!["MIIEvQ"]),
+        (serde_json::json!({ "a": format!("{open}\n{ROW}\n{ROW}"), "b": 1 }).to_string(), vec!["MIIEvQ"]),
+        (serde_json::json!({ "a": serde_json::json!({ "k": format!("{open}\n{ROW}\n{shut}\n") }).to_string() }).to_string(), vec!["MIIEvQ"]),
+        (format!("---- BEGIN SSH2 ENCRYPTED PRIVATE KEY ----\nComment: \"mine\"\n{ROW}\n---- END SSH2 ENCRYPTED PRIVATE KEY ----\n"), vec!["MIIEvQ"]),
+        (format!("PuTTY-User-Key-File-2: ssh-rsa\nPrivate-Lines: 2\n{ROW}\n{ROW}\nPrivate-MAC: ab\n"), vec!["MIIEvQ"]),
+        (format!("const k =\n  \"{open}\\n\" +\n  \"{ROW}\\n\" +\n  \"{ROW}\\n\" +\n  \"{shut}\\n\";\n"), vec!["MIIEvQ"]),
+        (format!("'{open}\\n'\n'{ROW}\\n'\n'{ROW}\\n'\n"), vec!["MIIEvQ"]),
+        ("password = \"\"\"\nmore\\nof it\nTr0ub4\n\"\"\"\n".into(), vec!["of it", "Tr0ub4"]),
+        ("password: |\n  more\\nof it\n  Tr0ub4\n".into(), vec!["of it", "Tr0ub4"]),
+    ];
+    for before in [
+        "\\n",
+        "\\t",
+        "\\r\\n",
+        "\\\\n",
+        "\\\\\\\\n",
+        "\u{1b}[32m",
+        "\\u001b[32m",
+        "\\x1b[1;32m",
+        "\\e[32m",
+        "\\033[32m",
+        "\\u003d",
+        "%3D",
+        "%22",
+        "%09",
+        "\\b",
+        "\\f",
+        "\\v",
+        "&#x3D;",
+        "&#61;",
+        "&quot;",
+        "\\u2014",
+        "é",
+        "•",
+        "••••",
+        "#",
+        "=",
+        "\\\"",
+    ] {
+        all.push((format!("said{before}{TOKEN} end"), vec!["FAKEsecret"]));
+    }
+    let short: &[(&str, &'static str)] = &[
+        ("DB_PASS=Tr0ub4dor3xK", "Tr0ub4"),
+        ("passphrase: Tr0ub4dor3xK", "Tr0ub4"),
+        ("<password>Tr0ub4dor3xK</password>", "Tr0ub4"),
+        (
+            "<add key=\"DbPassword\" value=\"Tr0ub4dor3xK\" />",
+            "Tr0ub4",
+        ),
+        ("<user name=\"a\" password=\"Tr0ub4dor3xK\"/>", "Tr0ub4"),
+        (
+            "{\"name\":\"DB_PASSWORD\",\"value\":\"Tr0ub4dor3xK\"}",
+            "Tr0ub4",
+        ),
+        (
+            "{\n  \"name\": \"DB_PASSWORD\",\n  \"value\": \"Tr0ub4dor3xK\"\n}",
+            "Tr0ub4",
+        ),
+        (
+            "env:\n  - name: DB_PASSWORD\n    value: Tr0ub4dor3xK\n",
+            "Tr0ub4",
+        ),
+        (
+            "<key>Password</key>\n<string>Tr0ub4dor3xK</string>",
+            "Tr0ub4",
+        ),
+        (
+            "password: |\n  Tr0ub4dor3xK\n  more of it\nnext: 1\n",
+            "Tr0ub4",
+        ),
+        (
+            "{\"a\":\"password: |\\n  Tr0ub4dor3xK\\nnext: 1\"}",
+            "Tr0ub4",
+        ),
+        ("'password' => 'Tr0ub4dor3xK',", "Tr0ub4"),
+        ("password := \"Tr0ub4dor3xK\"", "Tr0ub4"),
+        ("cfg[\"password\"] = \"Tr0ub4dor3xK\"", "Tr0ub4"),
+        ("define('DB_PASSWORD', 'Tr0ub4dor3xK');", "Tr0ub4"),
+        ("password: str = \"Tr0ub4dor3xK\"", "Tr0ub4"),
+        ("let password: &str = \"Tr0ub4dor3xK\";", "Tr0ub4"),
+        ("tool --password Tr0ub4dor3xK --go", "Tr0ub4"),
+        ("tool --password hunter2", "hunter2"),
+        ("curl -u admin:Tr0ub4dor3xK https://example.com", "Tr0ub4"),
+        ("machine example.com login me password hunter2", "hunter2"),
+        ("| DB password | Tr0ub4dor3xK |", "Tr0ub4"),
+        ("PASSWORD=$Tr0ub4dor3xK", "Tr0ub4"),
+        ("Server=x;Uid=y;Password={Tr0;ub4dor3xK};Port=1", "ub4dor"),
+        ("Server=x;Uid=y;Password=Tr0ub4dor3xK;Port=1", "Tr0ub4"),
+        ("PASSWORD=supersecretword", "supersecretword"),
+        ("password: hunter2", "hunter2"),
+        ("\"password\": \"hunter2\"", "hunter2"),
+        ("password = \"my dog has Tr0ub4dor fleas\"", "Tr0ub4"),
+        (
+            "postgres://admin:supersecretword@db/shop",
+            "supersecretword",
+        ),
+        ("postgres://admin:Tr0ub@4dor3xK@db/shop", "4dor3xK"),
+        (
+            "https://9f8e7d6c5b4a39281706f5e4d3c2b1a0AB@git.example.com/x",
+            "9f8e7d6c",
+        ),
+        ("Authorization: Basic YWRtaW46VHIwdWI0ZG9y", "YWRtaW46"),
+        ("Authorization: ApiKey VHIwdWI0ZG9yM3hL", "VHIwdWI0"),
+        ("-H 'Authorization: Bearer VHIwdWI0ZG9yM3hL'", "VHIwdWI0"),
+        (
+            "aws_secret_access_key = /AlrXUtnFEMI/K7MDENG/bPxRfiCYzT0KENabcd1",
+            "AlrXUtn",
+        ),
+        ("x-api-key: a1b2c3d4e5f6a7b8", "a1b2c3d4"),
+        ("access_token: a1b2c3d4e5f6a7b8", "a1b2c3d4"),
+        ("API key: a1b2c3d4e5f6a7b8", "a1b2c3d4"),
+        ("PASSWORD=Tr0ub<4dor3xK", "4dor3xK"),
+        ("password: Tr0ub\\\\4dor3xK", "4dor3xK"),
+        ("password: Tr0ub,4dor3xK", "4dor3xK"),
+        ("password: Tr0ub&4dor3xK", "4dor3xK"),
+        ("password: Tr0ub)4dor3xK", "4dor3xK"),
+        ("password: Tr0'4dor3xK", "4dor3xK"),
+        ("{\"password\":\"Tr0ub \\\"4dor3xK\"}", "4dor3xK"),
+        (
+            "password = \"\"\"Tr0ub4dor3xK\nmore of it\n\"\"\"\nnext = 1\n",
+            "more of",
+        ),
+        ("Contraseña: Tr0ub4dor3xK", "Tr0ub4"),
+        ("{\"contrase\\u00f1a\":\"Tr0ub4dor3xK\"}", "Tr0ub4"),
+        (
+            "https://hooks.slack.com/services/T00000000/B00000000/abcd\"x",
+            "T00000000",
+        ),
+        ("pass=MySecret99:Zx9abcQwe", "Zx9abc"),
+        ("password=Tr0ub4dor3xK&user=me", "Tr0ub4"),
+    ];
+    all.extend(
+        short
+            .iter()
+            .map(|(text, gone)| ((*text).to_owned(), vec![*gone])),
+    );
+    all
+}
+
+#[test]
+fn nothing_of_a_secret_is_left_however_it_is_written() {
+    let mut left = Vec::new();
+    for (text, gone) in attacks() {
+        let said = hid(&text);
+        if gone.iter().any(|one| said.text.contains(one)) {
+            left.push(format!("{text:?}\n  -> {:?}", said.text));
+        }
+        for one in &said.found {
+            assert!(
+                !gone.iter().any(|gone| one.named.contains(gone)),
+                "{}",
+                one.named
+            );
+        }
+    }
+    assert!(left.is_empty(), "{}", left.join("\n"));
+}
+
+#[test]
+fn a_text_in_parts_reads_the_same_as_the_whole() {
+    let mut texts: Vec<String> = attacks().into_iter().map(|(text, _)| text).collect();
+    texts.push(texts.join("\n"));
+    texts.push(
+        "A=\"one\ntwo=2\nthree\" x\nB='it\\'s\nC=3'\nD=<<EOF\nx=1\nEOF\nE=1 \\\n2\n# F=3\n".into(),
+    );
+    for hides in [Hides::Known, Hides::Every] {
+        for text in &texts {
+            let whole = veiled(text, hides, &seal());
+            let lines: Vec<&str> = text.split_inclusive('\n').collect();
+            for step in 1..=3 {
+                let mut veiler = Veiler::new(hides, seal());
+                let mut said = Veiled {
+                    text: String::new(),
+                    found: Vec::new(),
+                };
+                for part in lines.chunks(step) {
+                    let part = veiler.part(&part.concat());
+                    said.text.push_str(&part.text);
+                    said.found.extend(part.found);
+                }
+                assert_eq!(said, whole);
+            }
+        }
+    }
+}
+
+#[test]
+fn hiding_what_is_hidden_changes_nothing() {
+    for hides in [Hides::Known, Hides::Every] {
+        for (text, _) in attacks() {
+            let once = veiled(&text, hides, &seal());
+            let twice = veiled(&once.text, hides, &seal());
+            assert_eq!(twice.text, once.text, "{text:?}");
+        }
+    }
+}
+
+#[test]
+fn an_object_that_loses_a_secret_still_reads() {
+    let open = dashed("BEGIN PRIVATE KEY");
+    let shut = dashed("END PRIVATE KEY");
+    let inner = |said: &str| serde_json::json!({ "said": said, "kept": "w" }).to_string();
+    let mut all = vec![
+        r#"{"password":"abc\\","kept":"w"}"#.to_owned(),
+        r#"{"password":"Tr0ub4dor3xK\\","kept":"w"}"#.to_owned(),
+        r#"{"a":"C:\\","password":"Tr0ub4dor3xK","kept":"w"}"#.to_owned(),
+        r#"{"a":"C:\\new\\password=Tr0ub4dor3xK\\","kept":"w"}"#.to_owned(),
+    ];
+    for said in [
+        "npm_config_user_agent=\"x\" ghp_xxxxxxxxxxxxxxxxxxxxxxxx",
+        "GITHUB_TOKEN=\"ghp_FAKEsecretTOKEN1234567890abcdefgh\"}",
+        "see \"https://u:Tr0ub4dor3xK@example.com/x\" and 'password' : \"Tr0ub\\4dor\"",
+        "password=\"Tr0ub4dor\\\"",
+        "password: \"\"\"Tr0ub4dor3xK",
+        "password: '''Tr0ub4dor3xK",
+        "password='Tr0ub4dor3xK",
+        "password: |\n  Tr0ub4dor3xK\n  \"Tr0ub4\", too",
+        "password=`Tr0ub4dor3xK",
+        "password=\"\"",
+        "let password = \"\"",
+        "env:\n  - name: DB_PASSWORD\n    value: Tr0ub4dor3xK",
+        "token='''",
+        "password=a\"",
+        "password=a",
+    ] {
+        all.push(inner(said));
+        all.push(inner(&inner(said)));
+        all.push(inner(&inner(&inner(said))));
+    }
+    all.push(inner(&format!("a file that opens with {open} is a key")));
+    all.push(format!(
+        "{{\"a\":\"{open}\",\"kept\":\"w\",\"b\":\"{shut}\"}}"
+    ));
+    for text in all {
+        let said = hid(&text);
+        let read: Result<serde_json::Value, _> = serde_json::from_str(&said.text);
+        assert_eq!(
+            read.map(|one| one["kept"].clone()).ok(),
+            Some("w".into()),
+            "{text}\n{}",
+            said.text
+        );
+        assert!(!said.text.contains("Tr0ub4"), "{}", said.text);
+    }
+}
+
+#[test]
+fn what_a_program_or_a_sentence_says_of_a_secret_is_no_secret() {
+    let mut hidden = Vec::new();
+    for clean in [
+        "password = args.password",
+        "    password=password,",
+        "password: String,",
+        "pub password: Option<String>,",
+        "\"password\": null,",
+        "if password == confirm {",
+        "\"password\": \"Enter your password\",",
+        "\"password\": \"Contraseña\",",
+        "<input type=\"password\" name=\"password\" value=\"\">",
+        "password: process.env.DB_PASSWORD,",
+        "let token = CancellationToken::new();",
+        "secret: SecretString;",
+        "PASSWORD_FILE=/run/keys/db",
+        "\"key\": \"some-long-kebab-case-name-v2-of-it\"",
+        "sk-learn-something-of-version-2-and-3",
+        "\"id\": \"key-550e8400-e29b-41d4-a716-446655440000\"",
+        "PASSWORD=<your password>",
+        "PASSWORD=${DB_PASSWORD}",
+        "password: $DB_PASSWORD",
+        "password: ********",
+        "the password must be at least 8 characters",
+        "Bearer token",
+        "postgres://user:password@localhost/db",
+        "http://[::1]:8080/a@b",
+        "git -u origin main:main",
+        "grep \"(warn|pass|fail2)\"",
+        "Start-Process -PassThru -RedirectStandardOutput out1.txt",
+        "secret: Zeroizing<[u8; 32]>,",
+        "const passwordGiven = (account2: Connected) => {",
+        "pass=$(openssl rand -hex 16)",
+        "fn open(it: Hidden<Password>) -> Result<Password> { let x9 = 1; it.go(x9) }",
+        "let password = a_link_with_a_password(&one);",
+        "let mnemonic = Mnemonic::from_entropy_in(language(words), seed.as_ref()).ok()?;",
+        "fn seeded(mnemonic: &Mnemonic) -> Result<Seed, Unread> {",
+        "\"secret\": \"Key from the plugin's settings to add to the request, up to 4,000 letters\"",
+        "\"secret\" => \"agentHookFoundSecret\",",
+        "\"passwordChangedAt\": 1735500000",
+        "name a secret now and then: `?code=200`, `?key=name`",
+        "'@inquirer/password': 5.3.2(@types/node@26.6.12)",
+        "t(\"mobilePasswordBody\", \"mario@dav.example\")",
+    ] {
+        let said = hid(clean);
+        if said.text != clean {
+            hidden.push(clean);
+        }
+    }
+    assert!(hidden.is_empty(), "{hidden:#?}");
+}
+
+#[test]
+fn a_mark_beside_other_dots_is_still_one() {
+    let mark = seal().mark(0);
+    for dots in 0..9 {
+        assert!(holds_a_mark(&format!("{}{mark}", "•".repeat(dots))));
+    }
+}
+
+#[test]
+fn a_file_of_variables_says_only_its_names() {
+    let row = ROW;
+    let open = dashed("BEGIN PRIVATE KEY");
+    for (text, names_told) in [
+        (format!("KEY={open}\n{row}\n{row}=\nNEXT=1\n"), vec!["NEXT"]),
+        ("A=\"\"\"\nTr0ub4=x\n\"\"\"\nB=1\n".into(), vec!["A", "B"]),
+        ("A='it\\'s\nTr0ub4=x'\nB=1\n".into(), vec!["A", "B"]),
+        ("A=$(cat <<EOF\nTr0ub4=x\nEOF\nB=1\n".into(), vec!["A", "B"]),
+        ("A=x\\\nTr0ub4=x\nB=1\n".into(), vec!["A", "B"]),
+        (
+            "# password Tr0ub4dor\n#Tr0ub4dor\n# the shop\nB=1\n".into(),
+            vec!["B"],
+        ),
+        (format!("#{TOKEN}\nB=1\n"), vec!["B"]),
+        ("$env:A = 'Tr0ub4'\nset B=Tr0ub4\n".into(), vec!["A", "B"]),
+    ] {
+        let said = veiled(&text, Hides::Every, &seal());
+        for gone in ["Tr0ub4", "MIIEvQ", "FAKEsecret"] {
+            assert!(!said.text.contains(gone), "{text}\n{}", said.text);
+            assert!(!names(&said).iter().any(|one| one.contains(gone)));
+        }
+        for name in names_told {
+            assert!(names(&said).contains(&name), "{name}: {:?}", names(&said));
+        }
+    }
+}
+
+#[test]
+fn once_hidden_the_detector_has_nothing_to_tell() {
+    for (text, _) in attacks() {
+        let said = hid(&text);
+        let told = secrets_in(blanked(&said.text, marks_in(&said.text)).as_bytes());
+        let told: Vec<String> = told.iter().map(crate::agent::Telling::said).collect();
+        assert!(told.is_empty(), "{text:?} -> {:?}: {told:?}", said.text);
+    }
+}
+
+#[test]
+fn a_line_made_to_take_long_does_not() {
+    for piece in [
+        "ghp_",
+        "-",
+        ".",
+        "token=",
+        "key:",
+        "password=",
+        "password ",
+        "\"password\":",
+        "http://",
+        "://",
+        "a:b@",
+        "-----BEGIN",
+        "-----BEGIN PRIVATE KEY-----",
+        "Private-Lines:",
+        "\\",
+        "\\\"",
+        "%",
+        "&",
+        "'",
+        "•",
+        "<",
+        "password='",
+        "password={",
+        "password: |\\n",
+        "\"name\":\"password\",",
+        "curl -u a:",
+        "https://a?token=",
+    ] {
+        let took = |size: usize| {
+            let text = format!("{{\"a\":\"{}", piece.repeat(size / piece.len()));
+            let once = || {
+                let began = std::time::Instant::now();
+                hid(&text);
+                began.elapsed()
+            };
+            (0..3).map(|_| once()).min().unwrap()
+        };
+        // Four times the line takes four times as long; sixteen would be its square.
+        let (short, long) = (took(8 * 1024), took(32 * 1024));
+        assert!(
+            long < short * 10 || long.as_millis() < 50,
+            "{piece}: {short:?} {long:?}"
+        );
+    }
+}
+
+const PIECES: &[&str] = &[
+    "\n",
+    "\r\n",
+    "\\n",
+    "\\\\n",
+    " ",
+    "  ",
+    "\"",
+    "\\\"",
+    "\\\\\\\"",
+    "'",
+    "`",
+    "\\",
+    "=",
+    ":",
+    ",",
+    ";",
+    "|",
+    "<",
+    ">",
+    "{",
+    "}",
+    "[",
+    "]",
+    "(",
+    ")",
+    "&",
+    "%22",
+    "%",
+    "\\u003d",
+    "\u{1b}[0m",
+    "é",
+    "ñ",
+    "🔑",
+    "•",
+    "••••••••",
+    "#",
+    "-",
+    "+",
+    "/",
+    "@",
+    "://",
+    "https://",
+    "postgres://",
+    "password",
+    "DB_PASS",
+    "secret",
+    "api_key",
+    "token",
+    "name",
+    "value",
+    "Bearer ",
+    "Authorization",
+    "curl -u ",
+    "<<EOF",
+    "EOF",
+    "\"\"\"",
+    "'''",
+    "|-",
+    "Tr0ub4dor3xK",
+    "x9",
+    "words",
+    "1",
+    "=>",
+    ":=",
+    "-----BEGIN PRIVATE KEY-----",
+    "-----END PRIVATE KEY-----",
+    "-----",
+    "BEGIN",
+    "END",
+    "Private-Lines: 2",
+    "DEK-Info: a",
+    ROW,
+    TOKEN,
+    "ghp_",
+    "export ",
+    "\t",
+    "→",
+    "<br>",
+    "</key>",
+    "\u{1}",
+    "\u{2}",
+];
+
+#[test]
+fn any_mix_of_pieces_is_hidden_the_same_whole_in_parts_and_twice() {
+    let mut seed: u64 = 7;
+    let mut next = |most: usize| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(seed >> 33).unwrap() % most
+    };
+    for _ in 0..4_000 {
+        let many = 1 + next(24);
+        let text: String = (0..many).map(|_| PIECES[next(PIECES.len())]).collect();
+        for hides in [Hides::Known, Hides::Every] {
+            let whole = veiled(&text, hides, &seal());
+            let mut veiler = Veiler::new(hides, seal());
+            let parts: String = text
+                .split_inclusive('\n')
+                .map(|one| veiler.part(one).text)
+                .collect();
+            assert_eq!(parts, whole.text, "{text:?}");
+        }
+        let once = hid(&text).text;
+        assert_eq!(hid(&once).text, once, "{text:?}");
+    }
+}
+
+const T: &str = "Tr0ub4dor3xK";
+
+// What the second look found in sight: files, commands and talk as people have them.
+const IN_SIGHT: &[&str] = &[
+    "+password: |\n+  {T}\n+user: x",
+    "12\tpassword: |\n13\t  {T}\n14\tuser: x",
+    "password: |2\n  {T}\nx: 1",
+    "password: | # the shop\n  {T}\nx: 1",
+    "password: Super{T}",
+    "+DB_PASSWORD=Super{T}",
+    "    5→DB_PASSWORD={T}",
+    "docker run -e POSTGRES_PASSWORD={T} postgres",
+    "jdbc:mysql://db/shop?user=me&password={T}",
+    "DB_PASSWORD=Kx9({T}#vLp",
+    "password = \"aK9$({T}\"",
+    "password = \"aK9::{T}\"",
+    "password = \"aK[{T}]\"",
+    "password: /{T}",
+    "password: my-{T}",
+    "password: example99{T}",
+    "SECRET_KEY = 'k3m!({T}#$x)'",
+    "DB_PASSWORD=Kx9\"{T}",
+    "password: Kx9`{T}",
+    "password: 'it''s {T}'",
+    "contrasena: {T}",
+    "DB_PASS_PROD={T}",
+    "PASS_DB={T}",
+    "CLAVE_BD={T}",
+    "DB_PW={T}",
+    "psk={T}",
+    "requirepass {T}",
+    "Passwort: {T}",
+    "define('AUTH_KEY', '{T} {T}-x!|{T}');",
+    "machine example.com\n  login me\n  password {T}\n",
+    "db.example.com:5432:shop:me:{T}",
+    "url,username,password\nhttps://a.example,me,{T}\nhttps://b.example,you,{T}\n",
+    "\"url\",\"username\",\"password\"\n\"https://a.example\",\"me\",\"{T}, {T}\"\n",
+    "| user | password |\n|---|---|\n| me | {T} |\n",
+    "variable \"db_password\" {\n  type = string\n  default = \"{T}\"\n}\n",
+    "url: ${DB_PASSWORD:-{T}}",
+    "ENV DB_PASSWORD {T}",
+    "password:\n  {T}\n",
+    "passwords:\n  - {T}\n  - {T}\n",
+    "\"passwords\": [\"{T}\"]",
+    "password: &db {T}",
+    "- name: DB_PASSWORD\n  # the shop\n  value: {T}\n",
+    "const p = env.DB_PASSWORD || '{T}';",
+    "os.getenv(\"DB_PASSWORD\", \"{T}\")",
+    "db.password(\"{T}\")",
+    "conn.setPassword(\"{T}\")",
+    "password := []byte(\"{T}\")",
+    "let password = r#\"{T}\"#;",
+    "if password != '{T}' {",
+    "mysql -u root -p{T} shop",
+    "sshpass -p {T} ssh me@example.com",
+    "docker login -u me -p {T}",
+    "redis-cli -a {T} ping",
+    "curl -su me:{T} https://example.com",
+    "ConvertTo-SecureString \"{T}\" -AsPlainText",
+    "$password = ConvertTo-SecureString \"{T}\" -AsPlainText",
+    "set -gx DB_PASSWORD {T}",
+    "setx DB_PASSWORD {T}",
+    "keytool -storepass {T}",
+    "CREATE USER me IDENTIFIED BY '{T}';",
+    "ALTER ROLE me WITH PASSWORD '{T}';",
+    "the password is {T}",
+    "la contraseña es {T}.",
+    "Password for admin: {T}",
+    "Contraseña del wifi: {T}",
+    "Password (prod): {T}",
+    "Password - {T}",
+    "Password:\n{T}\n",
+    "postgres://me:Tr0/{T}@db/shop",
+    "postgres://me:a#{T}@db/shop",
+    "https://api.telegram.org/bot12345678:AAT/send",
+    "https://discordapp.com/api/webhooks/123/{T}",
+    "\u{feff}password={T}",
+];
+
+#[test]
+fn what_people_write_every_day_is_hidden_too() {
+    let mut left = Vec::new();
+    for one in IN_SIGHT {
+        let text = one.replace("{T}", T);
+        let inside = serde_json::json!({ "said": text, "kept": "w" }).to_string();
+        let deeper = serde_json::json!({ "said": inside, "kept": "w" }).to_string();
+        for (nth, text) in [&text, &inside, &deeper].into_iter().enumerate() {
+            let said = hid(text);
+            if said.text.contains(T) {
+                left.push(format!("{nth}: {text:?}\n  -> {:?}", said.text));
+            }
+            assert!(!said.found.iter().any(|one| one.named.contains(T)));
+            if nth > 0 {
+                let read: serde_json::Value = serde_json::from_str(&said.text)
+                    .unwrap_or_else(|_| panic!("{text}\n{}", said.text));
+                assert_eq!(read["kept"], "w", "{}", said.text);
+            }
+        }
+    }
+    assert!(left.is_empty(), "{}\n{}", left.len(), left.join("\n"));
+}
+
+#[test]
+fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
+    for text in [
+        "password: correcthorse",
+        "password: 84719263",
+        "\"password\": \"correcthorse\"",
+        "<password>correcthorse</password>",
+        "&& PGPASSWORD=correcthorse psql",
+        "docker run -e DB_PASSWORD=correcthorse shop",
+        "\u{feff}password: correcthorse",
+        "password = \"correct horse battery staple\"",
+        "postgres://me:84719263@db/shop",
+        "tool --password=correcthorse",
+        "\"auth\": \"bWU6Y29ycmVjdGhvcnNl\"",
+        "Authorization: Basic bWU6Y29ycmVjdGhvcnNl",
+        "me:$2y$10$abcdefghijklmnopqrstuuK3mQ2vLpXyZ0123456789abcdefghi",
+        "id_rsa: LS0tLS1CRUdJTiBPUEVOU1NIIFBSSVZBVEUgS0VZLS0tLS0K",
+        "Cookie: theme=dark; sid=a1b2c3d4e5f6a7b8c9",
+    ] {
+        let said = hid(text);
+        assert_eq!(said.found.len(), 1, "{text} -> {}", said.text);
+    }
+}
+
+#[test]
+fn what_opens_nothing_hides_nothing_after_it() {
+    for (text, kept) in [
+        (
+            "prompt = \"\"\"\nEnter your password: \"\"\"\nimport os\nrun()\n",
+            "import os\nrun()",
+        ),
+        (
+            "\"\"\"Checks the password:\"\"\"\ndef check():\n    pass\n",
+            "def check():\n    pass",
+        ),
+        (
+            "- password: |\n    Tr0ub4dor3xK\n  username: me\n  host: db\n",
+            "username: me\n  host: db",
+        ),
+        (
+            "password:\n  minLength: 8\n  maxLength: 20\n",
+            "minLength: 8\n  maxLength: 20",
+        ),
+        (
+            "user, password, host\nthe three of them, as always, are needed\n",
+            "as always",
+        ),
+    ] {
+        let said = hid(text);
+        assert!(said.text.contains(kept), "{}", said.text);
+    }
+    let inside =
+        serde_json::json!({ "said": "DB_PASSWORD=Tr0ub4dor3xK\nPORT=3000\nDB_HOST=localhost" });
+    let said = hid(&inside.to_string());
+    assert!(
+        said.text.contains("\\nPORT=3000\\nDB_HOST=localhost"),
+        "{}",
+        said.text
+    );
+}
+
+#[test]
+fn a_file_is_read_however_its_letters_are_written() {
+    let text = "ñ = 1\nTOKEN=ghp_FAKEsecretTOKEN1234567890abcdefgh\n";
+    let two = |of: fn(u16) -> [u8; 2]| text.encode_utf16().flat_map(of).collect::<Vec<u8>>();
+    let (little, big) = (two(u16::to_le_bytes), two(u16::to_be_bytes));
+    for (before, bytes) in [
+        (&b""[..], text.as_bytes()),
+        (b"\xef\xbb\xbf", text.as_bytes()),
+        (b"\xff\xfe", &little),
+        (b"\xfe\xff", &big),
+        (b"", &little),
+        (b"", &big),
+    ] {
+        let bytes = [before, bytes].concat();
+        assert_eq!(words(&bytes), text);
+        let found = told(&bytes);
+        assert_eq!((found.len(), found[0].line), (1, 2));
+    }
+    assert_eq!(told(&[b"\x30\x82", text.as_bytes()].concat()).len(), 1);
+    assert_eq!(told(&[0x30, 0x82, 0x04, 0xbe, 0x02, 0x01, 0x00]).len(), 1);
+    assert!(told(b"").is_empty() && told(b"\0").is_empty());
+}
+
+#[test]
+fn a_list_hides_each_of_its_own() {
+    for text in [
+        "\"passwords\": [\"Tr0ub4dor3xK\", \"h4nsel4ndGretel\"],",
+        "\"passwords\": [\n  \"Tr0ub4dor3xK\",\n  \"h4nsel4ndGretel\"\n],\n\"port1\": \"abc12345\"",
+        "passwords:\n  - Tr0ub4dor3xK\n  - h4nsel4ndGretel\nport: abc12345",
+        "{\"passwords\":[\"Tr0ub4dor3xK\",\"h4nsel4ndGretel\"],\"port1\":\"abc12345\"}",
+    ] {
+        let said = hid(text);
+        assert_eq!(said.found.len(), 2, "{}", said.text);
+        assert!(!said.text.contains("Tr0ub4") && !said.text.contains("h4nsel"));
+    }
+}
+
+#[test]
+fn a_value_goes_as_far_as_it_was_written() {
+    let long = "a1B2".repeat(20);
+    for (text, gone) in [
+        ("password: correct Tr0ub4dor battery".to_owned(), "correct"),
+        (
+            "password = correct horse battery staple # mine".to_owned(),
+            "staple",
+        ),
+        (format!("url: ${{API_SECRET:-{long}}}"), "a1B2"),
+        (
+            "password = \"\"\"first\\nsecond\nTr0ub4dor3xK\n\"\"\"\n".to_owned(),
+            "Tr0ub4",
+        ),
+    ] {
+        let said = hid(&text);
+        assert!(!said.text.contains(gone), "{}", said.text);
+    }
+}
+
+#[test]
+fn a_list_of_a_file_of_variables_ends_where_it_closes() {
+    let said = veiled("A=(one\n two)\nPORT=3000\n", Hides::Every, &seal());
+    assert_eq!(names(&said), ["A", "PORT"], "{}", said.text);
+}
+
+#[test]
+fn naming_the_header_of_a_key_is_not_holding_one() {
+    let text = format!(
+        "a file that opens with {} is a key",
+        dashed("BEGIN PRIVATE KEY")
+    );
+    assert!(told(text.as_bytes()).is_empty());
+}
+
+#[test]
+fn a_list_that_closes_beside_its_last_one_lets_go_of_what_follows() {
+    for shut in [
+        "\"]\nPORT=abc12345\nuser1: mario9x\n",
+        "\"\nPORT=abc12345\nuser1: mario9x\n",
+    ] {
+        let text = format!("\"passwords\": [\n  \"Tr0ub4dor3xK\",\n  \"h4nsel4ndGretel{shut}");
+        let whole = hid(&text);
+        assert_eq!(whole.found.len(), 2, "{}", whole.text);
+        assert!(whole.text.ends_with(shut), "{}", whole.text);
+        let mut veiler = Veiler::new(Hides::Known, seal());
+        let parts: String = text
+            .split_inclusive('\n')
+            .map(|line| veiler.part(line).text)
+            .collect();
+        assert_eq!(parts, whole.text);
+    }
+}
+
+#[test]
+fn a_line_of_a_list_may_hold_several_and_a_name_ends_it() {
+    let text = "\"passwords\": [\n  \"Tr0ub4dor3xK\", \"h4nsel4ndGretel\",\n  # mine\n  \"w1tchInTheOven\"\n],\n\"build\": \"abc12345\"\n";
+    let said = hid(text);
+    assert_eq!(said.found.len(), 3, "{}", said.text);
+    assert!(
+        said.text.ends_with("\"\n],\n\"build\": \"abc12345\"\n"),
+        "{}",
+        said.text
+    );
+    let open = hid("\"passwords\": [\n\"build\": \"abc12345\"\n\"other\": \"xyz98765\"\n");
+    assert!(open.found.is_empty(), "{}", open.text);
+}

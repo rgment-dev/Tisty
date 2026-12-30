@@ -642,3 +642,40 @@ fn what_hangs_from_closed_tasks_stays_and_fills_nothing() {
     let taken = state.room_taken(&published(KANBAN), OWN);
     assert_eq!(taken, Usage::default());
 }
+
+#[test]
+fn what_is_let_go_of_tistys_own_drawers_says_when_and_nobody_elses_does() {
+    let whose = published(KANBAN);
+    let put =
+        |drawer: &str, ms, value| ev("mac", ms, kept(whose.clone(), drawer, None, "k", value));
+    let slot = Slot {
+        of: None,
+        key: "k".into(),
+    };
+    let mut all = vec![
+        put(MIRROR, 1, Some(json!(1))),
+        put(OWN, 2, Some(json!(1))),
+        put(MIRROR, 3, None),
+        put(OWN, 4, None),
+        put(MIRROR, 5, None),
+    ];
+    let state = State::replay(&all);
+    let gone = |state: &State, drawer| {
+        let gone = state.plugin_data.last_gone(&whose, drawer, &slot);
+        gone.map(|one| one.at)
+    };
+    assert_eq!(
+        gone(&state, MIRROR),
+        Some(at(3)),
+        "gone already, it does not go again"
+    );
+    assert_eq!(gone(&state, OWN), None);
+    all.push(put(MIRROR, 6, Some(json!(1))));
+    assert_eq!(gone(&State::replay(&all), MIRROR), Some(at(3)));
+    let d = OwnLetGo {
+        whose: whose.clone(),
+        drawer: None,
+    };
+    all.push(ev("mac", 7, Op::OwnLetGo { d }));
+    assert_eq!(gone(&State::replay(&all), MIRROR), Some(at(7)));
+}

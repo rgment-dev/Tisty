@@ -2732,6 +2732,15 @@ fn kept_for_a_plugin(of: Ulid, key: &str, value: Option<serde_json::Value>) -> O
     }
 }
 
+fn kept_in_a_drawer(of: Option<Ulid>, value: Option<serde_json::Value>) -> Op {
+    let mut op = kept_for_a_plugin(Ulid::generate(), "notes", value);
+    if let Op::OwnKept { d } = &mut op {
+        d.drawer = "mirror".into();
+        d.of = of.map(crate::event::Thing::Task);
+    }
+    op
+}
+
 // Each step written over the cache as a session does, and read back both ways.
 #[test]
 fn what_plugins_keep_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() {
@@ -2753,6 +2762,11 @@ fn what_plugins_keep_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() 
         kept_for_a_plugin(f.task, "place", Some(serde_json::json!({ "at": [2, 3.5] }))),
         kept_for_a_plugin(f.task, "hue", Some(serde_json::json!("red"))),
         kept_for_a_plugin(f.task, "hue", None),
+        kept_in_a_drawer(None, Some(serde_json::json!(1))),
+        kept_in_a_drawer(None, None),
+        kept_in_a_drawer(None, Some(serde_json::json!(1))),
+        kept_in_a_drawer(Some(f.task), Some(serde_json::json!(1))),
+        kept_in_a_drawer(Some(f.task), None),
         Op::TaskDelete { id: f.task },
         Op::OwnLetGo {
             d: crate::event::OwnLetGo {
@@ -2776,6 +2790,8 @@ fn what_plugins_keep_is_carried_row_by_row_and_reads_back_as_the_log_tells_it() 
     }
     assert!(state.plugin_data.is_empty());
     assert!(!state.plugin_data.spent.is_empty());
+    let gone: usize = state.plugin_data.gone.values().map(|all| all.len()).sum();
+    assert_eq!(gone, 1, "what hung from the task went with it");
 }
 
 #[test]

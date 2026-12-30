@@ -4,6 +4,12 @@ pub mod secrets_out {
     pub use crate::secrets_out::{Cut, REMOVED, all_cut, links_cut};
 }
 
+pub mod veiled {
+    pub use crate::veiled::{
+        Found, Hides, Seal, Veiled, Veiler, holds_a_mark, told, veiled, words,
+    };
+}
+
 pub mod share_ways {
     pub use crate::share_ways::{Chosen, Offered, Route, Sent, Way, Ways};
 }
