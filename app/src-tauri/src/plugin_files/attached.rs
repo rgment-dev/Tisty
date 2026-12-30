@@ -108,10 +108,10 @@ impl Kept<'_> {
                 listed.next = last.cloned();
                 break;
             }
-            last = Some(id);
             let card = now.card(id).filter(|one| !keeps_keys(&one.name));
             if card.is_some() && !now.hides(&now.users_of(id)?, id) {
                 listed.items.extend(card);
+                last = Some(id);
             }
         }
         Ok(listed)
