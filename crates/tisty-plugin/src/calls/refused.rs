@@ -70,4 +70,6 @@ refusals! {
     NotRunning = 16, "not-running", "What it names is not running, and Tisty does not start it only to read it.";
     #[cfg(tisty_flag = "plugin_api_next")]
     Off = 17, "off", "The person turned off in Settings what this call needs.";
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Declined = 18, "declined", "The person said no, so nothing was done. Do not ask again by yourself.";
 }

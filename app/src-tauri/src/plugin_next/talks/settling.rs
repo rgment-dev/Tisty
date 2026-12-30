@@ -9,6 +9,7 @@ use tisty_plugin::calls::{Fault, Refused, plain};
 
 use super::added::{self, Added, Limits, Tried, Works};
 use super::{Seen, places};
+use crate::platform::{Current, Lead};
 use crate::plugin_capture::only;
 use crate::wiring::talkers::found;
 use crate::{Session, held};
@@ -39,6 +40,8 @@ pub struct Shown {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Agents {
+    /// Whether any can be opened on this version of the system.
+    here: bool,
     on: bool,
     agents: Vec<Shown>,
 }
@@ -161,6 +164,7 @@ pub async fn talk_agents(
     told(&window, app, |app| {
         let all = added::all(&private(app)).map_err(|_| Refused::Unreadable)?;
         Ok(Agents {
+            here: Current.leads(),
             on: all.on,
             agents: all.agents.into_iter().map(shown).collect(),
         })

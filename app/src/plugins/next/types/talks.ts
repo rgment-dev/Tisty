@@ -442,7 +442,10 @@ export interface TalkRead {
   readonly state: TalkState;
   /** The conversation. */
   readonly talk: string;
-  /** How many passwords or keys are covered in it. */
+  /**
+   * How many passwords or keys are covered in it: those Tisty recognizes, never one written in
+   * another way.
+   */
   readonly veiled: number;
 }
 

@@ -272,6 +272,11 @@ fn folded(one: char) -> char {
     only(up.to_lowercase().collect::<Vec<_>>().into_iter()).unwrap_or(one)
 }
 
+/// What a book keeps of the person's words. The copies of their own files beside it are theirs, and stay.
+pub(crate) fn kept_files(home: &Path) -> [PathBuf; 2] {
+    [home.join(NAME), home.join(TEXTS)]
+}
+
 impl Book {
     pub fn fresh(here: &str) -> Self {
         Self {
@@ -531,6 +536,14 @@ impl Book {
 
     /// Takes up what was cut, by what each file says now. One that cannot be read waits.
     pub(super) fn taken_up(&mut self, home: &Path) {
+        for file in self.resumed() {
+            self.said(home, &file);
+        }
+    }
+
+    /// The same, only remembered. Which files it was about.
+    pub(super) fn resumed(&mut self) -> Vec<String> {
+        let mut told = Vec::new();
         for (key, one) in std::mem::take(&mut self.begun) {
             let now = match crate::holes::a_hole(&one.at) {
                 true => None,
@@ -543,8 +556,9 @@ impl Book {
             if self.landed(&one, now.as_deref()) {
                 self.done(one);
             }
-            self.said(home, &key);
+            told.push(key);
         }
+        told
     }
 
     /// The pieces nobody could tell yet whether they are in their file.

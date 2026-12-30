@@ -11,7 +11,7 @@ fn mark(private: &Path, id: &str) -> PathBuf {
 }
 
 /// Kept before the plugin reads the first word of an agent: whoever cannot keep it hands over nothing.
-#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
 pub fn keep(private: &Path, id: &str) -> tisty_core::Result<()> {
     known().these.insert(id.to_owned());
     let at = mark(private, id);
@@ -20,9 +20,13 @@ pub fn keep(private: &Path, id: &str) -> tisty_core::Result<()> {
 }
 
 /// Whether the plugin ever talked with an agent on this computer, whatever it is allowed now. When nobody can tell, it did.
-#[allow(dead_code)]
 pub fn ever(private: &Path, id: &str) -> bool {
     mark(private, id).try_exists().unwrap_or(true)
+}
+
+/// Whether what it sends may be what an agent told it: it may talk with one now, or it did once.
+pub fn talks(private: &Path, record: &tisty_plugin::record::Installed) -> bool {
+    crate::plugin_docs::converses(record) || ever(private, &record.id)
 }
 
 /// Goes only after the data of the plugin, which may hold what the agent said.
