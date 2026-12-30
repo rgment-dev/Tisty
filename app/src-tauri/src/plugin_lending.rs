@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
-use serde::Serialize;
 use tisty_core::State;
 use tisty_core::api::documents::policy::{self, Agents, Plugins};
 use tisty_core::model::Kept;
@@ -29,11 +28,15 @@ const KEEPS_THE_WORDS_IN: &[&str] = &[
 /// Which plugin draws the mermaid fences here, and the language of the block at hand.
 pub(crate) type Drawn<'a> = (Option<&'a str>, &'a str);
 
-/// Whether it draws the mermaid fences in a document closed to plugins too, whoever made it, once Tisty reviewed it. What
-/// it may still ask for counts as given: it would come with the words already read.
+/// Whether what it draws goes to it in what the person closed too. Before 1.1, only the diagrams it was chosen for.
 pub(crate) fn everywhere(record: &Installed, drawer: Option<&str>) -> bool {
-    drawer == Some(record.id.as_str())
-        && fences::reviewed(record.provenance)
+    (NEXT || drawer == Some(record.id.as_str())) && keeps_the_words_in(record)
+}
+
+/// Reviewed by Tisty, and with no way to let the words out. What it may still ask for counts as given: it would come with
+/// the words already read.
+fn keeps_the_words_in(record: &Installed) -> bool {
+    fences::reviewed(record.provenance)
         && holds(record, DRAWS)
         && record
             .declared
@@ -42,29 +45,26 @@ pub(crate) fn everywhere(record: &Installed, drawer: Option<&str>) -> bool {
             .all(|grant| KEEPS_THE_WORDS_IN.contains(&grant.id.as_str()))
 }
 
-// A block is handed only its own fence, so what a plugin may read decides nothing here: only a document closed to
-// plugins keeps it as code.
+// A block is handed only its own fence, so what a plugin may read decides nothing here: only what the person closed keeps
+// it as code.
 pub(crate) fn lends(state: &State, record: &Installed, kept: &Kept) -> bool {
-    holds(record, DRAWS) && !closed(state, kept)
+    holds(record, DRAWS) && (!closed(state, kept) || (NEXT && keeps_the_words_in(record)))
 }
 
+/// Closed by the person to plugins, and from 1.1 to their assistants too. One that only asks before it lets an assistant in
+/// is no more open than that, and what came out of a closed diary neither.
 fn closed(state: &State, kept: &Kept) -> bool {
-    let class = policy::class_unread(state, kept);
-    policy::marked::held_unread(state, kept, class).plugins == Plugins::Hidden
-}
-
-/// Closed by the person to their assistants or to plugins: its diagrams go only to whom draws them everywhere. One that only
-/// asks before it lets an assistant in is no more open than that, and what came out of a closed diary neither.
-fn keeps_its_diagrams(state: &State, kept: &Kept) -> bool {
     let class = policy::class_unread(state, kept);
     let ruled = policy::marked::held_unread(state, kept, class);
     let of_a_book = || {
         let mut from = kept.hung_from.iter();
         from.any(|one| state.policies.books.contains(one))
     };
-    NEXT && (ruled.plugins == Plugins::Hidden
-        || ruled.agents != Agents::Open
-        || (of_a_book() && policy::of(state, policy::DIARY).agents != Agents::Open))
+    let to_assistants = || {
+        ruled.agents != Agents::Open
+            || (of_a_book() && policy::of(state, policy::DIARY).agents != Agents::Open)
+    };
+    ruled.plugins == Plugins::Hidden || (NEXT && to_assistants())
 }
 
 // The diary draws its blocks and offers no window over them, to nobody.
@@ -74,24 +74,17 @@ pub(crate) fn opens_window(
     kept: &Kept,
     (drawer, language): Drawn,
 ) -> bool {
-    if fences::is_mermaid(language) && everywhere(record, drawer) {
+    let draws = match fences::is_mermaid(language) {
+        true => drawer == Some(record.id.as_str()),
+        false => NEXT,
+    };
+    if draws && keeps_the_words_in(record) {
         return policy::class_unread(state, kept) != policy::DIARY;
     }
-    !shut_to_plugins(state, &record.id, kept)
-        && lends(state, record, kept)
-        && !(fences::is_mermaid(language) && keeps_its_diagrams(state, kept))
+    !shut_to_plugins(state, &record.id, kept) && lends(state, record, kept)
 }
 
-/// Whom the blocks of a document go to. Whoever draws the diagrams everywhere is not named: it is lent those of any.
-#[derive(Debug, Default, PartialEq, Eq, Serialize)]
-pub struct Lent {
-    to: Vec<String>,
-    /// Its diagrams go to none of these.
-    #[serde(rename = "keepsDiagrams", skip_serializing_if = "std::ops::Not::not")]
-    keeps_diagrams: bool,
-}
-
-fn lent(state: &State, records: &[Installed], files: &[String]) -> BTreeMap<String, Lent> {
+fn lent(state: &State, records: &[Installed], files: &[String]) -> BTreeMap<String, Vec<String>> {
     let asked: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     state
         .docs
@@ -99,11 +92,7 @@ fn lent(state: &State, records: &[Installed], files: &[String]) -> BTreeMap<Stri
         .filter(|kept| asked.contains(kept.file.as_str()))
         .map(|kept| {
             let to = |record: &&Installed| lends(state, record, kept);
-            let lent = Lent {
-                to: named(records, to),
-                keeps_diagrams: keeps_its_diagrams(state, kept),
-            };
-            (kept.file.clone(), lent)
+            (kept.file.clone(), named(records, to))
         })
         .collect()
 }
@@ -115,28 +104,24 @@ fn named(records: &[Installed], to: impl Fn(&&Installed) -> bool) -> Vec<String>
 
 // A page of a shared document goes by its place in it, never by its own file, so its blocks are lent only to whom
 // every page of that document lends them.
-fn lent_as_shared(state: &State, records: &[Installed], name: &str) -> Lent {
+fn lent_as_shared(state: &State, records: &[Installed], name: &str) -> Vec<String> {
     let (file, page) = name
         .split_once('/')
         .map_or((name, false), |(file, _)| (file, true));
     let Some(whole) = state.docs.values().find(|kept| kept.file == file) else {
-        return Lent::default();
+        return Vec::new();
     };
     let pages: Vec<&Kept> = state
         .docs
         .values()
         .filter(|kept| page && kept.page_of == Some(whole.id))
         .collect();
-    let all = || std::iter::once(whole).chain(pages.iter().copied());
-    Lent {
-        to: named(records, |record| {
-            all().all(|kept| lends(state, record, kept))
-        }),
-        keeps_diagrams: all().any(|kept| keeps_its_diagrams(state, kept)),
-    }
+    named(records, |record| {
+        lends(state, record, whole) && pages.iter().all(|kept| lends(state, record, kept))
+    })
 }
 
-pub(crate) fn as_shared(app: &tauri::AppHandle, name: &str) -> Lent {
+pub(crate) fn as_shared(app: &tauri::AppHandle, name: &str) -> Vec<String> {
     use tauri::Manager;
     let records = app.state::<Approved>().records();
     let session = app.state::<Mutex<Session>>();
@@ -155,7 +140,7 @@ pub fn plugin_blocks_lent(
     session: tauri::State<'_, Mutex<Session>>,
     approved: tauri::State<'_, Approved>,
     files: Vec<String>,
-) -> Answer<BTreeMap<String, Lent>> {
+) -> Answer<BTreeMap<String, Vec<String>>> {
     asked_by_tisty(window.label())?;
     let records = approved.records();
     Ok(lent(&held(&session).state, &records, &files))

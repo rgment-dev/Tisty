@@ -1,8 +1,8 @@
 import type { OpenPlugin } from "../api/pluginOpened";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
 import DrawerRow from "./DrawerRow";
 import { blocksOf, DIAGRAMS_PLUGIN, MERMAID } from "./host";
+import { leavesCode } from "./lending";
 
 interface Props {
   readonly plugins: readonly OpenPlugin[];
@@ -17,14 +17,13 @@ export default function MermaidPicker({ plugins, working, onPick }: Props) {
   const own = able.some((one) => one.id === DIAGRAMS_PLUGIN);
   if (able.length <= (own ? 1 : 0)) return null;
   const chosen = able.find((one) => one.id === drawing);
-  const leavesCode = PLUGIN_API_NEXT && chosen !== undefined && !chosen.lentEverywhere;
   return (
     <DrawerRow
       title={t("pluginMermaid")}
       value={drawing ?? ""}
       offered={able}
       nobody={!own || !drawing}
-      note={leavesCode ? t("pluginMermaidClosed") : undefined}
+      note={leavesCode(chosen) ? t("pluginMermaidClosed") : undefined}
       working={working}
       onPick={onPick}
     />

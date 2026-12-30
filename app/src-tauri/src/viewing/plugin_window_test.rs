@@ -304,7 +304,6 @@ fn over_ideas_hidden_from_plugins_only_the_one_that_draws_the_diagrams_opens_its
             (&drawing("kanban"), drawn),
             (&chosen, (Some("diagrams"), "mermaid")),
             (&chosen, (None, "mermaid")),
-            (&chosen, (Some("kanban"), "kanban:own")),
         ] {
             assert_eq!(
                 opens(plugin, drawn),
@@ -312,6 +311,8 @@ fn over_ideas_hidden_from_plugins_only_the_one_that_draws_the_diagrams_opens_its
                 "{drawn:?}"
             );
         }
+        let own = opens(&chosen, (Some("kanban"), "kanban:own"));
+        assert_eq!(own.is_ok(), tisty_plugin::api::NEXT);
         assert!(may_change(root.path(), &state, file, &chosen, drawn, false).is_ok());
     }
     apply(&mut state, Op::DocLock { id: idea });

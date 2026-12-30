@@ -230,6 +230,8 @@ describe("who draws the blocks of a language that is nobody's", () => {
     await mount([plain("acme-a")]);
 
     expect((await box("dot")).value).toBe("");
+    // Only of the one that is drawn: nobody leaves nothing more as code.
+    expect(screen.getAllByText(t("pluginMermaidClosed"))).toHaveLength(1);
     const select = await box("csv");
     expect(select.value).toBe("acme-a");
     await userEvent.selectOptions(select, "");

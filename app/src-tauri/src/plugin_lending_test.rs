@@ -121,6 +121,17 @@ fn community(more: Vec<Grant>) -> Installed {
     plugin("charts", Provenance::Reviewed, granted)
 }
 
+fn talker() -> Installed {
+    community(vec![grant("network.fetch", Reach::Everything)])
+}
+
+fn talker_named(id: &str) -> Installed {
+    Installed {
+        id: id.to_owned(),
+        ..talker()
+    }
+}
+
 fn official() -> Installed {
     let granted = vec![grant(DRAWS, Reach::Everything)];
     plugin("diagrams", Provenance::ReviewedToChangeTisty, granted)
@@ -146,10 +157,10 @@ fn a_document_is_lent_unless_its_policy_hides_it_from_plugins() {
         let page = doc(&mut state, |d| d.page_of = Some(board));
         state.docs.get_mut(&page).unwrap().kinds = Some(Vec::new());
         for id in [idea, board, page] {
-            assert_eq!(to(&state, &community(vec![]), id), lent, "{plugins:?}");
-            assert_eq!(to(&state, &official(), id), lent, "{plugins:?}");
+            assert_eq!(to(&state, &talker(), id), lent, "{plugins:?}");
+            assert_eq!(to(&state, &official(), id), lent || NEXT, "{plugins:?}");
         }
-        assert!(to(&state, &community(vec![]), other), "{plugins:?}");
+        assert!(to(&state, &talker(), other), "{plugins:?}");
     }
 }
 
@@ -159,8 +170,8 @@ fn the_diary_is_lent_unless_the_person_hides_it_from_plugins() {
     let book = diary(&mut state);
     assert!(to(&state, &community(vec![]), book));
     ruled(&mut state, policy::DIARY, Plugins::Hidden);
-    assert!(!to(&state, &community(vec![]), book));
-    assert!(!to(&state, &official(), book));
+    assert!(!to(&state, &talker(), book));
+    assert_eq!(to(&state, &official(), book), NEXT);
 }
 
 #[test]
@@ -194,8 +205,8 @@ fn a_read_narrowed_to_a_folder_changes_nothing_of_where_it_draws() {
 fn the_one_that_draws_the_diagrams_draws_them_everywhere_whoever_made_it() {
     for one in [community(vec![]), official()] {
         assert!(everywhere(&one, Some(&one.id)));
-        assert!(!everywhere(&one, Some("another")));
-        assert!(!everywhere(&one, None));
+        assert_eq!(everywhere(&one, Some("another")), NEXT);
+        assert_eq!(everywhere(&one, None), NEXT);
     }
 }
 
@@ -243,68 +254,75 @@ fn a_book(state: &mut State, born_open: bool) -> Ulid {
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
+fn lent_to_any(state: &State, id: Ulid) -> bool {
+    assert!(to(state, &community(vec![]), id) && to(state, &official(), id));
+    let loose = plugin(
+        "charts",
+        Provenance::Loose,
+        vec![grant(DRAWS, Reach::Everything)],
+    );
+    let lent = to(state, &talker(), id);
+    assert_eq!(to(state, &loose, id), lent);
+    lent
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
-fn a_diary_lends_its_diagrams_to_the_one_chosen_while_it_is_open_to_assistants() {
-    let keeps = |state: &State, id: Ulid| keeps_its_diagrams(state, &state.docs[&id]);
-    for (born_open, held) in [(true, false), (false, true)] {
+fn a_diary_lends_its_blocks_to_any_plugin_only_while_it_is_open_to_assistants() {
+    for born_open in [true, false] {
         let mut state = State::default();
         let book = a_book(&mut state, born_open);
         let page = doc(&mut state, |d| d.page_of = Some(book));
         for id in [book, page] {
-            assert_eq!(keeps(&state, id), held, "born open: {born_open}");
+            assert_eq!(lent_to_any(&state, id), born_open);
         }
-        for (agents, held) in [
-            (Agents::Open, false),
-            (Agents::Ask, true),
-            (Agents::Closed, true),
+        for (agents, lent) in [
+            (Agents::Open, true),
+            (Agents::Ask, false),
+            (Agents::Closed, false),
         ] {
             open_to_assistants(&mut state, policy::DIARY, agents);
             for id in [book, page] {
-                assert_eq!(keeps(&state, id), held, "{agents:?}");
+                assert_eq!(lent_to_any(&state, id), lent, "{agents:?}");
             }
         }
         open_to_assistants(&mut state, policy::DIARY, Agents::Open);
         ruled(&mut state, policy::DIARY, Plugins::Hidden);
-        assert!(keeps(&state, book));
+        assert!(!lent_to_any(&state, book));
     }
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
-fn what_came_out_of_a_closed_diary_keeps_its_diagrams_too() {
+fn what_came_out_of_a_closed_diary_keeps_its_blocks_too() {
     let mut state = State::default();
     let book = a_book(&mut state, false);
     let page = plain(&mut state);
-    assert!(!keeps_its_diagrams(&state, &state.docs[&page]));
+    assert!(lent_to_any(&state, page));
     state.docs.get_mut(&page).unwrap().hung_from.insert(book);
-    assert!(keeps_its_diagrams(&state, &state.docs[&page]));
+    assert!(!lent_to_any(&state, page));
     open_to_assistants(&mut state, policy::DIARY, Agents::Open);
-    assert!(!keeps_its_diagrams(&state, &state.docs[&page]));
+    assert!(lent_to_any(&state, page));
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
-fn a_type_closed_to_assistants_keeps_its_diagrams_and_lends_the_other_blocks_as_before() {
+fn in_a_type_closed_to_assistants_no_language_opens_its_window_to_one_that_could_let_the_words_out()
+{
     let mut state = State::default();
     let board = marked(&mut state);
-    open_to_assistants(&mut state, BOARD, Agents::Closed);
-    let one = community(vec![grant("docs.read", Reach::Everything)]);
-    let kept = &state.docs[&board];
-    let opens = |language| opens_window(&state, &one, kept, (Some("charts"), language));
-    assert!(opens("csv") && !opens(fences::MERMAID) && !opens(fences::MMD));
-
-    let file = kept.file.clone();
-    let told = lent(
-        &state,
-        std::slice::from_ref(&one),
-        std::slice::from_ref(&file),
-    );
-    let wanted = Lent {
-        to: vec!["charts".to_owned()],
-        keeps_diagrams: true,
+    let opens = |state: &State, one: &Installed, language| {
+        let drawn = (Some("charts"), language);
+        opens_window(state, one, &state.docs[&board], drawn)
     };
-    assert_eq!(told[&file], wanted);
-    assert_eq!(lent_as_shared(&state, &[one], &file), wanted);
+    for language in ["csv", "charts:own", fences::MERMAID, fences::MMD] {
+        assert!(opens(&state, &talker(), language), "{language}");
+    }
+    open_to_assistants(&mut state, BOARD, Agents::Closed);
+    for language in ["csv", "charts:own", fences::MERMAID, fences::MMD] {
+        assert!(!opens(&state, &talker(), language), "{language}");
+        assert!(opens(&state, &community(vec![]), language), "{language}");
+    }
 }
 
 #[test]
@@ -363,10 +381,11 @@ fn the_window_is_told_by_document_and_nothing_of_one_nobody_knows() {
     ruled(&mut state, policy::IDEAS, Plugins::Hidden);
     let file = |id: Ulid| state.docs[&id].file.clone();
     let files = [file(page), file(idea), "unwritten:x".to_owned()];
-    let told = lent(&state, &[community(vec![]), official()], &files);
+    let told = lent(&state, &[talker(), official()], &files);
     assert_eq!(told.len(), 2);
-    assert_eq!(told[&files[0]].to, ["charts", "diagrams"]);
-    assert!(told[&files[1]].to.is_empty());
+    assert_eq!(told[&files[0]], ["charts", "diagrams"]);
+    assert_eq!(told[&files[1]].is_empty(), !NEXT);
+    assert!(!told[&files[1]].contains(&"charts".to_owned()));
 }
 
 #[test]
@@ -374,16 +393,16 @@ fn a_page_shared_with_its_document_is_lent_only_to_whom_every_page_is() {
     let mut state = State::default();
     let whole = plain(&mut state);
     let page = doc(&mut state, |d| d.page_of = Some(whole));
-    let all = [community(vec![]), official()];
+    let all = [talker(), talker_named("tables")];
     let file = state.docs[&whole].file.clone();
     let shared = format!("{file}/1");
-    let to = |state: &State, name: &str| lent_as_shared(state, &all, name).to;
-    assert_eq!(to(&state, &shared), ["charts", "diagrams"]);
+    let to = |state: &State, name: &str| lent_as_shared(state, &all, name);
+    assert_eq!(to(&state, &shared), ["charts", "tables"]);
     state.docs.get_mut(&page).unwrap().kinds = Some(vec![BOARD.to_owned()]);
     state.docs.get_mut(&whole).unwrap().kinds = Some(Vec::new());
     ruled(&mut state, BOARD, Plugins::Hidden);
     assert!(to(&state, &shared).is_empty());
-    assert_eq!(to(&state, &file), ["charts", "diagrams"]);
+    assert_eq!(to(&state, &file), ["charts", "tables"]);
     assert!(to(&state, "gone").is_empty());
 }
 

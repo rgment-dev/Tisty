@@ -19,7 +19,7 @@ const ENDS_WITHIN: Duration = Duration::from_secs(600);
 pub struct Lent {
     #[serde(flatten)]
     page: Unfinished,
-    lent: crate::plugin_lending::Lent,
+    lent: Vec<String>,
 }
 
 impl Lent {

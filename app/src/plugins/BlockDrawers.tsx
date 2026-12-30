@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { type DrawerWay, pluginDrawers } from "../api/pluginDrawers";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { fill } from "../locales";
+import { fill, t } from "../locales";
 import DrawerRow from "./DrawerRow";
+import { leavesCode } from "./lending";
 
 interface Props {
   readonly plugins: readonly OpenPlugin[];
@@ -25,7 +26,8 @@ export default function BlockDrawers({ plugins, working, onPick }: Props) {
       here = false;
     };
   }, [plugins]);
-  const named = (id: string) => ({ id, name: plugins.find((one) => one.id === id)?.name ?? id });
+  const open = (id: string | null) => plugins.find((one) => one.id === id);
+  const named = (id: string) => ({ id, name: open(id)?.name ?? id });
   return ways.map(({ language, plugin, offered }) => (
     <DrawerRow
       key={language}
@@ -33,6 +35,7 @@ export default function BlockDrawers({ plugins, working, onPick }: Props) {
       value={plugin ?? ""}
       offered={offered.map(named)}
       nobody
+      note={leavesCode(open(plugin)) ? t("pluginMermaidClosed") : undefined}
       working={working}
       onPick={(id) => onPick(language, id)}
     />
