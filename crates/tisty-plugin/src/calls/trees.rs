@@ -27,6 +27,10 @@ const LONGEST_NAME: usize = 100;
 const LONGEST_VALUE: usize = 100;
 const MOST_CHOICES: usize = 30;
 const ROWS: &str = "rows";
+#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
+const GROUPED: &str = "The name of an agent or a skill, on one line. Over the files of one skill it folds, as a skill does.";
+#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
+const GROUPED: &str = "What the documents under it go by, on one line, such as a client, a month or an agent. Over the files of one skill it folds, as a skill does.";
 #[cfg(tisty_flag = "plugin_api_next")]
 const MOST_BY: usize = 3;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -220,7 +224,7 @@ pub enum TreeRow {
         #[cfg_attr(
             feature = "contract",
             schemars(
-                description = "The name of an agent or a skill, on one line. Over the files of one skill it folds, as a skill does.",
+                description = GROUPED,
                 length(min = 1, max = LONGEST_NAME)
             )
         )]
@@ -562,6 +566,47 @@ mod told {
     use crate::calls::Refused;
     use crate::calls::contract::{Described, Example, Text, Who};
 
+    macro_rules! shown {
+        ($free:literal) => {
+            concat!(
+                "Tisty draws them. The words come from the manifest: only ",
+                $free,
+                " are free. A row that names what the plugin may not read, or what is not under the root, is left out without a word, and a document of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens, until the plugin is turned off, removed or updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id."
+            )
+        };
+    }
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    const SHOWN: &str = shown!("the names of agents and skills");
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const SHOWN: &str = shown!("the names of its groups, as those of clients, agents or skills,");
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    const SUMMARY: &str = "Says which rows a folder of Tisty's own shows in the sidebar.";
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const SUMMARY: &str = "Says which rows a folder shows in the sidebar: one of Tisty's own, or one the person has the plugin show.";
+
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    fn given() -> Vec<Example<()>> {
+        Vec::new()
+    }
+
+    #[cfg(tisty_flag = "plugin_api_next")]
+    fn given() -> Vec<Example<()>> {
+        vec![Example {
+            name: "An invoice under the name of its client, in a folder the person has the plugin show",
+            args: json!({
+                "tree": "clients",
+                "folder": "01JH2Z8Q4W3N7RV5KX0M9TCDEF",
+                "rows": [{
+                    "kind": "group", "name": "Acme",
+                    "rows": [{ "kind": "doc", "id": "2026-01-03-invoice.md" }]
+                }]
+            }),
+            value: (),
+        }]
+    }
+
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     const NOWHERE: &str = "The manifest declares no such tree.";
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -570,8 +615,8 @@ mod told {
     impl Described for TreeShow {
         const MAY: &'static [&'static str] = &["ui.commands"];
         const TEXT: Text = Text {
-            summary: "Says which rows a folder of Tisty's own shows in the sidebar.",
-            description: "Tisty draws them. The words come from the manifest: only the names of agents and skills are free. A row that names what the plugin may not read, or what is not under the root, is left out without a word, and a document of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens, until the plugin is turned off, removed or updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id.",
+            summary: SUMMARY,
+            description: SHOWN,
             who: Who::Tisty,
             since: "1.0",
             result: "nothing",
@@ -598,7 +643,8 @@ mod told {
         };
 
         fn examples() -> Vec<Example<()>> {
-            vec![
+            let mut all = given();
+            all.extend([
                 Example {
                     name: "A section with a skill only Claude reads",
                     args: json!({
@@ -633,7 +679,8 @@ mod told {
                     }),
                     value: (),
                 },
-            ]
+            ]);
+            all
         }
     }
 }
