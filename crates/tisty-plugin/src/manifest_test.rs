@@ -1054,3 +1054,33 @@ fn only_an_https_page_is_told_as_where_a_plugin_is_kept() {
     assert_eq!(repository(b"{}"), None);
     assert_eq!(repository(b"not json"), None);
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn the_accounts_a_plugin_signs_in_to_are_named_one_by_one() {
+    let head = HEAD.replace(r#""api":"1.0.0""#, r#""api":"1.1.0""#);
+    let perms = |said: &str| read(&with(&head, said));
+    let asked = |more: &str| {
+        perms(&format!(
+            r#"{{"id":"network.signIn","why":"To keep your files.","required":false{more}}}"#
+        ))
+    };
+    let one = r#"{"signInAt":"https://id.example.com/a","keyFrom":"https://id.example.com/t","hosts":["api.example.com"]}"#;
+    let read = asked(&format!(r#","accounts":[{one}]"#)).unwrap();
+    assert!(matches!(&read.permissions[0].reach, Reach::Hosts(all) if all.len() == 1));
+    assert_eq!(
+        asked("").unwrap_err(),
+        unfitting("network.signIn", "accounts")
+    );
+    assert_eq!(
+        asked(r#","hosts":["api.example.com"]"#).unwrap_err(),
+        unfitting("network.signIn", "hosts")
+    );
+    assert_eq!(
+        perms(&format!(
+            r#"{{"id":"network.fetch","why":"It needs it.","required":false,"hosts":["a.com"],"accounts":[{one}]}}"#
+        ))
+        .unwrap_err(),
+        unfitting("network.fetch", "accounts")
+    );
+}
