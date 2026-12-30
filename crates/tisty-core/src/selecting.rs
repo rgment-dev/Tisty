@@ -196,11 +196,18 @@ impl Selection {
             || !(header == TOO_LONG || front::past(header))
     }
 
+    /// Whether it is all that is asked, but says twice, and not alike, one of the things only one can be.
     fn torn(&self, state: &State, kept: &Kept, header: &str) -> bool {
-        !self.beside.is_empty()
-            && self
-                .beside
-                .torn(&self.fields, self.mark(), &front::fields(header))
+        if self.beside.is_empty() {
+            return false;
+        }
+        let fields = front::fields(header);
+        let folder = folders_up(state, kept);
+        let mark = self.mark().filter(|one| self.beside.names(one.field()));
+        let computers = mark.is_some_and(|one| one.torn(&fields, computer_of(state, &folder)));
+        (computers || self.beside.torn(&self.fields, &fields))
+            && (computers || self.agrees(state, kept, &fields))
+            && self.fields.said_by(&fields)
             && (self.kinds.is_empty() || self.of_a_kind(state, kept, header))
     }
 

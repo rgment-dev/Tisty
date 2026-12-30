@@ -204,11 +204,13 @@ impl Ways {
         values.iter().filter(fits).collect::<BTreeSet<_>>().len() > 1
     }
 
-    /// Whole words hold by any value of the field. Parts are taken only when one value alone fits, so nobody has to
-    /// guess which one was meant.
+    /// Whole words hold by any value of the field. Parts are taken only when one value alone fits, however many times it
+    /// is said, so nobody has to guess which one was meant.
     fn caught<'a>(&'a self, values: &[&'a str]) -> Option<Vec<(&'a str, &'a str)>> {
+        let mut seen = BTreeSet::new();
         let mut fitting = values
             .iter()
+            .filter(|value| seen.insert(**value))
             .filter_map(|value| self.all().iter().find_map(|one| one.caught(value)));
         let first = fitting.next()?;
         (first.is_empty() || fitting.next().is_none()).then_some(first)
@@ -227,6 +229,17 @@ impl Wanted {
 
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.0.values().flat_map(Ways::names)
+    }
+
+    /// Whether each field says what is asked of it, be it once or several times.
+    pub(super) fn said_by(&self, fields: &[Field]) -> bool {
+        self.0.iter().all(|(key, ways)| {
+            let mut there = fields
+                .iter()
+                .filter(|one| one.key.eq_ignore_ascii_case(key))
+                .flat_map(|one| &one.values);
+            there.any(|value| ways.all().iter().any(|one| one.caught(value).is_some()))
+        })
     }
 
     /// Every part by its name, or nothing when a field is missing or says something else.
@@ -262,24 +275,21 @@ impl Beside {
         self.0.is_empty()
     }
 
-    /// Whether one of its fields says twice, and not alike, what is asked of it or whose computer it is for. Nobody
-    /// can tell which was meant.
-    pub(super) fn torn(
-        &self,
-        wanted: &Wanted,
-        mark: Option<&ComputerMark>,
-        fields: &[Field],
-    ) -> bool {
-        self.0.keys().any(|key| {
-            let same = |other: &str| key.eq_ignore_ascii_case(other);
-            let values: Vec<&str> = (fields.iter())
-                .filter(|field| same(&field.key))
+    /// Whether one of its fields says twice, and not alike, what is asked of it. Nobody can tell which was meant.
+    pub(super) fn torn(&self, wanted: &Wanted, fields: &[Field]) -> bool {
+        wanted.0.iter().any(|(key, ways)| {
+            let there = fields
+                .iter()
+                .filter(|field| field.key.eq_ignore_ascii_case(key));
+            let values: Vec<&str> = there
                 .flat_map(|field| field.values.iter().map(String::as_str))
                 .collect();
-            let asked = wanted.0.iter().find(|(key, _)| same(key));
-            asked.is_some_and(|(_, ways)| ways.many(&values))
-                || mark.is_some_and(|mark| same(&mark.field) && mark.computers(&values).len() > 1)
+            self.names(key) && ways.many(&values)
         })
+    }
+
+    pub(super) fn names(&self, field: &str) -> bool {
+        self.0.keys().any(|key| key.eq_ignore_ascii_case(field))
     }
 
     /// Whether one of its fields says something that is neither asked for nor allowed.
@@ -361,9 +371,25 @@ impl ComputerMark {
         keys.any(|key| key.eq_ignore_ascii_case(&self.field))
     }
 
+    pub(super) fn field(&self) -> &str {
+        &self.field
+    }
+
     fn computers<'a>(&'a self, values: &[&'a str]) -> BTreeSet<&'a str> {
         let taken = values.iter().filter_map(|value| self.says.caught(value));
         taken.flatten().map(|(_, computer)| computer).collect()
+    }
+
+    /// Whether a header names several computers, and the one of the folder is one of them or none.
+    pub(super) fn torn(&self, fields: &[Field], folder: Option<&DeviceId>) -> bool {
+        let there = fields
+            .iter()
+            .filter(|one| one.key.eq_ignore_ascii_case(&self.field));
+        let values: Vec<&str> = there
+            .flat_map(|one| one.values.iter().map(String::as_str))
+            .collect();
+        let said = self.computers(&values);
+        said.len() > 1 && folder.is_none_or(|one| said.contains(one.0.as_str()))
     }
 
     /// Whether a header and the folder of its document say the same computer. One without the field goes as its folder.

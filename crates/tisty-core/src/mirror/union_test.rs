@@ -1411,6 +1411,37 @@ fn a_file_changed_while_its_document_was_away_is_not_written_over_once_it_is_bac
 }
 
 #[test]
+fn a_file_whose_document_is_held_is_let_go_by_nobody() {
+    let mut world = World::new();
+    let body = |status: &str, title: &str| format!("---\nstatus: {status}\n---\n# {title}\n");
+    let id = world.doc(&body("done", "One"));
+    world.with(&read(json!({
+        "of": { "fields": { "status": "done" }, "beside": { "status": ["bom"] } },
+        "to": [{ "place": "out", "at": "one.md" }],
+        "ways": { "out": true, "back": true },
+    })));
+    assert_eq!(world.turn(), [Act::Write]);
+    let file = world.out.join("out/one.md");
+    let was = std::fs::read_to_string(&file).unwrap();
+    world.says(id, &body("[done, sealed]", "One"), Way::Typed);
+    let whys = |world: &mut World| -> Vec<Why> {
+        let laid = world.due();
+        assert!(laid.left(&world.book).is_empty());
+        laid.held.iter().map(|one| one.why).collect()
+    };
+    assert_eq!(whys(&mut world), [Why::Unread]);
+
+    world.append(Op::DocArchive { id }, Way::Typed);
+    assert_eq!(whys(&mut world), [Why::Unread]);
+    world.append(Op::DocUnarchive { id }, Way::Typed);
+
+    world.doc(&body("done", "Two"));
+    assert_eq!(whys(&mut world), [Why::Unread, Why::Two]);
+    assert!(world.turn().is_empty());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), was);
+}
+
+#[test]
 fn a_place_added_to_a_mirror_waits_whatever_was_let_out_before() {
     let mut world = World::new();
     let id = world.doc(NOTES);
@@ -1464,35 +1495,4 @@ fn a_file_of_a_mirror_that_is_gone_is_still_of_its_document() {
     assert_eq!(world.turn(), [Act::Wait(Why::Two); 2]);
     let said = std::fs::read_to_string(world.out.join("out/one.md")).unwrap();
     assert_eq!(said, NOTES);
-}
-
-#[test]
-fn a_file_whose_document_is_held_is_let_go_by_nobody() {
-    let mut world = World::new();
-    let body = |status: &str, title: &str| format!("---\nstatus: {status}\n---\n# {title}\n");
-    let id = world.doc(&body("done", "One"));
-    world.with(&read(json!({
-        "of": { "fields": { "status": "done" }, "beside": { "status": ["bom"] } },
-        "to": [{ "place": "out", "at": "one.md" }],
-        "ways": { "out": true, "back": true },
-    })));
-    assert_eq!(world.turn(), [Act::Write]);
-    let file = world.out.join("out/one.md");
-    let was = std::fs::read_to_string(&file).unwrap();
-    world.says(id, &body("[done, sealed]", "One"), Way::Typed);
-    let whys = |world: &mut World| -> Vec<Why> {
-        let laid = world.due();
-        assert!(laid.left(&world.book).is_empty());
-        laid.held.iter().map(|one| one.why).collect()
-    };
-    assert_eq!(whys(&mut world), [Why::Unread]);
-
-    world.append(Op::DocArchive { id }, Way::Typed);
-    assert_eq!(whys(&mut world), [Why::Unread]);
-    world.append(Op::DocUnarchive { id }, Way::Typed);
-
-    world.doc(&body("done", "Two"));
-    assert_eq!(whys(&mut world), [Why::Unread, Why::Two]);
-    assert!(world.turn().is_empty());
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), was);
 }

@@ -573,6 +573,9 @@ fn a_field_that_says_twice_what_is_asked_or_whose_computer_it_is_for_is_held() {
     let same = doc("[ana/recipe/bread, ana/recipe/bread, on-dev_here]");
     let places = doc("[ana/recipe/cake, ana/recipe/pie, on-dev_here]");
     let computers = doc("[ana/recipe/tea, on-dev_here, on-dev_x]");
+    doc("[ana/tool/oven, on-dev_here, on-dev_x]");
+    doc("[ana/recipe/stew, on-dev_x, on-dev_y]");
+    doc("[ana/recipe/rice, ana/recipe/corn, on-dev_x]");
     let state = world.state();
     let mut said = serde_json::json!({
         "fields": { "place": "{who}/recipe/{name}" },
@@ -582,13 +585,12 @@ fn a_field_that_says_twice_what_is_asked_or_whose_computer_it_is_for_is_held() {
     });
     let held = told(&world, &state, None, &|_| true, &asked(said.clone()));
     assert_eq!(held.strange, set([places, computers]));
-    assert!(held.picked.contains(&one) && !held.picked.contains(&places));
-    assert!(!held.strange.contains(&same));
+    assert_eq!(held.picked, set([one, same]));
 
     said.as_object_mut().unwrap().remove("beside");
     let free = told(&world, &state, None, &|_| true, &asked(said));
     assert!(free.strange.is_empty());
-    assert_eq!(free.picked, set([one]));
+    assert_eq!(free.picked, set([one, same]));
 }
 
 #[test]
