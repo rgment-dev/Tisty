@@ -27,6 +27,11 @@ export interface PlacesAskArgs {
   readonly suggest?: readonly Suggest[];
 }
 
+export interface PlacesChangedArgs {
+  /** Which place, as places.list names it. */
+  readonly place: string;
+}
+
 export type PlacesListArgs = Record<string, never>;
 
 /** One page of a list that can be read to its end. */

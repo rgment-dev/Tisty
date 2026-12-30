@@ -906,6 +906,8 @@ pub(crate) fn opened(
         nudge.clone(),
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::noticed::listen(app.clone());
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());

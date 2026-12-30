@@ -156,6 +156,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::clock::plugin_alarms,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::clock::plugin_alarm_turn,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::noticed::plugin_places_heard,
         plugin_written::plugin_capture_written,
         plugin_create::plugin_start,
         plugin_health::plugin_answered,

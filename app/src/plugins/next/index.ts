@@ -11,6 +11,7 @@ import { history } from "./history";
 import { live } from "./live";
 import { mirror } from "./mirror";
 import { network } from "./network";
+import { noticed } from "./noticed";
 import { reviews } from "./reviews";
 import { scripts } from "./scripts";
 import { talks } from "./talks";
@@ -27,6 +28,7 @@ const FAMILIES: readonly Family[] = [
   live,
   mirror,
   network,
+  noticed,
   reviews,
   scripts,
   ...(PLUGIN_TALKS ? [talks] : []),

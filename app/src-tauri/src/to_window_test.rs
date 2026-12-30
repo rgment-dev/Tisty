@@ -262,6 +262,15 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
         .to_string(),
     );
     here.push(
+        ToWindow::PluginPlaces(PlacesTold {
+            ticket: String::new(),
+            plugin: String::new(),
+            places: Vec::new(),
+        })
+        .name()
+        .to_string(),
+    );
+    here.push(
         ToWindow::PluginRang(Rang {
             ticket: String::new(),
             plugin: String::new(),
@@ -308,7 +317,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     let mut there = told_keys_in_the_window();
     there.sort();
     assert_eq!(here, there);
-    assert_eq!(here.len(), 56);
+    assert_eq!(here.len(), 57);
 }
 
 fn sources(dir: &Path, found: &mut Vec<std::path::PathBuf>) {

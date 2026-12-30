@@ -1,0 +1,21 @@
+import { useEffect } from "react";
+import { onTold } from "../../api/events";
+import { pluginPlacesHeard } from "../../api/pluginPlaces";
+import { type Pages, tells } from "./telling";
+import type { PlacesChangedArgs } from "./types";
+
+export const CHANGED_METHOD = "places.changed";
+
+/** Tells the page of a plugin, opened out of sight when it is not, in which of its folders something changed. */
+export function useNoticing({ hold, placed }: Pages) {
+  useEffect(() => {
+    const heard = onTold("pluginPlaces", ({ payload: { ticket, plugin, places } }) => {
+      const each = places.map((place): PlacesChangedArgs => ({ place }));
+      void tells({ hold, placed }, plugin, CHANGED_METHOD, each)
+        .catch(() => false)
+        .then((heard) => pluginPlacesHeard(ticket, heard))
+        .catch(() => undefined);
+    });
+    return () => void heard.then((off) => off()).catch(() => undefined);
+  }, [hold, placed]);
+}

@@ -22,6 +22,14 @@ pub(crate) struct Saved {
     pub docs: Vec<String>,
 }
 
+/// The folders in which something changed, on their way to the one plugin that listens to them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PlacesTold {
+    pub ticket: String,
+    pub plugin: String,
+    pub places: Vec<String>,
+}
+
 /// A time that came, on its way to the one plugin that asked for it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Rang {
@@ -57,6 +65,8 @@ pub(crate) enum ToWindow {
     // Said only behind the flag of the next plugin API.
     #[allow(dead_code)]
     PluginRang(Rang),
+    #[allow(dead_code)]
+    PluginPlaces(PlacesTold),
     PluginDoc(crate::plugin_docs::Told),
     /// The process of a frame ended, with the addresses the engine names, or none when it only knows that one is gone.
     PluginFell(Vec<String>),
@@ -134,6 +144,7 @@ impl ToWindow {
             Self::CaptureFiled(_) => "captureFiled",
             Self::PluginCapture(_) => "pluginCapture",
             Self::PluginRang(_) => "pluginRang",
+            Self::PluginPlaces(_) => "pluginPlaces",
             Self::PluginDoc(_) => "pluginDoc",
             Self::PluginFell(_) => "pluginFell",
             Self::PluginItems => "pluginItems",
