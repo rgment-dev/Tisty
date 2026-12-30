@@ -742,6 +742,61 @@ fn what_the_person_takes_back_ends_a_script_that_is_running_and_all_it_started()
     }
 }
 
+fn by_a_field() -> Manner {
+    let when = vec![When {
+        of: Of::Field("stop".to_string()),
+        there: false,
+    }];
+    let rows = Some(Vec::new());
+    Manner {
+        lines: vec![Line {
+            name: "told".to_string(),
+            vars: Default::default(),
+            answers: vec![Table { when, rows }],
+        }],
+        ..Manner::default()
+    }
+}
+
+#[test]
+fn what_a_caller_takes_to_send_is_not_the_scripts_time_and_a_no_meanwhile_still_counts() {
+    let home = Home::new();
+    let approves = || {
+        let wanted = Wanted {
+            owner: OWNER.to_string(),
+            name: NAME.to_string(),
+            script: MARKS_THAT_IT_RAN.to_string(),
+            place: None,
+            distro: None,
+            seconds: 3,
+            manner: by_a_field(),
+        };
+        approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    };
+    let key = format!("{KEY}:told");
+    let slowly = |meanwhile: &dyn Fn()| {
+        let mut child = home.start(&["run-script", "--name", &key]);
+        std::thread::sleep(Duration::from_secs(4));
+        meanwhile();
+        child.stdin.take().unwrap().write_all(b"{}").unwrap();
+        child.wait_with_output().unwrap()
+    };
+
+    approves();
+    for takes in [
+        &(|| home.paused()) as &dyn Fn(),
+        &(|| assert!(forget(&home.plugins(), OWNER, NAME).unwrap())),
+    ] {
+        quiet(&slowly(takes));
+        assert!(!home.ran());
+    }
+
+    approves();
+    let out = slowly(&|| ());
+    assert!(out.status.success(), "{out:?}");
+    assert!(home.ran());
+}
+
 #[test]
 fn in_a_distro_what_is_left_in_silence_is_not_waited_for_though_it_writes_elsewhere() {
     let Some(distro) = live_distro() else {
@@ -749,6 +804,7 @@ fn in_a_distro_what_is_left_in_silence_is_not_waited_for_though_it_writes_elsewh
     };
     let home = Home::new();
     let left = "( while :; do echo log >> /tmp/its-log; sleep 0.1; done ) &\necho x\nexit 3\n";
+    inside(&distro, "rm -f /tmp/its-log");
     home.approves_there(&distro, left, 120, None);
     let began = Instant::now();
 
@@ -759,7 +815,50 @@ fn in_a_distro_what_is_left_in_silence_is_not_waited_for_though_it_writes_elsewh
         ("x\n".into(), Some(3))
     );
     assert!(began.elapsed() < Duration::from_secs(40));
+    let lines = || inside(&distro, "wc -l < /tmp/its-log");
+    let before = lines();
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!((lines(), before.trim() == "0"), (before, false));
+    assert_eq!(inside(&distro, "ls -d /tmp/tisty-script.* 2>/dev/null"), "");
     inside(&distro, "rm -f /tmp/its-log");
+}
+
+#[test]
+fn in_a_distro_a_script_may_work_where_it_is_called_from_and_takes_the_variables_of_its_line() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    let line = Line {
+        name: "there".to_string(),
+        vars: [("STYLE".to_string(), "a b".to_string())].into(),
+        answers: Vec::new(),
+    };
+    let wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: NAME.to_string(),
+        script: "echo \"$STYLE\"\npwd\n: > ran\n".to_string(),
+        place: None,
+        distro: Some(distro),
+        seconds: 60,
+        manner: Manner {
+            where_called: true,
+            lines: vec![line],
+            ..Manner::default()
+        },
+    };
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    let from = home.at("");
+    let out = home
+        .tisty(&["run-script", "--name", &format!("{KEY}:there")])
+        .current_dir(&from)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+
+    let said = text(&out.stdout);
+    assert!(said.starts_with("a b\n/mnt/"), "{out:?}");
+    assert!(from.join("ran").exists(), "{out:?}");
 }
 
 #[test]

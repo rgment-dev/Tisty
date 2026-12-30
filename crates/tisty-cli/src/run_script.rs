@@ -26,6 +26,8 @@ const NOT_RUN: u8 = 1;
 /// How often a script that runs is looked at: the person may take back what lets it.
 const LOOKED_EVERY: Duration = Duration::from_secs(1);
 const LATE: i32 = 124;
+/// How long the caller has to send in all that a table goes by.
+const SENT_WITHIN: Duration = Duration::from_secs(10);
 const TOLD_WITHIN: Duration = Duration::from_secs(1);
 const DRAINED_WITHIN: Duration = Duration::from_secs(1);
 
@@ -161,10 +163,15 @@ fn ended(
     }
     witness::opens(paths, witness::mark::HOOK);
     witness::catches(channel::HOOK);
-    let (heard, way) = match chosen(paths, said, &line, approval.seconds) {
+    let (heard, way) = match chosen(paths, said, &line) {
         Some(chosen) => chosen,
         None => return (Ended::Quiet, approval.seconds),
     };
+    // The caller may have taken its time, which is not the script's, and the person may have said no meanwhile.
+    let begins = Instant::now();
+    if taken_back(paths, plugin, name) {
+        return (Ended::Quiet, approval.seconds);
+    }
     let ready = prepared(paths, &mut approval, &line);
     let cache = paths.cache().join(RUNS);
     let mut call = Run::asked(jiff::Timestamp::now(), &said.key, BY_A_PROGRAM, "");
@@ -186,12 +193,12 @@ fn ended(
                 input: heard,
                 ..caller()
             };
-            let ran = ready.and_then(|ready| ready.through(asked_at, held(&stopped), ends));
+            let ran = ready.and_then(|ready| ready.through(begins, held(&stopped), ends));
             (ran, None)
         }
         Some((asked, rows)) => {
             let asked = asked.with(&present, paths.cache());
-            let done = answers::settled(ready, &rows, &asked, heard, asked_at, held(&stopped));
+            let done = answers::settled(ready, &rows, &asked, heard, begins, held(&stopped));
             answers::swept(paths.cache(), std::time::SystemTime::now());
             if !done.answered && !taken.get() {
                 given(&done.reply);
@@ -199,8 +206,11 @@ fn ended(
             (done.ran, done.answered.then_some(done.reply))
         }
     };
+    if ran.is_err() && taken_back(paths, plugin, name) {
+        taken.set(true);
+    }
     let ended = match ran {
-        Ok(_) if taken.get() => Ended::Quiet,
+        _ if taken.get() => Ended::Quiet,
         Ok(ran) => {
             call.code = ran.code;
             call.script_ms = u64::try_from(ran.took.as_millis()).ok();
@@ -249,13 +259,13 @@ fn present(named: &str) -> bool {
 }
 
 // None when the table that answers says not to run. No table at all, and it goes on as it comes.
-fn chosen(paths: &Paths, said: &Said, line: &Line, seconds: u32) -> Option<(Heard, Way)> {
+fn chosen(paths: &Paths, said: &Said, line: &Line) -> Option<(Heard, Way)> {
     if line.answers.is_empty() {
         return Some((Box::new(std::io::stdin()), None));
     }
     let (heard, fields): (Heard, _) = match answers::reads(&line.answers) {
         true => {
-            let whole = whole(Duration::from_secs(u64::from(seconds)));
+            let whole = whole(SENT_WITHIN);
             let fields = serde_json::from_slice(&whole).unwrap_or_default();
             (Box::new(Cursor::new(whole)), fields)
         }
@@ -275,7 +285,6 @@ fn chosen(paths: &Paths, said: &Said, line: &Line, seconds: u32) -> Option<(Hear
     }
 }
 
-// One that never closes what it sends is not waited for longer than the script would be.
 fn whole(at_most: Duration) -> Vec<u8> {
     let (tell, told) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -379,7 +388,8 @@ fn prepared(paths: &Paths, approval: &mut Approval, line: &Line) -> Result<Ready
     match scripts::ready(&home, paths.cache(), approval, line) {
         // A new yes given meanwhile takes the earlier copy away: the one that stands now is the one to run.
         Err(NotRun::Changed) => match scripts::kept(&home, &approval.owner, &approval.name) {
-            Kept::Here(now) if *now != *approval => {
+            // With another line, what was chosen for this call is not what the person approved with it.
+            Kept::Here(now) if *now != *approval && has(&now, line) => {
                 *approval = *now;
                 scripts::ready(&home, paths.cache(), approval, line)
             }
@@ -387,6 +397,11 @@ fn prepared(paths: &Paths, approval: &mut Approval, line: &Line) -> Result<Ready
         },
         ready => ready,
     }
+}
+
+fn has(approval: &Approval, line: &Line) -> bool {
+    let name = (!line.name.is_empty()).then_some(line.name.as_str());
+    approval.line(name).as_ref() == Some(line)
 }
 
 fn of_a_run(ran: &Ran) -> Ended {

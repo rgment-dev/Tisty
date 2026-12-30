@@ -473,8 +473,6 @@ pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Res
     Ok(true)
 }
 
-/// Takes the yes back, one this Tisty cannot read too. Whether there was one.
-// The record goes first: with no yes, a copy left behind runs for nobody.
 /// Stops with its owner every script of theirs that goes on, or lets go on those stopped that way.
 pub fn off_all(home: &Path, owner: &str, off: bool) -> Result<(), Unfit> {
     let (from, to) = match off {
@@ -489,6 +487,8 @@ pub fn off_all(home: &Path, owner: &str, off: bool) -> Result<(), Unfit> {
     Ok(())
 }
 
+/// Takes the yes back, one this Tisty cannot read too. Whether there was one.
+// The record goes first: with no yes, a copy left behind runs for nobody.
 pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     if !fits_owner(owner) || !fits_name(name) {
         return Ok(false);

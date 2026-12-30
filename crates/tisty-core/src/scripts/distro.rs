@@ -377,17 +377,23 @@ struct Followed {
     told: Told,
 }
 
-impl Write for Followed {
-    fn write(&mut self, chunk: &[u8]) -> std::io::Result<usize> {
+impl Followed {
+    fn handing<T>(&mut self, hands: impl FnOnce(&mut dyn Write) -> T) -> T {
         self.told.0.handing.store(true, Ordering::SeqCst);
-        let wrote = self.to.write(chunk);
+        let handed = hands(&mut *self.to);
         self.told.came();
         self.told.0.handing.store(false, Ordering::SeqCst);
-        wrote
+        handed
+    }
+}
+
+impl Write for Followed {
+    fn write(&mut self, chunk: &[u8]) -> std::io::Result<usize> {
+        self.handing(|to| to.write(chunk))
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
-        self.to.flush()
+        self.handing(|to| to.flush())
     }
 }
 

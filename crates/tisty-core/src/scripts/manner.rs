@@ -73,6 +73,10 @@ fn fits_var(name: &str) -> bool {
         "WSLENV",
         "SYSTEMROOT",
         "COMSPEC",
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
         OWNER_VAR,
         WITHIN_VAR,
     ];
@@ -81,9 +85,11 @@ fn fits_var(name: &str) -> bool {
         && name.bytes().all(plain)
         && !taken.contains(&name)
         && !LOADS_MORE.contains(&name)
-        && !["LD_", "DYLD_", "GIT_", "PS"]
-            .iter()
-            .any(|begins| name.starts_with(begins))
+        && ![
+            "LD_", "DYLD_", "GIT_", "PS", "COR_", "CORECLR_", "DOTNET_", "XDG_",
+        ]
+        .iter()
+        .any(|begins| name.starts_with(begins))
 }
 
 fn fits_text(text: &str) -> bool {
