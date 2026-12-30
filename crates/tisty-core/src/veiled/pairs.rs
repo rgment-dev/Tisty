@@ -2,7 +2,8 @@
 
 use std::ops::Range;
 
-use super::open::{Open, a_table, goes_on, indent_of, undecorated};
+use super::open::{Left, Open, goes_on, indent_of, undecorated};
+use super::table::Table;
 use super::value::{self, Name, Written};
 use super::view::{NOTHING, View};
 use super::{HIDDEN, Hidden, names};
@@ -12,7 +13,7 @@ const FARTHEST: usize = 64;
 const LONGEST_USUAL: usize = 1024;
 
 fn of_a_name(one: char) -> bool {
-    one.is_alphanumeric() || matches!(one, '_' | '-' | '.')
+    one.is_alphanumeric() || matches!(one, '_' | '-' | '.') || names::is_lost(one)
 }
 
 pub(super) fn is_quote(one: char) -> bool {
@@ -20,32 +21,39 @@ pub(super) fn is_quote(one: char) -> bool {
 }
 
 fn is_blank(one: char) -> bool {
-    matches!(one, ' ' | '\t' | NOTHING)
+    (one.is_whitespace() && one != '\n') || one == NOTHING
 }
 
 /// Each line by itself, those a string writes out too, which end what they opened with it.
-pub(super) fn find(view: &View, found: &mut Vec<Hidden>, open: &mut Option<Open>) {
+pub(super) fn find(view: &View, found: &mut Vec<Hidden>, left: &mut Left) {
     let whole = view.text.as_str();
-    let mut own = None;
+    let mut own = Left::default();
     let within = view.holds_lines();
-    let open = if within { &mut own } else { open };
+    let left = if within { &mut own } else { left };
     let (mut from, mut done) = (0, 0);
     loop {
         let ends = whole[from..]
             .find('\n')
             .map_or(whole.len(), |long| from + long);
-        if from > 0 && open.is_some() {
+        if from > 0 && left.is_open() {
             let string = view.string_ends(from, view.depth(from - 1));
             let to = string.map_or(ends, |at| at.min(ends));
-            goes_on(view, from..to, open, found);
+            goes_on(view, from..to, left, found);
         }
         // The first line of a string starts where the string does, not where the object does.
         let begins = match from {
             0 if within => view.string_opens(ends),
             _ => from,
         };
-        let line = Line { view, begins, ends };
-        done = line.names(done.max(from), found, open).max(done);
+        let text = &whole[..ends];
+        let line = Line {
+            view,
+            text,
+            begins,
+            words: text.trim_end().len(),
+            indent: indent_of(&text[begins.min(ends)..]),
+        };
+        done = line.names(done.max(from), found, left).max(done);
         if ends == whole.len() {
             return;
         }
@@ -53,20 +61,24 @@ pub(super) fn find(view: &View, found: &mut Vec<Hidden>, open: &mut Option<Open>
     }
 }
 
+/// What every name of a line asks about it, told once.
 struct Line<'a> {
     view: &'a View,
+    /// Up to the end of the line.
+    text: &'a str,
     begins: usize,
-    ends: usize,
+    /// Where its last word ends.
+    words: usize,
+    indent: usize,
 }
 
 impl Line<'_> {
-    fn names(&self, from: usize, found: &mut Vec<Hidden>, open: &mut Option<Open>) -> usize {
+    fn names(&self, from: usize, found: &mut Vec<Hidden>, left: &mut Left) -> usize {
         let mut from = from;
-        if from >= self.ends {
+        let (view, text) = (self.view, self.text);
+        if from >= text.len() {
             return from;
         }
-        let view = self.view;
-        let text = &view.text[..self.ends];
         let mut before = "";
         while let Some(start) = text
             .get(from..)
@@ -86,15 +98,15 @@ impl Line<'_> {
                 continue;
             };
             let reading = Reading {
+                line: self,
                 view,
                 text,
-                begins: self.begins,
                 start,
                 end,
                 said,
             };
             let told = reading.value();
-            let holds = open.as_ref().is_some_and(Open::holds);
+            let holds = left.holds();
             match told {
                 Some(Told::Each(all)) => {
                     from = all.last().map_or(end, |one| one.end).max(end);
@@ -110,15 +122,16 @@ impl Line<'_> {
                         found.push(Hidden::new(view.span(at), name));
                     }
                     if !holds {
-                        *open = Some(next);
+                        left.leave(next);
                     }
                 }
-                None if !holds => {
-                    if let Some(next) = reading.left_for_later() {
-                        *open = Some(next);
+                None => {
+                    if !holds && let Some(next) = reading.left_for_later() {
+                        left.leave(next);
+                    } else if let Some(table) = reading.names_a_column() {
+                        left.leave_a_table(table);
                     }
                 }
-                None => {}
             }
         }
         from
@@ -134,10 +147,9 @@ enum Told {
 }
 
 struct Reading<'a> {
+    line: &'a Line<'a>,
     view: &'a View,
-    /// Up to the end of its line.
     text: &'a str,
-    begins: usize,
     start: usize,
     end: usize,
     said: Name,
@@ -156,6 +168,16 @@ impl Reading<'_> {
             .map(char::len_utf8)
             .sum();
         at + long
+    }
+
+    // However many blanks stand before what comes next.
+    fn past_blanks(&self, at: usize) -> usize {
+        let next = self.view.next(('_', 0), at, || {
+            self.view.text[at..]
+                .find(|one| !is_blank(one))
+                .map(|long| at + long)
+        });
+        next.unwrap_or(self.text.len()).min(self.text.len())
     }
 
     fn near(&self, at: usize) -> &str {
@@ -224,7 +246,8 @@ impl Reading<'_> {
             [b',', ..] if shut && self.is_an_argument() => (',', 1),
             _ => return self.with_no_mark(after, shut, spaced),
         };
-        let mut at = self.past(after + step, |one| is_blank(one) || one == '*');
+        let at = self.past(after + step, |one| is_blank(one) || one == '*');
+        let mut at = self.past_blanks(at);
         spaced |= at > after + step;
         let mut typed = false;
         if mark == ':' && step == 1 {
@@ -353,6 +376,7 @@ impl Reading<'_> {
             with,
             named: self.name().to_owned(),
             marked: !left.trim().is_empty(),
+            left: usize::MAX,
         };
         let at = if left.trim().is_empty() {
             from..from
@@ -370,7 +394,7 @@ impl Reading<'_> {
             return self.each(listed);
         }
         if let Some(quote) = self.quoted(at) {
-            return self.judged(quote + 1..self.closes(quote), Written::Quoted);
+            return self.between(quote, tagged);
         }
         if rest.starts_with('{') && self.said == Name::Password {
             let near = &rest[..rest.floor_char_boundary(256)];
@@ -383,7 +407,12 @@ impl Reading<'_> {
         }
         // <password>one</password>, never Hidden<Password> {
         let ends = match tagged {
-            true => at + rest.find("</")?,
+            true => {
+                let shuts = || self.view.text[at..].find("</").map(|long| at + long);
+                self.view
+                    .next(('/', 0), at, shuts)
+                    .filter(|shut| *shut < self.text.len())?
+            }
             false => self.ends(at),
         };
         let whole = &rest[..ends - at];
@@ -393,7 +422,7 @@ impl Reading<'_> {
         let left = self.text[ends..].trim_start();
         let alone = left.is_empty() || left.starts_with('#');
         // password = one of several words
-        let words = self.text[at..].trim_end();
+        let words = &self.text[at..self.line.words.max(at)];
         let several = words.len() <= FARTHEST && words.contains(' ') && !words.contains(is_quote);
         if line && several && self.said == Name::Password {
             let whole = words.split(" #").next().unwrap_or(words).trim_end();
@@ -452,6 +481,46 @@ impl Reading<'_> {
                 one.is_alphanumeric() || matches!(one, '_' | ':' | '.' | ' ' | '!' | '[' | ']')
             });
         (letter || called).then_some(at + quote)
+    }
+
+    // What stands between quotes, the lines after this one too when they do not close in it.
+    fn between(&self, quote: usize, tagged: bool) -> Option<Told> {
+        let ends = self.closes(quote);
+        let said = self.text.get(quote + 1..).unwrap_or_default();
+        let open = ends >= self.text.len()
+            && ends <= self.text.len().max(quote + 1)
+            && self.said != Name::Perhaps
+            && !tagged
+            && !self.shuts_what_opened(quote)
+            && (!self.view.is_an_object()
+                || self.view.level(quote) == 0
+                || self.text.len() < self.view.text.len())
+            && (said.trim().is_empty() || !said.trim().trim_matches(HIDDEN).is_empty());
+        let with = self.text[quote..].chars().next().filter(|_| open);
+        match with {
+            Some(with) => {
+                let marked = !said.trim().is_empty();
+                let to = if marked { self.text.len() } else { quote + 1 };
+                let next = Open::quote(with, self.name(), marked);
+                Some(Told::Open(quote + 1..to, next))
+            }
+            None => self.judged(quote + 1..ends, Written::Quoted),
+        }
+    }
+
+    // `TOKEN=` in a sentence, or the one of &'static str.
+    fn shuts_what_opened(&self, quote: usize) -> bool {
+        let with = self.text[quote..].chars().next().unwrap_or('"');
+        let near = quote.saturating_sub(4 * FARTHEST).max(self.line.begins);
+        let near = self.text.floor_char_boundary(near).min(self.start);
+        let before = &self.text[near..self.start];
+        let opened = before.match_indices(with).filter(|(at, _)| {
+            !(before[..*at].ends_with(char::is_alphanumeric)
+                && before[at + 1..].starts_with(char::is_alphanumeric))
+        });
+        // The one the name itself is between closes right after it.
+        let own = usize::from(self.text[self.end..].starts_with(with));
+        (opened.count() + own) % 2 == 1 || (with == '\'' && self.text[..quote].ends_with('&'))
     }
 
     // The same quote, of the string this one is in or of any around it.
@@ -576,10 +645,6 @@ impl Reading<'_> {
         }
     }
 
-    fn indent(&self) -> usize {
-        indent_of(&self.text[self.begins.min(self.start)..])
-    }
-
     // password: | and its lines further in.
     fn block(&self, at: usize) -> Option<Open> {
         let near = self.near(at);
@@ -591,7 +656,7 @@ impl Reading<'_> {
         let bare = after.trim_start();
         let opens = bare.is_empty() || (bare.len() < after.len() && bare.starts_with('#'));
         opens.then(|| Open::Block {
-            indent: self.indent(),
+            indent: self.line.indent,
             named: self.name().to_owned(),
             marked: false,
         })
@@ -624,21 +689,32 @@ impl Reading<'_> {
             return None;
         }
         let shuts = |one: char| is_quote(one) || is_blank(one) || one == '*';
+        let quiet = |one: char| one == '*' || is_blank(one);
         let after = self.past(self.end, shuts);
         if let Some(rest) = self.text[after..].strip_prefix(':')
             && self.opens_its_line()
-            && matches!(rest.trim_matches(['*', ' ', '\r']), "" | "[")
+            && let rest = rest.trim_start_matches(quiet)
+            && rest
+                .trim_start_matches('[')
+                .trim_start_matches(quiet)
+                .is_empty()
+            && !rest.starts_with("[[")
         {
             return Some(Open::Under {
-                listed: rest.contains('['),
-                indent: self.indent(),
+                listed: rest.starts_with('['),
+                indent: self.line.indent,
                 named: self.name().to_owned(),
             });
         }
-        // A column of a table has nothing else in its cell.
+        None
+    }
+
+    // A column of a table has nothing else in its cell.
+    fn names_a_column(&self) -> Option<Table> {
         let sep = [',', ';', '\t', '|'];
-        let left = self.text[self.begins.min(self.start)..self.start]
-            .trim_end_matches(|one| is_quote(one) || one == ' ');
+        let begins = self.line.begins.min(self.start);
+        let left =
+            self.text[begins..self.start].trim_end_matches(|one| is_quote(one) || one == ' ');
         let right = self.text[self.end..].trim_start_matches(|one| is_quote(one) || one == ' ');
         let edge = |one: &str, found: bool| one.is_empty() || one.ends_with('\n') || found;
         if self.said != Name::Password
@@ -647,10 +723,7 @@ impl Reading<'_> {
         {
             return None;
         }
-        a_table(
-            undecorated(&self.text[self.begins.min(self.start)..]),
-            self.name(),
-        )
+        Table::named(undecorated(&self.text[begins..]), self.name())
     }
 
     fn is_the_value_of_a_name(&self) -> bool {
@@ -687,7 +760,7 @@ impl Reading<'_> {
             ..self.start];
         let before = self.before();
         let given = ["set", "set -gx", "set -x", "setx", "setenv", "ENV"].contains(&before);
-        let alone = before.is_empty() && self.text[to..].trim().is_empty();
+        let alone = before.is_empty() && self.line.words <= to;
         let said = value::mixes(word);
         let known = flag || given || near.contains("login ") || (alone && said.digit);
         if !known && !said.all() {
