@@ -1245,3 +1245,34 @@ fn a_place_added_to_a_mirror_waits_whatever_was_let_out_before() {
     }
     assert_eq!(world.files().len(), 1);
 }
+
+#[test]
+fn a_file_of_a_mirror_that_is_gone_is_still_of_its_document() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let other = world.doc(&NOTES.replace("# One", "# Other"));
+    let of = |docs: &[DocId], first: bool| {
+        read(json!({
+            "of": { "docs": docs }, "first": first,
+            "to": [{ "place": "out", "at": "one.md" }],
+            "ways": { "out": true, "back": true },
+        }))
+    };
+    world.with(&of(&[id], false));
+    assert_eq!(world.turn(), [Act::Write]);
+    let by = world.store.device().clone();
+    let gone = vec![("m".to_owned(), None)];
+    let ops = world
+        .state()
+        .mirroring(&by, Timestamp::now(), &whose(), gone);
+    world.store.append_batch(ops.unwrap()).unwrap();
+
+    world.set("n", &of(&[id, other], true)).unwrap();
+    world.agree("n", &[]);
+    world
+        .book
+        .let_out(&named(&whose(), "n"), &other.to_string());
+    assert_eq!(world.turn(), [Act::Wait(Why::Two); 2]);
+    let said = std::fs::read_to_string(world.out.join("out/one.md")).unwrap();
+    assert_eq!(said, NOTES);
+}

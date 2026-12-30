@@ -4,11 +4,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-
-use super::{Answer, Finish, Why};
 use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
+use super::{Answer, Finish, Why};
 use crate::linked::{Fault, path_key, printed};
 use crate::model::Hand;
 

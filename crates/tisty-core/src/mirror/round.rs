@@ -128,7 +128,12 @@ fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
         .filter(|one| one_name(&one.at) == at)
         .collect();
     let goes = |one: &&&Thing<'a>| {
-        let mine = |row: &Row| row.doc == one.doc && (row.from.is_empty() || row.from == one.from);
+        // Kept by a union that takes it there no more, the file is still its document's.
+        let theirs = |row: &Row| {
+            let mut others = all.iter();
+            row.from != one.from && others.any(|it| it.doc == row.doc && it.from == row.from)
+        };
+        let mine = |row: &Row| row.doc == one.doc && !theirs(row);
         let holds = book.row(&one.at).is_some_and(mine);
         holds || !(one.paused || one.others || one.elsewhere || one.first)
     };
