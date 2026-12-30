@@ -905,7 +905,9 @@ impl Talk {
         self.log.change(id, |kind| {
             if let Kind::Did(tool) = kind {
                 if first {
+                    let about = std::mem::take(&mut tool.about);
                     *tool = acp::no_tool();
+                    tool.about = about;
                 }
                 acp::tool_told(tool, said);
                 tool.unended |= stopping;

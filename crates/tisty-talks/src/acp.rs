@@ -1,10 +1,8 @@
 //! What Tisty reads of the messages of version 1. What it does not know is passed over, never refused.
 
-use std::collections::BTreeSet;
-
 use serde_json::Value;
 
-use crate::pieces::{Diff, Does, Planned, Step, TEXT_AT_MOST, Tool, names};
+use crate::pieces::{About, Diff, Does, Planned, Step, TEXT_AT_MOST, Tool, names};
 
 pub const VERSION: u64 = 1;
 
@@ -17,7 +15,6 @@ const ANSWERS_AT_MOST: usize = 50;
 const LONGEST_NAME: usize = 1024;
 const LONGEST_TITLE: usize = 16 * 1024;
 const LONGEST_PATH: usize = 4096;
-const ASKED_AT_MOST: usize = 256;
 /// Blank enough to push what comes after it out of sight.
 const BLANK_AT_MOST: usize = 100;
 
@@ -235,8 +232,7 @@ pub fn no_tool() -> Tool {
         output: None,
         cut: false,
         unended: false,
-        from: Vec::new(),
-        asked: BTreeSet::new(),
+        about: About::default(),
     }
 }
 
@@ -268,28 +264,47 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
     if said["content"].is_array() {
         content_told(tool, said);
     }
-    if !said["rawInput"].is_null() {
-        tool.asked.clear();
-        asked(&said["rawInput"], &mut tool.asked);
-    }
+    named(tool, said);
 }
 
-/// Of all a tool was called with, a whole file among it at times, only what may name a file of variables.
-fn asked(said: &Value, all: &mut BTreeSet<String>) {
+/// Keeps what may name a file of variables in all that is said of a call. What was named once stays, whatever is said after.
+fn named(tool: &mut Tool, said: &Value) {
+    let mut all_of = |text: Option<&str>| {
+        for one in text.into_iter().flat_map(names) {
+            tool.about.note(one);
+        }
+    };
+    all_of(said["title"].as_str());
+    for one in all(said, "locations") {
+        all_of(one["path"].as_str());
+    }
+    for one in all(said, "content") {
+        all_of(one["path"].as_str());
+        all_of(one["content"]["uri"].as_str());
+        all_of(one["content"]["resource"]["uri"].as_str());
+    }
+    called_with(&said["rawInput"], &mut tool.about);
+}
+
+fn called_with(said: &Value, about: &mut About) {
     match said {
         Value::String(text) => {
-            let may = |one: &&str| {
-                let mut parts = one.as_bytes().windows(4);
-                one.len() <= LONGEST_PATH && parts.any(|part| part.eq_ignore_ascii_case(b".env"))
-            };
-            for one in names(text).filter(may) {
-                if all.len() < ASKED_AT_MOST && !all.contains(one) {
-                    all.insert(one.to_owned());
+            let (mut at, text) = (0, text.as_str());
+            for one in names(text) {
+                let from = at + text[at..].find(one).unwrap_or_default();
+                at = from + one.len();
+                // In code the variables of the program itself are read by a name that looks like a file.
+                let bare = one.trim_start_matches('.');
+                let of_code = matches!(bare, "process.env" | "import.meta.env")
+                    && bare != text
+                    && !text[..from].ends_with(['/', '\\']);
+                if !of_code {
+                    about.note(one);
                 }
             }
         }
-        Value::Array(each) => each.iter().for_each(|one| asked(one, all)),
-        Value::Object(each) => each.values().for_each(|one| asked(one, all)),
+        Value::Array(each) => each.iter().for_each(|one| called_with(one, about)),
+        Value::Object(each) => each.values().for_each(|one| called_with(one, about)),
         _ => {}
     }
 }
@@ -311,7 +326,6 @@ fn content_told(tool: &mut Tool, said: &Value) {
     };
     let mut output = String::new();
     tool.diffs.clear();
-    tool.from.clear();
     for one in all(said, "content") {
         match one["type"].as_str() {
             Some("diff") if tool.diffs.len() < DIFFS_AT_MOST => {
@@ -340,12 +354,6 @@ fn content_told(tool: &mut Tool, said: &Value) {
                 };
                 tool.cut |= odd(from, Value::is_string);
                 let from = from.as_str();
-                // The name is at the end, and says enough by itself.
-                let named = |from: &str| {
-                    let at = from.len().saturating_sub(LONGEST_PATH);
-                    from[from.ceil_char_boundary(at)..].to_owned()
-                };
-                tool.from.extend(from.map(named));
                 let said = from.map_or_else(|| said.to_owned(), |from| format!("{from}\n{said}"));
                 let (said, short) = keep(said);
                 tool.cut |= short;

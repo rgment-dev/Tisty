@@ -7,7 +7,7 @@ use tisty_plugin::calls::talks::{
 use tisty_talks::pieces::{By, Does, End, Kind, Notice, Piece, Step, Tool, whole_lines};
 use tisty_talks::talk::{State, Talk};
 
-use super::covering::{Cover, HALF_A_LINE, hides, hides_said};
+use super::covering::{Cover, HALF_A_LINE, hides};
 
 /// What one answer brings, near enough: a page more is asked for with what it says to send back.
 const PAGE: usize = 300_000;
@@ -245,11 +245,9 @@ fn did(id: String, tool: &Tool, hidden: &mut Hidden<'_>) -> TalkPiece {
         _ if tool.unended => End::Cut,
         Step::Done | Step::Failed => End::Whole,
     };
-    let about = tool.paths.iter().chain(&tool.from);
-    let said = tool.asked.iter().chain([&tool.title]);
-    let hides_all = match hides(about.map(String::as_str)) {
-        Hides::Every => Hides::Every,
-        Hides::Known => hides_said(said.map(String::as_str)),
+    let hides_all = match tool.about.crowded() {
+        true => Hides::Every,
+        false => hides(tool.about.names()),
     };
     let hides_title = match only_names(&tool.title) {
         true => Hides::Known,

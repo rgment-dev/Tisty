@@ -716,3 +716,71 @@ fn a_key_that_opens_two_pieces_before_is_still_covered() {
     let said = all(&told(&talk, 0, false));
     assert!(!said.contains(line));
 }
+
+#[test]
+fn a_file_of_variables_is_still_one_whatever_is_said_after() {
+    let output = format!("STRIPE={SAID_BARE}\n");
+    let titled = tool("in_progress", "cat .env", &output);
+    let mut called = tool("in_progress", "Show the settings", &output);
+    called["rawInput"] = json!({ "command": "cat .env" });
+    let mut placed = tool("in_progress", "Show the settings", &output);
+    placed["locations"] = json!([{ "path": "/a/.env" }]);
+    let told_after = |first: &Value, after: &Value| {
+        let mut talk = working();
+        update(&mut talk, first.clone());
+        let mut one = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "1" });
+        one["status"] = json!("completed");
+        let more = after.as_object().unwrap().clone();
+        one.as_object_mut().unwrap().extend(more);
+        update(&mut talk, one);
+        turn_ends(&mut talk, "end_turn");
+        all(&told(&talk, 0, false))
+    };
+    for (first, after) in [
+        (&titled, json!({ "title": "Shown" })),
+        (&called, json!({ "rawInput": {} })),
+        (&called, json!({ "rawInput": { "description": "Show" } })),
+        (&placed, json!({ "locations": [] })),
+        (&titled, tool("completed", "Shown", &output)),
+    ] {
+        let said = told_after(first, &after);
+        assert!(!said.contains(SAID_BARE), "{after} {said}");
+    }
+}
+
+#[test]
+fn a_file_named_as_the_variables_of_a_program_is_a_file() {
+    let output = format!("STRIPE={SAID_BARE}\n");
+    for title in [
+        "cat prod-process.env",
+        "cat ./process.env",
+        "Read /a/my_process.env",
+        "cat process.env",
+    ] {
+        let said = heard_of(tool("completed", title, &output));
+        assert!(!said.contains(SAID_BARE), "{title}");
+    }
+    for asked in [
+        json!({ "command": "cat ./process.env" }),
+        json!({ "command": "cat my_process.env" }),
+        json!({ "file_path": "process.env" }),
+    ] {
+        let mut runs = tool("completed", "Show the settings", &output);
+        runs["rawInput"] = asked.clone();
+        assert!(!heard_of(runs).contains(SAID_BARE), "{asked}");
+    }
+}
+
+#[test]
+fn a_call_with_more_names_than_are_kept_is_covered_whole() {
+    let mut runs = tool(
+        "completed",
+        "Show the settings",
+        &format!("STRIPE={SAID_BARE}\n"),
+    );
+    let many = (0..300)
+        .map(|nth| format!("a.env{nth}x "))
+        .collect::<String>();
+    runs["rawInput"] = json!({ "command": format!("ls {many}; cat .env") });
+    assert!(!heard_of(runs).contains(SAID_BARE));
+}

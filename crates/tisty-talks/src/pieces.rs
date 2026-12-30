@@ -53,10 +53,8 @@ pub struct Tool {
     pub cut: bool,
     /// Whether it was left there with no word from the agent of how it ended.
     pub unended: bool,
-    /// Where what it brought was read from, when the agent says it apart from the paths.
-    pub from: Vec<String>,
-    /// What may name a file of variables in what it was called with, to know what it is about. Nobody is shown it from here.
-    pub asked: BTreeSet<String>,
+    /// What it is about, to know what to cover in it. Nobody is shown it from here.
+    pub about: About,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,6 +99,8 @@ impl Attached {
 
 // What the smallest thing takes, so many of nothing are not free.
 const LEAST: usize = 128;
+const NAMES_AT_MOST: usize = 256;
+const LONGEST_NAME: usize = 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
@@ -128,6 +128,36 @@ pub enum Kind {
 fn last_lines(whole: &str) -> String {
     let from = whole.ceil_char_boundary(whole.len().saturating_sub(BEFORE_AT_MOST));
     whole[from..].to_owned()
+}
+
+/// The names a call was given that may be of files of variables, all of them since it began.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct About(BTreeSet<String>);
+
+impl About {
+    pub(crate) fn note(&mut self, name: &str) {
+        let mut parts = name.as_bytes().windows(4);
+        let may = parts.any(|part| part.eq_ignore_ascii_case(b".env"));
+        if may && !self.crowded() && !self.0.contains(name) {
+            // The end is what tells of which kind it is.
+            let from = name.len().saturating_sub(LONGEST_NAME);
+            self.0
+                .insert(name[name.ceil_char_boundary(from)..].to_owned());
+        }
+    }
+
+    /// Whether there were more than are kept, so nobody knows what it is about.
+    pub fn crowded(&self) -> bool {
+        self.0.len() >= NAMES_AT_MOST
+    }
+
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(String::as_str)
+    }
+
+    fn weight(&self) -> usize {
+        self.names().map(|one| LEAST + one.len()).sum()
+    }
 }
 
 /// What may be the name of a file, wherever it is in a command or a sentence.
@@ -176,11 +206,8 @@ impl Kind {
                 let diffs = diffs.map(|one| {
                     LEAST + one.path.len() + one.now.len() + one.was.as_ref().map_or(0, String::len)
                 });
-                let from = tool.from.iter().map(|one| LEAST + one.len());
-                let asked = tool.asked.iter().map(|one| LEAST + one.len());
                 tool.title.len()
-                    + asked.sum::<usize>()
-                    + from.sum::<usize>()
+                    + tool.about.weight()
                     + tool.output.as_ref().map_or(0, String::len)
                     + tool
                         .paths
