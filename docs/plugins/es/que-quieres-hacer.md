@@ -72,6 +72,31 @@ El nombre de un archivo puede decir lo que hay en un documento. Por eso `mirror.
 
 Lo que entra como documento puede tener hasta 500 KB. Un archivo más largo queda en espera, así que al responder `mirror.shape` deja fuera lo que la persona no necesita leer.
 
+### Editar tus documentos en otra aplicación
+
+Este espejo mantiene cada documento de una carpeta de Tisty como un archivo, y trae lo que cambie en ese archivo:
+
+```ts
+await call("mirror.set", {
+  mirrors: [
+    {
+      mirror: "notes",
+      from: { every: { folder } },
+      to: [{ place, path: "{title}.md" }],
+      way: "both",
+    },
+  ],
+});
+```
+
+`folder` es el id de un [ajuste](que-puede-agregar.md#ajustes) de tipo `folder`, y `place`, lo que te dio `places.ask` con `uses: ["in", "out"]`. El nombre en `mirror` es tuyo: si vuelves a llamar con el mismo, cambias ese espejo.
+
+- Sigue a los documentos que ya están en Tisty y a los que lleguen a esa carpeta. Un archivo sin documento no entra.
+- Si el archivo ya estaba y dice otra cosa, o cambiaron los dos lados, Tisty espera a que la persona elija.
+- `mirror.list` da una tarjeta por cada documento. Un espejo sin nada da una sola tarjeta, con `of: null` y sin `ends`. Si no tienes ninguno, la lista está vacía.
+- Muestra `said` tal como llega: dice cómo está cada uno, en el idioma de la persona. Ofrece solo lo que permite `may`.
+- Si `may` incluye `place`, llama a `places.ask` con ese `place`, el mismo `kind` y los mismos `uses`, y sin `suggest`, y la persona lo elige otra vez.
+
 ## Conversar con un agente
 
 | Para… | Usa | Permiso |

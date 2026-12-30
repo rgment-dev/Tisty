@@ -72,6 +72,31 @@ The name of a file may say what is in a document. That is why `mirror.list` give
 
 What comes in as a document can hold up to 500 KB. A longer file waits, so when you answer `mirror.shape` leave out what the person does not need to read.
 
+### Edit your documents in another app
+
+This mirror keeps each document of a folder of Tisty as a file, and brings back what changes in that file:
+
+```ts
+await call("mirror.set", {
+  mirrors: [
+    {
+      mirror: "notes",
+      from: { every: { folder } },
+      to: [{ place, path: "{title}.md" }],
+      way: "both",
+    },
+  ],
+});
+```
+
+`folder` is the id of a [setting](what-it-can-add.md#settings) of kind `folder`, and `place`, what `places.ask` gave you with `uses: ["in", "out"]`. The name in `mirror` is yours: calling again with the same one changes that mirror.
+
+- It follows the documents that are already in Tisty and those that come to that folder. A file with no document does not come in.
+- If the file was already there and says something else, or both sides changed, Tisty waits until the person chooses.
+- `mirror.list` gives one card for each document. A mirror with nothing in it gives a single card, with `of: null` and no `ends`. If you have none, the list is empty.
+- Show `said` as it comes: it says how each one stands, in the person's language. Offer only what `may` allows.
+- If `may` includes `place`, call `places.ask` with that `place`, the same `kind` and `uses`, and without `suggest`, and the person chooses it again.
+
 ## Talk with an agent
 
 | To… | Use | Permission |
