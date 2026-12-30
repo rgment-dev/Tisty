@@ -58,6 +58,14 @@ export interface MirrorShapeArgs {
   readonly text: string;
 }
 
+/** How a header says whose computer its document is for. */
+export interface ComputerMark {
+  /** How it says it, with {computer} where it names the computer, as on-{computer}. */
+  readonly as: string;
+  /** The field that says it. */
+  readonly field: string;
+}
+
 /** Whose computer a folder is for. */
 export type ComputerOf =
   /** This one. */
@@ -97,6 +105,14 @@ export interface Filter {
    * Tisty's own.
    */
   readonly kinds?: readonly string[];
+  /** Whether only those first kept in Tisty on this computer, wherever they are now. */
+  readonly madeHere?: boolean;
+  /**
+   * What in its header also says whose computer it is for. One that has that field goes only where
+   * its folder says the same computer, or none when the field names none. One without it goes as
+   * its folder. It counts only with computers.
+   */
+  readonly marked?: ComputerMark;
   /** The id of a document, for its pages. */
   readonly parent?: string;
   /** The tags it wears, all of them, without #. */
