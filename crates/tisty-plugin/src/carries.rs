@@ -43,8 +43,10 @@ const WORDS: &[&str] = &[
 const MARKED_UP: &[&str] = &[
     "html", "htm", "xhtml", "svg", "xml", "opml", "opf", "ncx", "smil", "rels", "gpx", "kml", "vml",
 ];
-/// Where each kind says what it is, and how: all of it, since a program may hold some of those words further on.
-const MARKS: &[(&[&str], &[(usize, &[u8])])] = &[
+/// Where a file says what it is, and how.
+type Mark = (usize, &'static [u8]);
+/// All that each kind says, since a program may hold some of those words further on.
+const MARKS: &[(&[&str], &[Mark])] = &[
     (&["png"], &[(0, b"\x89PNG\r\n\x1a\n")]),
     (&["jpg", "jpeg"], &[(0, b"\xff\xd8\xff")]),
     (&["gif"], &[(0, b"GIF8")]),
