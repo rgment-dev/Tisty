@@ -327,7 +327,7 @@ fn seals(nth: usize) -> Seal {
 }
 
 fn text(name: &str, says: &[u8], after: Option<&str>) -> Result<Given, Refused> {
-    given(name, says, FileForm::Text, after, "p1", &seals)
+    given(name, says, FileForm::Text, after, "p1", &seals, &|| false)
 }
 
 fn words_of(one: &Given) -> &str {
@@ -346,7 +346,7 @@ fn a_key_is_covered_in_the_words_and_in_the_bytes_alike() {
     assert!(!words_of(&one).contains(TOKEN) && words_of(&one).ends_with("after\n"));
     assert_eq!((one.veiled, one.unchecked), (1, false));
 
-    let read = |says: &[u8]| given("a.md", says, FileForm::Bytes, None, "p1", &seals);
+    let read = |says: &[u8]| given("a.md", says, FileForm::Bytes, None, "p1", &seals, &|| false);
     let bytes = |one: Given| match one.content {
         FileContent::Bytes { bytes } => STANDARD.decode(bytes).unwrap(),
         other => panic!("{other:?}"),
@@ -374,7 +374,8 @@ fn a_key_is_covered_in_the_words_and_in_the_bytes_alike() {
 #[test]
 fn a_few_empty_letters_or_two_ways_to_write_them_do_not_take_a_text_past_the_veil() {
     let says = format!("{}\0token = {TOKEN}\n", "words and more words\n".repeat(20));
-    let read = |says: &[u8], name: &str| given(name, says, FileForm::Bytes, None, "p1", &seals);
+    let read =
+        |says: &[u8], name: &str| given(name, says, FileForm::Bytes, None, "p1", &seals, &|| false);
     let one = read(says.as_bytes(), "a.log").unwrap();
     assert_eq!((one.veiled, one.unchecked), (1, false));
 
@@ -428,10 +429,17 @@ fn variables_and_private_keys_in_a_folder_come_covered_or_do_not_come() {
     ];
     for (name, says) in &hidden {
         lab.put(name, says);
-        let bytes = lab.take(name).unwrap();
+        let shut = *name != "deploy.txt";
+        assert_eq!(
+            lab.take(name).err(),
+            shut.then_some(Refused::Unfit),
+            "{name}"
+        );
+        // A copy of it kept in Tisty is covered all the same.
+        let bytes = says.as_bytes();
         let leaf = name.rsplit('/').next().unwrap();
         for form in forms {
-            let Ok(got) = given(leaf, &bytes, form, None, "p1", &seals) else {
+            let Ok(got) = given(leaf, bytes, form, None, "p1", &seals, &|| false) else {
                 continue;
             };
             let words = match got.content {
@@ -447,14 +455,22 @@ fn variables_and_private_keys_in_a_folder_come_covered_or_do_not_come() {
             }
         }
     }
-    // A certificate is told to everybody, so it is read as it is.
-    lab.put("site.pem", pem("CERTIFICATE"));
-    let bytes = lab.take("site.pem").unwrap();
-    assert_eq!(text("site.pem", &bytes, None).unwrap().veiled, 0);
+    // A certificate is told to everybody, so it is read as it is, unless its name may be that of a key.
+    for name in ["site.crt", "site.pem"] {
+        lab.put(name, pem("CERTIFICATE"));
+        assert_eq!(
+            text(name, pem("CERTIFICATE").as_bytes(), None)
+                .unwrap()
+                .veiled,
+            0
+        );
+    }
+    assert!(lab.take("site.crt").is_ok());
+    assert_eq!(lab.take("site.pem").err(), Some(Refused::Unfit));
 }
 
 fn shaped_as(name: &str, says: &[u8], form: FileForm) -> Result<Given, Refused> {
-    given(name, says, form, None, "p1", &seals)
+    given(name, says, form, None, "p1", &seals, &|| false)
 }
 
 #[test]
@@ -497,7 +513,15 @@ fn rows_and_values_come_covered_and_only_from_a_file_that_has_them() {
         shaped_as("a.csv", b"a,b", FileForm::Data).err(),
         Some(Refused::Unfit)
     );
-    let more = given("a.json", says, FileForm::Data, Some("0.p1"), "p1", &seals);
+    let more = given(
+        "a.json",
+        says,
+        FileForm::Data,
+        Some("0.p1"),
+        "p1",
+        &seals,
+        &|| false,
+    );
     assert_eq!(more.err(), Some(Refused::Invalid));
 }
 
@@ -597,7 +621,7 @@ fn a_file_of_variables_written_the_old_way_covers_all_of_them_too() {
     let old = b"# contrase\xf1a del portal\nPORTAL=juanito77\nPIN=4821\n";
     let one = text(".env", old, None).unwrap();
     assert!(words_of(&one).starts_with("# contraseña") && one.veiled == 2);
-    let read = |says: &[u8]| given(".env", says, FileForm::Bytes, None, "p1", &seals);
+    let read = |says: &[u8]| given(".env", says, FileForm::Bytes, None, "p1", &seals, &|| false);
     assert_eq!(read(old).unwrap().veiled, 2);
     assert_eq!(read(&[0, 1, 2, 3, 200, 201]).err(), Some(Refused::Unfit));
 }
@@ -651,4 +675,51 @@ fn a_key_over_the_cut_shows_on_neither_side() {
 fn a_file_of_variables_shows_no_value() {
     let one = text(".env.local", b"COLOR=blue\n", None).unwrap();
     assert!(!words_of(&one).contains("blue") && one.veiled == 1);
+}
+
+#[test]
+fn a_read_nobody_waits_for_ends_in_the_middle_in_every_form() {
+    use std::cell::Cell;
+    let line = "a,b,c\n";
+    let long = line.repeat(100_000);
+    let page = format!("<p>{}</p>", "word\n".repeat(100_000));
+    let mut odd = vec![0, 1, 2, 3, b'\n'];
+    odd.extend(long.bytes().flat_map(|one| [one, 1]));
+    let forms: [(&str, &[u8], FileForm); 5] = [
+        ("a.txt", long.as_bytes(), FileForm::Text),
+        ("a.bin", &odd, FileForm::Bytes),
+        ("a.csv", long.as_bytes(), FileForm::Table),
+        ("a.html", page.as_bytes(), FileForm::Markdown),
+        ("a.md", long.as_bytes(), FileForm::Markdown),
+    ];
+    for (name, says, form) in forms {
+        let looks = Cell::new(0);
+        let gone = || {
+            looks.set(looks.get() + 1);
+            looks.get() > 3
+        };
+        let got = given(name, says, form, None, "p1", &seals, &gone);
+        assert_eq!(got.err(), Some(Refused::Cancelled), "{name}");
+        assert_eq!(looks.get(), 4, "{name}");
+    }
+}
+
+#[test]
+fn whoever_waits_for_its_turn_leaves_once_nobody_waits_for_it() {
+    let turn = Mutex::new(());
+    let taken = alone(&turn, &|| false).unwrap();
+    assert_eq!(alone(&turn, &|| true).err(), Some(Refused::Cancelled));
+    let from = Instant::now();
+    let later = || from.elapsed() > Duration::from_millis(100);
+    assert_eq!(alone(&turn, &later).err(), Some(Refused::Cancelled));
+    drop(taken);
+    assert!(alone(&turn, &|| true).is_ok());
+}
+
+#[test]
+fn a_page_that_would_grow_to_many_times_its_size_is_told_too_big() {
+    let opened: String = (0..200).map(|nth| format!("<b id=x{nth}>")).collect();
+    let says = format!("<p>{opened}start{}", "<p>line".repeat(5_000));
+    let got = shaped_as("a.html", says.as_bytes(), FileForm::Markdown);
+    assert_eq!(got.err(), Some(Refused::TooBig));
 }

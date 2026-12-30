@@ -485,9 +485,11 @@ fn the_folder_a_place_led_to_before_is_not_looked_at() {
     let (before, now) = (room.folder("before"), room.folder("now"));
     room.gives("notes", &before, &["out", "in"]);
     let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
-    room.keeps(&record, union);
+    room.keeps(&record, union.clone());
     room.rounds(&record);
     room.gives("notes", &now, &["out", "in"]);
+    assert_eq!(stood(&told(&room, &record)), [MirrorState::Waiting]);
+    room.keeps(&record, union);
     let cards = told(&room, &record);
     let ends = &cards[0].ends;
     let old = ends.iter().find(|one| one.state == MirrorState::Behind);

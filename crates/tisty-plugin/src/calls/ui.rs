@@ -267,12 +267,66 @@ pub struct UiSave {
         length(max = LONGEST_NAME)
     )]
     pub name: Maybe<String>,
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     #[schemars(
         description = "What the file says. For a png, a jpg or an svg, one SVG that says its size.",
         length(max = LONGEST_FILE)
     )]
     pub text: String,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(
+        description = "What the file says. For a png, a jpg or an svg, one SVG that says its size. Left out, bytes says it.",
+        length(max = LONGEST_FILE)
+    )]
+    pub text: Maybe<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(
+        description = "The file as the plugin made it, in base64. Left out, text says it. A gif, a webp, a zip, an epub and an xlsx only come so.",
+        length(max = LONGEST_FILE),
+        extend("x-tisty-since" = "1.1")
+    )]
+    pub bytes: Maybe<String>,
 }
+
+const SAVE_REFUSED: &[(Refused, &str)] = &[
+    (
+        Refused::Denied,
+        "The plugin lacks the permission, or no click or key in its frame is left to spend.",
+    ),
+    (
+        Refused::Invalid,
+        "The kind is not one of these, the name is too long, or the text is not one SVG that says its size where the kind asks for it.",
+    ),
+    (
+        Refused::TooBig,
+        "The text, or the image painted from it, does not fit.",
+    ),
+    (
+        Refused::Busy,
+        "Another file waits for the person to say where.",
+    ),
+    (Refused::Failed, "It could not be written there."),
+];
+
+const SAVE_REFUSED_NEXT: &[(Refused, &str)] = &[
+    SAVE_REFUSED[0],
+    (
+        Refused::Invalid,
+        "The kind is not one of these, the name is too long, the text is not one SVG that says its size where the kind asks for it, both text and bytes were given or neither, or the kind only comes in bytes.",
+    ),
+    (
+        Refused::Unfit,
+        "It is not a file of that kind, or it brings something that could run, or that a page would load from outside. data.said tells which, in the person's language.",
+    ),
+    (
+        Refused::TooBig,
+        "The file, the image painted from its text or what a zip holds does not fit.",
+    ),
+    SAVE_REFUSED[3],
+    SAVE_REFUSED[4],
+];
 
 impl Call for UiSave {
     const NAME: &'static str = "ui.save";
@@ -283,34 +337,38 @@ impl Described for UiSave {
     const ASKS_THE_PERSON: bool = true;
     const TEXT: Text = Text {
         summary: "Saves a file the plugin made where the person says, in Tisty's own dialog.",
-        description: "Once for a click or a key in the frame that asks, within a second. Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. The plugin is never told where it was saved.",
+        description: now_or_next(
+            "Once for a click or a key in the frame that asks, within a second. Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. The plugin is never told where it was saved.",
+            "Once for a click or a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings nothing that runs before it asks the person where, and does not answer for what it says. The dialog names the plugin. The plugin is never told where it was saved.",
+        ),
         who: Who::Window,
         since: "1.0",
         result: "answer",
-        refusals: &[
-            (
-                Refused::Denied,
-                "The plugin lacks the permission, or no click or key in its frame is left to spend.",
-            ),
-            (
-                Refused::Invalid,
-                "The kind is not one of these, the name is too long, or the text is not one SVG that says its size where the kind asks for it.",
-            ),
-            (
-                Refused::TooBig,
-                "The text, or the image painted from it, does not fit.",
-            ),
-            (
-                Refused::Busy,
-                "Another file waits for the person to say where.",
-            ),
-            (Refused::Failed, "It could not be written there."),
-        ],
-        limits: &[("textCharacters", LONGEST_FILE as u64)],
+        refusals: if api::NEXT {
+            SAVE_REFUSED_NEXT
+        } else {
+            SAVE_REFUSED
+        },
+        limits: if api::NEXT {
+            &[
+                ("textCharacters", LONGEST_FILE as u64),
+                ("bytesCharacters", LONGEST_FILE as u64),
+            ]
+        } else {
+            &[("textCharacters", LONGEST_FILE as u64)]
+        },
     };
 
     fn examples() -> Vec<Example<Answered>> {
         vec![
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Example {
+                name: "A note in a zip",
+                args: json!({ "kind": "zip", "name": "Notes", "bytes": "UEsDBBQAAAAAAABIJVwSmNzgBwAAAAcAAAAEAAAAYS5tZCMgVHJpcApQSwECFAAUAAAAAAAASCVcEpjc4AcAAAAHAAAABAAAAAAAAAAAAAAAgAEAAAAAYS5tZFBLBQYAAAAAAQABADIAAAApAAAAAAA=" }),
+                value: Answered {
+                    answer: Answer::Done,
+                },
+            },
             Example {
                 name: "A drawing as an image, named after its document",
                 args: json!({ "kind": "png", "text": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 320 80\"/>" }),

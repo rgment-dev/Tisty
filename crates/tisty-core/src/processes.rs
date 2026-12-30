@@ -13,7 +13,7 @@ pub(crate) const POLL: Duration = Duration::from_millis(20);
 const SAID_AFTER: Duration = Duration::from_secs(1);
 pub const AFTER_END: Duration = Duration::from_millis(800);
 /// How long what a program left may hold its output and write nothing before nobody waits for it.
-const SILENT_AT_MOST: Duration = Duration::from_secs(5);
+pub(crate) const SILENT_AT_MOST: Duration = Duration::from_secs(5);
 const FELL_WITHIN: Duration = Duration::from_millis(700);
 
 #[derive(Debug, Clone, PartialEq, Eq)]

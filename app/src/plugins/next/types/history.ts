@@ -120,7 +120,7 @@ export interface VersionCard {
   readonly at: string;
   /** Who wrote it, or null when Tisty does not know. */
   readonly by: MadeBy | null;
-  /** How many bytes it holds. */
+  /** How many bytes it holds, with each password and key as short as its mark. */
   readonly bytes: number;
   /**
    * Whether it is the first one of a file, which stays however many come after. False for a

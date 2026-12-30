@@ -922,6 +922,10 @@ test("an update with a risky permission it already had goes in alone", () => {
 
 test("a permission asks for more by what it is, what narrows it and the hosts it may reach", () => {
   const fetching = (...hosts) => ({ id: "network.fetch", hosts });
+  const signing = (...accounts) => ({ id: "network.signIn", accounts });
+  const files = (hosts, keyFrom = "https://api.files.com/token") => ({ signInAt: "https://www.files.com/authorize", keyFrom, hosts });
+  const mail = (...hosts) => ({ signInAt: "https://id.mail.com/authorize", keyFrom: "https://id.mail.com/token", hosts });
+  const both = signing(files(["a.com", "b.com"]), mail("c.com"));
   const more = (before, now) => asksMore({ permissions: now }, { permissions: before });
   const read = { id: "tasks.read" };
   for (const [before, now, asks] of [
@@ -933,6 +937,17 @@ test("a permission asks for more by what it is, what narrows it and the hosts it
     [[fetching("a.com", "b.com")], [fetching("a.com")], false],
     [[fetching("a.com")], [fetching("a.com", "b.com")], true],
     [[fetching("a.com")], [fetching("b.com")], true],
+    [[both], [both], false],
+    [[both], [signing(mail("c.com"), files(["b.com", "a.com"]))], false],
+    [[both], [signing(files(["a.com"]), mail("c.com"))], false],
+    [[both], [signing(mail("c.com"))], false],
+    [[both], [signing(files(["a.com", "b.com", "d.com"]), mail("c.com"))], true],
+    [[both], [signing(files(["a.com", "b.com"], "https://keys.files.com/token"), mail("c.com"))], true],
+    [[both], [signing(files(["a.com"]), mail("c.com", "b.com"))], true],
+    [[both], [signing({ ...files(["a.com"]), signInAt: "https://www.files.com/else" })], true],
+    [[signing(mail("c.com"))], [both], true],
+    [[{ id: "network.signIn" }], [signing(mail("c.com"))], true],
+    [[read], [signing(mail("c.com"))], true],
     ...["list", "folder", "root", "event", "kind"].flatMap((key) => [
       [[{ ...read, [key]: "one" }], [{ ...read, [key]: "one" }], false],
       [[{ ...read, [key]: "one" }], [{ ...read, [key]: "two" }], true],

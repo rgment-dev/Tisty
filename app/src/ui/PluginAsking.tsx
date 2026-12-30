@@ -16,6 +16,7 @@ import {
   type WriteAsked,
 } from "../plugins/asking";
 import { canOf } from "../plugins/keeping";
+import AccountAsking from "./AccountAsking";
 import AgentsFirst from "./AgentsFirst";
 import {
   Answers,
@@ -46,6 +47,7 @@ import PluginHookAsking from "./PluginHookAsking";
 import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
 import { useChromeOver, useRestInert } from "./restInert";
+import ScriptsAsking from "./ScriptsAsking";
 import SiteAsking from "./SiteAsking";
 import { useSeenToEnd } from "./seenToEnd";
 import { plainToSee } from "./unseen";
@@ -62,6 +64,9 @@ const WRITE_TITLE = {
   theirs: "pluginWriteTheirsTitle",
   strikes: "pluginWriteStrikesTitle",
   returns: "pluginWriteReturnsTitle",
+  asides: "pluginWriteAsidesTitle",
+  gives: "pluginWriteGivesTitle",
+  givesElsewhere: "pluginWriteGivesTitle",
 } as const;
 
 const WRITE_YES = {
@@ -75,6 +80,9 @@ const WRITE_YES = {
   theirs: "pluginWriteYesTheirs",
   strikes: "pluginWriteYesStrikes",
   returns: "pluginWriteYesReturns",
+  asides: "pluginWriteYesAsides",
+  gives: "pluginWriteYesGives",
+  givesElsewhere: "pluginWriteYesGives",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
@@ -101,6 +109,11 @@ function Write({ asked, question }: Asking<WriteAsked>) {
       {(asked.title || inTisty) && (
         <p className="mt-1 text-[12.5px] text-soft">
           {fill(inTisty ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
+        </p>
+      )}
+      {(asked.does === "asides" || asked.does === "givesElsewhere") && (
+        <p className="mt-1 text-[12.5px] text-soft">
+          {t(asked.does === "asides" ? "pluginWriteAsidesWhy" : "pluginWriteGivesElsewhere")}
         </p>
       )}
       {whole ? (
@@ -477,8 +490,10 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
   if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
+  if (asked.kind === "scripts") return <ScriptsAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
+  if (asked.kind === "account") return <AccountAsking asked={asked} question={question} />;
   if (asked.kind === "mirrors") return <MirrorsAsking asked={asked} question={question} />;
   if (asked.kind === "site") return <SiteAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
