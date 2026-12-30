@@ -63,6 +63,18 @@ fn a_comment_ends_where_the_parser_says() {
 }
 
 #[test]
+fn the_quotes_of_a_comment_in_a_document_type_hide_nothing_after_it() {
+    let deep = "<b>".repeat(DEEPEST + 1) + &"</b>".repeat(DEEPEST + 1);
+    let text = format!("<!DOCTYPE a [<!-- \" -->]>{deep}<!-- \" -->");
+    let options = || ParsingOptions {
+        allow_dtd: true,
+        ..Default::default()
+    };
+    assert!(Document::parse_with_options(&text, options()).is_ok());
+    assert!(parsed_with(&text, options()).is_none());
+}
+
+#[test]
 fn an_element_sees_so_many_namespaces() {
     let names = |many: usize, long: usize| -> String {
         let one = |nth| format!(" xmlns:n{nth}=\"{nth:0long$}\"");

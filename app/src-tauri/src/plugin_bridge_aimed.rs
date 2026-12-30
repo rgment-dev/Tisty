@@ -85,7 +85,35 @@ fn by_the_person(kept: &Kept, whole: &str) -> bool {
         && kept.hands.is_empty()
 }
 
-/// `always`: whether the person may let every link to that site through, which one that talked with an agent never gets.
+/// Whose words the link stands in, as far as the plugin that asks is told apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stands {
+    /// In a text of its own.
+    InItsText,
+    /// In a document it wrote in and the person did not approve since, or in the page of a task or a step: it opens with
+    /// words of theirs, which may be the plugin's.
+    ItMayHaveWritten,
+    InADocument,
+}
+
+impl Stands {
+    fn of(kept: &Kept, plugin: &str) -> Self {
+        let its = |hand: &Hand| matches!(hand, Hand::Plugin(id) | Hand::Sheet(id) if id == plugin);
+        let of_a_task = kept.task_of.is_some() || kept.step_of.is_some();
+        match of_a_task || kept.hands.iter().any(its) {
+            true => Self::ItMayHaveWritten,
+            false => Self::InADocument,
+        }
+    }
+
+    /// An address the plugin may have made is seen each time: no site of it is let through.
+    fn every_time(self) -> bool {
+        self != Self::InADocument
+    }
+}
+
+/// `always`: whether the person may let every link to that site through. One that talked with an agent never gets it, nor
+/// does a link in words of the plugin.
 struct Opening {
     to: Url,
     own_words: bool,
@@ -109,26 +137,22 @@ impl Leaves for Opening {
     }
 }
 
-/// What the person already let through, or the address they are to see first. One that talked with an agent could write
-/// what it was told into the address, so of it each one is seen.
-fn let_through(private: &Path, id: &str, to: &Url, talks: bool) -> bool {
-    !talks
+/// What the person already let through, or the address they are to see first. With `seen`, each one is: a plugin that
+/// talked with an agent, or that wrote the words, may have made the address.
+fn let_through(private: &Path, id: &str, to: &Url, seen: bool) -> bool {
+    !seen
         && plugin_sites::plain(to)
             .is_some_and(|site| plugin_sites::always(private, id).contains(&site))
         && !plugin_sends::holds_a_key(&To::browser(to))
 }
 
 /// What the person is shown before an address opens, or nothing where they let it through.
-fn to_show(
-    private: &Path,
-    id: &str,
-    (to, own_words): (&Url, bool),
-    talks: bool,
-) -> Option<Opening> {
-    (!let_through(private, id, to, talks)).then(|| Opening {
+fn to_show(private: &Path, id: &str, (to, stands): (&Url, Stands), talks: bool) -> Option<Opening> {
+    let seen = talks || stands.every_time();
+    (!let_through(private, id, to, seen)).then(|| Opening {
         to: to.clone(),
-        own_words,
-        always: !talks,
+        own_words: stands == Stands::InItsText,
+        always: !seen,
     })
 }
 
@@ -235,22 +259,23 @@ fn followed(
         return crate::linking::sent_out(to.as_str()).map_err(|_| Refused::Failed.into());
     }
     let gone = || left() || !approved.stands(record, Method::DocsGet);
-    shown_first(app, record, (to, false), &gone).map(drop)
+    let stands = Stands::of(kept, &record.id);
+    shown_first(app, record, (to, stands), &gone).map(drop)
 }
 
 /// Opens an address once the person saw it whole, or at once where they let that site through. Whether it opened.
-/// One that talked with an agent has each one shown, whatever they let through before.
+/// One that talked with an agent has each one shown, and so has one in words of the plugin, whatever they let through before.
 pub fn shown_first(
     app: &tauri::AppHandle,
     record: &Installed,
-    (to, own_words): (Url, bool),
+    (to, stands): (Url, Stands),
     stopped: &dyn Fn() -> bool,
 ) -> Result<bool, Fault> {
     use tauri::Manager;
     let session = app.state::<Mutex<Session>>();
     let private = held(&session).paths.private();
     let talks = plugin_letting::allowed_now(&session, record)?;
-    if let Some(opening) = to_show(&private, &record.id, (&to, own_words), talks) {
+    if let Some(opening) = to_show(&private, &record.id, (&to, stands), talks) {
         let who = crate::answers::plugins::who(record);
         let heard = Heard {
             tell: &|| plugin_sends::tell(app),
