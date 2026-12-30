@@ -1,0 +1,13 @@
+{
+  "name": "Preguntar a un agente",
+  "description": "Pregunta algo a uno de tus agentes y, si quieres, guarda la respuesta como documento.",
+  "keywords": ["agentes", "preguntas", "respuestas"],
+  "about": "Escribe una pregunta y elige cuál de tus agentes la contesta. La pregunta espera en el campo de Tisty hasta que la envíes, y la respuesta se ve aquí como un documento, con sus tablas, su código y sus fórmulas.\n\nSi una respuesta vale la pena, un botón la convierte en documento. El complemento no envía ningún mensaje por su cuenta ni lee tus documentos.",
+  "permissions": {
+    "docs.add": "Guardar una respuesta como documento nuevo.",
+    "talks.open": "Abrir una conversación con el agente que elijas y mostrar su respuesta.",
+    "ui.open": "Abrir lo que una respuesta enlaza.",
+    "ui.views": "Agregar la vista donde preguntas."
+  },
+  "views": { "ask": "Preguntar a un agente" }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Ask an agent",
+  "description": "Asks one of your agents something, and keeps the answer as a document if you want.",
+  "keywords": ["agents", "questions", "answers"],
+  "about": "Write a question and choose which of your agents answers it. The question waits in Tisty's own field until you send it, and the answer shows here as a document would, with its tables, code and formulas.\n\nIf an answer is worth keeping, one button makes it a document. The plugin sends no message by itself and reads none of your documents.",
+  "permissions": {
+    "docs.add": "Keep an answer as a new document.",
+    "talks.open": "Open a conversation with the agent you choose, and show its answer.",
+    "ui.open": "Open what an answer links to.",
+    "ui.views": "Add the view where you ask."
+  },
+  "views": { "ask": "Ask an agent" }
+}
