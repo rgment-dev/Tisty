@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::Refusal;
 use crate::api;
 use crate::bars;
+use crate::brought;
 use crate::classified;
 use crate::contributes::{self, Contributes, ICONS, MAIN_ENTRY, SaidContributes, key_well_formed};
 use crate::documents::{self, DocumentType, SaidDocument};
@@ -292,6 +293,7 @@ fn judged(
     let theme = said.theme.map(themed).transpose()?.flatten();
     let documents = documents::read(said.documents, &id)?;
     let contributes = contributes::read(contributes, &id, &permissions, &documents)?;
+    brought::asked_for(&api, &permissions, &contributes)?;
     libraries::lent(&api, &uses, &bundles, &contributes.blocks, shared)?;
     if let Some(bar) = bars::typeless(&contributes.bars, &documents) {
         return Err(contributes::bad(

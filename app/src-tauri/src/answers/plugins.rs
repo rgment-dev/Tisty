@@ -209,6 +209,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         | Refused::BundlesShared(_)
         | Refused::BundlesUnasked
         | Refused::ApiUnreadable(_)
+        | Refused::ApiBehind { .. }
         | Refused::MustBeOptional(_)
         | Refused::Unfitting { .. }
         | Refused::BadHost(_)

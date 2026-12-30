@@ -4,6 +4,7 @@ use semver::Version;
 use serde::Deserialize;
 
 use crate::api::NEXT;
+use crate::brought;
 use crate::contributes::Block;
 use crate::fences;
 use crate::manifest::{Permission, required, text_well_formed};
@@ -13,8 +14,6 @@ use crate::{Refusal, license};
 pub const PERMISSION: &str = "libraries.bundled";
 // Under a plugin's own address, where its frames load what it declares. No package may hold it.
 pub const SEGMENT: &str = "@uses";
-
-const FOR_ANYONE: Version = Version::new(1, 1, 0);
 
 pub(crate) const MOST_USED: usize = 20;
 pub(crate) const MOST_BUNDLED: usize = 200;
@@ -49,6 +48,11 @@ impl Library {
     /// The fence a plugin has to draw to be lent it now, or none once it goes to anyone.
     pub fn lent_for(&self) -> Option<&'static str> {
         self.fence.filter(|_| !NEXT)
+    }
+
+    /// The version of the API since which it goes to anyone, once it does.
+    pub fn for_anyone(&self) -> Option<Version> {
+        self.fence.filter(|_| NEXT).map(|_| brought::BY)
     }
 
     // The fence it is lent for, when none of these blocks draws it.
@@ -124,7 +128,13 @@ pub(crate) fn lent(
     for library in shared {
         if let Some(fence) = library.undrawn(blocks) {
             match uses.iter().any(|one| one == library.named) {
-                true if !(NEXT && *api >= FOR_ANYONE) => {
+                true if NEXT && *api < brought::BY => {
+                    return Err(Refusal::ApiBehind {
+                        what: "a library whose blocks it does not draw",
+                        api: brought::BY,
+                    });
+                }
+                true if !NEXT => {
                     return Err(Refusal::NotLent {
                         library: library.named,
                         fence,
