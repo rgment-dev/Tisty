@@ -93,7 +93,16 @@ fn sound(step: &str) -> bool {
             .any(|one| "\\:*?\"<>|".contains(one) || one.is_control())
         && !step.chars().any(crate::agents::disguises)
         && !crate::attach::reserved(step)
+        && !a_device(step)
         && !shortened(step)
+}
+
+// Windows takes these for a device too, and `reserved` knows only the plain ones.
+fn a_device(step: &str) -> bool {
+    let stem = step.split('.').next().unwrap_or(step).trim_end();
+    let stem = stem.to_ascii_uppercase();
+    let port = ["COM", "LPT"].iter().find_map(|one| stem.strip_prefix(one));
+    port.is_some_and(|n| matches!(n, "¹" | "²" | "³")) || matches!(&*stem, "CONIN$" | "CONOUT$")
 }
 
 // `PROGRA~1` is another name Windows gives a folder that has its own.

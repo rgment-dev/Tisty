@@ -237,11 +237,47 @@ pub async fn plugin_entry_yes(
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Ideas {
+pub(crate) enum Ideas {
     AsTheyAre,
     Arriving,
     /// One entry changes in its place, which a document that is only added to takes from the person's hand.
     InPlace,
+}
+
+/// Whether a plugin may change what this document says at all, whatever it would say.
+pub(crate) fn open_to_change(now: &Session, kept: &Kept) -> Result<(), Fault> {
+    if agents::owns(&now.paths.docs(), &now.state, kept) {
+        return Err(because(
+            Refused::Unfit,
+            Refusal::of("agentDocNotForPlugins"),
+        ));
+    }
+    if linked_to(&now.paths, &kept.file) {
+        return Err(Refused::Unfit.into());
+    }
+    if kept.compacted.is_some() {
+        return Err(because(Refused::Unfit, Refusal::of("compactionUnjudged")));
+    }
+    writable(&now.state, &kept.file).map_err(refused)
+}
+
+/// What a document is changes only by the person's own hand.
+pub(crate) fn stays_as_it_is(
+    class: &str,
+    was: &str,
+    will: &str,
+    ideas: Ideas,
+) -> Result<(), Fault> {
+    let declared = kinds::declared(class);
+    if ideas != Ideas::InPlace && declared.is_some_and(|one| one.write.rewrite == Rewrite::No) {
+        return Err(Refused::Unfit.into());
+    }
+    let as_notes = front::noted(was) && front::noted(will);
+    let holds_ideas = declared.is_some() || as_notes || ideas == Ideas::Arriving;
+    match agents::claimed(was) || agents::claimed(will) || !class_kept(was, will, holds_ideas) {
+        true => Err(Refused::Unfit.into()),
+        false => Ok(()),
+    }
 }
 
 /// What the history does with what the document said before.
@@ -436,19 +472,7 @@ impl<'a> Asked<'a> {
         let kept = doc_named(&now.state, id)
             .filter(|kept| doc_writable(&now.state, self.record, kept))
             .ok_or(Refused::Missing)?;
-        if agents::owns(&root, &now.state, kept) {
-            return Err(because(
-                Refused::Unfit,
-                Refusal::of("agentDocNotForPlugins"),
-            ));
-        }
-        if linked_to(&now.paths, &kept.file) {
-            return Err(Refused::Unfit.into());
-        }
-        if kept.compacted.is_some() {
-            return Err(because(Refused::Unfit, Refusal::of("compactionUnjudged")));
-        }
-        writable(&now.state, &kept.file).map_err(refused)?;
+        open_to_change(now, kept)?;
         let class = policy::class_held(&root, &now.state, kept);
         let file = kept.file.clone();
         let was = docs::read(&root, &file).map_err(unread)?;
@@ -456,16 +480,8 @@ impl<'a> Asked<'a> {
         if will.len() as u64 > BODY_AT_MOST {
             return Err(Refused::TooBig.into());
         }
+        stays_as_it_is(class, &was, &will, ideas)?;
         let declared = kinds::declared(class);
-        if ideas != Ideas::InPlace && declared.is_some_and(|one| one.write.rewrite == Rewrite::No) {
-            return Err(Refused::Unfit.into());
-        }
-        let as_notes = front::noted(&was) && front::noted(&will);
-        let holds_ideas = declared.is_some() || as_notes || ideas == Ideas::Arriving;
-        if agents::claimed(&was) || agents::claimed(&will) || !class_kept(&was, &will, holds_ideas)
-        {
-            return Err(Refused::Unfit.into());
-        }
         let most = declared.and_then(|one| Some(one.entries.as_ref()?.at_most));
         if most.is_some_and(|most| longer(&was, &will, most)) {
             return Err(Fault::invalid("text"));
@@ -1015,7 +1031,7 @@ fn class_reached_by(
     reaches(record, permission, target)
 }
 
-fn refused(why: Refusal) -> Fault {
+pub(crate) fn refused(why: Refusal) -> Fault {
     let near = match why.code {
         "documentLocked" | "documentAway" | "folderAwayHolds" => Refused::Locked,
         "diaryBehind" => Refused::Behind,

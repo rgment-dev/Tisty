@@ -10,7 +10,7 @@ mod device;
 pub mod drafts;
 mod files;
 mod filing;
-mod history;
+pub mod history;
 pub mod live;
 mod mirror;
 mod network;

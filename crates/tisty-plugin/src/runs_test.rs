@@ -197,7 +197,7 @@ fn a_stated_round_trips_through_json_and_leaves_out_what_is_empty() {
         tisty: Some(VersionReq::parse(">=1.0.0").unwrap()),
         platforms: vec![Platform::Macos, Platform::Linux],
         whys: vec![why("store.own", Reach::Everything, "To show tasks.")],
-        tried: false,
+        ..Stated::default()
     };
 
     let text = serde_json::to_string(&stated).unwrap();
