@@ -1,4 +1,4 @@
-use super::turn::tests::{BOTH, Room};
+use super::turn::tests::{BOTH, OUT_ALONE, Room};
 use super::*;
 
 const QUICK: Pace = Pace {
@@ -118,6 +118,7 @@ fn a_file_goes_both_ways_while_tisty_is_open_and_nobody_asks_for_it() {
         round: &|| room.goes(),
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
+        moved: &|_| (),
     };
     let (says, hears) = mpsc::channel();
     let mut going = Going::began(&pace);
@@ -138,4 +139,35 @@ fn a_file_goes_both_ways_while_tisty_is_open_and_nobody_asks_for_it() {
 
     room.writes("One.md", "# One\n\nThird.\n");
     until(&|| room.body(id) == "# One\n\nThird.\n");
+}
+
+#[test]
+fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let told = std::cell::RefCell::new(Vec::new());
+    let around = Around {
+        session: &room.session,
+        pace: &QUICK,
+        round: &|| room.goes(),
+        stands: &|now| assert_eq!(now, None),
+        noted: &|| (),
+        moved: &|plugin| told.borrow_mut().push(plugin.to_owned()),
+    };
+    let (says, _hears) = mpsc::channel();
+    let mut going = Going::began(&QUICK);
+    let mut turns = || {
+        going.due.whole = true;
+        going.turn(&around, &says);
+        told.take().len()
+    };
+
+    assert_eq!(turns(), 1, "written");
+    assert_eq!((turns(), turns()), (0, 0));
+    room.writes("One.md", "# One\n\nMine.\n");
+    assert_eq!(turns(), 1, "it waits, with nothing written");
+    assert_eq!((turns(), turns()), (0, 0));
+    room.writes("One.md", "# One\n\nFirst.\n");
+    assert_eq!(turns(), 1, "it waits no more");
+    assert_eq!(turns(), 0);
 }

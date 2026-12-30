@@ -9,7 +9,7 @@ use tisty_core::State;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Book, Desk, Due, Held, Stood, Union, Unread, Why, unsigned,
+    self, Act, Book, Desk, Due, Held, Laid, Stood, Union, Unread, Why, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
@@ -79,9 +79,15 @@ pub struct Told {
     pub unready: BTreeSet<String>,
     pub stood: Vec<Stood>,
     pub held: Vec<Held>,
+    /// What waits of each plugin and why, whether anything does or not.
+    pub waits: Waits,
+    /// Those whose mirrors did something.
+    pub did: BTreeSet<String>,
     /// The folders to listen to, and in each the files that count.
     pub files: BTreeMap<PathBuf, Vec<PathBuf>>,
 }
+
+pub type Waits = BTreeMap<String, BTreeSet<String>>;
 
 struct Owner {
     whose: Whose,
@@ -159,6 +165,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         last: None,
     };
     let stood = mirror::round(&home, &mut book, &things, &mut table);
+    let did = did(&owners, &laid.due, &stood);
     let files = heard(things.iter().map(|one| (one.root, &*one.at, one.plain)));
     Ran::Done(Told {
         noted: before.is_ok_and(|before| before != book),
@@ -166,10 +173,47 @@ pub fn round(ground: &Ground<'_>) -> Ran {
             .filter(|(name, _)| unready.contains(*name) || waits.contains(*name))
             .map(|(_, one)| one.whose.plugin.clone())
             .collect(),
+        waits: waiting(&owners, &laid, &stood),
+        did,
         stood,
         held: laid.held,
         files,
     })
+}
+
+fn waiting(owners: &Owners, laid: &Laid, stood: &[Stood]) -> Waits {
+    let mut all: Waits = (owners.values())
+        .map(|one| (one.whose.plugin.clone(), BTreeSet::new()))
+        .collect();
+    let files = laid.due.iter().zip(stood).filter_map(|(due, one)| {
+        let waits = matches!(one.act, Act::Wait(_));
+        waits.then(|| (&due.mirror, format!("{}{one:?}", due.from())))
+    });
+    let held = laid
+        .held
+        .iter()
+        .map(|one| (&one.mirror, format!("{one:?}")));
+    for (mirror, said) in files.chain(held) {
+        let owner = owners.get(mirror);
+        if let Some(its) = owner.and_then(|one| all.get_mut(&one.whose.plugin)) {
+            its.insert(said);
+        }
+    }
+    all
+}
+
+fn did(owners: &Owners, due: &[Due], stood: &[Stood]) -> BTreeSet<String> {
+    let quiet = |one: &Stood| matches!(one.act, Act::Rest | Act::Wait(_));
+    // The files left behind come after, and nothing tells whose they were.
+    if stood.iter().skip(due.len()).any(|one| !quiet(one)) {
+        return (owners.values())
+            .map(|one| one.whose.plugin.clone())
+            .collect();
+    }
+    let busy = due.iter().zip(stood).filter(|(_, one)| !quiet(one));
+    busy.filter_map(|(one, _)| owners.get(&one.mirror))
+        .map(|one| one.whose.plugin.clone())
+        .collect()
 }
 
 /// The files to listen to, by their folder. Those in a distribution of Linux are left for the next look: listening goes

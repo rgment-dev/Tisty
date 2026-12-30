@@ -22,7 +22,7 @@ pub(crate) const BOTH: Ways = Ways {
     out: true,
     back: true,
 };
-const OUT_ALONE: Ways = Ways {
+pub(crate) const OUT_ALONE: Ways = Ways {
     out: true,
     back: false,
 };
@@ -118,6 +118,7 @@ impl Room {
                 at: "{title}.md".into(),
                 when: Default::default(),
                 form: Shape::default(),
+                part: None,
             }],
             ways: self.ways,
             asks: Ways::default(),

@@ -15,8 +15,10 @@ use tisty_core::state::same_name;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::watching::{Watch, watch};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::MIRROR;
 
 use crate::plugin_bridge::Approved;
+use crate::plugin_next::live;
 use crate::plugin_placed::standing::on_this_computer;
 use crate::session::Aside;
 use crate::surviving::survived;
@@ -26,7 +28,7 @@ mod bringing;
 mod turn;
 
 use crate::to_window::{ToWindow, wrote_in};
-use turn::{Ground, Ran, Stuck, Told};
+use turn::{Ground, Ran, Stuck, Told, Waits};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wake {
@@ -256,6 +258,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
         round: &|| rounded(app, &session),
         stands: &|now| stands(app, now),
         noted: &|| noted(app),
+        moved: &|plugin| live::moved(app, MIRROR, Some(plugin)),
     };
     let mut going = Going::began(&PACE);
     while going.on(&around, hears, says) {}
@@ -268,6 +271,8 @@ struct Around<'a> {
     round: &'a dyn Fn() -> Ran,
     stands: &'a dyn Fn(Option<Stands>),
     noted: &'a dyn Fn(),
+    /// The files of that plugin no longer stand as they did.
+    moved: &'a dyn Fn(&str),
 }
 
 struct Going {
@@ -275,6 +280,8 @@ struct Going {
     ears: Ears,
     /// What the mirrors went by the last time.
     last: Option<String>,
+    /// What waited of each plugin the last time, or nothing before the first.
+    waits: Option<Waits>,
 }
 
 impl Going {
@@ -283,6 +290,7 @@ impl Going {
             due: Due::began(Instant::now(), pace),
             ears: Ears::default(),
             last: None,
+            waits: None,
         }
     }
 
@@ -338,6 +346,11 @@ impl Going {
                 if told.noted {
                     (around.noted)();
                 }
+                let was = self.waits.take();
+                for plugin in moved(was.as_ref(), &told.waits, &told.did) {
+                    (around.moved)(plugin);
+                }
+                self.waits = Some(told.waits);
             }
             Some(Ran::Stuck(why)) => (around.stands)(Some(why.into())),
             Some(Ran::Nothing) => (around.stands)(None),
@@ -346,6 +359,19 @@ impl Going {
         self.last = now;
         self.due.done(Instant::now(), around.pace);
     }
+}
+
+/// The plugins whose files stand another way than they did. The first time there is nothing to hold them to.
+fn moved<'a>(
+    was: Option<&'a Waits>,
+    now: &'a Waits,
+    did: &'a BTreeSet<String>,
+) -> BTreeSet<&'a str> {
+    let others = was.into_iter().flat_map(|was| {
+        let all = was.keys().chain(now.keys());
+        all.filter(|one| was.get(*one) != now.get(*one))
+    });
+    others.chain(did).map(String::as_str).collect()
 }
 
 fn logged(told: &Told) {
