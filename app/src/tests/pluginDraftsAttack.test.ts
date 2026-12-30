@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { BridgeRefusal } from "../plugins/bridge";
-import { landed, unlanded } from "../plugins/unlanded";
+import { landed, letUnlandedGo, unlanded } from "../plugins/unlanded";
 
 const who = { id: "acme", name: "Acme" };
 const why = new BridgeRefusal("failed");
@@ -8,13 +8,22 @@ const kept = () => JSON.parse(localStorage.getItem("tisty.unlanded") ?? '{"all":
 const wordsLeft = () => kept().map(({ words }: { words: string }) => words);
 
 describe("words that could not be held, with their page gone", () => {
-  beforeEach(() => landed("acme", "drafts.hold", { to: { kind: "none" } }));
+  beforeEach(() => letUnlandedGo("acme"));
 
   it("stay told when another new entry of the same type is held", () => {
     const to = { kind: "diary" };
     unlanded(who, "drafts.hold", { to, text: "the first entry" }, why);
     landed("acme", "drafts.hold", { to, text: "another entry" });
     expect(wordsLeft()).toContain("the first entry");
+  });
+
+  it("are told no more once the same page holds them with what came after", () => {
+    const to = { kind: "diary" };
+    unlanded(who, "drafts.hold", { to, text: "the first" }, why);
+    unlanded(who, "drafts.hold", { to, text: "the first entry" }, why);
+    expect(wordsLeft()).toEqual(["the first entry"]);
+    landed("acme", "drafts.hold", { to, text: "the first entry\n\nand more" });
+    expect(wordsLeft()).toEqual([]);
   });
 
   it("stay told when the words of another block are held", () => {

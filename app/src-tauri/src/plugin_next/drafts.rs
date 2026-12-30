@@ -978,10 +978,13 @@ pub fn plugin_page_read(
     id: String,
     page: String,
     doc: String,
+    print: String,
 ) {
     if let Some(record) = approved.record(&id) {
         let page = writer(window.label(), Some(&page));
-        drafts.held.read_again(&key_of(&record), &page, &doc);
+        drafts
+            .held
+            .read_again(&key_of(&record), &page, &doc, &print);
     }
 }
 

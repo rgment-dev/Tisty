@@ -13,9 +13,9 @@ const READ = "docs.get";
 
 type Asked = Pick<Bridge, "call" | "stopped">;
 
-const wholeOf = (value: unknown): string | undefined => {
+const wholeOf = (value: unknown): { doc: string; print: string } | undefined => {
   const { id, print } = (value ?? {}) as { id?: unknown; print?: unknown };
-  return typeof id === "string" && typeof print === "string" ? id : undefined;
+  return typeof id === "string" && typeof print === "string" ? { doc: id, print } : undefined;
 };
 
 /** What a page holds for the person: each of its calls says which page it is, and Tisty hears when it is gone. */
@@ -40,8 +40,9 @@ export function holdsWords(
     return work;
   };
   const reads = async (value: unknown) => {
-    const doc = wholeOf(value);
-    if (asked && doc) await pluginPageRead(plugin, page, doc).catch(() => undefined);
+    const whole = wholeOf(value);
+    if (!asked || !whole) return;
+    await pluginPageRead(plugin, page, whole.doc, whole.print).catch(() => undefined);
   };
   const { [READ]: read } = methods;
   const given: Methods = read && {

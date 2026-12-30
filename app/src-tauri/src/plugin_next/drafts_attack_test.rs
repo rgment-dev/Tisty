@@ -911,7 +911,8 @@ fn read_again_after_its_save(room: &Room, who: &Installed) -> (String, String, S
     assert_eq!(save(room, who, PAGE, &draft).unwrap()["answer"], "done");
     let (body, print) = (room.body(&doc), room.print(&doc));
     assert!(body.contains("one, theirs") && body.contains("two, mine"));
-    room.drafts.read_again(&key_of(who), PAGE.name, &doc);
+    room.drafts
+        .read_again(&key_of(who), PAGE.name, &doc, &print);
     (doc, body, print)
 }
 
@@ -939,4 +940,89 @@ fn what_the_person_takes_out_after_reading_it_again_stays_out() {
     let saved = save(&room, &who, PAGE, &draft).unwrap();
     assert_eq!(saved["answer"], "done");
     assert_eq!(room.body(&doc), text, "it said done");
+}
+
+#[test]
+fn a_document_read_before_the_save_of_a_page_leaves_what_it_saved_in_place() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc(BODY);
+    let before = room.print(&doc);
+    let mine = BODY.replace("two", "two, mine");
+    let args = said!({ "to": of(&doc), "text": mine, "print": before });
+    let draft = held_as(&room, &who, PAGE, args);
+    room.else_writes(&doc, &BODY.replace("one", "one, theirs"));
+    let saved = save(&room, &who, PAGE, &draft).unwrap();
+    room.drafts
+        .read_again(&key_of(&who), PAGE.name, &doc, &before);
+
+    let more = mine.replace("mine", "mine and more");
+    let args = said!({ "to": of(&doc), "text": more, "print": saved["print"] });
+    let draft = held_as(&room, &who, PAGE, args);
+    save(&room, &who, PAGE, &draft).unwrap();
+    assert_eq!(room.body(&doc), more.replace("one", "one, theirs"));
+}
+
+/// `history` takes the lock of the documents while a copy of an old Tisty is still to be moved into it.
+#[test]
+fn a_save_and_a_start_go_through_with_copies_of_an_old_tisty_still_there() {
+    let mut room = room();
+    let who = scribe();
+    let doc = room.doc(BODY);
+    let originals = |room: &Room| {
+        let at = paths_of(&room.session).data().join("originals");
+        std::fs::create_dir_all(&at).unwrap();
+        std::fs::write(at.join(&doc), "older\n").unwrap();
+    };
+    let text = BODY.replace("two", "two\n\nmine");
+    let args = said!({ "to": of(&doc), "text": text, "print": room.print(&doc) });
+    let draft = held_as(&room, &who, PAGE, args);
+    originals(&room);
+    assert!(doc_written_and_cut(&room, &who, &draft));
+    room.else_writes(&doc, BODY);
+    originals(&room);
+    room.again();
+    let started = std::time::Instant::now();
+    room.begins(&who);
+    assert_eq!(room.body(&doc), BODY);
+
+    let args = said!({ "to": of(&doc), "text": text, "print": room.print(&doc) });
+    let draft = held_as(&room, &who, PAGE, args);
+    originals(&room);
+    assert_eq!(save(&room, &who, PAGE, &draft).unwrap()["answer"], "done");
+    assert!(started.elapsed() < std::time::Duration::from_secs(4));
+    let left = paths_of(&room.session).data().join("originals").join(&doc);
+    assert!(
+        !left.exists(),
+        "nothing was moved, so the lock was never asked for"
+    );
+}
+
+#[test]
+fn what_went_in_a_text_with_no_last_line_end_and_was_taken_out_stays_out() {
+    let mut room = room();
+    let who = scribe();
+    let doc = room.doc(BODY);
+    let at = paths_of(&room.session).docs().join(&doc);
+    std::fs::write(&at, BODY.trim_end()).unwrap();
+    let text = format!("{}\n\nmine", BODY.trim_end());
+    let args = said!({ "to": of(&doc), "text": text, "print": room.print(&doc) });
+    let draft = held_as(&room, &who, PAGE, args);
+    let sent = room.drafts.one(&key_of(&who), &draft).unwrap();
+    let file = paths_of(&room.session)
+        .plugin_drafts()
+        .join(key_of(&who))
+        .join(format!("{draft}.draft"));
+    room.at(&who, PAGE, |desk| {
+        let print = docs::print_of_text(&docs::settled(&text));
+        desk.sending(&sent, &doc, print, 0).unwrap();
+    });
+    let cut = std::fs::read(&file).unwrap();
+    save(&room, &who, PAGE, &draft).unwrap();
+    assert_eq!(room.body(&doc), docs::settled(&text));
+    std::fs::write(&file, cut).unwrap();
+    room.else_writes(&doc, BODY);
+    room.again();
+    room.begins(&who);
+    assert_eq!(room.body(&doc), BODY);
 }

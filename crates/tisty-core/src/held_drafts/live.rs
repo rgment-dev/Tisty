@@ -117,10 +117,15 @@ pub(super) struct Live {
     unsure: HashSet<PathBuf>,
 }
 
-/// Whether a text has in it all a draft put over its place, line by line: it goes on from it, though it names the place.
+/// Whether a text goes on from a draft, though it names the place: it has every line that one put, right after the same
+/// line, and at most says more at the end of the last.
 fn goes_on(given: &Known, text: &str) -> bool {
     let Some(base) = &given.base else {
         return false;
+    };
+    let said = |text: &'_ str| -> Vec<String> {
+        let all = text.lines().map(str::trim).filter(|line| !line.is_empty());
+        all.map(str::to_owned).collect()
     };
     let (from, _, put) = change(&base.text, &given.text);
     let to = from + put.len();
@@ -128,8 +133,20 @@ fn goes_on(given: &Known, text: &str) -> bool {
     let to = given.text[to..]
         .find('\n')
         .map_or(given.text.len(), |at| to + at);
-    let lines = given.text[from..to].trim();
-    !put.trim().is_empty() && text.contains(lines)
+    let lines = said(&given.text[from..to]);
+    let Some((last, whole)) = lines.split_last().filter(|_| !put.trim().is_empty()) else {
+        return false;
+    };
+    let before = said(&given.text[..from]).pop();
+    let all = said(text);
+    let more = |line: &str| {
+        let more = line.strip_prefix(last.as_str());
+        more.is_some_and(|more| !more.starts_with(char::is_alphanumeric))
+    };
+    all.windows(lines.len()).enumerate().any(|(at, some)| {
+        let above = at.checked_sub(1).map(|at| &all[at]);
+        above == before.as_ref() && some.starts_with(whole) && more(&some[whole.len()])
+    })
 }
 
 impl Live {
@@ -286,11 +303,13 @@ impl Live {
         Ok(if given { id.to_owned() } else { own })
     }
 
-    pub fn read_again(&mut self, home: &Path, writer: &str, doc: &str) {
+    pub fn read_again(&mut self, home: &Path, writer: &str, doc: &str, print: &str) {
         let rests = &self.rests;
         let of = |at: &PathBuf| {
             let rest = rests.get(at).filter(|_| at.starts_with(home));
-            rest.is_some_and(|rest| rest.draft.to.doc() == Some(doc))
+            rest.is_some_and(|rest| {
+                rest.draft.to.doc() == Some(doc) && rest.landed.as_deref() == Some(print)
+            })
         };
         if let Some(pages) = self.pages.get_mut(writer) {
             pages.retain(|at, _| !of(at));

@@ -402,10 +402,10 @@ impl HeldDrafts {
         live.landed_from(&home, writer, to, print)
     }
 
-    /// That page was given the whole of a document again: it goes on from that, and not from the words it saved.
-    pub fn read_again(&self, plugin: &str, writer: &str, doc: &str) {
+    /// That page was given the whole of a document as its words left it: it goes on from that, and not from those alone.
+    pub fn read_again(&self, plugin: &str, writer: &str, doc: &str, print: &str) {
         if let Ok(home) = self.home(plugin) {
-            self.turn().read_again(&home, writer, doc);
+            self.turn().read_again(&home, writer, doc, print);
         }
     }
 

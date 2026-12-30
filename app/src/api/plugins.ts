@@ -50,8 +50,12 @@ export const pluginCall = (
 export const pluginPageGone = (page: string): Promise<void> => invoke("plugin_page_gone", { page });
 
 /** That page was given the whole of a document, so it no longer goes on from what it saved there. */
-export const pluginPageRead = (id: string, page: string, doc: string): Promise<void> =>
-  invoke("plugin_page_read", { id, page, doc });
+export const pluginPageRead = (
+  id: string,
+  page: string,
+  doc: string,
+  print: string,
+): Promise<void> => invoke("plugin_page_read", { id, page, doc, print });
 
 export interface Watched {
   readonly kind: "whole" | "more";

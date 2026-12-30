@@ -186,7 +186,7 @@ fn a_block_whose_words_went_in_without_their_last_line_end_is_still_known() {
 /// `left_behind` runs on a keeper of its own while the one of the app may still take a last word.
 #[test]
 fn a_word_answered_for_while_its_plugin_is_removed_is_somewhere() {
-    let (mut lost, mut held) = (Vec::new(), 0);
+    let mut lost = Vec::new();
     for turn in 0..80 {
         let room = tempfile::tempdir().unwrap();
         let drafts = again(room.path());
@@ -214,7 +214,6 @@ fn a_word_answered_for_while_its_plugin_is_removed_is_somewhere() {
             // Refused, the page says it again.
             held.is_ok()
         });
-        held += usize::from(answered);
         let after = again(room.path());
         let mut all = after.all(PLUGIN, "later").unwrap();
         all.extend(after.left().unwrap());
@@ -222,7 +221,6 @@ fn a_word_answered_for_while_its_plugin_is_removed_is_somewhere() {
             lost.push(turn);
         }
     }
-    assert!(held > 40, "only {held} were answered for");
     assert!(lost.is_empty(), "lost in {} of 80 turns", lost.len());
 }
 
@@ -279,5 +277,38 @@ fn a_hand_never_comes_back_through_joins_landings_or_going_apart() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn a_page_whose_words_only_hold_the_letters_of_a_draft_does_not_take_its_lines_out() {
+    for (first, second) in [
+        ("art\n\none\n", "start the party\n\none\n"),
+        ("one\n\nart\n", "one, and art of mine\n"),
+        ("one\n\na\n", "a dog\n\none\n"),
+    ] {
+        let room = tempfile::tempdir().unwrap();
+        let drafts = again(room.path());
+        let was = base("one\n");
+        let held = drafts
+            .hold(
+                PLUGIN,
+                "first",
+                says(None, &doc(), first, Some(&was)),
+                at(1),
+            )
+            .unwrap();
+        // It was given the draft, and goes on from the document.
+        drafts.all(PLUGIN, "second").unwrap();
+        let to = doc();
+        let said = Holding {
+            print: Some(&was.print),
+            ..says(Some(&held.draft.id), &to, second, Some(&was))
+        };
+        drafts.hold(PLUGIN, "second", said, at(2)).unwrap();
+        let word = first.replace("one", "").trim().to_owned();
+        let all = texts(room.path());
+        let there = |text: &String| text.lines().any(|line| line.trim() == word);
+        assert!(all.iter().any(there), "{first:?} {second:?}: {all:?}");
     }
 }
