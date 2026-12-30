@@ -132,7 +132,7 @@ fn one_turned_off_leaves_its_blocks_to_nobody_and_finds_them_again() {
     desk.choose("csv", Some("tables")).unwrap();
 
     assert_eq!(
-        desk.ways(&[graphs.clone()]),
+        desk.ways(std::slice::from_ref(&graphs)),
         [way("csv", None, &["graphs"])]
     );
     assert!(desk.drawn(&graphs).is_empty());

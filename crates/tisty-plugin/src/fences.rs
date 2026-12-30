@@ -56,7 +56,7 @@ pub fn may_claim(provenance: Provenance, api: &Version) -> bool {
     reviewed(provenance) || (NEXT && *api >= brought::BY)
 }
 
-/// The words of a document closed to plugins, the diary among them, go to no other.
+/// The words of a document the person closed go to no other.
 pub fn reviewed(provenance: Provenance) -> bool {
     provenance >= Provenance::Reviewed
 }
