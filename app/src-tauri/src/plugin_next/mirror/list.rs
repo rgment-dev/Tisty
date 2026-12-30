@@ -459,7 +459,8 @@ impl Teller<'_> {
 
     /// Those of the whole mirror, and with a document those of it too.
     fn paused(&self, mirror: &str, doc: Option<&str>) -> Vec<MirrorPaused> {
-        let all = self.book.pauses_of(&mirror_of(&whose(self.record), mirror));
+        let mirror = mirror_of(&whose(self.record), mirror);
+        let all = self.book.pauses_of(&mirror);
         let its = all.filter(|(one, _)| one.doc.is_none() || one.doc.as_deref() == doc);
         its.filter_map(|(one, person)| {
             // One that cannot be named would read as all the mirror keeps.

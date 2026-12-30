@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tauri::Manager;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Foreseen, Grant, Held, Laid, Thing as Kept, Union, Unset, Ways, Why, foresee,
+    Act, Book, Foreseen, Grant, Laid, Thing as Kept, Union, Unset, Ways, Why, foresee,
     named as mirror_of, signed, unsigned,
 };
 use tisty_core::event::Op;

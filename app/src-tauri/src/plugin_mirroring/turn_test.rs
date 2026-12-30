@@ -2,7 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::process::{Command, Stdio};
 
 use serde_json::json;
-use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Shape, Target};
+use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Shape, Target, Union};
 use tisty_core::event::{DocAdd, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::selecting::Selection;
