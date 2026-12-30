@@ -436,6 +436,88 @@ describe("the bridge answering the plugin", () => {
     expect(seen).toEqual([error(3, 2, "busy"), error(4, 2, "busy")]);
   });
 
+  it("holds what waits beyond the most pending, in order, and ends it as late and never as busy", async () => {
+    const begun: number[] = [];
+    const ends: (() => void)[] = [];
+    const run = (args: unknown) => {
+      const { n } = args as { n: number };
+      begun.push(n);
+      return new Promise((done) => ends.push(() => done(n)));
+    };
+    const { say, seen, settled } = connect(
+      { look: { permission: "read", waits: true as const, run } },
+      { mostPending: 1, timeoutMs: 200 },
+    );
+    for (const n of [1, 2, 3]) say({ id: n, method: "look", params: { n } });
+    await nap(20);
+    expect([begun, seen]).toEqual([[1], []]);
+    ends[0]();
+    await settled(1);
+    await nap(5);
+    expect(begun).toEqual([1, 2]);
+    await settled(3);
+    expect(seen.slice(1)).toEqual([error(2, 3, "timeout"), error(3, 3, "timeout")]);
+    ends[1]();
+    await nap(5);
+    expect(begun).toEqual([1, 2]);
+    say({ id: 4, method: "look", params: { n: 4 } });
+    await nap(10);
+    ends[2]();
+    await settled(4);
+    expect(seen[3]).toEqual({ jsonrpc: "2.0", id: 4, result: 4 });
+  });
+
+  it("lets a reading of a line go on though what is written behind it fills all the room", async () => {
+    const done: string[] = [];
+    const ends: (() => void)[] = [];
+    const hang = () => new Promise<void>((end) => ends.push(end));
+    const line = "store";
+    const { say, settled } = connect(
+      {
+        hang: { permission: "read", run: hang },
+        look: {
+          permission: "read",
+          waits: true as const,
+          line,
+          run: async () => void done.push("look"),
+        },
+        keep: {
+          permission: "read",
+          lasting: true as const,
+          line,
+          run: async () => void done.push("keep"),
+        },
+      },
+      { mostPending: 2, timeoutMs: 5_000, full: () => false },
+    );
+    for (const id of [1, 2]) say({ id, method: "hang" });
+    say({ id: 3, method: "look" });
+    for (const id of [4, 5, 6]) say({ id, method: "keep" });
+    await settled(4);
+    expect(done).toEqual(["look", "keep", "keep", "keep"]);
+  });
+
+  it("never makes what still waited for room once the page is gone", async () => {
+    const begun: number[] = [];
+    let ends = () => {};
+    const run = (args: unknown) => {
+      begun.push((args as { n: number }).n);
+      return new Promise<void>((done) => {
+        ends = done;
+      });
+    };
+    const { say, bridge } = connect(
+      { look: { permission: "read", waits: true as const, run } },
+      { mostPending: 1, timeoutMs: 5_000 },
+    );
+    for (const n of [1, 2]) say({ id: n, method: "look", params: { n } });
+    await nap(20);
+    bridge.stop();
+    ends();
+    await nap(10);
+    expect(begun).toEqual([1]);
+  });
+
   it("takes what the page writes though its readings fill the most pending", async () => {
     const run = () => new Promise<never>(() => {});
     const kept = { permission: "read", lasting: true as const, run: async () => "written" };

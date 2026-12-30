@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
@@ -169,6 +169,8 @@ function writeNext(folder) {
   if (existsSync(folder) && readdirSync(folder).length > 0 && !existsSync(join(folder, LIST))) throw new Error(`${folder} holds something that is not a kit`);
   const contract = JSON.parse(told("--contract", FLAG));
   const { [LIST]: _, ...kit } = kitOf(contract, told("--rules", FLAG));
+  // The patch brings files of its own, and does not go over those of an older kit.
+  rmSync(folder, { recursive: true, force: true });
   cpSync(KIT, folder, { recursive: true });
   for (const [name, text] of Object.entries(kit)) writeFileSync(join(folder, name), text);
   patched(folder);
