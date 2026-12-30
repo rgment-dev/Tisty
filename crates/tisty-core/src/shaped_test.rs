@@ -204,7 +204,26 @@ fn what_opens_into_too_much_is_not_opened() {
         .map(|_| format!("{}={{", vec!["a"; 78].join(".")))
         .collect();
     let deep = format!("{deep}{}", "}".repeat(40));
-    assert_eq!(data(&deep, "a.toml", &seals), Err(Unshaped::Unfit));
+    for before in [
+        "",
+        "a = '''it's'''\n",
+        "a = \"\"\"x\"\"\"\"\n",
+        "a = \"open\n",
+        "a = \"open\\\n",
+        "# it's\n",
+    ] {
+        assert_eq!(
+            data(&format!("{before}{deep}"), "a.toml", &seals),
+            Err(Unshaped::Unfit),
+            "{before}"
+        );
+    }
+    let plain = "a = '''it's''' # don't\nb.c = { d = [1.5, 2.5] }\n";
+    let read = value_of(plain, "a.toml").given;
+    assert_eq!(
+        read,
+        json!({ "a": "it's", "b": { "c": { "d": [1.5, 2.5] } } })
+    );
     let wide = format!(
         "{}{}0{}",
         "[".repeat(100),
@@ -258,4 +277,31 @@ fn a_drawing_that_grows_by_itself_is_told_from_one_that_does_not() {
     assert!(draws_too_much(b"<svg") && draws_too_much(&[0xff, 0xfe]));
     let round = "<svg><g id=\"a\"><use href=\"#b\"/></g><g id=\"b\"><use href=\"#a\"/></g></svg>";
     assert!(!draws_too_much(round.as_bytes()));
+}
+
+#[test]
+fn the_words_around_a_secret_stay_and_no_two_have_the_same_mark() {
+    let other = TOKEN.replace("abc", "xyz");
+    let said = format!(
+        "{{\"z\":\"see {TOKEN} there\",\"variable\":\"DB_PASSWORD\",\"value\":\"Zr7kPq2mX9\",\"a\":\"{other}\"}}"
+    );
+    let read = value_of(&said, "a.json").given;
+    let of = |name: &str| read[name].as_str().unwrap().to_owned();
+    assert!(
+        of("z").starts_with("see ") && of("z").ends_with(" there"),
+        "{read}"
+    );
+    let marks = [
+        of("z")[4..].trim_end_matches(" there").to_owned(),
+        of("value"),
+        of("a"),
+    ];
+    assert!(
+        marks.iter().all(|one| crate::veiled::holds_a_mark(one)),
+        "{read}"
+    );
+    assert!(
+        marks[0] != marks[1] && marks[1] != marks[2] && marks[0] != marks[2],
+        "{read}"
+    );
 }

@@ -278,7 +278,7 @@ fn joined(given: &mut Value, was: &Value, left: Value, more: &mut usize) -> Opti
             if !twice {
                 *more += left.matches(DOTS).count();
                 *given = Value::String(left);
-            } else if given.as_str() != Some(&left) {
+            } else if given.as_str().map(unnumbered) != Some(unnumbered(&left)) {
                 *given = Value::String(marks_of(&left));
             }
             Some(())
@@ -287,36 +287,37 @@ fn joined(given: &mut Value, was: &Value, left: Value, more: &mut usize) -> Opti
     }
 }
 
+fn number_ends(after: &str) -> usize {
+    let ends = after.find(|one: char| !one.is_ascii_alphanumeric());
+    ends.unwrap_or(after.len())
+}
+
 // What is left when nothing but the marks is told.
 fn marks_of(said: &str) -> String {
-    let marks = said.split(DOTS).skip(1).map(|one| {
-        let ends = one
-            .find(|one: char| !one.is_ascii_alphanumeric())
-            .unwrap_or(one.len());
-        format!("{DOTS}{}", &one[..ends])
-    });
+    let marks = said
+        .split(DOTS)
+        .skip(1)
+        .map(|one| format!("{DOTS}{}", &one[..number_ends(one)]));
     marks.collect::<Vec<_>>().join(" ")
+}
+
+fn unnumbered(said: &str) -> String {
+    let mut parts = said.split(DOTS);
+    let first = parts.next().unwrap_or_default().to_owned();
+    parts.fold(first, |all, one| all + DOTS + &one[number_ends(one)..])
 }
 
 // Each dot of a name opens a table inside another, and enough of them end the program that reads them.
 fn opens_deep(text: &str) -> bool {
     let (mut within, mut dots, mut deep) = (Vec::new(), 0, 0);
-    let mut chars = text.chars();
-    while let Some(one) = chars.next() {
+    let mut rest = text;
+    while let Some(one) = rest.chars().next() {
+        rest = match one {
+            '"' | '\'' => past_string(rest, one),
+            '#' => &rest[rest.find('\n').unwrap_or(rest.len())..],
+            _ => &rest[one.len_utf8()..],
+        };
         match one {
-            '"' | '\'' => {
-                while let Some(next) = chars.next() {
-                    match next {
-                        '\\' if one == '"' => drop(chars.next()),
-                        _ if next == one => break,
-                        _ => {}
-                    }
-                }
-            }
-            '#' => {
-                chars.by_ref().find(|one| *one == '\n');
-                dots = 0;
-            }
             '.' => dots += 1,
             '{' | '[' => {
                 within.push(dots + 1);
@@ -335,6 +336,34 @@ fn opens_deep(text: &str) -> bool {
         }
     }
     false
+}
+
+/// What follows a string of TOML. One of a line ends with it, closed or not.
+fn past_string(text: &str, quote: char) -> &str {
+    let three: String = [quote; 3].iter().collect();
+    let many = text.starts_with(&three);
+    let shut = if many { three.as_str() } else { &three[..1] };
+    let mut rest = &text[shut.len()..];
+    loop {
+        if let Some(after) = rest.strip_prefix(shut) {
+            // One of many lines may end with a quote or two of its own.
+            return if many {
+                after.trim_start_matches(quote)
+            } else {
+                after
+            };
+        }
+        let mut chars = rest.chars();
+        match chars.next() {
+            None => return "",
+            Some('\n') if !many => return rest,
+            Some('\\') if quote == '"' && (many || !chars.as_str().starts_with('\n')) => {
+                chars.next();
+            }
+            Some(_) => {}
+        }
+        rest = chars.as_str();
+    }
 }
 
 fn of_toml(value: toml::Value, deep: usize) -> Option<Value> {
@@ -396,7 +425,7 @@ fn of_node(node: roxmltree::Node<'_, '_>, deep: usize) -> Option<Value> {
 /// given of the value. It stays well written whatever was hidden, and a number may be a secret too.
 fn covered(value: Value, hides: Hides, seals: Seals<'_>) -> Option<Shaped<Value>> {
     let written = serde_json::to_string_pretty(&value).ok()?;
-    let shown = veiled(&written, hides, &seals(0)).text;
+    let shown = veiled(&written, hides, &seals(1)).text;
     let written: Vec<&str> = written.split('\n').collect();
     let shown: Vec<&str> = shown.split('\n').collect();
     if written.len() != shown.len() {
@@ -406,7 +435,7 @@ fn covered(value: Value, hides: Hides, seals: Seals<'_>) -> Option<Shaped<Value>
         written,
         shown,
         line: 0,
-        nth: 0,
+        nth: 1,
         given: 0,
         seals,
     };

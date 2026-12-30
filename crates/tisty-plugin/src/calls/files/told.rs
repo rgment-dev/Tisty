@@ -172,7 +172,7 @@ impl Described for FilesRead {
             ),
             (
                 Refused::TooBig,
-                "It is larger than Tisty reads in that form.",
+                "It is larger than Tisty reads in that form, or it would open into far more than it is.",
             ),
             SWAPPED,
         ],
