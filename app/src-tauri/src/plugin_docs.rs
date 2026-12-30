@@ -536,7 +536,8 @@ impl Asked<'_> {
         let arrived = match (asked.kind, to) {
             (EntryGoes::Task, list) => {
                 drop(alone);
-                self.to_a_task(&mut now, &entry.text, &leaving.file, list, whose)
+                let words = brainstorm::words_of(&entry);
+                self.to_a_task(&mut now, &words, &leaving.file, list, whose)
             }
             (EntryGoes::Doc, to) => {
                 let filed = brainstorm::filed(&entry.text, &entry.heading);
