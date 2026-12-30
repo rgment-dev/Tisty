@@ -118,7 +118,7 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
       owner.id,
       owner.print,
       owner.granted,
-      owner.off,
+      owner.off?.map(({ id }) => id),
       owner.hears,
       ownPlace(owner.id),
     ]);

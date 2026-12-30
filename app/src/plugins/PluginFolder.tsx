@@ -70,7 +70,7 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
     plugin.id,
     plugin.print,
     plugin.granted,
-    plugin.off,
+    plugin.off?.map(({ id }) => id),
     plugin.hears,
     ownPlace(plugin.id),
   ]);

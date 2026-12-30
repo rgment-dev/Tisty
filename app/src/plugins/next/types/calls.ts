@@ -11,8 +11,6 @@ import type {
   DocsUnflagArgs,
   DocsUpdateArgs,
   ListOfKey,
-  PermissionsAskArgs,
-  PermissionsCheckArgs,
   SaidData,
   Stored,
 } from "tisty-api";
@@ -72,7 +70,7 @@ import type {
   Shaped,
 } from "./mirror";
 import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
-import type { Lacking } from "./permissions";
+import type { Lacking, PermissionsAskArgs, PermissionsCheckArgs } from "./permissions";
 import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
 import type { ProcessesKeepArgs, ScriptKept } from "./processes";
 import type {

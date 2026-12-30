@@ -1,3 +1,6 @@
+use std::path::Path;
+use std::sync::Mutex;
+
 use serde::Serialize;
 use serde_json::Value;
 use tisty_plugin::bridge::Method;
@@ -7,8 +10,10 @@ use tisty_plugin::manifest::Reach;
 use tisty_plugin::permission::rule_of;
 use tisty_plugin::record::{Grant, Installed};
 
-use crate::answers::plugins::key_of;
+use crate::answers::plugins::{key_of, record_of, recorded};
 use crate::plugin_bridge::{Approved, lacks};
+use crate::viewing::plugin_setup::{self, Changed};
+use crate::{Answer, Session, held};
 
 /// What lacks of one permission, and which row of Settings gives it.
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -75,6 +80,39 @@ fn lacking(
             .find(|grant| grant.id == lacks.permission && fits(grant))
             .map(Which::of),
     }))
+}
+
+/// The person was asked for one that came with an update and said no: from now on it is off for that no, and not because
+/// nobody asked. `permission` is its row of Settings, or its id for all of that name.
+#[tauri::command(async)]
+pub fn plugin_said_no(
+    id: String,
+    permission: String,
+    window: tauri::WebviewWindow,
+    session: tauri::State<'_, Mutex<Session>>,
+    approved: tauri::State<'_, Approved>,
+) -> Answer<()> {
+    use tauri::Manager;
+    plugin_setup::main_or_its_blocks(&window, &id)?;
+    let now = held(&session);
+    let Some(record) = refused(&now.paths.plugins(), &id, &permission)? else {
+        return Ok(());
+    };
+    approved.renew(record);
+    drop(now);
+    plugin_setup::tell(window.app_handle(), window.label(), Changed::of(&id));
+    Ok(())
+}
+
+fn refused(cache: &Path, id: &str, permission: &str) -> Answer<Option<Installed>> {
+    let mut record = record_of(cache, id)?;
+    let before = record.stated.unasked.len();
+    let asked = |one: &Grant| one.id == permission || key_of(&one.id, &one.reach) == permission;
+    record.stated.unasked.retain(|one| !asked(one));
+    match record.stated.unasked.len() == before {
+        true => Ok(None),
+        false => recorded(cache, record).map(Some),
+    }
 }
 
 #[cfg(test)]

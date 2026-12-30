@@ -7,6 +7,7 @@ import {
   pluginFoldersKept,
   pluginKnock,
   pluginLacksOne,
+  pluginSaidNo,
   pluginStanding,
   type WhichPermission,
 } from "../api/plugins";
@@ -122,7 +123,8 @@ export async function requests(
   const key = JSON.stringify([
     lacks.by,
     which?.key ?? lacks.permission,
-    lacks.ask,
+    // A no changes how one of the person's can be asked for, and it is still the same one.
+    lacks.by === "person" ? null : lacks.ask,
     ...folders.map((one) => one.folder),
   ]);
   const all = asked.get(plugin) ?? new Set<string>();
@@ -145,7 +147,10 @@ export async function requests(
   const yes = await waiting(question);
   void lookAgain();
   if (yes) return "yes";
-  return signal?.aborted ? undefined : "no";
+  if (signal?.aborted) return undefined;
+  if (lacks.by === "person" && lacks.ask === "now")
+    await pluginSaidNo(plugin, which?.key ?? lacks.permission).catch(() => undefined);
+  return "no";
 }
 
 export function asksPermissions(plugin: string, wired: Wired): Methods {

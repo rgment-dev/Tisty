@@ -125,7 +125,7 @@ export default function PluginCard(props: Props) {
       owner.id,
       owner.print,
       owner.granted,
-      owner.off,
+      owner.off?.map(({ id }) => id),
       owner.hears,
       ownPlace(owner.id),
     ]);

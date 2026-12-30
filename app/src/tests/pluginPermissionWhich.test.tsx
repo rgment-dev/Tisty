@@ -11,10 +11,11 @@ vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: configure }));
 vi.mock("../api/plugins", () => ({
   pluginAssistants: vi.fn(async () => null),
   pluginLacksOne: vi.fn(),
+  pluginSaidNo: vi.fn(async () => undefined),
   pluginStanding: vi.fn(async () => null),
 }));
 
-import { pluginLacksOne, pluginStanding } from "../api/plugins";
+import { pluginLacksOne, pluginSaidNo, pluginStanding } from "../api/plugins";
 import { t } from "../locales";
 import { oneGesture } from "../plugins/gesture";
 import {
@@ -38,6 +39,7 @@ const wired = (hand = oneGesture()) =>
 beforeEach(() => {
   forgetRequests();
   configure.mockClear();
+  vi.mocked(pluginSaidNo).mockClear();
   one.mockReset();
   vi.mocked(pluginStanding).mockClear();
 });
@@ -79,5 +81,28 @@ describe("one permission of those asked for more than once", () => {
     await userEvent.click(screen.getByRole("button", { name: t("pluginNeedsGrantGo") }));
     await answered;
     expect(configure).toHaveBeenCalledExactlyOnceWith("ideas", which.key);
+    expect(pluginSaidNo).not.toHaveBeenCalled();
+  });
+
+  it("said no to, is kept as a no and not asked for again, though it can be given another way", async () => {
+    render(<PluginAsking />);
+    one.mockResolvedValueOnce({ lacks, which });
+    const refused = { ...lacks, ask: "settings" } as const;
+    one.mockResolvedValue({ lacks: refused, which });
+    const hand = oneGesture();
+    hand.made();
+    const answered = wired(hand)[REQUEST_METHOD].run(diary);
+    await screen.findByRole("dialog");
+    await act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
+    await userEvent.click(screen.getByRole("button", { name: t("pluginTargetsNo") }));
+    expect(await answered).toEqual({ lacks: refused, assistants: null });
+    expect(pluginSaidNo).toHaveBeenCalledExactlyOnceWith("ideas", which.key);
+
+    hand.made();
+    expect(await wired(hand)[REQUEST_METHOD].run(diary)).toEqual({
+      lacks: refused,
+      assistants: null,
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

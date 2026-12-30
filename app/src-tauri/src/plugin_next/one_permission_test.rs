@@ -107,3 +107,30 @@ fn a_plugin_of_the_api_before_or_two_ways_at_once_are_invalid() {
         );
     }
 }
+
+#[test]
+fn a_no_to_what_was_asked_is_kept_for_that_one_alone() {
+    use tisty_plugin::calls::Ask;
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    std::fs::create_dir_all(tisty_plugin::approved::records_at(cache)).unwrap();
+    let both = [
+        asked("docs.write", json!(GENERAL)),
+        asked("docs.write", json!("diary")),
+    ];
+    recorded(cache, next(&[], &both)).unwrap();
+    let ask = |reach| {
+        ask_of(&record_of(cache, "notebook").unwrap(), reach)
+            .unwrap()
+            .0
+    };
+    let diary = key_of("docs.write", &Reach::Diary);
+
+    assert!(refused(cache, "notebook", &diary).unwrap().is_some());
+    assert_eq!(ask(json!({ "kind": "diary" })), Ask::Settings);
+    assert_eq!(ask(json!({})), Ask::Now);
+    assert!(refused(cache, "notebook", &diary).unwrap().is_none());
+
+    assert!(refused(cache, "notebook", "docs.write").unwrap().is_some());
+    assert_eq!(ask(json!({})), Ask::Settings);
+}

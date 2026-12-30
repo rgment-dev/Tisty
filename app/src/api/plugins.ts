@@ -130,6 +130,10 @@ export const pluginLacksOne = (
 ): Promise<{ readonly lacks: Lacks; readonly which: WhichPermission | null } | null> =>
   invoke("plugin_lacks_one", { id, method, permission: permission ?? null, reach });
 
+/** The person said no to one that came with an update: by the key of its row, or by its id for all of that name. */
+export const pluginSaidNo = (id: string, permission: string): Promise<void> =>
+  invoke("plugin_said_no", { id, permission });
+
 export interface FolderKept {
   readonly folder: string;
   readonly ask: Lacks["ask"] | null;
