@@ -50,13 +50,17 @@ impl Looked {
         }
     }
 
+    pub fn machine(&self) -> Option<&str> {
+        self.machine.as_deref()
+    }
+
     pub fn home(&self) -> PathBuf {
         self.paths.mirrors()
     }
 
     pub fn book(&self) -> Result<Book, Refused> {
         // By the machine and not by the name in the settings, which goes along when they are copied to another one.
-        let machine = self.machine.as_deref().ok_or(Refused::Failed)?;
+        let machine = self.machine().ok_or(Refused::Failed)?;
         Book::open(&self.home(), machine).map_err(|_| Refused::Failed)
     }
 
@@ -316,7 +320,7 @@ struct Teller<'a> {
 
 impl Teller<'_> {
     fn says(&self, key: &str) -> String {
-        tisty_core::i18n::t(self.looked.lang, &format!("core.mirror.{key}")).to_owned()
+        says(self.looked.lang, key)
     }
 
     fn empty(&self, mirror: &str, way: MirrorWay, act: Act) -> MirrorCard {
@@ -372,13 +376,10 @@ impl Teller<'_> {
 
     fn end(&self, one: &End, doc: Option<&str>) -> Option<MirrorEnd> {
         let (state, key) = one.stands;
-        let inside = one.at.as_ref().zip(one.root.as_ref());
-        let inside = inside.and_then(|(at, root)| at.strip_prefix(root).ok());
-        let mut to = json!({ "place": one.place });
-        if let Some(file) = inside {
-            to["file"] = file.to_string_lossy().replace('\\', "/").into();
-        }
-        let at = one.at.as_ref();
+        let (at, root) = (one.at.as_deref(), one.root.as_deref());
+        let inside = at
+            .zip(root)
+            .and_then(|(at, root)| at.strip_prefix(root).ok());
         // A folder the place led to before is not looked at any more.
         let read = at.filter(|_| inside.is_some() && one.reads);
         let changed = read.and_then(|at| {
@@ -388,7 +389,7 @@ impl Teller<'_> {
         let others = at.and_then(|at| self.rivals.get(&path_key(at)));
         let rivals = others.into_iter().flatten();
         Some(MirrorEnd {
-            to: serde_json::from_value(to).ok()?,
+            to: to(&one.place, root, at)?,
             part: None,
             state,
             against: None,
@@ -402,12 +403,38 @@ impl Teller<'_> {
     }
 
     fn thing(&self, doc: &str) -> Option<Thing> {
-        let id: DocId = doc.parse().ok()?;
-        let kept = self.looked.state.docs.get(&id)?;
-        super::seen_by(&self.looked.state, self.record, kept)
-            .then(|| serde_json::from_value(json!({ "doc": kept.file })).ok())
-            .flatten()
+        thing(&self.looked.state, self.record, doc)
     }
+}
+
+pub fn says(lang: &str, key: &str) -> String {
+    tisty_core::i18n::t(lang, &format!("core.mirror.{key}")).to_owned()
+}
+
+/// A document as a plugin names it, or nothing when it does not reach it.
+pub fn thing(state: &State, record: &Installed, doc: &str) -> Option<Thing> {
+    let id: DocId = doc.parse().ok()?;
+    let kept = state.docs.get(&id)?;
+    super::seen_by(state, record, kept)
+        .then(|| serde_json::from_value(json!({ "doc": kept.file })).ok())
+        .flatten()
+}
+
+/// A file as a plugin names it: by its place, never by where it is.
+pub fn to(place: &str, root: Option<&Path>, at: Option<&Path>) -> Option<Thing> {
+    let mut to = json!({ "place": place });
+    let inside = at
+        .zip(root)
+        .and_then(|(at, root)| at.strip_prefix(root).ok());
+    if let Some(file) = inside {
+        to["file"] = file.to_string_lossy().replace('\\', "/").into();
+    }
+    serde_json::from_value(to).ok()
+}
+
+/// The word for how a file stands.
+pub fn standing_of(act: Act) -> &'static str {
+    stands(act).1
 }
 
 /// The same words whatever the file says, and whether there is one or not: told apart in any way, also by what comes

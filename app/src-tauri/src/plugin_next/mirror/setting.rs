@@ -1,0 +1,649 @@
+//! What a plugin asks to keep the same: what it would do is worked out on a copy, shown to the person, and kept only if
+//! all they said yes to still stands.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use jiff::Timestamp;
+use serde::Serialize;
+use serde_json::{Value, json};
+use tauri::Manager;
+use tisty_core::State;
+use tisty_core::api::syncing::mirror::{
+    Act, Book, Foreseen, Grant, Held, Laid, Thing as Kept, Union, Unset, Ways, Why, foresee,
+    named as mirror_of, unsigned,
+};
+use tisty_core::event::Op;
+use tisty_core::model::DocId;
+use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes, MirrorSet, MirrorWay, MirrorsSet};
+use tisty_plugin::calls::things::Outcome;
+use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::closed::{self, Shut};
+use tisty_plugin::record::Installed;
+use ulid::Ulid;
+
+use super::here::{Ground, named};
+use super::list::{Looked, says, standing_of, thing, to};
+use crate::plugin_bridge::Approved;
+use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
+use crate::plugin_synced::whose;
+use crate::{Answer, Refusal, Session, held};
+
+/// The one the log keeps the mirrors in, whose day is apart from what a plugin keeps for itself.
+const DRAWER: &str = tisty_core::api::syncing::mirror::DRAWER;
+/// How many changes one answer tells, and how many files the person is shown by name.
+const MOST_TOLD: usize = 200;
+
+/// What the person is being asked, by plugin.
+#[derive(Default)]
+pub struct Setting(Mutex<BTreeMap<String, Sheet>>);
+
+impl Setting {
+    fn sheets(&self) -> MutexGuard<'_, BTreeMap<String, Sheet>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+pub type Asked = Vec<(String, Union)>;
+
+/// One question to the person, and all that has to stand as it was for their yes to count.
+#[derive(Debug, Clone)]
+struct Sheet {
+    ticket: String,
+    /// The plugin and all it may do when it asked.
+    record: Installed,
+    window: String,
+    all: Asked,
+    /// What each said before, or nothing when it is new.
+    were: Vec<Option<String>>,
+    /// Where each place was shown to lead.
+    roots: BTreeMap<String, PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shown {
+    pub sheet: String,
+    pub mirrors: Vec<ShownMirror>,
+    /// What there is to tell the plugin when nothing has to be asked: it only tried, or the person said yes to it before.
+    pub done: Option<MirrorsSet>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownMirror {
+    pub way: MirrorWay,
+    pub asks: Ways,
+    pub first: bool,
+    pub of: ShownOf,
+    /// How many documents it takes now, and how many files they are kept in.
+    pub docs: usize,
+    pub files: usize,
+    pub places: Vec<ShownPlace>,
+    pub some: Vec<ShownFile>,
+    /// What the person had said yes to by the same name.
+    pub was: Option<ShownWas>,
+}
+
+/// Which documents, by what the person calls them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownOf {
+    /// Nothing for one with no title.
+    pub titles: Vec<Option<String>>,
+    pub folder: Option<String>,
+    pub under: Option<String>,
+    pub kinds: Vec<String>,
+    pub tags: Value,
+    pub fields: Value,
+    pub made_here: bool,
+    /// Only those of some computers.
+    pub computers: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShownPlace {
+    pub title: String,
+    pub at: String,
+    /// Whether the person had not said yes to it in this mirror.
+    pub fresh: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownFile {
+    pub title: Option<String>,
+    pub at: String,
+    pub does: ShownDoes,
+    /// Why it waits, in the person's words.
+    pub said: Option<String>,
+    /// Whether another program obeys it or runs it.
+    pub taken: Option<Taken>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ShownDoes {
+    Makes,
+    Changes,
+    Adopts,
+    Brings,
+    Joins,
+    Removes,
+    Waits,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Taken {
+    Obeyed,
+    Runs,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShownWas {
+    pub docs: usize,
+    /// The places it goes to no more.
+    pub gone: Vec<String>,
+}
+
+/// All that would come of it, with nothing written.
+pub struct Tried {
+    mirrors: Vec<ShownMirror>,
+    changes: Vec<MirrorChange>,
+    more: bool,
+    roots: BTreeMap<String, PathBuf>,
+    were: Vec<Option<String>>,
+    /// Whether the person already said yes on this computer to the very same.
+    agreed: bool,
+}
+
+/// What `mirror.set` looks up before the person is shown anything.
+pub fn ask(
+    session: &Mutex<Session>,
+    setting: &Setting,
+    record: &Installed,
+    window: &str,
+    asked: MirrorSet,
+    tries: Tries<'_>,
+) -> Result<Shown, Fault> {
+    let looked = Looked::of(session);
+    let all: Asked = asked
+        .mirrors
+        .into_iter()
+        .map(|one| {
+            let given = one.mirror.0.as_ref().map(|key| key.as_str().to_owned());
+            let key = given.unwrap_or_else(|| Ulid::generate().to_string().to_lowercase());
+            Ok((key, super::union(&looked.state, record, one)?))
+        })
+        .collect::<Result<_, Fault>>()?;
+    let tried = tries(&looked, record, &all)?;
+    let only = asked.r#try.0 == Some(true);
+    if only || tried.agreed {
+        let mirrors = match only {
+            true => Vec::new(),
+            false => all.into_iter().map(|(key, _)| key).collect(),
+        };
+        return Ok(Shown {
+            sheet: String::new(),
+            mirrors: Vec::new(),
+            done: Some(done(mirrors, tried.changes, tried.more)),
+        });
+    }
+    let ticket = Ulid::generate().to_string();
+    let sheet = Sheet {
+        ticket: ticket.clone(),
+        record: record.clone(),
+        window: window.to_owned(),
+        all,
+        were: tried.were,
+        roots: tried.roots,
+    };
+    setting.sheets().insert(record.id.clone(), sheet);
+    Ok(Shown {
+        sheet: ticket,
+        mirrors: tried.mirrors,
+        done: None,
+    })
+}
+
+/// Looks at the places as they are now, apart so a test can say what is on the computer.
+type Tries<'a> = &'a dyn Fn(&Looked, &Installed, &Asked) -> Result<Tried, Fault>;
+
+pub fn on_this_one(looked: &Looked, record: &Installed, all: &Asked) -> Result<Tried, Fault> {
+    on_this_computer(|on| tried(looked, on, record, all)).ok_or(Refused::Failed)?
+}
+
+fn done(mirrors: Vec<String>, changes: Vec<MirrorChange>, more: bool) -> MirrorsSet {
+    MirrorsSet {
+        answer: Outcome::Done,
+        mirrors,
+        changes,
+        more,
+    }
+}
+
+fn tried(
+    looked: &Looked,
+    on: &Computer<'_>,
+    record: &Installed,
+    all: &Asked,
+) -> Result<Tried, Fault> {
+    let now = Timestamp::now();
+    let (state, by) = (&looked.state, whose(record));
+    let ops = mirroring(state, &looked.here, now, record, all)?;
+    let then = state.as_if(&looked.here, now, &ops);
+    let before = looked.book()?;
+    let names: Vec<String> = all.iter().map(|(key, _)| mirror_of(&by, key)).collect();
+    let prints = prints(&then, &names);
+    let were: Vec<_> = {
+        let were = self::prints(state, &names);
+        names.iter().map(|name| were.get(name).cloned()).collect()
+    };
+    let agreed = names.iter().all(|name| {
+        let print = prints.get(name);
+        print.is_some_and(|print| before.granted(name, print).is_some())
+    });
+    let records = looked.records(record);
+    // Those it goes to no more are named to the person too.
+    let both = named(&then).into_iter().chain(named(state)).collect();
+    let ground = Ground::of(on, &looked.paths, &records, both);
+    let book = granted(before.clone(), &prints);
+    let laid = ground.laid(&then, &looked.here, &book);
+    let unions = all.iter().map(|(_, union)| union);
+    let mine: BTreeMap<String, &Union> = names.iter().cloned().zip(unions).collect();
+    refused(&laid.held, &mine)?;
+    let things: Vec<Kept<'_>> = laid.due.iter().map(|one| one.thing()).collect();
+    let seen = foresee(&looked.home(), &book, &things);
+    if shares(&laid, &mine) {
+        return Err(Refused::Full.into());
+    }
+    let mut mirrors = Vec::new();
+    let mut roots = BTreeMap::new();
+    for (key, union) in all {
+        let name = mirror_of(&by, key);
+        let old = state.mirrors().find(|one| one.name() == name);
+        let was = old.and_then(|one| {
+            let print = one.print();
+            let agreed = before.granted(&name, &print).is_some();
+            one.union.filter(|_| agreed)
+        });
+        for one in &union.to {
+            if let Some(root) = ground.root(&by, &one.place) {
+                roots.insert(one.place.clone(), root);
+            }
+        }
+        let mut some = files(looked, &laid, &seen, &book, &name);
+        let there = some.iter().filter(|one| one.does != ShownDoes::Removes);
+        let many = there.count();
+        some.truncate(MOST_TOLD);
+        mirrors.push(ShownMirror {
+            way: way(union.ways),
+            asks: union.asks,
+            first: union.first,
+            of: of(state, union),
+            docs: laid.docs_of(&name),
+            files: many,
+            places: places(&ground, record, union, was.as_ref()),
+            some,
+            was: was.map(|was| ShownWas {
+                docs: ground.laid(state, &looked.here, &before).docs_of(&name),
+                gone: gone(&ground, record, &was, union),
+            }),
+        });
+    }
+    let (changes, more) = changes(looked, &ground, record, &laid, &seen, (&book, &mine));
+    Ok(Tried {
+        mirrors,
+        changes,
+        more,
+        roots,
+        were,
+        agreed,
+    })
+}
+
+fn mirroring(
+    state: &State,
+    here: &tisty_core::event::DeviceId,
+    now: Timestamp,
+    record: &Installed,
+    all: &Asked,
+) -> Result<Vec<Op>, Fault> {
+    let asked = all
+        .iter()
+        .map(|(key, union)| (key.clone(), Some(union.clone())))
+        .collect();
+    state
+        .mirroring(here, now, &whose(record), asked)
+        .map_err(|why| match why {
+            Unset::Kept(why) => super::super::store::refused(why, now),
+            why => super::asked::unset(&why),
+        })
+}
+
+fn prints(state: &State, names: &[String]) -> BTreeMap<String, String> {
+    let all = state.mirrors().map(|one| (one.name(), one.print()));
+    all.filter(|(name, _)| names.contains(name)).collect()
+}
+
+fn granted(mut book: Book, prints: &BTreeMap<String, String>) -> Book {
+    for (name, print) in prints {
+        // One said yes to already keeps whose words the person let out with it.
+        if book.granted(name, print).is_some() {
+            continue;
+        }
+        let grant = Grant {
+            said: print.clone(),
+            ..Grant::default()
+        };
+        book.grant(name, Some(grant));
+    }
+    book
+}
+
+/// What keeps the whole of it from being set. Of a filter, one document that cannot go only waits: its title may be any.
+fn refused(held: &[Held], mine: &BTreeMap<String, &Union>) -> Result<(), Fault> {
+    for one in held {
+        let Some((union, _)) = mine.get(&one.mirror).zip(one.place.as_ref()) else {
+            continue;
+        };
+        let why = match (one.why, one.doc) {
+            (Why::NoPlace | Why::Moved | Why::Shut | Why::Failed, None) => Refused::Barred,
+            (_, None) => Refused::Missing,
+            (Why::Barred | Why::Unagreed | Why::Astray, Some(_)) if !union.of.docs.is_empty() => {
+                Refused::Unfit
+            }
+            _ => continue,
+        };
+        return Err(why.into());
+    }
+    Ok(())
+}
+
+/// Whether some other mirror already takes a document to one of its files. By the names alone, whatever is there.
+fn shares(laid: &Laid, mine: &BTreeMap<String, &Union>) -> bool {
+    use tisty_core::api::syncing::linked::path_key;
+    let others: BTreeSet<String> = (laid.due.iter())
+        .filter(|one| !mine.contains_key(&one.mirror))
+        .map(|one| path_key(one.at()))
+        .collect();
+    (laid.due.iter())
+        .filter(|one| mine.contains_key(&one.mirror))
+        .any(|one| others.contains(&path_key(one.at())))
+}
+
+/// Every file of one mirror as the person is shown it: first what another program obeys or runs, then what waits.
+fn files(
+    looked: &Looked,
+    laid: &Laid,
+    seen: &[Foreseen],
+    book: &Book,
+    name: &str,
+) -> Vec<ShownFile> {
+    let (now, left) = seen.split_at(laid.due.len());
+    let due = laid.due.iter().zip(now);
+    let due = due
+        .filter(|(due, _)| due.mirror == name)
+        .map(|(_, one)| one);
+    let left = left.iter().filter(|one| {
+        let from = book.row(&one.at).and_then(|row| unsigned(&row.from));
+        from.is_some_and(|(by, key, _)| mirror_of(&by, key) == name)
+    });
+    let seen = due.chain(left);
+    let mut all: Vec<_> = seen
+        .map(|one| file(looked, &one.doc, &one.at, one.act, one.there.is_some()))
+        .collect();
+    let held = laid.held.iter().filter(|one| one.mirror == name);
+    all.extend(held.filter_map(|one| {
+        let (at, doc) = one.at.as_deref().zip(one.doc)?;
+        Some(file(
+            looked,
+            &doc.to_string(),
+            at,
+            Act::Wait(one.why),
+            false,
+        ))
+    }));
+    all.sort_by(|a, b| {
+        let first = |one: &ShownFile| (one.taken.is_none(), one.does != ShownDoes::Waits);
+        first(a).cmp(&first(b)).then_with(|| a.at.cmp(&b.at))
+    });
+    all
+}
+
+fn way(ways: Ways) -> MirrorWay {
+    match (ways.out, ways.back) {
+        (true, false) => MirrorWay::Out,
+        (false, true) => MirrorWay::In,
+        _ => MirrorWay::Both,
+    }
+}
+
+fn of(state: &State, union: &Union) -> ShownOf {
+    let of = &union.of;
+    let title = |id: &DocId| state.docs.get(id)?.title.clone();
+    let folder = of.folder.and_then(|id| state.folders.get(&id));
+    ShownOf {
+        titles: of.docs.iter().map(title).collect(),
+        folder: folder.map(|one| one.name.clone()),
+        under: of.parent.as_ref().and_then(title),
+        kinds: of.kinds.iter().cloned().collect(),
+        tags: json!(of.tags),
+        fields: json!(of.fields),
+        made_here: of.made_here,
+        computers: !of.computers.is_empty(),
+    }
+}
+
+fn places(
+    ground: &Ground<'_>,
+    record: &Installed,
+    union: &Union,
+    was: Option<&Union>,
+) -> Vec<ShownPlace> {
+    let mut seen = BTreeSet::new();
+    let all = union.to.iter().filter(|one| seen.insert(&one.place));
+    all.filter_map(|one| {
+        let (title, root) = ground.called(&whose(record), &one.place)?;
+        let known = |was: &Union| was.to.iter().any(|old| old.place == one.place);
+        Some(ShownPlace {
+            title,
+            at: shown(&root),
+            fresh: was.is_some_and(|was| !known(was)),
+        })
+    })
+    .collect()
+}
+
+fn gone(ground: &Ground<'_>, record: &Installed, was: &Union, now: &Union) -> Vec<String> {
+    let still: BTreeSet<&str> = now.to.iter().map(|one| one.place.as_str()).collect();
+    let left: BTreeSet<&str> = (was.to.iter())
+        .map(|one| one.place.as_str())
+        .filter(|one| !still.contains(one))
+        .collect();
+    let called = |place: &str| ground.called(&whose(record), place).map(|(title, _)| title);
+    left.into_iter()
+        .map(|place| called(place).unwrap_or_else(|| place.to_owned()))
+        .collect()
+}
+
+fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFile {
+    let kept = doc.parse::<DocId>().ok();
+    let kept = kept.and_then(|id| looked.state.docs.get(&id));
+    let does = match act {
+        Act::Write if !there => ShownDoes::Makes,
+        Act::Write => ShownDoes::Changes,
+        Act::Rest | Act::Note => ShownDoes::Adopts,
+        Act::Bring => ShownDoes::Brings,
+        Act::Weave => ShownDoes::Joins,
+        Act::Leave => ShownDoes::Removes,
+        Act::Wait(_) => ShownDoes::Waits,
+    };
+    let word = match act {
+        Act::Wait(Why::Unagreed) => "notGiven",
+        _ => standing_of(act),
+    };
+    ShownFile {
+        title: kept.and_then(|one| one.title.clone()),
+        at: shown(at),
+        does,
+        said: (does == ShownDoes::Waits).then(|| says(looked.lang, word)),
+        taken: match closed::path(at, false) {
+            Some(Shut::Obeys) => Some(Taken::Obeyed),
+            Some(Shut::Runs) => Some(Taken::Runs),
+            _ => None,
+        },
+    }
+}
+
+/// What the plugin is told of it. What only a look at the file says is for who may read there: any other is told that it
+/// waits, whatever is there, and never which ones Tisty had written.
+fn changes(
+    looked: &Looked,
+    ground: &Ground<'_>,
+    record: &Installed,
+    laid: &Laid,
+    seen: &[Foreseen],
+    (book, mine): (&Book, &BTreeMap<String, &Union>),
+) -> (Vec<MirrorChange>, bool) {
+    let by = whose(record);
+    let mut all = BTreeMap::new();
+    let mut put = |doc: &str, place: &str, at: &Path, does: Option<MirrorDoes>| {
+        let does = match ground.reads(&by, place) {
+            true => does,
+            false => Some(MirrorDoes::Wait),
+        };
+        let root = ground.root(&by, place);
+        let of = thing(&looked.state, record, doc);
+        if let Some(((does, of), to)) = does.zip(of).zip(to(place, root.as_deref(), Some(at))) {
+            let key = (doc.to_owned(), place.to_owned(), at.to_owned());
+            all.insert(
+                key,
+                MirrorChange {
+                    of: Some(of),
+                    to,
+                    does,
+                },
+            );
+        }
+    };
+    let (now, left) = seen.split_at(laid.due.len());
+    for (due, one) in laid.due.iter().zip(now) {
+        if mine.contains_key(&due.mirror) {
+            put(&one.doc, &due.place, &one.at, does(one));
+        }
+    }
+    for one in &laid.held {
+        let known = one.at.as_deref().zip(one.place.as_deref()).zip(one.doc);
+        if let Some(((at, place), doc)) = known.filter(|_| mine.contains_key(&one.mirror)) {
+            put(&doc.to_string(), place, at, Some(MirrorDoes::Wait));
+        }
+    }
+    for one in left {
+        let from = book.row(&one.at).and_then(|row| unsigned(&row.from));
+        if let Some((_, _, place)) = from.filter(|(of, key, place)| {
+            mine.contains_key(&mirror_of(of, key)) && ground.reads(of, place)
+        }) {
+            put(&one.doc, place, &one.at, does(one));
+        }
+    }
+    let more = all.len() > MOST_TOLD;
+    (all.into_values().take(MOST_TOLD).collect(), more)
+}
+
+fn does(one: &Foreseen) -> Option<MirrorDoes> {
+    Some(match one.act {
+        Act::Rest => return None,
+        Act::Write if one.there.is_none() => MirrorDoes::Create,
+        Act::Write | Act::Bring | Act::Weave => MirrorDoes::Change,
+        Act::Note => MirrorDoes::Adopt,
+        Act::Leave => MirrorDoes::Remove,
+        Act::Wait(_) => MirrorDoes::Wait,
+    })
+}
+
+/// The person's yes: to what this sheet showed them, and to nothing that changed since.
+#[tauri::command(async)]
+pub fn plugin_mirrored_yes(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    sheet: String,
+) -> Answer<MirrorsSet> {
+    let record = || approved.record(&id).ok_or_else(|| Refusal::of("stopped"));
+    let setting = app.state::<Setting>();
+    let session = app.state::<Mutex<Session>>();
+    let asked = setting
+        .sheets()
+        .get(&id)
+        .filter(|one| one.ticket == sheet && one.window == window.label())
+        .cloned()
+        .ok_or_else(|| Refusal::of("stopped"))?;
+    let told = agreed(
+        &session,
+        &asked,
+        &record()?,
+        &|| approved.record(&id),
+        &on_this_one,
+    )?;
+    setting.sheets().remove(&id);
+    Ok(told)
+}
+
+fn agreed(
+    session: &Mutex<Session>,
+    asked: &Sheet,
+    record: &Installed,
+    now: &dyn Fn() -> Option<Installed>,
+    tries: Tries<'_>,
+) -> Answer<MirrorsSet> {
+    crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
+    let looked = Looked::of(session);
+    if *record != asked.record {
+        return Err(Refusal::of("stopped"));
+    }
+    let tried = tries(&looked, record, &asked.all).map_err(|_| Refusal::of("mirrorsChanged"))?;
+    if tried.were != asked.were || tried.roots != asked.roots {
+        return Err(Refusal::of("mirrorsChanged"));
+    }
+    let names: Vec<String> = (asked.all.iter())
+        .map(|(key, _)| mirror_of(&whose(record), key))
+        .collect();
+    let book = {
+        let mut session = held(session);
+        // The permissions and the plugin itself may have been taken back while all this was looked at.
+        if now().as_ref() != Some(record) {
+            return Err(Refusal::of("stopped"));
+        }
+        let were = prints(&session.state, &names);
+        let same = names.iter().map(|name| were.get(name).cloned());
+        if !same.eq(asked.were.iter().cloned()) {
+            return Err(Refusal::of("mirrorsChanged"));
+        }
+        let (at, by) = (Timestamp::now(), session.config.device_id.clone());
+        mirroring(&session.state, &by, at, record, &asked.all)
+            .and_then(|ops| super::super::store::keep(&mut session, record, DRAWER, at, ops))
+            .map_err(|why| {
+                Refusal::of(match why.why {
+                    Refused::Full => "mirrorsFull",
+                    _ => "unwritable",
+                })
+            })?;
+        prints(&session.state, &names)
+    };
+    // Cut before this, it is set and nothing moves: on this computer it still waits for a yes.
+    let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
+    Book::change(&looked.home(), machine, |all| {
+        *all = granted(std::mem::take(all), &book);
+    })
+    .map_err(|_| Refusal::of("unwritable"))?;
+    let keys = asked.all.iter().map(|(key, _)| key.clone()).collect();
+    Ok(done(keys, tried.changes, tried.more))
+}
+
+#[cfg(test)]
+#[path = "setting_test.rs"]
+mod tests;

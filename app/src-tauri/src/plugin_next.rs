@@ -12,7 +12,7 @@ mod files;
 mod filing;
 mod history;
 mod live;
-mod mirror;
+pub mod mirror;
 mod network;
 mod reviews;
 mod scripts;

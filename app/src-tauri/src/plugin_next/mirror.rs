@@ -10,14 +10,15 @@ use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
+use crate::Session;
 use crate::plugin_bridge::{
     caught_up, doc_judged, doc_named, doc_reached, doc_within, json, lacks,
 };
-use crate::{Session, held};
 
 mod asked;
 pub mod here;
 mod list;
+pub mod setting;
 
 const DOCS: &str = "docs.read";
 
@@ -25,7 +26,16 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
     let session = asked.app.state::<Mutex<Session>>();
     match asked.door.name {
-        "mirror.set" => set(&session, asked.record, asked.args),
+        // What the person is shown: the window asks them with it, and the plugin is told only what came of it.
+        "mirror.set" => {
+            let args = read::<MirrorSet>(asked.args)?;
+            caught_up(&session)?;
+            let setting = asked.app.state::<setting::Setting>();
+            let (record, window) = (asked.record, asked.label);
+            let tries = &setting::on_this_one;
+            let shown = setting::ask(&session, &setting, record, window, args, tries)?;
+            Ok(json(&shown)?)
+        }
         "mirror.list" => {
             let args = read::<MirrorList>(asked.args)?;
             caught_up(&session)?;
@@ -33,17 +43,6 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         _ => Err(Refused::Unknown.into()),
     }
-}
-
-fn set(session: &Mutex<Session>, record: &Installed, args: &Value) -> Result<Value, Fault> {
-    let MirrorSet { mirrors, .. } = read(args)?;
-    caught_up(session)?;
-    let now = held(session);
-    for one in mirrors {
-        union(&now.state, record, one)?;
-    }
-    // Where they go comes with places.ask. Until then nothing is asked nor kept.
-    Err(Refused::Unknown.into())
 }
 
 /// The union one mirror asks for, once the plugin holds what each of its ways takes and reaches what it names.

@@ -77,13 +77,20 @@ impl Room {
 
     /// As the person gave it, for those uses.
     pub fn gives(&self, place: &str, at: &Path, uses: &[&str]) {
-        let real = at.canonicalize().unwrap();
-        let all = json!([{
-            "id": place, "title": "Notes", "kind": "folder", "uses": uses, "at": at, "real": real,
-        }]);
+        self.gives_all(&[(place, at, uses)]);
+    }
+
+    pub fn gives_all(&self, all: &[(&str, &Path, &[&str])]) {
+        let one = |(place, at, uses): &(&str, &Path, &[&str])| {
+            let real = at.canonicalize().unwrap();
+            json!({
+                "id": place, "title": "Notes", "kind": "folder", "uses": uses, "at": at, "real": real,
+            })
+        };
+        let all: Vec<_> = all.iter().map(one).collect();
         let kept = held(&self.session).paths.plugin_places();
         std::fs::create_dir_all(&kept).unwrap();
-        std::fs::write(kept.join(format!("{HERE}.json")), all.to_string()).unwrap();
+        std::fs::write(kept.join(format!("{HERE}.json")), json!(all).to_string()).unwrap();
     }
 
     pub fn keeps(&mut self, record: &Installed, union: Value) {
@@ -103,7 +110,7 @@ impl Room {
         self.book.grant(&mirror_of(&by, "notes"), Some(grant));
     }
 
-    pub fn asks<T>(&self, record: &Installed, look: impl FnOnce(&Ground<'_>) -> T) -> T {
+    pub fn on<T>(&self, look: impl FnOnce(&Computer<'_>) -> T) -> T {
         let none = |_: &str| None;
         let own = |at: &Path| at.ends_with("own");
         let linux = Linux {
@@ -111,10 +118,14 @@ impl Room {
             running: &Vec::new,
             inside: &|_| None,
         };
-        let on = Computer::with(self.away.path().to_owned(), &none, &own, linux);
+        let home = self.away.path().to_owned();
+        look(&Computer::with(home, &none, &own, linux))
+    }
+
+    pub fn asks<T>(&self, record: &Installed, look: impl FnOnce(&Ground<'_>) -> T) -> T {
         let records = [record.clone()];
         let (state, paths) = self.now();
-        look(&Ground::of(&on, &paths, &records, named(&state)))
+        self.on(|on| look(&Ground::of(on, &paths, &records, named(&state))))
     }
 
     fn laid(&self, record: &Installed) -> Laid {

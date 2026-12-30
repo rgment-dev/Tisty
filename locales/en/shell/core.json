@@ -98,6 +98,7 @@
     "shut": "The system does not let Tisty into that folder.",
     "secret": "It holds a password or a key, so Tisty leaves it as it is.",
     "astray": "Its title or its fields make no name for a file.",
+    "notGiven": "It is not written: the extension does not have your permission for this.",
     "barred": "Tisty does not let it be kept in that file.",
     "cannot": "Tisty cannot keep it in that file."
   }

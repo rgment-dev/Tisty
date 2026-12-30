@@ -258,6 +258,8 @@ const KNOWN = [
   "undoGone",
   "placeShut",
   "placesFull",
+  "mirrorsChanged",
+  "mirrorsFull",
   "undoChanged",
   "writesBehind",
   "notKeptBefore",

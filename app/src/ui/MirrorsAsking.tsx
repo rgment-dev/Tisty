@@ -1,0 +1,153 @@
+import type { MirrorFile, MirrorOf, MirrorPlace, MirrorShown } from "../api/pluginMirrors";
+import { fill, perCount, t } from "../locales";
+import type { MirrorsAsked } from "../plugins/asking";
+import { typeSaid } from "../plugins/keeping";
+import { Answers, type Asking, Trouble, useAnswer } from "./AskingParts";
+import Modal from "./Modal";
+import PathSaid from "./PathSaid";
+import { plainToSee } from "./unseen";
+
+const WAYS = { out: "pluginMirrorOut", in: "pluginMirrorIn", both: "pluginMirrorBoth" } as const;
+
+const DOES = {
+  makes: "pluginMirrorMakes",
+  changes: "pluginMirrorChanges",
+  adopts: "pluginMirrorAdopts",
+  brings: "pluginMirrorBrings",
+  joins: "pluginMirrorJoins",
+  removes: "pluginMirrorRemoves",
+  waits: "pluginMirrorWaits",
+} as const;
+
+const TAKEN = { obeyed: "pluginMirrorObeyed", runs: "pluginMirrorRuns" } as const;
+
+const listed = (all: readonly string[]) => all.map(plainToSee).join(", ");
+
+const titled = (title: string | null) => (title ? plainToSee(title) : t("untitledDoc"));
+
+// Every limit is said, or the person would take it for more than it is.
+function limits(of: MirrorOf): string[] {
+  const all: string[] = [];
+  if (of.folder) all.push(fill("pluginMirrorFolder", plainToSee(of.folder)));
+  if (of.under) all.push(fill("pluginMirrorUnder", plainToSee(of.under)));
+  if (of.kinds.length > 0)
+    all.push(fill("pluginMirrorKinds", listed(of.kinds.map((one) => typeSaid(one)))));
+  if (of.tags.length > 0) all.push(fill("pluginMirrorTags", listed(of.tags)));
+  for (const [name, says] of Object.entries(of.fields))
+    all.push(fill("pluginMirrorField", plainToSee(name), listed([says].flat())));
+  if (of.madeHere) all.push(t("pluginMirrorMadeHere"));
+  if (of.computers) all.push(t("pluginMirrorComputers"));
+  return all;
+}
+
+function Which({ one }: { one: MirrorShown }) {
+  if (one.of.titles.length > 0)
+    return (
+      <p>
+        {perCount("pluginMirrorThese", one.of.titles.length)} {one.of.titles.map(titled).join(", ")}
+      </p>
+    );
+  return (
+    <>
+      <p>{perCount("pluginMirrorEvery", one.docs)}</p>
+      <ul className="mt-1 list-disc pl-5 text-soft">
+        {limits(one.of).map((said) => (
+          <li key={said}>{said}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Place({ one, docs }: { one: MirrorPlace; docs: number }) {
+  return (
+    <li className="py-1">
+      <span className="font-semibold">{plainToSee(one.title)}</span>
+      <span className="block text-[11.5px] text-soft">
+        <PathSaid at={one.at} />
+      </span>
+      {one.fresh && (
+        <span className="block text-[11.5px] text-hue-amber">
+          {perCount("pluginMirrorFresh", docs)}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function File({ one }: { one: MirrorFile }) {
+  return (
+    <li className="py-1.5">
+      <PathSaid at={one.at} />
+      <span className="block text-soft">
+        {titled(one.title)} · {one.said ?? t(DOES[one.does])}
+      </span>
+      {one.taken && <span className="block text-hue-amber">{t(TAKEN[one.taken])}</span>}
+    </li>
+  );
+}
+
+function Mirror({ one }: { one: MirrorShown }) {
+  const { was, some } = one;
+  const more = one.files - some.filter((file) => file.does !== "removes").length;
+  const asks = one.asks.out || one.asks.back;
+  return (
+    <section className="mt-4 border-hair text-[12.5px] leading-relaxed text-ink [&+&]:border-t [&+&]:pt-4">
+      <p>{t(WAYS[one.way])}</p>
+      <div className="mt-2">
+        <Which one={one} />
+      </div>
+      {was && was.docs !== one.docs && (
+        <p className="mt-1 text-hue-amber">{perCount("pluginMirrorWas", was.docs)}</p>
+      )}
+      <ul className="mt-2">
+        {one.places.map((place) => (
+          <Place key={place.at} one={place} docs={one.docs} />
+        ))}
+      </ul>
+      {was && was.gone.length > 0 && (
+        <p className="text-hue-amber">{fill("pluginMirrorGone", listed(was.gone))}</p>
+      )}
+      <h3 className="mt-3 text-[11.5px] text-soft">{perCount("pluginMirrorFiles", one.files)}</h3>
+      {some.length > 0 && (
+        <ul className="mt-1 max-h-56 overflow-auto rounded-[10px] border border-hair px-3 py-1 text-[11.5px]">
+          {some.map((file) => (
+            <File key={`${file.at} ${file.title} ${file.does}`} one={file} />
+          ))}
+          {more > 0 && <li className="py-1.5 text-soft">{perCount("pluginMirrorMore", more)}</li>}
+        </ul>
+      )}
+      {asks && <p className="mt-2 text-[11.5px] text-soft">{t("pluginMirrorAsks")}</p>}
+      {one.first && !asks && (
+        <p className="mt-2 text-[11.5px] text-soft">{t("pluginMirrorFirst")}</p>
+      )}
+    </section>
+  );
+}
+
+/** What a plugin wants kept in step from now on, with every file it would touch today: the person says yes to all of it or to none. */
+export default function MirrorsAsking({ asked, question }: Asking<MirrorsAsked>) {
+  const answer = useAnswer(question);
+  const { mirrors } = asked.shown;
+  const again = mirrors.some((one) => one.was);
+  const out = mirrors.some((one) => one.way !== "in");
+  return (
+    <Modal
+      title={fill(again ? "pluginMirrorsAgain" : "pluginMirrorsTitle", asked.plugin)}
+      wide
+      uncalled
+      onClose={answer.no}
+    >
+      {mirrors.map((one, n) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: they come in the order asked and never move.
+        <Mirror key={n} one={one} />
+      ))}
+      <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
+        {out && `${t("pluginMirrorsYours")} `}
+        {t("pluginMirrorsHere")}
+      </p>
+      <Trouble said={answer.trouble} />
+      <Answers answer={answer} yes={t("pluginMirrorsYes")} />
+    </Modal>
+  );
+}

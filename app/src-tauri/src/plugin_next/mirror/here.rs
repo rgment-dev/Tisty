@@ -25,6 +25,7 @@ const RUNNABLE: &str = "mirror.runnable";
 
 /// A folder the person gave a plugin, as it stands now.
 struct Lent {
+    title: String,
     root: PathBuf,
     uses: Vec<PlaceUse>,
     /// In Linux no file ends its lines as Windows does.
@@ -144,6 +145,12 @@ impl<'a> Ground<'a> {
         self.lent(by, place).ok().map(|lent| lent.root.clone())
     }
 
+    /// What the person calls a place, and where it is.
+    pub fn called(&self, by: &Whose, place: &str) -> Option<(String, PathBuf)> {
+        let lent = self.lent(by, place).ok()?;
+        Some((lent.title.clone(), lent.root.clone()))
+    }
+
     /// Whether the plugin may know what a file there says, and so anything that depends on it.
     pub fn reads(&self, by: &Whose, place: &str) -> bool {
         let Some((record, lent)) = self.record(by).zip(self.lent(by, place).ok()) else {
@@ -216,6 +223,7 @@ fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent
         (Some(why), _) => Err(why),
         // As it is written everywhere else, or the same file would be two for the book.
         (None, Some(real)) => Ok(Lent {
+            title: one.title.clone(),
             root: PathBuf::from(standing::shown(&real)),
             uses: one.uses.clone(),
             plain: one.distro.is_some(),

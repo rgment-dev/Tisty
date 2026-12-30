@@ -366,6 +366,12 @@ pub struct Laid {
 }
 
 impl Laid {
+    /// How many documents a mirror takes now.
+    pub fn docs_of(&self, mirror: &str) -> usize {
+        let all = self.due.iter().filter(|one| one.mirror == mirror);
+        all.map(|one| one.id).collect::<BTreeSet<_>>().len()
+    }
+
     /// Files kept for a document that is in its union no more, or is nowhere, and those of a folder its place led to
     /// before. They stay until the person says.
     pub fn left<'b>(&self, book: &'b Book) -> Vec<&'b Row> {
