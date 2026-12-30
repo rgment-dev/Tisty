@@ -357,7 +357,25 @@ fn page_kind() -> Value {
     json!({ "description": "Which page of the plugin this is.", "oneOf": words })
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const NEAR: &str = "The task or the document the person had open, named as links.getCard takes it. Only in a view, and only when the plugin may read it.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const NEAR: &str = "The task or the document the person had open, named as links.getCard takes it. Only in a view, and only when the plugin may read it. One opened beside it hears of the next one with view.changed.";
+
 fn hello() -> Value {
+    let mut said = first_hello();
+    if api::NEXT {
+        said["properties"]["beside"] = json!({
+            "description": "That the view stands beside what the person has open, under a bar of Tisty's own with its title and the button that closes it. Only there.",
+            "type": "boolean",
+            "const": true,
+            "x-tisty-since": "1.1",
+        });
+    }
+    said
+}
+
+fn first_hello() -> Value {
     let of = |name: &str, said: &str| json!({ "description": said, "allOf": [{ "$ref": format!("#{SCHEMAS}/{name}") }] });
     json!({
         "description": "What Tisty says once to a page as it loads, by postMessage, with the only port it ever gives. Every call goes through that port, as a text in JSON-RPC 2.0.",
@@ -373,7 +391,7 @@ fn hello() -> Value {
             },
             "look": of("LookChangedArgs", "How Tisty looks now. look.changed tells the next one."),
             "near": {
-                "description": "The task or the document the person had open, named as links.getCard takes it. Only in a view, and only when the plugin may read it.",
+                "description": NEAR,
                 "type": "string",
             },
             "sheet": of("SheetChangedArgs", "The document a sheet shows. Only in a sheet."),
@@ -791,6 +809,7 @@ fn next(made: &mut Made) -> Result<(), String> {
     super::talks::told::all(made)?;
     super::tending::told::all(made)?;
     super::texts::told::all(made)?;
+    super::views::told::all(made)?;
     Ok(())
 }
 

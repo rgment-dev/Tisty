@@ -11,7 +11,7 @@ pub const MOST_DRAWN_CHARACTERS: usize = 8_000_000;
 pub const FAMILY: Family = Family {
     permissions: &[],
     doors: &[
-        reads("texts.draw", &[]).ready(),
+        reads("texts.draw", &[]).outside().ready(),
         asks("texts.openLink", &["ui.open"]).ready(),
     ],
 };

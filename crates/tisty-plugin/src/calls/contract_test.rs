@@ -628,7 +628,9 @@ fn opening_is_told_with_its_kind_required_and_named_the_same_for_all() {
             told("kind", true),
             told("id", false),
             told("inFolder", false),
-            told("section", false)
+            told("section", false),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            told("beside", false),
         ]
     );
 }

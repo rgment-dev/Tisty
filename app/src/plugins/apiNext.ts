@@ -94,4 +94,5 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // texts
   "texts.draw": { any: [], does: "reads" },
   "texts.openLink": { any: ["ui.open"], does: "asks" },
+  // view
 };
