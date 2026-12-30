@@ -151,8 +151,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .map(|one| path_key(&one.thing().at))
         .chain(halfway.waits.iter().map(|at| path_key(at)))
         .collect();
-    laid.due
-        .retain(|one| !kept.contains(&path_key(&one.thing().at)));
+    laid.stand_still(&kept, &book);
     let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
     let roots = things
         .iter()

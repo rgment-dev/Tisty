@@ -128,6 +128,18 @@ impl Room {
         }
     }
 
+    /// A turn over that file was cut, and the folder it has to go back to is not here.
+    fn waits_halfway(&self, named: &str) -> PathBuf {
+        let cut = self.home().join("turn-1");
+        std::fs::create_dir_all(&cut).unwrap();
+        let real = self.out.canonicalize().unwrap();
+        let at = PathBuf::from(crate::plugin_placed::standing::shown(&real)).join(named);
+        let step = json!({ "root": self.at.join("gone"), "at": at, "was": null, "will": "abc" });
+        let note = json!({ "v": 1, "steps": [step] });
+        std::fs::write(cut.join("note.json"), note.to_string()).unwrap();
+        cut
+    }
+
     fn sets(&self, union: Option<Union>) {
         self.sets_of(&whose(), union);
     }
@@ -495,13 +507,7 @@ fn a_file_left_halfway_that_cannot_go_back_is_not_written_and_another_is() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
     room.doc("# Two\n\nFirst.\n");
-    let cut = room.home().join("turn-1");
-    std::fs::create_dir_all(&cut).unwrap();
-    let real = room.out.canonicalize().unwrap();
-    let at = PathBuf::from(crate::plugin_placed::standing::shown(&real)).join("One.md");
-    let step = json!({ "root": room.at.join("gone"), "at": at, "was": null, "will": "abc" });
-    let note = json!({ "v": 1, "steps": [step] });
-    std::fs::write(cut.join("note.json"), note.to_string()).unwrap();
+    let cut = room.waits_halfway("One.md");
     assert_eq!(room.acts(), [Act::Write]);
     assert!(room.says("One.md").is_none() && room.says("Two.md").is_some());
 
@@ -635,6 +641,46 @@ fn a_file_of_one_that_is_not_in_order_is_not_for_another_to_take() {
     let told = room.round_after(&|_, _| [first.clone()].into());
     assert!(told.stood.is_empty());
     assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_file_that_stands_still_is_not_taken_away_though_its_document_has_another() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let mut union = room.union();
+    let mut second = union.to[0].clone();
+    second.at = "two/{title}.md".into();
+    union.to.push(second);
+    room.sets(Some(union));
+    room.agree();
+    assert_eq!(room.acts(), [Act::Write, Act::Write]);
+
+    let other = Whose {
+        plugin: "two.example".into(),
+        loose: false,
+    };
+    room.sets_of(&other, Some(room.union()));
+    room.gives(&other, &room.out);
+    room.agree();
+    let theirs = mirror::named(&other, "notes");
+    room.round_after(&|_, _| [theirs.clone()].into());
+    assert!(room.says("One.md").is_some() && room.says("two/One.md").is_some());
+
+    room.sets_of(&other, None);
+    room.waits_halfway("One.md");
+    room.goes();
+    assert!(room.says("One.md").is_some() && room.says("two/One.md").is_some());
+}
+
+#[test]
+fn a_file_a_document_left_stays_while_it_is_halfway() {
+    let room = Room::new(OUT_ALONE);
+    let id = room.doc("# One\n\nFirst.\n");
+    room.round();
+    room.waits_halfway("One.md");
+    room.types(id, "# Two\n\nFirst.\n");
+    room.goes();
+    assert!(room.says("One.md").is_some() && room.says("Two.md").is_some());
 }
 
 #[test]
