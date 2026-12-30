@@ -38,6 +38,18 @@ use crate::wiring::agents::{self as places, Homes, Stance};
 use crate::wiring::skill_readers;
 use crate::{Refusal, Session, held};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_agents_founded.rs"]
+mod founded;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_agents_shelved.rs"]
+mod shelved;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_agents_worded.rs"]
+mod worded;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use worded::{foretold, shown};
+
 const DOCS: &str = "docs.read";
 const OWN: &str = "tisty";
 
@@ -72,6 +84,9 @@ enum Wish {
         files: Vec<String>,
     },
     Header(Header),
+    /// What a call over documents would write in those of assistants.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Words(worded::Asked),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,7 +103,7 @@ struct Untouched {
     why: Left,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 struct Change {
     wish: Wish,
     title: Option<String>,
@@ -103,6 +118,10 @@ struct Change {
     loose: Vec<String>,
     untouched: Vec<Untouched>,
     everywhere: bool,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    docs: Vec<crate::plugin_docs::many::Rewritten>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    beyond: Option<worded::Beyond>,
 }
 
 #[derive(Debug, Serialize)]
@@ -120,6 +139,13 @@ struct Question {
     loose: Vec<String>,
     untouched: Vec<Untouched>,
     everywhere: bool,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    docs: Vec<Looked>,
+    /// It talks or talked with an agent, so what it asks may come from one.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    talks: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -133,6 +159,9 @@ struct Reached {
 pub struct Written {
     pub id: Option<String>,
     pub left: Vec<String>,
+    /// Names what the one document it changed says now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub print: Option<String>,
 }
 
 static WAITING: Mutex<BTreeMap<String, (String, Change)>> = Mutex::new(BTreeMap::new());
@@ -157,10 +186,21 @@ impl Wish {
             Self::Move { .. } => "moves",
             Self::Give { .. } | Self::Leave { .. } => "gives",
             Self::Header(_) => "heads",
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Words(_) => "words",
         }
     }
 
-    const fn method(&self) -> Method {
+    /// What opens those documents to it beside being let read them.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const fn opens(&self) -> Option<&'static str> {
+        match self {
+            Self::Words(asked) => Some(asked.opens()),
+            _ => None,
+        }
+    }
+
+    fn method(&self) -> Method {
         match self {
             Self::Here { .. } => Method::AgentsSetHere,
             Self::Lead => Method::AgentsAddLead,
@@ -170,6 +210,8 @@ impl Wish {
             Self::Move { .. } => Method::AgentsMoveSkill,
             Self::Give { .. } | Self::Leave { .. } => Method::AgentsResolveShort,
             Self::Header(_) => Method::AgentsSetHeader,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Words(asked) => asked.method,
         }
     }
 }
@@ -204,7 +246,12 @@ pub fn answered(
         return Ok(said(&Looked::Settled)?);
     };
     let ticket = ulid::Ulid::generate().to_string();
-    let question = question(&ticket, homes, &change)?;
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
+    let mut question = question(&ticket, homes, &change)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        question.talks = crate::plugin_docs::converses(record);
+    }
     waiting().insert(record.id.clone(), (ticket, change));
     Ok(said(&question)?)
 }
@@ -273,6 +320,12 @@ fn wished(method: Method, args: &Value) -> Result<Wish, Fault> {
             }
         }
         Method::AgentsSetHeader => Wish::Header(Header::asked(args)?),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        method if worded::answers(method) => Wish::Words(worded::Asked {
+            tries: false,
+            method,
+            args: args.clone(),
+        }),
         _ => return Err(Refused::Unknown.into()),
     })
 }
@@ -322,6 +375,10 @@ pub(super) fn replacing(
         loose: Vec::new(),
         untouched: Vec::new(),
         everywhere: false,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        docs: Vec::new(),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        talks: false,
     }
 }
 
@@ -355,6 +412,9 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
                 _ => whole,
             })
         }
+        #[cfg(tisty_flag = "plugin_api_next")]
+        None => worded::whole(ticket, change),
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
         None => None,
     };
     let print = printed(homes, change);
@@ -364,6 +424,10 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         does: match (&change.rule, change.quits.is_empty()) {
             (_, false) => "quits",
             (Some(rule), _) if is_hook(&rule.now) => "retimes",
+            #[cfg(tisty_flag = "plugin_api_next")]
+            _ if change.beyond.is_some() => {
+                change.beyond.as_ref().map_or("words", worded::Beyond::does)
+            }
             _ => change.wish.does(),
         },
         title: change.title.clone(),
@@ -375,6 +439,10 @@ fn question(ticket: &str, homes: &Homes, change: &Change) -> Result<Question, Re
         loose: change.loose.clone(),
         untouched: change.untouched.clone(),
         everywhere: change.everywhere,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        docs: worded::looks(ticket, &change.docs),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        talks: false,
     })
 }
 
@@ -390,6 +458,10 @@ fn printed(homes: &Homes, change: &Change) -> String {
     }
     if let Some(rule) = &change.rule {
         all.push(docs::print_of_text(&rule.now));
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    for one in &change.docs {
+        all.push(docs::print_of_text(&one.whole));
     }
     files::printed(all.join("\0").as_bytes())
 }
@@ -441,6 +513,8 @@ impl<'a> Desk<'a> {
                 None
             }
             Wish::Header(asked) => self.headed(wish, &asked)?,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Wish::Words(asked) => self.worded(wish, &asked)?,
         })
     }
 
@@ -552,6 +626,10 @@ impl<'a> Desk<'a> {
             loose: Vec::new(),
             untouched: Vec::new(),
             everywhere: false,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            docs: Vec::new(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            beyond: None,
         })
     }
 
@@ -604,7 +682,7 @@ impl<'a> Desk<'a> {
         let drafts = match everyone {
             true => drafts.made(&seed, self.globals_reached()?),
             false => {
-                let (into, ops) = self.room_here(to)?;
+                let (into, ops) = self.room_here(to, DOCS)?;
                 drafts.told(ops).made(&seed, into)
             }
         };
@@ -623,14 +701,18 @@ impl<'a> Desk<'a> {
     }
 
     // Where a skill for this computer alone goes, and what is made on the way there.
-    fn room_here(&self, to: &str) -> Result<(FolderId, Vec<Op>), Refused> {
+    fn room_here(
+        &self,
+        to: &str,
+        permission: &'static str,
+    ) -> Result<(FolderId, Vec<Op>), Refused> {
         let state = &self.session.state;
         let root = agents_sync::root_of(state).ok_or(Refused::Missing)?;
         let mut rooms = Rooms::of(state, root, self.session.store.device());
         let into = rooms.of_assistant(state, to);
         let there = |at: &FolderId| state.folders.contains_key(at);
         let nearest = [into, rooms.own].into_iter().find(there).unwrap_or(root);
-        made_in(state, self.record, nearest)?;
+        made_by(state, self.record, nearest, permission)?;
         Ok((into, rooms.ops))
     }
 
@@ -797,7 +879,11 @@ impl<'a> Desk<'a> {
             )
             .filter(|file| !agents::builtin(file) && self.kept(file))
             .collect();
-        if !told.iter().all(|file| self.reached(file)) {
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let opens = |file: &str| wish.opens().is_some_and(|one| self.opened(file, one));
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
+        let opens = |_: &str| false;
+        if !told.iter().all(|file| self.reached(file) || opens(file)) {
             return Err(Refused::Missing);
         }
         let mut prints = BTreeMap::new();
@@ -825,6 +911,10 @@ impl<'a> Desk<'a> {
             loose: Vec::new(),
             untouched: Vec::new(),
             everywhere: false,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            docs: Vec::new(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            beyond: None,
         })
     }
 
@@ -872,10 +962,14 @@ impl<'a> Desk<'a> {
 
     // The folder shared by all, or the one it will be made in.
     fn globals_reached(&self) -> Result<FolderId, Refused> {
+        self.globals_by(DOCS)
+    }
+
+    fn globals_by(&self, permission: &'static str) -> Result<FolderId, Refused> {
         let state = &self.session.state;
         let root = agents_sync::root_of(state).ok_or(Refused::Missing)?;
         let at = global_folder(state, root).unwrap_or(root);
-        made_in(state, self.record, at).map(|()| at)
+        made_by(state, self.record, at, permission).map(|()| at)
     }
 
     fn print_of(&self, file: &str) -> Result<String, Refused> {
@@ -892,6 +986,15 @@ impl<'a> Desk<'a> {
 /// Whether the plugin may make a document in that folder of AGENTS. The root itself is closed to nobody: what is made
 /// goes to a folder of its own under it.
 pub(super) fn made_in(state: &State, record: &Installed, at: FolderId) -> Result<(), Refused> {
+    made_by(state, record, at, DOCS)
+}
+
+fn made_by(
+    state: &State,
+    record: &Installed,
+    at: FolderId,
+    permission: &'static str,
+) -> Result<(), Refused> {
     let own = agents_sync::root_of(state) != Some(at);
     if own && crate::folder_open(state, at, true).is_err() {
         return Err(Refused::Locked);
@@ -903,7 +1006,7 @@ pub(super) fn made_in(state: &State, record: &Installed, at: FolderId) -> Result
         held_back: false,
         kind: DocKind::DOC,
     };
-    match reaches(record, DOCS, target) {
+    match reaches(record, permission, target) {
         true => Ok(()),
         false => Err(Refused::Missing),
     }
@@ -1090,6 +1193,8 @@ fn done(
             (None, left)
         }
         Wish::Leave { .. } => (None, Vec::new()),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        Wish::Words(_) => return worded::written(session, record, homes, here, shown),
         Wish::Header(asked) => {
             let rule = shown.rule.as_ref().ok_or(Refused::Failed)?;
             rewritten_by(session, &asked.file, &rule.now, None).map_err(failed)?;
@@ -1105,6 +1210,7 @@ fn done(
             .iter()
             .map(|at| at.to_string_lossy().into_owned())
             .collect(),
+        print: None,
     })
 }
 

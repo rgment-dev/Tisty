@@ -799,6 +799,58 @@ fn whereabouts(
     (led.starts_with(&real) && !here.barred(&led, kind)).then(|| standing::shown(&within(&one.at)))
 }
 
+/// A file as the plugin itself could name it, or nothing when it stands in no place it was given to read.
+fn named_in(
+    here: &Here<'_>,
+    record: &Installed,
+    (one, once): (&Placed, bool),
+    at: &Path,
+) -> Option<Inside> {
+    let inside = |at: &Path| -> Option<Inside> {
+        let steps = at.strip_prefix(&one.at).ok()?.components();
+        let steps: Vec<_> = steps
+            .map(|step| step.as_os_str().to_string_lossy())
+            .collect();
+        serde_json::from_value(steps.join("/").into()).ok()
+    };
+    let file = inside(at)?;
+    // One not there yet is told as the nearest folder above it that is.
+    let there = at
+        .ancestors()
+        .find(|up| std::fs::symlink_metadata(up).is_ok())?;
+    let seen = match there == one.at {
+        true => whereabouts(here, record, (one, once), None),
+        false => whereabouts(here, record, (one, once), Some(&inside(there)?)),
+    };
+    seen.map(|_| file)
+}
+
+/// Of those files, each the plugin sees, by its place and its path in it.
+pub(crate) fn seen_among(
+    app: &tauri::AppHandle,
+    window: &str,
+    record: &Installed,
+    all: &[PathBuf],
+) -> Vec<(String, Inside)> {
+    let (private, _) = session_of(app);
+    let Ok((kept, once)) = all_of(app, &private, &record.id, window) else {
+        return Vec::new();
+    };
+    let places = || {
+        let lasting = kept.iter().map(|one| (one, false));
+        lasting.chain(once.iter().map(|one| (one, true)))
+    };
+    let seen = on_this_computer(|here| {
+        let named = |at: &PathBuf| {
+            places().find_map(|(one, once)| {
+                Some((one.id.clone(), named_in(here, record, (one, once), at)?))
+            })
+        };
+        all.iter().filter_map(named).collect()
+    });
+    seen.unwrap_or_default()
+}
+
 /// In the place that lasts, or in the one of the same name for once when that one gives none.
 fn led_to(
     here: &Here<'_>,

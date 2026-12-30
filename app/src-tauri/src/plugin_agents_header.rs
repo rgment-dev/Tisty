@@ -50,6 +50,16 @@ impl Header {
         }
     }
 
+    /// What a skill is called and what it is for, asked by its own words and not by `agents.setHeader`.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn of_words(name: Option<String>, about: Option<String>) -> Self {
+        Self {
+            name,
+            about,
+            ..Self::default()
+        }
+    }
+
     fn of_a_skill(&self) -> Option<&'static str> {
         [
             ("name", self.name.is_some()),

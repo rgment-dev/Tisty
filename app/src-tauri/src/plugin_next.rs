@@ -16,7 +16,7 @@ pub(crate) mod clock;
 mod device;
 pub mod drafts;
 mod files;
-mod filing;
+pub mod filing;
 pub mod history;
 pub mod live;
 pub mod mirror;
@@ -44,7 +44,7 @@ pub struct Asked<'a> {
     pub args: &'a Value,
     /// The page of that window, one from another of the same plugin.
     pub page: Option<&'a str>,
-    /// The type of the sheet the person was pressing or typing in right then, if they were.
+    /// The sheet of the plugin the person pressed or typed in right before, if they did.
     pub hand: Option<&'a str>,
     /// Whether the person did it right before, in a call whose family in the window asks for it. Nobody but the window says it.
     pub pressed: bool,
@@ -64,6 +64,7 @@ type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
+        "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" => scripts::answer,

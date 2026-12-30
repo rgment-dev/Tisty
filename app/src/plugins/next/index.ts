@@ -35,12 +35,17 @@ const FAMILIES: readonly Family[] = [
   texts,
 ];
 
+// Of the first version too, and asked first where an assistant obeys the document.
+const ASKED_SINCE: ReadonlySet<string> = new Set(["docs.append", "docs.create"]);
+
 /** One that Tisty does not answer yet is not there for a plugin, whatever its family already says of it. */
 const answered =
   (families: readonly Family[]): Family =>
   (...asked) =>
     Object.fromEntries(
-      families.flatMap((one) => Object.entries(one(...asked))).filter(([name]) => name in DOORS),
+      families
+        .flatMap((one) => Object.entries(one(...asked)))
+        .filter(([name]) => name in DOORS || ASKED_SINCE.has(name)),
     );
 
 export const nextMethods = answered(FAMILIES);

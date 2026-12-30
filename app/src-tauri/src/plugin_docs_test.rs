@@ -33,6 +33,9 @@ mod hands;
 mod ids;
 #[path = "plugin_docs_move_test.rs"]
 mod moves;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_placed_test.rs"]
+mod placed;
 
 const WRITER: &str = "scribe";
 const OLD: &str = "# Notes\n\nold\n";

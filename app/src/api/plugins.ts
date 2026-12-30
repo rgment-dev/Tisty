@@ -193,7 +193,13 @@ export const pluginAgentsYes = (id: string, ticket: string): Promise<void> =>
 export interface AgentsWritten {
   readonly id: string | null;
   readonly left: readonly string[];
+  // Names what the one document it changed says now.
+  readonly print?: string;
 }
+
+/** What the person is shown before a call over documents writes any for an assistant. The plugin was only refused. */
+export const pluginDocsShown = (id: string, method: string, args: unknown): Promise<unknown> =>
+  invoke("plugin_docs_shown", { id, method, args: args ?? null });
 
 export const pluginAgentsWrite = (id: string, ticket: string): Promise<AgentsWritten> =>
   invoke("plugin_agents_write", { id, ticket });

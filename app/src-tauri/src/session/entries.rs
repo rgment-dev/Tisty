@@ -9,10 +9,16 @@ use tisty_core::witness::{self, Fact, channel};
 use super::Session;
 
 // Only of a document whose entries somebody asked for: any other pays one look for a file that is not there.
-pub(super) fn moved(data: &Path, kept: &Kept, body: &str) -> Option<entries::Reading> {
+pub(super) fn moved(
+    data: &Path,
+    kept: &Kept,
+    body: &str,
+    known: Option<&entries::Known>,
+) -> Option<entries::Reading> {
     let seen = entries::seen(data, &kept.file).filter(|one| !one.is_of(body))?;
     let log = &kept.entries_led;
-    Some(entries::telling(body, seen.by(), log, Some(&seen)))
+    let read = entries::telling_known(body, seen.by(), log, Some(&seen), known);
+    Some(read)
 }
 
 impl Session {
@@ -63,7 +69,7 @@ impl Session {
     pub fn entries_passing(&mut self, file: &str, body: &str) {
         let kept = self.state.docs.values().find(|one| one.file == file);
         let Some((id, read)) =
-            kept.and_then(|kept| Some((kept.id, moved(self.paths.data(), kept, body)?)))
+            kept.and_then(|kept| Some((kept.id, moved(self.paths.data(), kept, body, None)?)))
         else {
             return;
         };
@@ -74,6 +80,15 @@ impl Session {
         if told {
             self.entries_seen(file, Some(read));
         }
+    }
+
+    /// Writes knowing which entry each one was, so an id never has to be guessed.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn knowing<T>(&mut self, known: entries::Known, run: impl FnOnce(&mut Self) -> T) -> T {
+        let was = self.known.replace(known);
+        let done = run(self);
+        self.known = was;
+        done
     }
 
     /// Where an id leads in the words a document has now, with nothing told.

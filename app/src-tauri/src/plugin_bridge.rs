@@ -56,6 +56,9 @@ mod entries;
 mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_folders.rs"]
+pub mod folders;
 #[path = "plugin_bridge_lacks.rs"]
 pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]
@@ -1188,7 +1191,9 @@ pub fn call_until(
     if method == Method::DocsListFolders {
         let DocsListFolders {} = tisty_plugin::calls::read(args)?;
         let given = crate::plugin_folders::Given::read(&state, &paths.private(), &paths.plugins());
-        return Ok(json(&cards::folders_given(&state, record, &given))?);
+        let me = held(session).store.device().clone();
+        let said = cards::folders_given(&state, record, &given, &me);
+        return Ok(promised::to(record, method, json(&said)?));
     }
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);

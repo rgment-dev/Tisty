@@ -30,6 +30,10 @@ impl<'a> Drafts<'a> {
         }
     }
 
+    pub const fn state(&self) -> &State {
+        &self.state
+    }
+
     pub fn told(mut self, ops: impl IntoIterator<Item = Op>) -> Self {
         for op in ops {
             self.tell(op);
@@ -80,7 +84,7 @@ impl<'a> Drafts<'a> {
         self
     }
 
-    pub(super) fn gate(&self, ledger: &Ledger) -> Gate {
+    pub(crate) fn gate(&self, ledger: &Ledger) -> Gate {
         let here = (
             &self.state,
             &self.session.paths,
