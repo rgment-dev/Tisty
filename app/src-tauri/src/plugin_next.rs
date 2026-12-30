@@ -20,6 +20,7 @@ pub mod history;
 pub mod live;
 mod mirror;
 mod network;
+pub mod one_permission;
 pub mod reviews;
 mod scripts;
 pub mod selected;

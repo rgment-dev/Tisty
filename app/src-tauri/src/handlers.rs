@@ -92,6 +92,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::history::plugin_history_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::assistants::plugin_assistants,
+        crate::plugin_next::one_permission::plugin_lacks_one,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::reviews::deciding::review_shown,
         #[cfg(tisty_flag = "plugin_api_next")]

@@ -110,7 +110,13 @@ pub enum Root {
 
 impl Root {
     pub(crate) fn named(said: &str) -> Option<Self> {
-        (said == "agents").then_some(Self::Agents)
+        (said == Self::Agents.name()).then_some(Self::Agents)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Agents => "agents",
+        }
     }
 }
 

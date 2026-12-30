@@ -8,6 +8,7 @@ import PluginTerms from "./PluginTerms";
 import { Group, Knob, mild, strong } from "./Rows";
 
 export interface Pointed {
+  /** Its id, or its key when the plugin asks for the same more than once. */
   readonly permission: string;
 }
 
@@ -21,7 +22,8 @@ interface Props {
 
 export default function PluginPermissions({ row, places, working, pointed, onTurn }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const marked = pointed && row.off.find((one) => one.id === pointed.permission)?.key;
+  const marked =
+    pointed && row.off.find((one) => [one.key, one.id].includes(pointed.permission))?.key;
   useEffect(() => {
     if (!pointed || !marked) return;
     const at = box.current?.querySelector<HTMLElement>("[data-pointed]");

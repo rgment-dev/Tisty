@@ -4,9 +4,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use tisty_plugin::bridge::{LINKED, Method, holds, holds_linked};
+use tisty_plugin::bridge::{LINKED, Method, holds};
 pub use tisty_plugin::calls::{Ask, By, Lacks};
-use tisty_plugin::record::Installed;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::targets::{self, Bases};
 
 use super::Refused;
@@ -15,16 +15,24 @@ use crate::wiring::places::Os;
 
 const ASKED: &str = "folders-asked.json";
 
+type Fits<'a> = &'a dyn Fn(&Grant) -> bool;
+
 pub fn person(record: &Installed, method: Method) -> Option<Lacks> {
+    person_of(record, method, &|_| true)
+}
+
+/// The same, counting only some of what the plugin asks for: its manifest may ask for one permission more than once.
+pub fn person_of(record: &Installed, method: Method, fits: Fits<'_>) -> Option<Lacks> {
     if method.is_free() {
         return None;
     }
+    let given = |one: &str| gives(record, one, fits);
     let ways = || std::iter::once(method.permission()).chain(method.beside().iter().copied());
     let held = match method {
-        Method::LinkedAsk | Method::LinkedCheck => holds_linked(record),
-        _ => ways().any(|one| holds(record, one)),
+        Method::LinkedAsk | Method::LinkedCheck => LINKED.iter().any(|one| given(one)),
+        _ => ways().any(given),
     };
-    let offered = |one: &str| record.off().iter().any(|off| off.id == one);
+    let offered = |one: &str| record.off().iter().any(|off| off.id == one && fits(off));
     if held {
         let also = method.also().filter(|one| !holds(record, one))?;
         return Some(missing(record, also));
@@ -38,15 +46,15 @@ pub fn person(record: &Installed, method: Method) -> Option<Lacks> {
         by: By::Person,
         permission: askable.unwrap_or(method.permission()),
         ask: match can {
-            true => still(record, askable),
+            true => still(record, askable, fits),
             false => Ask::Never,
         },
     })
 }
 
 /// Off for a no of the person, or because nobody has asked them yet.
-fn still(record: &Installed, permission: Option<&str>) -> Ask {
-    let mut off = record.off().into_iter();
+fn still(record: &Installed, permission: Option<&str>, fits: Fits<'_>) -> Ask {
+    let mut off = record.off().into_iter().filter(|one| fits(one));
     match off.any(|one| Some(&*one.id) == permission && record.is_unasked(one)) {
         true => Ask::Now,
         false => Ask::Settings,
@@ -59,12 +67,24 @@ pub fn of(record: &Installed, permission: &'static str) -> Refused {
 }
 
 pub fn missing(record: &Installed, permission: &'static str) -> Lacks {
-    let off = record.off().iter().any(|off| off.id == permission);
+    missing_of(record, permission, &|_| true)
+}
+
+pub fn gives(record: &Installed, permission: &str, fits: Fits<'_>) -> bool {
+    let mut all = record.granted.iter().filter(|one| one.id == permission);
+    all.any(|one| record.within_ceiling(one) && fits(one))
+}
+
+pub fn missing_of(record: &Installed, permission: &'static str, fits: Fits<'_>) -> Lacks {
+    let off = record
+        .off()
+        .iter()
+        .any(|off| off.id == permission && fits(off));
     Lacks {
         by: By::Person,
         permission,
         ask: match off {
-            true => still(record, Some(permission)),
+            true => still(record, Some(permission), fits),
             false => Ask::Never,
         },
     }

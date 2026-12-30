@@ -1,0 +1,82 @@
+use serde::Serialize;
+use serde_json::Value;
+use tisty_plugin::bridge::Method;
+use tisty_plugin::calls::narrowed::Narrowed;
+use tisty_plugin::calls::{Fault, Lacks, Refused};
+use tisty_plugin::manifest::Reach;
+use tisty_plugin::permission::rule_of;
+use tisty_plugin::record::{Grant, Installed};
+
+use crate::answers::plugins::key_of;
+use crate::plugin_bridge::{Approved, lacks};
+
+/// What lacks of one permission, and which row of Settings gives it.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Lacking {
+    lacks: Lacks,
+    which: Option<Which>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Which {
+    key: String,
+    id: String,
+    reach: Reach,
+}
+
+impl Which {
+    fn of(grant: &Grant) -> Self {
+        Self {
+            key: key_of(&grant.id, &grant.reach),
+            id: grant.id.clone(),
+            reach: grant.reach.clone(),
+        }
+    }
+}
+
+/// Whether the person gave that one of the permissions a method opens with. `permission` is the one the window knows of a
+/// method that Rust never sees.
+#[tauri::command(async)]
+pub fn plugin_lacks_one(
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    method: String,
+    permission: Option<String>,
+    reach: Value,
+) -> Result<Option<Lacking>, Fault> {
+    let record = approved.record(&id).ok_or(Refused::Stopped)?;
+    lacking(&record, &method, permission.as_deref(), reach)
+}
+
+fn lacking(
+    record: &Installed,
+    method: &str,
+    permission: Option<&str>,
+    reach: Value,
+) -> Result<Option<Lacking>, Fault> {
+    let one = serde_json::from_value::<Narrowed>(reach)
+        .ok()
+        .filter(|one| one.is_one() && record.speaks_next())
+        .ok_or_else(|| Fault::invalid("reach"))?;
+    let fits = |grant: &Grant| one.fits(&grant.reach);
+    let lacks = match Method::named(method) {
+        Some(method) => lacks::person_of(record, method, &fits),
+        None => {
+            let rule = permission.and_then(rule_of).ok_or(Refused::Unknown)?;
+            (!lacks::gives(record, rule.id, &fits))
+                .then(|| lacks::missing_of(record, rule.id, &fits))
+        }
+    };
+    Ok(lacks.map(|lacks| Lacking {
+        lacks,
+        which: record
+            .off()
+            .into_iter()
+            .find(|grant| grant.id == lacks.permission && fits(grant))
+            .map(Which::of),
+    }))
+}
+
+#[cfg(test)]
+#[path = "one_permission_test.rs"]
+mod tests;
