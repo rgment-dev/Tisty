@@ -12,6 +12,8 @@ pub(crate) const SAID_AT_MOST: usize = 64 * 1024;
 pub(crate) const POLL: Duration = Duration::from_millis(20);
 const SAID_AFTER: Duration = Duration::from_secs(1);
 pub const AFTER_END: Duration = Duration::from_millis(800);
+/// How long what a program left may hold its output and write nothing before nobody waits for it.
+const SILENT_AT_MOST: Duration = Duration::from_secs(5);
 const FELL_WITHIN: Duration = Duration::from_millis(700);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,21 +101,32 @@ enum Flow {
     Through(Ends),
 }
 
+/// Keeps what is written to it up to a limit, and says whether there was more.
 #[derive(Clone)]
-struct Kept {
+pub(crate) struct Sink {
     said: Arc<Mutex<Vec<u8>>>,
     at_most: usize,
 }
 
-impl Kept {
-    fn of(at_most: usize) -> Self {
+impl Sink {
+    pub(crate) fn of(at_most: usize) -> Self {
         Self {
             said: Arc::default(),
             at_most,
         }
     }
 
-    fn told(&self) -> Output {
+    /// `ran`, with what was written here as the program's own words.
+    pub(crate) fn said(&self, ran: Ran) -> Ran {
+        let told = self.told();
+        Ran {
+            said: String::from_utf8_lossy(&told.bytes).trim().to_string(),
+            said_more: told.more,
+            ..ran
+        }
+    }
+
+    pub(crate) fn told(&self) -> Output {
         let mut bytes = self.said.lock().map(|one| one.clone()).unwrap_or_default();
         let more = bytes.len() > self.at_most;
         bytes.truncate(self.at_most);
@@ -121,7 +134,7 @@ impl Kept {
     }
 }
 
-impl Write for Kept {
+impl Write for Sink {
     fn write(&mut self, chunk: &[u8]) -> std::io::Result<usize> {
         if let Ok(mut said) = self.said.lock() {
             let room = (self.at_most + 1).saturating_sub(said.len());
@@ -135,30 +148,52 @@ impl Write for Kept {
     }
 }
 
+/// How the reading of what a program writes goes.
+#[derive(Clone)]
+struct Pouring {
+    /// One word from each of its streams, once it ends.
+    tell: Sender<()>,
+    /// How many are now being handed to whoever called.
+    handing: Arc<AtomicUsize>,
+    last: Arc<Mutex<Instant>>,
+}
+
+impl Pouring {
+    fn silent(&self) -> Duration {
+        match self.handing.load(Ordering::SeqCst) {
+            0 => self.last.lock().map_or(Duration::MAX, |one| one.elapsed()),
+            _ => Duration::ZERO,
+        }
+    }
+}
+
 // Read to its end past what is kept, or past whoever stopped listening: a program whose pipe closes under it breaks off
 // midway.
 fn poured(
     from: Option<impl Read + Send + 'static>,
     mut into: impl Write + Send + 'static,
-    (tell, handing): (&Sender<()>, &Arc<AtomicUsize>),
+    pouring: &Pouring,
 ) {
     let Some(mut from) = from else {
         return;
     };
-    let (tell, handing) = (tell.clone(), Arc::clone(handing));
+    let pouring = pouring.clone();
     std::thread::spawn(move || {
         let mut chunk = [0u8; 4096];
         let mut listening = true;
         while let Ok(read @ 1..) = from.read(&mut chunk) {
-            handing.fetch_add(1, Ordering::SeqCst);
+            pouring.handing.fetch_add(1, Ordering::SeqCst);
             listening = listening
                 && into
                     .write_all(&chunk[..read])
                     .and_then(|()| into.flush())
                     .is_ok();
-            handing.fetch_sub(1, Ordering::SeqCst);
+            if let Ok(mut last) = pouring.last.lock() {
+                *last = Instant::now();
+            }
+            pouring.handing.fetch_sub(1, Ordering::SeqCst);
         }
-        let _ = tell.send(());
+        let _ = pouring.tell.send(());
     });
 }
 
@@ -199,8 +234,9 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
             return Err(NotRan::Untied(why));
         }
     };
-    let errors = Kept::of(SAID_AT_MOST);
-    let output = Kept::of(match flow {
+    let heeded = !matches!(flow, Flow::Dropped);
+    let errors = Sink::of(SAID_AT_MOST);
+    let output = Sink::of(match flow {
         Flow::Read(at_most) => at_most,
         Flow::Dropped | Flow::Through(_) => 0,
     });
@@ -216,11 +252,15 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
         handed_on(ends.input, into);
     }
     let (tell, ended) = std::sync::mpsc::channel::<()>();
-    let handing = Arc::new(AtomicUsize::new(0));
-    let told = (&tell, &handing);
-    poured(child.stdout.take(), ends.output, told);
-    poured(child.stderr.take(), ends.errors, told);
-    drop(tell);
+    let pouring = Pouring {
+        tell,
+        handing: Arc::default(),
+        last: Arc::new(Mutex::new(began)),
+    };
+    let streams = usize::from(child.stdout.is_some()) + usize::from(child.stderr.is_some());
+    let mut closed = 0;
+    poured(child.stdout.take(), ends.output, &pouring);
+    poured(child.stderr.take(), ends.errors, &pouring);
     let mut timed_out = false;
     let mut cut = false;
     let mut tied = Some(tied);
@@ -254,6 +294,20 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
         }
     };
     let lets_go = status.is_some() && held.as_ref().is_some_and(|held| held.lets_go);
+    let ended_at = Instant::now();
+    let took = began.elapsed();
+    if status.is_some() && heeded && !lets_go {
+        // What it was still writing through, as a `tee`, goes on until it closes its output, falls silent or its time is up.
+        while closed < streams && !stopped() {
+            let silent = pouring.silent().min(ended_at.elapsed());
+            let time = (timeout + AFTER_END).saturating_sub(asked_at.elapsed());
+            let left = SILENT_AT_MOST.saturating_sub(silent).min(time);
+            if left.is_zero() {
+                break;
+            }
+            closed += usize::from(ended.recv_timeout(left.min(SAID_AFTER)).is_ok());
+        }
+    }
     match tied.flatten() {
         Some(tied) if lets_go => tied.loosed(),
         tied => drop(tied),
@@ -261,25 +315,24 @@ fn ran(started: Started, held: Option<Held<'_>>, flow: Flow) -> Result<(Ran, Out
     if !cut {
         let left = timeout.saturating_sub(asked_at.elapsed()) + AFTER_END;
         let until = Instant::now() + left;
-        loop {
+        while closed < streams {
             match ended.recv_timeout(SAID_AFTER.min(left)) {
-                Ok(()) => {}
+                Ok(()) => closed += 1,
                 // Whoever called may read slowly, and what the program wrote before it ended is theirs. With nothing left
                 // to hand on, only something that got away from the run still holds its output.
                 Err(RecvTimeoutError::Timeout)
-                    if handing.load(Ordering::SeqCst) > 0 && Instant::now() < until => {}
+                    if pouring.handing.load(Ordering::SeqCst) > 0 && Instant::now() < until => {}
                 Err(_) => break,
             }
         }
     }
-    let errors = errors.told();
-    let ran = Ran {
+    let ran = errors.said(Ran {
         code: status.and_then(|it| it.code()),
-        said: String::from_utf8_lossy(&errors.bytes).trim().to_string(),
-        said_more: errors.more,
+        said: String::new(),
+        said_more: false,
         timed_out,
-        took: began.elapsed(),
-    };
+        took,
+    });
     Ok((ran, output.told()))
 }
 
