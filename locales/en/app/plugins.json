@@ -836,7 +836,7 @@
   "talkAgentsNotHere": "None can be opened here: it takes macOS 14.1 or later.",
   "talkAgentWrites": "Plugins you allow can send it messages, because it asks before it acts.",
   "talkAgentRemove": "Remove this agent",
-  "talkAgentRemoveNamed": "Remove {{name}}",
+  "talkAgentRemoveNamed": "Remove «{{name}}»",
   "talkAgentRemoveLead": "What you set up here for this agent is deleted.",
   "talkAgentRemoveOne": "Its program stays on your computer.",
   "talkAgentRemoveTwo": "A conversation open with it closes.",

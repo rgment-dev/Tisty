@@ -836,7 +836,7 @@
   "talkAgentsNotHere": "Aquí no se puede abrir ninguno: hace falta macOS 14.1 o posterior.",
   "talkAgentWrites": "Los complementos con permiso pueden enviarle mensajes, porque pregunta antes de actuar.",
   "talkAgentRemove": "Quitar este agente",
-  "talkAgentRemoveNamed": "Quitar {{name}}",
+  "talkAgentRemoveNamed": "Quitar «{{name}}»",
   "talkAgentRemoveLead": "Se borra lo que configuraste aquí para este agente.",
   "talkAgentRemoveOne": "Su programa sigue en tu equipo.",
   "talkAgentRemoveTwo": "Si hay una conversación abierta con él, se cierra.",

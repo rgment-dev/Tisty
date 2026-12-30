@@ -836,7 +836,7 @@
   "talkAgentsNotHere": "Ici, aucun ne peut s'ouvrir : il faut macOS 14.1 ou une version plus récente.",
   "talkAgentWrites": "Les extensions autorisées peuvent lui envoyer des messages, car il demande avant d'agir.",
   "talkAgentRemove": "Retirer cet agent",
-  "talkAgentRemoveNamed": "Retirer {{name}}",
+  "talkAgentRemoveNamed": "Retirer « {{name}} »",
   "talkAgentRemoveLead": "Ce que tu as réglé ici pour cet agent est supprimé.",
   "talkAgentRemoveOne": "Son programme reste sur ton ordinateur.",
   "talkAgentRemoveTwo": "Si une conversation est ouverte avec lui, elle se ferme.",
