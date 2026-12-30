@@ -657,6 +657,9 @@ fn a_line_made_to_take_long_does_not() {
         "\"name\":\"password\",",
         "curl -u a:",
         "https://a?token=",
+        "password: ''' ",
+        "password #",
+        "# password ",
     ] {
         let took = |size: usize| {
             let text = format!("{{\"a\":\"{}", piece.repeat(size / piece.len()));
@@ -863,6 +866,38 @@ const IN_SIGHT: &[&str] = &[
     "https://api.telegram.org/bot12345678:AAT/send",
     "https://discordapp.com/api/webhooks/123/{T}",
     "\u{feff}password={T}",
+    "tool --go \\\n  --password \\\n  {T}\n",
+    "curl -u me:first -x proxy --proxy-user me:{T}",
+    "subprocess.run(['curl', '-u', 'me:{T}'])",
+    "Password (prod):\u{a0}{T}",
+    "contrase&ntilde;a: {T}",
+    "curl https://example.com \\\n  -d '{\n  \"a\": 1\n}' \\\n  -u me:{T}\n",
+    "curl -d '{\n  \"a\": 1\n}' -u me:{T}\n",
+    "curl https://example.com `\n  -u me:{T}\n",
+    "passwords: [\n  one:{T},\n  two:{T}\n]\n",
+    "mysql -p'abc123\n{T}' shop\n",
+    "Password:\n```\n{T}\n```\n",
+    "Password:\n\n```text\n{T}\n```\n",
+    "password:\n  # the shop\n  {T}\n",
+    "postgres://me:p@s'{T}@db/shop",
+    "> password:\n> {T}\n",
+    "> > **Password:**\n> > {T}\n",
+    "> password: |\n>   {T}\n",
+    "**password**:\n{T}\n",
+    "- **Password**:\n  {T}\n",
+    "# password\n\n{T}\n",
+    "## The wifi password\n\n{T}\n",
+    "**Password**\n{T}\n",
+    "password:\\\n{T}\n",
+    "Password\n--------\n\n{T}\n",
+    "user\nme\npassword\n{T}\n",
+    "Quokka password:\n{T}\n",
+    "Quokka password:\n  - {T}\n  - {T}\n",
+    "Quokka password: \"\"\"\n{T}\n\"\"\"\n",
+    "said = \"\"\"\nwords\n\"\"\"\nQuokka password: '''\n{T}\n'''\n",
+    "password:\n  a {T}\n",
+    "password:\n  {T}\n  {T}\nuser: me\n",
+    "contrase\u{c3}\u{b1}a_bd={T}",
 ];
 
 #[test]
@@ -891,6 +926,9 @@ fn what_people_write_every_day_is_hidden_too() {
 #[test]
 fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
     for text in [
+        "password:\ncorrecthorse\n",
+        "password:\n84719263\n",
+        "password:\n  correct horse battery staple\n",
         "password: correcthorse",
         "password: 84719263",
         "\"password\": \"correcthorse\"",
@@ -914,6 +952,7 @@ fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
 
 #[test]
 fn what_opens_nothing_hides_nothing_after_it() {
+    let mut left = Vec::new();
     for (text, kept) in [
         (
             "prompt = \"\"\"\nEnter your password: \"\"\"\nimport os\nrun()\n",
@@ -936,6 +975,111 @@ fn what_opens_nothing_hides_nothing_after_it() {
             "as always",
         ),
         (
+            "a = \"\"\"\nThe password: \"\"\"\nimport os2\nrun()\n",
+            "import os2\nrun()",
+        ),
+        (
+            "## Passwords\n\ndeprecated\n\nThey are chosen once.\n",
+            "deprecated\n\nThey are",
+        ),
+        (
+            "The last pass:\n\n```markdown\nwords of it\n```\n",
+            "```markdown\nwords of it",
+        ),
+        (
+            "# Contraseñas\n\nCada persona elige la suya.\n\n## Contraseña\n\nObligatoria desde 2024.\n",
+            "Cada persona elige la suya.\n\n## Contraseña\n\nObligatoria desde 2024.",
+        ),
+        (
+            "## Cambiar la contraseña\n\n1. Abre Ajustes.\n2. Escribe la nueva dos veces.\n",
+            "1. Abre Ajustes.\n2. Escribe la nueva dos veces.",
+        ),
+        (
+            "## Contraseña\n\n- Mínimo 12 letras\n- Sin espacios\n",
+            "- Mínimo 12 letras\n- Sin espacios",
+        ),
+        (
+            "**Contraseña**\nLa que usas para entrar.\n",
+            "La que usas para entrar.",
+        ),
+        (
+            "Sobre la contraseña:\n\nNo la compartas con nadie.\n",
+            "No la compartas con nadie.",
+        ),
+        (
+            "> Olvidé mi contraseña:\n> escribe a soporte y espera 24 horas\n",
+            "escribe a soporte y espera 24 horas",
+        ),
+        (
+            "| Campo | Contraseña | Nota |\n|---|---|---|\n| Largo | mínimo doce | obligatorio |\n\nTras la tabla, lo demás sigue igual.\n",
+            "Tras la tabla, lo demás sigue igual.",
+        ),
+        (
+            "| Paso | Qué hace |\n|---|---|\n| Contraseña | la pide 2 veces |\n| Correo | lo confirma |\n",
+            "la pide 2 veces |\n| Correo | lo confirma",
+        ),
+        (
+            "## Contraseña\n\n| Regla | Valor |\n|---|---|\n| Largo | 12 |\n",
+            "| Regla | Valor |\n|---|---|\n| Largo | 12 |",
+        ),
+        (
+            "## Contraseña\n\n![Pantalla](files/pantalla-2.png)\n",
+            "![Pantalla](files/pantalla-2.png)",
+        ),
+        (
+            "## Contraseña\n\n### Requisitos\n\nVer https://example.com/ayuda2 antes.\n",
+            "### Requisitos\n\nVer https://example.com/ayuda2 antes.",
+        ),
+        (
+            "Requisitos de la contraseña:\n\n```sh\npnpm install\n```\n",
+            "pnpm install",
+        ),
+        (
+            "Usuario y contraseña:\nPendiente\n\nContraseña:\n\nObligatoria\n",
+            "Pendiente\n\nContraseña:\n\nObligatoria",
+        ),
+        (
+            "La contraseña:\n- debe tener 12 letras\n- no lleva espacios\n",
+            "- debe tener 12 letras\n- no lleva espacios",
+        ),
+        (
+            "Contraseña:\n\n- [Guía](https://example.com/guia2)\n- https://example.com/ayuda2\n",
+            "- [Guía](https://example.com/guia2)\n- https://example.com/ayuda2",
+        ),
+        (
+            "All tests pass:\ncrates/tisty-core/src/lib2.rs\n",
+            "crates/tisty-core/src/lib2.rs",
+        ),
+        ("# pass\n\nv1.61.1\n", "v1.61.1"),
+        (
+            "case password:\n    return value2\nif password:\n    login2(user)\n",
+            "    return value2\nif password:\n    login2(user)",
+        ),
+        (
+            "- Password:\n- User2name:\n- Shop\n",
+            "- User2name:\n- Shop",
+        ),
+        (
+            "Usa curl 'con comillas\nsin cerrar -u y luego: sigue el texto\n",
+            "sin cerrar -u y luego: sigue el texto",
+        ),
+        (
+            "Enter your password:\nit has at least 8 letters\n",
+            "it has at least 8 letters",
+        ),
+        (
+            "read -p \"Password: \"\nPORT=3000\necho \"done\"\n",
+            "PORT=3000\necho \"done\"",
+        ),
+        (
+            "fn open(password: &'a str,\n    host: &'a str) {\n",
+            "host: &'a str",
+        ),
+        (
+            "url,username,password\nx,me,abc12345\n\nThe rest of it is as it was, said once.\n",
+            "as it was, said once",
+        ),
+        (
             "pub password: &'static str,\npub port: u16,\nrun(1, 2, 3)\n",
             "pub port: u16,\nrun(1, 2, 3)",
         ),
@@ -949,8 +1093,11 @@ fn what_opens_nothing_hides_nothing_after_it() {
         ),
     ] {
         let said = hid(text);
-        assert!(said.text.contains(kept), "{}", said.text);
+        if !said.text.contains(kept) {
+            left.push(said.text);
+        }
     }
+    assert!(left.is_empty(), "{}", left.join("\n---\n"));
     let inside =
         serde_json::json!({ "said": "DB_PASSWORD=Tr0ub4dor3xK\nPORT=3000\nDB_HOST=localhost" });
     let said = hid(&inside.to_string());
@@ -1137,7 +1284,13 @@ fn a_command_that_goes_on_in_the_next_line_is_one_command() {
 #[test]
 fn a_wrapped_private_key_is_hidden_past_its_first_line() {
     let first = format!("LS0tLS1CRUdJTiBSU0Eg{}", "QUJD".repeat(14));
-    still_there(&[(&format!("{first}\n{ROW}\n{ROW}\n"), ROW)]);
+    let dated = "2026-12-29 12:00:01 INFO ";
+    let logged = format!("{dated}{first}\n{dated}{ROW}\n{dated}QUJDRA==\n");
+    still_there(&[
+        (&format!("{first}\n{ROW}\n{ROW}\n"), ROW),
+        (&logged, ROW),
+        (&logged, "QUJDRA"),
+    ]);
 }
 
 #[test]
@@ -1182,6 +1335,11 @@ fn a_value_of_two_lines_between_quotes_goes_whole() {
 }
 
 #[test]
+fn a_value_that_goes_on_past_a_backslash_goes_whole() {
+    still_there(&[("DB_PASSWORD=abc123\\\nTr0ub4dor3xK\n", T)]);
+}
+
+#[test]
 fn the_short_last_row_of_a_key_behind_a_prefix_is_hidden() {
     let open = dashed("BEGIN PRIVATE KEY");
     let text = format!("// {open}\n// {ROW}\n// abcDEF123xyz=\n");
@@ -1223,11 +1381,56 @@ fn a_key_between_quotes_in_an_env_does_not_swallow_what_follows() {
 }
 
 #[test]
+fn what_stands_under_a_name_is_hidden_by_itself_and_as_far_as_it_goes() {
+    let list = "passwords:\n  - password\n  - correcthorse\n";
+    still_there(&[
+        (
+            "password: |\n  first1234\n  >Tr0ub4dor3xK\n  h4nsel4ndGretel\n",
+            T,
+        ),
+        (
+            "password: |\n  first1234\n  >Tr0ub4dor3xK\n  h4nsel4ndGretel\n",
+            "h4nsel4ndGretel",
+        ),
+        ("passwords:\n\n  - correcthorse\n", "correcthorse"),
+        ("password:\n\n  correcthorse\n", "correcthorse"),
+        (list, "correcthorse"),
+        ("password:\n  Tr0ub](4dor3xK\n", "4dor3xK"),
+        ("curl https://example.com -u \"\nme:Tr0ub4dor3xK\"\n", T),
+        (
+            "mysql -p'\nTr0ub4dor3xK\nh4nsel4ndGretel' shop\n",
+            "h4nsel4ndGretel",
+        ),
+    ]);
+    let said = hid("password:\n  Tr0ub4dor3xK\n  username: me\n  host: db\n").text;
+    assert!(said.ends_with("\n  username: me\n  host: db\n"), "{said}");
+}
+
+#[test]
+fn what_lines_up_with_a_wrapped_key_is_no_part_of_it() {
+    let first = format!("LS0tLS1CRUdJTiBSU0Eg{}", "QUJD".repeat(14));
+    let said = hid(&format!("  tls.key: {first}\n  app.env: prod\n")).text;
+    assert!(said.ends_with("\n  app.env: prod\n"), "{said}");
+}
+
+#[test]
+fn a_command_whose_quote_never_closes_is_hidden_the_same_twice() {
+    let once = hid(&format!(
+        "mysql -p'abc12345\n{}",
+        "a line of it\n".repeat(40)
+    ))
+    .text;
+    assert!(once.ends_with(&"a line of it\n".repeat(20)), "{once}");
+    assert_eq!(hid(&once).text, once);
+}
+
+#[test]
 fn a_long_run_of_spaces_costs_as_much_as_it_is_long() {
     let took = |size: usize| {
         let text = format!(
-            "{}{}",
-            "password=a ".repeat(size / 22),
+            "{}{}{}",
+            " ".repeat(size / 2),
+            "password=a password ".repeat(size / 40),
             " ".repeat(size / 2)
         );
         let once = || {
