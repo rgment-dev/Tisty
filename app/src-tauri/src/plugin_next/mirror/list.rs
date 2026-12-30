@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::syncing::linked::path_key;
-use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Why, foresee};
+use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Ways, Why, foresee};
 use tisty_core::api::syncing::mirror::{Thing as Kept, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::DocId;
@@ -166,6 +166,8 @@ struct End {
     /// Whether the plugin may know what the file says.
     reads: bool,
     stands: Stands,
+    /// The ways that stand still while the other goes.
+    short: Ways,
 }
 
 type Stands = (MirrorState, &'static str);
@@ -192,6 +194,20 @@ pub fn cards(
         for ends in all.values_mut() {
             ends.sort_by(|a, b| a.place.cmp(&b.place));
             ends.dedup_by(|a, b| a.place == b.place);
+        }
+    }
+    if !names {
+        // Which ways one file may go comes from its name too, so here it is by the place.
+        for ((key, _), ends) in &mut all {
+            let union = state
+                .mirrors()
+                .find(|one| *one.whose == mine && one.key == key.as_str());
+            let Some(union) = union.and_then(|one| one.union) else {
+                continue;
+            };
+            for end in ends {
+                end.short = ground.short(&mine, &end.place, union.ways);
+            }
         }
     }
     let teller = Teller {
@@ -248,7 +264,7 @@ fn gathered(
 ) -> Gathered {
     let may_read = |by: &Whose, place: &str| names && ground.reads(by, place);
     let mut all = Gathered::new();
-    let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands| {
+    let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands, short: Ways| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
             return;
         };
@@ -258,6 +274,7 @@ fn gathered(
             root: ground.root(&by, place),
             reads: may_read(&by, place),
             stands: told,
+            short,
         };
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
         ends.or_default().push(end);
@@ -287,7 +304,13 @@ fn gathered(
             true => stands(seen.act),
             false => unseen(due.thing().paused, Some(&seen.at), &seen.doc),
         };
-        put(due.from(), Some(&seen.doc), Some(&seen.at), told);
+        put(
+            due.from(),
+            Some(&seen.doc),
+            Some(&seen.at),
+            told,
+            due.short(),
+        );
     }
     let mut told = BTreeSet::new();
     let left = left.iter().filter_map(|one| book.row(&one.at));
@@ -295,7 +318,13 @@ fn gathered(
         // That Tisty left it there tells what was in it before.
         if reads(&row.from) && told.insert(path_key(&row.at)) {
             let behind = stands(Act::Wait(Why::Behind));
-            put(&row.from, Some(&row.doc), Some(&row.at), behind);
+            put(
+                &row.from,
+                Some(&row.doc),
+                Some(&row.at),
+                behind,
+                Ways::default(),
+            );
         }
     }
     // Only of a document whose file Tisty left is it known that it was put away.
@@ -319,7 +348,13 @@ fn gathered(
                 }
                 _ => stands(Act::Wait(one.why)),
             };
-            put(&from, doc.as_deref(), one.at.as_deref(), told);
+            put(
+                &from,
+                doc.as_deref(),
+                one.at.as_deref(),
+                told,
+                Ways::default(),
+            );
         } else if doc.is_some() {
             // It is of all its places at once.
             put(
@@ -327,6 +362,7 @@ fn gathered(
                 doc.as_deref(),
                 None,
                 stands(Act::Wait(one.why)),
+                Ways::default(),
             );
         }
     }
@@ -425,13 +461,26 @@ impl Teller<'_> {
             to: to(self.record, &one.place, root, at)?,
             part: None,
             state,
+            stopped: match (one.short.out, one.short.back) {
+                (true, _) => Some(MirrorWay::Out),
+                (_, true) => Some(MirrorWay::In),
+                _ => None,
+            },
             against: None,
             rivals: rivals
                 .filter(|other| Some(other.as_str()) != doc)
                 .filter_map(|other| self.thing(other))
                 .collect(),
             changed_at: changed.map(|at| at.to_string()),
-            said: self.says(key),
+            said: match (one.short.out, one.short.back) {
+                (true, _) if key != "notOut" => {
+                    format!("{} {}", self.says(key), self.says("outOff"))
+                }
+                (_, true) if key != "notBack" => {
+                    format!("{} {}", self.says(key), self.says("backOff"))
+                }
+                _ => self.says(key),
+            },
         })
     }
 
@@ -500,6 +549,8 @@ fn stands(act: Act) -> Stands {
         Why::Off => (State::Waiting, "off"),
         Why::OnlyBack => (State::Waiting, "onlyBack"),
         Why::OnlyOut => (State::ChangedOutside, "outside"),
+        Why::NotOut => (State::Waiting, "notOut"),
+        Why::NotBack => (State::ChangedOutside, "notBack"),
         Why::Older => (State::ChangedOutside, "older"),
         Why::Stranger => (State::ChangedOutside, "stranger"),
         Why::Both => (State::ChangedBoth, "both"),

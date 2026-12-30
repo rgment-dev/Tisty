@@ -360,6 +360,8 @@ pub struct MirrorEnd {
     pub part: Option<FilePart>,
     /// How it stands.
     pub state: MirrorState,
+    /// The way that is stopped while the other goes on, as the person took back what it needs: a permission, or what the plugin may do in that place. Null when none is.
+    pub stopped: Option<MirrorWay>,
     /// What else holds that piece, or null.
     pub against: Option<PartAgainst>,
     /// The other documents that go to the same file. Empty when it goes alone, and without docs.read.

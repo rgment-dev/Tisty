@@ -101,17 +101,17 @@ impl<'a> Ground<'a> {
     }
 
     /// Asked again right before a file is written, taken away or brought, of a `Ground` made then: this one tells of the
-    /// places as they were when it was made. `from` is what signs the file.
+    /// places as they were when it was made. `from` is what signs the file, and `ways` those it was to go.
     // The round of the app is who asks it, and it is not here yet.
     #[cfg_attr(not(test), expect(dead_code))]
-    pub fn stands(&self, state: &State, from: &str, at: &Path) -> Result<(), Why> {
+    pub fn stands(&self, state: &State, from: &str, at: &Path, ways: Ways) -> Result<(), Why> {
         let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
         let mut all = state.mirrors();
         let set = all.find(|one| *one.whose == by && one.key == key);
-        let union = set.and_then(|one| one.union).ok_or(Why::Unagreed)?;
-        let lent = self.place(&by, place, union.ways)?;
+        set.and_then(|one| one.union).ok_or(Why::Unagreed)?;
+        let lent = self.place(&by, place, ways)?;
         match at.starts_with(&lent.root) {
-            true => self.lets(&by, place, at, union.ways),
+            true => self.lets(&by, place, at, ways),
             false => Err(Why::Moved),
         }
     }
@@ -123,6 +123,28 @@ impl<'a> Ground<'a> {
         // What the person put away stays in its mirror, and there it waits.
         let shut = !unlocks(record) && state.shut(kept.id);
         asked::needs(ways).all(|one| reached_when(state, record, kept, one, shut))
+    }
+
+    /// Whether the plugin may go all of these ways in a place, and why not.
+    pub fn gives(&self, by: &Whose, place: &str, ways: Ways) -> Result<(), Why> {
+        self.place(by, place, ways).map(|_| ())
+    }
+
+    /// Which of these ways it may not go in a place while it may go the other.
+    pub fn short(&self, by: &Whose, place: &str, ways: Ways) -> Ways {
+        let lacks = |one: Ways| self.gives(by, place, one).is_err();
+        let short = Ways {
+            out: ways.out
+                && lacks(Ways {
+                    back: false,
+                    ..ways
+                }),
+            back: ways.back && lacks(Ways { out: false, ..ways }),
+        };
+        match short == ways {
+            true => Ways::default(),
+            false => short,
+        }
     }
 
     fn place(&self, by: &Whose, place: &str, ways: Ways) -> Result<Place, Why> {

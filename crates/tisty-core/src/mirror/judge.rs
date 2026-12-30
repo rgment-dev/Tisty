@@ -66,6 +66,37 @@ impl Ways {
     pub(super) fn none(&self) -> bool {
         *self == Self::default()
     }
+
+    pub(super) fn both(self, other: Self) -> Self {
+        Self {
+            out: self.out && other.out,
+            back: self.back && other.back,
+        }
+    }
+
+    pub(super) fn but(self, other: Self) -> Self {
+        Self {
+            out: self.out && !other.out,
+            back: self.back && !other.back,
+        }
+    }
+
+    /// What there is in each of these ways, and those that may go: one that lacks its yes stops no other.
+    pub(super) fn let_go<T>(self, ask: impl Fn(Self) -> Result<T, Why>) -> Result<(T, Self), Why> {
+        let out = Self {
+            back: false,
+            ..self
+        };
+        let back = Self { out: false, ..self };
+        match ask(self) {
+            Ok(there) => Ok((there, self)),
+            Err(Why::Unagreed) if self.out && self.back => [out, back]
+                .into_iter()
+                .find_map(|ways| Some((ask(ways).ok()?, ways)))
+                .ok_or(Why::Unagreed),
+            Err(why) => Err(why),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,6 +156,10 @@ pub enum Why {
     OnlyBack,
     /// The file moved, and its way back is off.
     OnlyOut,
+    /// The document moved, and whoever keeps it may not write there any more.
+    NotOut,
+    /// The file moved, and whoever keeps it may not bring it any more.
+    NotBack,
     Others,
     Asks,
     Both,

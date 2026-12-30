@@ -322,6 +322,7 @@ pub struct Due {
     at: PathBuf,
     form: Form,
     ways: Ways,
+    short: Ways,
     asks: Ways,
     others: bool,
     elsewhere: bool,
@@ -343,6 +344,11 @@ impl Due {
         &self.from
     }
 
+    /// The ways its mirror goes and whoever set it may not, by their permissions or by what they may do in the place.
+    pub fn short(&self) -> Ways {
+        self.short
+    }
+
     /// The folder its place is here.
     pub fn root(&self) -> &Path {
         &self.root
@@ -357,6 +363,7 @@ impl Due {
             at: self.at.clone(),
             form: &self.form,
             ways: self.ways,
+            short: self.short,
             asks: self.asks,
             others: self.others,
             elsewhere: self.elsewhere,
@@ -477,12 +484,19 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             laid.held.push(held(None, None, Why::Unagreed));
             continue;
         };
+        let reached = |kept: &Kept| {
+            let reaches = |ways| (here.reaches)(set.whose, kept, ways);
+            let ways = union
+                .ways
+                .let_go(|ways| reaches(ways).then_some(()).ok_or(Why::Unagreed));
+            ways.map(|(_, ways)| ways)
+        };
         let selected = union.of.over(&Sight {
             state: here.state,
             root: here.root,
             cache: here.cache,
             computer: here.computer,
-            reaches: &|kept| (here.reaches)(set.whose, kept, union.ways),
+            reaches: &|kept| reached(kept).is_ok(),
         });
         let unread = selected.unread.iter();
         laid.held
@@ -521,7 +535,8 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         }
         for target in &union.to {
             let place = target.place.as_str();
-            let Place { root, plain } = match (here.places)(set.whose, place, union.ways) {
+            let gives = |ways| (here.places)(set.whose, place, ways);
+            let (Place { root, plain }, given) = match union.ways.let_go(gives) {
                 Ok(place) => place,
                 Err(why) => {
                     laid.held.push(held(Some(place), None, why));
@@ -542,17 +557,23 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 };
                 let to = root.join(&at);
                 let connects = target.part.is_none() && connects_by_name(&root, &to);
-                let lets = match connects {
-                    true => Err(Why::Connects),
-                    false => (here.lets)(set.whose, place, &to, union.ways),
+                let goes = reached(kept).map(|ways| ways.both(given));
+                let lets = |ways| (here.lets)(set.whose, place, &to, ways);
+                let ways = match goes {
+                    _ if connects => Err(Why::Connects),
+                    Ok(ways) if ways.none() => Err(Why::Unagreed),
+                    goes => goes.and_then(|ways| ways.let_go(lets)),
                 };
-                if let Err(why) = lets {
-                    laid.held.push(Held {
-                        at: Some(to),
-                        ..held(Some(place), Some(kept.id), why)
-                    });
-                    continue;
-                }
+                let ways = match ways {
+                    Ok(((), ways)) => ways,
+                    Err(why) => {
+                        laid.held.push(Held {
+                            at: Some(to),
+                            ..held(Some(place), Some(kept.id), why)
+                        });
+                        continue;
+                    }
+                };
                 let doc = kept.id.to_string();
                 let been = book.been(&mirror, &doc);
                 laid.due.push(Due {
@@ -564,7 +585,8 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     form: target.form.of(&at),
                     at: to,
                     root: root.clone(),
-                    ways: union.ways,
+                    ways,
+                    short: union.ways.but(ways),
                     asks: union.asks,
                     // Let out here once, it goes on; what is for one computer waits each time.
                     elsewhere: union.elsewhere

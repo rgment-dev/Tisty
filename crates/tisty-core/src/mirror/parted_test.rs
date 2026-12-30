@@ -143,6 +143,7 @@ impl Room {
                 first: false,
                 paused: one.paused,
                 partly: false,
+                short: Ways::default(),
                 born: Finish::default(),
                 plain: false,
                 part: one.part.as_ref(),

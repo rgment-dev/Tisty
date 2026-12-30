@@ -389,9 +389,11 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
     room.doc("# One\n\nFirst.\n");
     let fewer = || holding(&["docs.read", "docs.write", "mirror.out", "mirror.in"]);
     let told = room.round_with(&|_| Some(fewer()), &|_, _, _| room.here());
+    assert_eq!(acts(told), [Act::Wait(Why::NotOut)]);
+    assert_eq!(room.says("One.md"), None);
+    let told = room.round_with(&|_| Some(holding(&["docs.read"])), &|_, _, _| room.here());
     assert_eq!(whys(&told), [Why::Unagreed]);
     assert_eq!(acts(told), []);
-    assert_eq!(room.says("One.md"), None);
     let seen = Cell::new(0);
     let halfway = |_: &Whose| {
         seen.set(seen.get() + 1);
@@ -404,6 +406,80 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
     let told = room.round_with(&halfway, &|_, _, _| room.here());
     assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
     assert_eq!(room.says("One.md"), None);
+}
+
+/// Without one of its ways, taken from the plugin or from what it may do in the place.
+fn with_no(room: &Room, out: bool, in_the_place: bool) -> Vec<Act> {
+    let record = match (in_the_place, out) {
+        (true, _) => every_way(),
+        (false, true) => holding(&["docs.read", "docs.write"]),
+        (false, false) => holding(&["docs.read", "tasks.read"]),
+    };
+    let gives = |_: &Installed, _: &str, ways: Ways| {
+        let lacks = if out { ways.out } else { ways.back };
+        match in_the_place && lacks {
+            true => Err(Why::Unagreed),
+            false => room.here(),
+        }
+    };
+    acts(room.round_with(&|_| Some(record.clone()), &gives))
+}
+
+#[test]
+fn what_is_taken_back_stops_its_way_alone_and_nothing_is_lost_once_it_is_given_again() {
+    const BASE: &str = "# One\n\nFirst.\n\nSecond.\n";
+    const MINE: &str = "# One\n\nMine.\n\nSecond.\n";
+    const THEIRS: &str = "# One\n\nFirst.\n\nTheirs.\n";
+    const JOINED: &str = "# One\n\nMine.\n\nTheirs.\n";
+    let begun = || {
+        let room = Room::new(BOTH);
+        let id = room.doc(BASE);
+        assert_eq!(room.acts(), [Act::Write]);
+        (room, id)
+    };
+    for place in [false, true] {
+        let (room, id) = begun();
+        room.types(id, MINE);
+        assert_eq!(with_no(&room, false, place), [Act::Write], "it goes out");
+        assert_eq!(room.says("One.md").unwrap(), MINE);
+        room.writes("One.md", JOINED);
+        assert_eq!(with_no(&room, false, place), [Act::Wait(Why::NotBack)]);
+        assert_eq!(room.body(id), MINE);
+        assert_eq!(room.acts(), [Act::Bring]);
+        assert_eq!(room.body(id), JOINED);
+
+        let (room, id) = begun();
+        room.writes("One.md", THEIRS);
+        assert_eq!(with_no(&room, true, place), [Act::Bring], "it comes in");
+        assert_eq!(room.body(id), THEIRS);
+        room.types(id, JOINED);
+        assert_eq!(with_no(&room, true, place), [Act::Wait(Why::NotOut)]);
+        assert_eq!(room.says("One.md").unwrap(), THEIRS);
+        assert_eq!(room.acts(), [Act::Write]);
+        assert_eq!(room.says("One.md").unwrap(), JOINED);
+
+        for out in [false, true] {
+            let (room, id) = begun();
+            room.types(id, MINE);
+            room.writes("One.md", THEIRS);
+            assert_eq!(with_no(&room, out, place), [Act::Wait(Why::Both)]);
+            assert_eq!(room.body(id), MINE);
+            assert_eq!(room.says("One.md").unwrap(), THEIRS);
+            assert_eq!(room.acts(), [Act::Weave]);
+            assert_eq!(room.body(id), JOINED);
+            assert_eq!(room.says("One.md").unwrap(), JOINED);
+        }
+
+        let (room, id) = begun();
+        room.types(id, "# Other\n\nFirst.\n");
+        assert_eq!(with_no(&room, true, place), [Act::Wait(Why::NotOut)]);
+        assert_eq!(
+            room.says("One.md").as_deref(),
+            Some(BASE),
+            "nothing is taken away"
+        );
+        assert_eq!(room.says("Other.md"), None);
+    }
 }
 
 #[test]

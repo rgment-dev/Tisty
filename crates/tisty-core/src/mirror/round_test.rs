@@ -123,6 +123,7 @@ impl Room {
                 others: self.others || self.waits.contains(doc.as_str()),
                 paused: self.paused.contains(doc.as_str()),
                 partly: false,
+                short: Ways::default(),
                 part: None,
             })
             .collect();
@@ -526,6 +527,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         others: false,
         paused: false,
         partly: false,
+        short: Ways::default(),
         part: None,
     };
     let told = round(&room.home, &mut book, &[thing], &mut Busy);
@@ -797,6 +799,7 @@ fn a_pause_said_while_a_round_goes_on_stands_after_it() {
         others: false,
         paused: false,
         partly: false,
+        short: Ways::default(),
         part: None,
     };
     let told = round(&room.home, &mut book, &[thing], &mut Pauses(&room.home));
@@ -898,6 +901,7 @@ fn a_folder_that_becomes_a_link_while_it_is_brought_is_not_written_through() {
         others: false,
         paused: false,
         partly: false,
+        short: Ways::default(),
         part: None,
     };
     let mut desk = Turns {
@@ -964,6 +968,7 @@ fn two_with(room: &mut Room, does: impl FnMut() -> Result<(), Why>) -> Vec<Act> 
             others: false,
             paused: false,
             partly: false,
+            short: Ways::default(),
             part: None,
         })
         .collect();
@@ -1103,6 +1108,7 @@ fn a_file_whose_accents_are_written_another_way_leaves_no_old_one_behind() {
             others: false,
             paused: false,
             partly: false,
+            short: Ways::default(),
             part: None,
         };
         let mut desk = Docs(&mut room.docs);
@@ -1321,6 +1327,7 @@ fn meddled(room: &mut Room, meddles: impl Fn(&mut Book, &Path)) -> Vec<Act> {
             others: false,
             paused: false,
             partly: false,
+            short: Ways::default(),
             part: None,
         })
         .collect();
@@ -1423,6 +1430,7 @@ fn things<'a>(room: &'a Room, form: &'a Form) -> Vec<Thing<'a>> {
         others: false,
         paused: false,
         partly: false,
+        short: Ways::default(),
         part: None,
     });
     all.collect()

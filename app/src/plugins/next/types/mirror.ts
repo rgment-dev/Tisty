@@ -239,6 +239,11 @@ export interface MirrorEnd {
   readonly said: string;
   /** How it stands. */
   readonly state: MirrorState;
+  /**
+   * The way that is stopped while the other goes on, as the person took back what it needs: a
+   * permission, or what the plugin may do in that place. Null when none is.
+   */
+  readonly stopped: MirrorWay | null;
   /** The file. Without docs.read only its place, as the name may say what is in the document. */
   readonly to: Thing;
 }

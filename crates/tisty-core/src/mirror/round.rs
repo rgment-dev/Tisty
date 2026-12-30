@@ -24,6 +24,8 @@ pub struct Thing<'a> {
     pub at: PathBuf,
     pub form: &'a Form,
     pub ways: Ways,
+    /// Those it would go too, once whoever keeps it may again.
+    pub short: Ways,
     pub asks: Ways,
     pub others: bool,
     pub elsewhere: bool,
@@ -42,6 +44,14 @@ pub struct Thing<'a> {
 impl Thing<'_> {
     pub fn spot(&self) -> Spot<'_> {
         Spot::of(&self.at, self.part, self.doc)
+    }
+
+    fn told(&self, act: Act) -> Act {
+        match act {
+            Act::Wait(Why::OnlyBack) if self.short.out => Act::Wait(Why::NotOut),
+            Act::Wait(Why::OnlyOut) if self.short.back => Act::Wait(Why::NotBack),
+            act => act,
+        }
     }
 
     /// Nothing of the person's holds it.
@@ -426,7 +436,7 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         seen: seen.as_deref(),
         answer: book.answered(&one.at),
     };
-    let judged = decide(&drift, &print, &case);
+    let judged = one.told(decide(&drift, &print, &case));
     let note = |file| Does::Note { file, finish };
     // Known by its print alone until now, and these are the words both sides agree on.
     let unsaid = || book.row(&one.at).is_some_and(|row| row.words.is_empty());

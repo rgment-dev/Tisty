@@ -9,7 +9,7 @@ use tisty_core::State;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Book, Desk, Due, Held, Here, Place, Stood, Union, Unread, Ways, Why, due,
+    self, Book, Desk, Due, Held, Here, Place, Stood, Unread, Ways, Why, due,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
@@ -101,20 +101,19 @@ pub fn home(paths: &tisty_core::Paths) -> PathBuf {
 
 struct Owner {
     whose: Whose,
-    union: Union,
     print: String,
 }
 
 type Owners = BTreeMap<String, Owner>;
 
 fn owners(state: &State) -> Owners {
-    let set = state.mirrors().filter_map(|one| {
+    let set = state.mirrors().filter(|one| one.union.is_some());
+    let set = set.map(|one| {
         let owner = Owner {
             whose: one.whose.clone(),
             print: one.print(),
-            union: one.union.clone()?,
         };
-        Some((one.name(), owner))
+        (one.name(), owner)
     });
     set.collect()
 }
@@ -208,10 +207,15 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .iter()
         .map(|one| (one.from.to_owned(), one.root.to_owned()))
         .collect();
+    let ways = things
+        .iter()
+        .map(|one| ((one.from.to_owned(), one.at.clone()), one.ways))
+        .collect();
     let mut table = Table {
         ground,
         owners: &owners,
         roots,
+        ways,
         last: None,
     };
     let stood = mirror::round(&home, &mut book, &things, &mut table);
@@ -246,15 +250,26 @@ struct Table<'a> {
     owners: &'a Owners,
     /// Where each place led when the round began.
     roots: BTreeMap<String, PathBuf>,
+    /// Which ways each file could go when the round began. One that lost any of them since waits for the next.
+    ways: BTreeMap<(String, PathBuf), Ways>,
     /// The mirror and place last let go on, and the file: the words that come right after are through it.
     last: Option<(String, PathBuf)>,
 }
 
 impl Table<'_> {
-    fn record(&self, from: &str, at: &Path) -> Result<(&Owner, Installed), Why> {
+    /// One that is not among them was left behind, and it is only taken away.
+    fn ways(&self, from: &str, at: &Path) -> Ways {
+        let known = self.ways.get(&(from.to_owned(), at.to_owned()));
+        known.copied().unwrap_or(Ways {
+            out: true,
+            back: false,
+        })
+    }
+
+    fn record(&self, from: &str, at: &Path) -> Result<Installed, Why> {
         let (name, owner, place) = owner_of(self.owners, from).ok_or(Why::Unread)?;
         let record = (self.ground.standing)(&owner.whose).ok_or(Why::Paused)?;
-        let ways = owner.union.ways;
+        let ways = self.ways(from, at);
         let now = (self.ground.places)(&record, place, ways)?;
         if self.roots.get(from) != Some(&now.root) {
             return Err(Why::Moved);
@@ -266,7 +281,7 @@ impl Table<'_> {
         self.ground.let_in(&state, &record, ways)?;
         let still = (state.mirrors()).any(|one| one.name() == *name && one.print() == owner.print);
         match still {
-            true => Ok((owner, record)),
+            true => Ok(record),
             false => Err(Why::Unagreed),
         }
     }
@@ -275,8 +290,8 @@ impl Table<'_> {
 impl Desk for Table<'_> {
     fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
-        let (owner, record) = self.record(from, at)?;
-        let ways = owner.union.ways;
+        let record = self.record(from, at)?;
+        let ways = self.ways(from, at);
         let state = held(self.ground.session).state.clone();
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
         let may = |kept, all| (self.ground.may)(&state, &record, Some(kept), all);
@@ -290,7 +305,7 @@ impl Desk for Table<'_> {
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         let (from, at) = self.last.take().ok_or(Why::Failed)?;
-        let (_, record) = self.record(&from, &at)?;
+        let record = self.record(&from, &at)?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
         let stirred = brought(self.ground, &record, id, &from, was, &will)?;

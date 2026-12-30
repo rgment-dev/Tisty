@@ -239,6 +239,44 @@ fn a_mirror_that_chooses_by_a_field_tells_which_only_to_who_may_read_documents()
 }
 
 #[test]
+fn the_way_that_is_stopped_is_told_and_what_it_lacks() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
+    let whole = holding(EVERY);
+    room.keeps(&whole, union);
+    room.rounds(&whole);
+    let end = |room: &Room, may: &[&str]| told(room, &holding(may))[0].ends[0].clone();
+    let (rest, all) = (end(&room, EVERY), "docs.read");
+    assert_eq!((rest.state, rest.stopped), (MirrorState::InStep, None));
+
+    let out = end(&room, &["mirror.out", "files.read", all]);
+    assert_eq!(out.stopped, Some(MirrorWay::In));
+    let quiet = end(&room, &["mirror.out"]);
+    assert_eq!(quiet.stopped, Some(MirrorWay::In), "by the place alone");
+
+    let back = end(&room, &["mirror.in", all]);
+    assert_eq!(back.state, MirrorState::InStep);
+    assert_eq!(back.stopped, Some(MirrorWay::Out));
+    assert!(back.said.starts_with(&rest.said) && back.said != rest.said);
+    room.titles(&doc, "Trip\n\nMore.");
+    let back = end(&room, &["mirror.in", all]);
+    assert_eq!(
+        (back.state, back.stopped),
+        (MirrorState::Waiting, Some(MirrorWay::Out))
+    );
+
+    room.gives("notes", &at, &["in"]);
+    assert_eq!(
+        end(&room, EVERY).stopped,
+        Some(MirrorWay::Out),
+        "by its use"
+    );
+}
+
+#[test]
 fn a_plugin_is_told_nothing_of_the_mirrors_of_another() {
     let mut room = Room::new();
     let record = holding(EVERY);
@@ -305,6 +343,8 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
     let whys = [
         Why::OnlyBack,
         Why::OnlyOut,
+        Why::NotOut,
+        Why::NotBack,
         Why::Others,
         Why::Asks,
         Why::Both,

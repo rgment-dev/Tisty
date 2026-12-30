@@ -357,6 +357,20 @@ fn a_place_the_person_never_gave_is_not_there() {
 }
 
 #[test]
+fn what_cannot_go_both_ways_from_the_start_is_not_asked() {
+    for uses in [["out", "read"], ["in", "read"]] {
+        let mut desk = Desk::new(&uses);
+        let doc = desk.room.doc("Trip");
+        let why = desk.asks(&holding(EVERY), of(&[&doc], "both")).unwrap_err();
+        assert_eq!(why.why, Refused::Missing, "{uses:?}");
+    }
+    let mut desk = Desk::new(&["out", "in"]);
+    let doc = desk.room.doc("AGENTS");
+    let why = desk.asks(&holding(EVERY), of(&[&doc], "both")).unwrap_err();
+    assert_eq!(why.why, Refused::Unfit);
+}
+
+#[test]
 fn a_file_another_mirror_keeps_is_not_taken_from_it() {
     let mut desk = Desk::new(&["out"]);
     let record = holding(EVERY);
