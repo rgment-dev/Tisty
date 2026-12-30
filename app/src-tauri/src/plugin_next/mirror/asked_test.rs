@@ -34,7 +34,7 @@ fn a_filter_becomes_what_tisty_looks_for_word_by_word() {
     let folder = Ulid::generate();
     let every = json!({
         "folder": folder.to_string(), "parent": DOC, "kinds": ["note", "one/board"], "tags": ["home"],
-        "computers": ["this", "everyone"],
+        "computers": ["this", "everyone"], "marked": { "field": "lives", "as": "on-{computer}" }, "madeHere": true,
         "fields": { "status": ["{who}/a", "b/{who}"], "area": "house" },
     });
     let of = but("/from/every", every).unwrap().of;
@@ -45,9 +45,21 @@ fn a_filter_becomes_what_tisty_looks_for_word_by_word() {
     assert!(of.kinds.iter().eq(["note", "one/board"]));
     assert_eq!(of.tags.len(), 1);
     assert!(of.computers.contains(&Computer::This) && of.computers.contains(&Computer::Everyone));
-    let parts = of.parts("---\nstatus: b/ana\narea: house\n---\n").unwrap();
-    assert_eq!(parts["who"], "ana");
-    assert!(of.parts("---\nstatus: ana\narea: house\n---\n").is_none());
+    assert!(of.made_here);
+    let marked = serde_json::to_value(&of.marked).unwrap();
+    assert_eq!(marked, json!({ "field": "lives", "as": "on-{computer}" }));
+    let fields = serde_json::to_value(&of.fields).unwrap();
+    let said = json!({ "status": ["{who}/a", "b/{who}"], "area": "house" });
+    assert_eq!(fields, said);
+    for wrong in [
+        json!({ "field": "lives", "as": "here" }),
+        json!({ "field": "a:b", "as": "on-{computer}" }),
+        json!({ "field": "lives", "as": "on-{computer" }),
+    ] {
+        let every = json!({ "kinds": ["note"], "computers": ["this"], "marked": wrong });
+        let why = but("/from/every", every).unwrap_err().why;
+        assert_eq!(why, Refused::Invalid, "{wrong}");
+    }
 }
 
 #[test]

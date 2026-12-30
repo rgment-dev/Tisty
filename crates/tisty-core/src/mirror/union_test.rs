@@ -1,9 +1,10 @@
 use serde_json::json;
 
 use super::*;
-use crate::event::{DocAdd, Filed, FolderAdd, Way, Whence};
+use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use crate::mirror::{Act, Desk, Pause, round};
 use crate::model::FolderId;
+use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
 
 const HERE: &str = "dev_here";
@@ -913,9 +914,7 @@ fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers()
         };
         world.append(Op::FolderAdd { id: folder, d }, Way::Typed);
         let marked = |name: &str| {
-            format!(
-                "---\nkind: note\nwhere: home/{name}\nagent: global/rule/{name}.md\n---\n# One\n"
-            )
+            format!("---\nkind: note\nwhere: home/{name}\nlives: on-{HERE}\n---\n# One\n")
         };
         let here = world.doc_in(&marked("here"), Some(folder));
         let common = world.doc(&marked("common"));
@@ -923,14 +922,22 @@ fn words_for_one_computer_wait_when_who_let_them_out_did_not_know_of_computers()
         for id in [here, common, bare] {
             approved_earlier(&mut world, id, knows && id != bare);
         }
-        world.with(&plain());
+        let mut union = plain();
+        union.of.computers = [Computer::This, Computer::Everyone].into();
+        let says = Pattern::read("on-{computer}").unwrap();
+        union.of.marked = Some(ComputerMark::new("Lives".into(), says).unwrap());
+        world.with(&union);
 
         let state = read_back_as_earlier(&world);
         assert!(state.docs[&here].hands.contains(&Hand::Earlier));
         let laid = world.due_in(&state, &|_, _| true);
-        let others = |id| laid.due.iter().find(|one| one.id == id).unwrap().others;
-        assert_eq!(others(here), !knows);
-        assert!(!others(common) && !others(bare));
+        let others = |id| {
+            let one = laid.due.iter().find(|one| one.id == id);
+            one.map(|one| one.others)
+        };
+        assert_eq!(others(here), Some(!knows));
+        assert_eq!(others(bare), Some(false));
+        assert_eq!(others(common), None, "its folder is for every computer");
     }
 }
 
@@ -994,7 +1001,7 @@ fn a_document_goes_to_the_targets_its_fields_say_and_moves_when_they_change() {
 }
 
 #[test]
-fn a_document_waits_its_first_time_in_each_place_and_then_goes_on() {
+fn a_document_waits_its_first_time_once_for_every_place_and_then_goes_on() {
     let mut world = World::new();
     let id = world.doc(NOTES);
     let mut union = plain();
@@ -1015,13 +1022,29 @@ fn a_document_waits_its_first_time_in_each_place_and_then_goes_on() {
         there: None,
     };
     world.book.answer(&at, yes(NOTES));
-    assert_eq!(world.turn(), [Act::Write, first]);
+    assert_eq!(world.turn(), [Act::Write, first], "looked at before it");
+    assert_eq!(world.turn(), [Act::Rest, Act::Write]);
     let more = NOTES.replace("# One", "# Two");
     world.says(id, &more, Way::Typed);
-    assert_eq!(world.turn(), [Act::Write, first], "it was here before");
+    assert_eq!(world.turn(), [Act::Write, Act::Write]);
     let moved = more.replace("plans", "ideas");
     world.says(id, &moved, Way::Typed);
-    assert_eq!(world.turn(), [Act::Write, first, Act::Leave]);
+    let leaves = [Act::Write, Act::Write, Act::Leave, Act::Leave];
+    assert_eq!(world.turn(), leaves);
+
+    let next = world.doc(NOTES);
+    let new_one = |world: &mut World| -> Vec<Act> {
+        let acts = world.turn().into_iter();
+        acts.filter(|act| *act != Act::Rest).collect()
+    };
+    assert_eq!(new_one(&mut world), [first, first]);
+    let mirror = world.due().due[0].mirror.clone();
+    world
+        .book
+        .let_out(&format!("{mirror}er"), &next.to_string());
+    assert_eq!(new_one(&mut world), [first, first], "it is another union");
+    world.book.let_out(&mirror, &next.to_string());
+    assert_eq!(new_one(&mut world), [Act::Write, Act::Write]);
     let far = plain();
     assert!(!far.first && !serde_json::to_string(&far).unwrap().contains("first"));
 }

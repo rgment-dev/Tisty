@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use tisty_core::api::documents::selecting::{Computer, Pattern, Selection, Wanted, Ways};
+use tisty_core::api::documents::selecting::{
+    Computer, ComputerMark, Pattern, Selection, Wanted, Ways,
+};
 use tisty_core::model::{DocId, Tag};
 use tisty_plugin::calls::things::{ComputerOf, FieldValue, FieldWanted, Fields, Filter, Named};
 use tisty_plugin::calls::{Fault, Refused};
@@ -11,18 +13,34 @@ pub type Finds<'a> = &'a dyn Fn(&str) -> Option<DocId>;
 /// What Tisty looks for when a plugin gives a filter. `at` names the argument in a refusal.
 pub fn selection(asked: Filter, finds: Finds<'_>, at: &str) -> Result<Selection, Fault> {
     let wrong = || Fault::invalid(at);
-    let parent = match &asked.parent.0 {
+    // Taken apart whole: one that a plugin asks for and nobody reads would let in more than it said.
+    let Filter {
+        folder,
+        parent,
+        kinds,
+        tags,
+        computers,
+        marked,
+        made_here,
+        fields,
+        head,
+    } = asked;
+    let parent = match &parent.0 {
         Some(id) => Some(finds(id.as_str()).ok_or(Refused::Missing)?),
         None => None,
     };
-    let tags = asked.tags.0.into_iter().flatten();
+    let tags = tags.0.into_iter().flatten();
     let tags: Result<BTreeSet<Tag>, _> = tags.map(|one| Tag::new(one.as_str())).collect();
-    let computers = asked.computers.0.into_iter().flatten();
+    let computers = computers.0.into_iter().flatten();
+    let marked = marked.0.map(|one| {
+        let says = Pattern::read(one.says.as_str()).ok()?;
+        ComputerMark::new(one.field.into_string(), says).ok()
+    });
     Ok(Selection {
         docs: BTreeSet::new(),
-        folder: asked.folder.0.map(|one| one.0),
+        folder: folder.0.map(|one| one.0),
         parent,
-        kinds: (asked.kinds.0.into_iter().flatten())
+        kinds: (kinds.0.into_iter().flatten())
             .map(|one| one.into_string())
             .collect(),
         tags: tags.map_err(|_| wrong())?,
@@ -32,8 +50,13 @@ pub fn selection(asked: Filter, finds: Finds<'_>, at: &str) -> Result<Selection,
                 ComputerOf::Everyone => Computer::Everyone,
             })
             .collect(),
-        fields: wanted(asked.fields.0).ok_or_else(wrong)?,
-        head: wanted(asked.head.0).ok_or_else(wrong)?,
+        marked: match marked {
+            Some(one) => Some(one.ok_or_else(wrong)?),
+            None => None,
+        },
+        made_here,
+        fields: wanted(fields.0).ok_or_else(wrong)?,
+        head: wanted(head.0).ok_or_else(wrong)?,
     })
 }
 

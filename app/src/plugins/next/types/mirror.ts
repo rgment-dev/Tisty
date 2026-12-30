@@ -146,8 +146,8 @@ export interface MirrorAsked {
   /** Whether what the person approved on another computer waits for their yes on each one. */
   readonly elsewhere?: boolean;
   /**
-   * Whether each thing waits for the person's yes before it goes to a place for the first time, on
-   * each computer. After that yes it goes on by itself.
+   * Whether each thing waits for the person's yes before it first goes out, on each computer. That
+   * yes is for all the places of the mirror, and after it the thing goes on by itself.
    */
   readonly first?: boolean;
   /**

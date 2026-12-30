@@ -175,6 +175,12 @@ impl Selection {
             .is_none_or(|one| one.agrees(fields, computer_of(state, &folders_up(state, kept))))
     }
 
+    /// Whether its header and its folder say that a document is for one computer, as whoever asks declared it.
+    pub(crate) fn for_one_computer(&self, state: &State, kept: &Kept, body: &str) -> bool {
+        let there = |one: &ComputerMark| one.is_in(&front::fields(body));
+        self.mark().is_some_and(there) && computer_of(state, &folders_up(state, kept)).is_some()
+    }
+
     fn mark(&self) -> Option<&ComputerMark> {
         self.marked.as_ref().filter(|_| !self.computers.is_empty())
     }
@@ -225,11 +231,6 @@ fn homeless(state: &State, kept: &Kept) -> bool {
 fn computer_of<'s>(state: &'s State, up: &[FolderId]) -> Option<&'s DeviceId> {
     up.iter()
         .find_map(|id| state.folders.get(id)?.computer.as_ref())
-}
-
-/// Whether the folder it is in, or any above, is for one computer.
-pub(crate) fn of_a_computer(state: &State, kept: &Kept) -> bool {
-    computer_of(state, &folders_up(state, kept)).is_some()
 }
 
 fn folders_up(state: &State, kept: &Kept) -> Vec<FolderId> {
