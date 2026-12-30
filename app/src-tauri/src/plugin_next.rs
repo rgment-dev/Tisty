@@ -10,7 +10,7 @@ use crate::Session;
 use crate::plugin_bridge::{doc_reached, doc_within};
 
 mod activity;
-mod clock;
+pub(crate) mod clock;
 mod device;
 mod drafts;
 mod files;
