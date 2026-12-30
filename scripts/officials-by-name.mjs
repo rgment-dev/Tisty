@@ -76,6 +76,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugin_frame.rs", has: "open.together", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "together: bool", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_next/talks.rs", has: "one.provenance.allows(rule)", why: "Trust: a package nobody reviewed never keeps the agents given to the one before." },
+  { file: "app/src-tauri/src/plugin_lending.rs", has: "fences::reviewed(record.provenance)", why: "Trust: what the person closed goes only to one that Tisty reviewed, whoever made it." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "together: one.together", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "community || record.is_official()", why: "Community switch: what comes with Tisty opens without it." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "provenance_name(record.provenance)", why: "Where it came from, told to the window, and needed to claim a block." },
