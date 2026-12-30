@@ -29,7 +29,7 @@ impl Of {
     }
 
     /// The key that says so in the book, when it is of this plugin.
-    pub(super) fn key_in<'a>(said: &'a str, whose: &Whose) -> Option<&'a str> {
+    pub fn key_of<'a>(said: &'a str, whose: &Whose) -> Option<&'a str> {
         said.strip_prefix(OWN)?.strip_prefix(&named(whose, ""))
     }
 }

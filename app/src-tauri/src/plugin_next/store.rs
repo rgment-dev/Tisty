@@ -4,6 +4,7 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use serde_json::{Value, json as said};
 use tisty_core::api::programs::plugin_data::{self, Slot};
+use tisty_core::api::syncing::mirror::{Owned, Why};
 use tisty_core::event::{self, OWN};
 use tisty_core::state::State;
 use tisty_plugin::bridge::{Method, holds};
@@ -204,6 +205,34 @@ pub fn keeps(session: &Session, record: &Installed, key: &str) -> Result<bool, F
     let slot = Slot { of: None, key };
     let found = store.found(&session.state, &session.paths.private(), &slot)?;
     Ok(found.is_some())
+}
+
+/// What the plugin keeps for itself under that name, for a mirror to take.
+pub fn owned(
+    state: &State,
+    private: &std::path::Path,
+    record: &Installed,
+    key: &str,
+) -> Result<Option<Owned>, Why> {
+    let store = Store::of(record);
+    let slot = Slot {
+        of: None,
+        key: key.to_owned(),
+    };
+    let far = state
+        .plugin_data
+        .drawer(&whose(record), OWN)
+        .and_then(|drawer| drawer.get(&slot));
+    let found = store.found(state, private, &slot);
+    match found.map_err(|_| Why::Failed)? {
+        // With one of its permissions gone there may be more than is seen, and what is not seen is not gone.
+        None if !store.here || far.is_some() => Err(Why::Unagreed),
+        _ if far.is_some() && !store.synced => Err(Why::Unagreed),
+        found => Ok(found.map(|one| Owned {
+            by: far.filter(|_| one.synced).map(|far| far.by.clone()),
+            value: one.value,
+        })),
+    }
 }
 
 /// What one plugin keeps, wherever it is: in its names, beside them, or in the log. Each part answers only to its own

@@ -1,0 +1,300 @@
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+use tisty_core::Op;
+use tisty_core::api::syncing::mirror::{Act, Grant, Of, foresee, named as mirror_of, signed};
+use tisty_core::event::{DocAdd, Said, Way, Whence};
+use tisty_plugin::family::testing::{Early, early};
+use ulid::Ulid;
+
+use super::*;
+use crate::housed::Housed;
+use crate::plugin_placed::standing::Linux;
+use crate::{Session, held};
+
+const HERE: &str = "one.example";
+pub(crate) const EVERY: &[&str] = &["mirror.out", "mirror.in", "docs.read", "store.own"];
+
+pub(crate) struct Room {
+    pub session: Housed<Mutex<Session>>,
+    pub away: tempfile::TempDir,
+    pub book: Book,
+    _early: Early,
+}
+
+pub(crate) fn holding(all: &[&str]) -> Installed {
+    let one = |id: &&str| json!({ "id": id, "required": false, "reach": "everything" });
+    let granted: Vec<Value> = all.iter().map(one).collect();
+    let record = json!({
+        "id": HERE, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
+        "provenance": "reviewed", "declared": granted, "granted": granted,
+    });
+    Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+impl Room {
+    pub fn new() -> Self {
+        let session = Housed::new(|at| {
+            let paths = Paths::new(at.join("data"), at.join("config"));
+            std::fs::create_dir_all(paths.docs()).unwrap();
+            Mutex::new(Session::at(paths).unwrap())
+        });
+        let book = Book::fresh(&held(&session).config.device_id.0);
+        // With no dot in front: agents take what is under one as orders.
+        let away = tempfile::Builder::new().prefix("away").tempdir().unwrap();
+        Self {
+            session,
+            away,
+            book,
+            _early: early(),
+        }
+    }
+
+    pub fn folder(&self, name: &str) -> PathBuf {
+        let at = self.away.path().join(name);
+        std::fs::create_dir_all(&at).unwrap();
+        at
+    }
+
+    pub fn doc(&mut self, title: &str) -> String {
+        let body = format!("# {title}\n");
+        let mut now = held(&self.session);
+        let at = now.paths.docs();
+        let made = tisty_core::docs::create(&at, &now.config.device_id, &body).unwrap();
+        let d = DocAdd {
+            file: made.id.clone(),
+            order: made.id.clone(),
+            said: Some(Said::of(&body)),
+            ..DocAdd::default()
+        };
+        let id = Ulid::generate();
+        now.store.words_from(Some(Whence::by(Way::Typed)));
+        now.commit(Op::DocAdd { id, d }).unwrap();
+        made.id
+    }
+
+    /// As the person gave it, for those uses.
+    pub fn gives(&self, place: &str, at: &Path, uses: &[&str]) {
+        let real = at.canonicalize().unwrap();
+        let all = json!([{
+            "id": place, "title": "Notes", "kind": "folder", "uses": uses, "at": at, "real": real,
+        }]);
+        let kept = held(&self.session).paths.plugin_places();
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(kept.join(format!("{HERE}.json")), all.to_string()).unwrap();
+    }
+
+    pub fn keeps(&mut self, record: &Installed, union: Value) {
+        let union = serde_json::from_value(union).unwrap();
+        let by = whose(record);
+        let mut now = held(&self.session);
+        let all = vec![("notes".to_owned(), Some(union))];
+        let (device, at) = (&now.config.device_id, jiff::Timestamp::now());
+        let ops = now.state.mirroring(device, at, &by, all);
+        now.commit_all(ops.unwrap()).unwrap();
+        let said = now.state.mirrors().next().unwrap().print();
+        drop(now);
+        let grant = Grant {
+            said,
+            ..Grant::default()
+        };
+        self.book.grant(&mirror_of(&by, "notes"), Some(grant));
+    }
+
+    pub fn asks<T>(&self, record: &Installed, look: impl FnOnce(&Ground<'_>) -> T) -> T {
+        let none = |_: &str| None;
+        let own = |at: &Path| at.ends_with("own");
+        let linux = Linux {
+            registered: &Vec::new,
+            running: &Vec::new,
+            inside: &|_| None,
+        };
+        let on = Computer::with(self.away.path().to_owned(), &none, &own, linux);
+        let records = [record.clone()];
+        let (state, paths) = self.now();
+        look(&Ground::of(&on, &paths, &records, named(&state)))
+    }
+
+    fn laid(&self, record: &Installed) -> Laid {
+        let (state, _) = self.now();
+        let here = held(&self.session).config.device_id.clone();
+        self.asks(record, |ground| ground.laid(&state, &here, &self.book))
+    }
+
+    fn now(&self) -> (Arc<State>, Paths) {
+        let now = held(&self.session);
+        (Arc::clone(&now.state), now.paths.clone())
+    }
+
+    fn whys(&self, record: &Installed) -> Vec<Why> {
+        let laid = self.laid(record);
+        assert!(laid.due.is_empty(), "{laid:?}");
+        laid.held.iter().map(|one| one.why).collect()
+    }
+}
+
+pub(crate) fn to(at: &str) -> Value {
+    json!({ "of": { "fields": {}, "kinds": [], "made_here": false }, "to": [{ "place": "notes", "at": at }] })
+}
+
+pub(crate) fn of_docs(room: &Room, ids: &[&str], at: &str, ways: (bool, bool)) -> Value {
+    let id = |file: &&str| {
+        let (state, _) = room.now();
+        let kept = state.docs.values().find(|one| one.file == **file);
+        kept.unwrap().id
+    };
+    let docs: Vec<_> = ids.iter().map(id).collect();
+    let mut said = to(at);
+    said["of"] = json!({ "docs": docs });
+    said["ways"] = json!({ "out": ways.0, "back": ways.1 });
+    said
+}
+
+#[test]
+fn a_folder_the_person_gave_is_written_and_no_other_is() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    assert_eq!(room.whys(&record), [Why::Unchosen], "nobody chose it here");
+
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    let laid = room.laid(&record);
+    assert_eq!(laid.held, []);
+    let things: Vec<_> = laid.due.iter().map(|one| one.thing()).collect();
+    let home = room.away.path().join("mirrors");
+    let seen = foresee(&home, &room.book, &things);
+    assert_eq!(seen[0].act, Act::Write);
+    let written = at.canonicalize().unwrap().join("Trip.md");
+    assert_eq!(seen[0].at, PathBuf::from(standing::shown(&written)));
+
+    std::fs::remove_dir(&at).unwrap();
+    assert_eq!(room.whys(&record), [Why::NoPlace]);
+}
+
+#[test]
+fn each_way_takes_its_permission_and_a_place_given_for_it() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    let whole = holding(EVERY);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
+    room.keeps(&whole, union);
+    for uses in [&["out"], &["in"], &["read"]] {
+        room.gives("notes", &at, uses);
+        assert_eq!(room.whys(&whole), [Why::Unagreed], "{uses:?}");
+    }
+    room.gives("notes", &at, &["out", "in"]);
+    let laid = room.laid(&whole);
+    assert_eq!(laid.due.len(), 1, "{laid:?}");
+    for one in ["mirror.out", "mirror.in"] {
+        let less: Vec<&str> = EVERY.iter().copied().filter(|it| *it != one).collect();
+        assert_eq!(room.whys(&holding(&less)), [Why::Unagreed], "{one}");
+    }
+}
+
+#[test]
+fn a_plugin_that_is_gone_or_came_by_hand_keeps_nothing_of_another() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    let mut loose = record.clone();
+    loose.provenance = tisty_plugin::trust::Provenance::Loose;
+    assert_eq!(room.whys(&loose), [Why::Unagreed]);
+    let mut other = record;
+    other.id = "two.example".into();
+    assert_eq!(room.whys(&other), [Why::Unagreed]);
+}
+
+#[test]
+fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own_by_the_file() {
+    for (file, permission, uses) in [
+        ("AGENTS.md", "mirror.obeyed", "obeyed"),
+        (".codex/prompts/{title}.md", "mirror.obeyed", "obeyed"),
+        ("rules/{title}.mdc", "mirror.obeyed", "obeyed"),
+        ("{title}.sh", "mirror.runnable", "runnable"),
+        (".vscode/{title}.md", "mirror.runnable", "runnable"),
+        ("settings.json", "mirror.runnable", "runnable"),
+    ] {
+        let mut room = Room::new();
+        let doc = room.doc("Trip");
+        let at = room.folder("notes");
+        let more = [EVERY, &[permission]].concat();
+        let union = of_docs(&room, &[&doc], file, (true, false));
+        room.keeps(&holding(&more), union);
+        room.gives("notes", &at, &["out", uses]);
+        assert_eq!(room.whys(&holding(EVERY)), [Why::Barred], "{file}");
+        assert_eq!(room.laid(&holding(&more)).due.len(), 1, "{file}");
+        room.gives("notes", &at, &["out"]);
+        assert_eq!(room.whys(&holding(&more)), [Why::Barred], "{file}");
+    }
+}
+
+#[test]
+fn passwords_and_the_folders_of_tisty_are_never_touched() {
+    let whole = holding(&[EVERY, &["mirror.obeyed", "mirror.runnable"]].concat());
+    for file in ["id_rsa", ".ssh/{title}.md", "own/{title}.md", ".npmrc"] {
+        let mut room = Room::new();
+        let doc = room.doc("Trip");
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "in", "obeyed", "runnable"]);
+        for ways in [(true, false), (false, true)] {
+            let union = of_docs(&room, &[&doc], file, ways);
+            room.keeps(&whole, union);
+            assert_eq!(room.whys(&whole), [Why::Barred], "{file} {ways:?}");
+        }
+    }
+}
+
+#[test]
+fn what_the_plugin_keeps_goes_out_while_it_may_keep_it() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    let private = room.now().1.private();
+    let set = crate::plugin_own::Asked::set("entry", json!("words")).unwrap();
+    crate::plugin_own::answered(&private, &record.id, set).unwrap();
+    let mut union = to("{title}.txt");
+    union["of"] = json!({});
+    union["own"] = json!(["entry"]);
+    union["ways"] = json!({ "out": true, "back": false });
+    room.keeps(&record, union);
+    let laid = room.laid(&record);
+    assert!(matches!(&laid.due[0].id, Of::Own { key, .. } if key == "entry"));
+    let without = holding(&["mirror.out"]);
+    assert_eq!(room.whys(&without), [Why::Unagreed], "it is not gone");
+}
+
+#[test]
+fn what_let_a_file_be_written_is_asked_again_as_it_is_then() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&record, union);
+    let from = signed(&mirror_of(&whose(&record), "notes"), "notes");
+    let file = room.laid(&record).due[0].at().to_owned();
+    let stands = |room: &Room, record: &Installed, from: &str, at: &Path| {
+        room.asks(record, |ground| ground.stands(&room.now().0, from, at))
+    };
+    assert_eq!(stands(&room, &record, &from, &file), Ok(()));
+    let run = file.with_file_name("run.sh");
+    assert_eq!(stands(&room, &record, &from, &run), Err(Why::Barred));
+    let out = room.away.path().join("Trip.md");
+    assert_eq!(stands(&room, &record, &from, &out), Err(Why::Moved));
+    let less = holding(&["docs.read"]);
+    assert_eq!(stands(&room, &less, &from, &file), Err(Why::Unagreed));
+    let none = signed(&mirror_of(&whose(&record), "none"), "notes");
+    assert_eq!(stands(&room, &record, &none, &file), Err(Why::Unagreed));
+    std::fs::remove_file(room.now().1.plugin_places().join("one.example.json")).unwrap();
+    assert_eq!(stands(&room, &record, &from, &file), Err(Why::Unchosen));
+}

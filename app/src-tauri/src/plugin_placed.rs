@@ -109,7 +109,7 @@ fn file(private: &Path, id: &str) -> PathBuf {
 static WRITING: Mutex<()> = Mutex::new(());
 
 // One that is there and cannot be read is never taken for an empty one: what the person chose would be written over.
-fn read(private: &Path, id: &str) -> Result<Places, Refused> {
+pub(crate) fn read(private: &Path, id: &str) -> Result<Places, Refused> {
     match std::fs::read(file(private, id)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| Refused::Failed),
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Places::default()),

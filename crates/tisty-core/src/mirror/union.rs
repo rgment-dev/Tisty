@@ -336,6 +336,11 @@ impl Due {
         &self.at
     }
 
+    /// What signs it: the mirror and the place.
+    pub fn from(&self) -> &str {
+        &self.from
+    }
+
     /// The folder its place is here.
     pub fn root(&self) -> &Path {
         &self.root
@@ -603,7 +608,7 @@ fn of_another(here: &Here<'_>, book: &Book, seen: &BTreeSet<String>, one: &Due) 
 
 fn still_owned(here: &Here<'_>, said: &str) -> bool {
     let kept = |set: Set<'_>| {
-        let key = Of::key_in(said, set.whose);
+        let key = Of::key_of(said, set.whose);
         key.is_some_and(|key| !matches!((here.owned)(set.whose, key), Ok(None)))
     };
     here.state.mirrors().any(kept)
