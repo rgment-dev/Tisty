@@ -3,6 +3,7 @@ use tisty_core::event::DocAdd;
 use tisty_core::{Op, Paths};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
+use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;

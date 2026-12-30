@@ -20,7 +20,6 @@ use tisty_plugin::calls::drafts::{
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::record::Installed;
-use tisty_plugin::trust::Provenance;
 
 use super::Asked;
 use crate::plugin_bridge::{Approved, doc_judged, doc_named, doc_writable, json};
@@ -71,9 +70,9 @@ impl Drafts {
 
 /// One installed by hand can take any id, so it never reads what the published one holds.
 fn key_of(record: &Installed) -> String {
-    match record.provenance {
-        Provenance::Loose => loose(&record.id),
-        _ => record.id.clone(),
+    match crate::plugin_synced::whose(record).loose {
+        true => loose(&record.id),
+        false => record.id.clone(),
     }
 }
 
@@ -784,9 +783,10 @@ impl Desk<'_> {
     /// What the run before left: a save it did not live to tell of, and what was to be saved once its page closed.
     fn begin(&self) -> Result<Vec<Did>, Fault> {
         // An update cut halfway: nobody can say any more that they are this one's.
-        let other = match self.record.provenance {
-            Provenance::Loose => self.record.id.clone(),
-            _ => loose(&self.record.id),
+        let id = &self.record.id;
+        let other = match self.key == *id {
+            true => loose(id),
+            false => id.clone(),
         };
         self.drafts.left_behind(&other).map_err(refused)?;
         let reads = |sent: &Sent| self.reads(sent);
