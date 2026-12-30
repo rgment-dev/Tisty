@@ -390,15 +390,20 @@ export type PartAgainst =
   /** It would take the place of another one. */
   | "covers";
 
-/** Which piece of a file. */
+/**
+ * Which piece of a file. One of another format, as TOML or YAML, answers unfit to any of them, and
+ * can only be kept whole.
+ */
 export type PartKind =
-  /** What a key holds, in JSON, TOML or YAML. */
+  /** What a key holds, in a JSON file. */
   | "key"
-  /** One line. */
+  /** One line, in a Markdown or a plain text file. */
   | "line"
-  /** What goes under a heading. */
+  /** What goes under a heading, in a Markdown file. */
   | "section"
-  /** One item of a list, which Tisty marks as its own. It never touches those of the person. */
+  /**
+   * One item of a list, in a JSON file. Tisty knows its own, and never touches those of the person.
+   */
   | "item";
 
 /** What a piece is to be turned into. */
