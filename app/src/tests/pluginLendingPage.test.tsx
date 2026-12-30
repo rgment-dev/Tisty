@@ -2,7 +2,7 @@ import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const rust = vi.hoisted(() => ({
-  lent: {} as Record<string, string[]>,
+  lent: {} as Record<string, { to: string[]; keepsDiagrams?: boolean }>,
   drawn: new Map<string, Promise<string>>(),
 }));
 
@@ -83,7 +83,7 @@ afterEach(() => setOpen(null));
 
 describe("a page that stays in view while the next document is drawn", () => {
   it("is never lent by the rule of the document that comes", async () => {
-    rust.lent = { hidden: [], open: ["charts"] };
+    rust.lent = { hidden: { to: [] }, open: { to: ["charts"] } };
     const view = render(shown("hidden", "secret"));
     const page = await loaded(view.container);
     await settles();
@@ -97,7 +97,7 @@ describe("a page that stays in view while the next document is drawn", () => {
   });
 
   it("keeps its drawings until then", async () => {
-    rust.lent = { open: ["charts"], hidden: [] };
+    rust.lent = { open: { to: ["charts"] }, hidden: { to: [] } };
     const view = render(shown("open", "mine"));
     const page = await loaded(view.container);
     await waitFor(() => expect(got).toEqual(["mine"]));
@@ -110,7 +110,7 @@ describe("a page that stays in view while the next document is drawn", () => {
   });
 
   it("draws the blocks of a new page once its first save gives it a file", async () => {
-    rust.lent = { saved: ["charts"] };
+    rust.lent = { saved: { to: ["charts"] } };
     const view = render(shown("unwritten:task", "first"));
     const page = await loaded(view.container);
     await settles();

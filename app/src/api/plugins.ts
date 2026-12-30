@@ -265,10 +265,16 @@ export const pluginSave = (
   bytes: readonly number[],
 ): Promise<Answered> => invoke("plugin_save", { id, name, kind, bytes });
 
-// By document, the plugins its blocks may go to: Rust judges, and the window lends to nobody else but Tisty's own.
+/** The plugins the blocks of a document may go to. With `keepsDiagrams` its diagrams go to none of them. */
+export interface LentTo {
+  readonly to: readonly string[];
+  readonly keepsDiagrams?: boolean;
+}
+
+// By document: Rust judges, and the window lends to nobody else but the one that draws the diagrams everywhere.
 export const pluginBlocksLent = (
   files: readonly string[],
-): Promise<Readonly<Record<string, readonly string[]>>> => invoke("plugin_blocks_lent", { files });
+): Promise<Readonly<Record<string, LentTo>>> => invoke("plugin_blocks_lent", { files });
 
 export const pluginBlockOrder = (): Promise<number> => invoke("plugin_block_order");
 

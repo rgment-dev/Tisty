@@ -3,12 +3,13 @@ import { writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import type { Finished } from "tisty-editor/read";
 import type { PieceShowing } from "../pieceWindow";
 import type { OpenPlugin } from "./pluginOpened";
+import type { LentTo } from "./plugins";
 
 export interface Unfinished {
   name: string;
   html: string;
   /** The plugins its blocks may go to. */
-  lent?: readonly string[];
+  lent?: LentTo;
 }
 
 export const finishingAsked = (): Promise<Unfinished[]> => invoke("finishing_asked");

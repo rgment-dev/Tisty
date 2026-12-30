@@ -32,7 +32,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: (cmd: string, args: { files?: string[] }) =>
     Promise.resolve(
       cmd === "plugin_blocks_lent"
-        ? Object.fromEntries((args.files ?? []).map((one) => [one, ["diagrams"]]))
+        ? Object.fromEntries((args.files ?? []).map((one) => [one, { to: ["diagrams"] }]))
         : null,
     ),
 }));

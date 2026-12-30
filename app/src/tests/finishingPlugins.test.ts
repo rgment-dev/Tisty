@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const held = vi.hoisted(() => ({
-  asked: [] as { name: string; html: string; lent?: string[] }[],
+  asked: [] as { name: string; html: string; lent?: { to: string[] } }[],
   answered: [] as unknown[],
   looks: undefined as undefined | (() => Promise<unknown>),
   blocks: [] as unknown[],
@@ -99,8 +99,8 @@ describe("finishing what is asked with what the plugins draw", () => {
   it("hands a community plugin only the pages Rust lends it, and shares the same words as code in the others", async () => {
     held.inForce = async () => [charts];
     held.asked = [
-      { name: "a", html: fence("charts", "same"), lent: [] },
-      { name: "b", html: fence("charts", "same"), lent: ["acme"] },
+      { name: "a", html: fence("charts", "same"), lent: { to: [] } },
+      { name: "b", html: fence("charts", "same"), lent: { to: ["acme"] } },
       { name: "c", html: fence("charts", "secret") },
     ];
     await finishWhatIsAsked();

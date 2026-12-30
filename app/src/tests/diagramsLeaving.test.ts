@@ -16,7 +16,7 @@ vi.mock("../core", async (original) => ({
   docDrawn: async () => held.html,
 }));
 vi.mock("../api/app", () => ({
-  finishingAsked: async () => [{ name: "a", html: held.html, lent: [] }],
+  finishingAsked: async () => [{ name: "a", html: held.html, lent: { to: [] } }],
   finishingAnswered: async (answers: (typeof held.answered)[number]) => {
     held.answered.push(answers);
   },

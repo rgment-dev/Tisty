@@ -278,7 +278,7 @@
   "pluginBlocksOf": "Bloques {{name}}",
   "pluginMermaidWhy": "Elige qué complemento los dibuja.",
   "pluginMermaidOwn": "Ninguno: se ven como código",
-  "pluginMermaidClosed": "En documentos cerrados a complementos verás el código.",
+  "pluginMermaidClosed": "En los documentos que cierres a los agentes o a los complementos, también tu diario, verás el código.",
   "pluginNoWarningUnread": "Primero lee lo que puede hacer y marca la casilla.",
   "pluginNoUnverified": "Está sin verificar: confirma primero que quieres instalarlo.",
   "pluginNoAlreadyInstalled": "{{name}} ya está instalado.",

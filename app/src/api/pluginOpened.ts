@@ -41,6 +41,8 @@ export interface OpenPlugin {
   readonly locales?: Readonly<Record<string, PluginLocale>>;
   // It may draw the `mermaid` and `mmd` fences. Only the one the person has draw them carries those blocks.
   readonly drawsMermaid?: boolean;
+  /** It draws those of a closed document too: its words cannot leave it. */
+  readonly lentEverywhere?: boolean;
   // The kinds of event the person let it hear; its frames are told of each, with no answer expected.
   readonly hears?: readonly string[];
   // Its page out of sight closes when nobody has used it for a while, and opens again when it is needed. One that does

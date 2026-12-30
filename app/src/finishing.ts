@@ -22,7 +22,7 @@ const fencedBy = async (
   asked: readonly Unfinished[],
   plugins: readonly OpenPlugin[],
 ): Promise<(at: number) => Fenced> => {
-  const pages = asked.map(({ html, lent = [] }) => ({
+  const pages = asked.map(({ html, lent }) => ({
     fences: fencesIn(new DOMParser().parseFromString(html, "text/html")),
     drawers: drawersOf(lentAmong(plugins, lent)),
     lent: lentAmong(plugins, lent),

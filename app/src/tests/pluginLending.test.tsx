@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
 const rust = vi.hoisted(() => ({
-  lent: {} as Record<string, string[]>,
+  lent: {} as Record<string, { to: string[]; keepsDiagrams?: boolean }>,
   asked: [] as string[][],
   fails: false,
   waits: null as null | Promise<void>,
@@ -98,7 +98,7 @@ afterEach(() => {
 
 describe("whom the blocks of a document go to", () => {
   it("is asked once for all of them, and the one of the diagrams is in each", async () => {
-    rust.lent = { open: ["charts"], diary: [] };
+    rust.lent = { open: { to: ["charts"] }, diary: { to: [] } };
     const to = await lentIn(["open", "diary"]);
     expect(rust.asked).toEqual([["open", "diary"]]);
     expect(ids(to("open"))).toEqual(["charts", "diagrams"]);
@@ -110,7 +110,7 @@ describe("whom the blocks of a document go to", () => {
   it("leaves the other blocks of the one that draws the diagrams to what Rust says", async () => {
     const both = drawer("mmd", "diagrams:own");
     setOpen([both]);
-    rust.lent = { open: ["diagrams"], hidden: [] };
+    rust.lent = { open: { to: ["diagrams"] }, hidden: { to: [] } };
     const to = await lentIn(["open", "hidden"]);
     const languages = (file: string) =>
       to(file).map((one) => one.contributes.blocks.map(({ language }) => language));
@@ -120,9 +120,27 @@ describe("whom the blocks of a document go to", () => {
     expect(to("hidden")[0]).toBe(lentAnywhere()[0]);
   });
 
+  it("keeps the diagrams of a closed one from a plugin that does not draw them everywhere", async () => {
+    const blocks = ["mermaid", "mmd", "csv"].map(block);
+    const chosen = drawing("charts", { contributes: { ...community.contributes, blocks } });
+    setOpen([chosen]);
+    rust.lent = { open: { to: ["charts"] }, closed: { to: ["charts"], keepsDiagrams: true } };
+    const to = await lentIn(["open", "closed"]);
+    const languages = (file: string) =>
+      to(file).flatMap((one) => one.contributes.blocks.map(({ language }) => language));
+    expect(languages("open")).toEqual(["mermaid", "mmd", "csv"]);
+    expect(languages("closed")).toEqual(["csv"]);
+    expect(to("closed")[0]).toBe(to("closed")[0]);
+  });
+
+  it("leaves the one that draws them everywhere the diagrams of a closed one", async () => {
+    rust.lent = { closed: { to: ["charts", "diagrams"], keepsDiagrams: true } };
+    expect((await lentIn(["closed"]))("closed")).toEqual([community, official]);
+  });
+
   it("is the one of the diagrams alone when the answer fails", async () => {
     rust.fails = true;
-    rust.lent = { open: ["charts"] };
+    rust.lent = { open: { to: ["charts"] } };
     expect(ids((await lentIn(["open"]))("open"))).toEqual(["diagrams"]);
     expect(ids(lentAnywhere())).toEqual(["diagrams"]);
   });
@@ -138,7 +156,7 @@ describe("whom the blocks of a document go to", () => {
 
 describe("a page shown", () => {
   it("asks once for its document, and is known before it is drawn", async () => {
-    rust.lent = { open: ["charts"] };
+    rust.lent = { open: { to: ["charts"] } };
     const { result, rerender } = renderHook(() => useLending("open"));
     expect(ids(result.current.plugins)).toEqual(["diagrams"]);
     await act(() => result.current.known());
@@ -157,17 +175,17 @@ describe("a page shown", () => {
   });
 
   it("asks again when something changes, and takes back what it lent", async () => {
-    rust.lent = { open: ["charts"] };
+    rust.lent = { open: { to: ["charts"] } };
     const { result } = renderHook(() => useLending("open"));
     await waitFor(() => expect(ids(result.current.plugins)).toEqual(["charts", "diagrams"]));
-    rust.lent = { open: [] };
+    rust.lent = { open: { to: [] } };
     act(() => void window.dispatchEvent(new Event(LENDING_CHANGED)));
     await waitFor(() => expect(ids(result.current.plugins)).toEqual(["diagrams"]));
     expect(rust.asked).toHaveLength(2);
   });
 
   it("lends nothing of the last document to the next one while Rust answers", async () => {
-    rust.lent = { open: ["charts"], diary: [] };
+    rust.lent = { open: { to: ["charts"] }, diary: { to: [] } };
     const { result, rerender } = renderHook(({ file }) => useLending(file), {
       initialProps: { file: "open" },
     });

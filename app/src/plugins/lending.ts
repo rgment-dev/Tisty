@@ -1,37 +1,45 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { onTold } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginBlocksLent } from "../api/plugins";
+import { type LentTo, pluginBlocksLent } from "../api/plugins";
 import { blocksOf, isMermaid, openPlugins, useHosted } from "./host";
 
 export const LENDING_CHANGED = "tisty:lending-changed";
 // A page waits this long for the answer before it is shown; past it, its blocks read as code.
 export const ANSWERS_WITHIN_MS = 1_500;
 
-type Everywhere = OpenPlugin & { readonly lentEverywhere?: boolean };
-type Lent = Readonly<Record<string, readonly string[]>>;
+type Lent = Readonly<Record<string, LentTo>>;
 
-const NOBODY: readonly string[] = [];
+const NOBODY: LentTo = { to: [] };
 
-const everywhere = (one: Everywhere) => one.lentEverywhere === true;
+const everywhere = (one: OpenPlugin) => one.lentEverywhere === true;
 
 const others = ({ contributes }: OpenPlugin) =>
   contributes.blocks.some(({ language }) => !isMermaid(language));
 
-const alone = new WeakMap<OpenPlugin, OpenPlugin>();
-
 // Each plugin is one object for as long as it is open, and so is what is left of it.
-const mermaidAlone = (one: OpenPlugin): OpenPlugin => {
-  if (!others(one)) return one;
-  const blocks = one.contributes.blocks.filter(({ language }) => isMermaid(language));
-  const left = alone.get(one) ?? { ...one, contributes: { ...one.contributes, blocks } };
-  alone.set(one, left);
-  return left;
+const leaving = (stays: (language: string) => boolean) => {
+  const left = new WeakMap<OpenPlugin, OpenPlugin>();
+  return (one: OpenPlugin): OpenPlugin => {
+    const { blocks } = one.contributes;
+    if (blocks.every(({ language }) => stays(language))) return one;
+    const kept = blocks.filter(({ language }) => stays(language));
+    const only = left.get(one) ?? { ...one, contributes: { ...one.contributes, blocks: kept } };
+    left.set(one, only);
+    return only;
+  };
 };
 
-const lentTo = (plugins: readonly OpenPlugin[], ids: readonly string[] = NOBODY) =>
+const mermaidAlone = leaving(isMermaid);
+const withoutMermaid = leaving((language) => !isMermaid(language));
+
+const lentTo = (plugins: readonly OpenPlugin[], { to, keepsDiagrams }: LentTo = NOBODY) =>
   plugins
-    .filter((one) => everywhere(one) || ids.includes(one.id))
-    .map((one) => (ids.includes(one.id) ? one : mermaidAlone(one)));
+    .filter((one) => everywhere(one) || to.includes(one.id))
+    .map((one) => {
+      if (!to.includes(one.id)) return mermaidAlone(one);
+      return keepsDiagrams && !everywhere(one) ? withoutMermaid(one) : one;
+    });
 
 /** The one that draws the diagrams whatever the page is, with no other block of its own. */
 export const lentAnywhere = (plugins = openPlugins()): readonly OpenPlugin[] => lentTo(plugins);
@@ -40,8 +48,8 @@ export const lentAnywhere = (plugins = openPlugins()): readonly OpenPlugin[] => 
 export type LentPages = readonly (readonly OpenPlugin[])[];
 
 /** Of `plugins`, those Rust named for one page, and the one of the diagrams. */
-export const lentAmong = (plugins: readonly OpenPlugin[], ids: readonly string[]) =>
-  lentTo(plugins, ids);
+export const lentAmong = (plugins: readonly OpenPlugin[], said: LentTo | undefined) =>
+  lentTo(plugins, said);
 
 const mustAsk = (plugins: readonly OpenPlugin[]) =>
   blocksOf(plugins.filter((one) => !everywhere(one) || others(one))).length > 0;
@@ -78,14 +86,18 @@ interface Lending {
 export function useLending(file: string | undefined): Lending {
   const { plugins } = useHosted();
   const asks = file !== undefined && mustAsk(plugins);
-  const [said, setSaid] = useState<{ file: string; ids: readonly string[] } | null>(null);
+  const [said, setSaid] = useState<{ file: string; lent: LentTo } | null>(null);
   const first = useRef<{ of: string; answer: Promise<unknown> } | null>(null);
   const [again, setAgain] = useState(0);
   useEffect(() => {
     if (!asks) return;
     const changed = () => setAgain((times) => times + 1);
     window.addEventListener(LENDING_CHANGED, changed);
-    return () => window.removeEventListener(LENDING_CHANGED, changed);
+    const door = onTold("diaryDoor", changed);
+    return () => {
+      window.removeEventListener(LENDING_CHANGED, changed);
+      void door.then((stop) => stop());
+    };
   }, [asks]);
 
   useEffect(() => {
@@ -96,7 +108,7 @@ export function useLending(file: string | undefined): Lending {
     }
     let live = true;
     const answer = answered([file]).then((lent) => {
-      if (live) setSaid({ file, ids: lent[file] ?? NOBODY });
+      if (live) setSaid({ file, lent: lent[file] ?? NOBODY });
     });
     if (first.current?.of !== file) first.current = { of: file, answer: within(answer, undefined) };
     return () => {
@@ -104,7 +116,8 @@ export function useLending(file: string | undefined): Lending {
     };
   }, [file, asks, plugins, again]);
 
-  const ids = asks && said?.file === file ? said.ids.join("\n") : "";
-  const lent = useMemo(() => lentTo(plugins, ids ? ids.split("\n") : NOBODY), [plugins, ids]);
+  // The same answer again is the same drawing.
+  const now = JSON.stringify(asks && said?.file === file ? said.lent : NOBODY);
+  const lent = useMemo(() => lentTo(plugins, JSON.parse(now)), [plugins, now]);
   return { plugins: lent, known: () => first.current?.answer ?? Promise.resolve() };
 }

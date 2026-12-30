@@ -278,7 +278,7 @@
   "pluginBlocksOf": "Blocs {{name}}",
   "pluginMermaidWhy": "Choisis l'extension qui les dessine.",
   "pluginMermaidOwn": "Aucune : affichés comme du code",
-  "pluginMermaidClosed": "Dans les documents fermés aux extensions, tu verras le code.",
+  "pluginMermaidClosed": "Dans les documents que tu fermes aux agents ou aux extensions, ton journal compris, tu verras le code.",
   "pluginNoWarningUnread": "Lis d'abord ce qu'elle peut faire et coche la case.",
   "pluginNoUnverified": "Elle n'est pas vérifiée : confirme d'abord que tu veux l'installer.",
   "pluginNoAlreadyInstalled": "{{name}} est déjà installée.",
