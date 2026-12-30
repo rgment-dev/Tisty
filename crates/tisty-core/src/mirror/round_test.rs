@@ -24,6 +24,10 @@ struct Room {
     docs: BTreeMap<String, String>,
     ways: Ways,
     others: bool,
+    /// Those that wait for the person, and those they paused.
+    waits: BTreeSet<&'static str>,
+    paused: BTreeSet<&'static str>,
+    first: bool,
     plain: bool,
     form: Form,
 }
@@ -51,6 +55,9 @@ fn room(ways: Ways) -> Room {
         docs: BTreeMap::new(),
         ways,
         others: false,
+        waits: BTreeSet::new(),
+        paused: BTreeSet::new(),
+        first: false,
         plain: false,
         form: Form::default(),
     }
@@ -84,10 +91,11 @@ impl Room {
                 ways: self.ways,
                 asks: Ways::default(),
                 elsewhere: false,
+                first: self.first,
                 born: Finish::default(),
                 plain: self.plain,
-                others: self.others,
-                paused: false,
+                others: self.others || self.waits.contains(doc.as_str()),
+                paused: self.paused.contains(doc.as_str()),
                 partly: false,
             })
             .collect();
@@ -215,6 +223,7 @@ fn an_answer_is_to_the_words_that_were_seen() {
         keep,
         here: printed(b"mine\n"),
         there: Some(printed(b"theirs\n")),
+        anew: false,
     };
     room.book(|book, root| book.answer(&root.join("a.md"), yes(Side::Doc)));
     room.file("a.md", "newer\n");
@@ -251,12 +260,19 @@ fn a_file_gone_waits_and_a_whole_folder_gone_is_a_disk_away() {
     assert_eq!(room.round(), [Act::Wait(Why::Gone), Act::Rest]);
     std::fs::remove_file(room.root.join("b.md")).unwrap();
     assert_eq!(room.round(), [Act::Wait(Why::NoPlace); 2]);
-    let yes = Answer {
+    let yes = |anew| Answer {
         keep: Side::Doc,
         here: printed(b"one\n"),
         there: None,
+        anew,
     };
-    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    room.book(|book, root| book.answer(&root.join("a.md"), yes(false)));
+    assert_eq!(
+        room.round(),
+        [Act::Wait(Why::NoPlace); 2],
+        "said of one file"
+    );
+    room.book(|book, root| book.answer(&root.join("a.md"), yes(true)));
     assert_eq!(room.round(), [Act::Write, Act::Wait(Why::NoPlace)]);
     std::fs::remove_dir_all(&room.root).unwrap();
     assert_eq!(room.round(), [Act::Wait(Why::NoPlace); 2]);
@@ -273,18 +289,61 @@ fn two_documents_for_one_file_wait_until_the_person_chooses() {
     room.doc("a.md+2", "two\n");
     assert_eq!(room.round(), [Act::Wait(Why::Two); 2]);
     assert_eq!(room.says("a.md"), None);
-    room.book(|book, root| book.choose(&root.join("a.md"), "a.md+2"));
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md+2", ["a.md"]));
     assert_eq!(room.round(), [Act::Wait(Why::Two), Act::Write]);
-    room.book(|book, root| book.choose(&root.join("a.md"), "a.md"));
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md", ["a.md+2"]));
     assert_eq!(room.round(), [Act::Write, Act::Wait(Why::Two)]);
     assert_eq!(room.says("a.md").unwrap(), "one\n");
     room.file("a.md", "outside\n");
-    room.book(|book, root| book.choose(&root.join("a.md"), "a.md+2"));
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md+2", ["a.md"]));
     assert_eq!(
         room.round()[1],
         Act::Wait(Why::Stranger),
         "never joined with the words of another"
     );
+}
+
+#[test]
+fn one_that_waits_or_is_paused_takes_the_file_from_nobody() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    assert_eq!(room.round(), [Act::Write]);
+    let two = Act::Wait(Why::Two);
+    room.doc("a.md+2", "two\n");
+    room.waits.insert("a.md+2");
+    room.doc("a.md", "one more\n");
+    assert_eq!(room.round(), [Act::Write, two]);
+    room.waits.clear();
+    room.paused.insert("a.md+2");
+    room.doc("a.md", "one again\n");
+    assert_eq!(room.round(), [Act::Write, two]);
+    room.paused.clear();
+    assert_eq!(room.round(), [two, two], "now both would write");
+
+    room.paused.insert("a.md");
+    assert_eq!(room.round(), [two, two], "paused, it still holds its file");
+    room.paused.clear();
+    room.waits.insert("a.md");
+    assert_eq!(room.round(), [two, two], "and so it does while it waits");
+    assert_eq!(room.says("a.md").unwrap(), "one again\n");
+}
+
+#[test]
+fn a_third_document_for_one_file_is_asked_again_once_it_would_write() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("a.md+2", "two\n");
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md", ["a.md", "a.md+2"]));
+    let two = Act::Wait(Why::Two);
+    assert_eq!(room.round(), [Act::Write, two]);
+    room.doc("a.md+3", "three\n");
+    room.waits.insert("a.md+3");
+    assert_eq!(room.round(), [Act::Rest, two, two]);
+    room.waits.clear();
+    assert_eq!(room.round(), [two, two, two]);
+    let all = ["a.md", "a.md+2", "a.md+3"];
+    room.book(|book, root| book.choose(&root.join("a.md"), "a.md", all));
+    assert_eq!(room.round(), [Act::Rest, two, two]);
 }
 
 #[test]
@@ -301,6 +360,7 @@ fn a_file_back_to_what_it_said_before_does_not_undo_the_document() {
         keep: Side::File,
         here: printed(b"two\n"),
         there: Some(printed(b"one\n")),
+        anew: false,
     };
     room.book(|book, root| book.answer(&root.join("a.md"), yes));
     assert_eq!(room.round(), [Act::Bring]);
@@ -360,6 +420,7 @@ fn a_document_written_meanwhile_is_not_covered_by_what_comes_back() {
         ways: BOTH,
         asks: Ways::default(),
         elsewhere: false,
+        first: false,
         born: Finish::default(),
         plain: false,
         others: false,
@@ -422,6 +483,7 @@ fn a_file_emptied_or_zeroed_by_a_cut_never_empties_its_document() {
         keep: Side::File,
         here: printed(b"one\n"),
         there: Some(printed(b"")),
+        anew: false,
     };
     room.book(|book, root| book.answer(&root.join("a.md"), yes));
     assert_eq!(room.round(), [Act::Bring], "unless the person says so");
@@ -466,7 +528,7 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
         from: "m/out".into(),
         said: print.clone(),
         file: print.clone(),
-        before: None,
+        before: Vec::new(),
         words: print,
         finish: Finish::default(),
     };
@@ -581,4 +643,544 @@ fn a_file_known_by_its_print_takes_its_words_at_the_first_look() {
     room.doc("a.md", "one\n\nTWO\n");
     assert_eq!(room.round(), [Act::Weave]);
     assert_eq!(room.docs["a.md"], "ONE\n\nTWO\n");
+}
+
+#[test]
+fn a_file_that_only_ends_its_lines_another_way_waits_its_first_time_too() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.file("a.md", "one\r\n");
+    (room.plain, room.first) = (true, true);
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger)]);
+    assert_eq!(room.says("a.md").unwrap(), "one\r\n");
+    room.first = false;
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.says("a.md").unwrap(), "one\n");
+}
+
+#[test]
+fn a_pause_said_while_a_round_goes_on_stands_after_it() {
+    struct Pauses<'a>(&'a Path);
+    impl Desk for Pauses<'_> {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            let mut book = Book::open(self.0, "dev_here").unwrap();
+            let all = crate::mirror::Pause {
+                mirror: "m".into(),
+                doc: None,
+                place: None,
+            };
+            book.pause(all, true);
+            book.keep(self.0).unwrap();
+            Ok(())
+        }
+    }
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.round();
+    room.file("a.md", "two\n");
+    let mut book = Book::open(&room.home, "dev_here").unwrap();
+    let thing = Thing {
+        from: "m/out",
+        doc: "a.md",
+        words: "one\n",
+        root: &room.root,
+        at: room.root.join("a.md"),
+        form: &room.form,
+        ways: BOTH,
+        asks: Ways::default(),
+        elsewhere: false,
+        first: false,
+        born: Finish::default(),
+        plain: false,
+        others: false,
+        paused: false,
+        partly: false,
+    };
+    let told = round(&room.home, &mut book, &[thing], &mut Pauses(&room.home));
+    assert_eq!(told[0].act, Act::Bring);
+    let now = Book::open(&room.home, "dev_here").unwrap();
+    assert!(now.paused("m", "a.md", "out"));
+}
+
+#[test]
+fn a_yes_over_a_file_says_nothing_once_that_file_is_gone() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    room.round();
+    room.doc("a.md", "mine\n");
+    room.file("a.md", "theirs\n");
+    assert_eq!(room.round()[0], Act::Wait(Why::Both));
+    let yes = Answer {
+        keep: Side::Doc,
+        here: printed(b"mine\n"),
+        there: Some(printed(b"theirs\n")),
+        anew: false,
+    };
+    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    let away = room.root.with_file_name("away");
+    std::fs::rename(&room.root, &away).unwrap();
+    std::fs::create_dir(&room.root).unwrap();
+    room.round();
+    assert_eq!(room.says("a.md"), None, "written where the disk was");
+    std::fs::remove_dir_all(&room.root).unwrap();
+    std::fs::rename(&away, &room.root).unwrap();
+    room.round();
+    assert_eq!(room.docs["a.md"], "mine\n");
+}
+
+#[test]
+fn two_names_the_disk_takes_for_one_file_are_two_for_it() {
+    let mut room = room(BOTH);
+    let (one, other) = ("A\u{3a3} b.md", "a\u{3c3} b.md");
+    room.file(one, "x\n");
+    let same = room.says(other).is_some();
+    std::fs::remove_file(room.root.join(one)).unwrap();
+    if !same {
+        return;
+    }
+    room.doc(one, "x\n");
+    room.doc(other, "x\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Two); 2]);
+}
+
+#[test]
+fn a_file_back_to_what_it_said_two_writes_ago_does_not_undo_the_document() {
+    let mut room = room(BOTH);
+    for words in ["one\n", "two\n", "three\n"] {
+        room.doc("a.md", words);
+        room.round();
+    }
+    room.file("a.md", "one\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Older)]);
+    assert_eq!(room.docs["a.md"], "three\n");
+}
+
+#[test]
+fn a_folder_that_becomes_a_link_while_it_is_brought_is_not_written_through() {
+    struct Turns<'a> {
+        root: &'a Path,
+        outside: &'a Path,
+    }
+    impl Desk for Turns<'_> {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            std::fs::rename(self.root.join("in"), self.root.join("was")).unwrap();
+            linked_folder(&self.root.join("in"), self.outside);
+            Ok(())
+        }
+    }
+    let mut room = room(BOTH);
+    std::fs::create_dir(room.root.join("in")).unwrap();
+    room.doc("in/a.md", "one\n\ntwo\n\nthree\n");
+    room.round();
+    let theirs = "one\n\ntwo\n\nTHREE\n";
+    room.file("in/a.md", theirs);
+    let outside = room.root.with_file_name("outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("a.md"), theirs).unwrap();
+    let mut book = Book::open(&room.home, "dev_here").unwrap();
+    let thing = Thing {
+        from: "m/out",
+        doc: "in/a.md",
+        words: "ONE\n\ntwo\n\nthree\n",
+        root: &room.root,
+        at: room.root.join("in/a.md"),
+        form: &room.form,
+        ways: BOTH,
+        asks: Ways::default(),
+        elsewhere: false,
+        first: false,
+        born: Finish::default(),
+        plain: false,
+        others: false,
+        paused: false,
+        partly: false,
+    };
+    let mut desk = Turns {
+        root: &room.root,
+        outside: &outside,
+    };
+    round(&room.home, &mut book, &[thing], &mut desk);
+    let said = std::fs::read_to_string(outside.join("a.md")).unwrap();
+    assert_eq!(said, theirs);
+}
+
+#[test]
+fn words_with_a_covered_secret_never_take_the_place_of_the_secret() {
+    use crate::veiled::{Hides, Seal, holds_a_mark, veiled};
+    let mut room = room(OUT);
+    let whole = "API_TOKEN=ghp_FAKEsecretTOKEN1234567890abcdefgh\n";
+    room.doc("a.md", whole);
+    assert_eq!(room.round(), [Act::Write]);
+    let covered = veiled(whole, Hides::Known, &Seal::new([0; 32], "x")).text;
+    assert!(holds_a_mark(&covered));
+    room.doc("a.md", &covered);
+    assert!(matches!(room.round()[..], [Act::Wait(_)]));
+    assert_eq!(room.says("a.md").unwrap(), whole);
+}
+
+// Does something the moment the round is about to write or bring its second document.
+struct Meanwhile<'a, F: FnMut() -> Result<(), Why>> {
+    asked: usize,
+    docs: Docs<'a>,
+    does: F,
+}
+
+impl<F: FnMut() -> Result<(), Why>> Desk for Meanwhile<'_, F> {
+    fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
+        self.docs.bring(doc, was, words)
+    }
+
+    fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        self.asked += 1;
+        match self.asked {
+            1 => (self.does)(),
+            _ => Ok(()),
+        }
+    }
+}
+
+fn two_with(room: &mut Room, does: impl FnMut() -> Result<(), Why>) -> Vec<Act> {
+    let was = room.docs.clone();
+    let things: Vec<Thing> = was
+        .iter()
+        .map(|(doc, words)| Thing {
+            from: "m/out",
+            doc,
+            words,
+            root: &room.root,
+            at: room.root.join(doc),
+            form: &room.form,
+            ways: BOTH,
+            asks: Ways::default(),
+            elsewhere: false,
+            first: false,
+            born: Finish::default(),
+            plain: false,
+            others: false,
+            paused: false,
+            partly: false,
+        })
+        .collect();
+    let mut book = Book::open(&room.home, "dev_here").unwrap();
+    let mut desk = Meanwhile {
+        asked: 0,
+        docs: Docs(&mut room.docs),
+        does,
+    };
+    let told = round(&room.home, &mut book, &things, &mut desk);
+    told.into_iter().map(|one| one.act).collect()
+}
+
+#[test]
+fn what_the_person_takes_back_while_a_round_goes_on_stops_the_next_write() {
+    use crate::mirror::{Grant, Pause};
+    let ready = || {
+        let mut room = room(BOTH);
+        room.doc("a.md", "one\n");
+        room.doc("b.md", "one\n");
+        let grant = Grant {
+            said: "print".into(),
+            ..Grant::default()
+        };
+        room.book(|book, _| book.grant("m", Some(grant)));
+        room
+    };
+    let mut one = ready();
+    let home = one.home.clone();
+    let pause = || {
+        let all = Pause {
+            mirror: "m".into(),
+            doc: Some("b.md".into()),
+            place: Some("out".into()),
+        };
+        Book::change(&home, "dev_here", |book| book.pause(all, true)).unwrap();
+        Ok(())
+    };
+    let told = two_with(&mut one, pause);
+    assert_eq!(told, [Act::Write, Act::Wait(Why::Paused)]);
+    assert_eq!(one.says("b.md"), None);
+    let now = Book::open(&home, "dev_here").unwrap();
+    let row = now.row(&one.root.join("a.md")).unwrap();
+    assert!(now.paused("m", "b.md", "out") && row.doc == "a.md");
+    assert_eq!(now.words(&home, &row.at).as_deref(), Some("one\n"));
+
+    let mut other = ready();
+    let home = other.home.clone();
+    let back = || {
+        Book::change(&home, "dev_here", |book| book.grant("m", None)).unwrap();
+        Ok(())
+    };
+    let told = two_with(&mut other, back);
+    assert_eq!(told, [Act::Write, Act::Wait(Why::Unagreed)]);
+    let now = Book::open(&home, "dev_here").unwrap();
+    assert!(now.granted("m", "print").is_none(), "and it stays so");
+
+    let mut last = ready();
+    let told = two_with(&mut last, || Err(Why::Shut));
+    assert_eq!(told, [Act::Wait(Why::Shut), Act::Write]);
+    assert_eq!(last.says("a.md"), None);
+}
+
+#[test]
+fn an_edit_undone_outside_comes_in_as_any_other() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.round();
+    room.doc("a.md", "two\n");
+    room.round();
+    for words in ["three\n", "two\n"] {
+        room.file("a.md", words);
+        assert_eq!(room.round(), [Act::Bring], "{words}");
+        assert_eq!(room.docs["a.md"], words);
+    }
+    room.file("a.md", "one\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Older)]);
+}
+
+#[test]
+fn a_file_with_a_covered_secret_never_takes_the_place_of_the_secret_in_its_document() {
+    use crate::veiled::{Hides, Seal, holds_a_mark, veiled};
+    let token = "ghp_FAKEsecretTOKEN1234567890abcdefgh";
+    for whole in [
+        format!("API_TOKEN={token}\n"),
+        format!("Sign in with {token} first.\n"),
+    ] {
+        let mut room = room(BOTH);
+        room.doc("a.md", &whole);
+        assert_eq!(room.round(), [Act::Write]);
+        let covered = veiled(&whole, Hides::Known, &Seal::new([0; 32], "x")).text;
+        assert!(holds_a_mark(&covered), "{covered}");
+        room.file("a.md", &covered);
+        assert_eq!(room.round(), [Act::Wait(Why::Covered)]);
+        assert_eq!(room.docs["a.md"], whole);
+    }
+}
+
+#[test]
+fn a_choice_is_kept_whichever_way_the_file_was_spelled_when_it_was_made() {
+    let mut room = room(BOTH);
+    let (one, other) = ("A\u{3a3} b.md", "a\u{3c3} b.md");
+    room.file(one, "x\n");
+    let same = room.says(other).is_some();
+    std::fs::remove_file(room.root.join(one)).unwrap();
+    if !same {
+        return;
+    }
+    room.doc(one, "x\n");
+    room.doc(other, "y\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Two); 2]);
+    room.book(|book, root| book.choose(&root.join(one), other, [one, other]));
+    assert_eq!(room.round(), [Act::Wait(Why::Two), Act::Write]);
+    assert_eq!(room.says(one).as_deref(), Some("y\n"));
+    assert_eq!(room.round(), [Act::Wait(Why::Two), Act::Rest]);
+}
+
+#[test]
+fn a_file_whose_accents_are_written_another_way_leaves_no_old_one_behind() {
+    let mut room = room(BOTH);
+    let (was, now) = ("Cafe\u{301}.md", "Caf\u{e9}.md");
+    let mut turn = |doc_at: &str| {
+        let mut book = Book::open(&room.home, "dev_here").unwrap();
+        let thing = Thing {
+            from: "m/out",
+            doc: "one",
+            words: "one\n",
+            root: &room.root,
+            at: room.root.join(doc_at),
+            form: &room.form,
+            ways: BOTH,
+            asks: Ways::default(),
+            elsewhere: false,
+            first: false,
+            born: Finish::default(),
+            plain: false,
+            others: false,
+            paused: false,
+            partly: false,
+        };
+        let mut desk = Docs(&mut room.docs);
+        round(&room.home, &mut book, &[thing], &mut desk).len()
+    };
+    turn(was);
+    assert_eq!(turn(now), 2, "the old one is told");
+    assert_eq!(turn(now), 1);
+    assert_eq!(room.says(now).as_deref(), Some("one\n"));
+    assert_eq!(std::fs::read_dir(&room.root).unwrap().count(), 1);
+}
+
+fn yes_to_the_document(words: &str) -> Answer {
+    Answer {
+        keep: Side::Doc,
+        here: printed(words.as_bytes()),
+        there: None,
+        anew: false,
+    }
+}
+
+#[test]
+fn a_yes_said_with_its_file_there_is_none_once_its_disk_is_away() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    room.round();
+    room.waits.insert("a.md");
+    room.doc("a.md", "mine\n");
+    assert_eq!(room.round()[0], Act::Wait(Why::Others));
+    room.book(|book, root| book.answer(&root.join("a.md"), yes_to_the_document("mine\n")));
+
+    let away = room.root.with_file_name("away");
+    std::fs::rename(&room.root, &away).unwrap();
+    std::fs::create_dir_all(&room.root).unwrap();
+    room.round();
+    assert_eq!(room.says("a.md"), None, "written where no disk is");
+
+    std::fs::remove_dir_all(&room.root).unwrap();
+    std::fs::rename(&away, &room.root).unwrap();
+    room.round();
+    assert_eq!(room.docs["a.md"], "mine\n");
+}
+
+#[test]
+fn a_file_made_again_still_knows_what_it_said_before_it_was_gone() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    room.round();
+    std::fs::remove_file(room.root.join("a.md")).unwrap();
+    room.doc("a.md", "two\n");
+    assert_eq!(room.round()[0], Act::Wait(Why::Gone));
+    room.book(|book, root| book.answer(&root.join("a.md"), yes_to_the_document("two\n")));
+    assert_eq!(room.round()[0], Act::Write);
+    room.file("a.md", "one\n");
+    assert_eq!(room.round()[0], Act::Wait(Why::Older));
+    assert_eq!(room.docs["a.md"], "two\n");
+}
+
+#[test]
+fn a_backup_taken_back_while_the_disk_is_away_is_not_undone_when_it_returns() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    room.round();
+    room.doc("a.md", "older\n");
+    room.book(|book, _| book.forget_bases());
+
+    let away = room.root.with_file_name("away");
+    std::fs::rename(&room.root, &away).unwrap();
+    std::fs::create_dir_all(&room.root).unwrap();
+    room.round();
+    let written = room.says("a.md");
+    std::fs::remove_dir_all(&room.root).unwrap();
+    std::fs::rename(&away, &room.root).unwrap();
+    room.round();
+    assert_eq!(
+        (room.docs["a.md"].as_str(), written),
+        ("older\n", None),
+        "what the document says, and what was written where no disk is"
+    );
+}
+
+#[test]
+fn a_yes_over_a_file_as_tisty_left_it_waits_for_its_disk() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "one\n");
+    room.round();
+    room.waits.insert("a.md");
+    room.doc("a.md", "mine\n");
+    let yes = Answer {
+        there: Some(printed(b"one\n")),
+        ..yes_to_the_document("mine\n")
+    };
+    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    let away = room.root.with_file_name("away");
+    std::fs::rename(&room.root, &away).unwrap();
+    std::fs::create_dir_all(&room.root).unwrap();
+    assert_eq!(room.round(), [Act::Wait(Why::NoPlace); 2]);
+    std::fs::remove_dir_all(&room.root).unwrap();
+    std::fs::rename(&away, &room.root).unwrap();
+    assert_eq!(room.round(), [Act::Write, Act::Rest]);
+    assert_eq!(room.says("a.md").as_deref(), Some("mine\n"));
+}
+
+#[test]
+fn an_answer_or_a_backup_that_comes_during_a_round_stops_what_it_is_about() {
+    let ready = || {
+        let mut room = room(BOTH);
+        room.doc("a.md", "one\n");
+        room.doc("b.md", "one\n");
+        room.round();
+        room.doc("a.md", "two\n");
+        room.doc("b.md", "two\n");
+        room
+    };
+    let moving = Act::Wait(Why::Moving);
+    let mut one = ready();
+    let (home, at) = (one.home.clone(), one.root.join("b.md"));
+    let told = two_with(&mut one, || {
+        let said = yes_to_the_document("two\n");
+        Book::change(&home, "dev_here", |book| book.answer(&at, said)).unwrap();
+        Ok(())
+    });
+    assert_eq!(told, [Act::Write, moving]);
+    let now = Book::open(&home, "dev_here").unwrap();
+    assert!(now.answered(&at).is_some());
+
+    let mut other = ready();
+    let home = other.home.clone();
+    let told = two_with(&mut other, || {
+        Book::change(&home, "dev_here", Book::forget_bases).unwrap();
+        Ok(())
+    });
+    assert_eq!(told, [Act::Write, moving]);
+    let now = Book::open(&home, "dev_here").unwrap();
+    assert_eq!(
+        now.rows().count(),
+        0,
+        "it speaks of documents that are no more"
+    );
+    assert_eq!(now.files().count(), 2);
+}
+
+#[test]
+fn a_choice_made_again_under_another_spelling_is_the_one_that_stands() {
+    let mut book = Book::fresh("dev_here");
+    let (one, other) = (Path::new("/a/caf\u{e9}.md"), Path::new("/a/cafe\u{301}.md"));
+    book.choose(one, "first", []);
+    book.choose(other, "second", []);
+    let same = crate::mirror::book::one_name(one) == crate::mirror::book::one_name(other);
+    let told = if same { "second" } else { "first" };
+    assert_eq!(book.chosen(one, []), Some(told));
+}
+
+#[test]
+fn an_edit_that_comes_in_before_the_first_yes_does_not_give_it() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.round();
+    let row = |book: &Book| book.rows().next().map(|row| row.from.clone());
+    room.book(|book, _| {
+        let from = row(book).unwrap();
+        *book = {
+            let mut fresh = Book::fresh("dev_here");
+            let at = book.rows().next().unwrap().at.clone();
+            fresh.known(
+                &at,
+                "a.md",
+                "other/out",
+                &printed(b"one\n"),
+                Finish::default(),
+            );
+            assert!(!fresh.been(&from, "a.md"));
+            fresh
+        };
+    });
+    room.first = true;
+    room.file("a.md", "two\n");
+    assert_eq!(room.round(), [Act::Bring]);
+    let book = Book::open(&room.home, "dev_here").unwrap();
+    assert!(!book.been("m", "a.md"));
+    room.doc("a.md", "three\n");
+    assert_eq!(room.round(), [Act::Wait(Why::First)]);
 }

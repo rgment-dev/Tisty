@@ -7,6 +7,7 @@ pub mod around;
 pub mod backing;
 pub mod bars;
 pub mod bridge;
+pub mod brought;
 pub mod bundled;
 pub mod calls;
 pub mod capture;
@@ -21,6 +22,7 @@ pub mod documents;
 pub mod family;
 pub mod fences;
 pub mod frame;
+pub mod given;
 #[cfg(feature = "contract")]
 pub mod going;
 pub mod guide;
@@ -130,6 +132,10 @@ pub enum Refusal {
     ApiMajor(Version),
     #[error("the api {0} is newer than this Tisty")]
     ApiAhead(Version),
+    #[error(
+        "the plugin uses {what}, which came with the api {api}: its manifest asks for an older one"
+    )]
+    ApiBehind { what: &'static str, api: Version },
     #[error("the plugin runs on Tisty {0} or newer, and this one is older")]
     OtherTisty(String),
     #[error(

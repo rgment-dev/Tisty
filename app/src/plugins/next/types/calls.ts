@@ -1,31 +1,10 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
-import type {
-  DocsAddEntryArgs,
-  DocsAppendArgs,
-  DocsCreateArgs,
-  DocsGetArgs,
-  DocsListEntriesArgs,
-  DocsListFoldersArgs,
-  DocsUnflagArgs,
-  DocsUpdateArgs,
-  SaidData,
-} from "tisty-api";
+import type { Deleted, DocsGetArgs, ListOfKey, SaidData, Stored } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
 import type { ClockRangArgs, ClockSetArgs } from "./clock";
 import type { DeviceRecordArgs } from "./device";
-import type {
-  DocDrawn,
-  DocEntries,
-  DocRead,
-  DocsCreateFolderArgs,
-  DocsDrawArgs,
-  DocsMoveArgs,
-  DocsSetFieldsArgs,
-  DocsUpdateEntryArgs,
-  DocWritten,
-  ListOfFolderCard,
-} from "./docs";
+import type { DocRead, DocsCreateFolderArgs, DocsMoveArgs, DocsSetFieldsArgs } from "./docs";
 import type {
   DraftCard,
   DraftsDropArgs,
@@ -76,6 +55,14 @@ import type {
   ReviewsProposeArgs,
 } from "./reviews";
 import type { Opened, Settled } from "./shared";
+import type {
+  ListOfStoreCard,
+  StoreDeleteArgs,
+  StoreGetAllArgs,
+  StoreGetArgs,
+  StoreListArgs,
+  StoreSetArgs,
+} from "./store";
 import type {
   ListOfTalkAgent,
   ListOfTalkCard,
@@ -155,117 +142,8 @@ export interface RefusalData extends Before.RefusalData {
 export interface TistyMethods
   extends Omit<
     Before.TistyMethods,
-    | "docs.get"
-    | "docs.listEntries"
-    | "docs.draw"
-    | "docs.listFolders"
-    | "docs.update"
-    | "docs.append"
-    | "docs.addEntry"
-    | "docs.create"
-    | "docs.unflag"
-    | "docs.updateEntry"
-    | "tree.show"
+    "docs.get" | "store.delete" | "store.get" | "store.list" | "store.set" | "tree.show"
   > {
-  /**
-   * Reads one document the plugin reaches. A locked or archived document is read only with
-   * docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
-   * `docs.locked` (medium) too. Since 1.0.
-   */
-  "docs.get": { args: DocsGetArgs; value: DocRead };
-  /**
-   * Lists the entries of one document the plugin reaches. A day in the diary, a note in the sheet
-   * of ideas or in a document seen as notes, and in any other what goes from a heading to the next
-   * one. The title and the fields at the top are left out. Up to 200 at a time, in the order of the
-   * document, and an answer always holds one at least. A locked or archived document is read only
-   * with docs.locked. To a plugin made for 1.1 each entry and each piece comes with an id that
-   * lasts and a print of its own, and the title of a note comes apart from its words. Permission
-   * `docs.read` (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too.
-   * Since 1.0.
-   */
-  "docs.listEntries": { args: DocsListEntriesArgs; value: DocEntries };
-  /**
-   * Draws entries of one document the plugin reaches. HTML ready to put on the page, to be seen
-   * with words.css of the sdk: its pictures from an address of the plugin that Tisty serves as the
-   * page shows each, its formulas as MathML and its diagrams drawn, in the light or dark Tisty
-   * wears now. Up to 20 entries and 8 million characters at a time, and next brings what did not
-   * fit or was not ready in time. A task or a document it cites shows the words written in the
-   * document. A sound and a film play in place or are a card that opens them, by the computer, and
-   * a page never counts on which element brings them. Put it on the page as it comes: with its
-   * elements or their attributes taken out or changed, a sound, a film or the preview of a link may
-   * stop working. Only loading may be changed, in a picture, to bring it before it is seen. Each
-   * address lasts until the plugin closes. A page shows or plays what is there and learns how large
-   * and how long it is, but may not read its bytes. A file on a line of its own is a card, and so
-   * is a picture only the cloud holds. In a sentence they are links, and so is a picture from the
-   * internet: nothing is asked of it. A link to another document also carries data-glance: kept as
-   * it is, Tisty shows a preview of that document when the person rests the pointer on the link,
-   * and the page is told nothing of it. A widget is a card too. docs.openLink opens what a card
-   * stands for. A note among the words of a day keeps its paper, its color, its tilt and its pin or
-   * tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only
-   * entries. Entries go by the ids docs.listEntries gives, and with no print they are drawn as they
-   * are now. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
-   * `docs.locked` (medium) too. Since 1.0.
-   */
-  "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
-  /**
-   * Lists the folders the plugin reaches. In the person's order. With docs.private alone, the ones
-   * that hold a document of its type. Permission `docs.read` (minimal) or `docs.private` (risky).
-   * Since 1.0.
-   */
-  "docs.listFolders": { args: DocsListFoldersArgs; value: ListOfFolderCard };
-  /**
-   * Puts a text in place of all a document says. Only while print names what it says now. Tisty
-   * keeps what it said before in its history, and tells the person unless the entry is their own.
-   * Permission `docs.write` (medium). Since 1.0.
-   */
-  "docs.update": { args: DocsUpdateArgs; value: DocWritten };
-  /**
-   * Adds a text at the end of a document. Tisty keeps what it said before in its history, and tells
-   * the person unless the entry is their own. Permission `docs.write` (medium). Since 1.0.
-   */
-  "docs.append": { args: DocsAppendArgs; value: DocWritten };
-  /**
-   * Adds an entry to a type, the way that type is written. Under today for a type written by days,
-   * or one more for a type written by entries. It is the person's own word when they pressed or
-   * typed in the sheet of the plugin they chose for that type right before, once for each write, or
-   * when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and
-   * in the diary its words go under the minute and the plugin's name. An idea or a note holds up to
-   * 140 characters. Permission `docs.write` (medium). Since 1.0.
-   */
-  "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
-  /**
-   * Creates a document in a folder the plugin reaches, or loose. Loose is only for a plugin that
-   * reaches every document: one kept to a folder has to name it. Tisty tells the person. Permission
-   * `docs.write` (medium). Since 1.0.
-   */
-  "docs.create": { args: DocsCreateArgs; value: DocWritten };
-  /**
-   * Lifts the mark an assistant left on an idea. The words stay as they are. Permission
-   * `docs.write` (medium). Since 1.0.
-   * @deprecated Since 1.1: use docs.updateEntry.
-   */
-  "docs.unflag": { args: DocsUnflagArgs; value: DocWritten };
-  /**
-   * Puts other words in one entry of a document, or in one piece of it. In any document
-   * docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go
-   * after the words; the words of others in it go with the ones it had. A note keeps its day, its
-   * colour and its side. Once for each click or key in the sheet of the plugin, within a second.
-   * Tisty keeps what the document said before in its history. It is the person's own word on the
-   * terms docs.addEntry says. Its words, its colour and its mark change apart: what is left out
-   * stays, and no other byte of the document changes. In a plugin made for 1.1 a note keeps its
-   * title too. Permission `docs.write` (medium). Since 1.0.
-   */
-  "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
-  /**
-   * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
-   * from the manifest: only the names of agents and skills are free. A row that names what the
-   * plugin may not read, or what is not under the root, is left out without a word, and a document
-   * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
-   * on this computer and shows it when it opens, until the plugin is turned off, removed or
-   * updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its
-   * id. Permission `ui.trees` (minimal). Part of it needs `ui.commands` (minimal) too. Since 1.0.
-   */
-  "tree.show": { args: TreeShowArgs; value: null };
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
    * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
@@ -415,10 +293,11 @@ export interface TistyMethods
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
    * Lists what the plugin's mirrors keep in step, and how each thing stands. Each comes with the
-   * worst of its files, why, and what can be done, in the person's language. When two documents go
-   * to one file, neither is written until the person chooses, with reviews.open, and their choice
-   * is kept on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or
-   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Since 1.1.
+   * worst of its files, why, and what can be done, in the person's language. A mirror with nothing
+   * to keep is told too, on its own. When two documents go to one file, neither is written until
+   * the person chooses, with reviews.open, and their choice is kept on that computer. Permission
+   * `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -482,6 +361,13 @@ export interface TistyMethods
    * 1.1.
    */
   "processes.keep": { args: ProcessesKeepArgs; value: ScriptKept };
+  /**
+   * Reads what the plugin keeps, with what each hangs from. One name on every task it was kept for,
+   * or all there is, in pages. What hangs from something the plugin may not read, or that is in the
+   * trash, is left out as if it were not there. Permission `store.own` (minimal) or `store.synced`
+   * (minimal). Since 1.1.
+   */
+  "store.getAll": { args: StoreGetAllArgs; value: ListOfStoreCard };
   /**
    * Tells the agents the person connected, and what each one takes. Tisty starts each one to know,
    * so it needs a click. Permission `talks.open` (critical). Since 1.1.
@@ -551,6 +437,47 @@ export interface TistyMethods
    * `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
+  /**
+   * Reads one document the plugin reaches. A locked or archived document is read only with
+   * docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
+   * `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.get": { args: DocsGetArgs; value: DocRead };
+  /**
+   * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
+   * computer, or goes to the person's others when it was kept with sync. A name is one for each
+   * thing it hangs from. Permission `store.own` (minimal) or `store.synced` (minimal). Since 1.0.
+   */
+  "store.get": { args: StoreGetArgs; value: Stored };
+  /**
+   * Keeps something under a name, in place of what was there. With sync it goes to the person's
+   * other computers: of two that keep the same name, the last one stands, and two that keep
+   * different names never step on each other. Tisty holds each version of it for good, so keep what
+   * is settled, not each step on the way. Kept again with sync as false, it stays here and leaves
+   * the others. What hangs from a task that repeats goes on with its next turn, when it is synced.
+   * Permission `store.own` (minimal) or `store.synced` (minimal). Since 1.0.
+   */
+  "store.set": { args: StoreSetArgs; value: null };
+  /**
+   * Lets go of what the plugin kept under a name. Every other name stays as it is. Permission
+   * `store.own` (minimal) or `store.synced` (minimal). Since 1.0.
+   */
+  "store.delete": { args: StoreDeleteArgs; value: Deleted };
+  /**
+   * Lists the names the plugin kept something under. In alphabetical order. Permission `store.own`
+   * (minimal) or `store.synced` (minimal). Since 1.0.
+   */
+  "store.list": { args: StoreListArgs; value: ListOfKey };
+  /**
+   * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
+   * from the manifest: only the names of agents and skills are free. A row that names what the
+   * plugin may not read, or what is not under the root, is left out without a word, and a document
+   * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
+   * on this computer and shows it when it opens, until the plugin is turned off, removed or
+   * updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its
+   * id. Permission `ui.trees` (minimal). Part of it needs `ui.commands` (minimal) too. Since 1.0.
+   */
+  "tree.show": { args: TreeShowArgs; value: null };
 }
 
 export interface PluginMethods extends Before.PluginMethods {
