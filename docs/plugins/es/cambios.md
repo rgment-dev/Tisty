@@ -6,17 +6,19 @@ Requiere Tisty 1.62.0 o posterior, que por ahora es una candidata: [cómo probar
 
 ### Novedades
 
-- **Enterarse de lo que cambia.** `live.watch` lee algo una vez y avisa al plugin cada vez que cambia. El SDK lo ofrece como [`watch`](sdk.md#livets).
-- **Cambiar y completar tareas,** con un permiso para cada cosa.
-- **Archivos y carpetas que elige la persona,** para leerlos, guardarlos en Tisty o sincronizarlos con documentos en un sentido o en ambos.
-- **Historial** de un documento o un archivo, para guardar versiones, compararlas y restaurarlas.
-- **Propuestas** que no escriben nada hasta que la persona decide.
-- **Borradores** que Tisty guarda mientras la persona escribe.
-- **Alarmas,** para despertar al plugin a una hora.
+- **Enterarse de lo que cambia:** `live.*` lee algo una vez y avisa al plugin cada vez que cambia. El SDK lo ofrece como [`watch`](sdk.md#livets).
+- **Tareas y documentos:** `tasks.update`, `tasks.close`, `docs.setFields`, `docs.move` y `docs.createFolder`.
+- **Borradores:** `drafts.*`, que Tisty guarda mientras la persona escribe.
+- **Carpetas y archivos que elige la persona:** `places.*`, `files.*` y `mirror.*`, en un sentido o en ambos.
+- **Versiones y propuestas:** `history.*` y `reviews.*`. Una propuesta no escribe nada hasta que la persona decide.
+- **Datos del plugin:** `store.*` puede guardarlos en una tarea, un documento o una carpeta con `of`, y llevarlos a los otros equipos de la persona con `sync`.
+- **Conversar con un agente:** `talks.*`, que se activa aparte del resto.
+- **Alarmas:** `clock.*`, para despertar al plugin a una hora.
+- **Y además:** `texts.draw`, `activity.get`, `device.record`, `network.askSite`, `network.signIn` y `processes.keep`.
 
 ### Reemplazos
 
-Lo de la izquierda sigue funcionando en todas las versiones 1 de Tisty y no existirá en la 2. `npm run check` indica qué usa tu plugin.
+Lo de la izquierda sigue funcionando en todas las versiones 1 de Tisty y no existirá en la 2. `npm run check` indica qué usa tu plugin, y [Pasar de la API 1.0 a la 1.1](actualizar.md#pasar-de-la-api-10-a-la-11) explica cómo cambiarlo.
 
 <!-- reference:replaced -->
 

@@ -6,17 +6,19 @@ It requires Tisty 1.62.0 or later, which for now is a candidate: [how to try it]
 
 ### New
 
-- **Hear what changes.** `live.watch` reads something once and tells the plugin each time it changes. The SDK offers it as [`watch`](sdk.md#livets).
-- **Change and complete tasks,** with a permission for each.
-- **Files and folders the person chooses,** to read them, keep them inside Tisty or sync them with documents in one direction or both.
-- **History** of a document or a file, to keep versions, compare them and restore them.
-- **Proposals** that write nothing until the person decides.
-- **Drafts** kept by Tisty while the person writes.
-- **Alarms,** to wake the plugin at a time.
+- **Hear what changes:** `live.*` reads something once and tells the plugin each time it changes. The SDK offers it as [`watch`](sdk.md#livets).
+- **Tasks and documents:** `tasks.update`, `tasks.close`, `docs.setFields`, `docs.move` and `docs.createFolder`.
+- **Drafts:** `drafts.*`, kept by Tisty while the person writes.
+- **Folders and files the person chooses:** `places.*`, `files.*` and `mirror.*`, one way or both.
+- **Versions and proposals:** `history.*` and `reviews.*`. A proposal writes nothing until the person decides.
+- **Data of the plugin:** `store.*` can keep it on a task, a document or a folder with `of`, and take it to the person's other computers with `sync`.
+- **Talking with an agent:** `talks.*`, turned on apart from the rest.
+- **Alarms:** `clock.*`, to wake the plugin at a time.
+- **And also:** `texts.draw`, `activity.get`, `device.record`, `network.askSite`, `network.signIn` and `processes.keep`.
 
 ### Replaced
 
-What is on the left keeps working in every version 1 of Tisty and will not exist in the 2. `npm run check` points out what your plugin uses.
+What is on the left keeps working in every version 1 of Tisty and will not exist in the 2. `npm run check` points out what your plugin uses, and [Move from the API 1.0 to the 1.1](updates.md#move-from-the-api-10-to-the-11) says how to change it.
 
 <!-- reference:replaced -->
 

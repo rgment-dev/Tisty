@@ -60,4 +60,15 @@ A plugin of the API 1.0 keeps working with no change. Move it to use what is new
 3. In `manifest.json`, write `"api": "1.1.0"` and `"tisty": ">=1.62.0"`. If you use a call of the 1.1 and the manifest still says 1.0, the check fails.
 4. In `CHANGELOG.md`, say which permissions are new and what for. Each person reviews them when they update.
 
+The most common changes:
+
+| If you used | Now |
+| :-- | :-- |
+| `linked.ask`, `linked.list` and `linked.get` | `places.ask`, `files.list` and `files.read` |
+| `linked.propose` | `mirror.set` |
+| `block.hold` and `sheet.hold` | `drafts.hold` |
+| The place of an entry, such as `3.1`, to name it | The id each entry brings, which stays the same as the document changes |
+| `events.changed` to read again | `watch`, from `sdk/live.ts` |
+| `agents.*` | The general pieces: `docs.*`, `mirror.*`, `reviews.*`, `history.*` and `activity.get` |
+
 Whoever has Tisty 1.61 keeps the last version of the plugin that works there.

@@ -19,12 +19,14 @@ El plugin llama a Tisty con `call`:
 const { items } = await call("tasks.list", {});
 ```
 
-Tisty también avisa al plugin cuando la persona ejecuta un comando o cuando cambian los datos:
+Tisty también avisa al plugin cuando la persona ejecuta un comando o cuando llega la hora que el plugin pidió:
 
 ```ts
 onCommands({ "add-review": addReview });
-onAsked("events.changed", refresh);
+onAsked("clock.rang", remind);
 ```
+
+Para mostrar datos que se actualizan solos, usa [`watch`](comunicacion.md#mostrar-algo-que-se-actualiza-solo).
 
 Por ejemplo, cuando la persona selecciona una tarea en la plantilla:
 
@@ -37,7 +39,7 @@ La persona puede retirar un permiso en cualquier momento. Por eso, cada llamada 
 ## Ciclo de vida
 
 - **La interfaz** se ejecuta mientras está abierta.
-- **`index`** se inicia cuando Tisty lo necesita y se detiene un minuto después de su última llamada. Para mantenerlo siempre activo, agrega `"awake": true` al manifiesto.
+- **`index`** se inicia cuando Tisty lo necesita y se detiene un minuto después de su última llamada. Para activarlo a una hora, usa `clock.set`: funciona aunque se haya detenido, y necesita un `index`. Para mantenerlo siempre activo, agrega `"awake": true` al manifiesto. También lo necesita un plugin sin vistas ni comandos, para poner su primera alarma.
 
 Al cerrarse, se pierde lo que estaba solo en memoria. Usa `store.set` para conservar datos entre una ejecución y otra.
 
@@ -45,7 +47,7 @@ Al cerrarse, se pierde lo que estaba solo en memoria. Usa `store.set` para conse
 
 | Dato | Dónde queda | Al eliminar el plugin |
 | :-- | :-- | :-- |
-| Lo que guarda con `store.set` | Solo en este equipo, sin sincronizar | Se borra |
+| Lo que guarda con `store.set` | Solo en este equipo. Con `store.synced`, también en los otros de la persona | Se borra |
 | Sus ajustes y claves | Solo en este equipo, sin sincronizar | Se borran |
 | Las tareas y los documentos que crea | En Tisty, como los demás de la persona | Se conservan |
 
@@ -56,4 +58,4 @@ Un plugin no puede:
 - Acceder a archivos, a la red o al sistema sin un permiso autorizado por la persona.
 - Cargar código o recursos desde otros sitios.
 - Leer los datos de otro plugin.
-- Saber qué documento está abierto. Lo recibe solo si la persona ejecuta un comando sobre él o abre una vista a su lado, y si el plugin tiene permiso para leerlo.
+- Saber qué documento está abierto. Lo recibe solo si la persona ejecuta un comando sobre él o abre [una vista a su lado](que-puede-agregar.md#una-vista-al-lado-de-un-documento), y si el plugin tiene permiso para leerlo.

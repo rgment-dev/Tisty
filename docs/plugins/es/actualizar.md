@@ -60,4 +60,15 @@ Un plugin de la API 1.0 sigue funcionando sin ningún cambio. Pásalo para usar 
 3. En `manifest.json`, escribe `"api": "1.1.0"` y `"tisty": ">=1.62.0"`. Si usas una llamada de la 1.1 y el manifiesto todavía dice 1.0, la revisión falla.
 4. En `CHANGELOG.md`, di qué permisos son nuevos y para qué. Cada persona los revisa al actualizar.
 
+Los cambios más comunes:
+
+| Si usabas | Ahora |
+| :-- | :-- |
+| `linked.ask`, `linked.list` y `linked.get` | `places.ask`, `files.list` y `files.read` |
+| `linked.propose` | `mirror.set` |
+| `block.hold` y `sheet.hold` | `drafts.hold` |
+| La posición de una entrada, como `3.1`, para nombrarla | El id que trae cada entrada, que no cambia aunque cambie el documento |
+| `events.changed` para volver a leer | `watch`, de `sdk/live.ts` |
+| `agents.*` | Las piezas generales: `docs.*`, `mirror.*`, `reviews.*`, `history.*` y `activity.get` |
+
 Quien tenga Tisty 1.61 conserva la última versión del plugin que funciona ahí.
