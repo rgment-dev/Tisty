@@ -430,6 +430,11 @@ fn a_whole_file_that_connects_a_program_to_an_agent_goes_neither_way() {
         ("config.toml", "a = 1\n", "\"\\u006dcp\" = 1\n"),
         ("config.yaml", "a: 1\n", "mcpServers:\n  - name: x\n"),
         ("config.yaml", "a: 1\n", "\"\\x6dcpServers\": 1\n"),
+        ("config.yaml", "a: 1\n", "? \"m\\\n   cpServers\"\n: x: 1\n"),
+        ("settings.json5", PLAIN, "{\"m\\cpServers\": {}}\n"),
+        ("settings.json5", PLAIN, "{'m\\\ncpServers': {}}\n"),
+        ("settings.json5", PLAIN, "{'m\\\r\ncpServers': {}}\n"),
+        ("settings.json", PLAIN, "{\"mc\\zpServers\": {}}\n"),
     ] {
         for ways in [OUT, BACK, BOTH] {
             for (doc, file) in [

@@ -33,11 +33,22 @@ pub fn on_the_way(file: &Path, steps: &[String]) -> bool {
     name.is_none_or(|one| names_it(&one)) || steps.iter().any(|one| connects(one))
 }
 
-/// Whether a whole file is one of them by its name, or by a folder on its way from `root`.
+/// Whether a whole file is one of them by its name, or by a folder of servers it is in, `root` or any below.
 pub fn named(root: &Path, at: &Path) -> bool {
     let inside = at.strip_prefix(root).unwrap_or(at);
-    let mut steps = root.file_name().into_iter().chain(inside.iter());
-    !ends_in(at, &PROSE) && steps.any(|one| names_it(&one.to_string_lossy()))
+    let below = inside.parent().into_iter().flat_map(Path::iter);
+    let mut folders = root.file_name().into_iter().chain(below);
+    let file = at.file_name().map(|one| one.to_string_lossy());
+    !ends_in(at, &PROSE)
+        && (file.is_none_or(|one| names_it(&one))
+            || folders.any(|one| of_servers(&one.to_string_lossy())))
+}
+
+// A skill or a project may be about MCP and call its folder after it, and its files connect nothing.
+fn of_servers(folder: &str) -> bool {
+    let letters = folder.chars().filter(char::is_ascii_alphanumeric);
+    let said = letters.collect::<String>().to_ascii_lowercase();
+    ["mcpserver", "mcpservers", "contextserver", "contextservers"].contains(&said.as_str())
 }
 
 /// Whether what a whole file says connects one, whatever it is called.
@@ -56,8 +67,39 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
         return in_table(&table);
     }
     // Nobody here reads it whole, and the program it is for may.
-    let mut words = text.split(|one: char| !(one.is_alphanumeric() || "_-".contains(one)));
-    ends_in(at, &SETTINGS) && (words.any(connects) || escapes(text))
+    let words = |text: &str| {
+        let mut all = text.split(|one: char| !(one.is_alphanumeric() || "_-".contains(one)));
+        all.any(connects)
+    };
+    ends_in(at, &SETTINGS)
+        && (words(text)
+            || escapes(text)
+            || words(&joined(text, true))
+            || words(&joined(text, false)))
+}
+
+/// The text with no backslash, since one may cut a name in two: some readers keep the letter after it, others drop both,
+/// and a line that ends in one goes on in the next, for some past its blanks.
+fn joined(text: &str, keeps: bool) -> String {
+    let mut all = text.chars().peekable();
+    let mut said = String::with_capacity(text.len());
+    while let Some(one) = all.next() {
+        if one != '\\' {
+            said.push(one);
+            continue;
+        }
+        match all.next() {
+            Some('\r' | '\n' | '\u{2028}' | '\u{2029}') => {
+                while all
+                    .next_if(|one| "\r\n".contains(*one) || (!keeps && " \t".contains(*one)))
+                    .is_some()
+                {}
+            }
+            Some(letter) if keeps => said.push(letter),
+            _ => {}
+        }
+    }
+    said
 }
 
 fn ends_in(at: &Path, all: &[&str]) -> bool {
@@ -110,9 +152,10 @@ fn connects(name: &str) -> bool {
 
 fn names_it(said: &str) -> bool {
     let low = said.to_ascii_lowercase();
-    // `streamCpu` holds the three letters and is no name of it.
-    let named = low
-        .match_indices("mcp")
-        .any(|(at, _)| &said[at..at + 3] != "mCp" || low[at + 3..].contains("server"));
+    // `streamCpu` holds the three letters and is no name of it, while many disks take `mCp.json` for `mcp.json`.
+    let named = low.match_indices("mcp").any(|(at, _)| {
+        let across = &said[at..at + 3] == "mCp" && said[..at].ends_with(char::is_alphabetic);
+        !across || low[at + 3..].contains("server")
+    });
     named || KNOWN.iter().any(|one| low.contains(one))
 }

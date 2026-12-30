@@ -498,6 +498,11 @@ fn a_file_that_connects_a_program_to_an_agent_is_held_by_its_name() {
         ("mcp.json", Some(Why::Connects)),
         (".mcp.json", Some(Why::Connects)),
         (".continue/mcpServers/one.yaml", Some(Why::Connects)),
+        (".vscode/mCp.json", Some(Why::Connects)),
+        (".mCp.json", Some(Why::Connects)),
+        ("streamCpu.json", None),
+        ("mcp-builder/scripts/connections.py", None),
+        ("my-mcp-server/settings.json", None),
         ("settings.json", None),
         ("mcp.md", None),
     ] {
