@@ -80,18 +80,22 @@ const row = (line: number, text: string, key = false): SendRow => ({
   text,
 });
 
-let watched: { at: Element; tell: (all: object[]) => void } | undefined;
+// The last one still watching is that of the question on top.
+let watching: Watching[] = [];
 class Watching {
-  constructor(private readonly tell: (all: object[]) => void) {}
+  at?: Element;
+  constructor(readonly tell: (all: object[]) => void) {}
   observe(at: Element) {
-    watched = { at, tell: this.tell };
+    this.at = at;
+    watching.push(this);
   }
   disconnect() {
-    watched = undefined;
+    watching = watching.filter((one) => one !== this);
   }
 }
+const watched = () => watching[watching.length - 1] as Watching | undefined;
 const scrollToEnd = () =>
-  act(() => watched?.tell([{ isIntersecting: true, intersectionRatio: 1 }]));
+  act(() => watched()?.tell([{ isIntersecting: true, intersectionRatio: 1 }]));
 
 const front = vi.spyOn(document, "hasFocus");
 const wait = (ms: number) => act(() => new Promise((done) => setTimeout(done, ms)));
@@ -124,7 +128,7 @@ const part = (at: number, of: number) => fill("pluginSendPart", String(at), Stri
 
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", Watching);
-  watched = undefined;
+  watching = [];
   front.mockReturnValue(true);
   read.mockReset().mockResolvedValue(null);
   answered.mockReset().mockResolvedValue(undefined);
@@ -416,7 +420,7 @@ describe("a script is run by whoever read it to the end", () => {
   it("is not read by its first part when there are several", async () => {
     await askRun();
     await open();
-    expect(watched?.at.textContent).toBe(part(1, 3));
+    expect(watched()?.at?.textContent).toBe(part(1, 3));
     await scrollToEnd();
     expect(run().disabled).toBe(true);
     expect(screen.getByText(t("pluginSendUnreadParts"))).toBeTruthy();
@@ -427,7 +431,7 @@ describe("a script is run by whoever read it to the end", () => {
     await open();
     await userEvent.click(button(t("pluginSendLast")));
     await screen.findByText("words of part 2");
-    expect(watched?.at.textContent).toBe(t("pluginRunEnd"));
+    expect(watched()?.at?.textContent).toBe(t("pluginRunEnd"));
     expect(run().disabled).toBe(true);
   });
 
