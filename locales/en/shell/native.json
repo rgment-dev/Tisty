@@ -17,6 +17,8 @@
   "pluginNotice": "Plugin “{{name}}”",
   "recordSound": "Record sound",
   "recordPhoto": "Take a photo",
+  "recordedSound": "recording",
+  "recordedPhoto": "photo",
   "otherVersion": "other version",
   "behindSaid": "A newer Tisty updated your data.\n\nUpdate this one so the two agree again: opening it with this version would lose work.",
   "behindBy": "\n\nThe machine «{{name}}» wrote it.",

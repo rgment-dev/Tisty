@@ -3362,6 +3362,7 @@
   "cameImported": "Came with an imported document",
   "cameParcel": "Came in a parcel",
   "cameGuide": "Part of the guide",
+  "camePlugin": "Brought by a plugin",
   "cameHere": "this computer",
   "twinsOpen": "Open",
   "twinsJoin": "Join",

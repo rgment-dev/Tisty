@@ -86,10 +86,11 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     answers(asked.door.name).ok_or(Refused::Unknown)?(asked)
 }
 
-/// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
+/// The same, counted from end to end when it writes. One that asks waits on the person, and Tisty never waits for that to
+/// close: it counts what it writes by itself, from their yes. What something says is told only to who may still have it; what is
 /// done is told as done.
 pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let writes = asked.door.does != Does::Reads;
+    let writes = asked.door.does == Does::Writes;
     let _asked = writes.then(|| crate::UNFINISHED.after());
     let said = answer(asked)?;
     match asked.door.gives && (asked.stopped)() {

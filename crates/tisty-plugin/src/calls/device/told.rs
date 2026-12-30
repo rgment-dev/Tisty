@@ -18,7 +18,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for DeviceRecord {
     const TEXT: Text = Text {
         summary: "Records sound or takes a photo, and keeps it as a file inside Tisty.",
-        description: "A sign is in sight while it records, and the person stops it when they want.",
+        description: "A window of Tisty records: it says who asks, a sign is in sight while it goes on, and the person stops it when they want. The plugin learns of the file only once the person accepts it, and closing the page that asked ends it. Nothing uses the file until the plugin puts it in a document or a task.",
         result: "recorded",
         refusals: &[
             NO_CLICK,
@@ -40,7 +40,9 @@ impl Described for DeviceRecord {
             args: json!({ "kind": "sound", "seconds": 60 }),
             value: Settled {
                 answer: Outcome::Done,
-                things: vec![thing(json!({ "attached": "files/note.ogg" }))],
+                things: vec![thing(
+                    json!({ "attached": "attachments/recording-1a2b3c4d.m4a" }),
+                )],
                 print: None,
                 review: None,
             },
