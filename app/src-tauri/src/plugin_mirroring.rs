@@ -222,7 +222,6 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
     let mut due = Due::began(Instant::now(), &PACE);
     let mut ears = Ears::default();
     let mut last = None;
-    mended(&turn::home(&held(&app.state::<Mutex<Session>>()).paths));
     loop {
         let wait = due.at.saturating_duration_since(Instant::now());
         match hears.recv_timeout(wait) {
@@ -240,12 +239,14 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
             let now = held(&session);
             (now.state.clone(), turn::home(&now.paths))
         };
-        // What was cut halfway goes back though no mirror is kept, or whoever wrote it is no longer here.
-        mended(&home);
         let now = print(&state, std::fs::read(home.join(turn::BOOK)).ok());
         drop(state);
         if now.is_none() || (now == last && !due.goes_whole()) {
             if now.is_none() {
+                // What was cut halfway goes back though whoever wrote it is no longer here.
+                if let Some(here) = tisty_core::machine::here() {
+                    mended(&home, &here);
+                }
                 stuck(app, None);
                 ears.listen(BTreeMap::new(), says);
             }
@@ -317,6 +318,7 @@ fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
         before: &ready,
         may: &turn::may,
         places: &nowhere,
+        lets: &|_, _, _, _| Err(Why::Unchosen),
         wrote: &|stirred| wrote_in(app, stirred),
     })
 }

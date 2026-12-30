@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 use tisty_core::State;
 use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
     self, Book, Desk, Due, Held, Here, Place, Stood, Union, Unread, Ways, Why, due,
 };
@@ -40,6 +41,8 @@ pub struct Ground<'a> {
     pub may: May<'a>,
     /// The folder a place of it is here, once it may do there all that these ways take.
     pub places: &'a dyn Fn(&Installed, &str, Ways) -> Result<Place, Why>,
+    /// Why one file of a place may not go these ways, by where it ends up.
+    pub lets: &'a dyn Fn(&Installed, &str, &Path, Ways) -> Result<(), Why>,
     /// Told of each document that took words from outside, for whoever has it open.
     pub wrote: &'a dyn Fn(Stirred),
 }
@@ -130,11 +133,13 @@ pub fn may(state: &State, record: &Installed, kept: Option<&Kept>, permission: &
 }
 
 impl Ground<'_> {
-    /// Of these ways, the ones it may take.
-    fn let_in(&self, state: &State, record: &Installed, ways: Ways) -> Ways {
-        Ways {
-            out: ways.out && (self.may)(state, record, None, OUT),
-            back: ways.back && (self.may)(state, record, None, BACK),
+    /// Whether it may go all of these ways.
+    fn let_in(&self, state: &State, record: &Installed, ways: Ways) -> Result<(), Why> {
+        let may =
+            |goes: bool, permission: &str| !goes || (self.may)(state, record, None, permission);
+        match may(ways.out, OUT) && may(ways.back, BACK) {
+            true => Ok(()),
+            false => Err(Why::Unagreed),
         }
     }
 }
@@ -151,6 +156,12 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         Err(TryLockError::Error(_)) => return Ran::Stuck(Stuck::Unread),
     };
     let before = Book::open(&home, ground.machine);
+    // What was cut halfway goes back first, with no other round to write the book meanwhile. A file that cannot yet is
+    // for nobody to write, nor to take for what both sides say.
+    let halfway = mirror::mended(&home, ground.machine);
+    if halfway.stuck.is_some() && halfway.waits.is_empty() {
+        return Ran::Stuck(Stuck::Unread);
+    }
     if (ground.before)(&seen, &home).is_err() {
         return Ran::Stuck(Stuck::Before);
     }
@@ -164,44 +175,32 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .map(|one| (&one.whose, (ground.standing)(&one.whose)))
         .collect();
     let of = |whose: &Whose| standing.get(whose).and_then(Option::as_ref);
-    // A plugin goes to a place in as many ways as its mirrors do; each mirror is judged by its own before it writes.
-    let ways = |whose: &Whose, place: Option<&str>| {
-        let there = |one: &Owner| {
-            let mut to = one.union.to.iter();
-            place.is_none_or(|place| to.any(|to| to.place == place))
-        };
-        let its = (owners.values()).filter(|one| one.whose == *whose && there(one));
-        its.fold(Ways::default(), |all, one| Ways {
-            out: all.out || one.union.ways.out,
-            back: all.back || one.union.ways.back,
-        })
-    };
     let docs = seen.paths().docs();
-    let laid = due(
+    let mut laid = due(
         &Here {
             state: seen.state(),
             root: &docs,
             cache: None,
             computer: seen.device(),
-            reaches: &|whose, kept| {
-                let ways = ways(whose, None);
+            reaches: &|whose, kept, ways| {
                 of(whose).is_some_and(|one| {
-                    needs(ways).any(|all| (ground.may)(seen.state(), one, Some(kept), all))
+                    needs(ways).all(|all| (ground.may)(seen.state(), one, Some(kept), all))
                 })
             },
-            places: &|whose, place| {
+            places: &|whose, place, ways| {
                 let record = of(whose).ok_or(Why::Paused)?;
-                match ground.let_in(seen.state(), record, ways(whose, Some(place))) {
-                    Ways {
-                        out: false,
-                        back: false,
-                    } => Err(Why::Unagreed),
-                    ways => (ground.places)(record, place, ways),
-                }
+                ground.let_in(seen.state(), record, ways)?;
+                (ground.places)(record, place, ways)
+            },
+            lets: &|whose, place, at, ways| {
+                let record = of(whose).ok_or(Why::Paused)?;
+                (ground.lets)(record, place, at, ways)
             },
         },
         &book,
     );
+    let still = halfway.waits.iter().map(|at| path_key(at)).collect();
+    laid.stand_still(&still, &book);
     let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
     let roots = things
         .iter()
@@ -245,12 +244,12 @@ struct Table<'a> {
     owners: &'a Owners,
     /// Where each place led when the round began.
     roots: BTreeMap<String, PathBuf>,
-    /// The mirror and place last let go on: the words that come right after are through it.
-    last: Option<String>,
+    /// The mirror and place last let go on, and the file: the words that come right after are through it.
+    last: Option<(String, PathBuf)>,
 }
 
 impl Table<'_> {
-    fn record(&self, from: &str) -> Result<(&Owner, Installed), Why> {
+    fn record(&self, from: &str, at: &Path) -> Result<(&Owner, Installed), Why> {
         let (name, owner, place) = owner_of(self.owners, from).ok_or(Why::Unread)?;
         let record = (self.ground.standing)(&owner.whose).ok_or(Why::Paused)?;
         let ways = owner.union.ways;
@@ -258,12 +257,11 @@ impl Table<'_> {
         if self.roots.get(from) != Some(&now.root) {
             return Err(Why::Moved);
         }
+        (self.ground.lets)(&record, place, at, ways)?;
         // Another Tisty may have written since, and what it cannot read now it goes by as it was.
         let _ = crate::session::caught_up(self.ground.session);
         let state = held(self.ground.session).state.clone();
-        if self.ground.let_in(&state, &record, ways) != ways {
-            return Err(Why::Unagreed);
-        }
+        self.ground.let_in(&state, &record, ways)?;
         let still = (state.mirrors()).any(|one| one.name() == *name && one.print() == owner.print);
         match still {
             true => Ok((owner, record)),
@@ -273,9 +271,9 @@ impl Table<'_> {
 }
 
 impl Desk for Table<'_> {
-    fn stands(&mut self, from: &str, doc: &str) -> Result<(), Why> {
+    fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
-        let (owner, record) = self.record(from)?;
+        let (owner, record) = self.record(from, at)?;
         let ways = owner.union.ways;
         let state = held(self.ground.session).state.clone();
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
@@ -284,13 +282,13 @@ impl Desk for Table<'_> {
         if !kept.is_some_and(still) {
             return Err(Why::Moving);
         }
-        self.last = Some(from.to_owned());
+        self.last = Some((from.to_owned(), at.to_owned()));
         Ok(())
     }
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
-        let from = self.last.take().ok_or(Why::Failed)?;
-        let (_, record) = self.record(&from)?;
+        let (from, at) = self.last.take().ok_or(Why::Failed)?;
+        let (_, record) = self.record(&from, &at)?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
         let stirred = brought(self.ground, &record, id, &from, was, &will)?;

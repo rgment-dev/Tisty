@@ -212,6 +212,21 @@ impl Room {
         std::fs::write(self.place().join(name), words).unwrap();
     }
 
+    /// A turn that wrote a file and was cut before it ended.
+    fn cut(&self, name: &str, root: &Path, was: Option<&str>) {
+        let turn = self.home().join("turn-1");
+        std::fs::create_dir_all(&turn).unwrap();
+        let at = self.place().join(name);
+        let print = |words: &str| tisty_core::api::syncing::linked::printed(words.as_bytes());
+        let will = self.says(name).map(|now| print(&now));
+        let step = json!({ "root": root, "at": at, "was": was.map(print), "will": will });
+        let note = json!({ "v": 1, "steps": [step] });
+        std::fs::write(turn.join("note.json"), note.to_string()).unwrap();
+        if let Some(was) = was {
+            std::fs::write(turn.join("0"), was).unwrap();
+        }
+    }
+
     fn round_with(
         &self,
         standing: &dyn Fn(&Whose) -> Option<Installed>,
@@ -225,6 +240,7 @@ impl Room {
             may: &opened,
             wrote: &|_| (),
             places,
+            lets: &|_, _, _, _| Ok(()),
         });
         match ran {
             Ran::Done(told) => told,
@@ -286,6 +302,7 @@ fn the_window_is_told_of_a_document_that_took_words_from_outside_and_of_no_other
             may: &opened,
             wrote: &|one| told.borrow_mut().push(one),
             places: &|_, _, _| room.here(),
+            lets: &|_, _, _, _| Ok(()),
         })
     };
     ran();
@@ -399,6 +416,7 @@ fn while_the_permissions_of_the_mirrors_wait_nothing_moves() {
         may: &may,
         wrote: &|_| (),
         places: &|_, _, _| panic!("no folder is looked for"),
+        lets: &|_, _, _, _| Ok(()),
     });
     let Ran::Done(told) = ran else {
         panic!("{ran:?}")
@@ -505,9 +523,87 @@ fn a_turn_nobody_can_take_is_told_and_not_taken_for_another_tisty() {
         may: &opened,
         wrote: &|_| (),
         places: &|_, _, _| room.here(),
+        lets: &|_, _, _, _| Ok(()),
     });
     assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
     assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_file_its_folder_may_not_have_waits_and_one_barred_halfway_is_not_written() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    room.doc("# Two\n\nFirst.\n");
+    let looks = Cell::new(0);
+    let ran = |from: usize| {
+        looks.set(0);
+        let told = round(&Ground {
+            session: &room.session,
+            machine: MACHINE,
+            standing: &|_| Some(every_way()),
+            before: &|_, _| Ok(()),
+            may: &opened,
+            wrote: &|_| (),
+            places: &|_, _, _| room.here(),
+            lets: &|_, place, at, ways| {
+                assert_eq!((place, ways), ("notes", OUT_ALONE));
+                if !at.ends_with("One.md") {
+                    return Ok(());
+                }
+                looks.set(looks.get() + 1);
+                match looks.get() >= from {
+                    true => Err(Why::Barred),
+                    false => Ok(()),
+                }
+            },
+        });
+        match told {
+            Ran::Done(told) => told,
+            other => panic!("{other:?}"),
+        }
+    };
+    let halfway = acts(ran(2));
+    assert!(halfway.contains(&Act::Wait(Why::Barred)) && halfway.contains(&Act::Write));
+    let laid = ran(1);
+    assert_eq!(whys(&laid), [Why::Barred]);
+    assert_eq!(acts(laid), [Act::Rest]);
+    assert!(room.says("One.md").is_none() && room.says("Two.md").is_some());
+}
+
+#[test]
+fn a_mirror_that_may_go_only_one_of_its_ways_goes_none() {
+    let room = Room::new(BOTH);
+    room.doc("# One\n\nFirst.\n");
+    let only_out = holding(&["docs.read", "tasks.read", "mirror.out"]);
+    let told = room.round_with(&|_| Some(only_out.clone()), &|_, _, _| room.here());
+    assert!(told.stood.is_empty());
+    assert_eq!(whys(&told), [Why::Unagreed]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_file_left_halfway_that_cannot_go_back_is_not_written_and_another_is() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    room.doc("# Two\n\nFirst.\n");
+    room.cut("One.md", &room.at.join("gone"), None);
+    assert_eq!(room.acts(), [Act::Write]);
+    assert!(room.says("One.md").is_none() && room.says("Two.md").is_some());
+}
+
+#[test]
+fn a_file_left_halfway_that_says_what_its_document_does_brings_nothing_once_it_goes_back() {
+    let room = Room::new(BOTH);
+    let id = room.doc("# One\n\nSecond.\n");
+    room.writes("One.md", "# One\n\nSecond.\n");
+    let away = room.at.join("away");
+    room.cut("One.md", &away, Some("# One\n\nFirst.\n"));
+    assert_eq!(room.acts(), []);
+
+    room.cut("One.md", &room.place(), Some("# One\n\nFirst.\n"));
+    room.round();
+    assert_eq!(room.says("One.md").unwrap(), "# One\n\nFirst.\n");
+    assert_eq!(room.body(id), "# One\n\nSecond.\n");
 }
 
 #[test]
@@ -575,6 +671,7 @@ fn a_book_nobody_can_read_moves_nothing() {
         may: &opened,
         wrote: &|_| (),
         places: &|_, _, _| room.here(),
+        lets: &|_, _, _, _| Ok(()),
     });
     assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
     assert_eq!(room.says("One.md"), None);
@@ -593,6 +690,7 @@ fn what_goes_before_a_round_may_change_the_book_and_stops_it_when_it_fails() {
             may: &opened,
             wrote: &|_| (),
             places: &|_, _, _| room.here(),
+            lets: &|_, _, _, _| Ok(()),
         })
     };
     let failed = ran(&|_, _| Err(Unready));
@@ -675,6 +773,7 @@ fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
         may: &opened,
         wrote: &|_| (),
         places: &|_, _, _| room.here(),
+        lets: &|_, _, _, _| Ok(()),
     });
     assert!(matches!(ran, Ran::Busy), "{ran:?}");
     assert_eq!(written(), 1);
