@@ -318,7 +318,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
           >
             <div className="relative flex min-h-0 w-full min-w-0 flex-1 overflow-hidden">
               <div
-                className={`grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden motion-safe:transition-[padding] motion-safe:duration-150 ${lane} ${beside ? "@max-[883px]:invisible" : ""}`}
+                className={`grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden motion-safe:transition-[padding] motion-safe:duration-150 ${lane} ${beside && taken > 0 ? "@max-[883px]:invisible" : ""}`}
               >
                 <Stage />
               </div>

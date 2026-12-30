@@ -1,3 +1,4 @@
+import { useCompanionRoom } from "../breadth";
 import { useDesk } from "../desk";
 import { saidPlainly } from "../refusal";
 import { tipShown } from "../tipCalls";
@@ -13,7 +14,12 @@ import Star from "./Star";
 import Tip from "./Tip";
 import Wake from "./Wake";
 
+// With a view beside there may be no room for the task and its list, so the task takes it all.
+const FILLS =
+  "@max-[883px]:left-3 @max-[883px]:mx-auto @max-[883px]:w-auto @max-[883px]:max-w-[720px]";
+
 export default function Margins() {
+  const accompanied = useCompanionRoom() > 0;
   const {
     aside,
     beside,
@@ -74,7 +80,7 @@ export default function Margins() {
       )}
       {beside && task && (
         <Detail
-          apart={`right-3 @max-[883px]:left-3 @max-[883px]:mx-auto @max-[883px]:w-auto @max-[883px]:max-w-[720px] ${dealing ? "pointer-events-none opacity-10" : ""}`}
+          apart={`right-3 ${accompanied ? FILLS : ""} ${dealing ? "pointer-events-none opacity-10" : ""}`}
           key={task.id}
           {...detailing(task)}
           expanded={false}
