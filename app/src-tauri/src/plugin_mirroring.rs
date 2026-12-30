@@ -15,8 +15,10 @@ use tisty_core::state::same_name;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::watching::{Watch, watch};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::MIRROR;
 
 use crate::plugin_bridge::Approved;
+use crate::plugin_next::live;
 use crate::session::Aside;
 use crate::surviving::survived;
 use crate::{Session, held};
@@ -222,6 +224,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
     let mut due = Due::began(Instant::now(), &PACE);
     let mut ears = Ears::default();
     let mut last = None;
+    let mut stood = None;
     loop {
         let wait = due.at.saturating_duration_since(Instant::now());
         match hears.recv_timeout(wait) {
@@ -272,6 +275,12 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
                 if told.noted {
                     noted(app);
                 }
+                // A file that only waits moves nothing in the book, and whoever watches the list has to read it again.
+                let now = Some((told.stood, told.held));
+                if stood != now {
+                    live::moved(app, MIRROR, None);
+                }
+                stood = now;
             }
             Some(Ran::Stuck(why)) => stuck(app, Some(why)),
             Some(Ran::Nothing) => stuck(app, None),

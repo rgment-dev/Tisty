@@ -145,6 +145,7 @@ impl Room {
                 partly: false,
                 short: Ways::default(),
                 born: Finish::default(),
+                shaped: None,
                 plain: false,
                 part: one.part.as_ref(),
             })

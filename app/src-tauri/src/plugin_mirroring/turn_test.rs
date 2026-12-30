@@ -128,6 +128,7 @@ impl Room {
             elsewhere: false,
             first: false,
             born: None,
+            shaped: None,
         }
     }
 

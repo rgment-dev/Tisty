@@ -609,7 +609,7 @@ fn stands(act: Act) -> Stands {
         Why::Repeated => (State::Cannot, "repeated"),
         Why::Connects => (State::Cannot, "connects"),
         Why::Barred => (State::Cannot, "barred"),
-        Why::Linked | Why::TooBig | Why::Unfit | Why::Unread | Why::Failed => {
+        Why::Linked | Why::TooBig | Why::Unfit | Why::Unshaped | Why::Unread | Why::Failed => {
             (State::Cannot, "cannot")
         }
     }

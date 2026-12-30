@@ -1817,3 +1817,33 @@ fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
     );
     assert_eq!(read(said), parted);
 }
+
+#[test]
+fn what_a_plugin_makes_whole_takes_no_other_say_in_the_file() {
+    let shaped = |said: serde_json::Value| Union {
+        shaped: Some(serde_json::from_value(said).unwrap()),
+        ..plain()
+    };
+    let lines = shaped(serde_json::json!("lines"));
+    assert_eq!(lines.fits(), Ok(()));
+    assert_eq!(read(serde_json::to_value(&lines).unwrap()), lines);
+    let said = serde_json::to_string(&plain()).unwrap();
+    assert!(
+        !said.contains("shaped"),
+        "the yes to the others still stands"
+    );
+    let mut headed = lines.clone();
+    headed.to[0].form.head = Some("---\nx: y\n---\n".into());
+    let mut part = lines.clone();
+    part.to[0].form.taken = Taken::Always(Part::Body);
+    for one in [headed, part] {
+        assert_eq!(one.fits(), Err(Unset::Shaped));
+    }
+
+    let mut world = World::new();
+    world.doc(NOTES);
+    world.with(&lines);
+    let laid = world.due();
+    let shaped = laid.due[0].thing().shaped.unwrap();
+    assert!(*shaped.cut == Cut::Lines && shaped.formed.is_none());
+}

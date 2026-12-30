@@ -8,6 +8,7 @@ mod judge;
 mod parted;
 mod round;
 mod route;
+mod shaped;
 mod union;
 
 pub use batch::{Left, Mended, Step, Stopped, land, mended};
@@ -18,6 +19,7 @@ pub(crate) use form::{fenced, unfenced};
 pub use judge::{Act, Answer, Case, Drift, Side, Ways, Why, decide, weigh};
 pub use round::{Desk, Foreseen, Stood, Thing, foresee, let_go, round};
 pub use route::{Astray, laid};
+pub use shaped::{Formed, Gives, Shaped, Unformed, unformed};
 pub use union::{
     DRAWER, Due, Held, Here, Laid, Lets, MOST_AT_ONCE, MOST_TARGETS, Place, Set, Target, Union,
     Unset, due, named, signed, unsigned,

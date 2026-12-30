@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tisty_markdown::front;
 
 use super::route::{Astray, asked, laid};
-use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
+use super::{Book, Born, Finish, Form, Grant, Part, Row, Shape, Shaped, Taken, Thing, Ways, Why};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
@@ -18,6 +18,7 @@ use crate::model::{DocId, Hand, Kept};
 use crate::pieces::{Piece, Unfit, connects_by_name, declared};
 use crate::plugin_data::{Gone, Refused, Slot};
 use crate::selecting::{Selection, Sight, Wanted};
+use crate::shaping::Cut;
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
@@ -49,6 +50,9 @@ pub struct Union {
     pub first: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub born: Option<Born>,
+    /// Its plugin turns each side into the other, and this is where a long file may be cut for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shaped: Option<Cut>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,6 +103,8 @@ pub enum Unset {
     Piece(Unfit),
     /// A piece only goes out, with no fixed words above it.
     Alone,
+    /// The plugin makes the whole of each side, so nothing else says what is in the file.
+    Shaped,
     Kept(Refused),
 }
 
@@ -122,6 +128,14 @@ impl Union {
         }
         if self.born.as_ref().is_some_and(|one| !one.fits()) {
             return Err(Unset::Born);
+        }
+        let made = |one: &Target| {
+            one.part.is_none()
+                && one.form.head.is_none()
+                && one.form.taken == Taken::Always(Part::Whole)
+        };
+        if self.shaped.is_some() && !(self.born.is_none() && self.to.iter().all(made)) {
+            return Err(Unset::Shaped);
         }
         if !(1..=MOST_TARGETS).contains(&self.to.len()) {
             return Err(Unset::Targets);
@@ -340,6 +354,7 @@ pub struct Due {
     paused: bool,
     partly: bool,
     part: Option<Piece>,
+    shaped: Option<Cut>,
 }
 
 impl Due {
@@ -381,6 +396,7 @@ impl Due {
             paused: self.paused,
             partly: self.partly,
             part: self.part.as_ref(),
+            shaped: (self.shaped.as_ref()).map(|cut| Shaped { cut, formed: None }),
         }
     }
 }
@@ -612,6 +628,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
                     part: target.part.clone(),
+                    shaped: union.shaped.clone(),
                     doc,
                 });
             }

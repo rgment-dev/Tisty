@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 
 use super::book::{going, one_name};
 use super::form::{blank, found, markdown};
-use super::parted;
 use super::{
-    Act, Answer, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Spot, Unread, Ways, Why,
-    decide, weigh,
+    Act, Answer, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Shaped, Spot, Unread, Ways,
+    Why, decide, weigh,
 };
+use super::{parted, shaped};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{Piece, connects_by_name, connects_by_words};
 
@@ -39,6 +39,8 @@ pub struct Thing<'a> {
     pub plain: bool,
     /// Only this piece of the file, whose rest stays as it is. It only goes out.
     pub part: Option<&'a Piece>,
+    /// Its plugin says what each side turns into, and not `form`.
+    pub shaped: Option<Shaped<'a>>,
 }
 
 impl Thing<'_> {
@@ -46,7 +48,7 @@ impl Thing<'_> {
         Spot::of(&self.at, self.part, self.doc)
     }
 
-    fn told(&self, act: Act) -> Act {
+    pub(super) fn told(&self, act: Act) -> Act {
         match act {
             Act::Wait(Why::OnlyBack) if self.short.out => Act::Wait(Why::NotOut),
             Act::Wait(Why::OnlyOut) if self.short.back => Act::Wait(Why::NotBack),
@@ -156,6 +158,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
                         Ok(now) => parted::meant(&mut ahead, &mut book, one, piece, now, emptied),
                         Err(why) => Meant::waits(why),
                     },
+                    None if one.shaped.is_some() => shaped::foreseen(&book, one, emptied),
                     None => meant(home, &book, one, emptied),
                 },
                 None => Meant::waits(Why::Two),
@@ -198,7 +201,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
 }
 
 /// For each thing, how many files its folder lost once none is left, or nothing when its file is for another one.
-fn turns(book: &Book, things: &[Thing]) -> Vec<Option<usize>> {
+pub(super) fn turns(book: &Book, things: &[Thing]) -> Vec<Option<usize>> {
     let mut to: BTreeMap<String, usize> = BTreeMap::new();
     for one in things {
         *to.entry(one.spot().name()).or_default() += 1;
@@ -266,7 +269,7 @@ fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
 pub(super) struct Round<'a, D> {
     pub(super) home: &'a Path,
     was: &'a Book,
-    desk: &'a mut D,
+    pub(super) desk: &'a mut D,
 }
 
 impl<D: Desk> Round<'_, D> {
@@ -369,8 +372,8 @@ impl Meant {
     }
 }
 
-/// What its file says now, once it may be looked at.
-fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
+/// Whether its file may be looked at now.
+pub(super) fn reached(one: &Thing) -> Result<(), Why> {
     if one.paused {
         return Err(Why::Paused);
     }
@@ -383,6 +386,11 @@ fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
     if crate::holes::a_hole(&one.at) {
         return Err(Why::Away);
     }
+    Ok(())
+}
+
+fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
+    reached(one)?;
     on_disk(&one.at).map_err(|why| said(&why))
 }
 
@@ -425,7 +433,8 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
             ..Meant::waits(Why::NoPlace)
         };
     }
-    let drift = weigh(base, &print, now);
+    let base = base.map(|row| shaped::anew(row, one, &print));
+    let drift = weigh(base.as_ref(), &print, now);
     let case = Case {
         ways: one.ways,
         asks: one.asks,
@@ -467,6 +476,9 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
             Ok(now) => parted::stood(round, book, one, piece, now, emptied),
             Err(why) => Act::Wait(why),
         };
+    }
+    if one.shaped.is_some() {
+        return shaped::stood(round, book, one, emptied);
     }
     let home = round.home;
     let meant = meant(home, book, one, emptied);
@@ -794,32 +806,32 @@ fn only_finish(one: &Thing, drift: &Drift) -> Option<Finish> {
 const MOST_BEFORE: usize = 8;
 
 /// `covered` is what the file held before Tisty wrote it, when it did, the last one at the end.
-fn row(
+pub(super) fn row(
     book: &Book,
     one: &Thing,
     words: &str,
-    file: &[u8],
+    file: String,
     finish: Finish,
     covered: impl IntoIterator<Item = String>,
 ) -> Row {
-    let print = printed(file);
     let was = book.row(&one.at).filter(|row| row.doc == one.doc);
     let mut before: Vec<String> = was.map(|row| row.before.clone()).unwrap_or_default();
     for one in covered {
         before.retain(|was| *was != one);
         before.push(one);
     }
-    before.retain(|one| *one != print);
+    before.retain(|one| *one != file);
     before.drain(..before.len().saturating_sub(MOST_BEFORE));
     Row {
         at: one.at.clone(),
         doc: one.doc.to_string(),
         from: one.from.to_string(),
-        said: print.clone(),
+        said: file.clone(),
         before,
-        file: print,
+        file,
         words: printed(words.as_bytes()),
         finish,
+        shaped: one.shaped.is_some(),
         part: None,
     }
 }
@@ -831,7 +843,7 @@ fn noted(
     file: &[u8],
     finish: Finish,
 ) -> Result<(), Why> {
-    let row = row(book, one, one.words, file, finish, None);
+    let row = row(book, one, one.words, printed(file), finish, None);
     book.agree(home, row, one.words).map_err(|why| said(&why))
 }
 
@@ -851,7 +863,7 @@ fn write<D: Desk>(
         book,
         one,
         one.words,
-        here,
+        printed(here),
         finish,
         covered.into_iter().flatten(),
     );
@@ -943,12 +955,12 @@ fn bring<D: Desk>(
     let there = printed(now);
     // The document has it already: cut here, the file is what is behind, and the next round sends it.
     if file != now {
-        let brought = row(book, one, words, now, finish, None);
+        let brought = row(book, one, words, there.clone(), finish, None);
         book.agree(home, brought, words).map_err(|why| said(&why))?;
         round.put(one, file, &Some(there.clone()))?;
     }
     let covered = (file != now).then_some(there);
-    let row = row(book, one, words, file, finish, covered);
+    let row = row(book, one, words, printed(file), finish, covered);
     book.agree(home, row, words).map_err(|why| said(&why))
 }
 
