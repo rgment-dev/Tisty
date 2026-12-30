@@ -742,6 +742,24 @@ diff --git a/simulated.mjs b/simulated.mjs
 index 1414658..0de3967 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
+@@ -61,7 +61,7 @@ export const ANSWERS = {
+   "tasks.addNote": { id: "01K00000000000000000000001" },
+   "tasks.listNotes": { items: [], next: null },
+   "tasks.listRecords": { items: [], next: null },
+-  "permissions.check": { lacks: null },
++  "permissions.check": { lacks: null, assistants: null },
+   "docs.update": WRITTEN,
+   "docs.append": WRITTEN,
+   "docs.addEntry": WRITTEN,
+@@ -70,7 +70,7 @@ export const ANSWERS = {
+   "docs.moveEntry": { id: TASK.id, removed: true, title: null },
+   "docs.updateEntry": WRITTEN,
+   "docs.deleteEntry": { answer: "done", print: "0".repeat(64) },
+-  "permissions.ask": { lacks: null },
++  "permissions.ask": { lacks: null, assistants: null },
+   "linked.list": { items: [], more: false },
+   "linked.check": { items: [], next: null },
+   "linked.ask": { answer: "done", approved: [] },
 @@ -430,7 +430,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    if (over) return { ok: false, ...over };
    if (method === "block.update" && answers["block.get"]?.asks) return { ...no("unfit"), data: COMES_WITH.unfit };

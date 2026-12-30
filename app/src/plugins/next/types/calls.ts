@@ -11,6 +11,8 @@ import type {
   DocsUnflagArgs,
   DocsUpdateArgs,
   ListOfKey,
+  PermissionsAskArgs,
+  PermissionsCheckArgs,
   SaidData,
   Stored,
 } from "tisty-api";
@@ -70,6 +72,7 @@ import type {
   Shaped,
 } from "./mirror";
 import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
+import type { Lacking } from "./permissions";
 import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
 import type { ProcessesKeepArgs, ScriptKept } from "./processes";
 import type {
@@ -179,6 +182,8 @@ export interface TistyMethods
     | "docs.unflag"
     | "docs.update"
     | "docs.updateEntry"
+    | "permissions.ask"
+    | "permissions.check"
     | "store.delete"
     | "store.get"
     | "store.list"
@@ -613,6 +618,20 @@ export interface TistyMethods
    * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
+  /**
+   * Has Tisty ask the person for what a method lacks, and answers with what it lacks after that. In
+   * a dialog of Tisty's own. Once for a click or a key in the view that asks, within a second, or
+   * while one of its commands runs; a yes makes room for one more. Each thing is asked for once
+   * until Tisty opens again. Past the limit, or when what lacks can never be given or is the
+   * notices the person turned off, it asks nothing and answers what lacks. No permission. Since
+   * 1.0.
+   */
+  "permissions.ask": { args: PermissionsAskArgs; value: Lacking };
+  /**
+   * Tells what a method would lack if it were called now. With it an option can be left out, or
+   * explained before it is offered. It brings up no question. No permission. Since 1.0.
+   */
+  "permissions.check": { args: PermissionsCheckArgs; value: Lacking };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each
