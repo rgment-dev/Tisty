@@ -760,7 +760,13 @@ fn agreed(
     if *record != asked.record {
         return Err(Refusal::of("stopped"));
     }
-    let tried = tries(&looked, record, &asked.all).map_err(|_| Refusal::of("mirrorsChanged"))?;
+    let tried = tries(&looked, record, &asked.all).map_err(|why| {
+        Refusal::of(match why.why {
+            // What this computer keeps of them cannot be read: nothing changed, and asking again would not mend it.
+            Refused::Failed => "unwritable",
+            _ => "mirrorsChanged",
+        })
+    })?;
     if tried.were != asked.were || tried.roots != asked.roots {
         return Err(Refusal::of("mirrorsChanged"));
     }

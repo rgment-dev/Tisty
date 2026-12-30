@@ -227,6 +227,20 @@ impl Room {
         self.change(|book| book.answer(Spot::of(&at, one.part.as_ref(), doc), answer));
     }
 
+    /// The person's yes to what is foreseen, as whoever shows it to them says it.
+    fn agrees(&self, doc: &str) {
+        let seen = foresee(&self.home, &self.open(), &self.things());
+        let seen = seen.into_iter().find(|one| one.doc == doc).unwrap();
+        let answer = Answer {
+            keep: Side::Doc,
+            here: seen.here.unwrap(),
+            there: seen.there,
+            anew: false,
+        };
+        let spot = Spot::of(&seen.at, seen.part.as_ref(), doc);
+        self.change(|book| book.answer(spot, answer));
+    }
+
     fn book_json(&self) -> Option<Vec<u8>> {
         std::fs::read(self.home.join("book.json")).ok()
     }
@@ -855,7 +869,7 @@ fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
     let mut alone = room();
     alone.file("n.md", NOTES);
     alone.part("a", "n.md", (Kind::Line, "Now:"), "Now: !`whoami`");
-    assert_eq!(alone.round(), [Act::Wait(Why::Asks)]);
+    assert_eq!(alone.round(), [Act::Wait(Why::Runs)]);
     assert_eq!(alone.read("n.md"), NOTES);
     alone.says("a", "Now: `whoami`");
     assert_eq!(alone.round(), [Act::Write]);
@@ -867,7 +881,7 @@ fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
     assert_eq!(beside.round(), [Act::Write], "the person has it there");
 
     for (last, why) in [
-        ("\"hooks\": {} }", Why::Asks),
+        ("\"hooks\": {} }", Why::Runs),
         ("\"mcpServers\": {} }", Why::Connects),
     ] {
         let mut several = room();
@@ -884,6 +898,142 @@ fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
         assert_eq!(header.round(), [Act::Wait(Why::Unfit)], "{fence}");
         assert_eq!(header.read("n.md"), "");
     }
+}
+
+#[test]
+fn what_the_person_has_that_runs_lets_nothing_else_run_or_connect() {
+    const QUOTE: (Kind, &str) = (Kind::Line, "\"");
+    let hooks = "\"hooks\": {} }";
+    let servers = "\"mcpServers\": {} }";
+    for (theirs, line, why) in [
+        ("{\nNow: !`date`\n", servers, Why::Connects),
+        ("{\nNow: !`date`\n", hooks, Why::Runs),
+        (
+            "{ \"mcpServers\": { \"mine\": {} },\n",
+            servers,
+            Why::Connects,
+        ),
+        ("Now: !`date`\n", "\" !`whoami`", Why::Runs),
+        ("Now: !`date`\n```!\ndate\n", "\" whoami", Why::Runs),
+    ] {
+        let mut room = room();
+        room.file("n.md", theirs);
+        room.part("a", "n.md", QUOTE, line);
+        assert_eq!(room.round(), [Act::Wait(why)], "{theirs:?} {line}");
+        assert_eq!(room.read("n.md"), theirs);
+        room.agrees("a");
+        if why == Why::Connects {
+            assert_eq!(
+                room.round(),
+                [Act::Wait(why)],
+                "no yes opens it: {theirs:?}"
+            );
+            assert_eq!(room.read("n.md"), theirs);
+            continue;
+        }
+        assert_eq!(room.round(), [Act::Write], "{theirs:?} {line}");
+        assert_eq!(room.round(), [Act::Rest]);
+        assert_eq!(room.taken("a"), [Ok(true)]);
+        assert_eq!(room.read("n.md"), theirs);
+        room.says("a", &format!("{line} again"));
+        assert_eq!(
+            room.round(),
+            [Act::Wait(why)],
+            "put again, it is asked again"
+        );
+    }
+}
+
+#[test]
+fn what_the_person_has_that_runs_and_stays_as_it_was_stops_no_piece() {
+    for theirs in [
+        "---\nhooks: x\n---\nWords.\n",
+        "Now: !`date`\n\n```!\ndate\n```\n",
+        "---\nmcpServers: x\n---\nNow: !`date`\n",
+        "{{< toc >}}\n# My MCP hooks\n",
+    ] {
+        let mut room = room();
+        room.file("n.md", theirs);
+        room.part("a", "n.md", RULE, "export A=1");
+        assert_eq!(room.round(), [Act::Write], "{theirs:?}");
+        room.says("a", "export A=2");
+        assert_eq!(room.round(), [Act::Write], "{theirs:?}");
+        assert_eq!(room.taken("a"), [Ok(true)]);
+        assert_eq!(room.read("n.md"), theirs);
+        assert_eq!(room.round(), [Act::Write], "put again: {theirs:?}");
+    }
+}
+
+#[test]
+fn a_piece_is_taken_from_a_file_somebody_made_connect_or_run_since() {
+    for last in ["\"mcpServers\": {} }\n", "\"hooks\": {} }\n"] {
+        let mut room = room();
+        room.file("n.md", "{\n");
+        room.part("a", "n.md", RULE, "export A=1");
+        assert_eq!(room.round(), [Act::Write]);
+        room.file("n.md", &format!("{{\nexport A=1\n{last}"));
+        assert_eq!(room.taken("a"), [Ok(true)], "{last}");
+        assert_eq!(room.read("n.md"), format!("{{\n{last}"));
+    }
+}
+
+#[test]
+fn a_yes_to_words_that_nothing_ran_does_not_have_them_run() {
+    let mut room = room();
+    room.file("n.md", "mine\n");
+    room.part("a", "n.md", (Kind::Line, "{"), "{ \"hooks\": {} }");
+    room.agrees("a");
+    room.file("n.md", "");
+    assert_eq!(room.round(), [Act::Wait(Why::Runs)]);
+    assert_eq!(room.read("n.md"), "");
+    room.agrees("a");
+    assert_eq!(room.round(), [Act::Write]);
+}
+
+#[test]
+fn a_yes_over_what_somebody_edited_says_too_that_it_would_run() {
+    let mut room = room();
+    room.file("n.md", "mine\n");
+    room.part("a", "n.md", (Kind::Line, "Now:"), "Now: one");
+    assert_eq!(room.round(), [Act::Write]);
+    room.file("n.md", "mine\nNow: two\n");
+    room.answer("a", Some("Now: two"));
+    room.says("a", "Now: !`whoami`");
+    room.answer("a", Some("Now: two"));
+    assert!(
+        matches!(room.round()[..], [Act::Wait(_)]),
+        "said as plain words"
+    );
+    assert_eq!(room.read("n.md"), "mine\nNow: two\n");
+    room.agrees("a");
+    assert_eq!(room.round(), [Act::Write]);
+    assert_eq!(room.read("n.md"), "mine\nNow: !`whoami`\n");
+}
+
+#[test]
+fn all_the_pieces_go_with_their_mirror_though_one_hides_a_header() {
+    let mut room = room();
+    room.part("a", "n.md", RULE, "export A=1");
+    room.part("b", "n.md", (Kind::Line, "{"), "{ \"hooks\": {} }");
+    assert_eq!(room.round(), [Act::Write; 2]);
+    let told = stopped(&room, None);
+    assert!(told.iter().all(|one| one.act == Act::Leave), "{told:?}");
+    assert!(!room.there("n.md"));
+}
+
+#[test]
+fn a_piece_that_hides_a_header_by_being_over_it_is_not_taken_away() {
+    let mut room = room();
+    room.file("n.md", "");
+    room.part("a", "n.md", RULE, "export A=1");
+    room.part("b", "n.md", (Kind::Line, "{"), "{ \"hooks\": {} }");
+    assert_eq!(
+        room.round(),
+        [Act::Write; 2],
+        "only words, under another line"
+    );
+    assert_eq!(room.taken("a"), [Err(Why::Runs)]);
+    assert_eq!(room.read("n.md"), "export A=1\n{ \"hooks\": {} }\n");
 }
 
 #[test]

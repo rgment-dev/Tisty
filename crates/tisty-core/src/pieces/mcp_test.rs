@@ -129,3 +129,30 @@ fn what_the_person_has_that_connects_stops_nothing_and_comes_back_to_the_byte() 
         }
     }
 }
+
+#[test]
+fn whoever_says_yes_is_told_the_lines_a_program_would_run() {
+    let lines = |name: &str, text: &str| runs_in(Path::new(name), text.as_bytes());
+    let header = "---\nname: x\nhooks: y\n---\nWords.\nNow: !`whoami`\n";
+    for (text, told) in [
+        (header, vec![0..4, 5..6]),
+        (&header.replace('\n', "\r\n"), vec![0..4, 5..6]),
+        (&format!("\u{feff}\n{header}"), vec![1..5, 6..7]),
+        ("---\nabout: hooks\nno end\n", vec![0..4]),
+        ("---js\n1\n---\nWords.\n", vec![0..3]),
+        ("{ \"hooks\": {} }\n", vec![0..2]),
+        ("One.\n```!\nwhoami\n```\nTwo.\n", vec![1..4]),
+        ("One.\n```!\nwhoami\n", vec![1..4]),
+        ("One !`a`.\nTwo.\nThree !`b`.\n", vec![0..1, 2..3]),
+        ("---\nabout: my hooks\n---\n", vec![]),
+        ("---\nmcpServers: x\n---\n!`a`\n", vec![3..4]),
+        ("{{< toc >}}\n# My hooks\n", vec![]),
+        ("{% raw %}\n# My hooks\n", vec![]),
+        ("", vec![]),
+    ] {
+        assert_eq!(lines("a.md", text), told, "{text:?}");
+        let does = does(Path::new("a.md"), text.as_bytes());
+        assert_eq!(does.is_some(), !told.is_empty(), "{text:?}");
+    }
+    assert_eq!(lines("a.sh", header), []);
+}
