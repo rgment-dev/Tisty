@@ -277,6 +277,31 @@ fn the_way_that_is_stopped_is_told_and_what_it_lacks() {
 }
 
 #[test]
+fn who_paused_it_is_told_in_words() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "in"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
+    room.keeps(&record, union);
+    let all = Pause {
+        mirror: room.now().0.mirrors().next().unwrap().name(),
+        doc: None,
+        place: None,
+    };
+    let said = |room: &Room| {
+        let card = told(room, &record).remove(0);
+        assert_eq!(card.state, MirrorState::Paused);
+        card.said
+    };
+    room.book.pause_aside(all.clone(), true);
+    let its = said(&room);
+    room.book.pause(all, true);
+    assert_ne!(said(&room), its);
+}
+
+#[test]
 fn a_plugin_is_told_nothing_of_the_mirrors_of_another() {
     let mut room = Room::new();
     let record = holding(EVERY);

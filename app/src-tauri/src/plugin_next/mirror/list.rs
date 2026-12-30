@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::syncing::linked::path_key;
-use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Ways, Why, foresee};
+use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee};
 use tisty_core::api::syncing::mirror::{Thing as Kept, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::DocId;
@@ -263,6 +263,14 @@ fn gathered(
     (ground, names): (&Ground<'_>, bool),
 ) -> Gathered {
     let may_read = |by: &Whose, place: &str| names && ground.reads(by, place);
+    let by_person = |from: &str, doc: Option<&str>| {
+        let (mirror, place) = from.rsplit_once('/').unwrap_or((from, ""));
+        book.paused_by_person(&Pause {
+            mirror: mirror.to_owned(),
+            doc: doc.map(str::to_owned),
+            place: Some(place.to_owned()),
+        })
+    };
     let mut all = Gathered::new();
     let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands, short: Ways| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
@@ -273,7 +281,12 @@ fn gathered(
             at: at.map(Path::to_owned),
             root: ground.root(&by, place),
             reads: may_read(&by, place),
-            stands: told,
+            stands: match told {
+                (MirrorState::Paused, "paused") if !by_person(from, doc) => {
+                    (MirrorState::Paused, "pausedByIt")
+                }
+                told => told,
+            },
             short,
         };
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));

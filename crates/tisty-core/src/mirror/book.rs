@@ -138,6 +138,14 @@ pub struct Pause {
 }
 
 impl Pause {
+    /// Whether what stands still by the other one does by this one too.
+    fn covers(&self, other: &Self) -> bool {
+        let wide = |mine: &Option<String>, its: &Option<String>| mine.is_none() || mine == its;
+        self.mirror == other.mirror
+            && wide(&self.doc, &other.doc)
+            && wide(&self.place, &other.place)
+    }
+
     /// Whether it stops what `signed` names so.
     pub(super) fn holds(&self, from: &str, doc: &str) -> bool {
         let place = from.strip_prefix(self.mirror.as_str());
@@ -178,6 +186,9 @@ pub struct Book {
     chosen: BTreeMap<String, Choice>,
     #[serde(default)]
     paused: BTreeSet<Pause>,
+    /// Those a plugin paused, apart: it may let them go on, and never what the person paused.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    aside: BTreeSet<Pause>,
     #[serde(default)]
     grants: BTreeMap<String, Grant>,
     /// The unions that began here with a yes the person had given before. It is said once, and stays said.
@@ -404,7 +415,7 @@ impl Book {
     ) -> Option<Why> {
         let at = at.into();
         let place = |mirror: &str| from.strip_prefix(mirror)?.strip_prefix('/');
-        let paused = self.paused.iter().any(|one| one.holds(from, doc));
+        let paused = self.pauses().any(|one| one.holds(from, doc));
         let had = was
             .grants
             .iter()
@@ -760,15 +771,39 @@ impl Book {
         self.grants.get(mirror).filter(|one| one.said == print)
     }
 
+    fn pauses(&self) -> impl Iterator<Item = &Pause> {
+        self.paused.iter().chain(&self.aside)
+    }
+
+    /// The person's word. To go on takes with it all that was paused in it, whoever paused it.
     pub fn pause(&mut self, what: Pause, on: bool) {
+        self.pause_aside(what.clone(), false);
         match on {
-            true => self.paused.insert(what),
-            false => self.paused.remove(&what),
-        };
+            true => drop(self.paused.insert(what)),
+            false => self.paused.retain(|one| !what.covers(one)),
+        }
+    }
+
+    pub fn pause_aside(&mut self, what: Pause, on: bool) {
+        match on {
+            true => drop(self.aside.insert(what)),
+            false => self.aside.retain(|one| !what.covers(one)),
+        }
+    }
+
+    /// Whether the person paused any of it, or all it is in.
+    pub fn paused_by_person(&self, what: &Pause) -> bool {
+        let mut all = self.paused.iter();
+        all.any(|one| one.covers(what) || what.covers(one))
+    }
+
+    /// Whether all of it stands still.
+    pub fn stands_still(&self, what: &Pause) -> bool {
+        self.pauses().any(|one| one.covers(what))
     }
 
     pub fn paused(&self, mirror: &str, doc: &str, place: &str) -> bool {
-        self.paused.iter().any(|one| {
+        self.pauses().any(|one| {
             one.mirror == mirror
                 && one.doc.as_deref().is_none_or(|one| one == doc)
                 && one.place.as_deref().is_none_or(|one| one == place)

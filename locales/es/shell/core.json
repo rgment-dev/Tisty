@@ -74,6 +74,7 @@
     "nothing": "Todavía no tiene nada que guardar.",
     "toWrite": "Tisty todavía tiene que ponerlo al día.",
     "paused": "Lo pausaste en este equipo.",
+    "pausedByIt": "El complemento lo puso en pausa en este equipo.",
     "archived": "El documento está archivado, así que su archivo queda como está.",
     "goes": "Tisty lo lleva allí, y te pregunta antes cuando hace falta.",
     "off": "El complemento que lo lleva está apagado o no está en este equipo.",

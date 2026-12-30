@@ -5,9 +5,11 @@ use tisty_core::State;
 use tisty_core::api::syncing::mirror::Union;
 use tisty_core::model::{DocId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
-use tisty_plugin::calls::mirror::{MirrorAsked, MirrorList, MirrorSet};
+use tisty_plugin::calls::mirror::{MirrorAsked, MirrorList, MirrorPause, MirrorSet};
+use tisty_plugin::calls::things::Settled;
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::MIRROR;
 
 use super::Asked;
 use crate::Session;
@@ -18,6 +20,7 @@ use crate::plugin_bridge::{
 mod asked;
 pub mod here;
 mod list;
+pub mod pausing;
 pub mod setting;
 
 pub(crate) use asked::needs;
@@ -42,6 +45,19 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             let args = read::<MirrorList>(asked.args)?;
             caught_up(&session)?;
             Ok(json(&list::list(&session, asked.record, args)?)?)
+        }
+        "mirror.pause" => {
+            let args = read::<MirrorPause>(asked.args)?;
+            caught_up(&session)?;
+            let answer = pausing::pause(&session, asked.record, &args, pausing::Who::Plugin)?;
+            super::live::moved(asked.app, MIRROR, Some(&asked.record.id));
+            crate::plugin_mirroring::noted(asked.app);
+            Ok(json(&Settled {
+                answer,
+                things: Vec::new(),
+                print: None,
+                review: None,
+            })?)
         }
         _ => Err(Refused::Unknown.into()),
     }

@@ -74,6 +74,7 @@
     "nothing": "It has nothing to keep yet.",
     "toWrite": "Tisty has yet to bring it up to date.",
     "paused": "You paused it on this computer.",
+    "pausedByIt": "The plugin paused it on this computer.",
     "archived": "The document is archived, so its file stays as it is.",
     "goes": "Tisty takes it there, and asks you first when it has to.",
     "off": "The plugin that keeps it is off or is not on this computer.",

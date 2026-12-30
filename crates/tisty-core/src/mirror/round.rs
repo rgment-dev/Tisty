@@ -596,7 +596,7 @@ pub fn let_go(
     // Stopped first: cut halfway, nothing writes again what was just taken away.
     let mut book = Book::change(home, here, |book| {
         if goes {
-            book.pause(what.clone(), true);
+            book.pause_aside(what.clone(), true);
         }
         book.clone()
     })?;

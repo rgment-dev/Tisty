@@ -208,9 +208,17 @@ impl Described for MirrorRun {
 impl Described for MirrorPause {
     const TEXT: Text = Text {
         summary: "Pauses the plugin's mirrors on this computer, or goes on with them.",
-        description: "A whole mirror, one thing of it, one of its places, or that thing there. The person sees it in Settings, and may do the same there.",
+        description: "A whole mirror, one thing of it, one of its places, or that thing there. To go on goes for all that was paused in it. What the person paused only they let go on, and then it answers waiting. The person sees it in Settings, and may do the same there.",
         result: "paused",
-        refusals: &[DENIED, INVALID, MISSING],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "It is a part of what is paused whole, so it goes on only with all of it.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
