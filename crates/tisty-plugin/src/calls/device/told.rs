@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::told::{BARRED, FULL, INVALID, NEXT, NO_CLICK};
+use crate::calls::things::told::{BARRED, INVALID, NEXT, NO_CLICK};
 use crate::calls::things::{Outcome, Thing};
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -18,7 +18,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for DeviceRecord {
     const TEXT: Text = Text {
         summary: "Records sound or takes a photo, and keeps it as a file inside Tisty.",
-        description: "A sign is in sight while it records, and the person stops it when they want.",
+        description: "A window of Tisty records: it says who asks, a sign is in sight while it goes on, and the person stops it when they want. The plugin learns of the file only once the person accepts it, and closing the page that asked ends it. Once the person accepts, the file stays in Tisty even if that page closes before the answer comes. Nothing uses the file until the plugin puts it in a document or a task.",
         result: "recorded",
         refusals: &[
             NO_CLICK,
@@ -28,7 +28,10 @@ impl Described for DeviceRecord {
                 Refused::Absent,
                 "This computer has no microphone or no camera.",
             ),
-            FULL,
+            (
+                Refused::Busy,
+                "Another recording is in front of the person, asked for by this plugin or by another.",
+            ),
         ],
         limits: &[("secondsMost", LONGEST_SECONDS as u64)],
         ..NEXT
@@ -40,7 +43,9 @@ impl Described for DeviceRecord {
             args: json!({ "kind": "sound", "seconds": 60 }),
             value: Settled {
                 answer: Outcome::Done,
-                things: vec![thing(json!({ "attached": "files/note.ogg" }))],
+                things: vec![thing(
+                    json!({ "attached": "attachments/recording-1a2b3c4d.m4a" }),
+                )],
                 print: None,
                 review: None,
             },
