@@ -238,6 +238,13 @@ describe("Settings > Plugins", () => {
     expect(icon("diary")).not.toBe(icon("acme.tidy"));
   });
 
+  it("wears on its card the line a plugin draws by itself", async () => {
+    const says = { description: "", author: "Ana", icon: "path:M3 3h18v18" };
+    await mount(listing([row({ says })]));
+    const card = document.querySelector('[data-plugin="acme.tidy"]');
+    expect(card?.querySelector('svg.glyph path[d="M3 3h18v18"]')).toBeTruthy();
+  });
+
   it("turns one off and on again with its switch", async () => {
     await mount(listing([row(), row({ id: "acme.off", name: "Resting", turnedOff: true })]));
 

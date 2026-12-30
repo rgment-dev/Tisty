@@ -510,11 +510,13 @@ fn joined(said: &mut Value, mut more: Value) -> Result<(), Fault> {
     if said.get("print").is_some() && said["body"].is_null() && said["print"] != more["print"] {
         return Err(Refused::Changed.into());
     }
-    if let (Some(items), Value::Array(fresh)) = (
-        said.get_mut("items").and_then(Value::as_array_mut),
-        more["items"].take(),
-    ) {
-        items.extend(fresh);
+    for held in ["items", "apart"] {
+        if let (Some(all), Value::Array(fresh)) = (
+            said.get_mut(held).and_then(Value::as_array_mut),
+            more[held].take(),
+        ) {
+            all.extend(fresh);
+        }
     }
     if let (Some(Value::String(words)), Some(fresh)) = (
         said.pointer_mut("/body/text"),
