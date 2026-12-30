@@ -64,8 +64,8 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
     let mut all = Spans::new();
     let mut tree: Option<BTreeSet<FolderId>> = None;
     let mut inside: BTreeSet<DocId> = BTreeSet::new();
-    // What one of those has ever hung from: a change of anything else is of itself alone.
-    let mut above: BTreeSet<DocId> = BTreeSet::new();
+    // All that ever hung from each, as it goes by it: also what was put away with it and comes back.
+    let mut under: BTreeMap<DocId, BTreeSet<DocId>> = BTreeMap::new();
     as_it_went(log, &docs, |event, then| {
         let about = event.op.about_whom().filter(|id| docs.contains(id));
         if about.is_none() {
@@ -75,17 +75,13 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
             let was = then.docs.get(id).zip(tree.as_ref());
             was.is_some_and(|(was, tree)| read_in(then, tree, was))
         };
-        // Whatever hangs from one goes by it.
-        let near = |id: &DocId, of: DocId| {
-            let was = then.docs.get(id);
-            was.is_none_or(|was| was.page_of == Some(of) || was.hung_from.contains(&of))
-        };
-        let looked: Vec<DocId> = match about {
-            Some(id) if !above.contains(&id) => vec![id],
-            Some(id) => {
-                let hung = inside.iter().filter(|one| near(one, id)).copied();
-                hung.chain([id]).collect()
+        if let Some((id, was)) = about.and_then(|id| Some((id, then.docs.get(&id)?))) {
+            for up in was.page_of.iter().chain(&was.hung_from) {
+                under.entry(*up).or_default().insert(id);
             }
+        }
+        let looked: BTreeSet<DocId> = match about {
+            Some(id) => with_all_under(id, &under),
             None => inside.iter().chain(then.docs.keys()).copied().collect(),
         };
         for id in looked {
@@ -95,9 +91,6 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
                 false => inside.remove(&id),
             };
             let was = then.docs.get(&id).filter(|_| is_in);
-            if let Some(was) = was {
-                above.extend(was.page_of.iter().chain(&was.hung_from));
-            }
             let reached = |was| {
                 [DOCS, READ]
                     .iter()
@@ -115,6 +108,17 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
             }
         }
     });
+    all
+}
+
+fn with_all_under(id: DocId, under: &BTreeMap<DocId, BTreeSet<DocId>>) -> BTreeSet<DocId> {
+    let mut all = BTreeSet::new();
+    let mut left = vec![id];
+    while let Some(one) = left.pop() {
+        if all.insert(one) {
+            left.extend(under.get(&one).into_iter().flatten());
+        }
+    }
     all
 }
 

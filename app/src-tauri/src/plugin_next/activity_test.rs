@@ -1013,6 +1013,101 @@ mod of_agents {
     }
 
     #[test]
+    fn a_hidden_page_that_comes_back_with_what_is_above_it_is_hidden_again() {
+        for (deep, born_away) in [(1, false), (1, true), (2, false), (2, true)] {
+            let mut file = String::new();
+            let desk = desk(|room| {
+                let name = "pdf-forms/SKILL.md";
+                file = doc_here(room, "claude", Kind::Skill, name, "Fill forms.\n");
+            });
+            let mine = folder_in_agents(&desk, "Mine");
+            let (body, root, first) = {
+                let now = held(&desk.room.session);
+                let at = now.paths.docs().join(format!("{file}.md"));
+                let first = now.state.docs.values().find(|one| one.file == file);
+                let root = root_of(&now.state).unwrap();
+                (
+                    std::fs::read_to_string(at).unwrap(),
+                    root,
+                    first.unwrap().id,
+                )
+            };
+            desk.room.commit(Op::DocDelete { id: first });
+            let page = desk.room.page(&body, Some(mine));
+            let top = desk.room.page("Some words.\n", Some(root)).id;
+            let away = |away: bool| {
+                desk.room.commit(match away {
+                    true => Op::DocArchive { id: top },
+                    false => Op::DocUnarchive { id: top },
+                });
+                held(&desk.room.session)
+                    .log()
+                    .unwrap()
+                    .last()
+                    .unwrap()
+                    .timestamp
+            };
+            if born_away {
+                away(true);
+            }
+            let hung = |says: &str, up: Ulid| {
+                let made = {
+                    let now = held(&desk.room.session);
+                    docs::create(&now.paths.docs(), &now.config.device_id, says).unwrap()
+                };
+                let id = Ulid::generate();
+                let d = DocAdd {
+                    file: made.id.clone(),
+                    order: made.id,
+                    said: Some(Said::of(says)),
+                    folder: Some(root),
+                    page_of: Some(up),
+                    ..DocAdd::default()
+                };
+                desk.room.commit(Op::DocAdd { id, d });
+                id
+            };
+            let up = match deep {
+                1 => top,
+                _ => hung("A page.\n", top),
+            };
+            let hidden = hung(&body, up);
+            if !born_away {
+                away(true);
+            }
+            away(false);
+            let who = within(mine, &[DOCS, READ]);
+            let looked = desk.room.looked(&who);
+            let still = || {
+                let (whole, me) = {
+                    let now = held(&desk.room.session);
+                    let whole = Whole {
+                        log: now.log().unwrap(),
+                        state: now.state.clone(),
+                        paths: now.paths.clone(),
+                    };
+                    (whole, now.config.device_id.clone())
+                };
+                let all = strangers(&whole, &who, &me, looked.month());
+                all.into_iter().find(|one| one.id == hidden).unwrap().until
+            };
+            assert_eq!(still(), None, "{deep}, {born_away}");
+            let last = away(true);
+            // Only what is right above puts a page away, so the page of a page stays, and stays hidden.
+            let until = (deep == 1).then_some(last);
+            assert_eq!(still(), until, "{deep}, {born_away}");
+            let mut then = desk.room.looked(&who);
+            then.now = Timestamp::now();
+            let args = read(&json!({ "of": [{ "doc": page.file }] }))
+                .map_err(|fault: Fault| fault.why)
+                .unwrap();
+            let said = then.told(args).map_err(|fault| fault.why).unwrap();
+            let days = &said.items[0].activity.as_ref().unwrap().days;
+            assert!(days.iter().all(|day| day.reads.is_none()));
+        }
+    }
+
+    #[test]
     fn nothing_says_when_another_one_was_deleted() {
         let mut desk = desk(|_| {});
         let mine = folder_in_agents(&desk, "Mine");
