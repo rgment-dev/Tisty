@@ -1,10 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../locales";
+import { fill, t } from "../locales";
 import PluginMirrorsStuck from "../ui/PluginMirrorsStuck";
 
 const ipc = vi.hoisted(() => ({
-  stuck: null as string | null,
+  stuck: null as unknown,
   heard: new Map<string, () => void>(),
 }));
 
@@ -31,17 +31,24 @@ describe("the mirrors of the plugins that stopped", () => {
   it.each([
     ["unread", "pluginMirrorsUnread"],
     ["newer", "pluginMirrorsNewer"],
-    ["before", "pluginMirrorsBefore"],
   ] as const)("says why when it is %s", async (why, said) => {
-    ipc.stuck = why;
+    ipc.stuck = { why };
     render(<PluginMirrorsStuck />);
     const told = await screen.findByRole("status");
     expect(told.textContent).toContain(t("pluginMirrorsStuck"));
     expect(told.textContent).toContain(t(said));
   });
 
+  it("names the plugins when it is only some of them", async () => {
+    ipc.stuck = { why: "unready", plugins: ["one.example", "two.example"] };
+    render(<PluginMirrorsStuck />);
+    const told = await screen.findByRole("status");
+    expect(told.textContent).toContain(fill("pluginMirrorsStuckOf", "one.example · two.example"));
+    expect(told.textContent).toContain(t("pluginMirrorsUnready"));
+  });
+
   it("goes once they go on again, with nobody opening the page again", async () => {
-    ipc.stuck = "before";
+    ipc.stuck = { why: "unread" };
     const { unmount } = render(<PluginMirrorsStuck />);
     await screen.findByRole("status");
     ipc.stuck = null;

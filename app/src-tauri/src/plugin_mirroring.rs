@@ -1,7 +1,7 @@
 //! Keeps the mirrors of every plugin going while Tisty is open, whether any page of a plugin is or not.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
@@ -25,7 +25,7 @@ mod bringing;
 mod turn;
 
 use crate::to_window::{ToWindow, wrote_in};
-use turn::{Ground, Ran, Stuck, Told, Unready};
+use turn::{Ground, Ran, Stuck, Told};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wake {
@@ -37,7 +37,36 @@ pub enum Wake {
 
 pub struct Mirroring {
     says: Mutex<Sender<Wake>>,
-    stuck: Mutex<Option<Stuck>>,
+    stands: Mutex<Option<Stands>>,
+}
+
+/// Why folders that a plugin keeps up to date are not, for Settings to say it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase", tag = "why", content = "plugins")]
+pub enum Stands {
+    Unread,
+    Newer,
+    /// Only those of these plugins.
+    Unready(BTreeSet<String>),
+}
+
+impl From<Stuck> for Stands {
+    fn from(why: Stuck) -> Self {
+        match why {
+            Stuck::Unread => Self::Unread,
+            Stuck::Newer => Self::Newer,
+        }
+    }
+}
+
+impl Stands {
+    fn word(&self) -> &'static str {
+        match self {
+            Self::Unread => "unread",
+            Self::Newer => "newer",
+            Self::Unready(_) => "unready",
+        }
+    }
 }
 
 /// Said by whoever changes something. It costs nothing where no mirror is kept.
@@ -55,28 +84,28 @@ pub fn noted(app: &tauri::AppHandle) {
     wake(app, Wake::Stirred);
 }
 
-fn stuck(app: &tauri::AppHandle, now: Option<Stuck>) {
+fn stands(app: &tauri::AppHandle, now: Option<Stands>) {
     let Some(one) = app.try_state::<Mirroring>() else {
         return;
     };
     let was = {
-        let mut held = one.stuck.lock().unwrap_or_else(PoisonError::into_inner);
-        std::mem::replace(&mut *held, now)
+        let mut held = one.stands.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *held, now.clone())
     };
     if was != now {
         if let Some(why) = now {
             let why = [("why", Fact::Word(why.word()))];
-            witness::warn(channel::CLOUD, "no mirror moves on this computer", &why);
+            witness::warn(channel::CLOUD, "mirrors stand still on this computer", &why);
         }
         let _ = ToWindow::PluginMirrors.everywhere(app);
     }
 }
 
-/// Why no mirror moves on this computer, for Settings to say it.
 #[tauri::command(async)]
-pub fn plugin_mirrors_stuck(app: tauri::AppHandle) -> Option<Stuck> {
+pub fn plugin_mirrors_stuck(app: tauri::AppHandle) -> Option<Stands> {
     let one = app.try_state::<Mirroring>()?;
-    *one.stuck.lock().unwrap_or_else(PoisonError::into_inner)
+    let now = one.stands.lock().unwrap_or_else(PoisonError::into_inner);
+    now.clone()
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -207,7 +236,7 @@ pub fn begin(app: &tauri::AppHandle) {
     let (says, hears) = mpsc::channel();
     let mirroring = Mirroring {
         says: Mutex::new(says.clone()),
-        stuck: Mutex::new(None),
+        stands: Mutex::new(None),
     };
     if !app.manage(mirroring) {
         return;
@@ -246,7 +275,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
         drop(state);
         if now.is_none() || (now == last && !due.goes_whole()) {
             if now.is_none() {
-                stuck(app, None);
+                stands(app, None);
                 ears.listen(BTreeMap::new(), says);
             }
             last = now;
@@ -265,15 +294,16 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
                 continue;
             }
             Some(Ran::Done(told)) => {
-                stuck(app, None);
+                let still = (!told.unready.is_empty()).then(|| told.unready.clone());
+                stands(app, still.map(Stands::Unready));
                 logged(&told);
                 ears.listen(told.files, says);
                 if told.noted {
                     noted(app);
                 }
             }
-            Some(Ran::Stuck(why)) => stuck(app, Some(why)),
-            Some(Ran::Nothing) => stuck(app, None),
+            Some(Ran::Stuck(why)) => stands(app, Some(why.into())),
+            Some(Ran::Nothing) => stands(app, None),
             None => {}
         }
         last = now;
@@ -297,13 +327,14 @@ fn logged(told: &Told) {
     witness::note(channel::CLOUD, "the mirrors went round", &facts);
 }
 
-type Before = fn(&Aside, &Path) -> Result<(), Unready>;
+/// Gives back the mirrors it could not put in order: they stand still until it can, and no other does.
+type Before = fn(&Aside, &Path) -> BTreeSet<String>;
 
 /// Asked before every round, with no other going on. Each notes for itself what it already did.
 const BEFORE: &[Before] = &[];
 
-fn ready(seen: &Aside, home: &Path) -> Result<(), Unready> {
-    BEFORE.iter().try_for_each(|one| one(seen, home))
+fn unready(seen: &Aside, home: &Path) -> BTreeSet<String> {
+    BEFORE.iter().flat_map(|one| one(seen, home)).collect()
 }
 
 fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
@@ -314,7 +345,7 @@ fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
         session,
         machine: &machine,
         standing: &|whose| standing(app, session, whose),
-        before: &ready,
+        before: &unready,
         may: &turn::may,
         places: &nowhere,
         wrote: &|stirred| wrote_in(app, stirred),

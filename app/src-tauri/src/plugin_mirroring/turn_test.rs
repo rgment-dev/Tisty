@@ -131,12 +131,16 @@ impl Room {
     }
 
     fn sets(&self, union: Option<Union>) {
+        self.sets_of(&whose(), union);
+    }
+
+    fn sets_of(&self, whose: &Whose, union: Option<Union>) {
         let mut now = held(&self.session);
         let by = now.store.device().clone();
         let all = vec![("notes".to_owned(), union)];
         let ops = now
             .state
-            .mirroring(&by, jiff::Timestamp::now(), &whose(), all)
+            .mirroring(&by, jiff::Timestamp::now(), whose, all)
             .unwrap();
         now.commit_all(ops).unwrap();
     }
@@ -146,16 +150,15 @@ impl Room {
     }
 
     fn agree(&self) {
-        let (name, said) = {
-            let now = held(&self.session);
-            let one = now.state.mirrors().next().unwrap();
-            (one.name(), one.print())
-        };
-        let grant = Grant {
-            said,
-            ..Grant::default()
-        };
-        self.book(|book| book.grant(&name, Some(grant)));
+        let all: Vec<_> = (held(&self.session).state.mirrors())
+            .map(|one| (one.name(), one.print()))
+            .collect();
+        self.book(|book| {
+            for (name, said) in all {
+                let hands = Default::default();
+                book.grant(&name, Some(Grant { said, hands }));
+            }
+        });
     }
 
     fn book<T>(&self, how: impl FnOnce(&mut Book) -> T) -> T {
@@ -220,10 +223,26 @@ impl Room {
             session: &self.session,
             machine: MACHINE,
             standing,
-            before: &|_, _| Ok(()),
+            before: &|_, _| BTreeSet::new(),
             may: &opened,
             wrote: &|_| (),
             places,
+        });
+        match ran {
+            Ran::Done(told) => told,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn round_after(&self, before: &dyn Fn(&Aside, &Path) -> BTreeSet<String>) -> Told {
+        let ran = round(&Ground {
+            session: &self.session,
+            machine: MACHINE,
+            standing: &|_| Some(every_way()),
+            before,
+            may: &opened,
+            wrote: &|_| (),
+            places: &|_, _, _| self.here(),
         });
         match ran {
             Ran::Done(told) => told,
@@ -281,7 +300,7 @@ fn the_window_is_told_of_a_document_that_took_words_from_outside_and_of_no_other
             session: &room.session,
             machine: MACHINE,
             standing: &|_| Some(every_way()),
-            before: &|_, _| Ok(()),
+            before: &|_, _| BTreeSet::new(),
             may: &opened,
             wrote: &|one| told.borrow_mut().push(one),
             places: &|_, _, _| room.here(),
@@ -394,7 +413,7 @@ fn while_the_permissions_of_the_mirrors_wait_nothing_moves() {
         session: &room.session,
         machine: MACHINE,
         standing: &|_| Some(every_way()),
-        before: &|_, _| Ok(()),
+        before: &|_, _| BTreeSet::new(),
         may: &may,
         wrote: &|_| (),
         places: &|_, _, _| panic!("no folder is looked for"),
@@ -500,7 +519,7 @@ fn a_turn_nobody_can_take_is_told_and_not_taken_for_another_tisty() {
         session: &room.session,
         machine: MACHINE,
         standing: &|_| Some(every_way()),
-        before: &|_, _| Ok(()),
+        before: &|_, _| BTreeSet::new(),
         may: &opened,
         wrote: &|_| (),
         places: &|_, _, _| room.here(),
@@ -570,7 +589,7 @@ fn a_book_nobody_can_read_moves_nothing() {
         session: &room.session,
         machine: MACHINE,
         standing: &|_| Some(every_way()),
-        before: &|_, _| Ok(()),
+        before: &|_, _| BTreeSet::new(),
         may: &opened,
         wrote: &|_| (),
         places: &|_, _, _| room.here(),
@@ -580,39 +599,60 @@ fn a_book_nobody_can_read_moves_nothing() {
 }
 
 #[test]
-fn what_goes_before_a_round_may_change_the_book_and_stops_it_when_it_fails() {
+fn what_goes_before_a_round_may_change_the_book() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
-    let ran = |before: &dyn Fn(&Aside, &Path) -> Result<(), Unready>| {
-        round(&Ground {
-            session: &room.session,
-            machine: MACHINE,
-            standing: &|_| Some(every_way()),
-            before,
-            may: &opened,
-            wrote: &|_| (),
-            places: &|_, _, _| room.here(),
-        })
-    };
-    let failed = ran(&|_, _| Err(Unready));
-    assert!(matches!(failed, Ran::Stuck(Stuck::Before)), "{failed:?}");
-    assert_eq!(room.says("One.md"), None);
-
     let name = held(&room.session).state.mirrors().next().unwrap().name();
-    let all = |mirror: &String| Pause {
-        mirror: mirror.clone(),
+    let all = Pause {
+        mirror: name,
         doc: None,
         place: None,
     };
-    let stopped = ran(&|seen, home| {
+    let told = room.round_after(&|seen, home| {
         assert_eq!(seen.state().mirrors().count(), 1);
-        let _ = Book::change(home, MACHINE, |book| book.pause(all(&name), true));
-        Ok(())
+        Book::change(home, MACHINE, |book| book.pause(all.clone(), true)).unwrap();
+        BTreeSet::new()
     });
-    let Ran::Done(told) = stopped else {
-        panic!("{stopped:?}")
-    };
     assert_eq!(acts(told), [Act::Wait(Why::Paused)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_mirror_that_is_not_in_order_stands_still_and_that_of_another_plugin_goes_on() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let other = Whose {
+        plugin: "two.example".into(),
+        loose: false,
+    };
+    let mut union = room.union();
+    union.to[0].at = "two/{title}.md".into();
+    room.sets_of(&other, Some(union));
+    room.agree();
+    let first = tisty_core::api::syncing::mirror::named(&whose(), "notes");
+    let told = room.round_after(&|_, _| [first.clone(), "gone.example/x".into()].into());
+    assert_eq!(told.unready, ["one.example".to_owned()].into());
+    assert_eq!(acts(told), [Act::Write]);
+    assert_eq!(room.says("One.md"), None);
+    assert!(room.says("two/One.md").is_some());
+    let told = room.round_after(&|_, _| BTreeSet::new());
+    assert!(told.unready.is_empty());
+    assert!(room.says("One.md").is_some());
+}
+
+#[test]
+fn a_file_of_one_that_is_not_in_order_is_not_for_another_to_take() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let other = Whose {
+        plugin: "two.example".into(),
+        loose: false,
+    };
+    room.sets_of(&other, Some(room.union()));
+    room.agree();
+    let first = tisty_core::api::syncing::mirror::named(&whose(), "notes");
+    let told = room.round_after(&|_, _| [first.clone()].into());
+    assert!(told.stood.is_empty());
     assert_eq!(room.says("One.md"), None);
 }
 
@@ -670,7 +710,7 @@ fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
         session: &room.session,
         machine: MACHINE,
         standing: &|_| Some(every_way()),
-        before: &|_, _| Ok(()),
+        before: &|_, _| BTreeSet::new(),
         may: &opened,
         wrote: &|_| (),
         places: &|_, _, _| room.here(),

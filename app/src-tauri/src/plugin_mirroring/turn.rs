@@ -1,12 +1,13 @@
 //! One round of every mirror of every plugin on this computer, from what stands now.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use tisty_core::State;
 use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
     self, Book, Desk, Due, Held, Here, Place, Stood, Union, Unread, Ways, Why, due,
 };
@@ -33,8 +34,9 @@ pub type May<'a> = &'a dyn Fn(&State, &Installed, Option<&Kept>, &str) -> bool;
 pub struct Ground<'a> {
     pub session: &'a Mutex<Session>,
     pub machine: &'a str,
-    /// What has to be in order on this computer before anything moves, such as the notes of an earlier Tisty.
-    pub before: &'a dyn Fn(&Aside, &Path) -> Result<(), Unready>,
+    /// Puts in order what has to be before anything moves, such as the notes of an earlier Tisty, and gives back the
+    /// mirrors it could not. Those stand still, and no other for them.
+    pub before: &'a dyn Fn(&Aside, &Path) -> BTreeSet<String>,
     /// The plugin as the person has it now, or nothing when it is off, paused, withdrawn or gone.
     pub standing: &'a dyn Fn(&Whose) -> Option<Installed>,
     pub may: May<'a>,
@@ -44,29 +46,13 @@ pub struct Ground<'a> {
     pub wrote: &'a dyn Fn(Stirred),
 }
 
-/// Something that goes before the round could not be done, so none runs.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Unready;
-
 /// Why nothing at all moves on this computer, until it is mended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stuck {
     /// What the person paused or said no to cannot be read, so it is not guessed.
     Unread,
     /// A later Tisty wrote it.
     Newer,
-    Before,
-}
-
-impl Stuck {
-    pub fn word(self) -> &'static str {
-        match self {
-            Self::Unread => "unread",
-            Self::Newer => "newer",
-            Self::Before => "before",
-        }
-    }
 }
 
 #[derive(Debug)]
@@ -83,6 +69,8 @@ pub enum Ran {
 pub struct Told {
     /// The book is not as it was, so whoever shows it reads it again.
     pub noted: bool,
+    /// Whose mirrors could not be put in order, so they stand still.
+    pub unready: BTreeSet<String>,
     pub stood: Vec<Stood>,
     pub held: Vec<Held>,
     /// The folders to listen to, and in each the files that count.
@@ -151,9 +139,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         Err(TryLockError::Error(_)) => return Ran::Stuck(Stuck::Unread),
     };
     let before = Book::open(&home, ground.machine);
-    if (ground.before)(&seen, &home).is_err() {
-        return Ran::Stuck(Stuck::Before);
-    }
+    let unready = (ground.before)(&seen, &home);
     let mut book = match Book::open(&home, ground.machine) {
         Ok(book) => book,
         Err(Unread::Newer) => return Ran::Stuck(Stuck::Newer),
@@ -177,7 +163,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         })
     };
     let docs = seen.paths().docs();
-    let laid = due(
+    let mut laid = due(
         &Here {
             state: seen.state(),
             root: &docs,
@@ -202,6 +188,13 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         },
         &book,
     );
+    // A file that one of those goes to is not for another to take while they stand still.
+    let kept: BTreeSet<String> = (laid.due.iter())
+        .filter(|one| unready.contains(&one.mirror))
+        .map(|one| path_key(&one.thing().at))
+        .collect();
+    laid.due
+        .retain(|one| !kept.contains(&path_key(&one.thing().at)));
     let things: Vec<_> = laid.due.iter().map(Due::thing).collect();
     let roots = things
         .iter()
@@ -221,6 +214,10 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     }
     Ran::Done(Told {
         noted: before.is_ok_and(|before| before != book),
+        unready: (owners.iter())
+            .filter(|(name, _)| unready.contains(*name))
+            .map(|(_, one)| one.whose.plugin.clone())
+            .collect(),
         stood,
         held: laid.held,
         files,
