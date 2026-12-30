@@ -22,6 +22,7 @@ import { readsToDraw } from "../plugins/pictures";
 import { runs, TRY_METHOD } from "../plugins/processAsking";
 import { rounds } from "../plugins/rounds";
 import { saves } from "../plugins/saving";
+import { DOORS } from "../plugins/served";
 
 const { PAGES } = template as unknown as { PAGES: Record<string, readonly string[]> };
 
@@ -86,13 +87,15 @@ const givenBy = (code: string): string[] => {
 
 describe("the pages of the simulated Tisty", () => {
   const everywhere = Object.keys(reads(plugin.id));
+  // The kit simulates the minor that is out, and knows nothing of what the next one adds.
+  const later = (method: string) => method in DOORS;
   const real = new Map<string, Set<string>>();
   const drawing = Object.keys(readsToDraw(plugin.id));
   const rest = Object.keys(FILES).filter((page) => page !== "block-picture");
   for (const method of everywhere) if (!drawing.includes(method)) real.set(method, new Set(rest));
   for (const [page, file] of Object.entries(FILES))
     for (const method of givenBy(read(file)))
-      if (!everywhere.includes(method))
+      if (!everywhere.includes(method) && !later(method))
         real.set(method, (real.get(method) ?? new Set<string>()).add(page));
 
   it("have each call that Tisty gives only to some, and no other", () => {
