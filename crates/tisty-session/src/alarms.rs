@@ -242,6 +242,9 @@ struct Alarms {
     day: Option<Date>,
     #[serde(default)]
     rung: u16,
+    /// Those the person turned off of which nothing else could be read: still off until they say otherwise.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    only_off: BTreeSet<String>,
 }
 
 impl Alarms {
@@ -252,6 +255,9 @@ impl Alarms {
         now: Timestamp,
         here: &TimeZone,
     ) -> Result<Set, Refused> {
+        if self.only_off.contains(name) {
+            return Ok(Set::Declined);
+        }
         if let Some(before) = self.all.get(name) {
             if before.off {
                 return Ok(Set::Declined);
@@ -264,7 +270,7 @@ impl Alarms {
         if apart.is_some_and(|apart| apart < LEAST_APART) {
             return Err(Refused::TooOften);
         }
-        if self.all.len() >= MOST && !self.all.contains_key(name) {
+        if self.all.len() + self.only_off.len() >= MOST && !self.all.contains_key(name) {
             return Err(Refused::Full);
         }
         let alarm = Alarm::asked(when, now, here).ok_or(Refused::Past)?;
@@ -283,6 +289,9 @@ impl Alarms {
             one.off = off;
             one.owed = None;
             one.came = one.came.max(one.latest(now, here));
+        }
+        if !off {
+            self.only_off.remove(name);
         }
         self.all.retain(|_, one| !one.spent());
     }
@@ -346,6 +355,12 @@ impl Alarms {
                 next: one.next(now, here).map(|at| here.to_datetime(at)),
                 off: one.off,
             })
+            .chain(self.only_off.iter().map(|name| Standing {
+                alarm: name.clone(),
+                every: None,
+                next: None,
+                off: true,
+            }))
             .collect()
     }
 }
@@ -359,6 +374,8 @@ pub struct Book {
     all: BTreeMap<String, Alarms>,
     /// Whose file says something this version cannot read: it is put apart before anything is written.
     unread: BTreeSet<String>,
+    /// Whose file could not even be opened, as when another program holds it: it is tried again.
+    shut: BTreeSet<String>,
     /// Handed over and not answered; with a time, nobody heard it and it waits until then.
     handed: HashMap<Key, Option<Timestamp>>,
 }
@@ -381,6 +398,7 @@ impl Book {
             folder,
             all: BTreeMap::new(),
             unread: BTreeSet::new(),
+            shut: BTreeSet::new(),
             handed: HashMap::new(),
         };
         let owners: Vec<String> = std::fs::read_dir(&book.folder)
@@ -410,13 +428,18 @@ impl Book {
         if let Some(alarms) = self.all.get(owner) {
             return Ok(alarms.clone());
         }
-        match std::fs::read(self.file(owner)) {
+        let read = std::fs::read(self.file(owner));
+        self.shut.remove(owner);
+        match read {
             Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_else(|_| {
                 self.unread.insert(owner.to_owned());
                 understood(&bytes)
             })),
             Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Alarms::default()),
-            Err(_) => Err(Refused::Failed),
+            Err(_) => {
+                self.shut.insert(owner.to_owned());
+                Err(Refused::Failed)
+            }
         }
     }
 
@@ -448,7 +471,8 @@ impl Book {
 
     /// Whether some of its alarms could not be read, now or before: they do not ring, and the person is told.
     pub fn lost(&self, owner: &str) -> bool {
-        self.unread.contains(owner) || apart(&self.file(owner)).any(|one| one.exists())
+        let unread = self.unread.contains(owner) || self.shut.contains(owner);
+        unread || apart(&self.file(owner)).any(|one| one.exists())
     }
 
     pub fn set(
@@ -498,14 +522,22 @@ impl Book {
         here: &TimeZone,
         may: impl Fn(&str) -> bool,
     ) -> Vec<Wake> {
-        let owners: Vec<String> = self.all.keys().filter(|one| may(one)).cloned().collect();
+        let known = self.all.keys().chain(&self.shut);
+        let owners: Vec<String> = known.filter(|one| may(one)).cloned().collect();
         let mut wakes = Vec::new();
         for owner in owners {
-            let come = self.change(&owner, |all| {
-                all.come(now, here);
-                Ok(all.owed(now, here))
-            });
-            for ring in come.unwrap_or_default() {
+            let Ok(before) = self.kept(&owner) else {
+                continue;
+            };
+            let mut alarms = before.clone();
+            alarms.come(now, here);
+            if alarms != before {
+                // Told all the same if it cannot be kept: twice after a restart is better than never.
+                let _ = self.writes(&owner, &alarms);
+            }
+            let owed = alarms.owed(now, here);
+            self.all.insert(owner.clone(), alarms);
+            for ring in owed {
                 let key = (owner.clone(), ring.alarm.clone(), ring.asked);
                 let waits = self
                     .handed
@@ -551,6 +583,7 @@ impl Book {
             }
         }
         self.unread.remove(owner);
+        self.shut.remove(owner);
         self.all.remove(owner);
         self.handed.retain(|(whose, ..), _| whose != owner);
         Ok(())
@@ -590,14 +623,18 @@ fn put_apart(at: &Path) -> std::io::Result<()> {
 /// The alarms of a file that can be read, when others in it cannot.
 fn understood(bytes: &[u8]) -> Alarms {
     let said: serde_json::Value = serde_json::from_slice(bytes).unwrap_or_default();
-    let all = said["all"].as_object().into_iter().flatten();
-    let one = |(name, one): (&String, &serde_json::Value)| {
-        Some((name.clone(), serde_json::from_value(one.clone()).ok()?))
-    };
-    Alarms {
-        all: all.filter_map(one).collect(),
-        ..Alarms::default()
+    let mut alarms = Alarms::default();
+    for (name, one) in said["all"].as_object().into_iter().flatten() {
+        if let Ok(read) = serde_json::from_value(one.clone()) {
+            alarms.all.insert(name.clone(), read);
+        } else if one["off"] == true {
+            alarms.only_off.insert(name.clone());
+        }
     }
+    let off = said["only_off"].as_array().into_iter().flatten();
+    let named = off.filter_map(|one| one.as_str().map(str::to_owned));
+    alarms.only_off.extend(named);
+    alarms
 }
 
 // Further ahead than it was ever put, the clock went back meanwhile.
