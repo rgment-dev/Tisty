@@ -20,6 +20,7 @@ import { ownPlace } from "./homes";
 import { grantsOf, offered, useHosted } from "./host";
 import { proposes } from "./linkedProposing";
 import { DRAFTS, reads } from "./methods";
+import { textLinks } from "./next";
 import { COPY_METHOD, copies, opens } from "./opening";
 import { saidBy } from "./painting";
 import { picturesBrought } from "./picturesBrought";
@@ -148,6 +149,7 @@ export default function PluginCard(props: Props) {
     const methods: Record<string, Method> = {
       ...picturesBrought(reads(owner.id), gesture),
       ...opens(owner.id, () => here, hand),
+      ...textLinks(owner, hand, () => here),
       ...copies(owner.id, () => here, hand),
     };
     for (const name of Object.keys(DRAFTS)) {

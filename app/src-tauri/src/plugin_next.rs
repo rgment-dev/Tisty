@@ -19,6 +19,7 @@ mod scripts;
 pub mod store;
 mod talks;
 mod tending;
+pub mod texts;
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
 // Until the pieces that answer are in, nothing reads all of it.
@@ -55,6 +56,7 @@ fn answers(name: &str) -> Option<Answers> {
             "reviews" => reviews::answer,
             "store" => store::answer,
             "talks" => talks::answer,
+            "texts" => texts::answer,
             _ => return None,
         },
     })

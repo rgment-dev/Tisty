@@ -114,6 +114,9 @@ export const pluginCancel = (id: string, call: string): Promise<void> =>
   invoke("plugin_cancel", { id, call });
 
 // Only once the person said yes: Rust takes from these names no more than the installed package gives.
+/** Where a link of a text the plugin drew leads: for this window alone. */
+export const pluginTextLink = (id: string, args: unknown): Promise<string> =>
+  invoke("plugin_text_link", { id, args: args ?? null });
 export const pluginLinkedApprove = (id: string, patterns: readonly string[]): Promise<void> =>
   invoke("plugin_linked_approve", { id, patterns });
 

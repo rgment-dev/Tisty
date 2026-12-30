@@ -137,6 +137,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_media::plugin_media,
         plugin_bridge::aimed::plugin_cites,
         plugin_bridge::aimed::plugin_link,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::texts::plugin_text_link,
         plugin_rounds::plugin_round,
         plugin_rounds::plugin_round_held,
         plugin_launch::plugin_loading,

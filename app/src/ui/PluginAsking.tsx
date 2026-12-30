@@ -16,6 +16,7 @@ import {
   type WriteAsked,
 } from "../plugins/asking";
 import { canOf } from "../plugins/keeping";
+import AddressAsking from "./AddressAsking";
 import AgentsFirst from "./AgentsFirst";
 import {
   Answers,
@@ -463,6 +464,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "write") return <Write asked={asked} question={question} />;
   if (asked.kind === "permission") return <Permission asked={asked} question={question} />;
   if (asked.kind === "process") return <Process asked={asked} question={question} />;
+  if (asked.kind === "address") return <AddressAsking asked={asked} question={question} />;
   if (asked.kind === "agents") return <PluginAgentsAsking asked={asked} question={question} />;
   if (asked.kind === "hook") return <PluginHookAsking asked={asked} question={question} />;
   if (asked.kind === "entry") return <EntryAsking asked={asked} question={question} />;

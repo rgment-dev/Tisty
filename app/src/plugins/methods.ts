@@ -15,6 +15,7 @@ import {
 import type { Gesture } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
+import type { TextDrawn } from "./next/types";
 import { drawnHere } from "./pictured";
 import type { Reason } from "./saying";
 import { DOORS, NUMBERS } from "./served";
@@ -59,16 +60,21 @@ export const READS = {
 } as const;
 
 export const DRAWS = "docs.draw";
+export const DRAWS_TEXT = "texts.draw";
 
 const LONGEST_BOUNDED_IN_RUST = 32_000_000;
 const LONGEST_ANSWER: Readonly<Record<string, number>> = {
   "links.getNetwork": LONGEST_BOUNDED_IN_RUST,
   "links.getPreview": LONGEST_BOUNDED_IN_RUST,
   "docs.draw": LONGEST_BOUNDED_IN_RUST,
+  [DRAWS_TEXT]: LONGEST_BOUNDED_IN_RUST,
 };
 
 // Photos reduced and blocks drawn by other plugins: more than a call that only reads.
-const WITHIN: Readonly<Record<string, number>> = { [DRAWS]: 30_000 };
+const WITHIN: Readonly<Record<string, number>> = {
+  [DRAWS]: 30_000,
+  [DRAWS_TEXT]: 30_000,
+};
 
 const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.list": ["docs.private"],
@@ -168,9 +174,11 @@ const finished = async (
   if (name === "agents.getReaders") return withLeft(value);
   if (name === "agents.getWaiting") return withFresh(value);
   if (name === "agents.check") return withOwn(value);
-  if (name !== DRAWS) return value;
+  if (name !== DRAWS && name !== DRAWS_TEXT) return value;
   // Brought only by who asks: it takes the pages of other plugins, which come back here for what they may call.
-  const { entriesDrawn } = await import("./entriesDrawn");
+  const { entriesDrawn, textDrawn } = await import("./entriesDrawn");
+  if (name === DRAWS_TEXT)
+    return textDrawn(value as TextDrawn, (args as { text: string }).text, plugin);
   return entriesDrawn(value as DocDrawn, (args as { id: string }).id, plugin);
 };
 
@@ -235,6 +243,8 @@ const opened = (plugin: string): Methods =>
             line: lineOf(plugin, name),
             ...(permission === "" && { free: true as const }),
             ...(does === "writes" && { lasting: true as const }),
+            longestAnswer: LONGEST_ANSWER[name],
+            within: WITHIN[name],
             run: (args: unknown, signal?: AbortSignal) => called(plugin, name, args, signal),
           },
         ],

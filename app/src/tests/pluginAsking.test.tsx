@@ -20,6 +20,7 @@ vi.mock("../api/events", () => ({
 
 import { pluginCall, pluginLinkedApprove } from "../api/plugins";
 import { fill, t } from "../locales";
+import { askPerson } from "../plugins/asking";
 import { granted, openBridge } from "../plugins/bridge";
 import { handOf } from "../plugins/gesture";
 import { ASK_METHOD, asksTargets, forgetDeclined, takenBack } from "../plugins/linkedAsking";
@@ -510,5 +511,36 @@ describe("a plugin asks for files outside Tisty", () => {
     expect(asked(["linked.resolve"]).permission).toBe("linked.resolve");
     expect(asked([]).permission).toBe("linked.status");
     expect(asked(["linked.read"]).patient).toBe(true);
+  });
+});
+
+describe("an address a plugin wrote", () => {
+  const ADDRESS = "https://a.example/x?said=all%20of%20it";
+  const put = (open: () => Promise<void>) =>
+    askPerson(
+      {
+        kind: "address",
+        plugin: "Acme",
+        from: { id: "acme", provenance: "loose" },
+        address: ADDRESS,
+      },
+      open,
+    );
+
+  it("is read whole before it opens, and nothing opens with a no", async () => {
+    const open = vi.fn(async () => undefined);
+    render(<PluginAsking />);
+    let said: Promise<unknown> = Promise.resolve();
+    act(() => {
+      said = put(open);
+    });
+
+    const dialog = screen.getByRole("dialog", { name: fill("pluginAddressTitle", "Acme") });
+    expect(dialog.textContent).toContain(ADDRESS);
+    await settle();
+    await userEvent.click(within(dialog).getByRole("button", { name: t("pluginAddressNo") }));
+
+    await expect(said).resolves.toBeNull();
+    expect(open).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,7 @@ import { reviews } from "./reviews";
 import { scripts } from "./scripts";
 import { talks } from "./talks";
 import { tending } from "./tending";
+import { texts } from "./texts";
 
 const FAMILIES: readonly Family[] = [
   activity,
@@ -30,10 +31,18 @@ const FAMILIES: readonly Family[] = [
   scripts,
   talks,
   tending,
+  texts,
 ];
 
 /** One that Tisty does not answer yet is not there for a plugin, whatever its family already says of it. */
-export const nextMethods: Family = (...asked) =>
-  Object.fromEntries(
-    FAMILIES.flatMap((one) => Object.entries(one(...asked))).filter(([name]) => name in DOORS),
-  );
+const answered =
+  (families: readonly Family[]): Family =>
+  (...asked) =>
+    Object.fromEntries(
+      families.flatMap((one) => Object.entries(one(...asked))).filter(([name]) => name in DOORS),
+    );
+
+export const nextMethods = answered(FAMILIES);
+
+/** What a card or a block may ask for of them: the links of what it drew. */
+export const textLinks = answered([texts]);

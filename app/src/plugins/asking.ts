@@ -223,6 +223,13 @@ export interface PermissionAsked {
   readonly folders: readonly string[];
 }
 
+// An address the plugin wrote, to open in the browser or the mail of the person.
+export interface AddressAsked {
+  readonly kind: "address";
+  readonly plugin: string;
+  readonly address: string;
+}
+
 // Which plugin asks and who answers for it: its name alone could be any other's.
 export interface AskedBy {
   readonly from: Pick<OpenPlugin, "id" | "provenance">;
@@ -235,6 +242,7 @@ export type Asked = AskedBy &
     | ProcessAsked
     | TogetherAsked
     | PermissionAsked
+    | AddressAsked
     | AgentsAsked
     | HookAsked
     | EntryAsked
