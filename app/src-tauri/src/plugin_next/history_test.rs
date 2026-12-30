@@ -1637,6 +1637,7 @@ fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
             at: "{title}.md".to_owned(),
             when: Default::default(),
             form: Default::default(),
+            part: None,
         }],
         ways: Ways {
             out: true,
