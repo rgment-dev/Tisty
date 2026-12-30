@@ -24,7 +24,8 @@ pub fn may(record: &Installed) -> Option<May> {
     (may.world || may.home).then_some(may)
 }
 
-fn open_to(private: &Path, asked: &Asked, may: May) -> Result<Given, Refused> {
+/// The site it was given, or that it was not.
+pub fn open_to(private: &Path, asked: &Asked, may: May) -> Result<Given, Refused> {
     let given = sites::given(private, &asked.plugin, &asked.url)
         .filter(|one| if one.local { may.home } else { may.world })
         .ok_or(Refused::Lacks(lacks::Lacks::host()))?;
@@ -40,12 +41,14 @@ fn open_to(private: &Path, asked: &Asked, may: May) -> Result<Given, Refused> {
     }
 }
 
-pub fn fetched(
+/// `follows`: whether it goes on by itself where the site sends it, which is never out of it.
+pub fn reached(
     asked: Asked,
     may: May,
     private: &Path,
+    follows: bool,
     stopped: &dyn Fn() -> bool,
-) -> Result<Fetched, Refused> {
+) -> Result<Reached, Refused> {
     let turn = std::cell::Cell::new(sites::turn());
     let given = open_to(private, &asked, may)?;
     let (plugin, at) = (asked.plugin.clone(), asked.url.clone());
@@ -58,9 +61,8 @@ pub fn fetched(
         gone.set(gone.get() || taken_back());
         gone.get() || stopped()
     };
-    let _place = Place::taken(&SENDING, &asked.plugin)?;
     let site = given.site.clone();
-    let same = move |to: &Url| sites::site_of(to) == site;
+    let same = move |to: &Url| follows && sites::site_of(to) == site;
     if !given.local {
         let client = afar::client_kept_to(same).map_err(|_| Refused::Failed)?;
         // Why it was not reached stays untold: it would say which names of the person's network there are.

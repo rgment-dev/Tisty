@@ -457,6 +457,8 @@
   "pluginSiteAtHome": "C'est un programme de cet ordinateur ou un appareil de ton réseau.",
   "pluginSiteLeads": "Elle mène maintenant à",
   "pluginSitePowers": "Elle pourra lire et envoyer des données à toutes les pages de ce site, sans te redemander. Seulement par ce port.",
+  "pluginSitePowersAsked": "Elle pourra lire et envoyer des données à toutes les pages de ce site, seulement par ce port. Comme elle parle ou a parlé avec un agent, Tisty te demandera chaque fois qu'elle se connecte, même pour lire.",
+  "pluginSiteUncovered": "Ce qu'elle envoie et reçoit circule sans chiffrement : d'autres personnes sur ton réseau pourraient le lire.",
   "pluginSiteSilent": "Il ne répond pas pour l'instant. Si tu l'autorises, elle pourra s'y connecter quand il répondra.",
   "pluginSiteCertificate": "Il utilise son propre certificat, que cet ordinateur ne connaît pas. Compare cette empreinte avec celle de l'appareil. Si elle change, Tisty cessera de s'y connecter.",
   "pluginSiteHere": "Cela vaut seulement sur cet ordinateur, et tu peux le retirer dans les réglages de l'extension.",

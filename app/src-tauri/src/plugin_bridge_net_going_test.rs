@@ -254,3 +254,65 @@ fn what_goes_on_is_what_a_browser_would_send() {
     assert_eq!(next.verb, reqwest::Method::PUT);
     assert_eq!(next.body.as_deref(), Some("hola"));
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod to_a_site_the_person_gave {
+    use super::super::super::tests::serving;
+    use super::*;
+
+    fn asked_there(url: &str) -> Asked {
+        let held = json!([
+            { "id": "network.local", "required": false, "reach": "everything" },
+        ]);
+        let record = json!({
+            "id": "home-board", "name": "Home", "version": "1.0.0", "api": "1.1.0",
+            "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
+        });
+        let record = Installed::read(record.to_string().as_bytes()).unwrap();
+        let asked = asked(&record, &json!({ "url": url })).unwrap_or_else(|_| panic!());
+        assert!(asked.given.is_some());
+        asked
+    }
+
+    #[test]
+    fn it_is_sent_on_only_within_that_very_site() {
+        let asked = asked_there("http://192.168.1.5:8123/a");
+        let to = |to: &str| sent_on(&asked, 307, to).map(|next| next.url.to_string());
+        assert_eq!(to("/b#top").as_deref(), Some("http://192.168.1.5:8123/b"));
+        assert!(sent_on(&asked, 307, "/b").unwrap().given.is_some());
+        for one in [
+            "http://192.168.1.5/",
+            "http://192.168.1.5:8124/",
+            "https://192.168.1.5:8123/",
+            "http://192.168.1.6:8123/",
+            "http://me@192.168.1.5:8123/",
+            "https://api.example.com/",
+        ] {
+            assert_eq!(to(one), None, "{one}");
+        }
+    }
+
+    #[test]
+    fn a_redirect_is_not_followed_before_the_person_is_asked_about_it() {
+        crate::tls::secure_connections();
+        let (url, heard) = serving(
+            b"HTTP/1.1 307 Temporary Redirect\r\nLocation: /b\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                .to_vec(),
+        );
+        let room = tempfile::tempdir().unwrap();
+        let paths = Paths::new(room.path().join("data"), room.path().join("config"));
+        let folder = paths.private().join("addon-given-sites");
+        std::fs::create_dir_all(&folder).unwrap();
+        let site = url.origin().ascii_serialization();
+        let kept = json!([{ "site": site, "local": true }]).to_string();
+        std::fs::write(folder.join("home-board.json"), kept).unwrap();
+        let asked = asked_there(url.as_str());
+
+        let said = reached(asked.clone(), None, &paths, false, &|| false).unwrap();
+
+        assert_eq!((said.said.status, said.to.as_deref()), (307, Some("/b")));
+        assert!(heard.join().unwrap().starts_with("GET /v1 "));
+        let next = sent_on(&asked, 307, &said.to.unwrap()).unwrap();
+        assert_eq!(next.url.as_str(), format!("{site}/b"));
+    }
+}

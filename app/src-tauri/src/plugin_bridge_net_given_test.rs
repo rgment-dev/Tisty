@@ -64,7 +64,7 @@ fn held_to(site: &str, only: &str) -> tempfile::TempDir {
 fn went(record: &Installed, private: &Path, url: &str) -> Result<Fetched, Refused> {
     let asked = asked(record, &json!({ "url": url })).map_err(|fault| fault.why)?;
     let may = asked.given.expect("a site the person gave");
-    fetched(asked, may, private, &|| false)
+    reached(asked, may, private, true, &|| false).map(|one| one.said)
 }
 
 fn denied(said: Result<Fetched, Refused>) -> bool {

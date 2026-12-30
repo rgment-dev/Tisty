@@ -314,6 +314,25 @@ fn a_server_at_home_that_does_not_answer_is_told_as_silent() {
 }
 
 #[test]
+fn only_plain_http_that_leaves_this_computer_could_be_read_by_others() {
+    for said in [
+        "http://192.168.1.5:8123/",
+        "http://nas.local/",
+        "http://casa/",
+    ] {
+        assert!(uncovered(&url(said)), "{said}");
+    }
+    for said in [
+        "https://192.168.1.5/",
+        "http://localhost:8123/",
+        "http://127.0.0.1:8123/",
+        "http://[::1]:8123/",
+    ] {
+        assert!(!uncovered(&url(said)), "{said}");
+    }
+}
+
+#[test]
 fn a_name_of_this_computer_is_held_to_no_address() {
     let said = looked(&[LOCAL], "http://localhost:8123/");
     assert_eq!(said.map(|(given, _)| given.only), Ok(None));

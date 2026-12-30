@@ -457,6 +457,8 @@
   "pluginSiteAtHome": "It is a program on this computer or a device on your network.",
   "pluginSiteLeads": "It now leads to",
   "pluginSitePowers": "It will be able to read from and send data to any page of this site without asking you again. Only on this port.",
+  "pluginSitePowersAsked": "It will be able to read from and send data to any page of this site, only on this port. Since it talks or has talked with an agent, Tisty will ask you each time it connects, to read as well.",
+  "pluginSiteUncovered": "What it sends and receives travels unencrypted: others on your network could read it.",
   "pluginSiteSilent": "It is not answering now. If you allow it, it can connect once it answers.",
   "pluginSiteCertificate": "It uses a certificate of its own, which this computer does not know. Compare this fingerprint with the one on the device. If it changes, Tisty stops connecting.",
   "pluginSiteHere": "It counts on this computer only, and you can take it back in the plugin's settings.",

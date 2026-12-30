@@ -391,10 +391,16 @@ fn followed(hosts: Vec<String>, key: Option<&Key>) -> impl Fn(&Url) -> bool + Se
     move |to| within(&hosts, to)
 }
 
-fn fetched(asked: Asked, key: Option<Key>, stopped: &dyn Fn() -> bool) -> Result<Fetched, Refused> {
-    let follows = followed(asked.hosts.clone(), key.as_ref());
-    let client = afar::client_kept_to(follows).map_err(|_| Refused::Failed)?;
-    Ok(until(PATIENCE, stopped, sent(client, asked, key))?.said)
+fn fetched(
+    asked: Asked,
+    key: Option<Key>,
+    follows: bool,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Reached, Refused> {
+    let lets = followed(asked.hosts.clone(), key.as_ref());
+    let client =
+        afar::client_kept_to(move |to| follows && lets(to)).map_err(|_| Refused::Failed)?;
+    until(PATIENCE, stopped, sent(client, asked, key))
 }
 
 #[derive(Debug)]

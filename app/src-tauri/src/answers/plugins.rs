@@ -761,8 +761,6 @@ fn laid_down(
     crate::plugin_sites::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(private, &record.id)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_given_sites::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::drafts::left_behind(private, &record.id);
@@ -1105,8 +1103,6 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_sites::forget(&paths.private(), &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(&paths.private(), &record.id)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_given_sites::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(&paths.private(), &record.id)?;

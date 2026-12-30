@@ -27,7 +27,12 @@ function Found({ found }: { found: SiteLooked }) {
           {t("pluginSiteLeads")} <PathSaid at={found.leads.join(", ")} />
         </p>
       )}
-      <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">{t("pluginSitePowers")}</p>
+      <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">
+        {t(found.asks ? "pluginSitePowersAsked" : "pluginSitePowers")}
+      </p>
+      {found.uncovered && (
+        <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink">{t("pluginSiteUncovered")}</p>
+      )}
       {found.silent && (
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">{t("pluginSiteSilent")}</p>
       )}

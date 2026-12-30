@@ -21,6 +21,10 @@ export interface SiteLooked {
   /** The mark of its certificate, when nobody this computer trusts vouches for it. */
   readonly certificate: string | null;
   readonly silent: boolean;
+  /** Others on the way could read what goes there. */
+  readonly uncovered: boolean;
+  /** Tisty asks for each thing this plugin sends, for it talks or talked with an agent. */
+  readonly asks: boolean;
 }
 
 /** A site the person gave a plugin, as Settings shows it. */

@@ -457,6 +457,8 @@
   "pluginSiteAtHome": "Es un programa de este equipo o un aparato de tu red.",
   "pluginSiteLeads": "Ahora lleva a",
   "pluginSitePowers": "Podrá leer y enviar datos a cualquier página de este sitio, sin volver a preguntarte. Solo por este puerto.",
+  "pluginSitePowersAsked": "Podrá leer y enviar datos a cualquier página de este sitio, solo por este puerto. Como habla o habló con un agente, Tisty te preguntará cada vez que se conecte, también para leer.",
+  "pluginSiteUncovered": "Lo que envíe y reciba viaja sin cifrar: otros en tu red podrían leerlo.",
   "pluginSiteSilent": "Ahora no contesta. Si lo permites, podrá conectarse cuando conteste.",
   "pluginSiteCertificate": "Usa un certificado propio, que este equipo no conoce. Compara esta huella con la del aparato. Si cambia, Tisty dejará de conectarse.",
   "pluginSiteHere": "Vale solo en este equipo, y puedes retirarlo en los ajustes del complemento.",

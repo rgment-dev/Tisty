@@ -159,6 +159,17 @@ fn sounds_home(at: &Url) -> bool {
     }
 }
 
+/// Whether others on the way could read what goes there. What stays in this computer goes by no network.
+fn uncovered(at: &Url) -> bool {
+    let here = match at.host() {
+        Some(Host::Domain(name)) => name == "localhost",
+        Some(Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    };
+    at.scheme() == "http" && !here
+}
+
 /// A port Tisty itself listens at now, which no plugin reaches.
 pub fn is_tistys(at: &Url) -> bool {
     at.port_or_known_default()
@@ -261,6 +272,9 @@ pub struct Looked {
     leads: Vec<IpAddr>,
     certificate: Option<String>,
     silent: bool,
+    uncovered: bool,
+    /// Tisty asks the person for each thing this plugin sends, for it may be what an agent told it.
+    asks: bool,
 }
 
 fn asked_now(
@@ -328,6 +342,8 @@ pub async fn plugin_site_look(
     let at = self::address(&address).ok_or_else(|| Refusal::of("siteUnfit"))?;
     let label = window.label().to_owned();
     let (record, _) = asked_now(&app.state::<Giving>(), &app.state(), (&id, &sheet, &label))?;
+    let private = held(&app.state::<Mutex<Session>>()).paths.private();
+    let asks = crate::plugin_talked::talks(&private, &record);
     // A slow lookup holds no thread the window needs.
     let looking = at.clone();
     let (given, found, silent) = tauri::async_runtime::spawn_blocking(move || {
@@ -347,6 +363,8 @@ pub async fn plugin_site_look(
         },
         certificate: given.certificate.clone(),
         silent,
+        uncovered: uncovered(&at),
+        asks,
     };
     let giving = app.state::<Giving>();
     let mut sheets = locked(&giving.0);

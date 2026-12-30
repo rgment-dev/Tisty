@@ -65,6 +65,11 @@ pub fn call(
         .clone();
     // Held while the person reads too: told busy after their yes, they would have read it for nothing.
     let _place = Place::taken(&SENDING, &asked.plugin)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(may) = asked.given {
+        // Told before anyone is asked, and looked at again after the yes.
+        given::open_to(&paths.private(), &asked, may)?;
+    }
     let key = || keyed(&asked, Some(&paths));
     if !letting.asks() {
         let key = key()?;
@@ -73,7 +78,8 @@ pub fn call(
             from: None,
             with_key: None,
         };
-        let said = fetched(letting.out(going)?.spent().asked, key, stopped)?;
+        let Going { asked, .. } = letting.out(going)?.spent();
+        let Reached { said, .. } = reached(asked, key, &paths, true, stopped)?;
         return Ok(super::super::json(&said)?);
     }
     let with_key = match &asked.secret {
@@ -92,14 +98,28 @@ pub fn call(
     let send = |pass: Pass<Going>| {
         let Going { asked, .. } = pass.spent();
         let key = keyed(&asked, Some(&paths))?;
-        let client = afar::client_kept_to(|_| false).map_err(|_| Refused::Failed)?;
-        let going = asked.clone();
-        let Reached { said, to } = until(PATIENCE, stopped, sent(client, going, key))?;
+        let Reached { said, to } = reached(asked.clone(), key, &paths, false, stopped)?;
         let next = to.and_then(|to| sent_on(&asked, said.status, &to));
         Ok((said, next))
     };
     let said = one_by_one(first, &|going| letting.out(going), &send)?;
     Ok(super::super::json(&said)?)
+}
+
+/// `follows`: whether it goes on by itself where it is sent, which it does only when nobody is asked.
+#[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))]
+fn reached(
+    asked: Asked,
+    key: Option<Key>,
+    paths: &Paths,
+    follows: bool,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Reached, Refused> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(may) = asked.given {
+        return given::reached(asked, may, &paths.private(), follows, stopped);
+    }
+    fetched(asked, key, follows, stopped)
 }
 
 fn named(paths: &Paths, sends: &Sends) -> Result<String, Refused> {
@@ -157,7 +177,18 @@ fn sent_on(asked: &Asked, status: u16, to: &str) -> Option<Asked> {
         Some(_) => vec![its_own.to_owned()],
         None => asked.hosts.clone(),
     };
-    if !within(&hosts, &url) {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let reaches = match asked.given {
+        Some(_) => {
+            url.origin() == asked.url.origin()
+                && url.username().is_empty()
+                && url.password().is_none()
+        }
+        None => within(&hosts, &url),
+    };
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let reaches = within(&hosts, &url);
+    if !reaches {
         return None;
     }
     let mut next = asked.clone();

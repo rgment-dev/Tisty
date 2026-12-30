@@ -55,6 +55,8 @@ const looked = (over: Partial<SiteLooked> = {}): SiteLooked => ({
   leads: [],
   certificate: null,
   silent: false,
+  uncovered: false,
+  asks: false,
   ...over,
 });
 const given: SiteGiven = { answer: "done", address: "http://casa:8123/", local: true };
@@ -159,20 +161,51 @@ describe("a plugin that asks to connect to an address", () => {
     expect(await asked).toEqual(given);
   });
 
-  it("says when it is out on the internet, has a certificate of its own and does not answer", async () => {
-    look.mockResolvedValue(looked({ local: false, silent: true, certificate: "ab01cd" }));
+  const onceFound = async (over: Partial<SiteLooked>) => {
+    look.mockResolvedValue(looked(over));
     render(<PluginAsking />);
     const asked = ask();
     await settle();
     await press(t("pluginSiteLook"));
-    expect(onScreen()).toContain(t("pluginSiteOutside"));
-    expect(onScreen()).not.toContain(t("pluginSiteAtHome"));
-    expect(onScreen()).toContain(t("pluginSiteSilent"));
-    expect(onScreen()).toContain(t("pluginSiteCertificate"));
-    expect(onScreen()).toContain("AB:01:CD");
-    expect(markSaid("ab01cd")).toBe("AB:01:CD");
+    const said = onScreen();
     await press(t("pluginTargetsNo"));
     await asked;
+    return said;
+  };
+
+  it("says when it is out on the internet", async () => {
+    const said = await onceFound({ local: false });
+    expect(said).toContain(t("pluginSiteOutside"));
+    expect(said).not.toContain(t("pluginSiteAtHome"));
+  });
+
+  it("shows the mark of a certificate of its own, in pairs", async () => {
+    const said = await onceFound({ certificate: "ab01cd" });
+    expect(said).toContain(t("pluginSiteCertificate"));
+    expect(said).toContain("AB:01:CD");
+    expect(markSaid("ab01cd")).toBe("AB:01:CD");
+  });
+
+  it("says when it does not answer now", async () => {
+    const said = await onceFound({ silent: true });
+    expect(said).toContain(t("pluginSiteSilent"));
+    expect(said).not.toContain(t("pluginSiteCertificate"));
+  });
+
+  it("says it will not ask again, unless Tisty asks for each thing the plugin sends", async () => {
+    const unasked = await onceFound({});
+    expect(unasked).toContain(t("pluginSitePowers"));
+    expect(unasked).not.toContain(t("pluginSitePowersAsked"));
+    cleanup();
+    const asked = await onceFound({ asks: true });
+    expect(asked).toContain(t("pluginSitePowersAsked"));
+    expect(asked).not.toContain(t("pluginSitePowers"));
+  });
+
+  it("warns only when others could read what goes there", async () => {
+    expect(await onceFound({})).not.toContain(t("pluginSiteUncovered"));
+    cleanup();
+    expect(await onceFound({ uncovered: true })).toContain(t("pluginSiteUncovered"));
   });
 
   it("tells the plugin it was declined when the person says not now", async () => {
