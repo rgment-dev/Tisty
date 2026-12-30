@@ -101,7 +101,8 @@
       "does": "Asks the plugin to turn a piece of a file into Markdown, or back.",
       "notes": [
         "Tisty makes this call, and only for a mirror with `shaped`, for a format Tisty does not know.",
-        "The plugin keeps nothing between one piece and the next: Tisty cuts, joins and saves."
+        "The plugin keeps nothing between one piece and the next: Tisty cuts, joins and saves.",
+        "The whole answer, once written as JSON, holds up to 1,000,000 characters, and each quote or line break counts twice. A longer one is not taken: with `cut` in the mirror, each piece gives a shorter answer."
       ],
       "params": {
         "into": "What to turn the piece into.",

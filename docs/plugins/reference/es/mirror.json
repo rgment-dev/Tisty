@@ -101,7 +101,8 @@
       "does": "Pide al plugin convertir un fragmento de un archivo a Markdown, o al revés.",
       "notes": [
         "Tisty hace esta llamada, y solo para una sincronización con `shaped`, para un formato que Tisty no conoce.",
-        "El plugin no guarda nada entre un fragmento y otro: Tisty corta, une y guarda."
+        "El plugin no guarda nada entre un fragmento y otro: Tisty corta, une y guarda.",
+        "La respuesta entera, ya escrita como JSON, admite hasta 1.000.000 de caracteres, y cada comilla o salto de línea cuenta dos veces. Una más larga no se acepta: con `cut` en la sincronización, cada fragmento da una respuesta más corta."
       ],
       "params": {
         "into": "En qué se convierte el fragmento.",
