@@ -67,8 +67,7 @@ fn its_conditions_are_read_as_declared() {
             kinds: vec!["doc".to_owned(), "kanban/card".to_owned()],
             locked: Some(false),
             archived: Some(true),
-            agents: None,
-            syncs: None,
+            ..When::default()
         })
     );
     let written = serde_json::to_string(&read).unwrap();

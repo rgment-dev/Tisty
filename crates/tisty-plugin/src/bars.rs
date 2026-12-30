@@ -65,10 +65,14 @@ pub struct When {
     /// What the document has to be and to say. It names no folder and no document, which are the person's.
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "contract", schemars(with = "Option<Filter>"))]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(with = "Option<Filter>", extend("x-tisty-since" = "1.1"))
+    )]
     pub filter: Option<Value>,
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub folder: Option<OfFolders>,
 }
 
