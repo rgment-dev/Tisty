@@ -42,7 +42,7 @@ await call("ui.open", { kind: "view", id: "open", beside: true });
 
 ## Comandos
 
-Un comando es una acción que la persona ejecuta desde la paleta. Puede crear una tarea, modificar un documento o mostrar un aviso, pero no puede abrir una vista.
+Un comando es una acción que la persona ejecuta desde la paleta. Puede crear una tarea, modificar un documento o mostrar un aviso. Mientras se ejecuta, puede abrir una sola vez una vista del plugin: espera `ui.open` con `await` antes de que el comando termine.
 
 ```json
 "commands": [{ "id": "add-review", "title": "Add a task to review the open ones" }]

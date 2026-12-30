@@ -42,7 +42,7 @@ await call("ui.open", { kind: "view", id: "open", beside: true });
 
 ## Commands
 
-A command is an action the person runs from the palette. It can create a task, change a document or show a notice, but it cannot open a view.
+A command is an action the person runs from the palette. It can create a task, change a document or show a notice. While it runs, it can open one of the plugin's views once: wait for `ui.open` with `await` before the command ends.
 
 ```json
 "commands": [{ "id": "add-review", "title": "Add a task to review the open ones" }]
