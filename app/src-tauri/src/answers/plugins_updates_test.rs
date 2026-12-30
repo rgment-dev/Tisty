@@ -437,3 +437,59 @@ fn the_installers_copy_that_goes_back_waiting_can_be_answered_unless_the_newer_o
     assert_eq!(said(&looked)["code"], "notAnUpdate");
     assert!(judged.is_none());
 }
+
+#[cfg(all(
+    tisty_flag = "community_plugins",
+    tisty_flag = "plugin_api_next",
+    tisty_flag = "plugin_talks"
+))]
+#[test]
+fn another_package_with_no_signature_begins_with_none_of_the_agents() {
+    use crate::plugin_next::talks::{added, replaced};
+
+    let mut world = World::with(&[perm("store.own", true)]);
+    let private = held(&world.session).paths.private();
+    let lets = || {
+        let one = serde_json::json!({ "id": "a", "name": "A", "command": "a", "plugins": [ID], "on": true });
+        let one = serde_json::from_value(one).unwrap();
+        added::change(&private, |all| {
+            *all = added::All {
+                on: true,
+                agents: vec![one],
+            }
+        })
+        .unwrap();
+    };
+    let has = || added::all(&private).unwrap().open_to(ID).count();
+    lets();
+    assert_eq!(has(), 1);
+
+    let (_, judged) = world.look("1.1.0", "Ana", &[perm("store.own", true)]);
+    let judged = judged.unwrap();
+    let aside = world.cache().join(PACKAGES).join(format!(".{ID}.outgoing"));
+    std::fs::write(&aside, "in the way").unwrap();
+    world.update(&judged, &answers(&[], true)).unwrap_err();
+    assert_eq!(world.record().version, "1.0.0");
+    assert_eq!(has(), 1);
+
+    std::fs::remove_file(&aside).unwrap();
+    world.update(&judged, &answers(&[], true)).unwrap();
+    assert_eq!(world.record().version, "1.1.0");
+    assert_eq!(has(), 0);
+
+    let of = |provenance| Installed {
+        provenance,
+        ..world.record()
+    };
+    use Provenance::{Listed, Loose, Reviewed};
+    for (was, by, left) in [
+        (Reviewed, Reviewed, 1),
+        (Reviewed, Listed, 0),
+        (Reviewed, Loose, 0),
+        (Loose, Reviewed, 0),
+    ] {
+        lets();
+        replaced(&private, &of(was), &of(by)).unwrap();
+        assert_eq!(has(), left, "{was:?} {by:?}");
+    }
+}
