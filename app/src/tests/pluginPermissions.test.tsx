@@ -11,6 +11,7 @@ vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn(),
   pluginCancel: vi.fn(async () => undefined),
   pluginStanding: vi.fn(),
+  pluginAssistants: vi.fn(async () => null),
   pluginFoldersKept: vi.fn(),
   pluginKnock: vi.fn(async () => undefined),
   openFilesSettings: vi.fn(async () => undefined),

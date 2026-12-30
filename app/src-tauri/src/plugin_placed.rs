@@ -16,9 +16,11 @@ use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::PLACES;
 use ulid::Ulid;
 
 use crate::plugin_bridge::{Approved, lacks};
+use crate::plugin_next::live;
 use crate::wiring::places::Registered;
 use crate::{Answer, Refusal, Session, held};
 
@@ -153,7 +155,7 @@ fn file(private: &Path, id: &str) -> PathBuf {
 static WRITING: Mutex<()> = Mutex::new(());
 
 // One that is there and cannot be read is never taken for an empty one: what the person chose would be written over.
-fn read(private: &Path, id: &str) -> Result<Places, Refused> {
+pub(crate) fn read(private: &Path, id: &str) -> Result<Places, Refused> {
     match std::fs::read(file(private, id)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| Refused::Failed),
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Places::default()),
@@ -791,6 +793,7 @@ pub fn plugin_placed_yes(
     }
     .map_err(told)?;
     locked(&placing.sheets).remove(&id);
+    live::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
         chosen
             .iter()
@@ -994,6 +997,7 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
         Ok(())
     })
     .map_err(|_| Refusal::of("unwritable"))?;
+    live::moved(&app, PLACES, Some(&id));
     // What was said of the passwords in it goes with it.
     let place = crate::plugin_files::source_of(&place);
     crate::plugin_passing::kept::let_go(&private, &id, &place, None)
