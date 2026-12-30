@@ -1,7 +1,7 @@
 use tisty_markdown::diagrams::{Seek, sought_in};
 
 use super::{Draft, To};
-use crate::merge::merged;
+use crate::merge::bytes::{alike, joined, written_over};
 
 /// What saving a draft does to its place.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,7 +28,11 @@ pub fn stands(draft: &Draft, now: Option<&str>) -> Stands {
     match (&draft.to, now) {
         (To::New { .. }, _) => Stands::Same,
         (_, None) => Stands::Lost,
-        (_, Some(now)) => match draft.base.as_ref().is_some_and(|base| base.text == now) {
+        (_, Some(now)) => match draft
+            .base
+            .as_ref()
+            .is_some_and(|base| alike(&base.text, now))
+        {
             true => Stands::Same,
             false => Stands::Changed,
         },
@@ -43,16 +47,16 @@ pub fn landing(draft: &Draft, now: Option<&str>) -> Landing {
     let Some(now) = now else {
         return Landing::Lost;
     };
-    if now == text {
+    if alike(now, text) {
         return Landing::There;
     }
     let Some(base) = &draft.base else {
         return Landing::Waits;
     };
-    if base.text == now {
-        return Landing::Takes(text.clone());
+    if alike(&base.text, now) {
+        return Landing::Takes(written_over(now, text));
     }
-    let whole = draft.to.weaves().then(|| merged(&base.text, text, now));
+    let whole = draft.to.weaves().then(|| joined(&base.text, text, now));
     whole.flatten().map_or(Landing::Waits, Landing::Takes)
 }
 

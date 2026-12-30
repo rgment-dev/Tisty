@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::{Base, Draft, Sent, To, WhenClosed};
+use super::{Base, By, Draft, Sent, To, WhenClosed};
 use crate::Result;
 use crate::witness::{self, Fact, channel};
 
@@ -25,6 +25,8 @@ struct Head {
     closed: WhenClosed,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sent: Option<Sent>,
+    #[serde(default, skip_serializing_if = "By::is_nobodys")]
+    by: By,
 }
 
 /// What follows the draft written whole: a change by its bytes, or a save going out, with the words as they stand there.
@@ -126,6 +128,7 @@ fn understood(bytes: &[u8]) -> Option<Read> {
         at: head.at,
         closed: head.closed,
         sent: head.sent,
+        by: head.by,
     };
     let mut rest = &bytes[first + 1..];
     let mut lines = 0;
@@ -185,8 +188,13 @@ pub(super) fn whole(home: &Path, draft: &Draft) -> Result<Read> {
         at: draft.at,
         closed: draft.closed,
         sent: draft.sent.clone(),
+        by: draft.by.clone(),
     };
     let mut bytes = serde_json::to_vec(&head)?;
+    // What is nested past what a reader takes would be on the disk and never found again.
+    if !head.to.is_plain() {
+        serde_json::from_slice::<serde_json::Value>(&bytes)?;
+    }
     bytes.push(b'\n');
     crate::store::write_atomic(&named(home, &draft.id), &bytes)?;
     Ok(Read {

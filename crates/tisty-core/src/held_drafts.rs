@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ulid::Ulid;
 
-use crate::merge::merged;
+use crate::merge::bytes::{alike, joined};
 
 pub use landing::{Landing, Stands, block_now, landing, on_closing, stands};
 use live::{Known, Live, Over};
@@ -61,6 +61,22 @@ impl To {
         }
     }
 
+    /// Whether it names a place at all: one with nothing for a name would take words no page finds again.
+    fn names(&self) -> bool {
+        let said = |all: &[&str]| all.iter().all(|one| !one.trim().is_empty());
+        match self {
+            Self::Doc { doc } => said(&[doc]),
+            Self::Entry { doc, entry } => said(&[doc, entry]),
+            Self::Block { doc, language, .. } => said(&[doc, language]),
+            Self::New { kind, .. } => said(&[kind]),
+        }
+    }
+
+    /// With nothing in it but words of its own, which are always read back as they were written.
+    fn is_plain(&self) -> bool {
+        !matches!(self, Self::New { fields, .. } if !fields.is_empty())
+    }
+
     pub fn is_new(&self) -> bool {
         matches!(self, Self::New { .. })
     }
@@ -105,6 +121,31 @@ impl WhenClosed {
     }
 }
 
+/// Whose words a draft holds, as each hold said it. What cannot be told is a plugin's, never the person's.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct By {
+    /// The type of the sheet the person was typing in at every hold. One without their hand takes it away for good.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hand: Option<String>,
+    /// Whether at any of them the plugin might have had the words from an agent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub talks: bool,
+}
+
+impl By {
+    fn is_nobodys(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Of the words of both.
+    fn with(&self, other: &Self) -> Self {
+        Self {
+            hand: self.hand.clone().filter(|_| self.hand == other.hand),
+            talks: self.talks || other.talks,
+        }
+    }
+}
+
 /// What the place said when the person began to write there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Base {
@@ -141,6 +182,7 @@ pub struct Draft {
     pub at: Timestamp,
     pub closed: WhenClosed,
     pub sent: Option<Sent>,
+    pub by: By,
 }
 
 impl Draft {
@@ -150,7 +192,7 @@ impl Draft {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Holding<'a> {
     pub draft: Option<&'a str>,
     pub to: &'a To,
@@ -160,6 +202,7 @@ pub struct Holding<'a> {
     /// What the place said, when that print is of it.
     pub base: Option<&'a Base>,
     pub closed: WhenClosed,
+    pub by: By,
 }
 
 /// What is held after a word: with nothing on the disk when it says what the place already does.
@@ -238,6 +281,9 @@ impl HeldDrafts {
         now: Timestamp,
     ) -> Answer<Held> {
         let home = self.home(plugin)?;
+        if !said.to.names() {
+            return Err(Refused::Invalid);
+        }
         if said.text.len() > LONGEST {
             return Err(Refused::TooBig);
         }
@@ -276,8 +322,18 @@ impl HeldDrafts {
             Some(Over::Place(base)) => Known::place(base).with(said.text),
             None => Known::loose(said.text, said.base),
         };
+        // What brings no words tells nothing of whose they are, and with none held whoever wrote them before is gone.
+        let by = match &fits {
+            Some((text, _)) if alike(text, &was.text) => By {
+                talks: was.by.talks || said.by.talks,
+                ..was.by.clone()
+            },
+            _ if says_nothing(&was) => said.by.clone(),
+            _ => was.by.with(&said.by),
+        };
         let draft = match fits {
             Some((text, base)) => Draft {
+                by,
                 to,
                 text,
                 base,
@@ -286,6 +342,7 @@ impl HeldDrafts {
                 ..was.clone()
             },
             None => Draft {
+                by,
                 id: Ulid::generate().to_string(),
                 plugin: was.plugin.clone(),
                 to,
@@ -459,6 +516,7 @@ fn fresh(
         at: now,
         closed: said.closed,
         sent: None,
+        by: said.by.clone(),
     };
     let kept = !says_nothing(&draft);
     if kept {
@@ -506,7 +564,7 @@ fn says_nothing(draft: &Draft) -> bool {
     let as_it_was = draft
         .base
         .as_ref()
-        .is_some_and(|base| base.text == draft.text);
+        .is_some_and(|base| alike(&base.text, &draft.text));
     as_it_was || blank(&draft.to, &draft.text)
 }
 
@@ -516,22 +574,22 @@ fn together(over: &Over, was: &Draft, text: &str) -> Option<(String, Option<Base
     let taken = |base: Option<&Base>| Some((text.to_owned(), base.cloned()));
     let weaves = was.to.weaves();
     match over {
-        _ if was.text == text => kept(),
-        Over::Held(known) if known.text == text => kept(),
-        Over::Held(known) if known.text == was.text => taken(was.base.as_ref()),
+        _ if alike(&was.text, text) => kept(),
+        Over::Held(known) if alike(&known.text, text) => kept(),
+        Over::Held(known) if alike(&known.text, &was.text) => taken(was.base.as_ref()),
         Over::Held(known) if weaves => {
-            Some((merged(&known.text, text, &was.text)?, was.base.clone()))
+            Some((joined(&known.text, text, &was.text)?, was.base.clone()))
         }
-        Over::Place(base) if base.text == text => kept(),
-        Over::Place(base) if base.text == was.text || says_nothing(was) => taken(Some(base)),
+        Over::Place(base) if alike(&base.text, text) => kept(),
+        Over::Place(base) if alike(&base.text, &was.text) || says_nothing(was) => taken(Some(base)),
         Over::Place(base) if weaves => {
             // The words held come up to what the place says now before any other joins them.
             let under = was.base.as_ref()?;
-            let up = match under.text == base.text {
+            let up = match alike(&under.text, &base.text) {
                 true => was.text.clone(),
-                false => merged(&under.text, &was.text, &base.text)?,
+                false => joined(&under.text, &was.text, &base.text)?,
             };
-            Some((merged(&base.text, text, &up)?, Some(base.clone())))
+            Some((joined(&base.text, text, &up)?, Some(base.clone())))
         }
         _ => None,
     }

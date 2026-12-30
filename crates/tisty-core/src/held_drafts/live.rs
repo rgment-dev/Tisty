@@ -134,7 +134,10 @@ impl Live {
             return Some(Over::Held(said));
         }
         let Some(print) = print else {
-            return was.base.clone().map(Over::Place);
+            // With no print, it goes on from the last words of this draft it was given.
+            let given = page.and_then(|page| page.told.back().cloned());
+            let given = given.map(Over::Held);
+            return given.or_else(|| was.base.clone().map(Over::Place));
         };
         let took = page.and_then(|page| page.told.iter().find(|one| one.print == print));
         let took = took.cloned().or_else(|| {
@@ -291,7 +294,10 @@ impl Live {
 
     /// Only the change goes to the disk, unless more than the words moved or the file cannot take one more line.
     pub fn changed(&mut self, home: &Path, was: &Draft, now: &Draft) -> Result<()> {
-        let same_head = was.to == now.to && was.base == now.base && was.closed == now.closed;
+        let same_head = was.to == now.to
+            && was.base == now.base
+            && was.closed == now.closed
+            && was.by == now.by;
         if same_head && was.text == now.text {
             return Ok(());
         }

@@ -4,7 +4,9 @@ use std::path::Path;
 use super::*;
 
 const PLUGIN: &str = "app.example.notes";
-const START: &str = "p0\n\np1\n\np2\n\np3\n";
+const START: &str = "p0\n\np1\n\np2\n\np3";
+/// Nobody types in it, and its blank lines are seen.
+const STAYS: &str = "\n\n\n<pre>\nq\n\n\n\nq\n</pre>\n";
 
 struct Dice(u64);
 
@@ -42,6 +44,8 @@ struct Room<'a> {
     to: To,
     dice: Dice,
     place: String,
+    /// The place ends its lines in two bytes, and a window in one.
+    crlf: bool,
     windows: Vec<Window>,
     out: Option<Out>,
     count: usize,
@@ -56,24 +60,34 @@ fn words(text: &str) -> BTreeSet<String> {
     all.map(str::to_owned).collect()
 }
 
+fn flat(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
+fn stays(text: &str) -> bool {
+    flat(text).ends_with(STAYS)
+}
+
 fn typed(dice: &mut Dice, text: &str, word: &str) -> String {
-    let mut parts: Vec<String> = text.trim_end().split("\n\n").map(str::to_owned).collect();
+    let head = text.strip_suffix(STAYS).unwrap();
+    let mut parts: Vec<String> = head.split("\n\n").map(str::to_owned).collect();
     let at = dice.roll(parts.len());
     match dice.roll(6) {
         0 => parts.insert(at, word.to_owned()),
         1 => parts[at] = format!("{word} {}", parts[at]),
         _ => parts[at] = format!("{} {word}", parts[at]),
     }
-    parts.join("\n\n") + "\n"
+    parts.join("\n\n") + STAYS
 }
 
 fn without(text: &str, word: &str) -> String {
-    let parts = text.trim_end().split("\n\n").map(|part| {
+    let head = text.strip_suffix(STAYS).unwrap();
+    let parts = head.split("\n\n").map(|part| {
         let kept: Vec<&str> = part.split(' ').filter(|one| *one != word).collect();
         kept.join(" ")
     });
     let parts: Vec<String> = parts.filter(|part| !part.is_empty()).collect();
-    parts.join("\n\n") + "\n"
+    parts.join("\n\n") + STAYS
 }
 
 impl Room<'_> {
@@ -82,11 +96,18 @@ impl Room<'_> {
         format!("w{}", self.count)
     }
 
+    fn ended(&self, text: &str) -> String {
+        match self.crlf {
+            true => flat(text).replace('\n', "\r\n"),
+            false => text.to_owned(),
+        }
+    }
+
     fn opens(&mut self) {
         self.count += 1;
         let mut window = Window {
             name: format!("window{}", self.count),
-            text: self.place.clone(),
+            text: flat(&self.place),
             print: crate::docs::print_of_text(&self.place),
             base: Base::of(&self.place),
             draft: None,
@@ -95,7 +116,7 @@ impl Room<'_> {
         let kept = self.drafts.all(PLUGIN, &window.name).unwrap();
         if !kept.is_empty() && self.dice.roll(2) == 0 {
             let one = &kept[self.dice.roll(kept.len())];
-            window.text.clone_from(&one.text);
+            window.text = flat(&one.text);
             window.print = one.print();
             window.draft = Some(one.id.clone());
         }
@@ -130,6 +151,7 @@ impl Room<'_> {
             print: Some(&window.print),
             base: Some(&window.base).filter(|base| base.print == window.print),
             closed: WhenClosed::Save,
+            by: By::default(),
         };
         let held = self
             .drafts
@@ -144,7 +166,7 @@ impl Room<'_> {
         window.draft = Some(held.draft.id.clone());
         if self.dice.roll(3) > 0 {
             window.print = held.draft.print();
-            window.text = held.draft.text;
+            window.text = flat(&held.draft.text);
             self.story.push("and takes it".into());
         }
     }
@@ -197,7 +219,7 @@ impl Room<'_> {
             // Only one with nothing of its own left out of it: the rest would be words it took out.
             let whole = words(&window.text).is_subset(&words(&self.place));
             if whole && window.draft.as_deref() == Some(&id) && self.dice.roll(2) == 0 {
-                window.text.clone_from(&self.place);
+                window.text = flat(&self.place);
                 window.taken_out.clear();
                 window.base = Base::of(&self.place);
                 window.print.clone_from(&window.base.print);
@@ -234,7 +256,8 @@ impl Room<'_> {
             29..36 => self.lands(),
             36 if self.out.is_none() => {
                 let word = self.new_word();
-                self.place = typed(&mut self.dice, &self.place, &word);
+                let whole = typed(&mut self.dice, &flat(&self.place), &word);
+                self.place = self.ended(&whole);
                 self.owed.insert(word);
                 self.story
                     .push(format!("somebody else writes {:?}", self.place));
@@ -252,7 +275,12 @@ impl Room<'_> {
     fn all_there(&self) -> bool {
         let mut all = words(&self.place);
         let kept = HeldDrafts::of(self.at.to_owned()).all(PLUGIN, "looking");
-        all.extend(kept.unwrap().iter().flat_map(|one| words(&one.text)));
+        let kept = kept.unwrap();
+        let whole = kept.iter().all(|one| stays(&one.text));
+        if !whole || !stays(&self.place) || self.place != self.ended(&self.place) {
+            return false;
+        }
+        all.extend(kept.iter().flat_map(|one| words(&one.text)));
         self.owed
             .difference(&self.gone)
             .all(|word| all.contains(word))
@@ -266,7 +294,8 @@ fn played(seed: u64, to: To, steps: usize) -> Result<(), String> {
         drafts: HeldDrafts::of(room.path().to_owned()),
         to,
         dice: Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1),
-        place: START.into(),
+        place: String::new(),
+        crlf: seed % 3 == 0,
         windows: Vec::new(),
         out: None,
         count: 0,
@@ -274,6 +303,7 @@ fn played(seed: u64, to: To, steps: usize) -> Result<(), String> {
         gone: BTreeSet::new(),
         story: Vec::new(),
     };
+    room.place = room.ended(&format!("{START}{STAYS}"));
     for _ in 0..steps {
         room.step();
         if !room.all_there() {
