@@ -1,6 +1,7 @@
 import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { callToken, pluginCall, pluginCancel } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { withOwn } from "./agentsOwn";
 import { withFresh } from "./agentsSeen";
 import {
@@ -11,7 +12,7 @@ import {
   type Refusal,
   type Typed,
 } from "./bridge";
-import type { Gesture } from "./gesture";
+import type { Gesture, Hand } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
 import { drawnHere } from "./pictured";
@@ -57,6 +58,10 @@ export const READS = {
   "agents.getHook": "agents.hooks",
 } as const;
 
+const waits = (name: string) =>
+  PLUGIN_API_NEXT &&
+  (name in READS || name === "store.get" || name === "store.list" || DOORS[name]?.does === "reads");
+
 export const DRAWS = "docs.draw";
 
 const LONGEST_BOUNDED_IN_RUST = 32_000_000;
@@ -78,6 +83,13 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.search": ["docs.private"],
   "docs.listBlocks": ["docs.private"],
   "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
+  // With only what travels, a plugin still keeps and reads that.
+  ...(PLUGIN_API_NEXT && {
+    "store.get": ["store.synced"],
+    "store.set": ["store.synced"],
+    "store.delete": ["store.synced"],
+    "store.list": ["store.synced"],
+  }),
 };
 
 // The plugin's own store: written by Tisty in Rust, so these too are only passed along.
@@ -129,7 +141,7 @@ export const writes = (name: string): boolean =>
 
 // Rust answers calls side by side, so two sent together could end with the older one written last.
 const lineOf = (plugin: string, name: string): string | undefined =>
-  writes(name) || name in KEEPS ? `plugin ${plugin} ${name.split(".")[0]}` : undefined;
+  writes(name) || name.startsWith("store.") ? `plugin ${plugin} ${name.split(".")[0]}` : undefined;
 
 const isRefusal = (word: unknown): word is Refusal =>
   typeof word === "string" && Object.prototype.hasOwnProperty.call(NUMBERS, word);
@@ -189,7 +201,8 @@ export function called(
 }
 
 // Reach is judged in Rust on what it loads, so these grants carry no `within` of their own.
-export function reads(plugin: string): Methods {
+// With the hand of the page they are for, those that change with it are told of it.
+export function reads(plugin: string, hand?: Hand): Methods {
   const methods: Record<string, Methods[string]> = {};
   const all = { ...READS, ...KEEPS, ...SENDS, ...WRITES, ...DRAFTS, ...SHOWS };
   for (const [name, permission] of Object.entries(all)) {
@@ -198,13 +211,15 @@ export function reads(plugin: string): Methods {
       beside: BESIDE[name],
       line: lineOf(plugin, name),
       ...(writes(name) && { lasting: true as const }),
+      ...(waits(name) && { waits: true as const }),
       longestAnswer: LONGEST_ANSWER[name],
       within: WITHIN[name],
       run: (args, signal, _waiting, hand) =>
         hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
     };
   }
-  return { ...methods, ...opened(plugin) };
+  const next = opened(plugin);
+  return { ...methods, ...next, ...(hand && pressed(next, hand)) };
 }
 
 // What the next minor adds goes to Rust as it comes, but for what asks the person: only its family, in `next/`, answers that.
@@ -227,11 +242,30 @@ const opened = (plugin: string): Methods =>
             line: lineOf(plugin, name),
             ...(permission === "" && { free: true as const }),
             ...(does === "writes" && { lasting: true as const }),
-            run: (args: unknown, signal?: AbortSignal) => called(plugin, name, args, signal),
+            ...(does === "reads" && { waits: true as const }),
+            run: (args: unknown, signal?: AbortSignal, _waiting?: unknown, hand?: Typed) =>
+              hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
           },
         ],
       ),
   );
+
+const PRESSED = "pressed";
+// The writes of the next minor that change with what the person did right before them, each of which spends it.
+const PRESSED_WITH: readonly string[] = ["tasks.update", "tasks.close"];
+
+const pressed = (methods: Methods, hand: Hand): Methods => {
+  const press = async () => {
+    const one = await hand.press();
+    return one && { ...one, kind: PRESSED };
+  };
+  return Object.fromEntries(
+    PRESSED_WITH.filter((name) => name in methods).map((name) => [
+      name,
+      { ...methods[name], hand: press },
+    ]),
+  );
+};
 
 const byHand = async (
   plugin: string,

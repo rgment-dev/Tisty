@@ -12,6 +12,10 @@
   <string>Tisty copies a file from an external drive into its own store when you attach one, and reads the commits of a task's pull request from a git repository kept there. A plugin reads or changes files there only if you allow it.</string>
   <key>NSNetworkVolumesUsageDescription</key>
   <string>Tisty copies a file from a network drive into its own store when you attach one, and reads the commits of a task's pull request from a git repository kept there. A plugin reads or changes files there only if you allow it.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Tisty records sound only when a plugin asks you for a recording and you start it in the window that opens.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Tisty uses the camera only when a plugin asks you for a photo and you turn it on in the window that opens.</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

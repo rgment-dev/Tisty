@@ -3,7 +3,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::manifest::{Manifest, Reach};
+use crate::permission::Rule;
 use crate::record::Grant;
+use crate::trust::Provenance;
 
 // What a release stamps over: a copy nobody stamped is a developer's, so no range is held against it.
 const UNSTAMPED: Version = Version::new(0, 1, 0);
@@ -70,6 +72,9 @@ pub struct Stated {
     pub platforms: Vec<Platform>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub whys: Vec<Why>,
+    /// Whether the person lets who makes it try here what only a reviewed one has. Never of the record: `given` keeps it.
+    #[serde(skip)]
+    pub tried: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,7 +99,13 @@ impl Stated {
                     why: one.why.clone(),
                 })
                 .collect(),
+            tried: false,
         }
+    }
+
+    pub fn lets(&self, provenance: Provenance, rule: &Rule) -> bool {
+        let tried = self.tried && provenance == Provenance::Loose;
+        provenance.allows(rule) || (tried && rule.reviewed_only && !rule.changes_tisty)
     }
 
     pub fn why(&self, grant: &Grant) -> Option<&str> {
