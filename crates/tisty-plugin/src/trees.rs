@@ -117,6 +117,7 @@ pub(crate) struct SaidTree {
 pub(crate) fn read(said: Vec<SaidTree>, commands: &[Command]) -> Result<Vec<Tree>, Refusal> {
     let trees = keyed(said, KIND, MOST, |one| {
         let root = Stands::named(&one.root)
+            .filter(|root| *root != Stands::Type)
             .ok_or_else(|| bad(KIND, &one.id, "its root is not a folder of Tisty's own"))?;
         // A folder of the person's keeps the name, the look and the menu they know it by.
         if root == Stands::Chosen && (one.folder.is_some() || !one.hides.is_empty()) {

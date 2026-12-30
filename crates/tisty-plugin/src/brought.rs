@@ -44,6 +44,12 @@ pub(crate) fn asked_for(
                 .then_some("a card over the folders chosen")
         })
         .or_else(|| {
+            let mut cards = contributes.cards.iter();
+            cards
+                .any(|one| one.root == Stands::Type)
+                .then_some("a card over a type of document")
+        })
+        .or_else(|| {
             let mut creates = contributes.create.iter();
             creates
                 .any(|one| one.language.is_none())

@@ -11,6 +11,7 @@ use tisty_core::{Paths, State};
 use tisty_markdown::front;
 use tisty_plugin::bridge::unlocks;
 use tisty_plugin::calls::sheets::SheetChanged as Told;
+use tisty_plugin::cards::may_show as card_let;
 use tisty_plugin::keeping::{
     CHOSEN, Chosen, FOLDER, Offer, folder_kept_by, holder, may_keep_folder,
 };
@@ -26,6 +27,8 @@ use crate::{Answer, Refusal, Session, held};
 
 const READS: &str = "docs.read";
 const WRITES: &str = "docs.write";
+/// The card over a type, chosen for apart from its sheet: taking one away leaves the other. No type can be named so.
+const CARD: &str = "card:";
 
 #[derive(Default)]
 pub struct Sheets {
@@ -39,6 +42,8 @@ struct Brought {
     sheets: Vec<Sheet>,
     card: bool,
     tree: bool,
+    /// The types of document it has a card over.
+    cards: BTreeSet<String>,
 }
 
 static CHOOSING: Mutex<()> = Mutex::new(());
@@ -84,9 +89,14 @@ impl Sheets {
                     sheets: adds.sheets.clone(),
                     card: adds.cards.iter().any(|one| one.root == Stands::Agents),
                     tree: adds.trees.iter().any(|one| one.root == Stands::Agents),
+                    cards: adds
+                        .cards
+                        .iter()
+                        .filter_map(|one| one.kind.clone())
+                        .collect(),
                 }
             })
-            .filter(|one| one.card || one.tree || !one.sheets.is_empty())
+            .filter(|one| one.card || one.tree || !one.sheets.is_empty() || !one.cards.is_empty())
             .collect();
     }
 
@@ -109,7 +119,28 @@ impl Sheets {
         holder(FOLDER, chosen, &self.keepers(approved)).map(|one| one.plugin.clone())
     }
 
+    fn with_a_card(&self, approved: &Approved, kind: &str) -> Vec<Offer> {
+        let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        let may = |one: &Brought| approved.record(&one.plugin).is_some_and(|it| card_let(&it));
+        open.iter()
+            .filter(|one| one.cards.contains(kind) && may(one))
+            .map(|one| Offer {
+                plugin: one.plugin.clone(),
+                official: one.official,
+            })
+            .collect()
+    }
+
+    /// The plugin whose card goes over that type of document, or none where nobody's does.
+    pub fn carder(&self, approved: &Approved, chosen: &Chosen, kind: &str) -> Option<String> {
+        let offers = self.with_a_card(approved, kind);
+        carded_by(chosen, kind, &offers).map(|one| one.plugin.clone())
+    }
+
     fn offers(&self, approved: &Approved, kind: &str) -> Vec<Offer> {
+        if let Some(kind) = kind.strip_prefix(CARD) {
+            return self.with_a_card(approved, kind);
+        }
         match kind {
             FOLDER => self.keepers(approved),
             _ => self
@@ -140,10 +171,16 @@ impl Sheets {
     fn contested(&self) -> BTreeSet<String> {
         let open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
         let folder = open.iter().any(|one| one.card || one.tree);
+        let cards = open
+            .iter()
+            .flat_map(|one| one.cards.iter().map(move |kind| (one, kind)))
+            .filter(|(one, kind)| owner_of(kind) != Some(&one.plugin))
+            .map(|(_, kind)| format!("{CARD}{kind}"));
         open.iter()
             .flat_map(|one| one.sheets.iter().map(move |sheet| (one, sheet)))
             .filter(|(one, sheet)| owner_of(&sheet.kind) != Some(&one.plugin))
             .map(|(_, sheet)| sheet.kind.clone())
+            .chain(cards)
             .chain(folder.then(|| FOLDER.to_owned()))
             .collect()
     }
@@ -279,6 +316,17 @@ fn only_reads(record: &Installed) -> bool {
     record.speaks_next() && !record.granted.iter().any(|one| one.id == WRITES)
 }
 
+/// The card of whoever a type is of stands by itself. That of any other, whoever made it, only once the person chose it.
+fn carded_by<'a>(chosen: &Chosen, kind: &str, offers: &'a [Offer]) -> Option<&'a Offer> {
+    let its = |id: &str| offers.iter().find(|one| one.plugin == id);
+    let own = || owner_of(kind).and_then(its);
+    match chosen.kinds.get(&format!("{CARD}{kind}")) {
+        Some(None) => None,
+        Some(Some(id)) => its(id).or_else(own),
+        None => own(),
+    }
+}
+
 /// One that only reads takes the type of another once the person says so, or they could no longer write in it unasked.
 fn held_by<'a>(
     approved: &Approved,
@@ -286,6 +334,9 @@ fn held_by<'a>(
     kind: &str,
     offers: &'a [Offer],
 ) -> Option<&'a Offer> {
+    if let Some(kind) = kind.strip_prefix(CARD) {
+        return carded_by(chosen, kind, offers);
+    }
     // A type of Tisty's own names no plugin, and is of the one with its very id, which no other may carry.
     let maker = owner_of(kind).unwrap_or(kind);
     let asks = |one: &Offer| {
@@ -300,7 +351,7 @@ fn held_by<'a>(
 }
 
 // A document of the person's own that says it is seen as notes is drawn as the ideas are, after any type of its own.
-fn shown_kinds(root: &Path, state: &State, kept: &Kept) -> Vec<String> {
+pub(crate) fn shown_kinds(root: &Path, state: &State, kept: &Kept) -> Vec<String> {
     let mut kinds = kinds_of(state, kept);
     let plain = policy::class_unread(state, kept) == policy::DOC;
     if plain && docs::read(root, &kept.file).is_ok_and(|body| front::noted(&body)) {
@@ -474,7 +525,10 @@ fn settled(private: &Path, sheets: &Sheets, approved: &Approved, kind: &str) -> 
         let told = chosen.told.entry(way.kind.clone()).or_default();
         told.extend(way.others);
         told.extend(way.plugin.clone());
-        chosen.kinds.entry(way.kind).or_insert(way.plugin);
+        // Leaving out the card of another is no word on the one of whoever the type is of, which may come later.
+        if way.plugin.is_some() || !way.kind.starts_with(CARD) {
+            chosen.kinds.entry(way.kind).or_insert(way.plugin);
+        }
     }
     if chosen != was {
         write(&chosen, private)?;

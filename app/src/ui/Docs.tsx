@@ -633,7 +633,7 @@ export default function Docs({
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const ofAgent = carded.held || carded.doc !== null;
   const laidHere = still || ofAgent;
-  const standsAt = [bolted, own?.folder, own?.pageOf].join();
+  const standsAt = JSON.stringify([bolted, own?.folder, own?.pageOf, own?.kinds]);
   const givenHere = useGivenCard(open && !ofAgent ? open.file : "", standsAt);
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");

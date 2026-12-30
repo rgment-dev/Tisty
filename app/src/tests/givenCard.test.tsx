@@ -139,6 +139,18 @@ describe("the card asked for a document of a given folder", () => {
     expect(result.current.mounted).toBeNull();
   });
 
+  it("is asked for with no folder chosen where a plugin has one over a type", async () => {
+    setOpen([plugin("agents", "type")]);
+    ipc.card = mounted("type");
+    const { result, rerender } = hook();
+    await waitFor(() => expect(result.current.mounted?.card).toBe("type"));
+
+    ipc.card = mounted("agents");
+    rerender("2");
+
+    await waitFor(() => expect(result.current.mounted).toBeNull());
+  });
+
   it("is not the card of the folder of the agents", async () => {
     setOpen([plugin("agents", "chosen")]);
     await given(chosen);
@@ -193,6 +205,22 @@ describe("a common document in a folder given to a plugin", () => {
 
     const again = await screen.findByRole("button", { name: fill("pluginSheetWith", "Shelf") });
     await act(async () => again.click());
+
+    await waitFor(() => expect(card()).not.toBeNull());
+  });
+
+  it("is asked for again once the document is of another type", async () => {
+    setOpen([plugin("type")]);
+    ipc.card = null;
+    const of = (...kinds: string[]) => (
+      <Docs open={FILE} known={[{ ...known[0], kinds }]} onKept={vi.fn()} onError={vi.fn()} />
+    );
+    const { rerender } = render(of());
+    await waitFor(() => expect(ipc.asked.length).toBeGreaterThan(0));
+    expect(card()).toBeNull();
+
+    ipc.card = mounted("type");
+    rerender(of("cookbook/recipe"));
 
     await waitFor(() => expect(card()).not.toBeNull());
   });

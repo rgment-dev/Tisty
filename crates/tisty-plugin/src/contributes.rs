@@ -281,7 +281,7 @@ pub(crate) fn read(
     }
     let create = create::read(said.create, &blocks)?;
     let trees = trees::read(said.trees, &commands)?;
-    let cards = cards::read(said.cards, permissions)?;
+    let cards = cards::read(said.cards, plugin, documents, permissions)?;
     Ok(Contributes {
         commands,
         views,

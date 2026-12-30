@@ -979,6 +979,80 @@ fn one_made_for_the_first_api_still_needs_to_write_in_the_type_of_another() {
     assert!(mounted_with(&room, &[reader(true, false)], &named(Some("reader"))).is_none());
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+fn carding(id: &str, kind: &str) -> (Installed, Opened) {
+    let (mut who, mut one) = match owner_of(kind) == Some(id) {
+        true => notebook(true, true),
+        false => showing(id, Provenance::Listed, kind, docs_for(id, kind, true, true)),
+    };
+    let card = json!([{
+        "id": "over", "title": "Over", "root": "type", "kind": kind, "entry": "card.html"
+    }]);
+    one.contributes.cards = serde_json::from_value(card).unwrap();
+    let mut may = grant(cards::PERMISSION, Reach::Everything);
+    may.required = false;
+    who.declared.push(may.clone());
+    who.granted.push(may);
+    (who, one)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_card_over_the_type_of_another_is_told_as_new_and_leaving_it_out_leaves_the_sheet() {
+    let room = room();
+    let id = room.of_kind(OWN_KIND);
+    let kind = format!("card:{OWN_KIND}");
+    let (sheets, approved) = kept_in(&[carding("reader", OWN_KIND)]);
+    let private = room.private();
+    let ways = || sheets.ways(&approved, &Chosen::read(&private));
+
+    let before = ways();
+    let way = the_way(&before, &kind);
+    assert_eq!((&way.plugin, &way.fresh), (&None, &text(&["reader"])));
+
+    chose(
+        &private,
+        &sheets,
+        &approved,
+        &kind,
+        Some("reader".to_owned()),
+    )
+    .unwrap();
+    assert_eq!(the_way(&ways(), &kind).plugin.as_deref(), Some("reader"));
+    chose(&private, &sheets, &approved, &kind, None).unwrap();
+    assert_eq!(the_way(&ways(), &kind).plugin, None);
+
+    assert_eq!(the_way(&ways(), OWN_KIND).plugin.as_deref(), Some("reader"));
+    assert_eq!(
+        room.mounted(&sheets, &approved, id).unwrap().plugin,
+        "reader"
+    );
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn leaving_out_the_card_of_another_does_not_leave_out_the_one_of_its_maker() {
+    let room = room();
+    let kind = format!("card:{OWN_KIND}");
+    let private = room.private();
+    let reader = carding("reader", OWN_KIND);
+    let (sheets, approved) = kept_in(std::slice::from_ref(&reader));
+
+    settled(&private, &sheets, &approved, &kind).unwrap();
+
+    let chosen = Chosen::read(&private);
+    assert!(
+        the_way(&sheets.ways(&approved, &chosen), &kind)
+            .fresh
+            .is_empty()
+    );
+    let (sheets, approved) = kept_in(&[reader, carding(owner_of(OWN_KIND).unwrap(), OWN_KIND)]);
+    assert_eq!(
+        sheets.carder(&approved, &chosen, OWN_KIND).as_deref(),
+        owner_of(OWN_KIND)
+    );
+}
+
 #[test]
 fn the_type_of_a_plugin_that_is_not_there_is_shown_by_the_only_one_that_offers_it() {
     let room = room();
