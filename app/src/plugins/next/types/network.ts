@@ -29,7 +29,10 @@ export interface SignedIn {
 
 /** The site the person gave. */
 export interface SiteGiven {
-  /** The address, for network.fetch, or null when they said no. */
+  /**
+   * The address, for network.fetch, or null when they said no. Every page of its site is given with
+   * it, on that very port.
+   */
   readonly address: string | null;
   /** How it ended. */
   readonly answer: Outcome;

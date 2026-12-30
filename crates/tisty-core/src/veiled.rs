@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 mod commands;
@@ -41,6 +42,15 @@ impl Seal {
             key,
             about: about.into(),
         }
+    }
+
+    /// A print to go on with, which says nothing to whoever has not the key.
+    pub(crate) fn print(&self) -> Sha256 {
+        Sha256::new()
+            .chain_update(b"tisty.print.v1\0")
+            .chain_update(self.key)
+            .chain_update((self.about.len() as u64).to_be_bytes())
+            .chain_update(self.about.as_bytes())
     }
 
     // By its place in the text: the same file reads the same twice, and trying secrets one by one tells nothing.
@@ -314,19 +324,51 @@ pub struct Veiler {
     holds: Vec<usize>,
 }
 
+/// Where a text can be taken up later as if all before had been read: how many marks it gave, and in how many lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rest {
+    given: usize,
+    line: usize,
+    /// Three quotes that nothing closed yet, by the one they repeat. They may stay so to the end of a file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quotes: Option<char>,
+}
+
 impl Veiler {
     pub fn new(hides: Hides, seal: Seal) -> Self {
+        let start = Rest {
+            given: 0,
+            line: 0,
+            quotes: None,
+        };
+        Self::after(start, hides, seal)
+    }
+
+    pub fn after(rest: Rest, hides: Hides, seal: Seal) -> Self {
         Self {
             hides,
             seal,
             key: None,
-            left: Left::default(),
+            left: Left::within(rest.quotes.and_then(open::three)),
             variable: None,
             joined: None,
-            given: 0,
-            line: 0,
+            given: rest.given,
+            line: rest.line,
             holds: Vec::new(),
         }
+    }
+
+    /// `None` while something of a secret is open that the next lines may go on with.
+    pub fn rest(&self) -> Option<Rest> {
+        let shut = self.key.is_none()
+            && self.variable.is_none()
+            && self.joined.is_none()
+            && self.left.is_shut();
+        shut.then_some(Rest {
+            given: self.given,
+            line: self.line,
+            quotes: self.left.quotes.and_then(|with| with.chars().next()),
+        })
     }
 
     /// The next lines, whole ones: a secret cut in the middle of a line would not read as one.

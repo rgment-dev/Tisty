@@ -326,7 +326,7 @@ pub enum FileForm {
     Text,
     /// Its bytes.
     Bytes,
-    /// A small image of it.
+    /// A small image of it. An SVG has none and is refused as unfit: it is read as text.
     Preview,
     /// Its words as Markdown, also from a docx and from HTML.
     Markdown,
