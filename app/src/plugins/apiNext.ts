@@ -94,5 +94,8 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // tasks
   "tasks.close": { any: ["tasks.close"], does: "writes" },
   "tasks.update": { any: ["tasks.change"], does: "writes" },
+  // texts
+  "texts.draw": { any: [], does: "reads" },
+  "texts.openLink": { any: ["ui.open"], does: "asks" },
   // view
 };

@@ -49,7 +49,10 @@ fn word_of(yes: bool) -> Word {
 fn link_to(address: &str, site: Option<&str>) -> Parcel {
     let site = site.map(str::to_owned);
     Parcel {
-        link: Some(Link { site }),
+        link: Some(Link {
+            site,
+            ..Default::default()
+        }),
         ..parcel_to(address, Vec::new())
     }
 }
