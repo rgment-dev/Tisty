@@ -24,6 +24,16 @@ export interface FilesListArgs {
   readonly endings?: readonly string[];
 }
 
+export interface FilesListAsideArgs {
+  /** What next said, for the page that follows. */
+  readonly after?: string;
+}
+
+export interface FilesPutBackArgs {
+  /** What files.setAside or files.listAside gave. */
+  readonly aside: string;
+}
+
 export interface FilesReadArgs {
   /** The form to give it in. */
   readonly form: FileForm;
@@ -31,6 +41,52 @@ export interface FilesReadArgs {
   readonly of: Thing;
   /** What next said, for the part that follows. */
   readonly after?: string;
+}
+
+export interface FilesSetAsideArgs {
+  /** The file, in a place the person lets the plugin write in. */
+  readonly of: Thing;
+  /** Where the piece is looked for. */
+  readonly part: AsidePart;
+  /**
+   * The whole piece as files.read gives it, with its passwords and keys covered. An item is told by
+   * what it says, whatever its blanks.
+   */
+  readonly says: string;
+}
+
+/** A piece of a file that is set aside on this computer. */
+export interface AsideCard {
+  /** What files.putBack takes to give it back. */
+  readonly aside: string;
+  /** When it was set aside, in UTC. */
+  readonly asideAt: string;
+  /** When it was set aside, in the person's language. */
+  readonly asideSaid: string;
+  /** The file it came from. */
+  readonly of: Thing;
+  /** Where it was looked for. */
+  readonly part: AsidePart;
+  /**
+   * What it says, with its passwords and keys covered, or null when the plugin may not read that
+   * place.
+   */
+  readonly says: string | null;
+}
+
+/** Which piece of a file can be set aside. */
+export type AsideKind =
+  /** One line of a text. */
+  | "line"
+  /** One item of a list in a JSON file. */
+  | "item";
+
+/** Where the piece is looked for. */
+export interface AsidePart {
+  /** Where it is: the path of the list, with dots, or what the line starts with. */
+  readonly at: string;
+  /** Which piece. */
+  readonly kind: AsideKind;
 }
 
 /** What came of keeping a file inside Tisty. */
@@ -215,6 +271,31 @@ export interface FileRead {
   readonly unchecked: boolean;
   /** How many passwords or keys are covered in it. */
   readonly veiled: number;
+}
+
+/** What came of setting a piece aside. */
+export interface FileSetAside {
+  /** How it ended. */
+  readonly answer: Outcome;
+  /**
+   * What files.putBack takes to give it back, once done. Null otherwise: when it waits,
+   * files.listAside gives it once the person says yes.
+   */
+  readonly aside: string | null;
+  /** What reviews.open takes to show it, while it waits. Null otherwise. */
+  readonly review: string | null;
+}
+
+/** One page of a list that can be read to its end. */
+export interface ListOfAsideCard {
+  /** What this page holds. */
+  readonly items: readonly AsideCard[];
+  /**
+   * What to send back as after for the page that follows, or null when this is the last. A call
+   * that takes no after gives its whole list, and this is null. If one ever comes in pages, it will
+   * be only for a plugin that asks for them.
+   */
+  readonly next: string | null;
 }
 
 /** One page of a list that can be read to its end. */

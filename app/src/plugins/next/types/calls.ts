@@ -49,9 +49,14 @@ import type {
 import type {
   FileAdded,
   FileRead,
+  FileSetAside,
   FilesAddArgs,
   FilesListArgs,
+  FilesListAsideArgs,
+  FilesPutBackArgs,
   FilesReadArgs,
+  FilesSetAsideArgs,
+  ListOfAsideCard,
   ListOfFileCard,
 } from "./files";
 import type {
@@ -461,6 +466,32 @@ export interface TistyMethods
    * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
+  /**
+   * Takes out of a file a line or an item of a list the person wrote, and keeps it to give it back.
+   * The person is always asked first, over the exact change. Nothing else in the file changes, its
+   * comments included. The piece is kept on this computer alone, where no plugin reads it, and the
+   * person can give it back in Settings even without the plugin. It needs mirror.runnable for a
+   * file another program runs and for its settings, or mirror.obeyed for a text it obeys. What a
+   * mirror of Tisty put there is taken away with mirror.drop. Permission `mirror.obeyed` (critical)
+   * or `mirror.runnable` (critical). Since 1.1.
+   */
+  "files.setAside": { args: FilesSetAsideArgs; value: FileSetAside };
+  /**
+   * Gives back to its file a piece that files.setAside took out. The person is always asked first,
+   * over the exact change. When nothing else wrote in the file, it is left byte by byte as it was.
+   * When its place changed, they see where the piece would go now. When the file says it again
+   * already, nobody is asked, nothing is written, and it is set aside no more. It needs the
+   * permission setting it aside needed. Permission `mirror.obeyed` (critical) or `mirror.runnable`
+   * (critical). Since 1.1.
+   */
+  "files.putBack": { args: FilesPutBackArgs; value: Settled };
+  /**
+   * Lists the pieces the plugin set aside on this computer that are not back yet. Only its own, the
+   * oldest first, in pages. What each one says comes only with files.read and in a place the person
+   * lets the plugin read. Permission `mirror.obeyed` (critical) or `mirror.runnable` (critical).
+   * Part of it needs `files.read` (risky) too. Since 1.1.
+   */
+  "files.listAside": { args: FilesListAsideArgs; value: ListOfAsideCard };
   /**
    * Asks the person for an address the plugin may connect to. They write it, or take the one
    * proposed, and see it whole. Out on the internet it is https and needs network.site. This

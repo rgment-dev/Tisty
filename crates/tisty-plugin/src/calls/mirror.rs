@@ -7,6 +7,8 @@ use super::{Call, Few, Listed, Maybe, Sought, Text};
 use crate::family::{Family, asks, delicate, hears, permission, reads, writes};
 use crate::permission::Class;
 
+pub mod aside;
+
 pub const MOST_AT_ONCE: usize = 50;
 pub const MOST_TO: usize = 20;
 pub const LONGEST_MIRROR: usize = 64;
@@ -25,13 +27,14 @@ const RUNNABLE: &str = "mirror.runnable";
 const FILES: &str = "files.read";
 const DOCS: &str = "docs.read";
 const ANY: &[&str] = &[IN, OUT, OBEYED, RUNNABLE];
+const BY_PIECES: &[&str] = &[OBEYED, RUNNABLE];
 
 pub const FAMILY: Family = Family {
     permissions: &[
         permission(IN, Class::Risky),
         permission(OUT, Class::Critical),
-        delicate(OBEYED, Class::Critical),
-        delicate(RUNNABLE, Class::Critical),
+        delicate(OBEYED, Class::Critical).ready(),
+        delicate(RUNNABLE, Class::Critical).ready(),
     ],
     doors: &[
         asks("mirror.set", ANY).may(&["secrets.pass", DOCS, FILES]),
@@ -40,6 +43,11 @@ pub const FAMILY: Family = Family {
         writes("mirror.pause", ANY),
         asks("mirror.drop", ANY),
         hears("mirror.shape", ANY),
+        asks("files.setAside", BY_PIECES).ready(),
+        asks("files.putBack", BY_PIECES).ready(),
+        reads("files.listAside", BY_PIECES)
+            .may(&["files.read"])
+            .ready(),
     ],
 };
 

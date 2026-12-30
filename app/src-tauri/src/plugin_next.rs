@@ -11,6 +11,7 @@ use crate::Session;
 use crate::plugin_bridge::{doc_reached, doc_within};
 
 mod activity;
+pub mod aside;
 pub mod assistants;
 pub(crate) mod clock;
 mod device;
@@ -71,6 +72,7 @@ fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
+        "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
         "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
