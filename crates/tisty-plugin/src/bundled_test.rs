@@ -667,3 +667,33 @@ fn the_first_time_a_new_optional_alone_comes_given() {
     assert_eq!(granted(&record), ["docs.locked", "processes.run"]);
     assert!(unasked(&record).is_empty());
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_delicate_one_never_comes_given_to_what_tisty_brings() {
+    let next = asking("1.1.0", "1.1.0", &["docs.locked", "mirror.obeyed"]);
+    let Settled::Installed(new) = settled(&next, None, false) else {
+        panic!("not installed");
+    };
+    let was = installed("1.0.0", "a");
+    let Settled::Updated(first) = settled_first_over(&next, &was) else {
+        panic!("not updated");
+    };
+
+    for record in [new, first, updated(&next, &was)] {
+        assert_eq!(granted(&record), ["docs.locked"]);
+        assert_eq!(unasked(&record), ["mirror.obeyed"]);
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_delicate_one_already_given_stays_given() {
+    let next = asking("1.1.0", "1.1.0", &["mirror.obeyed"]);
+    let mut was = updated(&next, &installed("1.0.0", "a"));
+    was.granted.push(was.declared[0].clone());
+
+    let now = updated(&asking("1.2.0", "1.1.0", &["mirror.obeyed"]), &was);
+
+    assert_eq!(granted(&now), ["mirror.obeyed"]);
+}

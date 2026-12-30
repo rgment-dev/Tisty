@@ -25,7 +25,9 @@ export interface Asked {
   reach: Reach;
   chosen: "list" | "folder" | null;
   within: string | null;
-  /** It came with an update, and the person has not been asked for it yet. */
+  /** Told and given apart, in Settings, once the plugin uses it: never at install. */
+  delicate?: boolean;
+  /** Nobody has asked the person for it yet. */
   unasked?: boolean;
   /** Why it asks, in its author's own words; none on what the person already gave it. */
   why: string | null;

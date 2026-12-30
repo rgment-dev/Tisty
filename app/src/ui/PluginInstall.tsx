@@ -16,6 +16,7 @@ import {
   kept,
   leavingBy,
   madeBy,
+  markable,
   mustPick,
   reachSaid,
   saidOf,
@@ -166,14 +167,16 @@ export default function PluginInstall({
   const unplaced = asked.filter((one) => mustPick(one) && !within[one.key]);
   const ready = unread.length === 0 && unplaced.length === 0 && !busy && !stale;
   const lacking = stale ? undefined : missing(unread, unplaced);
-  const every = card.optional.every((one) => marked.includes(one.key));
+  const offered = markable(card);
+  const apart = card.optional.filter((one) => one.delicate);
+  const every = offered.every((one) => marked.includes(one.key));
 
   const mark = (key: string) => (on: boolean) => {
     setMarked((was) => toggled(was, key, on));
     setAccepted((was) => toggled(was, key, false));
   };
   const markAll = () => {
-    const keys = card.optional.map((one) => one.key);
+    const keys = offered.map((one) => one.key);
     setMarked(every ? [] : keys);
     if (every) setAccepted((was) => was.filter((key) => !keys.includes(key)));
   };
@@ -199,7 +202,7 @@ export default function PluginInstall({
   };
 
   const folded = card.required.filter((one) => basic(one) && !below(one));
-  const gives = card.optional.length > 0 ? "pluginInstallGivesMarked" : "pluginInstallGives";
+  const gives = offered.length > 0 ? "pluginInstallGivesMarked" : "pluginInstallGives";
   const basics = folded.length > 1 ? folded : [];
 
   const install = () => {
@@ -317,13 +320,13 @@ export default function PluginInstall({
           </>
         )}
 
-        {card.optional.length > 0 && (
+        {offered.length > 0 && (
           <>
             <div className="mt-4 flex items-baseline gap-3">
               <h3 className="flex-1 text-[12.5px] font-semibold text-soft">
                 {t("pluginAsksOptional")}
               </h3>
-              {card.optional.length > 1 && (
+              {offered.length > 1 && (
                 <button
                   type="button"
                   onClick={markAll}
@@ -335,7 +338,7 @@ export default function PluginInstall({
             </div>
             <p className="text-[11.5px] text-faint">{t("pluginAsksOptionalWhy")}</p>
             <ul>
-              {card.optional.map((one) => {
+              {offered.map((one) => {
                 const on = beside.includes(one);
                 return (
                   <PluginAsked
@@ -350,6 +353,18 @@ export default function PluginInstall({
                   </PluginAsked>
                 );
               })}
+            </ul>
+          </>
+        )}
+
+        {apart.length > 0 && (
+          <>
+            <h3 className="mt-4 text-[12.5px] font-semibold text-soft">{t("pluginDelicate")}</h3>
+            <p className="text-[11.5px] text-faint">{t("pluginDelicateLater")}</p>
+            <ul data-delicate>
+              {apart.map((one) => (
+                <PluginAsked key={one.key} asked={one} />
+              ))}
             </ul>
           </>
         )}
