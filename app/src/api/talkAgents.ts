@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 import { t, type Word } from "../locales";
 
 /** Where a conversation may write: a new empty folder, always the same one, or the one the person says each time. */
@@ -92,6 +93,12 @@ const asked = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
   invoke<T>(cmd, args).catch((problem: unknown) => {
     throw new TalkAgentRefused(problem);
   });
+
+/** The folder the person chooses for one to work in, or null when they choose none. */
+export const talkAgentFolder = async (): Promise<string | null> => {
+  const at = await open({ directory: true });
+  return typeof at === "string" ? at : null;
+};
 
 export const talkAgents = (): Promise<TalkAgents> => asked("talk_agents");
 export const talkAgentsOn = (on: boolean): Promise<void> => asked("talk_agents_on", { on });
