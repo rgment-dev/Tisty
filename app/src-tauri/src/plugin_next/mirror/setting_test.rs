@@ -542,3 +542,30 @@ fn a_file_no_mirror_keeps_yet_is_told_before_a_yes_only_to_who_may_read_the_fold
     let known = told(&["files.read"], Some("# Trip\n"));
     assert_eq!(known, (vec![MirrorDoes::Adopt], false));
 }
+
+#[test]
+fn the_same_mirror_is_asked_again_once_its_place_leads_elsewhere_or_was_taken_away() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    let asked = || of(&[&doc], "out");
+    desk.shows(&record, asked());
+    desk.agrees(&record).unwrap();
+    let done = desk.asks(&record, asked()).unwrap().done;
+    assert!(done.is_some(), "the very same is not asked twice");
+
+    let other = desk.room.folder("work");
+    desk.room.gives("notes", &other, &["out"]);
+    let shown = desk.shows(&record, asked());
+    assert!(shown.mirrors[0].places[0].fresh);
+    desk.agrees(&record).unwrap();
+    assert!(desk.asks(&record, asked()).unwrap().done.is_some());
+
+    let looked = Looked::of(&desk.room.session);
+    let by = whose(&record);
+    Book::take_back(&looked.home(), looked.machine().unwrap(), |book| {
+        book.ungrant_place(&by, "notes");
+    })
+    .unwrap();
+    assert!(desk.shows(&record, asked()).mirrors[0].places[0].fresh);
+}
