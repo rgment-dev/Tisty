@@ -382,7 +382,9 @@ export interface TistyMethods
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**
    * Asks the person for an address the plugin may connect to. They write it, or take the one
-   * proposed, and see it whole. This computer or their own network needs network.local. Permission
+   * proposed, and see it whole. Out on the internet it is https and needs network.site. This
+   * computer or their own network needs network.local, and may be http. Where it leads is looked at
+   * again each time something is sent. One already given is not asked again. Permission
    * `network.site` (risky) or `network.local` (risky). Since 1.1.
    */
   "network.askSite": { args: NetworkAskSiteArgs; value: SiteGiven };

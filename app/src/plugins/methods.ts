@@ -102,6 +102,7 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
     "store.set": ["store.synced"],
     "store.delete": ["store.synced"],
     "store.list": ["store.synced"],
+    "network.fetch": ["network.site", "network.local"],
   }),
 };
 
@@ -113,7 +114,7 @@ export const KEEPS = {
   "store.list": "store.own",
 } as const;
 
-// Sent by Tisty in Rust, only to the hosts approved: no plugin's frame reaches the network itself.
+// Sent by Tisty in Rust, only to the hosts approved and the sites the person gave: no plugin's frame reaches the network itself.
 export const SENDS = {
   "network.fetch": "network.fetch",
 } as const;

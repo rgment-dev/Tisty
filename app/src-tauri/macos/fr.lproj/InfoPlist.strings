@@ -6,3 +6,4 @@
 "NSNetworkVolumesUsageDescription" = "Tisty copie un fichier d’un disque réseau dans son propre stockage quand tu le joins, et lit les commits de la PR d’une tâche depuis un dépôt git qui s’y trouve. Une extension n’y lit ou n’y modifie des fichiers que si tu l’y autorises.";
 "NSMicrophoneUsageDescription" = "Tisty n’enregistre du son que si une extension te demande un enregistrement et que tu le lances dans la fenêtre qui s’ouvre.";
 "NSCameraUsageDescription" = "Tisty n’utilise la caméra que si une extension te demande une photo et que tu l’allumes dans la fenêtre qui s’ouvre.";
+"NSLocalNetworkUsageDescription" = "Tisty ne se connecte à un appareil de ton réseau que si tu donnes son adresse à une extension.";
