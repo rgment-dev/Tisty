@@ -19,6 +19,7 @@ use tisty_plugin::calls::files::{
 };
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
 use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Refused};
+use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
 

@@ -1,6 +1,6 @@
 //! The copies Tisty kept of a file outside each time it wrote over it. They stay on this computer.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::json;
 use tisty_core::api::syncing::linked::{self, Kept};
@@ -23,6 +23,30 @@ pub(super) struct Filed<'a> {
     pub away: Option<Refused>,
     /// What it says now, or none when it is not there.
     pub says: &'a dyn Fn() -> Result<Option<Vec<u8>>, Refused>,
+}
+
+/// What going back to a copy writes, and over what.
+#[derive(Debug)]
+pub(super) struct Coming {
+    pub at: PathBuf,
+    pub was: Option<Vec<u8>>,
+    pub will: Vec<u8>,
+    /// What the plugin is told of it once it is there.
+    pub print: String,
+}
+
+impl Coming {
+    /// Names this very change, so a yes holds for no other.
+    pub fn over(&self) -> String {
+        let was = self.was.as_deref().map(linked::printed).unwrap_or_default();
+        let sides = [
+            &*self.at.to_string_lossy(),
+            &was,
+            &linked::printed(&self.will),
+        ]
+        .join("\0");
+        linked::printed(sides.as_bytes())
+    }
 }
 
 impl Filed<'_> {
@@ -80,10 +104,63 @@ impl Filed<'_> {
         Ok((self.words)(&self.copy(version)?)?)
     }
 
+    /// Only words: the person has to see what they say yes to, on each side.
+    pub fn returning(&self, version: &str) -> Result<Coming, Fault> {
+        if let Some(why) = self.away {
+            return Err(why.into());
+        }
+        let was = (self.says)()?;
+        let will = self.copy(version)?;
+        if let Some(was) = &was {
+            (self.words)(was)?;
+        }
+        Ok(Coming {
+            at: self.at.to_owned(),
+            print: (self.words)(&will)?.print,
+            was,
+            will,
+        })
+    }
+
+    /// Keeps what it says now, or gives a name to a copy. No cap takes one with a name, so they are few.
+    pub fn keep(&self, version: Option<&str>, name: Option<&str>) -> Result<Thing, Fault> {
+        let all = self.copies();
+        let failed = |_| Fault::from(Refused::Failed);
+        let copy = match version {
+            Some(version) => {
+                self.copy(version)?;
+                numbered(version).ok_or(Refused::Missing)?
+            }
+            None => {
+                let now = (self.says)()?.ok_or(Refused::Missing)?;
+                (self.words)(&now)?;
+                if name.is_some() && named(&all) >= linked::KEPT_AT_MOST {
+                    return Err(Refused::Full.into());
+                }
+                linked::keep(self.home, self.at, &now, None).map_err(failed)?
+            }
+        };
+        if let Some(name) = name {
+            let had = all.iter().find(|one| one.n == copy);
+            match had.and_then(|one| one.name.as_deref()) {
+                Some(had) if had == name => return self.thing(Some(copy)),
+                // Whoever gave it that one may be another plugin, or the person.
+                Some(_) => return Err(Refused::Unfit.into()),
+                None if named(&all) >= linked::KEPT_AT_MOST => return Err(Refused::Full.into()),
+                None => linked::name(self.home, self.at, copy, name).map_err(failed)?,
+            }
+        }
+        self.thing(Some(copy))
+    }
+
     pub fn now(&self) -> Result<Told, Fault> {
         let now = (self.says)()?.ok_or(Refused::Missing)?;
         Ok((self.words)(&now)?)
     }
+}
+
+fn named(all: &[Kept]) -> usize {
+    all.iter().filter(|one| one.name.is_some()).count()
 }
 
 // A number has one way to be written, so one copy has one name.

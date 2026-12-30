@@ -77,9 +77,11 @@ import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } fro
 import type { ProcessesKeepArgs, ScriptKept } from "./processes";
 import type {
   ListOfReviewCard,
+  ReviewOutcome,
   ReviewsDropArgs,
   ReviewsListArgs,
   ReviewsOpenArgs,
+  ReviewsOutcomeArgs,
   ReviewsProposeArgs,
 } from "./reviews";
 import type { Opened, Settled } from "./shared";
@@ -108,6 +110,7 @@ import type {
   TalksStopArgs,
 } from "./talks";
 import type { TasksCloseArgs, TasksUpdateArgs } from "./tasks";
+import type { TextDrawn, TextsDrawArgs, TextsOpenLinkArgs } from "./texts";
 import type { TreeShowArgs } from "./tree";
 import type { UiOpenArgs } from "./ui";
 import type { ViewChangedArgs } from "./view";
@@ -163,9 +166,12 @@ export type Refusal =
   /** What it names is not running, and Tisty does not start it only to read it. */
   | "not-running"
   /** The person turned off in Settings what this call needs. */
-  | "off";
+  | "off"
+  /** The person said no, so nothing was done. Do not ask again by yourself. */
+  | "declined";
 
 export interface RefusalData extends Before.RefusalData {
+  readonly declined: SaidData;
   readonly off: SaidData;
 }
 
@@ -262,18 +268,28 @@ export interface TistyMethods
   "places.list": { args: PlacesListArgs; value: ListOfPlaceCard };
   /**
    * Lists the files of a place, a document, a task or a folder. Those of a place need files.read,
-   * and those kept inside Tisty need files.attached. Sizes, dates and types come in the person's
-   * language too. Permission `files.attached` (medium) or `files.read` (risky). Since 1.1.
+   * or files.pick when it was chosen for once, and those kept inside Tisty need files.attached.
+   * What a link leads out to, what keeps passwords or keys and what the system asks the person
+   * about are left out. A page may come with fewer files, even none, and still have a next. A file
+   * kept inside Tisty that is also used by something the person hid from plugins, a locked document
+   * or a private one without its permission, is hidden with it. A file just put in a document takes
+   * a few seconds to be told. Sizes, dates and types come in the person's language too. Permission
+   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky). Since 1.1.
    */
   "files.list": { args: FilesListArgs; value: ListOfFileCard };
   /**
    * Reads a file, in the form the plugin asks for. Tisty knows the formats, so the plugin does not.
    * A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside
-   * Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and
-   * keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do
-   * with them. Permission `files.pick` (medium) or `files.attached` (medium) or `files.read`
-   * (risky) or `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too.
-   * Since 1.1.
+   * Tisty needs files.attached for a preview and files.attached-content for the rest, and is hidden
+   * with anything that uses it and the person hid from plugins. Passwords and keys come covered,
+   * and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers
+   * what it knows, and a password made of common words may still show. The name of a file kept
+   * inside Tisty holds a short print of all it says, so a very weak password that is the only thing
+   * covered could be guessed from it. The print tells whether that file changed on this computer,
+   * and serves for nothing else. Bytes that read as text come covered too, and a file that mixes
+   * two ways to write letters is refused when one of them would uncover something. Permission
+   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky) or
+   * `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
    */
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
@@ -300,33 +316,45 @@ export interface TistyMethods
    */
   "docs.createFolder": { args: DocsCreateFolderArgs; value: Settled };
   /**
-   * Keeps a version of a document. The person sees what is kept in Settings, and may delete it
-   * there. Permission `history.keep` (minimal). Since 1.1.
+   * Keeps a version of a document or of a file of a place. The person sees what is kept of a
+   * document in Settings, and may delete it there. That of a file of a place chosen for good stays
+   * on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more
+   * with a name. For it, history.keep is asked for with no folder, and when is only now. Permission
+   * `history.keep` (minimal). Part of it needs `files.read` (risky) too. Since 1.1.
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
-   * Lists the versions there are of a document, the latest first. It needs what reading the
-   * document needs. Of one of a type kept apart, as the diary, only with docs.private for it.
-   * Permission `history.read` (risky). Since 1.1.
+   * Lists the versions there are of a document or of a file of a place, the latest first. It needs
+   * what reading it needs. Of a document of a type kept apart, as the diary, only with docs.private
+   * for it. Of a file of a place chosen for good, those Tisty kept each time it wrote over it,
+   * which stay on this computer: for them, history.read is asked for with no folder. They are given
+   * though the place does not open now; with none to give, it is refused by what keeps the place
+   * from opening. Those of a file cannot be watched. Permission `history.read` (risky). Part of it
+   * needs `docs.read` (minimal) and `files.read` (risky) too. Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
-   * Reads what a document said in one of its versions. It needs what reading the document needs.
-   * Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
-   * `secrets.pass` (critical) too. Since 1.1.
+   * Reads what a document or a file of a place said in one of its versions. It needs what reading
+   * it needs. Passwords and keys come covered. Permission `history.read` (risky). Part of it needs
+   * `docs.read` (minimal) and `files.read` (risky) and `secrets.pass` (critical) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
-   * Tells how two documents, versions or texts differ, line by line. Documents, versions of them or
-   * loose words, in any mix. It needs what reading each of them needs. No permission. Part of it
-   * needs `history.read` (risky) and `docs.read` (minimal) and `secrets.pass` (critical) too. Since
-   * 1.1.
+   * Tells how two documents, files, versions or texts differ, line by line. Documents, files of a
+   * place, versions of them or loose words, in any mix. It needs what reading each of them needs. A
+   * file outside Tisty is compared with its passwords and keys covered, so one that changed is not
+   * told. No permission. Part of it needs `history.read` (risky) and `docs.read` (minimal) and
+   * `files.read` (risky) and `secrets.pass` (critical) too. Since 1.1.
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
-   * Proposes to go back to a version of a document. It needs what reading the document needs. Tisty
-   * shows the person how they differ, and they decide. What it says now is kept as one more
-   * version. Permission `history.restore` (medium). Since 1.1.
+   * Proposes to go back to a version of a document or of a file of a place. It needs what reading
+   * it needs. Tisty shows the person how they differ, and they decide. What it says now is kept as
+   * one more version. The file has to be of a place chosen for good to write in it, and
+   * mirror.obeyed or mirror.runnable is asked for when another program obeys it or runs it.
+   * Permission `history.restore` (medium). Part of it needs `docs.read` (minimal) and `files.read`
+   * (risky) and `mirror.out` (critical) and `mirror.obeyed` (critical) and `mirror.runnable`
+   * (critical) too. Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**
@@ -409,17 +437,26 @@ export interface TistyMethods
    */
   "reviews.propose": { args: ReviewsProposeArgs; value: Settled };
   /**
-   * Lists what waits for the person to decide. Only of what the plugin may read, the newest first.
-   * What it proposed itself comes too, and what is out of its reach is neither told nor counted.
-   * Permission `reviews.read` (medium). Since 1.1.
+   * Lists what waits for the person to decide. The newest first. With reviews.read, of all that the
+   * plugin may read; with reviews.propose alone, only what it proposed itself. What is out of its
+   * reach is neither told nor counted. Permission `reviews.propose` (minimal) or `reviews.read`
+   * (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**
    * Opens the window where the person decides. It may mark an answer to begin with, and the person
-   * decides. It never tells what they chose: reviews.list no longer brings it once they have.
-   * Permission `reviews.read` (medium). Since 1.1.
+   * decides. With reviews.propose alone it opens only what the plugin proposed itself. It never
+   * tells what they chose: reviews.list no longer brings it once they have, and reviews.outcome
+   * tells how one of its own ended. Permission `reviews.propose` (minimal) or `reviews.read`
+   * (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.open": { args: ReviewsOpenArgs; value: Opened };
+  /**
+   * Tells how something the plugin itself proposed ended. It answers waiting until the person
+   * decides, then done or declined, and nothing of what they saw or wrote. It can be asked for 90
+   * days after they decide. Permission `reviews.propose` (minimal). Since 1.1.
+   */
+  "reviews.outcome": { args: ReviewsOutcomeArgs; value: ReviewOutcome };
   /**
    * Takes back something the plugin itself proposed.  Permission `reviews.propose` (minimal). Since
    * 1.1.
@@ -512,6 +549,24 @@ export interface TistyMethods
    * right before. Permission `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
+  /**
+   * Draws a Markdown text the plugin already has, with no document behind it. The same HTML
+   * docs.draw gives, to be seen with words.css of the sdk: its formulas as MathML, its code in
+   * color and its diagrams drawn, in the light or dark Tisty wears now. What the text names is
+   * never opened, whether it is there or not: a document, a task, a file, a picture or a sound is a
+   * link with the words written in the text, a widget is its code, and nothing is asked of the
+   * internet. Put it on the page as it comes. A text said little by little is drawn whole again
+   * each time. No permission. Since 1.1.
+   */
+  "texts.draw": { args: TextsDrawArgs; value: TextDrawn };
+  /**
+   * Opens one link of a text texts.draw drew, by its number. Once for a click or a key in the frame
+   * that asks, within a second. An address of the internet or of mail is shown whole to the person
+   * first, who says whether it opens, unless they already let the plugin open the plain pages of
+   * that site. A document, a task or a file opens only when the plugin already reaches it, and the
+   * answer is the same when it does not. Permission `ui.open` (minimal). Since 1.1.
+   */
+  "texts.openLink": { args: TextsOpenLinkArgs; value: Opened };
   /**
    * Reads one document the plugin reaches. A locked or archived document is read only with
    * docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs

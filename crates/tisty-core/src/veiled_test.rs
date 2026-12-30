@@ -1989,3 +1989,23 @@ fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
     let names = "\u{1}\u{2}RegOpenToken\0\u{3}=\0\u{5}{T}\0\u{6}\u{7}".repeat(9);
     assert!(told(pieced(&names).as_bytes()).is_empty());
 }
+
+#[test]
+fn each_line_that_holds_some_of_a_secret_is_told_with_what_is_shown_for_it() {
+    let text = pieced("port = 1\r\npassword = \"{T}\" +\r\n  \"{P}\";\r\nlast\r\n");
+    let veils = lines_veiled(&text);
+
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(veils.len(), 2, "{veils:?}");
+    assert!(veils[lines[1]].ends_with(DOTS) && veils[lines[1]].len() > DOTS.len());
+    assert_eq!(veils[lines[2]], DOTS);
+    assert!(lines_veiled("port = 1\nlast\n").is_empty());
+}
+
+#[test]
+fn a_line_that_only_returns_does_not_move_the_ones_after_it() {
+    let text = pieced("one\rtwo\rthree\nAPI_KEY={T}\nlast\n");
+    let veils = lines_veiled(&text);
+    let held: Vec<&String> = veils.keys().collect();
+    assert_eq!(held, [&pieced("API_KEY={T}")]);
+}

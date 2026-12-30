@@ -18,7 +18,6 @@ const NOT_RUNNING: Said = (
     Refused::NotRunning,
     "The place is in a Linux distribution that is not running.",
 );
-const NO_DOC: Said = (Refused::Unfit, "It is not a document as a whole.");
 
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
@@ -35,10 +34,24 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 
 impl Described for HistoryKeep {
     const TEXT: Text = Text {
-        summary: "Keeps a version of a document.",
-        description: "The person sees what is kept in Settings, and may delete it there.",
+        summary: "Keeps a version of a document or of a file of a place.",
+        description: "The person sees what is kept of a document in Settings, and may delete it there. That of a file of a place chosen for good stays on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with a name. For it, history.keep is asked for with no folder, and when is only now.",
         result: "kept",
-        refusals: &[DENIED, INVALID, MISSING, BEHIND, BUSY, FULL, NO_DOC],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            BARRED,
+            BEHIND,
+            BUSY,
+            FULL,
+            UNAPPROVED,
+            NOT_RUNNING,
+            (
+                Refused::Unfit,
+                "It is neither a document as a whole nor a file of a place with text in it, or it is a file where a program keeps passwords or keys, or that version of the file has another name.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
@@ -180,8 +193,8 @@ impl Described for HistoryCompare {
 
 impl Described for HistoryRestore {
     const TEXT: Text = Text {
-        summary: "Proposes to go back to a version of a document.",
-        description: "It needs what reading the document needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version. A copy of a file of a place cannot be gone back to yet.",
+        summary: "Proposes to go back to a version of a document or of a file of a place.",
+        description: "It needs what reading it needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version. The file has to be of a place chosen for good to write in it, and mirror.obeyed or mirror.runnable is asked for when another program obeys it or runs it.",
         result: "restored",
         refusals: &[
             NO_CLICK,
@@ -193,8 +206,10 @@ impl Described for HistoryRestore {
             BEHIND,
             (
                 Refused::Unfit,
-                "It is not a document as a whole, or going back would change what the document is: its type, or what an agent takes it for.",
+                "It is neither a document as a whole nor a file of a place with text in it, or going back would change what the document is: its type, or what an agent takes it for.",
             ),
+            UNAPPROVED,
+            NOT_RUNNING,
         ],
         limits: &[],
         ..NEXT

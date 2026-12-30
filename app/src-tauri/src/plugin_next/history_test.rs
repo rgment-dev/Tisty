@@ -615,6 +615,41 @@ fn a_key_in_a_version_is_covered_and_counted() {
 }
 
 #[test]
+fn a_version_is_given_with_the_marks_of_its_document_alone() {
+    let room = room();
+    let who = all_of_it();
+    let mut given = Vec::new();
+    for page in [room.page(UNO), room.page(UNO)] {
+        let body = format!("first\ntoken: {TOKEN}\n");
+        room.was(&page, &who, &body, UNO);
+        let said = room.ok(&who, "history.get", json!({ "of": then(&page, &body) }));
+        let text = said["text"].as_str().unwrap().to_owned();
+        assert!(holds_a_mark(&text), "{text}");
+        given.push(text);
+    }
+    assert_ne!(given[0], given[1]);
+}
+
+#[test]
+fn a_secret_that_goes_on_in_the_next_line_is_covered_in_both() {
+    let room = room();
+    let who = all_of_it();
+    let page = room.page(UNO);
+    let (one, other) = ("Tr0ub4dor3xK", "9fQz7Lm2Vw8R");
+    let body = format!("password = \"{one}\" +\n  \"{other}\"\nlast\n");
+    room.was(&page, &who, &body, UNO);
+
+    let args = json!({ "was": then(&page, &body), "now": of(&page) });
+    for (name, args) in [
+        ("history.get", json!({ "of": then(&page, &body) })),
+        ("history.compare", args),
+    ] {
+        let said = room.ok(&who, name, args).to_string();
+        assert!(!said.contains(one) && !said.contains(other), "{said}");
+    }
+}
+
+#[test]
 fn loose_words_are_compared_line_by_line_with_no_permission() {
     let room = room();
     let who = holding(&[]);

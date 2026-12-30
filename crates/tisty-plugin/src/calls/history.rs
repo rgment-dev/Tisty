@@ -19,7 +19,7 @@ pub const FAMILY: Family = Family {
         narrowed(RESTORE, Class::Medium, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("history.keep", &[KEEP]).ready(),
+        writes("history.keep", &[KEEP]).may(&["files.read"]).ready(),
         reads("history.list", &[READ])
             .may(&["docs.read", "files.read"])
             .ready(),
@@ -32,7 +32,13 @@ pub const FAMILY: Family = Family {
             .gives()
             .ready(),
         asks("history.restore", &[RESTORE])
-            .may(&["docs.read"])
+            .may(&[
+                "docs.read",
+                "files.read",
+                "mirror.out",
+                "mirror.obeyed",
+                "mirror.runnable",
+            ])
             .ready(),
     ],
 };
@@ -54,7 +60,7 @@ pub enum KeepWhen {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryKeep {
-    /// The document to keep a version of, or one of its versions to give it a name.
+    /// The document, or the file of a place, to keep a version of, or one of its versions to give it a name.
     pub of: Thing,
     /// When. Left out, now.
     #[serde(default)]
@@ -162,7 +168,7 @@ pub struct Compared {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryRestore {
-    /// The document, with the version to go back to.
+    /// The document or the file, with the version to go back to.
     pub of: Thing,
 }
 

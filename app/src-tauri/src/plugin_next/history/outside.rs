@@ -4,14 +4,17 @@ use std::path::{Path, PathBuf};
 
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::linked;
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::things::{Inside, Thing};
-use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::calls::{Cause, Fault, Refused};
+use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
 use super::Told;
-use super::filed::Filed;
+use super::filed::{Coming, Filed};
+use crate::plugin_bridge::lacks;
 use crate::plugin_files;
 use crate::plugin_placed;
 use crate::plugin_placed::standing::same;
@@ -46,6 +49,14 @@ pub(super) enum Wants {
     Now,
 }
 
+/// The file in its place, and whether the place is still as it was given.
+struct Found<'a> {
+    file: &'a Filed<'a>,
+    place: &'a Placed,
+    root: PathBuf,
+    still: &'a dyn Fn() -> Result<(), Fault>,
+}
+
 /// Finds the file and hands it over while it still is the plugin's to be asked for.
 pub(super) struct Outside<'a> {
     pub private: &'a Path,
@@ -61,6 +72,64 @@ impl Outside<'_> {
         wants: Wants,
         look: impl FnOnce(&Filed<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
+        self.found(named, wants, |found| {
+            let told = look(found.file)?;
+            (found.still)()?;
+            Ok(told)
+        })
+    }
+
+    /// What going back to that copy writes. With `over`, which names the change the person said yes to, it is written.
+    pub fn returning(
+        &self,
+        named: &Named<'_>,
+        version: &str,
+        over: Option<&str>,
+    ) -> Result<Coming, Fault> {
+        self.found(named, Wants::Copies, |found| {
+            let at = found.file.at;
+            self.may_write(found.place, at)?;
+            let coming = found.file.returning(version)?;
+            (found.still)()?;
+            let Some(over) = over else {
+                return Ok(coming);
+            };
+            if coming.over() != over {
+                return Err(Refused::Changed.into());
+            }
+            if linked::escapes(&found.root, at) {
+                return Err(Refused::For(Cause::Link).into());
+            }
+            let was = coming.was.as_deref().map(linked::printed);
+            linked::write_over(self.mirrors, at, &coming.will, Some(&was)).map_err(unwritten)?;
+            Ok(coming)
+        })
+    }
+
+    /// What another program runs or obeys takes a yes of its own when its place is chosen, and so does any writing.
+    fn may_write(&self, place: &Placed, at: &Path) -> Result<(), Fault> {
+        let given = |one: PlaceUse| place.uses.contains(&one);
+        let (permission, takes) = match closed::path(at, false) {
+            Some(Shut::Runs) => ("mirror.runnable", PlaceUse::Runnable),
+            Some(Shut::Obeys) => ("mirror.obeyed", PlaceUse::Obeyed),
+            _ if given(PlaceUse::Obeyed) => ("mirror.obeyed", PlaceUse::Obeyed),
+            _ => ("mirror.out", PlaceUse::Out),
+        };
+        if !holds(self.record, permission) {
+            return Err(lacks::of(self.record, permission).into());
+        }
+        match given(takes) {
+            true => Ok(()),
+            false => Err(Refused::Unapproved.into()),
+        }
+    }
+
+    fn found<T>(
+        &self,
+        named: &Named<'_>,
+        wants: Wants,
+        look: impl FnOnce(&Found<'_>) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
         let (private, record) = (self.private, self.record);
         let given = || match wants {
             Wants::Copies => {
@@ -71,11 +140,6 @@ impl Outside<'_> {
             }
         };
         let place = given()?;
-        // Asked again right before anything is given: it may have been taken back meanwhile.
-        let still = || match given()? == place {
-            true => Ok(()),
-            false => Err(Refused::Changed),
-        };
         let key = VeilKey::here(self.private).map_err(|_| Refused::Failed)?;
         let of = format!(
             "{}\0{}\0{}",
@@ -95,7 +159,12 @@ impl Outside<'_> {
                     veiled: u32::try_from(many).unwrap_or(u32::MAX),
                 })
             };
-            let found = look(&Filed {
+            // Asked again right before anything is given or written: it may have been taken back meanwhile.
+            let still = || match given()? == place {
+                true => Ok(one.judged()?),
+                false => Err(Refused::Changed.into()),
+            };
+            let file = Filed {
                 home: self.mirrors,
                 at: &at,
                 place: named.place,
@@ -103,10 +172,13 @@ impl Outside<'_> {
                 away: one.away(),
                 words: &words,
                 says: &|| one.says(),
-            })?;
-            still()?;
-            one.judged()?;
-            Ok(found)
+            };
+            look(&Found {
+                file: &file,
+                place: &place,
+                root: one.root(),
+                still: &still,
+            })
         })?
     }
 
@@ -122,6 +194,16 @@ impl Outside<'_> {
             (Some(only), None) => only,
             _ => at.to_owned(),
         }
+    }
+}
+
+fn unwritten(why: linked::Fault) -> Refused {
+    match why {
+        linked::Fault::Changed => Refused::Changed,
+        linked::Fault::Linked => Refused::For(Cause::Link),
+        linked::Fault::TooBig => Refused::Unfit,
+        linked::Fault::NoSuchBackup => Refused::Missing,
+        linked::Fault::Io(_) => Refused::Failed,
     }
 }
 

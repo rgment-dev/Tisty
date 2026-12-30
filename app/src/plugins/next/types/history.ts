@@ -4,21 +4,24 @@ import type { MadeBy, Thing } from "./shared";
 export interface HistoryCompareArgs {
   /** What it is, any of the same. */
   readonly now: Thing;
-  /** What it was: a document, a version of one or loose words. */
+  /** What it was: a document, a file of a place, a version of one or loose words. */
   readonly was: Thing;
   /** What next said, for the part that follows. */
   readonly after?: string;
 }
 
 export interface HistoryGetArgs {
-  /** The document, with the version. */
+  /** The document or the file, with the version. */
   readonly of: Thing;
   /** What next said, for the part that follows. */
   readonly after?: string;
 }
 
 export interface HistoryKeepArgs {
-  /** The document to keep a version of, or one of its versions to give it a name. */
+  /**
+   * The document, or the file of a place, to keep a version of, or one of its versions to give it a
+   * name.
+   */
   readonly of: Thing;
   /** What to call it, for the person to find it later. Only for now. */
   readonly name?: string;
@@ -27,14 +30,14 @@ export interface HistoryKeepArgs {
 }
 
 export interface HistoryListArgs {
-  /** The document to list the versions of. */
+  /** The document, or the file of a place, to list the versions of. */
   readonly of: Thing;
   /** What next said, for the page that follows. */
   readonly after?: string;
 }
 
 export interface HistoryRestoreArgs {
-  /** The document, with the version to go back to. */
+  /** The document or the file, with the version to go back to. */
   readonly of: Thing;
 }
 
@@ -118,6 +121,6 @@ export interface VersionCard {
   readonly bytes: number;
   /** What it was called, or null. */
   readonly name: string | null;
-  /** The document with that version, to name it in the other calls. */
+  /** The document or the file with that version, to name it in the other calls. */
   readonly of: Thing;
 }

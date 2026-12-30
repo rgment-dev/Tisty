@@ -25,7 +25,7 @@ use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 
-use self::filed::Filed;
+use self::filed::{Coming, Filed};
 use self::outside::{Named, Outside, Wants};
 use super::{Asked, reached, read_through};
 use crate::answers::earlier;
@@ -218,6 +218,16 @@ impl Past<'_> {
     }
 
     fn kept(&self, asked: &HistoryKeep) -> Result<Settled, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            // Tisty keeps one each time it writes over it, and nobody asks for the rest.
+            if asked.when.0.unwrap_or(KeepWhen::Now) != KeepWhen::Now {
+                return Err(Refused::Unfit.into());
+            }
+            let name = asked.name.0.as_ref().map(|name| name.as_str());
+            self.whole(KEEP)?;
+            let kept = |file: &Filed<'_>| file.keep(named.version, name);
+            return Ok(done(self.outside(&named, Wants::Copies, kept)?, None));
+        }
         let (id, version) = named_in(&asked.of)?;
         let name = asked.name.0.as_ref().map(|name| name.as_str());
         let each = match asked.when.0.unwrap_or(KeepWhen::Now) {
@@ -264,22 +274,43 @@ impl Past<'_> {
         wants: Wants,
         look: impl FnOnce(&Filed<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
-        // One held to a folder of documents says nothing of a file outside.
-        if wants == Wants::Copies && !holds_whole(self.record, READ) {
-            return Err(lacks::of(self.record, READ).into());
+        self.going()?;
+        self.places(|outside| outside.on(named, wants, look))
+    }
+
+    /// One held to a folder of documents says nothing of a file outside.
+    fn whole(&self, permission: &'static str) -> Result<(), Fault> {
+        match holds_whole(self.record, permission) {
+            true => Ok(()),
+            false => Err(lacks::of(self.record, permission).into()),
         }
+    }
+
+    fn places<T>(&self, does: impl FnOnce(&Outside<'_>) -> T) -> T {
         let (private, mirrors) = {
             let now = held(self.session);
             (now.paths.private(), now.paths.mirrors())
         };
-        let outside = Outside {
+        does(&Outside {
             private: &private,
             mirrors: &mirrors,
             record: self.record,
             for_once: self.for_once,
-        };
+        })
+    }
+
+    fn returning(&self, named: &Named<'_>, over: Option<&str>) -> Result<(Coming, Settled), Fault> {
+        let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
+        self.whole(RESTORE)?;
         self.going()?;
-        outside.on(named, wants, look)
+        let coming = self.places(|outside| outside.returning(named, version, over))?;
+        let mut said = json!({ "place": named.place });
+        if let Some(file) = named.file {
+            said["file"] = json!(file);
+        }
+        let file = serde_json::from_value(said).map_err(|_| Refused::Failed)?;
+        let settled = done(file, Some(coming.print.clone()));
+        Ok((coming, settled))
     }
 
     fn listed(&self, asked: &HistoryList) -> Result<Listed<VersionCard>, Fault> {
@@ -288,6 +319,7 @@ impl Past<'_> {
                 return Err(Fault::invalid("of"));
             }
             let after = asked.after.0.as_ref().map(|after| after.as_str());
+            self.whole(READ)?;
             return self.outside(&named, Wants::Copies, |file| file.listed(after));
         }
         let (id, None) = named_in(&asked.of)? else {
@@ -338,6 +370,7 @@ impl Past<'_> {
         if let Some(named) = outside::named(&asked.of) {
             let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
             let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
+            self.whole(READ)?;
             let told = self.outside(&named, Wants::Copies, |file| file.then(version))?;
             let (text, next) = part(&told.covered, from);
             return Ok(ThingRead {
@@ -371,6 +404,9 @@ impl Past<'_> {
             return Ok(Side::Loose(text.as_str().to_owned()));
         }
         if let Some(named) = outside::named(of) {
+            if named.version.is_some() {
+                self.whole(READ)?;
+            }
             let told = match named.version {
                 Some(version) => self.outside(&named, Wants::Copies, |file| file.then(version)),
                 None => self.outside(&named, Wants::Now, |file| file.now()),
@@ -398,6 +434,15 @@ impl Past<'_> {
     }
 
     fn shown(&self, asked: &HistoryRestore) -> Result<Shown, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            let (coming, said) = self.returning(&named, None)?;
+            if coming.was.as_ref() == Some(&coming.will) {
+                return Ok(Shown::Settled { said });
+            }
+            let sides = (coming.was.as_deref(), Some(coming.will.as_slice()));
+            let looked = asked_whole(&coming.over(), RESTORES, &coming.at, None, sides);
+            return Ok(Shown::Asks(looked.with_veils()));
+        }
         let (id, print) = of_a_version(&asked.of)?;
         let doc = self.doc(id, RESTORE)?;
         let now = self.says(&doc)?;
@@ -434,7 +479,11 @@ impl Past<'_> {
     }
 
     /// `over` names what the document said when the person was shown the change, and nothing is written over anything else.
-    fn restored(&self, asked: &HistoryRestore, over: &str) -> Result<(Settled, Stirred), Fault> {
+    fn restored(&self, asked: &HistoryRestore, over: &str) -> Result<Restored, Fault> {
+        if let Some(named) = outside::named(&asked.of) {
+            let (_, settled) = self.returning(&named, Some(over))?;
+            return Ok((settled, None));
+        }
         if !holds(self.record, RESTORE) {
             return Err(lacks::of(self.record, RESTORE).into());
         }
@@ -452,11 +501,15 @@ impl Past<'_> {
             .map_err(refused)?;
         let whole = docs::read(&doc.paths.docs(), &doc.file).map_err(failed)?;
         let settled = done(thing(&doc.file, None)?, Some(print_of_text(&whole)));
-        Ok((settled, Stirred::of(&doc.file, &was, &whole)))
+        Ok((settled, Some(Stirred::of(&doc.file, &was, &whole))))
     }
 }
 
 const RETURNS: &str = "returns";
+const RESTORES: &str = "restores";
+
+/// What was done, and the document it changed when it was one.
+type Restored = (Settled, Option<Stirred>);
 
 /// What the window is given of a version to go back to. Nothing of it reaches the plugin.
 #[derive(Debug, Serialize)]
@@ -684,13 +737,15 @@ pub async fn plugin_history_yes(
         let past = Past {
             session: &session,
             record: &record,
-            stopped: &|| false,
+            stopped: &|| app.state::<Approved>().record(&id).as_ref() != Some(&record),
             for_once: &Places::default,
         };
         let (settled, stirred) = caught_up(&session)
             .and_then(|()| past.restored(&read(&args)?, &over))
             .map_err(|fault| fault.why)?;
-        wrote_in(&app, stirred);
+        if let Some(stirred) = stirred {
+            wrote_in(&app, stirred);
+        }
         Ok(settled)
     })
     .await?
