@@ -39,7 +39,11 @@ Some permissions can only be asked for as optional, because the person must deci
 
 Each permission opens a single part of the API and works without the others. For example, keeping a folder in step does not require reading earlier versions.
 
-If a new version asks for another permission, the plugin is paused until the person answers, even if the permission is optional.
+If a new version asks for another required permission, the plugin is paused until the person answers. An optional one arrives turned off, and the plugin asks for it with `permissions.ask` when it is going to use it.
+
+### Delicate permissions
+
+`mirror.obeyed`, `mirror.runnable`, `network.local`, `device.record`, `secrets.pass`, `sends.confirmed` and `talks.send` can do the most harm. The person does not give them on installation: they read what may happen and turn them on in **Delicate**, in the settings of the plugin. Ask for them as optional, and with `permissions.ask` when they are needed.
 
 ## Risk levels
 

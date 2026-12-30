@@ -58,7 +58,7 @@ Un plugin de la API 1.0 sigue funcionando sin ningún cambio. Pásalo para usar 
 1. Trae el SDK de la 1.1, con `npm run update` o [como en la candidata](#probar-la-api-11), y ejecuta `npm run check`. La revisión nombra cada llamada y cada permiso reemplazados, y dice qué usar en su lugar. Son solo avisos: lo reemplazado funciona en todas las versiones 1.
 2. Cambia las llamadas que quieras. [Cambios de la API](cambios.md) las muestra todas.
 3. En `manifest.json`, escribe `"api": "1.1.0"` y `"tisty": ">=1.62.0"`. Si usas una llamada de la 1.1 y el manifiesto todavía dice 1.0, la revisión falla.
-4. En `CHANGELOG.md`, di qué permisos son nuevos y para qué. Cada persona los revisa al actualizar.
+4. En `CHANGELOG.md`, di qué permisos son nuevos y para qué. Un permiso obligatorio nuevo pone el plugin en pausa hasta que la persona responda.
 
 Los cambios más comunes:
 
