@@ -4,6 +4,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginTrees, type TreeStanding } from "../api/pluginTrees";
 import { offered, useHosted } from "./host";
 import { commandSaid } from "./pluginChoices";
+import { AGENTS_AT, type FolderPlace } from "./stands";
 
 const NONE: readonly TreeStanding[] = [];
 
@@ -38,22 +39,28 @@ export interface TreeShown {
   readonly unsure: ReadonlySet<string>;
 }
 
-/** The rows a plugin put in that folder of Tisty's own; without one, its documents are drawn in their folders. */
-export function useTree(root: PluginTree["root"], papers: unknown): TreeShown | null {
+const NO_TREES: ReadonlyMap<FolderPlace, TreeShown> = new Map();
+
+/** The rows plugins put in each folder they show; without them, its documents are drawn in their folders. */
+export function useTrees(papers: unknown): ReadonlyMap<FolderPlace, TreeShown> {
   const all = useStanding();
   const { plugins } = useHosted();
-  const said = all.find((one) => one.root === root);
-  const held = said !== undefined;
+  const held = all.length > 0;
   // What a plugin may read, and whether what it told still holds, changes with the documents.
   // biome-ignore lint/correctness/useExhaustiveDependencies: asked again for each change of the documents, not read here
   useEffect(() => {
     if (held) void readTrees();
   }, [held, papers]);
   return useMemo(() => {
-    const plugin = plugins.find((one) => one.id === said?.plugin);
-    const tree = plugin && offered(plugin).trees?.find((one) => one.id === said?.tree);
-    return said && tree ? { plugin, tree, rows: said.rows, unsure: new Set(said.unsure) } : null;
-  }, [said, plugins]);
+    const shown = all.flatMap((said): [FolderPlace, TreeShown][] => {
+      const plugin = plugins.find((one) => one.id === said.plugin);
+      const tree = plugin && offered(plugin).trees?.find((one) => one.id === said.tree);
+      if (!plugin || !tree) return [];
+      const { rows, folder = AGENTS_AT } = said;
+      return [[folder, { plugin, tree, rows, unsure: new Set(said.unsure) }]];
+    });
+    return shown.length > 0 ? new Map(shown) : NO_TREES;
+  }, [all, plugins]);
 }
 
 export const mayAdd = ({ plugin }: TreeShown): boolean => plugin.granted.includes("ui.commands");

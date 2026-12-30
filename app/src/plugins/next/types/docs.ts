@@ -1,4 +1,6 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
+import type * as Before from "tisty-api";
+
 export interface DocsCreateFolderArgs {
   /** What it is called. */
   readonly name: string;
@@ -33,4 +35,9 @@ export interface DocsSetFieldsArgs {
   readonly fields?: Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
   /** The tags to take off it, without #. */
   readonly removeTags?: readonly string[];
+}
+
+export interface FolderCard extends Before.FolderCard {
+  /** Whether the person has the plugin show this very folder. What is under it goes with it. */
+  readonly shown: boolean;
 }
