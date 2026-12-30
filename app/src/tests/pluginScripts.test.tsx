@@ -44,6 +44,7 @@ const script = (over: Partial<ScriptShown> = {}): ScriptShown => ({
   at: null,
   caller: false,
   distro: null,
+  user: null,
   seconds: 60,
   keeps: [],
   lines: [],
@@ -146,6 +147,7 @@ describe("scripts a plugin asks the person to approve", () => {
     const one = script({
       caller: true,
       distro: "Ubuntu",
+      user: "root",
       keeps: ["PYTHONPATH"],
       again: true,
       used: "The editor, on saving\u202e",
@@ -153,7 +155,8 @@ describe("scripts a plugin asks the person to approve", () => {
       secretInLines: true,
       lines,
     });
-    call.mockResolvedValue(sheet({ scripts: [one, script({ name: "other.sh" })] }));
+    const other = script({ name: "other.sh", distro: "Debian", user: "ana" });
+    call.mockResolvedValue(sheet({ scripts: [one, other] }));
     render(<PluginAsking />);
     const asked = keep();
     await settle();
@@ -162,7 +165,9 @@ describe("scripts a plugin asks the person to approve", () => {
       fill("pluginScriptsTitle", "Acme", "2"),
       t("pluginScriptCaller"),
       t("pluginScriptAgain"),
-      t("pluginScriptDistroPath"),
+      "ana",
+      "root",
+      t("pluginScriptRoot"),
       t("pluginScriptHides"),
       fill("pluginScriptKeeps", "PYTHONPATH"),
       "A=1⟨U+000A⟩B=2",
@@ -190,6 +195,17 @@ describe("scripts a plugin asks the person to approve", () => {
     ])
       expect(screen.getByText(said)).toBeTruthy();
     expect(screen.getAllByText(fill("pluginScriptAnswers", "0"))).toHaveLength(2);
+    expect(screen.getAllByText(t("pluginScriptDistroPath"))).toHaveLength(2);
+    const warned = [...document.querySelectorAll("section section .text-hue-amber")].map(
+      (one) => one.textContent,
+    );
+    expect(warned).toEqual([
+      t("pluginScriptRoot"),
+      t("pluginScriptSecret"),
+      t("pluginScriptSecretWays"),
+      fill("pluginScriptKeeps", "PYTHONPATH"),
+      t("pluginScriptHides"),
+    ]);
     expect(document.body.textContent).toContain("no\nreason");
     await userEvent.click(button("pluginScriptsNo"));
 

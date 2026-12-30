@@ -65,31 +65,54 @@ pub(super) fn fits_line(name: &str) -> bool {
     (1..=NAME_AT_MOST).contains(&name.len()) && !name.starts_with('-') && name.bytes().all(plain)
 }
 
+// Where the system or a shell looks for what it runs, and what a program reads its first words from.
+const NEVER_SET: [&str; 17] = [
+    "PATH",
+    "PATHEXT",
+    "WSLENV",
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "HOME",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "IFS",
+    "SHELLOPTS",
+    "BASHOPTS",
+    "CLASSPATH",
+    "_JAVA_OPTIONS",
+    "JDK_JAVA_OPTIONS",
+    "PROMPT_COMMAND",
+];
+// Whole families, since each program adds to its own.
+const NEVER_BEGINS: [&str; 14] = [
+    "LD_",
+    "DYLD_",
+    "GIT_",
+    "PS",
+    "COR_",
+    "CORECLR_",
+    "DOTNET_",
+    "XDG_",
+    "PYTHON",
+    "PERL",
+    "RUBY",
+    "JAVA_",
+    "NPM_CONFIG_",
+    "OPENSSL_",
+];
+
 // One that says where code is loaded from would let an author run more than the person read.
 fn fits_var(name: &str) -> bool {
     let plain = |one: u8| one.is_ascii_uppercase() || one.is_ascii_digit() || one == b'_';
-    let taken = [
-        "PATH",
-        "WSLENV",
-        "SYSTEMROOT",
-        "COMSPEC",
-        "HOME",
-        "USERPROFILE",
-        "APPDATA",
-        "LOCALAPPDATA",
-        OWNER_VAR,
-        WITHIN_VAR,
-    ];
     (1..=NAME_AT_MOST).contains(&name.len())
         && !name.starts_with(|one: char| one.is_ascii_digit())
         && name.bytes().all(plain)
-        && !taken.contains(&name)
+        && ![OWNER_VAR, WITHIN_VAR].contains(&name)
+        && !NEVER_SET.contains(&name)
         && !LOADS_MORE.contains(&name)
-        && ![
-            "LD_", "DYLD_", "GIT_", "PS", "COR_", "CORECLR_", "DOTNET_", "XDG_",
-        ]
-        .iter()
-        .any(|begins| name.starts_with(begins))
+        && !NEVER_BEGINS.iter().any(|begins| name.starts_with(begins))
 }
 
 fn fits_text(text: &str) -> bool {

@@ -50,6 +50,8 @@ export interface ScriptShown {
   /** It works in the folder of whoever calls it. */
   readonly caller: boolean;
   readonly distro: string | null;
+  /** Whom it runs as in there, which may be root. */
+  readonly user: string | null;
   readonly seconds: number;
   /** The variables that load code and that it still takes from its caller. */
   readonly keeps: readonly string[];

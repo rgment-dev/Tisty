@@ -143,14 +143,16 @@ const whereOf = (one: ScriptShown) => {
 };
 
 function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
+  const { lines, distro } = one;
+  // Only what may do harm: the rest is told beside it, with no colour of its own.
   const warns = [
+    one.user === "root" && t("pluginScriptRoot"),
     one.secret && t("pluginScriptSecret"),
     one.secretInLines && t("pluginScriptSecretWays"),
-    one.again && t("pluginScriptAgain"),
     one.keeps.length > 0 && fill("pluginScriptKeeps", one.keeps.join(", ")),
-    one.distro && t("pluginScriptDistroPath"),
-    hides(one.lines) && t("pluginScriptHides"),
+    hides(lines) && t("pluginScriptHides"),
   ].filter((said): said is string => typeof said === "string");
+  const reaches = distro && <p>{t("pluginScriptDistroPath")}</p>;
   return (
     <section aria-label={plainToSee(one.name)} className="mt-4 border-t border-hair pt-3">
       <h3 className="text-[13px] font-medium text-ink">
@@ -161,10 +163,12 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
         <dd className="text-ink">
           <PathSaid at={one.with} />
         </dd>
-        {one.distro && (
+        {distro && (
           <>
             <dt className="text-faint">{t("pluginScriptDistro")}</dt>
-            <dd className="text-ink">{plainToSee(one.distro)}</dd>
+            <dd className="text-ink">{plainToSee(distro)}</dd>
+            <dt className="text-faint">{t("pluginScriptUser")}</dt>
+            <dd className="text-ink">{plainToSee(one.user ?? "")}</dd>
           </>
         )}
         <dt className="text-faint">{t("pluginScriptWhere")}</dt>
@@ -177,25 +181,32 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
           {fill("pluginScriptUsed", plainToSee(plugin), plainToSee(one.used))}
         </p>
       )}
+      {one.again && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-soft">{t("pluginScriptAgain")}</p>
+      )}
       {warns.map((said) => (
         <p key={said} className="mt-2 text-[12.5px] leading-relaxed text-hue-amber">
           {said}
         </p>
       ))}
       <WholeScript flat text={one.script} />
-      {one.lines.length > 0 && (
+      {lines.length === 0 && reaches && (
+        <div className="mt-2 text-[12.5px] text-soft">{reaches}</div>
+      )}
+      {lines.length > 0 && (
         <details
-          open={hides(one.lines)}
+          open={hides(lines)}
           className="mt-3 rounded-[10px] border border-hair text-[12.5px]"
         >
           <summary className="cursor-pointer px-3 py-2 leading-relaxed text-ink">
-            {inShort(one.lines)}
+            {inShort(lines)}
           </summary>
           <ul className="divide-y divide-hair border-t border-hair">
-            {one.lines.map((line) => (
+            {lines.map((line) => (
               <Way key={line.name} line={line} />
             ))}
           </ul>
+          {reaches && <div className="border-t border-hair px-3 py-2 text-soft">{reaches}</div>}
         </details>
       )}
     </section>

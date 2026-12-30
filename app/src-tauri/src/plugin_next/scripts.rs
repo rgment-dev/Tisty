@@ -71,6 +71,8 @@ pub struct Shown {
     at: Option<String>,
     caller: bool,
     distro: Option<String>,
+    /// Whom it runs as in there, which may be root.
+    user: Option<String>,
     seconds: u32,
     keeps: Vec<String>,
     lines: Vec<Line>,
@@ -402,6 +404,7 @@ fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
         at: one.place.as_ref().map(|place| plain(&place.at)),
         caller: one.manner.where_called,
         distro: one.distro.as_ref().map(|distro| distro.name.clone()),
+        user: one.distro.as_ref().map(|distro| distro.user.clone()),
         seconds: one.seconds,
         keeps: one.manner.keeps.iter().cloned().collect(),
         lines: one.manner.lines.clone(),

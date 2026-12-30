@@ -202,6 +202,21 @@ fn a_secret_is_told_to_the_person_and_never_to_the_plugin() {
 }
 
 #[test]
+fn the_person_sees_as_whom_it_runs_in_a_distribution() {
+    let distro = Distro {
+        id: "{12345678-1234-1234-1234-123456789abc}".into(),
+        name: "Ubuntu".into(),
+        user: "root".into(),
+    };
+    let args = json!({ "scripts": [{ "name": "s.sh", "script": "true" }] });
+    let mut taken = taken_of(args).unwrap().remove(0);
+    taken.one.distro = Some(distro);
+    let said = shown(&taken, false).unwrap();
+    assert_eq!(said.distro.as_deref(), Some("Ubuntu"));
+    assert_eq!(said.user.as_deref(), Some("root"));
+}
+
+#[test]
 fn what_the_plugin_says_of_its_use_is_shown_as_its_own_and_asks_nothing_by_itself() {
     let _alone = alone();
     let home = tempfile::tempdir().unwrap();
