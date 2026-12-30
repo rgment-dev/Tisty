@@ -60,6 +60,7 @@ fn sent(text: &str, to: To) -> Sent {
         doc: "d1".into(),
         print: crate::docs::print_of_text(text),
         to,
+        had: 0,
     }
 }
 
@@ -1055,7 +1056,7 @@ fn a_page_that_only_listed_the_drafts_does_not_write_over_them() {
         drafts.hold(PLUGIN, writer, said, at(1)).unwrap().draft
     };
     hold("gone", "one, kept\n\ntwo\n\nthree\n");
-    drafts.closed("gone");
+    drafts.closed(|who| who == "gone");
     drafts.all(PLUGIN, "page").unwrap();
     let both = hold("page", "one\n\ntwo\n\nthree, new\n");
     assert_eq!(both.text, "one, kept\n\ntwo\n\nthree, new\n");
@@ -1099,7 +1100,7 @@ fn one_page_does_not_have_saved_what_another_asked_to_keep() {
     hold("keeps", kept, WhenClosed::Keep);
     let both = hold("saves", other, WhenClosed::Save);
     assert_eq!(on_closing(&both, Some(BASE)), Landing::Waits);
-    drafts.closed("keeps");
+    drafts.closed(|who| who == "keeps");
     let alone = hold(
         "saves",
         &other.replace("other", "other on"),
@@ -1133,4 +1134,66 @@ fn words_typed_since_a_save_was_decided_are_not_taken_for_landed_when_set_apart(
     assert_ne!(own.id, first.id);
     assert_ne!(own.base, Some(base("one a b\n")));
     assert_eq!(landing(&own, Some("one a\n")), Landing::Waits);
+}
+
+fn held_over(drafts: &HeldDrafts, text: &str) -> String {
+    let (to, was) = (doc(), base(BASE));
+    let said = says(None, &to, text, Some(&was));
+    drafts.hold(PLUGIN, "page", said, at(1)).unwrap().draft.id
+}
+
+#[test]
+fn whoever_looks_whether_a_save_landed_may_wait_for_one_that_is_going_out() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let held = held_over(&drafts, "Slept well");
+    let out = Sent {
+        had: 2,
+        ..sent("Slept well", doc())
+    };
+    drafts.sending(PLUGIN, &held, out.clone()).unwrap();
+
+    let next = again(room.path());
+    let left = next.settled(PLUGIN, |said| {
+        assert_eq!(*said, out);
+        next.one(PLUGIN, &held).is_err()
+    });
+
+    assert_eq!(left.unwrap().len(), 1);
+}
+
+#[test]
+fn a_draft_with_nothing_left_to_save_is_still_known_by_its_name() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let held = held_over(&drafts, "Slept well");
+    drafts
+        .sending(PLUGIN, &held, sent("Slept well", doc()))
+        .unwrap();
+    assert!(drafts.at_rest(PLUGIN, &held).is_none());
+    drafts.landed(PLUGIN, &held).unwrap();
+
+    assert_eq!(drafts.at_rest(PLUGIN, &held).unwrap().text, "Slept well");
+    assert!(drafts.at_rest("other", &held).is_none());
+    assert!(again(room.path()).at_rest(PLUGIN, &held).is_none());
+}
+
+#[test]
+fn only_what_no_other_page_has_open_is_left_when_one_closes() {
+    let room = tempfile::tempdir().unwrap();
+    let drafts = again(room.path());
+    let (to, was) = (doc(), base(BASE));
+    let hold = |page: &str, draft: Option<&str>, text: &str| {
+        let said = says(draft, &to, text, Some(&was));
+        drafts.hold(PLUGIN, page, said, at(1)).unwrap().draft.id
+    };
+    let one = hold("main/a", None, "Slept well");
+    assert_eq!(hold("main/b", Some(&one), "Slept well"), one);
+
+    assert!(drafts.closed(|who| who == "main/a").is_empty());
+    assert!(drafts.closed(|who| who == "main/c").is_empty());
+    assert_eq!(
+        drafts.closed(|who| who == "main/b"),
+        [(PLUGIN.to_owned(), one)]
+    );
 }

@@ -15,7 +15,7 @@ use ulid::Ulid;
 
 use crate::merge::bytes::{alike, joined};
 
-pub use landing::{Landing, Stands, block_now, landing, on_closing, stands};
+pub use landing::{Landing, Stands, block_at, block_now, landing, on_closing, stands};
 use live::{Known, Live, Over};
 
 pub const LONGEST: usize = 1024 * 1024;
@@ -170,6 +170,13 @@ pub struct Sent {
     pub print: String,
     /// Where the words are once they land.
     pub to: To,
+    /// How many times that document said them already, for words that go in as something new.
+    #[serde(default, skip_serializing_if = "none")]
+    pub had: usize,
+}
+
+fn none(had: &usize) -> bool {
+    *had == 0
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -377,6 +384,13 @@ impl HeldDrafts {
         found(&mut self.turn(), &home, id)
     }
 
+    /// One a page may still name though nothing of it is held: its place says its words already, or it has none.
+    pub fn at_rest(&self, plugin: &str, id: &str) -> Option<Draft> {
+        let home = self.home(plugin).ok()?;
+        let live = self.turn();
+        live.rest(&home, id).map(|rest| rest.draft.clone())
+    }
+
     /// Lets go of the words for good.
     pub fn drop(&self, plugin: &str, id: &str) -> Answer<()> {
         let home = self.home(plugin)?;
@@ -410,11 +424,21 @@ impl HeldDrafts {
     /// What a run that was cut left sent: `reads` says whether that document holds, or held, that print.
     pub fn settled(&self, plugin: &str, reads: impl Fn(&Sent) -> bool) -> Answer<Vec<Draft>> {
         let home = self.home(plugin)?;
+        let all = {
+            let live = &mut *self.turn();
+            file::swept(&home);
+            live.every(&home)?
+        };
+        // Asked with nothing held: whoever writes a document tells it here with that document already in hand.
+        let landed: BTreeMap<String, Sent> = all
+            .into_iter()
+            .filter_map(|one| Some((one.id, one.sent.filter(&reads)?)))
+            .collect();
         let live = &mut *self.turn();
-        file::swept(&home);
         let mut left = Vec::new();
         for one in live.every(&home)? {
-            match one.sent.clone().filter(&reads) {
+            let sent = one.sent.clone();
+            match sent.filter(|sent| landed.get(&one.id) == Some(sent)) {
                 Some(sent) => left.extend(over_what_landed(live, &home, one, sent)?),
                 None => left.push(one),
             }
@@ -435,9 +459,15 @@ impl HeldDrafts {
         Ok(())
     }
 
-    /// A page that is gone says nothing more, so what it last said is forgotten; its words stay.
-    pub fn closed(&self, writer: &str) {
-        self.turn().closed(writer);
+    /// Pages that are gone say nothing more, so what they last said is forgotten; their words stay. It tells the drafts
+    /// they leave with no page at all, each by its plugin and its name.
+    pub fn closed(&self, gone: impl Fn(&str) -> bool) -> Vec<(String, String)> {
+        let named = |at: PathBuf| {
+            let plugin = at.parent()?.file_name()?.to_str()?.to_owned();
+            Some((plugin, at.file_stem()?.to_str()?.to_owned()))
+        };
+        let left = self.turn().closed(gone);
+        left.into_iter().filter_map(named).collect()
     }
 
     /// A removed plugin's words are the person's: they wait for them apart, where no plugin given its id reads them.

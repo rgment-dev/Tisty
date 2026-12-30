@@ -70,6 +70,11 @@ pub fn on_closing(draft: &Draft, now: Option<&str>) -> Landing {
 
 /// What the block a draft was written over says now: the one that still reads as it did, or whatever took its place.
 pub fn block_now(draft: &Draft, body: &str) -> Option<String> {
+    Some(block_at(draft, body)?.1)
+}
+
+/// The same, with its place among those of its language.
+pub fn block_at(draft: &Draft, body: &str) -> Option<(usize, String)> {
     let To::Block { language, nth, .. } = &draft.to else {
         return None;
     };
@@ -79,11 +84,11 @@ pub fn block_now(draft: &Draft, body: &str) -> Option<String> {
             .enumerate()
             .filter(|(_, one)| one.source == said)
             .min_by_key(|(at, _)| at.abs_diff(*nth))
-            .map(|(_, one)| one.source.to_owned())
+            .map(|(at, one)| (at, one.source.to_owned()))
     };
     let was = draft.base.as_ref().and_then(|base| reads(&base.text));
     was.or_else(|| reads(&draft.text))
-        .or_else(|| all.get(*nth).map(|one| one.source.to_owned()))
+        .or_else(|| all.get(*nth).map(|one| (*nth, one.source.to_owned())))
 }
 
 /// The one change that turns a text into another: what it takes out, from where to where, and what it puts in.

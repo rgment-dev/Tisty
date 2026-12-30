@@ -46,6 +46,8 @@ enum Line {
         /// Only when more was typed since.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         text: Option<String>,
+        #[serde(default, skip_serializing_if = "super::none")]
+        had: usize,
     },
 }
 
@@ -163,12 +165,14 @@ fn followed(draft: &mut Draft, line: Line) -> Option<()> {
             print,
             goes,
             text,
+            had,
         } => {
             draft.sent = Some(Sent {
                 text: text.unwrap_or_else(|| draft.text.clone()),
                 doc,
                 print,
                 to: goes,
+                had,
             });
         }
     }
@@ -221,6 +225,7 @@ pub(super) fn sent(sent: &Sent, held: &str) -> Result<Vec<u8>> {
         print: sent.print.clone(),
         goes: sent.to.clone(),
         text: (sent.text != held).then(|| sent.text.clone()),
+        had: sent.had,
     })
 }
 

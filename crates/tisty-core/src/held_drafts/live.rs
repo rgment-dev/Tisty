@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -139,7 +139,10 @@ impl Live {
             let given = given.map(Over::Held);
             return given.or_else(|| was.base.clone().map(Over::Place));
         };
-        let took = page.and_then(|page| page.told.iter().find(|one| one.print == print));
+        // A print names one text alone, so it does not matter which page was given it.
+        let at = named(home, &was.id);
+        let mut told = self.pages.values().filter_map(|page| page.get(&at));
+        let took = told.find_map(|page| page.told.iter().find(|one| one.print == print));
         let took = took.cloned().or_else(|| {
             let kept = Known::of(was);
             (kept.print == print).then_some(kept)
@@ -220,13 +223,29 @@ impl Live {
         at
     }
 
-    pub fn closed(&mut self, writer: &str) {
-        for at in self.pages.remove(writer).unwrap_or_default().into_keys() {
+    /// Those these pages wrote in and no other page has open.
+    pub fn closed(&mut self, gone: impl Fn(&str) -> bool) -> BTreeSet<PathBuf> {
+        let pages: Vec<String> = self.pages.keys().filter(|who| gone(who)).cloned().collect();
+        let mut left = BTreeSet::new();
+        for (at, page) in pages
+            .iter()
+            .filter_map(|who| self.pages.remove(who))
+            .flatten()
+        {
             if self.unsure.remove(&at) {
                 let _ = file::reached(&at);
             }
+            if page.said.is_some() {
+                left.insert(at);
+            }
         }
-        self.went.retain(|(who, _), _| who != writer);
+        self.went.retain(|(who, _), _| !gone(who));
+        let open = |at: &PathBuf| {
+            let mut pages = self.pages.values().filter_map(|page| page.get(at));
+            pages.any(|page| page.said.is_some())
+        };
+        left.retain(|at| !open(at));
+        left
     }
 
     pub fn read(&mut self, home: &Path, id: &str) -> Result<Option<Draft>> {

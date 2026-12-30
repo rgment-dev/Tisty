@@ -203,6 +203,7 @@ impl Room<'_> {
                 doc: "d1".into(),
                 print: crate::docs::print_of_text(&out.whole),
                 to: self.to.clone(),
+                had: 0,
             };
             out.sent = self.drafts.sending(PLUGIN, &out.id, sent).is_ok();
             self.story.push(format!("{} sent {}", out.id, out.sent));
@@ -264,7 +265,7 @@ impl Room<'_> {
             }
             37 => {
                 let gone = self.windows.remove(at);
-                self.drafts.closed(&gone.name);
+                self.drafts.closed(|who| who == gone.name);
                 self.story.push(format!("{} closes", gone.name));
             }
             38 => self.cut(),
