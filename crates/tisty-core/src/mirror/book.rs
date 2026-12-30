@@ -509,7 +509,7 @@ impl Book {
 
     // Said on the disk at once, or the next piece of that file would be noted over it. Lost, the next round takes it up
     // from what `begin` said.
-    fn said(&self, home: &Path, file: &str) {
+    pub(super) fn said(&self, home: &Path, file: &str) {
         let _ = Self::change(home, &self.machine, |now| {
             now.begun.remove(file);
             match self.bare.get(file) {

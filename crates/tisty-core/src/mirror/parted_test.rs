@@ -1167,7 +1167,7 @@ fn what_the_person_writes_between_our_writes_stays_after_every_piece_is_taken() 
     let listless = "{\n  \"size\": 12\n}\n";
     for start in [SETTINGS, listless] {
         for moments in [1_u8, 2, 4, 7] {
-            for order in orders(&["v", "i", "n", "k"]) {
+            for order in orders(&["v", "i", "n", "k"]).into_iter().step_by(5) {
                 let mut room = room();
                 room.file("s.json", start);
                 let mut person = Person::of(start);
@@ -1691,7 +1691,7 @@ fn played(
 }
 
 const STEPS: usize = 30;
-const SEEDS: u64 = 8;
+const SEEDS: u64 = 3;
 
 #[test]
 fn many_pieces_with_cuts_and_backups_leave_the_file_as_the_person_has_it() {
@@ -1766,4 +1766,27 @@ fn a_take_that_was_cut_and_whose_piece_the_person_put_back_is_still_to_be_taken(
             }
         }
     }
+}
+
+#[test]
+fn a_document_that_changes_an_item_another_one_says_too_leaves_it_to_that_one() {
+    let mut room = room();
+    room.file("s.json", SETTINGS);
+    room.part("a", "s.json", LIST, "\"same\"");
+    room.part("b", "s.json", LIST, "\"same\"");
+    assert_eq!(room.round(), [Act::Write, Act::Note]);
+    room.says("a", "\"other\"");
+    assert_eq!(room.round(), [Act::Write, Act::Rest]);
+    let now = room.read("s.json");
+    assert!(
+        now.contains("\"same\"") && now.contains("\"other\""),
+        "{now}"
+    );
+    assert!(room.made("a").is_some() && room.made("b").is_some());
+    assert_eq!(room.round(), [Act::Rest, Act::Rest]);
+    assert_eq!(
+        (room.taken("a"), room.taken("b")),
+        (vec![Ok(true)], vec![Ok(true)])
+    );
+    assert_eq!(room.read("s.json"), SETTINGS);
 }

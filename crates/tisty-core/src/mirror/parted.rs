@@ -24,6 +24,8 @@ struct Judged {
     act: Act,
     /// The file as it would read, and what to remember, where something is to be done.
     will: Option<(String, Row)>,
+    /// Whose what Tisty left there is from now on, when another document still says it.
+    heir: Option<String>,
 }
 
 pub(super) fn stood<D: Desk>(
@@ -39,7 +41,9 @@ pub(super) fn stood<D: Desk>(
         match (judged.act, judged.will) {
             (Act::Rest, _) => book.kept_by(one.spot(), one.from),
             (Act::Note, Some((_, row))) => book.lay(row),
-            (Act::Write, Some((text, row))) => write(round, book, one, &look, &text, row)?,
+            (Act::Write, Some((text, row))) => {
+                write(round, book, one, &look, &text, row, judged.heir)?;
+            }
             (act, _) => return Ok(act),
         }
         went(book, one, judged.act);
@@ -104,21 +108,31 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         answer: book.answered(one.spot()),
     };
     let act = decide(&drift, &here, &case);
+    let heir = row.filter(|_| act == Act::Write && found.says == Says::AsLeft);
+    let heir = heir.and_then(|row| heir_of(book, row));
     let left = match (act, &found.said, left) {
         (Act::Note, _, left) => left.cloned(),
+        (Act::Write, ..) if heir.is_some() => None,
         // The person saw what somebody made of it, and said to write over it.
         (Act::Write, Some(now), Some(left)) => Some(Left {
             said: now.clone(),
             made: left.made.clone(),
         }),
         (Act::Write, ..) => None,
-        (Act::Rest | Act::Wait(_), ..) => return Ok(Judged { act, will: None }),
+        (Act::Rest | Act::Wait(_), ..) => {
+            return Ok(Judged {
+                act,
+                will: None,
+                heir: None,
+            });
+        }
         (Act::Bring | Act::Weave | Act::Leave, ..) => return Err(Why::Failed),
     };
     let (text, left) = put(one, look, left.as_ref())?;
     Ok(Judged {
         act,
         will: Some((text, kept(one, look, left))),
+        heir,
     })
 }
 
@@ -190,12 +204,17 @@ fn write<D: Desk>(
     look: &Look<'_>,
     text: &str,
     row: Row,
+    heir: Option<String>,
 ) -> Result<(), Why> {
     // Only the piece: a mark the person has elsewhere in the file is theirs.
     if covered(look.words.as_bytes()) {
         return Err(Why::Covered);
     }
     round.stands(one)?;
+    if let Some(heir) = heir {
+        book.handed(&one.spot().key(), &heir);
+        book.said(round.home, &path_key(&one.at));
+    }
     let here = row.said.clone();
     let file = printed(text.as_bytes());
     let bare = Bare {
@@ -220,6 +239,20 @@ fn write<D: Desk>(
     round.lands(one, text.as_bytes(), &look.file, &here)?;
     book.ended(round.home, &one.at);
     Ok(())
+}
+
+/// Another document that found it there and says the same, so it is that one's from now on.
+fn heir_of(book: &Book, row: &Row) -> Option<String> {
+    let mine = row.part.as_ref()?;
+    let same = |other: &&Row| {
+        other.part.as_ref().is_some_and(|there| {
+            there.left.made.is_none()
+                && there.left.said == mine.left.said
+                && (there.piece.kind, there.piece.name()) == (mine.piece.kind, mine.piece.name())
+        })
+    };
+    let heir = book.beside(row).find(same);
+    heir.map(|heir| heir.spot().key())
 }
 
 /// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take. One that
@@ -259,17 +292,7 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
         }
         Err(_) => return Err(Why::Behind),
     };
-    // Another document found it there and says the same, so it is that one's to take from now on.
-    let same = |other: &&Row| {
-        let there = other.part.as_ref();
-        there.is_some_and(|there| {
-            there.left.made.is_none()
-                && there.left.said == part.left.said
-                && (there.piece.kind, there.piece.name()) == (part.piece.kind, part.piece.name())
-        })
-    };
-    let heir = book.beside(&row).find(same).map(|heir| heir.spot().key());
-    if let Some(heir) = heir {
+    if let Some(heir) = heir_of(book, &row) {
         book.handed(&key, &heir);
         return Ok(false);
     }
