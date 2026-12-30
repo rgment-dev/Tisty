@@ -1,3 +1,115 @@
+import type { OpenPlugin } from "../../api/pluginOpened";
+import { type ChangeSaid, changeWaiting, settleChange } from "../../changeSettling";
+import { agentsDrafts, draftApprove, draftDiscard } from "../../draftSettling";
+import { reviewShown, reviewsChanged } from "../../reviewSettling";
+import { type Answer, type Asked, askPerson, oneAtATime } from "../asking";
+import { BridgeRefusal, type Methods, type Waiting } from "../bridge";
+import { handless } from "../gesture";
+import { called } from "../methods";
+import { saidEnough, saidNo, saidYes } from "../noes";
 import type { Family } from "./family";
+import type { Opened, ReviewLeaning, ReviewsOpenArgs } from "./types";
 
-export const reviews: Family = () => ({});
+const OPEN_METHOD = "reviews.open";
+const PROPOSE_METHOD = "reviews.propose";
+const DROP_METHOD = "reviews.drop";
+
+type Opening =
+  | { readonly waits: "proposed"; readonly review: string }
+  | { readonly waits: "change"; readonly file: string; readonly print: string }
+  | { readonly waits: "draft"; readonly id: string; readonly print: string };
+
+const DONE: Opened = { answer: "done" };
+const DECLINED: Opened = { answer: "declined" };
+
+const LEANS = { take: "approve", leave: "discard", merge: null } as const;
+
+interface Question {
+  readonly asked: Asked;
+  act(marked: readonly string[]): Promise<void>;
+}
+
+const nothing = async () => undefined;
+
+const moved = () => new BridgeRefusal("changed");
+
+async function questionOf(
+  plugin: OpenPlugin,
+  opening: Opening,
+  suggest: ReviewLeaning | null,
+): Promise<Question> {
+  const by = { plugin: plugin.name, from: plugin };
+  const leaning = suggest && LEANS[suggest];
+  if (opening.waits === "proposed") {
+    const review = await reviewShown(opening.review);
+    return { asked: { ...by, kind: "review", review, leaning: suggest }, act: nothing };
+  }
+  if (opening.waits === "change") {
+    const found = await changeWaiting(opening.file, "proposal");
+    if (found?.print !== opening.print) throw moved();
+    // A yes to the words of a hook registers it nowhere: that is asked for on its own.
+    const change = { ...found, registers: null, unregistered: null };
+    return {
+      asked: { ...by, kind: "change", change, leaning },
+      act: ([said]) => settleChange(change, said as ChangeSaid),
+    };
+  }
+  const draft = (await agentsDrafts()).find((one) => one.id === opening.id);
+  if (draft?.print !== opening.print) throw moved();
+  return {
+    asked: {
+      ...by,
+      kind: "draft",
+      draft,
+      leaning,
+      settle: async (whom) => {
+        await (whom ? draftApprove(draft, whom) : draftDiscard(draft));
+      },
+    },
+    act: nothing,
+  };
+}
+
+/** Deciding is the person's: the plugin names what waits, and hears only that it was opened. */
+export const reviews: Family = (plugin, hand) => {
+  const opened = async (
+    args: unknown,
+    signal?: AbortSignal,
+    waiting: Waiting = (asked) => asked,
+  ): Promise<Opened> => {
+    const claim = await hand.claimToAsk();
+    if (!claim) throw handless();
+    if (saidEnough(plugin)) return DECLINED;
+    const opening = (await called(plugin.id, OPEN_METHOD, args, signal)) as Opening;
+    const { suggest } = args as ReviewsOpenArgs;
+    const { asked, act } = await questionOf(plugin, opening, suggest ?? null);
+    if (!claim()) throw handless();
+    const settled: Answer = await waiting(askPerson(asked, act, signal));
+    if (settled) {
+      saidYes(plugin);
+      hand.agreed();
+    } else if (!signal?.aborted) {
+      // Left for later: the same opens again the next time they press it.
+      saidNo(plugin, []);
+      hand.refused();
+    }
+    return DONE;
+  };
+  const told =
+    (name: string): Methods[string]["run"] =>
+    async (args, signal) => {
+      const said = await called(plugin.id, name, args, signal);
+      reviewsChanged();
+      return said;
+    };
+  const methods: Methods = {
+    [PROPOSE_METHOD]: { permission: PROPOSE_METHOD, run: told(PROPOSE_METHOD) },
+    [DROP_METHOD]: { permission: PROPOSE_METHOD, run: told(DROP_METHOD) },
+    [OPEN_METHOD]: {
+      permission: "reviews.read",
+      patient: true,
+      run: (args, signal, waiting) => oneAtATime(plugin.id, () => opened(args, signal, waiting)),
+    },
+  };
+  return methods;
+};

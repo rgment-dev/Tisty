@@ -1165,19 +1165,26 @@ fn a_task_is_changed_and_closed_from_the_next_minor_on_and_its_steps_go_with_it(
 }
 
 #[test]
-fn a_root_is_held_only_by_what_was_given_over_that_very_folder() {
-    let over = |reach: Reach| holding(vec![grant("docs.read", reach)]);
-    assert!(holds_root(
-        &over(Reach::Root(Root::Agents)),
-        "docs.read",
-        Root::Agents
-    ));
-    for reach in [Reach::Everything, Reach::Folder("AGENTS".to_owned())] {
-        assert!(!holds_root(&over(reach), "docs.read", Root::Agents));
-    }
-    assert!(!holds_root(
-        &over(Reach::Root(Root::Agents)),
-        "docs.write",
-        Root::Agents
-    ));
+fn a_root_is_held_only_when_given_over_that_very_folder() {
+    let id = "docs.read";
+    let held = |reach: Reach| holds_root(&holding(vec![grant(id, reach)]), id, Root::Agents);
+    assert!(held(Reach::Root(Root::Agents)));
+    assert!(!held(Reach::Everything));
+    assert!(!held(Reach::Folder("AGENTS".to_owned())));
+
+    let one = holding(vec![grant(id, Reach::Root(Root::Agents))]);
+    assert!(!holds_root(&one, "docs.write", Root::Agents));
+}
+
+#[test]
+fn a_root_given_above_the_ceiling_of_its_provenance_is_not_held() {
+    let rule = TABLE
+        .iter()
+        .find(|one| !Provenance::Loose.allows(one))
+        .unwrap();
+    let mut one = holding(vec![grant(rule.id, Reach::Root(Root::Agents))]);
+    assert!(!holds_root(&one, rule.id, Root::Agents));
+
+    one.provenance = Provenance::ReviewedToChangeTisty;
+    assert!(holds_root(&one, rule.id, Root::Agents));
 }

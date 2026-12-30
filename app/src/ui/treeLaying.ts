@@ -1,8 +1,9 @@
 import type { PluginTone, TreeAdd, TreeNote, TreeRow } from "tisty-api";
 import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../api/documents";
+import type { Apart } from "../api/pluginTrees";
 import { below } from "../folders";
-import { t } from "../locales";
+import { t, type Word } from "../locales";
 import { AGENTS_AT, type FolderPlace } from "../plugins/stands";
 import { mayAdd, type TreeShown } from "../plugins/trees";
 import type { SkillGroup } from "./agentRows";
@@ -32,6 +33,8 @@ export type LaidRow =
     }
   | { readonly is: "skill"; readonly skill: SkillGroup }
   | { readonly is: "doc"; readonly doc: Filed }
+  /** What is past the most that show at once, drawn when the person asks for it. */
+  | { readonly is: "more"; readonly key: string; readonly rows: readonly LaidRow[] }
   | {
       readonly is: "action";
       readonly id: string;
@@ -59,6 +62,36 @@ export interface Laid {
   readonly folders: ReadonlySet<string>;
 }
 
+const MOST_AT_ONCE = 100;
+const WHY_APART: Record<Apart, Word> = {
+  unread: "pluginTreeUnread",
+  strange: "pluginTreeStrange",
+  full: "pluginTreeFull",
+};
+
+/** Past the most that show at once, the rest waits behind a row that says how many it is. */
+const cutAt = (rows: readonly LaidRow[], key: string): readonly LaidRow[] => {
+  const many = rows.filter((one) => one.is === "doc" || one.is === "name" || one.is === "skill");
+  if (many.length <= MOST_AT_ONCE) return rows;
+  const rest = new Set<LaidRow>(many.slice(MOST_AT_ONCE));
+  return [
+    ...rows.filter((one) => !rest.has(one)),
+    { is: "more", key: `more:${key}`, rows: [...rest] },
+  ];
+};
+
+/** The keys of the rows a document waits behind, or nothing when none of these rows is it. */
+export function waitsBehind(rows: readonly LaidRow[], id: string): readonly string[] | undefined {
+  for (const row of rows) {
+    if (row.is === "doc" && row.doc.id === id) return [];
+    if (row.is === "skill" && row.skill.docs.some((one) => one.id === id)) return [];
+    if (!("rows" in row)) continue;
+    const inner = waitsBehind(row.rows, id);
+    if (inner) return row.is === "more" ? [row.key, ...inner] : inner;
+  }
+  return undefined;
+}
+
 const skillKey = (doc: Filed, row: AgentRow | undefined): string | undefined =>
   row?.skill ? `skill:${doc.folder ?? ""}:${row.level}:${row.skill}` : undefined;
 
@@ -83,7 +116,7 @@ export function layRows(
   agentRows: ReadonlyMap<string, AgentRow>,
   root: string,
 ): Laid {
-  const { tree, unsure } = shown;
+  const { tree, unsure, asks, apart: after } = shown;
   const byFile = new Map(
     docs.filter((one) => !one.away && !one.pageOf).map((one) => [one.file, one]),
   );
@@ -104,6 +137,8 @@ export function layRows(
 
   const noted = (note: TreeNote | undefined) =>
     tree.notes?.find((one) => one.id === note?.id)?.title.replace("{name}", () => note?.name ?? "");
+
+  const cut = (rows: readonly LaidRow[], key: string) => (asks ? cutAt(rows, key) : rows);
 
   const lay = (rows: readonly TreeRow[], folder: string): LaidRow[] =>
     rows.flatMap((row): LaidRow[] => {
@@ -143,7 +178,7 @@ export function layRows(
         const at = byId.get(row.id);
         if (!at || at.id === root || own.has(at.id)) return [];
         own.add(at.id);
-        return [{ is: "folder", folder: at, rows: lay(row.rows, at.id) }];
+        return [{ is: "folder", folder: at, rows: cut(lay(row.rows, at.id), at.id) }];
       }
       const inside = lay(row.rows, folder);
       if (row.kind === "group") {
@@ -164,7 +199,7 @@ export function layRows(
             key: `name:${row.name}:${nth}`,
             name: row.name,
             note: noted(row.note),
-            rows: inside,
+            rows: cut(inside, `${folder}:${row.name}:${nth}`),
           },
         ];
       }
@@ -178,12 +213,17 @@ export function layRows(
           title: section.title,
           icon: section.icon,
           add: plus,
-          rows: inside,
+          rows: cut(inside, `${folder}:${section.id}`),
         },
       ];
     });
 
-  const rows = lay(shown.rows, root);
+  const rows = cut(lay(shown.rows, root), root);
+  for (const [file, why] of after) {
+    const doc = byFile.get(file);
+    if (doc && !placed.has(doc.id))
+      said.set(doc.id, { dot: { tone: "off", said: t(WHY_APART[why]) } });
+  }
   const under = below(folders, root);
   const drawn = new Set(own);
   for (const at of own) for (const one of below(folders, at)) drawn.add(one);
