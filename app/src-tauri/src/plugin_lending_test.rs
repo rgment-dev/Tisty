@@ -325,26 +325,65 @@ fn in_a_type_closed_to_assistants_no_language_opens_its_window_to_one_that_could
     }
 }
 
+/// Every permission there is, those of the next minor too, open yet or not.
+fn every_permission() -> impl Iterator<Item = &'static str> {
+    let table = tisty_plugin::permission::TABLE.iter().map(|one| one.id);
+    let families = tisty_plugin::family::FAMILIES.iter();
+    table.chain(families.flat_map(|one| one.permissions.iter().map(|one| one.rule.id)))
+}
+
 #[test]
-fn nobody_draws_everywhere_while_a_permission_could_let_the_words_out() {
+fn nobody_draws_in_what_is_closed_while_a_permission_could_let_the_words_out() {
+    let mut state = State::default();
+    let board = marked(&mut state);
+    ruled(&mut state, BOARD, Plugins::Hidden);
     let all = |ids: &[&str]| ids.iter().map(|id| grant(id, Reach::Everything)).collect();
     let kept_in = &KEEPS_THE_WORDS_IN[1..];
     for one in [community(all(kept_in)), official()] {
         assert!(everywhere(&one, Some(&one.id)));
-        for rule in tisty_plugin::permission::TABLE {
-            if KEEPS_THE_WORDS_IN.contains(&rule.id) {
-                continue;
-            }
-            let more: Vec<Grant> = all(&[rule.id]);
+        assert_eq!(to(&state, &one, board), NEXT);
+        for id in every_permission().filter(|id| !KEEPS_THE_WORDS_IN.contains(id)) {
+            let more: Vec<Grant> = all(&[id]);
             let mut given = one.clone();
             given.granted.extend(more.clone());
             let mut may_ask = one.clone();
             may_ask.declared.extend(more);
             for one in [given, may_ask] {
-                assert!(!everywhere(&one, Some(&one.id)), "{}", rule.id);
+                assert!(!everywhere(&one, Some(&one.id)), "{id}");
+                assert!(!to(&state, &one, board), "{id}");
             }
         }
     }
+}
+
+#[test]
+fn a_permission_nobody_knows_yet_lets_the_words_out() {
+    let new = grant("words.anywhere", Reach::Everything);
+    let one = community(vec![new]);
+    assert!(!everywhere(&one, Some(&one.id)));
+}
+
+// One more that asks for no permission is open to who draws in what is closed: look first at whether it lets the words out.
+#[test]
+fn what_needs_no_permission_lets_no_words_out() {
+    let mut free: Vec<&str> = tisty_plugin::bridge::FREE.to_vec();
+    let doors = tisty_plugin::family::doors().filter(|one| one.any.is_empty());
+    free.extend(doors.map(|one| one.name));
+    free.sort_unstable();
+    let looked_at: &[&str] = match NEXT {
+        true => &[
+            "history.compare",
+            "live.changed",
+            "live.drop",
+            "live.watch",
+            "permissions.ask",
+            "permissions.check",
+            "places.list",
+            "texts.draw",
+        ],
+        false => &["permissions.ask", "permissions.check"],
+    };
+    assert_eq!(free, looked_at);
 }
 
 #[test]
