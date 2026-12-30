@@ -380,3 +380,21 @@ fn a_site_given_that_shows_another_certificate_is_asked_again() {
     assert!(!stands(&url(&at), &taken, &never));
     met.join().unwrap();
 }
+
+#[test]
+fn a_name_that_leads_to_this_computer_is_held_to_it() {
+    let found = |ip: &str| Found {
+        side: Side::Home,
+        addresses: vec![ip.parse().unwrap()],
+    };
+    for (said, leads, held) in [
+        ("http://mybox/", "127.0.0.1", true),
+        ("http://mybox.local/", "::1", true),
+        ("http://nas.local/", "192.168.1.20", false),
+        ("http://localhost/", "127.0.0.1", false),
+        ("http://127.0.0.1/", "127.0.0.1", false),
+        ("http://casa.example.com/", "192.168.1.20", true),
+    ] {
+        assert_eq!(is_held(&url(said), &found(leads)), held, "{said}");
+    }
+}

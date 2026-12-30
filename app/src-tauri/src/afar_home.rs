@@ -265,15 +265,32 @@ impl<'a> Look<'a> {
 
 struct Inside {
     lookup: Arc<Lookup>,
-    /// The only ones it may be at, when its name is of the internet and whoever holds it could point it elsewhere.
     only: Option<Vec<IpAddr>>,
 }
 
+pub fn is_here(ip: IpAddr) -> bool {
+    ip.to_canonical().is_loopback()
+}
+
+/// Whether a site given at home may be at that address. `only` are the ones it may be at, when the person was shown them.
+/// With none, whatever answers for the name on their network may move it from one device to another, never to this computer.
+pub fn may_be_at(name: Option<&str>, ip: IpAddr, only: Option<&[IpAddr]>) -> bool {
+    match (only, name) {
+        (Some(only), _) => only.contains(&ip),
+        (None, None | Some("localhost")) => true,
+        (None, Some(_)) => !is_here(ip),
+    }
+}
+
 // A server at home may have an address of the internet too: it is reached by those at home alone.
-fn inside(all: Vec<IpAddr>, only: Option<&[IpAddr]>) -> std::io::Result<Vec<SocketAddr>> {
+fn inside(
+    name: &str,
+    all: Vec<IpAddr>,
+    only: Option<&[IpAddr]>,
+) -> std::io::Result<Vec<SocketAddr>> {
     let inside: Vec<SocketAddr> = all
         .into_iter()
-        .filter(|one| at_home(*one) && only.is_none_or(|only| only.contains(one)))
+        .filter(|one| at_home(*one) && may_be_at(Some(name), *one, only))
         .map(|one| SocketAddr::new(one, 0))
         .collect();
     match inside.is_empty() {
@@ -287,8 +304,10 @@ impl reqwest::dns::Resolve for Inside {
         let (lookup, only) = (Arc::clone(&self.lookup), self.only.clone());
         let name = name.as_str().to_string();
         Box::pin(async move {
-            let all = tokio::task::spawn_blocking(move || lookup(&name)).await??;
-            let kept: reqwest::dns::Addrs = Box::new(inside(all, only.as_deref())?.into_iter());
+            let asked = name.clone();
+            let all = tokio::task::spawn_blocking(move || lookup(&asked)).await??;
+            let kept: reqwest::dns::Addrs =
+                Box::new(inside(&name, all, only.as_deref())?.into_iter());
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(kept)
         })
     }
@@ -327,6 +346,7 @@ fn client_looking_up(
         .no_proxy()
         .tls_backend_preconfigured(config)
         .dns_resolver(Arc::new(Inside { lookup, only }))
+        .retry(reqwest::retry::never())
         .referer(false)
         .user_agent(concat!("tisty/", env!("CARGO_PKG_VERSION")))
         .build()

@@ -172,7 +172,11 @@ pub fn client_kept_to(
         let named = matches!(to.host(), Some(url::Host::Domain(_)));
         hops < REDIRECTS && lets(to) && (named || reaches_outside(to))
     };
-    building(Arc::new(looked_up), kept).referer(false).build()
+    building(Arc::new(looked_up), kept)
+        .referer(false)
+        // What was let out once goes out once.
+        .retry(reqwest::retry::never())
+        .build()
 }
 
 fn client_looking_up(

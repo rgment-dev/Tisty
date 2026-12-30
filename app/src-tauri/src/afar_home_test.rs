@@ -16,6 +16,10 @@ fn leading(to: &'static [&'static str]) -> Arc<Lookup> {
     Arc::new(move |_| Ok(ips(to)))
 }
 
+fn here() -> Option<Vec<IpAddr>> {
+    Some(ips(&["127.0.0.1"]))
+}
+
 fn at(address: &str) -> Url {
     Url::parse(address).unwrap()
 }
@@ -284,7 +288,7 @@ fn a_server_at_home_is_reached_by_its_name() {
     crate::tls::secure_connections();
     let (port, heard) = answering(FINE.to_owned());
     let (client, turning) =
-        client_looking_up(|_| true, None, None, leading(&["127.0.0.1"])).unwrap();
+        client_looking_up(|_| true, None, here(), leading(&["127.0.0.1"])).unwrap();
     let answer = got(&client, &format!("http://casa.test:{port}/")).unwrap();
     assert_eq!(answer.status().as_u16(), 200);
     assert!(heard.join().unwrap().contains("casa.test"));
@@ -307,7 +311,7 @@ fn a_redirect_that_is_not_let_is_answered_as_it_came() {
     let elsewhere = format!("http://{}/", other.local_addr().unwrap());
     let (port, heard) = answering(moved_to(&elsewhere));
     let lets = move |to: &Url| to.port() == Some(port);
-    let (client, _) = client_looking_up(lets, None, None, leading(&["127.0.0.1"])).unwrap();
+    let (client, _) = client_looking_up(lets, None, here(), leading(&["127.0.0.1"])).unwrap();
     let answer = got(&client, &format!("http://casa.test:{port}/")).unwrap();
     assert_eq!(answer.status().as_u16(), 302);
     heard.join().unwrap();
@@ -319,7 +323,7 @@ fn a_redirect_that_is_not_let_is_answered_as_it_came() {
 fn a_redirect_out_to_the_world_is_not_followed_though_it_is_let() {
     crate::tls::secure_connections();
     let (port, heard) = answering(moved_to("http://1.1.1.1:9/"));
-    let (client, _) = client_looking_up(|_| true, None, None, leading(&["127.0.0.1"])).unwrap();
+    let (client, _) = client_looking_up(|_| true, None, here(), leading(&["127.0.0.1"])).unwrap();
     let answer = got(&client, &format!("http://casa.test:{port}/")).unwrap();
     assert_eq!(answer.status().as_u16(), 302);
     heard.join().unwrap();
@@ -352,7 +356,7 @@ fn a_certificate_of_its_own_passes_only_by_its_exact_mark() {
     ] {
         let (address, met) = showing_its_own();
         let (client, turning) =
-            client_looking_up(|_| true, taken.as_deref(), None, leading(&["127.0.0.1"])).unwrap();
+            client_looking_up(|_| true, taken.as_deref(), here(), leading(&["127.0.0.1"])).unwrap();
         assert!(got(&client, address.as_str()).is_err(), "{taken:?}");
         assert_eq!(turning.turned_down(), turned, "{taken:?}");
         assert!(!met.join().unwrap());
@@ -408,7 +412,7 @@ fn a_server_at_home_with_a_certificate_of_its_own_answers_once_it_is_taken() {
         let address = format!("https://home.test:{port}/");
         let asked = |taken: Option<&str>| {
             let (client, turning) =
-                client_looking_up(|_| true, taken, None, leading(&["127.0.0.1"])).unwrap();
+                client_looking_up(|_| true, taken, here(), leading(&["127.0.0.1"])).unwrap();
             let said = got(&client, &address).map(|one| one.status().as_u16());
             (said.ok(), turning.turned_down())
         };
@@ -425,4 +429,32 @@ fn a_server_at_home_with_a_certificate_of_its_own_answers_once_it_is_taken() {
         assert_eq!(greeted_at(&here, None), Greeted::Own(mark.clone()));
         assert_eq!(greeted_at(&here, Some(&mark)), Greeted::Known);
     }
+}
+
+#[test]
+fn a_name_at_home_never_comes_to_lead_to_this_computer() {
+    let (door, port) = {
+        let door = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = door.local_addr().unwrap().port();
+        (door, port)
+    };
+    door.set_nonblocking(true).unwrap();
+    for leads in [&["127.0.0.1"], &["::ffff:127.0.0.1"], &["::1"]] {
+        let (client, _) = client_looking_up(|_| true, None, None, leading(leads)).unwrap();
+        let why = got(&client, &format!("http://nas.local:{port}/")).unwrap_err();
+        assert!(under_it(&why, ErrorKind::PermissionDenied), "{why:?}");
+    }
+    assert!(door.accept().is_err());
+}
+
+#[test]
+fn a_name_at_home_may_move_only_from_one_device_to_another() {
+    let device = "192.168.1.20".parse().unwrap();
+    let this = "127.0.0.1".parse().unwrap();
+    assert!(may_be_at(Some("nas.local"), device, None));
+    assert!(!may_be_at(Some("nas.local"), this, None));
+    assert!(may_be_at(Some("localhost"), this, None));
+    assert!(may_be_at(None, this, None));
+    assert!(may_be_at(Some("mybox"), this, Some(&[this])));
+    assert!(!may_be_at(Some("mybox"), device, Some(&[this])));
 }

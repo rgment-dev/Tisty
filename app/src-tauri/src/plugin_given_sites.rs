@@ -226,14 +226,14 @@ pub fn ask(
         .transpose()?;
     let had = proposed
         .as_ref()
-        .and_then(|at| Some((at, given(&private, &record.id, at)?)))
-        .filter(|(at, one)| holds(record, permission(one.local)) && stands(at, one, stopped));
+        .filter(|_| !asks)
+        .and_then(|at| had(&private, record, at, stopped));
     let ticket = Ulid::generate().to_string();
     let shown = Shown {
         sheet: ticket.clone(),
         address: proposed.as_ref().map(Url::to_string).unwrap_or_default(),
         why: asked.why.into_string(),
-        had: had.map(|(at, one)| told(at, one.local)),
+        had,
         asks,
     };
     if shown.had.is_none() {
@@ -248,6 +248,18 @@ pub fn ask(
     Ok(shown)
 }
 
+/// The site it has already. Looking it up lets its name out, so never for a plugin that may say what an agent told it.
+fn had(
+    private: &Path,
+    record: &Installed,
+    at: &Url,
+    stopped: &dyn Fn() -> bool,
+) -> Option<SiteGiven> {
+    let one = given(private, &record.id, at)?;
+    let has = holds(record, permission(one.local)) && stands(at, &one, stopped);
+    has.then(|| told(at, one.local))
+}
+
 // It was given, so it may be asked. One that is nowhere or does not answer now is still theirs.
 fn stands(at: &Url, one: &Given, stopped: &dyn Fn() -> bool) -> bool {
     let look = Look::new(stopped);
@@ -255,9 +267,9 @@ fn stands(at: &Url, one: &Given, stopped: &dyn Fn() -> bool) -> bool {
         return true;
     };
     let same = (found.side == Side::Home) == one.local
-        && one.only.as_ref().is_none_or(|only| {
+        && (!one.local || {
             let mut now = found.addresses.iter();
-            now.any(|address| only.contains(address))
+            now.any(|ip| home::may_be_at(at.domain(), *ip, one.only.as_deref()))
         });
     let greets = same && one.local && at.scheme() == "https";
     same && !(greets
@@ -314,6 +326,14 @@ fn judged(record: &Installed, at: &Url, side: Side) -> Answer<()> {
     Ok(())
 }
 
+/// Whether it stays at the very addresses the person sees: whoever holds a name of the internet could point it elsewhere,
+/// and one that leads to this computer is not to lead anywhere else.
+fn is_held(at: &Url, found: &Found) -> bool {
+    let here = at.domain().is_some_and(|name| name != "localhost")
+        && found.addresses.iter().any(|ip| home::is_here(*ip));
+    !sounds_home(at) || here
+}
+
 fn looked_at(record: &Installed, at: &Url, look: &Look<'_>) -> Answer<(Given, Found, bool)> {
     let found = look.leads(at).ok_or_else(|| Refusal::of("siteNowhere"))?;
     judged(record, at, found.side)?;
@@ -325,7 +345,7 @@ fn looked_at(record: &Installed, at: &Url, look: &Look<'_>) -> Answer<(Given, Fo
     let given = Given {
         site: site_of(at),
         local,
-        only: (local && !sounds_home(at)).then(|| found.addresses.clone()),
+        only: (local && is_held(at, &found)).then(|| found.addresses.clone()),
         certificate: match &greeted {
             Greeted::Own(mark) => Some(mark.clone()),
             _ => None,
