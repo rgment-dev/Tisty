@@ -324,6 +324,16 @@ fn nothing_that_hides_or_breaks_the_yaml_stands_in_the_lists() {
     none_leaked(leaks);
 }
 
+/// Of a few times, since a busy computer only ever makes one longer.
+pub(super) fn fastest(run: impl Fn()) -> Duration {
+    let took = (0..3).map(|_| {
+        let from = Instant::now();
+        run();
+        from.elapsed()
+    });
+    took.min().unwrap()
+}
+
 #[test]
 fn many_links_take_no_longer_than_their_length_asks() {
     let mut slow = Vec::new();
@@ -342,9 +352,9 @@ fn many_links_take_no_longer_than_their_length_asks() {
             }
             let doc = desk.doc("big-0001", "Big", &text);
             desk.asked(|asking| {
-                let from = Instant::now();
-                context(asking, About::Doc(doc)).unwrap();
-                from.elapsed()
+                fastest(|| {
+                    context(asking, About::Doc(doc)).unwrap();
+                })
             })
         });
         if big > small * 12 && big > Duration::from_secs(1) {

@@ -1,5 +1,6 @@
+use super::attack::fastest;
 use super::*;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const WORD: &str = "Tr0ub4dor9xQz7Lm";
 const FILE: &str = "zebrafile-0001";
@@ -605,9 +606,9 @@ fn quick(papers: usize, forms: &[&str]) {
                 .collect();
             let doc = shut.desk.doc("big-0001", "Big", &text);
             shut.desk.asked(|asking| {
-                let from = Instant::now();
-                context(asking, About::Doc(doc)).unwrap();
-                from.elapsed()
+                fastest(|| {
+                    context(asking, About::Doc(doc)).unwrap();
+                })
             })
         });
         // Four times more takes four times longer, and a quadratic one sixteen.
