@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from "react";
 import type { Lacks } from "tisty-api";
+import { onTold } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginStanding } from "../api/plugins";
+import { pluginAssistants, pluginStanding } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 
 export interface Lacking {
   readonly plugin: string;
@@ -141,13 +143,36 @@ export const tellsChange = (plugin: string) => {
   for (const hear of hearing.get(plugin) ?? []) hear();
 };
 
+let door: Promise<() => void> | undefined;
+
+// Asked of Rust for each one: it alone knows which may know.
+async function tellsOfAssistants() {
+  for (const plugin of [...hearing.keys()]) {
+    const now = await pluginAssistants(plugin).catch(() => null);
+    if (now !== null) tellsChange(plugin);
+  }
+}
+
+// Heard only while some page is there to be told.
+function hearsTheDoor() {
+  if (!PLUGIN_API_NEXT) return;
+  if (hearing.size > 0) {
+    door ??= onTold("agentsDoor", () => void tellsOfAssistants()).catch(() => () => undefined);
+    return;
+  }
+  void door?.then((off) => off());
+  door = undefined;
+}
+
 export function onChange(plugin: string, hear: () => void): () => void {
   const all = hearing.get(plugin) ?? new Set();
   all.add(hear);
   hearing.set(plugin, all);
+  hearsTheDoor();
   return () => {
     all.delete(hear);
     if (all.size === 0 && hearing.get(plugin) === all) hearing.delete(plugin);
+    hearsTheDoor();
   };
 }
 

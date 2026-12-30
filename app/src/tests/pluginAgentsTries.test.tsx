@@ -128,7 +128,7 @@ describe("a plugin asks to try a hook", () => {
       tookMs: 12,
       needs: null,
     });
-    expect(tries).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "call-1");
+    expect(tries).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "call-1", false);
     expect(pluginProcessYes).not.toHaveBeenCalled();
   });
 

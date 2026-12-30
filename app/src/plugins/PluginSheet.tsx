@@ -10,6 +10,7 @@ import { PING_METHOD } from "./health";
 import { ownPlace } from "./homes";
 import { grantsOf, useHosted } from "./host";
 import { reads, typedIn, WRITES } from "./methods";
+import { textLinks } from "./next";
 import { copies, opens, wentBy } from "./opening";
 import { picturesBrought } from "./picturesBrought";
 import { holdOn } from "./sheetHold";
@@ -147,6 +148,7 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
       methods,
       deletesEntries(owner, kind, hand),
       opens(owner.id, () => here, hand, went),
+      textLinks(owner, hand, () => here),
       copies(owner.id, () => here, hand),
     );
     const permission = sheetPermission(owner.id, kind);
