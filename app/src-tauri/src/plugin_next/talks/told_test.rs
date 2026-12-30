@@ -249,8 +249,13 @@ fn a_password_is_covered_wherever_the_agent_says_it() {
     let offered: Vec<&str> = covered.options.iter().map(|one| &*one.option).collect();
     assert_eq!(offered, ["model"]);
     let whole = told(&talk, 0, true);
-    assert_eq!(whole.veiled, 0);
-    assert!(all(&whole).matches("hunter2hunter2").count() >= 15);
+    assert_eq!(
+        whole.veiled, 3,
+        "what a command does, an option and its value"
+    );
+    let said = |told: &[TalkPiece]| format!("{told:?}").matches("hunter2hunter2").count();
+    assert_eq!(said(&whole.items), 9);
+    assert_eq!(format!("{:?}", whole.options).matches("hunter2").count(), 0);
 }
 
 #[test]
