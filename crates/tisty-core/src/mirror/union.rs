@@ -338,6 +338,11 @@ impl Due {
         &self.at
     }
 
+    /// What signs it: the mirror and the place.
+    pub fn from(&self) -> &str {
+        &self.from
+    }
+
     /// The folder its place is here.
     pub fn root(&self) -> &Path {
         &self.root
@@ -371,6 +376,8 @@ pub struct Held {
     pub mirror: String,
     pub place: Option<String>,
     pub doc: Option<DocId>,
+    /// The file it would go to, once that is known.
+    pub at: Option<PathBuf>,
     pub why: Why,
 }
 
@@ -431,6 +438,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             mirror: mirror.clone(),
             place: place.map(str::to_owned),
             doc,
+            at: None,
             why,
         };
         let Some(union) = &set.union else {
@@ -506,8 +514,10 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 };
                 let to = root.join(&at);
                 if let Err(why) = (here.lets)(set.whose, place, &to, union.ways) {
-                    let of = Some(kept.id);
-                    laid.held.push(held(Some(place), of, why));
+                    laid.held.push(Held {
+                        at: Some(to),
+                        ..held(Some(place), Some(kept.id), why)
+                    });
                     continue;
                 }
                 let doc = kept.id.to_string();
@@ -548,6 +558,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         mirror: one.mirror,
         place: Some(one.place),
         doc: Some(one.id),
+        at: Some(one.at),
         why: Why::Two,
     }));
     laid.due = due;
