@@ -33,8 +33,11 @@ const LONGEST_ENTRY: usize = 1_000;
 const CARD: &str = "json";
 const WORDS: &str = "text";
 const BASE: &str = "base";
+const ENDED: &str = "ended";
 // The words are written before the card, so words this young may still be waiting for theirs.
 const UNCLAIMED: SignedDuration = SignedDuration::from_hours(24);
+// Whoever proposed it asks how it ended on its next round; one that never asks again is let go.
+const UNASKED: SignedDuration = SignedDuration::from_hours(24 * 90);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Card {
@@ -57,6 +60,26 @@ pub struct Card {
     /// Names the words the last yes was about to leave.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agreed: Option<String>,
+    /// The permission it came under, when Tisty laid it here for the plugin; none when the plugin proposed it itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub through: Option<String>,
+}
+
+/// How something that waited ended, for whoever laid it here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Became {
+    Waits,
+    Taken,
+    Left,
+    /// It was taken back, its words were lost, or it never was theirs.
+    Gone,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Ended {
+    by: Whose,
+    took: bool,
+    at: Timestamp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +100,9 @@ pub struct Asked<'a> {
     pub read: Option<&'a str>,
     pub why: Option<&'a str>,
     pub at: Timestamp,
+    pub through: Option<&'a str>,
+    /// One of its own that this comes in place of.
+    pub instead: Option<Ulid>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,6 +178,7 @@ impl Shelf {
             // Counted for who may not read it, its length would show in when there is no more room.
             bytes: (asked.text.len() + base.filter(|_| !blind).map_or(0, str::len)) as u64,
             agreed: None,
+            through: asked.through.map(str::to_owned),
         };
         let _turn = turn();
         let mine: Vec<Card> = self
@@ -161,17 +188,23 @@ impl Shelf {
             .collect();
         // To who may not read it, the same name again says nothing of whether it changed meanwhile.
         let again = |one: &&Card| {
-            (&one.of, &one.print) == (&card.of, &card.print) && (blind || one.base == card.base)
+            (&one.of, &one.print, &one.through) == (&card.of, &card.print, &card.through)
+                && (blind || one.base == card.base)
         };
         // One whose words are lost or altered can never be decided, so the same words sent again take its place.
         let (had, broken): (Vec<_>, Vec<_>) = mine
             .iter()
             .filter(again)
             .partition(|one| self.read(one.id).is_some());
+        let instead = mine.iter().find(|one| Some(one.id) == asked.instead);
         if let Some(had) = had.first() {
+            if let Some(old) = instead.filter(|old| old.id != had.id) {
+                self.taken_out(old.id)?;
+            }
             return Ok(Proposed::As(had.id));
         }
-        let left = mine.iter().filter(|one| !broken.contains(one));
+        let goes = |one: &Card| broken.iter().chain(&instead).any(|gone| gone.id == one.id);
+        let left = mine.iter().filter(|one| !goes(one));
         let (many, weighs) = left.fold((0, 0_u64), |(many, weighs), one| {
             (many + 1, weighs.saturating_add(one.bytes))
         });
@@ -184,6 +217,10 @@ impl Shelf {
         self.laid(&card, asked.text, base).inspect_err(|_| {
             self.emptied(card.id);
         })?;
+        // Last, so one is always waiting: cut short here, both are.
+        if let Some(old) = instead {
+            self.taken_out(old.id)?;
+        }
         Ok(Proposed::As(card.id))
     }
 
@@ -278,10 +315,49 @@ impl Shelf {
         }
     }
 
-    /// The person decided it, either way.
-    pub fn settle(&self, id: Ulid) -> Result<bool> {
+    /// The person decided it. What Tisty laid for a plugin says how it ended until who laid it has heard.
+    pub fn settle(&self, id: Ulid, took: bool) -> Result<bool> {
         let _turn = turn();
+        let card: Option<Card> = there(&self.at(id, CARD))?;
+        if let Some(card) = card.filter(|one| one.through.is_some()) {
+            let ended = Ended {
+                by: card.by,
+                took,
+                at: Timestamp::now(),
+            };
+            let said =
+                serde_json::to_vec(&ended).map_err(|e| Error::Io(std::io::Error::other(e)))?;
+            write_atomic(&self.at(id, ENDED), &said)?;
+        }
         self.taken_out(id)
+    }
+
+    /// How it ended, asked by whoever laid it.
+    pub fn became(&self, id: Ulid, by: &Whose) -> Result<Became> {
+        let _turn = turn();
+        let card: Option<Card> = there(&self.at(id, CARD))?;
+        if card.is_some_and(|one| one.by == *by) {
+            return Ok(Became::Waits);
+        }
+        let ended = self.ended(id)?.filter(|one| one.by == *by);
+        Ok(match ended {
+            Some(ended) if ended.took => Became::Taken,
+            Some(_) => Became::Left,
+            None => Became::Gone,
+        })
+    }
+
+    /// Whoever laid it knows by now how it ended.
+    pub fn heard(&self, id: Ulid, by: &Whose) -> Result<()> {
+        let _turn = turn();
+        match self.ended(id)?.filter(|one| one.by == *by) {
+            Some(_) => Ok(std::fs::remove_file(self.at(id, ENDED))?),
+            None => Ok(()),
+        }
+    }
+
+    fn ended(&self, id: Ulid) -> Result<Option<Ended>> {
+        there(&self.at(id, ENDED))
     }
 
     /// How many of its proposals nobody has decided.
@@ -304,9 +380,16 @@ impl Shelf {
             .filter(|(_, part, _)| part == CARD)
             .map(|(id, _, _)| *id)
             .collect();
+        let over = |id: Ulid, part: &str| match part {
+            // One that cannot be read now may be later.
+            ENDED => self
+                .ended(id)
+                .is_ok_and(|one| one.is_none_or(|one| now.duration_since(one.at) > UNASKED)),
+            _ => older(id, now),
+        };
         for (_, _, at) in files
             .iter()
-            .filter(|(id, _, _)| !claimed.contains(id) && older(*id, now))
+            .filter(|(id, part, _)| !claimed.contains(id) && over(*id, part))
         {
             let _ = std::fs::remove_file(at);
         }
@@ -361,6 +444,15 @@ fn title_of(text: &str) -> String {
     match said.chars().count() < TITLE_AT_MOST {
         true => said,
         false => crate::docs::titled(&crate::agent::veiled_text(text)),
+    }
+}
+
+/// None when it is not there or says nothing; a file that is there and does not open is told as that.
+fn there<T: serde::de::DeserializeOwned>(at: &Path) -> Result<Option<T>> {
+    match std::fs::read(at) {
+        Ok(said) => Ok(serde_json::from_slice(&said).ok()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
     }
 }
 

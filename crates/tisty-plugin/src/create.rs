@@ -54,9 +54,9 @@ pub(crate) struct SaidCreate {
     title: String,
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     language: String,
-    // A `serde(default)` would tell a default that 1.0 never had.
     #[cfg(tisty_flag = "plugin_api_next")]
-    language: Option<String>,
+    #[serde(default)]
+    language: crate::calls::Maybe<String>,
     #[serde(default)]
     folder: Option<SaidHome>,
     starts: Vec<SaidStart>,
@@ -90,7 +90,7 @@ impl SaidCreate {
 
     #[cfg(tisty_flag = "plugin_api_next")]
     fn language(&self) -> Option<&str> {
-        self.language.as_deref()
+        self.language.0.as_deref()
     }
 
     /// Whether it starts a document and no block of the plugin.

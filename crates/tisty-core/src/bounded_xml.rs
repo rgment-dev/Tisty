@@ -1,6 +1,6 @@
 //! Reads XML up to the depth and the number of names that documents have.
 
-use roxmltree::Document;
+use roxmltree::{Document, ParsingOptions};
 
 const DEEPEST: usize = 256;
 const NAMES_IN_ONE: usize = 256;
@@ -9,7 +9,11 @@ const SPACES_IN_SIGHT: usize = 128;
 const BYTES_IN_SIGHT: usize = 16 * 1024;
 
 pub(crate) fn parsed(text: &str) -> Option<Document<'_>> {
-    is_bounded(text).then(|| Document::parse(text).ok())?
+    parsed_with(text, ParsingOptions::default())
+}
+
+pub(crate) fn parsed_with<'a>(text: &'a str, options: ParsingOptions<'a>) -> Option<Document<'a>> {
+    is_bounded(text).then(|| Document::parse_with_options(text, options).ok())?
 }
 
 fn is_bounded(text: &str) -> bool {
@@ -95,7 +99,8 @@ impl Tag {
                     tag.spaces += 1;
                     names_a_space = true;
                 }
-                (None, b'>') => {
+                // What a document type holds is told apart by itself.
+                (None, b'>' | b'[') if *one == b'>' || tag.kind == Kind::Declares => {
                     if tag.kind == Kind::Opens && bytes[at - 1] == b'/' {
                         tag.kind = Kind::Whole;
                     }

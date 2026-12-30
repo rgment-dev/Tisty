@@ -613,7 +613,7 @@ fn the_root_is_looked_for_only_under_the_permission_granted_with_it() {
 }
 
 #[test]
-fn only_reading_documents_and_ones_own_entries_open_with_one_of_several() {
+fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several() {
     let store = |method: &Method| method.permission() == "store.own";
     let beside: Vec<Method> = METHODS
         .iter()
@@ -632,10 +632,18 @@ fn only_reading_documents_and_ones_own_entries_open_with_one_of_several() {
             Method::DocsListBlocks,
             Method::DocsListEntries,
             Method::DocsDraw,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Method::DocsAppend,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Method::DocsAddEntry,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Method::DocsCreate,
             Method::UiSetItems
         ]
     );
     assert_eq!(Method::DocsGet.beside(), [PRIVATE]);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    assert_eq!(Method::DocsAppend.beside(), [ADD]);
     let synced: &[&str] = match crate::api::NEXT {
         true => &["store.synced"],
         false => &[],
@@ -651,7 +659,7 @@ fn only_reading_documents_and_ones_own_entries_open_with_one_of_several() {
     #[cfg(tisty_flag = "plugin_api_next")]
     assert_eq!(
         Method::NetworkFetch.beside(),
-        ["network.site", "network.local"]
+        ["network.site", "network.local", "network.signIn"]
     );
     assert_eq!(
         Method::UiSetItems.beside(),

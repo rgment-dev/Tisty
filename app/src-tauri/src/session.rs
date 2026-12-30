@@ -76,6 +76,8 @@ pub struct Session {
     /// A torn tail was set aside since the window last told the person, so it tells them once.
     pub set_aside: bool,
     pub(crate) ground: crate::answers::agent_ground::Kept,
+    /// What whoever is writing knows of the entries of what it writes, only while it does.
+    known: Option<tisty_core::api::documents::entries::Known>,
 }
 
 use tisty_session::ledger::set_aside_here;
@@ -200,6 +202,7 @@ impl Session {
             headed: std::sync::Arc::default(),
             set_aside,
             ground: std::sync::Arc::default(),
+            known: None,
         };
         if session.config.sync.is_none() {
             session.purge_due(jiff::Timestamp::now());
@@ -614,13 +617,8 @@ impl Session {
         if let Some(kept) = self.state.docs.values().find(|one| one.file == file)
             && !(read && self.outwritten(kept, &said))
         {
-            entries = entries::moved(self.paths.data(), kept, body);
-            if let Some(news) = entries.as_ref().and_then(|one| one.news.clone()) {
-                told.push(Op::DocEntry {
-                    id: kept.id,
-                    d: news,
-                });
-            }
+            entries = entries::moved(self.paths.data(), kept, body, self.known.as_ref());
+            told.extend(entries::told_of(kept, entries.as_ref()));
             if said.news_for(kept) {
                 told.push(Op::DocSaid {
                     id: kept.id,
@@ -1166,6 +1164,8 @@ impl Session {
             history::forget(self.paths.data(), file);
             let _ = crate::answers::drafting::dropped_in(&self.paths.drafts(), file);
         }
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::swept(self);
         let _ = said.save(self.paths.data());
     }
 

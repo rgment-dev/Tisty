@@ -155,8 +155,15 @@ export default function PluginInstall({
   const beside = taken(card, marked);
   const asked = [...card.required, ...beside];
   const leaves = leavingBy(asked);
-  const leavesNow =
-    asked.length > 0 ? leavingBy([...has, ...asked]).filter((one) => !leaves.includes(one)) : [];
+  // What it already has is weighed as the version that comes will use it.
+  const had = has.map((one) => ({
+    ...one,
+    ownLinks: Boolean(card.ownLinks) && one.id === "ui.open",
+  }));
+  const before = asked.length > 0 ? [] : leavingBy(has);
+  const leavesNow = leavingBy([...had, ...asked]).filter(
+    (one) => !leaves.includes(one) && !before.includes(one),
+  );
   const riskOf = (one: Asked): Warning | null =>
     card.warnedRequired?.ids.includes(one.id) && one.required
       ? { class: one.class, ids: [one.id] }

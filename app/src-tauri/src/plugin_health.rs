@@ -3,6 +3,7 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
+use tisty_core::api::programs::scripts;
 use tisty_plugin::approved::off_mark;
 use tisty_plugin::directory::Directory;
 use tisty_plugin::health::{Failed, Fault, HEALTH, Marks, Ward};
@@ -272,6 +273,7 @@ pub fn plugin_turn_on(
     plugin_setup::main_or_its_own(&window, &id)?;
     let cache = held(&session).paths.plugins();
     cleared(&cache, &id).map_err(|_| Refusal::of("unwritable"))?;
+    scripts::off_all(&cache, &id, false).map_err(|_| Refusal::of("unwritable"))?;
     forgotten(&warding, &id);
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     Ok(())

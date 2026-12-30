@@ -20,6 +20,7 @@ mod snapshot;
 pub use alike::{Alike, Passed, TISTY_NOTICES, Weighing};
 pub use card::{Around, Card, DocFacts, Facts, Guessed, Near, Section, TaskFacts, Tongue, Used};
 pub use decided::Decision;
+pub use linked::{files_in, files_of};
 pub use reading::{Citing, Headed, Under, cited_by};
 pub use snapshot::{Indexed, Snapshot};
 

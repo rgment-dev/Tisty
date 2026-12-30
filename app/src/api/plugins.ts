@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
-import type { Opened, Settled } from "../plugins/next/types";
+import type { Opened, SaveKind as SaveKindNext, Settled } from "../plugins/next/types";
 import type { Official } from "../plugins/went";
 import type { OpenPlugin } from "./pluginOpened";
 
@@ -28,6 +28,12 @@ export const callToken = (): string =>
     one.toString(16).padStart(2, "0"),
   ).join("");
 
+/** What the person did right before a write: the type of the sheet they did it in, and the document it had in view. */
+export interface HandAt {
+  readonly kind: string;
+  readonly doc?: string;
+}
+
 // Rust holds what each plugin was approved for and answers only within that reach.
 // `call` names this one call, so the window can stop it in Rust once it stops waiting.
 export const pluginCall = (
@@ -35,7 +41,7 @@ export const pluginCall = (
   method: string,
   args: unknown,
   call: string = callToken(),
-  sheet?: string,
+  hand?: HandAt,
   page?: string,
 ) =>
   invoke<unknown>("plugin_call", {
@@ -43,7 +49,7 @@ export const pluginCall = (
     call,
     method,
     args: args ?? null,
-    ...(sheet && { hand: sheet }),
+    ...(hand && { hand }),
     ...(page && { page }),
   });
 
@@ -82,8 +88,8 @@ export const pluginWatchJudged = (id: string, watch: string): Promise<void> =>
 export const pluginUnwatch = (id: string, watch: string): Promise<void> =>
   invoke("plugin_unwatch", { id, watch });
 
-export const pluginEntryYes = (id: string, args: unknown, sheet: string): Promise<DocWritten> =>
-  invoke("plugin_entry_yes", { id, args, hand: sheet });
+export const pluginEntryYes = (id: string, args: unknown, hand: HandAt): Promise<DocWritten> =>
+  invoke("plugin_entry_yes", { id, args, hand });
 
 /** The person said yes to the version they were shown; `over` names what the document said then. */
 export const pluginHistoryYes = (id: string, args: unknown, over: string): Promise<Settled> =>
@@ -264,6 +270,14 @@ export const pluginSave = (
   kind: SaveKind,
   bytes: readonly number[],
 ): Promise<Answered> => invoke("plugin_save", { id, name, kind, bytes });
+
+/** A file as the plugin made it, which Tisty judges before it asks the person where. Bytes come in base64. */
+export const pluginSaveMade = (
+  id: string,
+  name: string,
+  kind: SaveKindNext,
+  made: { readonly text: string } | { readonly bytes: string },
+): Promise<Answered> => invoke("plugin_save_made", { id, name, kind, made });
 
 // By document, the plugins its blocks may go to: Rust judges, and the window lends to nobody else but Tisty's own.
 export const pluginBlocksLent = (

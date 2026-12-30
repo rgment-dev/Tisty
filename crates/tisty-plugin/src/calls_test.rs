@@ -504,8 +504,35 @@ fn only_the_closed_kinds_of_file_are_read_and_each_is_its_own_ending() {
         );
         assert_eq!(kind.ending(), said);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    for (said, kind) in [
+        ("gif", SaveKind::Gif),
+        ("webp", SaveKind::Webp),
+        ("json", SaveKind::Json),
+        ("ics", SaveKind::Ics),
+        ("opml", SaveKind::Opml),
+        ("html", SaveKind::Html),
+        ("zip", SaveKind::Zip),
+        ("epub", SaveKind::Epub),
+        ("xlsx", SaveKind::Xlsx),
+    ] {
+        assert_eq!(
+            serde_json::from_value::<SaveKind>(json!(said)).unwrap(),
+            kind
+        );
+        assert_eq!(kind.ending(), said);
+    }
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    for later in [
+        "gif", "webp", "json", "ics", "opml", "html", "zip", "epub", "xlsx",
+    ] {
+        assert!(
+            serde_json::from_value::<SaveKind>(json!(later)).is_err(),
+            "{later:?}"
+        );
+    }
     for bad in [
-        "exe", "html", "svgz", "PNG", "Png", "jpeg", "", " png", "png ", "js", "bat", "lnk",
+        "exe", "htm", "svgz", "PNG", "Png", "jpeg", "", " png", "png ", "js", "bat", "lnk", "xlsm",
         "csv\0",
     ] {
         assert!(
@@ -517,7 +544,7 @@ fn only_the_closed_kinds_of_file_are_read_and_each_is_its_own_ending() {
 
 #[cfg(feature = "contract")]
 #[test]
-fn a_file_to_save_needs_its_kind_and_text_and_takes_no_other_argument() {
+fn a_file_to_save_needs_its_kind_and_takes_no_argument_of_its_own_making() {
     use super::ui::UiSave;
 
     let said = read::<UiSave>(&json!({ "kind": "md", "text": "" })).unwrap();
@@ -525,7 +552,17 @@ fn a_file_to_save_needs_its_kind_and_text_and_takes_no_other_argument() {
     assert!(read::<UiSave>(&json!({ "kind": "md", "name": "n", "text": "x" })).is_ok());
 
     refused_naming::<UiSave>(json!({ "text": "x" }), "kind");
-    refused_naming::<UiSave>(json!({ "kind": "txt" }), "text");
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    {
+        refused_naming::<UiSave>(json!({ "kind": "txt" }), "text");
+        assert!(read::<UiSave>(&json!({ "kind": "txt", "text": "x", "bytes": "eA==" })).is_err());
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        assert!(read::<UiSave>(&json!({ "kind": "zip", "bytes": "eA==" })).is_ok());
+        assert!(read::<UiSave>(&json!({ "kind": "txt", "text": null })).is_err());
+        assert!(read::<UiSave>(&json!({ "kind": "zip", "bytes": null })).is_err());
+    }
     refused_naming::<UiSave>(json!({ "kind": "exe", "text": "x" }), "kind");
     assert!(read::<UiSave>(&json!({ "kind": "txt", "text": "x", "svg": "x" })).is_err());
     assert!(read::<UiSave>(&json!({ "kind": "txt", "name": null, "text": "x" })).is_err());
@@ -845,6 +882,11 @@ fn a_call_of_documents_and_links_missing_what_it_needs_names_it() {
         for field in good.as_object().unwrap().keys() {
             let mut args = good.clone();
             args.as_object_mut().unwrap().remove(field);
+            // A document may take its place, which whoever answers tells.
+            if cfg!(tisty_flag = "plugin_api_next") && field == "kind" {
+                assert_eq!(refused(args.clone()), None, "{args}");
+                continue;
+            }
             assert_eq!(refused(args.clone()), Some(invalid_at(field)), "{args}");
         }
     }

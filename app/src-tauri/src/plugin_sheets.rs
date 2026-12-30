@@ -16,7 +16,7 @@ use tisty_plugin::keeping::{
     CHOSEN, Chosen, FOLDER, Offer, folder_kept_by, holder, may_keep_folder,
 };
 use tisty_plugin::record::Installed;
-use tisty_plugin::sheets::{Sheet, may_show, owner_of};
+use tisty_plugin::sheets::{Sheet, makes, may_show, owner_of};
 use tisty_plugin::stands::Stands;
 
 use crate::answers::brainstorming::made_anew;
@@ -258,7 +258,7 @@ impl Sheets {
         })
     }
 
-    /// Whether the plugin draws that type because the person chose it. What comes with Tisty needs no choice, and
+    /// Whether the plugin draws that type because the person chose it. The one that makes the type needs no choice, and
     /// another that draws it for want of any other was not chosen.
     pub fn chose(
         &self,
@@ -273,7 +273,7 @@ impl Sheets {
         };
         self.shown_by(approved, chosen, kind)
             .is_some_and(|(shows, _)| shows.id == record.id)
-            && (record.came_with_tisty() || named())
+            && (makes(record, kind) || named())
     }
 
     /// The types with an entry in the sidebar, each with the plugin that shows it.

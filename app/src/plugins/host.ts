@@ -13,6 +13,7 @@ import type { Contributes, OpenPlugin, PluginCreate } from "../api/pluginOpened"
 import { chainOf, onTongue } from "../locales";
 import type { Grants } from "./bridge";
 import { ticketsKept } from "./glanceTickets";
+import { pressedAnew } from "./noes";
 
 export const COMMAND_METHOD = "command.run";
 
@@ -262,5 +263,9 @@ export function useHosted(): Hosted {
   );
 }
 
-export const runCommand = (plugin: string, asked: CommandRunArgs): Promise<unknown> =>
-  runner ? runner(plugin, asked) : Promise.reject(new Error("no plugin host"));
+/** What Tisty's own buttons run: nothing a plugin draws comes through here. */
+export function runCommand(plugin: string, asked: CommandRunArgs): Promise<unknown> {
+  if (!runner) return Promise.reject(new Error("no plugin host"));
+  pressedAnew(plugin);
+  return runner(plugin, asked);
+}

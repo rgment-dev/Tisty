@@ -22,6 +22,8 @@ export interface PlacesShown {
   readonly offers: readonly PlaceOffer[];
   /** The Linux distributions nobody looked in, since they are not running. */
   readonly stopped: readonly string[];
+  /** Whether the folders above keep their name while the plugin listens to these. */
+  readonly held: boolean;
   /** All it asks for was given before. */
   readonly whole: boolean;
   readonly had: readonly PlaceCard[];
@@ -65,3 +67,17 @@ export const pluginPlacedForget = (id: string, place: string): Promise<void> =>
 
 export const pluginPlacedPageGone = (id: string): Promise<void> =>
   invoke("plugin_placed_page_gone", { id });
+
+/** The folders of a plugin in which something changed, on their way to it. */
+export interface PluginPlacesTold {
+  readonly ticket: string;
+  readonly plugin: string;
+  readonly places: readonly string[];
+}
+
+/** The places its page heard of, and the one it left without an answer. The others are told again in a while. */
+export const pluginPlacesHeard = (
+  ticket: string,
+  heard: readonly string[],
+  silent?: string,
+): Promise<void> => invoke("plugin_places_heard", { ticket, heard, silent });
