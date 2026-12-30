@@ -125,7 +125,7 @@ describe("what a sheet has not written yet", () => {
       page.pending.close(Promise.resolve());
       await settled();
       const write = ipc.call.mock.calls.find(([, name]) => name === "docs.update");
-      expect(write?.[4]).toBe(hand);
+      expect(write?.[4]).toEqual(hand && { kind: hand, doc: DOC });
     }
   });
 

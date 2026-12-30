@@ -1,4 +1,5 @@
 import type { Lacks } from "tisty-api";
+import type { HandAt } from "../api/plugins";
 import { queued } from "../saving";
 import type { Hand, Press } from "./gesture";
 import type { Refusal, RefusalData } from "./next/types";
@@ -97,8 +98,8 @@ export interface Method {
   reach?(args: unknown): string | undefined;
 }
 
-/** What the person did behind a write, and the type of the sheet they did it in. */
-export type Typed = Promise<(Press & { readonly kind: string }) | undefined>;
+/** What the person did behind a write, and where. */
+export type Typed = Promise<(Press & HandAt) | undefined>;
 
 export type Methods = Readonly<Record<string, Method>>;
 

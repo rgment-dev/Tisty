@@ -5,7 +5,7 @@ use tisty_plugin::calls::docs::{EntryNow, NoteHue};
 use super::*;
 use crate::plugin_bridge::json;
 
-fn named(hue: NoteHue) -> Result<String, Fault> {
+pub(in crate::plugin_docs) fn named(hue: NoteHue) -> Result<String, Fault> {
     let said = json(&hue)?.as_str().map(str::to_owned);
     said.ok_or_else(|| Fault::invalid("hue"))
 }
@@ -84,7 +84,7 @@ impl Asked<'_> {
             let on = kept.ideas_flagged.iter().find(|one| one.idea == idea)?;
             Some((kept.id, on.clone()))
         });
-        let whose = self.whose(shown_as(change.class, &change.was));
+        let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         let (file, whole) = (change.file.clone(), change.will.clone());
         let mut written = match change.was == change.will {
             true => crate::plugin_docs::written(&file, &change.was, &change.was, whose.told())?,

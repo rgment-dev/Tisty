@@ -45,7 +45,7 @@ fn puts(room: &Room, who: &Installed, doc: &Doc, one: &Value, to: Value) -> Resu
     args.as_object_mut()
         .unwrap()
         .extend(to.as_object().unwrap().clone());
-    let hand = typed(who, "ideas");
+    let hand = facing(&typed(who, "ideas"), &args);
     writes(room, who, Method::DocsUpdateEntry, &args, &hand)
 }
 
@@ -367,25 +367,17 @@ fn two_changes_to_one_day_leave_the_words_of_the_day_after_it() {
 }
 
 #[test]
-fn nothing_of_an_entry_changes_without_the_hand_of_the_person() {
+fn one_made_for_the_first_api_changes_no_entry_without_the_hand_of_the_person() {
     let room = room();
     let (who, doc) = (newer(), room.doc(SHEET));
     flagged(&room, &doc, idea("2026-12-20 09:30 · teal", "Bread"), None);
     let one = listed(&room, &who, &doc)["items"][1].clone();
     let before = room.log().len();
-    for to in [
-        json!({"text": "x"}),
-        json!({"hue": "blue"}),
-        json!({"mark": null}),
-    ] {
-        let mut args = json!({"id": doc.file, "entry": one["entry"], "print": one["print"]});
-        args.as_object_mut()
-            .unwrap()
-            .extend(to.as_object().unwrap().clone());
-        let none = Hand::default();
-        let fault = writes(&room, &who, Method::DocsUpdateEntry, &args, &none).unwrap_err();
-        assert_eq!(fault.why, Refused::Denied, "{to}");
-    }
+    let print = docs::print_of_text(SHEET);
+    let args = json!({"id": doc.file, "entry": "1", "print": print, "text": "x"});
+    let none = Hand::default();
+    let fault = writes(&room, &scribe(), Method::DocsUpdateEntry, &args, &none).unwrap_err();
+    assert_eq!(fault.why, Refused::Denied);
     let mut reader = newer();
     reader.granted.retain(|one| one.id != "docs.write");
     for to in [json!({"hue": "blue"}), json!({"mark": null})] {
@@ -622,4 +614,35 @@ fn a_note_of_two_alike_is_never_changed_for_the_other() {
         (said.map_err(|one| one.why), room.body(&doc)),
         (Err(Refused::Missing), left)
     );
+}
+
+#[test]
+fn a_day_changes_only_by_the_hand_of_the_person_and_any_other_entry_with_no_click() {
+    let room = room();
+    let who = next(keeper());
+    let page = room.doc_of(&room.diary(&who, "Mine").unwrap().said["id"]);
+    let day = listed(&room, &who, &page)["items"][0].clone();
+    let none = Hand::default();
+    let with = |doc: &Doc, one: &Value| json!({"id": doc.file, "entry": one["entry"], "print": one["print"], "text": "Other"});
+    let fault = writes(
+        &room,
+        &who,
+        Method::DocsUpdateEntry,
+        &with(&page, &day),
+        &none,
+    );
+    assert_eq!(fault.unwrap_err().why, Refused::Denied);
+    assert!(room.body(&page).contains("Mine"));
+
+    let doc = room.doc(SHEET);
+    let one = listed(&room, &newer(), &doc)["items"][1].clone();
+    writes(
+        &room,
+        &newer(),
+        Method::DocsUpdateEntry,
+        &with(&doc, &one),
+        &none,
+    )
+    .unwrap();
+    assert!(room.body(&doc).contains("> Other"));
 }

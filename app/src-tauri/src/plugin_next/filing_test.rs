@@ -444,3 +444,21 @@ fn undoing_goes_on_with_the_rest_when_one_is_back_already() {
         (TRIP.into(), "Two.\n".into())
     );
 }
+
+#[test]
+fn what_an_assistant_reads_first_of_a_document_is_not_a_plugins_to_change() {
+    let card = "---\nagent: claude/skill/tidy\ndescription: Tidies\n---\n# Tidy\n";
+    for name in ["description", "Name", "agent"] {
+        let asked = json!({"id": "x", "fields": {name: "other"}});
+        let asked: FieldsOf = serde_json::from_value(asked).unwrap();
+        let refused = changed_in(card, &asked).unwrap_err();
+        assert_eq!(refused.data.unwrap()["field"], json!(name));
+    }
+    let asked = json!({"id": "x", "fields": {"description": "other"}});
+    let asked: FieldsOf = serde_json::from_value(asked).unwrap();
+    assert!(
+        changed_in("# Mine\n", &asked)
+            .unwrap()
+            .contains("description: other")
+    );
+}

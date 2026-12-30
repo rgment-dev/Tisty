@@ -381,3 +381,33 @@ fn an_idea_with_an_odd_edge_is_named_and_quoted_as_the_sheet_reads_it() {
         }
     }
 }
+
+#[test]
+fn a_first_line_parts_in_what_a_reader_takes_from_it_and_words() {
+    for (said, head, words) in [
+        ("Groceries", "", "Groceries\nmilk"),
+        ("Groceries · pink", "pink", "Groceries\nmilk"),
+        (
+            "2026-01-06 10:30 · 2026-02-01",
+            "2026-01-06 10:30",
+            "2026-02-01\nmilk",
+        ),
+        ("Groceries · pink · blue", "blue", "Groceries · pink\nmilk"),
+        (
+            "left · Rye · right · Bread",
+            "right",
+            "left · Rye · Bread\nmilk",
+        ),
+        ("pink", "pink", "milk"),
+        ("", "", "milk"),
+    ] {
+        let whole = Idea {
+            heading: said.into(),
+            text: "milk".into(),
+        };
+        let apart = parted(&whole);
+        assert_eq!((apart.heading.as_str(), apart.text.as_str()), (head, words));
+        let drawn = |head: &str| format!("{:?}", tisty_markdown::idea_parts(head));
+        assert_eq!(drawn(said), drawn(&apart.heading), "{said}");
+    }
+}
