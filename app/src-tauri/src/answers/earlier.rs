@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -116,14 +117,18 @@ pub fn shelf(session: &Mutex<Session>, id: &str) -> Answer<Shelf> {
             names: Vec::new(),
         })
         .collect();
+    // Read once: a long history is walked for each name.
+    let mut times: Vec<jiff::Timestamp> = versions.iter().map(Earlier::at).collect();
+    let on_the_shelf: HashSet<&str> = kept.iter().map(|had| had.print.as_str()).collect();
     let mut apart = 0;
     for (one, names) in with_a_name(&asked.data, id) {
-        apart += usize::from(!kept.iter().any(|had| had.print == one.print));
+        apart += usize::from(!on_the_shelf.contains(one.print.as_str()));
         match versions.iter_mut().find(|had| had.print == one.print) {
             Some(had) => (had.names, had.here) = (names, true),
             None => {
                 let at = one.at.to_string();
-                let older = versions.iter().position(|had| had.at() < one.at);
+                let older = times.iter().position(|had| *had < one.at);
+                let place = older.unwrap_or(versions.len());
                 let version = Earlier {
                     print: one.print,
                     wrote: None,
@@ -135,7 +140,8 @@ pub fn shelf(session: &Mutex<Session>, id: &str) -> Answer<Shelf> {
                     here: true,
                     names,
                 };
-                versions.insert(older.unwrap_or(versions.len()), version);
+                versions.insert(place, version);
+                times.insert(place, one.at);
             }
         }
     }

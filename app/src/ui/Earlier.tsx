@@ -6,7 +6,7 @@ import {
   docVersion,
   docVersionLetGo,
   docVersions,
-  namedBy,
+  keeperOf,
   namesOf,
   type Shelf,
   saidOf,
@@ -60,7 +60,6 @@ function Listed({
 }>) {
   const minute = useMinute();
   const facts = [writerOf(one, signing), weigh(one.bytes)].filter(Boolean).join(" · ");
-  const names = namesOf(one);
   if (!one.here)
     return (
       <div aria-disabled="true" className={`${ROW} text-faint`}>
@@ -80,19 +79,19 @@ function Listed({
         className={`${ROW} hover:bg-hover ${chosen ? "bg-active" : ""}`}
       >
         <span className="block text-[13px] tabular-nums">{whenOf(one, minute)}</span>
-        {names && (
-          <span className="block truncate text-[12.5px] text-soft" title={names}>
-            {names}
-          </span>
-        )}
         <span className="block text-[11.5px] text-faint" title={writerWhy(one, signing)}>
           {facts}
         </span>
-        {names && (
-          <span className="block truncate text-[11.5px] text-faint">
-            {fill("earlierKeptBy", namedBy(one))}
+        {one.names?.map(({ name, via }) => (
+          <span key={via} className="mt-1 block">
+            <span className="block truncate text-[12.5px] text-soft" title={name}>
+              {name}
+            </span>
+            <span className="block truncate text-[11.5px] text-faint">
+              {fill("earlierKeptBy", keeperOf(via))}
+            </span>
           </span>
-        )}
+        ))}
       </button>
       {onAgainst && (
         <button

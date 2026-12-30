@@ -303,7 +303,11 @@ fn names_past_the_most_are_full_and_renaming_one_is_not() {
     let asked = asked_folder(data, DOC);
     let mut keeps = Keeps::read(&asked).unwrap();
     for turn in 1..NAMED_AT_MOST {
-        keeps.asks(&print(&turn.to_string()), PLUGIN, Some("x"), at(1));
+        keeps.asks(
+            &print(&turn.to_string()),
+            &asking(PLUGIN, Some("x"), 1),
+            None,
+        );
     }
     keeps.save(&asked).unwrap();
     crate::docs::write(&docs, DOC, DOS).unwrap();
@@ -914,4 +918,39 @@ fn taking_the_name_off_leaves_who_asked_without_one() {
     assert_eq!(left.len(), 1);
     assert_eq!((left[0].by.as_str(), &left[0].name), (ANOTHER, &None));
     assert!(body_at(data, DOC, UNO).is_file());
+}
+
+#[test]
+fn an_old_version_somebody_names_keeps_its_place_once_the_cut_lets_it_go() {
+    let (room, docs) = desk();
+    let data = room.path();
+    three_saves(data, &docs, DOC);
+    let place = |body: &str| {
+        let mut listed = all(data, DOC).unwrap().into_iter();
+        listed
+            .find(|one| one.print == print(body))
+            .map(|one| one.at)
+    };
+    let was = place(UNO).unwrap();
+    ask_of(data, &docs, UNO, PLUGIN, Some("first"), 500);
+    pruned(data, 30, at(400 * A_DAY));
+    assert!(!the_persons(data, DOC).contains(&print(UNO)));
+    assert_eq!(place(UNO), Some(was));
+
+    ask_of(data, &docs, UNO, ANOTHER, Some("theirs"), 900);
+    let_go(&docs, data, DOC, &print(UNO), PLUGIN).unwrap();
+    assert_eq!(place(UNO), Some(was));
+}
+
+#[test]
+fn dropping_one_document_does_not_wait_for_a_broken_list_of_another() {
+    let (room, docs) = desk();
+    let data = room.path();
+    asked_by_two(data, &docs);
+    std::fs::write(keeps_file(data, OTHER), "broken").unwrap();
+
+    dropped(&docs, data, PLUGIN, Some(DOC)).unwrap();
+
+    let_go_of_plugin(data, DOC);
+    assert!(dropped(&docs, data, PLUGIN, None).is_err());
 }

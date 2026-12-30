@@ -101,6 +101,9 @@ function Write({ asked, question }: Asking<WriteAsked>) {
           {fill(inTisty ? "pluginWriteInto" : "pluginWriteFrom", titled(asked))}
         </p>
       )}
+      {asked.forAssistants && (
+        <p className="mt-1 text-[12.5px] text-soft">{t("pluginWriteReturnsAgents")}</p>
+      )}
       {whole ? (
         <WholeChange asked={asked} why={why} onSeen={setSeen} />
       ) : (

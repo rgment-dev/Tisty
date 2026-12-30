@@ -27,6 +27,9 @@ pub struct Keep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     pub at: jiff::Timestamp,
+    /// When the version it keeps was replaced, if it was one from before: that is its place among the rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<jiff::Timestamp>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,7 +104,8 @@ impl Keeps {
         all
     }
 
-    fn asks(&mut self, print: &str, by: &str, name: Option<&str>, at: jiff::Timestamp) {
+    fn asks(&mut self, print: &str, ask: &Asked<'_>, from: Option<jiff::Timestamp>) {
+        let Asked { by, name, at, .. } = *ask;
         let keeps = self.held.entry(print.to_string()).or_default();
         match keeps.iter_mut().find(|one| one.by == by) {
             Some(had) => {
@@ -109,11 +113,13 @@ impl Keeps {
                     had.at = at;
                 }
                 had.name = name.map(str::to_string).or(had.name.take());
+                had.from = had.from.or(from);
             }
             None => keeps.push(Keep {
                 by: by.to_string(),
                 name: name.map(str::to_string),
                 at,
+                from,
             }),
         }
     }
@@ -220,8 +226,25 @@ pub fn keep(door: &(impl Door + ?Sized), data: &Path, id: &str, ask: &Asked<'_>)
     if crowded || weighs && body.len() as u64 > ask.room {
         return Ok(Kept::Full);
     }
-    keeps.laid(&asked, &print, &body, ask, EACH_WEIGHS_AT_MOST)?;
+    let from = ask
+        .version
+        .and_then(|print| replaced(data, id, &keeps, print));
+    keeps.laid(&asked, &print, &body, (ask, from), EACH_WEIGHS_AT_MOST)?;
     Ok(Kept::As(print))
+}
+
+fn replaced(data: &Path, id: &str, keeps: &Keeps, print: &str) -> Option<jiff::Timestamp> {
+    let cut = super::versions(data, id).into_iter();
+    let mut cut = cut.filter(|one| one.print == print && !one.spare);
+    cut.next()
+        .map(|one| one.replaced)
+        .or_else(|| stood(keeps.held.get(print)?))
+}
+
+// Its day is that of the version, and with none that of whoever asked last.
+fn stood(keeps: &[Keep]) -> Option<jiff::Timestamp> {
+    let from = keeps.iter().filter_map(|keep| keep.from).min();
+    from.or_else(|| keeps.iter().map(|keep| keep.at).max())
 }
 
 impl Keeps {
@@ -230,14 +253,14 @@ impl Keeps {
         asked: &Path,
         print: &str,
         body: &[u8],
-        ask: &Asked<'_>,
+        (ask, from): (&Asked<'_>, Option<jiff::Timestamp>),
         most: u64,
     ) -> Result<()> {
         let before = self.clone();
         if !stands(asked, print) {
             kept(asked, print, body, ask.at)?;
         }
-        self.asks(print, ask.by, ask.name, ask.at);
+        self.asks(print, ask, from);
         self.rotated(asked, ask.by, print, most);
         let done = self.settled(asked, &before);
         if done.is_err() && !before.held.contains_key(print) {
@@ -285,7 +308,13 @@ pub(super) fn passed(shelf: &Path, id: &str, print: &str, was: &[u8], at: jiff::
                 at,
                 room: u64::MAX,
             };
-            keeps.laid(&asked, print, was, &ask, most.min(EACH_WEIGHS_AT_MOST))?;
+            keeps.laid(
+                &asked,
+                print,
+                was,
+                (&ask, None),
+                most.min(EACH_WEIGHS_AT_MOST),
+            )?;
         }
         Ok(())
     };
@@ -352,7 +381,7 @@ pub fn all(data: &Path, id: &str) -> Result<Vec<Listed>> {
             .filter_map(|one| {
                 let keeps = keeps.held.remove(&one.print)?;
                 Some(Listed {
-                    at: keeps.iter().map(|keep| keep.at).max()?,
+                    at: stood(&keeps)?,
                     print: one.print,
                     bytes: one.bytes,
                     keeps,
@@ -458,15 +487,21 @@ pub fn disowned(door: &(impl Door + ?Sized), data: &Path, by: &str) -> Result<()
 
 /// All that `by` has kept goes, with a name or without one, of one document or of every one. It is still heard on each change.
 pub fn dropped(door: &(impl Door + ?Sized), data: &Path, by: &str, of: Option<&str>) -> Result<()> {
-    of_all(door, data, by, |id, keeps| {
-        if of.is_some_and(|of| of != id) {
-            return;
-        }
+    let drops = |keeps: &mut Keeps| {
         let all: Vec<String> = keeps.by(by).map(|(print, _)| print.clone()).collect();
         for print in all {
             keeps.lets_go(&print, |one| one.by == by);
         }
-    })
+    };
+    let Some(id) = of else {
+        return of_all(door, data, by, |_, keeps| drops(keeps));
+    };
+    let _held = door.taken()?;
+    let asked = shelf(data, id)?.join(ASKED);
+    let before = Keeps::read(&asked)?;
+    let mut keeps = before.clone();
+    drops(&mut keeps);
+    keeps.settled(&asked, &before).map(|_| ())
 }
 
 /// The documents `by` has each change of kept.

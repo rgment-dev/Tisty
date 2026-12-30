@@ -880,7 +880,7 @@ describe("the versions a plugin kept under a name", () => {
     here: true,
     names: [
       { name: "signed", via: "plugin:scribe" },
-      { name: "sent", via: "plugin:scribe" },
+      { name: "sent", via: "plugin:post" },
     ],
   };
   const letGo = () => screen.queryByRole("button", { name: t("earlierLetGo") });
@@ -897,8 +897,8 @@ describe("the versions a plugin kept under a name", () => {
 
     const [first, second] = await rows();
 
-    expect(first.textContent).toContain("signed, sent");
-    expect(first.textContent).toContain(fill("earlierKeptBy", "The Scribe"));
+    expect(first.textContent).toContain(`signed${fill("earlierKeptBy", "The Scribe")}`);
+    expect(first.textContent).toContain(`sent${fill("earlierKeptBy", "post")}`);
     expect(first.textContent).not.toContain("plugin:");
     expect(second.textContent).not.toContain(fill("earlierKeptBy", "The Scribe"));
   });

@@ -410,6 +410,7 @@
   "pluginWriteYesStrikes": "Remove",
   "pluginWriteReturnsTitle": "{{name}} wants to take a document back to an earlier version",
   "pluginWriteYesReturns": "Go back to this version",
+  "pluginWriteReturnsAgents": "Your assistants read this document: saying yes also lets them read these words.",
   "pluginWriteCut": "It is longer than what is shown here. The backup keeps all of it.",
   "pluginWriteWhole": "It is too long to compare line by line, so here is all of what comes in.",
   "pluginWriteWholeEnd": "End of the file.",

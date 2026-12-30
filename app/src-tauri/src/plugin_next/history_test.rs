@@ -1697,3 +1697,35 @@ fn docs_update_stays_shut_to_who_writes_in_the_folder_of_assistants() {
     assert_eq!(fault.reason.unwrap().code, "agentDocNotForPlugins");
     assert_eq!(room.body(&rule), RULE);
 }
+
+#[test]
+fn a_name_hides_nothing_and_turns_nothing_around() {
+    let room = room();
+    let who = all_of_it();
+    let page = room.page(UNO);
+    let named = |name: &str| json!({ "of": of(&page), "name": name });
+
+    room.ok(&who, KEEP, named("sig\u{202e}ned\u{200b} v1"));
+    room.person_writes(&page, DOS);
+
+    let listed = room.ok(&who, "history.list", json!({ "of": of(&page) }));
+    assert_eq!(items(&listed)[0]["name"], "signed v1");
+    let fault = room.call(&who, KEEP, named("\u{202e}")).unwrap_err();
+    assert_eq!(fault, Fault::invalid("name"));
+}
+
+#[test]
+fn going_back_says_when_an_assistant_reads_the_document() {
+    let room = room();
+    let robots = assistants(&room);
+    let who = let_into_assistants();
+    let common = room.page(DOS);
+    let rule = room.page_in(RULE, Some(robots));
+    room.was(&rule, &who, OTHER_RULE, RULE);
+    room.was(&common, &all_of_it(), UNO, DOS);
+
+    let looked = room.ok(&who, RESTORE, json!({ "of": then(&rule, OTHER_RULE) }));
+    assert_eq!(looked["forAssistants"], true);
+    let looked = room.ok(&all_of_it(), RESTORE, json!({ "of": then(&common, UNO) }));
+    assert_eq!(looked["forAssistants"], Value::Null);
+}

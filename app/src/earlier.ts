@@ -42,9 +42,8 @@ export const writerWhy = (one: Earlier, signing: Signing = "named"): string | un
 export const namesOf = ({ names }: Earlier): string =>
   (names ?? []).map((one) => one.name).join(", ");
 
-/** Who kept it under a name, by the name of each plugin, or by its id once it is gone. */
-export const namedBy = ({ names }: Earlier): string =>
-  [...new Set((names ?? []).map((one) => clientNamed(one.via) ?? one.via))].join(", ");
+/** Who kept it under a name, by the name of the plugin, or by its id once it is gone. */
+export const keeperOf = (via: string): string => clientNamed(via) ?? via;
 
 export const awayOf = (one: Earlier): string => {
   const machine = machineOf(one.keptBy);

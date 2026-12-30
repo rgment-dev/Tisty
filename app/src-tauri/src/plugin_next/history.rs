@@ -10,6 +10,7 @@ use tisty_core::api::documents::history::{self, Side as LineSide, named};
 use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::{from_a_plugin, veils_in};
+use tisty_core::api::syncing::agents;
 use tisty_core::model::Kept;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
@@ -33,6 +34,7 @@ use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_bridge::{Approved, caught_up, doc_named, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
+use crate::plugin_undo::as_seen;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
@@ -201,7 +203,11 @@ impl Past<'_> {
 
     fn kept(&self, asked: &HistoryKeep) -> Result<Settled, Fault> {
         let (id, version) = named_in(&asked.of)?;
-        let name = asked.name.0.as_ref().map(|name| name.as_str());
+        let name = asked.name.0.as_ref().map(|name| as_seen(name.as_str()));
+        if name.as_ref().is_some_and(|name| name.trim().is_empty()) {
+            return Err(Fault::invalid("name"));
+        }
+        let name = name.as_deref();
         let each = match asked.when.0.unwrap_or(KeepWhen::Now) {
             KeepWhen::Now => None,
             _ if name.is_some() => return Err(Fault::invalid("name")),
@@ -340,12 +346,16 @@ impl Past<'_> {
             coming => coming.map_err(refused)?,
         };
         self.may_change(&session, &doc.file, &coming)?;
+        let for_assistants = agents::claimed(&coming.will);
         drop(session);
         self.going()?;
         let sides = (Some(coming.now.as_bytes()), Some(coming.will.as_bytes()));
         let over = print_of_text(&coming.now);
         let looked = asked_whole(&over, RETURNS, Path::new(""), doc.title, sides);
-        Ok(Shown::Asks(looked))
+        Ok(Shown::Asks {
+            looked,
+            for_assistants,
+        })
     }
 
     // As docs.update judges it, but for the folder of assistants, which opens to whoever the person let into that very one.
@@ -391,8 +401,16 @@ const RETURNS: &str = "returns";
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 enum Shown {
-    Asks(Looked),
-    Settled { said: Settled },
+    Asks {
+        #[serde(flatten)]
+        looked: Looked,
+        /// An assistant reads it, and the yes lets it read these words too.
+        #[serde(rename = "forAssistants", skip_serializing_if = "std::ops::Not::not")]
+        for_assistants: bool,
+    },
+    Settled {
+        said: Settled,
+    },
 }
 
 fn said<T: Serialize>(value: &T) -> Result<Value, Fault> {
