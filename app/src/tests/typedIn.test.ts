@@ -50,7 +50,7 @@ describe("what a page of a sheet writes", () => {
     const { gesture, write } = sheet();
     gesture.made();
     await write("docs.removeEntries");
-    expect(hands()).toEqual(["ideas"]);
+    expect(hands()).toEqual([AT]);
   });
 
   it("gives back what stood behind one that wrote nothing", async () => {
