@@ -27,19 +27,27 @@ fn keys_are_told_from_what_runs() {
         "Login Data",
         "mine.KDBX",
         ".npmrc",
+        ".env",
+        ".ENV.local",
+        ".env-shared",
+        "prod.env",
+        ".envrc",
+        "server.pem",
+        "Server.KEY",
     ] {
         assert_eq!(file(one), Some(Shut::Keys), "{one}");
     }
-    for one in [
-        "config.toml",
-        "settings.json",
-        "run.sh",
-        ".gitconfig",
-        ".env",
-    ] {
+    for one in ["config.toml", "settings.json", "run.sh", ".gitconfig"] {
         assert_eq!(file(one), Some(Shut::Runs), "{one}");
     }
-    for one in ["notes.md", "id_card.png", "session.jsonl", "cookies.md"] {
+    for one in [
+        "notes.md",
+        "id_card.png",
+        "session.jsonl",
+        "cookies.md",
+        ".environment",
+        "keys.csv",
+    ] {
         assert_eq!(file(one), None, "{one}");
     }
 }
@@ -63,6 +71,8 @@ fn a_path_is_shut_by_any_folder_on_the_way() {
     assert_eq!(at("/home/me/.git/.ssh/x", false), Some(Shut::Keys));
     for one in [
         "/home/me/.config/gh",
+        "/home/me/.config/github-copilot",
+        "/home/me/AppData/Local/github-copilot",
         "/home/me/AppData/Roaming/GitHub CLI",
         "/home/me/.config/rclone",
         "/home/me/AppData/Local/Google/Chrome SxS/User Data",
@@ -91,6 +101,9 @@ fn what_is_obeyed_is_told_by_its_name_or_by_a_folder_under_a_dot() {
         "/home/me/code/.cursorrules",
         "/home/me/.claude/rules/mine/notes.md",
         "/home/me/.codex/prompts/ship.markdown",
+        "/home/me/.gemini/commands/git/ship.toml",
+        "/home/me/.codex/rules/notes.txt",
+        "/home/me/.claude/skills/review/words.csv",
     ] {
         assert_eq!(at(one, false), Some(Shut::Obeys), "{one}");
     }
@@ -98,9 +111,18 @@ fn what_is_obeyed_is_told_by_its_name_or_by_a_folder_under_a_dot() {
         "/home/me/notes/trip.md",
         "/home/me/.config/app/data.csv",
         "/home/me/notes/.trip.md",
+        "/home/me/notes/commands/ship.toml",
+        "/home/me/commands/.app/ship.toml",
     ] {
         assert_eq!(at(one, false), None, "{one}");
     }
+    for one in [
+        "/home/me/.codex/rules/default.rules",
+        "/srv/codex/rules/mine/a.RULES",
+    ] {
+        assert_eq!(at(one, false), Some(Shut::Runs), "{one}");
+    }
+    assert_eq!(at("/home/me/notes/chess.rules", false), None);
     assert_eq!(at("/home/me/.claude/rules", true), None);
     assert_eq!(at("/home/me/.vscode/AGENTS.md", false), Some(Shut::Runs));
     assert_eq!(at("/home/me/.ssh/AGENTS.md", false), Some(Shut::Keys));

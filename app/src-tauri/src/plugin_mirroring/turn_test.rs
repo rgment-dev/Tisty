@@ -3,7 +3,7 @@ use std::process::{Command, Stdio};
 
 use serde_json::json;
 use tisty_core::api::syncing::linked::printed;
-use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Shape, Target, Ways};
+use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Set, Shape, Target, Ways};
 use tisty_core::event::{DocAdd, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::selecting::Selection;
@@ -178,13 +178,29 @@ impl Room {
     }
 
     fn agree(&self) {
-        let all: Vec<_> = (held(&self.session).state.mirrors())
-            .map(|one| (one.name(), one.print()))
-            .collect();
+        let now = held(&self.session);
+        let private = now.paths.private();
+        let grant = |one: Set<'_>| {
+            let given = crate::plugin_placed::read(&private, &one.whose.plugin).unwrap();
+            let leads = |place: &str| {
+                let real = &given.get(place)?.real;
+                Some(PathBuf::from(crate::plugin_placed::standing::shown(real)))
+            };
+            let to = one.union.iter().flat_map(|union| &union.to);
+            let grant = Grant {
+                said: one.print(),
+                roots: to
+                    .filter_map(|to| Some((to.place.clone(), leads(&to.place)?)))
+                    .collect(),
+                ..Grant::default()
+            };
+            (one.name(), grant)
+        };
+        let all: Vec<_> = now.state.mirrors().map(grant).collect();
+        drop(now);
         self.book(|book| {
-            for (name, said) in all {
-                let hands = Default::default();
-                book.grant(&name, Some(Grant { said, hands }));
+            for (name, grant) in all {
+                book.grant(&name, Some(grant));
             }
         });
     }

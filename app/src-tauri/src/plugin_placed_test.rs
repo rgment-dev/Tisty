@@ -551,3 +551,40 @@ fn a_title_that_could_cover_a_path_or_pass_for_one_is_no_title() {
         assert!(!asked(title), "{title:?}");
     }
 }
+
+#[test]
+fn what_goes_takes_the_yes_to_its_mirrors_first() {
+    use tisty_core::api::syncing::mirror::Grant;
+    let private = tempfile::tempdir().unwrap();
+    let home = private.path().join(MIRRORS);
+    let here = tisty_core::machine::here().unwrap();
+    let names = ["board/m", "loose:board/m", "other/m"];
+    let agrees = || {
+        let grant = Grant {
+            said: "print".into(),
+            roots: [("a".into(), "a".into()), ("b".into(), "b".into())].into(),
+            ..Grant::default()
+        };
+        let mut book = Book::fresh(&here);
+        for name in names {
+            book.grant(name, Some(grant.clone()));
+        }
+        book.keep(&home).unwrap();
+    };
+    let reaches = |name: &str, place: &str| {
+        let book = Book::open(&home, &here).unwrap();
+        let grant = book.granted(name, "print");
+        grant.is_some_and(|one| one.reaches(place, Path::new(place)))
+    };
+
+    agrees();
+    taken_away(private.path(), "board", "a").unwrap();
+    assert_eq!(names.map(|one| reaches(one, "a")), [false, false, true]);
+    assert_eq!(names.map(|one| reaches(one, "b")), [true, true, true]);
+
+    agrees();
+    forget(private.path(), "board").unwrap();
+    assert_eq!(names.map(|one| reaches(one, "b")), [false, false, true]);
+    let paths = tisty_core::Paths::new("data".into(), "config".into());
+    assert_eq!(paths.mirrors(), paths.private().join(MIRRORS));
+}
