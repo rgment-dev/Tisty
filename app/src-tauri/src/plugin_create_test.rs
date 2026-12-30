@@ -164,7 +164,7 @@ fn a_whole_document_starts_with_ui_commands_and_not_with_ui_blocks() {
     let start = |granted: &[&str]| {
         let cache = tempfile::tempdir().unwrap();
         let record = installed_with(cache.path(), None, granted);
-        started(cache.path(), &record, false, ("chart", "blank"), "es")
+        started(cache.path(), &record, |_| false, ("chart", "blank"), "es")
     };
 
     assert_eq!(start(&["ui.commands"]).unwrap().fence, "uno");
