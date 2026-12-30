@@ -1,0 +1,50 @@
+use super::RUNS;
+
+// By itself PowerShell says 1 for any code but 0, and 0 when the program is not there.
+const ENDS: &str = "if ($null -eq $LASTEXITCODE) { exit 1 }; exit $LASTEXITCODE";
+
+/// The call to an approved script, written whole for each kind of shell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Written {
+    /// None when no line of cmd says that path: it swaps what goes between two `%`, inside quotes too.
+    pub cmd: Option<String>,
+    pub powershell: String,
+    pub sh: String,
+}
+
+// A key holds nothing a shell reads as its own, so only the path of the program is quoted.
+pub fn written(program: &str, key: &str) -> Written {
+    let rest = format!("{RUNS} --name {key}");
+    Written {
+        cmd: in_cmd(program).map(|program| format!("{program} {rest}")),
+        powershell: format!("& {} {rest}; {ENDS}", in_powershell(program)),
+        sh: format!("'{}' {rest}", program.replace('\'', r"'\''")),
+    }
+}
+
+// Handed one line, cmd may take off its first and last quote, unless the line starts with something else.
+fn in_cmd(program: &str) -> Option<String> {
+    if program.contains(['%', '"']) || program.chars().any(char::is_control) {
+        return None;
+    }
+    let plain = |one: char| one.is_alphanumeric() || r" \/:._-~".contains(one);
+    let start = if program.chars().all(plain) { "" } else { "@" };
+    Some(format!("{start}\"{program}\""))
+}
+
+// It takes the curly ones for a quote too.
+fn in_powershell(program: &str) -> String {
+    let mut said = String::from("'");
+    for one in program.chars() {
+        if matches!(one, '\'' | '\u{2018}'..='\u{201b}') {
+            said.push(one);
+        }
+        said.push(one);
+    }
+    said.push('\'');
+    said
+}
+
+#[cfg(test)]
+#[path = "shells_test.rs"]
+mod tests;

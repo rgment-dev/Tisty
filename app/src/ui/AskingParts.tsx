@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NotRegistered } from "../changeSettling";
-import { fill, t } from "../locales";
+import { fill, t, type Word } from "../locales";
 import { LeftOut, type Question, type WriteAsked } from "../plugins/asking";
 import { troubleOf } from "../plugins/keeping";
 import { saidPlainly } from "../refusal";
@@ -62,13 +62,14 @@ export function Trouble({ said }: { said?: string }) {
 interface Answering {
   readonly answer: ReturnType<typeof useAnswer>;
   readonly yes: string;
+  readonly no?: Word;
   // What keeps the yes waiting: the ids of what is still to be read whole, and whether it is.
   readonly reads?: string;
   readonly unread?: boolean;
 }
 
-export function Answers({ answer, yes, reads, unread }: Answering) {
-  const { ready, busy, spent, no, yes: said } = answer;
+export function Answers({ answer, yes, no = "pluginWriteNo", reads, unread }: Answering) {
+  const { ready, busy, spent, no: declined, yes: said } = answer;
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (spent && !busy) first.current?.focus({ preventScroll: true });
@@ -80,9 +81,9 @@ export function Answers({ answer, yes, reads, unread }: Answering) {
         type="button"
         className={spent ? strong : mild}
         disabled={busy}
-        onClick={no}
+        onClick={declined}
       >
-        {t(spent ? "close" : "pluginWriteNo")}
+        {t(spent ? "close" : no)}
       </button>
       {!spent && (
         <button

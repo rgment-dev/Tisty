@@ -81,6 +81,9 @@ export const DOORS: Readonly<Record<string, Door>> = {
   },
   "places.list": { any: [], does: "reads" },
   // processes
+  "processes.drop": { any: ["processes.keep"], does: "writes" },
+  "processes.keep": { any: ["processes.keep"], does: "asks" },
+  "processes.list": { any: ["processes.keep"], does: "reads" },
   // reviews
   "reviews.drop": { any: ["reviews.propose"], does: "writes" },
   "reviews.list": { any: ["reviews.read"], does: "reads" },

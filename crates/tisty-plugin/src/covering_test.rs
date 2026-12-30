@@ -255,7 +255,7 @@ const GIVEN_WHOLE: &[Whole] = &[
     Whole {
         id: "processes.keep",
         why: "It approves no script: each is shown whole and waits for a yes, and once more when it changes.",
-        proved_by: &["processes.keep"],
+        proved_by: &[],
     },
     Whole {
         id: "files.attached",

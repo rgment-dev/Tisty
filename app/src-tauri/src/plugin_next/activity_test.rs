@@ -208,6 +208,16 @@ impl Room {
     }
 
     fn script(&self, name: &str) {
+        self.script_with(name, &[]);
+    }
+
+    /// How each of its lines is called, which is by its own name when it has none.
+    fn script_with(&self, name: &str, lines: &[&str]) -> Vec<String> {
+        let line = |one: &&str| scripts::Line {
+            name: (*one).to_owned(),
+            vars: BTreeMap::new(),
+            answers: Vec::new(),
+        };
         let wanted = scripts::Wanted {
             owner: WHO.to_owned(),
             name: name.to_owned(),
@@ -215,9 +225,17 @@ impl Room {
             place: None,
             distro: None,
             seconds: 30,
+            manner: scripts::Manner {
+                lines: lines.iter().map(line).collect(),
+                ..scripts::Manner::default()
+            },
         };
         let home = held(&self.session).paths.plugins();
         scripts::approve(&home, &wanted, self.ago(20)).unwrap();
+        match scripts::kept(&home, WHO, name) {
+            scripts::Kept::Here(approval) => approval.keys(),
+            _ => panic!("{name} was approved"),
+        }
     }
 
     fn ran(&self, days: i64, key: &str, outcome: Outcome, code: Option<i32>, ms: u64) {
@@ -598,6 +616,38 @@ fn as_many_things_and_days_as_may_be_asked_fit_in_what_a_page_is_sent() {
             .len(),
         50
     );
+}
+
+#[test]
+fn the_runs_of_all_the_lines_of_a_script_are_told_as_its_own() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    let keys = room.script_with("save.sh", &["before", "after"]);
+    assert_eq!(keys.len(), 2);
+    let other = room.script_with("save-all.sh", &["before"]);
+    room.ran(1, &keys[0], Outcome::Ran, Some(0), 100);
+    room.ran(1, &keys[1], Outcome::Ran, Some(3), 300);
+    room.ran(2, &keys[1], Outcome::TimedOut, None, 500);
+    room.ran(1, &other[0], Outcome::Ran, Some(0), 900);
+    let said = room
+        .asked(&who, json!({ "of": { "script": "save.sh" } }))
+        .unwrap();
+    let days: Vec<_> = said.days[28..]
+        .iter()
+        .map(|day| (day.runs, day.failed, day.took_ms))
+        .collect();
+    assert_eq!(
+        days,
+        [
+            (Some(1), Some(1), Some(500)),
+            (Some(2), Some(1), Some(400)),
+            (Some(0), Some(0), Some(0)),
+        ]
+    );
+    let words: Vec<&str> = said.notes.iter().map(|one| one.said.as_str()).collect();
+    assert_eq!(words[0], "It ended well 1 of 3 times.");
+    // Of every line together, not of the last one called.
+    assert!(words.iter().any(|one| one.contains("300 ms")), "{words:?}");
 }
 
 #[test]

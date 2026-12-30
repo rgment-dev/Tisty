@@ -684,13 +684,15 @@ impl Looked<'_> {
         let calls = self.seen.scripts.get_or_init(|| {
             hook_runs::read_calls(&paths.cache().join(scripts::CALLS), self.month())
         });
-        let own: Vec<Run> = calls.iter().filter(|run| run.hook() == key).collect();
+        // Its lines are all the same script.
+        let its = |run: &Run| {
+            scripts::called(run.hook()).is_some_and(|(owner, of, _)| (owner, of) == (id, name))
+        };
+        let own: Vec<Run> = calls.iter().filter(its).collect();
         let ended = Ended::of_a_script(&own);
         // A yes given again is not the first there was.
         let first = own.iter().map(|run| run.at()).chain(approved).min();
-        let meter = hook_meter::measured_with(calls, self.now, &self.zone, &|_| None)
-            .into_iter()
-            .find(|one| one.hook == key);
+        let meter = hook_meter::measured_as_one(&key, own.clone(), self.now, &self.zone);
         let noted = |meter| weighed::notes(self.lang(), &meter, &ended);
         Ok(Facts {
             notes: meter.map_or_else(Vec::new, noted),

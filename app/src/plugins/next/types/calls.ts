@@ -71,7 +71,13 @@ import type {
 } from "./mirror";
 import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
 import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
-import type { ProcessesKeepArgs, ScriptKept } from "./processes";
+import type {
+  ListOfScriptCard,
+  ProcessesDropArgs,
+  ProcessesKeepArgs,
+  ProcessesListArgs,
+  ScriptsKept,
+} from "./processes";
 import type {
   ListOfReviewCard,
   ReviewsDropArgs,
@@ -421,13 +427,27 @@ export interface TistyMethods
    */
   "reviews.drop": { args: ReviewsDropArgs; value: Settled };
   /**
-   * Asks the person to approve a script once, so another program can run it from then on. They read
-   * it whole, and where it runs. If either changes they are asked again, and the approved one goes
-   * on running meanwhile. Any program of the computer may use the line it answers. With the plugin
-   * off or gone, the line does nothing and ends well. Permission `processes.keep` (critical). Since
-   * 1.1.
+   * Asks the person to approve scripts once, so another program can run them from then on. They
+   * read each one whole, with where it works and what it answers. If any of that changes they are
+   * asked again, and the approved one goes on running meanwhile. What was approved already is not
+   * asked again. Any program of the computer may use the lines it gives. They go on working while
+   * the plugin is off, unless the person stops them too. Without the permission, or once the plugin
+   * is removed, a line does nothing and ends well. Permission `processes.keep` (critical). Part of
+   * it needs `platform.wsl` (critical) too. Since 1.1.
    */
-  "processes.keep": { args: ProcessesKeepArgs; value: ScriptKept };
+  "processes.keep": { args: ProcessesKeepArgs; value: ScriptsKept };
+  /**
+   * Lists the scripts of the plugin the person approved, and whether each would run now. Nothing is
+   * started to tell it. A script the person took back is not here any more. Permission
+   * `processes.keep` (critical). Since 1.1.
+   */
+  "processes.list": { args: ProcessesListArgs; value: ListOfScriptCard };
+  /**
+   * Takes back the approval of a script of the plugin. From then on its lines do nothing and end
+   * well, and one that is running is stopped. To use it again the person has to approve it again.
+   * Permission `processes.keep` (critical). Since 1.1.
+   */
+  "processes.drop": { args: ProcessesDropArgs; value: Settled };
   /**
    * Reads what the plugin keeps, with what each hangs from. One name on every task it was kept for,
    * or all there is, in pages. What hangs from something the plugin may not read, or that is in the

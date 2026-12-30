@@ -567,6 +567,16 @@ pub fn counted_with(
         .collect()
 }
 
+/// All those calls told under one name, whichever each was called by.
+pub fn measured_as_one(
+    named: &str,
+    runs: Vec<Call>,
+    now: jiff::Timestamp,
+    zone: &jiff::tz::TimeZone,
+) -> Option<Meter> {
+    meter(named, runs, now, zone, None, &Counting::default())
+}
+
 pub fn measured(runs: &[Run], now: jiff::Timestamp) -> Vec<Meter> {
     measured_with(&Calls::of(runs), now, &jiff::tz::TimeZone::UTC, &|_| None)
 }
