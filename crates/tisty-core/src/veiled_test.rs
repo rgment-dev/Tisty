@@ -662,21 +662,21 @@ fn a_line_made_to_take_long_does_not() {
         "password *",
         "# password ",
     ] {
-        let took = |size: usize| {
-            let text = format!("{{\"a\":\"{}", piece.repeat(size / piece.len()));
-            let once = || {
-                let began = std::time::Instant::now();
-                hid(&text);
-                began.elapsed()
-            };
-            (0..3).map(|_| once()).min().unwrap()
+        let sized = |size: usize| format!("{{\"a\":\"{}", piece.repeat(size / piece.len()));
+        let took = |text: &str| {
+            let began = std::time::Instant::now();
+            hid(text);
+            began.elapsed()
         };
-        // Four times the line takes four times as long; sixteen would be its square.
-        let (short, long) = (took(8 * 1024), took(32 * 1024));
-        assert!(
-            long < short * 10 || long.as_millis() < 50,
-            "{piece}: {short:?} {long:?}"
-        );
+        let (short, long) = (sized(8 * 1024), sized(32 * 1024));
+        // Four times the line takes four times as long; sixteen would be its square. One and the other by turns, and the
+        // least of each, so what else the computer does at the time weighs on both.
+        let mut least = (std::time::Duration::MAX, std::time::Duration::MAX);
+        let grows_with_it = (0..40).any(|_| {
+            least = (least.0.min(took(&short)), least.1.min(took(&long)));
+            least.1 < least.0 * 8
+        });
+        assert!(grows_with_it, "{piece}: {least:?}");
     }
 }
 
@@ -1782,31 +1782,41 @@ fn a_private_key_drawn_at_random_never_shows() {
     assert!(left.is_empty(), "{}:\n{shown}", left.len());
 }
 
-const PIECE: &str = "9fQz7Lm2Vw8R";
+// {T}, {M} and {P} stand for them in a text, so none is written whole beside its name.
+const PIECES_OF_ONE: [(&str, &str); 3] = [
+    ("{T}", concat!("Tr0ub4", "dor3xK")),
+    ("{M}", concat!("aaBB", "11cc")),
+    ("{P}", concat!("9fQz7L", "m2Vw8R")),
+];
+
+fn pieced(text: &str) -> String {
+    let put = |text: String, (named, one): &(&str, &str)| text.replace(named, one);
+    PIECES_OF_ONE.iter().fold(text.to_owned(), put)
+}
 
 #[test]
 fn whatever_is_joined_to_a_piece_of_a_secret_goes_with_it() {
     for text in [
-        "const password = \"Tr0ub4dor3xK\" +\n  \"9fQz7Lm2Vw8R\";\nport = 1\n",
-        "const password = \"Tr0ub4dor3xK\" + // the rest\n  \"9fQz7Lm2Vw8R\";\nport = 1\n",
-        "const password = \"Tr0ub4dor3xK\"\n  + \"9fQz7Lm2Vw8R\";\nport = 1\n",
-        "const password = \"Tr0ub4dor3xK\" + \"9fQz7Lm2Vw8R\";\nport = 1\n",
-        "password = 'Tr0ub4dor3xK' +\r\n 'aaBB11cc' +\r\n '9fQz7Lm2Vw8R'\r\nport = 1\r\n",
-        "password = (\"Tr0ub4dor3xK\"\n  \"aaBB11cc\"\n  \"9fQz7Lm2Vw8R\")\nport = 1\n",
-        "password = \"Tr0ub4dor3xK\" \\\n  \"aaBB11cc\" \\\n  \"9fQz7Lm2Vw8R\"\nport = 1\n",
-        "$password = 'Tr0ub4dor3xK' .\n  '9fQz7Lm2Vw8R';\nport = 1\n",
-        "$password = 'Tr0ub4dor3xK'.'9fQz7Lm2Vw8R';\nport = 1\n",
-        "password = \"Tr0ub4dor3xK\" & _\n  \"9fQz7Lm2Vw8R\"\nport = 1\n",
-        "password = \"Tr0ub4dor3xK\" ..\n  \"9fQz7Lm2Vw8R\"\nport = 1\n",
-        "$password = \"Tr0ub4dor3xK\" + `\n  \"9fQz7Lm2Vw8R\"\nport = 1\n",
-        "$env:API_KEY=Tr0ub4dor3xK`\n9fQz7Lm2Vw8R\nport = 1\n",
-        "tool --password Tr0ub4dor3xK`\n9fQz7Lm2Vw8R\nport = 1\n",
-        "+const password = \"Tr0ub4dor3xK\" +\n+  \"9fQz7Lm2Vw8R\";\n+port = 1\n",
-        "{\"content\":\"password = \\\"Tr0ub4dor3xK\\\" +\\n  \\\"9fQz7Lm2Vw8R\\\"\\nport = 1\\n\"}",
+        "const password = \"{T}\" +\n  \"{P}\";\nport = 1\n",
+        "const password = \"{T}\" + // the rest\n  \"{P}\";\nport = 1\n",
+        "const password = \"{T}\"\n  + \"{P}\";\nport = 1\n",
+        "const password = \"{T}\" + \"{P}\";\nport = 1\n",
+        "password = '{T}' +\r\n '{M}' +\r\n '{P}'\r\nport = 1\r\n",
+        "password = (\"{T}\"\n  \"{M}\"\n  \"{P}\")\nport = 1\n",
+        "password = \"{T}\" \\\n  \"{M}\" \\\n  \"{P}\"\nport = 1\n",
+        "$password = '{T}' .\n  '{P}';\nport = 1\n",
+        "$password = '{T}'.'{P}';\nport = 1\n",
+        "password = \"{T}\" & _\n  \"{P}\"\nport = 1\n",
+        "password = \"{T}\" ..\n  \"{P}\"\nport = 1\n",
+        "$password = \"{T}\" + `\n  \"{P}\"\nport = 1\n",
+        "$env:API_KEY={T}`\n{P}\nport = 1\n",
+        "tool --password {T}`\n{P}\nport = 1\n",
+        "+const password = \"{T}\" +\n+  \"{P}\";\n+port = 1\n",
+        "{\"content\":\"password = \\\"{T}\\\" +\\n  \\\"{P}\\\"\\nport = 1\\n\"}",
     ] {
-        let said = hid(text);
+        let said = hid(&pieced(text));
         assert_eq!(said.found.len(), 1, "{text} {said:?}");
-        for gone in ["Tr0ub4dor3xK", "aaBB11cc", PIECE] {
+        for (_, gone) in PIECES_OF_ONE {
             assert!(!said.text.contains(gone), "{}", said.text);
         }
         assert!(said.text.contains("port = 1"), "{}", said.text);
@@ -1817,35 +1827,32 @@ fn whatever_is_joined_to_a_piece_of_a_secret_goes_with_it() {
 #[test]
 fn what_only_stands_beside_a_secret_stays() {
     for (text, stays) in [
+        ("password = \"{T}\"\n\"hello there\"\n", "\"hello there\""),
+        ("password = \"{T}\",\n\"{P}\"\n", "{P}"),
         (
-            "password = \"Tr0ub4dor3xK\"\n\"hello there\"\n",
-            "\"hello there\"",
-        ),
-        ("password = \"Tr0ub4dor3xK\",\n\"9fQz7Lm2Vw8R\"\n", PIECE),
-        (
-            "The password is \"Tr0ub4dor3xK\". \"Hello\" is what it says.\n",
+            "The password is \"{T}\". \"Hello\" is what it says.\n",
             "\"Hello\"",
         ),
-        ("+password = \"Tr0ub4dor3xK\"\n+\"hello\"\n", "+\"hello\""),
-        ("`API_KEY=Tr0ub4dor3xK`\nHello there\n", "\nHello there"),
+        ("+password = \"{T}\"\n+\"hello\"\n", "+\"hello\""),
+        ("`API_KEY={T}`\nHello there\n", "\nHello there"),
         (
-            "curl -u \"ana:Tr0ub4dor3xK\" \\\n  \"https://example.com/files\"\n",
+            "curl -u \"ana:{T}\" \\\n  \"https://example.com/files\"\n",
             "example.com/files",
         ),
         (
-            "url = \"https://example.com/?token=Tr0ub4dor3xK\" + \"&page=2\"\n",
+            "url = \"https://example.com/?token={T}\" + \"&page=2\"\n",
             "&page=2",
         ),
     ] {
-        let said = hid(text);
-        assert!(!said.text.contains("Tr0ub4dor3xK"), "{}", said.text);
-        assert!(said.text.contains(stays), "{}", said.text);
+        let said = hid(&pieced(text));
+        assert!(!said.text.contains(&pieced("{T}")), "{}", said.text);
+        assert!(said.text.contains(&pieced(stays)), "{}", said.text);
     }
 }
 
 #[test]
 fn a_private_key_that_a_shell_writes_row_by_row_goes_whole() {
-    let row = format!("{}Qz09", "MIIEvQIB".repeat(6));
+    let (row, last) = (format!("{}Qz09", "MIIEvQIB".repeat(6)), pieced("{P}"));
     let dashes = "-".repeat(5);
     for (writes, quote, to) in [
         ("echo ", "'", " >> key.pem"),
@@ -1856,11 +1863,11 @@ fn a_private_key_that_a_shell_writes_row_by_row_goes_whole() {
         let said = |one: &str| format!("{writes}{quote}{one}{quote}{to}\n");
         let begins = said(&format!("{dashes}BEGIN PRIVATE KEY{dashes}"));
         let ends = said(&format!("{dashes}END PRIVATE KEY{dashes}"));
-        let whole = [begins, said(&row), said(PIECE), ends, said("hello there")].concat();
+        let whole = [begins, said(&row), said(&last), ends, said("hello there")].concat();
         let hidden = hid(&whole);
         assert_eq!(names(&hidden), ["PRIVATE KEY"], "{whole}");
         assert!(!hidden.text.contains(&row), "{}", hidden.text);
-        assert!(!hidden.text.contains(PIECE), "{}", hidden.text);
+        assert!(!hidden.text.contains(&last), "{}", hidden.text);
         assert!(hidden.text.contains("hello there"), "{}", hidden.text);
     }
 }
@@ -1886,7 +1893,8 @@ fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
     let two = |text: &str, read: fn(u16) -> [u8; 2]| -> Vec<u8> {
         text.encode_utf16().flat_map(read).collect()
     };
-    let key = "\nAPI_KEY=Tr0ub4dor3xK\n";
+    let key = pieced("\nAPI_KEY={T}\n");
+    let key = key.as_str();
     let long = "hello there\n".repeat(60);
     for file in [
         [b"a\0".repeat(256), key.into()].concat(),
