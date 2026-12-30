@@ -67,8 +67,8 @@ export type TreeRow =
   | {
       readonly kind: "group";
       /**
-       * The name of an agent or a skill, on one line. Over the files of one skill it folds, as a
-       * skill does.
+       * What the documents under it go by, on one line, such as a client, a month or an agent. Over
+       * the files of one skill it folds, as a skill does.
        */
       readonly name: string;
       /** What goes under it. */
