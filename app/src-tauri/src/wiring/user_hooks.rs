@@ -317,6 +317,62 @@ pub fn verify_left(place: &Place, hook: &Hook, asked: &[String]) -> Vec<AgentHoo
         .collect()
 }
 
+/// The files that call it, however the person wrote the call. None when one of the agents has no place here now, or its
+/// file cannot be read: then nobody knows.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn calls(place: &Place, name: &str, asked: &[String]) -> Option<Vec<String>> {
+    Some(called(place, name, asked)?.into_iter().map(shown).collect())
+}
+
+/// Those `unregister` would leave calling it still.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn would_stay(place: &Place, name: &str, asked: &[String]) -> Option<Vec<String>> {
+    let stays = called(place, name, asked)?
+        .into_iter()
+        .filter(|(one, at, text)| {
+            let before = files::before(at);
+            let left = taken_away(one.kind, text, name, before.as_deref());
+            super::writable(&one.place).is_err()
+                || left.is_none_or(|now| marks(one.kind, &now, name))
+        });
+    Some(stays.map(shown).collect())
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+type Called = (Asked, std::path::PathBuf, String);
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn shown((_, at, _): Called) -> String {
+    at.display().to_string()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn marks(kind: Kind, text: &str, name: &str) -> bool {
+    let (mark, root) = (mark(name), root(kind, name));
+    !hooks::runs_of(kind, text, &marked(kind, &mark, root.as_deref())).is_empty()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn called(place: &Place, name: &str, asked: &[String]) -> Option<Vec<Called>> {
+    let known = |id: &&String| {
+        let client = id.split_once('@').map_or(id.as_str(), |(one, _)| one);
+        hooks::kind(client).is_some()
+    };
+    let all = agents_by(place, asked, super::agent_place_left);
+    if all.len() != asked.iter().filter(known).count() {
+        return None;
+    }
+    let mut calling = Vec::new();
+    for one in all {
+        let at = one.kind.file(&one.place)?;
+        let text = files::text(&at).ok()?;
+        if marks(one.kind, &text, name) {
+            calling.push((one, at, text));
+        }
+    }
+    Some(calling)
+}
+
 /// As `verify`, with why registering would leave the file of an agent as it is.
 pub fn foreseen(place: &Place, hook: &Hook, asked: &[String]) -> Vec<AgentHook> {
     agents_asked(place, asked)

@@ -23,14 +23,16 @@ function Files({ said, all }: Readonly<{ said: string; all: readonly string[] }>
 }
 
 function One({ one, replaced }: Readonly<{ one: EarlierShown; replaced: boolean }>) {
-  const { name, distro, programs, files, returns, unread } = one;
+  const { name, distro, gone, programs, files, returns, unread } = one;
   return (
     <li className="px-3 py-2.5 text-[12.5px] leading-relaxed text-soft">
       <p className="font-medium text-ink">
         <PathSaid at={name} />
       </p>
       <p>{fill("pluginEarlierRuns", programs.map(plainToSee).join(", "))}</p>
-      {distro && <p>{fill("pluginEarlierDistro", plainToSee(distro))}</p>}
+      {distro && (
+        <p>{fill(gone ? "pluginEarlierDistroGone" : "pluginEarlierDistro", plainToSee(distro))}</p>
+      )}
       {!replaced && <Files said={t("pluginEarlierFiles")} all={files} />}
       {unread && <p className="text-hue-amber">{t("pluginEarlierUnread")}</p>}
       {returns.map(({ at, raw }) => (

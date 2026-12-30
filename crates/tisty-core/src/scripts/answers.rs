@@ -156,8 +156,11 @@ pub fn settled(
         output: Box::new(output.clone()),
         errors: Box::new(errors.clone()),
     };
+    let stopped = held.stopped;
     let ran = ready.and_then(|ready| ready.through(asked_at, held, ends));
     let on = match &ran {
+        // Nothing is said, so no round is taken for one that was.
+        _ if stopped() => None,
         Ok(ran) if ran.timed_out => Some(On::Late),
         Ok(ran) => Some(ran.code.map_or(On::AnyOther, On::Code)),
         // The person's own choice, and nothing the caller is to hear of.

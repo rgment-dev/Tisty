@@ -502,6 +502,7 @@
   "pluginEarlierList": "Scripts à retirer",
   "pluginEarlierRuns": "Exécuté par : {{name}}",
   "pluginEarlierDistro": "Dans {{name}}, sous Linux. Si elle est arrêtée, Tisty la démarre pour le retirer.",
+  "pluginEarlierDistroGone": "Il s'exécutait dans {{name}}, sous Linux, qui n'est plus sur cet ordinateur : seule ton approbation est annulée.",
   "pluginEarlierFiles": "Tisty le retire de :",
   "pluginEarlierReturns": "Tisty remet ce que tu avais avant dans :",
   "pluginEarlierUnread": "Tisty ne peut pas lire l'un des fichiers de ces programmes. Si cela ne change pas, ce script reste.",

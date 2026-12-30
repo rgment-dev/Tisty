@@ -502,6 +502,7 @@
   "pluginEarlierList": "Scripts que se quitan",
   "pluginEarlierRuns": "Lo corren: {{name}}",
   "pluginEarlierDistro": "Dentro de {{name}}, en Linux. Si está apagada, Tisty la enciende para quitarlo.",
+  "pluginEarlierDistroGone": "Corría dentro de {{name}}, en Linux, que ya no está en este equipo: solo se retira tu aprobación.",
   "pluginEarlierFiles": "Tisty lo quita de:",
   "pluginEarlierReturns": "Tisty devuelve lo que tenías antes en:",
   "pluginEarlierUnread": "Tisty no puede leer uno de los archivos de esos programas. Si sigue así, este script se queda.",

@@ -28,6 +28,7 @@ const shown = (over: Partial<EarlierShown> = {}): EarlierShown => ({
   earlier: "check.sh",
   name: "check.sh",
   distro: null,
+  gone: false,
   programs: ["Editor"],
   files: ["/home/ana/editor.json"],
   returns: [],
@@ -79,18 +80,20 @@ describe("scripts approved before that a plugin wants to take back", () => {
       returns: [{ at: "/home/ana/notes.json", raw: "bash mine.sh" }],
       unread: true,
     });
-    call.mockResolvedValue(sheet({ scripts: [shown(), other] }));
+    const lost = shown({ earlier: "old/check.sh", distro: "Debian", gone: true, files: [] });
+    call.mockResolvedValue(sheet({ scripts: [shown(), other, lost] }));
     render(<PluginAsking />);
     const asked = drop();
     await settle();
 
     for (const said of [
-      fill("pluginEarlierTitle", "Acme", "2"),
+      fill("pluginEarlierTitle", "Acme", "3"),
       t("pluginEarlierGoes"),
       t("pluginEarlierWhose"),
       fill("pluginEarlierRuns", "Editor"),
       fill("pluginEarlierRuns", "Editor, Notes"),
       fill("pluginEarlierDistro", "Ubuntu"),
+      fill("pluginEarlierDistroGone", "Debian"),
       t("pluginEarlierFiles"),
       "/home/ana/editor.json",
       t("pluginEarlierReturns"),

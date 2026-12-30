@@ -6,6 +6,8 @@ export interface EarlierShown {
   readonly earlier: string;
   readonly name: string;
   readonly distro: string | null;
+  /** That distribution is no longer on this computer. */
+  readonly gone: boolean;
   readonly programs: readonly string[];
   /** The files of this computer that call it now. */
   readonly files: readonly string[];

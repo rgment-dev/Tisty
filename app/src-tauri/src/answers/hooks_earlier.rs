@@ -3,7 +3,6 @@ use std::path::Path;
 use tisty_core::api::syncing::agents::{self, HookYes, Ledger};
 use tisty_platform::{Current, Interpreters};
 
-use super::user_hooks as hooks;
 use super::{agents_sync, hooks_original};
 use crate::wiring::{self, Stuck, places::Place, user_hooks};
 
@@ -76,15 +75,11 @@ pub(crate) fn found(data: &Path, which: &Which) -> Option<Earlier> {
     })
 }
 
-/// The files of this computer that call it now, or none when one of them cannot be read.
+/// The files that call it now, or none when one of them cannot be read.
 pub(crate) fn callers(place: &Place, one: &Earlier) -> Option<Vec<String>> {
-    let (hook, _) = hooks::running(Some(&one.yes), one.which.distro.as_deref())?;
-    let rows = user_hooks::verify_left(place, &hook, &one.yes.agents);
-    if rows.iter().any(|row| row.unread) {
-        return None;
-    }
-    let there = rows.into_iter().filter(|row| row.present);
-    Some(there.map(|row| row.at).collect())
+    let found = user_hooks::calls(place, &one.yes.name, &one.yes.agents);
+    // In a distro that stopped meanwhile, a file that is there reads as one that is not.
+    found.filter(|_| one.which.distro.is_none() || place.home.is_dir())
 }
 
 /// The entries of the person's that come back once it goes whole. In a distro none were taken out.
@@ -132,6 +127,7 @@ pub(crate) fn withdrawn(
     };
     if let Some(place) = place {
         if goes == Goes::Whole {
+            may_go(&ledger, &file, one, place)?;
             taken_out(data, &mut ledger, &file, one, place).map_err(|_| Stays::Unreached)?;
         }
         let left = callers(place, one).ok_or(Stays::Unreached)?;
@@ -143,6 +139,19 @@ pub(crate) fn withdrawn(
     ledger.keep(data).map_err(|_| Stays::Unreached)?;
     agents::drop_scripts(&ledger.scripts(data), &one.yes.name);
     Ok(())
+}
+
+// Asked before the first write, so one that cannot go whole stays whole, with nothing running twice.
+fn may_go(ledger: &Ledger, file: &str, one: &Earlier, place: &Place) -> Result<(), Stays> {
+    let (name, agents) = (&one.yes.name, &one.yes.agents);
+    let stay = user_hooks::would_stay(place, name, agents).ok_or(Stays::Unreached)?;
+    if !stay.is_empty() {
+        return Err(Stays::Called(stay));
+    }
+    match one.which.distro.is_some() || hooks_original::may_return(ledger, file) {
+        true => Ok(()),
+        false => Err(Stays::Unreached),
+    }
 }
 
 fn taken_out(

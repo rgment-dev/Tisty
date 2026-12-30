@@ -155,6 +155,45 @@ fn one_that_cannot_go_whole_stays_whole_and_is_told() {
 }
 
 #[test]
+fn a_call_the_person_wrapped_by_hand_keeps_the_approval() {
+    let set = before();
+    let mine = "/opt/tisty run-hook --name guard.sh --agent claude-code";
+    entry_gone(&set);
+    let by_hand = json!({ "hooks": { "PreToolUse": [{ "matcher": "Bash", "hooks": [
+        { "type": "command", "command": format!("cd sub && {mine} | tee log") },
+    ] }] } });
+    std::fs::write(&set.settings, by_hand.to_string()).unwrap();
+    assert_eq!(asks(&set, true).unwrap_err(), Refused::Unfit);
+
+    let (question, sheet) = asks(&set, false).unwrap();
+    let at = set.settings.display().to_string();
+    assert_eq!(sheet.scripts[0].files, [at.as_str()]);
+    let done = says_yes(&set, &question).unwrap();
+    assert!(!done.items[0].dropped);
+    assert_eq!(done.left, [at]);
+    assert_eq!(settings(&set), by_hand.to_string());
+    assert!(ledger(&set).hook_yes(&set.file).is_some());
+}
+
+#[test]
+fn one_of_an_agent_that_is_not_found_now_stays() {
+    let set = before();
+    let mut kept = ledger(&set);
+    let mut yes = kept.hook_yes(&set.file).cloned().unwrap();
+    yes.agents.push("copilot@away".to_owned());
+    kept.register_hook(&set.file, yes);
+    kept.keep(data(&set)).unwrap();
+    let file = settings(&set);
+
+    assert_eq!(asks(&set, true).unwrap_err(), Refused::Unfit);
+    let (question, sheet) = asks(&set, false).unwrap();
+    assert!(sheet.scripts[0].unread);
+    let done = says_yes(&set, &question).unwrap();
+    assert_eq!(done.left, [NAME]);
+    assert_eq!(settings(&set), file);
+}
+
+#[test]
 fn one_of_a_distro_is_told_only_with_its_permission_and_goes_alone() {
     let set = before();
     let yes = ledger(&set).hook_yes(&set.file).cloned().unwrap();
@@ -174,7 +213,8 @@ fn one_of_a_distro_is_told_only_with_its_permission_and_goes_alone() {
     let shut = asks_as(&set, &[KEEP], args.clone()).unwrap_err();
     assert_eq!(shut.why.word(), "denied");
 
-    let (question, _) = asks_as(&set, &[KEEP, WSL], args).unwrap();
+    let (question, sheet) = asks_as(&set, &[KEEP, WSL], args).unwrap();
+    assert!(sheet.scripts[0].gone);
     let done = says_yes(&set, &question).unwrap();
     assert!(done.items[0].dropped, "{done:?}");
     assert_eq!(there().hooks().count(), 0);

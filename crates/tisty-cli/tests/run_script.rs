@@ -755,14 +755,18 @@ fn a_script_stopped_half_way_is_not_kept_as_one_that_stopped_its_caller() {
         output: Answer::Nothing,
         errors: Answer::Nothing,
         code: Some(2),
-        repeat: None,
+        repeat: Some(Repeat {
+            times: Times::Once,
+            by: vec!["round".to_string()],
+            told: None,
+        }),
         stops: true,
     };
     manner.lines[0].answers = vec![Table {
         when: Vec::new(),
         rows: Some(vec![row]),
     }];
-    let wanted = Wanted {
+    let mut wanted = Wanted {
         owner: OWNER.to_string(),
         name: NAME.to_string(),
         script: ": > \"$ROOM/begun\"\nsleep 90\n".to_string(),
@@ -772,13 +776,22 @@ fn a_script_stopped_half_way_is_not_kept_as_one_that_stopped_its_caller() {
         manner,
     };
     approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
-    let child = home.start(&["run-script", "--name", &format!("{KEY}:told")]);
+    let called = ["run-script", "--name", &format!("{KEY}:told")];
+    let sent = b"{\"round\":1}".to_vec();
+    let mut child = home.start(&called);
+    child.stdin.take().unwrap().write_all(&sent).unwrap();
     assert!(appears(&home.at("begun"), LONG), "it never began");
     home.paused();
     quiet(&child.wait_with_output().unwrap());
     let runs = home.calls();
     assert_eq!(runs.len(), 1);
     assert_eq!((runs[0].outcome, runs[0].acted), (Outcome::TurnedOff, None));
+
+    // It said nothing, so the same round is still to be told.
+    wanted.script = "exit 3\n".to_string();
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    let codes = [(); 2].map(|()| home.call_with(&called, sent.clone()).status.code());
+    assert_eq!(codes, [Some(2), Some(0)]);
 }
 
 // Gives cmd its words just as they are, where a list of them would come with quotes of its own.

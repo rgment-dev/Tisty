@@ -47,6 +47,8 @@ pub struct Shown {
     earlier: String,
     name: String,
     distro: Option<String>,
+    /// That distro is no longer on this computer, so only the approval is left.
+    gone: bool,
     programs: Vec<String>,
     /// The files of this computer that call it now. Nobody looks in a distro only to ask.
     files: Vec<String>,
@@ -151,6 +153,7 @@ fn shown(
         earlier: which.said(),
         name: which.name,
         distro: one.standing.distro.clone(),
+        gone: one.standing.state == scripts::State::DistroGone,
         programs: programs(one),
         unread: files.is_none(),
         files: files.unwrap_or_default(),
