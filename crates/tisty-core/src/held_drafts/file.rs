@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::{Base, Draft, Sent, To, WhenClosed};
+use super::{Base, By, Draft, Sent, To, WhenClosed};
 use crate::Result;
 use crate::witness::{self, Fact, channel};
 
@@ -25,6 +25,8 @@ struct Head {
     closed: WhenClosed,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sent: Option<Sent>,
+    #[serde(default, skip_serializing_if = "By::is_nobodys")]
+    by: By,
 }
 
 /// What follows the draft written whole: a change by its bytes, or a save going out, with the words as they stand there.
@@ -44,6 +46,10 @@ enum Line {
         /// Only when more was typed since.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         text: Option<String>,
+        #[serde(default, skip_serializing_if = "super::none")]
+        had: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Timestamp>,
     },
 }
 
@@ -126,6 +132,7 @@ fn understood(bytes: &[u8]) -> Option<Read> {
         at: head.at,
         closed: head.closed,
         sent: head.sent,
+        by: head.by,
     };
     let mut rest = &bytes[first + 1..];
     let mut lines = 0;
@@ -160,12 +167,16 @@ fn followed(draft: &mut Draft, line: Line) -> Option<()> {
             print,
             goes,
             text,
+            had,
+            at,
         } => {
             draft.sent = Some(Sent {
                 text: text.unwrap_or_else(|| draft.text.clone()),
                 doc,
                 print,
                 to: goes,
+                had,
+                at,
             });
         }
     }
@@ -185,8 +196,13 @@ pub(super) fn whole(home: &Path, draft: &Draft) -> Result<Read> {
         at: draft.at,
         closed: draft.closed,
         sent: draft.sent.clone(),
+        by: draft.by.clone(),
     };
     let mut bytes = serde_json::to_vec(&head)?;
+    // What is nested past what a reader takes would be on the disk and never found again.
+    if !head.to.is_plain() {
+        serde_json::from_slice::<serde_json::Value>(&bytes)?;
+    }
     bytes.push(b'\n');
     crate::store::write_atomic(&named(home, &draft.id), &bytes)?;
     Ok(Read {
@@ -213,6 +229,8 @@ pub(super) fn sent(sent: &Sent, held: &str) -> Result<Vec<u8>> {
         print: sent.print.clone(),
         goes: sent.to.clone(),
         text: (sent.text != held).then(|| sent.text.clone()),
+        had: sent.had,
+        at: sent.at,
     })
 }
 
@@ -247,6 +265,15 @@ pub(super) fn swept(home: &Path) {
             let _ = std::fs::remove_file(at);
         }
     }
+}
+
+/// Whole and at once: what another hand was adding goes with it, or finds it gone and is written anew.
+pub(super) fn moved(home: &Path, to: &Path, id: &str) -> Result<()> {
+    std::fs::create_dir_all(to)?;
+    let _ = crate::paths::ours_alone(to);
+    let (from, at) = (named(home, id), named(to, id));
+    let moves = || std::fs::rename(&from, &at);
+    Ok(crate::store::again(moves, crate::store::for_a_moment)?)
 }
 
 pub(super) fn gone(home: &Path, id: &str) -> Result<()> {

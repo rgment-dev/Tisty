@@ -567,6 +567,7 @@ fn every_param_has_a_description_and_the_required_ones_come_first() {
         "agents.listDrafts",
         "agents.runSync",
         "block.get",
+        "clock.list",
         "docs.listFolders",
         "linked.list",
         "permissions.changed",

@@ -15,6 +15,9 @@ export interface Unlanded {
 // A value of the plugin itself, or words that are still where they were.
 const SAYS_NOTHING = /^(?:store\.|docs\.(?:moveEntry|unflag)$)/;
 
+// Tisty still holds the words, whatever became of these.
+const STAYS_HELD = /^drafts\.(?:save|drop)$/;
+
 const isUnlanded = (one: unknown): one is Unlanded => {
   const { plugin, name, words, over } = (one ?? {}) as Record<string, unknown>;
   return (
@@ -38,13 +41,29 @@ const wordsIn = (args: Record<string, unknown>): string | null => {
   return said.join("\n\n").trim() || null;
 };
 
+// Several drafts may be of one place, so only one that goes on from those words has them.
+const PLACE = "place ";
+
 const overWhat = (method: string, args: Record<string, unknown>): string | null => {
   if (method === "docs.update") return `doc ${args.id}`;
+  if (method === "drafts.hold")
+    return args.draft === undefined ? `${PLACE}${JSON.stringify(args.to)}` : `draft ${args.draft}`;
   return method.startsWith("store.") ? `store ${args.key}` : null;
 };
 
-const replaced = (plugin: string, over: string | null): readonly Unlanded[] =>
-  kept.current().all.filter((one) => over === null || one.plugin !== plugin || one.over !== over);
+const replaced = (
+  plugin: string,
+  over: string | null,
+  said: string | null,
+): readonly Unlanded[] => {
+  const has = ({ words }: Unlanded) => words === null || said?.startsWith(words) === true;
+  const stays = (one: Unlanded) =>
+    over === null ||
+    one.plugin !== plugin ||
+    one.over !== over ||
+    (over.startsWith(PLACE) && !has(one));
+  return kept.current().all.filter(stays);
+};
 
 const argsOf = (args: unknown) => (args ?? {}) as Record<string, unknown>;
 
@@ -71,14 +90,14 @@ export function unlanded(
   why: unknown,
   failed = false,
 ): void {
-  if (codeOf(why) === "timeout") return;
+  if (codeOf(why) === "timeout" || STAYS_HELD.test(method)) return;
   const said = argsOf(args);
   // The sheet still holds newer words of that document, and lands them or keeps them aside itself.
   if (method === "docs.update" && holdsWordsOf(plugin, String(said.id))) return;
   const over = overWhat(method, said);
   const words = SAYS_NOTHING.test(method) ? null : wordsIn(said);
   const tell = () => {
-    kept.put({ all: [...replaced(plugin, over), { plugin, name, words, over }] });
+    kept.put({ all: [...replaced(plugin, over, words), { plugin, name, words, over }] });
   };
   if (failed || !wasStopped(why)) tell();
   else void stoppedByTisty(plugin).then((so) => (so ? tell() : undefined));
@@ -98,8 +117,8 @@ export const leftLanded = (plugin: string, words: string): void => {
 };
 
 export function landed(plugin: string, method: string, args: unknown): void {
-  const over = overWhat(method, argsOf(args));
-  const left = replaced(plugin, over);
+  const said = argsOf(args);
+  const left = replaced(plugin, overWhat(method, said), wordsIn(said));
   if (left.length !== kept.current().all.length) kept.put({ all: left });
 }
 
