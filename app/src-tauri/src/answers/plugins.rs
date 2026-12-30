@@ -35,6 +35,9 @@ use asked::{asked, chosen_as};
 #[path = "plugins_rows.rs"]
 mod rows;
 pub use rows::Row;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugins_kept.rs"]
+pub mod kept;
 #[path = "plugins_updates.rs"]
 pub mod updates;
 use rows::{row_of, says_of};
@@ -752,6 +755,8 @@ fn laid_down(
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(private, &record.id)?;
     crate::plugin_settings::forget(private, &record.id)?;
+    #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+    crate::plugin_next::talks::forget(private, &record.id)?;
     written(cache, record, judged)
 }
 
@@ -1081,12 +1086,16 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_placed::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
+    #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+    crate::plugin_next::talks::forget(&paths.private(), &record.id)?;
     crate::plugin_trees::forget(&paths.private(), &record.id);
     crate::plugin_folders::forget(&paths.private(), &record.id)?;
     crate::plugin_bridge::proposed::disown(&paths.private(), &record.id);
     crate::plugin_agents::resolve::disown(&record.id);
     crate::plugin_agents::write::disown(&record.id);
     crate::plugin_agents::hooks::disown(&record.id);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::history::left(paths, &record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.
     if tisty_plugin::reserved(&record.id) {
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
@@ -1105,6 +1114,7 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
 #[tauri::command]
 pub fn plugin_remove(
     id: String,
+    everywhere: Option<bool>,
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     session: tauri::State<'_, Mutex<Session>>,
@@ -1119,6 +1129,15 @@ pub fn plugin_remove(
     if let Some(live) = app.try_state::<crate::plugin_frame::Live>() {
         live.close(&record.id);
     }
+    // First, so one that cannot be told to the other computers changes nothing here.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if everywhere == Some(true) {
+        // What another computer left meanwhile goes too.
+        crate::session::caught_up(&session)?;
+        kept::let_go(&mut held(&session), crate::plugin_synced::whose(&record))?;
+    }
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let _ = everywhere;
     removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     plugin_setup::closed(&app, &id);
@@ -1212,8 +1231,12 @@ pub fn plugin_grant(
     {
         live.close(&record.id);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let changed = record.clone();
     app.state::<crate::plugin_bridge::Approved>().renew(record);
     drop(now);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::history::heard(&session, &changed);
     plugin_setup::tell(app, window.label(), Changed::of(&id));
     Ok(())
 }

@@ -61,7 +61,8 @@ export interface WriteAsked {
     | "adopts"
     | "keeps"
     | "theirs"
-    | "strikes";
+    | "strikes"
+    | "returns";
   // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
@@ -96,7 +97,7 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes">;
+    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes" | "returns">;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 

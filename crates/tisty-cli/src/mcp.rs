@@ -41,6 +41,7 @@ mod lenient;
 mod lists;
 mod looking;
 mod masking;
+mod memory_reading;
 mod mending;
 mod mistaken;
 mod moving;

@@ -59,6 +59,7 @@ const WRITE_TITLE = {
   keeps: "pluginWriteKeepsTitle",
   theirs: "pluginWriteTheirsTitle",
   strikes: "pluginWriteStrikesTitle",
+  returns: "pluginWriteReturnsTitle",
 } as const;
 
 const WRITE_YES = {
@@ -71,6 +72,7 @@ const WRITE_YES = {
   keeps: "pluginWriteYesKeeps",
   theirs: "pluginWriteYesTheirs",
   strikes: "pluginWriteYesStrikes",
+  returns: "pluginWriteYesReturns",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
