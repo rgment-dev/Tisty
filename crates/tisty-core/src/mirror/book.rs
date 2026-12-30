@@ -86,6 +86,7 @@ impl<'a> Spot<'a> {
                 let kind = match piece.kind {
                     Kind::Key => "key",
                     Kind::Line => "line",
+                    Kind::Section => "section",
                     Kind::Item => "item",
                 };
                 [&at, kind, &piece.name(), doc].join("\0")

@@ -65,7 +65,8 @@ fn seen<'a>(one: &Thing, piece: &'a Piece, now: Option<Vec<u8>>) -> Result<Look<
         piece,
         text,
         file,
-        words: words.trim().to_owned(),
+        // The blanks that open the first line may be what makes it code.
+        words: words.trim_end().trim_start_matches(['\r', '\n']).to_owned(),
     })
 }
 

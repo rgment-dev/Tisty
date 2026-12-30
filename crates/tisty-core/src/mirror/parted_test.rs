@@ -1790,3 +1790,95 @@ fn a_document_that_changes_an_item_another_one_says_too_leaves_it_to_that_one() 
     );
     assert_eq!(room.read("s.json"), SETTINGS);
 }
+
+const SECTION: (Kind, &str) = (Kind::Section, "Rules");
+
+#[test]
+fn a_section_is_made_in_a_file_of_the_person_and_follows_its_document() {
+    for notes in [NOTES.to_owned(), crlf(NOTES)] {
+        let mut room = room();
+        room.file("n.md", &notes);
+        room.part("a", "n.md", SECTION, "be kind");
+        assert_eq!(room.round(), [Act::Write]);
+        let put = room.read("n.md");
+        assert!(put.starts_with(&notes), "{put:?}");
+        assert!(put.contains("## Rules") && put.contains("be kind"));
+        assert_eq!(room.round(), [Act::Rest]);
+        room.says("a", "be brief\nand clear");
+        assert_eq!(room.round(), [Act::Write]);
+        let next = room.read("n.md");
+        assert!(
+            next.starts_with(&notes) && next.contains("and clear"),
+            "{next:?}"
+        );
+        assert!(!next.contains("be kind"), "{next:?}");
+        assert_eq!(room.taken("a"), [Ok(true)]);
+        assert_eq!(room.read("n.md"), notes);
+    }
+}
+
+#[test]
+fn a_section_the_person_edited_waits_and_stays_when_its_document_is_let_go() {
+    let mut room = room();
+    room.file("n.md", NOTES);
+    room.part("a", "n.md", SECTION, "be kind");
+    room.round();
+    let edited = room.read("n.md").replace("be kind", "be mine");
+    room.file("n.md", &edited);
+    assert_eq!(room.round(), [Act::Wait(Why::OnlyOut)]);
+    room.says("a", "be brief");
+    assert_eq!(room.round(), [Act::Wait(Why::Both)]);
+    stopped(&room, Some("a"));
+    assert_eq!(room.read("n.md"), edited);
+}
+
+#[test]
+fn letting_a_document_go_takes_its_section_and_leaves_what_the_person_added() {
+    let mut room = room();
+    room.file("n.md", NOTES);
+    room.part("a", "n.md", SECTION, "be kind");
+    room.round();
+    let more = format!("{}\n## Mine\n\nkeep\n", room.read("n.md"));
+    room.file("n.md", &more);
+    let told = stopped(&room, Some("a"));
+    assert_eq!(told.len(), 1);
+    assert_eq!(told[0].act, Act::Leave);
+    let left = room.read("n.md");
+    assert!(
+        left.starts_with(NOTES) && left.ends_with("## Mine\n\nkeep\n"),
+        "{left:?}"
+    );
+    assert!(
+        !left.contains("Rules") && !left.contains("be kind"),
+        "{left:?}"
+    );
+}
+
+#[test]
+fn words_the_person_had_under_the_heading_stop_the_section_of_a_document() {
+    let notes = "## Rules\n\nmine\n";
+    let mut room = room();
+    room.file("n.md", notes);
+    room.part("a", "n.md", SECTION, "ours");
+    assert_eq!(room.round(), [Act::Wait(Why::Stranger)]);
+    assert_eq!(room.read("n.md"), notes);
+}
+
+#[test]
+fn a_document_whose_words_open_with_a_code_line_keeps_its_blanks_and_rests() {
+    let mut room = room();
+    room.file("n.md", NOTES);
+    room.part(
+        "a",
+        "n.md",
+        SECTION,
+        "\n\n    cargo test\n\nand read it\n\n",
+    );
+    assert_eq!(room.round(), [Act::Write]);
+    let put = room.read("n.md");
+    assert!(put.contains("## Rules\n\n    cargo test\n"), "{put:?}");
+    assert_eq!(room.round(), [Act::Rest]);
+    assert_eq!(room.read("n.md"), put);
+    assert_eq!(room.taken("a"), [Ok(true)]);
+    assert_eq!(room.read("n.md"), NOTES);
+}
