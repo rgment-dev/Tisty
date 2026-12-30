@@ -3,6 +3,7 @@ use std::sync::Mutex;
 
 use serde_json::json;
 use tisty_plugin::calls::read;
+use tisty_plugin::family::testing::early;
 
 use super::*;
 
@@ -177,6 +178,7 @@ fn it_is_judged_before_it_is_asked_and_again_once_it_answers() {
     assert_eq!(shut, Err(Unshaped::Shut));
     assert!(!handed.get());
 
+    let _early = early();
     let approved = Approved::default();
     let before = record("abc", &["mirror.in"]);
     assert!(approved.open(before.clone()));
@@ -186,16 +188,19 @@ fn it_is_judged_before_it_is_asked_and_again_once_it_answers() {
         &piece("{}", "markdown"),
         SOON,
         |to| {
+            handed.set(true);
             approved.close(PLUGIN);
             shapes.0.answered(Some(PLUGIN), &to.ticket, hello());
             true
         },
     );
+    assert!(handed.get());
     assert_eq!(taken_back, Err(Unshaped::Shut));
 }
 
 #[test]
 fn it_stands_while_it_is_open_as_it_was_and_may_go_that_very_way() {
+    let _early = early();
     let before = record("abc", &["mirror.in", "mirror.out"]);
     let now = |print: &str, granted: &[&str]| {
         let approved = Approved::default();
