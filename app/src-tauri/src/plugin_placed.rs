@@ -10,6 +10,7 @@ use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::{PlaceCard, PlaceKind, PlaceState, PlaceUse, PlacesAsk, Suggest};
+use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
 use tisty_plugin::record::Installed;
@@ -729,6 +730,77 @@ fn kept(all: &mut Places, chosen: Vec<Placed>) -> Result<Vec<Placed>, Refused> {
         all.keep(one);
     }
     Ok(ids.iter().filter_map(|id| all.get(id)).cloned().collect())
+}
+
+/// Where a file of a place is, for the person alone: only in one they gave the plugin to read or to bring in from, and
+/// never through a link that leads out of it.
+fn whereabouts(
+    here: &Here<'_>,
+    record: &Installed,
+    (one, once): (&Placed, bool),
+    file: Option<&Inside>,
+) -> Option<String> {
+    let sees = [PlaceUse::Read, PlaceUse::In]
+        .into_iter()
+        .any(|its| one.uses.contains(&its) && may(record, &[its], one.kind, once).is_ok());
+    let real = here.stands(one).real.filter(|_| sees)?;
+    let Some(file) = file else {
+        return Some(standing::shown(&one.at));
+    };
+    let within = |from: &Path| {
+        let steps = file.as_str().split('/');
+        steps.fold(from.to_owned(), |at, step| at.join(step))
+    };
+    let at = within(&real);
+    let stays = match here.into(&at) {
+        Ok(None) => one.distro.is_none(),
+        Ok(Some((led, _))) => one.distro.as_ref().is_some_and(|its| its.id == led.id),
+        Err(()) => false,
+    };
+    if one.kind != PlaceKind::Folder || !stays {
+        return None;
+    }
+    let led = at.canonicalize().ok()?;
+    let kind = match led.is_dir() {
+        true => PlaceKind::Folder,
+        false => PlaceKind::Files,
+    };
+    (led.starts_with(&real) && !here.barred(&led, kind)).then(|| standing::shown(&within(&one.at)))
+}
+
+/// In the place that lasts, or in the one of the same name for once when that one gives none.
+fn led_to(
+    here: &Here<'_>,
+    record: &Installed,
+    (kept, once): (&Places, &Places),
+    place: &str,
+    file: Option<&Inside>,
+) -> Option<String> {
+    [(kept, false), (once, true)]
+        .into_iter()
+        .find_map(|(all, once)| whereabouts(here, record, (all.get(place)?, once), file))
+}
+
+/// The whole path of one file of a place, which Tisty's window copies and the plugin is never told.
+#[tauri::command(async)]
+pub fn plugin_placed_at(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    place: String,
+    file: Option<String>,
+) -> Answer<Option<String>> {
+    let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
+    let file: Option<Inside> = file
+        .map(|one| serde_json::from_value(one.into()))
+        .transpose()
+        .map_err(|_| Refusal::of("invalid"))?;
+    let (private, _) = session_of(&app);
+    let (kept, once) =
+        all_of(&app, &private, &id, window.label()).map_err(|_| Refusal::of("failed"))?;
+    on_this_computer(|here| led_to(here, &record, (&kept, &once), &place, file.as_ref()))
+        .ok_or_else(|| Refusal::of("failed"))
 }
 
 /// One place as the person sees it in Settings.

@@ -15,6 +15,7 @@ import type {
   Stored,
 } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
+import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
 import type { ClockRangArgs, ClockSetArgs } from "./clock";
 import type { DeviceRecordArgs } from "./device";
 import type {
@@ -166,6 +167,8 @@ export interface RefusalData extends Before.RefusalData {
 export interface TistyMethods
   extends Omit<
     Before.TistyMethods,
+    | "card.copyPath"
+    | "card.openMenu"
     | "docs.addEntry"
     | "docs.append"
     | "docs.create"
@@ -330,7 +333,7 @@ export interface TistyMethods
    * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
    * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
    * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `secrets.pass` (critical) too. Since 1.1.
+   * it needs `secrets.pass` (critical) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -340,7 +343,8 @@ export interface TistyMethods
    * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
    * file, neither is written until the person chooses, with reviews.open, and their choice is kept
    * on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Since 1.1.
+   * (critical) or `mirror.runnable` (critical). Part of it needs `files.read` (risky) too. Since
+   * 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -480,9 +484,9 @@ export interface TistyMethods
    */
   "tasks.update": { args: TasksUpdateArgs; value: Settled };
   /**
-   * Closes a task as done, or opens it again. One that repeats goes on to its next day. The person
-   * is told, with a way to undo it, unless they did it with a click right before. Permission
-   * `tasks.close` (medium). Since 1.1.
+   * Closes a task as done, or opens it again. One that repeats goes on to its next day, and that
+   * one comes back too. The person is told, with a way to undo it, unless they did it with a click
+   * right before. Permission `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
   /**
@@ -573,6 +577,20 @@ export interface TistyMethods
    * title too. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
+  /**
+   * Copies the whole path of one place of the document, for the person to open it. Once for a click
+   * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
+   * folder where the plugin sees {home}, and the plugin never receives the whole path. Permission
+   * `ui.cards` (minimal) and `ui.copy` (medium). Since 1.0.
+   */
+  "card.copyPath": { args: CardCopyPathArgs; value: null };
+  /**
+   * Opens Tisty's own menu of one place of the document, to pause or resume it. It opens once for a
+   * click or a key in the card, within a second, and never out of the card. Tisty draws it, names
+   * the place and does what the person chooses. It answers the same whatever they choose, or if
+   * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
+   */
+  "card.openMenu": { args: CardOpenMenuArgs; value: null };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each
