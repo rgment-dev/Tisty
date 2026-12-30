@@ -18,17 +18,24 @@ pub fn reached_since(
     those: &BTreeSet<Ulid>,
     reached: impl Fn(&State) -> Option<bool>,
 ) -> Option<jiff::Timestamp> {
-    let mut state = State::default();
     let mut since = None;
-    for event in events.iter().filter(|one| tells(one, those)) {
-        state.apply(event);
-        since = match reached(&state) {
+    as_it_went(events, those, |event, state| {
+        since = match reached(state) {
             None => since,
             Some(true) => since.or(Some(event.timestamp)),
             Some(false) => None,
         };
-    }
+    });
     since
+}
+
+/// How all of `those` and the places they may be in stood after each thing that was written of them.
+pub fn as_it_went(events: &[Event], those: &BTreeSet<Ulid>, mut each: impl FnMut(&Event, &State)) {
+    let mut state = State::default();
+    for event in events.iter().filter(|one| tells(one, those)) {
+        state.apply(event);
+        each(event, &state);
+    }
 }
 
 #[cfg(test)]

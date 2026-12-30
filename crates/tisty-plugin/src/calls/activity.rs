@@ -58,9 +58,9 @@ pub struct ActivityDay {
     pub day: String,
     /// How many times it changed, or null when that is not known: the day has not come, it was not there yet or was out of reach of the plugin, or it is a script. What was written in the journal of a task counts only for who holds tasks.journal.
     pub changes: Option<u32>,
-    /// How many times it was read to be put to use, or null when that is not known: Tisty does not see who reads a thing like it, the person does not let it look, its text is not here yet, the day is before since, or another thing with its name is out of reach, since reads are kept by name. Zero is that Tisty looked and nobody did.
+    /// How many times it was read to be put to use, or null when that is not known: Tisty does not see who reads a thing like it, the person does not let it look, its text is not here yet, the day is before since, or something out of reach has its name, or may have had it that day, since reads are kept by name. Zero is that Tisty looked and nobody did.
     pub reads: Option<u32>,
-    /// How many times it was called to run, also while the person had it off, or null when that is not known: it is not something that runs, its text is not here yet, the day is before since, or another thing with its name is out of reach. Calls are kept by name, and are told of the first that has it. Zero is that nothing called it.
+    /// How many times it was called to run, also while the person had it off, or null when that is not known: it is not something that runs, its text is not here yet, the day is before since, or something out of reach has its name, or may have had it that day. Calls are kept by name, and are told of the first that has it. Zero is that nothing called it.
     pub runs: Option<u32>,
     /// How many of those did not end well: every end but ran, not-allowed and off, and for a script a code other than zero too. Null when runs is.
     pub failed: Option<u32>,
@@ -221,7 +221,7 @@ pub struct RunVersion {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct Activity {
-    /// Since when its runs and its reads are counted, in UTC: thirty days at most, never before it was there or the plugin could read it, nor before the person set the count back when no from was sent. Null when neither is known.
+    /// Since when its runs and its reads are counted, in UTC: thirty days at most, never before it was there or the plugin could read it, nor before the day after something out of reach last had its name, nor before the person set the count back when no from was sent. Null when neither is known.
     pub since: Option<String>,
     /// The names of the programs that may use it with Tisty seeing nothing of it. While there is one, no use counted is not proof of no use.
     pub unseen: Vec<String>,

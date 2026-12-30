@@ -66,8 +66,9 @@ export interface Activity {
   readonly score: number | null;
   /**
    * Since when its runs and its reads are counted, in UTC: thirty days at most, never before it was
-   * there or the plugin could read it, nor before the person set the count back when no from was
-   * sent. Null when neither is known.
+   * there or the plugin could read it, nor before the day after something out of reach last had its
+   * name, nor before the person set the count back when no from was sent. Null when neither is
+   * known.
    */
   readonly since: string | null;
   /** The runs that took longest in the time asked for, five at most. */
@@ -104,15 +105,15 @@ export interface ActivityDay {
   /**
    * How many times it was read to be put to use, or null when that is not known: Tisty does not see
    * who reads a thing like it, the person does not let it look, its text is not here yet, the day
-   * is before since, or another thing with its name is out of reach, since reads are kept by name.
-   * Zero is that Tisty looked and nobody did.
+   * is before since, or something out of reach has its name, or may have had it that day, since
+   * reads are kept by name. Zero is that Tisty looked and nobody did.
    */
   readonly reads: number | null;
   /**
    * How many times it was called to run, also while the person had it off, or null when that is not
    * known: it is not something that runs, its text is not here yet, the day is before since, or
-   * another thing with its name is out of reach. Calls are kept by name, and are told of the first
-   * that has it. Zero is that nothing called it.
+   * something out of reach has its name, or may have had it that day. Calls are kept by name, and
+   * are told of the first that has it. Zero is that nothing called it.
    */
   readonly runs: number | null;
   /**

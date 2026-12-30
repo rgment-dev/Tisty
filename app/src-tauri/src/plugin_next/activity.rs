@@ -1,4 +1,4 @@
-use std::cell::{Cell, OnceCell};
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
@@ -19,7 +19,7 @@ use tisty_core::api::tasks::seats;
 use tisty_core::api::tasks::story::{Chapter, Page, story};
 use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, Kept, Task, TaskId};
-use tisty_core::{Event, Op, Paths, State};
+use tisty_core::{Event, Paths, State};
 use tisty_plugin::bridge::{PRIVATE, READ as DOCS, Target, holds, reaches};
 use tisty_plugin::calls::activity::{
     Activities, Activity, ActivityDay, ActivityGet, ActivityItem, ActivityNote, ActivityShare,
@@ -33,7 +33,7 @@ use tisty_plugin::record::Installed;
 use super::Asked;
 use crate::answers::agents_sync::here;
 use crate::answers::papers::still_coming;
-use crate::answers::skill_meter::{self, Skills, bodies_away};
+use crate::answers::skill_meter::{self, Skills};
 use crate::answers::tasks::unheld_log;
 use crate::answers::user_hooks::{self, HookMeter};
 use crate::plugin_bridge::why::told;
@@ -43,8 +43,10 @@ use crate::session::{Aside, Reads};
 use crate::wiring::agents::Homes;
 use crate::{Session, held};
 
+mod strangers;
 mod weighed;
 
+use strangers::{Names, Stranger, strangers};
 use weighed::{Ended, went_wrong};
 
 const READ: &str = "activity.read";
@@ -94,7 +96,7 @@ struct Seen {
     hooks: OnceCell<Hooks>,
     skills: OnceCell<Skills>,
     scripts: OnceCell<Calls>,
-    taken_out: OnceCell<Option<Timestamp>>,
+    strangers: OnceCell<Vec<Stranger>>,
 }
 
 /// All that was written, and how it stands.
@@ -107,8 +109,8 @@ struct Whole {
 struct Hooks {
     /// The name the calls of each are kept under and its document, first the one those are told of.
     files: Vec<(String, String)>,
-    /// Those the archive holds, the same way.
-    away: Vec<(String, String)>,
+    /// Each name a yes lets run here or in a distro, and the document it was given to.
+    yes: Vec<(String, String)>,
     meters: Vec<HookMeter>,
     calls: Calls,
     marks: Marks,
@@ -180,6 +182,14 @@ struct Facts<'a> {
     score: Option<u8>,
     parts: Vec<ScorePart>,
     versions: Vec<RunVersion>,
+}
+
+/// Whether the calls of a name are of one document alone.
+enum Alone {
+    Always,
+    Since(Timestamp),
+    /// Something out of reach has that name, or may have it.
+    Not,
 }
 
 /// A document as it stands and the writes of it that are told.
@@ -294,13 +304,9 @@ impl Looked<'_> {
         self.seen.hooks.get_or_init(|| {
             let seen = Aside::of(&held(self.session));
             let cache = seen.paths().cache();
-            let away = bodies_away(&seen).into_iter().filter_map(|(file, body)| {
-                let card = Card::of(&body)?;
-                card.trigger.is_some().then_some((card.name, file))
-            });
             let here = |card: &Card| kept_here(card, seen.device());
             Hooks {
-                away: away.collect(),
+                yes: user_hooks::hook_yeses(&seen),
                 files: user_hooks::hook_files_of(&seen, here),
                 meters: user_hooks::hook_meters(self.session, Period::Month),
                 calls: hook_runs::read_calls(cache, self.month()),
@@ -379,40 +385,33 @@ impl Looked<'_> {
             .all(|file| doc_named(state, file).is_some_and(|kept| self.reaches_doc(state, kept))))
     }
 
-    /// Since when nothing out of reach has had its name: a call says what it was called and not of which document.
-    fn alone_since(&self, away: &[String]) -> Result<Option<Timestamp>, Fault> {
-        let Whole { log, state, .. } = self.whole()?;
-        let kept = away.iter().filter_map(|file| doc_named(state, file));
-        let hidden = kept.filter(|kept| !self.reaches_doc(state, kept));
-        let put_away = hidden.filter_map(|kept| {
-            reached_since(log, &[kept.id].into(), |then| {
-                then.docs.get(&kept.id).map(|was| then.held_away(was))
-            })
+    /// Since when nothing out of reach may have had the name of a document: a call says what it was called and not of which document.
+    /// It counts from the day after, as the moment itself would tell what became of the other.
+    fn alone(&self, own: DocId, has: impl Fn(&Names) -> bool) -> Result<Alone, Fault> {
+        let whole = self.whole()?;
+        let strangers = self.seen.strangers.get_or_init(|| {
+            let me = held(self.session).config.device_id.clone();
+            strangers(whole, self.record, &me, self.month())
         });
-        Ok(put_away.max().max(self.taken_out(log)))
-    }
-
-    /// When the last one of Agents out of reach was deleted. What it was called went with it.
-    fn taken_out(&self, log: &[Event]) -> Option<Timestamp> {
-        let looked = || {
-            let deleted = log.iter().rev().filter_map(|event| match event.op {
-                Op::DocDelete { id } => Some((id, event.timestamp)),
-                _ => None,
-            });
-            let mut lately = deleted.take_while(|(_, at)| *at >= self.month());
-            let hidden = |id: DocId| {
-                let hidden = Cell::new(false);
-                reached_since(log, &[id].into(), |then| {
-                    let was = then.docs.get(&id)?;
-                    let within = |one| doc_judged(then, self.record, was, one, false);
-                    hidden.set(agents::holds(then, was) && !(within(DOCS) && within(READ)));
-                    Some(true)
-                });
-                hidden.get()
+        let same = strangers
+            .iter()
+            .filter(|one| one.id != own && one.names.as_ref().is_none_or(&has));
+        let mut last = None;
+        for one in same {
+            let Some(until) = one.until else {
+                return Ok(Alone::Not);
             };
-            lately.find(|(id, _)| hidden(*id)).map(|(_, at)| at)
+            last = last.max(Some(until));
+        }
+        let Some(last) = last else {
+            return Ok(Alone::Always);
         };
-        *self.seen.taken_out.get_or_init(looked)
+        let day = last.to_zoned_datetime(self.zone.clone()).date().tomorrow();
+        let next = day.and_then(|day| day.at(0, 0, 0, 0).to_zoned_datetime(self.zone.clone()));
+        Ok(match next.map(|next| next.timestamp()) {
+            Ok(next) if next <= self.now => Alone::Since(next),
+            _ => Alone::Not,
+        })
     }
 
     /// What a version said, while its text is kept.
@@ -524,7 +523,14 @@ impl Looked<'_> {
         if !self.reaches_all(called.docs.iter())? {
             return Ok(());
         }
-        let alone = self.alone_since(&called.away)?;
+        let alone = self.alone(doc.kept.id, |names| {
+            !names.skills.is_disjoint(&called.names)
+        })?;
+        let alone = match alone {
+            Alone::Not => return Ok(()),
+            Alone::Since(at) => Some(at),
+            Alone::Always => None,
+        };
         let since = doc.since.map(|since| since.max(self.month()));
         let since = since.max(alone).filter(|_| doc.since.is_some());
         let runs = runs.into_iter().filter(|run| told_from(since, run.at));
@@ -541,7 +547,7 @@ impl Looked<'_> {
     ) -> Result<(), Fault> {
         let Hooks {
             files,
-            away,
+            yes,
             meters,
             calls,
             marks,
@@ -558,29 +564,40 @@ impl Looked<'_> {
         if sharing().next() != Some(file) || !self.reaches_all(sharing())? {
             return Ok(());
         }
+        // The agents go on calling what was let run under that name until it is taken from them.
+        let state = &self.whole()?.state;
+        let ours = |other: &String| {
+            let kept = doc_named(state, other);
+            other == file || kept.is_some_and(|kept| self.reaches_doc(state, kept))
+        };
+        if !yes
+            .iter()
+            .filter(|(one, _)| one == name)
+            .all(|(_, other)| ours(other))
+        {
+            return Ok(());
+        }
+        let alone = match self.alone(doc.kept.id, |names| names.hooks.contains(name))? {
+            Alone::Not => return Ok(()),
+            Alone::Since(at) => Some(at),
+            Alone::Always => None,
+        };
         let mark = marks.get(name).copied();
         let month = Some(self.month());
         let all: Vec<Run> = calls
             .iter()
             .filter(|run| run.hook() == name && told_from(month, run.at()))
             .collect();
-        let since = doc.since.max(month).filter(|_| doc.since.is_some());
-        let away: Vec<String> = away
-            .iter()
-            .filter(|(one, _)| one == name)
-            .map(|(_, file)| file.clone())
-            .collect();
-        let alone = self.alone_since(&away)?;
+        let since = doc.since.max(month).max(alone);
+        let since = since.filter(|_| doc.since.is_some());
         let prints: BTreeSet<String> = doc
             .prints
             .iter()
             .filter_map(|print| hook_runs::version_of(print))
             .collect();
-        // While something out of reach had its name, only a call that says the print it ran under says whose it is.
-        let of_it = |run: &Run| {
-            alone.is_none_or(|alone| run.at() >= alone)
-                || run.version().is_some_and(|one| prints.contains(one))
-        };
+        // Where another had its name, a call that says the print it ran under says too whether it was this one.
+        let of_it =
+            |run: &Run| alone.is_none() || run.version().is_none_or(|one| prints.contains(one));
         let marked = |run: &Run| mark.is_none_or(|mark| run.at() >= mark);
         let of_all = all.len();
         let (own, others): (Vec<Run>, Vec<Run>) = all

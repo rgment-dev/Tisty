@@ -890,6 +890,21 @@ pub(crate) fn hook_files_of(
     files
 }
 
+/// Every name something was let run under here or in a distro, and the document that was let.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn hook_yeses(session: &impl Reads) -> Vec<(String, String)> {
+    let data = session.paths().data();
+    let here = Ledger::open(data, &super::agents_sync::here());
+    let all = distro_ledgers(data).into_iter().chain([here]);
+    let yeses = all.flat_map(|ledger| {
+        let hooks = ledger.hooks();
+        hooks
+            .map(|(file, yes)| (yes.name.clone(), file.to_owned()))
+            .collect::<Vec<_>>()
+    });
+    yeses.collect()
+}
+
 #[tauri::command]
 pub fn agent_hook_meters(session: tauri::State<'_, Mutex<Session>>) -> Vec<HookMeter> {
     // What the person mended has to stop being said here too, and the card opens on the same calls.

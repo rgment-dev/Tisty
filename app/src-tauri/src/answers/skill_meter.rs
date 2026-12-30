@@ -5,8 +5,6 @@ use std::sync::Mutex;
 use tisty_core::api::mcp::skill_runs::{self, By, SkillRun};
 use tisty_core::api::syncing::agents::{self, Card, Kind, Ledger};
 
-#[cfg(tisty_flag = "plugin_api_next")]
-use super::agents_sync;
 use super::agents_sync::{bodies, here};
 use crate::session::{Aside, Reads};
 use crate::wiring::agents::{self as places, Homes};
@@ -183,30 +181,19 @@ fn meter(one: &Installed, runs: &[&SkillRun], zone: &jiff::tz::TimeZone) -> Skil
     }
 }
 
-/// What the archive holds of Agents: nothing runs or reads it, but what was told of its name before may be its own.
+/// What a call of the skill of that text may name it by; empty when it is not one.
 #[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) fn bodies_away(session: &impl Reads) -> Vec<(String, String)> {
-    let state = session.state();
-    let Some(tree) = agents_sync::tree_of(state) else {
-        return Vec::new();
-    };
-    let docs = session.paths().docs();
-    let away = agents_sync::docs_in(state, &tree)
-        .into_iter()
-        .filter(|one| state.held_away(one));
-    away.filter_map(|one| {
-        let body = tisty_core::api::documents::docs::read(&docs, &one.file).ok()?;
-        Some((one.file.clone(), body))
-    })
-    .collect()
+pub(crate) fn called_in(card: &Card, body: &str) -> BTreeSet<String> {
+    match card.kind == Kind::Skill && skill_file(card) {
+        true => installed_of(card, body, BTreeSet::new()).called,
+        false => BTreeSet::new(),
+    }
 }
 
 /// The skills of this computer and each time one was called.
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) struct Skills {
     all: Vec<(String, Installed)>,
-    /// Those the archive holds, by what they were called.
-    away: Vec<(String, BTreeSet<String>)>,
     /// `None` while the person does not let Tisty look.
     runs: Option<Vec<SkillRun>>,
 }
@@ -215,7 +202,8 @@ pub(crate) struct Skills {
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) struct Called {
     pub docs: Vec<String>,
-    pub away: Vec<String>,
+    /// What a call of it may name it by.
+    pub names: BTreeSet<String>,
     pub runs: Option<Vec<SkillRun>>,
     pub unseen: Vec<String>,
 }
@@ -226,8 +214,6 @@ impl Skills {
         let (_, own) = self.all.iter().find(|(one, _)| one == file)?;
         let same = |one: &Installed| !one.called.is_disjoint(&own.called);
         let docs = self.all.iter().filter(|(_, one)| same(one));
-        let away = self.away.iter();
-        let away = away.filter(|(_, called)| !called.is_disjoint(&own.called));
         let runs = self.runs.as_ref().map(|runs| {
             let runs = runs
                 .iter()
@@ -236,7 +222,7 @@ impl Skills {
         });
         Some(Called {
             docs: docs.map(|(file, _)| file.clone()).collect(),
-            away: away.map(|(file, _)| file.clone()).collect(),
+            names: own.called.clone(),
             runs,
             unseen: unseen_in(&own.readers),
         })
@@ -256,14 +242,7 @@ pub(crate) fn skills(
     };
     let ledger = Ledger::open(seen.paths().data(), here);
     let looks = on && homes.is_some() && ledger.consented();
-    let away = bodies_away(&seen).into_iter();
-    let away = away.filter_map(|(file, body)| {
-        let card = Card::of(&body)?;
-        let skill = card.kind == Kind::Skill && skill_file(&card);
-        skill.then(|| (file, installed_of(&card, &body, BTreeSet::new()).called))
-    });
     Skills {
-        away: away.collect(),
         all: homes.map_or_else(Vec::new, |homes| installed_here(&seen, homes, here)),
         runs: looks.then(|| uses(seen.paths().cache(), now, on)),
     }

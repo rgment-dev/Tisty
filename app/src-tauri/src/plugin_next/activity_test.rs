@@ -887,48 +887,149 @@ mod of_agents {
         id
     }
 
+    const WAYS: [&str; 8] = [
+        "archived",
+        "deleted",
+        "renamed",
+        "moved out of Agents",
+        "given to another computer",
+        "no longer one",
+        "its text cannot be read",
+        "brought within reach",
+    ];
+
+    fn put_away(desk: &Desk, way: &str, hidden: &Page, mine: FolderId, renamed: &str) {
+        let to = |folder| Op::DocMove {
+            id: hidden.id,
+            d: Filed {
+                folder: Some(Some(folder)),
+                ..Filed::default()
+            },
+        };
+        match way {
+            "archived" => desk.room.commit(Op::DocArchive { id: hidden.id }),
+            "deleted" => desk.room.commit(Op::DocDelete { id: hidden.id }),
+            "renamed" | "given to another computer" => desk.room.says(hidden, renamed),
+            "moved out of Agents" => desk.room.commit(to(desk.room.folder("Elsewhere"))),
+            "no longer one" => desk.room.says(hidden, "Only some words.\n"),
+            "its text cannot be read" => {
+                let file = std::fs::File::create(desk.room.at(hidden)).unwrap();
+                file.set_len(200 << 20).unwrap();
+            }
+            _ => desk.room.commit(to(mine)),
+        }
+    }
+
     #[test]
-    fn what_a_hidden_namesake_ran_stays_hidden_once_it_is_put_away_or_deleted() {
-        for deleted in [false, true] {
+    fn what_a_hidden_namesake_ran_stays_hidden_however_it_leaves_its_name() {
+        for way in WAYS {
             let mut desk = desk(|_| {});
             let mine = folder_in_agents(&desk, "Mine");
-            let hidden = hook(&desk, None);
             let page = hook(&desk, Some(mine));
+            let hidden = hook(&desk, None);
             desk.room
                 .says(&page, &format!("{}# mine\n", desk.room.body(&page)));
-            let print = print_of_text(&desk.room.body(&page));
-            let foreign = hook_runs::version_of("0123456789abcdef");
-            let who = within(mine, &[DOCS, READ]);
-            let gone = match deleted {
-                true => Op::DocDelete { id: hidden.id },
-                false => Op::DocArchive { id: hidden.id },
+            let body = desk.room.body(&hidden);
+            let renamed = match way {
+                "renamed" => body.replace("guard.sh", "other.sh"),
+                _ => {
+                    let other = DeviceId("0000000000000000".to_owned());
+                    let page = hook_on(&desk, None, Some(&other));
+                    let said = desk.room.body(&page);
+                    desk.room.commit(Op::DocDelete { id: page.id });
+                    said
+                }
             };
-            desk.room.commit(gone);
-            let before = held(&desk.room.session)
-                .log()
-                .unwrap()
-                .last()
-                .unwrap()
-                .timestamp;
-            desk.room.now = before;
-            // Both came while the hidden one stood, though the clock of the test is too short to tell it by days.
-            let at = before
-                .checked_sub(jiff::SignedDuration::from_millis(1))
-                .unwrap();
-            let cache = held(&desk.room.session).paths.cache().to_path_buf();
-            for version in [foreign, hook_runs::version_of(&print), None] {
-                let mut run = hook_runs::Run::asked(at, "guard.sh", "claude-code", "before-tool");
-                run.outcome = Outcome::Ran;
-                run.version = version;
-                assert!(hook_runs::kept(&cache, &run));
+            assert_ne!(renamed, body);
+            let version = hook_runs::version_of(&print_of_text(&body));
+            later(&mut desk, 0);
+            desk.room.now = Timestamp::now();
+            called_as(&desk, 0, Outcome::TimedOut, version);
+            let who = within(mine, &[DOCS, READ, HISTORY]);
+            let told = |desk: &Desk| desk.room.of(&who, &page).unwrap();
+            assert_eq!(runs(&told(&desk)), None, "{way}");
+            put_away(&desk, way, &hidden, mine, &renamed);
+            for days in [0, 2] {
+                desk.room.now = Timestamp::now();
+                later(&mut desk, days);
+                let said = told(&desk);
+                assert_eq!(runs(&said).unwrap_or(0), 0, "{way}, {days}");
+                assert!(said.notes.is_empty() && said.score.is_none(), "{way}");
             }
-            let said = desk.room.of(&who, &page).unwrap();
-            assert_eq!(runs(&said), Some(1), "deleted: {deleted}");
-            assert!(said.notes.is_empty());
-            later(&mut desk, 1);
-            call(&desk, 5, Outcome::Ran);
-            assert_eq!(runs(&desk.room.of(&who, &page).unwrap()), Some(2));
+            if ["archived", "deleted", "moved out of Agents"].contains(&way) {
+                call(&desk, 5, Outcome::Ran);
+                called_as(
+                    &desk,
+                    5,
+                    Outcome::Ran,
+                    hook_runs::version_of("0123456789abcdef"),
+                );
+                let said = told(&desk);
+                assert_eq!(runs(&said), Some(1), "{way}");
+                assert_eq!(said.days[0].runs, None, "{way}");
+            }
         }
+    }
+
+    #[test]
+    fn what_a_hidden_skill_was_read_stays_hidden_however_it_leaves_its_name() {
+        for way in WAYS {
+            let mut file = String::new();
+            let mut desk = desk(|room| {
+                let name = "pdf-forms/SKILL.md";
+                file = doc_here(room, "claude", Kind::Skill, name, "Fill forms.\n");
+            });
+            let mine = folder_in_agents(&desk, "Mine");
+            let hidden = {
+                let now = held(&desk.room.session);
+                let one = now.state.docs.values().find(|one| one.file == file);
+                Page {
+                    id: one.unwrap().id,
+                    file: file.clone(),
+                }
+            };
+            let body = desk.room.body(&hidden);
+            let page = desk.room.page(&body, Some(mine));
+            let who = within(mine, &[DOCS, READ]);
+            let cache = held(&desk.room.session).paths.cache().to_path_buf();
+            desk.room.now = Timestamp::now();
+            let run = SkillRun::of(desk.room.now, "claude-code", "pdf-forms", By::Person).unwrap();
+            assert!(skill_runs::kept(&cache, &run));
+            put_away(
+                &desk,
+                way,
+                &hidden,
+                mine,
+                &body.replace("pdf-forms", "other-forms"),
+            );
+            for days in [0, 2] {
+                desk.room.now = Timestamp::now();
+                later(&mut desk, days);
+                let said = desk.room.of(&who, &page).unwrap();
+                let reads: u32 = said.days.iter().filter_map(|day| day.reads).sum();
+                assert_eq!(reads, 0, "{way}, {days}");
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_says_when_another_one_was_deleted() {
+        let mut desk = desk(|_| {});
+        let mine = folder_in_agents(&desk, "Mine");
+        let hidden = hook(&desk, None);
+        let page = hook(&desk, Some(mine));
+        desk.room.commit(Op::DocDelete { id: hidden.id });
+        let gone = held(&desk.room.session)
+            .log()
+            .unwrap()
+            .last()
+            .unwrap()
+            .timestamp;
+        later(&mut desk, 2);
+        let who = within(mine, &[DOCS, READ]);
+        let since = desk.room.of(&who, &page).unwrap().since.unwrap();
+        assert_ne!(since, gone.to_string());
+        assert!(since.ends_with("T00:00:00Z"), "{since}");
     }
 
     #[test]
