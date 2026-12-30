@@ -113,7 +113,6 @@ impl Room {
                 folder: Some(self.folder),
                 ..Selection::default()
             },
-            own: BTreeSet::new(),
             to: vec![Target {
                 place: "notes".into(),
                 at: "{title}.md".into(),
@@ -360,7 +359,7 @@ fn a_plugin_that_is_off_leaves_all_as_it_is_on_both_sides() {
     room.types(id, "# One\n\nSecond.\n");
     let told = room.round_with(&|_| None);
     assert!(told.stood.is_empty() && told.files.is_empty());
-    assert_eq!(whys(&told), [Why::Unagreed]);
+    assert_eq!(whys(&told), [Why::Off]);
     assert_eq!(room.says("One.md").unwrap(), "# One\n\nFirst.\n");
     assert_eq!(
         room.acts(),
@@ -378,7 +377,7 @@ fn a_plugin_put_out_between_the_look_and_the_write_writes_nothing() {
         seen.set(seen.get() + 1);
         (seen.get() == 1).then(|| every_way(one))
     });
-    assert_eq!(acts(told), [Act::Wait(Why::Paused)]);
+    assert_eq!(acts(told), [Act::Wait(Why::Off)]);
     assert!(seen.get() > 1);
     assert_eq!(room.says("One.md"), None);
 }
@@ -394,7 +393,7 @@ fn one_put_out_once_it_was_let_go_on_still_brings_nothing() {
         seen.set(seen.get() + 1);
         (seen.get() < 3).then(|| every_way(one))
     });
-    assert_eq!(acts(told), [Act::Wait(Why::Paused)]);
+    assert_eq!(acts(told), [Act::Wait(Why::Off)]);
     assert_eq!(seen.get(), 3);
     assert_eq!(room.body(id), "# One\n\nFirst.\n");
 }
@@ -488,6 +487,26 @@ fn a_turn_nobody_can_take_is_told_and_not_taken_for_another_tisty() {
     let ran = room.goes();
     assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
     assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_file_left_halfway_that_cannot_go_back_is_not_written_and_another_is() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    room.doc("# Two\n\nFirst.\n");
+    let cut = room.home().join("turn-1");
+    std::fs::create_dir_all(&cut).unwrap();
+    let real = room.out.canonicalize().unwrap();
+    let at = PathBuf::from(crate::plugin_placed::standing::shown(&real)).join("One.md");
+    let step = json!({ "root": room.at.join("gone"), "at": at, "was": null, "will": "abc" });
+    let note = json!({ "v": 1, "steps": [step] });
+    std::fs::write(cut.join("note.json"), note.to_string()).unwrap();
+    assert_eq!(room.acts(), [Act::Write]);
+    assert!(room.says("One.md").is_none() && room.says("Two.md").is_some());
+
+    std::fs::write(cut.join("note.json"), json!({ "v": 99 }).to_string()).unwrap();
+    let ran = room.goes();
+    assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
 }
 
 #[test]

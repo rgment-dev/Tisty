@@ -257,7 +257,6 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
         stands: &|now| stands(app, now),
         noted: &|| noted(app),
     };
-    mended(&held(&session).paths.mirrors());
     let mut going = Going::began(&PACE);
     while going.on(&around, hears, says) {}
 }
@@ -305,12 +304,14 @@ impl Going {
             let now = held(around.session);
             (now.state.clone(), now.paths.mirrors())
         };
-        // What was cut halfway goes back though no mirror is kept, or whoever wrote it is no longer here.
-        mended(&home);
         let now = print(&state, std::fs::read(home.join(turn::BOOK)).ok());
         drop(state);
         if now.is_none() || (now == self.last && !self.due.goes_whole()) {
             if now.is_none() {
+                // What was cut halfway goes back though whoever wrote it is no longer here.
+                if let Some(here) = tisty_core::machine::here() {
+                    mended(&home, &here);
+                }
                 (around.stands)(None);
                 self.ears.listen(BTreeMap::new(), says);
             }

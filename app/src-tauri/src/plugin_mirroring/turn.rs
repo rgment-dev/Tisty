@@ -9,7 +9,7 @@ use tisty_core::State;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Book, Desk, Due, Held, Of, Stood, Union, Unread, Why, unsigned,
+    self, Book, Desk, Due, Held, Stood, Union, Unread, Why, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
@@ -18,14 +18,12 @@ use tisty_plugin::record::Installed;
 use super::bringing::brought;
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_next::mirror::{needs, reached};
-use crate::plugin_next::store::owned;
 use crate::plugin_placed::standing::Here as Computer;
 use crate::session::{Aside, Reads};
 use crate::viewing::Stirred;
 use crate::{Session, held};
 
-// Not the one the engine takes for the files alone: this one is held from the first look at the book.
-const TURN: &str = "turn.lock";
+const TURN: &str = "round.lock";
 pub const BOOK: &str = "book.json";
 /// What is done with this computer as it is right then.
 pub type Look<'l> = &'l mut dyn FnMut(&Computer<'_>);
@@ -117,6 +115,11 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         Err(TryLockError::Error(_)) => return Ran::Stuck(Stuck::Unread),
     };
     let before = Book::open(&home, ground.machine);
+    // What was cut halfway goes back first. A file that cannot yet is for nobody to write.
+    let halfway = mirror::mended(&home, ground.machine);
+    if halfway.stuck.is_some() && halfway.waits.is_empty() {
+        return Ran::Stuck(Stuck::Unread);
+    }
     let unready = (ground.before)(&seen, &home);
     let mut book = match Book::open(&home, ground.machine) {
         Ok(book) => book,
@@ -140,6 +143,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     let waits: BTreeSet<String> = still.iter().map(|one| one.mirror.clone()).collect();
     let kept: BTreeSet<String> = (still.iter())
         .map(|one| path_key(&one.thing().at))
+        .chain(halfway.waits.iter().map(|at| path_key(at)))
         .collect();
     laid.due
         .retain(|one| !kept.contains(&path_key(&one.thing().at)));
@@ -206,7 +210,7 @@ impl Table<'_> {
     /// The plugin that keeps this file, once all that let it be laid still holds.
     fn record(&self, from: &str, at: &Path) -> Result<(&Owner, Installed), Why> {
         let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
-        let record = (self.ground.standing)(&by).ok_or(Why::Paused)?;
+        let record = (self.ground.standing)(&by).ok_or(Why::Off)?;
         // Another Tisty may have written since, and what it cannot read now it goes by as it was.
         let _ = crate::session::caught_up(self.ground.session);
         let seen = Aside::of(&held(self.ground.session));
@@ -235,13 +239,7 @@ impl Desk for Table<'_> {
     fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
         let (owner, record) = self.record(from, at)?;
-        let (state, private) = {
-            let now = held(self.ground.session);
-            (now.state.clone(), now.paths.private())
-        };
-        if let Some(key) = Of::key_of(doc, &owner.whose) {
-            return owned(&state, &private, &record, key)?.map_or(Err(Why::Moving), |_| Ok(()));
-        }
+        let state = held(self.ground.session).state.clone();
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
         let still = |kept: &Kept| {
             let mut all = needs(owner.union.ways);
