@@ -8,6 +8,9 @@ use std::time::Duration;
 use serde_json::Value;
 use tauri::{AppHandle, State, WebviewUrl};
 
+#[path = "../../../tests/isolation/unread.rs"]
+mod unread;
+
 const SEALED: [&str; 9] = [
     "plugin-strict",
     "plugin-packaged",
@@ -105,6 +108,7 @@ fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
         "file": format!("/@played/{file}"),
     });
     std::fs::write(at.join("packaged/player.json"), told.to_string()).unwrap();
+    unread::lay(&live, "packaged", at, false);
     live
 }
 
@@ -304,6 +308,7 @@ fn judged(trial: Trial) {
             what_the_guard_closes(&ran, scheme_let_in);
             loaded_once(&ran);
             a_plugin_frames_its_player_alone(&ran);
+            unread::held(&ran.report, false);
             if !scheme_let_in {
                 connected_ahead(&ran, !super::frame_guard::hints_held());
                 assert!(
