@@ -47,7 +47,15 @@ impl Described for NetworkSignIn {
         summary: "Lets the person sign in to an account of a service.",
         description: "Tisty opens their browser and keeps the key. The plugin never sees it, nor the password: it names the account in network.fetch, which needs no other permission for it. The key goes only to the hosts the manifest gives for that account, and the person sees them all. When a new version adds one, they sign in again before it goes there. Tisty renews the key while the service lets it. The plugin can do with the account all that the service lets that key do.",
         result: "account",
-        refusals: &[NO_CLICK, INVALID, BARRED, FULL],
+        refusals: &[
+            NO_CLICK,
+            (
+                Refused::Invalid,
+                "An argument is missing, unknown or not well formed, or signInAt is none of those the manifest names.",
+            ),
+            BARRED,
+            FULL,
+        ],
         limits: &[],
         ..NEXT
     };
