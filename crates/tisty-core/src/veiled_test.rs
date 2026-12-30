@@ -2140,3 +2140,10 @@ fn a_line_with_many_written_out_is_read_once() {
     assert!(!shown.text.contains("Tr0ub4dor3xK"));
     assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
 }
+
+#[test]
+fn a_private_key_kept_in_binary_is_told_whatever_its_size_and_kind() {
+    for (head, what) in crate::agent::KEYS_IN_BINARY {
+        assert_eq!(told(head).len(), 1, "{what}");
+    }
+}

@@ -209,8 +209,7 @@ pub fn told_whole(bytes: &[u8]) -> Told {
     }
     // A key kept in binary has no words to read it by.
     if found.is_empty()
-        && bytes.starts_with(&[0x30, 0x82])
-        && let Some(key) = crate::agent::a_key_itself(bytes)
+        && let Some(key) = crate::agent::a_key_in_binary(bytes)
     {
         found.push(Found {
             named: private_key::NAMED.into(),

@@ -709,9 +709,44 @@ pub(crate) fn written_with(line: &str, mark: char) -> Option<(bool, &str, &'stat
     Some((value.len() >= SHORTEST_ALONE, name, A_CREDENTIAL, value))
 }
 
+// What a password makes a key of, in PKCS#5 and in PKCS#12, as a certificate and a public key never begin.
+const UNDER_A_PASSWORD: [&[u8]; 2] = [
+    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x05],
+    &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x0c],
+];
+
+// Where a sequence begins to say what it holds, past how long it is, which 0x80 leaves untold.
+fn in_a_sequence(head: &[u8]) -> Option<&[u8]> {
+    match head {
+        [0x30, 0x81, _, said @ ..]
+        | [0x30, 0x82, _, _, said @ ..]
+        | [0x30, 0x83, _, _, _, said @ ..] => Some(said),
+        [0x30, long, said @ ..] if *long <= 0x80 => Some(said),
+        _ => None,
+    }
+}
+
 // A key or a PKCS#12 opens its sequence with a version number; a certificate opens it with another sequence, and is public.
 fn der_key(head: &[u8]) -> bool {
-    head.starts_with(&[0x30, 0x82]) && head.get(4) == Some(&0x02)
+    let Some(said) = in_a_sequence(head) else {
+        return false;
+    };
+    match said {
+        [0x02, 0x01, 0 | 1 | 3, 0x02 | 0x04 | 0x30, ..] => true,
+        // One this long is taken for a key by its first number alone.
+        [0x02, ..] => head[1] == 0x82,
+        _ => in_a_sequence(said).is_some_and(|how| {
+            matches!(how, [0x06, _, name @ ..] if UNDER_A_PASSWORD.iter().any(|one| name.starts_with(one)))
+        }),
+    }
+}
+
+pub(crate) fn a_key_in_binary(head: &[u8]) -> Option<Telling> {
+    der_key(head).then(|| Telling {
+        line: 1,
+        named: String::new(),
+        why: "a DER-encoded key",
+    })
 }
 
 // Only the line that opens a private key: a certificate is public, and words about keys are only words.
@@ -720,23 +755,20 @@ pub(crate) fn opens_a_private_key(line: &str) -> bool {
 }
 
 pub fn a_key_itself(head: &[u8]) -> Option<Telling> {
-    let told = |line: usize, why| Telling {
-        line,
-        named: String::new(),
-        why,
-    };
-    if der_key(head) {
-        return Some(told(1, "a DER-encoded key"));
+    if let Some(key) = a_key_in_binary(head) {
+        return Some(key);
     }
     let text = String::from_utf8_lossy(head);
-    if let Some(at) = text.lines().position(opens_a_private_key) {
-        return Some(told(at + 1, "a PEM private key"));
-    }
-    None
+    let at = text.lines().position(opens_a_private_key)?;
+    Some(Telling {
+        line: at + 1,
+        named: String::new(),
+        why: "a PEM private key",
+    })
 }
 
 pub fn secrets_in(head: &[u8]) -> Vec<Telling> {
-    if head.starts_with(&[0x30, 0x82]) {
+    if head.starts_with(&[0x30, 0x82]) || der_key(head) {
         return a_key_itself(head).into_iter().collect();
     }
     let text = String::from_utf8_lossy(head);
@@ -874,6 +906,9 @@ pub fn reachable() -> Vec<std::path::PathBuf> {
 #[cfg(test)]
 #[path = "agent_test.rs"]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use tests::KEYS_IN_BINARY;
 
 #[cfg(test)]
 #[path = "agent_naming.rs"]
