@@ -15,6 +15,7 @@
   "missed": "{{n}} rappels pendant ton absence",
   "pluginConfigure": "{{name}} · Configuration",
   "pluginNotice": "Extension «{{name}}»",
+  "pluginSaves": "Un fichier créé par {{name}}",
   "recordSound": "Enregistrer du son",
   "recordPhoto": "Prendre une photo",
   "otherVersion": "autre version",

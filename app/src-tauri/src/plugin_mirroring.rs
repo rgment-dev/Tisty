@@ -17,6 +17,7 @@ use tisty_platform::watching::{Watch, watch};
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::Approved;
+use crate::plugin_next::noticed::awake;
 use crate::session::Aside;
 use crate::surviving::survived;
 use crate::{Session, held};
@@ -163,10 +164,14 @@ impl Ears {
                 *counted.write().unwrap_or_else(PoisonError::into_inner) = inside(&root, files);
                 continue;
             }
+            let Some(may) = awake(&root) else {
+                continue;
+            };
             let counted: Counted = Arc::new(RwLock::new(inside(&root, files)));
             let (counts, says) = (counted.clone(), says.clone());
             let heard = watch(
                 &root,
+                may,
                 move |at| {
                     let files = counts.read().unwrap_or_else(PoisonError::into_inner);
                     leads(at, &files)
