@@ -942,15 +942,15 @@ export type TreeRow =
   | {
       readonly kind: "group";
       /**
-       * What it gathers, in the plugin's own words, on one line. Over the files kept with one
-       * document it folds.
+       * The name of an agent or a skill, on one line. Over the files of one skill it folds, as a
+       * skill does.
        */
       readonly name: string;
       /** What goes under it. */
       readonly rows: readonly TreeRow[];
       /**
-       * The few words at its right, over the files kept with one document: without them, how many
-       * there are.
+       * The few words at its right, over the files of one skill: without them, how many files it
+       * has.
        */
       readonly note?: TreeNote;
       readonly add?: never;

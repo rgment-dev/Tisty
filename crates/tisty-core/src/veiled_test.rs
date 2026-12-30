@@ -1977,3 +1977,155 @@ fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
     let names = "\u{1}\u{2}RegOpenToken\0\u{3}=\0\u{5}{T}\0\u{6}\u{7}".repeat(9);
     assert!(told(pieced(&names).as_bytes()).is_empty());
 }
+
+#[test]
+fn a_text_taken_up_at_any_rest_reads_as_the_one_that_went_on() {
+    let mut texts: Vec<String> = attacks().into_iter().map(|(text, _)| text).collect();
+    texts.push(texts.join("\n"));
+    texts.push(IN_SIGHT.join("\n").replace("{T}", T));
+    texts.extend(after_quotes());
+    for hides in [Hides::Known, Hides::Every] {
+        for text in &texts {
+            let lines: Vec<&str> = text.split_inclusive('\n').collect();
+            let mut veiler = Veiler::new(hides, seal());
+            for (nth, line) in lines.iter().enumerate() {
+                veiler.part(line);
+                let Some(rest) = veiler.rest() else {
+                    continue;
+                };
+                // A few lines are enough to tell, and keep a long text quick.
+                let next = lines[nth + 1..(nth + 25).min(lines.len())].concat();
+                let mut gone_on = Veiler::new(hides, seal());
+                gone_on.part(&lines[..=nth].concat());
+                assert_eq!(
+                    Veiler::after(rest, hides, seal()).part(&next),
+                    gone_on.part(&next),
+                    "{:?} then {next:?}",
+                    lines[..=nth].concat()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn there_is_no_rest_while_something_is_open() {
+    let begin = dashed("BEGIN PRIVATE KEY");
+    let end = dashed("END PRIVATE KEY");
+    for (hides, open, shut) in [
+        (
+            Hides::Known,
+            format!("{begin}\n{ROW}\n"),
+            format!("{end}\n"),
+        ),
+        (
+            Hides::Known,
+            format!("password: |\n  {T}\n"),
+            "next: 1\n".into(),
+        ),
+        (
+            Hides::Known,
+            format!("password = \"\"\"\n{T}\n"),
+            "\"\"\"\n".into(),
+        ),
+        (
+            Hides::Known,
+            format!("| user | password |\n|---|---|\n| me | {T} |\n"),
+            "```\n".into(),
+        ),
+        (
+            Hides::Known,
+            "curl https://example.com \\\n".into(),
+            format!("  -u admin:{T}\n"),
+        ),
+        (
+            Hides::Known,
+            format!("password = \"{T}\" +\n"),
+            format!("  \"{T}\";\nnext: 1\n"),
+        ),
+        (
+            Hides::Known,
+            format!("password = \"{T}\"\n"),
+            format!("  + \"{T}\";\nnext: 1\n"),
+        ),
+        (Hides::Every, "A=\"one\ntwo\n".into(), "three\"\n".into()),
+    ] {
+        let mut veiler = Veiler::new(hides, seal());
+        veiler.part(&open);
+        assert_eq!(veiler.rest(), None, "{open:?}");
+        veiler.part(&shut);
+        assert!(veiler.rest().is_some(), "{open:?}{shut:?}");
+    }
+}
+
+#[test]
+fn a_rest_kept_and_read_again_numbers_the_marks_as_the_whole_does() {
+    let first = format!("one {TOKEN}\ntwo\n");
+    let then = format!("three {TOKEN}\n");
+    let mut veiler = Veiler::new(Hides::Known, seal());
+    veiler.part(&first);
+
+    let kept = serde_json::to_string(&veiler.rest().unwrap()).unwrap();
+    let rest: Rest = serde_json::from_str(&kept).unwrap();
+    let said = Veiler::after(rest, Hides::Known, seal()).part(&then);
+
+    let whole = hid(&format!("{first}{then}"));
+    assert!(whole.text.ends_with(&said.text), "{}", said.text);
+    assert_eq!(said.found, whole.found[1..]);
+}
+
+// Each opens three quotes in its first line and has secrets after it.
+fn after_quotes() -> Vec<String> {
+    ["\"\"\"", "'''"]
+        .iter()
+        .flat_map(|quotes| {
+            [
+                format!("said {quotes} once\n"),
+                format!("{quotes}\n"),
+                format!("x = {quotes}\n"),
+            ]
+        })
+        .map(|first| {
+            format!(
+                "{first}words\nsee {TOKEN}\nDB_PASSWORD={T}\npassword: |\n  {T}\nnext: 1\n\
+                 curl https://example.com \\\n  -u admin:{T}\npassword = \"{T}\"\n\
+                 {{\"password\":\"{T}\"}}\n''' then \"\"\"\npassword: {T}\n"
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn three_quotes_nothing_closes_leave_a_rest_that_reads_as_the_whole_does() {
+    for hides in [Hides::Known, Hides::Every] {
+        let assigned = |text: &String| hides == Hides::Every && text.starts_with("x = ");
+        for text in after_quotes().into_iter().filter(|text| !assigned(text)) {
+            let (first, then) = text.split_once('\n').unwrap();
+            let first = format!("{first}\n");
+            let mut veiler = Veiler::new(hides, seal());
+            let before = veiler.part(&first);
+            let rest = veiler.rest();
+            assert!(rest.is_some(), "{hides:?} {first:?}");
+
+            let kept = serde_json::to_string(&rest.unwrap()).unwrap();
+            let rest: Rest = serde_json::from_str(&kept).unwrap();
+            let said = Veiler::after(rest, hides, seal()).part(then);
+
+            let whole = veiled(&text, hides, &seal());
+            assert_eq!(before.text + &said.text, whole.text, "{first:?}");
+            assert_eq!(said.found, whole.found[before.found.len()..], "{first:?}");
+            assert!(!said.text.contains(T), "{}", said.text);
+        }
+    }
+}
+
+#[test]
+fn a_variable_whose_value_nothing_closed_yet_leaves_no_rest() {
+    for quotes in ["\"\"\"", "'''"] {
+        let first = format!("x = {quotes}\n");
+        let mut veiler = Veiler::new(Hides::Every, seal());
+        veiler.part(&first);
+
+        assert_eq!(veiler.rest(), None, "{first:?}");
+    }
+}

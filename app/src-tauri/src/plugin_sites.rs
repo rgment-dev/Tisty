@@ -58,7 +58,10 @@ fn changed(
     tisty_core::store::write_atomic(&file(private, id), &said)
 }
 
+/// With the ones the person gave it to connect to, which go when these do.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_given_sites::forget(private, id)?;
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     match std::fs::remove_file(file(private, id)) {
         Err(why) if why.kind() != ErrorKind::NotFound => Err(why),

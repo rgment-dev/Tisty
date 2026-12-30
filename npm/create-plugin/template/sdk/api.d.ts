@@ -3926,7 +3926,7 @@ export interface TistyMethods {
   "tasks.search": { args: TasksSearchArgs; value: SomeOfTaskFound };
   /**
    * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
-   * from the manifest: only the names of its groups and notes are free. A row that names what the
+   * from the manifest: only the names of agents and skills are free. A row that names what the
    * plugin may not read, or what is not under the root, is left out without a word, and a document
    * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
    * on this computer and shows it when it opens, until the plugin is turned off, removed or
@@ -5839,15 +5839,15 @@ export type TreeRow =
   | {
       readonly kind: "group";
       /**
-       * What it gathers, in the plugin's own words, on one line. Over the files kept with one
-       * document it folds.
+       * The name of an agent or a skill, on one line. Over the files of one skill it folds, as a
+       * skill does.
        */
       readonly name: string;
       /** What goes under it. */
       readonly rows: readonly TreeRow[];
       /**
-       * The few words at its right, over the files kept with one document: without them, how many
-       * there are.
+       * The few words at its right, over the files of one skill: without them, how many files it
+       * has.
        */
       readonly note?: TreeNote;
       readonly add?: never;
