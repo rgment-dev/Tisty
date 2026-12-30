@@ -5,13 +5,13 @@ use serde::{Deserialize, Serialize};
 use super::answers::{Answer, Of, Table};
 use super::{LOADS_MORE, OWNER_VAR, WITHIN_VAR};
 
-const LINES_AT_MOST: usize = 32;
-const TABLES_AT_MOST: usize = 8;
-const ROWS_AT_MOST: usize = 16;
-const CONDITIONS_AT_MOST: usize = 8;
-const VARS_AT_MOST: usize = 16;
-const TEXT_AT_MOST: usize = 4_000;
-const NAME_AT_MOST: usize = 64;
+pub const LINES_AT_MOST: usize = 32;
+pub const TABLES_AT_MOST: usize = 8;
+pub const ROWS_AT_MOST: usize = 16;
+pub const CONDITIONS_AT_MOST: usize = 8;
+pub const VARS_AT_MOST: usize = 16;
+pub const TEXT_AT_MOST: usize = 4_000;
+pub const NAME_AT_MOST: usize = 64;
 
 /// How it is run and what it answers, which the person sees beside the script: any change asks them again.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,14 +42,21 @@ impl Manner {
         *self == Self::default()
     }
 
-    pub(super) fn fits(&self) -> bool {
+    /// The first part of it that cannot be, by what it is called where it is asked for.
+    pub fn amiss(&self) -> Option<&'static str> {
         let names: BTreeSet<&str> = self.lines.iter().map(|one| one.name.as_str()).collect();
-        self.keeps
-            .iter()
-            .all(|one| LOADS_MORE.contains(&one.as_str()))
-            && self.lines.len() <= LINES_AT_MOST
-            && names.len() == self.lines.len()
-            && self.lines.iter().all(Line::fits)
+        let kept = |one: &String| LOADS_MORE.contains(&one.as_str());
+        if !self.keeps.iter().all(kept) {
+            return Some("keeps");
+        }
+        if self.lines.len() > LINES_AT_MOST || names.len() != self.lines.len() {
+            return Some("lines");
+        }
+        self.lines.iter().find_map(Line::amiss)
+    }
+
+    pub(super) fn fits(&self) -> bool {
+        self.amiss().is_none()
     }
 }
 
@@ -80,19 +87,20 @@ fn fits_var(name: &str) -> bool {
 }
 
 fn fits_text(text: &str) -> bool {
-    text.len() <= TEXT_AT_MOST && !text.contains('\0')
+    text.chars().count() <= TEXT_AT_MOST && !text.contains('\0')
 }
 
 impl Line {
-    fn fits(&self) -> bool {
-        fits_line(&self.name)
-            && self.vars.len() <= VARS_AT_MOST
-            && self
-                .vars
-                .iter()
-                .all(|(name, said)| fits_var(name) && fits_text(said))
-            && self.answers.len() <= TABLES_AT_MOST
-            && self.answers.iter().all(fits_table)
+    fn amiss(&self) -> Option<&'static str> {
+        let var = |(name, said): (&String, &String)| fits_var(name) && fits_text(said);
+        if !fits_line(&self.name) {
+            return Some("line");
+        }
+        if self.vars.len() > VARS_AT_MOST || !self.vars.iter().all(var) {
+            return Some("vars");
+        }
+        let answers = self.answers.len() <= TABLES_AT_MOST && self.answers.iter().all(fits_table);
+        (!answers).then_some("answers")
     }
 }
 

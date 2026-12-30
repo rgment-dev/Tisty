@@ -153,6 +153,59 @@ fn approving_again_replaces_the_yes_and_removes_the_earlier_copy() {
 }
 
 #[test]
+fn one_yes_to_several_keeps_all_of_them_or_leaves_all_as_they_were() {
+    let home = Home::new();
+    let one = |name: &str, script: &str| wanted("caller", name, script);
+    home.approves(&one("a.sh", "echo before"));
+    let blocked = record(home.home(), "caller", "c.sh");
+    std::fs::create_dir_all(&blocked).unwrap();
+    let all = [
+        one("a.sh", "echo after"),
+        one("b.sh", "true"),
+        one("c.sh", "true"),
+    ];
+    let now = jiff::Timestamp::now();
+
+    assert!(approve_all(home.home(), &all, now).is_err());
+    let Kept::Here(before) = kept(home.home(), "caller", "a.sh") else {
+        panic!("the earlier yes is gone");
+    };
+    assert!(before.covers(&one("a.sh", "echo before")));
+    assert!(copy(home.home(), &before).exists());
+    assert_eq!(kept(home.home(), "caller", "b.sh"), Kept::Absent);
+
+    std::fs::remove_dir(&blocked).unwrap();
+    assert_eq!(approve_all(home.home(), &all, now).unwrap().len(), 3);
+    assert!(!copy(home.home(), &before).exists());
+}
+
+#[test]
+fn what_stops_with_its_owner_goes_on_with_it_and_what_the_person_paused_does_not() {
+    let home = Home::new();
+    let one = |name: &str| wanted("caller", name, "exit 0");
+    for name in ["a.sh", "b.sh"] {
+        home.approves(&one(name));
+    }
+    set_rest(home.home(), "caller", "a.sh", Some(Rest::Paused)).unwrap();
+    let rests = || {
+        ["a.sh", "b.sh"].map(|name| match kept(home.home(), "caller", name) {
+            Kept::Here(one) => one.rest,
+            _ => panic!("it was forgotten"),
+        })
+    };
+
+    off_all(home.home(), "caller", true).unwrap();
+    assert_eq!(rests(), [Some(Rest::Paused), Some(Rest::Off)]);
+    let Kept::Here(stopped) = kept(home.home(), "caller", "b.sh") else {
+        panic!("it was forgotten");
+    };
+    assert_eq!(home.refused(&stopped), NotRun::Paused);
+
+    off_all(home.home(), "caller", false).unwrap();
+    assert_eq!(rests(), [Some(Rest::Paused), None]);
+}
+
+#[test]
 fn until_the_new_yes_is_written_the_earlier_copy_is_the_one_that_runs() {
     let home = Home::new();
     let first = home.approves(&saying("first"));

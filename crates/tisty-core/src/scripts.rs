@@ -16,7 +16,7 @@ use distro::There;
 pub mod answers;
 mod calling;
 mod distro;
-mod manner;
+pub mod manner;
 mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
@@ -103,6 +103,8 @@ pub struct Wanted {
 pub enum Rest {
     /// The person stopped it, and nothing is amiss.
     Paused,
+    /// The person stopped it with its owner, and it goes on when that does.
+    Off,
     /// The person took back the folder it runs in.
     PlaceTaken,
 }
@@ -265,8 +267,8 @@ fn copy(home: &Path, approval: &Approval) -> PathBuf {
     folder(home, &approval.owner).join(format!("{}.{short}", approval.name))
 }
 
-/// Keeps the person's yes to exactly this, in place of the one there was.
-pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Approval, Unfit> {
+/// Whether this could be approved at all, before anybody is asked.
+pub fn fits(wanted: &Wanted) -> Result<(), Unfit> {
     if !fits_owner(&wanted.owner) {
         return Err(Unfit::Owner);
     }
@@ -293,7 +295,11 @@ pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Appr
     if !wanted.manner.fits() || (wanted.manner.where_called && wanted.place.is_some()) {
         return Err(Unfit::Manner);
     }
-    let approval = Approval {
+    said(&approved(wanted, jiff::Timestamp::UNIX_EPOCH)).map(|_| ())
+}
+
+fn approved(wanted: &Wanted, at: jiff::Timestamp) -> Approval {
+    Approval {
         v: VERSION,
         owner: wanted.owner.clone(),
         name: wanted.name.clone(),
@@ -304,26 +310,74 @@ pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Appr
         at,
         rest: None,
         manner: wanted.manner.clone(),
-    };
-    let folder = folder(home, &wanted.owner);
-    std::fs::create_dir_all(&folder)?;
-    let _ = crate::paths::ours_alone(&folder);
-    write_atomic(&copy(home, &approval), wanted.script.as_bytes())?;
-    written(home, &approval)?;
-    for stale in copies(home, &wanted.owner, &wanted.name) {
-        if stale != copy(home, &approval) {
-            let _ = std::fs::remove_file(stale);
+    }
+}
+
+/// Keeps the person's yes to exactly this, in place of the one there was.
+pub fn approve(home: &Path, wanted: &Wanted, at: jiff::Timestamp) -> Result<Approval, Unfit> {
+    let mut all = approve_all(home, std::slice::from_ref(wanted), at)?;
+    all.pop().ok_or(Unfit::Name)
+}
+
+/// One yes to several: when one of them cannot be kept, all stay as they were.
+pub fn approve_all(
+    home: &Path,
+    wanted: &[Wanted],
+    at: jiff::Timestamp,
+) -> Result<Vec<Approval>, Unfit> {
+    wanted.iter().try_for_each(fits)?;
+    let all: Vec<Approval> = wanted.iter().map(|one| approved(one, at)).collect();
+    for (one, approval) in wanted.iter().zip(&all) {
+        let folder = folder(home, &one.owner);
+        std::fs::create_dir_all(&folder)?;
+        let _ = crate::paths::ours_alone(&folder);
+        write_atomic(&copy(home, approval), one.script.as_bytes())?;
+    }
+    let mut before: Vec<(PathBuf, Option<Vec<u8>>)> = Vec::new();
+    for approval in &all {
+        let at = record(home, &approval.owner, &approval.name);
+        let kept = match std::fs::read(&at) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(why) => Err(Unfit::from(why)),
+        };
+        let kept = kept.and_then(|bytes| written(home, approval).map(|()| bytes));
+        match kept {
+            Ok(bytes) => before.push((at, bytes)),
+            Err(why) => {
+                for (at, bytes) in before {
+                    let _ = match bytes {
+                        Some(bytes) => write_atomic(&at, &bytes),
+                        None => std::fs::remove_file(&at).map_err(Into::into),
+                    };
+                }
+                return Err(why);
+            }
         }
     }
-    Ok(approval)
+    for approval in &all {
+        for stale in copies(home, &approval.owner, &approval.name) {
+            if stale != copy(home, approval) {
+                let _ = std::fs::remove_file(stale);
+            }
+        }
+    }
+    Ok(all)
+}
+
+fn said(approval: &Approval) -> Result<Vec<u8>, Unfit> {
+    let said = serde_json::to_vec(approval).map_err(|why| Unfit::Io(why.to_string()))?;
+    match said.len() > RECORD_AT_MOST {
+        true => Err(Unfit::Manner),
+        false => Ok(said),
+    }
 }
 
 fn written(home: &Path, approval: &Approval) -> Result<(), Unfit> {
-    let said = serde_json::to_vec(approval).map_err(|why| Unfit::Io(why.to_string()))?;
-    if said.len() > RECORD_AT_MOST {
-        return Err(Unfit::Manner);
-    }
-    write_atomic(&record(home, &approval.owner, &approval.name), &said)?;
+    write_atomic(
+        &record(home, &approval.owner, &approval.name),
+        &said(approval)?,
+    )?;
     Ok(())
 }
 
@@ -421,6 +475,20 @@ pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Res
 
 /// Takes the yes back, one this Tisty cannot read too. Whether there was one.
 // The record goes first: with no yes, a copy left behind runs for nobody.
+/// Stops with its owner every script of theirs that goes on, or lets go on those stopped that way.
+pub fn off_all(home: &Path, owner: &str, off: bool) -> Result<(), Unfit> {
+    let (from, to) = match off {
+        true => (None, Some(Rest::Off)),
+        false => (Some(Rest::Off), None),
+    };
+    for name in names(home, owner) {
+        if matches!(kept(home, owner, &name), Kept::Here(one) if one.rest == from) {
+            set_rest(home, owner, &name, to)?;
+        }
+    }
+    Ok(())
+}
+
 pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     if !fits_owner(owner) || !fits_name(name) {
         return Ok(false);
@@ -492,7 +560,7 @@ struct Checked {
 // The one answer to whether it would run, for whoever runs it and for whoever lists it.
 fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
     match approval.rest {
-        Some(Rest::Paused) => return Err(NotRun::Paused),
+        Some(Rest::Paused | Rest::Off) => return Err(NotRun::Paused),
         Some(Rest::PlaceTaken) => return Err(NotRun::Place),
         None => {}
     }
