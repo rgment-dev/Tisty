@@ -279,13 +279,13 @@ pub enum FileForm {
     Bytes,
     /// A small image of it.
     Preview,
-    /// Its words as Markdown, also from Word and HTML.
+    /// Its words as Markdown, also from a docx and from HTML.
     Markdown,
     /// Its rows, from CSV and the like.
     Table,
-    /// What a calendar holds.
+    /// What a calendar holds, from an ics.
     Events,
-    /// Its values, from JSON, TOML and XML.
+    /// Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is inside.
     Data,
 }
 
@@ -313,7 +313,7 @@ pub struct FileEvent {
     pub title: String,
     /// When it starts, as 2026-12-21 for a whole day or 2026-12-21T09:30 in the person's own time.
     pub starts_at: String,
-    /// When it ends, told the same way, or null.
+    /// The last day it takes, or the hour it ends, told the same way, or null.
     pub ends_at: Option<String>,
     /// Where it is, or null.
     pub location: Option<String>,
@@ -342,7 +342,7 @@ pub enum FileContent {
         bytes: String,
         /// Its type, as image/png.
         media: String,
-        /// How wide it is, in pixels.
+        /// How wide it is, in pixels: 640 at most, as its height.
         width: u32,
         /// How tall it is, in pixels.
         height: u32,
@@ -359,7 +359,7 @@ pub enum FileContent {
     },
     /// What a calendar holds.
     Events {
-        /// Each event, one that repeats once for each day it falls on.
+        /// Each event. One that repeats comes once for each day it falls on, from a year ago to a year from now, and one whose repeat Tisty does not follow comes on its first day alone.
         items: Vec<FileEvent>,
     },
     /// Its values.

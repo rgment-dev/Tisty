@@ -387,6 +387,55 @@ fn rows_and_values_come_covered_and_only_from_a_file_that_has_them() {
     assert_eq!(more.err(), Some(Refused::Invalid));
 }
 
+#[test]
+fn a_calendar_comes_as_its_events() {
+    let says = b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Trip\r\nDTSTART;VALUE=DATE:20261221\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    let got = shaped_as("a.ics", says, FileForm::Events).unwrap();
+    let FileContent::Events { items } = got.content else {
+        panic!("another form");
+    };
+    assert_eq!(
+        (items[0].title.as_str(), items[0].starts_at.as_str()),
+        ("Trip", "2026-12-21")
+    );
+    assert_eq!((&items[0].ends_at, &items[0].location), (&None, &None));
+    assert_eq!(
+        shaped_as("a.ics", b"hello", FileForm::Events).err(),
+        Some(Refused::Unfit)
+    );
+}
+
+#[test]
+fn a_preview_is_made_anew_and_only_of_a_picture() {
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(1_280, 320)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let got = shaped_as("a.png", &png.into_inner(), FileForm::Preview).unwrap();
+    assert!(got.unchecked);
+    let FileContent::Preview {
+        width,
+        height,
+        media,
+        ..
+    } = got.content
+    else {
+        panic!("another form");
+    };
+    assert_eq!((width, height, media.as_str()), (640, 160, "image/jpeg"));
+    let vector = shaped_as("a.svg", b"<svg/>", FileForm::Preview).unwrap();
+    assert!(matches!(
+        vector.content,
+        FileContent::Preview { width: 0, .. }
+    ));
+    for (name, says) in [("a.md", b"hello".as_slice()), ("a.heic", b"no picture")] {
+        assert_eq!(
+            shaped_as(name, says, FileForm::Preview).err(),
+            Some(Refused::Unfit)
+        );
+    }
+}
+
 fn wide(says: &str) -> Vec<u8> {
     let letters = says.encode_utf16().flat_map(u16::to_le_bytes);
     [0xff, 0xfe].into_iter().chain(letters).collect()

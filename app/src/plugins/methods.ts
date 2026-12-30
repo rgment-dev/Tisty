@@ -16,7 +16,8 @@ import { filesSaid } from "./filesSaid";
 import type { Gesture, Hand } from "./gesture";
 import { withLeft } from "./leftShort";
 import { seen } from "./linksSeen";
-import { drawnHere } from "./pictured";
+import type { FileRead } from "./next/types";
+import { drawnHere, fileDrawn } from "./pictured";
 import type { Reason } from "./saying";
 import { DOORS, NUMBERS } from "./served";
 
@@ -171,6 +172,7 @@ const finished = async (
 ): Promise<unknown> => {
   if (name === "links.getPreview") return drawnHere(value);
   if (name === "files.list") return filesSaid(value);
+  if (name === "files.read") return fileDrawn(value as FileRead);
   if (name === "agents.getReaders") return withLeft(value);
   if (name === "agents.getWaiting") return withFresh(value);
   if (name === "agents.check") return withOwn(value);

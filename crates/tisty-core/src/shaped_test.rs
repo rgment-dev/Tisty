@@ -142,3 +142,19 @@ fn a_key_of_many_lines_inside_a_value_is_covered() {
         "{whole}"
     );
 }
+
+#[test]
+fn a_key_folded_over_two_lines_of_a_calendar_is_covered() {
+    let (one, two) = TOKEN.split_at(12);
+    let said = format!(
+        "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Call\r\nDESCRIPTION:Use {one}\r\n {two}\r\nDTSTART:20261228T150000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    let now = jiff::civil::date(2026, 12, 30)
+        .at(12, 0, 0, 0)
+        .in_tz("UTC")
+        .unwrap();
+    let read = events(&said, "a.ics", &seals, &now).unwrap();
+    assert_eq!((read.veiled, read.given[0].title.as_str()), (1, "Call"));
+    assert!(!read.given[0].text.contains(two), "{}", read.given[0].text);
+    assert!(events("hello", "a.ics", &seals, &now).is_err());
+}

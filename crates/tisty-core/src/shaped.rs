@@ -3,6 +3,7 @@
 
 use serde_json::{Map, Value};
 
+use crate::ics::{self, Day, Unread};
 use crate::veiled::{Hides, Seal, veiled};
 
 const MOST_NODES: u32 = 200_000;
@@ -41,6 +42,30 @@ pub fn table(text: &str, name: &str, seals: Seals<'_>) -> Option<Shaped<Vec<Vec<
         given += alone(cell, &seals(nth));
     }
     Some(Shaped {
+        given: all,
+        veiled: given,
+    })
+}
+
+/// The events of a calendar, told on this clock.
+pub fn events(
+    text: &str,
+    name: &str,
+    seals: Seals<'_>,
+    now: &jiff::ZonedDateTime,
+) -> Result<Shaped<Vec<Day>>, Unread> {
+    let shown = veiled(text, Hides::of(name), &seals(0));
+    let mut all = ics::days(&ics::read(&shown.text)?, now).ok_or(Unread::TooMany)?;
+    let mut given = shown.found.len();
+    let mut nth = 0;
+    for day in &mut all {
+        // A line folded in the middle of a word is whole only now.
+        for said in [&mut day.id, &mut day.title, &mut day.place, &mut day.text] {
+            nth += 1;
+            given += alone(said, &seals(nth));
+        }
+    }
+    Ok(Shaped {
         given: all,
         veiled: given,
     })

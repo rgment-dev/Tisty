@@ -5,7 +5,7 @@ pub mod secrets_out {
 }
 
 pub mod shaped {
-    pub use crate::shaped::{Seals, Shaped, data, table};
+    pub use crate::shaped::{Seals, Shaped, data, events, table};
 }
 
 pub mod veiled {

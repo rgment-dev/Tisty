@@ -113,7 +113,7 @@ fn caught_up(at: &DateSpec, each: Cadence, now: &ZonedDateTime) -> Option<DateSp
 }
 
 // What carries no identity of its own is known by what it says and when, so opening it twice takes it once.
-fn fingerprint(item: &Item) -> String {
+pub(super) fn fingerprint(item: &Item) -> String {
     let said = format!(
         "{}|{}|{}",
         item.summary,
@@ -140,7 +140,7 @@ fn alarm_from(
     }
 }
 
-fn ended_at(item: &Item, here: &TimeZone, start: Option<&DateSpec>) -> Option<DateSpec> {
+pub(super) fn ended_at(item: &Item, here: &TimeZone, start: Option<&DateSpec>) -> Option<DateSpec> {
     if let Some(end) = item.end.as_ref().and_then(|one| when(one, here)) {
         return Some(end.spec);
     }

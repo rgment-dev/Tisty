@@ -13,8 +13,9 @@ use serde_json::{Value, json};
 use tisty_core::api::sharing::shaped::{self, Seals};
 use tisty_core::api::sharing::veiled::{Hides, VeilKey, Veiled, veiled};
 use tisty_core::api::syncing::holes;
+use tisty_core::api::tasks::ics;
 use tisty_plugin::calls::files::{
-    FileContent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
+    FileContent, FileEvent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
 };
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
 use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Refused};
@@ -28,6 +29,7 @@ use crate::plugin_next::Asked;
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, on_this_computer, same};
 
+mod picture;
 mod wording;
 
 const MOST_LISTED: usize = 500;
@@ -405,6 +407,20 @@ fn given(
     print: &str,
     seals: Seals<'_>,
 ) -> Result<Given, Refused> {
+    let whole = |content, veiled, unchecked| {
+        Ok(Given {
+            content,
+            veiled,
+            unchecked,
+            next: None,
+        })
+    };
+    if after.is_some() && !matches!(form, FileForm::Text | FileForm::Markdown) {
+        return Err(Refused::Invalid);
+    }
+    if form == FileForm::Preview {
+        return whole(picture::of(name, bytes)?, 0, true);
+    }
     let hides = Hides::of(name);
     let text = wording::read(bytes);
     let shown = text.as_ref().map(|text| veiled(text, hides, &seals(0)));
@@ -414,26 +430,24 @@ fn given(
         return Err(Refused::Unfit);
     }
     let veiled = shown.as_ref().map_or(0, |one| one.found.len());
-    let whole = |content, veiled| {
-        Ok(Given {
-            content,
-            veiled,
-            unchecked: false,
-            next: None,
-        })
-    };
-    if after.is_some() && !matches!(form, FileForm::Text | FileForm::Markdown) {
-        return Err(Refused::Invalid);
-    }
     let raw = text.as_deref().ok_or(Refused::Unfit);
     match (form, shown) {
         (FileForm::Table, _) => {
             let one = shaped::table(raw?, name, seals).ok_or(Refused::Unfit)?;
-            whole(FileContent::Table { rows: one.given }, one.veiled)
+            whole(FileContent::Table { rows: one.given }, one.veiled, false)
         }
         (FileForm::Data, _) => {
             let one = shaped::data(raw?, name, seals).ok_or(Refused::Unfit)?;
-            whole(FileContent::Data { value: one.given }, one.veiled)
+            whole(FileContent::Data { value: one.given }, one.veiled, false)
+        }
+        (FileForm::Events, _) => {
+            let now = jiff::ZonedDateTime::now();
+            let one = shaped::events(raw?, name, seals, &now).map_err(|why| match why {
+                ics::Unread::NotACalendar => Refused::Unfit,
+                ics::Unread::TooBig | ics::Unread::TooMany => Refused::TooBig,
+            })?;
+            let items = one.given.into_iter().map(event).collect();
+            whole(FileContent::Events { items }, one.veiled, false)
         }
         (FileForm::Markdown, shown) => {
             let shown = wording::markdown(name, bytes, shown, seals)?;
@@ -453,16 +467,24 @@ fn given(
             if given.len() as u64 > BYTES_AT_MOST {
                 return Err(Refused::TooBig);
             }
-            Ok(Given {
-                content: FileContent::Bytes {
-                    bytes: STANDARD.encode(given),
-                },
-                veiled,
-                unchecked: shown.is_none(),
-                next: None,
-            })
+            let content = FileContent::Bytes {
+                bytes: STANDARD.encode(given),
+            };
+            whole(content, veiled, shown.is_none())
         }
-        _ => Err(Refused::Unfit),
+        (FileForm::Preview, _) => Err(Refused::Unfit),
+    }
+}
+
+fn event(day: ics::Day) -> FileEvent {
+    let some = |said: String| (!said.is_empty()).then_some(said);
+    FileEvent {
+        id: day.id,
+        title: day.title,
+        starts_at: day.starts,
+        ends_at: day.ends,
+        location: some(day.place),
+        text: some(day.text),
     }
 }
 
@@ -511,6 +533,7 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
     let (named, inside) = place_of(&args.of)?;
     let most = match args.form {
         FileForm::Bytes => BYTES_AT_MOST,
+        FileForm::Preview => picture::AT_MOST,
         FileForm::Table | FileForm::Data | FileForm::Events => SHAPED_AT_MOST,
         _ => TEXT_AT_MOST,
     };
