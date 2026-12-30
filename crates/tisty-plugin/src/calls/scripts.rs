@@ -116,7 +116,7 @@ pub enum ScriptTimes {
     NotTwice,
 }
 
-/// Keeps an answer from coming again and again. Kept back, the caller is told nothing and all is well.
+/// Keeps an answer from coming again and again, as when a mail program calls for each message and is to answer once in each conversation. It remembers what it said for a week. Kept back, the caller is told nothing and all is well.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -125,7 +125,7 @@ pub struct ScriptRepeat {
     pub times: ScriptTimes,
     /// The fields of what the caller sends in that tell one of its rounds from another.
     pub by: Few<Text<LONGEST_NAMED>, MOST_CONDITIONS>,
-    /// The field where the caller itself says whether it had this answer just before.
+    /// The field where the caller itself says whether it had this answer just before, as one that tries again may.
     #[serde(default)]
     pub told: Maybe<Text<LONGEST_NAMED>>,
 }
