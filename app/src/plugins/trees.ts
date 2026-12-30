@@ -7,6 +7,7 @@ import { commandSaid } from "./pluginChoices";
 import { AGENTS_AT, type FolderPlace } from "./stands";
 
 const NONE: readonly TreeStanding[] = [];
+const ANSWERS_WITHIN_MS = 15_000;
 
 let standing = NONE;
 let reading: Promise<void> | undefined;
@@ -22,11 +23,24 @@ export function readTrees(): Promise<void> {
 }
 
 async function readWhileAsked(): Promise<void> {
-  while (again) {
-    again = false;
-    told(await pluginTrees().catch(() => null));
+  try {
+    while (again) {
+      again = false;
+      told(await answered());
+    }
+  } finally {
+    reading = undefined;
   }
-  reading = undefined;
+}
+
+// One that never comes would keep every later one waiting.
+function answered(): Promise<TreeStanding[] | null> {
+  let late: ReturnType<typeof setTimeout>;
+  const never = new Promise<null>((done) => {
+    late = setTimeout(() => done(null), ANSWERS_WITHIN_MS);
+  });
+  const said = pluginTrees().catch(() => null);
+  return Promise.race([said, never]).finally(() => clearTimeout(late));
 }
 
 function told(said: TreeStanding[] | null): void {

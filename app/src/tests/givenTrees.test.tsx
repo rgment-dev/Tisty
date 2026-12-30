@@ -259,4 +259,20 @@ describe("the rows that ask Tisty for documents", () => {
     await readTrees();
     expect(ipc.asked).toBe(3);
   });
+
+  it("are asked for again after an answer that never came", async () => {
+    vi.useFakeTimers();
+    try {
+      ipc.trees = new Promise(() => {});
+      const lost = readTrees();
+      await vi.advanceTimersByTimeAsync(15_000);
+      await lost;
+      ipc.trees = [];
+      ipc.asked = 0;
+      await readTrees();
+      expect(ipc.asked).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
