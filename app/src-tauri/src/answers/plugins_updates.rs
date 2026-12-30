@@ -221,6 +221,8 @@ fn replaced(
                 let _ = crate::plugin_synced::turned(&now, &record, &was);
             }
             swapped.map_err(|why| failed(&why))?;
+            #[cfg(tisty_flag = "plugin_api_next")]
+            crate::plugin_next::drafts::turned(&now.paths, &was, &record);
             let _ = crate::plugin_health::paused(&cache, id, false);
             Ok(())
         });

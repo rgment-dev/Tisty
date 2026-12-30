@@ -6,6 +6,8 @@ pub(crate) const WINDOW_ANSWERS_WITHIN: std::time::Duration =
     std::time::Duration::from_millis(1500);
 
 const KNOWN_WITHIN: std::time::Duration = std::time::Duration::from_millis(300);
+#[cfg(tisty_flag = "plugin_api_next")]
+const DRAFTS_WITHIN: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub(crate) fn fitted(window: &tauri::WebviewWindow, seen: bool) {
     let (Ok(Some(screen)), Ok(asked), Ok(at)) = (
@@ -171,6 +173,10 @@ pub(crate) fn leave<R: tauri::Runtime>(app: &tauri::AppHandle<R>, anyway: bool) 
         crate::herald::book_before_leaving(app, known);
         if free {
             crate::awaiting::on_leaving(app, &session, KNOWN_WITHIN);
+            #[cfg(tisty_flag = "plugin_api_next")]
+            if let Some(drafts) = app.try_state::<crate::plugin_next::drafts::Drafts>() {
+                drafts.all_gone(DRAFTS_WITHIN);
+            }
         }
     }
     app.exit(0);

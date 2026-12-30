@@ -50,11 +50,8 @@ pub fn rewritten(
     caught_up(session)?;
     let hand = Hand::default();
     let asked = Asked {
-        session,
-        record,
         opens,
-        hand: &hand,
-        stopped,
+        ..Asked::of(session, record, &hand, stopped)
     };
     let mut once = BTreeSet::new();
     if !wanted.iter().all(|one| once.insert(one.id)) {
