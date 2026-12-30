@@ -21,8 +21,6 @@ mod list;
 
 pub(crate) use asked::needs;
 
-pub(crate) use asked::needs;
-
 const DOCS: &str = "docs.read";
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
