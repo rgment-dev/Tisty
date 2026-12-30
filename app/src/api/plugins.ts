@@ -65,6 +65,10 @@ export const pluginCites = (id: string, doc: string, to: string): Promise<void> 
 export const pluginStanding = (id: string, method: string, path?: string): Promise<Lacks | null> =>
   invoke("plugin_standing", { id, method, path: path ?? null });
 
+/** Whether the person lets assistants in, or null for a plugin that may not know. */
+export const pluginAssistants = (id: string): Promise<boolean | null> =>
+  invoke("plugin_assistants", { id });
+
 export interface FolderKept {
   readonly folder: string;
   readonly ask: Lacks["ask"] | null;

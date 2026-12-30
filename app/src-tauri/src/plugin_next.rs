@@ -5,6 +5,7 @@ use tisty_plugin::family::Door;
 use tisty_plugin::record::Installed;
 
 mod activity;
+pub mod assistants;
 mod clock;
 mod device;
 mod drafts;

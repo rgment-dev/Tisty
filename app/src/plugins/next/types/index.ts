@@ -10,6 +10,7 @@ export type * from "./history";
 export type * from "./live";
 export type * from "./mirror";
 export type * from "./network";
+export type * from "./permissions";
 export type * from "./places";
 export type * from "./processes";
 export type * from "./reviews";
