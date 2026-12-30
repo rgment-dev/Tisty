@@ -36,7 +36,8 @@ fn a_mirror_that_goes_takes_nothing_away_and_its_name_brings_back_no_pause_of_th
 
     let (state, paths) = room.now();
     assert_eq!(state.mirrors().count(), 0);
-    assert!(file.exists() && paths.docs().join(&doc).exists());
+    let written = tisty_core::docs::resolve(&paths.docs(), &doc).unwrap();
+    assert!(file.exists() && written.exists());
     assert!(state.docs.values().any(|one| one.file == doc));
     let book = looked.book().unwrap();
     assert!(book.stands_still(&one("a")) && !book.stands_still(&one("b")));
