@@ -412,8 +412,7 @@ defence, because the remedy barely exists.
 - Does not use AI or machine learning on your data. The natural-language
   parser is deterministic rules running locally, and Tisty itself sends nothing
   to any model. If you connect an assistant of your own, read "the door you can
-  open" below, and if you let a plugin talk with one, read *Plugins*: what it
-  carries is its doing and your choice, never Tisty's.
+  open" below: what it carries is its doing and your choice, never Tisty's.
 - Does not upload crash reports.
 - Does not make background network calls beyond those named here: the version
   check below and the download that follows it when you turned on automatic
@@ -1307,12 +1306,12 @@ deletes what it had saved on this computer, never your tasks or documents, and
 an update does not bring it back. One you install again shows you its
 permissions first, with the optional ones left for you to mark. If a new version
 of one asks for a new permission it cannot work without, it stays closed until
-you answer. An optional one comes turned off, and you are asked the first time
-the plugin needs it. The one exception is the first time an installer brings one
-you already had: its new permissions come given, once, and what you had turned
-off stays off until you turn it on. Plugins made by others stay out until you
-turn on **Allow community plugins**, which is off by default. What follows holds
-for Tisty's own and for theirs.
+you answer. In any plugin, an optional one you have not given comes turned off,
+and you are asked the first time the plugin needs it. The one exception is the
+first time an installer brings one you already had: its new permissions come
+given, once, and what you had turned off stays off until you turn it on. Plugins
+made by others stay out until you turn on **Allow community plugins**, which is
+off by default. What follows holds for Tisty's own and for theirs.
 
 - **A plugin reaches only the servers you approved.** It runs in a frame of its
   own, under a policy that lets it load and fetch nothing but its own package's
@@ -1432,39 +1431,12 @@ for Tisty's own and for theirs.
   `private/addon-alarms/`, both on this computer and never synced. A version it
   keeps of a document sits with that document's other earlier versions, and one
   with a name stays there if you remove the plugin.
-- **Talking with an agent of yours.** With `talks.open`, a plugin that was
-  reviewed may open an agent you already have on this computer and talk with it.
-  It is off until you turn it on in Settings › Agents, and only for the agents
-  you add there and the plugins you choose for each. The agent is a program of
-  someone else's: it runs with your own permissions, can read files on this
-  computer, and sends what it reads and what is written to it to its own service,
-  under its own terms. Tisty adds nothing to that and sends no conversation
-  anywhere itself.
-  The plugin sees the conversation, with what the agent read on this computer
-  too. Tisty covers the passwords and keys it recognizes there, but not one
-  written in another way, and a plugin with `secrets.pass` gets them uncovered.
-  You send each message, unless you also gave `talks.send`: then the plugin may
-  send some by itself, up to a number a day you set, and only to an agent that
-  Tisty saw ask before it acts.
-  What is said is held in memory while the conversation is open, and Tisty does
-  not write it to the disk. It notes on this computer, in `private/`, the agents
-  you added with their command, folder and limits, how many messages plugins sent
-  that day, and up to 200 past conversations of each plugin, so you can go on
-  with one: their title, their agent, the folder, what they were about and when.
-  None of it is synced or put in a backup. The agent may
-  keep the conversation in files of its own, which Tisty neither reads nor
-  deletes.
-- **What a plugin sends after talking with an agent.** What such a plugin sends
-  could come from any file the agent read. So while a plugin may talk with one,
-  and ever after if it did, Tisty asks you about each thing it would send, look
-  up on the internet, open in your browser with data in the address, run as a
-  script or write in a folder. Without `sends.confirmed`, it sends nothing. The
-  dialog shows where it goes and all that goes, and points out what looks like a
-  key. A yes is for that one time, and the plugin learns
-  only that you allowed it or not. Tisty holds what it shows in memory and keeps
-  no copy. That the plugin talked with an agent is noted in
-  `private/addon-talked/` on this computer until you remove it, and so are the
-  sites you let it open without asking, in `private/addon-sites/`.
+- **Links a plugin opens.** With `ui.open`, a plugin may open in your browser a
+  link of a document it reads. One you wrote yourself opens at once; before any
+  other, Tisty shows you the whole address, and you decide. There you may let
+  that plugin open that site without asking again, only for an address that says
+  nothing but which page it is. Those sites stay in `private/addon-sites/` on
+  this computer, never synced, and you take them back in the plugin's settings.
 - **How you sync.** With `sync.read`, a plugin sees whether this computer
   syncs through a folder, a cloud or not at all, and when it last did: never
   the place, the provider or the account. With `sync.run` it may set out a
