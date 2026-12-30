@@ -1,11 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tisty_core::api::documents::selecting::{
-    Computer, ComputerMark, Pattern, Selection, Wanted, Ways,
+    Beside, Computer, ComputerMark, Pattern, Selection, Wanted, Ways,
 };
 use tisty_core::model::{DocId, Tag};
-use tisty_plugin::calls::things::{ComputerOf, FieldValue, FieldWanted, Fields, Filter, Named};
-use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::calls::things::{
+    ComputerOf, FieldValue, FieldWanted, Fields, Filter, MOST_WANTED, Named,
+};
+use tisty_plugin::calls::{Fault, Few, Line, Refused};
 
 /// The document a plugin names, or none when it is not there or the plugin does not reach it.
 pub type Finds<'a> = &'a dyn Fn(&str) -> Option<DocId>;
@@ -23,6 +25,7 @@ pub fn selection(asked: Filter, finds: Finds<'_>, at: &str) -> Result<Selection,
         marked,
         made_here,
         fields,
+        beside,
         head,
     } = asked;
     let parent = match &parent.0 {
@@ -56,8 +59,22 @@ pub fn selection(asked: Filter, finds: Finds<'_>, at: &str) -> Result<Selection,
         },
         made_here,
         fields: wanted(fields.0).ok_or_else(wrong)?,
+        beside: others(beside.0).ok_or_else(wrong)?,
         head: wanted(head.0).ok_or_else(wrong)?,
     })
+}
+
+fn others<const EACH: usize, const MOST: usize>(
+    asked: Option<Named<Few<Line<EACH>, MOST>, MOST_WANTED>>,
+) -> Option<Beside> {
+    let each = asked.into_iter().flat_map(|all| all.0);
+    let all: Option<BTreeMap<String, Vec<Pattern>>> = each
+        .map(|(name, says)| {
+            let says = says.into_iter().map(|one| Pattern::read(one.as_str()).ok());
+            Some((name, says.collect::<Option<_>>()?))
+        })
+        .collect();
+    Beside::try_from(all?).ok()
 }
 
 fn wanted<const MOST: usize>(asked: Option<Named<FieldWanted, MOST>>) -> Option<Wanted> {

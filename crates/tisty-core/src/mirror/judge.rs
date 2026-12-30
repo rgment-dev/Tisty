@@ -175,6 +175,10 @@ pub enum Why {
     NotHere,
     /// The system lets nobody into the place.
     Shut,
+    /// The piece is more than once in its file, or another one that comes later takes its place.
+    Repeated,
+    /// It would touch what connects a program to an agent, and no yes allows it.
+    Connects,
     Failed,
 }
 

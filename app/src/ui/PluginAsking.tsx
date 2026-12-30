@@ -42,6 +42,7 @@ import PlacesAsking from "./PlacesAsking";
 import PluginAgentsAsking from "./PluginAgentsAsking";
 import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
+import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
 import { useRestInert } from "./restInert";
 import { useSeenToEnd } from "./seenToEnd";
@@ -58,6 +59,7 @@ const WRITE_TITLE = {
   keeps: "pluginWriteKeepsTitle",
   theirs: "pluginWriteTheirsTitle",
   strikes: "pluginWriteStrikesTitle",
+  returns: "pluginWriteReturnsTitle",
 } as const;
 
 const WRITE_YES = {
@@ -70,6 +72,7 @@ const WRITE_YES = {
   keeps: "pluginWriteYesKeeps",
   theirs: "pluginWriteYesTheirs",
   strikes: "pluginWriteYesStrikes",
+  returns: "pluginWriteYesReturns",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
@@ -470,6 +473,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
+  if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;

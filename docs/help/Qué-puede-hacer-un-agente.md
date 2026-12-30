@@ -54,6 +54,7 @@ Terminar, descartar y borrar siempre es tuyo.
 - **Guardar una copia de un archivo** que le indiques, en una tarea o dentro de un documento.
 - **Agregar a tu Diario**, mientras está abierto a los agentes y solo cuando se lo pides. Sus palabras van al final de hoy, o de un día pasado que nombres, bajo una línea con el minuto y su nombre.
 - **Leer y buscar** lo que ya hay, incluido el archivo.
+  - Si escribes con tus palabras, en un documento que tu agente ve, el nombre de algo que le ocultaste, tu agente lo lee.
 - **Proponer un cambio a tus reglas y skills de [Agentes](Carpeta-AGENTS#una-propuesta-de-tu-agente)**: queda aparte, en la ficha del documento, hasta que lo apruebas o lo descartas.
 - **Proponerte [algo nuevo](Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente)** cuando se lo pides: una regla, una skill, un hook o una memoria. Espera en **Esperan por ti** y no es un documento hasta que lo apruebas.
 

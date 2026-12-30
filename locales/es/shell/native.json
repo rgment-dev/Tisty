@@ -37,5 +37,10 @@
   "pluginUnsavedCloseYes": "Cerrar sin guardar",
   "pluginUnsavedQuit": "«{{name}}» dice que hay cambios sin guardar. ¿Salir de Tisty sin guardarlos?",
   "pluginUnsavedQuitYes": "Salir sin guardar",
-  "pluginUnsavedStay": "Quedarme"
+  "pluginUnsavedStay": "Quedarme",
+  "reviewChange": "Un cambio en «{{name}}»",
+  "reviewNew": "Un documento nuevo: «{{name}}»",
+  "reviewRuns": "Es un script que puede correr en este equipo.",
+  "reviewStale": "El documento cambió después de esta propuesta.",
+  "reviewUntitled": "Sin título"
 }

@@ -174,6 +174,13 @@ pub(super) fn updated(
     let new = judged.admission.manifest();
     // With the session let go, since the system may stop to ask the person. One left behind is still never sent.
     let _ = crate::plugin_secrets::keep_declared(&private, &new.id, &new.contributes.settings);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        let plugins = held(session).paths.plugins();
+        if let Ok(record) = super::record_of(&plugins, &new.id) {
+            crate::plugin_next::history::heard(session, &record);
+        }
+    }
     Ok(())
 }
 
@@ -214,6 +221,8 @@ fn replaced(
                 let _ = crate::plugin_synced::turned(&now, &record, &was);
             }
             swapped.map_err(|why| failed(&why))?;
+            #[cfg(tisty_flag = "plugin_api_next")]
+            crate::plugin_next::drafts::turned(&now.paths, &was, &record);
             let _ = crate::plugin_health::paused(&cache, id, false);
             Ok(())
         });

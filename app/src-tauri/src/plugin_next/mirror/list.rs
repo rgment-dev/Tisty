@@ -299,7 +299,7 @@ fn gathered(
 /// The things that go to each file, whoever's the mirror is.
 fn rivals(laid: &Laid) -> Rivals {
     let due = laid.due.iter().map(|one| (one.at(), one.id));
-    let held = laid.held.iter();
+    let held = laid.held.iter().filter(|one| one.why == Why::Two);
     let held = held.filter_map(|one| Some((one.at.as_deref()?, one.doc?)));
     let mut all = Rivals::new();
     for (at, doc) in due.chain(held) {
@@ -447,6 +447,8 @@ fn stands(act: Act) -> Stands {
         Why::Shut => (State::Cannot, "shut"),
         Why::Secret | Why::Covered => (State::Cannot, "secret"),
         Why::Astray => (State::Cannot, "astray"),
+        Why::Repeated => (State::Cannot, "repeated"),
+        Why::Connects => (State::Cannot, "connects"),
         Why::Barred => (State::Cannot, "barred"),
         Why::Linked | Why::TooBig | Why::Unfit | Why::Unread | Why::Failed => {
             (State::Cannot, "cannot")

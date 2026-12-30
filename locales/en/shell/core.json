@@ -85,7 +85,7 @@
     "onlyBack": "It changed in Tisty, and it only brings what is in the file.",
     "outside": "The file changed outside Tisty.",
     "older": "The file went back to something it said before.",
-    "stranger": "There was already a file there with other words.",
+    "stranger": "There is already a file with other words: it is not touched until you choose which one stays.",
     "both": "It changed here and in the file.",
     "gone": "The file is not there any more.",
     "blank": "One side was left with no words, and Tisty does not empty the other.",
@@ -98,6 +98,8 @@
     "shut": "The system does not let Tisty into that folder.",
     "secret": "It holds a password or a key, so Tisty leaves it as it is.",
     "astray": "Its title or its fields make no name for a file.",
+    "repeated": "The same thing is in the file more than once, and Tisty cannot tell which one it is.",
+    "connects": "It connects another program to a service, and Tisty does not write that.",
     "barred": "Tisty does not let it be kept in that file.",
     "cannot": "Tisty cannot keep it in that file."
   }

@@ -17,6 +17,7 @@ import { FolderMark } from "./AssistantMark";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
 import { asksForMenu, menuAt } from "./menuKeys";
+import ReviewNotice from "./ReviewNotice";
 
 const PEEK = 8;
 const FORGOTTEN_AT_A_GLANCE = 5;
@@ -333,6 +334,7 @@ export default function Folder({
         </p>
 
         <AgentDrafts active={isAgents} off={!works} />
+        <ReviewNotice {...(folder && { folder: folder.id })} />
 
         {under.map((one) => {
           const closed = shut.has(one.id);

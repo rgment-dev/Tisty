@@ -118,7 +118,7 @@ pub fn of_agents(state: &State, here: &DeviceId) -> Vec<Waits> {
         by: by(&one.by, &one.via),
         at: one.at,
         print: one.print.clone(),
-        title: crate::docs::titled(&one.body),
+        title: super::title_of(&one.body),
         why: None,
     });
     let offered = |one: &crate::model::Drafted| {

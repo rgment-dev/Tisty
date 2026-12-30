@@ -24,6 +24,9 @@ use crate::to_window::ToWindow;
 use crate::{Refusal, Session, held};
 
 pub const PERMISSION: &str = "tasks.write";
+/// A board sorted at once may move this many: past them each waits its turn, and none is refused.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub const MOST_CHANGED: usize = 100;
 pub const A_WHILE: Duration = Duration::from_millis(A_WHILE_MS);
 
 /// When each plugin asked to write in the tasks, so none fills them faster than a person reads.
@@ -39,6 +42,20 @@ impl Pace {
         }
         begun.push_back(now);
         Ok(())
+    }
+
+    /// How long to wait for its turn to change one more, or none and the turn is taken.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub(crate) fn turn(&mut self, plugin: &str) -> Option<Duration> {
+        const LOOKS_AGAIN: Duration = Duration::from_millis(100);
+        let now = Instant::now();
+        let begun = self.0.entry(plugin.to_owned()).or_default();
+        begun.retain(|at| now.saturating_duration_since(*at) < A_WHILE);
+        if begun.len() >= MOST_CHANGED {
+            return Some(LOOKS_AGAIN);
+        }
+        begun.push_back(now);
+        None
     }
 
     fn give_back(&mut self, record: &Installed, at: Instant) {
@@ -71,6 +88,16 @@ impl Planned {
             ops,
             from: None,
             telling: Telling::None,
+        }
+    }
+
+    fn said(&self) -> Result<Value, Fault> {
+        match self.named == self.about {
+            true => said_of(Some(self.about), true),
+            false => Ok(serde_json::to_value(NoteWritten {
+                id: self.named.to_string(),
+            })
+            .map_err(|_| Refused::Failed)?),
         }
     }
 }
@@ -120,7 +147,6 @@ pub fn call(
         (Arc::clone(&session.state), session.paths.clone(), agent)
     };
     let planned = planned(&state, record, agent.as_ref(), method, args)?;
-    let agent = agent.ok_or(Refused::AgentsOff)?;
     let there = planned
         .from
         .as_deref()
@@ -133,7 +159,11 @@ pub fn call(
     if stopped() {
         return Err(Refused::Cancelled.into());
     }
-    let written = written(&paths, &agent, record, planned).inspect_err(|fault| {
+    let written = match agent {
+        Some(agent) => written(&paths, &agent, record, planned),
+        None => written_here(&mut held(session), record, planned),
+    }
+    .inspect_err(|fault| {
         // Tisty makes it again by itself while the store is busy: all its tries are one call.
         if fault.why == Refused::Busy {
             held(session).paced.give_back(record, at);
@@ -218,17 +248,21 @@ pub fn from_an_entry(
         return crate::answers::tasks::from_an_idea(now, text, &spoken, there, born)
             .map_err(unmade);
     }
-    let agent = now.seated_agent().cloned().ok_or(Refused::AgentsOff)?;
+    let agent = now.seated_agent().cloned();
     let plan =
         crate::answers::tasks::planned_from_an_idea(&now.state, text, &spoken, there, born, false)
             .map_err(unmade)?;
     let (planned, title) = signed_by_a_plugin(plan)?;
-    let planned = let_in(&now.state, &agent, planned)?;
+    let planned = let_in(&now.state, agent.as_ref(), planned)?;
     let made = Made {
         id: planned.about,
         title,
     };
-    written(&now.paths, &agent, record, planned).inspect_err(|fault| {
+    match agent {
+        Some(agent) => written(&now.paths, &agent, record, planned),
+        None => written_here(now, record, planned),
+    }
+    .inspect_err(|fault| {
         if fault.why == Refused::Busy {
             now.paced.give_back(record, at);
         }
@@ -260,7 +294,7 @@ fn task_of<'a>(state: &'a State, record: &Installed, id: Id) -> Result<&'a Task,
     task.is_open().then_some(task).ok_or(Refused::Locked)
 }
 
-fn spec(day: Day) -> DateSpec {
+pub(crate) fn spec(day: Day) -> DateSpec {
     let zone = jiff::tz::TimeZone::system();
     let zone = zone.iana_name().unwrap_or("UTC");
     match day {
@@ -359,7 +393,6 @@ pub fn planned(
     method: Method,
     args: &Value,
 ) -> Result<Planned, Fault> {
-    let agent = agent.ok_or(Refused::AgentsOff)?;
     let planned = match method {
         Method::TasksCreate => created(state, record, args)?,
         Method::TasksAddNote => noted(state, record, args)?,
@@ -368,10 +401,15 @@ pub fn planned(
     let_in(state, agent, planned)
 }
 
-// The same door the MCP is held to decides, so a plugin never has more than an assistant.
-fn let_in(state: &State, agent: &DeviceId, mut planned: Planned) -> Result<Planned, Fault> {
-    if !planned.ops.iter().all(|op| state.door_lets(agent, op)) {
-        return Err(Refused::Unfit.into());
+// The same door the MCP is held to decides, so a plugin never has more than an assistant. With none turned on, the next
+// minor signs with the person's computer, which has no door: what a plugin may write here is a task or a note, no more.
+fn let_in(state: &State, agent: Option<&DeviceId>, mut planned: Planned) -> Result<Planned, Fault> {
+    match agent {
+        Some(agent) if !planned.ops.iter().all(|op| state.door_lets(agent, op)) => {
+            return Err(Refused::Unfit.into());
+        }
+        None if cfg!(not(tisty_flag = "plugin_api_next")) => return Err(Refused::AgentsOff.into()),
+        _ => {}
     }
     planned.telling = state.telling(&planned.ops);
     Ok(planned)
@@ -385,19 +423,64 @@ fn unwritten(error: tisty_core::Error) -> Fault {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+fn written_here(_: &mut Session, _: &Installed, _: Planned) -> Result<Written, Fault> {
+    Err(Refused::AgentsOff.into())
+}
+
+/// Signed by the person's computer in the name of the plugin, with no assistant turned on.
+#[cfg(tisty_flag = "plugin_api_next")]
+fn written_here(now: &mut Session, record: &Installed, planned: Planned) -> Result<Written, Fault> {
+    let said = planned.said()?;
+    let Planned {
+        about,
+        named,
+        ops,
+        from,
+        telling,
+        ..
+    } = planned;
+    let whence = Whence {
+        way: None,
+        talks: crate::plugin_docs::converses(record),
+    };
+    let mut there = None;
+    let written = now
+        .words_from(whence, |now| {
+            now.as_plugin(&record.id, |now| {
+                now.telling(telling, |now| {
+                    now.commit_unless(ops, |events| match &from {
+                        // A note goes on a task that may have been moved, closed or put away since.
+                        None if named != about => {
+                            task_of(&State::replay(events), record, Id(about)).is_err()
+                        }
+                        None => State::gone_from(events, about),
+                        Some(from) => {
+                            there = already_there(&State::replay(events), record, from);
+                            there.is_some()
+                        }
+                    })
+                })
+            })
+        })
+        .map_err(unwritten)?;
+    match there {
+        Some(there) => there,
+        None if !written => Err(Refused::Missing.into()),
+        None => Ok(Written {
+            said,
+            told: Some(about),
+        }),
+    }
+}
+
 pub fn written(
     paths: &Paths,
     agent: &DeviceId,
     record: &Installed,
     planned: Planned,
 ) -> Result<Written, Fault> {
-    let said = match planned.named == planned.about {
-        true => said_of(Some(planned.about), true)?,
-        false => serde_json::to_value(NoteWritten {
-            id: planned.named.to_string(),
-        })
-        .map_err(|_| Refused::Failed)?,
-    };
+    let said = planned.said()?;
     let key = tisty_core::signing::mine(paths, agent);
     let mut store = Store::open(paths.store(), agent.clone())
         .map_err(unwritten)?

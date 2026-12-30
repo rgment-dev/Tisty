@@ -225,6 +225,7 @@ pub const LINKED: &[&str] = &[
 
 pub const READ: &str = "docs.read";
 const WRITE: &str = "docs.write";
+const HISTORY: &str = "history.";
 pub const LOCKED: &str = "docs.locked";
 pub const PRIVATE: &str = "docs.private";
 
@@ -492,6 +493,8 @@ pub fn reaches(record: &Installed, permission: &str, target: Target<'_>) -> bool
     let named = |kind: &String| match permission {
         READ => reads_type(record, kind),
         WRITE => kind == DIARY && writes_the_diary(record),
+        // Reading what is kept apart lets nobody into its history, which is asked for on its own.
+        one if one.starts_with(HISTORY) => reads_type(record, kind) && covered(),
         _ => false,
     };
     let granted = match target {
@@ -539,6 +542,13 @@ pub fn reaches_root(record: &Installed, permission: &str) -> bool {
         .granted
         .iter()
         .any(|grant| grant.id == permission && matches!(grant.reach, Reach::Root(_)))
+}
+
+/// Given over that very folder of Tisty's own, never over all or over one of the person's.
+pub fn holds_root(record: &Installed, permission: &str, root: Root) -> bool {
+    record.granted.iter().any(|grant| {
+        grant.id == permission && grant.reach == Reach::Root(root) && record.within_ceiling(grant)
+    })
 }
 
 pub fn holds_linked(record: &Installed) -> bool {
