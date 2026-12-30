@@ -2231,6 +2231,168 @@ test("the kit of the next minor", async (t) => {
     await assert.rejects(draft.left(), { why: "failed" });
   });
 
+  const MOVES = `import { dragging } from "./drag.js";
+const told = (window.told = []);
+document.body.style.margin = "0";
+const lists = document.createElement("div");
+lists.className = "lists";
+lists.style.cssText = "display:flex;width:500px;overflow-x:auto";
+const cards = dragging((what, where) => told.push(what + " to " + where), (where) => "On " + where);
+for (const name of ["one", "two", "three", "four"]) {
+  const place = document.createElement("section");
+  place.id = name;
+  place.style.cssText = "flex:0 0 200px;height:200px";
+  cards.land(place, name);
+  lists.append(place);
+}
+const card = document.createElement("div");
+card.id = "card";
+card.innerHTML = '<button type="button">Paint</button><select><option>a<option>b</select>';
+card.querySelector("button").onclick = () => told.push("pressed");
+card.querySelector("select").value = "b";
+cards.take(card, () => "an older one");
+cards.take(card, () => "paint");
+cards.take(lists, () => "every list");
+lists.style.color = "rgb(1, 2, 3)";
+document.body.append(lists);
+document.getElementById("one").append(card);
+const old = document.createElement("div");
+old.draggable = true;
+old.textContent = "The drag of the browser";
+old.style.cssText = "width:200px;height:40px";
+const well = document.createElement("div");
+well.style.cssText = "width:200px;height:80px";
+well.ondragover = (event) => { told.push("over"); event.preventDefault(); };
+well.ondrop = () => told.push("dropped");
+old.ondragstart = (event) => event.dataTransfer.setData("text/plain", "x");
+old.ondragend = () => told.push("ended");
+document.body.append(old, well);`;
+  const moving = async (work) => {
+    const bare = (name) => stripTypeScriptTypes(readFileSync(join(folder, name), "utf8")).replace("./draw.ts", "./draw.js");
+    const { built, told } = packed("moves", { ...view(), "view.html": page('<script type="module" src="./moves.js"></script>'), "draw.js": bare("draw.ts"), "drag.js": bare("drag.ts"), "moves.js": MOVES });
+    const mine = await (await its("simulated.mjs")).simulated({ built, told });
+    try {
+      const { frame } = await mine.open("view.html");
+      await frame.locator("#card").waitFor();
+      const { mouse, keyboard } = frame.page();
+      const told = () => frame.evaluate(() => window.told.splice(0));
+      const middleOf = async (what) => {
+        const { x, y, width, height } = await frame.locator(what).boundingBox();
+        return [x + width / 2, y + height / 2];
+      };
+      const press = async () => {
+        await frame.getByRole("button", { name: "Paint" }).hover();
+        await mouse.down();
+      };
+      const still = async () => {
+        await eventually(async () => (await frame.locator("[data-taken], [data-over], [inert]").count()) === 0, "nothing is left of the drag");
+        assert.equal(await frame.evaluate(() => document.documentElement.style.cursor), "");
+        assert.deepEqual(await told(), []);
+      };
+      await work({ frame, mouse, keyboard, told, middleOf, press, still });
+    } finally {
+      await mine.close();
+    }
+  };
+
+  await t.test("what is dragged lands where it is left, and a press is still a press", () =>
+    moving(async ({ frame, mouse, told, middleOf, press, still }) => {
+      await press();
+      await mouse.move(...(await middleOf("#two")), { steps: 6 });
+      assert.equal(await frame.locator("[data-over]").getAttribute("id"), "two");
+      assert.equal(await frame.locator("[inert]").count(), 1);
+      assert.equal(await frame.locator("[inert]").evaluate((one) => getComputedStyle(one).color), "rgb(1, 2, 3)");
+      assert.equal(await frame.locator("[inert] select").inputValue(), "b");
+      await mouse.up();
+      assert.deepEqual(await told(), ["paint to two"]);
+      await still();
+      await frame.getByRole("button", { name: "Paint" }).click();
+      assert.deepEqual(await told(), ["pressed"]);
+      await press();
+      await mouse.move(...(await middleOf("#two")), { steps: 6 });
+      await mouse.move(...(await middleOf("#one")), { steps: 6 });
+      await mouse.up();
+      await still();
+    }));
+
+  await t.test("a drag that is let go of, taken away or left outside moves nothing", () =>
+    moving(async ({ frame, mouse, keyboard, told, middleOf, press, still }) => {
+      const over = async () => {
+        await press();
+        await mouse.move(...(await middleOf("#two")), { steps: 6 });
+        await frame.locator("#two[data-over]").waitFor();
+      };
+      await over();
+      await keyboard.press("Escape");
+      await frame.locator("[data-taken]").waitFor({ state: "detached" });
+      await mouse.up();
+      await still();
+      for (const goes of ["blur", "pagehide", "pointercancel"]) {
+        await over();
+        await frame.evaluate((name) => dispatchEvent(new Event(name)), goes);
+        await frame.locator("[data-taken]").waitFor({ state: "detached" });
+        await mouse.up();
+        await still();
+      }
+      await over();
+      const { x, y } = await frame.locator("body").boundingBox();
+      await mouse.move(x - 60, y + 80, { steps: 4 });
+      await mouse.up();
+      await frame.evaluate(() => dispatchEvent(new Event("blur")));
+      await frame.getByRole("button", { name: "Paint" }).press("Enter");
+      assert.deepEqual(await told(), ["pressed"]);
+      await mouse.move(x + 60, y + 80, { steps: 4 });
+      await still();
+      await frame.getByRole("button", { name: "Paint" }).click();
+      assert.deepEqual(await told(), ["pressed"]);
+      await over();
+      await frame.evaluate(() => document.getElementById("card").remove());
+      await still();
+      await mouse.up();
+      await still();
+    }));
+
+  await t.test("what scrolls goes on by itself while something is held near its edge", () =>
+    moving(async ({ frame, mouse, told, middleOf, press }) => {
+      await press();
+      const [, y] = await middleOf("#two");
+      const { x, width } = await frame.locator(".lists").boundingBox();
+      await mouse.move(x + width - 10, y, { steps: 6 });
+      await frame.waitForFunction(() => document.querySelector(".lists").scrollLeft === 300);
+      await frame.locator("#four[data-over]").waitFor();
+      await mouse.up();
+      assert.deepEqual(await told(), ["paint to four"]);
+    }));
+
+  await t.test("the keys take it, go from place to place, leave it and let go of it", () =>
+    moving(async ({ frame, keyboard, told, still }) => {
+      const words = () => frame.getByRole("status").innerText();
+      await frame.getByRole("button", { name: "Paint" }).focus();
+      await keyboard.press("ArrowRight");
+      await still();
+      for (const key of ["Alt+ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight"]) await keyboard.press(key);
+      assert.equal(await words(), "On four");
+      await keyboard.press("ArrowLeft");
+      await keyboard.press("Space");
+      assert.deepEqual(await told(), ["paint to three"]);
+      await still();
+      for (const key of ["Alt+ArrowRight", "Escape", "Alt+ArrowRight", "ArrowLeft", "Enter", "Alt+ArrowRight", "Tab"]) await keyboard.press(key);
+      assert.equal(await words(), "");
+      await still();
+      await frame.getByRole("combobox").press("Alt+ArrowRight");
+      await still();
+    }));
+
+  await t.test("the drag of the browser never lands, as in Tisty", () =>
+    moving(async ({ frame, mouse, told, middleOf }) => {
+      await frame.getByText("The drag of the browser").hover();
+      await mouse.down();
+      await mouse.move(...(await middleOf("body > div:last-of-type")), { steps: 8 });
+      await mouse.up();
+      await frame.waitForFunction(() => window.told.length > 0);
+      assert.deepEqual(await told(), ["ended"]);
+    }));
+
   await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm", async () => {
     assert.deepEqual((await its("testing.mjs")).oneWay(calling("live.drop"), { permissions: [], methods: { "live.drop": [] } }, []), []);
     const built = packageOf("an alarm nobody hears", { manifest: { permissions: asks("ui.views", "clock.own") }, without: ["index.html"] });

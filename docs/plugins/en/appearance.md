@@ -82,6 +82,7 @@ You can also use another interface library. See [Libraries](libraries.md) first.
 ## Differences from a web page
 
 - Forms (`<form>`) are not submitted. Use a button with `type="button"`.
+- The browser's drag and drop (`draggable`, `ondrop`) does not work: on Windows, what is dragged never lands. Move things with pointer events, and offer the same with the keyboard.
 - Scripts inside the HTML do not run. Use separate files.
 - In a view with `"header": "own"`, the top 44 pixels move the window. Do not place buttons there, and leave the right end free, where Tisty says which plugin shows the view.
 - In a block, add `:root[data-pointed]` next to `:hover`. The block may appear under a pointer that has not moved.
