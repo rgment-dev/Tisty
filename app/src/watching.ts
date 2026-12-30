@@ -78,15 +78,17 @@ export function useAloneOffer(looked: unknown) {
   return { alone, settleAlone };
 }
 
-export function useTight() {
-  const [tight, setTight] = useState(() => window.innerWidth < TIGHT);
+export function useAcross() {
+  const [across, setAcross] = useState(() => window.innerWidth);
   useEffect(() => {
-    const look = () => setTight(window.innerWidth < TIGHT);
+    const look = () => setAcross(window.innerWidth);
     window.addEventListener("resize", look);
     return () => window.removeEventListener("resize", look);
   }, []);
-  return tight;
+  return across;
 }
+
+export const useTight = () => useAcross() < TIGHT;
 
 export function useAloud() {
   const aloud = useFleetingHeld("");

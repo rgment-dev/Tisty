@@ -1,0 +1,50 @@
+use std::sync::Mutex;
+
+use tauri::Manager;
+
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::{kept, left, name_of};
+use super::{record_of, removed};
+use crate::viewing::plugin_setup::{self, Changed};
+use crate::{Answer, Refusal, Session, held};
+
+#[tauri::command]
+pub fn plugin_remove(
+    id: String,
+    everywhere: Option<bool>,
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    session: tauri::State<'_, Mutex<Session>>,
+    approved: tauri::State<'_, crate::plugin_bridge::Approved>,
+) -> Answer<()> {
+    plugin_setup::main_or_its_own(&window, &id)?;
+    let paths = held(&session).paths.clone();
+    let record = record_of(&paths.plugins(), &id)?;
+    // Still open in a frame, it could write its store again after the removal emptied it.
+    approved.close(&record.id);
+    if let Some(live) = app.try_state::<crate::plugin_frame::Live>() {
+        live.close(&record.id);
+    }
+    // First, so one that cannot be told to the other computers changes nothing here.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if everywhere == Some(true) {
+        // What another computer left meanwhile goes too.
+        crate::session::caught_up(&session)?;
+        kept::let_go(&mut held(&session), crate::plugin_synced::whose(&record))?;
+    }
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let _ = everywhere;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let (texts, name) = (
+        crate::plugin_next::drafts::held_by(&paths, &record.id).unwrap_or_default(),
+        name_of(&app, &session, &record),
+    );
+    removed(&paths, &record).map_err(|_| Refusal::of("unwritable"))?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    left::called(&paths, texts, &name);
+    plugin_setup::tell(&app, window.label(), Changed::of(&id));
+    plugin_setup::closed(&app, &id);
+    Ok(())
+}
