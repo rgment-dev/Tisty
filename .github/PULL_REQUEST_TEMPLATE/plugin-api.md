@@ -1,5 +1,5 @@
-<!-- For changes to what a plugin may ask of Tisty. How it is done, and the rules
-named below, are in docs/PLUGIN-API.md. -->
+<!-- For changes to what a plugin may ask of Tisty. How it is done, and the
+rules named below, are in docs/PLUGIN-API.md. -->
 
 ## What a plugin can do now
 
@@ -16,8 +16,8 @@ say why. -->
 
 ## What protects them less
 
-<!-- "Nothing", or what goes down, why, and the day it was decided: a permission, a
-risk, a question, a place that opens or a sentence they read. -->
+<!-- "Nothing", or what goes down, why, and the day it was decided: a
+permission, a risk, a question, a place that opens or a sentence they read. -->
 
 ## What a person has to look at
 
