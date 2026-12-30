@@ -60,6 +60,8 @@ export interface ScriptShown {
   readonly again: boolean;
   /** Where and when it will be used, in the words of its plugin, which nobody checked. */
   readonly used: string | null;
+  /** Its lines end as in Windows, and Tisty changes that to run it. */
+  readonly changesLineEnds: boolean;
   /** It holds a password or a key Tisty knows. */
   readonly secret: boolean;
   /** So do the ways to call it. */

@@ -202,6 +202,20 @@ fn a_secret_is_told_to_the_person_and_never_to_the_plugin() {
 }
 
 #[test]
+fn a_script_with_the_line_ends_of_windows_is_kept_as_it_is_and_the_person_told() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let script = "echo a\r\nexit 0\r\n";
+    let args = json!({ "scripts": [{ "name": "s.sh", "script": script }] });
+    let taken = taken_of(args).unwrap().remove(0);
+    assert_eq!(taken.one.script, script);
+    assert!(shown(&taken, false).unwrap().changes_line_ends);
+
+    let plain = json!({ "scripts": [{ "name": named("s"), "script": "exit 0\n" }] });
+    assert!(!asks(home.path(), plain).1.scripts[0].changes_line_ends);
+}
+
+#[test]
 fn the_person_sees_as_whom_it_runs_in_a_distribution() {
     let distro = Distro {
         id: "{12345678-1234-1234-1234-123456789abc}".into(),

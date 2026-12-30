@@ -466,6 +466,7 @@
   "pluginScriptUser": "Avec l'utilisateur",
   "pluginScriptRoot": "Il s'exécute en tant que root : il peut tout lire, modifier et supprimer dans ce Linux.",
   "pluginScriptDistroPath": "Parmi les programmes de Windows, il ne peut appeler que ceux fournis avec Windows.",
+  "pluginScriptLineEnds": "Ses lignes se terminent comme sous Windows. Tisty le change à l'exécution et le garde tel quel.",
   "pluginScriptAgain": "Il remplace celui que tu avais approuvé, même si tu l'avais mis en pause.",
   "pluginScriptKeeps": "Le programme qui l'appelle peut lui dire d'où charger d'autre code, avec {{name}}. Tu ne vois pas ce code ici.",
   "pluginScriptWay": "Une façon de l'appeler",

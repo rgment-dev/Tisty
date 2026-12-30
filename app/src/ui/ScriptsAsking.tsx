@@ -152,7 +152,11 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
     one.keeps.length > 0 && fill("pluginScriptKeeps", one.keeps.join(", ")),
     hides(lines) && t("pluginScriptHides"),
   ].filter((said): said is string => typeof said === "string");
-  const reaches = distro && <p>{t("pluginScriptDistroPath")}</p>;
+  const asides = [
+    one.changesLineEnds && t("pluginScriptLineEnds"),
+    distro && t("pluginScriptDistroPath"),
+  ].filter((said): said is string => typeof said === "string");
+  const beside = asides.map((said) => <p key={said}>{said}</p>);
   return (
     <section aria-label={plainToSee(one.name)} className="mt-4 border-t border-hair pt-3">
       <h3 className="text-[13px] font-medium text-ink">
@@ -190,8 +194,8 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
         </p>
       ))}
       <WholeScript flat text={one.script} />
-      {lines.length === 0 && reaches && (
-        <div className="mt-2 text-[12.5px] text-soft">{reaches}</div>
+      {lines.length === 0 && beside.length > 0 && (
+        <div className="mt-2 text-[12.5px] text-soft">{beside}</div>
       )}
       {lines.length > 0 && (
         <details
@@ -206,7 +210,9 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
               <Way key={line.name} line={line} />
             ))}
           </ul>
-          {reaches && <div className="border-t border-hair px-3 py-2 text-soft">{reaches}</div>}
+          {beside.length > 0 && (
+            <div className="border-t border-hair px-3 py-2 text-soft">{beside}</div>
+          )}
         </details>
       )}
     </section>

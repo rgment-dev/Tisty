@@ -841,6 +841,15 @@ fn what_a_caller_takes_to_send_is_not_the_scripts_time_and_a_no_meanwhile_still_
 }
 
 #[test]
+fn a_script_with_the_line_ends_of_windows_runs_as_it_is_read() {
+    let home = Home::new();
+    home.approves("\u{feff}x=1\r\nif [ \"$x\" = 1 ]; then\r\n  echo in\r\nfi\r\nexit 7\r\n");
+    let out = home.call();
+    assert_eq!(out.status.code(), Some(7), "{out:?}");
+    assert_eq!(text(&out.stdout), "in\n");
+}
+
+#[test]
 fn a_no_while_it_runs_ends_the_call_though_the_caller_never_closes_what_it_sends() {
     let home = Home::new();
     home.approves(": > \"$ROOM/begun\"; sleep 60\n");

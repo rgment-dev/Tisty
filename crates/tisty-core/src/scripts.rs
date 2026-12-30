@@ -672,10 +672,19 @@ fn swept(rooms: &Path, now: SystemTime) {
     }
 }
 
+/// Whether its line ends are changed to run it. The copy kept stays as it was approved.
+pub fn changes_line_ends(wanted: &Wanted) -> bool {
+    let bash = wanted.name.ends_with(".sh") || wanted.distro.is_some();
+    bash && wanted.script.contains("\r\n")
+}
+
 // Windows PowerShell reads a script with no mark in the system's own code page, where a dash or an accent can close a
 // string, and Python in whichever one a comment of the script names, where a comment can hold code. With the mark both
-// read the very text the person was shown, or refuse to.
+// read the very text the person was shown, or refuse to. Bash takes the end of a line of Windows for a letter more.
 fn spelled(ending: &str, script: &[u8]) -> Vec<u8> {
+    if ending == "sh" {
+        return crate::agents::for_linux(script.to_vec());
+    }
     let misread = match ending {
         "ps1" => !script.is_ascii(),
         "py" => true,

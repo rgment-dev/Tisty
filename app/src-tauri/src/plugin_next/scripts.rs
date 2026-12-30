@@ -80,6 +80,8 @@ pub struct Shown {
     again: bool,
     /// Where and when it will be used, as its plugin says it.
     used: Option<String>,
+    /// Whether its lines end as in Windows and are changed to run it.
+    changes_line_ends: bool,
     /// Whether it holds a password or a key Tisty knows, and whether its lines do. The plugin is not told.
     secret: bool,
     secret_in_lines: bool,
@@ -280,8 +282,7 @@ fn judged(one: &Wanted) -> Result<(), Fault> {
         Err(Unfit::Manner) => return Err(Refused::TooBig.into()),
         Err(Unfit::Io(_)) => return Err(Refused::Failed.into()),
     }
-    let shell = extension(&one.name) == Some("sh");
-    if (shell && one.script.contains('\r')) || ends_a_line_unseen(&one.script) {
+    if ends_a_line_unseen(&one.script) {
         return Err(Refused::Unfit.into());
     }
     Ok(())
@@ -410,6 +411,7 @@ fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
         lines: one.manner.lines.clone(),
         again,
         used: taken.used.clone(),
+        changes_line_ends: scripts::changes_line_ends(one),
         secret: known_secret(&one.script),
         secret_in_lines: said.any(|text| known_secret(&text)),
     })
