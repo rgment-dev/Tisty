@@ -30,6 +30,9 @@ pub const BACK: &str = "mirror.in";
 /// Whether a plugin has that permission, over a document or at all.
 pub type May<'a> = &'a dyn Fn(&State, &Installed, Option<&Kept>, &str) -> bool;
 
+/// Why one file of a place may not go these ways, by where it ends up.
+pub type Lets<'a> = &'a dyn Fn(&Installed, &str, &Path, Ways) -> Result<(), Why>;
+
 /// What a round asks of the app, each time anew: any of it may have changed since the last look.
 pub struct Ground<'a> {
     pub session: &'a Mutex<Session>,
@@ -41,8 +44,7 @@ pub struct Ground<'a> {
     pub may: May<'a>,
     /// The folder a place of it is here, once it may do there all that these ways take.
     pub places: &'a dyn Fn(&Installed, &str, Ways) -> Result<Place, Why>,
-    /// Why one file of a place may not go these ways, by where it ends up.
-    pub lets: &'a dyn Fn(&Installed, &str, &Path, Ways) -> Result<(), Why>,
+    pub lets: Lets<'a>,
     /// Told of each document that took words from outside, for whoever has it open.
     pub wrote: &'a dyn Fn(Stirred),
 }

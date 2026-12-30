@@ -389,7 +389,9 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
     room.doc("# One\n\nFirst.\n");
     let fewer = || holding(&["docs.read", "docs.write", "mirror.out", "mirror.in"]);
     let told = room.round_with(&|_| Some(fewer()), &|_, _, _| room.here());
-    assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
+    assert_eq!(whys(&told), [Why::Unagreed]);
+    assert_eq!(acts(told), []);
+    assert_eq!(room.says("One.md"), None);
     let seen = Cell::new(0);
     let halfway = |_: &Whose| {
         seen.set(seen.get() + 1);
@@ -568,17 +570,6 @@ fn a_file_its_folder_may_not_have_waits_and_one_barred_halfway_is_not_written() 
     assert_eq!(whys(&laid), [Why::Barred]);
     assert_eq!(acts(laid), [Act::Rest]);
     assert!(room.says("One.md").is_none() && room.says("Two.md").is_some());
-}
-
-#[test]
-fn a_mirror_that_may_go_only_one_of_its_ways_goes_none() {
-    let room = Room::new(BOTH);
-    room.doc("# One\n\nFirst.\n");
-    let only_out = holding(&["docs.read", "tasks.read", "mirror.out"]);
-    let told = room.round_with(&|_| Some(only_out.clone()), &|_, _, _| room.here());
-    assert!(told.stood.is_empty());
-    assert_eq!(whys(&told), [Why::Unagreed]);
-    assert_eq!(room.says("One.md"), None);
 }
 
 #[test]
