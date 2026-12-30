@@ -701,7 +701,7 @@
         "id": "Id of the folder.",
         "name": "Name of the folder, as the person sees it.",
         "parent": "Id of the folder that contains it. It is `null` if it is not inside another or if that folder is outside the plugin's reach.",
-        "shown": "Whether the person has the plugin show this very folder. The folders inside it go with it."
+        "shown": "Whether the person has the plugin show this very folder. The folders inside it go with it. Since the API 1.1."
       }
     },
     "DocsListFoldersArgs": {

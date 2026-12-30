@@ -150,7 +150,9 @@
         "head": "Campos que indican qué documento va antes que los demás de su grupo. No excluye ninguno.",
         "kinds": "Cualquiera de estos tipos, como los nombra el manifiesto que declara cada uno, o `diary`, `ideas` y `doc` para los propios de Tisty.",
         "parent": "Identificador de un documento, para sus páginas.",
-        "tags": "Etiquetas que debe tener el documento, todas ellas, sin `#`."
+        "tags": "Etiquetas que debe tener el documento, todas ellas, sin `#`.",
+        "madeHere": "Con `true`, solo los documentos creados en este equipo, estén donde estén ahora.",
+        "marked": "Cómo indica también la cabecera de un documento para qué equipo es. Un documento con ese campo va solo donde su carpeta indica el mismo equipo, o ninguno si el campo no nombra ninguno. Sin el campo, cuenta solo su carpeta. Se usa solo con `computers`."
       }
     },
     "ComputerOf": {
@@ -393,6 +395,13 @@
         "body": "Todo menos su cabecera.",
         "code": "El contenido de su único bloque de código.",
         "by-extension": "El cuerpo para un archivo Markdown, y el código para cualquier otro."
+      }
+    },
+    "ComputerMark": {
+      "is": "Cómo indica una cabecera para qué equipo es su documento.",
+      "fields": {
+        "as": "Texto del campo, con `{computer}` en el lugar del nombre del equipo, como `on-{computer}`.",
+        "field": "El campo."
       }
     }
   }

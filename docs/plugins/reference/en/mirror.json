@@ -150,7 +150,9 @@
         "head": "Fields that say which document goes before the others in its group. It leaves none out.",
         "kinds": "Any of these types, as named in the manifest that declares each one, or `diary`, `ideas` and `doc` for Tisty's own.",
         "parent": "Id of a document, for its pages.",
-        "tags": "Tags the document must have, all of them, without `#`."
+        "tags": "Tags the document must have, all of them, without `#`.",
+        "madeHere": "With `true`, only documents created on this computer, wherever they are now.",
+        "marked": "How the header of a document also says which computer it is for. A document with that field goes only where its folder says the same computer, or none if the field names none. Without the field, only its folder counts. It is used only with `computers`."
       }
     },
     "ComputerOf": {
@@ -393,6 +395,13 @@
         "body": "All of it except its header.",
         "code": "The content of its only block of code.",
         "by-extension": "The body for a Markdown file, and the code for any other."
+      }
+    },
+    "ComputerMark": {
+      "is": "How a header says which computer its document is for.",
+      "fields": {
+        "as": "Text of the field, with `{computer}` in place of the name of the computer, such as `on-{computer}`.",
+        "field": "The field."
       }
     }
   }

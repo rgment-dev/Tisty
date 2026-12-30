@@ -153,31 +153,38 @@
     "store.get": {
       "does": "Lee un dato guardado por el plugin.",
       "notes": [
-        "Cada plugin accede solo a sus propios datos. Se guardan en este equipo y se borran al eliminar el plugin."
+        "Cada plugin accede solo a sus propios datos. Un mismo nombre puede tener un dato por cada cosa de la que depende."
       ],
       "params": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": "De qué depende el dato. Si se omite, el dato que no depende de nada. Desde la API 1.1."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido."
+        "denied": "El plugin no tiene `store.own` ni `store.synced`.",
+        "invalid": "El nombre falta o no es válido.",
+        "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin."
       }
     },
     "store.set": {
       "does": "Guarda un dato del plugin y reemplaza el que tenía el mismo nombre.",
       "notes": [
-        "Los datos no se sincronizan con los demás equipos de la persona. El plugin debe funcionar aunque no encuentre nada guardado.",
-        "Un plugin puede guardar hasta 1000 nombres y 1 MB en total."
+        "Los datos se quedan en este equipo, salvo los que se guardan con `sync`. El plugin debe funcionar aunque no encuentre nada guardado.",
+        "Si dos equipos sincronizan el mismo nombre, queda el último dato guardado. Dos nombres distintos nunca se afectan.",
+        "Tisty conserva cada versión sincronizada, así que sincroniza un dato definitivo y no cada paso intermedio.",
+        "Lo que depende de una tarea que se repite sigue en su próxima fecha si está sincronizado."
       ],
       "params": {
         "key": "Nombre del dato, que elige el plugin. Máximo 128 caracteres, sin caracteres de control. No es una ruta de archivo.",
-        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito."
+        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito.",
+        "of": "De qué depende el dato: una tarea, un documento, una entrada o una carpeta que el plugin pueda leer. Cuando eso se elimina para siempre, el dato se elimina también. Desde la API 1.1.",
+        "sync": "Con `true`, sincroniza el dato con los demás equipos de la persona y requiere `store.synced`. Con `false`, lo deja solo en este y lo quita de los demás. Si se omite, queda como estaba; un dato nuevo se queda en este equipo, salvo que el plugin tenga solo `store.synced`. Desde la API 1.1."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido, o falta el valor.",
+        "denied": "El plugin no tiene `store.own` ni `store.synced`, o pidió sincronizar sin `store.synced`.",
+        "invalid": "El nombre falta o no es válido, falta el valor, o nada puede depender de lo que indica `of`.",
         "too-big": "El valor supera los 64 KB.",
-        "full": "El plugin superaría los 1000 nombres o 1 MB en total."
+        "full": "El plugin tendría demasiados nombres o demasiados datos, o alcanzó lo que puede guardar en un día. En ese caso, `data.kind` es `quota` y `data.untilAt` indica cuándo puede volver a guardar.",
+        "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin."
       }
     },
     "store.delete": {
@@ -186,11 +193,13 @@
         "Los demás datos del plugin no cambian."
       ],
       "params": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": "De qué depende el dato. Si se omite, el dato que no depende de nada. Desde la API 1.1."
       },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`.",
-        "invalid": "El nombre falta o no es válido."
+        "denied": "El plugin no tiene `store.own` ni `store.synced`.",
+        "invalid": "El nombre falta o no es válido.",
+        "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin."
       }
     },
     "store.list": {
@@ -198,9 +207,14 @@
       "notes": [
         "Los nombres llegan en orden alfabético, sin sus valores. Para leer uno, usa `store.get`."
       ],
-      "params": {},
+      "params": {
+        "of": "Solo los nombres de lo que depende de esto. Si se omite, los que no dependen de nada. Desde la API 1.1.",
+        "synced": "Con `true`, solo los que se sincronizan con los demás equipos de la persona; con `false`, solo los que se quedan en este. Si se omite, todos. Desde la API 1.1."
+      },
       "errors": {
-        "denied": "El plugin no tiene el permiso `store.own`."
+        "denied": "El plugin no tiene `store.own` ni `store.synced`.",
+        "missing": "Aquello de lo que depende el dato no existe o está fuera del alcance del plugin.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto."
       }
     },
     "sync.check": {
@@ -497,6 +511,21 @@
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
         "off": "La persona desactivó en Configuración algo que esta llamada necesita."
       }
+    },
+    "store.getAll": {
+      "does": "Lee lo que el plugin tiene guardado, con aquello de lo que depende cada dato.",
+      "notes": [
+        "Sirve para leer de una vez el mismo nombre en todas las tareas, o todo lo guardado, por páginas.",
+        "Se omite lo que depende de algo que el plugin no puede leer o que está en la papelera."
+      ],
+      "params": {
+        "key": "Solo los datos guardados con este nombre. Si se omite, todos.",
+        "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página."
+      },
+      "errors": {
+        "denied": "El plugin no tiene `store.own` ni `store.synced`.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto."
+      }
     }
   },
   "types": {
@@ -703,14 +732,17 @@
     "StoreGetArgs": {
       "is": "Parámetros de `store.get`.",
       "fields": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": "De qué depende el dato. Si se omite, el dato que no depende de nada. Desde la API 1.1."
       }
     },
     "StoreSetArgs": {
       "is": "Parámetros de `store.set`.",
       "fields": {
         "key": "Nombre del dato, que elige el plugin. Máximo 128 caracteres, sin caracteres de control. No es una ruta de archivo.",
-        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito."
+        "value": "Cualquier valor JSON. Máximo 64 KB una vez escrito.",
+        "of": "De qué depende el dato: una tarea, un documento, una entrada o una carpeta que el plugin pueda leer. Cuando eso se elimina para siempre, el dato se elimina también. Desde la API 1.1.",
+        "sync": "Con `true`, sincroniza el dato con los demás equipos de la persona y requiere `store.synced`. Con `false`, lo deja solo en este y lo quita de los demás. Si se omite, queda como estaba; un dato nuevo se queda en este equipo, salvo que el plugin tenga solo `store.synced`. Desde la API 1.1."
       }
     },
     "Deleted": {
@@ -722,7 +754,8 @@
     "StoreDeleteArgs": {
       "is": "Parámetros de `store.delete`.",
       "fields": {
-        "key": "Nombre con el que se guardó el dato."
+        "key": "Nombre con el que se guardó el dato.",
+        "of": "De qué depende el dato. Si se omite, el dato que no depende de nada. Desde la API 1.1."
       }
     },
     "ListOfKey": {
@@ -733,7 +766,11 @@
       }
     },
     "StoreListArgs": {
-      "is": "`store.list` no lleva parámetros."
+      "is": "`store.list` no lleva parámetros.",
+      "fields": {
+        "of": "Solo los nombres de lo que depende de esto. Si se omite, los que no dependen de nada. Desde la API 1.1.",
+        "synced": "Con `true`, solo los que se sincronizan con los demás equipos de la persona; con `false`, solo los que se quedan en este. Si se omite, todos. Desde la API 1.1."
+      }
     },
     "SyncState": {
       "is": "Estado de la sincronización de este equipo.",
@@ -1277,6 +1314,29 @@
         "id": "Identificador del paso, como lo devuelve `tasks.get`. Si se omite, es un paso nuevo y `text` es obligatorio.",
         "remove": "Si se quita.",
         "text": "Texto del paso."
+      }
+    },
+    "StoreGetAllArgs": {
+      "is": "Parámetros de `store.getAll`.",
+      "fields": {
+        "key": "Solo los datos guardados con este nombre. Si se omite, todos.",
+        "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página."
+      }
+    },
+    "ListOfStoreCard": {
+      "is": "Página de una lista de datos guardados.",
+      "fields": {
+        "items": "Datos de esta página.",
+        "next": "Valor que se envía en `after` para obtener la página siguiente. Es `null` en la última."
+      }
+    },
+    "StoreCard": {
+      "is": "Un dato guardado por el plugin.",
+      "fields": {
+        "key": "Nombre con el que se guardó.",
+        "of": "De qué depende, o `null` si no depende de nada.",
+        "synced": "Si se sincroniza con los demás equipos de la persona.",
+        "value": "El dato guardado."
       }
     }
   }

@@ -406,7 +406,7 @@
       "params": {
         "rows": "Todas las filas. Cada llamada reemplaza por completo las de la anterior.",
         "tree": "Identificador que tienen estas filas en `trees` del manifiesto.",
-        "folder": "Identificador de la carpeta donde van estas filas, solo para un árbol cuya carpeta elige la persona. La persona tiene que hacer que el plugin la muestre, y el plugin tiene que poder leerla."
+        "folder": "Identificador de la carpeta donde van estas filas, solo para un árbol cuya carpeta elige la persona. La persona tiene que hacer que el plugin la muestre, y el plugin tiene que poder leerla. Desde la API 1.1."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.trees`.",
@@ -769,7 +769,7 @@
       "fields": {
         "rows": "Todas las filas. Cada llamada reemplaza por completo las de la anterior.",
         "tree": "Identificador que tienen estas filas en `trees` del manifiesto.",
-        "folder": "Identificador de la carpeta donde van estas filas, solo para un árbol cuya carpeta elige la persona. La persona tiene que hacer que el plugin la muestre, y el plugin tiene que poder leerla."
+        "folder": "Identificador de la carpeta donde van estas filas, solo para un árbol cuya carpeta elige la persona. La persona tiene que hacer que el plugin la muestre, y el plugin tiene que poder leerla. Desde la API 1.1."
       }
     }
   }

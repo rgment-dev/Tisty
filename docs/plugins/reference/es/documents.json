@@ -701,7 +701,7 @@
         "id": "Identificador de la carpeta.",
         "name": "Nombre de la carpeta, como lo ve la persona.",
         "parent": "Identificador de la carpeta que la contiene. Es `null` si no está dentro de otra o si esa carpeta está fuera del alcance del plugin.",
-        "shown": "Si la persona hace que el plugin muestre esta misma carpeta. Las que contiene van con ella."
+        "shown": "Si la persona hace que el plugin muestre esta misma carpeta. Las que contiene van con ella. Desde la API 1.1."
       }
     },
     "DocsListFoldersArgs": {

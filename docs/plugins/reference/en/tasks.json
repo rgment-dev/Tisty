@@ -153,31 +153,38 @@
     "store.get": {
       "does": "Reads a value saved by the plugin.",
       "notes": [
-        "Each plugin can access only its own data. It is kept on this computer and deleted when the plugin is removed."
+        "Each plugin can access only its own data. The same name can hold one value for each thing it hangs from."
       ],
       "params": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": "What the value hangs from. If omitted, the value that hangs from nothing. Since the API 1.1."
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid."
+        "denied": "The plugin has neither `store.own` nor `store.synced`.",
+        "invalid": "The name is missing or not valid.",
+        "missing": "What the data hangs from does not exist or is outside the plugin's reach."
       }
     },
     "store.set": {
       "does": "Saves a value for the plugin, replacing any with the same name.",
       "notes": [
-        "The data is not synced with the person's other computers. The plugin must work even if it finds nothing saved.",
-        "A plugin can save up to 1,000 names and 1 MB in total."
+        "The data stays on this computer, unless it is saved with `sync`. The plugin must work even if it finds nothing saved.",
+        "If two computers sync the same name, the last value saved stays. Two different names never affect each other.",
+        "Tisty keeps each synced version, so sync a final value, and not each intermediate step.",
+        "What hangs from a task that repeats goes on to its next date when it is synced."
       ],
       "params": {
         "key": "Name of the value, chosen by the plugin. Up to 128 characters, with no control characters. It is not a file path.",
-        "value": "Any JSON value. Up to 64 KB once written."
+        "value": "Any JSON value. Up to 64 KB once written.",
+        "of": "What the value hangs from: a task, a document, an entry or a folder the plugin can read. When that is deleted for good, the value is deleted with it. Since the API 1.1.",
+        "sync": "With `true`, syncs the value with the person's other computers, and requires `store.synced`. With `false`, keeps it only on this one and removes it from the others. If omitted, it stays as it was; a new value stays on this computer, unless the plugin has only `store.synced`. Since the API 1.1."
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid, or the value is missing.",
+        "denied": "The plugin has neither `store.own` nor `store.synced`, or it asked to sync without `store.synced`.",
+        "invalid": "The name is missing or not valid, the value is missing, or nothing can hang from what `of` names.",
         "too-big": "The value exceeds 64 KB.",
-        "full": "The plugin would exceed 1,000 names or 1 MB in total."
+        "full": "The plugin would hold too many names or too much data, or it reached what it can save in a day. In that case `data.kind` is `quota` and `data.untilAt` says when it can save again.",
+        "missing": "What the data hangs from does not exist or is outside the plugin's reach."
       }
     },
     "store.delete": {
@@ -186,11 +193,13 @@
         "The plugin's other data does not change."
       ],
       "params": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": "What the value hangs from. If omitted, the value that hangs from nothing. Since the API 1.1."
       },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`.",
-        "invalid": "The name is missing or not valid."
+        "denied": "The plugin has neither `store.own` nor `store.synced`.",
+        "invalid": "The name is missing or not valid.",
+        "missing": "What the data hangs from does not exist or is outside the plugin's reach."
       }
     },
     "store.list": {
@@ -198,9 +207,14 @@
       "notes": [
         "The names come in alphabetical order, without their values. To read one, use `store.get`."
       ],
-      "params": {},
+      "params": {
+        "of": "Only the names of what hangs from this. If omitted, those that hang from nothing. Since the API 1.1.",
+        "synced": "With `true`, only those synced with the person's other computers; with `false`, only those that stay on this one. If omitted, both. Since the API 1.1."
+      },
       "errors": {
-        "denied": "The plugin does not have the permission `store.own`."
+        "denied": "The plugin has neither `store.own` nor `store.synced`.",
+        "missing": "What the data hangs from does not exist or is outside the plugin's reach.",
+        "invalid": "A parameter is missing, unknown or not in the right format."
       }
     },
     "sync.check": {
@@ -497,6 +511,21 @@
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
         "off": "The person turned off in Settings something this call needs."
       }
+    },
+    "store.getAll": {
+      "does": "Reads what the plugin has saved, with what each value hangs from.",
+      "notes": [
+        "It serves to read the same name on every task at once, or everything saved, in pages.",
+        "What hangs from something the plugin cannot read, or from something in the trash, is left out."
+      ],
+      "params": {
+        "key": "Only the values saved under this name. If omitted, all of them.",
+        "after": "Value of `next` from the previous page. If omitted, the first page is returned."
+      },
+      "errors": {
+        "denied": "The plugin has neither `store.own` nor `store.synced`.",
+        "invalid": "A parameter is missing, unknown or not in the right format."
+      }
     }
   },
   "types": {
@@ -703,14 +732,17 @@
     "StoreGetArgs": {
       "is": "Parameters of `store.get`.",
       "fields": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": "What the value hangs from. If omitted, the value that hangs from nothing. Since the API 1.1."
       }
     },
     "StoreSetArgs": {
       "is": "Parameters of `store.set`.",
       "fields": {
         "key": "Name of the value, chosen by the plugin. Up to 128 characters, with no control characters. It is not a file path.",
-        "value": "Any JSON value. Up to 64 KB once written."
+        "value": "Any JSON value. Up to 64 KB once written.",
+        "of": "What the value hangs from: a task, a document, an entry or a folder the plugin can read. When that is deleted for good, the value is deleted with it. Since the API 1.1.",
+        "sync": "With `true`, syncs the value with the person's other computers, and requires `store.synced`. With `false`, keeps it only on this one and removes it from the others. If omitted, it stays as it was; a new value stays on this computer, unless the plugin has only `store.synced`. Since the API 1.1."
       }
     },
     "Deleted": {
@@ -722,7 +754,8 @@
     "StoreDeleteArgs": {
       "is": "Parameters of `store.delete`.",
       "fields": {
-        "key": "Name the value was saved under."
+        "key": "Name the value was saved under.",
+        "of": "What the value hangs from. If omitted, the value that hangs from nothing. Since the API 1.1."
       }
     },
     "ListOfKey": {
@@ -733,7 +766,11 @@
       }
     },
     "StoreListArgs": {
-      "is": "`store.list` takes no parameters."
+      "is": "`store.list` takes no parameters.",
+      "fields": {
+        "of": "Only the names of what hangs from this. If omitted, those that hang from nothing. Since the API 1.1.",
+        "synced": "With `true`, only those synced with the person's other computers; with `false`, only those that stay on this one. If omitted, both. Since the API 1.1."
+      }
     },
     "SyncState": {
       "is": "Sync status of this computer.",
@@ -1277,6 +1314,29 @@
         "id": "Id of the step, as returned by `tasks.get`. If omitted, it is a new step and `text` is required.",
         "remove": "Whether to remove it.",
         "text": "Text of the step."
+      }
+    },
+    "StoreGetAllArgs": {
+      "is": "Parameters of `store.getAll`.",
+      "fields": {
+        "key": "Only the values saved under this name. If omitted, all of them.",
+        "after": "Value of `next` from the previous page. If omitted, the first page is returned."
+      }
+    },
+    "ListOfStoreCard": {
+      "is": "Page of a list of saved values.",
+      "fields": {
+        "items": "Values on this page.",
+        "next": "Value to send in `after` to get the next page. It is `null` on the last one."
+      }
+    },
+    "StoreCard": {
+      "is": "A value saved by the plugin.",
+      "fields": {
+        "key": "Name it was saved under.",
+        "of": "What it hangs from, or `null` if it hangs from nothing.",
+        "synced": "Whether it is synced with the person's other computers.",
+        "value": "The saved value."
       }
     }
   }
