@@ -760,6 +760,81 @@ fn a_plugin_showing_the_type_of_another_needs_to_write_in_it_too() {
     assert!(room.mounted(&sheets, &approved, id).is_none());
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+fn next_reader(writes: bool) -> (Installed, Opened) {
+    let (mut record, opened) = reader(true, writes);
+    record.api = "1.1.0".to_owned();
+    (record, opened)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn mounted_with(room: &Room, all: &[(Installed, Opened)], chosen: &Chosen) -> Option<Mounted> {
+    let (sheets, approved) = kept_in(all);
+    let id = room.of_kind(OWN_KIND);
+    let now = held(&room.session);
+    let today = jiff::civil::date(2026, 12, 21);
+    let root = now.paths.docs();
+    let kept = &now.state.docs[&id];
+    sheets.for_doc(&approved, chosen, &root, &now.state, kept, today)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn named(plugin: Option<&str>) -> Chosen {
+    Chosen {
+        kinds: [(OWN_KIND.to_owned(), plugin.map(str::to_owned))].into(),
+        ..Chosen::default()
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_that_only_reads_shows_the_type_of_another_once_chosen_and_says_it_cannot_write() {
+    let room = room();
+
+    let got = mounted_with(&room, &[next_reader(false)], &named(Some("reader"))).unwrap();
+
+    assert_eq!(got.plugin, "reader");
+    assert!(!got.sheet.writable);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_that_only_reads_takes_the_type_of_another_from_nobody_unasked() {
+    let room = room();
+    let all = [next_reader(false)];
+    let (sheets, approved) = kept_in(&all);
+
+    let ways = sheets.ways(&approved, &Chosen::default());
+    let way = the_way(&ways, OWN_KIND);
+
+    assert_eq!(way.plugin, None);
+    assert_eq!(way.others, text(&["reader"]));
+    assert_eq!(way.fresh, text(&["reader"]));
+    assert!(mounted_with(&room, &all, &Chosen::default()).is_none());
+    assert!(mounted_with(&room, &all, &named(None)).is_none());
+    assert!(mounted_with(&room, &all, &named(Some("gone"))).is_none());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_that_asked_to_write_and_may_not_leaves_the_type_of_another_as_markdown() {
+    let room = room();
+    let (mut record, opened) = next_reader(true);
+    record.granted.retain(|one| one.id != "docs.write");
+
+    let got = mounted_with(&room, &[(record, opened)], &named(Some("reader")));
+
+    assert!(got.is_none());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_made_for_the_first_api_still_needs_to_write_in_the_type_of_another() {
+    let room = room();
+
+    assert!(mounted_with(&room, &[reader(true, false)], &named(Some("reader"))).is_none());
+}
+
 #[test]
 fn the_type_of_a_plugin_that_is_not_there_is_shown_by_the_only_one_that_offers_it() {
     let room = room();

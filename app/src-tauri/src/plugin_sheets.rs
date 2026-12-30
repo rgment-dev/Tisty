@@ -154,7 +154,7 @@ impl Sheets {
             .filter_map(|kind| {
                 let kind = kind.as_str();
                 let offers = self.offers(approved, kind);
-                let holds = holder(kind, chosen, &offers).map(|one| one.plugin.clone());
+                let holds = held_by(approved, chosen, kind, &offers).map(|one| one.plugin.clone());
                 let plain = kind != FOLDER && chosen.kinds.get(kind) == Some(&None);
                 if offers.is_empty() {
                     return None;
@@ -197,7 +197,7 @@ impl Sheets {
         let shut = state.shut(kept.id) || state.held_away(kept);
         let held_back = shut && !unlocks(&record);
         let reached = |permission| doc_judged(state, &record, kept, permission, held_back);
-        if !reached(READS) || (others && !reached(WRITES)) {
+        if !reached(READS) || (others && !only_reads(&record) && !reached(WRITES)) {
             return None;
         }
         let above = kept.page_of.and_then(|up| state.docs.get(&up));
@@ -262,12 +262,39 @@ impl Sheets {
     ) -> Option<(Installed, Sheet)> {
         let offered = self.offered(approved, kind);
         let offers: Vec<Offer> = offered.iter().map(|(one, ..)| one.clone()).collect();
-        let holds = holder(kind, chosen, &offers)?.plugin.clone();
+        let holds = held_by(approved, chosen, kind, &offers)?.plugin.clone();
         offered
             .into_iter()
             .find(|(one, ..)| one.plugin == holds)
             .map(|(_, record, sheet)| (record, sheet))
     }
+}
+
+/// Whether it never asked to write in a document. One that did and may not here still leaves it as Markdown.
+fn only_reads(record: &Installed) -> bool {
+    record.speaks_next() && !record.declared.iter().any(|one| one.id == WRITES)
+}
+
+/// One that only reads takes the type of another once the person says so, or they could no longer write in it unasked.
+fn held_by<'a>(
+    approved: &Approved,
+    chosen: &Chosen,
+    kind: &str,
+    offers: &'a [Offer],
+) -> Option<&'a Offer> {
+    let asks = |one: &Offer| {
+        !one.official
+            && owner_of(kind) != Some(&one.plugin)
+            && approved
+                .record(&one.plugin)
+                .as_ref()
+                .is_some_and(only_reads)
+    };
+    let named = |one: &Offer| {
+        let said = chosen.kinds.get(kind).and_then(Option::as_ref);
+        said == Some(&one.plugin)
+    };
+    holder(kind, chosen, offers).filter(|one| kind == FOLDER || named(one) || !asks(one))
 }
 
 // A document of the person's own that says it is seen as notes is drawn as the ideas are, after any type of its own.
