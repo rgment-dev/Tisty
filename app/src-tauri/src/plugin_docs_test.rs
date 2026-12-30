@@ -1357,22 +1357,20 @@ fn create_makes_a_loose_document_with_the_text() {
 #[test]
 fn what_one_that_ever_talked_writes_is_marked_whatever_it_may_do_now() {
     let room = room();
+    let mut who = scribe();
+    who.id = "scribe-that-talked".to_owned();
     let talked = |said: &Value| {
         let now = crate::held(&room.session);
         doc_named(&now.state, said["id"].as_str().unwrap())
             .unwrap()
             .talked
     };
-    assert!(!talked(
-        &room.create(&scribe(), "# Before", None).unwrap().said
-    ));
+    assert!(!talked(&room.create(&who, "# Before", None).unwrap().said));
 
-    crate::plugin_talked::keep(&room.paths().private(), &scribe().id).unwrap();
+    crate::plugin_talked::keep(&room.paths().private(), &who.id).unwrap();
 
-    assert!(!tisty_plugin::bridge::holds(&scribe(), "talks.open"));
-    assert!(talked(
-        &room.create(&scribe(), "# After", None).unwrap().said
-    ));
+    assert!(!tisty_plugin::bridge::holds(&who, "talks.open"));
+    assert!(talked(&room.create(&who, "# After", None).unwrap().said));
 }
 
 #[test]

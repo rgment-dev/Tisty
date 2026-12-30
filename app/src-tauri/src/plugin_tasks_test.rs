@@ -863,7 +863,8 @@ fn events(session: &Mutex<Session>) -> usize {
 #[test]
 fn what_one_that_ever_talked_writes_in_a_task_is_marked() {
     let (_tmp, session) = opened();
-    let record = writer();
+    let mut record = writer();
+    record.id = "writer-that-talked".to_owned();
     let private = held(&session).paths.private();
     let made = asked_of(
         &session,

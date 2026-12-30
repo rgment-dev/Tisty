@@ -7,9 +7,10 @@ use tisty_plugin::trust::Provenance;
 
 use super::*;
 
-fn board() -> Installed {
+// Which ones talked is known to the whole process, so each test has its own.
+fn board(id: &str) -> Installed {
     Installed {
-        id: "weather-board".to_owned(),
+        id: id.to_owned(),
         name: "Weather".to_owned(),
         version: "1.0.0".to_owned(),
         api: "1.0.0".to_owned(),
@@ -27,22 +28,22 @@ fn board() -> Installed {
 #[test]
 fn only_a_plugin_that_talked_is_held_back() {
     let private = tempfile::tempdir().unwrap();
-    assert_eq!(asks(private.path(), &board()), Ok(false));
+    assert_eq!(asks(private.path(), &board("it-never-talked")), Ok(false));
 
-    crate::plugin_talked::keep(private.path(), "another").unwrap();
-    assert_eq!(asks(private.path(), &board()), Ok(false));
+    crate::plugin_talked::keep(private.path(), "another-that-talked").unwrap();
+    assert_eq!(asks(private.path(), &board("it-never-talked")), Ok(false));
 }
 
 #[test]
 fn one_that_talked_and_may_not_ask_sends_nothing() {
     let private = tempfile::tempdir().unwrap();
-    crate::plugin_talked::keep(private.path(), "weather-board").unwrap();
+    crate::plugin_talked::keep(private.path(), "it-may-not-ask").unwrap();
     let lacks = Refused::Lacks(Lacks {
         by: By::Person,
         permission: CONFIRMED,
         ask: Ask::Never,
     });
-    assert_eq!(asks(private.path(), &board()), Err(lacks));
+    assert_eq!(asks(private.path(), &board("it-may-not-ask")), Err(lacks));
 }
 
 #[test]
