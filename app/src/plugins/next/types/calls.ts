@@ -6,6 +6,7 @@ import type {
   DocsCreateArgs,
   DocsGetArgs,
   DocsListEntriesArgs,
+  DocsListFoldersArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
   SaidData,
@@ -23,6 +24,7 @@ import type {
   DocsSetFieldsArgs,
   DocsUpdateEntryArgs,
   DocWritten,
+  ListOfFolderCard,
 } from "./docs";
 import type {
   DraftCard,
@@ -91,6 +93,7 @@ import type {
   TalksStopArgs,
 } from "./talks";
 import type { TasksCloseArgs, TasksUpdateArgs } from "./tasks";
+import type { TreeShowArgs } from "./tree";
 
 /** Why a call was refused. None of them counts against the plugin. */
 export type Refusal =
@@ -155,12 +158,14 @@ export interface TistyMethods
     | "docs.get"
     | "docs.listEntries"
     | "docs.draw"
+    | "docs.listFolders"
     | "docs.update"
     | "docs.append"
     | "docs.addEntry"
     | "docs.create"
     | "docs.unflag"
     | "docs.updateEntry"
+    | "tree.show"
   > {
   /**
    * Reads one document the plugin reaches. A locked or archived document is read only with
@@ -202,6 +207,12 @@ export interface TistyMethods
    * `docs.locked` (medium) too. Since 1.0.
    */
   "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
+  /**
+   * Lists the folders the plugin reaches. In the person's order. With docs.private alone, the ones
+   * that hold a document of its type. Permission `docs.read` (minimal) or `docs.private` (risky).
+   * Since 1.0.
+   */
+  "docs.listFolders": { args: DocsListFoldersArgs; value: ListOfFolderCard };
   /**
    * Puts a text in place of all a document says. Only while print names what it says now. Tisty
    * keeps what it said before in its history, and tells the person unless the entry is their own.
@@ -245,6 +256,16 @@ export interface TistyMethods
    * title too. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
+  /**
+   * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
+   * from the manifest: only the names of agents and skills are free. A row that names what the
+   * plugin may not read, or what is not under the root, is left out without a word, and a document
+   * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
+   * on this computer and shows it when it opens, until the plugin is turned off, removed or
+   * updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its
+   * id. Permission `ui.trees` (minimal). Part of it needs `ui.commands` (minimal) too. Since 1.0.
+   */
+  "tree.show": { args: TreeShowArgs; value: null };
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
    * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks

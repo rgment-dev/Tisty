@@ -164,6 +164,11 @@ export interface IdeaMark extends Omit<Before.IdeaMark, "instead"> {
   readonly instead: IdeaInstead | null;
 }
 
+export interface ListOfFolderCard extends Omit<Before.ListOfFolderCard, "items"> {
+  /** What this page holds. */
+  readonly items: readonly FolderCard[];
+}
+
 export interface MarkedIdea extends Omit<Before.MarkedIdea, "mark"> {
   /** The mark on it. */
   readonly mark: IdeaMark;
