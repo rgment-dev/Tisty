@@ -26,6 +26,20 @@ A view is a page with its own entry in the sidebar. Next to its name it can show
 
 A plugin can have up to 5 views.
 
+### A view beside a document
+
+The person can open the view beside the document or the task they are looking at. If the plugin has permission to read it, it gets its id in `near`:
+
+```ts
+const { near } = await hello;
+```
+
+`near` comes only once, as the view opens. To take the person from the menu of a document to your view, declare a [menu option](#menu-options) and open the view from its command, with the permission `ui.open`:
+
+```ts
+await call("ui.open", { kind: "view", id: "open", beside: true });
+```
+
 ## Commands
 
 A command is an action the person runs from the palette. It can create a task, change a document or show a notice, but it cannot open a view.

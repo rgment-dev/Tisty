@@ -26,7 +26,17 @@ The texts in `manifest.json` are in English. In `locales/` there is one file for
 }
 ```
 
-Each text uses the id of the item it translates. If the plugin asks for the same permission twice, add its scope: `events.hear event:tasks`.
+Each text uses the id of the item it translates. Each part of `contributes` has its key in `locales/`:
+
+| Key | Named by | Value |
+| :-- | :-- | :-- |
+| `commands`, `views`, `bars`, `cards` | `id` | The title |
+| `blocks` | `language` | The title |
+| `documents`, `sheets` | `kind` | The title |
+| `settings` | `id` | `title`, `hint` and `options` |
+| `captures` | `id` | `title`, `hint` and `to` |
+
+If the plugin asks for the same permission twice, add its scope: `events.hear event:tasks`.
 
 ## Texts of the interface
 

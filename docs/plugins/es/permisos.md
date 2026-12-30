@@ -79,4 +79,5 @@ Si Tisty encuentra una clave o una contraseña en un archivo o en la respuesta d
 - **Pide solo lo necesario.** `npm run check` rechaza un permiso que el plugin no usa.
 - **Escribe un motivo concreto.** «Obtener el clima de hoy desde api.example.com», y no «Necesario para funcionar».
 - **Usa permisos opcionales** para las funciones secundarias.
+- **Consulta antes de ofrecer.** `permissions.check` dice qué le falta a una llamada sin hacerla: úsalo para no mostrar un botón que no va a funcionar.
 - **Contempla el rechazo.** Explica a la persona qué función no está disponible y por qué. La excepción es `ui.open`: si se rechaza, ya le avisa Tisty.

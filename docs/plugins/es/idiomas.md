@@ -26,7 +26,17 @@ Los textos de `manifest.json` van en inglés. En `locales/` hay un archivo por i
 }
 ```
 
-Cada texto usa el identificador del elemento que traduce. Si el plugin pide el mismo permiso dos veces, agrega su alcance: `events.hear event:tasks`.
+Cada texto usa el identificador del elemento que traduce. Cada parte de `contributes` tiene su clave en `locales/`:
+
+| Clave | Se nombra por | Valor |
+| :-- | :-- | :-- |
+| `commands`, `views`, `bars`, `cards` | `id` | El título |
+| `blocks` | `language` | El título |
+| `documents`, `sheets` | `kind` | El título |
+| `settings` | `id` | `title`, `hint` y `options` |
+| `captures` | `id` | `title`, `hint` y `to` |
+
+Si el plugin pide el mismo permiso dos veces, agrega su alcance: `events.hear event:tasks`.
 
 ## Textos de la interfaz
 

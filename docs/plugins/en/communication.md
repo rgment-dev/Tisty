@@ -42,6 +42,7 @@ const stop = await watch("tasks.list", { status: "open" }, (value) => {
 });
 ```
 
+- It works for any call that reads what Tisty already has: lists, documents, versions, comparisons or how a mirror stands. It does not work for the internet or a script.
 - It always gives the whole answer: there is no need to ask for the next parts or to read again.
 - It requires no other permission, only the one of the call that reads.
 - It gives `null` when it can no longer be read, for example if the person takes the permission back.

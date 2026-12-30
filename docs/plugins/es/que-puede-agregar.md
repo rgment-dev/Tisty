@@ -26,6 +26,20 @@ Una vista es una página con su propia entrada en la barra lateral. Junto al nom
 
 Un plugin puede tener hasta 5 vistas.
 
+### Una vista al lado de un documento
+
+La persona puede abrir la vista al lado del documento o la tarea que está viendo. Si el plugin tiene permiso para leerlo, recibe su identificador en `near`:
+
+```ts
+const { near } = await hello;
+```
+
+`near` llega una sola vez, al abrir la vista. Para llevar a la persona desde el menú de un documento hasta tu vista, declara una [opción de menú](#opciones-de-menú) y ábrela desde su comando, con el permiso `ui.open`:
+
+```ts
+await call("ui.open", { kind: "view", id: "open", beside: true });
+```
+
 ## Comandos
 
 Un comando es una acción que la persona ejecuta desde la paleta. Puede crear una tarea, modificar un documento o mostrar un aviso, pero no puede abrir una vista.

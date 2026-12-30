@@ -42,6 +42,7 @@ const stop = await watch("tasks.list", { status: "open" }, (value) => {
 });
 ```
 
+- Sirve para cualquier llamada que lea lo que Tisty ya tiene: listas, documentos, versiones, comparaciones o el estado de un espejo. No sirve para internet ni para un script.
 - Siempre entrega la respuesta completa: no hace falta pedir las partes siguientes ni volver a leer.
 - No requiere otro permiso, solo el de la llamada que lee.
 - Entrega `null` cuando ya no se puede leer, por ejemplo si la persona retira el permiso.

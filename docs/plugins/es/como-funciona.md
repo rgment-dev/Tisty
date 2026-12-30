@@ -58,4 +58,4 @@ Un plugin no puede:
 - Acceder a archivos, a la red o al sistema sin un permiso autorizado por la persona.
 - Cargar código o recursos desde otros sitios.
 - Leer los datos de otro plugin.
-- Saber qué documento está abierto. Lo recibe solo si la persona ejecuta un comando sobre él o abre una vista a su lado, y si el plugin tiene permiso para leerlo.
+- Saber qué documento está abierto. Lo recibe solo si la persona ejecuta un comando sobre él o abre [una vista a su lado](que-puede-agregar.md#una-vista-al-lado-de-un-documento), y si el plugin tiene permiso para leerlo.

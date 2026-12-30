@@ -79,4 +79,5 @@ If Tisty finds a key or a password in a file or in what an agent answers, it han
 - **Ask only for what is necessary.** `npm run check` rejects a permission the plugin does not use.
 - **Write a specific reason.** “Get today's weather from api.example.com”, and not “Needed to work”.
 - **Use optional permissions** for secondary features.
+- **Check before you offer.** `permissions.check` says what a call lacks without making it: use it so as not to show a button that will not work.
 - **Handle the refusal.** Tell the person which feature is not available and why. The exception is `ui.open`: if it is refused, Tisty already tells them.
