@@ -134,7 +134,7 @@
   "pluginCanDiaryRead": "Leer todo lo que escribiste en tu diario",
   "pluginCanDiaryWrite": "Agregar, corregir y quitar en tu diario. Antes de quitar, Tisty te pregunta",
   "pluginCanDocsLocked": "Abrir los documentos que bloqueaste",
-  "pluginCanLinksRead": "Leer los enlaces entre tus tareas y documentos",
+  "pluginCanLinksRead": "Leer los enlaces entre tus tareas y documentos, y ver en pequeño las imágenes que llevan",
   "pluginCanEventsHear": "Saber cuándo algo cambia",
   "pluginCanStoreOwn": "Guardar sus propios datos",
   "pluginCanSettingsOwn": "Guardar su propia configuración",
