@@ -111,6 +111,9 @@ fn blank(kind: Kind) -> Item {
     }
 }
 
+/// The rule of a repeat told by several: nobody follows it, so it is not followed wrongly.
+const UNFOLLOWED: &str = "FREQ=SEVERAL";
+
 fn took(item: &mut Item, line: &Line) {
     match line.name.as_str() {
         "UID" => item.uid = Some(line.value.trim().to_string()).filter(|one| !one.is_empty()),
@@ -121,7 +124,10 @@ fn took(item: &mut Item, line: &Line) {
         "DTEND" => item.end = Some(stamp(line)),
         "DURATION" => item.duration = seconds_in(line.value.trim().trim_start_matches('+')),
         "DUE" => item.due = Some(stamp(line)),
-        "RRULE" => item.rule = Some(line.value.trim().to_ascii_uppercase()),
+        "RRULE" if item.rule.is_none() => {
+            item.rule = Some(line.value.trim().to_ascii_uppercase());
+        }
+        "RRULE" | "EXRULE" => item.rule = Some(UNFOLLOWED.to_owned()),
         "EXDATE" => {
             item.irregular = true;
             item.without.extend(stamps(line));

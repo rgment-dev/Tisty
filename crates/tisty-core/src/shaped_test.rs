@@ -31,7 +31,7 @@ fn rows_are_read_as_spreadsheets_write_them() {
     assert_eq!(rows_of("a,b\tc\n", "a.tsv"), [["a,b", "c"]]);
     assert_eq!(rows_of("one\ntwo\n", "a.csv"), [["one"], ["two"]]);
     assert!(rows_of("", "a.csv").is_empty());
-    assert!(table("a,\"b\n", "a.csv", &seals).is_none());
+    assert!(table("a,\"b\n", "a.csv", &seals).is_err());
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn values_come_from_each_way_to_write_them() {
         ("<a>", "a.xml"),
         ("x", "a.txt"),
     ] {
-        assert!(data(bad, name, &seals).is_none(), "{name}");
+        assert!(data(bad, name, &seals).is_err(), "{name}");
     }
 }
 
@@ -79,7 +79,7 @@ fn an_xml_that_grows_or_reaches_out_is_not_read() {
     let out = "<!DOCTYPE a [<!ENTITY b SYSTEM \"file:///etc/passwd\">]><a>&b;</a>";
     let deep = format!("{}{}", "<a>".repeat(200), "</a>".repeat(200));
     for one in [grows, out, &deep] {
-        assert!(data(one, "a.xml", &seals).is_none());
+        assert!(data(one, "a.xml", &seals).is_err());
     }
 }
 
@@ -157,4 +157,105 @@ fn a_key_folded_over_two_lines_of_a_calendar_is_covered() {
     assert_eq!((read.veiled, read.given[0].title.as_str()), (1, "Call"));
     assert!(!read.given[0].text.contains(two), "{}", read.given[0].text);
     assert!(events("hello", "a.ics", &seals, &now).is_err());
+}
+
+#[test]
+fn what_only_the_way_it_was_written_gives_away_is_covered_too() {
+    let secret = "Zr7kPq2mX9";
+    let xml = [
+        format!("<c><password>{secret}</password><user>ana</user></c>"),
+        format!("<c><password><![CDATA[{secret}]]></password><user>ana</user></c>"),
+        format!("<c><key>password</key><string>{secret}</string><user>ana</user></c>"),
+    ];
+    let toml = [
+        format!("password.value = \"{secret}\"\nuser = \"ana\"\n"),
+        format!("api_key.prod = \"{secret}\"\nuser = \"ana\"\n"),
+    ];
+    let json = [
+        format!("{{\"variable\":\"DB_PASSWORD\",\"value\":\"{secret}\",\"user\":\"ana\"}}"),
+        format!("{{\"name\":\"password\",\"default\":\"{secret}\",\"user\":\"ana\"}}"),
+    ];
+    let all = xml.iter().map(|one| (one, "a.xml"));
+    let all = all.chain(toml.iter().map(|one| (one, "a.toml")));
+    for (said, name) in all.chain(json.iter().map(|one| (one, "a.json"))) {
+        // Only what the words of the file cover is asked of its values.
+        assert!(
+            !veiled(said, Hides::Known, &seals(0)).found.is_empty(),
+            "{said}"
+        );
+        match data(said, name, &seals) {
+            Ok(read) => {
+                let whole = read.given.to_string();
+                assert!(
+                    !whole.contains(secret) && whole.contains("ana"),
+                    "{said}: {whole}"
+                );
+                assert!(read.veiled > 0, "{said}");
+            }
+            // What the mark took with it leaves no page that can be read.
+            Err(why) => assert!(said.contains("CDATA"), "{said}: {why:?}"),
+        }
+    }
+}
+
+#[test]
+fn what_opens_into_too_much_is_not_opened() {
+    let deep: String = (0..40)
+        .map(|_| format!("{}={{", vec!["a"; 78].join(".")))
+        .collect();
+    let deep = format!("{deep}{}", "}".repeat(40));
+    assert_eq!(data(&deep, "a.toml", &seals), Err(Unshaped::Unfit));
+    let wide = format!(
+        "{}{}0{}",
+        "[".repeat(100),
+        "0,".repeat(400_000),
+        "]".repeat(100)
+    );
+    assert_eq!(data(&wide, "a.json", &seals), Err(Unshaped::TooMuch));
+    let cells = ",".repeat(1_100_000);
+    assert_eq!(table(&cells, "a.csv", &seals), Err(Unshaped::TooMuch));
+    let now = jiff::civil::date(2026, 12, 30)
+        .at(12, 0, 0, 0)
+        .in_tz("UTC")
+        .unwrap();
+    let note = "x".repeat(500_000);
+    let says = format!(
+        "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nDESCRIPTION:{note}\nDTSTART:20260101T090000Z\nRRULE:FREQ=DAILY\nEND:VEVENT\nEND:VCALENDAR\n"
+    );
+    assert_eq!(events(&says, "a.ics", &seals, &now), Err(Unshaped::TooMuch));
+}
+
+#[test]
+fn an_event_without_a_name_of_its_own_gives_no_hint_of_what_is_covered() {
+    let id = |secret: &str| {
+        let says = format!(
+            "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Wifi pass\r\n word: {secret}\r\nDTSTART:20261228T150000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        );
+        let now = jiff::civil::date(2026, 12, 30)
+            .at(12, 0, 0, 0)
+            .in_tz("UTC")
+            .unwrap();
+        let read = events(&says, "a.ics", &seals, &now).unwrap();
+        assert!(!read.given[0].title.contains(secret));
+        read.given[0].id.clone()
+    };
+    assert_eq!(id("Zr7kPq2mX9"), id("Qx9fLm3nB7"));
+}
+
+#[test]
+fn a_drawing_that_grows_by_itself_is_told_from_one_that_does_not() {
+    let icon = "<svg xmlns=\"http://www.w3.org/2000/svg\"><defs><path id=\"a\" d=\"M0 0\"/></defs><use href=\"#a\"/><use href=\"#a\"/></svg>";
+    assert!(!draws_too_much(icon.as_bytes()));
+    let mut grows = String::from(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"g0\"><path d=\"M0 0\"/></g>",
+    );
+    for one in 1..9 {
+        let used = format!("<use href=\"#g{}\"/>", one - 1).repeat(10);
+        grows.push_str(&format!("<g id=\"g{one}\">{used}</g>"));
+    }
+    grows.push_str("</svg>");
+    assert!(draws_too_much(grows.as_bytes()));
+    assert!(draws_too_much(b"<svg") && draws_too_much(&[0xff, 0xfe]));
+    let round = "<svg><g id=\"a\"><use href=\"#b\"/></g><g id=\"b\"><use href=\"#a\"/></g></svg>";
+    assert!(!draws_too_much(round.as_bytes()));
 }

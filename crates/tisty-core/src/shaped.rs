@@ -1,13 +1,19 @@
 //! A file as rows or as values, each with its secrets under a mark. What it says is looked at as it was written and
 //! again as it is read: a secret behind an escape or between doubled quotes shows only the second time.
 
+use std::collections::HashMap;
+
 use serde_json::{Map, Value};
 
 use crate::ics::{self, Day, Unread};
 use crate::veiled::{Hides, Seal, veiled};
 
 const MOST_NODES: u32 = 200_000;
+const MOST_VALUES: usize = 300_000;
 const DEEPEST: usize = 100;
+const MOST_CELLS: usize = 1_000_000;
+/// No secret that tells itself is as short.
+const TOO_SHORT: usize = 8;
 const DOTS: &str = "••••••••";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -17,23 +23,38 @@ pub struct Shaped<T> {
     pub veiled: usize,
 }
 
+/// Why a file comes in no such form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unshaped {
+    /// It is not one, or it is not well written, or it would not be with its secrets covered.
+    Unfit,
+    /// It opens into more than anybody could look at.
+    TooMuch,
+}
+
 /// A seal for each piece looked at by itself, so that no two marks have the same number.
 pub type Seals<'a> = &'a dyn Fn(usize) -> Seal;
 
 /// The rows of a file of cells, whichever sign parts them.
-pub fn table(text: &str, name: &str, seals: Seals<'_>) -> Option<Shaped<Vec<Vec<String>>>> {
-    let ending = name.rsplit_once('.')?.1.to_ascii_lowercase();
-    let sign = match ending.as_str() {
+pub fn table(
+    text: &str,
+    name: &str,
+    seals: Seals<'_>,
+) -> Result<Shaped<Vec<Vec<String>>>, Unshaped> {
+    let sign = match ending(name).as_str() {
         "csv" => parted_by(text),
         "tsv" | "tab" => '\t',
-        _ => return None,
+        _ => return Err(Unshaped::Unfit),
     };
+    if text.matches([sign, '\n']).count() > MOST_CELLS {
+        return Err(Unshaped::TooMuch);
+    }
     let shown = veiled(text, Hides::of(name), &seals(0));
-    let mut all = rows(&shown.text, sign)?;
+    let mut all = rows(&shown.text, sign).ok_or(Unshaped::Unfit)?;
     // A mark that took a sign with it would move the cells after it.
     let long = |all: &[Vec<String>]| all.iter().map(Vec::len).collect::<Vec<_>>();
-    if long(&all) != long(&rows(text, sign)?) {
-        return None;
+    if long(&all) != long(&rows(text, sign).ok_or(Unshaped::Unfit)?) {
+        return Err(Unshaped::Unfit);
     }
     let mut given = shown.found.len();
     let mut nth = 0;
@@ -41,10 +62,15 @@ pub fn table(text: &str, name: &str, seals: Seals<'_>) -> Option<Shaped<Vec<Vec<
         nth += 1;
         given += alone(cell, &seals(nth));
     }
-    Some(Shaped {
+    Ok(Shaped {
         given: all,
         veiled: given,
     })
+}
+
+fn ending(name: &str) -> String {
+    let ending = name.rsplit_once('.').map(|(_, one)| one);
+    ending.unwrap_or_default().to_ascii_lowercase()
 }
 
 /// The events of a calendar, told on this clock.
@@ -53,25 +79,33 @@ pub fn events(
     name: &str,
     seals: Seals<'_>,
     now: &jiff::ZonedDateTime,
-) -> Result<Shaped<Vec<Day>>, Unread> {
+) -> Result<Shaped<Vec<Day>>, Unshaped> {
     let shown = veiled(text, Hides::of(name), &seals(0));
-    let mut all = ics::days(&ics::read(&shown.text)?, now).ok_or(Unread::TooMany)?;
+    let mut calendar = ics::read(&shown.text).map_err(|why| match why {
+        Unread::NotACalendar => Unshaped::Unfit,
+        Unread::TooBig | Unread::TooMany => Unshaped::TooMuch,
+    })?;
     let mut given = shown.found.len();
     let mut nth = 0;
-    for day in &mut all {
-        // A line folded in the middle of a word is whole only now.
-        for said in [&mut day.id, &mut day.title, &mut day.place, &mut day.text] {
+    for item in &mut calendar.items {
+        // A line folded in the middle of a word is whole only now, and what is made of it is made covered.
+        let uid = item.uid.as_mut();
+        let said = [&mut item.summary, &mut item.location, &mut item.description];
+        for one in said.into_iter().chain(uid) {
             nth += 1;
-            given += alone(said, &seals(nth));
+            given += alone(one, &seals(nth));
         }
     }
     Ok(Shaped {
-        given: all,
+        given: ics::days(&calendar, now).ok_or(Unshaped::TooMuch)?,
         veiled: given,
     })
 }
 
 fn alone(said: &mut String, seal: &Seal) -> usize {
+    if said.len() < TOO_SHORT {
+        return 0;
+    }
     let shown = veiled(said, Hides::Known, seal);
     let found = shown.found.len();
     if found > 0 {
@@ -134,37 +168,194 @@ fn rows(text: &str, sign: char) -> Option<Vec<Vec<String>>> {
     (!quoted).then_some(all)
 }
 
-/// What a file of values holds, as JSON would write it. None when it is none that is known, or not well written.
-pub fn data(text: &str, name: &str, seals: Seals<'_>) -> Option<Shaped<Value>> {
-    let ending = name.rsplit_once('.')?.1.to_ascii_lowercase();
-    let value = match ending.as_str() {
-        "json" => serde_json::from_str(text).ok()?,
-        "jsonl" => Value::Array(
-            text.lines()
-                .filter(|line| !line.trim().is_empty())
-                .map(|line| serde_json::from_str(line).ok())
-                .collect::<Option<_>>()?,
+/// What a file of values holds, as JSON would write it.
+pub fn data(text: &str, name: &str, seals: Seals<'_>) -> Result<Shaped<Value>, Unshaped> {
+    let ending = ending(name);
+    let hides = Hides::of(name);
+    let value = values(text, &ending).ok_or(Unshaped::Unfit)?;
+    if counted(&value) > MOST_VALUES {
+        return Err(Unshaped::TooMuch);
+    }
+    // Written as JSON it loses what gave some of them away: how it was written, and in which order.
+    let shown = veiled(text, hides, &seals(0));
+    let left = match shown.found.is_empty() {
+        true => None,
+        false => Some(
+            values(&shown.text, &ending)
+                .or_else(|| values(&quoted(&shown.text), &ending))
+                .ok_or(Unshaped::Unfit)?,
         ),
-        "toml" => of_toml(toml::from_str(text).ok()?),
-        "xml" => of_xml(text)?,
-        _ => return None,
     };
-    covered(value, Hides::of(name), seals)
+    let mut given = covered(value.clone(), hides, seals).ok_or(Unshaped::Unfit)?;
+    if let Some(left) = left {
+        let mut more = 0;
+        joined(&mut given.given, &value, left, &mut more).ok_or(Unshaped::Unfit)?;
+        given.veiled += more;
+    }
+    Ok(given)
 }
 
-fn of_toml(value: toml::Value) -> Value {
-    match value {
+fn values(text: &str, ending: &str) -> Option<Value> {
+    match ending {
+        "json" => serde_json::from_str(text).ok(),
+        "jsonl" => text
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| serde_json::from_str(line).ok())
+            .collect::<Option<Vec<Value>>>()
+            .map(Value::Array),
+        "toml" if !opens_deep(text) => of_toml(toml::from_str(text).ok()?, 0),
+        "xml" => of_xml(text),
+        _ => None,
+    }
+}
+
+// A number under a mark is no number, and only between quotes is it well written.
+fn quoted(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    for (at, _) in text.match_indices(DOTS) {
+        let bare = text[..at].trim_end().ends_with([':', '=', '[', ',']);
+        if at < from || !bare {
+            continue;
+        }
+        let rest = &text[at..];
+        let ends = rest
+            .find([',', '}', ']', '\n', '\r', ' ', '#'])
+            .unwrap_or(rest.len());
+        out.push_str(&text[from..at]);
+        out.push('"');
+        out.push_str(&rest[..ends]);
+        out.push('"');
+        from = at + ends;
+    }
+    out.push_str(&text[from..]);
+    out
+}
+
+fn counted(value: &Value) -> usize {
+    let mut waiting = vec![value];
+    let mut all = 0;
+    while let Some(one) = waiting.pop() {
+        all += 1;
+        match one {
+            Value::Array(some) => waiting.extend(some),
+            Value::Object(some) => waiting.extend(some.values()),
+            _ => {}
+        }
+    }
+    all
+}
+
+/// What the veil left of the file itself stands wherever it says less than the file did. None when the two do not
+/// have the same shape, and then nobody knows which is which.
+fn joined(given: &mut Value, was: &Value, left: Value, more: &mut usize) -> Option<()> {
+    match (given, was, left) {
+        (Value::Array(given), Value::Array(was), Value::Array(left)) => {
+            let same = given.len() == was.len() && was.len() == left.len();
+            let mut all = given.iter_mut().zip(was).zip(left);
+            same.then(|| all.try_for_each(|((given, was), left)| joined(given, was, left, more)))?
+        }
+        (Value::Object(given), Value::Object(was), Value::Object(left)) => {
+            if given.len() != was.len() || !was.keys().eq(left.keys()) {
+                return None;
+            }
+            // A name that is a secret has its mark by now, so its value is told by where it stands.
+            let marked = !was.keys().eq(given.keys());
+            if marked {
+                return left
+                    .iter()
+                    .all(|(name, one)| was.get(name) == Some(one))
+                    .then_some(());
+            }
+            let mut all = given.values_mut().zip(was.values()).zip(left);
+            all.try_for_each(|((given, was), (_, left))| joined(given, was, left, more))
+        }
+        (_, was, left) if *was == left => Some(()),
+        (given, _, Value::String(left)) if left.contains(DOTS) => {
+            // Both saw something in it, and each may show what the other covers.
+            let twice = given.as_str().is_some_and(|one| one.contains(DOTS));
+            if !twice {
+                *more += left.matches(DOTS).count();
+                *given = Value::String(left);
+            } else if given.as_str() != Some(&left) {
+                *given = Value::String(marks_of(&left));
+            }
+            Some(())
+        }
+        _ => None,
+    }
+}
+
+// What is left when nothing but the marks is told.
+fn marks_of(said: &str) -> String {
+    let marks = said.split(DOTS).skip(1).map(|one| {
+        let ends = one
+            .find(|one: char| !one.is_ascii_alphanumeric())
+            .unwrap_or(one.len());
+        format!("{DOTS}{}", &one[..ends])
+    });
+    marks.collect::<Vec<_>>().join(" ")
+}
+
+// Each dot of a name opens a table inside another, and enough of them end the program that reads them.
+fn opens_deep(text: &str) -> bool {
+    let (mut within, mut dots, mut deep) = (Vec::new(), 0, 0);
+    let mut chars = text.chars();
+    while let Some(one) = chars.next() {
+        match one {
+            '"' | '\'' => {
+                while let Some(next) = chars.next() {
+                    match next {
+                        '\\' if one == '"' => drop(chars.next()),
+                        _ if next == one => break,
+                        _ => {}
+                    }
+                }
+            }
+            '#' => {
+                chars.by_ref().find(|one| *one == '\n');
+                dots = 0;
+            }
+            '.' => dots += 1,
+            '{' | '[' => {
+                within.push(dots + 1);
+                deep += dots + 1;
+                dots = 0;
+            }
+            '}' | ']' => {
+                deep -= within.pop().unwrap_or(0);
+                dots = 0;
+            }
+            ',' | '\n' => dots = 0,
+            _ => {}
+        }
+        if deep + dots > DEEPEST {
+            return true;
+        }
+    }
+    false
+}
+
+fn of_toml(value: toml::Value, deep: usize) -> Option<Value> {
+    if deep > DEEPEST {
+        return None;
+    }
+    Some(match value {
         toml::Value::String(said) => Value::String(said),
         toml::Value::Integer(one) => one.into(),
         toml::Value::Float(one) => one.into(),
         toml::Value::Boolean(one) => one.into(),
         toml::Value::Datetime(at) => Value::String(at.to_string()),
-        toml::Value::Array(all) => all.into_iter().map(of_toml).collect(),
+        toml::Value::Array(all) => all
+            .into_iter()
+            .map(|one| of_toml(one, deep + 1))
+            .collect::<Option<_>>()?,
         toml::Value::Table(all) => all
             .into_iter()
-            .map(|(name, one)| (name, of_toml(one)))
-            .collect(),
-    }
+            .map(|(name, one)| Some((name, of_toml(one, deep + 1)?)))
+            .collect::<Option<_>>()?,
+    })
 }
 
 // With no way to name what is outside the file, and so many pieces at most: a few lines may ask for millions.
@@ -309,6 +500,73 @@ impl Cover<'_> {
         let seal = self.seal();
         self.given += alone(&mut said, &seal);
         said
+    }
+}
+
+/// Whether a drawing asks for more strokes than it seems to: a piece used by another that is used in turn grows by
+/// itself, and a few lines would hold for minutes whoever draws them.
+pub fn draws_too_much(svg: &[u8]) -> bool {
+    let options = roxmltree::ParsingOptions {
+        allow_dtd: true,
+        nodes_limit: MOST_NODES,
+        ..Default::default()
+    };
+    let Ok(text) = str::from_utf8(svg) else {
+        return true;
+    };
+    let Ok(read) = roxmltree::Document::parse_with_options(text, options) else {
+        return true;
+    };
+    let named = read
+        .descendants()
+        .filter_map(|one| Some((one.attribute("id")?, one)))
+        .collect();
+    let mut weights = Weights {
+        named,
+        known: HashMap::new(),
+    };
+    weights
+        .of(read.root_element(), 0)
+        .is_none_or(|all| all > MOST_STROKES)
+}
+
+const MOST_STROKES: u64 = 100_000;
+
+struct Weights<'a> {
+    named: HashMap<&'a str, roxmltree::Node<'a, 'a>>,
+    known: HashMap<roxmltree::NodeId, u64>,
+}
+
+impl<'a> Weights<'a> {
+    /// None past how deep anybody draws.
+    fn of(&mut self, node: roxmltree::Node<'a, 'a>, deep: usize) -> Option<u64> {
+        if let Some(known) = self.known.get(&node.id()) {
+            return Some(*known);
+        }
+        if deep > DEEPEST {
+            return None;
+        }
+        // One that comes back to itself is drawn once by nobody.
+        self.known.insert(node.id(), 1);
+        let mut all: u64 = 1;
+        for one in node.attributes() {
+            let said = one.value().trim();
+            let to = match one.name() {
+                "href" => said.strip_prefix('#'),
+                _ => said
+                    .split_once("url(")
+                    .and_then(|(_, rest)| rest.split_once(')'))
+                    .and_then(|(to, _)| to.trim().trim_matches(['"', '\'']).strip_prefix('#')),
+            };
+            if let Some(used) = to.and_then(|to| self.named.get(to).copied()) {
+                all = all.saturating_add(self.of(used, deep + 1)?);
+            }
+        }
+        for one in node.children().filter(roxmltree::Node::is_element) {
+            all = all.saturating_add(self.of(one, deep + 1)?);
+        }
+        self.known.insert(node.id(), all);
+        Some(all)
     }
 }
 

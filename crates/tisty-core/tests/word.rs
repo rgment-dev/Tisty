@@ -167,3 +167,33 @@ fn words_past_eight_megabytes_are_refused_before_they_are_read() {
         tisty_core::arriving::from_word(&docx(&[("word/document.xml", body.as_bytes())])).is_none()
     );
 }
+
+#[test]
+fn a_document_made_to_hold_whoever_opens_it_is_read_at_once_or_not_at_all() {
+    let of = |inside: &str| {
+        let says = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{inside}</w:body></w:document>"#
+        );
+        tisty_core::arriving::from_word(&docx(&[("word/document.xml", says.as_bytes())]))
+    };
+    let level = r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="9000000000000"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p>"#;
+    let html = of(level).unwrap().html;
+    assert!(
+        html.contains("one") && html.matches("<ul>").count() == 9,
+        "{html}"
+    );
+    let nested = |tag: &str| {
+        let (open, shut) = (format!("<w:{tag}>"), format!("</w:{tag}>"));
+        format!("<w:p>{}{}</w:p>", open.repeat(20_000), shut.repeat(20_000))
+    };
+    assert!(of(&nested("ins")).is_none() && of(&nested("sdt")).is_none());
+}
+
+#[test]
+fn a_page_of_nothing_but_openings_takes_no_longer_than_it_is_long() {
+    let began = std::time::Instant::now();
+    for one in ["<", "<a", "<div/>"] {
+        tisty_core::arriving::from_html(&one.repeat(400_000));
+    }
+    assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
+}

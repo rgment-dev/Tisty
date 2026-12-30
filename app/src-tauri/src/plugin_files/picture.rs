@@ -2,6 +2,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use tisty_core::api::sharing::shaped::draws_too_much;
 use tisty_envelope::pictures;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::files::FileContent;
@@ -23,7 +24,7 @@ pub fn of(name: &str, bytes: &[u8]) -> Result<FileContent, Refused> {
         _ => return small(bytes),
     };
     // Neither is drawn here: it goes to Tisty's window, which hands on the pixels alone.
-    match bytes.len() > most {
+    match bytes.len() > most || (media == "image/svg+xml" && draws_too_much(bytes)) {
         true => Err(Refused::TooBig),
         false => Ok(FileContent::Preview {
             bytes: STANDARD.encode(bytes),

@@ -14,6 +14,10 @@ pub const WORD_AT_MOST: u64 = 32 * 1024 * 1024;
 // The words alone are read whole into memory several times over, pictures aside.
 const WORDS_AT_MOST: u64 = 8 * 1024 * 1024;
 
+const NESTED_AT_MOST: usize = 256;
+// Word has nine levels.
+const DEEPEST_LEVEL: usize = 8;
+
 pub struct Word {
     pub html: String,
     pub pictures: Vec<(String, Vec<u8>)>,
@@ -36,6 +40,9 @@ pub fn from_word(bytes: &[u8]) -> Option<Word> {
     let rels = part("word/_rels/document.xml.rels").unwrap_or_default();
 
     let doc = Document::parse(&body).ok()?;
+    if deeper_than(&doc, NESTED_AT_MOST) {
+        return None;
+    }
     let mut reading = Reading {
         styles: styled(&styles),
         ordered: ordered(&numbering),
@@ -203,6 +210,17 @@ fn typewritten(run: Node) -> bool {
             .iter()
             .any(|one| font.contains(one))
         })
+}
+
+fn deeper_than(doc: &Document, most: usize) -> bool {
+    let mut waiting = vec![(doc.root(), 0)];
+    while let Some((node, depth)) = waiting.pop() {
+        if depth > most {
+            return true;
+        }
+        waiting.extend(node.children().map(|one| (one, depth + 1)));
+    }
+    false
 }
 
 // Content controls and custom XML wrap ordinary paragraphs without changing them.
@@ -395,7 +413,7 @@ impl Reading {
             .get(&(id, level.clone()))
             .copied()
             .unwrap_or(false);
-        Some((level.parse().unwrap_or(0), numbered))
+        Some((level.parse().unwrap_or(0).min(DEEPEST_LEVEL), numbered))
     }
 
     fn paragraph(&self, block: Node) -> String {

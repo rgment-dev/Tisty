@@ -478,6 +478,14 @@ fn a_preview_is_made_anew_and_only_of_a_picture() {
         vector.content,
         FileContent::Preview { width: 0, .. }
     ));
+    let used = r##"<use href="#a"/>"##.repeat(400);
+    let grows = format!(r##"<svg><g id="b">{used}</g><g id="a"><path/></g>"##)
+        + &r##"<use href="#b"/>"##.repeat(400)
+        + "</svg>";
+    assert_eq!(
+        shaped_as("a.svg", grows.as_bytes(), FileForm::Preview).err(),
+        Some(Refused::TooBig)
+    );
     for (name, says) in [("a.md", b"hello".as_slice()), ("a.heic", b"no picture")] {
         assert_eq!(
             shaped_as(name, says, FileForm::Preview).err(),

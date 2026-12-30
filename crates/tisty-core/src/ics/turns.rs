@@ -4,7 +4,8 @@ use jiff::civil::{Date, DateTime, Weekday, date};
 
 use super::rule::DAYS;
 
-const MOST: u32 = 100_000;
+/// More than any calendar lists in one part of a rule.
+const LISTED_AT_MOST: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Freq {
@@ -44,8 +45,18 @@ fn of_week(said: &str) -> Option<OfWeek> {
     Some((which, weekday(day)?))
 }
 
-fn all<T>(said: &str, one: impl Fn(&str) -> Option<T>) -> Option<Vec<T>> {
-    said.split(',').map(|part| one(part.trim())).collect()
+fn all<T: PartialEq>(said: &str, one: impl Fn(&str) -> Option<T>) -> Option<Vec<T>> {
+    let mut out = Vec::new();
+    for part in said.split(',') {
+        let part = one(part.trim())?;
+        if !out.contains(&part) {
+            out.push(part);
+        }
+        if out.len() > LISTED_AT_MOST {
+            return None;
+        }
+    }
+    Some(out)
 }
 
 fn number<T: std::str::FromStr>(said: &str) -> Option<T> {
@@ -99,31 +110,52 @@ impl Rule {
         let which = rule.days.iter().any(|(which, _)| which.is_some());
         let of_year = rule.freq == Freq::Yearly && !rule.days.is_empty() && rule.months.is_empty();
         let followed = (by_month || !which)
+            && !(which && !rule.of_month.is_empty())
             && !of_year
             && (rule.freq != Freq::Weekly || rule.of_month.is_empty());
         followed.then_some(rule)
     }
 
-    /// Each turn from the first one on, the first always among them, until past the last day asked for.
-    pub fn turns(&self, own: DateTime, last: Date) -> Vec<DateTime> {
+    /// Each turn that may fall between two days, and the first one always. None when it takes more looks than are left.
+    pub fn turns(
+        &self,
+        own: DateTime,
+        (first, last): (Date, Date),
+        left: &mut u32,
+    ) -> Option<Vec<DateTime>> {
         let mut out = vec![own];
-        for nth in 0..MOST {
-            let Some((begins, days)) = self.period(own.date(), i64::from(nth)) else {
-                break;
-            };
+        // Those of long ago are gone past at once, unless they count.
+        let mut nth = match self.count {
+            Some(_) => 0,
+            None => self.before(own.date(), first),
+        };
+        while let Some((begins, days)) = self.period(own.date(), nth) {
             if begins > last {
                 break;
             }
+            *left = left.checked_sub(if self.freq == Freq::Yearly { 12 } else { 1 })?;
             for day in self.placed(days) {
                 if self.count.is_some_and(|most| out.len() >= most) || day > last {
-                    return out;
+                    return Some(out);
                 }
                 if day > own.date() {
                     out.push(day.to_datetime(own.time()));
                 }
             }
+            nth += 1;
         }
-        out
+        Some(out)
+    }
+
+    fn before(&self, own: Date, first: Date) -> i64 {
+        let days = own.duration_until(first).as_hours() / 24;
+        let long = match self.freq {
+            Freq::Daily => 1,
+            Freq::Weekly => 7,
+            Freq::Monthly => 31,
+            Freq::Yearly => 366,
+        };
+        (days / long / self.every - 1).max(0)
     }
 
     fn placed(&self, mut days: Vec<Date>) -> Vec<Date> {
@@ -183,9 +215,10 @@ impl Rule {
             Freq::Yearly => {
                 let year = i16::try_from(i64::from(own.year()).checked_add(steps)?).ok()?;
                 let begins = Date::new(year, 1, 1).ok()?;
-                let months = match self.months.is_empty() {
-                    true => vec![own.month()],
-                    false => self.months.clone(),
+                let months = match (self.months.is_empty(), self.of_month.is_empty()) {
+                    (true, true) => vec![own.month()],
+                    (true, false) => (1..=12).collect(),
+                    (false, _) => self.months.clone(),
                 };
                 let days = months
                     .into_iter()

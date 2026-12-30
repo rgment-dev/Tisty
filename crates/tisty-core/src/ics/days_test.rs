@@ -119,12 +119,80 @@ fn a_turn_moved_or_called_off_takes_the_place_of_its_own() {
 }
 
 #[test]
+fn the_last_day_is_read_on_the_clock_of_who_wrote_it() {
+    let of = |zone: &str, start: &str, until: &str| {
+        starts(&format!(
+            "UID:u\nDTSTART;TZID={zone}:{start}\nRRULE:FREQ=DAILY;UNTIL={until}"
+        ))
+        .len()
+    };
+    assert_eq!(of("Asia/Tokyo", "20261220T080000", "20261222"), 3);
+    assert_eq!(of("America/Los_Angeles", "20261220T200000", "20261222"), 3);
+    let whole = "UID:w\nDTSTART;VALUE=DATE:20261220\nRRULE:FREQ=DAILY;UNTIL=20261222T000000Z";
+    assert_eq!(starts(whole), ["2026-12-20", "2026-12-21", "2026-12-22"]);
+}
+
+#[test]
+fn an_hour_is_an_hour_though_the_clocks_change_in_it() {
+    // In Santiago the clocks go back an hour as 4 April 2026 ends.
+    let said = all(&[
+        "UID:h\nDTSTART;TZID=America/Santiago:20260404T233000\nDTEND;TZID=America/Santiago:20260405T003000\nRRULE:FREQ=WEEKLY;COUNT=2",
+    ]);
+    let ends: Vec<_> = said.iter().map(|one| one.ends.clone().unwrap()).collect();
+    assert_eq!(said[1].starts, "2026-04-11T23:30");
+    assert!(
+        ends[1] == "2026-04-12T00:30" || ends[1] == "2026-04-12T01:30",
+        "{ends:?}"
+    );
+    let fixed =
+        all(&["UID:h\nDTSTART:20260404T233000Z\nDURATION:PT1H\nRRULE:FREQ=MONTHLY;COUNT=2"]);
+    let long = |one: &Day| {
+        (
+            one.starts[11..].to_owned(),
+            one.ends.clone().unwrap()[11..].to_owned(),
+        )
+    };
+    assert_eq!(long(&fixed[1]), ("19:30".to_owned(), "20:30".to_owned()));
+}
+
+#[test]
+fn a_day_of_each_month_and_a_day_taken_out_follow_what_was_written() {
+    let yearly =
+        starts("UID:y\nDTSTART;VALUE=DATE:20260103\nRRULE:FREQ=YEARLY;BYMONTHDAY=3;COUNT=3");
+    assert_eq!(yearly, ["2026-01-03", "2026-02-03", "2026-03-03"]);
+    let tokyo = "UID:t\nDTSTART;TZID=Asia/Tokyo:20261220T080000\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE;VALUE=DATE:20261221";
+    assert_eq!(starts(tokyo), ["2026-12-19T20:00", "2026-12-21T20:00"]);
+    let whole =
+        "UID:w\nDTSTART;VALUE=DATE:20261220\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE:20261221T000000Z";
+    assert_eq!(starts(whole), ["2026-12-20", "2026-12-22"]);
+}
+
+#[test]
+fn a_repeat_told_to_take_for_ever_is_given_up_soon() {
+    let one = "UID:x\nDTSTART;VALUE=DATE:17600105\nRRULE:FREQ=DAILY;COUNT=99999999\n";
+    let body = format!("BEGIN:VEVENT\n{one}END:VEVENT\n").repeat(2_000);
+    let read = read(&format!("BEGIN:VCALENDAR\n{body}END:VCALENDAR\n")).unwrap();
+    assert!(days(&read, &now()).is_none());
+    let long = vec!["MO"; 10_000].join(",");
+    assert_eq!(
+        starts(&format!(
+            "UID:o\nDTSTART:00010101T090000\nRRULE:FREQ=WEEKLY;BYDAY={long}"
+        ))
+        .len(),
+        104
+    );
+}
+
+#[test]
 fn a_repeat_that_is_not_followed_is_told_on_its_first_day() {
     for rule in [
         "FREQ=HOURLY",
         "FREQ=YEARLY;BYWEEKNO=3",
         "FREQ=DAILY;BYHOUR=1,2",
         "FREQ=DAILY;INTERVAL=0",
+        "FREQ=MONTHLY;BYDAY=1FR;BYMONTHDAY=13",
+        "FREQ=DAILY\nRRULE:FREQ=WEEKLY",
+        "FREQ=DAILY\nEXRULE:FREQ=WEEKLY",
     ] {
         let said = starts(&format!("UID:h\nDTSTART:20200101T120000Z\nRRULE:{rule}"));
         assert_eq!(said, ["2020-01-01T09:00"], "{rule}");

@@ -140,7 +140,7 @@ fn alarm_from(
     }
 }
 
-pub(super) fn ended_at(item: &Item, here: &TimeZone, start: Option<&DateSpec>) -> Option<DateSpec> {
+fn ended_at(item: &Item, here: &TimeZone, start: Option<&DateSpec>) -> Option<DateSpec> {
     if let Some(end) = item.end.as_ref().and_then(|one| when(one, here)) {
         return Some(end.spec);
     }

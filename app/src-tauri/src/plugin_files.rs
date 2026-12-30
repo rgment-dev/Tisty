@@ -10,7 +10,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tisty_core::api::sharing::shaped::{self, Seals};
+use tisty_core::api::sharing::shaped::{self, Seals, Unshaped};
 use tisty_core::api::sharing::veiled::{Hides, VeilKey, Veiled, veiled};
 use tisty_core::api::syncing::holes;
 use tisty_core::api::tasks::ics;
@@ -433,19 +433,16 @@ fn given(
     let raw = text.as_deref().ok_or(Refused::Unfit);
     match (form, shown) {
         (FileForm::Table, _) => {
-            let one = shaped::table(raw?, name, seals).ok_or(Refused::Unfit)?;
+            let one = shaped::table(raw?, name, seals).map_err(unshaped)?;
             whole(FileContent::Table { rows: one.given }, one.veiled, false)
         }
         (FileForm::Data, _) => {
-            let one = shaped::data(raw?, name, seals).ok_or(Refused::Unfit)?;
+            let one = shaped::data(raw?, name, seals).map_err(unshaped)?;
             whole(FileContent::Data { value: one.given }, one.veiled, false)
         }
         (FileForm::Events, _) => {
             let now = jiff::ZonedDateTime::now();
-            let one = shaped::events(raw?, name, seals, &now).map_err(|why| match why {
-                ics::Unread::NotACalendar => Refused::Unfit,
-                ics::Unread::TooBig | ics::Unread::TooMany => Refused::TooBig,
-            })?;
+            let one = shaped::events(raw?, name, seals, &now).map_err(unshaped)?;
             let items = one.given.into_iter().map(event).collect();
             whole(FileContent::Events { items }, one.veiled, false)
         }
@@ -473,6 +470,13 @@ fn given(
             whole(content, veiled, shown.is_none())
         }
         (FileForm::Preview, _) => Err(Refused::Unfit),
+    }
+}
+
+fn unshaped(why: Unshaped) -> Refused {
+    match why {
+        Unshaped::Unfit => Refused::Unfit,
+        Unshaped::TooMuch => Refused::TooBig,
     }
 }
 
@@ -543,8 +547,10 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
     let after = args.after.0.as_ref().map(|one| one.as_str());
     let (given, print) = in_a_place(asked, named, |here, place, unasked| {
         let (at, bytes) = taken(here, place, inside, most, unasked)?;
-        let _alone =
-            (bytes.len() > HEAVY).then(|| ONE_HEAVY.lock().unwrap_or_else(PoisonError::into_inner));
+        // What opens into another form takes many times its size, however small it is.
+        let opens = !matches!(args.form, FileForm::Text | FileForm::Bytes);
+        let _alone = (opens || bytes.len() > HEAVY)
+            .then(|| ONE_HEAVY.lock().unwrap_or_else(PoisonError::into_inner));
         if (asked.stopped)() {
             return Err(Refused::Cancelled);
         }
