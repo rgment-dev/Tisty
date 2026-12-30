@@ -403,6 +403,9 @@ class ClassifyTest(unittest.TestCase):
             "scripts/feed-plugin-keys.mjs",
             "crates/tisty-carrier/src/cloud/policy.rs",
             "npm/create-plugin/template/manifest.json",
+            "samples/plugins/task-board/src/view.ts",
+            "scripts/check-samples.mjs",
+            "scripts/plugin-kit-next.patch",
             "scripts/plugin-contract.mjs",
             "scripts/contract-apart.mjs",
             "scripts/fixtures/openrpc/openrpc-1.3.json",
@@ -432,6 +435,15 @@ class ClassifyTest(unittest.TestCase):
             [flag for flag in ci_scope.FLAGS if scope[flag]],
             ["template"],
         )
+
+    def test_a_change_to_a_sample_runs_only_its_check_and_its_prose(self) -> None:
+        for path, flags in (
+            ("samples/plugins/task-board/src/view.ts", ["template"]),
+            ("samples/plugins/task-board/README.md", ["markdown", "template"]),
+        ):
+            scope, unclassified = ci_scope.classify([path], "pull_request")
+            self.assertEqual(unclassified, [], path)
+            self.assertEqual(sorted(flag for flag in ci_scope.FLAGS if scope[flag]), flags, path)
 
     def test_what_the_template_checks_with_runs_the_window_too(self) -> None:
         scope, unclassified = ci_scope.classify(["npm/create-plugin/template/sdk/deps.mjs"], "pull_request")
