@@ -43,3 +43,7 @@
   gap: 4px;
   align-items: baseline;
 }
+
+.event {
+  color: var(--tisty-soft);
+}

@@ -1,4 +1,4 @@
-import type { TaskCard } from "tisty-api";
+import type { FileEvent, TaskCard } from "tisty-api";
 import { each, made, place, say } from "../../sdk/draw.ts";
 import { daysAround, movedTo, plus, whenOf } from "../core/days.ts";
 import type { Words } from "../words/index.ts";
@@ -8,6 +8,7 @@ export interface Month {
   readonly day: string;
   readonly today: string;
   readonly tasks: readonly TaskCard[];
+  readonly events: readonly FileEvent[];
 }
 
 interface Actions {
@@ -82,11 +83,15 @@ export function monthView(actions: Actions) {
       if (held && when && !when.startsWith(day)) actions.move(held.id, movedTo(when, day));
       held = null;
     };
-    return ({ day: shown, today }: Month, tasks: readonly HTMLElement[], words: Words) => {
+    return ({ day: shown, today, events }: Month, tasks: readonly HTMLElement[], words: Words) => {
       one.className = day.slice(0, 7) === shown.slice(0, 7) ? "day" : "day other";
       one.ariaLabel = words.day(day);
       one.ariaCurrent = day === today ? "date" : null;
-      place(rows, tasks);
+      const mine = events.filter(({ startsAt }) => startsAt.startsWith(day));
+      const told = mine.map(({ startsAt, title }) =>
+        made("li", { className: "event" }, hourOf(startsAt) + title),
+      );
+      place(rows, [...told, ...tasks]);
       return one;
     };
   }

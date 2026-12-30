@@ -1,7 +1,8 @@
-import type { TaskCard } from "tisty-api";
+import type { FileEvent, TaskCard } from "tisty-api";
 import { hello, onAsked, saidOf } from "../sdk/bridge.ts";
 import { made, place } from "../sdk/draw.ts";
 import { watch } from "../sdk/live.ts";
+import { chooseEvents } from "./api/events.ts";
 import { hasMorning, setMorning } from "./api/morning.ts";
 import { complete, openTask, putOn } from "./api/tasks.ts";
 import { dayOf, lastMonth, nextMonth } from "./core/days.ts";
@@ -12,6 +13,7 @@ import { wordsIn } from "./words/index.ts";
 const today = () => dayOf(new Date());
 let day = today();
 let tasks: readonly TaskCard[] = [];
+let events: readonly FileEvent[] = [];
 let isTold = false;
 
 const words = () => wordsIn(document.documentElement.lang);
@@ -21,6 +23,10 @@ const drawBar = bar({
   last: () => show(lastMonth(day)),
   next: () => show(nextMonth(day)),
   today: () => show(today()),
+  chooseEvents: () =>
+    tried(async () => {
+      events = (await chooseEvents()) ?? events;
+    }),
   setMorning: (isWanted) =>
     tried(async () => {
       const isDone = await setMorning(isWanted, today());
@@ -50,7 +56,7 @@ function show(other: string) {
 }
 
 function draw() {
-  const month = drawMonth({ day, today: today(), tasks }, words());
+  const month = drawMonth({ day, today: today(), tasks, events }, words());
   place(document.body, [why.hasChildNodes() ? why : null, drawBar(day, isTold, words()), month]);
 }
 

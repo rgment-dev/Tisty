@@ -8,6 +8,7 @@ export const es: Words = {
   last: "Mes anterior",
   next: "Mes siguiente",
   goToday: "Hoy",
+  chooseEvents: "Ver un archivo de calendario",
   morning: "Avisarme cada mañana",
   turnedOff: "Apagaste este aviso en Ajustes, y solo ahí se vuelve a encender.",
   complete: (title) => `Completar ${title}`,
