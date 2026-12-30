@@ -80,10 +80,7 @@ export type ComputerOf =
   /** None in particular. */
   | "everyone";
 
-/**
- * A piece of a file, when the rest of it is not the mirror's. A file of another format, as TOML or
- * YAML, answers unfit to it, and can only be kept whole.
- */
+/** A piece of a file, when the rest of it is not the mirror's. */
 export interface FilePart {
   /**
    * Where it is: the path of the key or of the list, with dots, the heading, or what the line
@@ -441,7 +438,10 @@ export type PartAgainst =
   /** It would take the place of another one. */
   | "covers";
 
-/** Which piece of a file. */
+/**
+ * Which piece of a file. One of another format, as TOML or YAML, answers unfit to any of them, and
+ * can only be kept whole.
+ */
 export type PartKind =
   /** What a key holds, in a JSON file. */
   | "key"
