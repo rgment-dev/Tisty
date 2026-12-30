@@ -213,17 +213,20 @@ describe("what a plugin writes, one call right after another", () => {
   });
 
   it("is waited for by the library of a plugin and by Tisty's own, all that Tisty writes and nothing else", () => {
-    const lasting = Object.keys(reads("p")).filter((name) => reads("p")[name].lasting);
-    expect(lasting).not.toEqual([]);
-    expect(Object.keys(reads("p")).filter(isWrite)).toEqual(lasting);
-
     const contract: { methods: { name: string; "x-tisty-limits": object }[] } = JSON.parse(
       readFileSync(above("packages/tisty-api/contract/openrpc.json"), "utf8"),
     );
+    // The library in the template speaks the published minor: what the next one adds travels with its own.
+    const published = contract.methods.map((one) => one.name);
+    const known = Object.keys(reads("p")).filter((name) => published.includes(name));
+    const lasting = known.filter((name) => reads("p")[name].lasting);
+    expect(lasting).not.toEqual([]);
+    expect(known.filter(isWrite)).toEqual(lasting);
+
     const endless = contract.methods
       .filter((one) => !("timeoutMs" in one["x-tisty-limits"]))
       .map((one) => one.name);
-    expect(Object.keys(reads("p")).filter((name) => endless.includes(name))).toEqual(lasting);
+    expect(known.filter((name) => endless.includes(name))).toEqual(lasting);
     const kit = readFileSync(above("npm/create-plugin/template/sdk/bridge.ts"), "utf8");
     expect(kit).toMatch(/patienceFor\(method\)/);
   });
