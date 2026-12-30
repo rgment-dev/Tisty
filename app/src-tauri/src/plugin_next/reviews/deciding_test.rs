@@ -193,6 +193,26 @@ fn a_yes_over_other_words_than_shown_writes_nothing() {
 }
 
 #[test]
+fn a_yes_that_was_written_is_told_as_taken_though_what_waited_stayed_there() {
+    let room = room();
+    let (page, id) = changing(&room, UNO, DOS);
+    let who = all_of_it();
+    let seen = saw(&look(&room, Some(&who), id));
+    let shown = Shown {
+        text: &seen.text,
+        over: seen.over.as_deref(),
+    };
+    let shelf = Shelf::of(&room.paths());
+    shelf.agree(id, Some(UNO), &[], shown).unwrap().unwrap();
+    room.file_says(&page, DOS);
+
+    left(&crate::held(&room.session), id, &print_of_text(DOS)).unwrap();
+
+    let name = awaiting::Name::Proposed(id).to_string();
+    assert_eq!(ended(&room, &who, &name), Became::Taken);
+}
+
+#[test]
 fn a_document_that_changed_after_it_was_shown_is_not_written_over() {
     let room = room();
     let (page, id) = changing(&room, UNO, DOS);

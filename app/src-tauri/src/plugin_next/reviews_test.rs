@@ -75,7 +75,7 @@ pub(super) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> I
     }
 }
 
-fn granted(all: &[(&str, Reach)]) -> Installed {
+pub(super) fn granted(all: &[(&str, Reach)]) -> Installed {
     let granted = all
         .iter()
         .map(|(id, reach)| grant(id, reach.clone()))
@@ -226,7 +226,7 @@ impl Room {
             why: None,
             at: at(second),
             through: None,
-            runs: false,
+            taken: None,
             instead: None,
         };
         match Shelf::of(&self.paths()).propose(&asked).unwrap() {
@@ -340,7 +340,7 @@ impl Room {
         desk.answered(name, &args)
     }
 
-    fn ok(&self, who: &Installed, name: &str, args: Value) -> Value {
+    pub(super) fn ok(&self, who: &Installed, name: &str, args: Value) -> Value {
         self.call(who, name, args).unwrap()
     }
 
@@ -1168,6 +1168,41 @@ fn what_waits_says_what_its_document_is_as_a_list_of_documents_does() {
     assert_eq!(kind(&all, &plain), "doc");
     let blind = granted(&[(PROPOSE, Reach::Everything)]);
     assert_eq!(kind(&blind, &change), Value::Null);
+}
+
+fn chooses(room: &Room, kind: &str, plugins: &str) {
+    use tisty_core::api::documents::policy::{Declared, POLICY_FROM, Word};
+    let said = Declared {
+        kind: kind.to_owned(),
+        d: Word::from(json!({ "plugins": plugins })),
+    };
+    let by = DeviceId("dev_a".to_owned());
+    let at = POLICY_FROM + jiff::SignedDuration::from_hours(1);
+    let chosen = Event::new(by, at, Op::DocPolicy(said));
+    std::sync::Arc::make_mut(&mut crate::held(&room.session).state).apply(&chosen);
+}
+
+#[test]
+fn a_new_document_waits_out_of_the_sight_of_who_could_not_read_it_once_made() {
+    let room = room();
+    let mut another = all_of_it();
+    another.id = "another-one".to_owned();
+    let board = "---\nkind: scribe/board\n---\n\n# Board\n";
+    let diary = "---\ndiary: on\n---\n\n# Dear\n";
+    let [board, diary] = [board, diary].map(|text| room.lay_new(None, text, 1));
+    let sees = |who: &Installed, review: &str| {
+        let all = room.listed(who, json!({}))["items"].clone();
+        let mut all = all.as_array().unwrap().iter();
+        all.any(|one| one["review"] == review)
+    };
+    assert!(sees(&another, &board));
+    assert!(!sees(&another, &diary));
+
+    for kept in ["own", "hidden"] {
+        chooses(&room, "scribe/board", kept);
+        assert!(!sees(&another, &board), "{kept}");
+        assert!(sees(&all_of_it(), &board), "{kept}");
+    }
 }
 
 #[test]

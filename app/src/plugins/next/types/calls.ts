@@ -308,7 +308,8 @@ export interface TistyMethods
   "docs.createFolder": { args: DocsCreateFolderArgs; value: Settled };
   /**
    * Keeps a version of a document. The person sees what is kept in Settings, and may delete it
-   * there. Permission `history.keep` (minimal). Since 1.1.
+   * there. A plugin that may not read the document is not told which version it is, and names none.
+   * Permission `history.keep` (minimal). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**

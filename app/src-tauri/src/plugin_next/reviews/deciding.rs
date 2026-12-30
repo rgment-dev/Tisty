@@ -490,6 +490,17 @@ fn says_it(now: &Session, shelf: &Shelf, id: Ulid) -> bool {
     })
 }
 
+/// The person said yes and it was written, though what waits could not be taken out then.
+fn taken_before(now: &Session, shelf: &Shelf, card: &awaiting::Card) -> bool {
+    let left = |agreed: &String| {
+        let says = shelf
+            .read(card.id)
+            .and_then(|one| site(now, &one).ok()?.now);
+        says.is_some_and(|says| docs::print_of_text(&says) == *agreed)
+    };
+    made_already(now, card.id) || card.agreed.as_ref().is_some_and(left)
+}
+
 /// Only the one the person saw: another under the same name stays.
 fn left(now: &Session, id: Ulid, print: &str) -> Answer<()> {
     let shelf = Shelf::of(&now.paths);
@@ -499,11 +510,10 @@ fn left(now: &Session, id: Ulid, print: &str) -> Answer<()> {
     let card = cards.iter().find(|one| one.id == id).ok_or_else(gone)?;
     match card.print == print {
         // To who proposed it by itself a no is a no: any other answer would tell what the document says.
-        true => settled(
-            &shelf,
-            id,
-            card.through.is_some() && says_it(now, &shelf, id),
-        ),
+        true => {
+            let there = card.through.is_some() && says_it(now, &shelf, id);
+            settled(&shelf, id, there || taken_before(now, &shelf, card))
+        }
         false => Err(Refusal::of("reviewChanged")),
     }
 }

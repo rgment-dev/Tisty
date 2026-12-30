@@ -28,7 +28,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for HistoryKeep {
     const TEXT: Text = Text {
         summary: "Keeps a version of a document.",
-        description: "The person sees what is kept in Settings, and may delete it there.",
+        description: "The person sees what is kept in Settings, and may delete it there. A plugin that may not read the document is not told which version it is, and names none.",
         result: "kept",
         refusals: &[DENIED, INVALID, MISSING, BEHIND, BUSY, FULL, NO_DOC],
         limits: &[],

@@ -211,6 +211,9 @@ fn before_it_goes_only_what_that_plugin_named_holds_and_proposed_is_counted() {
             read: None,
             why: None,
             at: Timestamp::now(),
+            through: None,
+            taken: None,
+            instead: None,
         };
         let said = Shelf::of(paths).propose(&asked).unwrap();
         assert!(matches!(said, awaiting::Proposed::As(_)));
