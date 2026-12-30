@@ -10,6 +10,8 @@ use crate::cards::TALLEST;
 
 const TOLD_WITHIN_MS: u64 = 2_000;
 const LONGEST_PLACE: usize = 1_024;
+#[cfg(tisty_flag = "plugin_api_next")]
+const ITS_PLACE: &str = "With the kind place, and only with it: the place, as places.list names it. Then path is the file or the folder in it, by its path from the place, with /, or a dot for the place itself. The plugin has to be allowed to read there, or to bring in from there: one that may not is told the same as when nothing is there.";
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -29,9 +31,7 @@ pub enum CardThing {
     )]
     AgentPlace,
     #[cfg(tisty_flag = "plugin_api_next")]
-    #[schemars(
-        description = "What is in a place outside Tisty the person chose for the plugin. Only card.copyPath takes it."
-    )]
+    #[schemars(description = "What is in a place outside Tisty the person chose for the plugin.")]
     Place,
 }
 
@@ -51,6 +51,10 @@ pub struct CardOpenMenu {
     pub x: f64,
     #[schemars(description = "How far from the top of the page it opens, in pixels.")]
     pub y: f64,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[schemars(extend("x-tisty-since" = "1.1"), description = ITS_PLACE)]
+    pub place: Maybe<held::Text<LONGEST_PLACE_NAMED>>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -65,10 +69,7 @@ pub struct CardCopyPath {
     pub path: String,
     #[cfg(tisty_flag = "plugin_api_next")]
     #[serde(default)]
-    #[schemars(
-        extend("x-tisty-since" = "1.1"),
-        description = "With the kind place, and only with it: the place, as places.list names it. Then path is the file or the folder in it, by its path from the place, with /, or a dot for the place itself. The plugin has to be allowed to read there, or to bring in from there: one that may not is told the same as when nothing is there."
-    )]
+    #[schemars(extend("x-tisty-since" = "1.1"), description = ITS_PLACE)]
     pub place: Maybe<held::Text<LONGEST_PLACE_NAMED>>,
 }
 

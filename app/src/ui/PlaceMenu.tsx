@@ -1,4 +1,3 @@
-import type { Place } from "../agentDocs";
 import { fill } from "../locales";
 import Menu from "./Menu";
 import type { Anchor } from "./menuKeys";
@@ -9,29 +8,31 @@ const WIDE = 260;
 
 interface Props {
   readonly at: Anchor;
-  readonly place: Place;
+  /** Where it is, whole. */
+  readonly path: string;
+  /** What the person knows it by. */
+  readonly named: string;
+  readonly paused: boolean;
   readonly onTurn: () => void;
   readonly onClose: () => void;
 }
 
-/** What a card asks with `card.openMenu`: one place of its document, to pause or go on with. */
-export default function PlaceMenu({ at, place, onTurn, onClose }: Props) {
-  const named = place.folder || place.at;
-  const paused = place.said.state === "off";
+/** What a card asks with `card.openMenu`: one place, to pause or go on with. */
+export default function PlaceMenu({ at, path, named, paused, onTurn, onClose }: Props) {
   return (
     <Menu
       at={at}
-      label={named}
+      label={path}
       foot={
         <span className="text-[11.5px]">
-          <PathSaid at={named} />
+          <PathSaid at={path} />
         </span>
       }
       wide={WIDE}
       choices={[
         {
           key: "turn",
-          label: fill(paused ? "agentResume" : "agentPause", place.named),
+          label: fill(paused ? "agentResume" : "agentPause", named),
           glyph: paused ? "refresh" : "pause",
           onPick: onTurn,
         },

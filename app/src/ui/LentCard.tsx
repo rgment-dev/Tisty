@@ -80,12 +80,15 @@ export default function LentCard({
           lent.failed();
           onFailed?.(name);
         }}
+        onTrouble={failed}
         onDrawn={onDrawn}
       />
       {menu && (
         <PlaceMenu
           at={menu.point}
-          place={menu.place}
+          path={menu.place.folder || menu.place.at}
+          named={menu.place.named}
+          paused={menu.place.said.state === "off"}
           onTurn={() => turn(menu.place)}
           onClose={() => setMenu(null)}
         />

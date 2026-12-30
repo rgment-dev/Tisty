@@ -481,10 +481,15 @@ fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
             all.keep(placed.clone());
             all
         };
-        lab.here(|here| led_to(here, &every, (&one(lasting), &one(once)), &given.id, None))
+        let (lasting, once) = (one(lasting), one(once));
+        lab.here(|here| {
+            let led = led_to(here, &every, (&lasting, &once), &given.id, None)?;
+            Some((led.0.uses.clone(), led.1))
+        })
     };
-    assert_eq!(both(&written, &given), whole(&folder));
-    assert_eq!(both(&given, &written), whole(&folder));
+    let read = whole(&folder).map(|at| (vec![PlaceUse::Read], at));
+    assert_eq!(both(&written, &given), read);
+    assert_eq!(both(&given, &written), read);
     assert_eq!(both(&written, &written), None);
 
     if crate::making_links::link(&lab.home.path().join("other"), &folder.join("out")) {

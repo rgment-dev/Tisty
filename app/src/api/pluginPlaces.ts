@@ -54,6 +54,25 @@ export const pluginPlacedAt = (
   file: string | null,
 ): Promise<string | null> => invoke("plugin_placed_at", { id, place, file });
 
+/** A place as Tisty's own menu of it says it. */
+export interface PlaceMenued {
+  readonly title: string;
+  readonly at: string;
+  /** Null when the plugin keeps nothing in step there, so there is nothing to pause. */
+  readonly paused: boolean | null;
+}
+
+/** The place a file of it was pointed at in, for Tisty's own menu. Null when the plugin may not read there. */
+export const pluginPlacedMenu = (
+  id: string,
+  place: string,
+  file: string | null,
+): Promise<PlaceMenued | null> => invoke("plugin_placed_menu", { id, place, file });
+
+/** What the person said in that menu. */
+export const pluginPlacedPause = (id: string, place: string, paused: boolean): Promise<void> =>
+  invoke("plugin_placed_pause", { id, place, paused });
+
 export const pluginPlacedForget = (id: string, place: string): Promise<void> =>
   invoke("plugin_placed_forget", { id, place });
 

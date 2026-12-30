@@ -1,12 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CardChangedArgs, CardThing, PluginCardAhead } from "tisty-api";
 import { AGENTS_CHANGED } from "../agentsSync";
 import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
-import { pluginPlacedAt } from "../api/pluginPlaces";
+import { pluginPlacedAt, pluginPlacedMenu, pluginPlacedPause } from "../api/pluginPlaces";
 import { pluginCopy } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import type { Anchor } from "../ui/menuKeys";
+import PlaceMenu from "../ui/PlaceMenu";
 import { marksHooks } from "./agentsMarking";
 import { writesAgents, writesHooks } from "./agentsProposing";
 import { syncsAgents } from "./agentsSyncing";
@@ -56,6 +57,8 @@ interface Props {
   /** Opens the document to be written in, or leaves it; without it, nobody writes it here. */
   readonly onEdit?: ((on: boolean) => void) | undefined;
   readonly onFailed: () => void;
+  /** What the person said in a menu of the card could not be done. */
+  readonly onTrouble: (problem: unknown) => void;
   /** Out of sight after its document was left: it hears of nothing until it stands again. */
   readonly asleep?: boolean;
   /** Once it said how tall it is, and each time it says so again. */
@@ -72,11 +75,19 @@ const pathAsked = (args: unknown): string => {
   return path;
 };
 
+interface PlaceTold {
+  readonly place: string;
+  readonly title: string;
+  readonly path: string;
+  readonly paused: boolean;
+  readonly at: Anchor;
+}
+
 type Pointed = { readonly path: string } | { readonly place: string; readonly file: string | null };
 
 const THE_PLACE_ITSELF = ".";
 
-/** What to copy: a place of the document, or what is in one the person chose for the plugin. */
+/** What it points at: a place of the document, or what is in one the person chose for the plugin. */
 const pointedAt = (args: unknown): Pointed => {
   const { kind, path, place = null } = (args ?? {}) as Record<string, unknown>;
   const chosen = PLUGIN_API_NEXT && kind === "place";
@@ -95,7 +106,7 @@ const editingAsked = (args: unknown): boolean => {
 const menuAsked = (args: unknown) => {
   const { x, y } = (args ?? {}) as { x?: unknown; y?: unknown };
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new BridgeRefusal("invalid");
-  return { path: pathAsked(args), x: x as number, y: y as number };
+  return { asked: pointedAt(args), x: x as number, y: y as number };
 };
 
 // Kept within what is seen of the card, so a page never puts a menu of Tisty over something else, or out of sight.
@@ -111,6 +122,7 @@ const pointIn = (frame: HTMLElement, x: number, y: number): Anchor => {
 export default function PluginCard(props: Props) {
   const { file, mounted, locked, editing, rowsAbove, stands, asleep = false } = props;
   const into = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<PlaceTold | null>(null);
   const owner = useHosted().plugins.find((one) => one.id === mounted.plugin);
   const card = owner && offered(owner).cards?.find((one) => one.id === mounted.card);
   const now = useRef(props);
@@ -204,13 +216,13 @@ export default function PluginCard(props: Props) {
     const passedOn = (error: unknown): never => {
       throw saidBy(error);
     };
-    const pressed = async (find: () => Promise<string | null>): Promise<string> => {
+    const pressed = async <T,>(find: () => Promise<T | null>): Promise<T> => {
       const claim = await hand.claim();
       if (!claim) throw handless();
-      const place = await find();
-      if (place === null) throw new BridgeRefusal("missing");
+      const found = await find();
+      if (found === null) throw new BridgeRefusal("missing");
       if (!claim()) throw handless();
-      return place;
+      return found;
     };
     methods[CARD_COPY_PATH] = {
       permission: CARDS,
@@ -230,9 +242,19 @@ export default function PluginCard(props: Props) {
     methods[CARD_OPEN_MENU] = {
       permission: CARDS,
       run: async (args) => {
-        const { path, x, y } = menuAsked(args);
-        const place = await pressed(() => pluginCardPlace(path, now.current.places));
-        now.current.onMenu(place, pointIn(mount.frame, x, y));
+        const { asked, x, y } = menuAsked(args);
+        if ("path" in asked) {
+          const place = await pressed(() => pluginCardPlace(asked.path, now.current.places));
+          now.current.onMenu(place, pointIn(mount.frame, x, y));
+          return null;
+        }
+        const { place, file: within } = asked;
+        const found = await pressed(() =>
+          pluginPlacedMenu(owner.id, place, within).catch(passedOn),
+        );
+        const { title, at: path, paused } = found;
+        if (here && paused !== null)
+          setMenu({ place, title, path, paused, at: pointIn(mount.frame, x, y) });
         return null;
       },
     };
@@ -274,6 +296,7 @@ export default function PluginCard(props: Props) {
     bridge.current = mount.bridge;
     return () => {
       here = false;
+      setMenu(null);
       bridge.current = null;
       ahead.current = null;
       early.stop();
@@ -314,13 +337,32 @@ export default function PluginCard(props: Props) {
   }, []);
 
   if (!owner) return null;
+  const turn = ({ place, paused }: PlaceTold) =>
+    void pluginPlacedPause(owner.id, place, !paused)
+      .then(() => {
+        ahead.current?.stop();
+        tell(bridge.current, told.current);
+      })
+      .catch(props.onTrouble);
   return (
-    <div
-      ref={into}
-      data-card={mounted.card}
-      data-empty=""
-      className={rowsAbove ? "" : "mt-3 data-[empty]:mt-0"}
-    />
+    <>
+      <div
+        ref={into}
+        data-card={mounted.card}
+        data-empty=""
+        className={rowsAbove ? "" : "mt-3 data-[empty]:mt-0"}
+      />
+      {menu && (
+        <PlaceMenu
+          at={menu.at}
+          path={menu.path}
+          named={menu.title}
+          paused={menu.paused}
+          onTurn={() => turn(menu)}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </>
   );
 }
 

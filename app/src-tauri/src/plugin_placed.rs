@@ -768,17 +768,41 @@ fn whereabouts(
     (led.starts_with(&real) && !here.barred(&led, kind)).then(|| standing::shown(&within(&one.at)))
 }
 
-/// In the place that lasts, or in the one of the same name for once when that one gives none.
-fn led_to(
+/// The place that lasts, or the one of the same name for once when that one gives none, and where the file of it is.
+fn led_to<'a>(
     here: &Here<'_>,
     record: &Installed,
-    (kept, once): (&Places, &Places),
+    (kept, once): (&'a Places, &'a Places),
     place: &str,
     file: Option<&Inside>,
-) -> Option<String> {
+) -> Option<(&'a Placed, String)> {
     [(kept, false), (once, true)]
         .into_iter()
-        .find_map(|(all, once)| whereabouts(here, record, (all.get(place)?, once), file))
+        .find_map(|(all, once)| {
+            let one = all.get(place)?;
+            Some((one, whereabouts(here, record, (one, once), file)?))
+        })
+}
+
+/// What a card pointed at in a place, looked for as the person's own: the plugin is told nothing of it.
+fn pointed<T>(
+    (window, app): (&tauri::WebviewWindow, &tauri::AppHandle),
+    approved: &Approved,
+    (id, place, file): (&str, &str, Option<String>),
+    told: impl FnOnce(&Placed, String) -> T,
+) -> Answer<Option<T>> {
+    let record = approved.record(id).ok_or_else(|| Refusal::of("stopped"))?;
+    let file: Option<Inside> = file
+        .map(|one| serde_json::from_value(one.into()))
+        .transpose()
+        .map_err(|_| Refusal::of("invalid"))?;
+    let (private, _) = session_of(app);
+    let (kept, once) =
+        all_of(app, &private, id, window.label()).map_err(|_| Refusal::of("failed"))?;
+    on_this_computer(|here| {
+        led_to(here, &record, (&kept, &once), place, file.as_ref()).map(|(one, at)| told(one, at))
+    })
+    .ok_or_else(|| Refusal::of("failed"))
 }
 
 /// The whole path of one file of a place, which Tisty's window copies and the plugin is never told.
@@ -791,16 +815,35 @@ pub fn plugin_placed_at(
     place: String,
     file: Option<String>,
 ) -> Answer<Option<String>> {
-    let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
-    let file: Option<Inside> = file
-        .map(|one| serde_json::from_value(one.into()))
-        .transpose()
-        .map_err(|_| Refusal::of("invalid"))?;
-    let (private, _) = session_of(&app);
-    let (kept, once) =
-        all_of(&app, &private, &id, window.label()).map_err(|_| Refusal::of("failed"))?;
-    on_this_computer(|here| led_to(here, &record, (&kept, &once), &place, file.as_ref()))
-        .ok_or_else(|| Refusal::of("failed"))
+    pointed((&window, &app), &approved, (&id, &place, file), |_, at| at)
+}
+
+/// A place as Tisty's own menu of it says it.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct Menued {
+    title: String,
+    at: String,
+    /// None when the plugin keeps nothing in step there.
+    paused: Option<bool>,
+}
+
+/// The place a card pointed at, for the menu Tisty draws over it.
+#[tauri::command(async)]
+pub fn plugin_placed_menu(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    place: String,
+    file: Option<String>,
+) -> Answer<Option<Menued>> {
+    pointed((&window, &app), &approved, (&id, &place, file), |one, _| {
+        Menued {
+            title: one.title.clone(),
+            at: standing::shown(&one.at),
+            paused: None,
+        }
+    })
 }
 
 /// One place as the person sees it in Settings.

@@ -476,6 +476,7 @@ describe("when Tisty's own are parted", () => {
         onBefore={async () => {}}
         onWritten={() => {}}
         places={[]}
+        onTrouble={() => {}}
         onMenu={() => {}}
         onFailed={() => {}}
       />,

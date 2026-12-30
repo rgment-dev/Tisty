@@ -732,10 +732,50 @@ describe.runIf(PLUGIN_API_NEXT)(
       expect(asks()).toEqual([]);
     });
 
-    it("has no menu yet", async () => {
+    const menu = () => screen.queryByRole("menu");
+    const point = (over: object = {}) =>
+      act(async () => {
+        last().acted();
+        const asked = { ...args, x: 0, y: 0, ...over };
+        expect(await last().methods["card.openMenu"].run(asked)).toBeNull();
+      });
+    const told = (paused: boolean | null) => ({ title: "Notes", at: "/home/me/notes", paused });
+
+    it.each([
+      [false, "agentPause"],
+      [true, "agentResume"],
+    ] as const)("has Tisty's own menu of its place, paused %s", async (paused, word) => {
+      ipc.replies = {
+        plugin_placed_menu: async () => told(paused),
+        plugin_placed_pause: async () => null,
+      };
+      await point();
+
+      expect(menu()?.textContent).toContain("/home/me/notes");
+      const item = screen.getByRole("menuitem");
+      expect(item.textContent).toContain(fill(word, "Notes"));
+      last().call.mockClear();
+      await act(async () => item.click());
+      expect(menu()).toBeNull();
+      expect(ipc.sent.filter((one) => one.cmd === "plugin_placed_pause")).toEqual([
+        { cmd: "plugin_placed_pause", args: { id: "agents", place: "notes", paused: !paused } },
+      ]);
+      await waitFor(() => expect(last().call.mock.calls[0]?.[0]).toBe("card.changed"));
+    });
+
+    it("opens no menu where there is nothing to pause, and says nothing of it", async () => {
+      ipc.replies = { plugin_placed_menu: async () => told(null) };
+      await point();
+      expect(menu()).toBeNull();
+    });
+
+    it("has no menu where its plugin may not look, nor without a press", async () => {
+      ipc.replies = { plugin_placed_menu: async () => null };
+      const ask = () => last().methods["card.openMenu"].run({ ...args, x: 0, y: 0 });
+      await expect(ask()).rejects.toMatchObject({ code: "denied" });
       last().acted();
-      const menu = last().methods["card.openMenu"].run({ ...args, x: 0, y: 0 });
-      await expect(menu).rejects.toMatchObject({ code: "invalid" });
+      await expect(ask()).rejects.toMatchObject({ code: "missing" });
+      expect(menu()).toBeNull();
     });
   },
 );
