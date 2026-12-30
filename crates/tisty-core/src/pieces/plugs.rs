@@ -78,19 +78,24 @@ pub fn declared(head: &str) -> bool {
     let top = head.trim_start_matches(super::BOM).trim_start();
     let runs = |name: &str| connects(name) || name.eq_ignore_ascii_case("hooks");
     let within = |fence: &str| {
-        let all = top.strip_prefix(fence)?.lines();
-        let all: Vec<_> = all.take_while(|one| one.trim_end() != fence).collect();
-        Some(all.join("\n"))
+        let all = top.strip_prefix(fence)?;
+        // Only what every reader takes for its end ends it.
+        let ends = format!("\n{fence}");
+        let mut cuts = all.match_indices(&ends).map(|(at, _)| at);
+        let cut =
+            cuts.find(|at| matches!(all[at + ends.len()..].chars().next(), None | Some('\n')));
+        Some((&all[..cut.unwrap_or(all.len())], cut.is_some()))
     };
     let any = |text: &str| spelled(text, |text| words(text).any(runs));
     let header = match (within("---"), within("+++")) {
-        (Some(yaml), _) if roundabout(&yaml) => any(&yaml),
-        (Some(yaml), _) => spelled(&yaml, |text| keys(text).any(runs)),
-        (_, Some(toml)) => match toml.parse::<toml::Table>() {
+        (Some((yaml, true)), _) if !roundabout(yaml) => spelled(yaml, |text| keys(text).any(runs)),
+        (_, Some((toml, true))) => match toml.parse::<toml::Table>() {
             Ok(table) => in_table(&table, &runs),
-            Err(_) => any(&toml),
+            Err(_) => any(toml),
         },
-        _ => false,
+        (Some((all, _)), _) | (_, Some((all, _))) => any(all),
+        // Some programs take JSON for a header too.
+        _ => top.starts_with(['{', ';']) && any(top),
     };
     header || head.contains("!`") || head.contains("```!")
 }
