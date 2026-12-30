@@ -106,7 +106,9 @@ export interface ActivityDay {
    * How many times it was read to be put to use, or null when that is not known: Tisty does not see
    * who reads a thing like it, the person does not let it look, its text is not here yet, the day
    * is before since, or something out of reach has its name, or may have had it that day, since
-   * reads are kept by name. Zero is that Tisty looked and nobody did.
+   * reads are kept by name. A name counts from the day after it took it, and that day is null. Each
+   * /name the person wrote counts, though what ran was something else of that name. Zero is that
+   * Tisty looked and nobody did.
    */
   readonly reads: number | null;
   /**

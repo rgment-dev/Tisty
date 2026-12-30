@@ -38,6 +38,31 @@ pub fn as_it_went(events: &[Event], those: &BTreeSet<Ulid>, mut each: impl FnMut
     }
 }
 
+/// The same of a few documents, without what is done to a place none of them is in or under.
+pub fn as_they_went(events: &[Event], docs: &BTreeSet<Ulid>, mut each: impl FnMut(&Event, &State)) {
+    let mut above = BTreeSet::new();
+    as_it_went(events, docs, |event, state| {
+        let about = event.op.about_whom();
+        if event.op.about_a_place() && about.is_some_and(|id| !above.contains(&id)) {
+            return;
+        }
+        above = places_above(state, docs);
+        each(event, state);
+    });
+}
+
+/// Every folder any of those is in, up to the top, and one named there that is not here yet.
+fn places_above(state: &State, docs: &BTreeSet<Ulid>) -> BTreeSet<Ulid> {
+    let mut all = BTreeSet::new();
+    for doc in docs.iter().filter_map(|id| state.docs.get(id)) {
+        let mut at = doc.folder;
+        while let Some(one) = at.filter(|one| all.insert(*one)) {
+            at = state.folders.get(&one).and_then(|one| one.parent);
+        }
+    }
+    all
+}
+
 #[cfg(test)]
 #[path = "reached_since_test.rs"]
 mod tests;

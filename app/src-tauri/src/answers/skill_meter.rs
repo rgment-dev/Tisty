@@ -200,30 +200,22 @@ pub(crate) struct Skills {
 
 /// The documents a call of a skill may have been of, since a line of a call names no document, and those calls.
 #[cfg(tisty_flag = "plugin_api_next")]
-pub(crate) struct Called {
+pub(crate) struct Called<'a> {
     pub docs: Vec<String>,
-    /// What a call of it may name it by.
-    pub names: BTreeSet<String>,
-    pub runs: Option<Vec<SkillRun>>,
+    /// Every use of any of them, or `None` while the person does not let Tisty look.
+    pub runs: Option<&'a [SkillRun]>,
     pub unseen: Vec<String>,
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
 impl Skills {
-    pub(crate) fn of(&self, file: &str) -> Option<Called> {
+    pub(crate) fn of(&self, file: &str) -> Option<Called<'_>> {
         let (_, own) = self.all.iter().find(|(one, _)| one == file)?;
         let same = |one: &Installed| !one.called.is_disjoint(&own.called);
         let docs = self.all.iter().filter(|(_, one)| same(one));
-        let runs = self.runs.as_ref().map(|runs| {
-            let runs = runs
-                .iter()
-                .filter(|run| own.called.contains(&key(&run.skill)));
-            runs.cloned().collect()
-        });
         Some(Called {
             docs: docs.map(|(file, _)| file.clone()).collect(),
-            names: own.called.clone(),
-            runs,
+            runs: self.runs.as_deref(),
             unseen: unseen_in(&own.readers),
         })
     }

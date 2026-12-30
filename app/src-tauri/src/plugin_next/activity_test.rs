@@ -1107,6 +1107,200 @@ mod of_agents {
         }
     }
 
+    /// What was done to a skill, each thing on a day of its own at noon, and the uses there were.
+    struct Tale {
+        desk: Desk,
+        page: Page,
+        body: String,
+        days: Vec<(usize, i64)>,
+    }
+
+    impl Tale {
+        fn of(name: &str) -> Self {
+            let mut file = String::new();
+            let desk = desk(|room| {
+                let at = format!("{name}/SKILL.md");
+                file = doc_here(room, "claude", Kind::Skill, &at, "Fill forms.\n");
+            });
+            let id = {
+                let now = held(&desk.room.session);
+                let one = now.state.docs.values().find(|one| one.file == file);
+                one.unwrap().id
+            };
+            let page = Page { id, file };
+            let body = desk.room.body(&page);
+            let mut tale = Self {
+                desk,
+                page,
+                body,
+                days: Vec::new(),
+            };
+            tale.on(0, |_| {});
+            tale
+        }
+
+        fn noon(&self, day: i64) -> Timestamp {
+            let first = self.desk.room.ago(20).to_zoned_datetime(TimeZone::UTC);
+            let noon = first.date().at(12, 0, 0, 0);
+            let at = noon.to_zoned_datetime(TimeZone::UTC).unwrap().timestamp();
+            Timestamp::from_second(at.as_second() + day * DAY).unwrap()
+        }
+
+        fn on(&mut self, day: i64, does: impl FnOnce(&Self)) {
+            does(self);
+            let many = held(&self.desk.room.session).log().unwrap().len();
+            self.days.push((many, day));
+        }
+
+        fn says(&self, page: &Page, body: &str) {
+            let paths = held(&self.desk.room.session).paths.clone();
+            let ask = named::Asked {
+                by: WHO,
+                name: None,
+                version: None,
+                at: self.desk.room.now,
+                room: u64::MAX,
+            };
+            named::keep(&paths.docs(), paths.data(), &page.file, &ask).unwrap();
+            self.desk.room.says(page, body);
+        }
+
+        fn labelled(&self, name: &str) -> String {
+            let front = format!("---\nname: {name}\ndescription: Forms.\n---\nFill forms.\n");
+            self.body.replace("Fill forms.\n", &front)
+        }
+
+        fn used(&self, name: &str, day: i64) {
+            let cache = held(&self.desk.room.session).paths.cache().to_path_buf();
+            let run = SkillRun::of(self.noon(day), "claude-code", name, By::Person).unwrap();
+            assert!(skill_runs::kept(&cache, &run));
+        }
+
+        /// How often it was read each day, from the first.
+        fn reads(&self, who: &Installed, page: &Page) -> Vec<Option<u32>> {
+            let mut looked = self.desk.room.looked(who);
+            looked.now = self.noon(20);
+            let whole = {
+                let now = held(&self.desk.room.session);
+                let mut log = now.log().unwrap();
+                for (at, event) in log.iter_mut().enumerate() {
+                    let (_, day) = self.days.iter().find(|(many, _)| at < *many).unwrap();
+                    event.timestamp = self.noon(*day);
+                }
+                Whole {
+                    log,
+                    state: now.state.clone(),
+                    paths: now.paths.clone(),
+                }
+            };
+            assert!(looked.seen.whole.set(whole).is_ok());
+            let from = self.noon(0).to_string();
+            let args = json!({ "of": [{ "doc": page.file }], "from": from[..10] });
+            let args = read(&args).map_err(|fault: Fault| fault.why).unwrap();
+            let said = looked.told(args).map_err(|fault| fault.why).unwrap();
+            let one = said.items.into_iter().next().unwrap().activity.unwrap();
+            one.days.iter().map(|day| day.reads).collect()
+        }
+    }
+
+    fn all(days: &[Option<u32>]) -> u32 {
+        days.iter().flatten().sum()
+    }
+
+    #[test]
+    fn a_skill_that_takes_a_name_counts_nothing_that_was_called_so_before() {
+        for by_label in [false, true] {
+            let mut tale = Tale::of("my-own");
+            let taken = match by_label {
+                false => tale.body.replace("my-own", "call-the-lawyer"),
+                true => tale.labelled("call-the-lawyer"),
+            };
+            tale.on(5, |tale| tale.says(&tale.page, &taken));
+            for day in [2, 5, 7] {
+                tale.used("my-own", day);
+                tale.used("call-the-lawyer", day);
+            }
+            let days = tale.reads(&in_agents(), &tale.page);
+            let told = [days[1], days[2], days[5], days[6], days[7]];
+            // The name of its folder goes on being its own when only the label is another.
+            let after = 1 + u32::from(by_label);
+            assert_eq!(told, [Some(0), Some(1), None, Some(0), Some(after)]);
+            assert_eq!(all(&days), 1 + after, "by its label: {by_label}");
+        }
+    }
+
+    #[test]
+    fn a_name_that_goes_and_comes_back_counts_from_the_second_time() {
+        for by_label in [false, true] {
+            let mut tale = Tale::of("my-own");
+            let named = |tale: &Tale, name: &str| match by_label {
+                false => tale.body.replace("my-own", name),
+                true => tale.labelled(name),
+            };
+            tale.on(1, |tale| tale.says(&tale.page, &named(tale, "first")));
+            tale.on(5, |tale| tale.says(&tale.page, &named(tale, "second")));
+            // As a version brought back from the history leaves it.
+            tale.on(10, |tale| tale.says(&tale.page, &named(tale, "first")));
+            for day in [3, 7, 12] {
+                tale.used("first", day);
+            }
+            let days = tale.reads(&in_agents(), &tale.page);
+            assert_eq!((days[3], days[7], days[10]), (None, None, None));
+            assert_eq!((days[11], days[12]), (Some(0), Some(1)));
+            assert_eq!(all(&days), 1);
+        }
+    }
+
+    #[test]
+    fn one_that_was_away_counts_nothing_of_while_it_was() {
+        let mut tale = Tale::of("my-own");
+        let id = tale.page.id;
+        tale.on(5, |tale| tale.desk.room.commit(Op::DocArchive { id }));
+        tale.on(10, |tale| tale.desk.room.commit(Op::DocUnarchive { id }));
+        for day in [2, 7, 10, 12] {
+            tale.used("my-own", day);
+        }
+        let days = tale.reads(&in_agents(), &tale.page);
+        assert_eq!((days[7], days[10], days[11]), (None, None, Some(0)));
+        assert_eq!((days[12], all(&days)), (Some(1), 1));
+    }
+
+    #[test]
+    fn another_made_with_the_name_of_one_deleted_counts_only_its_own() {
+        let mut tale = Tale::of("my-own");
+        let id = tale.page.id;
+        tale.on(5, |tale| tale.desk.room.commit(Op::DocDelete { id }));
+        let root = root_of(&held(&tale.desk.room.session).state).unwrap();
+        let mut made = None;
+        tale.on(8, |tale| {
+            made = Some(tale.desk.room.page(&tale.body, Some(root)));
+        });
+        for day in [2, 6, 9] {
+            tale.used("my-own", day);
+        }
+        let days = tale.reads(&in_agents(), &made.unwrap());
+        assert_eq!((days[6], days[8], days[9]), (None, Some(0), Some(1)));
+        assert_eq!(all(&days), 1);
+    }
+
+    #[test]
+    fn what_one_out_of_reach_was_called_is_not_counted_while_it_had_the_name() {
+        let mut tale = Tale::of("my-own");
+        let id = tale.page.id;
+        let mine = folder_in_agents(&tale.desk, "Mine");
+        let page = tale.desk.room.page(&tale.body, Some(mine));
+        tale.on(1, |_| {});
+        let who = within(mine, &[DOCS, READ]);
+        for day in [2, 5, 7] {
+            tale.used("my-own", day);
+        }
+        assert!(tale.reads(&who, &page).iter().all(Option::is_none));
+        tale.on(5, |tale| tale.desk.room.commit(Op::DocDelete { id }));
+        let days = tale.reads(&who, &page);
+        assert_eq!((days[2], days[5], days[6]), (None, None, Some(0)));
+        assert_eq!((days[7], all(&days)), (Some(1), 1));
+    }
+
     #[test]
     fn nothing_says_when_another_one_was_deleted() {
         let mut desk = desk(|_| {});

@@ -58,7 +58,7 @@ pub struct ActivityDay {
     pub day: String,
     /// How many times it changed, or null when that is not known: the day has not come, it was not there yet or was out of reach of the plugin, or it is a script. What was written in the journal of a task counts only for who holds tasks.journal.
     pub changes: Option<u32>,
-    /// How many times it was read to be put to use, or null when that is not known: Tisty does not see who reads a thing like it, the person does not let it look, its text is not here yet, the day is before since, or something out of reach has its name, or may have had it that day, since reads are kept by name. Zero is that Tisty looked and nobody did.
+    /// How many times it was read to be put to use, or null when that is not known: Tisty does not see who reads a thing like it, the person does not let it look, its text is not here yet, the day is before since, or something out of reach has its name, or may have had it that day, since reads are kept by name. A name counts from the day after it took it, and that day is null. Each /name the person wrote counts, though what ran was something else of that name. Zero is that Tisty looked and nobody did.
     pub reads: Option<u32>,
     /// How many times it was called to run, also while the person had it off, or null when that is not known: it is not something that runs, its text is not here yet, the day is before since, or something out of reach has its name, or may have had it that day. Calls are kept by name, and are told of the first that has it. Zero is that nothing called it.
     pub runs: Option<u32>,

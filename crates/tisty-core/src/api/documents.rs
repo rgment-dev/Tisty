@@ -40,7 +40,7 @@ pub mod entries {
 }
 
 pub mod reached_since {
-    pub use crate::reached_since::{as_it_went, reached_since};
+    pub use crate::reached_since::{as_it_went, as_they_went, reached_since};
 }
 
 pub mod dressing {

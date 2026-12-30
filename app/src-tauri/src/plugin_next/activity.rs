@@ -34,6 +34,7 @@ use super::Asked;
 use crate::answers::agents_sync::here;
 use crate::answers::papers::still_coming;
 use crate::answers::skill_meter::{self, Skills};
+use crate::answers::skill_names::{Told, borne, next_day};
 use crate::answers::tasks::unheld_log;
 use crate::answers::user_hooks::{self, HookMeter};
 use crate::plugin_bridge::why::told;
@@ -175,6 +176,8 @@ struct Facts<'a> {
     ran: Option<Timestamp>,
     /// Whether it is known when it stops what called it.
     stops: bool,
+    /// When it took another name: how much it was read that day is not known.
+    turned: Vec<Timestamp>,
     unseen: Vec<String>,
     words: BTreeMap<Date, u32>,
     now: Vec<MadeBy>,
@@ -406,10 +409,8 @@ impl Looked<'_> {
         let Some(last) = last else {
             return Ok(Alone::Always);
         };
-        let day = last.to_zoned_datetime(self.zone.clone()).date().tomorrow();
-        let next = day.and_then(|day| day.at(0, 0, 0, 0).to_zoned_datetime(self.zone.clone()));
-        Ok(match next.map(|next| next.timestamp()) {
-            Ok(next) if next <= self.now => Alone::Since(next),
+        Ok(match next_day(&self.zone, last) {
+            next if next <= self.now => Alone::Since(next),
             _ => Alone::Not,
         })
     }
@@ -523,19 +524,36 @@ impl Looked<'_> {
         if !self.reaches_all(called.docs.iter())? {
             return Ok(());
         }
-        let alone = self.alone(doc.kept.id, |names| {
-            !names.skills.is_disjoint(&called.names)
-        })?;
+        let Whole { log, paths, .. } = self.whole()?;
+        let told = Told {
+            log,
+            paths,
+            me: &held(self.session).config.device_id.clone(),
+            zone: &self.zone,
+            month: self.month(),
+            now: self.now,
+        };
+        let Some(borne) = doc.says.and_then(|says| borne(&told, doc.kept, says)) else {
+            return Ok(());
+        };
+        let has = |names: &Names| borne.names().any(|one| names.skills.contains(one));
+        let alone = self.alone(doc.kept.id, has)?;
         let alone = match alone {
             Alone::Not => return Ok(()),
             Alone::Since(at) => Some(at),
             Alone::Always => None,
         };
         let since = doc.since.map(|since| since.max(self.month()));
-        let since = since.max(alone).filter(|_| doc.since.is_some());
-        let runs = runs.into_iter().filter(|run| told_from(since, run.at));
+        let since = since.max(alone).max(Some(borne.known));
+        let Some(since) = since.filter(|since| doc.since.is_some() && *since <= self.now) else {
+            return Ok(());
+        };
+        let runs = runs
+            .iter()
+            .filter(|run| run.at >= since && borne.had(&run.skill, run.at));
         facts.all.extend(runs.map(read_by));
-        facts.read = since;
+        facts.read = Some(since);
+        facts.turned = borne.turned;
         Ok(())
     }
 
@@ -852,7 +870,7 @@ fn ran<'a>(run: Run<'a>, by: Hand<'a>, failed: bool) -> Fact<'a> {
     }
 }
 
-fn read_by<'a>(run: SkillRun) -> Fact<'a> {
+fn read_by<'a>(run: &SkillRun) -> Fact<'a> {
     let by = match run.by {
         By::Person => person(),
         By::Agent => MadeBy {
@@ -1048,6 +1066,11 @@ fn laid_out(mut facts: Facts<'_>, window: &Window, now: Timestamp, most: usize) 
         }
         if let Some(took) = one.took() {
             day.took_ms = Some(day.took_ms.unwrap_or(0).saturating_add(took));
+        }
+    }
+    for at in &facts.turned {
+        if let Some(day) = days.get_mut(&window.day_of(*at)) {
+            day.reads = None;
         }
     }
     let who = shared(
