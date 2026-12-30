@@ -1,3 +1,4 @@
+use crate::recording;
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
     linking, material, news, pieces, quick_keys, rekeying, sealing, spelling, tray, viewing,
@@ -543,6 +544,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         desktop::kept_for_the_end,
         viewing::link_question_standing,
         viewing::link_question_answered,
+        recording::recording_asked,
+        recording::recording_ended,
+        recording::recording_taken,
         viewing::view_shown,
         viewing::view_fronted,
         light_view::view_read,

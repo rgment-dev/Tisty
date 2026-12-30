@@ -163,7 +163,7 @@ export default function WelcomeAgents({
   const held = busy || leaving;
   const [lines, setLines] = useState<Joined[] | null>(null);
   const [trouble, setTrouble] = useState<string>();
-  const [files, setFiles] = useState<string[]>([]);
+  const [files, setFiles] = useState<string[] | null>(null);
   useEffect(() => {
     agentsState()
       .then((state) => setFound(state.assistants.map(({ id, name }) => ({ id, name }))))
@@ -218,7 +218,7 @@ export default function WelcomeAgents({
         {any && `${t("welcomeAgentsFine")} `}
         {t("welcomeAgentsIfNot")}
       </p>
-      {any && files.length > 0 && (
+      {any && !!files?.length && (
         <div className="mt-2 text-[11.5px]">
           <p className="text-faint">{t("mendWrites")}</p>
           <Files files={files} />
@@ -244,6 +244,7 @@ export default function WelcomeAgents({
         <button
           type="button"
           data-testid="welcome-agents-no"
+          data-looked={(found !== null && files !== null) || undefined}
           disabled={held}
           onClick={leave}
           className={mild}
