@@ -45,7 +45,7 @@ fn puts(room: &Room, who: &Installed, doc: &Doc, one: &Value, to: Value) -> Resu
     args.as_object_mut()
         .unwrap()
         .extend(to.as_object().unwrap().clone());
-    let hand = typed(who, "ideas");
+    let hand = facing(&typed(who, "ideas"), &args);
     writes(room, who, Method::DocsUpdateEntry, &args, &hand)
 }
 

@@ -17,6 +17,7 @@ impl Dice {
 const PAGE: Page<'static> = Page {
     name: "page",
     hand: None,
+    shown: None,
     block: None,
 };
 

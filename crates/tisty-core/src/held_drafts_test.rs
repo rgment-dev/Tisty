@@ -372,6 +372,7 @@ fn a_page_that_names_a_draft_it_was_given_goes_on_from_its_words() {
 fn by(hand: &str) -> By {
     By {
         hand: (!hand.is_empty()).then(|| hand.to_owned()),
+        shown: None,
         talks: false,
     }
 }
@@ -412,6 +413,7 @@ fn words_an_agent_may_have_told_say_so_from_then_on() {
     let (to, was) = (doc(), base(BASE));
     let talks = By {
         hand: Some("diary".into()),
+        shown: None,
         talks: true,
     };
     for (nth, (text, said)) in [

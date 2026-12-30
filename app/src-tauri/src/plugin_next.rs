@@ -9,6 +9,7 @@ use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, TASKS};
 
 use crate::Session;
 use crate::plugin_bridge::{doc_reached, doc_within};
+use crate::plugin_docs::HandAt;
 
 mod activity;
 pub mod assistants;
@@ -44,8 +45,8 @@ pub struct Asked<'a> {
     pub args: &'a Value,
     /// The page of that window, one from another of the same plugin.
     pub page: Option<&'a str>,
-    /// The type of the sheet the person was pressing or typing in right then, if they were.
-    pub hand: Option<&'a str>,
+    /// Where the person was pressing or typing right then, if they were.
+    pub hand: Option<&'a HandAt>,
     /// Whether the person did it right before, in a call whose family in the window asks for it. Nobody but the window says it.
     pub pressed: bool,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
