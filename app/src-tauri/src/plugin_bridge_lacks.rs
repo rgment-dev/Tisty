@@ -38,10 +38,19 @@ pub fn person(record: &Installed, method: Method) -> Option<Lacks> {
         by: By::Person,
         permission: askable.unwrap_or(method.permission()),
         ask: match can {
-            true => Ask::Settings,
+            true => still(record, askable),
             false => Ask::Never,
         },
     })
+}
+
+/// Off for a no of the person, or because nobody has asked them yet.
+fn still(record: &Installed, permission: Option<&str>) -> Ask {
+    let mut off = record.off().into_iter();
+    match off.any(|one| Some(&*one.id) == permission && record.is_unasked(one)) {
+        true => Ask::Now,
+        false => Ask::Settings,
+    }
 }
 
 /// What a call that needs one more permission than its own says when that one is missing.
@@ -54,7 +63,10 @@ pub fn missing(record: &Installed, permission: &'static str) -> Lacks {
     Lacks {
         by: By::Person,
         permission,
-        ask: if off { Ask::Settings } else { Ask::Never },
+        ask: match off {
+            true => still(record, Some(permission)),
+            false => Ask::Never,
+        },
     }
 }
 

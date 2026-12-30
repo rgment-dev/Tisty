@@ -79,6 +79,9 @@ pub struct Stated {
     /// What the person answered to its last version of 1.1, though the one installed now is of 1.0. As the one before, of `given`.
     #[serde(skip)]
     pub(crate) answers: Option<Answers>,
+    /// What came with an update and nobody has asked the person for: off, and not for a no of theirs. Of `given` too.
+    #[serde(skip)]
+    pub(crate) unasked: Vec<Grant>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

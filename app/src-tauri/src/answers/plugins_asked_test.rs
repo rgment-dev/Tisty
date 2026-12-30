@@ -82,7 +82,7 @@ fn one_permission_asked_twice_never_shows_the_reason_of_the_other() {
     let judged = judged.unwrap();
     let kept = chosen(&judged, "required", false, true, cache.path()).unwrap();
     let inbox = grant("tasks.read", Reach::List("Inbox".to_owned()));
-    let left_off = offered(&inbox, &kept.stated, judged.admission.locales());
+    let left_off = offered(&inbox, &kept, judged.admission.locales());
     let left_off = serde_json::to_value(left_off).unwrap();
     assert_eq!(left_off["why"], "It fills one.");
     assert!(left_off.get("whys").is_none());

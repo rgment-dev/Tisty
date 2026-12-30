@@ -4,8 +4,7 @@ use serde::Serialize;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::{Manifest, Permission, Reach};
 use tisty_plugin::permission::{Narrowing, rule_of};
-use tisty_plugin::record::Grant;
-use tisty_plugin::runs::Stated;
+use tisty_plugin::record::{Grant, Installed};
 
 use super::class_name;
 
@@ -20,6 +19,8 @@ pub struct Asked {
     reach: Reach,
     chosen: Option<&'static str>,
     within: Option<String>,
+    /// It came with an update, and the person has not been asked for it yet.
+    unasked: bool,
     /// Why it asks, in its author's own words; none on what the person already gave it.
     why: Option<String>,
     /// The same by language, where its package says it: the window shows it in the one it speaks.
@@ -57,6 +58,7 @@ pub(super) fn asked(permission: &Permission, manifest: &Manifest, locales: &Loca
         reach: reach.clone(),
         chosen: chosen_as(id, reach),
         within: None,
+        unasked: false,
         why: Some(permission.why.clone()),
         whys: locale::whys(locales, id, reach, manifest.asks_once(id)),
     }
@@ -73,15 +75,17 @@ pub(super) fn granted(grant: &Grant) -> Asked {
         reach: grant.reach.clone(),
         chosen: chosen_as(&grant.id, &grant.reach),
         within: grant.within.clone(),
+        unasked: false,
         why: None,
         whys: BTreeMap::new(),
     }
 }
 
-pub(super) fn offered(grant: &Grant, stated: &Stated, locales: &Locales) -> Asked {
-    let once = stated.asks_once(&grant.id);
+pub(super) fn offered(grant: &Grant, record: &Installed, locales: &Locales) -> Asked {
+    let once = record.stated.asks_once(&grant.id);
     Asked {
-        why: stated.why(grant).map(str::to_owned),
+        unasked: record.is_unasked(grant),
+        why: record.stated.why(grant).map(str::to_owned),
         whys: locale::whys(locales, &grant.id, &grant.reach, once),
         ..granted(grant)
     }

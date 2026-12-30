@@ -183,6 +183,11 @@ impl Installed {
             .collect()
     }
 
+    /// Whether it is off only because nobody has asked the person for it yet.
+    pub fn is_unasked(&self, grant: &Grant) -> bool {
+        self.stated.unasked.iter().any(|one| one.same_reach(grant)) && !self.has_granted(grant)
+    }
+
     pub fn let_go_unserved(&mut self) -> bool {
         self.let_go(serves)
     }

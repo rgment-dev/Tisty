@@ -63,6 +63,7 @@
   "pluginGranted": "Permissions given",
   "pluginOffered": "You can also give it",
   "pluginRequired": "Needed",
+  "pluginUnasked": "New, not answered yet",
   "pluginClassMinimal": "Minimal",
   "pluginClassMedium": "Medium",
   "pluginClassRisky": "Risky",

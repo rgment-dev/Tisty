@@ -97,8 +97,12 @@ function TurnedOff({ title, all, working, marked, onTurn }: TurnedOffProps) {
 }
 
 function Needed({ asked }: { asked: Asked }) {
-  if (!asked.required) return null;
-  return <span className="shrink-0 text-[11.5px] text-faint">{t("pluginRequired")}</span>;
+  if (!asked.required && !asked.unasked) return null;
+  return (
+    <span className="shrink-0 text-[11.5px] text-faint">
+      {t(asked.required ? "pluginRequired" : "pluginUnasked")}
+    </span>
+  );
 }
 
 interface AllowingProps {

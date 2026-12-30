@@ -87,7 +87,10 @@ pub fn settle(package: &Package, prints: Prints<'_>, before: Before<'_>) -> Sett
         }
         Before::Installed(was) => match update::update(was, &admission) {
             Ok(Update::Ready(record)) => Settled::Updated(record),
-            Ok(Update::Paused(paused)) => Settled::Paused(paused),
+            Ok(Update::Paused(paused)) => match paused.left_unasked() {
+                Ok(record) => Settled::Updated(record),
+                Err(paused) => Settled::Paused(paused),
+            },
             // Other bytes under the same version is a bundle that forgot its bump: said, not kept quiet.
             Err(Refusal::NotNewer(version))
                 if was.sealed_by.is_none()
@@ -137,6 +140,12 @@ pub fn settle_first_over(
         Settled::Paused(paused) if !paused.asks.iter().any(|one| left_out(was, one)) => {
             let mut record = paused.record;
             record.granted.extend(paused.asks);
+            Settled::Updated(record)
+        }
+        Settled::Updated(mut record)
+            if !record.stated.unasked.iter().any(|one| left_out(was, one)) =>
+        {
+            record.granted.append(&mut record.stated.unasked);
             Settled::Updated(record)
         }
         other => other,

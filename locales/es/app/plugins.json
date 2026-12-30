@@ -63,6 +63,7 @@
   "pluginGranted": "Permisos dados",
   "pluginOffered": "También puedes darle",
   "pluginRequired": "Necesario",
+  "pluginUnasked": "Nuevo, sin responder",
   "pluginClassMinimal": "Mínimo",
   "pluginClassMedium": "Medio",
   "pluginClassRisky": "Riesgoso",

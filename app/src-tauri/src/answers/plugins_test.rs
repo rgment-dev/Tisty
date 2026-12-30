@@ -2374,7 +2374,7 @@ fn what_a_row_has_off_carries_the_why_and_what_it_was_granted_does_not() {
 
     assert_eq!(off.len(), 1);
     assert_eq!(
-        serde_json::to_value(offered(off[0], &kept.stated, &Locales::new())).unwrap()["why"],
+        serde_json::to_value(offered(off[0], &kept, &Locales::new())).unwrap()["why"],
         "To add cards."
     );
     assert!(serde_json::to_value(granted(&one)).unwrap()["why"].is_null());

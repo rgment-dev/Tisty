@@ -686,6 +686,17 @@ describe("a plugin's own window", () => {
     expect(under(t("pluginAsksRequired"))).toEqual(["Read your tasks"]);
     expect(under(t("pluginOffered"))).toEqual(["Read your documents"]);
   });
+
+  it("tells one nobody has asked for yet from one the person left off", async () => {
+    await mount(row({ off: [asking("processes.run", { unasked: true }), asking("docs.read")] }));
+
+    const of = (id: string) => document.querySelector(`[data-permission="${id}"]`)?.textContent;
+    expect(of("processes.run")).toContain(t("pluginUnasked"));
+    expect(of("docs.read")).not.toContain(t("pluginUnasked"));
+    const knob = plugin("acme.tidy").getByRole("switch", { name: "Run programs on this computer" });
+    expect(knob.getAttribute("aria-checked")).toBe("false");
+    expect(called("plugin_grant")).toEqual([]);
+  });
 });
 
 describe("a plugin's own window, paused for what its new version asks", () => {

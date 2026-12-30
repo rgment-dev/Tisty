@@ -132,7 +132,7 @@ pub(super) fn row_of(
         off: record
             .off()
             .into_iter()
-            .map(|one| offered(one, &record.stated, locales))
+            .map(|one| offered(one, record, locales))
             .collect(),
     }
 }
