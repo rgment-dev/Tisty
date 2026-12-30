@@ -80,7 +80,7 @@ const keep = (allowed = true) => {
 const settle = () => act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 50)));
 const button = (word: Parameters<typeof t>[0]) => screen.getByRole("button", { name: t(word) });
 
-let reach: (() => void) | undefined;
+let reach: ((shown?: number) => void) | undefined;
 
 beforeEach(() => {
   forgetNoes();
@@ -92,7 +92,7 @@ beforeEach(() => {
     "IntersectionObserver",
     class {
       constructor(told: (all: unknown[]) => void) {
-        reach = () => told([{ isIntersecting: true, intersectionRatio: 1 }]);
+        reach = (shown = 1) => told([{ isIntersecting: shown > 0, intersectionRatio: shown }]);
       }
       observe() {}
       disconnect() {}
@@ -120,6 +120,28 @@ describe("scripts a plugin asks the person to approve", () => {
 
     expect(yes).toHaveBeenCalledWith("acme", "ticket-1");
     expect(await asked).toEqual({ answer: "done", items: ITEMS });
+  });
+
+  it("may be approved with no scrolling once all of them is in sight, from the start or on a bigger window", async () => {
+    for (const before of [[], [0], [0.5]]) {
+      forgetNoes();
+      call.mockResolvedValue(sheet());
+      render(<PluginAsking />);
+      const asked = keep();
+      await settle();
+      for (const shown of before) act(() => reach?.(shown));
+      expect(button("pluginScriptsYes")).toHaveProperty("disabled", true);
+      expect(screen.getByText(t("pluginScriptsUnseen"))).toBeTruthy();
+
+      act(() => reach?.());
+      expect(button("pluginScriptsYes")).toHaveProperty("disabled", false);
+      expect(screen.getByText(t("pluginScriptsSeen"))).toBeTruthy();
+      act(() => reach?.(0));
+      expect(button("pluginScriptsYes")).toHaveProperty("disabled", false);
+      await userEvent.click(button("pluginScriptsNo"));
+      await asked;
+      cleanup();
+    }
   });
 
   it("say what each line answers, what it takes from its caller and that it changed", async () => {
