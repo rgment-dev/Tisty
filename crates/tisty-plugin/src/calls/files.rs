@@ -43,7 +43,7 @@ pub const FAMILY: Family = Family {
             ],
         ),
         reads("places.list", &[]),
-        reads("files.list", &[ATTACHED, READ]).outside(),
+        reads("files.list", &[ATTACHED, READ]),
         asks("files.read", &[PICK, ATTACHED, READ, ATTACHED_CONTENT])
             .may(&["secrets.pass"])
             .gives(),

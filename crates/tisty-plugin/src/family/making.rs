@@ -72,6 +72,7 @@ impl Door {
         }
     }
 
+    #[expect(dead_code, reason = "`files.list` takes it back once it is answered")]
     pub(crate) const fn outside(self) -> Self {
         Self {
             outside: true,

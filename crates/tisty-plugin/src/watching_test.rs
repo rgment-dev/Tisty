@@ -12,7 +12,6 @@ fn what_leaves_tisty_asks_or_changes_something_is_never_watched() {
         "linked.get",
         "linked.list",
         "files.read",
-        "files.list",
         "history.compare",
         "tasks.create",
         "docs.update",
