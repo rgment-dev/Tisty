@@ -14,6 +14,7 @@ interface Told {
   readonly byHand: number;
   readonly versions: number;
   readonly unsaved: number;
+  readonly proposed: number;
 }
 
 interface Asked extends Told {
@@ -46,6 +47,7 @@ const toldOf = async (id: string): Promise<{ read: boolean; told: Told }> => {
       byHand: kept?.byHand.bytes ?? 0,
       versions: stays?.versions ?? 0,
       unsaved: stays?.unsaved ?? 0,
+      proposed: stays?.proposed ?? 0,
     },
   };
 };
@@ -79,7 +81,8 @@ export function useRemoving(): {
   return { ask, dialog: asked && <Removing {...asked} /> };
 }
 
-function Removing({ name, back, synced, byHand, versions, unsaved, answer }: Asked) {
+function Removing({ name, back, answer, ...told }: Asked) {
+  const { synced, byHand, versions, unsaved, proposed } = told;
   const [everywhere, setEverywhere] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   return (
@@ -113,6 +116,9 @@ function Removing({ name, back, synced, byHand, versions, unsaved, answer }: Ask
         )}
         {unsaved > 0 && (
           <p className="leading-relaxed text-soft">{perCount("pluginRemoveUnsaved", unsaved)}</p>
+        )}
+        {proposed > 0 && (
+          <p className="leading-relaxed text-soft">{perCount("pluginRemoveProposed", proposed)}</p>
         )}
         {byHand > 0 && (
           <p className="leading-relaxed text-soft">{fill("pluginRemoveByHand", weigh(byHand))}</p>

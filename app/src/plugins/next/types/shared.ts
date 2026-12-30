@@ -116,8 +116,8 @@ export interface Settled {
   /** How it ended. */
   readonly answer: Outcome;
   /**
-   * Names what the one thing it wrote says now, to send with the next write. Null when there is
-   * none, or several.
+   * Names what the one thing it wrote said once it was written, to send with the next write. Null
+   * when there is none, or several.
    */
   readonly print: string | null;
   /** What reviews.open takes to show it, while it waits. Null otherwise. */
@@ -128,8 +128,8 @@ export interface Settled {
 
 /**
  * One thing of the person's or of the plugin's. Every call of 1.1 takes and gives things this same
- * way. Naming one gives no right over it: a call never hands over what the plugin could not read by
- * itself.
+ * way, and says which ones it takes. Naming one gives no right over it: a call never hands over
+ * what the plugin could not read by itself.
  */
 export type Thing =
   /** A document, or one entry of it. */
@@ -281,7 +281,7 @@ export type Thing =
       readonly to?: never;
       readonly text?: never;
     }
-  /** What waits for the person to decide: what is proposed, or the side from outside of a clash. */
+  /** What waits for the person to decide: what is proposed. */
   | {
       /** Which one, as reviews.list names it. */
       readonly review: string;

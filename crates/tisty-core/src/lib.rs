@@ -16,6 +16,7 @@ pub(crate) mod attached_text;
 pub mod awaiting;
 pub mod backup;
 pub mod beside;
+pub(crate) mod bounded_xml;
 pub mod brainstorm;
 pub mod brainsty;
 pub mod bug_report;
