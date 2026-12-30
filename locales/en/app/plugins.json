@@ -507,6 +507,8 @@
   "pluginLinkGoneTitle": "{{name}} no longer asks to open this link",
   "pluginLinkGone": "Nothing was opened.",
   "pluginLinkWhy": "It is in a document, and Tisty cannot be sure that you wrote it.",
+  "pluginLinkOwnWords": "It is in a text of the plugin, not in a document of yours.",
+  "pluginLinkUnread": "Go to the end of the address to be able to open it.",
   "pluginLinkSite": "When you open it, the site receives the whole address.",
   "pluginLinkMail": "It opens in your mail program, with what the address says.",
   "pluginLinkMore": "It carries added data: what follows \"?\" or \"#\". Check that nothing of yours is in there.",

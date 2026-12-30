@@ -810,6 +810,7 @@ fn next(made: &mut Made) -> Result<(), String> {
     #[cfg(tisty_flag = "plugin_talks")]
     super::talks::told::all(made)?;
     super::tending::told::all(made)?;
+    super::texts::told::all(made)?;
     super::views::told::all(made)?;
     Ok(())
 }
