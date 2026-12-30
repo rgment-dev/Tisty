@@ -9,39 +9,35 @@ use tisty_core::State;
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Book, Desk, Due, Held, Here, Place, Stood, Union, Unread, Ways, Why, due,
+    self, Book, Desk, Due, Held, Of, Stood, Union, Unread, Why, unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::{DocId, Kept};
-use tisty_plugin::bridge::holds;
 use tisty_plugin::record::Installed;
 
 use super::bringing::brought;
+use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_next::mirror::{needs, reached};
+use crate::plugin_next::store::owned;
+use crate::plugin_placed::standing::Here as Computer;
 use crate::session::{Aside, Reads};
 use crate::viewing::Stirred;
 use crate::{Session, held};
 
-const TURN: &str = "round.lock";
+// Not the one the engine takes for the files alone: this one is held from the first look at the book.
+const TURN: &str = "turn.lock";
 pub const BOOK: &str = "book.json";
-const OUT: &str = "mirror.out";
-pub const BACK: &str = "mirror.in";
-
-/// Whether a plugin has that permission, over a document or at all.
-pub type May<'a> = &'a dyn Fn(&State, &Installed, Option<&Kept>, &str) -> bool;
-
 /// What a round asks of the app, each time anew: any of it may have changed since the last look.
 pub struct Ground<'a> {
     pub session: &'a Mutex<Session>,
     pub machine: &'a str,
+    /// What there is outside Tisty on this computer.
+    pub on: &'a Computer<'a>,
     /// Puts in order what has to be before anything moves, such as the notes of an earlier Tisty, and gives back the
     /// mirrors it could not. Those stand still, and no other for them.
     pub before: &'a dyn Fn(&Aside, &Path) -> BTreeSet<String>,
     /// The plugin as the person has it now, or nothing when it is off, paused, withdrawn or gone.
     pub standing: &'a dyn Fn(&Whose) -> Option<Installed>,
-    pub may: May<'a>,
-    /// The folder a place of it is here, once it may do there all that these ways take.
-    pub places: &'a dyn Fn(&Installed, &str, Ways) -> Result<Place, Why>,
     /// Told of each document that took words from outside, for whoever has it open.
     pub wrote: &'a dyn Fn(Stirred),
 }
@@ -77,11 +73,6 @@ pub struct Told {
     pub files: BTreeMap<PathBuf, Vec<PathBuf>>,
 }
 
-/// Where the book of the mirrors is, on this computer alone.
-pub fn home(paths: &tisty_core::Paths) -> PathBuf {
-    paths.private().join("mirrors")
-}
-
 struct Owner {
     whose: Whose,
     union: Union,
@@ -102,37 +93,12 @@ fn owners(state: &State) -> Owners {
     set.collect()
 }
 
-/// The mirror and the place that `signed` put together.
-fn owner_of<'o, 'f>(owners: &'o Owners, from: &'f str) -> Option<(&'o str, &'o Owner, &'f str)> {
-    let (mirror, place) = from.rsplit_once('/')?;
-    let (name, owner) = owners.get_key_value(mirror)?;
-    Some((name, owner, place))
-}
-
-/// What the person let it do on this computer.
-pub fn may(state: &State, record: &Installed, kept: Option<&Kept>, permission: &str) -> bool {
-    match kept {
-        Some(kept) => reached(state, record, kept, permission),
-        None => holds(record, permission),
-    }
-}
-
-impl Ground<'_> {
-    /// Of these ways, the ones it may take.
-    fn let_in(&self, state: &State, record: &Installed, ways: Ways) -> Ways {
-        Ways {
-            out: ways.out && (self.may)(state, record, None, OUT),
-            back: ways.back && (self.may)(state, record, None, BACK),
-        }
-    }
-}
-
 pub fn round(ground: &Ground<'_>) -> Ran {
     let seen = Aside::of(&held(ground.session));
     if seen.state().mirrors().next().is_none() {
         return Ran::Nothing;
     }
-    let home = home(seen.paths());
+    let home = seen.paths().mirrors();
     let _turn = match turn(&home) {
         Ok(turn) => turn,
         Err(TryLockError::WouldBlock) => return Ran::Busy,
@@ -146,48 +112,11 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         Err(_) => return Ran::Stuck(Stuck::Unread),
     };
     let owners = owners(seen.state());
-    let standing: BTreeMap<&Whose, Option<Installed>> = (owners.values())
-        .map(|one| (&one.whose, (ground.standing)(&one.whose)))
-        .collect();
-    let of = |whose: &Whose| standing.get(whose).and_then(Option::as_ref);
-    // A plugin goes to a place in as many ways as its mirrors do; each mirror is judged by its own before it writes.
-    let ways = |whose: &Whose, place: Option<&str>| {
-        let there = |one: &Owner| {
-            let mut to = one.union.to.iter();
-            place.is_none_or(|place| to.any(|to| to.place == place))
-        };
-        let its = (owners.values()).filter(|one| one.whose == *whose && there(one));
-        its.fold(Ways::default(), |all, one| Ways {
-            out: all.out || one.union.ways.out,
-            back: all.back || one.union.ways.back,
-        })
-    };
-    let docs = seen.paths().docs();
-    let mut laid = due(
-        &Here {
-            state: seen.state(),
-            root: &docs,
-            cache: None,
-            computer: seen.device(),
-            reaches: &|whose, kept| {
-                let ways = ways(whose, None);
-                of(whose).is_some_and(|one| {
-                    needs(ways).any(|all| (ground.may)(seen.state(), one, Some(kept), all))
-                })
-            },
-            places: &|whose, place| {
-                let record = of(whose).ok_or(Why::Paused)?;
-                match ground.let_in(seen.state(), record, ways(whose, Some(place))) {
-                    Ways {
-                        out: false,
-                        back: false,
-                    } => Err(Why::Unagreed),
-                    ways => (ground.places)(record, place, ways),
-                }
-            },
-        },
-        &book,
-    );
+    let whose: BTreeSet<&Whose> = owners.values().map(|one| &one.whose).collect();
+    let records: Vec<Installed> = whose.into_iter().filter_map(ground.standing).collect();
+    let places = named(seen.state());
+    let judge = Judge::of(ground.on, seen.paths(), &records, places);
+    let mut laid = judge.laid(seen.state(), seen.device(), &book);
     // A file that one of those goes to is not for another to take while they stand still.
     let kept: BTreeSet<String> = (laid.due.iter())
         .filter(|one| unready.contains(&one.mirror))
@@ -242,55 +171,64 @@ struct Table<'a> {
     owners: &'a Owners,
     /// Where each place led when the round began.
     roots: BTreeMap<String, PathBuf>,
-    /// The mirror and place last let go on: the words that come right after are through it.
-    last: Option<String>,
+    /// The mirror and place last let go on, and the file: the words that come right after are through it.
+    last: Option<(String, PathBuf)>,
 }
 
 impl Table<'_> {
-    fn record(&self, from: &str) -> Result<(&Owner, Installed), Why> {
-        let (name, owner, place) = owner_of(self.owners, from).ok_or(Why::Unread)?;
-        let record = (self.ground.standing)(&owner.whose).ok_or(Why::Paused)?;
-        let ways = owner.union.ways;
-        let now = (self.ground.places)(&record, place, ways)?;
-        if self.roots.get(from) != Some(&now.root) {
-            return Err(Why::Moved);
-        }
+    /// The plugin that keeps this file, once all that let it be laid still holds.
+    fn record(&self, from: &str, at: &Path) -> Result<(&Owner, Installed), Why> {
+        let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
+        let record = (self.ground.standing)(&by).ok_or(Why::Paused)?;
         // Another Tisty may have written since, and what it cannot read now it goes by as it was.
         let _ = crate::session::caught_up(self.ground.session);
-        let state = held(self.ground.session).state.clone();
-        if self.ground.let_in(&state, &record, ways) != ways {
+        let seen = Aside::of(&held(self.ground.session));
+        let set = (seen.state().mirrors()).find(|one| *one.whose == by && one.key == key);
+        let set = set.ok_or(Why::Unagreed)?;
+        let owner = self.owners.get(&set.name()).ok_or(Why::Unread)?;
+        if set.print() != owner.print {
             return Err(Why::Unagreed);
         }
-        let still = (state.mirrors()).any(|one| one.name() == *name && one.print() == owner.print);
-        match still {
-            true => Ok((owner, record)),
-            false => Err(Why::Unagreed),
+        let places = BTreeSet::from([(by.clone(), place.to_owned())]);
+        let records = std::slice::from_ref(&record);
+        let judge = Judge::of(self.ground.on, seen.paths(), records, places);
+        judge.stands(seen.state(), from, at)?;
+        if judge.root(&by, place).as_ref() != self.roots.get(from) {
+            return Err(Why::Moved);
         }
+        Ok((owner, record))
     }
 }
 
 impl Desk for Table<'_> {
-    fn stands(&mut self, from: &str, doc: &str) -> Result<(), Why> {
+    fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
-        let (owner, record) = self.record(from)?;
-        let ways = owner.union.ways;
-        let state = held(self.ground.session).state.clone();
+        let (owner, record) = self.record(from, at)?;
+        let (state, private) = {
+            let now = held(self.ground.session);
+            (now.state.clone(), now.paths.private())
+        };
+        if let Some(key) = Of::key_of(doc, &owner.whose) {
+            return owned(&state, &private, &record, key)?.map_or(Err(Why::Moving), |_| Ok(()));
+        }
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
-        let may = |kept, all| (self.ground.may)(&state, &record, Some(kept), all);
-        let still = |kept| !state.held_away(kept) && needs(ways).all(|all| may(kept, all));
+        let still = |kept: &Kept| {
+            let mut all = needs(owner.union.ways);
+            !state.held_away(kept) && all.all(|one| reached(&state, &record, kept, one))
+        };
         if !kept.is_some_and(still) {
             return Err(Why::Moving);
         }
-        self.last = Some(from.to_owned());
+        self.last = Some((from.to_owned(), at.to_owned()));
         Ok(())
     }
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
-        let from = self.last.take().ok_or(Why::Failed)?;
-        let (_, record) = self.record(&from)?;
+        let (from, at) = self.last.take().ok_or(Why::Failed)?;
+        let (_, record) = self.record(&from, &at)?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
-        let stirred = brought(self.ground, &record, id, &from, was, &will)?;
+        let stirred = brought(self.ground.session, &record, id, &from, was, &will)?;
         (self.ground.wrote)(stirred);
         Ok(())
     }
@@ -298,4 +236,4 @@ impl Desk for Table<'_> {
 
 #[cfg(test)]
 #[path = "turn_test.rs"]
-mod tests;
+pub(super) mod tests;

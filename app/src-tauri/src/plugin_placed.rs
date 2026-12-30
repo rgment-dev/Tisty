@@ -696,6 +696,8 @@ pub fn plugin_placed_yes(
         })
     }
     .map_err(told)?;
+    // What waited for a folder goes to it now.
+    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     locked(&placing.sheets).remove(&id);
     on_this_computer(|here| {
         chosen
@@ -839,7 +841,9 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
         all.forget(&place);
         Ok(())
     })
-    .map_err(|_| Refusal::of("unwritable"))
+    .map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
+    Ok(())
 }
 
 /// The page that asked is gone, and with it what was for one time alone.

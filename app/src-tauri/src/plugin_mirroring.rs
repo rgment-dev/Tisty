@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use tauri::Manager;
 use tisty_core::State;
-use tisty_core::api::syncing::mirror::{Act, Place, Ways, Why, mended};
+use tisty_core::api::syncing::mirror::{Act, mended};
 use tisty_core::event::Whose;
 use tisty_core::state::same_name;
 use tisty_core::witness::{self, Fact, channel};
@@ -17,6 +17,7 @@ use tisty_platform::watching::{Watch, watch};
 use tisty_plugin::record::Installed;
 
 use crate::plugin_bridge::Approved;
+use crate::plugin_placed::standing::on_this_computer;
 use crate::session::Aside;
 use crate::surviving::survived;
 use crate::{Session, held};
@@ -248,66 +249,101 @@ pub fn begin(app: &tauri::AppHandle) {
 }
 
 fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
-    let mut due = Due::began(Instant::now(), &PACE);
-    let mut ears = Ears::default();
-    let mut last = None;
-    mended(&turn::home(&held(&app.state::<Mutex<Session>>()).paths));
-    loop {
-        let wait = due.at.saturating_duration_since(Instant::now());
-        match hears.recv_timeout(wait) {
-            Ok(wake) => {
-                due.woken(wake, Instant::now(), &PACE);
-                continue;
-            }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return,
+    let session = app.state::<Mutex<Session>>();
+    let around = Around {
+        session: &session,
+        pace: &PACE,
+        round: &|| rounded(app, &session),
+        stands: &|now| stands(app, now),
+        noted: &|| noted(app),
+    };
+    mended(&held(&session).paths.mirrors());
+    let mut going = Going::began(&PACE);
+    while going.on(&around, hears, says) {}
+}
+
+/// What the thread has around it.
+struct Around<'a> {
+    session: &'a Mutex<Session>,
+    pace: &'a Pace,
+    round: &'a dyn Fn() -> Ran,
+    stands: &'a dyn Fn(Option<Stands>),
+    noted: &'a dyn Fn(),
+}
+
+struct Going {
+    due: Due,
+    ears: Ears,
+    /// What the mirrors went by the last time.
+    last: Option<String>,
+}
+
+impl Going {
+    fn began(pace: &Pace) -> Self {
+        Self {
+            due: Due::began(Instant::now(), pace),
+            ears: Ears::default(),
+            last: None,
         }
-        let session = app.state::<Mutex<Session>>();
+    }
+
+    /// Waits for one word or for its time, and does what that asks. `false` once nobody is left to say one.
+    fn on(&mut self, around: &Around<'_>, hears: &Receiver<Wake>, says: &Sender<Wake>) -> bool {
+        let wait = self.due.at.saturating_duration_since(Instant::now());
+        match hears.recv_timeout(wait) {
+            Ok(wake) => self.due.woken(wake, Instant::now(), around.pace),
+            Err(RecvTimeoutError::Timeout) => self.turn(around, says),
+            Err(RecvTimeoutError::Disconnected) => return false,
+        }
+        true
+    }
+
+    fn turn(&mut self, around: &Around<'_>, says: &Sender<Wake>) {
         // A store nobody can read now is no reason to stop: the round goes by what was read last.
-        let _ = crate::session::caught_up(&session);
+        let _ = crate::session::caught_up(around.session);
         let (state, home) = {
-            let now = held(&session);
-            (now.state.clone(), turn::home(&now.paths))
+            let now = held(around.session);
+            (now.state.clone(), now.paths.mirrors())
         };
         // What was cut halfway goes back though no mirror is kept, or whoever wrote it is no longer here.
         mended(&home);
         let now = print(&state, std::fs::read(home.join(turn::BOOK)).ok());
         drop(state);
-        if now.is_none() || (now == last && !due.goes_whole()) {
+        if now.is_none() || (now == self.last && !self.due.goes_whole()) {
             if now.is_none() {
-                stands(app, None);
-                ears.listen(BTreeMap::new(), says);
+                (around.stands)(None);
+                self.ears.listen(BTreeMap::new(), says);
             }
-            last = now;
-            due.done(Instant::now(), &PACE);
-            continue;
+            self.last = now;
+            self.due.done(Instant::now(), around.pace);
+            return;
         }
         let ran = survived(
-            || rounded(app, &session),
+            || (around.round)(),
             channel::CLOUD,
             "a round of the mirrors broke halfway",
             &[],
         );
         match ran {
             Some(Ran::Busy) => {
-                due.put_off(Instant::now(), &PACE);
-                continue;
+                self.due.put_off(Instant::now(), around.pace);
+                return;
             }
             Some(Ran::Done(told)) => {
                 let still = (!told.unready.is_empty()).then(|| told.unready.clone());
-                stands(app, still.map(Stands::Unready));
+                (around.stands)(still.map(Stands::Unready));
                 logged(&told);
-                ears.listen(told.files, says);
+                self.ears.listen(told.files, says);
                 if told.noted {
-                    noted(app);
+                    (around.noted)();
                 }
             }
-            Some(Ran::Stuck(why)) => stands(app, Some(why.into())),
-            Some(Ran::Nothing) => stands(app, None),
+            Some(Ran::Stuck(why)) => (around.stands)(Some(why.into())),
+            Some(Ran::Nothing) => (around.stands)(None),
             None => {}
         }
-        last = now;
-        due.done(Instant::now(), &PACE);
+        self.last = now;
+        self.due.done(Instant::now(), around.pace);
     }
 }
 
@@ -341,15 +377,17 @@ fn rounded(app: &tauri::AppHandle, session: &Mutex<Session>) -> Ran {
     let Some(machine) = tisty_core::machine::here() else {
         return Ran::Nothing;
     };
-    turn::round(&Ground {
-        session,
-        machine: &machine,
-        standing: &|whose| standing(app, session, whose),
-        before: &unready,
-        may: &turn::may,
-        places: &nowhere,
-        wrote: &|stirred| wrote_in(app, stirred),
-    })
+    let ran = on_this_computer(|on| {
+        turn::round(&Ground {
+            session,
+            machine: &machine,
+            on,
+            standing: &|whose| standing(app, session, whose),
+            before: &unready,
+            wrote: &|stirred| wrote_in(app, stirred),
+        })
+    });
+    ran.unwrap_or(Ran::Nothing)
 }
 
 /// Open in this window, and still wanted by what is on the disk: another Tisty may have turned it off.
@@ -364,11 +402,6 @@ fn standing(app: &tauri::AppHandle, session: &Mutex<Session>, whose: &Whose) -> 
     let record =
         crate::plugin_open::record_now(&cache, &whose.plugin).filter(|now| *now == record)?;
     (crate::plugin_synced::whose(&record) == *whose).then_some(record)
-}
-
-// Until the person can choose folders for a plugin, none of its places is anywhere.
-fn nowhere(_: &Installed, _: &str, _: Ways) -> Result<Place, Why> {
-    Err(Why::Unchosen)
 }
 
 #[cfg(test)]

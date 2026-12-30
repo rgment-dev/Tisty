@@ -2,20 +2,23 @@ use std::cell::{Cell, RefCell};
 use std::process::{Command, Stdio};
 
 use serde_json::json;
-use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Shape, Target};
+use tisty_core::api::syncing::mirror::{Act, Grant, Pause, Shape, Target, Ways};
 use tisty_core::event::{DocAdd, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::selecting::Selection;
 use tisty_core::{Op, Paths};
+use tisty_plugin::family::testing::{Early, early};
 use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugin_placed::standing::Linux;
 
 const MACHINE: &str = "dev_here";
 const HOUSE: &str = "TISTY_MIRROR_ROOM";
+const AWAY: &str = "TISTY_MIRROR_AWAY";
 const WRITES: &str = "TISTY_MIRROR_WRITES";
-const BOTH: Ways = Ways {
+pub(crate) const BOTH: Ways = Ways {
     out: true,
     back: true,
 };
@@ -24,11 +27,16 @@ const OUT_ALONE: Ways = Ways {
     back: false,
 };
 
-struct Room {
-    session: Mutex<Session>,
+pub(crate) struct Room {
+    pub session: Mutex<Session>,
     at: PathBuf,
+    /// Outside Tisty, and with no dot in front: agents take what is under one as orders.
+    out: PathBuf,
     folder: FolderId,
     ways: Ways,
+    _away: Option<tempfile::TempDir>,
+    /// The permissions of the mirrors wait for the whole of 1.1.
+    early: Cell<Option<Early>>,
 }
 
 fn whose() -> Whose {
@@ -38,45 +46,26 @@ fn whose() -> Whose {
     }
 }
 
-fn holding(permissions: &[&str]) -> Installed {
+fn holding(id: &str, permissions: &[&str]) -> Installed {
     let granted: Vec<_> = permissions
         .iter()
         .map(|id| json!({ "id": id, "required": false, "reach": "everything" }))
         .collect();
     let record = json!({
-        "id": "one.example", "name": "One", "version": "1.0.0", "api": "1.1.0",
+        "id": id, "name": "One", "version": "1.0.0", "api": "1.1.0",
         "print": "abc", "provenance": "reviewed", "declared": granted, "granted": granted,
     });
     Installed::read(record.to_string().as_bytes()).unwrap()
 }
 
-// The permissions of the mirrors wait for the whole of 1.1, so two that do not stand in for them.
-fn opened(state: &State, record: &Installed, kept: Option<&Kept>, permission: &str) -> bool {
-    let stands_in = match permission {
-        OUT => "tasks.read",
-        _ => "docs.write",
-    };
-    match kept {
-        Some(_) if stands_in == "tasks.read" => holds(record, stands_in),
-        kept => may(state, record, kept, stands_in),
-    }
-}
-
-fn every_way() -> Installed {
-    holding(&[
-        "docs.read",
-        "docs.write",
-        "tasks.read",
-        "mirror.out",
-        "mirror.in",
-    ])
+pub(crate) fn every_way(whose: &Whose) -> Installed {
+    holding(&whose.plugin, &["docs.read", "mirror.out", "mirror.in"])
 }
 
 impl Room {
-    fn at(at: &Path, ways: Ways) -> Self {
+    fn at(at: &Path, out: &Path, ways: Ways) -> Self {
         let paths = Paths::new(at.join("data"), at.join("config"));
         std::fs::create_dir_all(paths.docs()).unwrap();
-        std::fs::create_dir_all(at.join("out")).unwrap();
         let session = Mutex::new(Session::at(paths).unwrap());
         let known = held(&session).state.folders.keys().next().copied();
         let folder = known.unwrap_or_else(|| {
@@ -92,18 +81,23 @@ impl Room {
             held(&session).commit(Op::FolderAdd { id, d }).unwrap();
             id
         });
-        let at = at.to_owned();
         Self {
             session,
-            at,
+            at: at.to_owned(),
+            out: out.to_owned(),
             folder,
             ways,
+            _away: None,
+            early: Cell::new(Some(early())),
         }
     }
 
-    fn new(ways: Ways) -> Housed<Self> {
+    pub fn new(ways: Ways) -> Housed<Self> {
         Housed::new(|at| {
-            let room = Self::at(at, ways);
+            let away = tempfile::Builder::new().prefix("away").tempdir().unwrap();
+            let mut room = Self::at(at, away.path(), ways);
+            room._away = Some(away);
+            room.gives(&whose(), &room.out);
             room.set();
             room.agree();
             room
@@ -116,6 +110,7 @@ impl Room {
                 folder: Some(self.folder),
                 ..Selection::default()
             },
+            own: BTreeSet::new(),
             to: vec![Target {
                 place: "notes".into(),
                 at: "{title}.md".into(),
@@ -166,10 +161,10 @@ impl Room {
     }
 
     fn home(&self) -> PathBuf {
-        home(&held(&self.session).paths)
+        held(&self.session).paths.mirrors()
     }
 
-    fn doc(&self, body: &str) -> DocId {
+    pub fn doc(&self, body: &str) -> DocId {
         let mut now = held(&self.session);
         let made = docs::create(&now.paths.docs(), &now.config.device_id, body).unwrap();
         let id = Ulid::generate();
@@ -187,12 +182,12 @@ impl Room {
         id
     }
 
-    fn body(&self, id: DocId) -> String {
+    pub fn body(&self, id: DocId) -> String {
         let now = held(&self.session);
         docs::read(&now.paths.docs(), &now.state.docs[&id].file).unwrap()
     }
 
-    fn types(&self, id: DocId, body: &str) {
+    pub fn types(&self, id: DocId, body: &str) {
         let mut now = held(&self.session);
         let file = now.state.docs[&id].file.clone();
         let print = docs::print_of_text(&docs::read(&now.paths.docs(), &file).unwrap());
@@ -202,67 +197,93 @@ impl Room {
         .unwrap();
     }
 
-    fn place(&self) -> PathBuf {
-        self.at.join("out")
+    pub fn says(&self, name: &str) -> Option<String> {
+        std::fs::read_to_string(self.out.join(name)).ok()
     }
 
-    fn says(&self, name: &str) -> Option<String> {
-        std::fs::read_to_string(self.place().join(name)).ok()
+    pub fn writes(&self, name: &str, words: &str) {
+        std::fs::write(self.out.join(name), words).unwrap();
     }
 
-    fn writes(&self, name: &str, words: &str) {
-        std::fs::write(self.place().join(name), words).unwrap();
+    /// As the person gives it, for all that its mirrors do.
+    fn gives(&self, whose: &Whose, at: &Path) {
+        let uses: Vec<_> = needs(self.ways)
+            .map(|one| one.trim_start_matches("mirror."))
+            .collect();
+        let real = at.canonicalize().unwrap();
+        let all = json!([{
+            "id": "notes", "title": "Notes", "kind": "folder", "uses": uses, "at": at, "real": real,
+        }]);
+        std::fs::create_dir_all(self.given(whose).parent().unwrap()).unwrap();
+        std::fs::write(self.given(whose), all.to_string()).unwrap();
     }
 
-    fn round_with(
+    fn given(&self, whose: &Whose) -> PathBuf {
+        let places = held(&self.session).paths.plugin_places();
+        places.join(format!("{}.json", whose.plugin))
+    }
+
+    pub fn ran(
         &self,
         standing: &dyn Fn(&Whose) -> Option<Installed>,
-        places: &dyn Fn(&Installed, &str, Ways) -> Result<Place, Why>,
-    ) -> Told {
-        let ran = round(&Ground {
+        before: &dyn Fn(&Aside, &Path) -> BTreeSet<String>,
+        wrote: &dyn Fn(Stirred),
+    ) -> Ran {
+        let linux = Linux {
+            registered: &Vec::new,
+            running: &Vec::new,
+            inside: &|_| None,
+        };
+        let on = Computer::with(self.at.join("home"), &|_| None, &|_| false, linux);
+        round(&Ground {
             session: &self.session,
             machine: MACHINE,
+            on: &on,
             standing,
-            before: &|_, _| BTreeSet::new(),
-            may: &opened,
-            wrote: &|_| (),
-            places,
-        });
-        match ran {
-            Ran::Done(told) => told,
-            other => panic!("{other:?}"),
-        }
+            before,
+            wrote,
+        })
+    }
+
+    pub fn goes(&self) -> Ran {
+        let (nobody, silent) = (|_: &Aside, _: &Path| BTreeSet::new(), |_| ());
+        self.ran(&|one| Some(every_way(one)), &nobody, &silent)
+    }
+
+    fn round_with(&self, standing: &dyn Fn(&Whose) -> Option<Installed>) -> Told {
+        done(self.ran(standing, &|_, _| BTreeSet::new(), &|_| ()))
     }
 
     fn round_after(&self, before: &dyn Fn(&Aside, &Path) -> BTreeSet<String>) -> Told {
-        let ran = round(&Ground {
-            session: &self.session,
-            machine: MACHINE,
-            standing: &|_| Some(every_way()),
-            before,
-            may: &opened,
-            wrote: &|_| (),
-            places: &|_, _, _| self.here(),
-        });
-        match ran {
-            Ran::Done(told) => told,
-            other => panic!("{other:?}"),
-        }
+        done(self.ran(&|one| Some(every_way(one)), before, &|_| ()))
     }
 
-    fn here(&self) -> Result<Place, Why> {
-        Ok(Place {
-            root: self.place(),
-            plain: false,
+    /// A round in which that happens as the plugin is looked at for the nth time: the first is before any write, and
+    /// each write or word brought is one more.
+    fn round_as(&self, nth: usize, happens: impl Fn()) -> Told {
+        let looks = Cell::new(0);
+        self.round_with(&|one| {
+            looks.set(looks.get() + 1);
+            if looks.get() == nth {
+                happens();
+            }
+            Some(every_way(one))
         })
     }
 
     fn round(&self) -> Told {
-        self.round_with(&|_| Some(every_way()), &|_, _, _| self.here())
+        done(self.goes())
     }
 
     fn acts(&self) -> Vec<Act> {
         self.round().stood.into_iter().map(|one| one.act).collect()
+    }
+}
+
+fn done(ran: Ran) -> Told {
+    match ran {
+        Ran::Done(told) => told,
+        other => panic!("{other:?}"),
     }
 }
 
@@ -296,15 +317,8 @@ fn the_window_is_told_of_a_document_that_took_words_from_outside_and_of_no_other
     room.doc("# Two\n\nFirst.\n");
     let told = RefCell::new(Vec::new());
     let ran = || {
-        round(&Ground {
-            session: &room.session,
-            machine: MACHINE,
-            standing: &|_| Some(every_way()),
-            before: &|_, _| BTreeSet::new(),
-            may: &opened,
-            wrote: &|one| told.borrow_mut().push(one),
-            places: &|_, _, _| room.here(),
-        })
+        let tell = |one| told.borrow_mut().push(one);
+        room.ran(&|one| Some(every_way(one)), &|_, _| BTreeSet::new(), &tell)
     };
     ran();
     assert!(told.borrow().is_empty());
@@ -337,9 +351,9 @@ fn a_plugin_that_is_off_leaves_all_as_it_is_on_both_sides() {
     let id = room.doc("# One\n\nFirst.\n");
     room.round();
     room.types(id, "# One\n\nSecond.\n");
-    let told = room.round_with(&|_| None, &|_, _, _| panic!("no folder is looked for"));
+    let told = room.round_with(&|_| None);
     assert!(told.stood.is_empty() && told.files.is_empty());
-    assert_eq!(whys(&told), [Why::Paused]);
+    assert_eq!(whys(&told), [Why::Unagreed]);
     assert_eq!(room.says("One.md").unwrap(), "# One\n\nFirst.\n");
     assert_eq!(
         room.acts(),
@@ -353,13 +367,10 @@ fn a_plugin_put_out_between_the_look_and_the_write_writes_nothing() {
     let room = Room::new(BOTH);
     room.doc("# One\n\nFirst.\n");
     let seen = Cell::new(0);
-    let told = room.round_with(
-        &|_| {
-            seen.set(seen.get() + 1);
-            (seen.get() == 1).then(every_way)
-        },
-        &|_, _, _| room.here(),
-    );
+    let told = room.round_with(&|one| {
+        seen.set(seen.get() + 1);
+        (seen.get() == 1).then(|| every_way(one))
+    });
     assert_eq!(acts(told), [Act::Wait(Why::Paused)]);
     assert!(seen.get() > 1);
     assert_eq!(room.says("One.md"), None);
@@ -372,13 +383,10 @@ fn one_put_out_once_it_was_let_go_on_still_brings_nothing() {
     room.round();
     room.writes("One.md", "# One\n\nTheirs.\n");
     let seen = Cell::new(0);
-    let told = room.round_with(
-        &|_| {
-            seen.set(seen.get() + 1);
-            (seen.get() < 3).then(every_way)
-        },
-        &|_, _, _| room.here(),
-    );
+    let told = room.round_with(&|one| {
+        seen.set(seen.get() + 1);
+        (seen.get() < 3).then(|| every_way(one))
+    });
     assert_eq!(acts(told), [Act::Wait(Why::Paused)]);
     assert_eq!(seen.get(), 3);
     assert_eq!(room.body(id), "# One\n\nFirst.\n");
@@ -388,19 +396,18 @@ fn one_put_out_once_it_was_let_go_on_still_brings_nothing() {
 fn a_permission_taken_back_stops_it_before_and_halfway() {
     let room = Room::new(BOTH);
     room.doc("# One\n\nFirst.\n");
-    let fewer = || holding(&["docs.read", "docs.write", "mirror.out", "mirror.in"]);
-    let told = room.round_with(&|_| Some(fewer()), &|_, _, _| room.here());
-    assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
+    let fewer = || holding("one.example", &["docs.read", "mirror.out"]);
+    let told = room.round_with(&|_| Some(fewer()));
+    assert!(told.stood.is_empty());
+    assert_eq!(whys(&told), [Why::Unagreed]);
     let seen = Cell::new(0);
-    let halfway = |_: &Whose| {
+    let told = room.round_with(&|one| {
         seen.set(seen.get() + 1);
-        Some(if seen.get() == 1 {
-            every_way()
-        } else {
-            fewer()
+        Some(match seen.get() {
+            1 => every_way(one),
+            _ => fewer(),
         })
-    };
-    let told = room.round_with(&halfway, &|_, _, _| room.here());
+    });
     assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
     assert_eq!(room.says("One.md"), None);
 }
@@ -409,18 +416,8 @@ fn a_permission_taken_back_stops_it_before_and_halfway() {
 fn while_the_permissions_of_the_mirrors_wait_nothing_moves() {
     let room = Room::new(BOTH);
     room.doc("# One\n\nFirst.\n");
-    let ran = round(&Ground {
-        session: &room.session,
-        machine: MACHINE,
-        standing: &|_| Some(every_way()),
-        before: &|_, _| BTreeSet::new(),
-        may: &may,
-        wrote: &|_| (),
-        places: &|_, _, _| panic!("no folder is looked for"),
-    });
-    let Ran::Done(told) = ran else {
-        panic!("{ran:?}")
-    };
+    room.early.set(None);
+    let told = room.round();
     assert!(told.stood.is_empty());
     assert_eq!(whys(&told), [Why::Unagreed]);
 }
@@ -429,42 +426,22 @@ fn while_the_permissions_of_the_mirrors_wait_nothing_moves() {
 fn a_place_with_no_folder_here_waits_and_one_that_moved_halfway_is_not_written() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
-    let told = room.round_with(&|_| Some(every_way()), &|_, _, _| Err(Why::Unchosen));
+    let forget = || std::fs::remove_file(room.given(&whose())).unwrap();
+    forget();
+    let told = room.round();
     assert!(told.stood.is_empty());
     assert_eq!(whys(&told), [Why::Unchosen]);
-    let other = room.at.join("other");
-    std::fs::create_dir_all(&other).unwrap();
-    let looks = Cell::new(0);
-    let moves = |_: &Installed, _: &str, _: Ways| {
-        looks.set(looks.get() + 1);
-        match looks.get() {
-            1 => room.here(),
-            _ => Ok(Place {
-                root: other.clone(),
-                plain: false,
-            }),
-        }
-    };
-    let told = room.round_with(&|_| Some(every_way()), &moves);
-    assert_eq!(acts(told), [Act::Wait(Why::Moved)]);
-    assert_eq!(room.says("One.md"), None);
-    assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
-}
 
-#[test]
-fn a_place_is_asked_for_only_what_its_mirrors_do_there() {
-    let room = Room::new(OUT_ALONE);
-    room.doc("# One\n\nFirst.\n");
-    let asked = RefCell::new(Vec::new());
-    room.round_with(&|_| Some(every_way()), &|_, place, ways| {
-        asked.borrow_mut().push((place.to_owned(), ways));
-        room.here()
-    });
-    let all = asked.into_inner();
-    assert!(
-        all.iter().all(|one| *one == ("notes".into(), OUT_ALONE)),
-        "{all:?}"
-    );
+    room.gives(&whose(), &room.out);
+    let other = tempfile::Builder::new().prefix("other").tempdir().unwrap();
+    let told = room.round_as(2, || room.gives(&whose(), other.path()));
+    assert_eq!(acts(told), [Act::Wait(Why::Moved)]);
+    assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
+
+    room.gives(&whose(), &room.out);
+    let told = room.round_as(2, forget);
+    assert_eq!(acts(told), [Act::Wait(Why::Unchosen)]);
+    assert_eq!(room.says("One.md"), None);
 }
 
 #[test]
@@ -481,14 +458,7 @@ fn without_a_yes_on_this_computer_nothing_goes_out() {
 fn a_mirror_taken_away_halfway_writes_nothing_more() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
-    let looks = Cell::new(0);
-    let told = room.round_with(&|_| Some(every_way()), &|_, _, _| {
-        looks.set(looks.get() + 1);
-        if looks.get() == 2 {
-            room.sets(None);
-        }
-        room.here()
-    });
+    let told = room.round_as(2, || room.sets(None));
     assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
     assert_eq!(room.says("One.md"), None);
 }
@@ -497,15 +467,8 @@ fn a_mirror_taken_away_halfway_writes_nothing_more() {
 fn one_taken_away_in_another_tisty_halfway_writes_nothing_more() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
-    let other = Room::at(&room.at, OUT_ALONE);
-    let looks = Cell::new(0);
-    let told = room.round_with(&|_| Some(every_way()), &|_, _, _| {
-        looks.set(looks.get() + 1);
-        if looks.get() == 2 {
-            other.sets(None);
-        }
-        room.here()
-    });
+    let other = Room::at(&room.at, &room.out, OUT_ALONE);
+    let told = room.round_as(2, || other.sets(None));
     assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
     assert_eq!(room.says("One.md"), None);
 }
@@ -515,15 +478,7 @@ fn a_turn_nobody_can_take_is_told_and_not_taken_for_another_tisty() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
     std::fs::create_dir_all(room.home().join(TURN)).unwrap();
-    let ran = round(&Ground {
-        session: &room.session,
-        machine: MACHINE,
-        standing: &|_| Some(every_way()),
-        before: &|_, _| BTreeSet::new(),
-        may: &opened,
-        wrote: &|_| (),
-        places: &|_, _, _| room.here(),
-    });
+    let ran = room.goes();
     assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
     assert_eq!(room.says("One.md"), None);
 }
@@ -533,7 +488,7 @@ fn a_pause_said_halfway_is_heard() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
     let name = held(&room.session).state.mirrors().next().unwrap().name();
-    let told = room.round_with(&|_| Some(every_way()), &|_, _, _| {
+    let told = room.round_as(1, || {
         room.book(|book| {
             let all = Pause {
                 mirror: name.clone(),
@@ -542,7 +497,6 @@ fn a_pause_said_halfway_is_heard() {
             };
             book.pause(all, true);
         });
-        room.here()
     });
     assert_eq!(acts(told), [Act::Wait(Why::Paused)]);
     assert_eq!(room.says("One.md"), None);
@@ -554,14 +508,7 @@ fn what_the_person_typed_meanwhile_is_not_written_over() {
     let id = room.doc("# One\n\nFirst.\n");
     room.round();
     room.writes("One.md", "# One\n\nTheirs.\n");
-    let looks = Cell::new(0);
-    let told = room.round_with(&|_| Some(every_way()), &|_, _, _| {
-        looks.set(looks.get() + 1);
-        if looks.get() == 2 {
-            room.types(id, "# One\n\nMine.\n");
-        }
-        room.here()
-    });
+    let told = room.round_as(2, || room.types(id, "# One\n\nMine.\n"));
     assert_eq!(acts(told), [Act::Wait(Why::Moving)]);
     assert_eq!(room.body(id), "# One\n\nMine.\n");
     assert_eq!(room.says("One.md").unwrap(), "# One\n\nTheirs.\n");
@@ -585,15 +532,7 @@ fn a_book_nobody_can_read_moves_nothing() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
     std::fs::write(room.home().join("book.json"), "{").unwrap();
-    let ran = round(&Ground {
-        session: &room.session,
-        machine: MACHINE,
-        standing: &|_| Some(every_way()),
-        before: &|_, _| BTreeSet::new(),
-        may: &opened,
-        wrote: &|_| (),
-        places: &|_, _, _| room.here(),
-    });
+    let ran = room.goes();
     assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
     assert_eq!(room.says("One.md"), None);
 }
@@ -628,6 +567,7 @@ fn a_mirror_that_is_not_in_order_stands_still_and_that_of_another_plugin_goes_on
     let mut union = room.union();
     union.to[0].at = "two/{title}.md".into();
     room.sets_of(&other, Some(union));
+    room.gives(&other, &room.out);
     room.agree();
     let first = tisty_core::api::syncing::mirror::named(&whose(), "notes");
     let told = room.round_after(&|_, _| [first.clone(), "gone.example/x".into()].into());
@@ -649,6 +589,7 @@ fn a_file_of_one_that_is_not_in_order_is_not_for_another_to_take() {
         loose: false,
     };
     room.sets_of(&other, Some(room.union()));
+    room.gives(&other, &room.out);
     room.agree();
     let first = tisty_core::api::syncing::mirror::named(&whose(), "notes");
     let told = room.round_after(&|_, _| [first.clone()].into());
@@ -670,19 +611,14 @@ fn a_round_tells_whether_the_book_is_another() {
 fn a_round_of_another_process() {
     let at = PathBuf::from(std::env::var(HOUSE).unwrap());
     let before: usize = std::env::var(WRITES).unwrap().parse().unwrap();
-    let room = Room::at(&at, OUT_ALONE);
-    let looks = Cell::new(0);
-    let stops = |_: &Installed, _: &str, _: Ways| {
-        looks.set(looks.get() + 1);
-        if looks.get() == before + 2 {
-            println!("\nHALFWAY");
-            let mut line = String::new();
-            let _ = std::io::stdin().read_line(&mut line);
-            std::process::abort();
-        }
-        room.here()
-    };
-    room.round_with(&|_| Some(every_way()), &stops);
+    let out = PathBuf::from(std::env::var(AWAY).unwrap());
+    let room = Room::at(&at, &out, OUT_ALONE);
+    room.round_as(before + 2, || {
+        println!("\nHALFWAY");
+        let mut line = String::new();
+        let _ = std::io::stdin().read_line(&mut line);
+        std::process::abort();
+    });
 }
 
 #[test]
@@ -695,6 +631,7 @@ fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
     let mut other = Command::new(std::env::current_exe().unwrap())
         .args(["--ignored", "--nocapture", "a_round_of_another_process"])
         .env(HOUSE, &room.at)
+        .env(AWAY, &room.out)
         .env(WRITES, "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -703,18 +640,10 @@ fn two_at_once_never_go_and_one_that_ends_halfway_is_picked_up() {
         .unwrap();
     let said = BufReader::new(other.stdout.take().unwrap());
     assert!(said.lines().any(|line| line.unwrap() == "HALFWAY"));
-    let written = || std::fs::read_dir(room.place()).unwrap().count();
+    let written = || std::fs::read_dir(&room.out).unwrap().count();
     assert_eq!(written(), 1);
 
-    let ran = round(&Ground {
-        session: &room.session,
-        machine: MACHINE,
-        standing: &|_| Some(every_way()),
-        before: &|_, _| BTreeSet::new(),
-        may: &opened,
-        wrote: &|_| (),
-        places: &|_, _, _| room.here(),
-    });
+    let ran = room.goes();
     assert!(matches!(ran, Ran::Busy), "{ran:?}");
     assert_eq!(written(), 1);
 
