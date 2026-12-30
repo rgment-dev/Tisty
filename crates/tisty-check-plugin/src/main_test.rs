@@ -416,7 +416,7 @@ fn the_rules_serve_each_file_as_a_package_is_told_to_be() {
         "e.unknown",
         "f.woff2",
     ];
-    let policy = frame::policy(OWN, None);
+    let policy = frame::policy(OWN, None, None);
     let said = rules().unwrap();
 
     for name in names {
