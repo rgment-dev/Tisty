@@ -63,7 +63,7 @@ pub fn asked(
 ) -> Result<Asked, Fault> {
     let (query, limit) = match method {
         Method::DocsSearch => {
-            let DocsSearch { query, limit } = read(args)?;
+            let DocsSearch { query, limit, .. } = read(args)?;
             (query, limit)
         }
         _ => {
@@ -74,9 +74,8 @@ pub fn asked(
     let (readable, cards) = match method {
         Method::DocsSearch => {
             let readable = readable_docs(state, record, stopped);
-            let card = |kept: &Kept| (kept.file.clone(), doc_card(state, record, kept));
-            let cards = readable.docs.values().map(card).collect();
-            (readable, Cards::Docs(cards))
+            let cards = carded(state, record, &readable);
+            (readable, cards)
         }
         _ => {
             let readable = readable_tasks(state, record, stopped);
@@ -95,6 +94,35 @@ pub fn asked(
         readable,
         cards,
     })
+}
+
+fn carded(state: &State, record: &Installed, readable: &State) -> Cards {
+    let card = |kept: &Kept| (kept.file.clone(), doc_card(state, record, kept));
+    Cards::Docs(readable.docs.values().map(card).collect())
+}
+
+/// A search of documents that looks only among those, or in every one the plugin reads.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn asked_among(
+    state: &State,
+    record: &Installed,
+    (query, most): (String, usize),
+    among: Option<&BTreeSet<tisty_core::model::DocId>>,
+    stopped: &dyn Fn() -> bool,
+) -> Asked {
+    let mut readable = readable_docs(state, record, stopped);
+    if let Some(among) = among {
+        readable.docs.retain(|id, _| among.contains(id));
+    }
+    let cards = carded(state, record, &readable);
+    Asked {
+        plugin: record.id.clone(),
+        method: Method::DocsSearch,
+        query,
+        most,
+        readable,
+        cards,
+    }
 }
 
 fn readable_docs(state: &State, record: &Installed, stopped: &dyn Fn() -> bool) -> State {
@@ -195,6 +223,8 @@ pub fn found(asked: &Asked, docs: &Path, stopped: &dyn Fn() -> bool) -> Result<V
     let said = match cards {
         Cards::Docs(cards) => json(&first(*most, sought.papers.into_iter(), |one| DocFound {
             card: cards[&one.id].clone(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            above: None,
             line: told(one.line),
         })),
         Cards::Tasks(cards) => json(&first(*most, sought.tasks.iter(), |task| TaskFound {
@@ -211,7 +241,7 @@ pub fn found(asked: &Asked, docs: &Path, stopped: &dyn Fn() -> bool) -> Result<V
     said
 }
 
-fn first<A, T>(most: usize, all: impl Iterator<Item = A>, hit: impl Fn(A) -> T) -> Partly<T> {
+pub fn first<A, T>(most: usize, all: impl Iterator<Item = A>, hit: impl Fn(A) -> T) -> Partly<T> {
     let mut all = all;
     let items = all.by_ref().take(most).map(hit).collect();
     Partly {
