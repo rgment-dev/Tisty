@@ -174,6 +174,12 @@ describe("whether an answer moves only its own row", () => {
     expect(inPlace(row("1", "p1"), referred, data)).toBe(true);
   });
 
+  it("says yes for when each step was ticked, which the row never holds", () => {
+    const ticked = task("1", { settled: { s: { at: "2026-12-29T10:00:00Z", by: "d" } } });
+    expect("settled" in rowOf(ticked)).toBe(false);
+    expect(inPlace(row("1", "p1"), ticked, data)).toBe(true);
+  });
+
   it("says no for what moves a count or a place", () => {
     const held = row("1", "p1");
     expect(inPlace(held, task("1", { status: "done" }), data)).toBe(false);
