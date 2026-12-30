@@ -9,6 +9,7 @@ use sha2::{Digest, Sha256};
 
 use crate::entries::{By, Entry, Piece, PieceKind, entries};
 use crate::entries_changed::{At, unblank};
+use crate::entries_placed::{From, Placed};
 use crate::event::Entered;
 use crate::{Error, Result};
 
@@ -115,7 +116,7 @@ pub struct Named {
     pub id: String,
     /// Names what this entry says, heading and all, whatever the rest of the document says.
     pub print: String,
-    ids: Vec<String>,
+    pub ids: Vec<String>,
     key: String,
 }
 
@@ -220,15 +221,81 @@ pub fn named(
     before: Option<&Seen>,
 ) -> Reading {
     let level = latest.is_none_or(|print| print == crate::docs::print_of_text(body));
-    read(body, by, log, before, level)
+    read(body, by, log, (before, None), level)
+}
+
+/// What whoever changed a document knows of its entries, so nobody has to guess afterwards which one is which.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Known {
+    was: String,
+    now: String,
+    pairs: Vec<(usize, usize)>,
+    fresh: Vec<usize>,
+    back: Vec<(String, usize)>,
+}
+
+impl Known {
+    /// `gone` holds the ids of those taken out once, by the place each had then.
+    pub fn of(was: &str, by: By, placed: &Placed, gone: &[(At, Vec<String>)]) -> Self {
+        let places = |body: &str| -> Vec<At> {
+            let lines: Vec<&str> = body.lines().collect();
+            let all = marked(&entries(body, by), &lines, by).into_iter();
+            all.map(|one| one.at).collect()
+        };
+        let (before, after) = (places(was), places(&placed.whole));
+        let nth = |all: &[At], at: At| all.iter().position(|one| *one == at);
+        let print = crate::docs::print_of_text;
+        let mut known = Self {
+            was: print(was),
+            now: print(&placed.whole),
+            pairs: Vec::new(),
+            fresh: Vec::new(),
+            back: Vec::new(),
+        };
+        for (from, at) in &placed.from {
+            let Some(to) = nth(&after, *at) else {
+                continue;
+            };
+            match from {
+                From::Here(at) => known.pairs.extend(nth(&before, *at).map(|one| (one, to))),
+                From::New => known.fresh.push(to),
+                From::Back(at) => {
+                    let ids = gone.iter().filter(|(one, _)| one == at);
+                    let ids = ids.flat_map(|(_, ids)| ids.iter().cloned());
+                    known.back.extend(ids.map(|id| (id, to)));
+                }
+            }
+        }
+        known
+    }
 }
 
 /// The same for a body the log is about to be told of as the last one.
 pub fn telling(body: &str, by: By, log: &Led, before: Option<&Seen>) -> Reading {
-    read(body, by, log, before, true)
+    telling_known(body, by, log, before, None)
 }
 
-fn read(body: &str, by: By, log: &Led, before: Option<&Seen>, settled: bool) -> Reading {
+pub fn telling_known(
+    body: &str,
+    by: By,
+    log: &Led,
+    before: Option<&Seen>,
+    known: Option<&Known>,
+) -> Reading {
+    let known = known.filter(|one| {
+        let was = before.is_some_and(|before| before.print == one.was && before.by == by);
+        was && one.now == crate::docs::print_of_text(body)
+    });
+    read(body, by, log, (before, known), true)
+}
+
+fn read(
+    body: &str,
+    by: By,
+    log: &Led,
+    (before, known): (Option<&Seen>, Option<&Known>),
+    settled: bool,
+) -> Reading {
     let lines: Vec<&str> = body.lines().collect();
     let now = marked(&entries(body, by), &lines, by);
     let print = crate::docs::print_of_text(body);
@@ -256,7 +323,7 @@ fn read(body: &str, by: By, log: &Led, before: Option<&Seen>, settled: bool) -> 
                 then.agree(&log.names);
             }
             let was: Vec<&Mark> = before.held.iter().map(|one| &one.mark).collect();
-            let mut then = then.carried(&was, &marks);
+            let mut then = then.carried(&was, &marks, known);
             if !log.is_told_of(&told_of) {
                 then.presume(&log.names, &marks);
             }
@@ -338,10 +405,23 @@ impl Given {
     }
 
     /// Every id goes with its entry to the body that came after.
-    fn carried(self, was: &[&Mark], now: &[&Mark]) -> Self {
+    fn carried(self, was: &[&Mark], now: &[&Mark], known: Option<&Known>) -> Self {
         let mut then = Self::none(now);
         let went: Vec<&Mark> = self.gone.iter().map(|one| &one.was.mark).collect();
-        let (pairs, back) = paired(was, &went, now);
+        let mut pairs = Pairs::default();
+        let mut back = vec![None; went.len()];
+        if let Some(known) = known {
+            for (from, to) in &known.pairs {
+                pairs.join(*from, *to);
+            }
+            pairs.taken.extend(&known.fresh);
+            for (nth, one) in self.gone.iter().enumerate() {
+                let its = |(id, _): &&(String, usize)| one.was.ids.contains(id);
+                back[nth] = known.back.iter().find(its).map(|(_, at)| *at);
+                pairs.taken.extend(back[nth]);
+            }
+        }
+        let (pairs, back) = paired(was, &went, now, (pairs, back));
         for (at, one) in back.into_iter().zip(self.gone) {
             match at {
                 Some(at) => then.ids[at].extend(one.was.ids),
@@ -520,15 +600,19 @@ fn grouped<K: Ord>(all: &[&Mark], by: impl Fn(&Mark) -> K) -> BTreeMap<K, Vec<us
 }
 
 /// Which of the entries now each one before is, and each one that went. Whatever leaves a doubt is no pair.
-fn paired(was: &[&Mark], went: &[&Mark], now: &[&Mark]) -> (Pairs, Vec<Option<usize>>) {
-    let mut pairs = Pairs::default();
+fn paired(
+    was: &[&Mark],
+    went: &[&Mark],
+    now: &[&Mark],
+    (mut pairs, mut back): (Pairs, Vec<Option<usize>>),
+) -> (Pairs, Vec<Option<usize>>) {
     let sides = (Sides::of(was), Sides::of(now));
     in_place(was, now, &mut pairs);
     as_they_were(was, now, &mut pairs);
     by_words(was, now, &mut pairs);
     twins(was, now, &sides, &mut pairs);
     by_place(was, now, &mut pairs);
-    let back = put_back(was, went, now, &mut pairs);
+    put_back(was, went, now, &mut pairs, &mut back);
     by_name(was, now, &sides, &mut pairs);
     by_place(was, now, &mut pairs);
     (pairs, back)
@@ -578,7 +662,13 @@ fn beside((was, now): &Around, from: usize, to: usize, pairs: &Pairs) -> (bool, 
     )
 }
 
-fn put_back(was: &[&Mark], went: &[&Mark], now: &[&Mark], pairs: &mut Pairs) -> Vec<Option<usize>> {
+fn put_back(
+    was: &[&Mark],
+    went: &[&Mark],
+    now: &[&Mark],
+    pairs: &mut Pairs,
+    back: &mut [Option<usize>],
+) {
     // One that may be what is left of some just alike is none that came back.
     let doubted: BTreeSet<usize> = loose(was, now, pairs)
         .into_iter()
@@ -591,13 +681,14 @@ fn put_back(was: &[&Mark], went: &[&Mark], now: &[&Mark], pairs: &mut Pairs) -> 
             open.entry(key).or_default().push(at);
         }
     }
-    let mut back = vec![None; went.len()];
     for (nth, one) in went.iter().enumerate().rev() {
+        if back[nth].is_some() {
+            continue;
+        }
         let key = (one.kind, one.called.as_str(), one.says.as_str());
         back[nth] = open.get_mut(&key).and_then(Vec::pop);
         pairs.taken.extend(back[nth]);
     }
-    back
 }
 
 fn called(one: &Mark) -> (Kind, String) {

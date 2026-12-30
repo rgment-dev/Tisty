@@ -5,7 +5,7 @@ use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::docs::print_of_text;
-use tisty_core::model::Kept;
+use tisty_core::model::{Hand, Kept};
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::docs::DocsOpenLink;
 use tisty_plugin::calls::fault::Fault;

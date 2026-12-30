@@ -443,6 +443,24 @@ pub struct EntryMoved {
         )
     )]
     pub title: Option<String>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "What the document it was on says now, in one mark, for the next call.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub print: String,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The entry in its new place, or null when it went elsewhere.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub entry: Option<EntryNow>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
