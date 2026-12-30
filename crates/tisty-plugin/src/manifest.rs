@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::Refusal;
 use crate::api;
 use crate::bars;
+use crate::brought;
 use crate::classified;
 use crate::contributes::{self, Contributes, ICONS, MAIN_ENTRY, SaidContributes, key_well_formed};
 use crate::documents::{self, DocumentType, SaidDocument};
@@ -63,11 +64,15 @@ pub struct Manifest {
     pub documents: Vec<DocumentType>,
 }
 
+const RINGS: &str = "clock.own";
+
 impl Manifest {
     /// The pages Tisty opens: those it adds, and the one out of sight for what runs there or stays awake.
     pub fn entries(&self) -> BTreeSet<&str> {
         let mut entries = self.contributes.entries();
-        if self.awake {
+        // What rings is told to the page out of sight, which nobody else would miss.
+        let rings = self.permissions.iter().any(|one| one.rule.id == RINGS);
+        if self.awake || rings {
             entries.insert(MAIN_ENTRY);
         }
         entries
@@ -288,6 +293,7 @@ fn judged(
     let theme = said.theme.map(themed).transpose()?.flatten();
     let documents = documents::read(said.documents, &id)?;
     let contributes = contributes::read(contributes, &id, &permissions, &documents)?;
+    brought::asked_for(&api, &permissions, &contributes)?;
     libraries::lent(&api, &uses, &bundles, &contributes.blocks, shared)?;
     if let Some(bar) = bars::typeless(&contributes.bars, &documents) {
         return Err(contributes::bad(

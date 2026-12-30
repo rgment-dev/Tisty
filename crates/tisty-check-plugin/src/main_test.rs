@@ -553,3 +553,18 @@ fn the_rules_tell_which_version_brought_what_the_first_one_lacked() {
             .any(|((major, minor), _)| *since == format!("{major}.{minor}") && *since != FIRST)
     }));
 }
+
+#[test]
+fn the_rules_tell_which_version_brought_each_permission_and_lends_a_library_to_anyone() {
+    let said = rules().unwrap();
+    for one in &said.permissions {
+        let first = permission::TABLE.iter().any(|it| it.id == one.id);
+        assert_eq!(one.came.is_none(), first, "{}", one.id);
+    }
+    let lent = serde_json::to_value(&said.lent).unwrap();
+    let named = SHARED[0].named;
+    match api::NEXT {
+        true => assert_eq!(lent[named]["draws"], "mermaid"),
+        false => assert_eq!(lent, serde_json::json!({})),
+    }
+}
