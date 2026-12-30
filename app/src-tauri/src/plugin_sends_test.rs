@@ -457,6 +457,7 @@ fn a_key_in_the_address_of_a_site_is_told_and_a_script_or_a_folder_has_no_addres
         name: address.clone(),
         with: "sh".to_owned(),
         seconds: 1,
+        works: Works::default(),
     });
     let folder = gone_to(To::Folder { at: address });
 

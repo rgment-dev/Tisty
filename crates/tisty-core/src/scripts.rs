@@ -1,5 +1,6 @@
 //! Scripts the person approved once: which one, where it runs and for how long. It knows neither who wants it nor what for.
 
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -715,13 +716,22 @@ fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
         Some(Rest::PlaceTaken) => return Err(NotRun::Place),
         None => {}
     }
-    if !approval.place.as_ref().is_none_or(Place::stands) {
-        return Err(NotRun::Place);
-    }
+    in_its_place(approval)?;
     let script = read_up_to(&copy(home, approval), SCRIPT_AT_MOST).map_err(|_| NotRun::Changed)?;
     if crate::attach::printed(&script) != approval.print {
         return Err(NotRun::Changed);
     }
+    runnable(approval, script)
+}
+
+fn in_its_place(approval: &Approval) -> Result<(), NotRun> {
+    match approval.place.as_ref().is_none_or(Place::stands) {
+        true => Ok(()),
+        false => Err(NotRun::Place),
+    }
+}
+
+fn runnable(approval: &Approval, script: Vec<u8>) -> Result<Checked, NotRun> {
     let ending = extension(&approval.name).ok_or(NotRun::NoInterpreter)?;
     let here = match &approval.distro {
         None => {
@@ -748,17 +758,38 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval, line: &Line) -> Res
     if above.split(' ').any(|one| one == key) {
         return Err(NotRun::Within);
     }
-    let Checked {
-        ending,
-        script,
-        here,
-    } = checked(home, approval)?;
+    let checked = checked(home, approval)?;
     let mut vars = line.vars.clone();
-    vars.insert(OWNER_VAR.to_string(), approval.owner.clone());
     vars.insert(
         WITHIN_VAR.to_string(),
         format!("{above} {key}").trim().to_string(),
     );
+    laid(cache, approval, checked, vars)
+}
+
+/// What the person lets run a single time, by the very program they were told: no yes to it is kept.
+pub fn once(cache: &Path, wanted: &Wanted, runner: Option<Runner>) -> Result<Ready, NotRun> {
+    let approval = Approval {
+        runner,
+        ..approved(wanted, jiff::Timestamp::now())
+    };
+    in_its_place(&approval)?;
+    let checked = runnable(&approval, wanted.script.clone().into_bytes())?;
+    laid(cache, &approval, checked, BTreeMap::new())
+}
+
+fn laid(
+    cache: &Path,
+    approval: &Approval,
+    checked: Checked,
+    mut vars: BTreeMap<String, String>,
+) -> Result<Ready, NotRun> {
+    let Checked {
+        ending,
+        script,
+        here,
+    } = checked;
+    vars.insert(OWNER_VAR.to_string(), approval.owner.clone());
     let Some((program, args)) = here else {
         let distro = approval.distro.as_ref().ok_or(NotRun::Distro)?;
         return Ok(Ready {
@@ -767,10 +798,10 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval, line: &Line) -> Res
         });
     };
     let room = room(cache)?;
-    let laid = room.0.join(&approval.name);
-    std::fs::write(&laid, spelled(ending, &script)).map_err(io)?;
+    let copy = room.0.join(&approval.name);
+    std::fs::write(&copy, spelled(ending, &script)).map_err(io)?;
     let mut command = Command::new(program);
-    command.args(args).arg(&laid).envs(vars);
+    command.args(args).arg(&copy).envs(vars);
     if !approval.manner.where_called {
         command.current_dir(&room.0);
     }

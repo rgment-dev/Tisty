@@ -480,7 +480,7 @@ fn part(whole: &str, from: usize) -> (String, Option<String>) {
     (text, next)
 }
 
-fn covered(text: &str) -> (String, u32) {
+pub(super) fn covered(text: &str) -> (String, u32) {
     let veils = veils_in(text);
     let mut many = 0;
     let lines = text.split('\n').map(|line| {

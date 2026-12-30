@@ -15,6 +15,7 @@ import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
 import PluginFrom from "./PluginFrom";
 import { mild, risky, strong } from "./Rows";
+import { RunsIn, RunTells } from "./RunBeside";
 import { useChromeOver, useRestInert } from "./restInert";
 import SendSeen, { type Spot } from "./SendSeen";
 import { useSettled } from "./settled";
@@ -51,6 +52,7 @@ const nameOf = ({ what, name }: SendItem): string => {
   if (what === "text") return [t("pluginSendText"), plainToSee(name)].filter(Boolean).join(" · ");
   if (what === "headers") return t("pluginSendHeaders");
   if (what === "user") return t("pluginSendUser");
+  if (what === "input") return t("pluginRunInput");
   return name ? plainToSee(name) : t("pluginSendUnnamed");
 };
 
@@ -75,9 +77,11 @@ function Where({ to, address }: { to: SendTo; address: RefObject<HTMLDivElement 
           <dd className="text-ink">
             <PathSaid at={to.with} />
           </dd>
+          <RunsIn {...to} />
           <dt className="text-faint">{t("pluginRunSeconds")}</dt>
           <dd className="text-ink">{to.seconds}</dd>
         </dl>
+        <RunTells {...to} />
       </>
     );
   const said = to.kind === "folder" ? to.at : to.address;

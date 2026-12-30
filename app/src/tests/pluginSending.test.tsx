@@ -404,6 +404,15 @@ describe("a script is run by whoever read it to the end", () => {
     expect(dialog.querySelector("[data-send-address]")).toBeNull();
   });
 
+  it("says the folder it works in, what it is sent and that the plugin reads its words", async () => {
+    const at = "/home/ana/archive";
+    const works = { ...to, at, leads: null, distro: "Ubuntu", user: "root", output: true };
+    const { dialog } = await ask({ to: works, items: [script, item({ what: "input", name: "" })] });
+    for (const said of [at, "Ubuntu", t("pluginScriptRoot"), t("pluginRunOutput")])
+      expect(dialog.textContent).toContain(said);
+    expect(see(t("pluginRunInput"))).toBeTruthy();
+  });
+
   it("cannot be accepted without opening it", async () => {
     await askRun();
     expect(run().disabled).toBe(true);
@@ -671,6 +680,7 @@ describe("the rest of the window while it asks", () => {
       script: "tar czf notes.tgz .",
       with: "/bin/bash",
       at: null,
+      leads: null,
       caller: false,
       distro: null,
       user: null,
@@ -680,6 +690,7 @@ describe("the rest of the window while it asks", () => {
       again: false,
       paused: false,
       used: null,
+      hangs: null,
       changesLineEnds: false,
       secret: false,
       secretInLines: false,

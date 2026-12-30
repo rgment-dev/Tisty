@@ -39,7 +39,7 @@ use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, held, plugin_placed};
 
 const KEEP: &str = "processes.keep";
-const WSL: &str = "platform.wsl";
+pub(super) const WSL: &str = "platform.wsl";
 
 /// What the person is being asked, by plugin. A newer question of its own takes the place of the one before.
 static ASKING: Mutex<BTreeMap<String, Question>> = Mutex::new(BTreeMap::new());
@@ -168,7 +168,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
 type Giving<'a> = &'a dyn Fn(&str) -> Result<(Place, Option<Distro>), Refused>;
 
 /// The folder the person gave under that name, looked at right now: it is the one they are shown and the one it works in.
-fn given(
+pub(super) fn given(
     private: &Path,
     record: &Installed,
     here: &Here<'_>,
@@ -211,7 +211,7 @@ fn given(
 }
 
 // By the folder itself and never by how it is written: a link may lead elsewhere since, and one folder has many names.
-fn still_given(all: &Places, place: &Place, distro: Option<&Distro>) -> bool {
+pub(super) fn still_given(all: &Places, place: &Place, distro: Option<&Distro>) -> bool {
     let is = |one: &Placed| match (distro, &one.distro) {
         (None, None) => standing::same(place.real(), &one.real),
         (Some(its), Some(given)) => {
@@ -416,7 +416,7 @@ fn judged(one: &Wanted) -> Result<(), Fault> {
     Ok(())
 }
 
-fn known_secret(said: &str) -> bool {
+pub(super) fn known_secret(said: &str) -> bool {
     secret_in(said.as_bytes()).is_some()
 }
 
@@ -447,7 +447,7 @@ fn texts(line: &Line) -> Vec<String> {
         .collect()
 }
 
-fn runs_with(one: &Wanted) -> Result<String, Refused> {
+pub(super) fn runs_with(one: &Wanted) -> Result<String, Refused> {
     let ending = extension(&one.name).ok_or(Refused::Unfit)?;
     if one.distro.is_some() {
         let inside = hook_run::linux_interpreter(ending).ok_or(Refused::Unfit)?;
@@ -457,7 +457,7 @@ fn runs_with(one: &Wanted) -> Result<String, Refused> {
     Ok(plain(&runner.program))
 }
 
-fn plain(at: &Path) -> String {
+pub(super) fn plain(at: &Path) -> String {
     at.components()
         .collect::<std::path::PathBuf>()
         .to_string_lossy()
@@ -561,7 +561,7 @@ fn shown(taken: &Taken, again: bool, paused: bool) -> Result<Shown, Refused> {
 }
 
 // A folder of a distro is written as Linux does, on Windows too.
-fn told_at(place: &Place) -> String {
+pub(super) fn told_at(place: &Place) -> String {
     match place.is_in_a_distro() {
         true => place.at.to_string_lossy().into_owned(),
         false => plain(&place.at),
@@ -569,7 +569,7 @@ fn told_at(place: &Place) -> String {
 }
 
 // Told only when it is not where the person was told it is.
-fn leads(place: &Place) -> Option<String> {
+pub(super) fn leads(place: &Place) -> Option<String> {
     let (real, at) = (standing::shown(place.real()), standing::shown(&place.at));
     (!standing::same(Path::new(&real), Path::new(&at))).then_some(real)
 }

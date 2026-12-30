@@ -49,7 +49,7 @@ fn run(
         runs: unseen(),
         tell: &|_| (),
     };
-    super::run(who, ticket, scratch, shown, stopped)
+    super::run(who, agreed(who, ticket)?, scratch, shown, stopped)
 }
 
 // What this computer can run, as the neighbours' hook tests do: PowerShell and a POSIX shell, wherever found.
@@ -128,6 +128,8 @@ fn a_script_with_a_name_comes_with_seconds_that_default_to_sixty() {
             name: "a.sh".to_owned(),
             script: "echo hi\n".to_owned(),
             seconds: 60,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            more: Default::default(),
         })
     );
     for (within, seconds) in [(1_000, 1), (1_001, 2), (600_000, 600)] {

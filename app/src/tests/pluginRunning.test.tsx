@@ -35,6 +35,7 @@ const DECLINED = {
   error: null,
   timedOut: false,
   tookMs: null,
+  ...(PLUGIN_API_NEXT && { output: null, veiled: 0 }),
 };
 const WITH = "C:/Program Files/Git/bin/bash.exe";
 
@@ -149,6 +150,57 @@ describe("a plugin asks to run a script", () => {
     expect(facts.slice(-2)).toStrictEqual(["2", "20"]);
     expect(dialog.querySelector("pre")?.textContent).toBe("echo hi >&2\nexit 3\n");
     expect(call).toHaveBeenCalledExactlyOnceWith("acme", RUN_METHOD, ARGS, "token");
+    await answer("pluginRunNo");
+    await answered;
+  });
+
+  it("shows the folder it works in, what it is sent and that the plugin reads its words", async () => {
+    render(<PluginAsking />);
+    const [at, leads] = ["/home/ana/archive", "/mnt/disk/archive"];
+    const input = "milk\nbread\n";
+    call.mockResolvedValue(
+      looked({
+        at,
+        leads,
+        distro: "Ubuntu",
+        user: "root",
+        output: true,
+        input,
+        secretInInput: false,
+      }),
+    );
+    const answered = run();
+
+    const dialog = await screen.findByRole("dialog");
+    const facts = [...dialog.querySelectorAll("dd")].map((one) => one.textContent);
+    expect(facts).toContain(`${at}${t("pluginPlacesLeads")} ${leads}`);
+    expect(facts).toContain("Ubuntu");
+    expect(facts).toContain("root");
+    expect(dialog.textContent).toContain(t("pluginScriptRoot"));
+    expect(dialog.textContent).toContain(t("pluginRunOutput"));
+    const fold = dialog.querySelector("details");
+    expect(fold?.open).toBe(false);
+    expect(fold?.querySelector("pre")?.textContent).toBe(input);
+    expect(dialog.textContent).not.toContain(t("pluginRunInputSecret"));
+    expect(dialog.textContent).not.toContain(t("pluginRunInputHides"));
+
+    await answer("pluginRunNo");
+    await answered;
+  });
+
+  it("opens what it is sent when some of it would not be seen, and says that it holds a key", async () => {
+    render(<PluginAsking />);
+    call.mockResolvedValue(looked({ input: "milk\u202E\n", secretInInput: true }));
+    const answered = run();
+
+    const dialog = await screen.findByRole("dialog");
+    const fold = dialog.querySelector("details");
+    expect(fold?.open).toBe(true);
+    expect(fold?.querySelector("pre")?.textContent).toBe("milk⟨U+202E⟩\n");
+    expect(dialog.textContent).toContain(t("pluginRunInputHides"));
+    expect(dialog.textContent).toContain(t("pluginRunInputSecret"));
+    expect(dialog.textContent).not.toContain(t("pluginRunOutput"));
+
     await answer("pluginRunNo");
     await answered;
   });
