@@ -1,11 +1,12 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use jiff::Timestamp;
 use tisty_core::api::mcp::hook_meter::{
-    Advice, Cap, Graded, Meter, Score, ScoreKind, ScorePart as Part, Why, amiss,
+    Advice, Meter, Score, ScoreKind, ScorePart as Part, SignalKind, Why, amiss,
 };
 use tisty_core::api::mcp::hook_runs::{Call as Run, Outcome, version_of};
 use tisty_core::i18n::{t, t_count, t_with};
-use tisty_plugin::calls::activity::{ActivityNote, NoteTone, RunEnd, ScorePart, VersionScore};
+use tisty_plugin::calls::activity::{ActivityNote, NoteTone, RunEnd, RunVersion, ScorePart};
 
 use crate::answers::agent_docs;
 use crate::plugin_journal::hand_named;
@@ -68,8 +69,11 @@ pub(super) fn end_of(outcome: Outcome) -> RunEnd {
         Outcome::Failed => RunEnd::Failed,
         Outcome::TimedOut => RunEnd::TimedOut,
         Outcome::CutByAgent => RunEnd::Cut,
-        Outcome::NoInterpreter | Outcome::NotStarted | Outcome::DistroUnread => RunEnd::NotStarted,
-        Outcome::NotAllowed | Outcome::Unregistered => RunEnd::NotAllowed,
+        Outcome::NotStarted => RunEnd::NotStarted,
+        Outcome::NoInterpreter => RunEnd::NoInterpreter,
+        Outcome::DistroUnread => RunEnd::NoDistro,
+        Outcome::Unregistered => RunEnd::NotSetUp,
+        Outcome::NotAllowed => RunEnd::NotAllowed,
         Outcome::Changed => RunEnd::Changed,
         Outcome::TurnedOff => RunEnd::Off,
     }
@@ -127,26 +131,61 @@ pub(super) fn spent(lang: &str, ms: u64) -> String {
     t_with(lang, "core.activity.seconds", &vars)
 }
 
-/// What a score is made of, and first what holds all of it down, or a low one over good parts would have no reason.
-pub(super) fn parts(lang: &str, meter: &Meter, score: &Score) -> Vec<ScorePart> {
-    let held = match score.cap {
-        Some(Cap::Secret) => Some("core.activity.part.secret"),
-        Some(Cap::Fetched) => Some("core.activity.part.fetched"),
-        Some(Cap::Weakest) | None => None,
-    };
-    let held = held.map(|key| ScorePart {
-        said: t(lang, key).to_owned(),
-        score: score.grade,
-        advice: None,
+/// What Tisty saw in the script, which may hold the score down, and what is left before there is one.
+pub(super) fn remarks(lang: &str, score: &Score) -> Vec<ActivityNote> {
+    let seen = score.signals.iter().flatten().map(|signal| {
+        let (key, tone) = match signal.kind {
+            SignalKind::Secret => ("core.activity.signal.secret", NoteTone::Warning),
+            SignalKind::Fetched => ("core.activity.signal.fetched", NoteTone::Warning),
+            SignalKind::Network => ("core.activity.signal.network", NoteTone::Plain),
+            SignalKind::Credentials => ("core.activity.signal.credentials", NoteTone::Plain),
+            SignalKind::ThirdParty => ("core.activity.signal.thirdParty", NoteTone::Plain),
+        };
+        ActivityNote {
+            said: t(lang, key).to_owned(),
+            tone,
+        }
     });
+    let left = score.wait.map(|wait| {
+        let short = wait.hours < wait.of_hours;
+        let vars = [
+            ("hours", wait.hours.to_string()),
+            ("ofHours", wait.of_hours.to_string()),
+            ("calls", wait.calls.to_string()),
+            ("ofCalls", wait.of_calls.to_string()),
+        ];
+        let vars: Vec<(&str, &str)> = vars
+            .iter()
+            .map(|(one, said)| (*one, said.as_str()))
+            .collect();
+        let key = match short {
+            true => "core.activity.waitHours",
+            false => "core.activity.waitCalls",
+        };
+        ActivityNote {
+            said: t_with(lang, key, &vars),
+            tone: NoteTone::Plain,
+        }
+    });
+    seen.chain(left).collect()
+}
+
+pub(super) fn parts(lang: &str, meter: &Meter, score: &Score) -> Vec<ScorePart> {
     let parts = score.parts.iter().filter_map(|part| {
+        let name = match part.kind {
+            ScoreKind::Reliable => "core.activity.partName.reliable",
+            ScoreKind::Effect => "core.activity.partName.effect",
+            ScoreKind::Fast => "core.activity.partName.fast",
+            ScoreKind::Fits => "core.activity.partName.fits",
+        };
         Some(ScorePart {
+            name: t(lang, name).to_owned(),
             said: said(lang, meter, part)?,
             score: part.grade,
             advice: advice(lang, part),
         })
     });
-    held.into_iter().chain(parts).collect()
+    parts.collect()
 }
 
 fn said(lang: &str, meter: &Meter, part: &Part) -> Option<String> {
@@ -224,20 +263,50 @@ fn advice(lang: &str, part: &Part) -> Option<String> {
     Some(t(lang, key).to_owned())
 }
 
-/// Each version as its history names it. A call keeps only the start of that name, and one whose history says nothing is left out.
-pub(super) fn versions<'a>(
-    graded: &[Graded],
-    prints: impl Iterator<Item = &'a str> + Clone,
-) -> Vec<VersionScore> {
-    let named = |short: &str| {
-        let mut prints = prints.clone();
-        prints.find(|print| version_of(print).as_deref() == Some(short))
+/// Each version that ran, the latest first, as its history names it. A call keeps only the start of that name, and one whose history says nothing is left out.
+pub(super) fn versions(
+    own: &[Run<'_>],
+    prints: &BTreeSet<String>,
+    score: Option<&Score>,
+) -> Vec<RunVersion> {
+    struct Ran {
+        first: Timestamp,
+        last: Timestamp,
+        runs: u32,
+    }
+    let mut by: BTreeMap<&str, Ran> = BTreeMap::new();
+    for run in own {
+        let Some(version) = run.version() else {
+            continue;
+        };
+        let at = run.at();
+        let ran = by.entry(version).or_insert(Ran {
+            first: at,
+            last: at,
+            runs: 0,
+        });
+        ran.first = ran.first.min(at);
+        ran.last = ran.last.max(at);
+        ran.runs += 1;
+    }
+    let alone = by.len() == 1;
+    let graded = |short: &str| {
+        let score = score?;
+        let one = score.versions.iter().find(|one| one.version == short);
+        one.map_or(score.grade.filter(|_| alone), |one| one.grade)
     };
-    let told = graded.iter().filter_map(|one| {
-        Some(VersionScore {
-            version: named(&one.version)?.to_owned(),
-            score: one.grade,
+    let mut all: Vec<(&str, Ran)> = by.into_iter().collect();
+    all.sort_by_key(|(_, ran)| std::cmp::Reverse(ran.last));
+    let named = all.into_iter().filter_map(|(short, ran)| {
+        let print = prints
+            .iter()
+            .find(|print| version_of(print).as_deref() == Some(short))?;
+        Some(RunVersion {
+            version: print.clone(),
+            since: ran.first.to_string(),
+            runs: ran.runs,
+            score: graded(short),
         })
     });
-    told.collect()
+    named.collect()
 }

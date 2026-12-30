@@ -181,7 +181,7 @@ fn ended_two(run: Call) -> bool {
 }
 
 // A line kept before runs said whether they acted reads an answer of 2 where it counts as acting.
-fn acted(run: Call) -> bool {
+pub fn acted(run: Call) -> bool {
     run.acted()
         .unwrap_or_else(|| ended_two(run) && heard(run.event()))
 }
@@ -190,7 +190,7 @@ fn spoke(run: Call) -> Option<bool> {
     run.spoke()
 }
 
-fn took(run: Call) -> Option<u64> {
+pub fn took(run: Call) -> Option<u64> {
     match run.outcome() {
         Outcome::Ran | Outcome::Failed => run.took_ms(),
         Outcome::TimedOut => run.took_ms().or(Some(u64::from(run.timeout_s()) * 1000)),

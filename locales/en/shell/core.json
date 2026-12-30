@@ -103,9 +103,7 @@
       "mute_one": "{{count}} of its stops gave no reason.",
       "mute_other": "{{count}} of its stops gave no reason.",
       "speaks": "It seems to answer with what it prints, and Tisty only reads its exit code.",
-      "beside": "It looks for files next to it, and Tisty runs a copy kept in another folder.",
-      "secret": "Its script reads like it holds a credential.",
-      "fetched": "Its script downloads something and runs it."
+      "beside": "It looks for files next to it, and Tisty runs a copy kept in another folder."
     },
     "advice": {
       "narrow": "Set its tools to: {{name}}.",
@@ -119,6 +117,21 @@
       "shell": "Terminal",
       "write": "Writing files",
       "mcp": "MCP"
-    }
+    },
+    "signal": {
+      "secret": "Its script reads like it holds a credential.",
+      "fetched": "Its script downloads something and runs it.",
+      "network": "Its script talks to the network.",
+      "credentials": "Its script reads where credentials are kept.",
+      "thirdParty": "It lives in a plugin, an extension or a cloned repository: someone else wrote it."
+    },
+    "partName": {
+      "reliable": "Reliability",
+      "effect": "Effect",
+      "fast": "Speed",
+      "fits": "What it declares"
+    },
+    "waitHours": "No score yet: {{hours}} of {{ofHours}} hours of use.",
+    "waitCalls": "No score yet: {{calls}} of {{ofCalls}} calls."
   }
 }

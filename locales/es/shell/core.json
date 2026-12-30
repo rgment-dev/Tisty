@@ -103,9 +103,7 @@
       "mute_one": "En {{count}} de las veces que detuvo, no dio motivo.",
       "mute_other": "En {{count}} de las veces que detuvo, no dio motivo.",
       "speaks": "Parece responder con lo que imprime, y Tisty solo lee su código de salida.",
-      "beside": "Busca archivos junto a él, y Tisty corre una copia guardada en otra carpeta.",
-      "secret": "Su script parece llevar una credencial.",
-      "fetched": "Su script descarga algo y lo ejecuta."
+      "beside": "Busca archivos junto a él, y Tisty corre una copia guardada en otra carpeta."
     },
     "advice": {
       "narrow": "Deja sus herramientas en: {{name}}.",
@@ -119,6 +117,21 @@
       "shell": "Terminal",
       "write": "Escribir archivos",
       "mcp": "MCP"
-    }
+    },
+    "signal": {
+      "secret": "Su script parece llevar una credencial.",
+      "fetched": "Su script descarga algo y lo ejecuta.",
+      "network": "Su script habla con la red.",
+      "credentials": "Su script lee donde se guardan credenciales.",
+      "thirdParty": "Vive en un plugin, una extensión o un repositorio clonado: lo escribió otra persona."
+    },
+    "partName": {
+      "reliable": "Fiabilidad",
+      "effect": "Efecto",
+      "fast": "Rapidez",
+      "fits": "Lo que declara"
+    },
+    "waitHours": "Sin nota aún: {{hours}} de {{ofHours}} horas de uso.",
+    "waitCalls": "Sin nota aún: {{calls}} de {{ofCalls}} llamadas."
   }
 }

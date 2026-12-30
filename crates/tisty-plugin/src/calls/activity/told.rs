@@ -3,7 +3,6 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::Maker;
 use crate::calls::things::told::{AT, DENIED, DOC, INVALID, NEXT};
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -23,7 +22,10 @@ impl Described for ActivityGet {
         refusals: &[
             DENIED,
             INVALID,
-            (Refused::TooBig, "It asks for too many days."),
+            (
+                Refused::TooBig,
+                "It asks for over 366 days, or for over 1550 with those of every thing added up.",
+            ),
             (
                 Refused::Unfit,
                 "Tisty keeps no activity of one of those kinds of thing.",
@@ -34,43 +36,137 @@ impl Described for ActivityGet {
     };
 
     fn examples() -> Vec<Example<Activities>> {
-        vec![Example {
-            name: "One day of a document",
-            args: json!({ "of": [{ "doc": DOC }], "from": "2026-12-21", "to": "2026-12-21" }),
-            value: Activities {
-                items: vec![ActivityItem {
-                    of: thing(json!({ "doc": DOC })),
-                    activity: Some(Activity {
-                        since: None,
-                        unseen: vec![],
-                        days: vec![ActivityDay {
-                            day: "2026-12-21".to_owned(),
-                            changes: Some(2),
-                            reads: None,
-                            runs: None,
-                            failed: None,
-                            words: Some(310),
-                        }],
-                        latest: vec![Deed {
-                            kind: DeedKind::Changed,
-                            at: AT.to_owned(),
-                            by: MadeBy {
-                                kind: Maker::Person,
-                                name: None,
-                            },
-                            version: Some("v12".to_owned()),
-                            ended: None,
-                            code: None,
-                            took_ms: None,
-                        }],
-                        now: vec![],
-                        notes: vec![],
-                        score: None,
-                        parts: vec![],
-                        versions: vec![],
-                    }),
-                }],
+        vec![
+            Example {
+                name: "One day of a document",
+                args: json!({ "of": [{ "doc": DOC }], "from": "2026-12-21", "to": "2026-12-21" }),
+                value: Activities {
+                    items: vec![ActivityItem {
+                        of: thing(json!({ "doc": DOC })),
+                        activity: Some(Activity {
+                            since: None,
+                            unseen: vec![],
+                            days: vec![ActivityDay {
+                                day: "2026-12-21".to_owned(),
+                                changes: Some(2),
+                                reads: None,
+                                runs: None,
+                                failed: None,
+                                stopped: None,
+                                took_ms: None,
+                                words: Some(310),
+                            }],
+                            latest: vec![Deed {
+                                kind: DeedKind::Changed,
+                                at: AT.to_owned(),
+                                by: MadeBy {
+                                    kind: Maker::Person,
+                                    name: None,
+                                },
+                                version: Some("v12".to_owned()),
+                                ended: None,
+                                code: None,
+                                took_ms: None,
+                                about: None,
+                                stopped: None,
+                            }],
+                            slowest: vec![],
+                            ends: vec![],
+                            who: vec![],
+                            about: vec![],
+                            places: vec![],
+                            now: vec![],
+                            notes: vec![],
+                            score: None,
+                            parts: vec![],
+                            versions: vec![],
+                        }),
+                    }],
+                },
             },
-        }]
+            one_that_runs(),
+        ]
+    }
+}
+
+fn one_that_runs() -> Example<Activities> {
+    let by = MadeBy {
+        kind: Maker::Agent,
+        name: Some("Claude Code".to_owned()),
+    };
+    let run = Deed {
+        kind: DeedKind::Ran,
+        at: AT.to_owned(),
+        by: by.clone(),
+        version: None,
+        ended: Some(RunEnd::Ran),
+        code: Some(2),
+        took_ms: Some(40),
+        about: Some("Bash".to_owned()),
+        stopped: Some(true),
+    };
+    let share = |name: Option<&str>, kind| ActivityShare {
+        name: name.map(str::to_owned),
+        kind,
+        times: 1,
+        stopped: 1,
+        took_ms: 40,
+    };
+    let runs = Activity {
+        since: Some("2026-12-01T09:00:00Z".to_owned()),
+        unseen: vec![],
+        days: vec![ActivityDay {
+            day: "2026-12-21".to_owned(),
+            changes: Some(0),
+            reads: None,
+            runs: Some(1),
+            failed: Some(0),
+            stopped: Some(1),
+            took_ms: Some(40),
+            words: Some(12),
+        }],
+        latest: vec![run.clone()],
+        slowest: vec![run],
+        ends: vec![EndShare {
+            ended: RunEnd::Ran,
+            times: 1,
+        }],
+        who: vec![share(by.name.as_deref(), Some(by.kind))],
+        about: vec![share(Some("Bash"), None)],
+        places: vec![share(None, None)],
+        now: vec![],
+        notes: vec![ActivityNote {
+            said: "It ended well 118 of 120 times.".to_owned(),
+            tone: NoteTone::Plain,
+        }],
+        score: Some(4),
+        parts: vec![ScorePart {
+            name: "Reliability".to_owned(),
+            said: "2 of 120 calls went through unchecked.".to_owned(),
+            score: Some(4),
+            advice: None,
+        }],
+        versions: vec![RunVersion {
+            version: "v12".to_owned(),
+            since: "2026-12-01T09:00:00Z".to_owned(),
+            runs: 120,
+            score: Some(4),
+        }],
+    };
+    Example {
+        name: "Something that runs, and a thing that is not there",
+        args: json!({ "of": [{ "doc": DOC }, { "doc": "gone" }], "from": "2026-12-21", "to": "2026-12-21" }),
+        value: Activities {
+            items: vec![
+                ActivityItem {
+                    of: thing(json!({ "doc": DOC })),
+                    activity: Some(runs),
+                },
+                ActivityItem {
+                    of: thing(json!({ "doc": "gone" })),
+                    activity: None,
+                },
+            ],
+        },
     }
 }

@@ -22,8 +22,9 @@ use tisty_core::model::{DocId, Kept, Task, TaskId};
 use tisty_core::{Event, Op, Paths, State};
 use tisty_plugin::bridge::{PRIVATE, READ as DOCS, Target, holds, reaches};
 use tisty_plugin::calls::activity::{
-    Activities, Activity, ActivityDay, ActivityGet, ActivityItem, ActivityNote, Deed, DeedKind,
-    MOST_DAYS, MOST_LATEST, ScorePart, VersionScore,
+    Activities, Activity, ActivityDay, ActivityGet, ActivityItem, ActivityNote, ActivityShare,
+    Deed, DeedKind, EndShare, FEW_THINGS, FEWER_LATEST, MOST_DAYS, MOST_DAYS_IN_ALL, MOST_LATEST,
+    MOST_SHARES, MOST_SLOWEST, RunEnd, RunVersion, ScorePart,
 };
 use tisty_plugin::calls::things::{MadeBy, Maker, Thing};
 use tisty_plugin::calls::{Day, Fault, Refused, read};
@@ -52,6 +53,7 @@ const JOURNAL: &str = "tasks.journal";
 const HISTORY: &str = "history.read";
 
 const DAYS_BACK: i64 = 30;
+const KINDS: [Maker; 4] = [Maker::Person, Maker::Agent, Maker::Plugin, Maker::Outside];
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -118,6 +120,8 @@ struct Window {
     first: Date,
     last: Date,
     zone: TimeZone,
+    /// Whether it said from when, which goes before the mark the person put.
+    says_from: bool,
 }
 
 impl Window {
@@ -129,6 +133,10 @@ impl Window {
         (self.from..self.until).contains(&at)
     }
 
+    fn many(&self) -> i64 {
+        self.first.duration_until(self.last).as_hours() / 24 + 1
+    }
+
     fn days(&self) -> impl Iterator<Item = Date> {
         self.first
             .series(1.day())
@@ -136,17 +144,28 @@ impl Window {
     }
 }
 
-/// One thing that happened, and whether it did not end well.
-struct Fact {
+/// One thing that happened, and whether it did not end well. A month may hold half a million, so it is put into words only if it is told.
+struct Fact<'a> {
     at: Timestamp,
-    deed: Deed,
+    kind: DeedKind,
+    by: Hand<'a>,
+    version: Option<String>,
+    run: Option<Run<'a>>,
     failed: bool,
+}
+
+#[derive(Clone)]
+enum Hand<'a> {
+    Of(MadeBy),
+    /// An agent, by the word it calls itself.
+    Agent(&'a str),
+    Outside,
 }
 
 /// What one kind of thing has to tell. What it says nothing of stays empty, and what is not known stays `None`.
 #[derive(Default)]
-struct Facts {
-    all: Vec<Fact>,
+struct Facts<'a> {
+    all: Vec<Fact<'a>>,
     /// Since when its changes are known, and its reads and its runs.
     changed: Option<Timestamp>,
     read: Option<Timestamp>,
@@ -157,7 +176,7 @@ struct Facts {
     notes: Vec<ActivityNote>,
     score: Option<u8>,
     parts: Vec<ScorePart>,
-    versions: Vec<VersionScore>,
+    versions: Vec<RunVersion>,
 }
 
 /// A document as it stands and the writes of it that are told.
@@ -173,11 +192,20 @@ struct Doc<'a> {
 impl Looked<'_> {
     fn told(&self, asked: ActivityGet) -> Result<Activities, Fault> {
         let window = self.window(&asked)?;
+        let things: Vec<Thing> = asked.of.into_iter().collect();
+        let many = i64::try_from(things.len()).unwrap_or(i64::MAX);
+        if many.saturating_mul(window.many()) > MOST_DAYS_IN_ALL {
+            return Err(Refused::TooBig.into());
+        }
+        let latest = match things.len() > FEW_THINGS {
+            true => FEWER_LATEST,
+            false => MOST_LATEST,
+        };
         let mut items = Vec::new();
-        for of in asked.of {
+        for of in things {
             self.going()?;
             let activity = match self.of_one(&of, &window) {
-                Ok(facts) => Some(laid_out(facts, &window, self.now)),
+                Ok(facts) => Some(laid_out(facts, &window, self.now, latest)),
                 Err(fault) if fault.why == Refused::Missing => None,
                 Err(fault) => return Err(fault),
             };
@@ -189,7 +217,7 @@ impl Looked<'_> {
         Ok(Activities { items })
     }
 
-    fn of_one(&self, of: &Thing, window: &Window) -> Result<Facts, Fault> {
+    fn of_one(&self, of: &Thing, window: &Window) -> Result<Facts<'_>, Fault> {
         match of {
             Thing::Doc {
                 doc,
@@ -230,17 +258,18 @@ impl Looked<'_> {
             return Err(Fault::invalid("from"));
         }
         let first = day_of(from);
-        let many = first.duration_until(last).as_hours() / 24 + 1;
-        if many > MOST_DAYS {
-            return Err(Refused::TooBig.into());
-        }
-        Ok(Window {
+        let window = Window {
             from,
             until,
             first,
             last,
             zone: self.zone.clone(),
-        })
+            says_from: asked.from.0.is_some(),
+        };
+        match window.many() > MOST_DAYS {
+            true => Err(Refused::TooBig.into()),
+            false => Ok(window),
+        }
     }
 
     fn whole(&self) -> Result<&Whole, Fault> {
@@ -284,7 +313,7 @@ impl Looked<'_> {
         }
     }
 
-    fn of_a_doc(&self, id: &str, window: &Window) -> Result<Facts, Fault> {
+    fn of_a_doc(&self, id: &str, window: &Window) -> Result<Facts<'_>, Fault> {
         if !holds(self.record, DOCS) && !holds(self.record, PRIVATE) {
             return Err(lacks::of(self.record, DOCS).into());
         }
@@ -320,7 +349,7 @@ impl Looked<'_> {
         if let Some(card) = card {
             self.going()?;
             match card.trigger {
-                Some(_) => self.hooked(&doc, &mut facts)?,
+                Some(_) => self.hooked(&doc, window, &mut facts)?,
                 None if card.kind == Kind::Skill => self.called(&doc, &mut facts)?,
                 None => {}
             }
@@ -388,7 +417,7 @@ impl Looked<'_> {
         Ok(held && doc_within(&self.whole()?.state, self.record, kept, HISTORY))
     }
 
-    fn written(&self, doc: &Doc<'_>, window: &Window) -> Result<Facts, Fault> {
+    fn written(&self, doc: &Doc<'_>, window: &Window) -> Result<Facts<'_>, Fault> {
         let Doc {
             kept,
             says,
@@ -442,7 +471,10 @@ impl Looked<'_> {
                 let shown = versions && before < MOST_LATEST;
                 let version =
                     (shown && self.text_of(kept, &one.print).is_some()).then(|| one.print.clone());
-                Fact::of(one.wrote, DeedKind::Changed, by, version)
+                Fact {
+                    version,
+                    ..Fact::of(one.wrote, DeedKind::Changed, Hand::Of(by))
+                }
             })
             .collect();
         Ok(Facts {
@@ -472,7 +504,7 @@ impl Looked<'_> {
         }
     }
 
-    fn called(&self, doc: &Doc<'_>, facts: &mut Facts) -> Result<(), Fault> {
+    fn called(&self, doc: &Doc<'_>, facts: &mut Facts<'_>) -> Result<(), Fault> {
         let Some(called) = self.skills().of(&doc.kept.file) else {
             return Ok(());
         };
@@ -492,7 +524,12 @@ impl Looked<'_> {
         Ok(())
     }
 
-    fn hooked(&self, doc: &Doc<'_>, facts: &mut Facts) -> Result<(), Fault> {
+    fn hooked<'a>(
+        &'a self,
+        doc: &Doc<'_>,
+        window: &Window,
+        facts: &mut Facts<'a>,
+    ) -> Result<(), Fault> {
         let Hooks {
             files,
             away,
@@ -512,12 +549,13 @@ impl Looked<'_> {
         if sharing().next() != Some(file) || !self.reaches_all(sharing())? {
             return Ok(());
         }
-        let counted = marks.get(name).copied().max(Some(self.month()));
+        let mark = marks.get(name).copied();
+        let month = Some(self.month());
         let all: Vec<Run> = calls
             .iter()
-            .filter(|run| run.hook() == name && told_from(counted, run.at()))
+            .filter(|run| run.hook() == name && told_from(month, run.at()))
             .collect();
-        let since = doc.since.max(counted).filter(|_| doc.since.is_some());
+        let since = doc.since.max(month).filter(|_| doc.since.is_some());
         let away: Vec<String> = away
             .iter()
             .filter(|(one, _)| one == name)
@@ -534,38 +572,44 @@ impl Looked<'_> {
             alone.is_none_or(|alone| run.at() >= alone)
                 || run.version().is_some_and(|one| prints.contains(one))
         };
-        let own = all
-            .iter()
-            .filter(|run| told_from(since, run.at()) && of_it(run));
-        let whole = own.clone().count() == all.len();
-        facts.ran = since;
-        facts.all.extend(own.map(|run| {
-            let by = MadeBy {
-                kind: Maker::Agent,
-                name: Some(hand_named(run.agent())),
-            };
-            ran(*run, by, amiss(run.outcome()))
-        }));
+        let marked = |run: &Run| mark.is_none_or(|mark| run.at() >= mark);
+        let of_all = all.len();
+        let (own, others): (Vec<Run>, Vec<Run>) = all
+            .into_iter()
+            .partition(|run| told_from(since, run.at()) && of_it(run));
+        let whole = own.len() == of_all || !others.iter().any(marked);
+        let mark = mark.filter(|_| !window.says_from);
+        facts.ran = since.max(mark).filter(|_| since.is_some());
+        let told = own.iter().filter(|run| told_from(facts.ran, run.at()));
+        facts
+            .all
+            .extend(told.map(|run| ran(*run, Hand::Agent(run.agent()), amiss(run.outcome()))));
+        let weighed: Vec<Run> = own.into_iter().filter(marked).collect();
         // What Tisty thinks of it weighs all of its calls, and some are not this document's to tell.
         let meter = meters.iter().find(|one| one.meter.hook == *name);
-        let Some(meter) = meter.filter(|_| whole).map(|one| &one.meter) else {
-            return Ok(());
-        };
+        let meter = meter.filter(|_| whole).map(|one| &one.meter);
         let lang = self.lang();
-        facts.notes = weighed::notes(lang, meter, &Ended::of_a_hook(meter));
-        if let Some(score) = &meter.score {
+        if let Some(meter) = meter {
+            facts.notes = weighed::notes(lang, meter, &Ended::of_a_hook(meter));
+        }
+        let score = meter.and_then(|meter| meter.score.as_ref());
+        if let (Some(meter), Some(score)) = (meter, score) {
             facts.score = score.grade;
             facts.parts = weighed::parts(lang, meter, score);
-            if self.reads_history(doc.kept)? {
-                let prints = doc.writes.iter().map(|one| one.print.as_str());
-                facts.versions = weighed::versions(&score.versions, prints);
-                // What it says now is kept nowhere apart, and is a version all the same.
-                let now = doc.says.map(print_of_text);
-                facts.versions.retain(|one| {
+            facts.notes.extend(weighed::remarks(lang, score));
+        }
+        if self.reads_history(doc.kept)? {
+            let then: BTreeSet<String> = doc.writes.iter().map(|one| one.print.clone()).collect();
+            // What it says now is kept nowhere apart, and is a version all the same.
+            let now = doc.says.map(print_of_text);
+            facts.versions = weighed::versions(&weighed, &then, score)
+                .into_iter()
+                .filter(|one| {
                     now.as_ref() == Some(&one.version)
                         || self.text_of(doc.kept, &one.version).is_some()
-                });
-            }
+                })
+                .take(MOST_SHARES)
+                .collect();
         }
         Ok(())
     }
@@ -579,38 +623,42 @@ impl Looked<'_> {
         self.now.checked_sub(month).unwrap_or(self.now)
     }
 
-    fn of_a_script(&self, name: &str) -> Result<Facts, Fault> {
+    fn of_a_script(&self, name: &str) -> Result<Facts<'_>, Fault> {
         // It is in no folder, so one held to a folder does not reach it.
         if !reaches(self.record, READ, Target::Task { list: None }) {
             return Err(Refused::Missing.into());
         }
         let paths = held(self.session).paths.clone();
         let id = &self.record.id;
-        if scripts::kept(&paths.plugins(), id, name) == scripts::Kept::Absent {
-            return Err(Refused::Missing.into());
-        }
+        let approved = match scripts::kept(&paths.plugins(), id, name) {
+            scripts::Kept::Absent => return Err(Refused::Missing.into()),
+            scripts::Kept::Unread => None,
+            scripts::Kept::Here(approval) => Some(approval.at),
+        };
         let key = scripts::key(id, name);
         let calls = self.seen.scripts.get_or_init(|| {
             hook_runs::read_calls(&paths.cache().join(scripts::CALLS), self.month())
         });
         let own: Vec<Run> = calls.iter().filter(|run| run.hook() == key).collect();
         let ended = Ended::of_a_script(&own);
+        // A yes given again is not the first there was.
+        let first = own.iter().map(|run| run.at()).chain(approved).min();
         let meter = hook_meter::measured_with(calls, self.now, &self.zone, &|_| None)
             .into_iter()
             .find(|one| one.hook == key);
         let noted = |meter| weighed::notes(self.lang(), &meter, &ended);
         Ok(Facts {
             notes: meter.map_or_else(Vec::new, noted),
-            ran: Some(self.month()),
+            ran: first.map(|first| first.max(self.month())),
             all: own
                 .into_iter()
-                .map(|run| ran(run, outside(), went_wrong(run)))
+                .map(|run| ran(run, Hand::Outside, went_wrong(run)))
                 .collect(),
             ..Facts::default()
         })
     }
 
-    fn of_a_task(&self, id: TaskId, window: &Window) -> Result<Facts, Fault> {
+    fn of_a_task(&self, id: TaskId, window: &Window) -> Result<Facts<'_>, Fault> {
         // What it lacks is said before a log that may be long is read.
         if !holds(self.record, TASKS) {
             return Err(lacks::of(self.record, TASKS).into());
@@ -640,7 +688,7 @@ impl Looked<'_> {
             all: pages
                 .iter()
                 .filter(|page| window.holds(page.at))
-                .map(|page| Fact::of(page.at, DeedKind::Changed, by(page), None))
+                .map(|page| Fact::of(page.at, DeedKind::Changed, Hand::Of(by(page))))
                 .collect(),
             changed: since,
             now: self.at_it(paths, &pages, id, by),
@@ -686,20 +734,60 @@ impl Looked<'_> {
     }
 }
 
-impl Fact {
-    fn of(at: Timestamp, kind: DeedKind, by: MadeBy, version: Option<String>) -> Self {
+impl<'a> Fact<'a> {
+    fn of(at: Timestamp, kind: DeedKind, by: Hand<'a>) -> Self {
         Self {
             at,
-            deed: Deed {
-                kind,
-                at: at.to_string(),
-                by,
-                version,
-                ended: None,
-                code: None,
-                took_ms: None,
-            },
+            kind,
+            by,
+            version: None,
+            run: None,
             failed: false,
+        }
+    }
+
+    fn took(&self) -> Option<u64> {
+        self.run.and_then(hook_meter::took)
+    }
+
+    fn stopped(&self) -> bool {
+        self.run.is_some_and(hook_meter::acted)
+    }
+
+    fn deed(&self) -> Deed {
+        Deed {
+            kind: self.kind,
+            at: self.at.to_string(),
+            by: self.by.named(),
+            version: self.version.clone(),
+            ended: self.run.map(|run| weighed::end_of(run.outcome())),
+            code: self.run.and_then(Run::code),
+            took_ms: self.took(),
+            about: self.run.and_then(Run::tool).map(str::to_owned),
+            stopped: self.run.map(hook_meter::acted),
+        }
+    }
+}
+
+impl Hand<'_> {
+    fn named(&self) -> MadeBy {
+        match self {
+            Self::Of(by) => by.clone(),
+            Self::Agent(word) => MadeBy {
+                kind: Maker::Agent,
+                name: Some(hand_named(word)),
+            },
+            Self::Outside => outside(),
+        }
+    }
+
+    /// The same for every deed of one hand.
+    fn key(&self) -> (Option<usize>, Option<&str>) {
+        let at = |kind| KINDS.iter().position(|one| *one == kind);
+        match self {
+            Self::Of(by) => (at(by.kind), by.name.as_deref()),
+            Self::Agent(word) => (at(Maker::Agent), Some(word)),
+            Self::Outside => (at(Maker::Outside), None),
         }
     }
 }
@@ -727,16 +815,15 @@ fn outside() -> MadeBy {
     }
 }
 
-fn ran(run: Run<'_>, by: MadeBy, failed: bool) -> Fact {
-    let mut fact = Fact::of(run.at(), DeedKind::Ran, by, None);
-    fact.failed = failed;
-    fact.deed.ended = Some(weighed::end_of(run.outcome()));
-    fact.deed.code = run.code();
-    fact.deed.took_ms = run.took_ms();
-    fact
+fn ran<'a>(run: Run<'a>, by: Hand<'a>, failed: bool) -> Fact<'a> {
+    Fact {
+        run: Some(run),
+        failed,
+        ..Fact::of(run.at(), DeedKind::Ran, by)
+    }
 }
 
-fn read_by(run: SkillRun) -> Fact {
+fn read_by<'a>(run: SkillRun) -> Fact<'a> {
     let by = match run.by {
         By::Person => person(),
         By::Agent => MadeBy {
@@ -744,7 +831,7 @@ fn read_by(run: SkillRun) -> Fact {
             name: Some(hand_named(&run.agent)),
         },
     };
-    Fact::of(run.at, DeedKind::Read, by, None)
+    Fact::of(run.at, DeedKind::Read, Hand::Of(by))
 }
 
 fn words_in(text: &str) -> u32 {
@@ -827,7 +914,68 @@ fn about(chapter: &Chapter) -> About {
     }
 }
 
-fn laid_out(mut facts: Facts, window: &Window, now: Timestamp) -> Activity {
+/// What those with the same key add up to, the most first.
+fn shared<'f, K: Ord>(
+    all: &'f [Fact<'_>],
+    key: impl Fn(&'f Fact<'_>) -> Option<K>,
+    named: impl Fn(&'f Fact<'_>) -> (Option<String>, Option<Maker>),
+) -> Vec<ActivityShare> {
+    struct Sum<'f, 'a> {
+        one: &'f Fact<'a>,
+        times: u32,
+        stopped: u32,
+        took_ms: u64,
+    }
+    let mut by: BTreeMap<K, Sum<'f, '_>> = BTreeMap::new();
+    for one in all {
+        let Some(key) = key(one) else {
+            continue;
+        };
+        let sum = by.entry(key).or_insert(Sum {
+            one,
+            times: 0,
+            stopped: 0,
+            took_ms: 0,
+        });
+        sum.times += 1;
+        sum.stopped += u32::from(one.stopped());
+        sum.took_ms = sum.took_ms.saturating_add(one.took().unwrap_or(0));
+    }
+    let mut by: Vec<Sum<'f, '_>> = by.into_values().collect();
+    by.sort_by_key(|sum| std::cmp::Reverse(sum.times));
+    by.into_iter()
+        .take(MOST_SHARES)
+        .map(|sum| {
+            let (name, kind) = named(sum.one);
+            ActivityShare {
+                name,
+                kind,
+                times: sum.times,
+                stopped: sum.stopped,
+                took_ms: sum.took_ms,
+            }
+        })
+        .collect()
+}
+
+fn slowest(all: &[Fact<'_>]) -> Vec<Deed> {
+    let mut timed: Vec<&Fact> = all.iter().filter(|one| one.took().is_some()).collect();
+    timed.sort_by_key(|one| std::cmp::Reverse(one.took()));
+    let slowest = timed.into_iter().take(MOST_SLOWEST);
+    slowest.map(Fact::deed).collect()
+}
+
+fn ends(all: &[Fact<'_>]) -> Vec<EndShare> {
+    let mut by: BTreeMap<RunEnd, u32> = BTreeMap::new();
+    for run in all.iter().filter_map(|one| one.run) {
+        *by.entry(weighed::end_of(run.outcome())).or_default() += 1;
+    }
+    by.into_iter()
+        .map(|(ended, times)| EndShare { ended, times })
+        .collect()
+}
+
+fn laid_out(mut facts: Facts<'_>, window: &Window, now: Timestamp, most: usize) -> Activity {
     facts.all.retain(|one| window.holds(one.at));
     facts.all.sort_by_key(|one| std::cmp::Reverse(one.at));
     let today = window.day_of(now);
@@ -844,6 +992,8 @@ fn laid_out(mut facts: Facts, window: &Window, now: Timestamp) -> Activity {
                 reads: known(facts.read, day),
                 runs: known(facts.ran, day),
                 failed: known(facts.ran, day),
+                stopped: known(facts.ran, day),
+                took_ms: known(facts.ran, day).map(u64::from),
                 words: facts.words.get(&day).copied(),
             };
             (day, empty)
@@ -854,7 +1004,7 @@ fn laid_out(mut facts: Facts, window: &Window, now: Timestamp) -> Activity {
         let Some(day) = days.get_mut(&window.day_of(one.at)) else {
             continue;
         };
-        add(match one.deed.kind {
+        add(match one.kind {
             DeedKind::Changed => &mut day.changes,
             DeedKind::Read => &mut day.reads,
             DeedKind::Ran => &mut day.runs,
@@ -862,13 +1012,46 @@ fn laid_out(mut facts: Facts, window: &Window, now: Timestamp) -> Activity {
         if one.failed {
             add(&mut day.failed);
         }
+        if one.stopped() {
+            add(&mut day.stopped);
+        }
+        if let Some(took) = one.took() {
+            day.took_ms = Some(day.took_ms.unwrap_or(0).saturating_add(took));
+        }
     }
-    let latest = facts.all.into_iter().take(MOST_LATEST);
+    let who = shared(
+        &facts.all,
+        |one| (one.kind != DeedKind::Changed).then(|| one.by.key()),
+        |one| {
+            let by = one.by.named();
+            (by.name, Some(by.kind))
+        },
+    );
+    let about = shared(
+        &facts.all,
+        |one| one.run.map(Run::tool),
+        |one| (one.run.and_then(Run::tool).map(str::to_owned), None),
+    );
+    let places = shared(
+        &facts.all,
+        |one| one.run.map(Run::distro),
+        |one| {
+            let id = one.run.and_then(Run::distro);
+            let named = |id: &str| crate::wiring::distro_named(id).unwrap_or_else(|| id.to_owned());
+            (id.map(named), None)
+        },
+    );
+    let (slowest, ends) = (slowest(&facts.all), ends(&facts.all));
     Activity {
         since: facts.ran.or(facts.read).map(|at| at.to_string()),
         unseen: facts.unseen,
         days: days.into_values().collect(),
-        latest: latest.map(|one| one.deed).collect(),
+        latest: facts.all.iter().take(most).map(Fact::deed).collect(),
+        slowest,
+        ends,
+        who,
+        about,
+        places,
         now: facts.now,
         notes: facts.notes,
         score: facts.score,

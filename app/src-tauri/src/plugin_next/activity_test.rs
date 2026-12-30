@@ -1,13 +1,14 @@
 use serde_json::json;
 use tisty_core::Op;
 use tisty_core::api::documents::docs;
-use tisty_core::api::mcp::hook_meter::{Declared, Graded, Signal, SignalKind};
+
+use tisty_core::api::mcp::hook_meter::{Declared, Score, Signal, SignalKind, Wait};
 use tisty_core::api::mcp::hook_runs::Outcome;
 use tisty_core::event::{
     DocAdd, Filed, FolderAdd, ListAdd, LogAdd, Said, StepAdd, TaskAdd, TaskMove,
 };
 use tisty_core::model::{FolderId, ListId};
-use tisty_plugin::calls::activity::RunEnd;
+use tisty_plugin::calls::activity::NoteTone;
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
@@ -562,18 +563,58 @@ fn a_moment_leaves_out_what_came_before_it_and_what_came_at_the_last() {
 }
 
 #[test]
-fn a_version_is_named_as_its_history_does_and_one_it_lost_is_left_out() {
-    let graded = |version: &str| Graded {
-        version: version.to_owned(),
-        grade: Some(4),
+fn as_many_things_and_days_as_may_be_asked_fit_in_what_a_page_is_sent() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    let cache = held(&room.session).paths.cache().join(scripts::CALLS);
+    for n in 0..60 {
+        let at = Timestamp::from_second(room.now.as_second() - 60 * (n + 1)).unwrap();
+        let mut run = hook_runs::Run::asked(at, "scribe:save.sh", "program", "");
+        run.outcome = Outcome::TimedOut;
+        run.tool = Some(format!("{n:0>64}"));
+        run.took_ms = Some(600_000);
+        assert!(hook_runs::kept(&cache, &run));
+    }
+    let of = |many: usize| vec![json!({ "script": "save.sh" }); many];
+    let days = |back: i64| {
+        let day = room.now.to_zoned_datetime(TimeZone::UTC).date();
+        day.checked_sub(back.days()).unwrap().to_string()
     };
-    let prints = ["abcdefghijklmnop", "zzzzzzzzzzzzzzzz"];
-    let told = weighed::versions(
-        &[graded("abcdefghijkl"), graded("nowhere")],
-        prints.into_iter(),
+    let asked = |many, back| room.all(&who, json!({ "of": of(many), "from": days(back) }));
+    let said = asked(50, 30).unwrap();
+    assert!(serde_json::to_string(&said).unwrap().len() < 1_000_000);
+    let one = said[0].activity.as_ref().unwrap();
+    assert_eq!(
+        (one.latest.len(), one.slowest.len(), one.about.len()),
+        (20, 5, 10)
     );
-    let named: Vec<&str> = told.iter().map(|one| one.version.as_str()).collect();
-    assert_eq!(named, ["abcdefghijklmnop"]);
+    assert!(matches!(asked(50, 31), Err(Refused::TooBig)));
+    assert_eq!(
+        asked(4, 365).unwrap()[0]
+            .activity
+            .as_ref()
+            .unwrap()
+            .latest
+            .len(),
+        50
+    );
+}
+
+#[test]
+fn a_script_is_counted_since_it_was_approved_or_ran_first() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    let since = || {
+        let said = room
+            .asked(&who, json!({ "of": { "script": "save.sh" } }))
+            .unwrap();
+        said.since.unwrap()
+    };
+    assert_eq!(since(), room.ago(20).to_string());
+    room.ran(25, "scribe:save.sh", Outcome::Ran, Some(0), 1);
+    assert_eq!(since()[..10], room.ago(25).to_string()[..10]);
 }
 
 #[test]
@@ -588,8 +629,11 @@ fn how_each_run_ended_is_told() {
         .asked(&who, json!({ "of": { "script": "save.sh" } }))
         .unwrap();
     let ends: Vec<Option<RunEnd>> = said.latest.iter().map(|one| one.ended).collect();
-    let told = [RunEnd::TimedOut, RunEnd::Off, RunEnd::NotStarted];
+    let told = [RunEnd::TimedOut, RunEnd::Off, RunEnd::NoInterpreter];
     assert_eq!(ends, told.map(Some));
+    let failed: u32 = said.days.iter().filter_map(|day| day.failed).sum();
+    assert_eq!(failed, 2);
+    assert_eq!(said.ends.len(), 3);
 }
 
 mod of_agents {
@@ -788,9 +832,40 @@ mod of_agents {
         let advice = "Check it: some program does not run it as you allowed.";
         assert_eq!(parts[0].advice.as_deref(), Some(advice));
         assert!((1..=5).contains(&parts[0].score.unwrap()));
-        let held = told("es", &[SignalKind::Secret]);
-        assert_eq!(held[0].said, "Su script parece llevar una credencial.");
-        assert_eq!((held[0].score, held.len()), (Some(1), parts.len() + 1));
+        assert_eq!(parts[0].name, "Reliability");
+        let score = |wait, signals| Score {
+            grade: None,
+            wait,
+            before: None,
+            cap: None,
+            since: None,
+            parts: vec![],
+            signals,
+            versions: vec![],
+        };
+        let wait = Wait {
+            hours: 3,
+            of_hours: 8,
+            calls: 20,
+            of_calls: 100,
+        };
+        let seen = vec![
+            Signal::of(SignalKind::Secret),
+            Signal::of(SignalKind::Network),
+        ];
+        let notes = weighed::remarks("es", &score(Some(wait), Some(seen)));
+        let said: Vec<_> = notes
+            .iter()
+            .map(|one| (one.said.as_str(), one.tone))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("Su script parece llevar una credencial.", NoteTone::Warning),
+                ("Su script habla con la red.", NoteTone::Plain),
+                ("Sin nota aún: 3 de 8 horas de uso.", NoteTone::Plain),
+            ]
+        );
     }
 
     fn runs(said: &Activity) -> Option<u32> {
@@ -937,6 +1012,51 @@ mod of_agents {
         assert_eq!(named, [is.as_str(), was.as_str()]);
         assert_eq!(said.versions[0].score, said.score);
         assert!(said.score.is_some() && !said.parts.is_empty());
+    }
+
+    #[test]
+    fn what_a_hook_stopped_and_took_is_told_by_day_by_tool_and_by_who() {
+        let mut desk = desk(|_| {});
+        let page = hook(&desk, None);
+        later(&mut desk, 2);
+        call(&desk, 5, Outcome::Ran);
+        call(&desk, 6, Outcome::Ran);
+        call(&desk, 7, Outcome::NotAllowed);
+        let said = desk.room.of(&in_agents(), &page).unwrap();
+        let sum =
+            |of: fn(&ActivityDay) -> Option<u32>| said.days.iter().filter_map(of).sum::<u32>();
+        assert_eq!((sum(|day| day.runs), sum(|day| day.stopped)), (3, 2));
+        assert_eq!(sum(|day| day.failed), 0);
+        assert_eq!(
+            said.days.iter().filter_map(|day| day.took_ms).sum::<u64>(),
+            40
+        );
+        let share = |name: Option<&str>, kind| ActivityShare {
+            name: name.map(str::to_owned),
+            kind,
+            times: 3,
+            stopped: 2,
+            took_ms: 40,
+        };
+        assert_eq!(said.who, [share(Some("Claude Code"), Some(Maker::Agent))]);
+        assert_eq!(said.about, [share(None, None)]);
+        assert_eq!(said.places, [share(None, None)]);
+        assert_eq!(said.slowest.len(), 2);
+    }
+
+    #[test]
+    fn the_mark_of_the_person_holds_only_while_no_from_is_sent() {
+        let mut desk = desk(|_| {});
+        let page = hook(&desk, None);
+        later(&mut desk, 3);
+        call(&desk, 2 * 24 * 60, Outcome::Ran);
+        call(&desk, 5, Outcome::Ran);
+        let cache = held(&desk.room.session).paths.cache().to_path_buf();
+        hook_meter::mark(&cache, "guard.sh", true, desk.room.ago(1)).unwrap();
+        assert_eq!(runs(&desk.room.of(&in_agents(), &page).unwrap()), Some(1));
+        let from = desk.room.ago(3).to_string();
+        let args = json!({ "of": { "doc": page.file }, "from": from[..10] });
+        assert_eq!(runs(&desk.room.asked(&in_agents(), args).unwrap()), Some(2));
     }
 
     #[test]

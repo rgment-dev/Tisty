@@ -1,9 +1,11 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { MadeBy, Thing } from "./shared";
+import type { MadeBy, Maker, Thing } from "./shared";
 
 export interface ActivityGetArgs {
   /**
    * What to tell the activity of, fifty at most: documents, tasks and scripts of the plugin's own.
+   * As many things as asked for times as many days cannot be over 1550, which is fifty for the
+   * thirty days it goes back by itself and today.
    */
   readonly of: readonly Thing[];
   /**
@@ -26,15 +28,23 @@ export interface Activities {
 
 /** What happened to one thing. */
 export interface Activity {
+  /** What it was called for, the same way. */
+  readonly about: readonly ActivityShare[];
   /**
    * Each day asked for, one with nothing too. The first and the last hold only what came within the
    * time asked for.
    */
   readonly days: readonly ActivityDay[];
-  /** The latest things that happened, the last first. */
+  /** How many runs of the time asked for ended each way. */
+  readonly ends: readonly EndShare[];
+  /**
+   * The latest things that happened in the time asked for, the last first: fifty at most, or twenty
+   * when more than twenty things were asked for.
+   */
   readonly latest: readonly Deed[];
   /**
-   * What Tisty remarks of its runs since then, whatever days were asked for. Facts are in the rest.
+   * What Tisty remarks of it, whatever days were asked for: how its runs go, what is worth a look
+   * in its text, and what is left before it has a score. Facts are in the rest.
    */
   readonly notes: readonly ActivityNote[];
   /** Which agents are at it now. Only of a task. */
@@ -45,52 +55,73 @@ export interface Activity {
    */
   readonly parts: readonly ScorePart[];
   /**
+   * Where it ran, the same way: the name of each Linux distro, and null for this computer itself.
+   */
+  readonly places: readonly ActivityShare[];
+  /**
    * From 1 to 5 how well it has gone since it last changed, whatever days were asked for, or null
    * when it is too soon to tell or Tisty weighs nothing of it.
    */
   readonly score: number | null;
   /**
    * Since when its runs and its reads are counted, in UTC: thirty days at most, never before it was
-   * there or the plugin could read it, nor before the person set the count back. Null when neither
-   * is known.
+   * there or the plugin could read it, nor before the person set the count back when no from was
+   * sent. Null when neither is known.
    */
   readonly since: string | null;
+  /** The runs that took longest in the time asked for, five at most. */
+  readonly slowest: readonly Deed[];
   /**
    * The names of the programs that may use it with Tisty seeing nothing of it. While there is one,
    * no use counted is not proof of no use.
    */
   readonly unseen: readonly string[];
   /**
-   * How well each version that ran went, the latest first. Empty while a single one ran or the
-   * plugin may not read its history.
+   * How each version that ran went, the latest first, ten at most. Empty when the plugin may not
+   * read its history.
    */
-  readonly versions: readonly VersionScore[];
+  readonly versions: readonly RunVersion[];
+  /** Who ran it or read it in the time asked for, whoever did it most first, ten at most. */
+  readonly who: readonly ActivityShare[];
 }
 
 /** What happened in one day. */
 export interface ActivityDay {
   /**
-   * How many times it changed, or null when that is not known: the day has not come, or it was not
-   * there yet or out of reach of the plugin.
+   * How many times it changed, or null when that is not known: the day has not come, it was not
+   * there yet or was out of reach of the plugin, or it is a script. What was written in the journal
+   * of a task counts only for who holds tasks.journal.
    */
   readonly changes: number | null;
   /** The day. */
   readonly day: string;
-  /** How many of those did not end well. Null when runs is. */
+  /**
+   * How many of those did not end well: every end but ran, not-allowed and off, and for a script a
+   * code other than zero too. Null when runs is.
+   */
   readonly failed: number | null;
   /**
    * How many times it was read to be put to use, or null when that is not known: Tisty does not see
-   * who reads a thing like it, the person does not let it look, its text is not here yet, or the
-   * day is before since. Zero is that Tisty looked and nobody did.
+   * who reads a thing like it, the person does not let it look, its text is not here yet, the day
+   * is before since, or another thing with its name is out of reach, since reads are kept by name.
+   * Zero is that Tisty looked and nobody did.
    */
   readonly reads: number | null;
   /**
    * How many times it was called to run, also while the person had it off, or null when that is not
-   * known: it is not something that runs, its text is not here yet, or the day is before since.
-   * Zero is that nothing called it.
+   * known: it is not something that runs, its text is not here yet, the day is before since, or
+   * another thing with its name is out of reach. Calls are kept by name, and are told of the first
+   * that has it. Zero is that nothing called it.
    */
   readonly runs: number | null;
-  /** How many words it had at the end of the day, or null when that is not known. */
+  /** How many of those stopped what called it, or null when runs is. */
+  readonly stopped: number | null;
+  /** How long all of them took, in milliseconds, or null when runs is. */
+  readonly tookMs: number | null;
+  /**
+   * How many words it had at the end of the day, or null when that is not known: it was not there
+   * yet or was out of reach of the plugin, its text of then is not kept, or it is not a document.
+   */
   readonly words: number | null;
 }
 
@@ -113,8 +144,27 @@ export interface ActivityNote {
   readonly tone: NoteTone;
 }
 
+/** What its runs or its reads that have something in common add up to. */
+export interface ActivityShare {
+  /** What kind of hand it was, in who, or null in the other lists. */
+  readonly kind: Maker | null;
+  /** What they have in common, or null when nothing said it. */
+  readonly name: string | null;
+  /** How many of them stopped what called it. */
+  readonly stopped: number;
+  /** How many there were. */
+  readonly times: number;
+  /** How long they took in all, in milliseconds. */
+  readonly tookMs: number;
+}
+
 /** One thing that happened. */
 export interface Deed {
+  /**
+   * What it was called for, by the name the caller gives it, when it was run and that was said, or
+   * null.
+   */
+  readonly about: string | null;
   /** When, in UTC. */
   readonly at: string;
   /** Who did it. */
@@ -125,6 +175,8 @@ export interface Deed {
   readonly ended: RunEnd | null;
   /** What was done. */
   readonly kind: DeedKind;
+  /** Whether it stopped what called it, when it was run, or null. */
+  readonly stopped: boolean | null;
   /** How long it took, in milliseconds, when it was run, or null. */
   readonly tookMs: number | null;
   /**
@@ -142,6 +194,14 @@ export type DeedKind =
   | "read"
   /** Ran it. */
   | "ran";
+
+/** How many runs ended the same way. */
+export interface EndShare {
+  /** How they ended. */
+  readonly ended: RunEnd;
+  /** How many did. */
+  readonly times: number;
+}
 
 /** How a remark sounds. */
 export type NoteTone =
@@ -164,6 +224,12 @@ export type RunEnd =
   | "cut"
   /** It could not start. */
   | "not-started"
+  /** What it is written for is not on this computer. */
+  | "no-interpreter"
+  /** The Linux distro it runs in could not be read. */
+  | "no-distro"
+  /** It is not set up on this computer. */
+  | "not-set-up"
   /** The person has not allowed it there. */
   | "not-allowed"
   /** It is no longer what the person allowed. */
@@ -171,10 +237,24 @@ export type RunEnd =
   /** The person had it off. */
   | "off";
 
+/** How one of its versions went. */
+export interface RunVersion {
+  /** How many times it ran. */
+  readonly runs: number;
+  /** From 1 to 5, or null when it ran too little to tell. */
+  readonly score: number | null;
+  /** When it first ran, in UTC, of the runs that are told. */
+  readonly since: string;
+  /** The version, as history.list names it, or what it says now by the name it would have there. */
+  readonly version: string;
+}
+
 /** One of the parts the score is made of. */
 export interface ScorePart {
   /** What could make it better, in the person's language, or null when there is nothing to do. */
   readonly advice: string | null;
+  /** What it looks at, in the person's language. */
+  readonly name: string;
   /** What was seen, in the person's language. */
   readonly said: string;
   /**
@@ -182,12 +262,4 @@ export interface ScorePart {
    * tell it by.
    */
   readonly score: number | null;
-}
-
-/** How well one of its versions went. */
-export interface VersionScore {
-  /** From 1 to 5, or null when it ran too little to tell. */
-  readonly score: number | null;
-  /** The version, as history.list names it, or what it says now by the name it would have there. */
-  readonly version: string;
 }
