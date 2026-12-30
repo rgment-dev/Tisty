@@ -77,6 +77,52 @@ fn whatever_asks_and_then_writes_counts_it_from_the_yes() {
     }
 }
 
+/// What also changes with no call that writes it, and is said to have moved where it does.
+const MOVED_APART: &[&str] = &[
+    tisty_plugin::watching::HISTORY,
+    tisty_plugin::watching::PLACES,
+    tisty_plugin::watching::REVIEWS,
+    tisty_plugin::watching::STORE,
+    CLOCK,
+    DRAFTS,
+    TASKS,
+    WORDS,
+];
+
+#[test]
+fn whatever_may_be_watched_has_who_says_that_it_changed() {
+    use tisty_plugin::watching::watched;
+    let written: Vec<_> = doors().filter(|one| one.ready).filter_map(moves).collect();
+    for door in doors().filter(|one| one.ready) {
+        let Some(how) = watched(Method::Next(door)) else {
+            continue;
+        };
+        let area = how.wakes[0];
+        assert!(
+            written.contains(&area) || MOVED_APART.contains(&area),
+            "{} may be watched and nobody says when it changes: say live::moved where it does and name it in MOVED_APART, \
+             or mark it outside if Tisty cannot know",
+            door.name
+        );
+    }
+}
+
+#[test]
+fn only_what_writes_says_by_itself_that_something_changed() {
+    let door = |name| tisty_plugin::family::door(name).unwrap();
+    assert_eq!(moves(door("history.keep")), Some("history"));
+    for name in [
+        "tasks.update",
+        "docs.move",
+        "drafts.hold",
+        "history.list",
+        "history.restore",
+        "live.changed",
+    ] {
+        assert_eq!(moves(door(name)), None, "{name}");
+    }
+}
+
 #[test]
 fn a_mirror_is_there_only_once_tisty_keeps_it_in_step_by_itself() {
     let set = doors().find(|one| one.name == "mirror.set").unwrap();

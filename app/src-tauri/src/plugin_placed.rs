@@ -16,9 +16,11 @@ use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::PLACES;
 use ulid::Ulid;
 
 use crate::plugin_bridge::{Approved, lacks};
+use crate::plugin_next::live;
 use crate::wiring::places::Registered;
 use crate::{Answer, Refusal, Session, held};
 
@@ -725,6 +727,7 @@ pub fn plugin_placed_yes(
     }
     .map_err(told)?;
     locked(&placing.sheets).remove(&id);
+    live::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
         chosen
             .iter()
@@ -869,7 +872,9 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
         all.forget(&place);
         Ok(())
     })
-    .map_err(|_| Refusal::of("unwritable"))
+    .map_err(|_| Refusal::of("unwritable"))?;
+    live::moved(&app, PLACES, Some(&id));
+    Ok(())
 }
 
 /// The page that asked is gone, and with it what was for one time alone.

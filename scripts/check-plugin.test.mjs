@@ -1912,8 +1912,9 @@ const WATCHES = `window.addEventListener("message", (event) => {
     write(\`\${params.watch}=\${params.kind}\${JSON.stringify(params.value)}\`);
     port.postMessage(JSON.stringify({ jsonrpc: "2.0", id, result: null }));
   };
-  for (const [at, method] of ["tasks.list", "docs.get", "network.fetch", "live.watch", "tasks.burn", "tasks.create"].entries()) {
-    port.postMessage(JSON.stringify({ jsonrpc: "2.0", id: at + 1, method: "live.watch", params: { method } }));
+  const all = [["tasks.list"], ["docs.get"], ["network.fetch"], ["live.watch"], ["tasks.burn"], ["tasks.create"], ["files.read"], ["tasks.list", { after: "2" }], ["docs.draw"]];
+  for (const [at, [method, args]] of all.entries()) {
+    port.postMessage(JSON.stringify({ jsonrpc: "2.0", id: at + 1, method: "live.watch", params: { method, args } }));
   }
 });`;
 
@@ -1973,16 +1974,16 @@ test("the kit of the next minor", async (t) => {
   await t.test("brings what is watched whole the first time, under the permission of its own call, and counts it as asked", async () => {
     const { built, told } = packed("page-watches", { "view.html": page(), "view.js": WATCHES });
     const permissions = ["tasks.read", "tasks.write", "docs.read", "network.fetch"].map((id) => ({ id }));
-    const methods = { "live.watch": [], "tasks.list": ["tasks.read"], "tasks.create": ["tasks.write"], "docs.get": ["docs.read"], "network.fetch": ["network.fetch"] };
-    const mine = await (await its("simulated.mjs")).simulated({ built, told: { ...told, permissions, methods }, without: ["docs.read"], answers: { "tasks.list": () => [1] } });
+    const methods = { "live.watch": [], "tasks.list": ["tasks.read"], "tasks.create": ["tasks.write"], "docs.get": ["docs.read"], "network.fetch": ["network.fetch"], "files.read": ["tasks.read"], "docs.draw": ["tasks.read"] };
+    const mine = await (await its("simulated.mjs")).simulated({ built, told: { ...told, permissions, methods }, without: ["docs.read"], answers: { "tasks.list": () => [1], "docs.draw": () => [2] } });
     try {
       const { frame } = await mine.open("view.html");
       await frame.getByText("w-1=whole[1]").waitFor({ timeout: 5000 });
-      await frame.getByText("6:unfit").waitFor({ timeout: 5000 });
+      await frame.getByText("w-2=whole[2]").waitFor({ timeout: 5000 });
       const words = (await frame.locator("body").innerText()).split(" ").filter((one) => /^\d:/.test(one));
-      assert.deepEqual(words.sort(), ["1:w-1", "2:denied", "3:unfit", "4:unfit", "5:unfit", "6:unfit"]);
+      assert.deepEqual(words.sort(), ["1:w-1", "2:denied", "3:unfit", "4:unfit", "5:unfit", "6:unfit", "7:unfit", "8:invalid", "9:w-2"]);
       const beside = mine.calls.filter(({ method }) => method !== "live.watch");
-      assert.deepEqual(beside.map(({ method, refused }) => [method, refused]), [["tasks.list", null], ["docs.get", "denied"]]);
+      assert.deepEqual(beside.map(({ method, refused }) => [method, refused]), [["tasks.list", null], ["docs.get", "denied"], ["docs.draw", null]]);
     } finally {
       await mine.close();
     }
