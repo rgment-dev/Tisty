@@ -4,8 +4,8 @@ use super::things::{
     Fields, Filter, Inside, LONGEST_FIELD, LONGEST_PLACE, MOST_THINGS, Outcome, Settled, Thing,
 };
 use super::{Call, Few, Listed, Maybe, Sought, Text};
-use crate::family::{Family, asks, delicate, hears, permission, reads, writes};
-use crate::permission::Class;
+use crate::family::{Family, asks, delicate, hears, narrowed, reads, writes};
+use crate::permission::{Class, Narrowing};
 
 pub const MOST_AT_ONCE: usize = 50;
 pub const MOST_TO: usize = 20;
@@ -30,8 +30,8 @@ const ANY: &[&str] = &[IN, OUT, OBEYED, RUNNABLE];
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(IN, Class::Risky),
-        permission(OUT, Class::Critical),
+        narrowed(IN, Class::Risky, Narrowing::OptionalFolder),
+        narrowed(OUT, Class::Critical, Narrowing::OptionalFolder),
         delicate(OBEYED, Class::Critical),
         delicate(RUNNABLE, Class::Critical),
     ],
