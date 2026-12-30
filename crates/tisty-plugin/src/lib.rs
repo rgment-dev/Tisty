@@ -37,6 +37,8 @@ pub mod libraries;
 pub mod license;
 pub mod locale;
 pub mod manifest;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod media;
 pub mod names;
 pub mod own;
 pub mod package;

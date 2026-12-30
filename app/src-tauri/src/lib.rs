@@ -59,6 +59,8 @@ mod plugin_copy;
 mod plugin_create;
 mod plugin_docs;
 mod plugin_events;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_files;
 mod plugin_folders;
 mod plugin_frame;
 #[cfg(tisty_flag = "plugin_api_next")]
