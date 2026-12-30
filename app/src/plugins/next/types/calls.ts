@@ -394,10 +394,11 @@ export interface TistyMethods
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
    * Looks at the mirrors and brings them up to date now. Tisty already does it by itself soon after
-   * something changes, and this does what it would do, with nothing else asked nor written. It is
-   * told of the plugin's own mirrors, or of the one and the thing it names. Once every two seconds.
-   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
-   * `mirror.runnable` (critical). Since 1.1.
+   * something changes, and this does what it would do and nothing else: what is paused stays
+   * paused, and what waits for the person goes on waiting and is told so. It is told of the
+   * plugin's own mirrors, or of the one and the thing it names. One round at a time, and one every
+   * two seconds. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.run": { args: MirrorRunArgs; value: MirrorRan };
   /**
@@ -410,11 +411,11 @@ export interface TistyMethods
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
-   * Stops keeping a mirror. Nothing is taken away: the documents and the files stay as they are. It
-   * is no longer kept on any computer, and to keep it again asks the person anew. For one thing or
-   * one place alone, pause it with mirror.pause. What the person paused of it stays paused if it is
-   * set again by the same name. Permission `mirror.in` (risky) or `mirror.out` (critical) or
-   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Since 1.1.
+   * Undoes a mirror, or takes away the files of one thing. They go only if the person agrees. What
+   * it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or
+   * place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.
+   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**

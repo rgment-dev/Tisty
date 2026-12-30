@@ -4,6 +4,18 @@ import type { Filter, Inside, Outcome, Thing } from "./shared";
 export interface MirrorDropArgs {
   /** The mirror, by its name. */
   readonly mirror: string;
+  /**
+   * One thing alone, with the files it left behind. The mirror stays, and that thing is paused in
+   * each place it still goes to. Only with remove.
+   */
+  readonly of?: Thing;
+  /** One of its places alone. The mirror stays, and is paused there. Only with remove. */
+  readonly place?: string;
+  /**
+   * Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out,
+   * they stay as they are.
+   */
+  readonly remove?: boolean;
 }
 
 export interface MirrorListArgs {

@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
+use tisty_core::api::syncing::mirror::Pause;
+
 use super::*;
 
 fn asked(said: Value) -> MirrorRun {
@@ -54,17 +56,42 @@ fn it_tells_what_the_round_did_and_nothing_once_all_is_in_step() {
 
 #[test]
 fn what_stands_still_is_not_moved_by_asking_for_a_round() {
-    let (mut room, _) = set(&["out", "read"]);
     let record = holding(&["mirror.out", "docs.read", "files.read"]);
-    let all = tisty_core::api::syncing::mirror::Pause {
-        mirror: mirror_of(&whose(&record), "notes"),
-        doc: None,
-        place: None,
-    };
-    room.book.pause(all, true);
-    let told = runs(&mut room, &record, json!({}));
-    assert_eq!(told.answer, Outcome::Waiting);
-    assert!(!room.away.path().join("notes").join("Trip.md").exists());
+    for by_person in [true, false] {
+        let (mut room, _) = set(&["out", "read"]);
+        let all = Pause {
+            mirror: mirror_of(&whose(&record), "notes"),
+            doc: None,
+            place: None,
+        };
+        match by_person {
+            true => room.book.pause(all, true),
+            false => room.book.pause_aside(all, true),
+        }
+        for _ in 0..2 {
+            let told = runs(&mut room, &record, json!({}));
+            assert_eq!(told.answer, Outcome::Waiting);
+        }
+        assert!(!room.away.path().join("notes").join("Trip.md").exists());
+    }
+}
+
+#[test]
+fn what_waits_for_a_yes_goes_on_waiting_and_is_told_so() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out", "read"]);
+    let mut union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    union["asks"] = json!({ "out": true, "back": false });
+    let record = holding(&["mirror.out", "docs.read", "files.read"]);
+    room.keeps(&record, union);
+    for _ in 0..2 {
+        let told = runs(&mut room, &record, json!({}));
+        assert_eq!(told.answer, Outcome::Waiting);
+        assert_eq!(json!(told.changes[0].does), json!("wait"));
+        assert!(!at.join("Trip.md").exists());
+    }
 }
 
 #[test]

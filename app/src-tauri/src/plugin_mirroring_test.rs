@@ -177,8 +177,9 @@ fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round
 #[test]
 fn who_asks_for_a_round_waits_for_no_calm_and_is_told_what_it_did() {
     let now = Instant::now();
-    let mut due = Due::began(now, &PACE);
-    due.woken(Wake::Now, now, &PACE);
+    let mut due = Due::began(now, &QUICK);
+    due.woken(Wake::Now, now, &QUICK);
+    due.woken(Wake::Stirred, after(now, 1), &QUICK);
     assert!(due.at == now && due.goes_whole());
 
     let room = Room::new(OUT_ALONE);
@@ -219,4 +220,49 @@ fn who_waits_for_a_round_stops_when_it_is_given_up_or_takes_too_long() {
     let later = Instant::now() + Duration::from_secs(60);
     assert_eq!(waited(&told, later, &|| true), Err(Refused::Cancelled));
     assert_eq!(waited(&told, Instant::now(), &|| false), Err(Refused::Busy));
+}
+
+#[test]
+fn asked_for_in_a_loop_it_does_no_more_than_one_and_another_plugin_is_not_kept_waiting() {
+    let (mut ran, now) = (BTreeMap::new(), Instant::now());
+    assert!(apart(&mut ran, "one", now));
+    for millis in [0, 1, 500, 1_999] {
+        assert!(!apart(&mut ran, "one", after(now, millis)));
+    }
+    assert!(apart(&mut ran, "two", after(now, 1)));
+    assert!(apart(&mut ran, "one", after(now, 2_000)));
+
+    // All who asked before it begins are told by the same round.
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let (asked, rounds) = (std::cell::RefCell::new(Vec::new()), std::cell::Cell::new(0));
+    let around = Around {
+        session: &room.session,
+        pace: &QUICK,
+        round: &|| {
+            rounds.set(rounds.get() + 1);
+            room.goes()
+        },
+        stands: &|now| assert_eq!(now, None),
+        noted: &|| (),
+        asked: &|| asked.take(),
+        moved: &|_| (),
+    };
+    let (says, hears) = mpsc::channel();
+    let mut going = Going::began(&QUICK);
+    let waiting: Vec<_> = (0..3)
+        .map(|_| {
+            let (tells, told) = mpsc::channel();
+            asked.borrow_mut().push(tells);
+            says.send(Wake::Now).unwrap();
+            told
+        })
+        .collect();
+    while rounds.get() == 0 {
+        assert!(going.on(&around, &hears, &says));
+    }
+    for told in waiting {
+        assert_eq!(told.try_recv().unwrap().len(), 1);
+    }
+    assert_eq!(rounds.get(), 1);
 }

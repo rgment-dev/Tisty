@@ -63,18 +63,23 @@ pub fn now(
 ) -> Result<Vec<Stood>, Refused> {
     let one = app.try_state::<Mirroring>().ok_or(Refused::Failed)?;
     let since = Instant::now();
-    {
-        let mut ran = lock(&one.ran);
-        ran.retain(|_, last| since.duration_since(*last) < APART);
-        if ran.contains_key(plugin) {
-            return Err(Refused::Full);
-        }
-        ran.insert(plugin.to_owned(), since);
+    if !apart(&mut lock(&one.ran), plugin, since) {
+        return Err(Refused::Full);
     }
     let (tells, told) = mpsc::channel();
     lock(&one.asked).push(tells);
     wake(app, Wake::Now);
     waited(&told, since + LONGEST_WAIT, stopped)
+}
+
+/// Whether it is time for another one of this plugin.
+fn apart(ran: &mut BTreeMap<String, Instant>, plugin: &str, now: Instant) -> bool {
+    ran.retain(|_, last| now.duration_since(*last) < APART);
+    let due = !ran.contains_key(plugin);
+    if due {
+        ran.insert(plugin.to_owned(), now);
+    }
+    due
 }
 
 fn waited(
@@ -190,6 +195,8 @@ struct Due {
     first: Option<Instant>,
     at: Instant,
     whole: bool,
+    /// Somebody waits for it, so nothing that changes meanwhile puts it off.
+    soon: bool,
 }
 
 impl Due {
@@ -199,6 +206,7 @@ impl Due {
             first: None,
             at: now + pace.slowest,
             whole: false,
+            soon: false,
         }
     }
 
@@ -206,8 +214,10 @@ impl Due {
         let first = *self.first.get_or_insert(now);
         self.at = match wake {
             Wake::Now => now,
+            Wake::Stirred | Wake::Look if self.soon => self.at,
             Wake::Stirred | Wake::Look => (now + pace.calm).min(first + pace.longest),
         };
+        self.soon |= wake == Wake::Now;
         self.whole |= wake != Wake::Stirred;
     }
 

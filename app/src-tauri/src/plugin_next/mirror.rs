@@ -5,9 +5,7 @@ use tisty_core::State;
 use tisty_core::api::syncing::mirror::Union;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
-use tisty_plugin::calls::mirror::{
-    MirrorAsked, MirrorDrop, MirrorList, MirrorPause, MirrorRun, MirrorSet,
-};
+use tisty_plugin::calls::mirror::{MirrorAsked, MirrorList, MirrorPause, MirrorRun, MirrorSet};
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
@@ -56,13 +54,6 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             caught_up(&session)?;
             let goes = || crate::plugin_mirroring::now(asked.app, &asked.record.id, asked.stopped);
             Ok(json(&running::run(&session, asked.record, &args, &goes)?)?)
-        }
-        "mirror.drop" => {
-            let args = read::<MirrorDrop>(asked.args)?;
-            caught_up(&session)?;
-            dropping::drop(&session, asked.record, args.mirror.as_str())?;
-            crate::plugin_mirroring::noted(asked.app);
-            Ok(json(&settled(Outcome::Done))?)
         }
         "mirror.pause" => {
             let args = read::<MirrorPause>(asked.args)?;
