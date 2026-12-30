@@ -102,8 +102,6 @@ impl<'a> Ground<'a> {
 
     /// Asked again right before a file is written, taken away or brought, of a `Ground` made then: this one tells of the
     /// places as they were when it was made. `from` is what signs the file.
-    // The round of the app is who asks it, and it is not here yet.
-    #[cfg_attr(not(test), expect(dead_code))]
     pub fn stands(&self, state: &State, from: &str, at: &Path) -> Result<(), Why> {
         let (by, key, place) = unsigned(from).ok_or(Why::Unread)?;
         let mut all = state.mirrors();
@@ -131,8 +129,7 @@ impl<'a> Ground<'a> {
             return Err(Why::Unagreed);
         }
         let lent = self.lent(by, place)?;
-        let given = |one: PlaceUse| lent.uses.contains(&one);
-        if (ways.out && !given(PlaceUse::Out)) || (ways.back && !given(PlaceUse::In)) {
+        if !given_for(&lent.uses, ways) {
             return Err(Why::Unagreed);
         }
         Ok(Place {
@@ -218,6 +215,11 @@ impl<'a> Ground<'a> {
             .entry(folder.to_owned())
             .or_insert_with(|| self.on.barred(folder, PlaceKind::Folder))
     }
+}
+
+/// Whether a place given for those uses takes what goes those ways.
+pub fn given_for(uses: &[PlaceUse], ways: Ways) -> bool {
+    (!ways.out || uses.contains(&PlaceUse::Out)) && (!ways.back || uses.contains(&PlaceUse::In))
 }
 
 fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent, Why> {

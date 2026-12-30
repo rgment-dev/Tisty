@@ -61,6 +61,7 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
         | Method::DocsCreate
         | Method::DocsUnflag
         | Method::DocsUpdateEntry => without(&mut said, &["entry"]),
+        Method::DocsMoveEntry => without(&mut said, &["entry", "print"]),
         _ => {}
     }
     said

@@ -13,6 +13,7 @@ use crate::plugin_docs::HandAt;
 
 mod activity;
 pub mod assistants;
+pub mod bars;
 pub(crate) mod clock;
 mod device;
 pub mod drafts;
@@ -67,6 +68,7 @@ type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
+        "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
@@ -106,10 +108,11 @@ fn moves(door: &Door) -> Option<&'static str> {
     (door.does == Does::Writes && ![TASKS, WORDS, DRAFTS].contains(&area)).then_some(area)
 }
 
-/// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
+/// The same, counted from end to end when it writes. One that asks waits on the person, and Tisty never waits for that to
+/// close: it counts what it writes by itself, from their yes. What something says is told only to who may still have it; what is
 /// done is told as done.
 pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let writes = asked.door.does != Does::Reads;
+    let writes = asked.door.does == Does::Writes;
     let _asked = writes.then(|| crate::UNFINISHED.after());
     let said = answer(asked)?;
     match asked.door.gives && (asked.stopped)() {

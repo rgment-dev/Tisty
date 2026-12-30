@@ -46,9 +46,11 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "clock.list": { any: ["clock.own"], does: "reads" },
   "clock.set": { any: ["clock.own"], does: "writes" },
   // device
+  "device.record": { any: ["device.record"], does: "asks" },
   // docs
   "docs.createFolder": { any: ["docs.organize"], does: "writes" },
   "docs.move": { any: ["docs.organize"], does: "writes" },
+  "docs.removeEntries": { any: ["docs.write"], does: "writes" },
   "docs.setFields": { any: ["docs.organize"], does: "writes" },
   // drafts
   "drafts.drop": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },

@@ -9,6 +9,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::Serialize;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
+use tisty_core::api::syncing::mirror::Book;
+use tisty_core::event::Whose;
 use tisty_platform::{Current, FolderNotices};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::{
@@ -33,6 +35,8 @@ use standing::{Here, on_this_computer};
 
 /// As `Paths::plugin_places` has it.
 const KEPT: &str = "addon-places";
+/// As `Paths::mirrors` has it.
+const MIRRORS: &str = "mirrors";
 const WSL: &str = "platform.wsl";
 /// How many folders one suggestion with a wildcard may offer.
 const MOST_FOUND: usize = 50;
@@ -194,14 +198,37 @@ fn changed<T>(
     Ok(told)
 }
 
-/// A removed plugin takes with it what the person chose for it: another one with its id finds nothing.
+/// A removed plugin takes with it what the person chose for it, and their yes to what it kept there: another one with its
+/// id finds nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    ungranted(private, id, None)?;
     let _one = locked(&WRITING);
     TURNS.fetch_add(1, Ordering::AcqRel);
     match std::fs::remove_file(file(private, id)) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
         _ => Ok(()),
     }
+}
+
+/// Takes back the yes to the mirrors of a plugin, or to one place of theirs. By its id alone, whoever vouches for it.
+fn ungranted(private: &Path, id: &str, place: Option<&str>) -> std::io::Result<()> {
+    // With no name for this computer no yes was ever kept on it.
+    let Some(here) = tisty_core::machine::here() else {
+        return Ok(());
+    };
+    let of = |loose| Whose {
+        plugin: id.to_owned(),
+        loose,
+    };
+    Book::take_back(&private.join(MIRRORS), &here, |book| {
+        for whose in [of(false), of(true)] {
+            match place {
+                Some(place) => book.ungrant_place(&whose, place),
+                None => book.ungrant_all(&whose),
+            }
+        }
+    })
+    .map_err(|why| std::io::Error::other(format!("{why:?}")))
 }
 
 fn permission(one: PlaceUse, kind: PlaceKind, once: bool) -> &'static [&'static str] {
@@ -801,6 +828,8 @@ pub fn plugin_placed_yes(
         })
     }
     .map_err(told)?;
+    // What waited for a folder goes to it now.
+    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     locked(&placing.sheets).remove(&id);
     live::moved(&app, PLACES, Some(&id));
     on_this_computer(|here| {
@@ -997,15 +1026,21 @@ pub fn plugin_placed(app: tauri::AppHandle, id: String) -> Answer<Vec<Seen>> {
     .ok_or_else(|| Refusal::of("unwritable"))
 }
 
+/// The yes goes first: cut in between, nothing is written there and the place is still in sight to take away.
+fn taken_away(private: &Path, id: &str, place: &str) -> Result<(), Refused> {
+    ungranted(private, id, Some(place)).map_err(|_| Refused::Failed)?;
+    changed(private, id, |all| {
+        all.forget(place);
+        Ok(())
+    })
+}
+
 /// Taken back from the next call on, whether the plugin is open or not.
 #[tauri::command(async)]
 pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) -> Answer<()> {
     let (private, _) = session_of(&app);
-    changed(&private, &id, |all| {
-        all.forget(&place);
-        Ok(())
-    })
-    .map_err(|_| Refusal::of("unwritable"))?;
+    taken_away(&private, &id, &place).map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugin_mirroring::wake(&app, crate::plugin_mirroring::Wake::Look);
     live::moved(&app, PLACES, Some(&id));
     Ok(())
 }

@@ -1,6 +1,7 @@
 use serde_json::Value;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::tongues::TRANSLATION_KEY;
+use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::event::Said;
 use tisty_markdown::front::{self, Put};
@@ -11,9 +12,11 @@ use tisty_plugin::calls::{Fault, Refused, read};
 use super::Asked;
 use crate::plugin_bridge::json;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
+use crate::plugin_docs::told_to_agents;
 use crate::plugin_undo::{Did, Done, offer};
 use crate::to_window::wrote_in;
 
+mod entries;
 mod folders;
 mod moving;
 
@@ -44,6 +47,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "docs.setFields" => fields(asked),
         "docs.move" => moving::answer(asked),
         "docs.createFolder" => folders::answer(asked),
+        "docs.removeEntries" => entries::answer(asked),
         _ => Err(Refused::Unknown.into()),
     }
 }
@@ -125,8 +129,9 @@ fn changed_in(was: &str, asked: &FieldsOf) -> Result<String, Fault> {
         Header::Words => front::inner(was).ok_or_else(|| Fault::invalid("header"))?,
     };
     let (before, mut text) = (&was[..at], was[at..].to_owned());
+    let for_agents = agents::claimed(was);
     for (name, said) in asked.fields.0.iter().flat_map(|all| &all.0) {
-        if not_a_plugins(name) {
+        if not_a_plugins(name) || (for_agents && told_to_agents(name)) {
             return Err(Fault::invalid(name));
         }
         let put = said.as_ref().map(put_of);

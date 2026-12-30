@@ -194,6 +194,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_items::plugin_items_forget,
         plugin_items::plugin_items_unlabel,
         plugin_items::plugin_sees,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::bars::plugin_bars_met,
         plugin_media::plugin_media,
         plugin_bridge::aimed::plugin_cites,
         plugin_bridge::aimed::plugin_follow,
@@ -655,6 +657,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         viewing::link_question_answered,
         recording::recording_asked,
         recording::recording_ended,
+        recording::recording_holds,
         recording::recording_taken,
         viewing::view_shown,
         viewing::view_fronted,
