@@ -350,27 +350,21 @@ const data = (synced: number) => ({
 });
 
 describe("removing a plugin that left something out", () => {
-  it.each([
-    [1, true],
-    [0, false],
-  ])("says so only when %i pieces are out", async (many, told) => {
+  it("says nothing of it with nothing out", async () => {
     const sure: string[] = [];
     asksSure(async (said) => {
       sure.push(said);
       return false;
     });
-    answers({
-      plugin_data: () => data(0),
-      plugin_asides: () => Array.from({ length: many }, () => kept()),
-    });
+    answers({ plugin_data: () => data(0), plugin_asides: () => [] });
     render(<Asker onSaid={() => {}} />);
     await press("go");
     await waitFor(() => expect(sure).toHaveLength(1));
-    expect(sure[0]?.includes(t("pluginRemoveAsides"))).toBe(told);
+    expect(sure[0]).not.toContain(t("pluginRemoveAsides"));
   });
 
-  it("says so in its own dialog when something was saved for the other computers", async () => {
-    answers({ plugin_data: () => data(10), plugin_asides: () => [kept()] });
+  it.each([0, 10])("says so in its own dialog, with %i bytes saved elsewhere", async (bytes) => {
+    answers({ plugin_data: () => data(bytes), plugin_asides: () => [kept()] });
     render(<Asker onSaid={() => {}} />);
     await press("go");
     const dialog = await screen.findByRole("dialog", { name: fill("pluginRemoveTitle", "Acme") });

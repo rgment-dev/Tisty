@@ -5,13 +5,13 @@ pub mod secrets_out {
 }
 
 pub mod shaped {
-    pub use crate::shaped::{Seals, Shaped, Unshaped, data, draws_too_much, events, table};
+    pub use crate::shaped::{Seals, Shaped, Unshaped, data, events, table};
 }
 
 pub mod veiled {
     pub use crate::veil_key::VeilKey;
     pub use crate::veiled::{
-        Found, Hides, Seal, Veiled, Veiler, holds_a_mark, told, veiled, words,
+        Found, Hides, Seal, Told, Veiled, Veiler, holds_a_mark, told, told_whole, veiled, words,
     };
 }
 

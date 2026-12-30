@@ -76,11 +76,11 @@ index 26eb6b1..6e9522e 100644
    console.log("     A method whose name is put together while it runs is not seen here. This checks quality; what protects a person is Tisty, which refuses every call without its permission.");
 diff --git a/draft.ts b/draft.ts
 new file mode 100644
-index 0000000..0bb6e01
+index 0000000..b5b2c09
 --- /dev/null
 +++ b/draft.ts
-@@ -0,0 +1,101 @@
-+import type { DraftCard, DraftFor, Settled } from "tisty-api";
+@@ -0,0 +1,118 @@
++import type { DraftCard, DraftFor, Settled, WhenClosed } from "tisty-api";
 +import { call, Refused } from "./bridge.ts";
 +
 +export interface Draft {
@@ -88,23 +88,39 @@ index 0000000..0bb6e01
 +  left(): Promise<string | null>;
 +  /** Gives Tisty all that is written so far. `print` names what was there when the person began, if anything was. */
 +  hold(text: string, print?: string | null): Promise<void>;
-+  /** Saves it, with its last words. Null when there was nothing to save. Until it is done it stays held: while it waits for the person, or if they decline. */
-+  save(): Promise<Settled | null>;
 +  /** Lets go of it. */
 +  drop(): Promise<void>;
++  /** Has all that is written held, and gives its name to what saves it: `saveDraft`. */
++  settle(ask: (draft: string) => Promise<Settled>): Promise<Settled | null>;
 +}
 +
-+const placeOf = ({ of, kind }: DraftFor): string =>
-+  JSON.stringify([kind, Object.entries(of ?? {}).sort()]);
++/**
++ * Saves it, with its last words. Null when there was nothing to save. Until it is done it stays held, as while it waits
++ * for the person. It is apart so that a plugin that saves in another way does not carry `drafts.save`.
++ */
++export const saveDraft = (draft: Draft): Promise<Settled | null> =>
++  draft.settle((name) => call("drafts.save", { draft: name }));
++
++const placeOf = ({ of, block, kind, note }: DraftFor): string =>
++  JSON.stringify([kind, note ?? false, block, Object.entries(of ?? {}).sort()]);
 +
 +function goneAlready(error: unknown): Pick<Settled, "answer"> {
 +  if (error instanceof Refused && error.why === "missing") return { answer: "done" };
 +  throw error;
 +}
 +
-+/** What the person writes for one place, which Tisty keeps until it is saved: closing the page loses nothing. */
-+export function draftFor(to: DraftFor): Draft {
++/**
++ * What the person writes for one place, which Tisty keeps until it is saved: closing the page loses nothing.
++ * `whenClosed` says what Tisty does with it then. Left out, it saves it.
++ */
++export function draftFor(
++  to: DraftFor,
++  { whenClosed }: { readonly whenClosed?: WhenClosed } = {},
++): Draft {
++  const closing = whenClosed === undefined ? {} : { whenClosed };
 +  let name: string | null = null;
++  // Names the text it went on from, which is what the words of now are written over.
++  let taken: string | null = null;
 +  let latest: { readonly text: string; readonly print?: string } | null = null;
 +  let line: Promise<void> = Promise.resolve();
 +  let isQueued = false;
@@ -119,7 +135,7 @@ index 0000000..0bb6e01
 +        isQueued = false;
 +        if (latest === null) return;
 +        const known = name === null ? {} : { draft: name };
-+        name = (await call("drafts.hold", { to, ...latest, ...known })).draft;
++        name = (await call("drafts.hold", { to, ...latest, ...known, ...closing })).draft;
 +      });
 +    return line;
 +  }
@@ -141,7 +157,7 @@ index 0000000..0bb6e01
 +      const isAll = latest === before;
 +      if (isAll) latest = null;
 +      // By its name Tisty knows what it saved already, and does not write it twice.
-+      if (isAll || !goesOn) name = null;
++      if (isAll || !goesOn) [name, taken] = [null, null];
 +    });
 +    return line;
 +  }
@@ -155,7 +171,7 @@ index 0000000..0bb6e01
 +          .filter((one) => placeOf(one.to) === placeOf(to))
 +          .reduce<DraftCard | null>((last, one) => (last && last.at > one.at ? last : one), null);
 +        if (mine === null || latest !== null) return null;
-+        name = mine.draft;
++        [name, taken] = [mine.draft, mine.print];
 +        return mine.text;
 +      } catch (error) {
 +        if (error instanceof Refused && error.why === "denied") return null;
@@ -163,14 +179,15 @@ index 0000000..0bb6e01
 +      }
 +    },
 +    hold(text, print = null) {
-+      latest = print === null ? { text } : { text, print };
++      const from = print ?? taken;
++      latest = from === null ? { text } : { text, print: from };
 +      return send();
 +    },
-+    async save() {
++    async settle(ask) {
 +      // What could not be held before is tried once more, so nothing is saved without its last words.
 +      await caughtUp(send);
 +      if (name === null) return null;
-+      const saving = call("drafts.save", { draft: name });
++      const saving = ask(name);
 +      await letGo(saving, true);
 +      return saving;
 +    },
@@ -524,23 +541,31 @@ index 0000000..a0e94c5
 +  };
 +}
 diff --git a/line.ts b/line.ts
-index 152e038..8d0180d 100644
+index 152e038..013964c 100644
 --- a/line.ts
 +++ b/line.ts
-@@ -1,3 +1,4 @@
+@@ -1,7 +1,10 @@
 +import { doesOf } from "./does.ts";
  import { patienceFor } from "./patience.ts";
  
  // Tisty runs four calls of a plugin at once, of all its pages together: two pages reading leave none refused.
-@@ -11,10 +12,17 @@ const ASKS_WAIT_MS = 700;
+ const READS_AT_ONCE = 2;
++// Tisty sends two of a plugin at once, and refuses the third.
++const SENT_AT_ONCE = 2;
+ // Tisty keeps 32 waiting, and refuses the next one with no place in its line.
+ const WRITES_AT_ONCE = 16;
+ const AGAIN_MS = 100;
+@@ -11,10 +14,19 @@ const ASKS_WAIT_MS = 700;
  
  const READS = /\.(?:list|get|search|check|plan|fetch|draw)/;
  
 -export const isRead = (method: string): boolean => READS.test(method);
++// The person may be asked before it goes out, however long they take, so no reading waits behind it.
++export const isSent = (method: string): boolean => /^network\.fetch$/.test(method);
 +// What came after the first version of the API says itself what it does, and no name has to tell it.
 +export const isRead = (method: string): boolean => {
 +  const does = doesOf(method);
-+  return does === null ? READS.test(method) : does === "reads";
++  return does === null ? READS.test(method) && !isSent(method) : does === "reads";
 +};
  // Taking an entry out asks the person, so it is no write that waits its turn.
 -export const isWrite = (method: string): boolean =>
@@ -553,8 +578,11 @@ index 152e038..8d0180d 100644
  
  // Each says all there is to say, so a later one takes the place of an earlier one that Tisty was busy for.
  export const isReplaced = (method: string): boolean =>
-@@ -70,7 +78,7 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
+@@ -68,18 +80,22 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
+   const writing = turns(WRITES_AT_ONCE);
+   const latest = new Map<string, symbol>();
    const showing = turns(1);
++  const sending = turns(SENT_AT_ONCE);
    return (method, work) => {
      // What the plugin keeps is read as its last writes left it, so it waits behind them.
 -    if (/^store\.(?:get|list)$/.test(method)) {
@@ -562,7 +590,10 @@ index 152e038..8d0180d 100644
        return writing(() => unlessBusy(work, isBusy, READS_WAIT_MS));
      }
      if (isRead(method)) return reading(() => unlessBusy(work, isBusy, READS_WAIT_MS));
-@@ -80,6 +88,8 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
++    if (isSent(method)) return sending(() => unlessBusy(work, isBusy, READS_WAIT_MS));
+     if (isInOrder(method)) return showing(() => unlessBusy(work, isBusy, ASKS_WAIT_MS));
+     if (isReplaced(method)) {
+       const mine = Symbol(method);
        latest.set(method, mine);
        return unlessBusy(work, isBusy, ASKS_WAIT_MS, () => latest.get(method) === mine);
      }
@@ -725,6 +756,24 @@ diff --git a/simulated.mjs b/simulated.mjs
 index 1414658..0de3967 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
+@@ -61,7 +61,7 @@ export const ANSWERS = {
+   "tasks.addNote": { id: "01K00000000000000000000001" },
+   "tasks.listNotes": { items: [], next: null },
+   "tasks.listRecords": { items: [], next: null },
+-  "permissions.check": { lacks: null },
++  "permissions.check": { lacks: null, assistants: null },
+   "docs.update": WRITTEN,
+   "docs.append": WRITTEN,
+   "docs.addEntry": WRITTEN,
+@@ -70,7 +70,7 @@ export const ANSWERS = {
+   "docs.moveEntry": { id: TASK.id, removed: true, title: null },
+   "docs.updateEntry": WRITTEN,
+   "docs.deleteEntry": { answer: "done", print: "0".repeat(64) },
+-  "permissions.ask": { lacks: null },
++  "permissions.ask": { lacks: null, assistants: null },
+   "linked.list": { items: [], more: false },
+   "linked.check": { items: [], next: null },
+   "linked.ask": { answer: "done", approved: [] },
 @@ -430,7 +430,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    if (over) return { ok: false, ...over };
    if (method === "block.update" && answers["block.get"]?.asks) return { ...no("unfit"), data: COMES_WITH.unfit };
@@ -734,18 +783,17 @@ index 1414658..0de3967 100644
    if (answer === undefined) return no("failed");
    try {
      const value = typeof answer === "function" ? await answer(args, { language: block?.language ?? "", settings: added(told.contributes, "settings") }) : answer;
-@@ -441,6 +441,19 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
+@@ -441,6 +441,18 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    }
  };
  
-+// What Tisty holds and can tell of again: neither the network, nor a program, nor a watch.
-+const WATCHED = /^(?!(?:network|processes|live)\.)\w+\.(?:list|get|search|compare|check)/;
-+
 +/// The first answer of what live.watch names. It is asked for as any call, so what opens that one is asked for too.
 +export async function watched(answered, entry, { method, args = {} }, page) {
 +  const call = { method, args, refused: null };
-+  if (typeof method !== "string" || !WATCHED.test(method)) return { call: null, said: { ok: false, error: "unfit" } };
++  if (typeof method !== "string" || !RULES.watched.includes(method)) return { call: null, said: { ok: false, error: "unfit" } };
 +  const said = await answered(entry, method, args, () => {}, page);
++  // Every page comes at once, so none is asked for apart.
++  if (said.error !== "denied" && args?.after != null) return { call: null, said: { ok: false, error: "invalid", data: { field: "after" } } };
 +  if (said.ok) return { call, said };
 +  if (said.error === "unknown") return { call: null, said: { ok: false, error: "unfit" } };
 +  return { call: { ...call, refused: said.error }, said };
@@ -754,7 +802,7 @@ index 1414658..0de3967 100644
  const saidOf = (error) => `What Tisty says of ${error}, in the language of the person.`;
  
  export const wired = ({ ok, value, error, data }) =>
-@@ -467,13 +480,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -467,13 +479,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
    }
  
    const answered = answering({ told, granted, answers, broken });
@@ -785,7 +833,7 @@ index 1414658..0de3967 100644
    };
  
    const hearing = async (page, entry, kind) => {
-@@ -489,6 +518,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -489,6 +517,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
      const page = await browser.newPage();
      pages.push(page);
      await page.addInitScript({ path: SEAL });
@@ -793,7 +841,7 @@ index 1414658..0de3967 100644
      if (measured) await page.coverage.startJSCoverage({ resetOnNavigation: false });
      const said = new Set();
      page.on("console", (one) => one.type() === "error" && said.add(one.text()));
-@@ -529,7 +559,22 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -529,7 +558,22 @@ export async function simulated({ built, told, without = [], answers = {}, langu
      }
      if (broken.length > 0) throw broken[0];
    };
@@ -817,7 +865,7 @@ index 1414658..0de3967 100644
  }
  
  /// Looks again until it is so: what a page asks of Tisty, or draws, comes a moment after what set it off.
-@@ -594,6 +639,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
+@@ -594,6 +638,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
        return one.frame;
      },
      ask: (view, method, args = null) => reply(views.get(view), method, args),

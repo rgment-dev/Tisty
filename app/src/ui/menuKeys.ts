@@ -42,6 +42,8 @@ export const placement = (
   const under = (high: number): Placed => ({ x, top: at.y, tall: high });
   if (up && tall <= above) return over(tall);
   if (tall <= below) return under(tall);
+  // Asked for at a point and not at a line, it climbs until all of it shows, as the system's own menus do.
+  if (at.top === undefined) return { x, top: Math.max(ceiling, view.tall - EDGE - tall), tall };
   if (!whole && below >= ROOMY_BELOW) return under(below);
   if (tall <= above) return over(tall);
   if (Math.max(below, above) < SHORTEST)

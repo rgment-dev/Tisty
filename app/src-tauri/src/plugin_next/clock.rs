@@ -18,9 +18,10 @@ use tisty_plugin::calls::clock::{
 use tisty_plugin::calls::things::{Opened, Outcome};
 use tisty_plugin::calls::{Call, Change, Count, Day, Fault, Listed, Refused, read};
 use tisty_plugin::manifest::hidden_or_reordering;
+use tisty_plugin::watching::CLOCK;
 use tisty_session::alarms::{self, Book, Every, Standing, Unit, Wake};
 
-use super::Asked;
+use super::{Asked, live};
 use crate::plugin_bridge::{Approved, json};
 use crate::to_window::{Rang, ToWindow};
 use crate::viewing::plugin_setup;
@@ -252,6 +253,7 @@ pub fn round(app: &tauri::AppHandle) {
     let now = (Timestamp::now(), &TimeZone::system());
     let rung = with(app, |kept| kept.comes(now, Instant::now(), may));
     for rang in rung {
+        live::moved(app, CLOCK, Some(&rang.plugin));
         let ticket = rang.ticket.clone();
         if ToWindow::PluginRang(rang).to(app, TO).is_err() {
             with(app, |kept| kept.ended(&ticket, false, now.0));
@@ -275,7 +277,18 @@ pub fn plugin_rang(
     heard: bool,
 ) -> Answer<()> {
     crate::plugin_capture::only(&window, TO)?;
-    with(&app, |kept| kept.ended(&ticket, heard, Timestamp::now()));
+    let owner = with(&app, |kept| {
+        let owner = kept
+            .waiting
+            .get(&ticket)
+            .map(|(wake, _)| wake.owner.clone());
+        kept.ended(&ticket, heard, Timestamp::now());
+        owner
+    });
+    // One that came once and was heard is there no more.
+    if let Some(owner) = owner {
+        live::moved(&app, CLOCK, Some(&owner));
+    }
     Ok(())
 }
 
@@ -306,13 +319,15 @@ pub fn plugin_alarm_turn(
     off: bool,
 ) -> Answer<Listing> {
     plugin_setup::main_or_its_own(&window, &id)?;
-    with(&app, |kept| {
+    let listing = with(&app, |kept| {
         let (now, here) = (Timestamp::now(), TimeZone::system());
         kept.book
             .turn(&id, &alarm, off, now, &here)
             .map_err(|_| Refusal::of("unwritable"))?;
-        Ok(shown(&kept.book, &id))
-    })
+        Answer::Ok(shown(&kept.book, &id))
+    })?;
+    live::moved(&app, CLOCK, Some(&id));
+    Ok(listing)
 }
 
 #[cfg(test)]

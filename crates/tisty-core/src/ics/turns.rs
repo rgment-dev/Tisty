@@ -59,6 +59,9 @@ fn all<T: PartialEq>(said: &str, one: impl Fn(&str) -> Option<T>) -> Option<Vec<
     Some(out)
 }
 
+/// So many days of one turn are a look more.
+const DAYS_IN_ONE: u32 = 4;
+
 fn number<T: std::str::FromStr>(said: &str) -> Option<T> {
     said.trim_start_matches('+').parse().ok()
 }
@@ -133,7 +136,8 @@ impl Rule {
             if begins > last {
                 break;
             }
-            *left = left.checked_sub(if self.freq == Freq::Yearly { 12 } else { 1 })?;
+            let looks = if self.freq == Freq::Yearly { 12 } else { 1 };
+            *left = left.checked_sub(looks.max(days.len() as u32 / DAYS_IN_ONE))?;
             for day in self.placed(days) {
                 if self.count.is_some_and(|most| out.len() >= most) || day > last {
                     return Some(out);

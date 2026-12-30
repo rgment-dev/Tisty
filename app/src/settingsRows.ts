@@ -1,7 +1,7 @@
 import type { SettingsSection } from "tisty-api";
 import { anyDocumentType } from "./anyDocumentType";
 import { materialHere } from "./backing";
-import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY } from "./featureFlags";
+import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY, PLUGIN_TALKS } from "./featureFlags";
 import { t } from "./locales";
 import { agentsWork } from "./plugins/agentsWork";
 import { anyShortcut } from "./plugins/captures";
@@ -14,7 +14,7 @@ import { dressNow, letsThrough, OFFERED, toneOf } from "./windowLook";
 
 type Word = Parameters<typeof t>[0];
 
-export type Shelf = "door" | "wired" | "folder" | "credit" | "can";
+export type Shelf = "door" | "wired" | "protocol" | "folder" | "credit" | "can";
 
 export interface Row {
   page: Tab;
@@ -99,6 +99,7 @@ export const ROWS = {
   hooks: agents("door", "agentsHooks", "agentsHooksWhy"),
   relay: agents("door", "relayRecordTitle", "relayRecordWhy"),
   wired: agents("wired", "wiringTitle"),
+  talkAgents: agents("protocol", "talkAgents", "talkAgentsWhy", ["agentsTabProtocol"]),
   agentsFolder: agents("folder", "agentsTabFolder", undefined, ["agentsSettingsTitle"]),
   readers: agents("folder", "skillReadersTitle", "skillReadersWhy"),
   measure: agents("folder", "skillUseSetting", "skillUseSettingWhy"),
@@ -135,7 +136,10 @@ export type RowId = keyof typeof ROWS;
 export const ROW_IDS = Object.keys(ROWS) as RowId[];
 
 // The AGENTS folder's shelf asks its keeper, which only the Agents plugin mounts.
-export const shelfOffered = (shelf: Shelf): boolean => shelf !== "folder" || agentsWork();
+export const shelfOffered = (shelf: Shelf): boolean => {
+  if (shelf === "protocol") return PLUGIN_TALKS;
+  return shelf !== "folder" || agentsWork();
+};
 
 /// Whether the row is drawn here and now, so search never sends the person to one that is not there.
 export const offered = (id: RowId, types = anyDocumentType()): boolean => {

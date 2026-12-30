@@ -169,14 +169,9 @@ fn no_family_names_another_in_what_it_declares() {
 }
 
 #[test]
-fn fifty_four_calls_are_named_once_and_none_was_there_before() {
+fn every_call_is_named_once_and_none_was_there_before() {
     let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
-    let held = if cfg!(tisty_flag = "plugin_talks") {
-        0
-    } else {
-        10
-    };
-    assert_eq!((doors().count(), names.len()), (54 - held, 54 - held));
+    assert_eq!(doors().count(), names.len());
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)

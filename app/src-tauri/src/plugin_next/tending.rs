@@ -35,6 +35,11 @@ impl Tended {
             told: None,
         }
     }
+
+    /// What the person did with a click right before is no news to them.
+    fn news(&mut self, pressed: bool) -> Option<(Did, undoing::Back)> {
+        self.told.take().filter(|_| !pressed)
+    }
 }
 
 /// Who asks, and with which permission. It is judged on each task as it stands when it is written.
@@ -53,12 +58,12 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         permission: asked.door.first(),
         stopped: asked.stopped,
     };
-    let Tended { things, told } = match asked.door.name {
+    let mut tended = match asked.door.name {
         "tasks.update" => tending.changed(asked.args),
         "tasks.close" => tending.closed(asked.args),
         _ => Err(Refused::Unknown.into()),
     }?;
-    if let Some((did, back)) = told {
+    if let Some((did, back)) = tended.news(asked.pressed) {
         let done = vec![Done::new(did, back.title())];
         offer(asked.app, asked.record, done, move |app| {
             back.taken(&app.state::<Mutex<Session>>())
@@ -66,7 +71,8 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     }
     let settled = Settled {
         answer: Outcome::Done,
-        things: things
+        things: tended
+            .things
             .into_iter()
             .map(|task| Thing::Task { task: Id(task) })
             .collect(),

@@ -43,8 +43,10 @@ import PluginAsides from "./PluginAsides";
 import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
+import PluginMirrorsStuck from "./PluginMirrorsStuck";
 import { useRemoving } from "./PluginRemoving";
 import { AuthorsGuide } from "./PluginsInvite";
+import PluginsLeft from "./PluginsLeft";
 import { Feedback, Heeded, Note, NoteButton } from "./RowNotes";
 import { Band, Knob, Line, mild, strong } from "./Rows";
 import StillAsking from "./StillAsking";
@@ -355,6 +357,7 @@ export default function Plugins({ tell, fail }: Props) {
           </Note>
         </div>
       )}
+      {PLUGIN_API_NEXT && <PluginMirrorsStuck />}
       {(COMMUNITY_PLUGINS || theirs.length > 0) && (
         <section aria-label={t("pluginsFromCommunity")}>
           <Band
@@ -433,6 +436,7 @@ export default function Plugins({ tell, fail }: Props) {
         working={working}
         onPick={(id) => doing("plugins", pluginDrawsMermaid(id).then(reopened))}
       />
+      <PluginsLeft from={listed} />
     </div>
   );
 }

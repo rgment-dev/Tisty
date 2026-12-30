@@ -1,8 +1,6 @@
 //! A file as rows or as values, each with its secrets under a mark. What it says is looked at as it was written and
 //! again as it is read: a secret behind an escape or between doubled quotes shows only the second time.
 
-use std::collections::HashMap;
-
 use serde_json::{Map, Value};
 
 use crate::ics::{self, Day, Unread};
@@ -394,7 +392,7 @@ fn of_xml(text: &str) -> Option<Value> {
         nodes_limit: MOST_NODES,
         ..Default::default()
     };
-    let read = roxmltree::Document::parse_with_options(text, options).ok()?;
+    let read = crate::bounded_xml::parsed_with(text, options)?;
     of_node(read.root_element(), 0)
 }
 
@@ -529,73 +527,6 @@ impl Cover<'_> {
         let seal = self.seal();
         self.given += alone(&mut said, &seal);
         said
-    }
-}
-
-/// Whether a drawing asks for more strokes than it seems to: a piece used by another that is used in turn grows by
-/// itself, and a few lines would hold for minutes whoever draws them.
-pub fn draws_too_much(svg: &[u8]) -> bool {
-    let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
-        nodes_limit: MOST_NODES,
-        ..Default::default()
-    };
-    let Ok(text) = str::from_utf8(svg) else {
-        return true;
-    };
-    let Ok(read) = roxmltree::Document::parse_with_options(text, options) else {
-        return true;
-    };
-    let named = read
-        .descendants()
-        .filter_map(|one| Some((one.attribute("id")?, one)))
-        .collect();
-    let mut weights = Weights {
-        named,
-        known: HashMap::new(),
-    };
-    weights
-        .of(read.root_element(), 0)
-        .is_none_or(|all| all > MOST_STROKES)
-}
-
-const MOST_STROKES: u64 = 100_000;
-
-struct Weights<'a> {
-    named: HashMap<&'a str, roxmltree::Node<'a, 'a>>,
-    known: HashMap<roxmltree::NodeId, u64>,
-}
-
-impl<'a> Weights<'a> {
-    /// None past how deep anybody draws.
-    fn of(&mut self, node: roxmltree::Node<'a, 'a>, deep: usize) -> Option<u64> {
-        if let Some(known) = self.known.get(&node.id()) {
-            return Some(*known);
-        }
-        if deep > DEEPEST {
-            return None;
-        }
-        // One that comes back to itself is drawn once by nobody.
-        self.known.insert(node.id(), 1);
-        let mut all: u64 = 1;
-        for one in node.attributes() {
-            let said = one.value().trim();
-            let to = match one.name() {
-                "href" => said.strip_prefix('#'),
-                _ => said
-                    .split_once("url(")
-                    .and_then(|(_, rest)| rest.split_once(')'))
-                    .and_then(|(to, _)| to.trim().trim_matches(['"', '\'']).strip_prefix('#')),
-            };
-            if let Some(used) = to.and_then(|to| self.named.get(to).copied()) {
-                all = all.saturating_add(self.of(used, deep + 1)?);
-            }
-        }
-        for one in node.children().filter(roxmltree::Node::is_element) {
-            all = all.saturating_add(self.of(one, deep + 1)?);
-        }
-        self.known.insert(node.id(), all);
-        Some(all)
     }
 }
 

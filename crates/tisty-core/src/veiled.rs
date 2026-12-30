@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 mod commands;
@@ -11,6 +12,7 @@ mod links;
 mod names;
 mod open;
 mod pairs;
+mod pieces;
 mod private_key;
 mod table;
 mod value;
@@ -39,6 +41,15 @@ impl Seal {
             key,
             about: about.into(),
         }
+    }
+
+    /// A print to go on with, which says nothing to whoever has not the key.
+    pub(crate) fn print(&self) -> Sha256 {
+        Sha256::new()
+            .chain_update(b"tisty.print.v1\0")
+            .chain_update(self.key)
+            .chain_update((self.about.len() as u64).to_be_bytes())
+            .chain_update(self.about.as_bytes())
     }
 
     // By its place in the text: the same file reads the same twice, and trying secrets one by one tells nothing.
@@ -159,7 +170,43 @@ pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
 
 /// What reads as a secret in a file, named and by its line, with nothing hidden.
 pub fn told(bytes: &[u8]) -> Vec<Found> {
-    let mut found = veiled(&words(bytes), Hides::Known, &Seal::new([0; 32], "")).found;
+    told_whole(bytes).found
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Told {
+    pub found: Vec<Found>,
+    /// Every line that holds some of one, those it only goes on in too.
+    pub lines: Vec<usize>,
+}
+
+pub fn told_whole(bytes: &[u8]) -> Told {
+    let read = |text: &str| {
+        let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
+        let found = veiler.part(text).found;
+        (found, veiler.holds)
+    };
+    let (mut found, mut lines) = read(&words(bytes));
+    // An empty byte says that some letters take two, or only makes it look so: what any way of reading shows is told.
+    if bytes.contains(&0) {
+        let bare: Vec<u8> = bytes.iter().copied().filter(|one| *one != 0).collect();
+        let mut more = vec![read(&letters(bytes))];
+        // Without them the names of a program run into each other and read as anything.
+        if is_text(&bare) {
+            more.push(read(&letters(&bare)));
+        }
+        for (others, held) in more {
+            for one in others {
+                if !found.contains(&one) {
+                    found.push(one);
+                }
+            }
+            lines.extend(held);
+        }
+        found.sort_by_key(|one| one.line);
+        lines.sort_unstable();
+        lines.dedup();
+    }
     // A key kept in binary has no words to read it by.
     if found.is_empty()
         && bytes.starts_with(&[0x30, 0x82])
@@ -169,8 +216,14 @@ pub fn told(bytes: &[u8]) -> Vec<Found> {
             named: private_key::NAMED.into(),
             line: key.line,
         });
+        lines.push(key.line);
     }
-    found
+    Told { found, lines }
+}
+
+fn is_text(bytes: &[u8]) -> bool {
+    let odd = |one: &&u8| one.is_ascii_control() && !b"\t\n\r\x0c\x1b".contains(one);
+    bytes.iter().filter(odd).count() * 20 <= bytes.len()
 }
 
 /// The words of a file, whether it takes one byte or two for a letter, without the mark some programs open it with.
@@ -234,21 +287,57 @@ pub struct Veiler {
     key: Option<private_key::Open>,
     left: Left,
     variable: Option<variables::Open>,
+    joined: Option<pieces::Goes>,
     given: usize,
     line: usize,
+    holds: Vec<usize>,
+}
+
+/// Where a text can be taken up later as if all before had been read: how many marks it gave, and in how many lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rest {
+    given: usize,
+    line: usize,
+    /// Three quotes that nothing closed yet, by the one they repeat. They may stay so to the end of a file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quotes: Option<char>,
 }
 
 impl Veiler {
     pub fn new(hides: Hides, seal: Seal) -> Self {
+        let start = Rest {
+            given: 0,
+            line: 0,
+            quotes: None,
+        };
+        Self::after(start, hides, seal)
+    }
+
+    pub fn after(rest: Rest, hides: Hides, seal: Seal) -> Self {
         Self {
             hides,
             seal,
             key: None,
-            left: Left::default(),
+            left: Left::within(rest.quotes.and_then(open::three)),
             variable: None,
-            given: 0,
-            line: 0,
+            joined: None,
+            given: rest.given,
+            line: rest.line,
+            holds: Vec::new(),
         }
+    }
+
+    /// `None` while something of a secret is open that the next lines may go on with.
+    pub fn rest(&self) -> Option<Rest> {
+        let shut = self.key.is_none()
+            && self.variable.is_none()
+            && self.joined.is_none()
+            && self.left.is_shut();
+        shut.then_some(Rest {
+            given: self.given,
+            line: self.line,
+            quotes: self.left.quotes.and_then(|with| with.chars().next()),
+        })
     }
 
     /// The next lines, whole ones: a secret cut in the middle of a line would not read as one.
@@ -261,6 +350,9 @@ impl Veiler {
             self.line += 1;
             let body = line.trim_end_matches(['\n', '\r']);
             let hidden = self.hidden(body);
+            if !hidden.is_empty() {
+                self.holds.push(self.line);
+            }
             let from = said.text.len();
             self.write(body, &hidden, &mut said);
             // A line that only went on with what another opened leaves nothing behind it.
@@ -279,6 +371,8 @@ impl Veiler {
         let quotes = self.left.quotes;
         let mut new = self.first_look(&bare);
         self.left.quotes = open::quotes_after(quotes, &bare);
+        let before = self.joined.take();
+        self.joined = look_joined(&bare, before, &mut new);
         // With one thing hidden the rest may read another way, so it is looked at until nothing new shows.
         for _ in 0..MOST_LOOKS {
             new.retain(|one| !is_hidden(&bare[one.at.clone()]));
@@ -292,6 +386,7 @@ impl Veiler {
                 variables::find(&bare, &mut None, &mut new);
             }
             look(&bare, &mut new, &mut Left::within(quotes));
+            self.joined = look_joined(&bare, before, &mut new).or(self.joined);
         }
         // Past that nobody knows what is left of it, so it goes whole.
         let named = all.first().map_or("", |one| one.named.as_str());
@@ -390,6 +485,18 @@ fn look(bare: &str, found: &mut Vec<Hidden>, left: &mut Left) {
     }
 }
 
+fn look_joined(
+    bare: &str,
+    before: Option<pieces::Goes>,
+    found: &mut Vec<Hidden>,
+) -> Option<pieces::Goes> {
+    let read = View::of(bare);
+    if read.escapes() {
+        pieces::find(&read, None, found);
+    }
+    pieces::find(&View::plain(bare), before, found)
+}
+
 // The lines of an old computer end with only half of what others put.
 fn returned(line: &str) -> impl Iterator<Item = &str> {
     let long = line.trim_end_matches(['\n', '\r']).len();
@@ -433,6 +540,9 @@ fn joined(mut all: Vec<Hidden>) -> Vec<Hidden> {
             Some(last) if one.at.start < last.at.end => {
                 last.at.end = last.at.end.max(one.at.end);
                 last.more &= one.more;
+                if last.named.is_empty() {
+                    last.named = one.named;
+                }
             }
             _ => out.push(one),
         }
