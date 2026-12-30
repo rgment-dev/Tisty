@@ -42,6 +42,8 @@ export interface Door {
 export const DOORS: Readonly<Record<string, Door>> = {
   // activity
   // clock
+  "clock.list": { any: ["clock.own"], does: "reads" },
+  "clock.set": { any: ["clock.own"], does: "writes" },
   // device
   // docs
   "docs.createFolder": { any: ["docs.organize"], does: "writes" },
@@ -49,6 +51,10 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "docs.removeEntries": { any: ["docs.write"], does: "writes" },
   "docs.setFields": { any: ["docs.organize"], does: "writes" },
   // drafts
+  "drafts.drop": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.get": { any: ["docs.add", "docs.write", "blocks.write"], does: "reads" },
+  "drafts.hold": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
   // history
   "history.compare": { any: [], does: "asks" },

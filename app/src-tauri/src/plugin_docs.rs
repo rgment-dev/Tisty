@@ -40,6 +40,9 @@ use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_drafted.rs"]
+pub mod drafted;
 #[path = "plugin_docs_entries.rs"]
 mod entries;
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -69,6 +72,8 @@ pub struct Hand {
     pub chosen: bool,
     /// What they last wrote in the quick capture for this plugin.
     pub captured: Option<String>,
+    /// Whether an agent might have told the plugin these words before it lost the permission to talk with one.
+    pub talked: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,14 +138,9 @@ pub fn call(
     admitted(record, method)?;
     caught_up(session)?;
     let said = Asked {
-        session,
-        record,
         #[cfg(tisty_flag = "plugin_api_next")]
         opens: placed::opens(session, record, method, args),
-        #[cfg(not(tisty_flag = "plugin_api_next"))]
-        opens: PERMISSION,
-        hand,
-        stopped,
+        ..Asked::of(session, record, hand, stopped)
     };
     #[cfg_attr(not(tisty_flag = "plugin_api_next"), expect(unused_mut))]
     let mut written = match method {
@@ -209,6 +209,7 @@ pub fn handed(app: &tauri::AppHandle, record: &Installed, sheet: Option<&str>) -
         sheet: sheet.map(str::to_owned),
         chosen,
         captured: app.state::<Captures>().last(&record.id),
+        talked: false,
     }
 }
 
@@ -357,7 +358,11 @@ struct Asked<'a> {
     opens: &'static str,
     hand: &'a Hand,
     stopped: &'a dyn Fn() -> bool,
+    /// Told what a new entry goes to and what it says, right before it is written.
+    about: Option<&'a About<'a>>,
 }
+
+type About<'a> = dyn Fn(&str, &str) -> Result<(), Fault> + 'a;
 
 // What the person writes on a wall of notes is theirs, whether it is the sheet of ideas or a document seen as one.
 fn shown_as<'a>(class: &'a str, body: &str) -> &'a str {
@@ -384,7 +389,23 @@ pub(crate) fn body(said: &str) -> Result<&str, Fault> {
     }
 }
 
-impl Asked<'_> {
+impl<'a> Asked<'a> {
+    fn of(
+        session: &'a Mutex<Session>,
+        record: &'a Installed,
+        hand: &'a Hand,
+        stopped: &'a dyn Fn() -> bool,
+    ) -> Self {
+        Self {
+            session,
+            record,
+            hand,
+            stopped,
+            opens: PERMISSION,
+            about: None,
+        }
+    }
+
     /// What opens the folder of assistants. The leave to write anywhere never did, and one plugin or another has it already.
     fn through(&self) -> Option<(&Installed, &str)> {
         (self.opens != PERMISSION).then_some((self.record, self.opens))
@@ -760,7 +781,7 @@ impl Asked<'_> {
             None => "",
         };
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
-        if !class_within(&now.state, self.record, class, self.opens) {
+        if !class_reached_by(&now.state, self.record, class, self.opens) {
             return Err(Refused::Missing.into());
         }
         if (self.stopped)() {
@@ -783,6 +804,7 @@ impl Asked<'_> {
                         .page;
                     kept_inside(now, &page)?;
                     let was = docs::read(&root, &page).unwrap_or_default();
+                    self.about.map_or(Ok(()), |tell| tell(&page, &was))?;
                     match note {
                         true => crate::answers::diary::sticking(now, alone, words, at, roll),
                         false => crate::answers::diary::writing(now, alone, words, day),
@@ -794,16 +816,17 @@ impl Asked<'_> {
                     let known = now.brainstorm.clone();
                     let sheet = brainstorm::find(&root, &now.state, known.as_deref(), true)
                         .map(|(kept, body)| (kept.file.clone(), body));
-                    let was = match sheet {
+                    let (file, was) = match sheet {
                         Some((file, body)) => {
                             kept_inside(now, &file)?;
-                            body
+                            (file, body)
                         }
                         None => {
                             self.sheet_free(now, &root)?;
-                            String::new()
+                            Default::default()
                         }
                     };
+                    self.about.map_or(Ok(()), |tell| tell(&file, &was))?;
                     let made =
                         crate::answers::brainstorming::jotting(now, alone, words, title, at, roll)
                             .map_err(refused)?;
@@ -903,7 +926,7 @@ impl Asked<'_> {
     fn from(&self, way: Option<Way>) -> Whence {
         Whence {
             way,
-            talks: converses(self.record),
+            talks: self.hand.talked || converses(self.record),
         }
     }
 
@@ -995,15 +1018,20 @@ fn plain(said: &str) -> bool {
 }
 
 pub(crate) fn class_reached(state: &State, record: &Installed, class: &str) -> bool {
-    class_within(state, record, class, PERMISSION)
+    class_reached_by(state, record, class, PERMISSION)
 }
 
-fn class_within(state: &State, record: &Installed, class: &str, opens: &str) -> bool {
+fn class_reached_by(
+    state: &State,
+    record: &Installed,
+    class: &str,
+    permission: &'static str,
+) -> bool {
     let of_class =
         |kept: &&Kept| kept.page_of.is_none() && policy::class_unread(state, kept) == class;
     let mut there = state.papers().filter(of_class).peekable();
     if there.peek().is_some() {
-        return there.all(|kept| doc_judged(state, record, kept, opens, false));
+        return there.all(|kept| doc_judged(state, record, kept, permission, false));
     }
     let seen = match policy::of(state, class).plugins {
         Plugins::Visible => Seen::Visible,
@@ -1021,7 +1049,7 @@ fn class_within(state: &State, record: &Installed, class: &str, opens: &str) -> 
         held_back: false,
         kind,
     };
-    reaches(record, opens, target)
+    reaches(record, permission, target)
 }
 
 pub(crate) fn refused(why: Refusal) -> Fault {

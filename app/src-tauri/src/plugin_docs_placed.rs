@@ -39,7 +39,7 @@ pub(super) fn opens(
             doc_named(&now.state, doc).is_some_and(|kept| doc_within(&now.state, record, kept, ADD))
         }
         (None, Some(kind)) => {
-            let within = |one: &str| super::class_within(&now.state, record, kind, one);
+            let within = |one: &'static str| super::class_reached_by(&now.state, record, kind, one);
             within(ADD) && !within(PERMISSION)
         }
         _ => false,
@@ -446,13 +446,7 @@ pub fn removed(
 ) -> Result<(Written, Taken), Fault> {
     admitted(record, Method::DocsUpdateEntry)?;
     caught_up(session)?;
-    let asked = Asked {
-        session,
-        record,
-        opens: PERMISSION,
-        hand,
-        stopped,
-    };
+    let asked = Asked::of(session, record, hand, stopped);
     let done = asked.took(read(args)?)?;
     let _ = caught_up(session);
     Ok(done)

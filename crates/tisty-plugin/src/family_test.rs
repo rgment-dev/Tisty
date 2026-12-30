@@ -176,7 +176,7 @@ fn every_call_is_named_once_and_none_was_there_before() {
     } else {
         10
     };
-    assert_eq!((doors().count(), names.len()), (51 - held, 51 - held));
+    assert_eq!((doors().count(), names.len()), (52 - held, 52 - held));
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)
