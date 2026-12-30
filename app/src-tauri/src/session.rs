@@ -66,6 +66,8 @@ pub struct Session {
     brain_nudge: crate::herald::Nudge,
     pub brain_moved: crate::herald::Nudge,
     pub paced: crate::plugin_tasks::Pace,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub spent: crate::plugin_synced::Spent,
     pub headed: std::sync::Arc<std::sync::Mutex<links::Headed>>,
     /// A torn tail was set aside since the window last told the person, so it tells them once.
     pub set_aside: bool,
@@ -181,6 +183,8 @@ impl Session {
             brain_nudge: crate::herald::Nudge::default(),
             brain_moved: crate::herald::Nudge::default(),
             paced: crate::plugin_tasks::Pace::default(),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            spent: crate::plugin_synced::Spent::default(),
             headed: std::sync::Arc::default(),
             set_aside,
             ground: std::sync::Arc::default(),

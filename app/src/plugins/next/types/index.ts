@@ -14,6 +14,7 @@ export type * from "./places";
 export type * from "./processes";
 export type * from "./reviews";
 export type * from "./shared";
+export type * from "./store";
 export type * from "./talks";
 export type * from "./tasks";
 export type * from "./tree";

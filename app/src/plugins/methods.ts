@@ -1,6 +1,7 @@
 import type { DocDrawn } from "tisty-api";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { callToken, pluginCall, pluginCancel } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { withOwn } from "./agentsOwn";
 import { withFresh } from "./agentsSeen";
 import {
@@ -78,6 +79,13 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.search": ["docs.private"],
   "docs.listBlocks": ["docs.private"],
   "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
+  // With only what travels, a plugin still keeps and reads that.
+  ...(PLUGIN_API_NEXT && {
+    "store.get": ["store.synced"],
+    "store.set": ["store.synced"],
+    "store.delete": ["store.synced"],
+    "store.list": ["store.synced"],
+  }),
 };
 
 // The plugin's own store: written by Tisty in Rust, so these too are only passed along.
@@ -129,7 +137,7 @@ export const writes = (name: string): boolean =>
 
 // Rust answers calls side by side, so two sent together could end with the older one written last.
 const lineOf = (plugin: string, name: string): string | undefined =>
-  writes(name) || name in KEEPS ? `plugin ${plugin} ${name.split(".")[0]}` : undefined;
+  writes(name) || name.startsWith("store.") ? `plugin ${plugin} ${name.split(".")[0]}` : undefined;
 
 const isRefusal = (word: unknown): word is Refusal =>
   typeof word === "string" && Object.prototype.hasOwnProperty.call(NUMBERS, word);
