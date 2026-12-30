@@ -96,6 +96,10 @@ fn leaving_takes_the_settings_and_not_what_proves_the_store_is_its_own() {
         "leaving would keep where the person let plugins in: {swept:?}"
     );
     assert!(
+        swept.contains(&crate::veil_key::kept(&p.private())),
+        "leaving would keep the key of the marks: {swept:?}"
+    );
+    assert!(
         swept.iter().any(|at| at.ends_with("tisty.log.1")),
         "leaving would keep the rolled-over diary: {swept:?}"
     );

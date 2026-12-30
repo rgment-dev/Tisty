@@ -76,3 +76,16 @@ fn a_path_is_shut_by_any_folder_on_the_way() {
     assert_eq!(at("/", true), None);
     assert_eq!(at("/", false), None);
 }
+
+#[test]
+fn a_stream_of_a_file_of_keys_is_as_shut_as_the_file() {
+    for one in [
+        "credentials::$DATA",
+        "id_rsa:Zone.Identifier",
+        "Login Data::$DATA",
+    ] {
+        assert_eq!(file(one), Some(Shut::Keys), "{one}");
+    }
+    assert_eq!(folder(".ssh::$INDEX_ALLOCATION"), Some(Shut::Keys));
+    assert_eq!(file("notes.txt:Zone.Identifier"), None);
+}
