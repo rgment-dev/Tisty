@@ -8,7 +8,7 @@ Esta guía parte de una plantilla que muestra tus tareas abiertas. Al terminar, 
 
 - Node.js 22.18 o posterior
 - Git
-- [Tisty 1.62](https://www.tisty.app/es/) o posterior
+- [Tisty 1.61](https://www.tisty.app/es/) o posterior
 - Edge o Chrome, para ejecutar las pruebas
 - Conocimientos básicos de TypeScript
 
@@ -17,10 +17,12 @@ Esta guía parte de una plantilla que muestra tus tareas abiertas. Al terminar, 
 Ejecuta este comando en la carpeta de tus proyectos:
 
 ```sh
-npm create tisty-plugin mi-plugin
+npm create tisty-plugin@latest mi-plugin
 ```
 
 La primera vez, npm pide permiso para descargar `create-tisty-plugin`, el creador de plugins: responde `y`. El creador pide el nombre que se muestra, el autor y tu usuario de GitHub, y deja el proyecto en `mi-plugin`. El nombre de esa carpeta es el identificador del plugin.
+
+Esto crea un plugin para la API 1.0. Para usar la 1.1, [pruébala con la candidata de Tisty 1.62](actualizar.md#probar-la-api-11).
 
 ## Paso 2: Compila el plugin
 
@@ -100,7 +102,7 @@ Para ver el cambio en Tisty, elimina el plugin en **Configuración › Complemen
 Para partir de un plugin que se conecta a un sitio, con ajustes, un token y trabajo en segundo plano, agrega `-- --example`:
 
 ```sh
-npm create tisty-plugin mis-pull-requests -- --example pull-requests
+npm create tisty-plugin@latest mis-pull-requests -- --example pull-requests
 ```
 
 Crea una tarea por cada pull request de GitHub con una etiqueta.

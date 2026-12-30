@@ -34,6 +34,8 @@ El SDK es la carpeta `sdk/` de la plantilla. Contiene las funciones para comunic
 
 ## live.ts
 
+Desde la API 1.1.
+
 | Función | Descripción |
 | :-- | :-- |
 | `watch(método, parámetros, función)` | Hace una llamada que solo lee y pasa su respuesta a `función`, ahora y cada vez que cambia. Devuelve la función que la detiene. |
@@ -51,6 +53,8 @@ const stop = await watch("tasks.list", {}, (value) => {
 - Cerrar la página también la detiene.
 
 ## draft.ts
+
+Desde la API 1.1.
 
 `draftFor(lugar)` devuelve el borrador de lo que la persona escribe para un documento, una entrada o una entrada que todavía no existe. Tisty lo conserva, así que cerrar la página no pierde nada. Requiere `docs.add` o `docs.write`.
 

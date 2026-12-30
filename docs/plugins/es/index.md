@@ -2,7 +2,7 @@
 
 Los plugins agregan funciones a Tisty: páginas, comandos, bloques para los documentos y conexiones con otros servicios. Puedes crear uno para tu propio uso o publicarlo en el directorio de Tisty.
 
-Para empezar necesitas Node.js 22.18, Git, Tisty 1.62, Edge o Chrome y conocimientos básicos de TypeScript.
+Para empezar necesitas Node.js 22.18, Git, Tisty 1.61, Edge o Chrome y conocimientos básicos de TypeScript.
 
 ## Qué es Tisty
 

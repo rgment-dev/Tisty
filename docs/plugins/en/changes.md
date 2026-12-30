@@ -2,7 +2,7 @@
 
 ## 1.1.0
 
-It requires Tisty 1.62.0 or later. A plugin written for the API 1.0 keeps working with no change.
+It requires Tisty 1.62.0 or later, which for now is a candidate: [how to try it](updates.md#try-the-api-11). A plugin written for the API 1.0 keeps working with no change.
 
 ### New
 

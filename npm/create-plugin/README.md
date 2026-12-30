@@ -4,7 +4,7 @@ Creates a plugin for [Tisty](https://www.tisty.app/) from a template that builds
 and passes every check.
 
 ```sh
-npm create tisty-plugin my-plugin
+npm create tisty-plugin@latest my-plugin
 ```
 
 It asks for the name of the plugin, the author and your GitHub user. It writes
@@ -15,7 +15,7 @@ work in the background, add `-- --example`. This one adds a task for each pull
 request on GitHub with a label:
 
 ```sh
-npm create tisty-plugin my-plugin -- --example pull-requests
+npm create tisty-plugin@latest my-plugin -- --example pull-requests
 ```
 
 **Next:** follow the [guide](https://plugins.tisty.app/first-plugin) to

@@ -42,7 +42,7 @@ test("the command adds a task", async (t) => {
 | `mine.open("view.html")` | Opens a view, a block or a sheet |
 | `mine.command("count", { doc })` | Runs a command |
 | `mine.ask(view, "events.changed", …)` | Sends an event to the plugin |
-| `mine.ask(view, "live.changed", { watch: "w-1", kind: "whole", value })` | Gives the plugin the new answer of what it watches. `w-1` is the first call it watched, `w-2` the second |
+| `mine.ask(view, "live.changed", { watch: "w-1", kind: "whole", value })` | Gives the plugin the new answer of what it watches. `w-1` is the first call it watched, `w-2` the second. Since the API 1.1 |
 | `mine.asked("tasks.create")` | Returns a list with each time the plugin made that call and its parameters |
 | `refuses("busy")` | Answers with a refusal |
 | `eventually(…)` | Waits until a condition is met |

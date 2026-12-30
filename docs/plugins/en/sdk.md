@@ -34,6 +34,8 @@ The SDK is the folder `sdk/` of the template. It holds the functions to communic
 
 ## live.ts
 
+Since the API 1.1.
+
 | Function | Description |
 | :-- | :-- |
 | `watch(method, parameters, function)` | Makes a call that only reads and passes its answer to `function`, now and each time it changes. It returns the function that stops it. |
@@ -51,6 +53,8 @@ const stop = await watch("tasks.list", {}, (value) => {
 - Closing the page also stops it.
 
 ## draft.ts
+
+Since the API 1.1.
 
 `draftFor(place)` returns the draft of what the person writes for a document, an entry or an entry that does not exist yet. Tisty keeps it, so closing the page loses nothing. It requires `docs.add` or `docs.write`.
 
