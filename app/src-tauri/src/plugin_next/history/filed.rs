@@ -142,7 +142,8 @@ impl Filed<'_> {
 
     /// Keeps what it says now, or gives a name to a copy. No cap takes one with a name, so they are few.
     pub fn keep(&self, version: Option<&str>, name: Option<&str>) -> Result<Thing, Fault> {
-        let all = self.copies();
+        // Also those it is not told of: they take room, and one may have the name of somebody else.
+        let all = linked::kept(self.home, self.at);
         let failed = |_| Fault::from(Refused::Failed);
         let copy = match version {
             Some(version) => {
@@ -151,9 +152,14 @@ impl Filed<'_> {
                 copy
             }
             None => {
+                let from = linked::said_from(self.home, self.at);
+                // Before it is looked for, or the answer would tell whether it is there.
+                let of_nobody = None;
+                if (self.given).is_some_and(|given| !given(from.as_ref().unwrap_or(&of_nobody))) {
+                    return Err(Refused::Missing.into());
+                }
                 let now = (self.says)()?.ok_or(Refused::Missing)?;
                 (self.words)(&now)?;
-                let from = linked::said_from(self.home, self.at);
                 if name.is_some() && named(&all) >= linked::KEPT_AT_MOST {
                     return Err(Refused::Full.into());
                 }

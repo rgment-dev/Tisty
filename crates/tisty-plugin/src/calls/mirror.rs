@@ -27,10 +27,10 @@ const ANY: &[&str] = &[IN, OUT, OBEYED, RUNNABLE];
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(IN, Class::Risky).ready(),
-        permission(OUT, Class::Critical).ready(),
-        delicate(OBEYED, Class::Critical).ready(),
-        delicate(RUNNABLE, Class::Critical).ready(),
+        permission(IN, Class::Risky),
+        permission(OUT, Class::Critical),
+        delicate(OBEYED, Class::Critical),
+        delicate(RUNNABLE, Class::Critical),
     ],
     doors: &[
         asks("mirror.set", ANY).may(&["secrets.pass", FILES]),

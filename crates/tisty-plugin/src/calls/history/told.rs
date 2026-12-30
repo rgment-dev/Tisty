@@ -14,6 +14,7 @@ const UNAPPROVED: Said = (
     Refused::Unapproved,
     "The person did not choose that place for this, or it leads somewhere else now.",
 );
+const TOO_BIG: Said = (Refused::TooBig, "The file is larger than Tisty keeps.");
 const NOT_RUNNING: Said = (
     Refused::NotRunning,
     "The place is in a Linux distribution that is not running.",
@@ -45,6 +46,7 @@ impl Described for HistoryKeep {
             BEHIND,
             BUSY,
             FULL,
+            TOO_BIG,
             UNAPPROVED,
             NOT_RUNNING,
             (
@@ -73,7 +75,7 @@ impl Described for HistoryKeep {
 impl Described for HistoryList {
     const TEXT: Text = Text {
         summary: "Lists the versions there are of a document or of a file of a place, the latest first.",
-        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin keeps, and those that came from documents it may see so; with history.read for one folder of documents, also only those. The rest are not told of. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
+        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin keeps, and those that came from documents it may see so; with history.read for one folder of documents, also only those. The rest are not given, though the names of those that are may show that there are more. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
         result: "versions",
         refusals: &[
             DENIED,
@@ -205,6 +207,7 @@ impl Described for HistoryRestore {
             CHANGED,
             LOCKED,
             BEHIND,
+            TOO_BIG,
             (
                 Refused::Unfit,
                 "It is neither a document as a whole nor a file of a place with text in it, or going back would change what the document is: its type, or what an agent takes it for.",

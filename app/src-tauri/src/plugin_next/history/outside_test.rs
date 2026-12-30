@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use tisty_core::api::syncing::linked;
 use tisty_core::api::syncing::mirror::{Book, Finish};
 use tisty_plugin::calls::files::PlaceKind;
+use tisty_plugin::family::testing::{Early, early};
 use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Grant;
@@ -21,6 +22,8 @@ use super::*;
 struct Lab {
     room: Room,
     outside: tempfile::TempDir,
+    // The permissions of the mirrors wait for what else they open.
+    _early: Early,
 }
 
 impl Lab {
@@ -28,6 +31,7 @@ impl Lab {
         let lab = Self {
             room: room(),
             outside: tempfile::tempdir().unwrap(),
+            _early: early(),
         };
         let folder = lab.outside.path().join("agents");
         std::fs::create_dir(&folder).unwrap();
@@ -63,10 +67,14 @@ impl Lab {
         self.outside.path().join("agents")
     }
 
-    /// As a round of the mirrors writes it: by where the place leads, said plainly.
-    fn writes(&self, file: &str, says: &str) {
+    /// As a round of the mirrors says it: by where the place leads, said plainly.
+    fn root_of(&self, file: &str) -> PathBuf {
         let root = PathBuf::from(standing::shown(&self.folder().canonicalize().unwrap()));
-        let at = file.split('/').fold(root, |at, step| at.join(step));
+        file.split('/').fold(root, |at, step| at.join(step))
+    }
+
+    fn writes(&self, file: &str, says: &str) {
+        let at = self.root_of(file);
         linked::write_over(&self.room.paths().mirrors(), &at, says.as_bytes(), None).unwrap();
     }
 
@@ -288,8 +296,7 @@ fn copies_kept_under_other_capitals_are_found_only_where_the_system_tells_none_a
 
 impl Lab {
     fn writes_from(&self, says: &str, docs: &[&str]) {
-        let root = PathBuf::from(standing::shown(&self.folder().canonicalize().unwrap()));
-        let at = FILE.split('/').fold(root, |at, step| at.join(step));
+        let at = self.root_of(FILE);
         let docs = Some(docs.iter().map(|one| (*one).to_owned()).collect());
         let home = self.room.paths().mirrors();
         linked::write_from(&home, &at, says.as_bytes(), None, &docs).unwrap();
@@ -370,7 +377,6 @@ fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
     )
     .unwrap();
     assert_eq!(lab.says(FILE), "one\n");
-    lab.writes(FILE, "six\n");
 
     let all = ["files.read", "docs.read"].map(|id| grant(id, Reach::Everything));
     let narrow = grant("history.read", Reach::Folder(folder));
@@ -380,15 +386,14 @@ fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
         all.into_iter().chain([narrow]).collect(),
     );
     assert_eq!(lab.versions(&who), ["5", "2"]);
-    lab.writes_from("seven\n", &[]);
-    assert_eq!(lab.versions(&who), ["8", "5", "2"]);
+    lab.writes_from("six\n", &[]);
+    assert_eq!(lab.versions(&who), ["7", "5", "2"]);
 }
 
 impl Lab {
     /// As a round leaves it in its book, for a mirror of that plugin.
     fn keeps(&self, plugin: &str, place: &str, doc: &Page) {
-        let root = PathBuf::from(standing::shown(&self.folder().canonicalize().unwrap()));
-        let at = FILE.split('/').fold(root, |at, step| at.join(step));
+        let at = self.root_of(FILE);
         let home = self.room.paths().mirrors();
         let mut book = Book::open(&home, &tisty_core::machine::here().unwrap()).unwrap();
         let from = format!("{plugin}/rules/{place}");
@@ -462,12 +467,48 @@ fn what_the_older_permissions_turn_into_gives_the_copies_of_the_folder_of_agents
 }
 
 #[test]
+fn who_brings_what_a_file_says_keeps_only_a_file_of_its_mirrors() {
+    let (lab, folder) = Lab::written_from_some(&[PlaceUse::In]);
+    let who = holding(&["history.read", "history.keep", "mirror.in", "docs.read"]);
+    let keeps = |file: &str| {
+        lab.room
+            .call(&who, "history.keep", json!({ "of": now(file) }))
+    };
+    for file in [FILE, "rules/none.txt"] {
+        assert_eq!(keeps(file).unwrap_err().why, Refused::Missing, "{file}");
+    }
+    lab.keeps("scribe", "agents", &lab.doc_in(&folder));
+    assert_eq!(keeps(FILE).unwrap()["answer"], "done");
+}
+
+#[test]
+fn a_name_somebody_else_gave_stays_though_its_copy_is_not_told_of() {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::In]);
+    let folder = lab.room.folder("Work").to_string();
+    let doc = lab.doc_in(&folder);
+    lab.writes(FILE, "one\n");
+    let named = lab.root_of(FILE);
+    let home = lab.room.paths().mirrors();
+    let copy = linked::keep(&home, &named, b"one\n", None).unwrap();
+    linked::name(&home, &named, copy, "theirs").unwrap();
+    linked::say_from(&home, &named, &Some([doc.file.clone()].into())).unwrap();
+    lab.keeps("scribe", "agents", &doc);
+
+    let who = holding(&["history.read", "history.keep", "mirror.in", "docs.read"]);
+    let args = json!({ "of": now(FILE), "name": "mine" });
+    let said = lab.room.call(&who, "history.keep", args).unwrap_err();
+    assert_eq!(said.why, Refused::Unfit);
+    let kept = linked::kept(&home, &named);
+    assert_eq!(kept[0].name.as_deref(), Some("theirs"));
+}
+
+#[test]
 fn copies_take_a_place_given_to_read_or_to_bring_from_and_its_permission() {
     let (lab, folder) = Lab::written_from_some(&[PlaceUse::In]);
     lab.keeps("scribe", "agents", &lab.doc_in(&folder));
     assert_eq!(lab.refuses(&reader()), Refused::Unapproved);
-    let neither = lab.refuses(&holding(&["history.read", "docs.read"]));
-    assert!(matches!(neither, Refused::Lacks(_)), "{neither:?}");
+    let neither = holding(&["history.read", "docs.read"]);
+    assert_eq!(lab.refuses(&neither), Refused::Denied);
     let no_history = holding(&["mirror.in", "docs.read"]);
     assert_eq!(lab.refuses(&no_history), Refused::Denied);
 
