@@ -175,18 +175,26 @@ impl<'a> Ground<'a> {
             return Ok(());
         }
         let lent = self.lent(by, place)?;
-        let given = |one: PlaceUse| lent.uses.contains(&one);
-        let (permission, takes) = match closed::path(at, false) {
-            Some(Shut::Runs) => (RUNNABLE, PlaceUse::Runnable),
-            Some(Shut::Obeys) => (OBEYED, PlaceUse::Obeyed),
-            // The person said that what is there is obeyed, whatever its name.
-            _ if given(PlaceUse::Obeyed) => (OBEYED, PlaceUse::Obeyed),
-            _ => return Ok(()),
+        let (permission, takes) = match self.taken(by, place, at) {
+            Some(PlaceUse::Runnable) => (RUNNABLE, PlaceUse::Runnable),
+            Some(_) => (OBEYED, PlaceUse::Obeyed),
+            None => return Ok(()),
         };
         let record = self.record(by).ok_or(Why::Off)?;
-        match holds(record, permission) && given(takes) {
+        match holds(record, permission) && lent.uses.contains(&takes) {
             true => Ok(()),
             false => Err(Why::Unagreed),
+        }
+    }
+
+    /// What another program does with a file there, when it obeys it or runs it.
+    pub fn taken(&self, by: &Whose, place: &str, at: &Path) -> Option<PlaceUse> {
+        let obeyed = |lent: &Lent| lent.uses.contains(&PlaceUse::Obeyed);
+        match closed::path(at, false) {
+            Some(Shut::Runs) => Some(PlaceUse::Runnable),
+            Some(Shut::Obeys) => Some(PlaceUse::Obeyed),
+            // The person said that what is there is obeyed, whatever its name.
+            _ => (self.lent(by, place).is_ok_and(obeyed)).then_some(PlaceUse::Obeyed),
         }
     }
 

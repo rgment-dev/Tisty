@@ -12,14 +12,14 @@ use tauri::Manager;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{
     Act, Book, Foreseen, Grant, Held, Laid, Thing as Kept, Union, Unset, Ways, Why, foresee,
-    named as mirror_of, unsigned,
+    named as mirror_of, signed, unsigned,
 };
 use tisty_core::event::Op;
 use tisty_core::model::DocId;
+use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::mirror::{MirrorChange, MirrorDoes, MirrorSet, MirrorWay, MirrorsSet};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
@@ -82,6 +82,8 @@ pub struct ShownMirror {
     pub files: usize,
     pub places: Vec<ShownPlace>,
     pub some: Vec<ShownFile>,
+    /// How many files are not among those.
+    pub more: usize,
     /// What the person had said yes to by the same name.
     pub was: Option<ShownWas>,
 }
@@ -92,8 +94,8 @@ pub struct ShownMirror {
 pub struct ShownOf {
     /// Nothing for one with no title.
     pub titles: Vec<Option<String>>,
-    pub folder: Option<String>,
-    pub under: Option<String>,
+    pub folder: Option<Called>,
+    pub under: Option<Called>,
     pub kinds: Vec<String>,
     pub tags: Value,
     pub fields: Value,
@@ -102,10 +104,25 @@ pub struct ShownOf {
     pub computers: bool,
 }
 
+/// What limits a mirror, with its name or with none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Called {
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShownTarget {
+    /// The file, with the names of what each document fills in.
+    pub path: String,
+    /// The words the plugin puts on top of every file.
+    pub head: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ShownPlace {
     pub title: String,
     pub at: String,
+    pub to: Vec<ShownTarget>,
     /// Whether the person had not said yes to it in this mirror.
     pub fresh: bool,
 }
@@ -119,7 +136,7 @@ pub struct ShownFile {
     /// Why it waits, in the person's words.
     pub said: Option<String>,
     /// Whether another program obeys it or runs it.
-    pub taken: Option<Taken>,
+    pub taken: Option<PlaceUse>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -132,13 +149,6 @@ pub enum ShownDoes {
     Joins,
     Removes,
     Waits,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Taken {
-    Obeyed,
-    Runs,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -241,10 +251,11 @@ fn tried(
         let were = self::prints(state, &names);
         names.iter().map(|name| were.get(name).cloned()).collect()
     };
-    let agreed = names.iter().all(|name| {
-        let print = prints.get(name);
-        print.is_some_and(|print| before.granted(name, print).is_some())
-    });
+    // A yes from before is not enough by itself: another computer may have set something else meanwhile.
+    let mut same = names.iter().map(|name| (name, prints.get(name)));
+    let agreed = ops.is_empty()
+        && same
+            .all(|(name, print)| print.is_some_and(|print| before.granted(name, print).is_some()));
     let records = looked.records(record);
     // Those it goes to no more are named to the person too.
     let both = named(&then).into_iter().chain(named(state)).collect();
@@ -261,6 +272,8 @@ fn tried(
     }
     let mut mirrors = Vec::new();
     let mut roots = BTreeMap::new();
+    // Every document is read for it, so it is done once.
+    let laid_before = std::cell::LazyCell::new(|| ground.laid(state, &looked.here, &before));
     for (key, union) in all {
         let name = mirror_of(&by, key);
         let old = state.mirrors().find(|one| one.name() == name);
@@ -274,9 +287,10 @@ fn tried(
                 roots.insert(one.place.clone(), root);
             }
         }
-        let mut some = files(looked, &laid, &seen, &book, &name);
+        let mut some = files(looked, &ground, &laid, &seen, (&book, &name));
         let there = some.iter().filter(|one| one.does != ShownDoes::Removes);
         let many = there.count();
+        let more = some.len().saturating_sub(MOST_TOLD);
         some.truncate(MOST_TOLD);
         mirrors.push(ShownMirror {
             way: way(union.ways),
@@ -287,8 +301,9 @@ fn tried(
             files: many,
             places: places(&ground, record, union, was.as_ref()),
             some,
+            more,
             was: was.map(|was| ShownWas {
-                docs: ground.laid(state, &looked.here, &before).docs_of(&name),
+                docs: laid_before.docs_of(&name),
                 gone: gone(&ground, record, &was, union),
             }),
         });
@@ -374,40 +389,55 @@ fn shares(laid: &Laid, mine: &BTreeMap<String, &Union>) -> bool {
         .any(|one| others.contains(&path_key(one.at())))
 }
 
-/// Every file of one mirror as the person is shown it: first what another program obeys or runs, then what waits.
+/// Every file of one mirror as the person is shown it: first what another program obeys or runs, then what goes away and
+/// what waits.
 fn files(
     looked: &Looked,
+    ground: &Ground<'_>,
     laid: &Laid,
     seen: &[Foreseen],
-    book: &Book,
-    name: &str,
+    (book, name): (&Book, &str),
 ) -> Vec<ShownFile> {
     let (now, left) = seen.split_at(laid.due.len());
     let due = laid.due.iter().zip(now);
-    let due = due
-        .filter(|(due, _)| due.mirror == name)
-        .map(|(_, one)| one);
-    let left = left.iter().filter(|one| {
-        let from = book.row(&one.at).and_then(|row| unsigned(&row.from));
-        from.is_some_and(|(by, key, _)| mirror_of(&by, key) == name)
+    let due = due.filter(|(due, _)| due.mirror == name);
+    let due = due.map(|(due, one)| (due.from().to_owned(), one));
+    let left = left.iter().filter_map(|one| {
+        let from = &book.row(&one.at)?.from;
+        let (by, key, _) = unsigned(from)?;
+        (mirror_of(&by, key) == name).then(|| (from.clone(), one))
     });
-    let seen = due.chain(left);
-    let mut all: Vec<_> = seen
-        .map(|one| file(looked, &one.doc, &one.at, one.act, one.there.is_some()))
+    let taken = |from: &str, at: &Path| {
+        let (by, _, place) = unsigned(from)?;
+        ground.taken(&by, place, at)
+    };
+    let mut all: Vec<_> = (due.chain(left))
+        .map(|(from, one)| {
+            let there = one.there.is_some();
+            let shown = file(looked, &one.doc, &one.at, one.act, there);
+            (taken(&from, &one.at), shown)
+        })
         .collect();
     let held = laid.held.iter().filter(|one| one.mirror == name);
     all.extend(held.filter_map(|one| {
         let (at, doc) = one.at.as_deref().zip(one.doc)?;
-        Some(file(
-            looked,
-            &doc.to_string(),
-            at,
-            Act::Wait(one.why),
-            false,
-        ))
+        let from = signed(&one.mirror, one.place.as_deref()?);
+        let shown = file(looked, &doc.to_string(), at, Act::Wait(one.why), false);
+        Some((taken(&from, at), shown))
     }));
+    let mut all: Vec<ShownFile> = all
+        .into_iter()
+        .map(|(taken, one)| ShownFile { taken, ..one })
+        .collect();
     all.sort_by(|a, b| {
-        let first = |one: &ShownFile| (one.taken.is_none(), one.does != ShownDoes::Waits);
+        let first = |one: &ShownFile| {
+            let goes = match one.does {
+                ShownDoes::Removes => 0,
+                ShownDoes::Waits => 1,
+                _ => 2,
+            };
+            (one.taken.is_none(), goes)
+        };
         first(a).cmp(&first(b)).then_with(|| a.at.cmp(&b.at))
     });
     all
@@ -424,11 +454,11 @@ fn way(ways: Ways) -> MirrorWay {
 fn of(state: &State, union: &Union) -> ShownOf {
     let of = &union.of;
     let title = |id: &DocId| state.docs.get(id)?.title.clone();
-    let folder = of.folder.and_then(|id| state.folders.get(&id));
+    let folder = |id| state.folders.get(id).map(|one| one.name.clone());
     ShownOf {
         titles: of.docs.iter().map(title).collect(),
-        folder: folder.map(|one| one.name.clone()),
-        under: of.parent.as_ref().and_then(title),
+        folder: of.folder.as_ref().map(|id| Called { title: folder(id) }),
+        under: of.parent.as_ref().map(|id| Called { title: title(id) }),
         kinds: of.kinds.iter().cloned().collect(),
         tags: json!(of.tags),
         fields: json!(of.fields),
@@ -451,8 +481,18 @@ fn places(
         Some(ShownPlace {
             title,
             at: shown(&root),
+            to: targets(union, &one.place),
             fresh: was.is_some_and(|was| !known(was)),
         })
+    })
+    .collect()
+}
+
+fn targets(union: &Union, place: &str) -> Vec<ShownTarget> {
+    let all = union.to.iter().filter(|one| one.place == place);
+    all.map(|one| ShownTarget {
+        path: one.at.clone(),
+        head: one.form.head.clone(),
     })
     .collect()
 }
@@ -490,11 +530,7 @@ fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFi
         at: shown(at),
         does,
         said: (does == ShownDoes::Waits).then(|| says(looked.lang, word)),
-        taken: match closed::path(at, false) {
-            Some(Shut::Obeys) => Some(Taken::Obeyed),
-            Some(Shut::Runs) => Some(Taken::Runs),
-            _ => None,
-        },
+        taken: None,
     }
 }
 
@@ -634,12 +670,13 @@ fn agreed(
             })?;
         prints(&session.state, &names)
     };
-    // Cut before this, it is set and nothing moves: on this computer it still waits for a yes.
-    let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
+    // Cut before this, it is set and nothing moves: on this computer it still waits for a yes, and that is what is said.
+    let half = || Refusal::of("mirrorsHalf");
+    let machine = looked.machine().ok_or_else(half)?;
     Book::change(&looked.home(), machine, |all| {
         *all = granted(std::mem::take(all), &book);
     })
-    .map_err(|_| Refusal::of("unwritable"))?;
+    .map_err(|_| half())?;
     let keys = asked.all.iter().map(|(key, _)| key.clone()).collect();
     Ok(done(keys, tried.changes, tried.more))
 }

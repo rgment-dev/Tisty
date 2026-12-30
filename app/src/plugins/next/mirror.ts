@@ -14,7 +14,15 @@ export const MIRROR_SET = "mirror.set";
 const DECLINED: MirrorsSet = { answer: "declined", mirrors: [], changes: [], more: false };
 
 // What stopped a yes, as the plugin hears it.
-const STOPPED = { mirrorsChanged: "changed", mirrorsFull: "full" } as const;
+const STOPPED = {
+  mirrorsChanged: "changed",
+  mirrorsFull: "full",
+  mirrorsHalf: "failed",
+  unwritable: "failed",
+} as const;
+
+const stops = (code: unknown): code is keyof typeof STOPPED =>
+  typeof code === "string" && code in STOPPED;
 
 const onlyTries = (args: unknown) => (args as { try?: unknown } | null)?.try === true;
 
@@ -41,7 +49,7 @@ async function askedOnce(
           set = await pluginMirroredYes(plugin.id, shown.sheet);
         } catch (problem) {
           const code = codeOf(problem);
-          if (code === "mirrorsChanged" || code === "mirrorsFull") stopped = code;
+          if (stops(code)) stopped = code;
           throw problem;
         }
       },

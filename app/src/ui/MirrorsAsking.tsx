@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { MirrorFile, MirrorOf, MirrorPlace, MirrorShown } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
 import type { MirrorsAsked } from "../plugins/asking";
@@ -19,7 +20,7 @@ const DOES = {
   waits: "pluginMirrorWaits",
 } as const;
 
-const TAKEN = { obeyed: "pluginMirrorObeyed", runs: "pluginMirrorRuns" } as const;
+const TAKEN = { obeyed: "pluginMirrorObeyed", runnable: "pluginMirrorRuns" } as const;
 
 const listed = (all: readonly string[]) => all.map(plainToSee).join(", ");
 
@@ -28,8 +29,8 @@ const titled = (title: string | null) => (title ? plainToSee(title) : t("untitle
 // Every limit is said, or the person would take it for more than it is.
 function limits(of: MirrorOf): string[] {
   const all: string[] = [];
-  if (of.folder) all.push(fill("pluginMirrorFolder", plainToSee(of.folder)));
-  if (of.under) all.push(fill("pluginMirrorUnder", plainToSee(of.under)));
+  if (of.folder) all.push(fill("pluginMirrorFolder", titled(of.folder.title)));
+  if (of.under) all.push(fill("pluginMirrorUnder", titled(of.under.title)));
   if (of.kinds.length > 0)
     all.push(fill("pluginMirrorKinds", listed(of.kinds.map((one) => typeSaid(one)))));
   if (of.tags.length > 0) all.push(fill("pluginMirrorTags", listed(of.tags)));
@@ -59,7 +60,19 @@ function Which({ one }: { one: MirrorShown }) {
   );
 }
 
-function Place({ one, docs }: { one: MirrorPlace; docs: number }) {
+function Head({ said }: { said: string }) {
+  return (
+    <>
+      <span className="mt-1 block text-[11.5px] text-hue-amber">{t("pluginMirrorHead")}</span>
+      <span className="mt-1 block max-h-40 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-md border border-hair px-2 py-1 font-mono text-[11.5px]">
+        {said.split("\n").map(plainToSee).join("\n")}
+      </span>
+    </>
+  );
+}
+
+function Place({ one, mirror }: { one: MirrorPlace; mirror: MirrorShown }) {
+  const every = mirror.of.titles.length === 0;
   return (
     <li className="py-1">
       <span className="font-semibold">{plainToSee(one.title)}</span>
@@ -68,9 +81,21 @@ function Place({ one, docs }: { one: MirrorPlace; docs: number }) {
       </span>
       {one.fresh && (
         <span className="block text-[11.5px] text-hue-amber">
-          {perCount("pluginMirrorFresh", docs)}
+          {mirror.way === "in"
+            ? t("pluginMirrorFreshIn")
+            : perCount("pluginMirrorFresh", mirror.docs)}
         </span>
       )}
+      {one.to.map(({ path, head }) => (
+        <Fragment key={path}>
+          {every && (
+            <span className="block text-[11.5px] text-soft">
+              {t("pluginMirrorPath")} <PathSaid at={path} />
+            </span>
+          )}
+          {head && <Head said={head} />}
+        </Fragment>
+      ))}
     </li>
   );
 }
@@ -88,8 +113,7 @@ function File({ one }: { one: MirrorFile }) {
 }
 
 function Mirror({ one }: { one: MirrorShown }) {
-  const { was, some } = one;
-  const more = one.files - some.filter((file) => file.does !== "removes").length;
+  const { was, some, more } = one;
   const asks = one.asks.out || one.asks.back;
   return (
     <section className="mt-4 border-hair text-[12.5px] leading-relaxed text-ink [&+&]:border-t [&+&]:pt-4">
@@ -102,7 +126,7 @@ function Mirror({ one }: { one: MirrorShown }) {
       )}
       <ul className="mt-2">
         {one.places.map((place) => (
-          <Place key={place.at} one={place} docs={one.docs} />
+          <Place key={place.at} one={place} mirror={one} />
         ))}
       </ul>
       {was && was.gone.length > 0 && (

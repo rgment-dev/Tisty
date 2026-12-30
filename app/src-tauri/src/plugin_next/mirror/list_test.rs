@@ -339,3 +339,24 @@ fn a_plugin_that_is_off_keeps_nothing() {
     std::fs::write(off.join("kanban-board"), "").unwrap();
     assert!(ids(true).is_empty());
 }
+
+#[test]
+fn one_that_may_not_go_to_the_file_shares_it_with_nobody() {
+    let one = |why| tisty_core::api::syncing::mirror::Held {
+        mirror: "one.example/notes".into(),
+        place: Some("notes".into()),
+        doc: Some(ulid::Ulid::generate()),
+        at: Some("AGENTS.md".into()),
+        why,
+    };
+    let laid = Laid {
+        held: vec![one(Why::Unagreed), one(Why::Barred)],
+        ..Laid::default()
+    };
+    assert!(rivals(&laid).is_empty());
+    let laid = Laid {
+        held: vec![one(Why::Two), one(Why::Two)],
+        ..Laid::default()
+    };
+    assert_eq!(rivals(&laid)[&path_key(Path::new("AGENTS.md"))].len(), 2);
+}

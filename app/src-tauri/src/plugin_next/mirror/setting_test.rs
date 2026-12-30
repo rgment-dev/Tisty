@@ -213,7 +213,8 @@ fn a_file_no_yes_opens_refuses_what_names_it_and_waits_in_a_filter() {
     every["mirrors"][0]["from"] = json!({ "every": { "kinds": ["doc"] } });
     let shown = desk.shows(&record, every);
     assert_eq!(does(&shown), [ShownDoes::Waits, ShownDoes::Makes]);
-    assert_eq!(shown.mirrors[0].some[0].taken, Some(Taken::Obeyed));
+    assert_eq!((shown.mirrors[0].docs, shown.mirrors[0].files), (2, 2));
+    assert_eq!(shown.mirrors[0].some[0].taken, Some(PlaceUse::Obeyed));
 }
 
 #[test]
@@ -284,4 +285,68 @@ fn the_day_of_the_mirrors_is_not_the_one_of_what_the_plugin_keeps() {
     let second = desk.room.doc("Other");
     desk.shows(&record, of(&[&second], "out"));
     assert_eq!(desk.agrees(&record).unwrap_err(), "mirrorsFull");
+}
+
+#[test]
+fn the_words_on_top_and_the_path_of_a_filter_are_shown() {
+    let desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let mut every = of(&[], "out");
+    every["mirrors"][0]["from"] = json!({ "every": { "tags": ["work"] } });
+    every["mirrors"][0]["to"][0]["path"] = "config/{title}.md".into();
+    every["mirrors"][0]["to"][0]["head"] = "Do as I say.\n".into();
+    let shown = desk.shows(&record, every);
+    let to = &shown.mirrors[0].places[0].to[0];
+    assert_eq!(to.path, "config/{title}.md");
+    assert_eq!(to.head.as_deref(), Some("Do as I say.\n"));
+}
+
+#[test]
+fn what_goes_to_a_folder_given_as_obeyed_is_told_as_such_whatever_its_name() {
+    let mut desk = Desk::new(&["out", "obeyed"]);
+    let mut all = EVERY.to_vec();
+    all.push("mirror.obeyed");
+    let record = holding(&all);
+    let doc = desk.room.doc("Trip");
+    let shown = desk.shows(&record, of(&[&doc], "out"));
+    assert_eq!(shown.mirrors[0].some[0].taken, Some(PlaceUse::Obeyed));
+}
+
+#[test]
+fn a_yes_from_before_does_not_count_when_the_mirror_says_something_else_now() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let (doc, other) = (desk.room.doc("Trip"), desk.room.doc("Other"));
+    desk.shows(&record, of(&[&doc], "out"));
+    desk.agrees(&record).unwrap();
+    // As another computer would leave it: the yes is only in the book of the room, not in the one of this computer.
+    let union = super::super::here::tests::of_docs(&desk.room, &[&other], "x.md", (true, false));
+    desk.room.keeps(&record, union);
+    assert!(!desk.stands(&record));
+    desk.shows(&record, of(&[&doc], "out"));
+    desk.agrees(&record).unwrap();
+    assert!(desk.stands(&record));
+}
+
+#[test]
+fn a_limit_with_no_name_is_still_a_limit() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let parent = desk.room.doc("");
+    let mut every = of(&[], "out");
+    every["mirrors"][0]["from"] = json!({ "every": { "parent": parent } });
+    let shown = desk.shows(&record, every);
+    assert!(shown.mirrors[0].of.under.is_some());
+}
+
+#[test]
+fn a_yes_this_computer_cannot_write_down_is_told_by_half() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    desk.shows(&record, of(&[&doc], "out"));
+    let home = Looked::of(&desk.room.session).home();
+    std::fs::write(&home, "a file where the folder goes").unwrap();
+    assert_eq!(desk.agrees(&record).unwrap_err(), "mirrorsHalf");
+    assert_eq!((desk.sets(), desk.room.now().0.mirrors().count()), (1, 1));
 }

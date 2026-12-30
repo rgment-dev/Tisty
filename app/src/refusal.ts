@@ -260,6 +260,7 @@ const KNOWN = [
   "placesFull",
   "mirrorsChanged",
   "mirrorsFull",
+  "mirrorsHalf",
   "undoChanged",
   "writesBehind",
   "notKeptBefore",

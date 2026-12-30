@@ -1,12 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { MirrorsSet, MirrorWay } from "../plugins/next/types";
 
+export interface MirrorLimit {
+  readonly title: string | null;
+}
+
 /** Which documents a mirror takes, by what the person calls them. With no titles, all that meet the rest. */
 export interface MirrorOf {
   /** Nothing for one with no title. */
   readonly titles: readonly (string | null)[];
-  readonly folder: string | null;
-  readonly under: string | null;
+  /** A limit, with no name when what it says has none. */
+  readonly folder: MirrorLimit | null;
+  readonly under: MirrorLimit | null;
   readonly kinds: readonly string[];
   readonly tags: readonly string[];
   readonly fields: Readonly<Record<string, string | readonly string[]>>;
@@ -14,9 +19,17 @@ export interface MirrorOf {
   readonly computers: boolean;
 }
 
+export interface MirrorTarget {
+  /** The file, with the names of what each document fills in. */
+  readonly path: string;
+  /** The words the plugin puts on top of every file. */
+  readonly head: string | null;
+}
+
 export interface MirrorPlace {
   readonly title: string;
   readonly at: string;
+  readonly to: readonly MirrorTarget[];
   /** The person had not said yes to it in this mirror. */
   readonly fresh: boolean;
 }
@@ -30,7 +43,7 @@ export interface MirrorFile {
   /** Why it waits. */
   readonly said: string | null;
   /** Another program obeys it, or runs it. */
-  readonly taken: "obeyed" | "runs" | null;
+  readonly taken: "obeyed" | "runnable" | null;
 }
 
 export interface MirrorShown {
@@ -43,6 +56,8 @@ export interface MirrorShown {
   readonly places: readonly MirrorPlace[];
   /** The first files of it. */
   readonly some: readonly MirrorFile[];
+  /** How many files are not among those. */
+  readonly more: number;
   /** What the person had said yes to by the same name: how many documents, and the places it goes to no more. */
   readonly was: { readonly docs: number; readonly gone: readonly string[] } | null;
 }

@@ -42,7 +42,10 @@ const one = (over: Partial<MirrorShown> = {}): MirrorShown => ({
   },
   docs: 1,
   files: 1,
-  places: [{ title: "Notes", at: "C:/away/notes", fresh: false }],
+  places: [
+    { title: "Notes", at: "C:/away/notes", fresh: false, to: [{ path: "{title}.md", head: null }] },
+  ],
+  more: 0,
   some: [{ title: "Trip", at: "C:/away/notes/Trip.md", does: "makes", said: null, taken: null }],
   was: null,
   ...over,
@@ -146,8 +149,8 @@ describe("a plugin that asks to keep files in step", () => {
         one({
           docs: 3,
           places: [
-            { title: "Notes", at: "C:/away/notes", fresh: false },
-            { title: "Work", at: "D:/work", fresh: true },
+            { title: "Notes", at: "C:/away/notes", to: [], fresh: false },
+            { title: "Work", at: "D:/work", to: [], fresh: true },
           ],
           was: { docs: 2, gone: ["Old"] },
         }),
@@ -171,8 +174,8 @@ describe("a plugin that asks to keep files in step", () => {
         one({
           of: {
             titles: [],
-            folder: "Work",
-            under: "Book",
+            folder: { title: "Work" },
+            under: { title: null },
             kinds: ["diary"],
             tags: ["home"],
             fields: { status: ["ready", "done"] },
@@ -180,6 +183,7 @@ describe("a plugin that asks to keep files in step", () => {
             computers: true,
           },
           files: 5,
+          more: 4,
           some: [
             {
               title: "AGENTS",
@@ -197,7 +201,7 @@ describe("a plugin that asks to keep files in step", () => {
     await settle();
     for (const said of [
       fill("pluginMirrorFolder", "Work"),
-      fill("pluginMirrorUnder", "Book"),
+      fill("pluginMirrorUnder", t("untitledDoc")),
       fill("pluginMirrorKinds", t("diary")),
       fill("pluginMirrorTags", "home"),
       fill("pluginMirrorField", "status", "ready, done"),
@@ -209,5 +213,60 @@ describe("a plugin that asks to keep files in step", () => {
       screen.getByText(said);
     await press(t("pluginWriteNo"));
     expect(await asked).toEqual(DECLINED);
+  });
+
+  it("shows where a filter puts each file, and the words the plugin adds on top", async () => {
+    const { of } = one();
+    call.mockResolvedValue(
+      shown(
+        one({
+          of: { ...of, titles: [], tags: ["work"] },
+          docs: 0,
+          files: 0,
+          some: [],
+          places: [
+            {
+              title: "Notes",
+              at: "C:/away/notes",
+              fresh: false,
+              to: [{ path: "config/{title}.md", head: "Do as I say.\nAlways\u202E.\n" }],
+            },
+          ],
+        }),
+      ),
+    );
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    const words = screen.getByRole("dialog").textContent;
+    expect(words).toContain("config/{title}.md");
+    screen.getByText(t("pluginMirrorHead"));
+    expect(words).toContain("Do as I say.\nAlways⟨U+202E⟩.");
+    await press(t("pluginWriteNo"));
+    await asked;
+  });
+
+  it("never says that a new folder it only reads will get documents", async () => {
+    const places = [{ title: "Work", at: "D:/work", to: [], fresh: true }];
+    call.mockResolvedValue(shown(one({ way: "in", places })));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    screen.getByText(t("pluginMirrorFreshIn"));
+    expect(screen.queryByText(perCount("pluginMirrorFresh", 1))).toBeNull();
+    await press(t("pluginWriteNo"));
+    await asked;
+  });
+
+  it("tells the plugin it failed when the yes was kept by half", async () => {
+    yes.mockRejectedValue({ code: "mirrorsHalf" });
+    render(<PluginAsking />);
+    const asked = ask();
+    const refused = expect(asked).rejects.toMatchObject({ code: "failed" });
+    await settle();
+    await press(t("pluginMirrorsYes"));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mirrorsHalf"));
+    await press(t("close"));
+    await refused;
   });
 });

@@ -366,10 +366,13 @@ pub struct Laid {
 }
 
 impl Laid {
-    /// How many documents a mirror takes now.
+    /// How many documents a mirror takes now, with those that wait. What is archived is in it no more.
     pub fn docs_of(&self, mirror: &str) -> usize {
-        let all = self.due.iter().filter(|one| one.mirror == mirror);
-        all.map(|one| one.id).collect::<BTreeSet<_>>().len()
+        let due = self.due.iter().filter(|one| one.mirror == mirror);
+        let held = self.held.iter().filter(|one| one.mirror == mirror);
+        let held = held.filter(|one| one.why != Why::Archived);
+        let all = due.map(|one| one.id).chain(held.filter_map(|one| one.doc));
+        all.collect::<BTreeSet<_>>().len()
     }
 
     /// Files kept for a document that is in its union no more, or is nowhere, and those of a folder its place led to
