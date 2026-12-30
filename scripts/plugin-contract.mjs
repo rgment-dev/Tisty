@@ -90,7 +90,10 @@ function declared(name, schema) {
     return `${text}export type ${name} =\n${words.join("\n")};\n`;
   }
   if (!shapes) {
-    if (schema.type === "object" && !schema.properties) return `${text}export type ${name} = Record<string, never>;\n`;
+    if (schema.type === "object" && !schema.properties) {
+      const held = schema.additionalProperties ? typeOf(schema, name) : "Record<string, never>";
+      return `${text}export type ${name} = ${held};\n`;
+    }
     if (schema.type !== "object") {
       const line = `export type ${name} = ${typeOf(schema, name)};`;
       if (!schema.enum || line.length <= LONGEST_LINE) return `${text}${line}\n`;

@@ -291,6 +291,20 @@ pub enum FieldWanted {
     Any(Few<Line<LONGEST_WANTED>, MOST_WAYS>),
 }
 
+/// What a header says, by the name of each field, as docs.setFields takes it.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct FieldsRead(pub BTreeMap<String, FieldRead>);
+
+/// The same as a [`FieldValue`], as long as the person wrote it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum FieldRead {
+    Yes(bool),
+    Number(f64),
+    Words(String),
+    Several(Vec<String>),
+}
+
 /// Which documents: those that meet all of what it says.
 #[derive(Debug, Default, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -408,8 +422,8 @@ mod schema {
     use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 
     use super::{
-        FieldValue, FieldWanted, LONGEST_FIELD, LONGEST_FIELD_VALUE, LONGEST_WANTED,
-        MOST_FIELD_VALUES, MOST_WAYS, Named,
+        FieldRead, FieldValue, FieldWanted, FieldsRead, LONGEST_FIELD, LONGEST_FIELD_VALUE,
+        LONGEST_WANTED, MOST_FIELD_VALUES, MOST_WAYS, Named,
     };
 
     impl<T: JsonSchema, const MOST: usize> JsonSchema for Named<T, MOST> {
@@ -427,6 +441,37 @@ mod schema {
                 "maxProperties": MOST,
                 "propertyNames": { "minLength": 1, "maxLength": LONGEST_FIELD },
                 "additionalProperties": made.subschema_for::<T>(),
+            })
+        }
+    }
+
+    impl JsonSchema for FieldsRead {
+        fn schema_name() -> Cow<'static, str> {
+            "FieldsRead".into()
+        }
+
+        fn json_schema(made: &mut SchemaGenerator) -> Schema {
+            json_schema!({
+                "description": "What a header says, by the name of each field, as docs.setFields takes it.",
+                "type": "object",
+                "additionalProperties": made.subschema_for::<FieldRead>(),
+            })
+        }
+    }
+
+    impl JsonSchema for FieldRead {
+        fn inline_schema() -> bool {
+            true
+        }
+
+        fn schema_name() -> Cow<'static, str> {
+            "FieldRead".into()
+        }
+
+        fn json_schema(_: &mut SchemaGenerator) -> Schema {
+            json_schema!({
+                "type": ["string", "number", "boolean", "array"],
+                "items": { "type": "string" },
             })
         }
     }

@@ -1,10 +1,10 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
-import type { Deleted, ListOfKey, SaidData, Stored } from "tisty-api";
+import type { Deleted, DocsGetArgs, ListOfKey, SaidData, Stored } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
 import type { ClockRangArgs, ClockSetArgs } from "./clock";
 import type { DeviceRecordArgs } from "./device";
-import type { DocsCreateFolderArgs, DocsMoveArgs, DocsSetFieldsArgs } from "./docs";
+import type { DocRead, DocsCreateFolderArgs, DocsMoveArgs, DocsSetFieldsArgs } from "./docs";
 import type {
   DraftCard,
   DraftsDropArgs,
@@ -142,7 +142,7 @@ export interface RefusalData extends Before.RefusalData {
 export interface TistyMethods
   extends Omit<
     Before.TistyMethods,
-    "store.delete" | "store.get" | "store.list" | "store.set" | "tree.show"
+    "docs.get" | "store.delete" | "store.get" | "store.list" | "store.set" | "tree.show"
   > {
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
@@ -220,8 +220,10 @@ export interface TistyMethods
    */
   "files.add": { args: FilesAddArgs; value: FileAdded };
   /**
-   * Changes the fields and the tags of a document, and leaves its words alone. The person is told,
-   * with a way to undo it. Permission `docs.organize` (medium). Since 1.1.
+   * Changes the fields and the tags of documents, and leaves their words alone. All of them, or
+   * none. The person is told once, with a way to undo it. The fields that say what a document is,
+   * such as kind, are not a plugin's to change, and tags have addTags and removeTags. Permission
+   * `docs.organize` (medium). Since 1.1.
    */
   "docs.setFields": { args: DocsSetFieldsArgs; value: Settled };
   /**
@@ -435,6 +437,12 @@ export interface TistyMethods
    * `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
+  /**
+   * Reads one document the plugin reaches. A locked or archived document is read only with
+   * docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
+   * `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.get": { args: DocsGetArgs; value: DocRead };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each
