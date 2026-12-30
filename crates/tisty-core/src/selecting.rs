@@ -32,6 +32,9 @@ pub enum Computer {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Selection {
+    /// One of these.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub docs: BTreeSet<DocId>,
     /// In it or in any folder below.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder: Option<FolderId>,
@@ -148,7 +151,8 @@ impl Selection {
             by.map(|one| sight.state.hosts.get(one).unwrap_or(one)) == Some(sight.computer)
                 || homeless(sight.state, kept)
         };
-        self.parent.is_none_or(|id| kept.page_of == Some(id))
+        (self.docs.is_empty() || self.docs.contains(&kept.id))
+            && self.parent.is_none_or(|id| kept.page_of == Some(id))
             && self.folder.is_none_or(|id| up.contains(&id))
             && self.tags.iter().all(|tag| kept.tags.contains(tag))
             && (self.computers.is_empty() || computer())
@@ -169,6 +173,12 @@ impl Selection {
     fn agrees(&self, state: &State, kept: &Kept, fields: &[front::Field]) -> bool {
         self.mark()
             .is_none_or(|one| one.agrees(fields, computer_of(state, &folders_up(state, kept))))
+    }
+
+    /// Whether its header and its folder say that a document is for one computer, as whoever asks declared it.
+    pub(crate) fn for_one_computer(&self, state: &State, kept: &Kept, body: &str) -> bool {
+        let there = |one: &ComputerMark| one.is_in(&front::fields(body));
+        self.mark().is_some_and(there) && computer_of(state, &folders_up(state, kept)).is_some()
     }
 
     fn mark(&self) -> Option<&ComputerMark> {
@@ -221,11 +231,6 @@ fn homeless(state: &State, kept: &Kept) -> bool {
 fn computer_of<'s>(state: &'s State, up: &[FolderId]) -> Option<&'s DeviceId> {
     up.iter()
         .find_map(|id| state.folders.get(id)?.computer.as_ref())
-}
-
-/// Whether the folder it is in, or any above, is for one computer.
-pub(crate) fn of_a_computer(state: &State, kept: &Kept) -> bool {
-    computer_of(state, &folders_up(state, kept)).is_some()
 }
 
 fn folders_up(state: &State, kept: &Kept) -> Vec<FolderId> {
