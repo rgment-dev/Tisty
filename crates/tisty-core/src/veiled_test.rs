@@ -659,6 +659,7 @@ fn a_line_made_to_take_long_does_not() {
         "https://a?token=",
         "password: ''' ",
         "password #",
+        "password *",
         "# password ",
     ] {
         let took = |size: usize| {
@@ -898,6 +899,25 @@ const IN_SIGHT: &[&str] = &[
     "password:\n  a {T}\n",
     "password:\n  {T}\n  {T}\nuser: me\n",
     "contrase\u{c3}\u{b1}a_bd={T}",
+    "password：{T}",
+    "password ： {T}",
+    "contraseña：\n{T}\n",
+    "La clave es:\n{T}\n",
+    "La clave del wifi es:\n\n{T}\n",
+    "The password for the shop is:\n```\n{T}\n```\n",
+    "**La contraseña es:**\n{T}\n",
+    "password -> {T}",
+    "- clave → {T}",
+    "DB_PASSWORD -> {T}, y ya",
+    "<password>\n{T}\n</password>\n",
+    "  <password>\n    {T}\n  </password>\n  <user>me</user>\n",
+    "<string name=\"password\">{T}</string>",
+    "<entry key=\"db.password\">{T}</entry>",
+    "\"password\"\t\"{T}\"",
+    "\"user\"\t\"me\"\n\"password\"\t\"{T}\"\n",
+    "\"password\"\t\"location\"\n\"{T}\"\t\"home\"\n",
+    "The shop password -> {T}",
+    "«password\"\t\"\nDB_PASSWORD={T}\n",
 ];
 
 #[test]
@@ -936,6 +956,10 @@ fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
         "&& PGPASSWORD=correcthorse psql",
         "docker run -e DB_PASSWORD=correcthorse shop",
         "\u{feff}password: correcthorse",
+        "password：correcthorse",
+        "<password>\ncorrecthorse\n</password>",
+        "<string name=\"password\">correcthorse</string>",
+        "\"password\"\t\"correcthorse\"",
         "password = \"correct horse battery staple\"",
         "postgres://me:84719263@db/shop",
         "tool --password=correcthorse",
@@ -1083,6 +1107,41 @@ fn what_opens_nothing_hides_nothing_after_it() {
             "pub password: &'static str,\npub port: u16,\nrun(1, 2, 3)\n",
             "pub port: u16,\nrun(1, 2, 3)",
         ),
+        (
+            "La clave es:\n\nConfiar en el equipo.\n",
+            "Confiar en el equipo.",
+        ),
+        (
+            "La clave del éxito es:\n- probar 2 veces\n- no correr\n",
+            "- probar 2 veces\n- no correr",
+        ),
+        (
+            "The password is:\n\n- at least 12 letters\n- never the same\n",
+            "- at least 12 letters\n- never the same",
+        ),
+        ("All tests pass -> phase2 starts\n", "-> phase2 starts"),
+        ("Contraseña -> Ajustes -> Cuenta\n", "-> Ajustes -> Cuenta"),
+        (
+            "match name {\n    Password -> check2(one)\n}\n",
+            "-> check2(one)",
+        ),
+        (
+            "fn password(&self) -> Option<String2> {\n",
+            "-> Option<String2> {",
+        ),
+        (
+            "<string name=\"password_short\">escribe otra vez algo largo</string>\n",
+            "escribe otra vez algo largo",
+        ),
+        (
+            "<string name=\"password\">Contraseña</string>\n<label id=\"password\">Escribe la nueva</label>\n",
+            ">Contraseña</string>\n<label id=\"password\">Escribe la nueva<",
+        ),
+        (
+            "<Password>\n  <Field />\n</Password>\nrun2()\n",
+            "<Field />\n</Password>\nrun2()",
+        ),
+        ("\"password\"\t\"note\"\t\"totp2\"\n", "\"note\"\t\"totp2\""),
         (
             "Rotar `DB_PASSWORD=` en el .env\nluego, abc12345, y ya\n",
             "luego, abc12345, y ya",
@@ -1404,6 +1463,48 @@ fn what_stands_under_a_name_is_hidden_by_itself_and_as_far_as_it_goes() {
     ]);
     let said = hid("password:\n  Tr0ub4dor3xK\n  username: me\n  host: db\n").text;
     assert!(said.ends_with("\n  username: me\n  host: db\n"), "{said}");
+}
+
+#[test]
+fn a_text_cut_anywhere_is_still_read() {
+    for form in IN_SIGHT {
+        let whole = form.replace("{T}", T);
+        let once = serde_json::Value::from(whole.clone()).to_string();
+        let twice = serde_json::Value::from(once.clone()).to_string();
+        for text in [whole, once, twice] {
+            for (at, _) in text.char_indices() {
+                hid(&text[..at]);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_day_a_setting_or_a_test_under_a_name_is_none_of_its_own() {
+    for text in [
+        "Password:\n2026-12-30",
+        "## Token\n\n```\nTISTY_FLAGS=plugin_api_next2\n```",
+        "tests that pass:\ntest_login2",
+        "The tests that pass:\n- test_login2\n- test_logout3",
+        "## Checks that must pass\n\nbuild_x64",
+    ] {
+        assert_eq!(hid(text).text, text);
+    }
+    for (text, secret) in [
+        ("password:\n  2026-12-30", "2026-12-30"),
+        ("## Password\n\nDB_PASSWORD=hunter2x", "hunter2x"),
+        ("## Contraseña\n\nWIFI_CASA=hunter2x9", "hunter2x9"),
+        ("## Token\n\nGITHUB_PROD=aB3dE6gH9jK2", "aB3dE6gH9jK2"),
+        (
+            "## Token\n\nGITHUB_PROD=4f9d2c7ab1e84d60",
+            "4f9d2c7ab1e84d60",
+        ),
+        ("## Token\n\nabcDEF123456==", "abcDEF123456"),
+        ("The wifi pass:\nhunter2x9", "hunter2x9"),
+        ("pass:\nhunter2x9", "hunter2x9"),
+    ] {
+        assert!(!hid(text).text.contains(secret), "{text:?}");
+    }
 }
 
 #[test]
