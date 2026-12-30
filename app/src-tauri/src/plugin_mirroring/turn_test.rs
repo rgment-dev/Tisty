@@ -588,6 +588,19 @@ fn a_mirror_that_is_not_in_order_stands_still_and_that_of_another_plugin_goes_on
 }
 
 #[test]
+fn a_place_that_is_not_in_order_stands_still_and_one_that_is_away_is_not_told() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let mirror = mirror::named(&whose(), "notes");
+    let told = room.round_after(&|_, _| [mirror::signed(&mirror, "notes")].into());
+    assert_eq!(told.unready, ["one.example".to_owned()].into());
+    assert_eq!(room.says("One.md"), None);
+    let told = room.round_after(&|_, _| [mirror::signed(&mirror, "away")].into());
+    assert!(told.unready.is_empty());
+    assert!(room.says("One.md").is_some());
+}
+
+#[test]
 fn a_file_of_one_that_is_not_in_order_is_not_for_another_to_take() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");

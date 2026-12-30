@@ -37,7 +37,7 @@ pub struct Ground<'a> {
     /// Shows what there is outside Tisty on this computer, looked at anew each time.
     pub on: &'a dyn Fn(Look<'_>),
     /// Puts in order what has to be before anything moves, such as the notes of an earlier Tisty, and gives back the
-    /// mirrors it could not. Those stand still, and no other for them.
+    /// mirrors it could not, or what signs the files of one of their places. Those stand still, and no other for them.
     pub before: &'a dyn Fn(&Aside, &Path) -> BTreeSet<String>,
     /// The plugin as the person has it now, or nothing when it is off, paused, withdrawn or gone.
     pub standing: &'a dyn Fn(&Whose) -> Option<Installed>,
@@ -134,8 +134,11 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         return Ran::Nothing;
     };
     // A file that one of those goes to is not for another to take while they stand still.
-    let kept: BTreeSet<String> = (laid.due.iter())
-        .filter(|one| unready.contains(&one.mirror))
+    let still = |one: &&Due| unready.contains(&one.mirror) || unready.contains(one.from());
+    let still: Vec<&Due> = laid.due.iter().filter(still).collect();
+    // A place that is away has no files, so nothing is told of it.
+    let waits: BTreeSet<String> = still.iter().map(|one| one.mirror.clone()).collect();
+    let kept: BTreeSet<String> = (still.iter())
         .map(|one| path_key(&one.thing().at))
         .collect();
     laid.due
@@ -156,7 +159,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     Ran::Done(Told {
         noted: before.is_ok_and(|before| before != book),
         unready: (owners.iter())
-            .filter(|(name, _)| unready.contains(*name))
+            .filter(|(name, _)| unready.contains(*name) || waits.contains(*name))
             .map(|(_, one)| one.whose.plugin.clone())
             .collect(),
         stood,
