@@ -46,6 +46,8 @@ mod pieces;
 mod platform;
 mod plugged;
 mod plugin_agents;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_aside;
 mod plugin_bridge;
 mod plugin_bridge_platform;
 mod plugin_bundled;
@@ -82,6 +84,8 @@ mod plugin_settings;
 mod plugin_sheets;
 mod plugin_sites;
 mod plugin_swap;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_synced;
 mod plugin_talked;
 mod plugin_tasks;
 mod plugin_trees;
@@ -860,6 +864,7 @@ pub(crate) fn opened(
         let home = session.paths.plugins();
         plugin_bundled::moved_home(session.paths.cache(), &home);
         plugin_swap::mended(&home);
+        answers::plugins::given_again(&home);
         let (private, plugins) = (session.paths.private(), home.clone());
         std::thread::spawn(move || plugin_secrets::forget_removed(&private, &plugins));
         let community = answers::plugins::community_waits(&session);

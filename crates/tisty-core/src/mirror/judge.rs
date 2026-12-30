@@ -93,6 +93,8 @@ pub struct Case<'a> {
     pub others: bool,
     /// Its words were last the person's on another computer, and here they wait each time.
     pub elsewhere: bool,
+    /// Its union never took it anywhere on this computer, and the first time waits.
+    pub first: bool,
     /// The document leaves no word in the file.
     pub blank: bool,
     pub answer: Option<&'a Answer>,
@@ -128,6 +130,8 @@ pub enum Why {
     /// The document was left with no words, and would empty its file or make one with none.
     Blank,
     Elsewhere,
+    /// Its union would take it out for the first time on this computer.
+    First,
     /// Another document goes to the same file.
     Two,
     /// The folder is not here: a disk away, not files thrown away.
@@ -163,19 +167,23 @@ pub enum Why {
 }
 
 pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
+    let first = case.first && case.ways.out;
     let there = match drift {
-        Drift::Same => return Act::Rest,
-        Drift::Agreed => return Act::Note,
+        Drift::Same if !first => return Act::Rest,
+        Drift::Agreed if !first => return Act::Note,
         Drift::File { now }
         | Drift::Both { now }
         | Drift::Stranger { now }
         | Drift::Older { now } => Some(printed(now)),
+        Drift::Same | Drift::Agreed => Some(here.to_owned()),
         Drift::New | Drift::Doc | Drift::Gone => None,
     };
     let told = case
         .answer
         .filter(|one| one.here == here && (there.is_none() || one.there == there));
     match told.map(|one| one.keep) {
+        Some(_) if *drift == Drift::Same => return Act::Rest,
+        Some(_) if *drift == Drift::Agreed => return Act::Note,
         Some(Side::Doc) if case.ways.out => return Act::Write,
         Some(Side::File) if case.ways.back && there.is_some() => return Act::Bring,
         _ => {}
@@ -185,6 +193,7 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
         Drift::New | Drift::Doc if case.blank => Act::Wait(Why::Blank),
         Drift::New | Drift::Doc if case.others => Act::Wait(Why::Others),
         Drift::New | Drift::Doc if case.elsewhere => Act::Wait(Why::Elsewhere),
+        Drift::New | Drift::Doc | Drift::Same | Drift::Agreed if first => Act::Wait(Why::First),
         Drift::New | Drift::Doc if case.asks.out => Act::Wait(Why::Asks),
         Drift::New | Drift::Doc => Act::Write,
         Drift::File { .. } if !case.ways.back => Act::Wait(Why::OnlyOut),
@@ -196,13 +205,14 @@ pub fn decide(drift: &Drift, here: &str, case: &Case<'_>) -> Act {
         Drift::Stranger { .. } => Act::Wait(Why::Stranger),
         Drift::Older { .. } => Act::Wait(Why::Older),
         Drift::Gone => Act::Wait(Why::Gone),
-        Drift::Same | Drift::Agreed => Act::Rest,
+        Drift::Same => Act::Rest,
+        Drift::Agreed => Act::Note,
     }
 }
 
 // Joining writes both sides, so it needs all that each way needs on its own.
 fn joins(case: &Case<'_>) -> bool {
-    let free = case.asks.none() && !(case.others || case.elsewhere || case.blank);
+    let free = case.asks.none() && !(case.others || case.elsewhere || case.first || case.blank);
     case.ways.out && case.ways.back && free
 }
 

@@ -4,7 +4,14 @@ use super::Hidden;
 use super::value;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Open {
+pub(super) struct Open {
+    what: What,
+    /// It opened in a note, and ends with it.
+    noted: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum What {
     Quote(String),
     /// Everything up to the line that says this word.
     Until(String),
@@ -26,12 +33,15 @@ pub(super) fn find(line: &str, open: &mut Option<Open>, found: &mut Vec<Hidden>)
             more,
         });
     };
-    if let Some(left) = open.take() {
-        let goes_on = match &left {
-            Open::Quote(with) => !closes(said, with),
-            Open::Until(word) if said == word => return,
-            Open::Until(word) => word != ")" || !said.ends_with(')'),
-            Open::Next => said.ends_with('\\'),
+    let left = open
+        .take()
+        .filter(|left| !left.noted || said.starts_with(['#', ';']));
+    if let Some(left) = left {
+        let goes_on = match &left.what {
+            What::Quote(with) => !closes(said, with),
+            What::Until(word) if said == word => return,
+            What::Until(word) => word != ")" || !said.ends_with(')'),
+            What::Next => said.ends_with('\\'),
         };
         if goes_on {
             *open = Some(left);
@@ -49,9 +59,7 @@ pub(super) fn find(line: &str, open: &mut Option<Open>, found: &mut Vec<Hidden>)
                 return;
             }
             hide(ends - value.len(), ends, name, false);
-            if !noted {
-                *open = left_open(value);
-            }
+            *open = left_open(value).map(|what| Open { what, noted });
         }
         None if noted => {
             let mut after_a_name = false;
@@ -103,28 +111,30 @@ fn assigned(line: &str) -> Option<(&str, usize)> {
     plain.then_some((name, mark + 1))
 }
 
-fn left_open(value: &str) -> Option<Open> {
+fn left_open(value: &str) -> Option<What> {
     // $'one' takes more than one line as any other quote does, and a list goes on to where it closes.
     if value.starts_with('(') && !value.ends_with(')') {
-        return Some(Open::Until(")".into()));
+        return Some(What::Until(")".into()));
     }
     let value = value.strip_prefix('$').unwrap_or(value);
     for with in ["\"\"\"", "'''", "\"", "'", "`"] {
         if let Some(rest) = value.strip_prefix(with) {
-            return (!closes(rest, with)).then(|| Open::Quote(with.to_owned()));
+            return (!closes(rest, with)).then(|| What::Quote(with.to_owned()));
         }
     }
-    if let Some((_, word)) = value.split_once("<<") {
+    if let Some((before, word)) = value.split_once("<<")
+        && (before.is_empty() || before.contains("$("))
+    {
         let word = word
             .trim_start_matches('-')
             .trim()
             .trim_matches(['"', '\'']);
         let word = word.split([' ', '"', '\'', ')']).next().unwrap_or_default();
         if word.starts_with(|one: char| one.is_alphabetic()) {
-            return Some(Open::Until(word.to_owned()));
+            return Some(What::Until(word.to_owned()));
         }
     }
-    value.ends_with('\\').then_some(Open::Next)
+    value.ends_with('\\').then_some(What::Next)
 }
 
 fn closes(said: &str, with: &str) -> bool {

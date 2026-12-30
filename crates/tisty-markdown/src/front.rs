@@ -48,6 +48,11 @@ pub fn fields(text: &str) -> Vec<Field> {
     fields_within(text, BLOCK_AT_MOST, |_| false)
 }
 
+/// Whether its header holds more than is read of one, so that `fields` says none though there may be some.
+pub fn past(text: &str) -> bool {
+    span(text).is_some_and(|at| at.len() > BLOCK_AT_MOST || within(&text[at], |_| false).is_none())
+}
+
 /// The same, only to be shown on a card, with the property called `prose` as long as its block lets it be.
 pub fn own_fields(text: &str, prose: &str) -> Vec<Field> {
     fields_within(text, OWN_BLOCK_AT_MOST, |key| {
@@ -56,10 +61,15 @@ pub fn own_fields(text: &str, prose: &str) -> Vec<Field> {
 }
 
 fn fields_within(text: &str, block: usize, long: impl Fn(&str) -> bool) -> Vec<Field> {
-    let Some(at) = span(text).filter(|at| at.len() <= block) else {
-        return Vec::new();
-    };
-    let inner: Vec<&str> = text[at].lines().collect();
+    span(text)
+        .filter(|at| at.len() <= block)
+        .and_then(|at| within(&text[at], long))
+        .unwrap_or_default()
+}
+
+// None when it holds too many or too long.
+fn within(header: &str, long: impl Fn(&str) -> bool) -> Option<Vec<Field>> {
+    let inner: Vec<&str> = header.lines().collect();
     let mut out: Vec<Field> = Vec::new();
     let mut listing = false;
     for line in &inner[1..inner.len().saturating_sub(1)] {
@@ -97,10 +107,7 @@ fn fields_within(text: &str, block: usize, long: impl Fn(&str) -> bool) -> Vec<F
             .filter(|one| !long(&one.key))
             .flat_map(|one| &one.values)
             .any(|one| one.chars().count() > VALUE_AT_MOST);
-    match past {
-        true => Vec::new(),
-        false => out,
-    }
+    (!past).then_some(out)
 }
 
 pub fn title(text: &str) -> Option<String> {

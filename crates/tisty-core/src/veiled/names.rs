@@ -1,5 +1,7 @@
 //! What a name promises about the value beside it.
 
+use std::borrow::Cow;
+
 use super::value::Name;
 use crate::agent::{sounds_like_a_credential, words_of};
 
@@ -32,6 +34,7 @@ const PASSWORDS: &[&str] = &[
     "PASSWORT",
     "CONTRASEÑA",
     "CONTRASENA",
+    "CONTRASEA",
     "SENHA",
     "MNEMONIC",
     "SEEDPHRASE",
@@ -165,8 +168,17 @@ fn said_in_the_open(loud: &str) -> bool {
         && !loud.contains("PASS")
 }
 
+/// What is left of a letter that was written in two, or that could not be read.
+pub(super) fn is_lost(one: char) -> bool {
+    matches!(one, '\u{300}'..='\u{36f}' | '\u{fffd}')
+}
+
 pub(super) fn of(name: &str, before: &str) -> Option<Name> {
-    let alone = name.trim_matches(['-', '.', '_']);
+    let whole: Cow<'_, str> = match name.contains(is_lost) {
+        true => name.replace(is_lost, "").into(),
+        false => name.into(),
+    };
+    let alone = whole.trim_matches(['-', '.', '_']);
     if alone.is_empty() || !may_say_it(alone) {
         return None;
     }

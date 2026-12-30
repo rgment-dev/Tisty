@@ -17,6 +17,7 @@ vi.mock("../api/plugins", () => ({
 import { docAddress } from "../api/documents";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginCall, pluginCancel } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
 import { BridgeRefusal, granted, openBridge, type Refusal } from "../plugins/bridge";
 import { handOf } from "../plugins/gesture";
@@ -77,6 +78,14 @@ describe("reads", () => {
     for (const name of ["store.get", "store.set", "store.delete", "store.list"]) {
       expect(methods[name].permission).toBe("store.own");
     }
+  });
+
+  it("opens the store with what travels too once the next minor is on, all of it in one line", () => {
+    const methods = Object.entries(reads("kanban-board"));
+    const store = methods.filter(([name]) => name.startsWith("store."));
+    expect(new Set(store.map(([, one]) => one.line)).size).toBe(1);
+    for (const [, { beside }] of store)
+      expect(beside).toEqual(PLUGIN_API_NEXT ? ["store.synced"] : undefined);
   });
 
   it("opens ui.setItems with the bars or, without them, with the views or the sheets", () => {
