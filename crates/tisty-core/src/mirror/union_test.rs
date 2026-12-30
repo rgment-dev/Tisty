@@ -1634,3 +1634,79 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
     let told = let_go(&home, HERE, &what, true, &roots).unwrap();
     assert_eq!(told[0].act, Act::Leave);
 }
+
+fn pieces_to(to: serde_json::Value) -> Union {
+    read(json!({
+        "of": { "kinds": ["note"] },
+        "to": to,
+        "ways": { "out": true, "back": false },
+    }))
+}
+
+fn one_piece(at: &str, kind: &str, way: &str) -> serde_json::Value {
+    json!({ "place": "out", "at": at, "part": { "kind": kind, "at": way } })
+}
+
+#[test]
+fn a_file_takes_several_pieces_and_never_the_same_twice_nor_whole_beside_them() {
+    let theme = one_piece("s.json", "key", "theme");
+    let whole = json!({ "place": "out", "at": "S.json" });
+    let apart = json!([theme, one_piece("s.json", "key", "size")]);
+    assert_eq!(pieces_to(apart).fits(), Ok(()));
+    for twice in [
+        json!([theme, theme]),
+        json!([theme, one_piece("S.json", "key", "theme")]),
+        json!([theme, whole]),
+        json!([whole, theme]),
+    ] {
+        assert_eq!(
+            pieces_to(twice.clone()).fits(),
+            Err(Unset::Twice),
+            "{twice}"
+        );
+    }
+}
+
+#[test]
+fn a_piece_written_two_ways_is_the_same_piece() {
+    let to = json!([
+        one_piece("s.json", "key", "a.b"),
+        one_piece("s.json", "key", "\"a\".b"),
+    ]);
+    assert_eq!(pieces_to(to).fits(), Err(Unset::Twice));
+}
+
+#[test]
+fn a_piece_only_goes_out_with_nothing_above_it_to_a_file_that_takes_it() {
+    let theme = one_piece("s.json", "key", "theme");
+    let mut both = pieces_to(json!([theme]));
+    both.ways.back = true;
+    assert_eq!(both.fits(), Err(Unset::Alone));
+    let mut headed = theme.clone();
+    headed["form"] = json!({ "head": "---\n" });
+    assert_eq!(pieces_to(json!([headed])).fits(), Err(Unset::Alone));
+    for (at, kind, way, why) in [
+        ("s.md", "key", "theme", Unfit::Format),
+        ("s.md", "item", "list", Unfit::Format),
+        ("s.json", "line", "export A", Unfit::Format),
+        ("s.json", "key", "mcpServers.mine", Unfit::Connects),
+        ("mcp.json", "item", "list", Unfit::Connects),
+        ("s.json", "key", "a..b", Unfit::At),
+    ] {
+        let to = json!([one_piece(at, kind, way)]);
+        assert_eq!(pieces_to(to).fits(), Err(Unset::Piece(why)), "{at} {way}");
+    }
+}
+
+#[test]
+fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
+    let whole = serde_json::to_value(plain()).unwrap();
+    assert!(!whole.to_string().contains("\"part\":"), "{whole}");
+    let parted = pieces_to(json!([one_piece("s.json", "key", "theme")]));
+    let said = serde_json::to_value(&parted).unwrap();
+    assert_eq!(
+        said["to"][0]["part"],
+        json!({ "kind": "key", "at": "theme" })
+    );
+    assert_eq!(read(said), parted);
+}
