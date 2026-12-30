@@ -8,7 +8,7 @@ use crate::permission::{Class, TABLE, rule_of};
 use crate::record::{Installed, Standing};
 use crate::trust::Provenance;
 
-const PERMISSIONS: [(&str, Class); 30] = [
+const PERMISSIONS: &[(&str, Class)] = &[
     ("activity.read", Class::Medium),
     ("clock.own", Class::Minimal),
     ("device.record", Class::Risky),
@@ -35,19 +35,22 @@ const PERMISSIONS: [(&str, Class); 30] = [
     ("secrets.pass", Class::Critical),
     ("sends.confirmed", Class::Critical),
     ("store.synced", Class::Minimal),
+    #[cfg(tisty_flag = "plugin_talks")]
     ("talks.open", Class::Critical),
+    #[cfg(tisty_flag = "plugin_talks")]
     ("talks.send", Class::Critical),
     ("tasks.change", Class::Medium),
     ("tasks.close", Class::Medium),
 ];
 
-const DELICATE: [&str; 7] = [
+const DELICATE: &[&str] = &[
     "device.record",
     "mirror.obeyed",
     "mirror.runnable",
     "network.local",
     "secrets.pass",
     "sends.confirmed",
+    #[cfg(tisty_flag = "plugin_talks")]
     "talks.send",
 ];
 
@@ -78,10 +81,22 @@ fn a_delicate_one_is_never_asked_for_at_install() {
         .collect();
     optional.sort_unstable();
     assert_eq!(optional, DELICATE);
-    for id in DELICATE {
+    for &id in DELICATE {
         assert!(read(&asking(id, true)).is_err(), "{id}");
         assert!(read(&asking(id, false)).is_ok(), "{id}");
     }
+}
+
+/// Held back alone, it takes nothing else with it: whoever asks for it asks for what is not there.
+#[cfg(not(tisty_flag = "plugin_talks"))]
+#[test]
+fn with_talking_held_back_nothing_of_it_is_there() {
+    for id in ["talks.open", "talks.send"] {
+        assert!(rule_of(id).is_none(), "{id}");
+        assert!(read(&asking(id, false)).is_err(), "{id}");
+    }
+    assert!(doors().all(|one| !one.name.starts_with("talks.")));
+    assert!(rule_of("sends.confirmed").is_some());
 }
 
 #[test]
@@ -91,7 +106,12 @@ fn none_is_kept_for_tisty_s_own_plugins() {
         .filter(|one| !Provenance::Loose.allows(one))
         .map(|one| one.id)
         .collect();
-    assert_eq!(reviewed, ["talks.open", "talks.send"]);
+    let talking: &[&str] = if cfg!(tisty_flag = "plugin_talks") {
+        &["talks.open", "talks.send"]
+    } else {
+        &[]
+    };
+    assert_eq!(reviewed, talking);
     assert!(rules().all(|one| one.reviewed_only != Provenance::Listed.allows(one)));
 }
 
@@ -137,7 +157,9 @@ fn no_family_names_another_in_what_it_declares() {
         .iter()
         .filter(|name| read(name).contains("pub const FAMILY"))
         .collect();
-    assert_eq!(families.len(), FAMILIES.len());
+    // Talking may be held back alone.
+    let held = usize::from(!cfg!(tisty_flag = "plugin_talks"));
+    assert_eq!(families.len(), FAMILIES.len() + held);
     for one in &families {
         for other in families.iter().filter(|other| other != &one) {
             let reached = read(one).contains(&format!("{other}::"));
@@ -149,7 +171,12 @@ fn no_family_names_another_in_what_it_declares() {
 #[test]
 fn fifty_one_calls_are_named_once_and_none_was_there_before() {
     let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
-    assert_eq!((doors().count(), names.len()), (51, 51));
+    let held = if cfg!(tisty_flag = "plugin_talks") {
+        0
+    } else {
+        10
+    };
+    assert_eq!((doors().count(), names.len()), (51 - held, 51 - held));
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)

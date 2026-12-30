@@ -8,7 +8,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, s
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use crate::agents::{OF_ANOTHER_SESSION, Way};
+use crate::agents::{Familiar, OF_ANOTHER_SESSION};
 use crate::talk::{Errand, State, Talk, Why};
 use crate::wire;
 
@@ -55,10 +55,12 @@ pub struct Held {
     pub leash: Box<dyn Leash>,
 }
 
-pub struct Opening<'a> {
-    pub way: &'a Way,
-    /// The very file to run, which the person's own system or the person named, and never a plugin.
+pub struct Opening {
+    pub knows: &'static [Familiar],
+    /// The very file to run, which the person named, and never a plugin.
     pub program: PathBuf,
+    /// Each goes as it is: nothing reads them on the way.
+    pub args: Vec<String>,
     /// Where it starts, empty and Tisty's: a script of Windows looks for its programs first where it starts.
     pub room: PathBuf,
     pub errand: Errand,
@@ -129,17 +131,18 @@ pub struct Open {
 }
 
 impl Open {
-    pub fn begin(opening: Opening<'_>, begin: Begin<'_>, tell: Tell) -> std::io::Result<Self> {
+    pub fn begin(opening: Opening, begin: Begin<'_>, tell: Tell) -> std::io::Result<Self> {
         let Opening {
-            way,
+            knows,
             program,
+            args,
             room,
             errand,
             patience,
         } = opening;
         let mut command = Command::new(program);
         command
-            .args(way.args)
+            .args(args)
             .current_dir(room)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -157,7 +160,7 @@ impl Open {
             }
         });
         let shared = Arc::new(Shared {
-            talk: Mutex::new(Talk::begin(way, errand)),
+            talk: Mutex::new(Talk::begin(knows, errand)),
             turned: Condvar::new(),
             says: Mutex::new(Some(says)),
             ended: Mutex::new(false),
@@ -229,6 +232,11 @@ impl Open {
         self.wait();
     }
 
+    /// Ends it now, with no goodbye and without waiting for it.
+    pub fn end(&self) {
+        let _ = self.end.send(());
+    }
+
     /// Until the agent and all it started are gone.
     pub fn wait(&self) {
         let mut ended = held(&self.shared.ended);
@@ -248,7 +256,7 @@ impl Open {
 
 impl Drop for Open {
     fn drop(&mut self) {
-        let _ = self.end.send(());
+        self.end();
     }
 }
 

@@ -150,6 +150,11 @@ impl Paths {
         self.cache.join("addon-runs")
     }
 
+    /// The empty folders where the agents a plugin talks with start, and write when nobody chose another.
+    pub fn plugin_talks(&self) -> PathBuf {
+        self.cache.join("addon-talks")
+    }
+
     /// This computer's unsaved task words: never in `data`, which travels to other computers.
     pub fn drafts(&self) -> PathBuf {
         self.private().join("drafts")

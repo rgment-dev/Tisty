@@ -189,6 +189,22 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         viewing::plugin_window::plugin_block,
         viewing::plugin_window::plugin_block_order,
         plugin_lending::plugin_blocks_lent,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::opening::plugin_talk_look,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::opening::plugin_talk_yes,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agents,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agents_on,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agent_keep,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agent_on,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agent_remove,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agent_try,
         answers::directory::directory_open,
         answers::directory::directory_refresh,
         answers::directory::directory_install,

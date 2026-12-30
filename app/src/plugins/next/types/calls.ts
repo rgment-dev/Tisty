@@ -323,7 +323,9 @@ export interface TistyMethods
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
-   * Undoes a mirror. Its files stay, or go if the person agrees. What it kept in Tisty stays.
+   * Undoes a mirror, or takes away the files of one thing. They go only if the person agrees. What
+   * it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or
+   * place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.
    * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
    * `mirror.runnable` (critical). Since 1.1.
    */
@@ -378,8 +380,11 @@ export interface TistyMethods
    */
   "store.getAll": { args: StoreGetAllArgs; value: ListOfStoreCard };
   /**
-   * Tells the agents the person connected, and what each one takes. Tisty starts each one to know,
-   * so it needs a click. Permission `talks.open` (critical). Since 1.1.
+   * Tells the agents the person lets the plugin talk with, and what each one takes. The person adds
+   * each one in Settings and says there which plugins may have it: a new plugin has none. No plugin
+   * is told what runs. Tisty starts each one to know, so it needs a click. Only a plugin Tisty
+   * reviewed has any of these calls: to any other they come off, unless the person turned them on
+   * in Settings for one they are making. Permission `talks.open` (critical). Since 1.1.
    */
   "talks.check": { args: TalksCheckArgs; value: ListOfTalkAgent };
   /**

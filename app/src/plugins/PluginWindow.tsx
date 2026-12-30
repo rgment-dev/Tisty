@@ -218,9 +218,7 @@ export default function PluginWindow({ id, permission }: Props) {
             name={name}
             kept={kept}
             working={working}
-            onClear={(synced) =>
-              doing(pluginDataClear(id, synced), fill("pluginDataCleared", name))
-            }
+            onClear={(part) => doing(pluginDataClear(id, part), fill("pluginDataCleared", name))}
           />
           <Zone>
             <div className="flex items-center gap-4 py-2.5">
