@@ -252,7 +252,7 @@ pub struct KeyShown {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Shown {
-    ticket: String,
+    pub(crate) ticket: String,
     plugin: Who,
     withdrawn: bool,
     to: To,
