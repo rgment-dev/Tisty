@@ -85,7 +85,7 @@
     "onlyBack": "Il a changé dans Tisty, et il n'apporte que ce qui est dans le fichier.",
     "outside": "Le fichier a changé en dehors de Tisty.",
     "older": "Le fichier est revenu à ce qu'il disait avant.",
-    "stranger": "Il y avait déjà là un fichier avec un autre texte.",
+    "stranger": "Il y a déjà un fichier avec un autre texte : il n'est pas touché tant que tu ne choisis pas lequel reste.",
     "both": "Il a changé ici et dans le fichier.",
     "gone": "Le fichier n'est plus là.",
     "blank": "Un côté est resté sans texte, et Tisty ne vide pas l'autre.",

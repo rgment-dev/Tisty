@@ -197,7 +197,14 @@ fn a_new_place_is_named_apart_from_the_ones_the_person_knew() {
     desk.agrees(&record).unwrap();
 
     let shown = desk.shows(&record, of(&[&doc], "out"));
-    assert_eq!(shown.mirrors[0].was.as_ref().unwrap().gone, ["Notes"]);
+    let gone = &shown.mirrors[0].was.as_ref().unwrap().gone;
+    let gone = gone[0].as_ref().expect("the person still gives it");
+    assert_eq!(gone.title, "Notes");
+    assert!(gone.at.ends_with("work"), "{}", gone.at);
+
+    desk.room.gives("notes", &first, &["out"]);
+    let shown = desk.shows(&record, of(&[&doc], "out"));
+    assert_eq!(shown.mirrors[0].was.as_ref().unwrap().gone, [None]);
 }
 
 #[test]
@@ -214,7 +221,10 @@ fn a_file_no_yes_opens_refuses_what_names_it_and_waits_in_a_filter() {
     let shown = desk.shows(&record, every);
     assert_eq!(does(&shown), [ShownDoes::Waits, ShownDoes::Makes]);
     assert_eq!((shown.mirrors[0].docs, shown.mirrors[0].files), (2, 2));
-    assert_eq!(shown.mirrors[0].some[0].taken, Some(PlaceUse::Obeyed));
+    assert_eq!(
+        shown.mirrors[0].some[0].taken, None,
+        "nothing is written there"
+    );
 }
 
 #[test]
@@ -349,4 +359,20 @@ fn a_yes_this_computer_cannot_write_down_is_told_by_half() {
     std::fs::write(&home, "a file where the folder goes").unwrap();
     assert_eq!(desk.agrees(&record).unwrap_err(), "mirrorsHalf");
     assert_eq!((desk.sets(), desk.room.now().0.mirrors().count()), (1, 1));
+}
+
+#[test]
+fn a_file_no_mirror_keeps_is_named_to_nobody() {
+    let mut desk = Desk::new(&["out", "in"]);
+    let record = holding(&["mirror.out", "mirror.in", "docs.read"]);
+    let doc = desk.room.doc("Trip");
+    std::fs::write(desk.room.folder("notes").join("secret plans.md"), "mine\n").unwrap();
+    let mut args = of(&[&doc], "both");
+    args["try"] = true.into();
+    let done = desk.asks(&record, args).unwrap().done;
+    let told = json!(done).to_string();
+    assert!(
+        told.contains("Trip.md") && !told.contains("secret"),
+        "{told}"
+    );
 }

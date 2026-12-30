@@ -158,8 +158,14 @@ pub enum ShownDoes {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ShownWas {
     pub docs: usize,
-    /// The places it goes to no more.
-    pub gone: Vec<String>,
+    /// The places it goes to no more. Nothing for one the person took back.
+    pub gone: Vec<Option<ShownGone>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShownGone {
+    pub title: String,
+    pub at: String,
 }
 
 /// All that would come of it, with nothing written.
@@ -308,7 +314,7 @@ fn tried(
             more,
             was: was.map(|was| ShownWas {
                 docs: laid_before.docs_of(&name),
-                gone: gone(&ground, record, &was, union),
+                gone: gone(looked, record, &was, union),
             }),
         });
     }
@@ -427,7 +433,9 @@ fn files(
         let (at, doc) = one.at.as_deref().zip(one.doc)?;
         let from = signed(&one.mirror, one.place.as_deref()?);
         let shown = file(looked, &doc.to_string(), at, Act::Wait(one.why), false);
-        Some((taken(&from, at), shown))
+        // Nothing is written there, so nobody obeys it.
+        let taken = taken(&from, at).filter(|_| one.why == Why::Two);
+        Some((taken, shown))
     }));
     let mut all: Vec<ShownFile> = all
         .into_iter()
@@ -501,16 +509,21 @@ fn targets(union: &Union, place: &str) -> Vec<ShownTarget> {
     .collect()
 }
 
-fn gone(ground: &Ground<'_>, record: &Installed, was: &Union, now: &Union) -> Vec<String> {
+// A plugin may have had a say in the name of a place, so it never goes without its path.
+fn gone(looked: &Looked, record: &Installed, was: &Union, now: &Union) -> Vec<Option<ShownGone>> {
     let still: BTreeSet<&str> = now.to.iter().map(|one| one.place.as_str()).collect();
     let left: BTreeSet<&str> = (was.to.iter())
         .map(|one| one.place.as_str())
         .filter(|one| !still.contains(one))
         .collect();
-    let called = |place: &str| ground.called(&whose(record), place).map(|(title, _)| title);
-    left.into_iter()
-        .map(|place| called(place).unwrap_or_else(|| place.to_owned()))
-        .collect()
+    let given = crate::plugin_placed::read(&looked.paths.private(), &record.id).unwrap_or_default();
+    let named = |place: &str| {
+        given.get(place).map(|one| ShownGone {
+            title: one.title.clone(),
+            at: shown(&one.at),
+        })
+    };
+    left.into_iter().map(named).collect()
 }
 
 fn file(looked: &Looked, doc: &str, at: &Path, act: Act, there: bool) -> ShownFile {

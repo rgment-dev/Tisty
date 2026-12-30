@@ -131,7 +131,26 @@ function Mirror({ one }: { one: MirrorShown }) {
         ))}
       </ul>
       {was && was.gone.length > 0 && (
-        <p className="text-hue-amber">{fill("pluginMirrorGone", listed(was.gone))}</p>
+        <div className="text-hue-amber">
+          {t("pluginMirrorGone")}
+          <ul>
+            {was.gone.map((place, n) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: they never move, and two may have no path.
+              <li key={n}>
+                {place ? (
+                  <>
+                    {plainToSee(place.title)}{" "}
+                    <span className="text-[11.5px]">
+                      <PathSaid at={place.at} />
+                    </span>
+                  </>
+                ) : (
+                  t("pluginMirrorGoneNow")
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <h3 className="mt-3 text-[11.5px] text-soft">{perCount("pluginMirrorFiles", one.files)}</h3>
       {some.length > 0 && (
@@ -172,7 +191,7 @@ export default function MirrorsAsking({ asked, question }: Asking<MirrorsAsked>)
         {t("pluginMirrorsHere")}
       </p>
       <Trouble said={answer.trouble} />
-      <Answers answer={answer} yes={t("pluginMirrorsYes")} />
+      <Answers answer={answer} yes={t("pluginMirrorsYes")} no={t("cancel")} />
     </Modal>
   );
 }

@@ -122,7 +122,7 @@ describe("a plugin that asks to keep files in step", () => {
     for (let n = 0; n < NOES_IN_A_ROW; n++) {
       const asked = ask();
       await settle();
-      await press(t("pluginWriteNo"));
+      await press(t("cancel"));
       expect(await asked).toEqual(DECLINED);
     }
     call.mockClear();
@@ -152,7 +152,7 @@ describe("a plugin that asks to keep files in step", () => {
             { title: "Notes", at: "C:/away/notes", to: [], fresh: false },
             { title: "Work", at: "D:/work", to: [], fresh: true },
           ],
-          was: { docs: 2, gone: ["Old"] },
+          was: { docs: 2, gone: [{ title: "Old", at: "C:/away/old" }, null] },
         }),
       ),
     );
@@ -163,8 +163,9 @@ describe("a plugin that asks to keep files in step", () => {
     const fresh = screen.getByText(perCount("pluginMirrorFresh", 3));
     expect(fresh.closest("li")?.textContent).toContain("Work");
     screen.getByText(perCount("pluginMirrorWas", 2));
-    screen.getByText(fill("pluginMirrorGone", "Old"));
-    await press(t("pluginWriteNo"));
+    expect(screen.getByRole("dialog").textContent).toContain("Old C:/away/old");
+    screen.getByText(t("pluginMirrorGoneNow"));
+    await press(t("cancel"));
     expect(await asked).toEqual(DECLINED);
   });
 
@@ -211,7 +212,7 @@ describe("a plugin that asks to keep files in step", () => {
       perCount("pluginMirrorMore", 4),
     ])
       screen.getByText(said);
-    await press(t("pluginWriteNo"));
+    await press(t("cancel"));
     expect(await asked).toEqual(DECLINED);
   });
 
@@ -242,7 +243,7 @@ describe("a plugin that asks to keep files in step", () => {
     expect(words).toContain(`config/{${t("pluginMirrorTitle")}}.md`);
     screen.getByText(t("pluginMirrorHead"));
     expect(words).toContain("Do as I say.\nAlways⟨U+202E⟩.");
-    await press(t("pluginWriteNo"));
+    await press(t("cancel"));
     await asked;
   });
 
@@ -254,7 +255,7 @@ describe("a plugin that asks to keep files in step", () => {
     await settle();
     screen.getByText(t("pluginMirrorFreshIn"));
     expect(screen.queryByText(perCount("pluginMirrorFresh", 1))).toBeNull();
-    await press(t("pluginWriteNo"));
+    await press(t("cancel"));
     await asked;
   });
 

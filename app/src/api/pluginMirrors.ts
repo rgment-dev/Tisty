@@ -19,6 +19,12 @@ export interface MirrorOf {
   readonly computers: boolean;
 }
 
+/** A place by its name and its path, or nothing when the person took it back. */
+export interface MirrorGone {
+  readonly title: string;
+  readonly at: string;
+}
+
 export interface MirrorTarget {
   /** The file, with the names of what each document fills in. */
   readonly path: string;
@@ -59,7 +65,7 @@ export interface MirrorShown {
   /** How many files are not among those. */
   readonly more: number;
   /** What the person had said yes to by the same name: how many documents, and the places it goes to no more. */
-  readonly was: { readonly docs: number; readonly gone: readonly string[] } | null;
+  readonly was: { readonly docs: number; readonly gone: readonly (MirrorGone | null)[] } | null;
 }
 
 export interface MirrorsShown {

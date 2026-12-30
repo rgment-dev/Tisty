@@ -85,7 +85,7 @@
     "onlyBack": "Cambió en Tisty, y solo trae lo que hay en el archivo.",
     "outside": "El archivo cambió fuera de Tisty.",
     "older": "El archivo volvió a algo que decía antes.",
-    "stranger": "Ya había ahí un archivo con otro texto.",
+    "stranger": "Ya hay un archivo con otro texto: no se toca hasta que elijas cuál queda.",
     "both": "Cambió aquí y en el archivo.",
     "gone": "El archivo ya no está.",
     "blank": "Un lado quedó sin texto, y Tisty no vacía el otro.",
