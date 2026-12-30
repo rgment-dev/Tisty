@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, round};
+use crate::mirror::{Act, Desk, Pause, let_go, round};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -1113,4 +1113,85 @@ fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
     assert_eq!(told, [Act::Write, Act::Wait(Why::Unagreed)]);
     assert_eq!(world.files().len(), 2);
     assert_eq!(world.turn(), [Act::Rest, Act::Leave]);
+}
+
+#[test]
+fn one_thing_let_go_takes_its_files_away_and_is_not_written_again() {
+    let mut world = World::new();
+    let (one, other) = (
+        world.doc(NOTES),
+        world.doc(&NOTES.replace("plans", "ideas")),
+    );
+    world.with(&plain());
+    assert_eq!(world.turn(), [Act::Write, Act::Write]);
+    let home = world.paths.data().join("mirrors");
+    let root = world.due().due[0].root.clone();
+    let from = world.due().due[0].from.clone();
+    let mirror = world.due().due[0].mirror.clone();
+    let roots = [(from, root.clone())].into();
+    let what = |doc: DocId, place: &str| Pause {
+        mirror: mirror.clone(),
+        doc: Some(doc.to_string()),
+        place: Some(place.into()),
+    };
+    let file = |world: &World, id: DocId| {
+        let laid = world.due();
+        laid.due.iter().find(|due| due.id == id).unwrap().at.clone()
+    };
+    let (first, second) = (file(&world, one), file(&world, other));
+
+    let none = let_go(&home, HERE, &what(one, "another"), true, &roots).unwrap();
+    assert!(none.is_empty() && first.exists(), "it is not of that place");
+
+    let away = root.with_file_name("away");
+    std::fs::rename(&root, &away).unwrap();
+    std::fs::create_dir(&root).unwrap();
+    let told = let_go(&home, HERE, &what(one, "out"), true, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Wait(Why::NoPlace), "the disk is not here");
+    std::fs::remove_dir(&root).unwrap();
+    std::fs::rename(&away, &root).unwrap();
+
+    let told = let_go(&home, HERE, &what(one, "out"), true, &roots).unwrap();
+    assert_eq!((told.len(), told[0].act), (1, Act::Leave));
+    assert!(!first.exists() && second.exists());
+    world.book = Book::open(&home, HERE).unwrap();
+    let mut acts = world.turn();
+    acts.sort_by_key(|act| *act != Act::Rest);
+    assert_eq!(acts, [Act::Rest, Act::Wait(Why::Paused)]);
+    assert!(!first.exists());
+
+    std::fs::write(&second, "somebody's own\n").unwrap();
+    let told = let_go(&home, HERE, &what(other, "out"), true, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Wait(Why::Behind));
+    assert!(second.exists(), "changed by hand, it stays");
+}
+
+#[test]
+fn a_file_its_document_left_behind_can_be_taken_away_and_comes_back_with_it() {
+    let mut world = World::new();
+    let body = |status: &str| format!("---\nkind: note\nstatus: {status}\n---\n# One\n");
+    let id = world.doc(&body("draft"));
+    world.with(&read(json!({
+        "of": { "docs": [id] },
+        "to": [{ "place": "out", "at": "{title}.md", "when": { "status": "draft" } }],
+        "ways": { "out": true, "back": true },
+    })));
+    assert_eq!(world.turn(), [Act::Write]);
+    let home = world.paths.data().join("mirrors");
+    let due = world.due().due.remove(0);
+    let roots = [(due.from.clone(), due.root.clone())].into();
+    world.says(id, &body("other"), Way::Typed);
+    assert!(world.turn().is_empty() && due.at.exists());
+
+    let what = Pause {
+        mirror: due.mirror.clone(),
+        doc: Some(id.to_string()),
+        place: Some("out".into()),
+    };
+    let told = let_go(&home, HERE, &what, false, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Leave);
+    assert!(!due.at.exists());
+    world.book = Book::open(&home, HERE).unwrap();
+    world.says(id, &body("draft"), Way::Typed);
+    assert_eq!(world.turn(), [Act::Write]);
 }

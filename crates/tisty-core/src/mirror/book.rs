@@ -43,6 +43,18 @@ pub struct Pause {
     pub place: Option<String>,
 }
 
+impl Pause {
+    /// Whether it stops what `signed` names so.
+    pub(super) fn holds(&self, from: &str, doc: &str) -> bool {
+        let place = from.strip_prefix(self.mirror.as_str());
+        let place = place.and_then(|one| one.strip_prefix('/'));
+        place.is_some_and(|there| {
+            self.doc.as_deref().is_none_or(|one| one == doc)
+                && self.place.as_deref().is_none_or(|one| one == there)
+        })
+    }
+}
+
 /// The person's yes on this computer to a union as it reads, and whose words they let out with it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Grant {
@@ -195,12 +207,7 @@ impl Book {
     /// Why a document no longer goes there, when the person said so since `was` was read.
     pub(super) fn stopped(&self, was: &Self, from: &str, doc: &str) -> Option<Why> {
         let place = |mirror: &str| from.strip_prefix(mirror)?.strip_prefix('/');
-        let paused = self.paused.iter().any(|one| {
-            place(&one.mirror).is_some_and(|there| {
-                one.doc.as_deref().is_none_or(|one| one == doc)
-                    && one.place.as_deref().is_none_or(|one| one == there)
-            })
-        });
+        let paused = self.paused.iter().any(|one| one.holds(from, doc));
         let had = was
             .grants
             .iter()

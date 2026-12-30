@@ -7,7 +7,9 @@ use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
 use super::form::{blank, found, markdown};
-use super::{Act, Book, Case, Drift, Endings, Finish, Form, Row, Ways, Why, decide, weigh};
+use super::{
+    Act, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Unread, Ways, Why, decide, weigh,
+};
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 
 /// One document with the file it goes to.
@@ -325,6 +327,58 @@ fn left_behind<D: Desk>(
             })
         })
         .collect()
+}
+
+/// Stops what the person let go of here, and takes away the files it left, those of before too. One somebody changed
+/// since stays, and so does one whose folder, which `roots` gives by what `signed` says, is not here. What does not go
+/// there any more, `goes` says, is not stopped: it would not come back if one day it did.
+pub fn let_go(
+    home: &Path,
+    here: &str,
+    what: &Pause,
+    goes: bool,
+    roots: &BTreeMap<String, PathBuf>,
+) -> Result<Vec<Stood>, Unread> {
+    // Stopped first: cut halfway, nothing writes again what was just taken away.
+    let mut book = Book::change(home, here, |book| {
+        if goes {
+            book.pause(what.clone(), true);
+        }
+        book.clone()
+    })?;
+    let was = book.clone();
+    let gone: BTreeMap<&Path, usize> = roots
+        .values()
+        .map(|root| (root.as_path(), emptied(&was, root)))
+        .collect();
+    let told = was
+        .rows()
+        .filter(|row| what.holds(&row.from, &row.doc))
+        .filter_map(|row| {
+            let root = roots.get(&row.from).filter(|root| {
+                root.is_dir() && row.at.starts_with(root) && gone[root.as_path()] < 2
+            });
+            let took = match root {
+                Some(root) => take_away(home, &mut book, root, &row.at, &[]),
+                None => Err(Why::NoPlace),
+            };
+            let act = match took {
+                Ok(true) => Act::Leave,
+                Ok(false) => return None,
+                Err(why) => Act::Wait(why),
+            };
+            Some(Stood {
+                doc: row.doc.clone(),
+                at: row.at.clone(),
+                act,
+            })
+        })
+        .collect();
+    if book != was {
+        let failed = |why: Fault| Unread::Io(why.to_string());
+        book.settle(home, &was).map_err(failed)?;
+    }
+    Ok(told)
 }
 
 struct Unnoted;
