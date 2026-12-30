@@ -746,3 +746,35 @@ fn what_cannot_be_settled_is_told_and_the_rest_still_stops() {
     let keeps = Keeps::read(&asked_folder(data, DOC)).unwrap();
     assert!(keeps.each.is_empty());
 }
+
+fn files_under(at: &Path) -> Vec<PathBuf> {
+    let mut all = Vec::new();
+    for one in std::fs::read_dir(at).unwrap().flatten() {
+        match one.path().is_dir() {
+            true => all.extend(files_under(&one.path())),
+            false => all.push(one.path()),
+        }
+    }
+    all.sort();
+    all
+}
+
+#[test]
+fn letting_go_of_one_that_asked_for_nothing_leaves_no_file_behind() {
+    let (room, docs) = desk();
+    let data = room.path();
+    let nothing = files_under(data);
+    disowned(&docs, data, PLUGIN).unwrap();
+    stopped(&docs, data, PLUGIN, |_| false).unwrap();
+    assert_eq!(files_under(data), nothing);
+
+    let asked = data.join(FOLDER).join(DOC).join(ASKED);
+    let mut keeps = Keeps::default();
+    keeps.each.insert(ANOTHER.into(), here());
+    keeps.save(&asked).unwrap();
+    let of_another = files_under(data);
+    disowned(&docs, data, PLUGIN).unwrap();
+    stopped(&docs, data, PLUGIN, |_| false).unwrap();
+    assert_eq!(files_under(data), of_another);
+    assert_eq!(asked_each(data, ANOTHER), [DOC]);
+}

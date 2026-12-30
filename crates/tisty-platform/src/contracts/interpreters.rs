@@ -21,6 +21,11 @@ pub trait Interpreters {
     fn wsl(&self) -> Option<PathBuf> {
         None
     }
+
+    /// What the Linux distro registered with that id is called now. It starts none.
+    fn distro_named(&self, _id: &str) -> Option<String> {
+        None
+    }
 }
 
 pub fn on_path(program: &str) -> Option<PathBuf> {

@@ -614,10 +614,11 @@ fn the_root_is_looked_for_only_under_the_permission_granted_with_it() {
 
 #[test]
 fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several() {
+    let store = |method: &Method| method.permission() == "store.own";
     let beside: Vec<Method> = METHODS
         .iter()
         .map(|(_, method)| *method)
-        .filter(|method| !method.beside().is_empty())
+        .filter(|method| !method.beside().is_empty() && !store(method))
         .collect();
     assert_eq!(
         beside,
@@ -641,6 +642,18 @@ fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several(
     assert_eq!(Method::DocsGet.beside(), [PRIVATE]);
     #[cfg(tisty_flag = "plugin_api_next")]
     assert_eq!(Method::DocsAppend.beside(), [ADD]);
+    let synced: &[&str] = match crate::api::NEXT {
+        true => &["store.synced"],
+        false => &[],
+    };
+    for method in [
+        Method::StoreGet,
+        Method::StoreSet,
+        Method::StoreDelete,
+        Method::StoreList,
+    ] {
+        assert_eq!(method.beside(), synced, "{method:?}");
+    }
     assert_eq!(
         Method::UiSetItems.beside(),
         ["ui.views", "ui.sheets", "ui.sheets-others"]

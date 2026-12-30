@@ -431,6 +431,10 @@ impl Method {
             // They write what was not there and touch nothing that was.
             #[cfg(tisty_flag = "plugin_api_next")]
             Self::DocsAppend | Self::DocsAddEntry | Self::DocsCreate => &[ADD],
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::StoreGet | Self::StoreSet | Self::StoreDelete | Self::StoreList => {
+                &[crate::calls::store::SYNCED]
+            }
             Self::Next(door) => door.others(),
             _ => &[],
         }

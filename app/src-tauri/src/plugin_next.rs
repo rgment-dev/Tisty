@@ -16,6 +16,8 @@ mod mirror;
 mod network;
 mod reviews;
 mod scripts;
+mod selected;
+pub mod store;
 mod talks;
 mod tending;
 
@@ -31,6 +33,8 @@ pub struct Asked<'a> {
     pub args: &'a Value,
     /// The sheet of the plugin the person pressed or typed in right before, if they did.
     pub hand: Option<&'a str>,
+    /// Whether the person did it right before, in a call whose family in the window asks for it. Nobody but the window says it.
+    pub pressed: bool,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
     pub stopped: &'a dyn Fn() -> bool,
 }
@@ -56,6 +60,7 @@ fn answers(name: &str) -> Option<Answers> {
             "live" => live::answer,
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
+            "store" => store::answer,
             "talks" => talks::answer,
             _ => return None,
         },

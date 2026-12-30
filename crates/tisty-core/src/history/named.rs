@@ -438,7 +438,7 @@ pub fn let_go(
 
 /// Whoever asked is gone: what it named stays, and the rest it asked for goes with it.
 pub fn disowned(door: &(impl Door + ?Sized), data: &Path, by: &str) -> Result<()> {
-    of_all(door, data, |_, keeps| {
+    of_all(door, data, by, |_, keeps| {
         keeps.each.remove(by);
         for (_, print) in keeps.unnamed(by) {
             keeps.lets_go(&print, |one| one.by == by);
@@ -462,7 +462,7 @@ pub fn stopped(
     by: &str,
     still: impl Fn(&str) -> bool,
 ) -> Result<()> {
-    of_all(door, data, |id, keeps| {
+    of_all(door, data, by, |id, keeps| {
         if keeps.each.contains_key(by) && !still(id) {
             keeps.each.remove(by);
         }
@@ -472,8 +472,14 @@ pub fn stopped(
 fn of_all(
     door: &(impl Door + ?Sized),
     data: &Path,
+    by: &str,
     settle: impl Fn(&str, &mut Keeps),
 ) -> Result<()> {
+    // The lock leaves a file behind, and with nothing asked there is nothing to hold it for.
+    let asks = |keeps: Keeps| keeps.each.contains_key(by) || keeps.by(by).next().is_some();
+    if !askings(data).any(|(_, asked)| Keeps::read(&asked).map_or(true, asks)) {
+        return Ok(());
+    }
     let _held = door.taken()?;
     let mut whole = Ok(());
     for (id, asked) in askings(data) {

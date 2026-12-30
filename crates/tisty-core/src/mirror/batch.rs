@@ -5,11 +5,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::linked::{Fault, emptied_up, escapes, on_disk, printed, remove, write_over};
+use crate::linked::{Fault, emptied_up, escapes, on_disk, path_key, printed, remove, write_over};
 
 const NOTED: u32 = 1;
 const TURN: &str = "turn-";
 const NOTE: &str = "note.json";
+const SETTLED: &str = ".settled";
 const ALONE: &str = "turns.lock";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,6 +78,12 @@ pub fn land(home: &Path, steps: &[Step]) -> Result<(), Stopped> {
         return Ok(());
     };
     let _alone = alone(home).map_err(|why| stopped(&first.at, why))?;
+    if let Some(at) = halfway(home, steps) {
+        return Err(stopped(
+            &at,
+            Fault::Io("a turn cut before still waits for it".into()),
+        ));
+    }
     let turn = Turn::begun(home, steps).map_err(|why| stopped(&first.at, why))?;
     for step in steps {
         crate::cache::seam("mirror batch");
@@ -101,6 +108,40 @@ fn alone(home: &Path) -> Result<std::fs::File, Fault> {
     let one = std::fs::File::create(home.join(ALONE))?;
     one.lock()?;
     Ok(one)
+}
+
+// A file an earlier turn has yet to put back. Written now, that turn would undo it later.
+fn halfway(home: &Path, steps: &[Step]) -> Option<PathBuf> {
+    let turns = std::fs::read_dir(home).into_iter().flatten().flatten();
+    let waits: Vec<String> = turns
+        .filter(|one| one.file_name().to_string_lossy().starts_with(TURN))
+        .filter_map(|one| {
+            let said = std::fs::read(one.path().join(NOTE)).ok()?;
+            Some((one.path(), serde_json::from_slice::<Files>(&said).ok()?))
+        })
+        .flat_map(|(folder, noted)| {
+            let still = noted.steps.into_iter().enumerate();
+            let still = still.filter(move |(n, _)| !settled(&folder, *n));
+            still.map(|(_, one)| path_key(&one.at)).collect::<Vec<_>>()
+        })
+        .collect();
+    let mut named = steps.iter().map(|one| &one.at);
+    named.find(|at| waits.contains(&path_key(at))).cloned()
+}
+
+/// Which files a turn is of, whatever else a newer Tisty says of it.
+#[derive(Deserialize)]
+struct Files {
+    steps: Vec<File>,
+}
+
+#[derive(Deserialize)]
+struct File {
+    at: PathBuf,
+}
+
+fn settled(folder: &Path, n: usize) -> bool {
+    folder.join(format!("{n}{SETTLED}")).exists()
 }
 
 fn looked(step: &Step) -> Result<Option<Vec<u8>>, Fault> {
@@ -158,6 +199,11 @@ impl Turn {
                 let mut kept = std::fs::File::create(folder.join(n.to_string()))?;
                 kept.write_all(&was)?;
                 crate::counting::flushed(&kept)?;
+                // Whoever could run it can once it is back. One nobody may write could not be swept later.
+                let may = std::fs::metadata(&step.at).map(|told| told.permissions());
+                if let Some(may) = may.ok().filter(|may| !may.readonly()) {
+                    let _ = kept.set_permissions(may);
+                }
             }
             all.push(Was {
                 root: step.root.clone(),
@@ -187,13 +233,21 @@ impl Turn {
         let mut left = Vec::new();
         let mut stuck = None;
         for (n, one) in self.steps.iter().enumerate().rev() {
+            if settled(&self.folder, n) {
+                continue;
+            }
             match self.back(n, one) {
                 Ok(true) => {}
                 Ok(false) => left.push(Left(one.at.clone())),
-                Err(why) => stuck = Some(why),
+                Err(why) => {
+                    stuck = Some(why);
+                    continue;
+                }
             }
+            // What becomes of this file from now on is no business of this turn, though the others still wait.
+            let _ = std::fs::File::create(self.folder.join(format!("{n}{SETTLED}")));
         }
-        // The note stays for the one that could not go back; asked again, the others say they already did.
+        // The note stays for the one that could not go back.
         if let Some(why) = stuck {
             return Err(why);
         }
@@ -218,11 +272,17 @@ impl Turn {
         }
         match &one.was {
             Some(print) => {
-                let kept = std::fs::read(self.folder.join(n.to_string()))?;
+                let copy = self.folder.join(n.to_string());
+                let kept = std::fs::read(&copy)?;
                 if printed(&kept) != *print {
                     return Err(Fault::Io("what the file held was not kept whole".into()));
                 }
                 write_over(&self.home, &one.at, &kept, Some(&now))?;
+                if now.is_none()
+                    && let Ok(told) = std::fs::metadata(&copy)
+                {
+                    let _ = std::fs::set_permissions(&one.at, told.permissions());
+                }
             }
             None => {
                 std::fs::remove_file(&one.at)?;

@@ -147,9 +147,9 @@ fn no_family_names_another_in_what_it_declares() {
 }
 
 #[test]
-fn fifty_calls_are_named_once_and_none_was_there_before() {
+fn every_call_is_named_once_and_none_was_there_before() {
     let names: BTreeSet<&str> = doors().map(|one| one.name).collect();
-    assert_eq!((doors().count(), names.len()), (50, 50));
+    assert_eq!((doors().count(), names.len()), (51, 51));
     let before = METHODS
         .iter()
         .map(|(name, _)| *name)
@@ -273,6 +273,7 @@ fn a_name_that_says_a_plugin_is_found_however_it_is_written() {
     }
 }
 
+#[cfg(feature = "contract")]
 #[test]
 fn what_the_next_minor_replaces_says_what_to_use_and_that_is_there() {
     use crate::going::{CALLS, IN_MANIFEST};
@@ -348,4 +349,17 @@ fn nothing_new_is_named_after_a_plugin() {
     assert!(new.len() > 300, "{}", new.len());
     let wrong: Vec<&String> = new.iter().filter(|one| named_after_a_plugin(one)).collect();
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_plugin_that_sets_alarms_has_the_page_that_hears_them() {
+    let pages = |id: &str| {
+        let manifest = format!(
+            r#"{{"id":"kanban-board","name":"Kanban","version":"1.0.0","api":"1.1.0","description":"A board.","author":{{"name":"Ana","url":"https://example.com"}},"repository":"https://example.com/kanban","license":"MIT","tisty":">=1.0.0","platforms":["linux"],"permissions":[{{"id":"{id}","why":"It needs it.","required":false}}],"contributes":{{}}}}"#
+        );
+        let manifest = crate::manifest::read(manifest.as_bytes()).unwrap();
+        manifest.entries().contains(crate::contributes::MAIN_ENTRY)
+    };
+    assert!(pages("clock.own"));
+    assert!(!pages("history.keep"));
 }

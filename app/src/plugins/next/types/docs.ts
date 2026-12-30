@@ -111,13 +111,13 @@ export interface DocEntries extends Omit<Before.DocEntries, "items"> {
 }
 
 export interface DocEntry extends Omit<Before.DocEntry, "pieces"> {
-  /** What it holds, in order. An entry with nothing under its heading has none. */
-  readonly pieces: readonly DocPiece[];
   /**
    * Names what this entry says, heading and all, whatever the rest of the document says. Null for a
    * plugin made for 1.0.
    */
   readonly print: string | null;
+  /** What it holds, in order. An entry with nothing under its heading has none. */
+  readonly pieces: readonly DocPiece[];
 }
 
 export interface DocPiece extends Before.DocPiece {
@@ -143,13 +143,13 @@ export interface DocRead extends Omit<Before.DocRead, "ideasFlagged"> {
    * is empty when there is no header, and null when Tisty cannot read it.
    */
   readonly fields: FieldsRead | null;
-  /** The ideas on it an assistant left a mark on, waiting for the person. */
-  readonly ideasFlagged: readonly MarkedIdea[];
   /**
    * What the header its words begin with says, under that of the document, or null when they begin
    * with none Tisty reads.
    */
   readonly wordsFields: FieldsRead | null;
+  /** The ideas on it an assistant left a mark on, waiting for the person. */
+  readonly ideasFlagged: readonly MarkedIdea[];
 }
 
 export interface DocWritten extends Before.DocWritten {
