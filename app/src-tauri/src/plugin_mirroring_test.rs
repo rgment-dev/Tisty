@@ -58,6 +58,12 @@ fn only_the_files_of_a_mirror_and_the_way_to_them_are_heard() {
     );
     let counts = |at: &str| leads(Path::new(at), &files);
     assert!(counts("a.md") && counts("skills") && counts("skills/one"));
+    assert!(
+        counts("A.md") && counts("Skills/ONE"),
+        "as some disks write them"
+    );
+    let accented = [PathBuf::from("canci\u{f3}n.md")];
+    assert!(leads(Path::new("cancio\u{301}n.md"), &accented));
     assert!(!counts("projects") && !counts("skills/two") && !counts("a.md.tmp"));
 }
 

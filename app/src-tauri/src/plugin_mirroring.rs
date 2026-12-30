@@ -1,7 +1,8 @@
 //! Keeps the mirrors of every plugin going while Tisty is open, whether any page of a plugin is or not.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{Duration, Instant};
@@ -10,6 +11,7 @@ use tauri::Manager;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{Act, Place, Ways, Why, mended};
 use tisty_core::event::Whose;
+use tisty_core::state::same_name;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::watching::{Watch, watch};
 use tisty_plugin::record::Installed;
@@ -185,9 +187,20 @@ fn inside(root: &Path, files: Vec<PathBuf>) -> Vec<PathBuf> {
     told.map(Path::to_path_buf).collect()
 }
 
-/// Whether it is one of the files, or a folder on the way to one.
+/// Whether it is one of the files, or a folder on the way to one, however the disk writes its letters and accents.
 fn leads(at: &Path, files: &[PathBuf]) -> bool {
-    files.iter().any(|one| one.starts_with(at))
+    let goes = |one: &PathBuf| {
+        let mut parts = one.components();
+        at.components().all(|name| {
+            let same = |part: Component| same_name(&said(part), &said(name));
+            parts.next().is_some_and(same)
+        })
+    };
+    files.iter().any(goes)
+}
+
+fn said(part: Component<'_>) -> Cow<'_, str> {
+    part.as_os_str().to_string_lossy()
 }
 
 pub fn begin(app: &tauri::AppHandle) {

@@ -1,6 +1,7 @@
 //! One round of every mirror of every plugin on this computer, from what stands now.
 
 use std::collections::BTreeMap;
+use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -144,8 +145,10 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         return Ran::Nothing;
     }
     let home = home(seen.paths());
-    let Some(_turn) = turn(&home) else {
-        return Ran::Busy;
+    let _turn = match turn(&home) {
+        Ok(turn) => turn,
+        Err(TryLockError::WouldBlock) => return Ran::Busy,
+        Err(TryLockError::Error(_)) => return Ran::Stuck(Stuck::Unread),
     };
     let before = Book::open(&home, ground.machine);
     if (ground.before)(&seen, &home).is_err() {
@@ -225,16 +228,16 @@ pub fn round(ground: &Ground<'_>) -> Ran {
 }
 
 // Never waited for: whoever has it does all there is to do, and this one looks again later.
-fn turn(home: &Path) -> Option<std::fs::File> {
-    std::fs::create_dir_all(home).ok()?;
-    let one = std::fs::File::options()
+fn turn(home: &Path) -> Result<File, TryLockError> {
+    std::fs::create_dir_all(home).map_err(TryLockError::Error)?;
+    let one = File::options()
         .create(true)
         .truncate(false)
         .write(true)
         .open(home.join(TURN))
-        .ok()?;
-    one.try_lock().ok()?;
-    Some(one)
+        .map_err(TryLockError::Error)?;
+    one.try_lock()?;
+    Ok(one)
 }
 
 struct Table<'a> {
@@ -255,6 +258,8 @@ impl Table<'_> {
         if self.roots.get(from) != Some(&now.root) {
             return Err(Why::Moved);
         }
+        // Another Tisty may have written since, and what it cannot read now it goes by as it was.
+        let _ = crate::session::caught_up(self.ground.session);
         let state = held(self.ground.session).state.clone();
         if self.ground.let_in(&state, &record, ways) != ways {
             return Err(Why::Unagreed);

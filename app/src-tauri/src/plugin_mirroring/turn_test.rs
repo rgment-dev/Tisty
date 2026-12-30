@@ -475,6 +475,41 @@ fn a_mirror_taken_away_halfway_writes_nothing_more() {
 }
 
 #[test]
+fn one_taken_away_in_another_tisty_halfway_writes_nothing_more() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let other = Room::at(&room.at, OUT_ALONE);
+    let looks = Cell::new(0);
+    let told = room.round_with(&|_| Some(every_way()), &|_, _, _| {
+        looks.set(looks.get() + 1);
+        if looks.get() == 2 {
+            other.sets(None);
+        }
+        room.here()
+    });
+    assert_eq!(acts(told), [Act::Wait(Why::Unagreed)]);
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
+fn a_turn_nobody_can_take_is_told_and_not_taken_for_another_tisty() {
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    std::fs::create_dir_all(room.home().join(TURN)).unwrap();
+    let ran = round(&Ground {
+        session: &room.session,
+        machine: MACHINE,
+        standing: &|_| Some(every_way()),
+        before: &|_, _| Ok(()),
+        may: &opened,
+        wrote: &|_| (),
+        places: &|_, _, _| room.here(),
+    });
+    assert!(matches!(ran, Ran::Stuck(Stuck::Unread)), "{ran:?}");
+    assert_eq!(room.says("One.md"), None);
+}
+
+#[test]
 fn a_pause_said_halfway_is_heard() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
