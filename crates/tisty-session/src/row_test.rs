@@ -76,14 +76,16 @@ fn keys(value: serde_json::Value) -> BTreeSet<String> {
 fn a_row_leaves_out_what_only_the_task_view_reads_and_keeps_the_rest() {
     let room = tempfile::tempdir().unwrap();
     let (desk, id, _) = written(&room);
-    let task = &desk.state().tasks[&id];
+    let mut task = desk.state().tasks[&id].clone();
+    task.settled = task.marks.clone();
+    let task = &task;
     assert!(task.description.is_some() && !task.log.is_empty());
     assert!(!task.records.is_empty() && !task.marks.is_empty());
 
     let row = Row::of(task);
 
     let mut wanted = keys(serde_json::to_value(task).unwrap());
-    for body in ["description", "log", "marks", "referred"] {
+    for body in ["description", "log", "marks", "settled", "referred"] {
         assert!(wanted.remove(body), "{body} was never sent to leave out");
     }
     wanted.insert("print".to_string());

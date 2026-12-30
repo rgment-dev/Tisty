@@ -2,6 +2,7 @@
 
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +77,9 @@ struct Given {
     /// Of the plugin and not of one package of it.
     #[serde(default)]
     went_over: bool,
+    /// The date of the last removal there was by then.
+    #[serde(default)]
+    last_removal: Option<u64>,
 }
 
 /// What was answered to the last version of it that was of 1.1, if any was.
@@ -144,6 +148,7 @@ fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
         answers,
         tried,
         went_over,
+        last_removal: last_removal(cache),
     };
     let at = at(cache, &record.id)?;
     let written = at.with_extension("incoming");
@@ -180,12 +185,11 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
 }
 
 // An older Tisty that takes one of Tisty's own away leaves this file, and a mark in that folder. Whichever it took, what was
-// answered before is asked again.
-fn removed_since(cache: &Path, id: &str) -> bool {
-    let written = |at: PathBuf| std::fs::metadata(at)?.modified();
-    let answered = at(cache, id).and_then(written);
-    let removed = written(cache.join(REMOVED));
-    removed.is_ok_and(|removed| answered.is_ok_and(|answered| removed > answered))
+// answered before is asked again. Its date is told apart and never put in order, so a clock set ahead changes nothing.
+fn last_removal(cache: &Path) -> Option<u64> {
+    let folder = std::fs::metadata(cache.join(REMOVED)).ok()?;
+    let since = folder.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    u64::try_from(since.as_nanos()).ok()
 }
 
 /// The record with what only this file says of it.
@@ -193,12 +197,11 @@ pub(crate) fn told(cache: &Path, mut record: Installed) -> Installed {
     if NEXT && let Some(given) = read(cache, &record) {
         let same = given.answers.print == record.print;
         record.stated.tried = given.tried && same && record.provenance == Provenance::Loose;
-        record.stated.answers = given
-            .went_over
-            .then(|| match removed_since(cache, &record.id) {
-                true => Answers::default(),
-                false => given.answers,
-            });
+        let removed_since = given.last_removal != last_removal(cache);
+        record.stated.answers = given.went_over.then(|| match removed_since {
+            true => Answers::default(),
+            false => given.answers,
+        });
     }
     record
 }

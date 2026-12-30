@@ -238,6 +238,65 @@ fn tokens<'a>(
     Parser::new_with_broken_link_callback(text, options(), Some(elsewhere)).into_offset_iter()
 }
 
+/// A link or a picture as a page draws it, however it is written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnLink {
+    pub at: Range<usize>,
+    pub to: String,
+    /// Its words, or none for the line that says where a reference leads.
+    pub words: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Drawn {
+    pub links: Vec<DrawnLink>,
+    pub code: Vec<Range<usize>>,
+}
+
+/// Where a text leads and what of it is code, without what else a page would need.
+pub fn drawn(text: &str) -> Drawn {
+    let parser = Parser::new_ext(text, options());
+    let defined = parser.reference_definitions().iter();
+    let mut links: Vec<DrawnLink> = defined
+        .map(|(_, one)| DrawnLink {
+            at: one.span.clone(),
+            to: one.dest.to_string(),
+            words: None,
+        })
+        .collect();
+    let mut code = Vec::new();
+    let mut open: Vec<usize> = Vec::new();
+    for (event, at) in parser.into_offset_iter() {
+        match event {
+            Event::Start(Tag::Link { dest_url, .. } | Tag::Image { dest_url, .. }) => {
+                open.push(links.len());
+                links.push(DrawnLink {
+                    at,
+                    to: dest_url.to_string(),
+                    words: Some(String::new()),
+                });
+            }
+            Event::End(TagEnd::Link | TagEnd::Image) => {
+                open.pop();
+            }
+            Event::Start(Tag::CodeBlock(_)) => code.push(at),
+            Event::Code(words) => {
+                said_in(&mut links, &open, &words);
+                code.push(at);
+            }
+            Event::Text(words) => said_in(&mut links, &open, &words),
+            _ => {}
+        }
+    }
+    Drawn { links, code }
+}
+
+fn said_in(links: &mut [DrawnLink], open: &[usize], words: &str) {
+    if let Some(all) = open.last().and_then(|one| links[*one].words.as_mut()) {
+        all.push_str(words);
+    }
+}
+
 // The tokenizer drops a link's definition from what it hands over, so the page would have nowhere to show or edit it.
 fn defined(text: &str, skip: usize, crossing: bool, blocks: &mut Vec<Block>) -> Defined {
     let notes = if crossing { noted(blocks) } else { Vec::new() };

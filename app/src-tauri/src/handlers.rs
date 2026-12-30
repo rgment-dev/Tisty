@@ -100,6 +100,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_kept,
         viewing::plugin_setup::plugin_configure,
         answers::plugins::plugin_remove,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        answers::plugins::kept::plugin_data,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        answers::plugins::kept::plugin_data_clear,
         answers::plugins::plugin_grant,
         answers::plugins::plugin_linked_approve,
         answers::plugins::plugin_linked_approved,
