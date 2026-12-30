@@ -587,7 +587,7 @@ impl Asked<'_> {
         let arrived = match (kind, to) {
             (EntryGoes::Task, list) => {
                 drop(alone);
-                let words = brainstorm::words_of(&entry);
+                let words = brainstorm::parted(&entry).text;
                 self.to_a_task(&mut now, &words, &leaving.file, list, whose)
             }
             (EntryGoes::Doc, to) => {

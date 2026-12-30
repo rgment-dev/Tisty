@@ -204,14 +204,20 @@ fn every_task_made_from_a_sheet_says_it_was_born_there() {
 #[test]
 fn no_word_of_an_idea_is_missing_where_it_is_moved() {
     let heads = [
-        "Groceries",
-        "Groceries · pink",
-        "left · Groceries",
-        "2026-01-06 10:30 · Groceries",
-        "2026-01-06 10:30 · Groceries · teal · right",
+        ("Groceries", &["Groceries"][..]),
+        ("Groceries · pink", &["Groceries"]),
+        ("left · Groceries", &["Groceries"]),
+        ("2026-01-06 10:30 · Groceries", &["Groceries"]),
+        (
+            "2026-01-06 10:30 · Groceries · teal · right",
+            &["Groceries"],
+        ),
+        ("2026-01-06 10:30 · 2026-02-01", &["2026-02-01"]),
+        ("Groceries · pink · blue", &["Groceries", "pink"]),
+        ("left · right · Rye", &["left", "Rye"]),
     ];
     for who in [shower(), guest()] {
-        for head in heads {
+        for (head, words) in heads {
             for kind in ["task", "doc", "diary"] {
                 let room = seated();
                 let sheet = room.sheet(&SHEET.replace(SECOND, head));
@@ -221,13 +227,16 @@ fn no_word_of_an_idea_is_missing_where_it_is_moved() {
                 let said = room.shift(&who, &sheet, head, kind, at).unwrap().said;
 
                 let arrived = match kind {
-                    "task" => room.task(&said).title,
+                    "task" => format!("{:?}", room.task(&said)),
                     "doc" => room.body(&there),
                     _ => room.body(&room.doc_of(&said["id"])),
                 };
-                let whole = arrived.contains("Groceries") && arrived.contains("Second idea");
-                assert!(whole, "{kind} {head}: {arrived}");
-                assert!(!room.body(&sheet).contains("Groceries"));
+                let mut words = words.iter().chain(&["Second", "idea"]);
+                assert!(
+                    words.all(|one| arrived.contains(one)),
+                    "{kind} {head}: {arrived}"
+                );
+                assert!(!room.body(&sheet).contains("Second idea"));
             }
         }
     }

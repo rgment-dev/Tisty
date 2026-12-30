@@ -180,13 +180,27 @@ fn picked(from: &[&'static str], last: Option<&str>, roll: u32) -> &'static str 
     from[at]
 }
 
-/// All the words of an idea, for where its first line does not go: what that line says is one of them, but for its
-/// colour, its side and its date.
-pub fn words_of(idea: &Idea) -> String {
+/// The first line of an idea with only the date, the colour and the side a reader takes from it, and all its words: a
+/// second date or another colour there is one of them.
+pub fn parted(idea: &Idea) -> Idea {
     let parts = idea.heading.split(" · ").map(str::trim);
-    let title = parts.filter(|part| !tisty_markdown::idea_parts(part).says_any());
-    let title = title.collect::<Vec<_>>().join(" · ");
-    format!("{title}\n{}", idea.text).trim().to_owned()
+    let parts: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
+    let says = |at: usize| tisty_markdown::idea_parts(parts[at]);
+    let all = 0..parts.len();
+    let read = [
+        all.clone().find(|at| says(*at).when.is_some()),
+        all.clone().rfind(|at| says(*at).hue.is_some()),
+        all.clone().rfind(|at| says(*at).side.is_some()),
+    ];
+    let (head, title): (Vec<usize>, Vec<usize>) = all.partition(|at| read.contains(&Some(*at)));
+    let said = |some: Vec<usize>| {
+        let some: Vec<&str> = some.into_iter().map(|at| parts[at]).collect();
+        some.join(" · ")
+    };
+    Idea {
+        heading: said(head),
+        text: format!("{}\n{}", said(title), idea.text).trim().to_owned(),
+    }
 }
 
 pub fn filed(idea: &str, heading: &str) -> String {

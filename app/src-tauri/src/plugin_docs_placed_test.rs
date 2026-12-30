@@ -831,12 +831,15 @@ fn what_is_another_computers_is_only_read_here_by_a_plugin_too() {
 #[test]
 fn no_word_of_a_note_is_missing_where_it_goes() {
     let titles = ["", "Groceries", "Rye · Bread"];
+    // A second date and another colour are words, and stand here beside the mark.
     let marks = [
-        "",
-        "pink",
-        "left",
-        "2026-12-20 09:30",
-        "2026-12-20 09:30 · teal · right",
+        ("", ""),
+        ("pink", ""),
+        ("left", ""),
+        ("2026-12-20 09:30", ""),
+        ("2026-12-20 09:30 · teal · right", ""),
+        ("2026-01-06 10:30 · 2026-02-01", "2026-02-01"),
+        ("pink · blue", "pink"),
     ];
     let texts = ["milk\n> eggs\n>\n> flour", ""];
     let mut who = next(scribe());
@@ -853,7 +856,7 @@ fn no_word_of_a_note_is_missing_where_it_goes() {
     let mut room = super::moves::seated();
     for kind in ["task", "doc", "diary"] {
         for title in titles {
-            for mark in marks {
+            for (mark, more) in marks {
                 for text in texts {
                     for said in [[title, mark], [mark, title]] {
                         let head = said.map(str::to_owned).into_iter();
@@ -887,7 +890,7 @@ fn no_word_of_a_note_is_missing_where_it_goes() {
                             _ => room.body(&room.doc_of(&written["id"])),
                         };
                         went += 1;
-                        let words = [title, text].join(" ");
+                        let words = [title, more, text].join(" ");
                         let mut words = words
                             .split_whitespace()
                             .filter(|one| !matches!(*one, "·" | ">"));

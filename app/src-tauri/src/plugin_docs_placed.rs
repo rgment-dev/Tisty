@@ -137,19 +137,6 @@ pub(super) fn came(now: &Session, file: &str, was: &str, whole: &str) -> Option<
     })
 }
 
-// What its first line says that is no colour, side or date is words of it, and goes with the others: a task takes no more.
-fn whole_of(note: Idea) -> Idea {
-    let parts = note.heading.split(" · ").map(str::trim);
-    let (says, words): (Vec<&str>, Vec<&str>) = parts
-        .filter(|part| !part.is_empty())
-        .partition(|part| tisty_markdown::idea_parts(part).says_any());
-    let text = [words.join(" · "), note.text].join("\n");
-    Idea {
-        heading: says.join(" · "),
-        text: text.trim().to_owned(),
-    }
-}
-
 /// The note that leaves its document for elsewhere, and what the document says without it.
 pub(super) fn leaving(
     now: &Session,
@@ -175,7 +162,7 @@ pub(super) fn leaving(
     };
     let idea = piece.and_then(|one| one.idea.clone());
     let idea = idea
-        .map(whole_of)
+        .map(|one| brainstorm::parted(&one))
         .filter(|one| !one.text.is_empty())
         .ok_or(Refused::Unfit)?;
     let left = entries::taken(was, by, &[at]).map_err(|_| Refused::Unfit)?;
