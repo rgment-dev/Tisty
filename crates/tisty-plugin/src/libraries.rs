@@ -128,13 +128,7 @@ pub(crate) fn lent(
     for library in shared {
         if let Some(fence) = library.undrawn(blocks) {
             match uses.iter().any(|one| one == library.named) {
-                true if NEXT && *api < brought::BY => {
-                    return Err(Refusal::ApiBehind {
-                        what: "a library whose blocks it does not draw",
-                        api: brought::BY,
-                    });
-                }
-                true if !NEXT => {
+                true if !(NEXT && *api >= brought::BY) => {
                     return Err(Refusal::NotLent {
                         library: library.named,
                         fence,

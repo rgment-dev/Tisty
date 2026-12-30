@@ -231,15 +231,9 @@ fn who_does_not_draw_the_blocks_of_a_library_carries_it_and_is_not_lent_it() {
     assert_eq!(bundling(own).unwrap().bundles[0].name, "mermaid");
 
     let mut other = json!({"uses": ["mermaid@11"]});
-    let refused = Err(match crate::api::NEXT {
-        true => Refusal::ApiBehind {
-            what: "a library whose blocks it does not draw",
-            api: brought::BY,
-        },
-        false => Refusal::NotLent {
-            library: "mermaid@11",
-            fence: "mermaid",
-        },
+    let refused = Err(Refusal::NotLent {
+        library: "mermaid@11",
+        fence: "mermaid",
     });
     assert_eq!(read_in(other.clone(), vec![]), refused);
     other["contributes"] = json!({
