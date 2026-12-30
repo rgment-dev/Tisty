@@ -222,9 +222,7 @@ pub struct DocsAddEntry {
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
-        schemars(
-            description = "The type that takes the entry, such as diary or ideas. Left out, doc says where it goes."
-        )
+        schemars(description = "The type that takes the entry. Left out, doc says where it goes.")
     )]
     #[cfg(tisty_flag = "plugin_api_next")]
     pub kind: Maybe<Text<LONGEST_NAME>>,

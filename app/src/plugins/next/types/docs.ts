@@ -20,7 +20,7 @@ export interface DocsAddEntryArgs extends Omit<Before.DocsAddEntryArgs, "kind"> 
    * none otherwise.
    */
   readonly hue?: NoteHue;
-  /** The type that takes the entry, such as diary or ideas. Left out, doc says where it goes. */
+  /** The type that takes the entry. Left out, doc says where it goes. */
   readonly kind?: string;
 }
 

@@ -132,7 +132,7 @@ impl Described for DocsCreateFolder {
 impl Described for DocsRemoveEntries {
     const TEXT: Text = Text {
         summary: "Takes entries out of a document, one or several at once.",
-        description: "All of them, or none. Tisty asks nothing: it tells the person how many went and from which document, with a way to undo it that puts each back in its place, beside whatever was written since. A whole entry goes with its heading, and a day with the last of its pieces. No other byte of the document changes, but for the blank lines they leave behind. In a type nobody rewrites, as the diary, only right after a click or a key in the sheet of the plugin. docs.deleteEntry asks first.",
+        description: "All of them, or none. Tisty asks nothing: it tells the person how many went and from which document, with a way to undo it that puts each back in its place, beside whatever was written since. A whole entry goes with its heading, and a day with the last of its pieces. No other byte of the document changes, but for the blank lines they leave behind. In a type no plugin rewrites whole, only right after a click or a key in the sheet of the plugin. docs.deleteEntry asks first.",
         result: "removed",
         refusals: &[
             DENIED,

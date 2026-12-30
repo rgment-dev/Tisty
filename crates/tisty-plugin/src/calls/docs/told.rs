@@ -66,18 +66,10 @@ const DRAWS: &str = concat!(
     " Entries go by the ids docs.listEntries gives, and with no print they are drawn as they are now."
 );
 
-macro_rules! adds {
-    () => {
-        "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters."
-    };
-}
 #[cfg(not(tisty_flag = "plugin_api_next"))]
-const ADDS: &str = adds!();
+const ADDS: &str = "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const ADDS: &str = concat!(
-    adds!(),
-    " With doc in place of kind, it goes in any document docs.listEntries reads: a note where the document is seen as notes, and a section anywhere else. A document written by days takes its entries by kind. No byte of the others changes, and the answer names the new one by an id that lasts."
-);
+const ADDS: &str = "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and in a type written by days its words go under the minute and the plugin's name. A note under a day holds up to 140 characters, and an entry as many as its type takes. With doc in place of kind, it goes in any document docs.listEntries reads: a note where the document is seen as notes, and a section anywhere else. A document written by days takes its entries by kind. No byte of the others changes, and the answer names the new one by an id that lasts.";
 
 macro_rules! moves {
     () => {
@@ -102,7 +94,7 @@ const UPDATES: &str = updates!();
 #[cfg(tisty_flag = "plugin_api_next")]
 const UPDATES: &str = concat!(
     updates!(),
-    " Its words, its colour and its mark change apart: what is left out stays, and no other byte of the document changes. In a plugin made for 1.1 a note keeps its title too, and only a type nobody rewrites, as the diary, asks for the click or the key."
+    " Its words, its colour and its mark change apart: what is left out stays, and no other byte of the document changes. In a plugin made for 1.1 a note keeps its title too, and only a type no plugin rewrites whole asks for the click or the key."
 );
 
 macro_rules! deletes {
