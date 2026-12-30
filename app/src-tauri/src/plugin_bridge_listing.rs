@@ -49,14 +49,46 @@ pub fn answered(
         record,
         stopped,
     };
-    let said = match method {
+    let planned = match method {
         Method::DocsList => desk.listed(args),
         _ => desk.sought(args),
     };
+    // What the documents say is read with the snapshot let go, as any other call reads it.
+    drop(state);
+    let said = planned.and_then(|planned| planned.read(&paths.docs(), stopped));
     Some(match stopped() {
         true => Err(Refused::Cancelled.into()),
         false => said,
     })
+}
+
+/// What is known of an answer before any document is opened.
+enum Planned {
+    Ready(Value),
+    List { said: DocsListed, with_fields: bool },
+    Search(Box<search::Asked>, search::Turn),
+}
+
+impl Planned {
+    fn read(self, docs: &Path, stopped: &dyn Fn() -> bool) -> Result<Value, Fault> {
+        match self {
+            Self::Ready(said) => Ok(said),
+            Self::List {
+                mut said,
+                with_fields,
+            } => {
+                for one in said.items.iter_mut().filter(|_| with_fields) {
+                    if stopped() {
+                        return Err(Refused::Cancelled.into());
+                    }
+                    (one.fields, one.words_fields) = headers(docs, &one.card.id);
+                }
+                Ok(json(&said)?)
+            }
+            // Its turn is held until the answer is made, whichever way this ends.
+            Self::Search(asked, _turn) => Ok(search::found(&asked, docs, stopped)?),
+        }
+    }
 }
 
 /// A plugin made for 1.0 is refused what 1.0 did not take, and answered as it always was.
@@ -78,7 +110,7 @@ struct Desk<'a> {
 }
 
 impl<'a> Desk<'a> {
-    fn listed(&self, args: &Value) -> Result<Value, Fault> {
+    fn listed(&self, args: &Value) -> Result<Planned, Fault> {
         let DocsList {
             folder,
             every,
@@ -123,31 +155,26 @@ impl<'a> Desk<'a> {
             next,
             apart: Vec::new(),
         };
-        let docs = self.paths.docs();
         for (kept, why) in all {
-            if (self.stopped)() {
-                return Err(Refused::Cancelled.into());
-            }
             if let Some(why) = why {
                 let id = kept.file.clone();
                 said.apart.push(DocApart { id, why });
                 continue;
             }
-            let (fields, words_fields) = match with_fields.0 == Some(true) {
-                true => headers(&docs, &kept.file),
-                false => (None, None),
-            };
             said.items.push(DocListed {
                 card: doc_card(self.state, self.record, kept),
                 above: self.above(kept),
-                fields,
-                words_fields,
+                fields: None,
+                words_fields: None,
             });
         }
-        Ok(json(&said)?)
+        Ok(Planned::List {
+            said,
+            with_fields: with_fields.0 == Some(true),
+        })
     }
 
-    fn sought(&self, args: &Value) -> Result<Value, Fault> {
+    fn sought(&self, args: &Value) -> Result<Planned, Fault> {
         let DocsSearch {
             query,
             limit,
@@ -161,35 +188,27 @@ impl<'a> Desk<'a> {
         };
         if r#in.0.unwrap_or_default() == SoughtIn::Titles {
             let found = self.titled(picked(every.0)?, query.as_str());
-            return Ok(json(&search::first(most, found.into_iter(), |kept| {
-                DocFound {
-                    card: doc_card(self.state, self.record, kept),
-                    above: self.above(kept),
-                    line: None,
-                }
-            }))?);
+            let said = search::first(most, found.into_iter(), |kept| DocFound {
+                card: doc_card(self.state, self.record, kept),
+                above: self.above(kept),
+                line: None,
+            });
+            return Ok(Planned::Ready(json(&said)?));
         }
-        // Held until the answer is made, whichever way this ends.
-        let _turn = search::turn(&self.record.id, Method::DocsSearch, Instant::now())?;
-        let among = match every.0.is_some() {
+        let turn = search::turn(&self.record.id, Method::DocsSearch, Instant::now())?;
+        let among: Option<BTreeSet<DocId>> = match every.0.is_some() {
             true => Some(picked(every.0)?.into_iter().map(|one| one.id).collect()),
             false => None,
         };
-        let among: Option<BTreeSet<DocId>> = among;
         let asked = search::asked_among(
             self.state,
             self.record,
             (query.into_string(), most),
             among.as_ref(),
+            &|kept| self.above(kept),
             self.stopped,
         );
-        let mut said = search::found(&asked, &self.paths.docs(), self.stopped)?;
-        let items = said.get_mut("items").and_then(Value::as_array_mut);
-        for one in items.into_iter().flatten() {
-            let kept = one["id"].as_str().and_then(|id| doc_named(self.state, id));
-            one["above"] = json(&kept.and_then(|kept| self.above(kept)))?;
-        }
-        Ok(said)
+        Ok(Planned::Search(Box::new(asked), turn))
     }
 
     /// Those that meet the filter among what the plugin reaches. One that names what it cannot find lets nothing in.

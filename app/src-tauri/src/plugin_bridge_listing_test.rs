@@ -289,3 +289,28 @@ fn a_plugin_made_for_1_0_is_answered_as_it_was_and_refused_what_came_later() {
         assert_eq!(refused.why, Refused::Invalid, "{args}");
     }
 }
+
+#[test]
+fn no_document_is_opened_while_the_snapshot_of_the_state_is_held() {
+    let room = room();
+    room.doc(DRAFT);
+    room.doc("# Two\n\nA quay.\n");
+    let who = plugin("quay-board", "1.1.0", &json!("everything"));
+    for (method, args) in [
+        (Method::DocsList, json!({ "fields": true })),
+        (Method::DocsSearch, json!({ "query": "quay" })),
+    ] {
+        let holders = std::cell::RefCell::new(Vec::new());
+        let looks = || {
+            let count = Arc::strong_count(&held(&room.session).state);
+            holders.borrow_mut().push(count);
+            false
+        };
+        call_until(&room.session, &who, method, &args, &looks).unwrap();
+
+        // Each is asked for once more right before it opens, and once when the answer is made.
+        let holders = holders.into_inner();
+        let last = &holders[holders.len() - 3..];
+        assert_eq!(last, [1, 1, 1], "{method:?} {holders:?}");
+    }
+}

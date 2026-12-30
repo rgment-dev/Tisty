@@ -10,6 +10,8 @@ use tisty_core::api::tasks::view::{Scope, mentioned_where};
 use tisty_core::model::{Kept, Step};
 use tisty_core::{State, Task, TaskId};
 use tisty_plugin::bridge::Method;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::docs::DocAbove;
 use tisty_plugin::calls::search::{DocFound, DocsSearch, FOUND, TaskFound, TasksSearch};
 use tisty_plugin::calls::{Fault, Partly, read};
 use tisty_plugin::record::Installed;
@@ -46,6 +48,9 @@ pub struct Asked {
     // Holds what the plugin may read and nothing else, so what it may not cannot change the answer nor its time.
     readable: State,
     cards: Cards,
+    /// The document each is a page of, by its file. Only the next minor is told of it.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    above: BTreeMap<String, DocAbove>,
 }
 
 #[derive(Debug)]
@@ -93,6 +98,8 @@ pub fn asked(
         most: limit.0.map_or(FOUND, |limit| limit.0),
         readable,
         cards,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        above: BTreeMap::new(),
     })
 }
 
@@ -108,6 +115,7 @@ pub fn asked_among(
     record: &Installed,
     (query, most): (String, usize),
     among: Option<&BTreeSet<tisty_core::model::DocId>>,
+    above: &dyn Fn(&Kept) -> Option<DocAbove>,
     stopped: &dyn Fn() -> bool,
 ) -> Asked {
     let mut readable = readable_docs(state, record, stopped);
@@ -115,6 +123,8 @@ pub fn asked_among(
         readable.docs.retain(|id, _| among.contains(id));
     }
     let cards = carded(state, record, &readable);
+    let of = |kept: &Kept| Some((kept.file.clone(), above(kept)?));
+    let above = readable.docs.values().filter_map(of).collect();
     Asked {
         plugin: record.id.clone(),
         method: Method::DocsSearch,
@@ -122,6 +132,7 @@ pub fn asked_among(
         most,
         readable,
         cards,
+        above,
     }
 }
 
@@ -187,6 +198,7 @@ pub fn found(asked: &Asked, docs: &Path, stopped: &dyn Fn() -> bool) -> Result<V
         most,
         readable,
         cards,
+        ..
     } = asked;
     let files: BTreeSet<String> = readable
         .docs
@@ -224,7 +236,7 @@ pub fn found(asked: &Asked, docs: &Path, stopped: &dyn Fn() -> bool) -> Result<V
         Cards::Docs(cards) => json(&first(*most, sought.papers.into_iter(), |one| DocFound {
             card: cards[&one.id].clone(),
             #[cfg(tisty_flag = "plugin_api_next")]
-            above: None,
+            above: asked.above.get(&one.id).cloned(),
             line: told(one.line),
         })),
         Cards::Tasks(cards) => json(&first(*most, sought.tasks.iter(), |task| TaskFound {
