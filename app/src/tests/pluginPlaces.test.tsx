@@ -66,6 +66,7 @@ const shown = (over: Partial<PlacesShown> = {}): PlacesShown => ({
   again: null,
   offers: [offer("notes"), offer("later", { there: false })],
   stopped: [],
+  held: false,
   whole: false,
   had: [],
   ...over,

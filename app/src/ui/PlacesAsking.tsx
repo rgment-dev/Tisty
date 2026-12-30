@@ -139,6 +139,9 @@ export default function PlacesAsking({ asked, question }: Asking<PlacesAsked>) {
       <p className="mt-2 text-[11.5px] leading-relaxed text-faint">
         {t(shown.once ? "pluginPlacesOnce" : "pluginPlacesHere")}
       </p>
+      {shown.held && (
+        <p className="mt-2 text-[11.5px] leading-relaxed text-faint">{t("pluginPlacesHeld")}</p>
+      )}
       <Trouble said={unfit ?? trouble} />
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" className={mild} disabled={busy} onClick={no}>
