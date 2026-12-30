@@ -25,6 +25,7 @@ const RUNNABLE: &str = "mirror.runnable";
 
 /// A folder the person gave a plugin, as it stands now.
 struct Lent {
+    title: String,
     root: PathBuf,
     uses: Vec<PlaceUse>,
     /// In Linux no file ends its lines as Windows does.
@@ -143,6 +144,12 @@ impl<'a> Ground<'a> {
         self.lent(by, place).ok().map(|lent| lent.root.clone())
     }
 
+    /// What the person calls a place, and where it is.
+    pub fn called(&self, by: &Whose, place: &str) -> Option<(String, PathBuf)> {
+        let lent = self.lent(by, place).ok()?;
+        Some((lent.title.clone(), lent.root.clone()))
+    }
+
     /// Whether the plugin may know what a file there says, and so anything that depends on it.
     pub fn reads(&self, by: &Whose, place: &str) -> bool {
         let Some((record, lent)) = self.record(by).zip(self.lent(by, place).ok()) else {
@@ -150,6 +157,14 @@ impl<'a> Ground<'a> {
         };
         let may = |permission, one| holds(record, permission) && lent.uses.contains(&one);
         may("mirror.in", PlaceUse::In) || may("files.read", PlaceUse::Read)
+    }
+
+    /// Whether it may know of the files there that no mirror keeps.
+    pub fn reads_all(&self, by: &Whose, place: &str) -> bool {
+        let known = self.record(by).zip(self.lent(by, place).ok());
+        known.is_some_and(|(record, lent)| {
+            holds(record, "files.read") && lent.uses.contains(&PlaceUse::Read)
+        })
     }
 
     fn lent(&self, by: &Whose, place: &str) -> Result<&Lent, Why> {
@@ -167,18 +182,26 @@ impl<'a> Ground<'a> {
             return Ok(());
         }
         let lent = self.lent(by, place)?;
-        let given = |one: PlaceUse| lent.uses.contains(&one);
-        let (permission, takes) = match closed::path(at, false) {
-            Some(Shut::Runs) => (RUNNABLE, PlaceUse::Runnable),
-            Some(Shut::Obeys) => (OBEYED, PlaceUse::Obeyed),
-            // The person said that what is there is obeyed, whatever its name.
-            _ if given(PlaceUse::Obeyed) => (OBEYED, PlaceUse::Obeyed),
-            _ => return Ok(()),
+        let (permission, takes) = match self.taken(by, place, at) {
+            Some(PlaceUse::Runnable) => (RUNNABLE, PlaceUse::Runnable),
+            Some(_) => (OBEYED, PlaceUse::Obeyed),
+            None => return Ok(()),
         };
         let record = self.record(by).ok_or(Why::Off)?;
-        match holds(record, permission) && given(takes) {
+        match holds(record, permission) && lent.uses.contains(&takes) {
             true => Ok(()),
             false => Err(Why::Unagreed),
+        }
+    }
+
+    /// What another program does with a file there, when it obeys it or runs it.
+    pub fn taken(&self, by: &Whose, place: &str, at: &Path) -> Option<PlaceUse> {
+        let obeyed = |lent: &Lent| lent.uses.contains(&PlaceUse::Obeyed);
+        match closed::path(at, false) {
+            Some(Shut::Runs) => Some(PlaceUse::Runnable),
+            Some(Shut::Obeys) => Some(PlaceUse::Obeyed),
+            // The person said that what is there is obeyed, whatever its name.
+            _ => (self.lent(by, place).is_ok_and(obeyed)).then_some(PlaceUse::Obeyed),
         }
     }
 
@@ -220,6 +243,7 @@ fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent
         (Some(why), _) => Err(why),
         // As it is written everywhere else, or the same file would be two for the book.
         (None, Some(real)) => Ok(Lent {
+            title: one.title.clone(),
             root: PathBuf::from(standing::shown(&real)),
             uses: one.uses.clone(),
             plain: one.distro.is_some(),

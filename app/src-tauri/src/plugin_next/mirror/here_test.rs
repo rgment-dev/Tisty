@@ -59,14 +59,17 @@ impl Room {
     }
 
     pub fn doc(&mut self, title: &str) -> String {
-        let body = format!("# {title}\n");
+        self.writes(&format!("# {title}\n"))
+    }
+
+    pub fn writes(&mut self, body: &str) -> String {
         let mut now = held(&self.session);
         let at = now.paths.docs();
-        let made = tisty_core::docs::create(&at, &now.config.device_id, &body).unwrap();
+        let made = tisty_core::docs::create(&at, &now.config.device_id, body).unwrap();
         let d = DocAdd {
             file: made.id.clone(),
             order: made.id.clone(),
-            said: Some(Said::of(&body)),
+            said: Some(Said::of(body)),
             ..DocAdd::default()
         };
         let id = Ulid::generate();
@@ -77,13 +80,20 @@ impl Room {
 
     /// As the person gave it, for those uses.
     pub fn gives(&self, place: &str, at: &Path, uses: &[&str]) {
-        let real = at.canonicalize().unwrap();
-        let all = json!([{
-            "id": place, "title": "Notes", "kind": "folder", "uses": uses, "at": at, "real": real,
-        }]);
+        self.gives_all(&[(place, at, uses)]);
+    }
+
+    pub fn gives_all(&self, all: &[(&str, &Path, &[&str])]) {
+        let one = |(place, at, uses): &(&str, &Path, &[&str])| {
+            let real = at.canonicalize().unwrap();
+            json!({
+                "id": place, "title": "Notes", "kind": "folder", "uses": uses, "at": at, "real": real,
+            })
+        };
+        let all: Vec<_> = all.iter().map(one).collect();
         let kept = held(&self.session).paths.plugin_places();
         std::fs::create_dir_all(&kept).unwrap();
-        std::fs::write(kept.join(format!("{HERE}.json")), all.to_string()).unwrap();
+        std::fs::write(kept.join(format!("{HERE}.json")), json!(all).to_string()).unwrap();
     }
 
     pub fn keeps(&mut self, record: &Installed, union: Value) {
@@ -103,7 +113,7 @@ impl Room {
         self.book.grant(&mirror_of(&by, "notes"), Some(grant));
     }
 
-    pub fn asks<T>(&self, record: &Installed, look: impl FnOnce(&Ground<'_>) -> T) -> T {
+    pub fn on<T>(&self, look: impl FnOnce(&Computer<'_>) -> T) -> T {
         let none = |_: &str| None;
         let own = |at: &Path| at.ends_with("own");
         let linux = Linux {
@@ -111,10 +121,14 @@ impl Room {
             running: &Vec::new,
             inside: &|_| None,
         };
-        let on = Computer::with(self.away.path().to_owned(), &none, &own, linux);
+        let home = self.away.path().to_owned();
+        look(&Computer::with(home, &none, &own, linux))
+    }
+
+    pub fn asks<T>(&self, record: &Installed, look: impl FnOnce(&Ground<'_>) -> T) -> T {
         let records = [record.clone()];
         let (state, paths) = self.now();
-        look(&Ground::of(&on, &paths, &records, named(&state)))
+        self.on(|on| look(&Ground::of(on, &paths, &records, named(&state))))
     }
 
     fn laid(&self, record: &Installed) -> Laid {
@@ -338,6 +352,36 @@ fn passwords_and_the_folders_of_tisty_are_never_touched() {
             room.keeps(&whole, union);
             assert_eq!(room.whys(&whole), [Why::Barred], "{file} {ways:?}");
         }
+    }
+}
+
+#[test]
+fn no_permission_keeps_a_file_that_connects_a_program_to_an_agent() {
+    let whole = holding(&[EVERY, &["mirror.obeyed", "mirror.runnable"]].concat());
+    for (file, body, why) in [
+        ("mcp.json", "{}\n", Act::Wait(Why::Connects)),
+        (".mcp.json", "{}\n", Act::Wait(Why::Connects)),
+        (
+            "settings.json",
+            "{\"mcpServers\": {}}\n",
+            Act::Wait(Why::Connects),
+        ),
+        ("settings.json", "{\"theme\": \"dark\"}\n", Act::Write),
+    ] {
+        let mut room = Room::new();
+        let doc = room.writes(body);
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "in", "obeyed", "runnable"]);
+        let union = of_docs(&room, &[&doc], file, (true, true));
+        room.keeps(&whole, union);
+        let laid = room.laid(&whole);
+        let held = laid.held.iter().map(|one| Act::Wait(one.why));
+        let things: Vec<_> = laid.due.iter().map(|one| one.thing()).collect();
+        let seen = foresee(&room.away.path().join("mirrors"), &room.book, &things);
+        let acts: Vec<_> = held.chain(seen.iter().map(|one| one.act)).collect();
+        assert_eq!(acts, [why], "{file} {body}");
+        room.rounds(&whole);
+        assert_eq!(at.join(file).exists(), why == Act::Write, "{file} {body}");
     }
 }
 
