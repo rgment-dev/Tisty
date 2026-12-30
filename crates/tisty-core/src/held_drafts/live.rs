@@ -4,11 +4,16 @@ use std::time::{Duration, Instant};
 
 use super::file::{self, Read, named};
 use super::landing::change;
-use super::{Base, Draft, Holding, Sent, To, WhenClosed};
+use super::{
+    Answer, Base, Draft, Holding, MOST, MOST_BYTES, Refused, SPARE, SPARE_BYTES, Sent, To,
+    WhenClosed,
+};
 use crate::Result;
 
-// Past these, the draft is written whole again so that reading it stays quick.
+// Past these, the draft is written whole again so that reading it stays quick and it takes little more than its words.
 const LINES: usize = 1000;
+const TIMES_ITS_WORDS: u64 = 4;
+const LITTLE: u64 = 64 * 1024;
 const DEVICE: Duration = Duration::from_secs(1);
 
 /// The last texts of a draft a page may have taken.
@@ -122,6 +127,12 @@ pub(super) struct Rest {
     pub draft: Draft,
     /// It was on the disk once, so it takes no new room.
     pub begun: bool,
+}
+
+/// Whether one more line can follow in the file of a draft.
+fn takes(read: &Read, line: &[u8]) -> bool {
+    let most = LITTLE.max(TIMES_ITS_WORDS * read.whole);
+    read.clean && read.lines < LINES && read.bytes + line.len() as u64 <= most
 }
 
 /// Only of this run: every word is on the disk before it is answered. Each draft goes by its file.
@@ -364,6 +375,19 @@ impl Live {
         }
     }
 
+    /// The blocks these pages were to ask about, with the words they said and no others in them.
+    pub fn asked(&self, gone: impl Fn(&str) -> bool) -> Vec<(PathBuf, String)> {
+        let (gone, stay): (Vec<_>, Vec<_>) = self.pages.iter().partition(|(who, _)| gone(who));
+        let open = |at: &PathBuf| {
+            let mut pages = stay.iter().filter_map(|(_, pages)| pages.get(at));
+            pages.any(|page| page.said.is_some())
+        };
+        let all = gone.iter().flat_map(|(_, pages)| pages.iter());
+        all.filter(|(at, page)| page.closed == WhenClosed::Ask && !open(at))
+            .filter_map(|(at, page)| Some((at.clone(), page.said.as_ref()?.text.clone())))
+            .collect()
+    }
+
     /// Those these pages wrote in and no other page has open.
     pub fn closed(&mut self, gone: impl Fn(&str) -> bool) -> BTreeSet<PathBuf> {
         let pages: Vec<String> = self.pages.keys().filter(|who| gone(who)).cloned().collect();
@@ -442,18 +466,49 @@ impl Live {
         Ok((!all.is_empty()).then(|| all.swap_remove(at)))
     }
 
+    /// Whether that page already said what it holds under that name.
+    pub fn has_said(&self, home: &Path, id: &str, writer: &str) -> bool {
+        let page = self.page(home, id, writer);
+        page.is_some_and(|page| page.said.is_some())
+    }
+
     pub fn whole(&mut self, home: &Path, draft: &Draft) -> Result<()> {
-        let at = named(home, &draft.id);
         let read = file::whole(home, draft)?;
+        self.opened(home, read);
+        Ok(())
+    }
+
+    /// Whole, unless there is no room left for it. Words already begun have some that no new one takes, and what takes
+    /// less than it did always fits.
+    pub fn fitted(&mut self, home: &Path, draft: &Draft, begun: bool) -> Answer<()> {
+        let bytes = file::headed(draft)?;
+        let taken = file::taken(home, &draft.id)?;
+        let (files, room) = match begun {
+            true => (MOST, MOST_BYTES),
+            false => (MOST - SPARE, MOST_BYTES - SPARE_BYTES),
+        };
+        let will = bytes.len() as u64;
+        let is_new = taken.by_it == 0;
+        if (is_new && taken.others >= files)
+            || (will > taken.by_it && taken.by_others + will > room)
+        {
+            return Err(Refused::Full);
+        }
+        let read = file::put(home, draft, &bytes)?;
+        self.opened(home, read);
+        Ok(())
+    }
+
+    fn opened(&mut self, home: &Path, read: Read) {
+        let at = named(home, &read.draft.id);
         self.open.insert(at.clone(), read);
         self.unsure.remove(&at);
         self.rests.remove(&at);
         self.waited.insert(at, Instant::now());
-        Ok(())
     }
 
     /// Only the change goes to the disk, unless more than the words moved or the file cannot take one more line.
-    pub fn changed(&mut self, home: &Path, was: &Draft, now: &Draft) -> Result<()> {
+    pub fn changed(&mut self, home: &Path, was: &Draft, now: &Draft) -> Answer<()> {
         let same_head = was.to == now.to
             && was.base == now.base
             && was.closed == now.closed
@@ -462,16 +517,20 @@ impl Live {
             return Ok(());
         }
         let at = named(home, &now.id);
-        let room = |read: &Read| read.clean && read.lines < LINES;
-        if !same_head || !self.open.get(&at).is_some_and(room) {
-            return self.whole(home, now);
-        }
         let line = file::typed(&was.text, now)?;
+        let follows = self.open.get(&at).is_some_and(|read| takes(read, &line));
+        if !same_head || !follows {
+            return self.fitted(home, now, true);
+        }
+        let taken = file::taken(home, &now.id)?;
+        if taken.by_others + taken.by_it + line.len() as u64 > MOST_BYTES {
+            return self.fitted(home, now, true);
+        }
         let wait = self
             .waited
             .get(&at)
             .is_none_or(|since| since.elapsed() >= DEVICE);
-        self.followed(home, now, &line, wait)
+        Ok(self.followed(home, now, &line, wait)?)
     }
 
     pub fn sent(&mut self, home: &Path, held: Draft, sent: Sent) -> Result<()> {
@@ -483,7 +542,7 @@ impl Live {
             ..held
         };
         let at = named(home, &now.id);
-        if self.open.get(&at).is_some_and(|read| read.clean) {
+        if self.open.get(&at).is_some_and(|read| takes(read, &line)) {
             self.followed(home, &now, &line, true)?;
         } else {
             self.whole(home, &now)?;
