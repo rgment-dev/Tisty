@@ -1152,6 +1152,25 @@ fn who_only_proposes_follows_its_own_and_nothing_else() {
 }
 
 #[test]
+fn what_waits_says_what_its_document_is_as_a_list_of_documents_does() {
+    let room = room();
+    let page = room.page(UNO);
+    let change = room.lay_on(&page, UNO, DOS, 1);
+    let mine = "---\nkind: scribe/board\n---\n\n# Board\n";
+    let theirs = "---\nkind: another/board\n---\n\n# Board\n";
+    let [mine, theirs, plain] = [mine, theirs, DOS].map(|text| room.lay_new(None, text, 2));
+
+    let kind = |who: &Installed, review: &str| room.card_of(who, review)["docKind"].clone();
+    let all = all_of_it();
+    assert_eq!(kind(&all, &change), "doc");
+    assert_eq!(kind(&all, &mine), "scribe/board");
+    assert_eq!(kind(&all, &theirs), "doc");
+    assert_eq!(kind(&all, &plain), "doc");
+    let blind = granted(&[(PROPOSE, Reach::Everything)]);
+    assert_eq!(kind(&blind, &change), Value::Null);
+}
+
+#[test]
 fn how_a_proposal_ended_is_told_to_who_made_it_alone() {
     let room = room();
     let who = granted(&[(PROPOSE, Reach::Everything)]);

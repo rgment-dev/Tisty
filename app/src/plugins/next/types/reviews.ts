@@ -71,7 +71,7 @@ export interface ReviewCard {
    * What the document is or would be, as docs.list says it in kind. Null for one the plugin may not
    * read.
    */
-  readonly doc_kind: string | null;
+  readonly docKind: string | null;
   /** What waits. */
   readonly kind: ReviewKind;
   /** Whether the plugin itself proposed it, so it may take it back. */

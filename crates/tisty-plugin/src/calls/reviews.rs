@@ -71,6 +71,7 @@ pub enum ReviewKind {
 /// One thing that waits for the person to decide.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub struct ReviewCard {
     /// Its name for the other calls.
     pub review: String,
