@@ -67,6 +67,11 @@ export interface ReviewCard {
   readonly at: string;
   /** Who it comes from. */
   readonly by: MadeBy;
+  /**
+   * What the document is or would be, as docs.list says it in kind. Null for one the plugin may not
+   * read.
+   */
+  readonly doc_kind: string | null;
   /** What waits. */
   readonly kind: ReviewKind;
   /** Whether the plugin itself proposed it, so it may take it back. */
@@ -106,8 +111,18 @@ export type ReviewLeaning =
   /** Put both together. */
   | "merge";
 
+/** How opening the window ended. */
+export interface ReviewOpened {
+  /** Done once it was opened, whatever they chose there. */
+  readonly answer: Outcome;
+  /** The document made there, when it was a new one and the plugin may read it. */
+  readonly things: readonly Thing[];
+}
+
 /** How something the plugin proposed ended. */
 export interface ReviewOutcome {
   /** Done when the person took it, declined when they left it, and waiting until they decide. */
   readonly answer: Outcome;
+  /** The document made from it, when it proposed a new one and the plugin may read it. */
+  readonly things: readonly Thing[];
 }

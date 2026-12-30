@@ -100,6 +100,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::reviews::deciding::review_leave,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::reviews::deciding::reviews_told,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::plugin_review_made,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,
@@ -196,6 +198,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_open::plugins_open,
         plugin_open::plugins_in_force,
         plugin_save::plugin_save,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_mirroring::plugin_mirrors_stuck,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed,
         #[cfg(tisty_flag = "plugin_api_next")]

@@ -60,7 +60,7 @@ fn changing<'a>(
         why: None,
         at: at(0),
         through: None,
-        runs: false,
+        taken: None,
         instead: None,
     }
 }
@@ -75,7 +75,7 @@ fn making<'a>(by: &'a Whose, text: &'a str) -> Asked<'a> {
         why: None,
         at: at(0),
         through: None,
-        runs: false,
+        taken: None,
         instead: None,
     }
 }
@@ -100,7 +100,7 @@ fn card(id: Ulid, by: &Whose, of: Option<Thing>, text: &str, bytes: u64) -> Card
         bytes,
         agreed: None,
         through: None,
-        runs: false,
+        taken: None,
     }
 }
 
@@ -385,7 +385,7 @@ fn settling_removes_the_card_and_both_texts_once() {
 
     assert!(shelf.settle(id, true).unwrap());
 
-    assert_eq!(files_in(&shelf), BTreeSet::new());
+    assert_eq!(files_in(&shelf), BTreeSet::from([format!("{id}.ended")]));
     assert!(!shelf.settle(id, true).unwrap());
 }
 
@@ -1496,7 +1496,7 @@ fn a_yes_that_does_not_hold_notes_nothing_and_a_settled_one_takes_none() {
     assert!(shelf.settle(id, true).unwrap());
     let late = shelf.agree(id, None, &[], shown(&print)).unwrap();
     assert_eq!(late, Err(NotLanded::Settled));
-    assert_eq!(files_in(&shelf), BTreeSet::new());
+    assert_eq!(files_in(&shelf), BTreeSet::from([format!("{id}.ended")]));
 }
 
 #[test]
@@ -1527,7 +1527,7 @@ fn how_one_ended_is_kept_until_heard_or_ninety_days_pass() {
     let read = print_of_text("now\n");
     let laid = |text| Asked {
         through: Some("mirror.in"),
-        runs: false,
+        taken: None,
         ..changing(&by, &doc, "now\n", &read, text)
     };
     let (heard, forgotten) = (put(&shelf, &laid("one\n")), put(&shelf, &laid("two\n")));
@@ -1535,7 +1535,7 @@ fn how_one_ended_is_kept_until_heard_or_ninety_days_pass() {
     for id in [heard, forgotten, plain] {
         shelf.settle(id, false).unwrap();
     }
-    assert_eq!(shelf.became(plain, &by).unwrap(), Became::Gone);
+    assert_eq!(shelf.became(plain, &by).unwrap(), Became::Left);
     shelf.heard(heard, &by_hand("notes")).unwrap();
     assert_eq!(shelf.became(heard, &by).unwrap(), Became::Left);
     shelf.heard(heard, &by).unwrap();
@@ -1558,7 +1558,7 @@ fn an_ending_that_cannot_be_read_now_is_not_told_as_taken_back() {
         &shelf,
         &Asked {
             through: Some("mirror.in"),
-            runs: false,
+            taken: None,
             ..changing(&by, &doc, "now\n", &read, "one\n")
         },
     );

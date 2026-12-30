@@ -1,11 +1,10 @@
-use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::AppHandle;
 use tisty_core::api::documents::awaiting::{
-    self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Waits,
+    self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Taken, Waits,
 };
 use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::places::Making;
@@ -15,14 +14,15 @@ use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::Thing as Kept;
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_core::witness::{self, Fact, channel};
+use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
+use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::reviews::{
     ReviewCard, ReviewKind, ReviewOutcome, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsOutcome,
     ReviewsPropose,
 };
 use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
-use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::family::Does;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
@@ -31,7 +31,10 @@ use tisty_plugin::watching::REVIEWS;
 use super::{Asked, reached, read_through};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::why::{failed, unread};
-use crate::plugin_bridge::{caught_up, doc_named, doc_within, folders_up, own_kinds};
+use crate::plugin_bridge::words::kinds as kinds_in;
+use crate::plugin_bridge::{
+    cards, caught_up, doc_named, doc_reached, doc_within, folders_up, own_kinds,
+};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::plugin_synced::whose;
@@ -236,8 +239,8 @@ pub struct Brought<'a> {
     pub why: Option<&'a str>,
     /// The name of an earlier one of the same plugin that these replace.
     pub instead: Option<&'a str>,
-    /// The file outside that a yes would write them in, for the person to be told when another program runs it.
-    pub goes_to: Option<&'a Path>,
+    /// What another program does with the file a yes would write them in, for the person to be told.
+    pub taken: Option<PlaceUse>,
 }
 
 /// Leaves them waiting and gives their name; none when both sides say the same. `laid` tells the window.
@@ -283,7 +286,7 @@ pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Faul
         why: why.as_deref(),
         at: jiff::Timestamp::now(),
         through: Some(through),
-        runs: brought.goes_to.is_some_and(runs_there),
+        taken: brought.taken.and_then(taken_as),
         instead: brought.instead.and_then(proposed_as),
     };
     match Shelf::of(&now.paths).propose(&asking).map_err(failed)? {
@@ -354,6 +357,18 @@ pub fn unwait(now: &Session, record: &Installed, name: &str) -> Result<bool, Fau
     }
 }
 
+/// The document made from it, for who may read it: a new one takes the id of its proposal.
+fn made(now: &Session, record: &Installed, name: &str) -> Result<Vec<Thing>, Fault> {
+    let kept = proposed_as(name).and_then(|id| now.state.docs.get(&id));
+    let kept = kept.filter(|kept| doc_reached(&now.state, record, kept));
+    kept.map(|kept| {
+        let said = serde_json::json!({ "doc": kept.file });
+        serde_json::from_value(said).map_err(|_| Refused::Failed.into())
+    })
+    .into_iter()
+    .collect()
+}
+
 fn proposed_as(name: &str) -> Option<ulid::Ulid> {
     match name.parse() {
         Ok(Name::Proposed(id)) => Some(id),
@@ -408,7 +423,7 @@ impl Desk<'_> {
             why: why.as_deref(),
             at: jiff::Timestamp::now(),
             through: None,
-            runs: false,
+            taken: None,
             instead: None,
         };
         let (answer, review) = match shelf.propose(&asking).map_err(failed)? {
@@ -521,7 +536,11 @@ impl Desk<'_> {
             if (self.stopped)() {
                 return Err(Refused::Cancelled.into());
             }
-            card.notes = words.notes(&shelf);
+            let (notes, kind) = words.told(&shelf, self.record);
+            card.notes = notes;
+            if card.kind == ReviewKind::New {
+                card.doc_kind = Some(kind);
+            }
             items.push(card);
         }
         Ok(Listed {
@@ -573,6 +592,7 @@ impl Desk<'_> {
         let card = ReviewCard {
             review: one.name.to_string(),
             kind: kind_said(one.kind),
+            doc_kind: kept.map(|kept| cards::kind(&now.state, self.record, kept)),
             of: place.map(thing).transpose()?.flatten(),
             by: made_by(&one.by),
             at: one.at.to_string(),
@@ -634,13 +654,18 @@ impl Desk<'_> {
     /// How what it proposed itself ended, and nothing of what the person saw or wrote.
     fn ended(&self, asked: &ReviewsOutcome) -> Result<ReviewOutcome, Fault> {
         let name = asked.review.as_str();
-        let answer = match became(&held(self.session), self.record, name)? {
+        let now = held(self.session);
+        let answer = match became(&now, self.record, name)? {
             Became::Waits => Outcome::Waiting,
             Became::Taken => Outcome::Done,
             Became::Left => Outcome::Declined,
             Became::Gone => return Err(Refused::Missing.into()),
         };
-        Ok(ReviewOutcome { answer })
+        let things = match answer {
+            Outcome::Done => made(&now, self.record, name)?,
+            _ => Vec::new(),
+        };
+        Ok(ReviewOutcome { answer, things })
     }
 
     fn dropped(&self, asked: &ReviewsDrop) -> Result<Settled, Fault> {
@@ -740,14 +765,17 @@ enum Said {
     /// Its own files tell it.
     Kept(ulid::Ulid),
     Known {
-        runs: bool,
+        taken: Option<Taken>,
         base: Option<String>,
     },
 }
 
-/// Whether another program runs what is in that file, whoever writes it.
-fn runs_there(at: &Path) -> bool {
-    closed::path(at, false) == Some(Shut::Runs)
+fn taken_as(takes: PlaceUse) -> Option<Taken> {
+    match takes {
+        PlaceUse::Obeyed => Some(Taken::Obeyed),
+        PlaceUse::Runnable => Some(Taken::Run),
+        PlaceUse::Read | PlaceUse::In | PlaceUse::Out => None,
+    }
 }
 
 // The folder of assistants has its own round, which writes these in a file that an assistant runs.
@@ -755,14 +783,20 @@ fn assistants_run(text: &str) -> bool {
     Card::of(text).is_some_and(|card| card.kind == Written::Hook)
 }
 
-/// Whether a yes to what waits would leave something that another program runs.
-pub(super) fn is_run(card: &awaiting::Card, text: &str) -> bool {
-    card.runs || assistants_run(text)
+/// What another program would do with what a yes leaves.
+pub(super) fn taken_of(card: &awaiting::Card, text: &str) -> Option<Taken> {
+    match assistants_run(text) {
+        true => Some(Taken::Run),
+        false => card.taken,
+    }
 }
 
 impl Words {
     fn of(now: &Session, one: &Waits, read: Option<&Paper>, lang: &'static str) -> Self {
-        let known = |runs, base| Said::Known { runs, base };
+        let known = |runs: bool, base| Said::Known {
+            taken: runs.then_some(Taken::Run),
+            base,
+        };
         let said = match &one.name {
             Name::Proposed(id) => Said::Kept(*id),
             Name::AgentChange(id) => match now.state.proposals.get(id) {
@@ -786,21 +820,44 @@ impl Words {
         }
     }
 
-    fn notes(self, shelf: &Shelf) -> Vec<String> {
-        let (runs, base) = match self.said {
-            Said::Kept(id) => shelf.read(id).map_or((false, None), |one| {
-                (is_run(&one.card, &one.text), one.card.base)
-            }),
-            Said::Known { runs, base } => (runs, base),
+    /// Also of what type they are, by themselves.
+    fn told(self, shelf: &Shelf, record: &Installed) -> (Vec<String>, String) {
+        let (taken, base, kind) = match self.said {
+            Said::Kept(id) => match shelf.read(id) {
+                Some(one) => (
+                    taken_of(&one.card, &one.text),
+                    one.card.base,
+                    kind_of(record, &one.text),
+                ),
+                None => (None, None, "doc".to_owned()),
+            },
+            Said::Known { taken, base } => (taken, base, "doc".to_owned()),
         };
         let stale = self.doc.zip(base).is_some_and(|((docs, file), base)| {
             docs::read(&docs, &file).is_ok_and(|says| print_of_text(&says) != base)
         });
-        [(stale, "reviewStale"), (runs, "reviewRuns")]
+        let taken = taken.map(|taken| match taken {
+            Taken::Obeyed => "reviewObeyed",
+            Taken::Run => "reviewRuns",
+        });
+        let keys = stale.then_some("reviewStale").into_iter().chain(taken);
+        let notes = keys.map(|key| native::text(self.lang, key).to_owned());
+        (notes.collect(), kind)
+    }
+}
+
+/// As a list of documents would say it of one that says that.
+fn kind_of(record: &Installed, text: &str) -> String {
+    let mark = format!("{}/", record.id);
+    let own = || {
+        kinds_in(text)
             .into_iter()
-            .filter(|(so, _)| *so)
-            .map(|(_, key)| native::text(self.lang, key).to_owned())
-            .collect()
+            .find(|one| one.starts_with(&mark))
+    };
+    match (front::diary(text), front::brainstorm(text)) {
+        (true, _) => "diary".to_owned(),
+        (false, true) => "ideas".to_owned(),
+        (false, false) => own().unwrap_or_else(|| "doc".to_owned()),
     }
 }
 

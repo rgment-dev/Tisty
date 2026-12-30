@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::things::{MadeBy, Opened, Outcome, Settled, Thing};
+use super::things::{MadeBy, Outcome, Settled, Thing};
 use super::{Call, Few, Line, Listed, Maybe, Text, Words};
 use crate::family::{Family, asks, narrowed, reads, writes};
 use crate::permission::{Class, Narrowing};
@@ -76,6 +76,8 @@ pub struct ReviewCard {
     pub review: String,
     /// What waits.
     pub kind: ReviewKind,
+    /// What the document is or would be, as docs.list says it in kind. Null for one the plugin may not read.
+    pub doc_kind: Option<String>,
     /// What it is about, or null when it is not there yet.
     pub of: Option<Thing>,
     /// Who it comes from.
@@ -155,11 +157,23 @@ pub struct ReviewsOutcome {
 }
 
 /// How something the plugin proposed ended.
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct ReviewOutcome {
     /// Done when the person took it, declined when they left it, and waiting until they decide.
     pub answer: Outcome,
+    /// The document made from it, when it proposed a new one and the plugin may read it.
+    pub things: Vec<Thing>,
+}
+
+/// How opening the window ended.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ReviewOpened {
+    /// Done once it was opened, whatever they chose there.
+    pub answer: Outcome,
+    /// The document made there, when it was a new one and the plugin may read it.
+    pub things: Vec<Thing>,
 }
 
 impl Call for ReviewsPropose {
@@ -174,7 +188,7 @@ impl Call for ReviewsList {
 
 impl Call for ReviewsOpen {
     const NAME: &'static str = "reviews.open";
-    type Value = Opened;
+    type Value = ReviewOpened;
 }
 
 impl Call for ReviewsOutcome {

@@ -63,6 +63,9 @@ pub(crate) enum ToWindow {
     PluginItems,
     // Said only behind the flag of the next minor, so unused while it is off.
     #[allow(dead_code)]
+    PluginMirrors,
+    // Said only behind the flag of the next minor, so unused while it is off.
+    #[allow(dead_code)]
     PluginMoved(Moved),
     PluginTask(crate::plugin_tasks::Told),
     PluginTrees,
@@ -140,6 +143,7 @@ impl ToWindow {
             Self::PluginDoc(_) => "pluginDoc",
             Self::PluginFell(_) => "pluginFell",
             Self::PluginItems => "pluginItems",
+            Self::PluginMirrors => "pluginMirrors",
             Self::PluginMoved(_) => "pluginMoved",
             Self::PluginTask(_) => "pluginTask",
             Self::PluginTrees => "pluginTrees",
