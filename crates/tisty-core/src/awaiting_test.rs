@@ -1508,4 +1508,5 @@ fn who_may_not_read_it_is_kept_waiting_whatever_it_says_and_waits_once() {
     assert_eq!(put(&shelf, &blind("other\n", "moved\n")), other);
     let kept = shelf.read(same).unwrap();
     assert_eq!(landing(&kept, Some("now\n")), Landing::There);
+    assert_eq!(kept.card.bytes, 4);
 }

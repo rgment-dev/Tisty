@@ -149,7 +149,8 @@ impl Shelf {
             at: asked.at,
             print: print_of_text(asked.text),
             base: base.map(print_of_text),
-            bytes: (asked.text.len() + base.map_or(0, str::len)) as u64,
+            // Counted for who may not read it, its length would show in when there is no more room.
+            bytes: (asked.text.len() + base.filter(|_| !blind).map_or(0, str::len)) as u64,
             agreed: None,
         };
         let _turn = turn();

@@ -10,7 +10,7 @@ use tisty_core::api::documents::history::{LINES_AT_MOST, Side, between, by_lines
 use tisty_core::api::documents::merge::{Pick, lines::Hand};
 use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::syncing::agents;
-use tisty_core::event::Thing;
+use tisty_core::event::{Thing, Way, Whence};
 use tisty_core::model::{FolderId, Kept};
 use tisty_core::witness::channel;
 use tisty_plugin::calls::{Fault, Refused};
@@ -24,6 +24,7 @@ use crate::answers::papers::{made_as, written_by_hand};
 use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_capture::only;
+use crate::plugin_docs::converses;
 use crate::to_window::{wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session, blamed, held};
@@ -447,20 +448,26 @@ fn taken(
         let file = site.kept.map(|kept| kept.file.clone());
         (lands, file, site.folder, site.now)
     };
-    let stirred = match file {
+    let from = Whence::by(Way::Approved).talking(record.is_some_and(converses));
+    let stirred = now.words_from(from, |now| match file {
         Some(file) => {
             let text = lands.text;
             written_by_hand(now, file.clone(), text.clone(), None, lands.over)?;
             let hand = crate::signing(&now.state);
             now.retell_written(&file, &text, hand);
-            Stirred::of(&file, was.as_deref().unwrap_or_default(), &text)
+            Answer::Ok(Stirred::of(
+                &file,
+                was.as_deref().unwrap_or_default(),
+                &text,
+            ))
         }
         None => {
             let made = made_as(now, id, folder, None, &lands.text)?;
-            Stirred::of(&made.id, "", &lands.text)
+            Ok(Stirred::of(&made.id, "", &lands.text))
         }
-    };
-    settled(&shelf, id)?;
+    })?;
+    // Written already: one that could not be taken out is told as there the next time, and blamed on the way.
+    let _ = settled(&shelf, id);
     Ok(Some(stirred))
 }
 

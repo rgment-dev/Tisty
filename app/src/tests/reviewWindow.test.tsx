@@ -221,6 +221,43 @@ describe("the window of what a plugin proposed", () => {
     expect(button("reviewTake")?.disabled).toBe(false);
   });
 
+  it("asks to read again to the end the words that a lifted veil shows", async () => {
+    const watched: { tell: (all: object[]) => void; live: boolean }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        readonly mine: { tell: (all: object[]) => void; live: boolean };
+        constructor(tell: (all: object[]) => void) {
+          this.mine = { tell, live: true };
+          watched.push(this.mine);
+        }
+        observe() {}
+        disconnect() {
+          this.mine.live = false;
+        }
+      },
+    );
+    const reach = () =>
+      act(() => {
+        for (const one of watched)
+          if (one.live) one.tell([{ isIntersecting: true, intersectionRatio: 1 }]);
+      });
+    const long = (comes: string) =>
+      leaves({
+        looked: { lines: [], onlyEndings: false, endings: false, long: { goes: "", comes } },
+      });
+    shownNext = async () => shownReview({ leaves: long("the secret") });
+    drawn({ veiled: true, leaves: long("covered") });
+    reach();
+
+    await press("linesUnveil");
+    await waitFor(() => expect(dialog().textContent).toContain("the secret"));
+    expect(button("reviewTake")?.disabled).toBe(true);
+
+    reach();
+    expect(button("reviewTake")?.disabled).toBe(false);
+  });
+
   it("says that a hook is a script, and that the line endings change too", () => {
     const { looked } = leaves();
     drawn({ runs: true, leaves: leaves({ looked: { ...looked, endings: true } }) });

@@ -117,13 +117,13 @@ function Picking({
 function Part({
   head,
   text,
+  looked,
   why,
   onSeen,
-}: Readonly<{ head: Word; text: string; why: string; onSeen: () => void }>) {
+}: Readonly<{ head: Word; text: string; looked: Looked; why: string; onSeen: () => void }>) {
   const end = useRef<HTMLParagraphElement>(null);
-  const [token] = useState(() => ({}));
-  const seen = useSeenToEnd(end, token);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: told once, when its end is first reached
+  const seen = useSeenToEnd(end, looked);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told each time its end is reached
   useEffect(() => {
     if (seen) onSeen();
   }, [seen]);
@@ -147,8 +147,12 @@ function Whole({
   onSeen: (looked: Looked) => void;
 }>) {
   const parts = (["goes", "comes"] as const).filter((one) => long[one] !== "");
-  const [read, setRead] = useState<ReadonlySet<string>>(new Set());
-  const seen = parts.every((one) => read.has(one));
+  // What was read of other words says nothing of these.
+  const [read, setRead] = useState<{ of: Looked; parts: readonly string[] }>({
+    of: looked,
+    parts: [],
+  });
+  const seen = read.of === looked && parts.every((one) => read.parts.includes(one));
   useEffect(() => {
     if (seen) onSeen(looked);
   }, [seen, looked, onSeen]);
@@ -160,8 +164,14 @@ function Whole({
           key={one}
           head={one === "goes" ? "reviewGoes" : "reviewComes"}
           text={long[one]}
+          looked={looked}
           why={why}
-          onSeen={() => setRead((was) => new Set(was).add(one))}
+          onSeen={() =>
+            setRead((was) => ({
+              of: looked,
+              parts: was.of === looked ? [...was.parts, one] : [one],
+            }))
+          }
         />
       ))}
       <p id={why} role="status" className="mt-2 text-[11.5px] text-faint">
@@ -284,9 +294,7 @@ export default function ReviewWindow({
           />
         )}
         {leaves?.uneven && <p className="mt-2 text-hue-amber">{t("reviewUneven")}</p>}
-        {leaves && long && (
-          <Whole key={asks} looked={leaves.looked} long={long} why={why} onSeen={setRead} />
-        )}
+        {leaves && long && <Whole looked={leaves.looked} long={long} why={why} onSeen={setRead} />}
         {leaves?.looked.onlyEndings && <p className="mt-3 text-soft">{t("pluginWriteEndings")}</p>}
         {leaves && !long && !leaves.looked.onlyEndings && (
           <ComparedLines

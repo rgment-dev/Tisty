@@ -508,3 +508,40 @@ fn only_line_endings_are_told_as_such() {
     let looked = looked.leaves.unwrap().looked;
     assert!(looked.only_endings && looked.lines.is_empty() && looked.long.is_none());
 }
+
+#[test]
+fn an_unseen_character_in_place_of_its_own_name_is_told_as_a_change() {
+    let was = "# Marks\n\nIt is written ⟨U+202E⟩ here\n";
+    let will = was.replace("⟨U+202E⟩", "\u{202e}");
+
+    let looked = looked_at(&room(), was, &will).leaves.unwrap().looked;
+
+    let sides: Vec<_> = looked.lines.iter().map(|one| one.side).collect();
+    assert_eq!(sides, ["same", "same", "tisty", "file"]);
+    assert_ne!(looked.lines[2].text, looked.lines[3].text);
+}
+
+#[test]
+fn what_a_plugin_that_converses_proposed_stays_marked_as_such() {
+    for permissions in [all_of_it(), talking()] {
+        let room = room();
+        let (page, id) = changing(&room, UNO, DOS);
+        let seen = saw(&look(&room, Some(&permissions), id));
+
+        take(&room, Some(&permissions), id, &[], &seen).unwrap();
+
+        let now = crate::held(&room.session);
+        assert_eq!(now.state.talked_in(&page.file), converses(&permissions));
+    }
+}
+
+fn talking() -> Installed {
+    let mut who = all_of_it();
+    let talks = tisty_plugin::record::Grant {
+        id: "talks.open".to_owned(),
+        ..who.granted[0].clone()
+    };
+    who.declared.push(talks.clone());
+    who.granted.push(talks);
+    who
+}
