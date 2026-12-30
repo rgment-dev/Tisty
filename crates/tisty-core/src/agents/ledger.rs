@@ -350,6 +350,21 @@ impl Ledger {
         self.left.insert(file.to_string());
     }
 
+    /// Only for a gate that is asked and never for the disk: an earlier Tisty would take it for a yes given to it.
+    pub(super) fn lend(&mut self, file: &str, let_out: bool) {
+        self.left.remove(file);
+        match let_out {
+            true => {
+                self.took.insert(file.to_string());
+                self.waits.remove(file);
+            }
+            false => {
+                self.took.remove(file);
+                self.waits.insert(file.to_string());
+            }
+        }
+    }
+
     pub fn went_over(&self) -> bool {
         self.held
     }

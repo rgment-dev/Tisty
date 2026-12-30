@@ -13,6 +13,7 @@ mod hook_yes;
 mod joined;
 mod kept;
 mod ledger;
+mod lent;
 mod proposal;
 mod rooted;
 mod shown;
@@ -51,6 +52,7 @@ pub use hook_yes::{
 pub use joined::joined;
 pub use kept::{KEPT_AT_MOST, Kept, Origin, from_now, kept, kept_from, read_kept};
 pub use ledger::{Brought, BroughtFrom, HookYes, Ledger, Reach};
+pub use lent::gate_of_distro;
 pub use proposal::{
     HOOK_LINES_AT_MOST, PROPOSAL_AT_MOST, PROPOSAL_LINES_AT_MOST, Unfit, proposable,
 };
