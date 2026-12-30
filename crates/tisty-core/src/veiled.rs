@@ -165,7 +165,12 @@ pub fn told(bytes: &[u8]) -> Vec<Found> {
     // An empty byte says that some letters take two, or only makes it look so: what any way of reading shows is told.
     if bytes.contains(&0) {
         let bare: Vec<u8> = bytes.iter().copied().filter(|one| *one != 0).collect();
-        for one in [bytes, &bare].map(|bytes| read(&letters(bytes))).concat() {
+        let mut more = read(&letters(bytes));
+        // Without them the names of a program run into each other and read as anything.
+        if is_text(&bare) {
+            more.extend(read(&letters(&bare)));
+        }
+        for one in more {
             if !found.contains(&one) {
                 found.push(one);
             }
@@ -183,6 +188,11 @@ pub fn told(bytes: &[u8]) -> Vec<Found> {
         });
     }
     found
+}
+
+fn is_text(bytes: &[u8]) -> bool {
+    let odd = |one: &&u8| one.is_ascii_control() && !b"\t\n\r\x0c\x1b".contains(one);
+    bytes.iter().filter(odd).count() * 20 <= bytes.len()
 }
 
 /// The words of a file, whether it takes one byte or two for a letter, without the mark some programs open it with.

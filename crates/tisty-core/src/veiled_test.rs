@@ -1939,4 +1939,7 @@ fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
         assert_eq!(named, ["API_KEY"]);
     }
     assert!(told(&two("hello there\nport=3000\n", u16::to_le_bytes)).is_empty());
+    // Names of a program, one after another, are no name with its value.
+    let names = "\u{1}\u{2}RegOpenToken\0\u{3}=\0\u{5}{T}\0\u{6}\u{7}".repeat(9);
+    assert!(told(pieced(&names).as_bytes()).is_empty());
 }
