@@ -591,28 +591,35 @@ mod named {
     #[test]
     fn who_watches_is_woken_by_a_page_that_goes_with_a_document_it_never_read() {
         let mut state = State::default();
-        let [mine, other, none] = [(); 3].map(|()| folder(&mut state));
-        let book = doc(&mut state, Some(other));
-        let page = Ulid::generate();
-        let d = DocAdd {
-            file: format!("dev_a-{page}"),
-            order: "a0".into(),
-            folder: Some(mine),
-            page_of: Some(book),
-            said: Some(Said::of("Words\n")),
-            ..DocAdd::default()
+        let (book, page) = (Ulid::generate(), Ulid::generate());
+        let private = Said {
+            title: "Diary".into(),
+            kinds: Some(vec!["diary".to_owned()]),
+            ..Said::default()
         };
-        apply(&mut state, 2, Op::DocAdd { id: page, d });
+        for (id, page_of, said) in [
+            (book, None, private),
+            (page, Some(book), Said::of("Words\n")),
+        ] {
+            let d = DocAdd {
+                file: format!("dev_a-{id}"),
+                order: "a0".into(),
+                page_of,
+                said: Some(said),
+                ..DocAdd::default()
+            };
+            apply(&mut state, 2, Op::DocAdd { id, d });
+        }
         let locked = shut(&state, book);
-        let woken = |reach: FolderId| {
-            let record = reads("1.1.0", Reach::Folder(reach.to_string()));
-            let written = of(&[book], &[]);
-            let before = (&stands(&state), &stands(&locked));
-            touched(&record, &written, before, (&state, &locked))
-        };
-        assert_eq!(woken(mine), [Layer::Docs]);
-        assert_eq!(woken(other), [Layer::Docs]);
-        assert!(woken(none).is_empty());
+        let record = reads("1.1.0", Reach::Everything);
+        let written = of(&[book], &[]);
+
+        let told = docs_told(&record, &written, &state, &locked);
+        assert_eq!(told, named(page, Became::Removed));
+        let before = (&stands(&state), &stands(&locked));
+        let woken = touched(&record, &written, before, (&state, &locked));
+        assert_eq!(woken, [Layer::Docs]);
+        assert_eq!(docs_told(&record, &written, &state, &state), None);
     }
 
     #[test]
