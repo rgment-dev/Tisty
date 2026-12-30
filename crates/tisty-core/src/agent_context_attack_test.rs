@@ -334,20 +334,25 @@ pub(super) fn fastest(run: impl Fn()) -> Duration {
     took.min().unwrap()
 }
 
-/// Four times more takes four times longer, and what is read again for each of its parts, sixteen. A busy computer can look
-/// like it once, and only a text that is slow looks like it every time.
-pub(super) fn slow(took: impl Fn(usize) -> Duration) -> Option<String> {
-    let mut said = None;
-    for _ in 0..4 {
-        // Both short enough to be sent whole, or the longer one would be read once more.
-        let [small, big] = [9_000, 36_000].map(&took);
-        if big < Duration::from_millis(500) || big < small * 10 {
+/// Four times more takes four times longer, and what is read again for each of its parts, sixteen. The best time of each is
+/// kept from one try to the next, since a busy computer never makes one shorter.
+pub(super) fn slow(sizes: [usize; 2], took: impl Fn(usize) -> Duration) -> Option<String> {
+    let mut best = [Duration::MAX; 2];
+    for _ in 0..10 {
+        for (best, size) in best.iter_mut().zip(sizes) {
+            *best = took(size).min(*best);
+        }
+        let [small, big] = best;
+        if big < Duration::from_millis(100) || big < small * 8 {
             return None;
         }
-        said = Some(format!("{small:?}, then {big:?} with four times more"));
     }
-    said
+    let [small, big] = best;
+    Some(format!("{small:?}, then {big:?} with four times more"))
 }
+
+/// Both sent whole even once each link says more than it did, or the longer one would be read again for its headings.
+pub(super) const SENT_WHOLE: [usize; 2] = [5_000, 20_000];
 
 #[test]
 fn many_links_take_no_longer_than_their_length_asks() {
@@ -356,7 +361,7 @@ fn many_links_take_no_longer_than_their_length_asks() {
         ("wiki links with 300 documents", "[[wN]] ", 300),
         ("addresses, each its own", "http://a.b/N ", 0),
     ] {
-        let said = slow(|size| {
+        let said = slow(SENT_WHOLE, |size| {
             let mut desk = Desk::new();
             for n in 0..papers {
                 desk.doc(&format!("pap-{n:04}"), &format!("Paper {n}"), "x\n");

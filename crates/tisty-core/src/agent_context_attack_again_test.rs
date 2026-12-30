@@ -1,4 +1,4 @@
-use super::attack::{fastest, slow};
+use super::attack::{SENT_WHOLE, fastest, slow};
 use super::*;
 
 const WORD: &str = "Tr0ub4dor9xQz7Lm";
@@ -592,7 +592,7 @@ fn odd_text_never_panics_nor_tells_a_hidden_address() {
 fn quick(papers: usize, forms: &[&str]) {
     let mut all = Vec::new();
     for form in forms {
-        let said = slow(|size| {
+        let said = slow(SENT_WHOLE, |size| {
             let mut shut = Shut::new("Zebra name");
             for n in 0..papers {
                 shut.desk

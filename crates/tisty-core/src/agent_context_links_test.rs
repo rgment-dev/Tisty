@@ -1,3 +1,4 @@
+use super::attack::{fastest, slow};
 use super::*;
 
 fn hides(desk: &mut Desk, title: &str) -> (TaskId, DocId) {
@@ -397,4 +398,21 @@ fn a_secret_below_its_name_is_hidden_within_a_quote_too() {
 
         assert!(!all.contains(PASSWORD), "{body}\n{all}");
     }
+}
+
+#[test]
+fn what_is_read_grows_as_the_text_does() {
+    let desk = Desk::new();
+    let mut all = Vec::new();
+    for part in ["](", "[", "[[", "<", "< ", "</a>", "tisty:", "&", "[a][b]"] {
+        let said = slow([40_000, 160_000], |size| {
+            let body = format!("{}>\n", part.repeat(size / part.len()));
+            desk.asked(|asking| {
+                let gate = Gate::new(asking, About::Doc(Ulid::generate()));
+                fastest(|| drop(gate.whole(&body)))
+            })
+        });
+        all.extend(said.map(|said| format!("{part:?}: {said}")));
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
 }

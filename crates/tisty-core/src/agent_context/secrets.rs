@@ -88,23 +88,25 @@ fn undressed(line: &str) -> String {
 
 fn untagged(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(at) = rest.find('<') {
-        out.push_str(&rest[..at]);
-        rest = &rest[at..];
-        let opens = rest[1..].starts_with(|one: char| one.is_ascii_alphabetic() || one == '/');
-        let ends = match (opens, rest.find('>')) {
-            (true, Some(ends)) => ends + 1,
-            (false, Some(_)) => {
-                out.push('<');
-                1
-            }
-            // No tag closes past here.
-            (_, None) => break,
-        };
-        rest = &rest[ends..];
+    let mut from = 0;
+    let mut shuts = 0;
+    for (at, _) in line.match_indices('<') {
+        if at < from {
+            continue;
+        }
+        // Kept from one to the next, or a line of nothing but openings would be read again from each.
+        if shuts < at {
+            let Some(next) = line[at..].find('>') else {
+                break;
+            };
+            shuts = at + next;
+        }
+        if line[at + 1..].starts_with(|one: char| one.is_ascii_alphabetic() || one == '/') {
+            out.push_str(&line[from..at]);
+            from = shuts + 1;
+        }
     }
-    out.push_str(rest);
+    out.push_str(&line[from..]);
     out
 }
 
