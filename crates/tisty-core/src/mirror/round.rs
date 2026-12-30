@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use super::book::{going, one_name};
 use super::form::{blank, found, markdown};
 use super::{
-    Act, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Unread, Ways, Why, decide, weigh,
+    Act, Answer, Book, Case, Drift, Endings, Finish, Form, Pause, Row, Unread, Ways, Why, decide,
+    weigh,
 };
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
 
@@ -179,6 +180,10 @@ impl<D: Desk> Round<'_, D> {
             return Err(Why::Covered);
         }
         self.stands(one)?;
+        // The disk may have gone since the round began, and a new file is what would not notice.
+        if seen.is_none() && away(self.was, one, emptied(self.was, one.root), &printed(file)) {
+            return Err(Why::NoPlace);
+        }
         if escapes(one.root, &one.at) {
             return Err(Why::Linked);
         }
@@ -190,15 +195,20 @@ fn covered(file: &[u8]) -> bool {
     std::str::from_utf8(file).is_ok_and(crate::veiled::holds_a_mark)
 }
 
+/// Whether the folder lost all it had, `emptied` files, with no yes to make it anew with these very words.
+fn away(book: &Book, one: &Thing, emptied: usize, print: &str) -> bool {
+    // The only file of a folder can be thrown away by itself; one never written has nothing to say that it is here.
+    let alone = usize::from(book.row(&one.at).is_some());
+    let anew = |said: &Answer| said.anew && said.here == print;
+    emptied > alone && !book.answered(&one.at).is_some_and(anew)
+}
+
 fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptied: usize) -> Act {
     let home = round.home;
     if one.paused {
         return Act::Wait(Why::Paused);
     }
-    // The only file of a folder can be thrown away by itself; one never written has nothing to say that it is here.
-    let alone = usize::from(book.row(&one.at).is_some());
-    let away = emptied > alone && !book.answered(&one.at).is_some_and(|said| said.anew);
-    if away || !one.root.is_dir() {
+    if !one.root.is_dir() {
         return Act::Wait(Why::NoPlace);
     }
     if escapes(one.root, &one.at) {
@@ -226,6 +236,9 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
         return Act::Wait(Why::Unfit);
     };
     let print = printed(&here);
+    if away(book, one, emptied, &print) {
+        return Act::Wait(Why::NoPlace);
+    }
     let drift = weigh(base, &print, now);
     let case = Case {
         ways: one.ways,
