@@ -99,11 +99,25 @@ export const typeSaid = (type: string): string => {
   return word ? t(word) : type;
 };
 
+// Each line has where the person signs in, where the key comes from and the hosts it goes to.
+const accountHosts = (lines: readonly string[]): readonly string[] => [
+  ...new Set(
+    lines.flatMap((line) =>
+      line
+        .split(" ")
+        .slice(1)
+        .map((one) => (one.includes("://") ? new URL(one).host : one)),
+    ),
+  ),
+];
+
 export const reachSaid = (asked: Asked): string | undefined => {
   const reach = asked.reach;
   if (reach === "everything" || reach === "diary") return undefined;
   if (diaryOnly(asked) && asked.id in IN_THE_DIARY) return undefined;
   if ("root" in reach) return t("pluginReachAgents");
+  if ("hosts" in reach && asked.id === "network.signIn")
+    return fill("pluginAccountsOf", accountHosts(reach.hosts).join(", "));
   if ("hosts" in reach) return fill("pluginHosts", reach.hosts.join(", "));
   if ("event" in reach) return HEARD[reach.event] ? t(HEARD[reach.event]) : reach.event;
   if ("type" in reach) return fill("pluginReachType", typeSaid(reach.type));
@@ -125,22 +139,26 @@ const SHEET_LEAVES: Leaving = { said: "pluginSheetLeaves", under: "ui.sheets-oth
 const LINK_LEAVES: Leaving = { said: "pluginLinkLeaves", under: "ui.open" };
 
 /** What is said when the permissions together let something of the person's leave this computer. */
-export const leavingBy = (asked: readonly Pick<Asked, "id">[]): readonly Leaving[] => {
+export const leavingBy = (asked: readonly Pick<Asked, "id" | "ownLinks">[]): readonly Leaving[] => {
   const asks = (...ids: string[]) => asked.some((one) => ids.includes(one.id));
+  const readsDocs = asks("docs.read", "docs.private");
+  // A link may say what was read, in a document the plugin writes or in a text of its own.
+  const links =
+    (asks("ui.open") && asks("docs.write") && readsDocs) ||
+    (asked.some((one) => one.ownLinks) && (readsDocs || asks("tasks.read")));
   return [
-    ...(asks("ui.sheets-others") && asks("network.fetch", "network.site", "network.local")
+    ...(asks("ui.sheets-others") &&
+    asks("network.fetch", "network.site", "network.local", "network.signIn")
       ? [SHEET_LEAVES]
       : []),
-    ...(asks("docs.write") && asks("ui.open") && asks("docs.read", "docs.private")
-      ? [LINK_LEAVES]
-      : []),
+    ...(links ? [LINK_LEAVES] : []),
   ];
 };
 
 /** What of that only holds once those are given too. */
 export const leavingWith = (
-  has: readonly Pick<Asked, "id">[],
-  asked: readonly Pick<Asked, "id">[],
+  has: readonly Pick<Asked, "id" | "ownLinks">[],
+  asked: readonly Pick<Asked, "id" | "ownLinks">[],
 ): readonly Leaving[] => {
   const already = leavingBy(has);
   return leavingBy([...has, ...asked]).filter((one) => !already.includes(one));
