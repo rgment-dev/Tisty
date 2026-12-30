@@ -24,6 +24,7 @@ use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::family::Does;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::REVIEWS;
 
 use super::{Asked, reached};
 use crate::answers::agent_changes::veiled_text;
@@ -36,8 +37,7 @@ use crate::{Session, held, native};
 
 pub mod deciding;
 
-const AREA: &str = "reviews";
-const READ: &str = "reviews.read";
+pub(super) const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
 const DOCS: &str = "docs.read";
 
@@ -61,7 +61,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
 
 /// Says to every page that watches what waits that it is no longer as it was: more than one plugin may see the same.
 fn moved(app: &AppHandle) {
-    super::live::moved(app, AREA, None);
+    super::live::moved(app, REVIEWS, None);
 }
 
 /// Tisty laid something to wait for the person, or took it back, with no window asking.

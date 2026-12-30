@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, let_go, round};
+use crate::mirror::{Act, Desk, Pause, foresee, let_go, round};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -130,8 +130,12 @@ impl World {
                 root: &self.paths.docs(),
                 cache: None,
                 computer: &DeviceId(HERE.into()),
-                reaches,
-                places: &|_, place| match place {
+                reaches: &|by, kept, _| reaches(by, kept),
+                lets: &|_, _, at, _| match at.ends_with("shut.md") {
+                    true => Err(Why::Barred),
+                    false => Ok(()),
+                },
+                places: &|_, place, _| match place {
                     "away" => Err(Why::NoPlace),
                     "moved" => Err(Why::Moved),
                     _ => Ok(Place {
@@ -150,7 +154,9 @@ impl World {
         let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
         let home = self.paths.data().join("mirrors");
         self.book.keep(&home).unwrap();
+        let seen = foresee(&home, &self.book, &things);
         let told = round(&home, &mut self.book, &things, &mut Nobody);
+        crate::mirror::round::tests::same(&seen, &told);
         told.into_iter().map(|one| one.act).collect()
     }
 
@@ -1283,7 +1289,7 @@ fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
             Err(Why::Failed)
         }
 
-        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
             self.0 += 1;
             match self.0 {
                 1 => Ok(()),
@@ -1599,7 +1605,7 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
             Err(Why::Failed)
         }
 
-        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
             let told = let_go(self.home, HERE, self.what, true, self.roots);
             assert_eq!(told, Err(crate::mirror::Unread::Busy));
             let mut book = Book::open(self.home, HERE).unwrap();
@@ -1633,6 +1639,33 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
     assert_eq!(told[0].act, Act::Write);
     let told = let_go(&home, HERE, &what, true, &roots).unwrap();
     assert_eq!(told[0].act, Act::Leave);
+}
+
+#[test]
+fn a_file_that_may_not_be_kept_where_it_ends_up_waits_alone() {
+    let mut world = World::new();
+    let plans = world.doc(NOTES);
+    let shut = world.doc(&NOTES.replace("plans", "shut"));
+    world.with(&plain());
+    let laid = world.due();
+    let due: Vec<&DocId> = laid.due.iter().map(|one| &one.id).collect();
+    assert_eq!(due, [&plans]);
+    let held: Vec<_> = laid.held.iter().map(|one| (&one.doc, one.why)).collect();
+    assert_eq!(held, [(&Some(shut), Why::Barred)]);
+    assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn what_signs_a_file_says_again_who_set_it_its_union_and_its_place() {
+    for loose in [false, true] {
+        let by = Whose {
+            plugin: "one.example".into(),
+            loose,
+        };
+        let from = signed(&named(&by, "notes"), "codex@Ubuntu");
+        assert_eq!(unsigned(&from), Some((by, "notes", "codex@Ubuntu")));
+    }
+    assert_eq!(unsigned("one.example/notes"), None);
 }
 
 fn pieces_to(to: serde_json::Value) -> Union {
