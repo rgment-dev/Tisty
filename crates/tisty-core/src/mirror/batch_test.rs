@@ -263,3 +263,30 @@ fn a_turn_that_waits_for_its_disk_never_undoes_a_later_one_that_ended() {
     assert!(!disk.join("z.md").exists());
     assert_eq!(desk.turns(), 0);
 }
+
+#[test]
+fn a_file_a_newer_tisty_has_yet_to_put_back_is_not_written() {
+    let desk = desk();
+    let steps = desk.steps();
+    let turn = desk.home.join(format!("{TURN}later"));
+    std::fs::create_dir_all(&turn).unwrap();
+    let note =
+        serde_json::json!({ "v": 9, "more": 1, "steps": [{ "at": steps[1].at, "new": true }] });
+    std::fs::write(turn.join(NOTE), note.to_string()).unwrap();
+    let why = land(&desk.home, &steps).unwrap_err();
+    assert_eq!(why.at, steps[1].at);
+    assert_eq!(desk.says(), before());
+}
+
+#[test]
+fn a_file_put_back_after_a_cut_opens_to_whom_it_did() {
+    let desk = desk();
+    let taken = desk.steps().into_iter().find(|one| one.will.is_none());
+    let at = taken.unwrap().at;
+    let may = || std::fs::metadata(&at).unwrap().permissions();
+    let was = may();
+    cut_at(3, &desk.home, &desk.steps());
+    assert!(!at.exists());
+    mended(&desk.home);
+    assert_eq!(may(), was);
+}

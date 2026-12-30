@@ -116,10 +116,8 @@ fn halfway(home: &Path, steps: &[Step]) -> Option<PathBuf> {
     let waits: Vec<String> = turns
         .filter(|one| one.file_name().to_string_lossy().starts_with(TURN))
         .filter_map(|one| {
-            Some((
-                one.path(),
-                noted(&std::fs::read(one.path().join(NOTE)).ok()?)?,
-            ))
+            let said = std::fs::read(one.path().join(NOTE)).ok()?;
+            Some((one.path(), serde_json::from_slice::<Files>(&said).ok()?))
         })
         .flat_map(|(folder, noted)| {
             let still = noted.steps.into_iter().enumerate();
@@ -131,8 +129,15 @@ fn halfway(home: &Path, steps: &[Step]) -> Option<PathBuf> {
     named.find(|at| waits.contains(&path_key(at))).cloned()
 }
 
-fn noted(said: &[u8]) -> Option<Noted> {
-    serde_json::from_slice(said).ok()
+/// Which files a turn is of, whatever else a newer Tisty says of it.
+#[derive(Deserialize)]
+struct Files {
+    steps: Vec<File>,
+}
+
+#[derive(Deserialize)]
+struct File {
+    at: PathBuf,
 }
 
 fn settled(folder: &Path, n: usize) -> bool {
@@ -194,6 +199,11 @@ impl Turn {
                 let mut kept = std::fs::File::create(folder.join(n.to_string()))?;
                 kept.write_all(&was)?;
                 crate::counting::flushed(&kept)?;
+                // Whoever could run it can once it is back. One nobody may write could not be swept later.
+                let may = std::fs::metadata(&step.at).map(|told| told.permissions());
+                if let Some(may) = may.ok().filter(|may| !may.readonly()) {
+                    let _ = kept.set_permissions(may);
+                }
             }
             all.push(Was {
                 root: step.root.clone(),
@@ -262,11 +272,17 @@ impl Turn {
         }
         match &one.was {
             Some(print) => {
-                let kept = std::fs::read(self.folder.join(n.to_string()))?;
+                let copy = self.folder.join(n.to_string());
+                let kept = std::fs::read(&copy)?;
                 if printed(&kept) != *print {
                     return Err(Fault::Io("what the file held was not kept whole".into()));
                 }
                 write_over(&self.home, &one.at, &kept, Some(&now))?;
+                if now.is_none()
+                    && let Ok(told) = std::fs::metadata(&copy)
+                {
+                    let _ = std::fs::set_permissions(&one.at, told.permissions());
+                }
             }
             None => {
                 std::fs::remove_file(&one.at)?;
