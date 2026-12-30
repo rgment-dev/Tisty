@@ -67,6 +67,9 @@ mod led;
 mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_listing.rs"]
+mod listing;
 // What a plugin sends off this computer, kept here so only the bridge can call it.
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
@@ -710,7 +713,7 @@ fn planned(
             Ok(Planned::Sessions(asked))
         }
         Method::DocsList => {
-            let DocsList { folder, after } = tisty_plugin::calls::read(args)?;
+            let DocsList { folder, after, .. } = tisty_plugin::calls::read(args)?;
             let folder = folder.0.map(|one| one.0.to_string());
             let after = after
                 .0
@@ -1145,6 +1148,10 @@ pub fn call_until(
     }
     if crate::plugin_tasks::answers(method) {
         return Ok(crate::plugin_tasks::call(session, record, method, args, stopped)?.said);
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(said) = listing::answered(session, record, method, args, stopped) {
+        return said;
     }
     // Held until the answer is made, whichever way this ends.
     let _turn = match search::paced(method) {
