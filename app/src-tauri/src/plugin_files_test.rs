@@ -1,3 +1,4 @@
+use tisty_core::api::sharing::veiled::Seal;
 use tisty_plugin::calls::files::PlaceUse;
 
 use super::*;
@@ -257,12 +258,12 @@ fn one_larger_than_it_takes_is_told_so() {
     assert_eq!((take(4), take(5)), (Err(Refused::TooBig), Ok(())));
 }
 
-fn seal() -> Seal {
-    Seal::new([7; 32], "one")
+fn seals(nth: usize) -> Seal {
+    Seal::new([7; 32], nth.to_string())
 }
 
 fn text(name: &str, says: &[u8], after: Option<&str>) -> Result<Given, Refused> {
-    given(name, says, FileForm::Text, after, "p1", &seal())
+    given(name, says, FileForm::Text, after, "p1", &seals)
 }
 
 fn words_of(one: &Given) -> &str {
@@ -281,7 +282,7 @@ fn a_key_is_covered_in_the_words_and_in_the_bytes_alike() {
     assert!(!words_of(&one).contains(TOKEN) && words_of(&one).ends_with("after\n"));
     assert_eq!((one.veiled, one.unchecked), (1, false));
 
-    let read = |says: &[u8]| given("a.md", says, FileForm::Bytes, None, "p1", &seal());
+    let read = |says: &[u8]| given("a.md", says, FileForm::Bytes, None, "p1", &seals);
     let bytes = |one: Given| match one.content {
         FileContent::Bytes { bytes } => STANDARD.decode(bytes).unwrap(),
         other => panic!("{other:?}"),
@@ -309,7 +310,7 @@ fn a_key_is_covered_in_the_words_and_in_the_bytes_alike() {
 #[test]
 fn a_few_empty_letters_or_two_ways_to_write_them_do_not_take_a_text_past_the_veil() {
     let says = format!("{}\0token = {TOKEN}\n", "words and more words\n".repeat(20));
-    let read = |says: &[u8], name: &str| given(name, says, FileForm::Bytes, None, "p1", &seal());
+    let read = |says: &[u8], name: &str| given(name, says, FileForm::Bytes, None, "p1", &seals);
     let one = read(says.as_bytes(), "a.log").unwrap();
     assert_eq!((one.veiled, one.unchecked), (1, false));
 
@@ -336,6 +337,54 @@ fn a_few_empty_letters_or_two_ways_to_write_them_do_not_take_a_text_past_the_vei
     // One it does make sense of is covered.
     let shown = text("a.log", &short, None).unwrap();
     assert!(!words_of(&shown).contains(TOKEN) && shown.veiled == 1);
+}
+
+fn shaped_as(name: &str, says: &[u8], form: FileForm) -> Result<Given, Refused> {
+    given(name, says, form, None, "p1", &seals)
+}
+
+#[test]
+fn a_page_comes_as_markdown_with_a_key_cut_by_its_tags_covered() {
+    let (one, two) = TOKEN.split_at(10);
+    let says = format!("<h1>Trip</h1><p>token {one}<span>{two}</span></p><p>{TOKEN}</p>");
+    let got = shaped_as("a.html", says.as_bytes(), FileForm::Markdown).unwrap();
+    let FileContent::Markdown { text } = got.content else {
+        panic!("another form");
+    };
+    assert!(text.starts_with("# Trip") && !text.contains(two), "{text}");
+    assert_eq!(got.veiled, 2);
+    let plain = shaped_as("a.md", b"# Trip\n", FileForm::Markdown).unwrap();
+    assert_eq!(
+        plain.content,
+        FileContent::Markdown {
+            text: "# Trip\n".to_owned()
+        }
+    );
+    for (name, says) in [("a.docx", b"no zip".as_slice()), ("a.png", &[0, 1, 2, 3])] {
+        assert_eq!(
+            shaped_as(name, says, FileForm::Markdown).err(),
+            Some(Refused::Unfit)
+        );
+    }
+}
+
+#[test]
+fn rows_and_values_come_covered_and_only_from_a_file_that_has_them() {
+    let rows = shaped_as("a.csv", b"who,password\nana,Zr7kPq2mX9\n", FileForm::Table).unwrap();
+    assert!(rows.veiled > 0 && !format!("{:?}", rows.content).contains("Zr7k"));
+    let says = br#"{"password":"Zr7kPq2mX9","a":1}"#;
+    let data = shaped_as("a.json", says, FileForm::Data).unwrap();
+    assert!(data.veiled > 0 && !format!("{:?}", data.content).contains("Zr7k"));
+    assert_eq!(
+        shaped_as("a.json", says, FileForm::Table).err(),
+        Some(Refused::Unfit)
+    );
+    assert_eq!(
+        shaped_as("a.csv", b"a,b", FileForm::Data).err(),
+        Some(Refused::Unfit)
+    );
+    let more = given("a.json", says, FileForm::Data, Some("0.p1"), "p1", &seals);
+    assert_eq!(more.err(), Some(Refused::Invalid));
 }
 
 fn wide(says: &str) -> Vec<u8> {
@@ -379,7 +428,7 @@ fn a_file_of_variables_written_the_old_way_covers_all_of_them_too() {
     let old = b"# contrase\xf1a del portal\nPORTAL=juanito77\nPIN=4821\n";
     let one = text(".env", old, None).unwrap();
     assert!(words_of(&one).starts_with("# contraseña") && one.veiled == 2);
-    let read = |says: &[u8]| given(".env", says, FileForm::Bytes, None, "p1", &seal());
+    let read = |says: &[u8]| given(".env", says, FileForm::Bytes, None, "p1", &seals);
     assert_eq!(read(old).unwrap().veiled, 2);
     assert_eq!(read(&[0, 1, 2, 3, 200, 201]).err(), Some(Refused::Unfit));
 }

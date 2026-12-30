@@ -10,7 +10,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, veiled};
+use tisty_core::api::sharing::shaped::{self, Seals};
+use tisty_core::api::sharing::veiled::{Hides, VeilKey, Veiled, veiled};
 use tisty_core::api::syncing::holes;
 use tisty_plugin::calls::files::{
     FileContent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
@@ -37,6 +38,8 @@ const TEXT_AT_MOST: u64 = 32 * 1024 * 1024;
 const BYTES_AT_MOST: u64 = 20 * 1024 * 1024;
 /// How long one part of a text is. The window takes 32 million characters, and one of these may be written as six.
 const PART: usize = 5_000_000;
+/// Turned into rows or values it takes many times its size.
+const SHAPED_AT_MOST: u64 = 8 * 1024 * 1024;
 /// The window lets go of a list that takes longer than a few seconds, and it would start again from nothing.
 const LISTS_WITHIN: Duration = Duration::from_secs(4);
 /// Past this a file is read alone: the veil holds it several times over.
@@ -400,34 +403,46 @@ fn given(
     form: FileForm,
     after: Option<&str>,
     print: &str,
-    seal: &Seal,
+    seals: Seals<'_>,
 ) -> Result<Given, Refused> {
     let hides = Hides::of(name);
     let text = wording::read(bytes);
-    let shown = text.as_ref().map(|text| veiled(text, hides, seal));
+    let shown = text.as_ref().map(|text| veiled(text, hides, &seals(0)));
     // Better no file at all than one whose other half says what this one covers.
     let covered = shown.as_ref().map(|one| one.text.as_str());
     if wording::says_more(bytes, covered) || (covered.is_none() && hides == Hides::Every) {
         return Err(Refused::Unfit);
     }
     let veiled = shown.as_ref().map_or(0, |one| one.found.len());
+    let whole = |content, veiled| {
+        Ok(Given {
+            content,
+            veiled,
+            unchecked: false,
+            next: None,
+        })
+    };
+    if after.is_some() && !matches!(form, FileForm::Text | FileForm::Markdown) {
+        return Err(Refused::Invalid);
+    }
+    let raw = text.as_deref().ok_or(Refused::Unfit);
     match (form, shown) {
-        (FileForm::Text, Some(shown)) => {
-            let from = match after {
-                Some(after) => went_on(after, print)?,
-                None => 0,
-            };
-            let (part, next) = part(&shown.text, from)?;
-            Ok(Given {
-                content: FileContent::Text {
-                    text: part.to_owned(),
-                },
-                veiled,
-                unchecked: false,
-                next: next.map(|at| format!("{at}.{print}")),
-            })
+        (FileForm::Table, _) => {
+            let one = shaped::table(raw?, name, seals).ok_or(Refused::Unfit)?;
+            whole(FileContent::Table { rows: one.given }, one.veiled)
         }
-        (FileForm::Bytes, _) if after.is_some() => Err(Refused::Invalid),
+        (FileForm::Data, _) => {
+            let one = shaped::data(raw?, name, seals).ok_or(Refused::Unfit)?;
+            whole(FileContent::Data { value: one.given }, one.veiled)
+        }
+        (FileForm::Markdown, shown) => {
+            let shown = wording::markdown(name, bytes, shown, seals)?;
+            in_parts(&shown, after, print, |text| FileContent::Markdown { text })
+        }
+        (FileForm::Text, Some(shown)) => {
+            in_parts(&shown, after, print, |text| FileContent::Text { text })
+        }
+        (FileForm::Text, None) => Err(Refused::Unfit),
         (FileForm::Bytes, shown) => {
             // With nothing to hide it goes as it is, to the last byte.
             let given = match &shown {
@@ -449,6 +464,25 @@ fn given(
         }
         _ => Err(Refused::Unfit),
     }
+}
+
+fn in_parts(
+    shown: &Veiled,
+    after: Option<&str>,
+    print: &str,
+    content: impl Fn(String) -> FileContent,
+) -> Result<Given, Refused> {
+    let from = match after {
+        Some(after) => went_on(after, print)?,
+        None => 0,
+    };
+    let (part, next) = part(&shown.text, from)?;
+    Ok(Given {
+        content: content(part.to_owned()),
+        veiled: shown.found.len(),
+        unchecked: false,
+        next: next.map(|at| format!("{at}.{print}")),
+    })
 }
 
 fn went_on(after: &str, print: &str) -> Result<usize, Refused> {
@@ -477,6 +511,7 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
     let (named, inside) = place_of(&args.of)?;
     let most = match args.form {
         FileForm::Bytes => BYTES_AT_MOST,
+        FileForm::Table | FileForm::Data | FileForm::Events => SHAPED_AT_MOST,
         _ => TEXT_AT_MOST,
     };
     let key = VeilKey::here(&private_of(asked)).map_err(|_| Refused::Failed)?;
@@ -492,7 +527,11 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
         }
         let print = key.print(&about, &bytes);
         let name = at.file_name().unwrap_or_default().to_string_lossy();
-        let given = given(&name, &bytes, args.form, after, &print, &key.seal(&about))?;
+        let seals = |nth: usize| match nth {
+            0 => key.seal(&about),
+            _ => key.seal(format!("{about}\0{nth}")),
+        };
+        let given = given(&name, &bytes, args.form, after, &print, &seals)?;
         Ok((given, print))
     })?;
     Ok(said(&FileRead {

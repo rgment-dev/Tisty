@@ -4,6 +4,10 @@ pub mod secrets_out {
     pub use crate::secrets_out::{Cut, REMOVED, all_cut, links_cut};
 }
 
+pub mod shaped {
+    pub use crate::shaped::{Seals, Shaped, data, table};
+}
+
 pub mod veiled {
     pub use crate::veil_key::VeilKey;
     pub use crate::veiled::{
