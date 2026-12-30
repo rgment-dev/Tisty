@@ -47,7 +47,7 @@ fn linked(text: &str) -> impl Iterator<Item = Spot> + '_ {
         })
 }
 
-pub(crate) fn label_start(before: &str) -> Option<usize> {
+fn label_start(before: &str) -> Option<usize> {
     let bytes = before.as_bytes();
     let mut at = bytes.len();
     let mut inner = 0;
