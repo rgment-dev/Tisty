@@ -1139,7 +1139,7 @@ jobs:
       - uses: ./.github/actions/browsers
         with:
           engines: chromium
-      - run: pnpm exec biome check --config-path=biome.template.json npm/create-plugin/template npm/create-plugin/examples
+      - run: pnpm exec biome check --config-path=biome.template.json npm/create-plugin/template npm/create-plugin/examples samples
       - name: The types and the rules it carries are Tisty's of today
         run: node scripts/plugin-kit.mjs --check
       - run: node --test scripts/plugin-contract.test.mjs scripts/plugin-contract-version.test.mjs scripts/contract-apart.test.mjs
