@@ -213,7 +213,8 @@ async function showsView(
   hand: Hand,
 ) {
   const owner = openPlugins().find((one) => one.id === plugin);
-  if (!owner?.contributes?.views?.some((one) => one.id === id)) throw new BridgeRefusal("invalid");
+  if (!owner?.speaksNext || !owner.contributes?.views?.some((one) => one.id === id))
+    throw new BridgeRefusal("invalid");
   if (!owner.granted.includes(VIEWS)) {
     const lacks = ungranted(VIEWS, owner.off);
     throw new BridgeRefusal("denied", { data: { lacks } });
