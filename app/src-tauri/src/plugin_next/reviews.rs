@@ -2,6 +2,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use tauri::AppHandle;
 use tisty_core::api::documents::awaiting::{
     self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Waits,
 };
@@ -13,12 +14,14 @@ use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::Thing as Kept;
 use tisty_core::i18n;
 use tisty_core::model::{FolderId, Kept as Paper};
+use tisty_core::witness::{self, Fact, channel};
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
 use tisty_plugin::calls::reviews::{
     ReviewCard, ReviewKind, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsPropose,
 };
 use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
+use tisty_plugin::family::Does;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
 
@@ -33,6 +36,7 @@ use crate::{Session, held, native};
 
 pub mod deciding;
 
+const AREA: &str = "reviews";
 const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
 const DOCS: &str = "docs.read";
@@ -48,7 +52,35 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         record: asked.record,
         stopped: asked.stopped,
     };
-    desk.answered(asked.door.name, asked.args)
+    let answer = desk.answered(asked.door.name, asked.args)?;
+    if asked.door.does != Does::Reads {
+        moved(asked.app);
+    }
+    Ok(answer)
+}
+
+/// Says to every page that watches what waits that it is no longer as it was: more than one plugin may see the same.
+fn moved(app: &AppHandle) {
+    super::live::moved(app, AREA, None);
+}
+
+/// Tisty laid something to wait for the person, or took it back, with no window asking.
+#[allow(dead_code)]
+pub fn laid(app: &AppHandle) {
+    let _ = crate::to_window::ToWindow::Reviews.to(app, "main");
+    moved(app);
+}
+
+/// Takes out what waits about something deleted for good, and how the old ones ended when nobody asked.
+pub fn swept(now: &Session) {
+    let erased = |id| now.state.is_erased(id);
+    if let Err(why) = Shelf::of(&now.paths).swept(jiff::Timestamp::now(), erased) {
+        witness::warn(
+            channel::STORE,
+            "what no longer waits for the person could not be taken out",
+            &[("why", Fact::Why(why.to_string()))],
+        );
+    }
 }
 
 struct Desk<'a> {
@@ -166,7 +198,7 @@ pub struct Brought<'a> {
     pub instead: Option<&'a str>,
 }
 
-/// Leaves them waiting and gives their name; none when both sides say the same. `to_window::reviews_moved` tells the window.
+/// Leaves them waiting and gives their name; none when both sides say the same. `laid` tells the window.
 #[allow(dead_code)]
 pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Fault> {
     let Brought {

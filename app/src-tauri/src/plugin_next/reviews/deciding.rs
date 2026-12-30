@@ -590,6 +590,7 @@ pub fn review_take(
         wrote_in(app, stirred);
     }
     wrote_beyond(app);
+    super::moved(app);
     Ok(())
 }
 
@@ -600,8 +601,11 @@ pub fn review_leave(
     review: String,
     print: String,
 ) -> Answer<()> {
+    use tauri::Manager;
     only(&window, "main")?;
-    left(&held(&session), named(&review)?, &print)
+    left(&held(&session), named(&review)?, &print)?;
+    super::moved(window.app_handle());
+    Ok(())
 }
 
 #[tauri::command(async)]

@@ -209,12 +209,6 @@ pub(crate) fn wrote_beyond<R: Runtime>(by: &impl Emitter<R>) {
     let _ = ToWindow::Rung.to(by, "main");
 }
 
-/// Tisty laid something to wait for the person, or took it back, with no window asking.
-#[allow(dead_code)]
-pub(crate) fn reviews_moved<R: Runtime>(by: &impl Emitter<R>) {
-    let _ = ToWindow::Reviews.to(by, "main");
-}
-
 #[cfg(test)]
 #[path = "to_window_test.rs"]
 mod tests;
