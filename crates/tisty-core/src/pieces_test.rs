@@ -14,6 +14,8 @@ mod line_test;
 mod mcp_test;
 #[path = "pieces/random_test.rs"]
 mod random_test;
+#[path = "pieces/section_test.rs"]
+mod section_test;
 
 fn piece(kind: Kind, at: &str) -> Piece {
     Piece {

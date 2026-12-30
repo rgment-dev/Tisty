@@ -5,13 +5,14 @@ mod batch;
 mod book;
 mod form;
 mod judge;
+mod parted;
 mod round;
 mod route;
 mod union;
 
 pub use batch::{Left, Mended, Step, Stopped, land, mended};
 pub(crate) use book::kept_files;
-pub use book::{Book, Grant, Pause, Row, Unread};
+pub use book::{Book, Grant, Parted, Pause, Row, Spot, Unread};
 pub use form::{Born, Endings, Finish, Form, Part, Shape, Taken, Unfit};
 pub(crate) use form::{fenced, unfenced};
 pub use judge::{Act, Answer, Case, Drift, Side, Ways, Why, decide, weigh};

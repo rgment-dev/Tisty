@@ -474,6 +474,8 @@ fn stands(act: Act) -> Stands {
         Why::Shut => (State::Cannot, "shut"),
         Why::Secret | Why::Covered => (State::Cannot, "secret"),
         Why::Astray => (State::Cannot, "astray"),
+        Why::Repeated => (State::Cannot, "repeated"),
+        Why::Connects => (State::Cannot, "connects"),
         Why::Barred => (State::Cannot, "barred"),
         Why::Linked | Why::TooBig | Why::Unfit | Why::Unread | Why::Failed => {
             (State::Cannot, "cannot")

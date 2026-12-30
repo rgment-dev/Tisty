@@ -98,6 +98,8 @@
     "shut": "Le système ne laisse pas Tisty entrer dans ce dossier.",
     "secret": "Il contient un mot de passe ou une clé, donc Tisty le laisse tel quel.",
     "astray": "Son titre ou ses champs ne permettent pas de nommer un fichier.",
+    "repeated": "La même chose est plusieurs fois dans le fichier, et Tisty ne sait pas laquelle c'est.",
+    "connects": "Cela relie un autre programme à un service, et Tisty n'écrit pas cela.",
     "notGiven": "Il n'est pas écrit : l'extension n'a pas ta permission pour cela.",
     "barred": "Tisty ne permet pas de le garder dans ce fichier.",
     "cannot": "Tisty ne peut pas le garder dans ce fichier."

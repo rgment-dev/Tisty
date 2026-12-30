@@ -82,17 +82,17 @@ pub enum MirrorFrom {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum PartKind {
-    /// What a key holds, in JSON, TOML or YAML.
+    /// What a key holds, in a JSON file.
     Key,
-    /// One line.
+    /// One line, in a Markdown or a plain text file.
     Line,
-    /// What goes under a heading.
+    /// What goes under a heading, in a Markdown file.
     Section,
-    /// One item of a list, which Tisty marks as its own. It never touches those of the person.
+    /// One item of a list, in a JSON file. Tisty knows its own, and never touches those of the person.
     Item,
 }
 
-/// A piece of a file, when the rest of it is not the mirror's.
+/// A piece of a file, when the rest of it is not the mirror's. A file of another format, as TOML or YAML, answers unfit to it, and can only be kept whole.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
