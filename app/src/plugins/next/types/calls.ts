@@ -332,7 +332,8 @@ export interface TistyMethods
   /**
    * Proposes a change to a document, or a new one, without writing it. It waits until the person
    * takes it or leaves it, on the computer where it was proposed. It answers done, and nothing
-   * waits, when the document says so already. Permission `reviews.propose` (minimal). Since 1.1.
+   * waits, when the document says so already. Without docs.read it always answers waiting, so it
+   * tells nothing of what the document says. Permission `reviews.propose` (minimal). Since 1.1.
    */
   "reviews.propose": { args: ReviewsProposeArgs; value: Settled };
   /**

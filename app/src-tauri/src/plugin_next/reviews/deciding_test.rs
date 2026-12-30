@@ -433,3 +433,78 @@ fn a_secret_in_torn_lines_or_in_the_title_comes_covered() {
     assert!(!all_said(&titled).contains(TOKEN), "{}", all_said(&titled));
     assert!(!serde_json::to_string(&listed).unwrap().contains(TOKEN));
 }
+
+fn numbered(many: usize) -> String {
+    (0..many).map(|n| format!("line {n}\n")).collect()
+}
+
+fn looked_at(room: &Room, was: &str, will: &str) -> ReviewShown {
+    let (_, id) = changing(room, was, will);
+    look(room, Some(&all_of_it()), id)
+}
+
+#[test]
+fn all_that_would_go_from_a_long_document_is_shown() {
+    let was = numbered(5_000);
+    let kept = numbered(2_000);
+
+    let shown = looked_at(&room(), &was, &kept);
+
+    let looked = shown.leaves.unwrap().looked;
+    let long = looked.long.unwrap();
+    assert_eq!(long.goes, was[kept.len()..].trim_end());
+    assert_eq!(long.comes, "");
+    assert!(looked.lines.is_empty());
+}
+
+#[test]
+fn a_small_change_far_down_a_long_document_is_shown_beside_what_stays() {
+    let was = numbered(4_000);
+    let will = was.replace("line 3990\n", "another\n");
+
+    let looked = looked_at(&room(), &was, &will).leaves.unwrap().looked;
+
+    assert!(looked.long.is_none());
+    let moved = looked.lines.iter().filter(|one| one.side != "same");
+    let moved: Vec<_> = moved.map(|one| (one.side, one.text.as_str())).collect();
+    assert_eq!(moved, [("tisty", "line 3990"), ("file", "another")]);
+    assert_eq!(looked.lines.len(), 4_001);
+}
+
+#[test]
+fn a_small_change_in_a_book_is_shown_alone() {
+    let was = numbered(20_000);
+    let will = was.replace("line 3990\n", "another\n");
+
+    let long = looked_at(&room(), &was, &will).leaves.unwrap().looked.long;
+
+    let long = long.unwrap();
+    assert_eq!(
+        (long.goes.as_str(), long.comes.as_str()),
+        ("line 3990", "another")
+    );
+}
+
+#[test]
+fn a_secret_is_covered_among_what_is_too_long_to_compare() {
+    let room = room();
+    let was = numbered(5_000);
+    let (_, id) = changing(&room, &was, &format!("token {TOKEN}\n"));
+    let who = all_of_it();
+    let seen = |bared| shown(&crate::held(&room.session), Some(&who), id, &[], bared).unwrap();
+
+    let (covered, bared) = (seen(false), seen(true));
+
+    assert!(covered.veiled && !bared.veiled);
+    let comes = |one: ReviewShown| one.leaves.unwrap().looked.long.unwrap().comes;
+    assert!(!comes(covered).contains(TOKEN));
+    assert!(comes(bared).contains(TOKEN));
+}
+
+#[test]
+fn only_line_endings_are_told_as_such() {
+    let looked = looked_at(&room(), UNO, &UNO.replace('\n', "\r\n"));
+
+    let looked = looked.leaves.unwrap().looked;
+    assert!(looked.only_endings && looked.lines.is_empty() && looked.long.is_none());
+}

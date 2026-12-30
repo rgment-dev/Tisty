@@ -215,7 +215,6 @@ fn what_no_proposal_can_be_about_is_unfit() {
         asked(None, Some(now), Some(read.as_str())),
         asked(Some(&folder), Some(now), None),
         asked(Some(&doc), None, None),
-        asked(Some(&doc), Some(now), None),
         asked(Some(&doc), None, Some(read.as_str())),
     ] {
         assert_eq!(shelf.propose(&unfit).unwrap(), Proposed::Unfit, "{unfit:?}");
@@ -1490,4 +1489,23 @@ fn a_yes_that_does_not_hold_notes_nothing_and_a_settled_one_takes_none() {
     let late = shelf.agree(id, None, &[], shown(&print)).unwrap();
     assert_eq!(late, Err(NotLanded::Settled));
     assert_eq!(files_in(&shelf), BTreeSet::new());
+}
+
+#[test]
+fn who_may_not_read_it_is_kept_waiting_whatever_it_says_and_waits_once() {
+    let (_dir, _paths, shelf) = desk();
+    let by = published("notes");
+    let doc = some_doc();
+    let blind = |text, now| Asked {
+        read: None,
+        ..changing(&by, &doc, now, "", text)
+    };
+
+    let same = put(&shelf, &blind("now\n", "now\n"));
+    let other = put(&shelf, &blind("other\n", "now\n"));
+
+    assert_ne!(same, other);
+    assert_eq!(put(&shelf, &blind("other\n", "moved\n")), other);
+    let kept = shelf.read(same).unwrap();
+    assert_eq!(landing(&kept, Some("now\n")), Landing::There);
 }

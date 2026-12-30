@@ -35,7 +35,10 @@ export interface ReviewsProposeArgs {
    * a new document with no folder.
    */
   readonly of?: Thing;
-  /** The print of what it said when the plugin read it. To change something it is needed. */
+  /**
+   * The print of what it said when the plugin read it. To change something it is needed. Only a
+   * plugin that may read it is told when it says something else by now.
+   */
   readonly print?: string;
   /** Why, on one line. The person reads it. */
   readonly why?: string;

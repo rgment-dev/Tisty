@@ -2,8 +2,10 @@ pub fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+pub const TITLE_AT_MOST: usize = 120;
+
 pub fn plainly(text: &str) -> String {
-    plain(text).chars().take(120).collect()
+    plain(text).chars().take(TITLE_AT_MOST).collect()
 }
 
 fn plain(text: &str) -> String {

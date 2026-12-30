@@ -15,7 +15,7 @@ import { Trouble } from "./AskingParts";
 import ComparedLines from "./ComparedLines";
 import Modal from "./Modal";
 import { mild, strong } from "./Rows";
-import { pluginNamed } from "./ShareWay";
+import { proposedBy } from "./ShareWay";
 import { useSeenToEnd } from "./seenToEnd";
 import { MILD } from "./Tidied";
 import { plainToSee } from "./unseen";
@@ -114,25 +114,56 @@ function Picking({
   );
 }
 
-function Whole({
-  looked,
+function Part({
+  head,
+  text,
   why,
   onSeen,
-}: Readonly<{ looked: Looked; why: string; onSeen: (looked: Looked) => void }>) {
+}: Readonly<{ head: Word; text: string; why: string; onSeen: () => void }>) {
   const end = useRef<HTMLParagraphElement>(null);
-  const seen = useSeenToEnd(end, looked);
+  const [token] = useState(() => ({}));
+  const seen = useSeenToEnd(end, token);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: told once, when its end is first reached
+  useEffect(() => {
+    if (seen) onSeen();
+  }, [seen]);
+  return (
+    <>
+      <p className="mt-3 text-[11.5px] text-soft">{t(head)}</p>
+      <WholeScript text={text} end={end} why={why} label={head} last="pluginWriteWholeEnd" />
+    </>
+  );
+}
+
+function Whole({
+  looked,
+  long,
+  why,
+  onSeen,
+}: Readonly<{
+  looked: Looked;
+  long: NonNullable<Looked["long"]>;
+  why: string;
+  onSeen: (looked: Looked) => void;
+}>) {
+  const parts = (["goes", "comes"] as const).filter((one) => long[one] !== "");
+  const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const seen = parts.every((one) => read.has(one));
   useEffect(() => {
     if (seen) onSeen(looked);
   }, [seen, looked, onSeen]);
   return (
     <>
-      <WholeScript
-        text={looked.whole ?? ""}
-        end={end}
-        why={why}
-        label="agentChoiceWhole"
-        last="pluginWriteWholeEnd"
-      />
+      <p className="mt-3 text-soft">{t("reviewLong")}</p>
+      {parts.map((one) => (
+        <Part
+          key={one}
+          head={one === "goes" ? "reviewGoes" : "reviewComes"}
+          text={long[one]}
+          why={why}
+          onSeen={() => setRead((was) => new Set(was).add(one))}
+        />
+      ))}
       <p id={why} role="status" className="mt-2 text-[11.5px] text-faint">
         {t(seen ? "pluginWriteWholeSeen" : "pluginWriteWholeUnseen")}
       </p>
@@ -182,18 +213,13 @@ export default function ReviewWindow({
   }, [asks, review]);
   const { leaves, shut, stands } = shown;
   const over = stands === "there" || stands === "lost";
-  const whole = leaves?.looked.whole;
+  const long = leaves?.looked.long;
   const may = !over && !shut && !unread;
   const left = picks.filter((one) => one === undefined).length;
   // Words under a veil, or not read to the end, could be anything.
-  const waits =
-    !ready ||
-    looking ||
-    !leaves ||
-    shown.veiled ||
-    (whole !== undefined && read !== leaves?.looked);
+  const waits = !ready || looking || !leaves || shown.veiled || (!!long && read !== leaves?.looked);
   const leads = LEADS[stands];
-  const by = plainToSee(pluginNamed(shown.by));
+  const by = plainToSee(proposedBy(shown));
   const foot: ReactNode = (
     <>
       {(trouble || unread) && (
@@ -220,7 +246,7 @@ export default function ReviewWindow({
             type="button"
             className={leaning === "leave" ? mild : strong}
             disabled={waits}
-            aria-describedby={shown.veiled ? veil : whole === undefined ? undefined : why}
+            aria-describedby={shown.veiled ? veil : long ? why : undefined}
             onClick={() => leaves && onSaid(shown, { take: leaves, picks: picked ?? [] })}
           >
             {t(shown.new ? "reviewMake" : "reviewTake")}
@@ -246,6 +272,7 @@ export default function ReviewWindow({
         {shown.why && (
           <p className="mt-1 text-soft">{fill("reviewWhy", by, plainToSee(shown.why))}</p>
         )}
+        {shown.runs && !over && <p className="mt-2 text-hue-amber">{t("reviewRuns")}</p>}
         {shut && !over && <p className="mt-2 text-hue-amber">{saidPlainly(shut)}</p>}
         {leads && <p className="mt-2 text-soft">{t(leads)}</p>}
         {stands === "torn" && (
@@ -257,13 +284,11 @@ export default function ReviewWindow({
           />
         )}
         {leaves?.uneven && <p className="mt-2 text-hue-amber">{t("reviewUneven")}</p>}
-        {leaves && whole !== undefined && (
-          <Whole looked={leaves.looked} why={why} onSeen={setRead} />
+        {leaves && long && (
+          <Whole key={asks} looked={leaves.looked} long={long} why={why} onSeen={setRead} />
         )}
-        {leaves && whole === undefined && leaves.looked.onlyEndings && (
-          <p className="mt-3 text-soft">{t("pluginWriteEndings")}</p>
-        )}
-        {leaves && whole === undefined && !leaves.looked.onlyEndings && (
+        {leaves?.looked.onlyEndings && <p className="mt-3 text-soft">{t("pluginWriteEndings")}</p>}
+        {leaves && !long && !leaves.looked.onlyEndings && (
           <ComparedLines
             lines={leaves.looked.lines}
             {...(!shown.new && { gone: t("pluginWriteNow") })}
@@ -271,6 +296,9 @@ export default function ReviewWindow({
             tall
             jumps
           />
+        )}
+        {leaves?.looked.endings && (
+          <p className="mt-2 text-[11.5px] text-faint">{t("reviewEndingsToo")}</p>
         )}
         {shown.veiled && (
           <p id={veil} className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-soft">

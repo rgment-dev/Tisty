@@ -26,7 +26,7 @@ use tisty_plugin::trust::Provenance;
 use super::{Asked, reached};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_bridge::why::{failed, unread};
-use crate::plugin_bridge::{caught_up, doc_named, doc_reached, folders_up, own_kinds};
+use crate::plugin_bridge::{caught_up, doc_named, folders_up, own_kinds};
 use crate::plugin_docs::{Ideas, body, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::{Session, held, native};
@@ -116,14 +116,10 @@ fn folder_reached(
     there && reaches(record, permission, target)
 }
 
-fn waiting(now: &Session, shelf: &Shelf) -> Result<Vec<Waits>, Fault> {
-    let proposed = shelf.cards().map_err(failed)?;
+fn with_agents(now: &Session, proposed: Vec<awaiting::Card>) -> Vec<Waits> {
     let of_agents = awaiting::of_agents(&now.state, &now.config.device_id);
-    Ok(proposed
-        .into_iter()
-        .map(Waits::from)
-        .chain(of_agents)
-        .collect())
+    let proposed = proposed.into_iter().map(Waits::from);
+    proposed.chain(of_agents).collect()
 }
 
 /// What a proposal has to be when it is made, and still be when the person says yes to it.
@@ -201,7 +197,7 @@ impl Desk<'_> {
             of: of.as_ref(),
             text: &text,
             now: was.as_deref(),
-            read,
+            read: read.filter(|_| self.reads()),
             why: why.as_deref(),
             at: jiff::Timestamp::now(),
         };
@@ -233,6 +229,12 @@ impl Desk<'_> {
         Ok(folder.map(Kept::Folder))
     }
 
+    /// Whether it may read what it proposes over, which `within` already asks of who holds it. Without it, neither a refusal
+    /// nor an answer tells it whether what it guessed is what a document says.
+    fn reads(&self) -> bool {
+        holds(self.record, DOCS)
+    }
+
     fn over_a_doc(
         &self,
         now: &Session,
@@ -246,14 +248,8 @@ impl Desk<'_> {
             .ok_or(Refused::Missing)?;
         let was = docs::read(&now.paths.docs(), &kept.file).map_err(unread)?;
         let print = print_of_text(&was);
-        if print != read {
-            // What it says now is told, even by its name, only to who may read it.
-            return Err(
-                match holds(self.record, DOCS) && doc_reached(&now.state, self.record, kept) {
-                    true => Fault::changed(print),
-                    false => Refused::Changed.into(),
-                },
-            );
+        if self.reads() && print != read {
+            return Err(Fault::changed(print));
         }
         fits_a_change(now, self.record, kept, (&was, text))?;
         Ok((Kept::Doc(kept.id), was))
@@ -269,38 +265,40 @@ impl Desk<'_> {
             None => None,
         };
         let kinds: Option<Vec<ReviewKind>> = asked.kinds.0.map(|all| all.into_iter().collect());
-        let now = held(self.session);
-        let only = match &asked.of.0 {
-            Some(of) => Some(self.only(&now, of)?),
-            None => None,
+        let shelf = Shelf::of(&held(self.session).paths);
+        let proposed = shelf.cards().map_err(failed)?;
+        let (cards, next) = {
+            let now = held(self.session);
+            let only = match &asked.of.0 {
+                Some(of) => Some(self.only(&now, of)?),
+                None => None,
+            };
+            let may_see = |one: &Waits| {
+                place_of(&now, one).is_some_and(|place| {
+                    kinds
+                        .as_ref()
+                        .is_none_or(|all| all.contains(&kind_said(one.kind)))
+                        && only.as_ref().is_none_or(|only| only.holds(&now, place))
+                        && within(&now, self.record, READ, place)
+                })
+            };
+            let all = with_agents(&now, proposed);
+            let page = awaiting::listed(&now.state, all, may_see, after.as_ref(), A_PAGE);
+            let cards = page.waits.iter().map(|one| self.card(&now, one));
+            (cards.collect::<Result<Vec<_>, Fault>>()?, page.next)
         };
-        let shelf = Shelf::of(&now.paths);
-        let may_see = |one: &Waits| {
-            place_of(&now, one).is_some_and(|place| {
-                kinds
-                    .as_ref()
-                    .is_none_or(|all| all.contains(&kind_said(one.kind)))
-                    && only.as_ref().is_none_or(|only| only.holds(&now, place))
-                    && within(&now, self.record, READ, place)
-            })
-        };
-        let page = awaiting::listed(
-            &now.state,
-            waiting(&now, &shelf)?,
-            may_see,
-            after.as_ref(),
-            A_PAGE,
-        );
+        // The words are read with nothing held: many long ones take a while.
         let mut items = Vec::new();
-        for one in &page.waits {
+        for (mut card, words) in cards {
             if (self.stopped)() {
                 return Err(Refused::Cancelled.into());
             }
-            items.push(self.card(&now, &shelf, one)?);
+            card.notes = words.notes(&shelf);
+            items.push(card);
         }
         Ok(Listed {
             items,
-            next: page.next.map(|next| next.to_string()),
+            next: next.map(|next| next.to_string()),
         })
     }
 
@@ -324,7 +322,8 @@ impl Desk<'_> {
         }
     }
 
-    fn card(&self, now: &Session, shelf: &Shelf, one: &Waits) -> Result<ReviewCard, Fault> {
+    /// Its notes are told apart, once its words are read.
+    fn card(&self, now: &Session, one: &Waits) -> Result<(ReviewCard, Words), Fault> {
         let lang = native::lang(now.locale.as_deref());
         let place = place_of(now, one);
         let title = Some(veiled_text(&one.title)).filter(|title| !title.trim().is_empty());
@@ -337,7 +336,7 @@ impl Desk<'_> {
             Kind::New => "native.reviewNew",
             Kind::Change | Kind::Clash | Kind::Leaving => "native.reviewChange",
         };
-        Ok(ReviewCard {
+        let card = ReviewCard {
             review: one.name.to_string(),
             kind: kind_said(one.kind),
             of: place.map(thing).transpose()?.flatten(),
@@ -347,9 +346,10 @@ impl Desk<'_> {
             title,
             print: one.print.clone(),
             why: one.why.as_deref().map(veiled_text),
-            notes: notes(now, shelf, one, lang),
+            notes: Vec::new(),
             mine: matches!(&one.by, By::Plugin(by) if *by == whose(self.record)),
-        })
+        };
+        Ok((card, Words::of(now, one, self.reads(), lang)))
     }
 
     /// What the window is to show. Nothing of it reaches the plugin.
@@ -360,7 +360,8 @@ impl Desk<'_> {
             .parse()
             .map_err(|()| Refused::Missing)?;
         let now = held(self.session);
-        let one = waiting(&now, &Shelf::of(&now.paths))?
+        let proposed = Shelf::of(&now.paths).cards().map_err(failed)?;
+        let one = with_agents(&now, proposed)
             .into_iter()
             .filter(|one| one.of.as_ref().is_none_or(|of| now.state.thing_stands(of)))
             .find(|one| one.name == name)
@@ -483,54 +484,72 @@ fn made_by(by: &By) -> MadeBy {
     }
 }
 
-/// What it was written over is no longer what the document says.
-fn stale(now: &Session, shelf: &Shelf, one: &Waits) -> bool {
-    let (Some(Kept::Doc(id)), true) = (&one.of, one.kind == Kind::Change) else {
-        return false;
-    };
-    let Some(kept) = now.state.docs.get(id) else {
-        return false;
-    };
-    let base = match one.name {
-        Name::Proposed(name) => shelf.read(name).and_then(|one| one.card.base),
-        Name::AgentChange(id) => now
-            .state
-            .proposals
-            .get(&id)
-            .and_then(|one| one.base.clone()),
-        _ => None,
-    };
-    base.is_some_and(|base| {
-        docs::read(&now.paths.docs(), &kept.file).is_ok_and(|says| print_of_text(&says) != base)
-    })
+/// What the notes of one that waits are worked out from, taken out of the session.
+struct Words {
+    said: Said,
+    /// The document it would change, only for who may read it: that it changed tells what became of another proposal.
+    doc: Option<(std::path::PathBuf, String)>,
+    lang: &'static str,
 }
 
-fn runs(now: &Session, shelf: &Shelf, one: &Waits) -> bool {
-    let a_hook = |text: &str| Card::of(text).is_some_and(|card| card.kind == Written::Hook);
-    match &one.name {
-        Name::Proposed(id) => shelf.read(*id).is_some_and(|one| a_hook(&one.text)),
-        Name::AgentChange(id) => {
-            let all = &now.state.proposals;
-            all.get(id).is_some_and(|one| a_hook(&one.body))
+enum Said {
+    /// Its own files tell it.
+    Kept(ulid::Ulid),
+    Known {
+        runs: bool,
+        base: Option<String>,
+    },
+}
+
+pub(super) fn a_hook(text: &str) -> bool {
+    Card::of(text).is_some_and(|card| card.kind == Written::Hook)
+}
+
+impl Words {
+    fn of(now: &Session, one: &Waits, reads: bool, lang: &'static str) -> Self {
+        let known = |runs, base| Said::Known { runs, base };
+        let said = match &one.name {
+            Name::Proposed(id) => Said::Kept(*id),
+            Name::AgentChange(id) => match now.state.proposals.get(id) {
+                Some(one) => known(a_hook(&one.body), one.base.clone()),
+                None => known(false, None),
+            },
+            Name::AgentDraft(id) => {
+                let draft = now.state.drafts.get(id);
+                known(
+                    draft.is_some_and(|one| one.made.kind == Written::Hook.word()),
+                    None,
+                )
+            }
+            Name::Other(_) => known(false, None),
+        };
+        let doc = match &one.of {
+            Some(Kept::Doc(id)) if reads && one.kind == Kind::Change => now.state.docs.get(id),
+            _ => None,
+        };
+        Self {
+            said,
+            doc: doc.map(|kept| (now.paths.docs(), kept.file.clone())),
+            lang,
         }
-        Name::AgentDraft(id) => {
-            let all = &now.state.drafts;
-            all.get(id)
-                .is_some_and(|one| one.made.kind == Written::Hook.word())
-        }
-        Name::Other(_) => false,
     }
-}
 
-fn notes(now: &Session, shelf: &Shelf, one: &Waits, lang: &str) -> Vec<String> {
-    [
-        (stale(now, shelf, one), "native.reviewStale"),
-        (runs(now, shelf, one), "native.reviewRuns"),
-    ]
-    .into_iter()
-    .filter(|(so, _)| *so)
-    .map(|(_, key)| i18n::t(lang, key).to_owned())
-    .collect()
+    fn notes(self, shelf: &Shelf) -> Vec<String> {
+        let (runs, base) = match self.said {
+            Said::Kept(id) => shelf
+                .read(id)
+                .map_or((false, None), |one| (a_hook(&one.text), one.card.base)),
+            Said::Known { runs, base } => (runs, base),
+        };
+        let stale = self.doc.zip(base).is_some_and(|((docs, file), base)| {
+            docs::read(&docs, &file).is_ok_and(|says| print_of_text(&says) != base)
+        });
+        [(stale, "native.reviewStale"), (runs, "native.reviewRuns")]
+            .into_iter()
+            .filter(|(so, _)| *so)
+            .map(|(_, key)| i18n::t(self.lang, key).to_owned())
+            .collect()
+    }
 }
 
 #[cfg(test)]

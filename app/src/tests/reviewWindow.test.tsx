@@ -63,7 +63,12 @@ function drawn(more: Partial<ReviewShown> = {}) {
 
 const piece = (n: number) => ({ was: `was ${n}`, mine: `mine ${n}`, theirs: `theirs ${n}` });
 const radios = (word: Word) => screen.getAllByRole("radio", { name: t(word) });
-const one = (review: string, by: string, title = "Minutes"): ReviewTold => ({ review, by, title });
+const one = (review: string, by: string, title = "Minutes"): ReviewTold => ({
+  review,
+  by,
+  loose: false,
+  title,
+});
 
 beforeEach(() => {
   Object.assign(served.doors, DOORS);
@@ -189,7 +194,7 @@ describe("the window of what a plugin proposed", () => {
     ]);
   });
 
-  it("waits for the end of a text too long to compare", () => {
+  it("waits for the end of all that goes and all that comes, when it is too long to compare", () => {
     const watched: ((all: object[]) => void)[] = [];
     vi.stubGlobal(
       "IntersectionObserver",
@@ -201,17 +206,26 @@ describe("the window of what a plugin proposed", () => {
         disconnect() {}
       },
     );
-    const whole = { lines: [], onlyEndings: false, cut: true, whole: "first\nlast line" };
-    drawn({ leaves: leaves({ looked: whole }) });
+    const long = { goes: "first\nwhat is lost", comes: "last line" };
+    drawn({ leaves: leaves({ looked: { lines: [], onlyEndings: false, endings: false, long } }) });
+    expect(dialog().textContent).toContain(t("reviewLong"));
+    expect(dialog().textContent).toContain("what is lost");
     expect(dialog().textContent).toContain("last line");
+    expect(watched).toHaveLength(2);
+
+    act(() => watched[1]?.([{ isIntersecting: true, intersectionRatio: 1 }]));
     expect(dialog().textContent).toContain(t("pluginWriteWholeUnseen"));
     expect(button("reviewTake")?.disabled).toBe(true);
 
-    act(() => {
-      for (const tell of watched) tell([{ isIntersecting: true, intersectionRatio: 1 }]);
-    });
-
+    act(() => watched[0]?.([{ isIntersecting: true, intersectionRatio: 1 }]));
     expect(button("reviewTake")?.disabled).toBe(false);
+  });
+
+  it("says that a hook is a script, and that the line endings change too", () => {
+    const { looked } = leaves();
+    drawn({ runs: true, leaves: leaves({ looked: { ...looked, endings: true } }) });
+    expect(dialog().textContent).toContain(t("reviewRuns"));
+    expect(dialog().textContent).toContain(t("reviewEndingsToo"));
   });
 
   it("spells out the characters that would reorder a name", () => {

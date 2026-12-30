@@ -404,19 +404,55 @@ fn words_the_document_says_already_are_done_and_nothing_waits() {
 }
 
 #[test]
-fn a_stale_print_is_told_the_new_one_only_to_who_may_read_the_document() {
+fn a_stale_print_is_told_the_new_one_to_who_may_read_the_document() {
     let room = room();
     let page = room.page(DOS);
-    let args = change(&page, UNO, TRES);
 
-    let read = room
-        .call(&all_of_it(), "reviews.propose", args.clone())
-        .unwrap_err();
-    let unread = room.call(&blind(), "reviews.propose", args).unwrap_err();
+    let read = room.call(&all_of_it(), "reviews.propose", change(&page, UNO, TRES));
 
-    assert_eq!(read, Fault::changed(print_of_text(DOS)));
-    assert_eq!(unread, Fault::from(Refused::Changed));
+    assert_eq!(read.unwrap_err(), Fault::changed(print_of_text(DOS)));
     assert!(room.cards().is_empty());
+}
+
+#[test]
+fn who_may_not_read_a_document_hears_the_same_whatever_it_guesses_of_it() {
+    let room = room();
+    let page = room.page(UNO);
+
+    let right = room.ok(&blind(), "reviews.propose", change(&page, UNO, UNO));
+    let near = room.ok(&blind(), "reviews.propose", change(&page, UNO, TRES));
+    let wrong = room.ok(&blind(), "reviews.propose", change(&page, DOS, DOS));
+
+    for said in [&right, &near, &wrong] {
+        assert_eq!(said["answer"], "waiting");
+        assert!(said["review"].is_string());
+    }
+    assert_eq!(room.body(&page), UNO);
+}
+
+#[test]
+fn who_may_not_read_a_document_hears_nothing_of_what_became_of_another_proposal() {
+    let room = room();
+    let page = room.page(UNO);
+    let who = blind();
+    let first = room.proposes(&who, change(&page, UNO, TRES));
+
+    room.file_says(&page, DOS);
+
+    assert_eq!(room.proposes(&who, change(&page, UNO, TRES)), first);
+    assert_eq!(room.card_of(&who, &first)["notes"], json!([]));
+    assert_eq!(room.card_of(&who, &first)["print"], print_of_text(TRES));
+}
+
+#[test]
+fn a_secret_at_the_end_of_a_long_title_is_covered_before_it_is_cut() {
+    let room = room();
+    let text = format!("# {}{TOKEN}\n\nwords\n", "ab ".repeat(35));
+
+    let review = room.proposes(&all_of_it(), json!({ "text": text }));
+
+    let card = room.card_of(&all_of_it(), &review).to_string();
+    assert!(!card.contains(&TOKEN[..12]), "{card}");
 }
 
 #[test]

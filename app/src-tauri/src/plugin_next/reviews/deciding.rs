@@ -1,5 +1,4 @@
 //! What waits, as the person sees it, and the only yes and no there are to it.
-use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -7,7 +6,9 @@ use tisty_core::api::documents::awaiting::{
     self, Landing, Lands, NotLanded, Proposal, Shelf, Shown,
 };
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
+use tisty_core::api::documents::history::{LINES_AT_MOST, Side, between, by_lines};
 use tisty_core::api::documents::merge::{Pick, lines::Hand};
+use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::syncing::agents;
 use tisty_core::event::Thing;
 use tisty_core::model::{FolderId, Kept};
@@ -16,11 +17,12 @@ use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 
-use super::{PROPOSE, Place, fits_a_change, fits_something_new, whose, within};
+use super::{PROPOSE, Place, a_hook, fits_a_change, fits_something_new, whose, within};
 use crate::answers::agent_changes::veiled_text;
+use crate::answers::agents_sync::Line;
 use crate::answers::papers::{made_as, written_by_hand};
 use crate::plugin_bridge::Approved;
-use crate::plugin_bridge::proposed::{Looked, asked_whole, plain_to_see};
+use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_capture::only;
 use crate::to_window::{wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
@@ -33,6 +35,9 @@ pub enum Picked {
     Theirs,
     Both,
 }
+
+/// What stays around a change is shown with it only while it is not a book.
+const LINES_SHOWN: usize = 3 * LINES_AT_MOST;
 
 impl From<Picked> for Pick {
     fn from(one: Picked) -> Self {
@@ -80,7 +85,77 @@ pub struct Leaves {
     pub(super) text: String,
     pub(super) over: Option<String>,
     uneven: bool,
-    looked: Looked,
+    pub(super) looked: Looked,
+}
+
+/// All of what changes, one way or the other: the yes is only for words the person had in front.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Looked {
+    /// Side by side, line by line, with what stays as it is around them.
+    pub(super) lines: Vec<Line>,
+    pub(super) only_endings: bool,
+    /// The lines end another way too, beside what changes in them.
+    endings: bool,
+    /// What goes and what comes, each whole, where they are too many lines to set side by side.
+    pub(super) long: Option<Long>,
+    #[serde(skip)]
+    veiled: bool,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub(super) struct Long {
+    pub(super) goes: String,
+    pub(super) comes: String,
+}
+
+/// Compared with nothing covered, so a line whose secret changes is told as one that does.
+fn looked(was: &str, will: &str, bared: bool) -> Looked {
+    let plain = |text: &str| String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned();
+    let (was, will) = (plain(was), plain(will));
+    let mut veils = veils_in(&was);
+    veils.extend(veils_in(&will));
+    let mut veiled = false;
+    let mut said = |text: String| match veils.get(&text) {
+        Some(veil) if !bared => {
+            veiled = true;
+            veil.clone()
+        }
+        _ => text,
+    };
+    let told = by_lines(was.as_bytes(), will.as_bytes());
+    let moves = told.gone + told.came > 0;
+    let too_many = told.cut || told.lines.len() > LINES_SHOWN;
+    let long = (moves && too_many).then(|| {
+        let (goes, comes) = between(was.as_bytes(), will.as_bytes());
+        let mut whole = |all: Vec<String>| {
+            let all: Vec<String> = all.into_iter().map(&mut said).collect();
+            all.join("\n")
+        };
+        Long {
+            goes: whole(goes),
+            comes: whole(comes),
+        }
+    });
+    let lines = match moves && !too_many {
+        true => told.lines,
+        false => Vec::new(),
+    };
+    let lines = lines.into_iter().map(|line| Line {
+        side: match line.side {
+            Side::Same => "same",
+            Side::Gone => "tisty",
+            Side::Came => "file",
+        },
+        text: said(line.text),
+    });
+    Looked {
+        lines: lines.collect(),
+        only_endings: !moves && was != will,
+        endings: moves && told.untold,
+        long,
+        veiled,
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -89,6 +164,8 @@ pub struct ReviewShown {
     review: String,
     /// The plugin it comes from.
     by: String,
+    /// The person had put it in by hand, so it is not the one published under that id.
+    loose: bool,
     /// What the document is called now, or what the new one would be.
     title: String,
     /// The folder something new would go in.
@@ -104,6 +181,8 @@ pub struct ReviewShown {
     pub(super) shut: Option<Refusal>,
     /// A line that carries a secret is covered in what is shown.
     pub(super) veiled: bool,
+    /// It is a script an agent can run on this computer.
+    pub(super) runs: bool,
 }
 
 /// One that waits in a document or in a folder, for the notice that tells it there.
@@ -111,6 +190,7 @@ pub struct ReviewShown {
 pub struct ReviewTold {
     review: String,
     by: String,
+    loose: bool,
     title: String,
 }
 
@@ -282,17 +362,10 @@ fn shown(
         Stands::There | Stands::Lost => None,
         _ => may_land(now, record, &proposal, &site, will).err(),
     };
+    let runs = a_hook(will);
     let leaves = lands.map(|lands| {
-        let sides = (
-            site.now.as_deref().map(str::as_bytes),
-            Some(lands.text.as_bytes()),
-        );
-        let bare = asked_whole("", "takes", Path::new(""), None, sides);
-        let looked = match bared {
-            true => bare,
-            false => bare.with_veils(),
-        };
-        veiled |= matches!(&looked, Looked::Ask { veiled: true, .. });
+        let looked = looked(site.now.as_deref().unwrap_or_default(), &lands.text, bared);
+        veiled |= looked.veiled;
         Leaves {
             text: docs::print_of_text(&lands.text),
             over: lands.over,
@@ -304,6 +377,7 @@ fn shown(
     Ok(ReviewShown {
         review: awaiting::Name::Proposed(id).to_string(),
         by: proposal.card.by.plugin.clone(),
+        loose: proposal.card.by.loose,
         title: veiled_text(&title),
         folder: folder.map(|one| one.name.clone()),
         new,
@@ -315,6 +389,7 @@ fn shown(
         leaves,
         shut,
         veiled,
+        runs,
     })
 }
 
@@ -432,6 +507,7 @@ fn told(now: &Session, doc: Option<&str>, folder: Option<FolderId>) -> Answer<Ve
         .map(|one| ReviewTold {
             review: awaiting::Name::Proposed(one.id).to_string(),
             by: one.by.plugin,
+            loose: one.by.loose,
             title: veiled_text(&one.title),
         })
         .collect())

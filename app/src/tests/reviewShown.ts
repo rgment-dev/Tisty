@@ -12,7 +12,8 @@ export const leaves = (
       { side: "file", text: "words proposed" },
     ],
     onlyEndings: false,
-    cut: false,
+    endings: false,
+    long: null,
   },
   ...over,
 });
@@ -20,6 +21,7 @@ export const leaves = (
 export const shownReview = (over: Partial<ReviewShown> = {}): ReviewShown => ({
   review: "p-1",
   by: "acme",
+  loose: false,
   title: "Minutes",
   folder: null,
   new: false,
@@ -31,5 +33,6 @@ export const shownReview = (over: Partial<ReviewShown> = {}): ReviewShown => ({
   leaves: leaves(),
   shut: null,
   veiled: false,
+  runs: false,
   ...over,
 });

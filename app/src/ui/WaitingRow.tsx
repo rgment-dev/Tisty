@@ -6,10 +6,22 @@ export default function WaitingRow({
   said,
   see,
   onSee,
-}: Readonly<{ said: ReactNode; see: string; onSee: () => void }>) {
+  short,
+}: Readonly<{
+  said: ReactNode;
+  see: string;
+  onSee: () => void;
+  /** Words of somebody else's choosing stay on one line, and whole under the pointer. */
+  short?: boolean;
+}>) {
   return (
     <>
-      <span className="text-soft">{said}</span>
+      <span
+        className={`text-soft ${short ? "max-w-[min(100%,34rem)] truncate" : ""}`}
+        title={short && typeof said === "string" ? said : undefined}
+      >
+        {said}
+      </span>
       <button type="button" onClick={onSee} className={MILD}>
         {see}
       </button>

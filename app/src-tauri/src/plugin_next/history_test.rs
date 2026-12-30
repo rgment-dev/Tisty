@@ -1635,6 +1635,7 @@ fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
         to: vec![Target {
             place: "notes".to_owned(),
             at: "{title}.md".to_owned(),
+            when: Default::default(),
             form: Default::default(),
         }],
         ways: Ways {
@@ -1643,6 +1644,7 @@ fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
         },
         asks: Ways::default(),
         elsewhere: false,
+        first: false,
         born: None,
     };
     let whose = tisty_core::event::Whose {

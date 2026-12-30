@@ -13,9 +13,10 @@ export interface ReviewLeaves {
   readonly looked: {
     readonly lines: readonly Line[];
     readonly onlyEndings: boolean;
-    readonly cut: boolean;
-    /** All that comes in, when it is too long to compare. */
-    readonly whole?: string;
+    /** The lines end another way too, beside what changes in them. */
+    readonly endings: boolean;
+    /** What goes and what comes, each whole, when they are too many lines to set side by side. */
+    readonly long: { readonly goes: string; readonly comes: string } | null;
   };
 }
 
@@ -24,6 +25,8 @@ export interface ReviewShown {
   readonly review: string;
   /** The id of the plugin it comes from. */
   readonly by: string;
+  /** Put in by hand: not the one published under that id. */
+  readonly loose: boolean;
   readonly title: string;
   readonly folder: string | null;
   readonly new: boolean;
@@ -41,11 +44,14 @@ export interface ReviewShown {
   /** Why it can only be left. */
   readonly shut: Refusal | null;
   readonly veiled: boolean;
+  /** It is a script an agent can run on this computer. */
+  readonly runs: boolean;
 }
 
 export interface ReviewTold {
   readonly review: string;
   readonly by: string;
+  readonly loose: boolean;
   readonly title: string;
 }
 

@@ -29,6 +29,16 @@ const MAIN =
 export const pluginNamed = (id: string): string =>
   openPlugins().find((one) => one.id === id)?.name ?? id;
 
+/** By its name only while the one that proposed it is the one here: another may come under the same id. */
+export const proposedBy = ({
+  by,
+  loose,
+}: {
+  readonly by: string;
+  readonly loose: boolean;
+}): string =>
+  openPlugins().find((one) => one.id === by && (one.provenance === "loose") === loose)?.name ?? by;
+
 const SAID: Partial<Record<ShareRefused, Word>> = {
   "too-big": "shareWaySaidTooBig",
   quota: "shareWaySaidQuota",

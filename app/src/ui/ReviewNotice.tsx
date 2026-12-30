@@ -14,7 +14,7 @@ import {
 } from "../reviewSettling";
 import ReviewWindow from "./ReviewWindow";
 import { BAR } from "./SaveBars";
-import { pluginNamed } from "./ShareWay";
+import { proposedBy } from "./ShareWay";
 import { useSettled } from "./settled";
 import { plainToSee } from "./unseen";
 import WaitingRow from "./WaitingRow";
@@ -95,8 +95,8 @@ function Opened({
 /** One line however many wait, so nobody fills the screen with them: who proposes, and what or how many. */
 const saidOf = (told: readonly ReviewTold[], inDoc: boolean): string => {
   const [first] = told;
-  const by = new Set(told.map((one) => one.by));
-  const name = first && by.size === 1 ? plainToSee(pluginNamed(first.by)) : null;
+  const by = new Set(told.map((one) => `${one.loose} ${one.by}`));
+  const name = first && by.size === 1 ? plainToSee(proposedBy(first)) : null;
   if (told.length > 1) {
     return name
       ? perCount(inDoc ? "reviewChangesBy" : "reviewNewBy", told.length, { name })
@@ -113,6 +113,7 @@ export default function ReviewNotice({ doc, folder, style, onSettle, onTaken, on
   const [trouble, setTrouble] = useState<string>();
   const [first] = told;
   const inDoc = doc !== undefined;
+  const said = saidOf(told, inDoc);
   const see = (one: ReviewTold) => {
     setTrouble(undefined);
     return Promise.resolve(onSettle?.())
@@ -130,7 +131,8 @@ export default function ReviewNotice({ doc, folder, style, onSettle, onTaken, on
           className={inDoc ? BAR : "mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]"}
         >
           <WaitingRow
-            said={saidOf(told, inDoc)}
+            said={said}
+            short
             see={t(
               told.length > 1
                 ? "agentsSettingsReview"

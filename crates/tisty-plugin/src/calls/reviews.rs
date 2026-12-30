@@ -36,7 +36,7 @@ pub struct ReviewsPropose {
     pub of: Maybe<Thing>,
     /// What it is to say, whole, in Markdown.
     pub text: Words<LONGEST_PROPOSED>,
-    /// The print of what it said when the plugin read it. To change something it is needed.
+    /// The print of what it said when the plugin read it. To change something it is needed. Only a plugin that may read it is told when it says something else by now.
     #[serde(default)]
     pub print: Maybe<String>,
     /// Why, on one line. The person reads it.
