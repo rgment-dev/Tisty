@@ -1781,3 +1781,108 @@ fn a_private_key_drawn_at_random_never_shows() {
     let shown = left.iter().take(8).cloned().collect::<Vec<_>>().join("\n");
     assert!(left.is_empty(), "{}:\n{shown}", left.len());
 }
+
+const PIECE: &str = "9fQz7Lm2Vw8R";
+
+#[test]
+fn whatever_is_joined_to_a_piece_of_a_secret_goes_with_it() {
+    for text in [
+        "const password = \"Tr0ub4dor3xK\" +\n  \"9fQz7Lm2Vw8R\";\nport = 1\n",
+        "const password = \"Tr0ub4dor3xK\" + // the rest\n  \"9fQz7Lm2Vw8R\";\nport = 1\n",
+        "const password = \"Tr0ub4dor3xK\"\n  + \"9fQz7Lm2Vw8R\";\nport = 1\n",
+        "const password = \"Tr0ub4dor3xK\" + \"9fQz7Lm2Vw8R\";\nport = 1\n",
+        "password = 'Tr0ub4dor3xK' +\r\n 'aaBB11cc' +\r\n '9fQz7Lm2Vw8R'\r\nport = 1\r\n",
+        "password = (\"Tr0ub4dor3xK\"\n  \"aaBB11cc\"\n  \"9fQz7Lm2Vw8R\")\nport = 1\n",
+        "password = \"Tr0ub4dor3xK\" \\\n  \"aaBB11cc\" \\\n  \"9fQz7Lm2Vw8R\"\nport = 1\n",
+        "$password = 'Tr0ub4dor3xK' .\n  '9fQz7Lm2Vw8R';\nport = 1\n",
+        "$password = 'Tr0ub4dor3xK'.'9fQz7Lm2Vw8R';\nport = 1\n",
+        "password = \"Tr0ub4dor3xK\" & _\n  \"9fQz7Lm2Vw8R\"\nport = 1\n",
+        "password = \"Tr0ub4dor3xK\" ..\n  \"9fQz7Lm2Vw8R\"\nport = 1\n",
+        "$password = \"Tr0ub4dor3xK\" + `\n  \"9fQz7Lm2Vw8R\"\nport = 1\n",
+        "$env:API_KEY=Tr0ub4dor3xK`\n9fQz7Lm2Vw8R\nport = 1\n",
+        "tool --password Tr0ub4dor3xK`\n9fQz7Lm2Vw8R\nport = 1\n",
+        "+const password = \"Tr0ub4dor3xK\" +\n+  \"9fQz7Lm2Vw8R\";\n+port = 1\n",
+        "{\"content\":\"password = \\\"Tr0ub4dor3xK\\\" +\\n  \\\"9fQz7Lm2Vw8R\\\"\\nport = 1\\n\"}",
+    ] {
+        let said = hid(text);
+        assert_eq!(said.found.len(), 1, "{text} {said:?}");
+        for gone in ["Tr0ub4dor3xK", "aaBB11cc", PIECE] {
+            assert!(!said.text.contains(gone), "{}", said.text);
+        }
+        assert!(said.text.contains("port = 1"), "{}", said.text);
+        assert_eq!(hid(&said.text).text, said.text);
+    }
+}
+
+#[test]
+fn what_only_stands_beside_a_secret_stays() {
+    for (text, stays) in [
+        (
+            "password = \"Tr0ub4dor3xK\"\n\"hello there\"\n",
+            "\"hello there\"",
+        ),
+        ("password = \"Tr0ub4dor3xK\",\n\"9fQz7Lm2Vw8R\"\n", PIECE),
+        (
+            "The password is \"Tr0ub4dor3xK\". \"Hello\" is what it says.\n",
+            "\"Hello\"",
+        ),
+        ("+password = \"Tr0ub4dor3xK\"\n+\"hello\"\n", "+\"hello\""),
+        ("`API_KEY=Tr0ub4dor3xK`\nHello there\n", "\nHello there"),
+        (
+            "curl -u \"ana:Tr0ub4dor3xK\" \\\n  \"https://example.com/files\"\n",
+            "example.com/files",
+        ),
+        (
+            "url = \"https://example.com/?token=Tr0ub4dor3xK\" + \"&page=2\"\n",
+            "&page=2",
+        ),
+    ] {
+        let said = hid(text);
+        assert!(!said.text.contains("Tr0ub4dor3xK"), "{}", said.text);
+        assert!(said.text.contains(stays), "{}", said.text);
+    }
+}
+
+#[test]
+fn a_private_key_that_a_shell_writes_row_by_row_goes_whole() {
+    let row = format!("{}Qz09", "MIIEvQIB".repeat(6));
+    let dashes = "-".repeat(5);
+    for (writes, quote, to) in [
+        ("echo ", "'", " >> key.pem"),
+        ("@echo ", "", ">> key.pem"),
+        ("printf '%s\\n' ", "\"", " >> \"$HOME/key.pem\""),
+        ("", "'", " | Out-File -Append key.pem"),
+    ] {
+        let said = |one: &str| format!("{writes}{quote}{one}{quote}{to}\n");
+        let begins = said(&format!("{dashes}BEGIN PRIVATE KEY{dashes}"));
+        let ends = said(&format!("{dashes}END PRIVATE KEY{dashes}"));
+        let whole = [begins, said(&row), said(PIECE), ends, said("hello there")].concat();
+        let hidden = hid(&whole);
+        assert_eq!(names(&hidden), ["PRIVATE KEY"], "{whole}");
+        assert!(!hidden.text.contains(&row), "{}", hidden.text);
+        assert!(!hidden.text.contains(PIECE), "{}", hidden.text);
+        assert!(hidden.text.contains("hello there"), "{}", hidden.text);
+    }
+}
+
+#[test]
+fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
+    let two = |text: &str, read: fn(u16) -> [u8; 2]| -> Vec<u8> {
+        text.encode_utf16().flat_map(read).collect()
+    };
+    let key = "\nAPI_KEY=Tr0ub4dor3xK\n";
+    let long = "hello there\n".repeat(60);
+    for file in [
+        [b"a\0".repeat(256), key.into()].concat(),
+        [b"\0a".repeat(256), key.into()].concat(),
+        [vec![0xff, 0xfe], two("hello", u16::to_le_bytes), key.into()].concat(),
+        [long.clone().into_bytes(), two(key, u16::to_le_bytes)].concat(),
+        [long.clone().into_bytes(), two(key, u16::to_be_bytes)].concat(),
+        [long.into_bytes(), b"x".to_vec(), two(key, u16::to_le_bytes)].concat(),
+        two(key, u16::to_le_bytes),
+    ] {
+        let named: Vec<_> = told(&file).into_iter().map(|one| one.named).collect();
+        assert_eq!(named, ["API_KEY"]);
+    }
+    assert!(told(&two("hello there\nport=3000\n", u16::to_le_bytes)).is_empty());
+}

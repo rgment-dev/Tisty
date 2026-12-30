@@ -41,10 +41,10 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
     let mut here = false;
     let heads = heads(text);
     let mut heads = heads.iter().peekable();
-    let mut from = 0;
-    while from <= text.len() {
-        let long = text[from..].find('\n');
-        let ends = long.map_or(text.len(), |long| from + long);
+    for line in text.split('\n') {
+        let start = line.as_ptr() as usize - text.as_ptr() as usize;
+        let said = written_out(line);
+        let (from, ends) = (start + said.start, start + said.end);
         let mut at = from;
         while at < ends {
             let rest = &text[at..ends];
@@ -132,15 +132,49 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
             }
             at += said.end;
         }
-        if long.is_none() {
-            break;
-        }
-        from = ends + 1;
     }
     found.extend(spans.into_iter().map(|one| Hidden {
         at: view.span(one.at.clone()),
         ..one
     }));
+}
+
+const WRITES_OUT: [&str; 4] = ["echo ", "printf ", "print ", "Write-Output "];
+const BEFORE_WHAT_IT_WRITES: [&str; 5] = ["-n ", "-e ", "-E ", "'%s\\n' ", "\"%s\\n\" "];
+
+/// echo 'a row' >> file: only what goes to the file is of the key.
+fn written_out(line: &str) -> Range<usize> {
+    let bare = line.trim_start_matches([' ', '\t', '(', '@']);
+    let mut said = WRITES_OUT
+        .iter()
+        .find_map(|one| bare.strip_prefix(one))
+        .unwrap_or(bare);
+    if said.len() == bare.len() && !bare.starts_with(['"', '\'']) {
+        return 0..line.len();
+    }
+    while let Some(rest) = BEFORE_WHAT_IT_WRITES
+        .iter()
+        .find_map(|one| said.trim_start().strip_prefix(one))
+    {
+        said = rest;
+    }
+    // The line break it writes after each row cuts this very line in two.
+    if matches!(said, "'%s" | "\"%s") {
+        return line.len()..line.len();
+    }
+    let to_a_file = said.rfind('>').filter(|at| {
+        let file = said[at + 1..].trim_matches([' ', ')', '"', '\'']);
+        !file.is_empty() && !file.contains(char::is_whitespace)
+    });
+    let to_another = || {
+        let at = said.rfind('|')?;
+        let next = said[at + 1..].trim_start();
+        next.starts_with(|one: char| one.is_ascii_alphabetic())
+            .then_some(at)
+    };
+    let long = to_a_file.or_else(to_another).unwrap_or(said.len());
+    let from = line.len() - said.len();
+    from..from + said[..long].trim_end_matches(['>', ' ']).len()
 }
 
 fn dashes_before(text: &str, at: usize) -> usize {

@@ -584,7 +584,7 @@ impl Reading<'_> {
         let call = &near[..quote];
         let letter = matches!(
             call,
-            "b" | "r" | "f" | "u" | "L" | "@" | "$" | "br" | "rb" | "r#" | "br#" | "&"
+            "b" | "r" | "f" | "u" | "L" | "@" | "$" | "br" | "rb" | "r#" | "br#" | "&" | "("
         );
         let quiet = call.to_ascii_lowercase();
         let asks = [

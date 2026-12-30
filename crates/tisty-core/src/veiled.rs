@@ -11,6 +11,7 @@ mod links;
 mod names;
 mod open;
 mod pairs;
+mod pieces;
 mod private_key;
 mod table;
 mod value;
@@ -159,7 +160,18 @@ pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
 
 /// What reads as a secret in a file, named and by its line, with nothing hidden.
 pub fn told(bytes: &[u8]) -> Vec<Found> {
-    let mut found = veiled(&words(bytes), Hides::Known, &Seal::new([0; 32], "")).found;
+    let read = |text: &str| veiled(text, Hides::Known, &Seal::new([0; 32], "")).found;
+    let mut found = read(&words(bytes));
+    // An empty byte says that some letters take two, or only makes it look so: what any way of reading shows is told.
+    if bytes.contains(&0) {
+        let bare: Vec<u8> = bytes.iter().copied().filter(|one| *one != 0).collect();
+        for one in [bytes, &bare].map(|bytes| read(&letters(bytes))).concat() {
+            if !found.contains(&one) {
+                found.push(one);
+            }
+        }
+        found.sort_by_key(|one| one.line);
+    }
     // A key kept in binary has no words to read it by.
     if found.is_empty()
         && bytes.starts_with(&[0x30, 0x82])
@@ -234,6 +246,7 @@ pub struct Veiler {
     key: Option<private_key::Open>,
     left: Left,
     variable: Option<variables::Open>,
+    joined: Option<pieces::Goes>,
     given: usize,
     line: usize,
 }
@@ -246,6 +259,7 @@ impl Veiler {
             key: None,
             left: Left::default(),
             variable: None,
+            joined: None,
             given: 0,
             line: 0,
         }
@@ -279,6 +293,8 @@ impl Veiler {
         let quotes = self.left.quotes;
         let mut new = self.first_look(&bare);
         self.left.quotes = open::quotes_after(quotes, &bare);
+        let before = self.joined.take();
+        self.joined = look_joined(&bare, before, &mut new);
         // With one thing hidden the rest may read another way, so it is looked at until nothing new shows.
         for _ in 0..MOST_LOOKS {
             new.retain(|one| !is_hidden(&bare[one.at.clone()]));
@@ -292,6 +308,7 @@ impl Veiler {
                 variables::find(&bare, &mut None, &mut new);
             }
             look(&bare, &mut new, &mut Left::within(quotes));
+            self.joined = look_joined(&bare, before, &mut new).or(self.joined);
         }
         // Past that nobody knows what is left of it, so it goes whole.
         let named = all.first().map_or("", |one| one.named.as_str());
@@ -388,6 +405,18 @@ fn look(bare: &str, found: &mut Vec<Hidden>, left: &mut Left) {
         links::find(&joined, found);
         commands::find(&joined, found, &before);
     }
+}
+
+fn look_joined(
+    bare: &str,
+    before: Option<pieces::Goes>,
+    found: &mut Vec<Hidden>,
+) -> Option<pieces::Goes> {
+    let read = View::of(bare);
+    if read.escapes() {
+        pieces::find(&read, None, found);
+    }
+    pieces::find(&View::plain(bare), before, found)
 }
 
 // The lines of an old computer end with only half of what others put.
