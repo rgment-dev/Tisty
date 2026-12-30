@@ -81,9 +81,13 @@ fn it_holds_for_the_very_package_it_was_given_to_and_for_what_that_one_asks() {
 }
 
 #[test]
-fn nothing_is_kept_of_who_was_given_nothing_new() {
+fn nothing_is_kept_of_who_never_went_over_and_was_given_nothing_new() {
     let cache = tempfile::tempdir().unwrap();
     let cache = cache.path();
+    let record = |granted: &[&str]| Installed {
+        api: "1.0.0".to_owned(),
+        ..record(granted)
+    };
     keep(cache, &record(&["tasks.close"])).unwrap();
     assert!(cache.join(GIVEN).join(format!("{ID}.json")).exists());
     keep(cache, &record(&["tasks.read"])).unwrap();
@@ -131,4 +135,29 @@ fn who_makes_a_plugin_may_try_what_only_a_reviewed_one_has_until_its_files_chang
     mine.stated.tried = false;
     keep(cache, &mine).unwrap();
     assert!(!may(&kept(&mine), "talks.open"));
+}
+
+#[test]
+fn a_plugin_that_went_over_once_is_known_whatever_version_an_older_tisty_put_after() {
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    let older = Installed {
+        api: "1.0.0".to_owned(),
+        print: "another".to_owned(),
+        ..record(&[])
+    };
+    assert!(!told(cache, older.clone()).stated.went_over);
+    keep(cache, &record(&[])).unwrap();
+    let after = told(cache, older.clone());
+    assert!(after.stated.went_over);
+    keep(cache, &after).unwrap();
+    assert!(told(cache, older.clone()).stated.went_over);
+
+    std::fs::write(cache.join(GIVEN).join(format!("{ID}.json")), "{").unwrap();
+    let unread = told(cache, older.clone());
+    assert!(unread.stated.went_over && !unread.stated.tried);
+
+    // Removed and put again it is new, and starts with nothing of before.
+    forget(cache, ID).unwrap();
+    assert!(!told(cache, older).stated.went_over);
 }

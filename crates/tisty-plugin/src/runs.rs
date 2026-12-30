@@ -75,6 +75,9 @@ pub struct Stated {
     /// Whether the person lets who makes it try here what only a reviewed one has. Never of the record: `given` keeps it.
     #[serde(skip)]
     pub tried: bool,
+    /// Whether a version of it already asked for 1.1, so nothing more comes given from what 1.0 had. As the one before, of `given`.
+    #[serde(skip)]
+    pub went_over: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,7 +102,7 @@ impl Stated {
                     why: one.why.clone(),
                 })
                 .collect(),
-            tried: false,
+            ..Self::default()
         }
     }
 

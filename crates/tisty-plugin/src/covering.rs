@@ -1,46 +1,53 @@
 use semver::Version;
 
 use crate::manifest::{Reach, Root};
-use crate::permission::{Narrowing, rule_of};
 use crate::record::{Grant, Installed};
 
-/// A permission of 1.0 and those of 1.1 that only name apart what it already gave.
+/// A permission of 1.0 and those of 1.1 that only name apart what it already gave, never more than that.
 #[derive(Debug, Clone, Copy)]
 struct Covering {
     was: &'static str,
-    /// The folder of Tisty's own it was held to: what may be narrowed is covered there and nowhere else.
-    root: Option<Root>,
-    now: &'static [&'static str],
+    /// Reaching what is of the person's: given only to who asks for it in the folder of the agents, the one it was held to.
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(dead_code))]
+    in_agents: &'static [&'static str],
+    /// With no folder to hold it to. Each reaches nothing until the person chooses a place or reads what is to run, or no
+    /// more than the older one did.
+    whole: &'static [&'static str],
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
-const COVERINGS: &[Covering] = {
-    const fn of_agents(was: &'static str, now: &'static [&'static str]) -> Covering {
-        Covering {
-            was,
-            root: Some(Root::Agents),
-            now,
-        }
-    }
-    &[
-        of_agents("agents.read", &["activity.read", "store.own"]),
-        of_agents(
-            "agents.resolve",
-            &["history.read", "history.restore", "reviews.read"],
-        ),
-        of_agents(
-            "agents.write",
-            &["docs.add", "docs.organize", "mirror.out", "mirror.obeyed"],
-        ),
-        of_agents("agents.hooks", &["processes.keep", "mirror.runnable"]),
-        of_agents("agents.import", &["mirror.in", "files.read"]),
-        Covering {
-            was: "links.read",
-            root: None,
-            now: &["files.attached"],
-        },
-    ]
-};
+const COVERINGS: &[Covering] = &[
+    Covering {
+        was: "agents.read",
+        in_agents: &["activity.read"],
+        whole: &["store.own"],
+    },
+    Covering {
+        was: "agents.resolve",
+        in_agents: &["history.read", "history.restore", "reviews.read"],
+        whole: &[],
+    },
+    Covering {
+        was: "agents.write",
+        in_agents: &["docs.add", "docs.organize"],
+        whole: &["mirror.out", "mirror.obeyed"],
+    },
+    Covering {
+        was: "agents.hooks",
+        in_agents: &[],
+        whole: &["processes.keep", "mirror.runnable"],
+    },
+    Covering {
+        was: "agents.import",
+        in_agents: &[],
+        whole: &["mirror.in", "files.read"],
+    },
+    Covering {
+        was: "links.read",
+        in_agents: &[],
+        whole: &["files.attached"],
+    },
+];
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const COVERINGS: &[Covering] = &[];
 
@@ -74,26 +81,35 @@ pub(crate) fn answered(installed: &Installed, api: &Version, asked: &Grant) -> A
 /// Whether one it had may cover that id, which only the package tells for sure.
 pub(crate) fn may_cover(installed: &Installed, asked: &str) -> bool {
     let had = |was: &str| installed.declared.iter().any(|one| one.id == was);
-    let covers = |one: &Covering| one.now.contains(&asked) && had(one.was);
+    let covers = |one: &Covering| {
+        (one.in_agents.contains(&asked) || one.whole.contains(&asked)) && had(one.was)
+    };
     COVERINGS.iter().any(covers)
 }
 
+pub(crate) fn is_next(api: &Version) -> bool {
+    (api.major, api.minor) >= (1, 1)
+}
+
 fn crosses(installed: &Installed, api: &Version) -> bool {
-    let next = |one: &Version| (one.major, one.minor) >= (1, 1);
-    Version::parse(&installed.api).is_ok_and(|was| was.major == 1 && !next(&was)) && next(api)
+    !went_over(installed) && installed.api.starts_with("1.") && is_next(api)
+}
+
+/// Whether some version of it was already of 1.1, whichever is installed now: it was answered then.
+pub(crate) fn went_over(installed: &Installed) -> bool {
+    installed.stated.went_over || !Version::parse(&installed.api).is_ok_and(|was| !is_next(&was))
 }
 
 fn covers(was: &Grant, asked: &Grant) -> bool {
-    let holds = |reach: Option<Root>| match (&asked.reach, reach) {
-        (Reach::Root(one), Some(root)) => *one == root,
-        (Reach::Everything, _) => {
-            rule_of(&asked.id).is_some_and(|rule| rule.narrowing == Narrowing::Nothing)
-        }
-        _ => false,
-    };
-    COVERINGS
-        .iter()
-        .any(|one| one.was == was.id && one.now.contains(&asked.id.as_str()) && holds(one.root))
+    let id = asked.id.as_str();
+    COVERINGS.iter().any(|one| {
+        one.was == was.id
+            && match asked.reach {
+                Reach::Root(Root::Agents) => one.in_agents.contains(&id),
+                Reach::Everything => one.whole.contains(&id),
+                _ => false,
+            }
+    })
 }
 
 #[cfg(all(test, tisty_flag = "plugin_api_next"))]

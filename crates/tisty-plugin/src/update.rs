@@ -82,7 +82,10 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
             .filter(|one| manifest.linked.contains(one))
             .cloned()
             .collect(),
-        stated: Stated::of(manifest),
+        stated: Stated {
+            went_over: covering::went_over(installed),
+            ..Stated::of(manifest)
+        },
     };
     if asks.is_empty() {
         Ok(Update::Ready(record))

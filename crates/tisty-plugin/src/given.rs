@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::NEXT;
 use crate::approved::names_a_file;
+use crate::covering;
 use crate::permission::TABLE;
 use crate::record::{Grant, Installed};
 use crate::trust::Provenance;
@@ -22,6 +23,9 @@ struct Given {
     granted: Vec<Grant>,
     #[serde(default)]
     tried: bool,
+    /// Of the plugin and not of one package of it.
+    #[serde(default)]
+    went_over: bool,
 }
 
 fn at(cache: &Path, id: &str) -> io::Result<PathBuf> {
@@ -32,9 +36,21 @@ fn at(cache: &Path, id: &str) -> io::Result<PathBuf> {
 }
 
 fn read(cache: &Path, record: &Installed) -> Option<Given> {
-    let bytes = std::fs::read(at(cache, &record.id).ok()?).ok()?;
-    let given: Given = serde_json::from_slice(&bytes).ok()?;
-    (given.print == record.print).then_some(given)
+    let at = at(cache, &record.id).ok()?;
+    let bytes = match std::fs::read(at) {
+        Ok(bytes) => bytes,
+        Err(why) if why.kind() == ErrorKind::NotFound => return None,
+        Err(_) => Vec::new(),
+    };
+    // One that does not read gives nothing, and what 1.0 had is not given again over it either.
+    Some(serde_json::from_slice(&bytes).unwrap_or(Given {
+        went_over: true,
+        ..Given::default()
+    }))
+}
+
+fn of_this_package(cache: &Path, record: &Installed) -> Option<Given> {
+    read(cache, record).filter(|given| given.print == record.print)
 }
 
 /// Written before the record it goes with, so that nothing taken back is ever brought back.
@@ -47,8 +63,9 @@ pub fn keep(cache: &Path, record: &Installed) -> io::Result<()> {
         print: record.print.clone(),
         granted: record.granted.iter().filter(newer).cloned().collect(),
         tried: record.stated.tried,
+        went_over: covering::went_over(record),
     };
-    if given.granted.is_empty() && !given.tried {
+    if given.granted.is_empty() && !given.tried && !given.went_over {
         return forget(cache, &record.id);
     }
     let at = at(cache, &record.id)?;
@@ -70,7 +87,7 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
     if !NEXT {
         return false;
     }
-    let Some(given) = read(cache, record) else {
+    let Some(given) = of_this_package(cache, record) else {
         return false;
     };
     let gone: Vec<Grant> = given
@@ -84,9 +101,11 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
 
 /// The record with what only this file says of it.
 pub(crate) fn told(cache: &Path, mut record: Installed) -> Installed {
-    record.stated.tried = NEXT
-        && record.provenance == Provenance::Loose
-        && read(cache, &record).is_some_and(|given| given.tried);
+    if NEXT && let Some(given) = read(cache, &record) {
+        record.stated.went_over = given.went_over;
+        record.stated.tried =
+            record.provenance == Provenance::Loose && given.print == record.print && given.tried;
+    }
     record
 }
 

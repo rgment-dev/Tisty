@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::package::Package;
-use crate::permission::all;
+use crate::permission::{Narrowing, all, rule_of};
 use crate::trust::Provenance;
 use crate::update::{Update, update};
 use crate::{Admission, admit};
@@ -67,10 +67,11 @@ fn to_next(was: &Installed, asked: &Grant) -> Answered {
 #[test]
 fn what_an_older_permission_gave_is_given_and_what_was_refused_stays_refused() {
     for covering in COVERINGS {
-        for id in covering.now {
-            let reach = match rule_of(id).unwrap().narrowing {
-                Narrowing::Nothing => Reach::Everything,
-                _ => Reach::Root(Root::Agents),
+        let held = covering.in_agents.iter().map(|id| (id, true));
+        for (id, held) in held.chain(covering.whole.iter().map(|id| (id, false))) {
+            let reach = match held {
+                false => Reach::Everything,
+                true => Reach::Root(Root::Agents),
             };
             let asked = grant(id, false, reach);
             let gave = to_next(&before(&[covering.was], &[]), &asked);
@@ -112,7 +113,11 @@ fn it_holds_once_as_a_plugin_goes_from_the_first_minor_to_the_next() {
 fn nobody_is_given_what_no_older_one_gave() {
     let every: Vec<&str> = COVERINGS.iter().map(|one| one.was).collect();
     let was = before(&every, &[]);
-    let covered = |id: &str| COVERINGS.iter().any(|one| one.now.contains(&id));
+    let covered = |id: &str| {
+        COVERINGS
+            .iter()
+            .any(|one| one.in_agents.contains(&id) || one.whole.contains(&id))
+    };
     let delicate = [
         "secrets.pass",
         "sends.confirmed",
@@ -146,4 +151,93 @@ fn a_permission_that_was_there_already_is_never_turned_on_by_another() {
     let was = before(&["agents.read"], &["store.own"]);
     let now = after(&was, "1.1.0", &[asks("store.own", "")]);
     assert_eq!(now, (vec![], vec![]));
+}
+
+/// Those given over all of Tisty with no question, each with why that is no more than the person had given.
+const GIVEN_WHOLE: &[(&str, &str)] = &[
+    ("store.own", "It holds only what the plugin itself keeps."),
+    ("mirror.out", NO_PLACE),
+    ("mirror.obeyed", NO_PLACE),
+    ("mirror.runnable", NO_PLACE),
+    ("mirror.in", NO_PLACE),
+    ("files.read", NO_PLACE),
+    (
+        "processes.keep",
+        "Each script is read whole by the person before.",
+    ),
+    (
+        "files.attached",
+        "It tells of the files links.getFile told of, and never what they hold.",
+    ),
+];
+const NO_PLACE: &str = "It reaches nothing without a place, and each new place is asked for.";
+
+#[test]
+fn what_is_given_with_no_question_is_held_to_a_folder_or_says_why_not() {
+    let mut whole = Vec::new();
+    for covering in COVERINGS {
+        for id in covering.in_agents.iter().chain(covering.whole) {
+            let asked = grant(id, false, Reach::Everything);
+            if to_next(&before(&[covering.was], &[]), &asked) == Answered::Given {
+                whole.push(*id);
+            }
+        }
+    }
+    let said = |id: &str| GIVEN_WHOLE.iter().any(|(one, _)| *one == id);
+    let unsaid: Vec<&str> = whole.iter().copied().filter(|id| !said(id)).collect();
+    assert!(unsaid.is_empty(), "given whole with no reason: {unsaid:?}");
+    let stale = GIVEN_WHOLE.iter().find(|(id, _)| !whole.contains(id));
+    assert!(stale.is_none(), "no longer given whole: {stale:?}");
+}
+
+#[test]
+fn a_yes_never_grows_into_a_riskier_one_with_no_reason_said() {
+    let mut grown = Vec::new();
+    for covering in COVERINGS {
+        let was = rule_of(covering.was).unwrap().class;
+        for id in covering.in_agents.iter().chain(covering.whole) {
+            let now = rule_of(id).unwrap();
+            let riskier = now.class > was || now.optional_only;
+            if riskier && !GIVEN_WHOLE.iter().any(|(one, _)| one == id) {
+                grown.push((covering.was, *id));
+            }
+        }
+    }
+    assert!(grown.is_empty(), "{grown:?}");
+}
+
+#[test]
+fn going_back_a_minor_never_brings_back_what_the_person_took_away() {
+    let was = before(&["agents.read"], &[]);
+    let both = [asks("agents.read", ""), asks("store.own", "")];
+    let step = |was: &Installed, version: &str, api: &str, all: &[String]| match update(
+        was,
+        &package(version, api, all),
+    )
+    .unwrap()
+    {
+        Update::Ready(record) => (record, Vec::new()),
+        Update::Paused(paused) => (paused.record, paused.asks),
+    };
+    let (mut next, asked) = step(&was, "2.0.0", "1.1.0", &both);
+    assert!(asked.is_empty() && next.granted.iter().any(|one| one.id == "store.own"));
+    next.granted.retain(|one| one.id != "store.own");
+
+    let (still, _) = step(&next, "3.0.0", "1.1.0", &both);
+    assert!(!still.granted.iter().any(|one| one.id == "store.own"));
+
+    let (back, asked) = step(&next, "3.0.0", "1.0.0", &both[..1]);
+    assert!(asked.is_empty());
+    let (again, asked) = step(&back, "4.0.0", "1.1.0", &both);
+    let given = again.granted.iter().any(|one| one.id == "store.own");
+    assert!(!given, "given back with no question; asked: {asked:?}");
+}
+
+#[test]
+fn what_is_held_to_the_agents_folder_may_be_asked_for_there() {
+    let next = ["history.read", "history.restore"];
+    for id in COVERINGS.iter().flat_map(|one| one.in_agents) {
+        let folder = rule_of(id).unwrap().narrowing == Narrowing::OptionalFolder;
+        assert!(folder || next.contains(id), "{id}");
+    }
 }
