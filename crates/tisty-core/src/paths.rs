@@ -68,6 +68,7 @@ impl Paths {
         swept.push(self.plugin_alarms());
         swept.push(self.plugins_that_talked());
         swept.push(self.plugin_sites());
+        swept.push(self.plugin_given_sites());
         swept.push(self.plugin_drafts());
         swept.push(self.plugin_places());
         swept.extend(crate::mirror::kept_files(&self.mirrors()));
@@ -150,6 +151,11 @@ impl Paths {
     /// The folders and files outside Tisty the person chose for each plugin on this computer.
     pub fn plugin_places(&self) -> PathBuf {
         self.private().join("addon-places")
+    }
+
+    /// The sites the person gave each plugin to connect to, on this computer.
+    pub fn plugin_given_sites(&self) -> PathBuf {
+        self.private().join("addon-given-sites")
     }
 
     /// Where a script a plugin runs has its folder while it runs: nothing to keep, so in the cache.

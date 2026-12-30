@@ -541,23 +541,31 @@ index 0000000..a0e94c5
 +  };
 +}
 diff --git a/line.ts b/line.ts
-index 152e038..8d0180d 100644
+index 152e038..013964c 100644
 --- a/line.ts
 +++ b/line.ts
-@@ -1,3 +1,4 @@
+@@ -1,7 +1,10 @@
 +import { doesOf } from "./does.ts";
  import { patienceFor } from "./patience.ts";
  
  // Tisty runs four calls of a plugin at once, of all its pages together: two pages reading leave none refused.
-@@ -11,10 +12,17 @@ const ASKS_WAIT_MS = 700;
+ const READS_AT_ONCE = 2;
++// Tisty sends two of a plugin at once, and refuses the third.
++const SENT_AT_ONCE = 2;
+ // Tisty keeps 32 waiting, and refuses the next one with no place in its line.
+ const WRITES_AT_ONCE = 16;
+ const AGAIN_MS = 100;
+@@ -11,10 +14,19 @@ const ASKS_WAIT_MS = 700;
  
  const READS = /\.(?:list|get|search|check|plan|fetch|draw)/;
  
 -export const isRead = (method: string): boolean => READS.test(method);
++// The person may be asked before it goes out, however long they take, so no reading waits behind it.
++export const isSent = (method: string): boolean => /^network\.fetch$/.test(method);
 +// What came after the first version of the API says itself what it does, and no name has to tell it.
 +export const isRead = (method: string): boolean => {
 +  const does = doesOf(method);
-+  return does === null ? READS.test(method) : does === "reads";
++  return does === null ? READS.test(method) && !isSent(method) : does === "reads";
 +};
  // Taking an entry out asks the person, so it is no write that waits its turn.
 -export const isWrite = (method: string): boolean =>
@@ -570,8 +578,11 @@ index 152e038..8d0180d 100644
  
  // Each says all there is to say, so a later one takes the place of an earlier one that Tisty was busy for.
  export const isReplaced = (method: string): boolean =>
-@@ -70,7 +78,7 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
+@@ -68,18 +80,22 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
+   const writing = turns(WRITES_AT_ONCE);
+   const latest = new Map<string, symbol>();
    const showing = turns(1);
++  const sending = turns(SENT_AT_ONCE);
    return (method, work) => {
      // What the plugin keeps is read as its last writes left it, so it waits behind them.
 -    if (/^store\.(?:get|list)$/.test(method)) {
@@ -579,7 +590,10 @@ index 152e038..8d0180d 100644
        return writing(() => unlessBusy(work, isBusy, READS_WAIT_MS));
      }
      if (isRead(method)) return reading(() => unlessBusy(work, isBusy, READS_WAIT_MS));
-@@ -80,6 +88,8 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
++    if (isSent(method)) return sending(() => unlessBusy(work, isBusy, READS_WAIT_MS));
+     if (isInOrder(method)) return showing(() => unlessBusy(work, isBusy, ASKS_WAIT_MS));
+     if (isReplaced(method)) {
+       const mine = Symbol(method);
        latest.set(method, mine);
        return unlessBusy(work, isBusy, ASKS_WAIT_MS, () => latest.get(method) === mine);
      }

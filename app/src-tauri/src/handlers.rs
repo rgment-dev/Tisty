@@ -130,6 +130,14 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_linked_withdraw,
         answers::plugins::sites::plugin_sites,
         answers::plugins::sites::plugin_site_withdraw,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_given_sites::plugin_site_look,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_given_sites::plugin_site_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_given_sites::plugin_given_sites,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_given_sites::plugin_given_site_forget,
         plugin_bridge::agents::plugin_linked_yes,
         plugin_bridge::agents::plugin_agents_yes,
         plugin_bridge::agents::plugin_agents_write,
