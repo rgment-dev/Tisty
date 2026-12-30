@@ -39,7 +39,7 @@ The person can take back a permission at any time. That is why every call must h
 ## Life cycle
 
 - **The interface** runs while it is open.
-- **`index`** starts when Tisty needs it and stops one minute after its last call. To start it at a time, use `clock.set`: it works even after it stopped. To keep it running at all times, add `"awake": true` to the manifest. A plugin with no views or commands also needs it, to set its first alarm.
+- **`index`** starts when Tisty needs it and stops one minute after its last call. To start it at a time, use `clock.set`: it works even after it stopped, and it needs an `index`. To keep it running at all times, add `"awake": true` to the manifest. A plugin with no views or commands also needs it, to set its first alarm.
 
 When it closes, whatever was only in memory is lost. Use `store.set` to keep data between one run and the next.
 

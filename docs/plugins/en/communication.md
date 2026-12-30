@@ -115,4 +115,4 @@ Always decide with `why`. The text of the error may change with the language or 
 - **Keep what was already shown.** If a second read fails, leave the previous data on screen.
 - **Protect the person's text.** If something they wrote may be lost, say so before any other message.
 - **Expect new values.** A later version of Tisty may add fields or values to an answer. Use the ones you know and ignore the rest.
-- **Show data as text,** never as HTML. A task can have any title.
+- **Show data as text,** never as HTML. A task can have any title. Only what `docs.draw` and `texts.draw` give goes on the page as HTML.

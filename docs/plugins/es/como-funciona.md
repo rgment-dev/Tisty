@@ -39,7 +39,7 @@ La persona puede retirar un permiso en cualquier momento. Por eso, cada llamada 
 ## Ciclo de vida
 
 - **La interfaz** se ejecuta mientras está abierta.
-- **`index`** se inicia cuando Tisty lo necesita y se detiene un minuto después de su última llamada. Para activarlo a una hora, usa `clock.set`: funciona aunque se haya detenido. Para mantenerlo siempre activo, agrega `"awake": true` al manifiesto. También lo necesita un plugin sin vistas ni comandos, para poner su primera alarma.
+- **`index`** se inicia cuando Tisty lo necesita y se detiene un minuto después de su última llamada. Para activarlo a una hora, usa `clock.set`: funciona aunque se haya detenido, y necesita un `index`. Para mantenerlo siempre activo, agrega `"awake": true` al manifiesto. También lo necesita un plugin sin vistas ni comandos, para poner su primera alarma.
 
 Al cerrarse, se pierde lo que estaba solo en memoria. Usa `store.set` para conservar datos entre una ejecución y otra.
 

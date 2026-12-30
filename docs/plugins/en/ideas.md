@@ -11,6 +11,7 @@ Each sample is a whole plugin, with its tests. It asks only for the permissions 
 | Sample | Main pieces |
 | :-- | :-- |
 | [Chat with an agent](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/agent-chat) | `talks.open` → `watch("talks.get")` → `talks.fill` |
+| [Ask an agent](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/ask-agent) | `talks.open` → `texts.draw` → `docs.create` |
 | [Task board](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/task-board) | `watch("tasks.list")` → `tasks.update` → `tasks.close` |
 | [Calendar](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/calendar) | `watch("tasks.list")` → `tasks.update` → `clock.set` → `notices.show` |
 | [Recipe book](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/recipe-book) | `docs.create` → `drafts.*` → `history.list` → `tasks.create` |

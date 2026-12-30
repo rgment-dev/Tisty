@@ -26,6 +26,7 @@ Son tres permisos aparte: `tasks.write` no cambia ni completa las tareas que ya 
 | Mostrar o buscar documentos | `docs.list`, `docs.search` | `docs.read` |
 | Leer el texto de un documento | `docs.get` | `docs.read` |
 | Mostrar las entradas de un documento con el aspecto de Tisty | `docs.listEntries` y `docs.draw` | `docs.read` |
+| Mostrar cualquier texto en Markdown como se vería en un documento | `texts.draw` | Ninguno |
 | Crear un documento o agregar texto al final | `docs.create`, `docs.append` | `docs.add` |
 | Reemplazar el texto completo | `docs.update` | `docs.write` |
 | Conservar lo que la persona escribe hasta que lo guarde | `draftFor`, de `sdk/draft.ts` | `docs.add` o `docs.write` |
@@ -72,9 +73,12 @@ Un espejo (`mirror.*`) vigila los dos lados por ti: no hace falta leer la carpet
 | Mostrar lo que se dice | `watch("talks.get", …)` | `talks.open` |
 | Escribir en el campo de la persona, que decide si lo envía | `talks.fill` | `talks.open` |
 | Enviar un mensaje sin que la persona lo revise | `talks.send` | `talks.send` |
-| Guardar la conversación en un documento | `mirror.set` con `way: "in"` | `mirror.in` |
+| Guardar la conversación en un documento que la sigue | `mirror.set` con `way: "in"` | `mirror.in` |
+| Guardar solo una respuesta | `docs.create` | `docs.add` |
 
-Con `of`, el plugin solo dice de qué documento o tarea se trata. Lo que el agente recibe lo prepara Tisty.
+Con `of`, el plugin solo dice de qué documento o tarea se trata. Lo que el agente recibe lo prepara Tisty. Si no dices qué agente, la persona elige uno de los suyos.
+
+Solo un plugin revisado por Tisty puede conversar con un agente. Para probar el tuyo mientras lo creas, actívalo en **Ajustes**.
 
 Si el plugin también envía datos fuera de Tisty, necesita además `sends.confirmed`: la persona ve y autoriza cada envío.
 
@@ -99,7 +103,8 @@ Las llamadas `share.*` las hace Tisty cuando la persona comparte: el plugin [las
 | Mostrar un aviso del sistema | `notices.show` | `notices.show` |
 | Saber cuánto se usó o cambió algo | `activity.get` | `activity.read` |
 | Conservar datos del plugin en este equipo | `store.set`, `store.get` | `store.own` |
-| Llevarlos a los otros equipos de la persona | `store.set` con `sync: true` | `store.own` y `store.synced` |
+| Llevarlos a los otros equipos de la persona | `store.set` con `sync: true` | `store.synced` |
+| Guardarlos en una tarea, un documento o una carpeta, y leerlos todos a la vez | `store.set` con `of`, y `store.getAll` | `store.own` o `store.synced` |
 | Leer los ajustes que eligió la persona | `settings.get` | `settings.own` |
 | Abrir una tarea o un documento | `ui.open` | `ui.open` |
 | Copiar algo al portapapeles | `ui.copy` | `ui.copy` |

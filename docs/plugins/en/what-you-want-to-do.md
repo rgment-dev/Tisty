@@ -26,6 +26,7 @@ These are three separate permissions: `tasks.write` does not change or complete 
 | Show or search documents | `docs.list`, `docs.search` | `docs.read` |
 | Read the text of a document | `docs.get` | `docs.read` |
 | Show the entries of a document as Tisty shows them | `docs.listEntries` and `docs.draw` | `docs.read` |
+| Show any Markdown text as a document would look | `texts.draw` | None |
 | Create a document or add text at the end | `docs.create`, `docs.append` | `docs.add` |
 | Replace the whole text | `docs.update` | `docs.write` |
 | Keep what the person writes until they save it | `draftFor`, from `sdk/draft.ts` | `docs.add` or `docs.write` |
@@ -72,9 +73,12 @@ A mirror (`mirror.*`) watches both sides for you: there is no need to read the f
 | Show what is said | `watch("talks.get", …)` | `talks.open` |
 | Write in the person's field, who decides whether to send it | `talks.fill` | `talks.open` |
 | Send a message the person does not review | `talks.send` | `talks.send` |
-| Save the conversation in a document | `mirror.set` with `way: "in"` | `mirror.in` |
+| Save the conversation in a document that follows it | `mirror.set` with `way: "in"` | `mirror.in` |
+| Save only an answer | `docs.create` | `docs.add` |
 
-With `of`, the plugin only says which document or task it is about. Tisty prepares what the agent gets.
+With `of`, the plugin only says which document or task it is about. Tisty prepares what the agent gets. If you name no agent, the person chooses one of theirs.
+
+Only a plugin Tisty reviewed can talk with an agent. To try yours while you make it, turn it on in **Settings**.
 
 If the plugin also sends data out of Tisty, it needs `sends.confirmed` as well: the person sees and authorizes each thing it sends.
 
@@ -99,7 +103,8 @@ Tisty makes the `share.*` calls when the person shares: the plugin [receives the
 | Show a system notice | `notices.show` | `notices.show` |
 | Know how much something was used or changed | `activity.get` | `activity.read` |
 | Keep data of the plugin on this computer | `store.set`, `store.get` | `store.own` |
-| Take it to the person's other computers | `store.set` with `sync: true` | `store.own` and `store.synced` |
+| Take it to the person's other computers | `store.set` with `sync: true` | `store.synced` |
+| Keep it on a task, a document or a folder, and read it all at once | `store.set` with `of`, and `store.getAll` | `store.own` or `store.synced` |
 | Read the settings the person chose | `settings.get` | `settings.own` |
 | Open a task or a document | `ui.open` | `ui.open` |
 | Copy something to the clipboard | `ui.copy` | `ui.copy` |

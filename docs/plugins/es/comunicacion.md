@@ -115,4 +115,4 @@ Decide siempre con `why`. El texto del error puede cambiar según el idioma o la
 - **Conserva lo que ya se mostró.** Si una segunda lectura falla, deja en pantalla los datos anteriores.
 - **Protege el texto de la persona.** Si algo que escribió puede perderse, avísale antes de cualquier otro mensaje.
 - **Contempla valores nuevos.** Una versión posterior de Tisty puede agregar campos o valores a una respuesta. Usa los que conoces e ignora el resto.
-- **Muestra los datos como texto,** nunca como HTML. Una tarea puede tener cualquier título.
+- **Muestra los datos como texto,** nunca como HTML. Una tarea puede tener cualquier título. Solo va como HTML lo que entregan `docs.draw` y `texts.draw`.
