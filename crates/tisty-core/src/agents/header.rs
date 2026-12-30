@@ -137,7 +137,7 @@ pub fn renamed(was: &str, will: &str) -> Renamed {
     };
     let new = |line: &&&str| !was.contains(*line);
     // With every key set in, none of them stands where a name is looked for.
-    let first = will.iter().find(|line| says(line));
+    let first = will.iter().find(says);
     if first.is_some_and(|line| line.starts_with([' ', '\t']))
         || !will.iter().filter(new).all(|line| is_plain(line))
     {

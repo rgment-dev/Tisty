@@ -156,7 +156,10 @@ impl Outside<'_> {
                 // A mirror that brings what a file says already shows it.
                 Err(why) => lasting(PlaceUse::In)
                     .map(|place| (place, Which::OfItsMirrors))
-                    .map_err(|_| why),
+                    .map_err(|other| match holds(record, "files.read") {
+                        false if holds(record, "mirror.in") => other,
+                        _ => why,
+                    }),
             },
             Wants::Now => {
                 plugin_placed::to_read_among(private, record, &(self.for_once)(), named.place)
