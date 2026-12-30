@@ -11,7 +11,8 @@ use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::{from_a_plugin, veiled_text, veils_in};
 use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, holds_a_mark, unnumbered, veiled};
-use tisty_core::api::syncing::linked::Origin;
+use tisty_core::api::syncing::mirror::{Book, unsigned};
+use tisty_core::event::{DocId, Whose};
 use tisty_core::model::Kept;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
@@ -28,6 +29,7 @@ use tisty_plugin::record::Installed;
 
 use self::filed::{Coming, Filed};
 use self::outside::{Named, Outside, Wants};
+use super::mirror::list::Looked as Mirrors;
 use super::{Asked, reached, read_through, reviews};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
@@ -39,6 +41,8 @@ use crate::plugin_bridge::{Approved, caught_up, doc_named, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::plugin_placed;
+use crate::plugin_placed::standing::same;
+use crate::plugin_synced::whose;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
@@ -294,15 +298,18 @@ impl Past<'_> {
             return Err(lacks::of(self.record, needs).into());
         }
         let permission = permission.unwrap_or(READ);
-        let from = |docs: &Origin| {
-            let Some(docs) = docs.as_ref().filter(|docs| !docs.is_empty()) else {
-                return false;
-            };
+        let reads = |file: &str| {
             let now = held(self.session);
-            docs.iter().all(|file| {
-                doc_named(&now.state, file)
-                    .is_some_and(|kept| read_through(&now, self.record, kept, permission))
-            })
+            let kept = doc_named(&now.state, file);
+            kept.is_some_and(|kept| read_through(&now, self.record, kept, permission))
+        };
+        let keeps = |place: &str, at: &Path| {
+            let looked = Mirrors::of(self.session);
+            let book = looked.book().ok();
+            let docs = book.map(|book| mirrored(&book, &whose(self.record), place, at));
+            let docs = docs.into_iter().flatten();
+            docs.filter_map(|doc| Some(looked.state.docs.get(&doc)?.file.clone()))
+                .collect()
         };
         let (private, mirrors) = {
             let now = held(self.session);
@@ -313,7 +320,8 @@ impl Past<'_> {
             mirrors: &mirrors,
             record: self.record,
             for_once: self.for_once,
-            from: &from,
+            reads: &reads,
+            keeps: &keeps,
             held_to_some: !holds_whole(self.record, permission),
         })
     }
@@ -376,6 +384,7 @@ impl Past<'_> {
                 name: own.and_then(|keep| keep.name.clone()),
                 at: one.at.to_string(),
                 bytes: one.bytes,
+                first: false,
                 by: rows.get(one.print.as_str()).map(|row| made_by(row)),
             });
         }
@@ -561,6 +570,15 @@ fn done(made: Thing, print: Option<String>) -> Settled {
         print,
         review: None,
     }
+}
+
+/// The documents the mirrors of that plugin keep in that file.
+fn mirrored(book: &Book, by: &Whose, place: &str, at: &Path) -> Vec<DocId> {
+    let its = |from: &str| unsigned(from).is_some_and(|(one, _, of)| one == *by && of == place);
+    let rows = book
+        .rows()
+        .filter(|row| same(&row.at, at) && its(&row.from));
+    rows.filter_map(|row| row.doc.parse().ok()).collect()
 }
 
 fn seen(doc: &Doc, print: &str, now: &str) -> Option<String> {

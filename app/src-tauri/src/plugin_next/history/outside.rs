@@ -49,6 +49,16 @@ pub(super) enum Wants {
     Now,
 }
 
+/// Which of the copies of a file a plugin is told of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Which {
+    All,
+    /// Those that came from the documents it may see so.
+    OfDocs,
+    /// The same, and only of a file that a mirror of its own keeps.
+    OfItsMirrors,
+}
+
 /// The file in its place, and whether the place is still as it was given.
 struct Found<'a> {
     file: &'a Filed<'a>,
@@ -63,8 +73,10 @@ pub(super) struct Outside<'a> {
     pub mirrors: &'a Path,
     pub record: &'a Installed,
     pub for_once: &'a dyn Fn() -> Places,
-    /// Whether every document those words came from is one it may see so.
-    pub from: &'a dyn Fn(&Origin) -> bool,
+    /// Whether a document is one it may see so.
+    pub reads: &'a dyn Fn(&str) -> bool,
+    /// The documents its own mirrors keep in a file of that place.
+    pub keeps: &'a dyn Fn(&str, &Path) -> Vec<String>,
     /// It sees only what came from some documents, and not whatever was there.
     pub held_to_some: bool,
 }
@@ -139,19 +151,20 @@ impl Outside<'_> {
         let lasting = |one| plugin_placed::lasting(private, record, &[one], named.place);
         let given = || match wants {
             Wants::Copies => match lasting(PlaceUse::Read) {
-                Ok(place) => Ok((place, self.held_to_some)),
-                // Bringing what a file says already shows it, but only what came from what it may see.
+                Ok(place) if self.held_to_some => Ok((place, Which::OfDocs)),
+                Ok(place) => Ok((place, Which::All)),
+                // A mirror that brings what a file says already shows it.
                 Err(why) => lasting(PlaceUse::In)
-                    .map(|place| (place, true))
+                    .map(|place| (place, Which::OfItsMirrors))
                     .map_err(|_| why),
             },
             Wants::Now => {
                 plugin_placed::to_read_among(private, record, &(self.for_once)(), named.place)
-                    .map(|place| (place, false))
+                    .map(|place| (place, Which::All))
             }
         };
         let as_given = given()?;
-        let (place, some) = &as_given;
+        let (place, which) = &as_given;
         let key = VeilKey::here(self.private).map_err(|_| Refused::Failed)?;
         let of = format!(
             "{}\0{}\0{}",
@@ -176,12 +189,23 @@ impl Outside<'_> {
                 true => Ok(one.judged()?),
                 false => Err(Refused::Changed.into()),
             };
+            let kept = which != &Which::All
+                && (self.keeps)(named.place, &at)
+                    .iter()
+                    .any(|doc| (self.reads)(doc));
+            let given = |from: &Origin| match from {
+                None => false,
+                Some(_) if which == &Which::OfItsMirrors && !kept => false,
+                // What was there before any document of Tisty is told of with those that came after.
+                Some(docs) if docs.is_empty() => kept,
+                Some(docs) => docs.iter().all(|doc| (self.reads)(doc)),
+            };
             let file = Filed {
                 home: self.mirrors,
                 at: &at,
                 place: named.place,
                 file: named.file,
-                given: some.then_some(self.from),
+                given: (which != &Which::All).then_some(&given),
                 away: one.away(),
                 words: &words,
                 says: &|| one.says(),

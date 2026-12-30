@@ -93,6 +93,7 @@ impl Filed<'_> {
                 name: None,
                 at: one.at.unwrap_or_default().to_string(),
                 bytes: one.bytes,
+                first: one.pinned,
                 by: None,
             })
         });

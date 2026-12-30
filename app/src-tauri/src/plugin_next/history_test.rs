@@ -20,7 +20,7 @@ pub(super) struct Room {
 }
 
 pub(super) struct Page {
-    id: Ulid,
+    pub(super) id: Ulid,
     pub(super) file: String,
 }
 
@@ -1474,7 +1474,7 @@ fn robots_folder(room: &Room, name: &str, icon: Option<&str>, parent: Option<Uli
     id
 }
 
-fn assistants(room: &Room) -> Ulid {
+pub(super) fn assistants(room: &Room) -> Ulid {
     robots_folder(room, "AGENTS", Some("robot"), None)
 }
 

@@ -73,7 +73,7 @@ impl Described for HistoryKeep {
 impl Described for HistoryList {
     const TEXT: Text = Text {
         summary: "Lists the versions there are of a document or of a file of a place, the latest first.",
-        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, or with history.read for one folder of documents, only those that came from documents the plugin may see so; the rest are not told of. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
+        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin keeps, and those that came from documents it may see so; with history.read for one folder of documents, also only those. The rest are not told of. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
         result: "versions",
         refusals: &[
             DENIED,
@@ -101,6 +101,7 @@ impl Described for HistoryList {
                 name: Some("Before the cut".to_owned()),
                 at: AT.to_owned(),
                 bytes: 1_204,
+                first: false,
                 by: Some(MadeBy {
                     kind: Maker::Person,
                     name: None,

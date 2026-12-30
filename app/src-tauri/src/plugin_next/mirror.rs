@@ -17,7 +17,7 @@ use crate::{Session, held};
 
 mod asked;
 pub mod here;
-mod list;
+pub(super) mod list;
 
 pub(crate) use asked::needs;
 

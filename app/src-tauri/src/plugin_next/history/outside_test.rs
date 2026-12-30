@@ -2,13 +2,14 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 use tisty_core::api::syncing::linked;
+use tisty_core::api::syncing::mirror::{Book, Finish};
 use tisty_plugin::calls::files::PlaceKind;
-use tisty_plugin::manifest::Reach;
+use tisty_plugin::manifest::{Reach, Root};
 use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 
-use super::super::tests::{Room, grant, holding, record, room};
+use super::super::tests::{Page, Room, assistants, grant, holding, record, room};
 use crate::plugin_placed::standing;
 
 const READS: &[PlaceUse] = &[PlaceUse::Read];
@@ -383,25 +384,120 @@ fn a_copy_gone_back_to_goes_on_coming_from_its_documents() {
     assert_eq!(lab.versions(&who), ["8", "5", "2"]);
 }
 
+impl Lab {
+    /// As a round leaves it in its book, for a mirror of that plugin.
+    fn keeps(&self, plugin: &str, place: &str, doc: &Page) {
+        let root = PathBuf::from(standing::shown(&self.folder().canonicalize().unwrap()));
+        let at = FILE.split('/').fold(root, |at, step| at.join(step));
+        let home = self.room.paths().mirrors();
+        let mut book = Book::open(&home, &tisty_core::machine::here().unwrap()).unwrap();
+        let from = format!("{plugin}/rules/{place}");
+        book.known(
+            &at,
+            &doc.id.to_string(),
+            &from,
+            "a print",
+            Finish::default(),
+        );
+        book.keep(&home).unwrap();
+    }
+
+    fn refuses(&self, who: &Installed) -> Refused {
+        let said = self
+            .room
+            .call(who, "history.list", json!({ "of": now(FILE) }));
+        said.unwrap_err().why
+    }
+
+    fn doc_in(&self, folder: &str) -> Page {
+        let folder = folder.parse().unwrap();
+        self.room.page_in("# Another\n", Some(folder))
+    }
+}
+
 #[test]
-fn who_brings_what_a_file_says_sees_the_copies_of_what_it_may_read() {
+fn who_brings_what_a_file_says_sees_the_copies_of_the_files_its_mirrors_keep() {
     let (lab, folder) = Lab::written_from_some(&[PlaceUse::In]);
     let who = holding(&["history.read", "mirror.in", "docs.read"]);
+    let doc = lab.doc_in(&folder);
+    assert!(lab.versions(&who).is_empty());
+    lab.keeps("another", "agents", &doc);
+    assert!(lab.versions(&who).is_empty(), "the mirror of another");
+    lab.keeps("scribe", "elsewhere", &doc);
+    assert!(lab.versions(&who).is_empty(), "a mirror of another place");
+
+    lab.keeps("scribe", "agents", &doc);
     assert_eq!(lab.versions(&who), ["5", "4", "3", "2"]);
     let mut narrow = who.clone();
     narrow.granted[2] = grant("docs.read", Reach::Folder(folder));
     assert_eq!(lab.versions(&narrow), ["5", "2"]);
+}
 
-    let refused = |who: &Installed| {
+#[test]
+fn what_the_older_permissions_turn_into_gives_the_copies_of_the_folder_of_agents_alone() {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::In]);
+    let folder = assistants(&lab.room);
+    let rule = lab.room.page_in("# Rule\n", Some(folder));
+    let there = lab.room.page_in("# There\n", None);
+    for (says, from) in [("one", &rule), ("two", &there), ("three", &rule)] {
+        lab.writes_from(says, &[&from.file]);
+    }
+    let held = [
+        grant("docs.read", Reach::Root(Root::Agents)),
+        grant("history.read", Reach::Root(Root::Agents)),
+        grant("mirror.in", Reach::Everything),
+    ];
+    let who = record("scribe", Provenance::Reviewed, held.to_vec());
+
+    lab.keeps("scribe", "agents", &there);
+    assert!(lab.versions(&who).is_empty());
+    lab.keeps("scribe", "agents", &rule);
+    assert_eq!(lab.versions(&who), ["1"]);
+    let told = |version| {
         lab.room
-            .call(who, "history.list", json!({ "of": now(FILE) }))
-            .unwrap_err()
-            .why
+            .call(&who, "history.get", json!({ "of": then(version) }))
     };
-    assert_eq!(refused(&reader()), Refused::Unapproved);
+    assert_eq!(told("1").unwrap()["text"], "one");
+    assert_eq!(told("2").unwrap_err().why, Refused::Missing);
+}
+
+#[test]
+fn copies_take_a_place_given_to_read_or_to_bring_from_and_its_permission() {
+    let (lab, folder) = Lab::written_from_some(&[PlaceUse::In]);
+    lab.keeps("scribe", "agents", &lab.doc_in(&folder));
+    assert_eq!(lab.refuses(&reader()), Refused::Unapproved);
+    let neither = lab.refuses(&holding(&["history.read", "docs.read"]));
+    assert!(matches!(neither, Refused::Lacks(_)), "{neither:?}");
+    let no_history = holding(&["mirror.in", "docs.read"]);
+    assert_eq!(lab.refuses(&no_history), Refused::Denied);
+
+    let (out, _) = Lab::written_from_some(&[PlaceUse::Out]);
+    let brings = holding(&["history.read", "mirror.in", "docs.read"]);
+    assert_eq!(out.refuses(&brings), Refused::Unapproved);
+}
+
+#[test]
+fn what_a_file_said_before_any_document_is_told_of_with_what_its_mirror_keeps() {
+    let lab = Lab::with(PlaceKind::Folder, &[PlaceUse::In]);
+    let folder = lab.room.folder("Work").to_string();
+    let doc = lab.doc_in(&folder);
+    let there = lab.room.page_in("# There\n", None);
+    lab.writes_from("before\n", &[]);
+    lab.writes_from("one\n", &[&doc.file]);
+    lab.writes_from("two\n", &[&doc.file]);
+    let mut who = holding(&["history.read", "mirror.in", "docs.read"]);
+    who.granted[0] = grant("history.read", Reach::Folder(folder));
+
+    lab.keeps("scribe", "agents", &there);
+    assert!(lab.versions(&who).is_empty(), "kept from out of the folder");
+    lab.keeps("scribe", "agents", &doc);
+    assert_eq!(lab.versions(&who), ["2", "1"]);
+    let args = json!({ "of": now(FILE) });
+    let said = lab.room.call(&who, "history.list", args).unwrap();
+    let first: Vec<_> = said["items"].as_array().unwrap().iter().collect();
     assert_eq!(
-        refused(&holding(&["history.read", "docs.read"])),
-        Refused::Denied
+        (&first[0]["first"], &first[1]["first"]),
+        (&json!(false), &json!(true))
     );
 }
 
