@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::Book;
 use crate::linked::{Fault, emptied_up, escapes, on_disk, path_key, printed, remove, write_over};
 
 const NOTED: u32 = 1;
@@ -52,7 +53,10 @@ struct Was {
 /// What became of the turns that were cut.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Mended {
+    /// The book forgot what was agreed of each, so the file waits for the person as one Tisty never wrote.
     pub left: Vec<Left>,
+    /// The files still halfway, which nobody may write until they go back. With `stuck` and none here, nobody can tell.
+    pub waits: Vec<PathBuf>,
     /// Why one is still halfway: its folder is not here, or a newer Tisty began it.
     pub stuck: Option<Fault>,
 }
@@ -88,7 +92,7 @@ pub fn land(home: &Path, steps: &[Step]) -> Result<(), Stopped> {
     for step in steps {
         crate::cache::seam("mirror batch");
         if let Err(why) = written(home, step) {
-            let left = turn.undone().is_err();
+            let left = turn.undone(&mut |_| Ok(())).is_err();
             return Err(Stopped {
                 at: step.at.clone(),
                 why,
@@ -112,8 +116,15 @@ fn alone(home: &Path) -> Result<std::fs::File, Fault> {
 
 // A file an earlier turn has yet to put back. Written now, that turn would undo it later.
 fn halfway(home: &Path, steps: &[Step]) -> Option<PathBuf> {
+    let waits: Vec<String> = waiting(home).iter().map(|at| path_key(at)).collect();
+    let mut named = steps.iter().map(|one| &one.at);
+    named.find(|at| waits.contains(&path_key(at))).cloned()
+}
+
+/// Every file some turn has yet to put back, also of one a later Tisty began.
+fn waiting(home: &Path) -> Vec<PathBuf> {
     let turns = std::fs::read_dir(home).into_iter().flatten().flatten();
-    let waits: Vec<String> = turns
+    turns
         .filter(|one| one.file_name().to_string_lossy().starts_with(TURN))
         .filter_map(|one| {
             let said = std::fs::read(one.path().join(NOTE)).ok()?;
@@ -122,11 +133,9 @@ fn halfway(home: &Path, steps: &[Step]) -> Option<PathBuf> {
         .flat_map(|(folder, noted)| {
             let still = noted.steps.into_iter().enumerate();
             let still = still.filter(move |(n, _)| !settled(&folder, *n));
-            still.map(|(_, one)| path_key(&one.at)).collect::<Vec<_>>()
+            still.map(|(_, one)| one.at).collect::<Vec<_>>()
         })
-        .collect();
-    let mut named = steps.iter().map(|one| &one.at);
-    named.find(|at| waits.contains(&path_key(at))).cloned()
+        .collect()
 }
 
 /// Which files a turn is of, whatever else a newer Tisty says of it.
@@ -229,20 +238,18 @@ impl Turn {
         let _ = std::fs::remove_dir_all(&self.folder);
     }
 
-    fn undone(self) -> Result<Vec<Left>, Fault> {
-        let mut left = Vec::new();
+    /// `left` is told of each file changed since, before the turn lets go of it: not heard, it is told again.
+    fn undone(self, left: &mut dyn FnMut(&Path) -> Result<(), Fault>) -> Result<(), Fault> {
         let mut stuck = None;
         for (n, one) in self.steps.iter().enumerate().rev() {
             if settled(&self.folder, n) {
                 continue;
             }
-            match self.back(n, one) {
-                Ok(true) => {}
-                Ok(false) => left.push(Left(one.at.clone())),
-                Err(why) => {
-                    stuck = Some(why);
-                    continue;
-                }
+            let back = self.back(n, one);
+            let heard = back.and_then(|back| if back { Ok(()) } else { left(&one.at) });
+            if let Err(why) = heard {
+                stuck = Some(why);
+                continue;
             }
             // What becomes of this file from now on is no business of this turn, though the others still wait.
             let _ = std::fs::File::create(self.folder.join(format!("{n}{SETTLED}")));
@@ -252,7 +259,7 @@ impl Turn {
             return Err(why);
         }
         self.done();
-        Ok(left)
+        Ok(())
     }
 
     // Whether the file reads now as before the turn. Asked again after a cut, it goes on from where it was.
@@ -300,8 +307,9 @@ fn names_landed(folder: &Path) {
     }
 }
 
-/// Undoes every turn cut halfway, but for the files changed since. One whose folder is not here waits for it.
-pub fn mended(home: &Path) -> Mended {
+/// Undoes every turn cut halfway, but for the files changed since. One whose folder is not here waits for it. `here` is
+/// this computer, as the book names it.
+pub fn mended(home: &Path, here: &str) -> Mended {
     let mut told = Mended::default();
     if !home.is_dir() {
         return told;
@@ -313,19 +321,30 @@ pub fn mended(home: &Path) -> Mended {
             return told;
         }
     };
+    let mut left = Vec::new();
+    // Undone in part, what the file says now is what nobody agreed on, and going by it would take it for an edit.
+    let mut forgotten = |at: &Path| {
+        let forgot = Book::change(home, here, |book| book.forget(at));
+        forgot.map_err(|why| Fault::Io(format!("{why:?}")))?;
+        left.push(Left(at.to_path_buf()));
+        Ok(())
+    };
     for one in std::fs::read_dir(home).into_iter().flatten().flatten() {
         if !one.file_name().to_string_lossy().starts_with(TURN) {
             continue;
         }
         match cut(home, &one.path()) {
-            Ok(Some(turn)) => match turn.undone() {
-                Ok(more) => told.left.extend(more),
-                Err(why) => told.stuck = Some(why),
-            },
+            Ok(Some(turn)) => {
+                if let Err(why) = turn.undone(&mut forgotten) {
+                    told.stuck = Some(why);
+                }
+            }
             Ok(None) => {}
             Err(why) => told.stuck = Some(why),
         }
     }
+    told.left = left;
+    told.waits = waiting(home);
     told
 }
 
