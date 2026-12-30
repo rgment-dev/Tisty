@@ -516,37 +516,33 @@ fn even_the_first_time_a_copy_tisty_was_not_built_with_is_refused() {
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
-#[test]
-fn a_copy_that_comes_back_after_an_older_tisty_finds_what_was_answered_to_it() {
-    let copy = |version: &str, api: &str, asked: &[&str]| {
-        let asks: Vec<String> = asked
-            .iter()
-            .map(|id| format!(r#"{{"id":"{id}","why":"It needs it.","required":false}}"#))
-            .collect();
-        let mut all = contents(version, "a");
-        let manifest = String::from_utf8(all["manifest.json"].clone()).unwrap();
-        let from = manifest.find(r#""permissions":["#).unwrap();
-        let to = manifest.find(r#","contributes""#).unwrap();
-        let manifest = format!(
-            r#"{}"permissions":[{}]{}"#,
-            &manifest[..from],
-            asks.join(","),
-            &manifest[to..]
-        )
-        .replace(r#""api":"1.0.0""#, &format!(r#""api":"{api}""#));
-        all.insert("manifest.json".to_owned(), manifest.into_bytes());
-        Package::from_contents(all).unwrap()
-    };
-    let updated = |package: &Package, was: &Installed| match settled(package, Some(was), false) {
+fn asking(version: &str, api: &str, asked: &[&str]) -> Package {
+    let mut all = contents(version, "a");
+    let mut manifest: serde_json::Value = serde_json::from_slice(&all["manifest.json"]).unwrap();
+    manifest["api"] = api.into();
+    let asks = |id: &&str| serde_json::json!({"id": id, "why": "It needs it.", "required": false});
+    manifest["permissions"] = asked.iter().map(asks).collect();
+    all.insert(
+        "manifest.json".to_owned(),
+        manifest.to_string().into_bytes(),
+    );
+    Package::from_contents(all).unwrap()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn updated(package: &Package, was: &Installed) -> Installed {
+    match settled(package, Some(was), false) {
         Settled::Updated(record) => record,
         other => panic!("{other:?}"),
-    };
-    let old = copy("1.0.0", "1.0.0", &["docs.read"]);
-    let next = copy(
-        "2.0.0",
-        "1.1.0",
-        &["docs.read", "docs.locked", "tasks.read"],
-    );
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_copy_that_comes_back_after_an_older_tisty_finds_what_was_answered_to_it() {
+    let old = asking("1.0.0", "1.0.0", &["docs.read"]);
+    let all = ["docs.read", "docs.locked", "tasks.read"];
+    let next = asking("2.0.0", "1.1.0", &all);
     let Settled::Installed(was) = settled(&old, None, false) else {
         panic!("not installed");
     };
@@ -555,23 +551,37 @@ fn a_copy_that_comes_back_after_an_older_tisty_finds_what_was_answered_to_it() {
         panic!("it asks for more");
     };
     let mut now = paused.record;
-    now.granted.extend(
-        paused
-            .asks
-            .into_iter()
-            .filter(|one| one.id == "docs.locked"),
-    );
+    let mut asks = paused.asks.into_iter();
+    now.granted.extend(asks.find(|one| one.id == "docs.locked"));
 
     let older = updated(&old, &now);
     assert_eq!(granted(&older), ["docs.read"]);
     let again = updated(&next, &older);
     assert_eq!(granted(&again), ["docs.read", "docs.locked"]);
 
-    let Settled::Paused(_) = settled(
-        &copy("2.0.1", "1.1.0", &["docs.read", "tasks.read"]),
-        Some(&older),
-        false,
-    ) else {
-        panic!("another package asks again");
+    let another = asking("2.0.1", "1.1.0", &["docs.read", "tasks.read"]);
+    let asks_again = settled(&another, Some(&older), false);
+    assert!(matches!(asks_again, Settled::Paused(_)), "{asks_again:?}");
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_was_taken_away_in_an_older_tisty_is_not_given_again_under_its_new_name() {
+    let old = asking("1.0.0", "1.0.0", &["agents.read"]);
+    let next = asking("2.0.0", "1.1.0", &["store.own"]);
+    let Settled::Installed(was) = settled(&old, None, false) else {
+        panic!("not installed");
     };
+    let now = updated(&next, &was);
+    assert_eq!(granted(&now), ["store.own"]);
+
+    // Asked in the older Tisty for the old name, the person gives it, and it comes back with the new one.
+    let mut older = match settled(&old, Some(&now), false) {
+        Settled::Paused(paused) => paused.record,
+        other => panic!("{other:?}"),
+    };
+    let off = older.clone();
+    older.granted.push(older.declared[0].clone());
+    assert_eq!(granted(&updated(&next, &older)), ["store.own"]);
+    assert!(granted(&updated(&next, &off)).is_empty());
 }
