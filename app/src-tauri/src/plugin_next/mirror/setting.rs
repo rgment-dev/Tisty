@@ -171,12 +171,19 @@ pub struct ShownGone {
 /// All that would come of it, with nothing written.
 pub struct Tried {
     mirrors: Vec<ShownMirror>,
-    changes: Vec<MirrorChange>,
+    changes: Vec<Told>,
     more: bool,
     roots: BTreeMap<String, PathBuf>,
     were: Vec<Option<String>>,
     /// Whether the person already said yes on this computer to the very same.
     agreed: bool,
+}
+
+/// One change, and whether its file was there with no mirror keeping it and the plugin may not know of those: that is
+/// told only once the person said yes.
+struct Told {
+    change: MirrorChange,
+    hushed: bool,
 }
 
 /// What `mirror.set` looks up before the person is shown anything.
@@ -208,7 +215,7 @@ pub fn ask(
         return Ok(Shown {
             sheet: String::new(),
             mirrors: Vec::new(),
-            done: Some(done(mirrors, tried.changes, tried.more)),
+            done: Some(done(mirrors, tried.changes, tried.more, only)),
         });
     }
     let ticket = Ulid::generate().to_string();
@@ -235,7 +242,11 @@ pub fn on_this_one(looked: &Looked, record: &Installed, all: &Asked) -> Result<T
     on_this_computer(|on| tried(looked, on, record, all)).ok_or(Refused::Failed)?
 }
 
-fn done(mirrors: Vec<String>, changes: Vec<MirrorChange>, more: bool) -> MirrorsSet {
+fn done(mirrors: Vec<String>, changes: Vec<Told>, more: bool, only: bool) -> MirrorsSet {
+    let all = changes.len();
+    let told = changes.into_iter().filter(|one| !(only && one.hushed));
+    let changes: Vec<_> = told.map(|one| one.change).collect();
+    let more = more || changes.len() < all;
     MirrorsSet {
         answer: Outcome::Done,
         mirrors,
@@ -560,24 +571,29 @@ fn changes(
     laid: &Laid,
     seen: &[Foreseen],
     (book, mine): (&Book, &BTreeMap<String, &Union>),
-) -> (Vec<MirrorChange>, bool) {
+) -> (Vec<Told>, bool) {
     let by = whose(record);
     let mut all = BTreeMap::new();
-    let mut put = |doc: &str, place: &str, at: &Path, does: Option<MirrorDoes>| {
+    let mut put = |doc: &str, place: &str, at: &Path, does: Option<MirrorDoes>, there: bool| {
         let does = match ground.reads(&by, place) {
             true => does,
             false => Some(MirrorDoes::Wait),
         };
         let root = ground.root(&by, place);
         let of = thing(&looked.state, record, doc);
+        let unkept = there && book.row(at).is_none();
+        let hushed = unkept && ground.reads(&by, place) && !ground.reads_all(&by, place);
         if let Some(((does, of), to)) = does.zip(of).zip(to(place, root.as_deref(), Some(at))) {
             let key = (doc.to_owned(), place.to_owned(), at.to_owned());
             all.insert(
                 key,
-                MirrorChange {
-                    of: Some(of),
-                    to,
-                    does,
+                Told {
+                    change: MirrorChange {
+                        of: Some(of),
+                        to,
+                        does,
+                    },
+                    hushed,
                 },
             );
         }
@@ -585,13 +601,19 @@ fn changes(
     let (now, left) = seen.split_at(laid.due.len());
     for (due, one) in laid.due.iter().zip(now) {
         if mine.contains_key(&due.mirror) {
-            put(&one.doc, &due.place, &one.at, does(one));
+            put(
+                &one.doc,
+                &due.place,
+                &one.at,
+                does(one),
+                one.there.is_some(),
+            );
         }
     }
     for one in &laid.held {
         let known = one.at.as_deref().zip(one.place.as_deref()).zip(one.doc);
         if let Some(((at, place), doc)) = known.filter(|_| mine.contains_key(&one.mirror)) {
-            put(&doc.to_string(), place, at, Some(MirrorDoes::Wait));
+            put(&doc.to_string(), place, at, Some(MirrorDoes::Wait), false);
         }
     }
     for one in left {
@@ -599,7 +621,7 @@ fn changes(
         if let Some((_, _, place)) = from.filter(|(of, key, place)| {
             mine.contains_key(&mirror_of(of, key)) && ground.reads(of, place)
         }) {
-            put(&one.doc, place, &one.at, does(one));
+            put(&one.doc, place, &one.at, does(one), false);
         }
     }
     let more = all.len() > MOST_TOLD;
@@ -696,7 +718,7 @@ fn agreed(
     })
     .map_err(|_| half())?;
     let keys = asked.all.iter().map(|(key, _)| key.clone()).collect();
-    Ok(done(keys, tried.changes, tried.more))
+    Ok(done(keys, tried.changes, tried.more, false))
 }
 
 #[cfg(test)]

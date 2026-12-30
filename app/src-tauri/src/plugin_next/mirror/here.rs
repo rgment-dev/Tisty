@@ -160,6 +160,14 @@ impl<'a> Ground<'a> {
         may("mirror.in", PlaceUse::In) || may("files.read", PlaceUse::Read)
     }
 
+    /// Whether it may know of the files there that no mirror keeps.
+    pub fn reads_all(&self, by: &Whose, place: &str) -> bool {
+        let known = self.record(by).zip(self.lent(by, place).ok());
+        known.is_some_and(|(record, lent)| {
+            holds(record, "files.read") && lent.uses.contains(&PlaceUse::Read)
+        })
+    }
+
     fn lent(&self, by: &Whose, place: &str) -> Result<&Lent, Why> {
         let found = self.places.get(&(by.clone(), place.to_owned()));
         found.ok_or(Why::Unchosen)?.as_ref().map_err(|why| *why)

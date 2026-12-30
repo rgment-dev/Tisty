@@ -362,17 +362,34 @@ fn a_yes_this_computer_cannot_write_down_is_told_by_half() {
 }
 
 #[test]
-fn a_file_no_mirror_keeps_is_named_to_nobody() {
-    let mut desk = Desk::new(&["out", "in"]);
-    let record = holding(&["mirror.out", "mirror.in", "docs.read"]);
-    let doc = desk.room.doc("Trip");
-    std::fs::write(desk.room.folder("notes").join("secret plans.md"), "mine\n").unwrap();
-    let mut args = of(&[&doc], "both");
-    args["try"] = true.into();
-    let done = desk.asks(&record, args).unwrap().done;
-    let told = json!(done).to_string();
-    assert!(
-        told.contains("Trip.md") && !told.contains("secret"),
-        "{told}"
-    );
+fn a_file_no_mirror_keeps_yet_is_told_before_a_yes_only_to_who_may_read_the_folder() {
+    let told = |more: &[&str], words: Option<&str>| {
+        let mut desk = Desk::new(&["out", "in", "read"]);
+        let record = holding(&[&["mirror.out", "mirror.in", "docs.read"], more].concat());
+        let doc = desk.room.doc("Trip");
+        let folder = desk.room.folder("notes");
+        std::fs::write(folder.join("secret plans.md"), "mine\n").unwrap();
+        if let Some(words) = words {
+            std::fs::write(folder.join("Trip.md"), words).unwrap();
+        }
+        let mut args = of(&[&doc], "both");
+        args["try"] = true.into();
+        let tried = desk.asks(&record, args).unwrap().done.unwrap();
+        assert!(!json!(tried).to_string().contains("secret"));
+        desk.shows(&record, of(&[&doc], "both"));
+        let yes = desk.agrees(&record).unwrap();
+        assert_eq!(
+            (yes.changes.len(), yes.more),
+            (1, false),
+            "all is told with a yes"
+        );
+        let does: Vec<_> = tried.changes.iter().map(|one| one.does).collect();
+        (does, tried.more)
+    };
+    assert_eq!(told(&[], None), (vec![MirrorDoes::Create], false));
+    for words in ["# Trip\n", "other\n"] {
+        assert_eq!(told(&[], Some(words)), (vec![], true), "{words:?}");
+    }
+    let known = told(&["files.read"], Some("# Trip\n"));
+    assert_eq!(known, (vec![MirrorDoes::Adopt], false));
 }
