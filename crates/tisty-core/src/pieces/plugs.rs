@@ -97,7 +97,21 @@ pub fn declared(head: &str) -> bool {
         // Some programs take JSON for a header too.
         _ => top.starts_with(['{', ';']) && any(top),
     };
-    header || head.contains("!`") || head.contains("```!")
+    header || in_code(top) || head.contains("!`") || head.contains("```!")
+}
+
+/// Whether a header says it is in a language other than those of data: some readers run it to know what it says.
+fn in_code(top: &str) -> bool {
+    let opens = top.lines().next().unwrap_or_default();
+    let fence = ["---", "+++", ";;;"]
+        .iter()
+        .find_map(|one| opens.strip_prefix(one));
+    let named = fence
+        .map(|one| one.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    let named =
+        Some(named).filter(|one| one.starts_with(char::is_alphabetic) && !one.contains([' ', ':']));
+    named.is_some_and(|one| !["yaml", "yml", "toml", "json"].contains(&one.as_str()))
 }
 
 /// Whether it is found in a text nobody here reads whole, however that is written.
