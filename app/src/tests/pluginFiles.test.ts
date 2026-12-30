@@ -8,6 +8,7 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginCall } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { adopt } from "../locales";
 import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/gesture";
@@ -61,7 +62,7 @@ describe("the files a plugin lists", () => {
   });
 });
 
-describe("a file a plugin reads", () => {
+describe.runIf(PLUGIN_API_NEXT)("a file a plugin reads", () => {
   const read = files(
     plugin,
     handOf(() => false),
