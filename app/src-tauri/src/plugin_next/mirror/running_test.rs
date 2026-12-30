@@ -1,0 +1,107 @@
+use serde_json::{Value, json};
+
+use super::super::here::tests::{EVERY, Room, holding, of_docs};
+use super::*;
+
+fn asked(said: Value) -> MirrorRun {
+    serde_json::from_value(said).unwrap()
+}
+
+/// What the plugin is told of a round, by what it asked.
+fn runs(room: &mut Room, record: &Installed, said: Value) -> MirrorRan {
+    let looked = Looked::of(&room.session);
+    let args = asked(said);
+    let only = names(&looked, record, &args).unwrap();
+    room.book.keep(&looked.home()).unwrap();
+    let before = room.on(|on| Before::of(on, looked, record)).unwrap();
+    let stood = room.rounds(record);
+    room.on(|on| before.told(on, record, (&args, only), &stood))
+}
+
+fn set(uses: &[&str]) -> (Room, String) {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, uses);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    room.keeps(&holding(EVERY), union);
+    (room, doc)
+}
+
+#[test]
+fn it_tells_what_the_round_did_and_nothing_once_all_is_in_step() {
+    let (mut room, doc) = set(&["out", "read"]);
+    let record = holding(&["mirror.out", "docs.read", "files.read"]);
+    let told = runs(&mut room, &record, json!({}));
+    assert_eq!((told.answer, told.more), (Outcome::Done, false));
+    let made = json!([{
+        "of": { "doc": doc }, "to": { "place": "notes", "file": "Trip.md" }, "does": "create",
+    }]);
+    assert_eq!(json!(told.changes), made);
+    let file = room.away.path().join("notes").join("Trip.md");
+    assert!(file.exists());
+    let told = runs(&mut room, &record, json!({ "mirror": "notes" }));
+    assert_eq!((told.answer, told.changes.len()), (Outcome::Done, 0));
+
+    std::fs::write(&file, "theirs\n").unwrap();
+    let told = runs(&mut room, &record, json!({ "of": { "doc": doc } }));
+    assert_eq!(told.answer, Outcome::Waiting);
+    assert_eq!(json!(told.changes[0].does), json!("wait"));
+    let other = room.doc("Other");
+    let told = runs(&mut room, &record, json!({ "of": { "doc": other } }));
+    assert_eq!((told.answer, told.changes.len()), (Outcome::Done, 0));
+}
+
+#[test]
+fn what_stands_still_is_not_moved_by_asking_for_a_round() {
+    let (mut room, _) = set(&["out", "read"]);
+    let record = holding(&["mirror.out", "docs.read", "files.read"]);
+    let all = tisty_core::api::syncing::mirror::Pause {
+        mirror: mirror_of(&whose(&record), "notes"),
+        doc: None,
+        place: None,
+    };
+    room.book.pause(all, true);
+    let told = runs(&mut room, &record, json!({}));
+    assert_eq!(told.answer, Outcome::Waiting);
+    assert!(!room.away.path().join("notes").join("Trip.md").exists());
+}
+
+#[test]
+fn who_only_writes_there_is_told_the_same_whatever_the_round_did() {
+    for less in [&["mirror.out"][..], &["mirror.out", "docs.read"]] {
+        let said = |words: Option<&str>| {
+            let (mut room, doc) = set(&["out"]);
+            if let Some(words) = words {
+                let at = room.away.path().join("notes").join("Trip.md");
+                std::fs::write(at, words).unwrap();
+            }
+            let told = runs(&mut room, &holding(less), json!({}));
+            assert_eq!(told.answer, Outcome::Waiting);
+            json!(told.changes).to_string().replace(&doc, "doc")
+        };
+        assert_eq!(said(None), said(Some("theirs\n")));
+        assert_eq!(said(None), said(Some("# Trip\n")));
+    }
+}
+
+#[test]
+fn what_is_not_there_is_missing_and_only_a_document_is_named_alone() {
+    let (room, doc) = set(&["out"]);
+    let looked = Looked::of(&room.session);
+    let why = |said| {
+        names(&looked, &holding(EVERY), &asked(said))
+            .unwrap_err()
+            .why
+    };
+    assert_eq!(why(json!({ "mirror": "other" })), Refused::Missing);
+    assert_eq!(why(json!({ "of": { "doc": "none" } })), Refused::Missing);
+    let folder = json!({ "of": { "folder": ulid::Ulid::generate().to_string() } });
+    assert_eq!(why(folder), Refused::Invalid);
+    let unseen = names(
+        &looked,
+        &holding(&["docs.read"]),
+        &asked(json!({ "of": { "doc": doc } })),
+    );
+    assert_eq!(unseen.unwrap_err().why, Refused::Missing);
+}

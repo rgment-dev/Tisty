@@ -36,9 +36,9 @@ pub const FAMILY: Family = Family {
     doors: &[
         asks("mirror.set", ANY).may(&["secrets.pass", DOCS, FILES]),
         reads("mirror.list", ANY).may(&[DOCS, FILES]),
-        asks("mirror.run", ANY),
+        writes("mirror.run", ANY),
         writes("mirror.pause", ANY),
-        asks("mirror.drop", ANY),
+        writes("mirror.drop", ANY),
         hears("mirror.shape", ANY),
     ],
 };
@@ -486,15 +486,6 @@ pub struct MirrorPause {
 pub struct MirrorDrop {
     /// The mirror, by its name.
     pub mirror: Text<LONGEST_MIRROR>,
-    /// Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out, they stay as they are.
-    #[serde(default)]
-    pub remove: Maybe<bool>,
-    /// One thing alone, with the files it left behind. The mirror stays, and that thing is paused in each place it still goes to. Only with remove.
-    #[serde(default)]
-    pub of: Maybe<Thing>,
-    /// One of its places alone. The mirror stays, and is paused there. Only with remove.
-    #[serde(default)]
-    pub place: Maybe<Text<LONGEST_PLACE>>,
 }
 
 /// What a piece is to be turned into.

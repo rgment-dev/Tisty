@@ -118,6 +118,7 @@ fn a_file_goes_both_ways_while_tisty_is_open_and_nobody_asks_for_it() {
         round: &|| room.goes(),
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
+        asked: &Vec::new,
         moved: &|_| (),
     };
     let (says, hears) = mpsc::channel();
@@ -152,6 +153,7 @@ fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round
         round: &|| room.goes(),
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
+        asked: &Vec::new,
         moved: &|plugin| told.borrow_mut().push(plugin.to_owned()),
     };
     let (says, _hears) = mpsc::channel();
@@ -170,4 +172,51 @@ fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round
     room.writes("One.md", "# One\n\nFirst.\n");
     assert_eq!(turns(), 1, "it waits no more");
     assert_eq!(turns(), 0);
+}
+
+#[test]
+fn who_asks_for_a_round_waits_for_no_calm_and_is_told_what_it_did() {
+    let now = Instant::now();
+    let mut due = Due::began(now, &PACE);
+    due.woken(Wake::Now, now, &PACE);
+    assert!(due.at == now && due.goes_whole());
+
+    let room = Room::new(OUT_ALONE);
+    room.doc("# One\n\nFirst.\n");
+    let asked = std::cell::RefCell::new(Vec::new());
+    let busy = std::cell::Cell::new(false);
+    let around = Around {
+        session: &room.session,
+        pace: &QUICK,
+        round: &|| match busy.get() {
+            true => Ran::Busy,
+            false => room.goes(),
+        },
+        stands: &|now| assert_eq!(now, None),
+        noted: &|| (),
+        asked: &|| asked.take(),
+        moved: &|_| (),
+    };
+    let (says, _hears) = mpsc::channel();
+    let mut going = Going::began(&QUICK);
+    let mut runs = || {
+        let (tells, told) = mpsc::channel();
+        asked.borrow_mut().push(tells);
+        going.due.woken(Wake::Now, Instant::now(), &QUICK);
+        going.turn(&around, &says);
+        waited(&told, Instant::now(), &|| false)
+    };
+    let acts = |told: Vec<Stood>| told.into_iter().map(|one| one.act).collect::<Vec<_>>();
+    assert_eq!(acts(runs().unwrap()), [Act::Write]);
+    assert_eq!(acts(runs().unwrap()), [Act::Rest]);
+    busy.set(true);
+    assert_eq!(runs().unwrap_err(), Refused::Busy, "another Tisty is at it");
+}
+
+#[test]
+fn who_waits_for_a_round_stops_when_it_is_given_up_or_takes_too_long() {
+    let (_tells, told) = mpsc::channel();
+    let later = Instant::now() + Duration::from_secs(60);
+    assert_eq!(waited(&told, later, &|| true), Err(Refused::Cancelled));
+    assert_eq!(waited(&told, Instant::now(), &|| false), Err(Refused::Busy));
 }

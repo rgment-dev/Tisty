@@ -5,7 +5,7 @@ use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text, Who};
 use crate::calls::things::Outcome;
 use crate::calls::things::told::{
-    BARRED, BEHIND, CHANGED, DENIED, DOC, ID, INVALID, MISSING, NEXT, NO_CLICK,
+    BARRED, BUSY, DENIED, DOC, FULL, ID, INVALID, MISSING, NEXT, NO_CLICK,
 };
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -188,9 +188,9 @@ impl Described for MirrorList {
 impl Described for MirrorRun {
     const TEXT: Text = Text {
         summary: "Looks at the mirrors and brings them up to date now.",
-        description: "Tisty already does it by itself soon after something changes.",
+        description: "Tisty already does it by itself soon after something changes, and this does what it would do, with nothing else asked nor written. It is told of the plugin's own mirrors, or of the one and the thing it names. Once every two seconds.",
         result: "ran",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, BEHIND],
+        refusals: &[DENIED, INVALID, MISSING, BUSY, FULL],
         limits: &[],
         ..NEXT
     };
@@ -242,37 +242,25 @@ impl Described for MirrorPause {
 
 impl Described for MirrorDrop {
     const TEXT: Text = Text {
-        summary: "Undoes a mirror, or takes away the files of one thing. They go only if the person agrees.",
-        description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.",
+        summary: "Stops keeping a mirror. Nothing is taken away: the documents and the files stay as they are.",
+        description: "It is no longer kept on any computer, and to keep it again asks the person anew. For one thing or one place alone, pause it with mirror.pause. What the person paused of it stays paused if it is set again by the same name.",
         result: "dropped",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, CHANGED],
+        refusals: &[DENIED, INVALID, MISSING, FULL],
         limits: &[],
         ..NEXT
     };
 
     fn examples() -> Vec<Example<Settled>> {
-        vec![
-            Example {
-                name: "The files stay",
-                args: json!({ "mirror": "notes" }),
-                value: Settled {
-                    answer: Outcome::Done,
-                    things: vec![],
-                    print: None,
-                    review: None,
-                },
+        vec![Example {
+            name: "The files stay",
+            args: json!({ "mirror": "notes" }),
+            value: Settled {
+                answer: Outcome::Done,
+                things: vec![],
+                print: None,
+                review: None,
             },
-            Example {
-                name: "The file of one document goes",
-                args: json!({ "mirror": "notes", "of": { "doc": DOC }, "place": "inbox", "remove": true }),
-                value: Settled {
-                    answer: Outcome::Waiting,
-                    things: vec![],
-                    print: None,
-                    review: Some("r-41".to_owned()),
-                },
-            },
-        ]
+        }]
     }
 }
 
