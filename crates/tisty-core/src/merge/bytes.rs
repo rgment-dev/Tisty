@@ -2,7 +2,7 @@
 //! the blank lines between two blocks and how a line ends are of the text too, though they tell no blocks apart.
 use std::ops::Range;
 
-use super::{One, Step, front_of, merged, parted, plan, spans};
+use super::{CELLS_AT_MOST, One, Step, front_of, merged, parted, plan, shared, spans};
 
 /// `there` is the one written over: what neither side changed keeps its bytes.
 pub fn joined(base: &str, mine: &str, there: &str) -> Option<String> {
@@ -37,7 +37,7 @@ pub fn joined(base: &str, mine: &str, there: &str) -> Option<String> {
             *at += by;
         }
     }
-    let out = ended_as(there, &out.ended(gap(&texts, at)));
+    let out = lines_ended_as(there, ended_as(there, &out.ended(gap(&texts, at))));
     (super::blocks(&out) == super::blocks(&whole)).then_some(out)
 }
 
@@ -112,13 +112,62 @@ fn ended_as(there: &str, text: &str) -> String {
     }
 }
 
+/// Where `there` ends its lines in both ways, each line of the text ends as the one it was there, or was written over,
+/// and the new ones as the one before them.
+fn lines_ended_as(there: &str, text: String) -> String {
+    if !matches!(ends(there), Ends::Both) {
+        return text;
+    }
+    let lines = |text: &str| -> Vec<(String, &'static str)> {
+        let all = text.split_inclusive('\n');
+        all.map(
+            |line| match (line.strip_suffix("\r\n"), line.strip_suffix('\n')) {
+                (Some(said), _) => (said.to_owned(), "\r\n"),
+                (None, Some(said)) => (said.to_owned(), "\n"),
+                (None, None) => (line.to_owned(), ""),
+            },
+        )
+        .collect()
+    };
+    let (was, mut now) = (lines(there), lines(&text));
+    if (was.len() + 1).saturating_mul(now.len() + 1) > CELLS_AT_MOST {
+        return text;
+    }
+    let said =
+        |all: &[(String, &str)]| all.iter().map(|(said, _)| said.clone()).collect::<Vec<_>>();
+    let mut own = vec![None; now.len()];
+    let (mut from, mut upto) = (0, 0);
+    let ended = std::iter::once((was.len(), now.len()));
+    for (at, to) in shared(&said(&was), &said(&now)).into_iter().chain(ended) {
+        // As many as there were, each was written over its own.
+        if at - from == to - upto {
+            for nth in 0..at - from {
+                own[upto + nth] = Some(was[from + nth].1);
+            }
+        }
+        if let (Some(own), Some(was)) = (own.get_mut(to), was.get(at)) {
+            *own = Some(was.1);
+        }
+        (from, upto) = (at + 1, to + 1);
+    }
+    let own: Vec<_> = own
+        .into_iter()
+        .map(|end| end.filter(|end| !end.is_empty()))
+        .collect();
+    let first = own.iter().flatten().next().copied();
+    let mut last = first.unwrap_or("\n");
+    for ((_, end), own) in now.iter_mut().zip(own) {
+        last = own.unwrap_or(last);
+        if !end.is_empty() {
+            *end = last;
+        }
+    }
+    now.into_iter().map(|(said, end)| said + end).collect()
+}
+
 /// What was written over `there` alone, with every line that stays ended as it was.
 pub fn written_over(there: &str, text: &str) -> String {
-    let whole = match ends(there) {
-        Ends::Both => joined(there, text, there),
-        _ => None,
-    };
-    whole.unwrap_or_else(|| ended_as(there, text))
+    lines_ended_as(there, ended_as(there, text))
 }
 
 /// Whether two texts say the same, however their lines end.
