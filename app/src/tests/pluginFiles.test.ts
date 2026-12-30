@@ -9,7 +9,7 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginCall } from "../api/plugins";
 import { adopt } from "../locales";
-import { mediaSaid, sizeSaid } from "../plugins/filesSaid";
+import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/gesture";
 import { called } from "../plugins/methods";
 import { FILES_READ, files } from "../plugins/next/files";
@@ -43,6 +43,15 @@ describe("the files a plugin lists", () => {
       "1.5 MB",
       "1 MB",
     ]);
+  });
+
+  it("say the year of a day that is not of this one", () => {
+    const now = new Date(2026, 11, 29, 12);
+    const iso = (...at: [number, number, number, number]) => new Date(...at).toISOString();
+    expect(changedSaid(iso(2026, 11, 29, 9), now)).toMatch(/^today 0?9:00\sAM$/);
+    expect(changedSaid(iso(2026, 2, 3, 9), now)).not.toContain("2026");
+    const old = iso(2019, 2, 3, 9).replace("000Z", "123456789Z");
+    expect(changedSaid(old, now)).toContain("March 3, 2019");
   });
 
   it("say a type in the language of the person", () => {

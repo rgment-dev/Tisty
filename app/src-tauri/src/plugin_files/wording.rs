@@ -14,10 +14,13 @@ const OF_WINDOWS: [char; 32] = [
     '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
 ];
 
+fn says_wide(bytes: &[u8]) -> bool {
+    bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff])
+}
+
 /// None when it is no text.
 pub fn read(bytes: &[u8]) -> Option<Cow<'_, str>> {
-    let wide = bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]);
-    if !wide && !bytes.contains(&0) && !mostly_utf8(bytes) {
+    if !says_wide(bytes) && !bytes.contains(&0) && !mostly_utf8(bytes) {
         let quiet = |one: &u8| *one < 0x20 && !b"\t\n\r\x0c\x1b".contains(one);
         let none = bytes.iter().filter(|one| quiet(one)).count();
         let letter = |one: &u8| match one {
@@ -61,7 +64,7 @@ pub fn says_more(bytes: &[u8], covered: Option<&str>) -> bool {
     };
     match covered {
         None => !told(bytes).is_empty() || says(&mut bytes.iter().copied()),
-        Some(_) if !bytes.contains(&0) => false,
+        Some(_) if !bytes.contains(&0) && !says_wide(bytes) => false,
         Some(text) => {
             says(&mut text.bytes())
                 || says(&mut text.encode_utf16().flat_map(u16::to_le_bytes))

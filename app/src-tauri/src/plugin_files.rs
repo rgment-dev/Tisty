@@ -434,6 +434,10 @@ fn given(
                 Some(shown) if veiled > 0 => shown.text.as_bytes(),
                 _ => bytes,
             };
+            // Covered, it may be longer than it was.
+            if given.len() as u64 > BYTES_AT_MOST {
+                return Err(Refused::TooBig);
+            }
             Ok(Given {
                 content: FileContent::Bytes {
                     bytes: STANDARD.encode(given),

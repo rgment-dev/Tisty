@@ -1,4 +1,4 @@
-import { whenLabel } from "../format";
+import { whenLabel, wholeStamp } from "../format";
 import { fill, locale, t } from "../locales";
 import type { FileCard } from "./next/types";
 
@@ -37,12 +37,19 @@ export function mediaSaid(name: string, media: string): string {
   return fill(KINDS[family as keyof typeof KINDS] ?? "fileKindOther", ending);
 }
 
+// Many files are older than this year, and a day alone would pass for one of it.
+export function changedSaid(iso: string, now = new Date()): string {
+  const at = new Date(iso);
+  return at.getFullYear() === now.getFullYear()
+    ? whenLabel({ at: iso, has_time: true, tz: "", floating: false }, now)
+    : wholeStamp(at);
+}
+
 const said = (one: Told): FileCard => ({
   ...one,
   mediaSaid: mediaSaid(one.name, one.media),
   sizeSaid: sizeSaid(one.bytes),
-  changedSaid:
-    one.changedAt && whenLabel({ at: one.changedAt, has_time: true, tz: "", floating: false }),
+  changedSaid: one.changedAt && changedSaid(one.changedAt),
 });
 
 /** Each file of a list, with its size, its date and its type said to the person. */

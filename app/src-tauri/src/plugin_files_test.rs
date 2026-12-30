@@ -338,6 +338,34 @@ fn a_few_empty_letters_or_two_ways_to_write_them_do_not_take_a_text_past_the_vei
     assert!(!words_of(&shown).contains(TOKEN) && shown.veiled == 1);
 }
 
+fn wide(says: &str) -> Vec<u8> {
+    let letters = says.encode_utf16().flat_map(u16::to_le_bytes);
+    [0xff, 0xfe].into_iter().chain(letters).collect()
+}
+
+#[test]
+fn a_text_of_two_bytes_a_letter_with_secrets_is_covered_and_given() {
+    let says = [
+        "password: Zr7kPq2mX9\n",
+        "PASSWORD=Zr7kPq2mX9\r\nuser=ana\r\n",
+        "{\"password\": \"Zr7kPq2mX9\", \"token\": \"Qx9fLm3nB7\"}",
+        "contraseña = Zr7kPq2mX9\napi_key = Qx9fLm3nB7wE4r\n",
+        "curl -u ana:Zr7kPq2mX9 https://ana:Zr7kPq2mX9@example.com\n",
+        "export TOKEN='Zr7kPq2mX9'\n",
+    ];
+    for one in says {
+        let got = text("a.log", &wide(one), None).unwrap_or_else(|why| panic!("{one}: {why:?}"));
+        let words = words_of(&got);
+        assert!(!words.contains("Zr7kPq2mX9") && got.veiled > 0, "{words}");
+    }
+}
+
+#[test]
+fn a_mark_of_two_bytes_over_words_of_one_hides_nothing_from_the_veil() {
+    let says = [vec![0xff, 0xfe], format!("token = {TOKEN}\n").into_bytes()].concat();
+    assert_eq!(text("a.log", &says, None).err(), Some(Refused::Unfit));
+}
+
 #[test]
 fn a_text_cut_in_the_middle_of_a_letter_keeps_the_others() {
     let whole = "año, niño, señal\n".repeat(20);
