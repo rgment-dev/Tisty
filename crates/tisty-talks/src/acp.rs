@@ -1,8 +1,10 @@
 //! What Tisty reads of the messages of version 1. What it does not know is passed over, never refused.
 
+use std::collections::BTreeSet;
+
 use serde_json::Value;
 
-use crate::pieces::{Diff, Does, Planned, Step, TEXT_AT_MOST, Tool};
+use crate::pieces::{Diff, Does, Planned, Step, TEXT_AT_MOST, Tool, names};
 
 pub const VERSION: u64 = 1;
 
@@ -15,8 +17,7 @@ const ANSWERS_AT_MOST: usize = 50;
 const LONGEST_NAME: usize = 1024;
 const LONGEST_TITLE: usize = 16 * 1024;
 const LONGEST_PATH: usize = 4096;
-const ASKED_EACH: usize = 8 * 1024;
-const ASKED_AT_MOST: usize = 64 * 1024;
+const ASKED_AT_MOST: usize = 256;
 /// Blank enough to push what comes after it out of sight.
 const BLANK_AT_MOST: usize = 100;
 
@@ -235,7 +236,7 @@ pub fn no_tool() -> Tool {
         cut: false,
         unended: false,
         from: Vec::new(),
-        asked: String::new(),
+        asked: BTreeSet::new(),
     }
 }
 
@@ -273,12 +274,19 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
     }
 }
 
-/// The words of what a tool was called with, as many as tell what it is about: a whole file may come among them.
-fn asked(said: &Value, all: &mut String) {
+/// Of all a tool was called with, a whole file among it at times, only what may name a file of variables.
+fn asked(said: &Value, all: &mut BTreeSet<String>) {
     match said {
-        Value::String(text) if all.len() < ASKED_AT_MOST => {
-            all.push_str(&text[..text.floor_char_boundary(ASKED_EACH)]);
-            all.push('\n');
+        Value::String(text) => {
+            let may = |one: &&str| {
+                let mut parts = one.as_bytes().windows(4);
+                one.len() <= LONGEST_PATH && parts.any(|part| part.eq_ignore_ascii_case(b".env"))
+            };
+            for one in names(text).filter(may) {
+                if all.len() < ASKED_AT_MOST && !all.contains(one) {
+                    all.insert(one.to_owned());
+                }
+            }
         }
         Value::Array(each) => each.iter().for_each(|one| asked(one, all)),
         Value::Object(each) => each.values().for_each(|one| asked(one, all)),

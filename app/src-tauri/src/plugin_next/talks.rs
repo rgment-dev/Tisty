@@ -414,12 +414,29 @@ pub fn forget(private: &std::path::Path, plugin: &str) -> std::io::Result<()> {
     added::forget(private, plugin)
 }
 
-/// Another package takes its place. Without a signature it may be of anybody, so it begins with no agent.
-pub fn replaced(private: &std::path::Path, by: &Installed) -> std::io::Result<()> {
+/// Another package takes its place. Unless both were reviewed it may be of anybody, so it begins with no agent. Gives back
+/// those the one before had, for when it stays after all.
+pub fn replaced(
+    private: &std::path::Path,
+    was: &Installed,
+    by: &Installed,
+) -> std::io::Result<Vec<String>> {
     let rule = tisty_plugin::permission::rule_of("talks.open");
-    match rule.is_some_and(|rule| by.provenance.allows(rule)) {
-        true => Ok(()),
-        false => added::forget(private, &by.id),
+    let reviewed = |one: &Installed| rule.is_some_and(|rule| one.provenance.allows(rule));
+    if reviewed(was) && reviewed(by) {
+        return Ok(Vec::new());
+    }
+    added::taken_from(private, &by.id)
+}
+
+/// The one that was to be replaced stays, with the agents it had.
+pub fn stayed(private: &std::path::Path, plugin: &str, had: &[String]) {
+    if !had.is_empty() {
+        let _ = added::change(private, |all| {
+            for one in all.agents.iter_mut().filter(|one| had.contains(&one.id)) {
+                one.plugins.insert(plugin.to_owned());
+            }
+        });
     }
 }
 

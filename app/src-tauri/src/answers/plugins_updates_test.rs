@@ -465,13 +465,31 @@ fn another_package_with_no_signature_begins_with_none_of_the_agents() {
     assert_eq!(has(), 1);
 
     let (_, judged) = world.look("1.1.0", "Ana", &[perm("store.own", true)]);
-    world.update(&judged.unwrap(), &answers(&[], true)).unwrap();
+    let judged = judged.unwrap();
+    let aside = world.cache().join(PACKAGES).join(format!(".{ID}.outgoing"));
+    std::fs::write(&aside, "in the way").unwrap();
+    world.update(&judged, &answers(&[], true)).unwrap_err();
+    assert_eq!(world.record().version, "1.0.0");
+    assert_eq!(has(), 1);
+
+    std::fs::remove_file(&aside).unwrap();
+    world.update(&judged, &answers(&[], true)).unwrap();
     assert_eq!(world.record().version, "1.1.0");
     assert_eq!(has(), 0);
 
-    lets();
-    let mut reviewed = world.record();
-    reviewed.provenance = Provenance::Reviewed;
-    replaced(&private, &reviewed).unwrap();
-    assert_eq!(has(), 1);
+    let of = |provenance| Installed {
+        provenance,
+        ..world.record()
+    };
+    use Provenance::{Listed, Loose, Reviewed};
+    for (was, by, left) in [
+        (Reviewed, Reviewed, 1),
+        (Reviewed, Listed, 0),
+        (Reviewed, Loose, 0),
+        (Loose, Reviewed, 0),
+    ] {
+        lets();
+        replaced(&private, &of(was), &of(by)).unwrap();
+        assert_eq!(has(), left, "{was:?} {by:?}");
+    }
 }

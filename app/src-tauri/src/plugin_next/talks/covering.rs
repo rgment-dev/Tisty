@@ -4,6 +4,7 @@ use std::hash::{BuildHasher, RandomState};
 use std::sync::LazyLock;
 
 use tisty_core::api::sharing::veiled::{Hides, Seal, Veiler};
+use tisty_talks::pieces::names;
 
 /// In the place of a line there is only half of.
 pub const HALF_A_LINE: &str = "••••••••";
@@ -58,10 +59,17 @@ impl Cover {
 
 /// How a text is covered by the files it is about: in one of variables every value is a secret.
 pub fn hides<'a>(about: impl IntoIterator<Item = &'a str>) -> Hides {
-    // Whatever cannot be in the middle of such a name ends it, for a command or a sentence goes on right after.
-    let ends = |one: char| !one.is_alphanumeric() && !matches!(one, '.' | '-' | '_');
-    let mut names = about.into_iter().flat_map(|one| one.split(ends));
-    match names.any(|one| Hides::of(one.trim_end_matches('.')) == Hides::Every) {
+    of_any(about.into_iter().flat_map(names))
+}
+
+/// The same of words that may be code, where the variables of the program are read by a name that looks like a file.
+pub fn hides_said<'a>(about: impl IntoIterator<Item = &'a str>) -> Hides {
+    let read = |one: &&str| !one.ends_with("process.env") && !one.ends_with("import.meta.env");
+    of_any(about.into_iter().flat_map(names).filter(read))
+}
+
+fn of_any<'a>(mut names: impl Iterator<Item = &'a str>) -> Hides {
+    match names.any(|one| Hides::of(one) == Hides::Every) {
         true => Hides::Every,
         false => Hides::Known,
     }

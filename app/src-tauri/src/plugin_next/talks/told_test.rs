@@ -619,11 +619,13 @@ fn a_command_that_writes_a_file_of_variables_is_covered_as_the_file() {
         format!("cat > .env <<EOF\nSTRIPE={SAID_BARE}\nEOF"),
         format!("echo STRIPE={SAID_BARE} >> .env"),
         format!("sed -i s/old/{SAID_BARE}/ prod.env"),
+        format!("printf {SAID_BARE}|tee .env"),
+        format!("{SAID_BARE} .env"),
     ] {
         let said = heard_of(tool("completed", &title, "ok\n"));
         assert!(!said.contains(SAID_BARE), "{said}");
     }
-    for title in ["cat .env", "Read prod.env", "cat prod.env|sort"] {
+    for title in ["cat .env", "Read prod.env", "Read C:/work/prod.env"] {
         assert!(
             heard_of(tool("completed", title, "")).contains(title),
             "{title}"
@@ -645,6 +647,15 @@ fn a_file_of_variables_is_known_by_what_the_tool_was_called_with() {
         assert!(!said.contains(SAID_BARE), "{asked} {said}");
         assert!(!said.contains("cat prod.env"), "{said}");
     }
+    let mut long = tool("completed", "Show the settings", &output);
+    let text = "word ".repeat(40_000);
+    long["rawInput"] = json!({ "command": format!("cat > notes <<EOF\n{text}\nEOF\ncat .env") });
+    assert!(!heard_of(long).contains(SAID_BARE));
+
+    let mut code = tool("completed", "Edit src/config.ts", "2 lines changed\n");
+    code["rawInput"] = json!({ "new": "const all = { ...process.env, ...import.meta.env };" });
+    assert!(heard_of(code).contains("2 lines changed"));
+
     let mut plain = tool("completed", "Show the settings", "COLOUR=blue\n");
     plain["rawInput"] = json!({ "command": "cat settings.ini" });
     assert!(heard_of(plain).contains("COLOUR=blue"));
@@ -691,4 +702,17 @@ fn a_key_that_opens_in_the_half_of_a_line_is_covered_in_the_piece_after() {
         assert!(!said.contains(line), "{long}");
         assert!(said.contains("after"), "{long}");
     }
+}
+
+#[test]
+fn a_key_that_opens_two_pieces_before_is_still_covered() {
+    let line = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj";
+    let opens = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
+    let mut talk = working();
+    says(&mut talk, &format!("{}\n{opens}\n", "x".repeat(262_100)));
+    says(&mut talk, &format!("{line}\n"));
+    says(&mut talk, &format!("{line}\n").repeat(262_144 / 65));
+    turn_ends(&mut talk, "end_turn");
+    let said = all(&told(&talk, 0, false));
+    assert!(!said.contains(line));
 }

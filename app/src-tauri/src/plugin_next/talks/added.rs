@@ -148,18 +148,27 @@ pub fn change<T>(private: &Path, with: impl FnOnce(&mut All) -> T) -> Result<T> 
 
 /// A plugin that goes takes its leave with it: one that comes back begins with none.
 pub fn forget(private: &Path, plugin: &str) -> Result<()> {
+    taken_from(private, plugin).map(|_| ())
+}
+
+/// Takes a plugin off every agent, and says which it had.
+pub fn taken_from(private: &Path, plugin: &str) -> Result<Vec<String>> {
     let names = |one: &Added| one.plugins.contains(plugin);
     match all(private) {
         // One that cannot be read opens nothing, and keeps nobody from taking a plugin away.
-        Err(why) if broken(&why) => return Ok(()),
+        Err(why) if broken(&why) => return Ok(Vec::new()),
         Err(why) => return Err(why),
-        Ok(all) if !all.agents.iter().any(names) => return Ok(()),
+        Ok(all) if !all.agents.iter().any(names) => return Ok(Vec::new()),
         Ok(_) => {}
     }
     change(private, |all| {
+        let mut had = Vec::new();
         for one in &mut all.agents {
-            one.plugins.remove(plugin);
+            if one.plugins.remove(plugin) {
+                had.push(one.id.clone());
+            }
         }
+        had
     })
 }
 

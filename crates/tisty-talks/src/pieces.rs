@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 
 use crate::acp::Command;
 
@@ -55,8 +55,8 @@ pub struct Tool {
     pub unended: bool,
     /// Where what it brought was read from, when the agent says it apart from the paths.
     pub from: Vec<String>,
-    /// The words of what it was called with, to know what it is about. Nobody is shown them from here.
-    pub asked: String,
+    /// What may name a file of variables in what it was called with, to know what it is about. Nobody is shown it from here.
+    pub asked: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,6 +130,12 @@ fn last_lines(whole: &str) -> String {
     whole[from..].to_owned()
 }
 
+/// What may be the name of a file, wherever it is in a command or a sentence.
+pub fn names(text: &str) -> impl Iterator<Item = &str> {
+    let ends = |one: char| !one.is_alphanumeric() && !matches!(one, '.' | '-' | '_');
+    text.split(ends).map(|one| one.trim_end_matches('.'))
+}
+
 /// What of it is whole lines.
 pub fn whole_lines(text: &str) -> &str {
     &text[..text.rfind('\n').map_or(0, |at| at + 1)]
@@ -171,8 +177,9 @@ impl Kind {
                     LEAST + one.path.len() + one.now.len() + one.was.as_ref().map_or(0, String::len)
                 });
                 let from = tool.from.iter().map(|one| LEAST + one.len());
+                let asked = tool.asked.iter().map(|one| LEAST + one.len());
                 tool.title.len()
-                    + tool.asked.len()
+                    + asked.sum::<usize>()
                     + from.sum::<usize>()
                     + tool.output.as_ref().map_or(0, String::len)
                     + tool
@@ -376,7 +383,8 @@ impl Log {
                 let whole = whole_lines(words).len();
                 midway = whole == 0;
                 // What opens in a line with no end yet is still open in the next.
-                before = last_lines(if midway { words } else { &words[..whole] });
+                let said = if midway { words } else { &words[..whole] };
+                before = last_lines(&[&self.pieces[at].before, said].concat());
                 if !midway {
                     left.insert_str(0, &words[whole..]);
                     self.change(id, |kind| kind.keeps(whole));
@@ -390,7 +398,8 @@ impl Log {
             let whole = whole_lines(&left[..most]).len();
             let rest = left.split_off(if whole == 0 { most } else { whole });
             let words = std::mem::replace(&mut left, rest);
-            let after = std::mem::replace(&mut before, last_lines(&words));
+            let next = last_lines(&[before.as_str(), &words].concat());
+            let after = std::mem::replace(&mut before, next);
             let id = self.add(voice(words));
             self.begins(
                 id,
