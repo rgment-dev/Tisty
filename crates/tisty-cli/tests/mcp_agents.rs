@@ -759,6 +759,8 @@ fn documents_as_an_agent_could_write_them(rule: &str) -> Vec<(String, bool)> {
             format!("tisty://doc/claude-md?id=\u{2066}{rule}"),
         ]
         .into_iter()
+        // In capitals, an id of digits alone is still the id.
+        .filter(|one| one != rule)
         .map(|one| (one, false)),
     );
     all

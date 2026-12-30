@@ -13,6 +13,7 @@ use crate::plugin_docs::HandAt;
 
 mod activity;
 pub mod assistants;
+pub mod bars;
 pub(crate) mod clock;
 mod device;
 pub mod drafts;
@@ -67,6 +68,7 @@ type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
+        "docs.removeEntries" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
         "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,

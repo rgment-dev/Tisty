@@ -4,7 +4,7 @@ import type {
   PluginCapture,
   PluginCard,
   PluginCommand,
-  PluginCreate,
+  PluginCreate as PluginCreateBlock,
   PluginLocale,
   PluginSetting,
   PluginSheet,
@@ -12,6 +12,10 @@ import type {
   PluginTree,
   PluginView,
 } from "tisty-api";
+
+/** Without a language, each of its starts is the text of a whole document. */
+export type PluginCreate = Omit<PluginCreateBlock, "language"> &
+  Partial<Pick<PluginCreateBlock, "language">>;
 
 export interface Contributes {
   readonly commands: readonly PluginCommand[];

@@ -1,8 +1,9 @@
 use serde::Deserialize;
 
-use super::docs::LONGEST_DOC_ID;
+use super::docs::{LONGEST_DOC_ID, LONGEST_ENTRY};
 use super::things::{FieldValue, LONGEST_TAG, MOST_TAGS, Named, Settled};
 use super::{Call, Change, Few, Id, Line, Maybe, Text};
+use crate::bridge::ADD;
 use crate::family::{Family, narrowed, writes};
 use crate::permission::{Class, Narrowing};
 
@@ -10,18 +11,19 @@ pub const MOST_MOVED: usize = 50;
 pub const LONGEST_FOLDER: usize = 200;
 pub const LONGEST_HUE: usize = 40;
 
-const ADD: &str = "docs.add";
 const ORGANIZE: &str = "docs.organize";
+const WRITE: &str = "docs.write";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        narrowed(ADD, Class::Medium, Narrowing::OptionalFolder),
+        narrowed(ADD, Class::Medium, Narrowing::OptionalFolder).ready(),
         narrowed(ORGANIZE, Class::Medium, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
         writes("docs.setFields", &[ORGANIZE]).ready(),
         writes("docs.move", &[ORGANIZE]).ready(),
         writes("docs.createFolder", &[ORGANIZE]).ready(),
+        writes("docs.removeEntries", &[WRITE]).ready(),
     ],
 };
 
@@ -105,6 +107,32 @@ pub struct DocsCreateFolder {
     /// One of the hues Tisty has for a folder.
     #[serde(default)]
     pub hue: Maybe<Text<LONGEST_HUE>>,
+}
+
+/// One entry, as it was when the plugin read it.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct EntryRead {
+    /// The entry or the piece, as docs.listEntries names it.
+    pub entry: Text<LONGEST_ENTRY>,
+    /// Its print, or that of the document, as docs.listEntries or the last write gave it: it goes only while it still names what it says.
+    pub print: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct DocsRemoveEntries {
+    /// The id of the document, as docs.list gives it.
+    pub id: Text<LONGEST_DOC_ID>,
+    /// What goes. All of them go, or none.
+    pub entries: Few<EntryRead, MOST_MOVED>,
+}
+
+impl Call for DocsRemoveEntries {
+    const NAME: &'static str = "docs.removeEntries";
+    type Value = Settled;
 }
 
 impl Call for DocsSetFields {
