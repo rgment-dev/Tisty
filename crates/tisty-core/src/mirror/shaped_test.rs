@@ -315,6 +315,22 @@ fn what_connects_a_program_goes_neither_way_and_is_shown_to_no_plugin() {
 }
 
 #[test]
+fn what_a_program_would_run_is_never_written_for_a_plugin_that_made_it() {
+    for (made, why) in [
+        ("---\nhooks: x\n---\n", Why::Unshaped),
+        ("Now: !`whoami`\n", Why::Unshaped),
+        ("---\nmcpServers: x\n---\n", Why::Connects),
+    ] {
+        let mut room = room(OUT);
+        room.name = "talk.md";
+        let mut formed = room.forms().unwrap();
+        formed.gives = Ok(Gives::File(made.into()));
+        assert_eq!(room.goes(Some(&formed)), Act::Wait(why), "{made}");
+        assert!(!room.at().exists());
+    }
+}
+
+#[test]
 fn a_mirror_that_begins_or_stops_being_turned_is_made_again() {
     for ways in [OUT, BOTH] {
         let mut room = room(ways);

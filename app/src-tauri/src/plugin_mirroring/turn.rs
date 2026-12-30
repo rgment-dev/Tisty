@@ -320,6 +320,12 @@ impl Desk for Table<'_> {
         Ok(())
     }
 
+    fn named(&self, doc: &str) -> Option<String> {
+        let id = doc.parse::<DocId>().ok()?;
+        let now = held(self.ground.session);
+        now.state.docs.get(&id).map(|kept| kept.file.clone())
+    }
+
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         let (from, at) = self.last.take().ok_or(Why::Failed)?;
         let record = self.record(&from, &at, self.ways(&from, doc, &at))?;

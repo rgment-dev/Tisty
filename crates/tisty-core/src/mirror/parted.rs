@@ -6,10 +6,10 @@ use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
-use super::round::{Meant, Round, Unnoted, away, covered, said, went};
-use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
-use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::{Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
+use super::round::{Meant, Round, Unnoted, away, covered, nobody_tells, said, went};
+use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Ways, Why, decide};
+use crate::linked::{self, Fault, escapes, on_disk, path_key, printed};
+use crate::pieces::{self, Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
 
 struct Look<'a> {
     piece: &'a Piece,
@@ -152,9 +152,13 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         }
         _ => drifted(&found, row, known, &here),
     };
+    let runs = has_run(one, look, left)?;
     let case = Case {
         ways: one.ways,
-        asks: one.asks,
+        asks: Ways {
+            out: one.asks.out || runs,
+            ..one.asks
+        },
         others: one.others,
         elsewhere: one.elsewhere,
         first: one.first,
@@ -191,6 +195,18 @@ fn judged(book: &Book, one: &Thing, look: &Look<'_>, emptied: usize) -> Result<J
         heir,
         there,
     })
+}
+
+/// Whether a program would run something after it, by the piece alone or by what it makes with others. What the rest of
+/// the file had before is not of Tisty's making.
+fn has_run(one: &Thing, look: &Look<'_>, left: Option<&Left>) -> Result<bool, Why> {
+    let does = |text: &str| pieces::does(&one.at, text.as_bytes());
+    let after = put(one, look, left).ok();
+    let made = after.and_then(|(text, _)| does(&text).filter(|_| does(&look.text).is_none()));
+    match made {
+        Some(pieces::Does::Connects) => Err(Why::Connects),
+        made => Ok(made.is_some() || does(&look.words).is_some()),
+    }
 }
 
 fn left_of(row: &Row) -> Option<&Left> {
@@ -430,8 +446,12 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
     book.begin(home, begun, &text).map_err(|_| Why::Failed)?;
     let seen = Some(print);
     let took = match &will {
-        None => linked::remove(home, &mut Unnoted, root, file, Some(&seen)).map(|_| ()),
-        Some(now) => write_over(home, file, now.as_bytes(), Some(&seen)),
+        None => linked::remove(home, &mut Unnoted, root, file, Some(&seen))
+            .map(|_| nobody_tells(home, file)),
+        Some(now) => {
+            let docs = linked::said_from(home, file).flatten();
+            linked::write_from(home, file, now.as_bytes(), Some(&seen), &docs)
+        }
     };
     took.map_err(|why| match why {
         Fault::Changed => Why::Behind,
