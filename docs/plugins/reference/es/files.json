@@ -278,7 +278,8 @@
       "is": "Un lugar que sugiere un plugin.",
       "fields": {
         "at": "Dónde está: `{home}/notes`, `{env:NOTES_HOME|{home}/notes}` para una carpeta que una variable puede mover, o `{home}/notes-*` para cada una cuyo nombre empiece así.",
-        "place": "Cómo lo llama el plugin: letras minúsculas, números y guiones. Nombra el lugar en todos los equipos."
+        "place": "Cómo lo llama el plugin: letras minúsculas, números y guiones. Nombra el lugar en todos los equipos.",
+        "title": "Nombre con el que lo ve la persona, siempre junto a su ruta. Una línea de hasta 40 caracteres, sin barras. Si se omite, o con un `*` en `at`, el nombre de su carpeta."
       }
     }
   }

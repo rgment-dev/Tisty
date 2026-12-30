@@ -278,7 +278,8 @@
       "is": "A place a plugin suggests.",
       "fields": {
         "at": "Where it is: `{home}/notes`, `{env:NOTES_HOME|{home}/notes}` for a folder a variable may move, or `{home}/notes-*` for each one whose name starts so.",
-        "place": "What the plugin calls it: lowercase letters, digits and hyphens. It names the place on every computer."
+        "place": "What the plugin calls it: lowercase letters, digits and hyphens. It names the place on every computer.",
+        "title": "Name the person sees for it, always with its path. One line, up to 40 characters, with no slashes. If omitted, or with a `*` in `at`, the name of its folder."
       }
     }
   }
