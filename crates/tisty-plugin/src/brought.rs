@@ -1,8 +1,9 @@
 use semver::Version;
 
 use crate::Refusal;
+use crate::accounts::{self, SIGN_IN};
 use crate::contributes::Contributes;
-use crate::manifest::Permission;
+use crate::manifest::{Permission, Reach, at_home};
 use crate::permission::{Rule, TABLE};
 use crate::stands::Stands;
 
@@ -45,6 +46,22 @@ pub(crate) fn asked_for(
         });
     match what {
         Some(what) => Err(Refusal::ApiBehind { what, api: BY }),
+        None => Ok(()),
+    }
+}
+
+/// The first API took such a name for one of the internet, and what was made for it still may.
+pub(crate) fn none_at_home(api: &Version, permissions: &[Permission]) -> Result<(), Refusal> {
+    if *api < BY {
+        return Ok(());
+    }
+    let mut hosts = permissions.iter().flat_map(|one| match &one.reach {
+        Reach::Hosts(lines) if one.rule.id == SIGN_IN => accounts::hosts(lines),
+        Reach::Hosts(hosts) => hosts.clone(),
+        _ => Vec::new(),
+    });
+    match hosts.find(|one| at_home(one)) {
+        Some(host) => Err(Refusal::HomeHost(host)),
         None => Ok(()),
     }
 }

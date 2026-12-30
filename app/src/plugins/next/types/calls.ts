@@ -10,7 +10,6 @@ import type {
   DocsListFoldersArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
-  Fetched,
   ListOfKey,
   PermissionsAskArgs,
   PermissionsCheckArgs,
@@ -73,6 +72,7 @@ import type {
   Shaped,
 } from "./mirror";
 import type {
+  Fetched,
   NetworkAskSiteArgs,
   NetworkFetchArgs,
   NetworkSignInArgs,
@@ -635,12 +635,14 @@ export interface TistyMethods
   /**
    * Sends a request to a host the person approved. Tisty sends it, since a frame reaches nothing by
    * itself. A redirect is followed only to another approved host, and with a secret only to its
-   * own: to any other, the answer is the redirect itself, with its location. One that fails may
-   * have reached the host all the same, so think before sending it again. Once a plugin has talked
-   * with an agent, the person sees each request whole and lets it out, and so with each place it is
-   * sent on to, however long they take. A no to one of those leaves the redirect as the answer,
-   * since the request before it did go. Permission `network.fetch` (risky) or `network.site`
-   * (risky) or `network.local` (risky) or `network.signIn` (risky). Since 1.0.
+   * own: to any other, the answer is the redirect itself, with its location. A GET or a HEAD that
+   * gets no whole answer goes again by itself, twice at most and within the same time. Anything
+   * else goes once, and may have reached the host though it fails, so think before sending it
+   * again. Once a plugin has talked with an agent, the person sees each request whole and lets it
+   * out, and so with each place it is sent on to, however long they take, and none goes again by
+   * itself. A no to one of those leaves the redirect as the answer, since the request before it did
+   * go. Permission `network.fetch` (risky) or `network.site` (risky) or `network.local` (risky) or
+   * `network.signIn` (risky). Since 1.0.
    */
   "network.fetch": { args: NetworkFetchArgs; value: Fetched };
   /**

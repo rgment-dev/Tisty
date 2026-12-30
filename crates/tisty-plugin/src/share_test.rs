@@ -147,3 +147,13 @@ fn hosts_the_plugin_declared_but_was_not_granted_are_not_reached() {
     one.declared = full();
     assert!(super::hosts(&one).is_empty());
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_record_that_names_a_host_of_home_reaches_it_only_from_the_first_minor() {
+    let granted = vec![grant(NETWORK, hosts(&["a.example.com", "nas.local"]))];
+    let mut one = record("sender", Provenance::Reviewed, granted);
+    assert_eq!(super::hosts(&one), ["a.example.com", "nas.local"]);
+    one.api = "1.1.0".to_owned();
+    assert_eq!(super::hosts(&one), ["a.example.com"]);
+}

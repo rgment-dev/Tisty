@@ -38,6 +38,8 @@ mod given;
 #[cfg(tisty_flag = "plugin_api_next")]
 #[path = "plugin_bridge_net_kept.rs"]
 mod kept;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use kept::forget;
 
 // For the whole call, its answer read included, and under the window's own limit: the plugin hears what happened.
 const PATIENCE: Duration = Duration::from_secs(8);
@@ -147,6 +149,7 @@ enum How {
 }
 
 /// The header a secret goes in, and the one host it goes to.
+#[derive(Clone)]
 pub struct Key {
     header: HeaderName,
     value: HeaderValue,
@@ -161,6 +164,7 @@ const SHORTEST_HIDDEN: usize = 20;
 const LONGEST_HIDDEN: usize = LONGEST_SECRET * 6;
 
 /// Each way a server could repeat the secret as it got it, longest first.
+#[derive(Clone)]
 struct Hidden(Vec<Zeroizing<String>>);
 
 impl Hidden {
@@ -190,21 +194,24 @@ impl Hidden {
             .fold(said.clone(), |now, one| now.replace(one.as_str(), HIDDEN))
     }
 
-    /// The same in what may be no text, where it may be written with two bytes for each letter too.
-    #[cfg(tisty_flag = "plugin_api_next")]
+    /// The same before its letters are known, where each may be written with two bytes, or with four.
     fn out_of_bytes(&self, said: Vec<u8>) -> Vec<u8> {
         self.0.iter().fold(said, |now, one| {
-            let wide = |order: fn(u16) -> [u8; 2]| {
-                Zeroizing::new(one.encode_utf16().flat_map(order).collect::<Vec<u8>>())
-            };
-            let now = without(now, one.as_bytes());
-            let now = without(now, &wide(u16::to_le_bytes));
-            without(now, &wide(u16::to_be_bytes))
+            let two = one.encode_utf16();
+            let four = one.chars().map(u32::from);
+            let ways: [Vec<u8>; 5] = [
+                one.as_bytes().to_vec(),
+                two.clone().flat_map(u16::to_le_bytes).collect(),
+                two.flat_map(u16::to_be_bytes).collect(),
+                four.clone().flat_map(u32::to_le_bytes).collect(),
+                four.flat_map(u32::to_be_bytes).collect(),
+            ];
+            let ways = ways.map(Zeroizing::new);
+            ways.iter().fold(now, |now, way| without(now, way))
         })
     }
 }
 
-#[cfg(tisty_flag = "plugin_api_next")]
 fn without(said: Vec<u8>, one: &[u8]) -> Vec<u8> {
     let found = |from: usize| said[from..].windows(one.len()).position(|here| here == one);
     let Some(mut at) = found(0) else {
@@ -654,6 +661,9 @@ async fn sent(client: reqwest::Client, asked: Asked, key: Option<Key>) -> Result
     }
     let stopped = bytes.len() > MOST_READ;
     bytes.truncate(MOST_READ + 1);
+    if let Some(hidden) = &hidden {
+        bytes = hidden.out_of_bytes(bytes);
+    }
     let mut said = told(String::from_utf8_lossy(&bytes).into_owned());
     if stopped && hidden.is_some() {
         said = off_the_end(said);
