@@ -50,6 +50,7 @@ export default function GivenCard({
             .catch((problem) => page.onError(saidPlainly(problem)));
         }}
         onMenu={() => undefined}
+        onTrouble={(problem) => page.onError(saidPlainly(problem))}
         onFailed={() => onFailed(name)}
       />
     </div>

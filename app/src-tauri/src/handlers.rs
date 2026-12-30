@@ -219,6 +219,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed_pick,
         #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_show,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed_yes,
         plugin_copy::plugin_copy,
         plugin_cards::plugin_card,

@@ -251,6 +251,8 @@
   "pluginSheetAskLater": "Ahora no",
   "pluginSheetBy": "Lo muestra {{name}}",
   "pluginBlocksMany": "{{name}} dibuja como mucho {{other}} bloques por documento. Este queda como está escrito.",
+  "pluginPlaceCopy": "Copiar la ruta",
+  "pluginPlaceShow": "Mostrar en la carpeta",
   "pluginSheetPlain": "Ver como Markdown",
   "pluginSheetWith": "Ver con {{name}}",
   "pluginSheetAskTitle": "Otra forma de abrir {{name}}",
