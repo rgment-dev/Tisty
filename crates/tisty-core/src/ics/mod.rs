@@ -1,10 +1,13 @@
+mod days;
 mod lines;
 mod read;
 mod rule;
 mod taking;
+mod turns;
 mod when;
 mod write;
 
+pub use days::{Day, days};
 pub use read::{
     Alarm, BYTES_AT_MOST, Calendar, ITEMS_AT_MOST, Item, Kind, Unread, read, read_bytes,
 };

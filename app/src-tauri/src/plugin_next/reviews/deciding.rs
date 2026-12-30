@@ -1,9 +1,10 @@
 //! What waits, as the person sees it, and the only yes and no there are to it.
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tisty_core::api::documents::awaiting::{
-    self, Landing, Lands, NotLanded, Proposal, Shelf, Shown,
+    self, Landing, Lands, NotLanded, Proposal, Shelf, Shown, Taken,
 };
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
 use tisty_core::api::documents::history::{LINES_AT_MOST, Side, between, by_lines};
@@ -18,7 +19,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::REVIEWS;
 use ulid::Ulid;
 
-use super::{PROPOSE, Place, a_hook, fits_a_change, fits_something_new, whose, within};
+use super::{PROPOSE, Place, fits_a_change, fits_something_new, made, taken_of, whose, within};
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync::Line;
 use crate::answers::papers::{made_as, written_by_hand};
@@ -114,7 +115,6 @@ pub(super) struct Long {
 
 /// Compared with nothing covered, so a line whose secret changes is told as one that does.
 fn looked(was: &str, will: &str, bared: bool) -> Looked {
-    let plain = |text: &str| String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned();
     let (was, will) = (plain(was), plain(will));
     let mut veils = veils_in(&was);
     veils.extend(veils_in(&will));
@@ -183,7 +183,7 @@ pub struct ReviewShown {
     /// A line that carries a secret is covered in what is shown.
     pub(super) veiled: bool,
     /// It is a script an agent can run on this computer.
-    pub(super) runs: bool,
+    pub(super) taken: Option<Taken>,
 }
 
 /// One that waits in a document or in a folder, for the notice that tells it there.
@@ -250,14 +250,15 @@ fn may_land(
     let record = record
         .filter(|record| whose(record) == proposal.card.by)
         .ok_or_else(|| Refusal::of("reviewByNobody"))?;
+    let permission = proposal.card.through.as_deref().unwrap_or(PROPOSE);
     if will.len() as u64 > BODY_AT_MOST {
         return Err(Refusal::of("documentTooLong"));
     }
-    let fits = |place: Place<'_>, fits: Result<(), Fault>| match within(now, record, PROPOSE, place)
-    {
-        true => fits.map_err(refusal),
-        false => Err(Refusal::of("reviewOutOfReach")),
-    };
+    let fits =
+        |place: Place<'_>, fits: Result<(), Fault>| match within(now, record, permission, place) {
+            true => fits.map_err(refusal),
+            false => Err(Refusal::of("reviewOutOfReach")),
+        };
     let (Some(kept), Some(was)) = (site.kept, site.now.as_deref()) else {
         let folder = site.folder;
         if folder.is_some_and(|at| !now.state.folders.contains_key(&at)) {
@@ -270,7 +271,7 @@ fn may_land(
     };
     fits(
         Place::In(kept),
-        fits_a_change(now, record, kept, (was, will)),
+        fits_a_change(now, (record, permission), kept, (was, will)),
     )?;
     // Words of an assistant nobody approved yet would be taken in with these, unread.
     let unread = agents::owns(&now.paths.docs(), &now.state, kept)
@@ -297,12 +298,19 @@ fn refusal(fault: Fault) -> Refusal {
     }
 }
 
-fn seen(text: &str, bared: bool) -> String {
-    let plain = String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned();
-    match bared {
-        true => plain,
-        false => veiled_text(&plain),
-    }
+fn plain(text: &str) -> String {
+    String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned()
+}
+
+/// A piece of some texts, covered as each of them is whole: a line of a key says nothing of it by itself.
+fn piece_covered(piece: &str, veils: &BTreeMap<String, String>) -> String {
+    let own = veils_in(piece);
+    let lines = piece.split('\n').map(|line| {
+        let bare = line.strip_suffix('\r').unwrap_or(line);
+        let veil = veils.get(bare).or_else(|| own.get(bare));
+        veil.map_or(line, String::as_str)
+    });
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 fn gone() -> Refusal {
@@ -331,16 +339,36 @@ fn shown(
             (Stands::Torn, torn.collect())
         }
     };
-    let covers = |text: &str| !bared && seen(text, false) != seen(text, true);
-    let mut veiled = torn
-        .iter()
-        .any(|one| [one.was, one.mine, one.theirs].into_iter().any(covers));
+    let mut veils = BTreeMap::new();
+    if !bared && !torn.is_empty() {
+        let whole = [
+            proposal.base.as_deref(),
+            site.now.as_deref(),
+            Some(proposal.text.as_str()),
+        ];
+        veils.extend(
+            whole
+                .into_iter()
+                .flatten()
+                .flat_map(|one| veils_in(&plain(one))),
+        );
+    }
+    let mut veiled = false;
+    let mut seen = |piece: &str| {
+        let plain = plain(piece);
+        if bared {
+            return plain;
+        }
+        let covered = piece_covered(&plain, &veils);
+        veiled |= covered != plain;
+        covered
+    };
     let torn = torn
         .into_iter()
         .map(|one| Torn {
-            was: seen(one.was, bared),
-            mine: seen(one.mine, bared),
-            theirs: seen(one.theirs, bared),
+            was: seen(one.was),
+            mine: seen(one.mine),
+            theirs: seen(one.theirs),
         })
         .collect();
     let title = match site.kept {
@@ -362,7 +390,7 @@ fn shown(
         Stands::There | Stands::Lost => None,
         _ => may_land(now, record, &proposal, &site, will).err(),
     };
-    let runs = a_hook(will);
+    let taken = taken_of(&proposal.card, will);
     let leaves = lands.map(|lands| {
         let looked = looked(site.now.as_deref().unwrap_or_default(), &lands.text, bared);
         veiled |= looked.veiled;
@@ -388,7 +416,7 @@ fn shown(
         leaves,
         shut,
         veiled,
-        runs,
+        taken,
     })
 }
 
@@ -422,7 +450,7 @@ fn taken(
     let proposal = shelf.read(id).ok_or_else(gone)?;
     let new = is_new(&proposal);
     if new && made_already(now, id) {
-        settled(&shelf, id)?;
+        settled(&shelf, id, true)?;
         return Ok(None);
     }
     let shown = Shown {
@@ -433,7 +461,7 @@ fn taken(
         let site = site(now, &proposal)?;
         let lands = match awaiting::lands(&proposal, site.now.as_deref(), picks) {
             Err(NotLanded::There) => {
-                settled(&shelf, id)?;
+                settled(&shelf, id, true)?;
                 return Ok(None);
             }
             lands => lands.map_err(not_landed)?,
@@ -465,7 +493,7 @@ fn taken(
         }
     })?;
     // Written already: one that could not be taken out is told as there the next time, and blamed on the way.
-    let _ = settled(&shelf, id);
+    let _ = settled(&shelf, id, true);
     Ok(Some(stirred))
 }
 
@@ -473,11 +501,31 @@ fn kept_fault(e: tisty_core::Error, what: &'static str) -> Refusal {
     blamed(channel::STORE, what, e)
 }
 
-fn settled(shelf: &Shelf, id: Ulid) -> Answer<()> {
+fn settled(shelf: &Shelf, id: Ulid, took: bool) -> Answer<()> {
     shelf
-        .settle(id)
+        .settle(id, took)
         .map(|_| ())
         .map_err(|e| kept_fault(e, "a decided proposal could not be taken out"))
+}
+
+/// Taken out of what waits when the document says it already is no no to it.
+fn says_it(now: &Session, shelf: &Shelf, id: Ulid) -> bool {
+    shelf.read(id).is_some_and(|one| {
+        site(now, &one).is_ok_and(|site| {
+            matches!(awaiting::landing(&one, site.now.as_deref()), Landing::There)
+        })
+    })
+}
+
+/// The person said yes and it was written, though what waits could not be taken out then.
+fn taken_before(now: &Session, shelf: &Shelf, card: &awaiting::Card) -> bool {
+    let left = |agreed: &String| {
+        let says = shelf
+            .read(card.id)
+            .and_then(|one| site(now, &one).ok()?.now);
+        says.is_some_and(|says| docs::print_of_text(&says) == *agreed)
+    };
+    made_already(now, card.id) || card.agreed.as_ref().is_some_and(left)
 }
 
 /// Only the one the person saw: another under the same name stays.
@@ -488,7 +536,11 @@ fn left(now: &Session, id: Ulid, print: &str) -> Answer<()> {
         .map_err(|e| kept_fault(e, "what waits could not be read"))?;
     let card = cards.iter().find(|one| one.id == id).ok_or_else(gone)?;
     match card.print == print {
-        true => settled(&shelf, id),
+        // To who proposed it by itself a no is a no: any other answer would tell what the document says.
+        true => {
+            let there = card.through.is_some() && says_it(now, &shelf, id);
+            settled(&shelf, id, there || taken_before(now, &shelf, card))
+        }
         false => Err(Refusal::of("reviewChanged")),
     }
 }
@@ -598,6 +650,20 @@ pub fn review_leave(
     left(&held(&session), named(&review)?, &print)?;
     live::moved(window.app_handle(), REVIEWS, None);
     Ok(())
+}
+
+/// What a plugin is told of it once the window where the person decides is closed.
+#[tauri::command(async)]
+pub fn plugin_review_made(
+    window: tauri::WebviewWindow,
+    session: tauri::State<'_, Mutex<Session>>,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    review: String,
+) -> Answer<Vec<tisty_plugin::calls::things::Thing>> {
+    only(&window, "main")?;
+    let record = approved.record(&id).ok_or_else(gone)?;
+    made(&held(&session), &record, &review).map_err(refusal)
 }
 
 #[tauri::command(async)]

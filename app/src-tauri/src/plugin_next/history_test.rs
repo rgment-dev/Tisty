@@ -15,16 +15,16 @@ const TRES: &str = "# Acta\n\ntres\n";
 const DIARY_UNO: &str = "---\ndiary: on\n---\n\nquerido uno\n";
 const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 
-struct Room {
+pub(super) struct Room {
     session: Housed<Mutex<Session>>,
 }
 
-struct Page {
-    id: Ulid,
-    file: String,
+pub(super) struct Page {
+    pub(super) id: Ulid,
+    pub(super) file: String,
 }
 
-fn room() -> Room {
+pub(super) fn room() -> Room {
     let session = Housed::new(|at| {
         let paths = Paths::new(at.join("data"), at.join("config"));
         std::fs::create_dir_all(paths.docs()).unwrap();
@@ -35,7 +35,7 @@ fn room() -> Room {
     Room { session }
 }
 
-fn grant(id: &str, reach: Reach) -> Grant {
+pub(super) fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
         id: id.to_owned(),
         required: false,
@@ -44,7 +44,7 @@ fn grant(id: &str, reach: Reach) -> Grant {
     }
 }
 
-fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
+pub(super) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
     Installed {
         id: id.to_owned(),
         name: id.to_owned(),
@@ -61,7 +61,7 @@ fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
     }
 }
 
-fn holding(permissions: &[&str]) -> Installed {
+pub(super) fn holding(permissions: &[&str]) -> Installed {
     let granted = permissions
         .iter()
         .map(|one| grant(one, Reach::Everything))
@@ -105,11 +105,11 @@ fn prints_in(said: &Value) -> Vec<String> {
 }
 
 impl Room {
-    fn paths(&self) -> Paths {
+    pub(super) fn paths(&self) -> Paths {
         crate::held(&self.session).paths.clone()
     }
 
-    fn page_in(&self, body: &str, folder: Option<Ulid>) -> Page {
+    pub(super) fn page_in(&self, body: &str, folder: Option<Ulid>) -> Page {
         let mut now = crate::held(&self.session);
         let made =
             tisty_core::docs::create(&now.paths.docs(), &now.config.device_id, body).unwrap();
@@ -129,7 +129,7 @@ impl Room {
         self.page_in(body, None)
     }
 
-    fn folder(&self, name: &str) -> Ulid {
+    pub(super) fn folder(&self, name: &str) -> Ulid {
         let id = Ulid::generate();
         let d = FolderAdd {
             name: name.into(),
@@ -249,15 +249,16 @@ impl Room {
         named::read(self.paths().data(), &page.file, &print_of_text(body))
     }
 
-    fn past<'a>(&'a self, who: &'a Installed) -> Past<'a> {
+    pub(super) fn past<'a>(&'a self, who: &'a Installed) -> Past<'a> {
         Past {
             session: &self.session,
             record: who,
             stopped: &|| false,
+            for_once: &Places::default,
         }
     }
 
-    fn call(&self, who: &Installed, name: &str, args: Value) -> Result<Value, Fault> {
+    pub(super) fn call(&self, who: &Installed, name: &str, args: Value) -> Result<Value, Fault> {
         self.past(who).answered(name, &args)
     }
 
@@ -308,6 +309,24 @@ fn keeping_now_answers_the_version_with_and_without_a_name() {
     assert_eq!(prints_in(&listed), [print_of_text(UNO)]);
     assert_eq!(listed["items"][0]["name"], "signed");
     assert_eq!(listed["items"][0]["bytes"], UNO.len());
+}
+
+#[test]
+fn who_may_not_read_a_document_keeps_it_and_learns_nothing_of_what_it_says() {
+    let room = room();
+    let who = holding(&[KEEP]);
+    let page = room.page(UNO);
+
+    let first = room.ok(&who, KEEP, json!({ "of": of(&page) }));
+    assert_eq!(first["things"], json!([of(&page)]));
+    room.person_writes(&page, DOS);
+    assert_eq!(room.ok(&who, KEEP, json!({ "of": of(&page) })), first);
+    assert_eq!(room.kept_by(&page, &who.id).len(), 2);
+
+    for guess in [UNO, DOS, "never said\n"] {
+        let args = json!({ "of": then(&page, guess), "name": "a guess" });
+        assert_eq!(room.no(&who, KEEP, args), Refused::Denied, "{guess}");
+    }
 }
 
 #[test]
@@ -614,6 +633,41 @@ fn a_key_in_a_version_is_covered_and_counted() {
 }
 
 #[test]
+fn a_version_is_given_with_the_marks_of_its_document_alone() {
+    let room = room();
+    let who = all_of_it();
+    let mut given = Vec::new();
+    for page in [room.page(UNO), room.page(UNO)] {
+        let body = format!("first\ntoken: {TOKEN}\n");
+        room.was(&page, &who, &body, UNO);
+        let said = room.ok(&who, "history.get", json!({ "of": then(&page, &body) }));
+        let text = said["text"].as_str().unwrap().to_owned();
+        assert!(holds_a_mark(&text), "{text}");
+        given.push(text);
+    }
+    assert_ne!(given[0], given[1]);
+}
+
+#[test]
+fn a_secret_that_goes_on_in_the_next_line_is_covered_in_both() {
+    let room = room();
+    let who = all_of_it();
+    let page = room.page(UNO);
+    let (one, other) = ("Tr0ub4dor3xK", "9fQz7Lm2Vw8R");
+    let body = format!("password = \"{one}\" +\n  \"{other}\"\nlast\n");
+    room.was(&page, &who, &body, UNO);
+
+    let args = json!({ "was": then(&page, &body), "now": of(&page) });
+    for (name, args) in [
+        ("history.get", json!({ "of": then(&page, &body) })),
+        ("history.compare", args),
+    ] {
+        let said = room.ok(&who, name, args).to_string();
+        assert!(!said.contains(one) && !said.contains(other), "{said}");
+    }
+}
+
+#[test]
 fn loose_words_are_compared_line_by_line_with_no_permission() {
     let room = room();
     let who = holding(&[]);
@@ -688,7 +742,7 @@ fn a_change_longer_than_is_told_says_it_was_cut() {
 }
 
 #[test]
-fn a_document_as_it_is_needs_docs_read_and_a_version_needs_history_read() {
+fn a_version_needs_history_read_and_what_reading_its_document_needs() {
     let room = room();
     let page = room.page(UNO);
     room.person_writes(&page, DOS);
@@ -704,7 +758,18 @@ fn a_document_as_it_is_needs_docs_read_and_a_version_needs_history_read() {
     assert_eq!(lacks(&holding(&[READ]), now.clone()), DOCS);
     assert_eq!(lacks(&holding(&[DOCS]), version.clone()), READ);
     room.ok(&holding(&[DOCS]), "history.compare", now);
-    room.ok(&holding(&[READ]), "history.compare", version);
+    assert_eq!(lacks(&holding(&[READ]), version), DOCS);
+    for (name, at) in [
+        ("history.list", of(&page)),
+        ("history.get", then(&page, UNO)),
+    ] {
+        let fault = room.call(&holding(&[READ]), name, json!({ "of": at }));
+        let fault = fault.unwrap_err();
+        assert_eq!(fault.data.unwrap()["lacks"]["permission"], DOCS, "{name}");
+    }
+    let goes = json!({ "of": then(&page, UNO) });
+    let fault = room.call(&holding(&[RESTORE]), RESTORE, goes).unwrap_err();
+    assert_eq!(fault.data.unwrap()["lacks"]["permission"], DOCS);
     let both = args(then(&page, UNO), of(&page));
     let said = room.ok(&all_of_it(), "history.compare", both);
     assert_eq!(said["items"][1]["change"], "removed", "{said}");
@@ -750,14 +815,6 @@ fn a_folder_narrowed_for_reading_documents_narrows_their_history() {
         room.no(&who, KEEP, json!({ "of": of(&outside) })),
         Refused::Missing
     );
-
-    let without = holding(&[READ]);
-    room.ok(
-        &without,
-        "history.get",
-        json!({ "of": then(&outside, UNO) }),
-    );
-    room.ok(&without, "history.list", json!({ "of": of(&outside) }));
 }
 
 #[test]
@@ -958,6 +1015,9 @@ fn each_permission_narrowed_to_its_folder_holds_alone() {
         room.was(page, &all_of_it(), UNO, DOS);
     }
     let who = narrowed(&[
+        (DOCS, folders[0]),
+        (DOCS, folders[1]),
+        (DOCS, folders[2]),
         (READ, folders[0]),
         (KEEP, folders[1]),
         (RESTORE, folders[2]),
@@ -1151,6 +1211,68 @@ fn a_right_guess_of_a_covered_line_is_told_as_different_as_a_wrong_one() {
             );
         }
     }
+}
+
+fn proposed(room: &Room, who: &Installed, page: &Page, text: &str) -> Value {
+    use tisty_core::api::documents::awaiting::{Asked, Name, Proposed, Shelf};
+    let now = room.body(page);
+    let by = crate::plugin_synced::whose(who);
+    let of = tisty_core::event::Thing::Doc(page.id);
+    let laid = Shelf::of(&room.paths()).propose(&Asked {
+        by: &by,
+        of: Some(&of),
+        text,
+        now: Some(&now),
+        read: Some(&print_of_text(&now)),
+        why: None,
+        at: jiff::Timestamp::now(),
+        through: None,
+        taken: None,
+        instead: None,
+    });
+    let Proposed::As(id) = laid.unwrap() else {
+        panic!("it does not wait");
+    };
+    json!({ "review": Name::Proposed(id).to_string() })
+}
+
+#[test]
+fn what_is_proposed_is_compared_for_who_proposed_it_or_reads_what_waits() {
+    let room = room();
+    let page = room.page(UNO);
+    let proposes = holding(&[DOCS, "reviews.propose"]);
+    let waits = proposed(&room, &proposes, &page, DOS);
+    let args = json!({ "was": of(&page), "now": waits });
+
+    let said = room.ok(&proposes, "history.compare", args.clone());
+    assert_eq!(changes(&said), ["same", "removed", "added"], "{said}");
+
+    let mut another = proposes.clone();
+    another.id = "another-one".to_owned();
+    let refused = room.no(&another, "history.compare", args.clone());
+    assert_eq!(refused, Refused::Missing);
+    let mut reads = holding(&[DOCS, "reviews.read"]);
+    reads.id = "another-one".to_owned();
+    room.ok(&reads, "history.compare", args);
+    let version = json!({ "of": waits });
+    assert_eq!(room.no(&reads, "history.get", version), Refused::Unfit);
+}
+
+#[test]
+fn a_right_guess_put_in_a_proposal_is_told_as_different_as_a_wrong_one() {
+    let room = room();
+    let who = holding(&[DOCS, "reviews.propose"]);
+    let holding = |token: &str| format!("first\ntoken: {token}\nlast\n");
+    let page = room.page(&holding(TOKEN));
+    let mut told = Vec::new();
+    for guess in [TOKEN.to_owned(), TOKEN.replace('a', "z")] {
+        let waits = proposed(&room, &who, &page, &(holding(&guess) + "more\n"));
+        let args = json!({ "was": of(&page), "now": waits });
+        let said = room.ok(&who, "history.compare", args);
+        assert!(!said.to_string().contains(&guess), "{said}");
+        told.push(said);
+    }
+    assert_eq!(told[0], told[1]);
 }
 
 #[test]
@@ -1370,13 +1492,13 @@ fn robots_folder(room: &Room, name: &str, icon: Option<&str>, parent: Option<Uli
     id
 }
 
-fn assistants(room: &Room) -> Ulid {
+pub(super) fn assistants(room: &Room) -> Ulid {
     robots_folder(room, "AGENTS", Some("robot"), None)
 }
 
 fn let_into_assistants() -> Installed {
-    let granted = vec![grant(RESTORE, Reach::Root(Root::Agents))];
-    record(WHO, Provenance::Reviewed, granted)
+    let granted = [DOCS, RESTORE].map(|id| grant(id, Reach::Root(Root::Agents)));
+    record(WHO, Provenance::Reviewed, granted.to_vec())
 }
 
 fn goes_back(room: &Room, who: &Installed, page: &Page, to: &str) {
@@ -1396,7 +1518,7 @@ fn let_into_the_folder_of_assistants_a_rule_goes_back_on_the_yes() {
     let room = room();
     let robots = assistants(&room);
     let mut reading = let_into_assistants();
-    let read = grant(DOCS, Reach::Root(Root::Agents));
+    let read = grant(DOCS, Reach::Everything);
     reading.declared.push(read.clone());
     reading.granted.push(read);
     let deeper = robots_folder(&room, "inner", None, Some(robots));
@@ -1434,7 +1556,8 @@ fn the_folder_of_assistants_opens_to_no_other_reach() {
     let held = |reach: Reach, within: Option<Ulid>| {
         let mut one = grant(RESTORE, reach);
         one.within = within.map(|id| id.to_string());
-        record(WHO, Provenance::Reviewed, vec![one])
+        let read = grant(DOCS, Reach::Everything);
+        record(WHO, Provenance::Reviewed, vec![read, one])
     };
     let narrowed = held(Reach::Everything, Some(inner));
     let by_folder = held(Reach::Folder(inner.to_string()), None);

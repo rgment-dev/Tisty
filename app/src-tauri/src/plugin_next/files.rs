@@ -4,7 +4,7 @@ use tisty_plugin::calls::{Fault, Refused, read};
 
 use super::Asked;
 use crate::plugin_bridge::json;
-use crate::plugin_placed;
+use crate::{plugin_files, plugin_placed};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
@@ -26,6 +26,8 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
                 asked.record,
             )?)?)
         }
+        "files.list" => plugin_files::list(asked),
+        "files.read" => plugin_files::read(asked),
         _ => Err(Refused::Unknown.into()),
     }
 }

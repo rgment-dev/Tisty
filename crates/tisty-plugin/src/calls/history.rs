@@ -19,17 +19,38 @@ pub const FAMILY: Family = Family {
         narrowed(RESTORE, Class::Medium, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("history.keep", &[KEEP]).ready(),
-        reads("history.list", &[READ]).ready(),
+        writes("history.keep", &[KEEP])
+            .may(&["docs.read", "files.read", "mirror.in"])
+            .ready(),
+        reads("history.list", &[READ])
+            .may(&["docs.read", "files.read", "mirror.in"])
+            .ready(),
         asks("history.get", &[READ])
-            .may(&["secrets.pass"])
+            .may(&["docs.read", "files.read", "mirror.in", "secrets.pass"])
             .gives()
             .ready(),
         asks("history.compare", &[])
-            .may(&[READ, "docs.read", "secrets.pass"])
+            .may(&[
+                READ,
+                "docs.read",
+                "files.read",
+                "mirror.in",
+                "reviews.propose",
+                "reviews.read",
+                "secrets.pass",
+            ])
             .gives()
             .ready(),
-        asks("history.restore", &[RESTORE]).ready(),
+        asks("history.restore", &[RESTORE])
+            .may(&[
+                "docs.read",
+                "files.read",
+                "mirror.in",
+                "mirror.out",
+                "mirror.obeyed",
+                "mirror.runnable",
+            ])
+            .ready(),
     ],
 };
 
@@ -50,7 +71,7 @@ pub enum KeepWhen {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryKeep {
-    /// The document to keep a version of, or one of its versions to give it a name.
+    /// The document, or the file of a place, to keep a version of, or one of its versions to give it a name.
     pub of: Thing,
     /// When. Left out, now.
     #[serde(default)]
@@ -64,7 +85,7 @@ pub struct HistoryKeep {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryList {
-    /// The document to list the versions of.
+    /// The document, or the file of a place, to list the versions of.
     pub of: Thing,
     /// What next said, for the page that follows.
     #[serde(default)]
@@ -75,7 +96,7 @@ pub struct HistoryList {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct VersionCard {
-    /// The document with that version, to name it in the other calls.
+    /// The document or the file with that version, to name it in the other calls.
     pub of: Thing,
     /// What it was called, or null.
     pub name: Option<String>,
@@ -83,6 +104,8 @@ pub struct VersionCard {
     pub at: String,
     /// How many bytes it holds.
     pub bytes: u64,
+    /// Whether it is the first one of a file, which stays however many come after. False for a document.
+    pub first: bool,
     /// Who wrote it, or null when Tisty does not know.
     pub by: Option<MadeBy>,
 }
@@ -91,7 +114,7 @@ pub struct VersionCard {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryGet {
-    /// The document, with the version.
+    /// The document or the file, with the version.
     pub of: Thing,
     /// What next said, for the part that follows.
     #[serde(default)]
@@ -102,7 +125,7 @@ pub struct HistoryGet {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryCompare {
-    /// What it was: a document, a version of one or loose words.
+    /// What it was: a document, a file of a place, a version of one, something proposed or loose words.
     pub was: Thing,
     /// What it is, any of the same.
     pub now: Thing,
@@ -158,7 +181,7 @@ pub struct Compared {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryRestore {
-    /// The document, with the version to go back to.
+    /// The document or the file, with the version to go back to.
     pub of: Thing,
 }
 

@@ -40,6 +40,7 @@
   "pluginUnsavedStay": "Quedarme",
   "reviewChange": "Un cambio en «{{name}}»",
   "reviewNew": "Un documento nuevo: «{{name}}»",
+  "reviewObeyed": "Otro programa obedece lo que dice.",
   "reviewRuns": "Es un script que puede correr en este equipo.",
   "reviewStale": "El documento cambió después de esta propuesta.",
   "reviewUntitled": "Sin título"
