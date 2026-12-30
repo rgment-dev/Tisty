@@ -70,6 +70,9 @@ pub(crate) enum ToWindow {
     PluginTask(crate::plugin_tasks::Told),
     PluginTrees,
     PluginUndoable(crate::plugin_undo::Offered),
+    /// Something waits for the person that did not, or no longer does.
+    #[allow(dead_code)]
+    Reviews,
     PluginRuns(Vec<crate::plugin_bridge::process::going::Going>),
     PluginSend,
     PluginSettings(String),
@@ -145,6 +148,7 @@ impl ToWindow {
             Self::PluginTask(_) => "pluginTask",
             Self::PluginTrees => "pluginTrees",
             Self::PluginUndoable(_) => "pluginUndoable",
+            Self::Reviews => "reviews",
             Self::PluginRuns(_) => "pluginRuns",
             Self::PluginSend => "pluginSend",
             Self::PluginSettings(_) => "pluginSettings",

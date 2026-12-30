@@ -225,6 +225,8 @@ impl Room {
             read: read.as_deref(),
             why: None,
             at: at(second),
+            through: None,
+            instead: None,
         };
         match Shelf::of(&self.paths()).propose(&asked).unwrap() {
             Proposed::As(id) => Name::Proposed(id).to_string(),
@@ -380,6 +382,26 @@ fn a_change_waits_under_a_name_and_writes_nothing() {
     assert_eq!(cards[0].text, DOS);
     assert_eq!(cards[0].card.of, Some(Kept::Doc(page.id)));
     assert_eq!(cards[0].card.by, published());
+}
+
+#[test]
+fn a_change_waits_while_its_document_is_in_the_trash_and_goes_once_it_is_deleted_for_good() {
+    let room = room();
+    let (page, other) = (room.page(UNO), room.page(UNO));
+    let left = room.proposes(&all_of_it(), change(&other, UNO, DOS));
+    room.proposes(&all_of_it(), change(&page, UNO, DOS));
+    room.commit(Op::DocTrash {
+        id: page.id,
+        with: None,
+    });
+
+    swept(&crate::held(&room.session));
+    assert_eq!(room.cards().len(), 2);
+
+    crate::held(&room.session).empty_trash().unwrap();
+    let cards = room.cards();
+    assert_eq!(cards.len(), 1);
+    assert_eq!(Name::Proposed(cards[0].card.id).to_string(), left);
 }
 
 #[test]
