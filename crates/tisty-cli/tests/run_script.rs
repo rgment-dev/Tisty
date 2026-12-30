@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use tisty_core::hook_runs::{self, Outcome};
 use tisty_core::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
 use tisty_core::scripts::{
-    Distro, Line, Manner, Place, Rest, Wanted, approve, forget, set_rest, written_for_shells,
+    Distro, Line, Manner, Place, Rest, Runner, Wanted, approve, forget, set_rest,
+    written_for_shells,
 };
 use tisty_core::{Config, Paths};
 use tisty_platform::{Current, Facts};
@@ -339,6 +340,11 @@ fn what_is_gone_withdrawn_or_paused_runs_nothing_and_says_nothing() {
 
     std::fs::remove_file(home.record()).unwrap();
     silent(&home, "removed");
+    for unread in ["", "not json", "{\"id\":\"another\"}"] {
+        std::fs::write(home.record(), unread).unwrap();
+        loud(&home.call(), "cannot be read");
+        assert!(!home.ran());
+    }
     home.installed(&["processes.keep"]);
 
     home.installed(&["docs.read"]);
@@ -388,6 +394,55 @@ fn the_community_switch_stops_the_scripts_of_all_but_what_comes_with_tisty() {
         let taken = tisty_core::config::COMMUNITY_PLUGINS && on;
         assert_eq!(ran("caller:s.sh"), taken, "community {on}");
     }
+
+    std::fs::write(home.paths().config_file(), "= not toml").unwrap();
+    assert!(ran(KEY));
+    let out = home.call_with(&["run-script", "--name", "caller:s.sh"], Vec::new());
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(text(&out.stderr).contains("cannot be read"), "{out:?}");
+    assert!(!home.ran());
+}
+
+#[test]
+fn whoever_calls_it_lends_no_other_program_to_run_it() {
+    let home = Home::new();
+    home.approves(MARKS_THAT_IT_RAN);
+    let planted = home.at("planted");
+    std::fs::create_dir_all(planted.join("bin")).unwrap();
+    let bash = Runner::of(NAME, None).unwrap().program;
+    let bash = bash.file_name().unwrap();
+    // On Windows it is looked for beside git.
+    let git = format!("git{}", std::env::consts::EXE_SUFFIX);
+    for one in [
+        planted.join(bash),
+        planted.join("bin").join(bash),
+        planted.join(git),
+    ] {
+        std::fs::copy(env!("CARGO_BIN_EXE_tisty"), one).unwrap();
+    }
+    let call = || {
+        let mut command = home.tisty(&["run-script", "--name", KEY]);
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let first = std::iter::once(planted.clone()).chain(std::env::split_paths(&path));
+        command
+            .env("PATH", std::env::join_paths(first).unwrap())
+            .stdin(Stdio::null());
+        command.output().unwrap()
+    };
+    quiet(&call());
+    assert!(home.ran());
+
+    let record = home
+        .plugins()
+        .join("addon-scripts")
+        .join(OWNER)
+        .join(format!("{NAME}.json"));
+    let mut kept: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    kept["runner"]["program"] = home.at("gone").to_str().unwrap().into();
+    std::fs::write(&record, kept.to_string()).unwrap();
+    loud(&call(), "runs it is missing");
+    assert!(!home.ran());
 }
 
 #[test]
@@ -770,7 +825,15 @@ fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its
             for handed in [format!("/d /c {cmd}"), format!("/d /s /c \"{cmd}\"")] {
                 calls.push((shell(), bare.clone(), HANDS_CMD.to_string(), Some(handed)));
             }
-            calls.push((shell(), bare, written.powershell, None));
+            // The newer PowerShell is not on every computer.
+            for shell in ["powershell", "pwsh"] {
+                let gone = written.powershell.replace("tisty.exe", "gone.exe");
+                let gone = format!("cmd /c exit 0; {gone}");
+                let tried = Command::new(shell).args(&bare).arg(&gone).output();
+                let Ok(out) = tried else { continue };
+                assert_eq!(out.status.code(), Some(1), "{shell}, {gone}: {out:?}");
+                calls.push((shell.into(), bare.clone(), written.powershell.clone(), None));
+            }
         }
         for (shell, args, line, handed) in calls {
             let mut command = Command::new(&shell);
@@ -940,7 +1003,7 @@ fn what_a_caller_sends_and_never_closes_counts_when_it_is_whole_and_is_told_when
     let wanted = Wanted {
         owner: OWNER.to_string(),
         name: NAME.to_string(),
-        script: MARKS_THAT_IT_RAN.to_string(),
+        script: format!("{MARKS_THAT_IT_RAN}cat\n"),
         place: None,
         distro: None,
         seconds: 20,
@@ -957,16 +1020,28 @@ fn what_a_caller_sends_and_never_closes_counts_when_it_is_whole_and_is_told_when
         out
     };
     quiet(&sends(b"{\"stop\":true}"));
+    quiet(&sends(
+        "\u{feff}{\"stop\":true,\"a\":\"\\ud83d\"}".as_bytes(),
+    ));
     assert!(!home.ran());
-    let halves = [
-        sends(b"{\"stop\":tr"),
-        home.call_with(&["run-script", "--name", &key], b"{\"stop\":tr".to_vec()),
-    ];
-    for out in halves {
+    let half = b"{\"stop\":tr";
+    let open: [&[u8]; 3] = [b"", "\u{feff}".as_bytes(), half];
+    // At once, since each waits its ten seconds.
+    let mut unheard = std::thread::scope(|all| {
+        let sends = &sends;
+        let begun = open.map(|sent| all.spawn(move || sends(sent)));
+        begun.map(|one| one.join().unwrap()).to_vec()
+    });
+    unheard.push(home.call_with(&["run-script", "--name", &key], half.to_vec()));
+    for out in unheard {
         assert_eq!(out.status.code(), Some(1), "{out:?}");
         assert!(text(&out.stderr).contains("did not come whole"), "{out:?}");
         assert!(!home.ran());
     }
+    let sent = "\u{feff}{\"a\":\"\\ud83d\"}".as_bytes();
+    let out = home.call_with(&["run-script", "--name", &key], sent.to_vec());
+    assert_eq!(out.stdout, sent, "{out:?}");
+    assert!(home.ran());
 }
 
 #[test]
@@ -1281,7 +1356,7 @@ fn in_a_distro_a_script_that_calls_its_own_line_does_not_loop_and_a_missing_inte
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(1), "{out:?}");
-    assert!(text(&out.stderr).contains("kind of script"), "{out:?}");
+    assert!(text(&out.stderr).contains("runs it is missing"), "{out:?}");
 }
 
 fn said(text: &str) -> Answer {

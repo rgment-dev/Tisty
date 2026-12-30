@@ -137,6 +137,58 @@ fn a_yes_covers_only_the_very_thing_approved() {
 }
 
 #[test]
+fn only_the_program_there_was_at_the_yes_runs_it() {
+    let home = Home::new();
+    let mut approval = home.approves(&saying("one"));
+    let runner = Runner::of(&approval.name, None).unwrap();
+    assert_eq!(approval.runner.as_ref(), Some(&runner));
+    let ready = home.ready(&approval).unwrap();
+    let Way::Here { command, .. } = &ready.way else {
+        panic!("it runs somewhere else");
+    };
+    assert_eq!(command.get_program(), runner.program);
+
+    let gone = Runner {
+        program: home.home().join("gone"),
+        ..runner
+    };
+    for other in [Some(gone), None] {
+        approval.runner = other;
+        assert_eq!(home.refused(&approval), NotRun::NoInterpreter);
+        written(home.home(), &approval).unwrap();
+        let state = standing(home.home(), "caller").remove(0).state;
+        assert_eq!(state, State::NoInterpreter);
+    }
+}
+
+#[test]
+fn one_paused_and_dropped_by_its_owner_is_remembered_until_a_yes_or_the_person_takes_it_back() {
+    let home = Home::new();
+    let (home, name) = (&home, "s.sh");
+    let asked = wanted("caller", name, "echo a\n");
+    let paused = || was_paused(home.home(), "caller", name);
+    let pauses_and_drops = || {
+        home.approves(&asked);
+        assert!(!paused());
+        set_rest(home.home(), "caller", name, Some(Rest::Paused)).unwrap();
+        assert!(paused());
+        assert!(dropped(home.home(), "caller", name).unwrap());
+        assert_eq!(kept(home.home(), "caller", name), Kept::Absent);
+        assert!(paused() && owners(home.home()).is_empty());
+        assert!(!dropped(home.home(), "caller", name).unwrap());
+        assert!(paused());
+    };
+    pauses_and_drops();
+    pauses_and_drops();
+    forget(home.home(), "caller", name).unwrap();
+    assert!(!paused());
+
+    home.approves(&asked);
+    assert!(dropped(home.home(), "caller", name).unwrap());
+    assert!(!paused());
+}
+
+#[test]
 fn approving_again_replaces_the_yes_and_removes_the_earlier_copy() {
     let home = Home::new();
     let first = home.approves(&saying("first"));

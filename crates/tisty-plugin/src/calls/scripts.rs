@@ -116,7 +116,7 @@ pub enum ScriptTimes {
     NotTwice,
 }
 
-/// Keeps an answer from coming again and again. Kept back, the caller is told nothing and all is well.
+/// Keeps an answer from coming again and again, as when a mail program calls for each message and is to answer once in each conversation. It remembers what it said for a week. Kept back, the caller is told nothing and all is well.
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -125,7 +125,7 @@ pub struct ScriptRepeat {
     pub times: ScriptTimes,
     /// The fields of what the caller sends in that tell one of its rounds from another.
     pub by: Few<Text<LONGEST_NAMED>, MOST_CONDITIONS>,
-    /// The field where the caller itself says whether it had this answer just before.
+    /// The field where the caller itself says whether it had this answer just before, as one that tries again may.
     #[serde(default)]
     pub told: Maybe<Text<LONGEST_NAMED>>,
 }
@@ -286,7 +286,7 @@ pub enum ScriptState {
     DistroMissing,
     /// What Tisty keeps of it is not what the person approved. It takes a new yes.
     Changed,
-    /// Nothing on this computer runs that kind of script now.
+    /// The program that ran it when the person approved it is not there now. It takes a new yes.
     NoProgram,
     /// This version of Tisty cannot read what was approved. It can still be dropped.
     Unreadable,

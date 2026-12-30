@@ -27,7 +27,7 @@ import {
   pluginTurnOn,
   type Row,
 } from "../api/pluginKeeping";
-import { pluginScripts, pluginScriptsOff } from "../api/pluginScripts";
+import { pluginScripts, pluginScriptsOff, type ScriptSeen } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
 import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
@@ -245,7 +245,9 @@ export default function Plugins({ tell, fail }: Props) {
   const goOn = async ({ id, name }: Row) => {
     if (!PLUGIN_API_NEXT) return;
     const all = (await pluginScripts(id)) ?? [];
-    const going = all.filter((one) => one.allowed && one.state === "ready").length;
+    // What keeps one from running now may end later. One they paused goes on only when they say so.
+    const goes = ({ state }: ScriptSeen) => state !== "paused" && state !== "unreadable";
+    const going = all.filter((one) => one.allowed && goes(one)).length;
     if (going === 0) return;
     const said = fill(
       going === 1 ? "pluginScriptGoesOn" : "pluginScriptsGoOn",

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use tisty_core::Paths;
 use tisty_core::api::mcp::hook_runs::{self, Outcome, Run};
 use tisty_core::api::programs::scripts::answers::{self, Asked, On, Reply, Row};
-use tisty_core::api::programs::scripts::{self, Approval, Kept, Line, NotRun, Ready, Rest};
+use tisty_core::api::programs::scripts::{self, Approval, Kept, Line, NotRun, Ready, Rest, heard};
 use tisty_core::processes::{Ends, Held, Ran};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::{Current, Permissions, Processes, Tether};
@@ -16,7 +16,7 @@ use tisty_plugin::health::Marks;
 
 use crate::hook::Settings;
 use crate::i18n::Lang;
-use crate::mcp::plugin_guides::community_on;
+use crate::mcp::plugin_guides::community_said;
 
 const PERMISSION: &str = "processes.keep";
 const HEARD_AT_MOST: usize = 16 * 1024 * 1024;
@@ -304,10 +304,9 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
     }
     let (heard, fields): (Heard, _) = match answers::reads(&line.answers) {
         true => {
-            let Some(whole) = whole(SENT_WITHIN) else {
+            let Some((whole, fields)) = whole(SENT_WITHIN) else {
                 return Chosen::Unheard;
             };
-            let fields = serde_json::from_slice(&whole).unwrap_or_default();
             (Box::new(Cursor::new(whole)), fields)
         }
         false => (Box::new(std::io::stdin()), serde_json::Value::Null),
@@ -327,11 +326,12 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
     }
 }
 
-// None when it is too long, stops halfway or is no JSON, where no field could be looked for. One that sent all it had and never closes counts as whole.
-fn whole(at_most: Duration) -> Option<Vec<u8>> {
-    let heard = Arc::new(Mutex::new(Vec::new()));
+// None when it is too long, stops halfway or is no JSON, where no field could be looked for. One that sent all it had
+// and never closes counts as whole, and one that sent nothing by then does not.
+fn whole(at_most: Duration) -> Option<(Vec<u8>, serde_json::Value)> {
+    let sent = Arc::new(Mutex::new(Vec::new()));
     let (tell, told) = std::sync::mpsc::channel();
-    let into = heard.clone();
+    let into = sent.clone();
     std::thread::spawn(move || {
         let mut stdin = std::io::stdin().lock();
         let mut chunk = [0; 8 * 1024];
@@ -344,11 +344,13 @@ fn whole(at_most: Duration) -> Option<Vec<u8>> {
         }
         let _ = tell.send(());
     });
-    let _ = told.recv_timeout(at_most);
-    let whole = std::mem::take(&mut *heard.lock().unwrap_or_else(PoisonError::into_inner));
-    let read = || serde_json::from_slice::<serde_json::Value>(&whole).is_ok();
-    let fits = whole.len() <= HEARD_AT_MOST && (whole.trim_ascii().is_empty() || read());
-    fits.then_some(whole)
+    let closed = told.recv_timeout(at_most).is_ok();
+    let whole = std::mem::take(&mut *sent.lock().unwrap_or_else(PoisonError::into_inner));
+    if whole.len() > HEARD_AT_MOST {
+        return None;
+    }
+    let fields = heard::fields(&whole)?;
+    (closed || !fields.is_null()).then_some((whole, fields))
 }
 
 // Its caller may be gone or read nothing, and neither changes how it ended.
@@ -491,14 +493,14 @@ fn failed(why: &NotRun, said: &Said) -> Ended {
 
 // The person's yes was to the script, so it goes on while its plugin is off, failed or waits for them: one that guards
 // something never stops unsaid. It ends with the plugin removed or withdrawn, or its permission taken back. None when
-// the marks do not read, which could hide a withdrawal.
+// what says any of these does not read.
 fn stands(paths: &Paths, plugin: &str) -> Option<bool> {
     let home = paths.plugins();
-    let Some(record) = approved::record(&home, plugin) else {
+    let Some(record) = approved::looked_for(&home, plugin).ok()? else {
         return Some(false);
     };
     let allowed = record.granted.iter().any(|one| one.id == PERMISSION)
-        && (record.is_official() || community_on(paths));
+        && (record.is_official() || community_said(paths)?);
     match allowed {
         true => Some(Marks::under(&home)?.withdrawn(&record).is_none()),
         false => Some(false),

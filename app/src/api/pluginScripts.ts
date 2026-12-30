@@ -58,6 +58,8 @@ export interface ScriptShown {
   readonly lines: readonly ScriptLine[];
   /** The person approved another one of this name before. */
   readonly again: boolean;
+  /** They had it paused, also if its plugin dropped it since. */
+  readonly paused: boolean;
   /** Where and when it will be used, in the words of its plugin, which nobody checked. */
   readonly used: string | null;
   /** Its lines end as in Windows, and Tisty changes that to run it. */

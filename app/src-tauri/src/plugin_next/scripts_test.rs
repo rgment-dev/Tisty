@@ -209,7 +209,7 @@ fn a_script_with_the_line_ends_of_windows_is_kept_as_it_is_and_the_person_told()
     let args = json!({ "scripts": [{ "name": "s.sh", "script": script }] });
     let taken = taken_of(args).unwrap().remove(0);
     assert_eq!(taken.one.script, script);
-    assert!(shown(&taken, false).unwrap().changes_line_ends);
+    assert!(shown(&taken, false, false).unwrap().changes_line_ends);
 
     let plain = json!({ "scripts": [{ "name": named("s"), "script": "exit 0\n" }] });
     assert!(!asks(home.path(), plain).1.scripts[0].changes_line_ends);
@@ -225,7 +225,7 @@ fn the_person_sees_as_whom_it_runs_in_a_distribution() {
     let args = json!({ "scripts": [{ "name": "s.sh", "script": "true" }] });
     let mut taken = taken_of(args).unwrap().remove(0);
     taken.one.distro = Some(distro);
-    let said = shown(&taken, false).unwrap();
+    let said = shown(&taken, false, false).unwrap();
     assert_eq!(said.distro.as_deref(), Some("Ubuntu"));
     assert_eq!(said.user.as_deref(), Some("root"));
 }
@@ -319,6 +319,55 @@ fn the_permission_approves_no_script_each_is_shown_whole_and_waits_for_a_yes_at_
     assert_eq!(kept().as_ref(), Some(&first));
     agrees(home, &question).unwrap();
     assert_ne!(kept(), Some(first));
+}
+
+#[test]
+fn one_the_person_paused_says_so_when_it_is_asked_for_again_even_after_its_plugin_dropped_it() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("s");
+    let one = |script: &str| json!({ "scripts": [{ "name": name, "script": script }] });
+    let (question, sheet) = asks(home, one("exit 0"));
+    assert!(!sheet.scripts[0].paused);
+    agrees(home, &question).unwrap();
+    pause(home, (ID, &name), true).unwrap();
+    assert!(asks(home, one("exit 1")).1.scripts[0].paused);
+
+    assert!(scripts::dropped(home, ID, &name).unwrap());
+    let (question, sheet) = asks(home, one("exit 0"));
+    assert!(sheet.scripts[0].paused && !sheet.scripts[0].again);
+    agrees(home, &question).unwrap();
+    assert_eq!(seen(home, ID).remove(0).state, ScriptState::Ready);
+    assert!(!asks(home, one("exit 1")).1.scripts[0].paused);
+}
+
+#[test]
+fn what_runs_it_is_part_of_the_yes_and_one_that_is_gone_asks_again() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("s");
+    let args = json!({ "scripts": [{ "name": name, "script": "exit 0" }] });
+    let (mut question, _) = asks(home, args.clone());
+    let shown = question.with.clone();
+    question.with = vec!["another".to_owned()];
+    assert!(agrees(home, &question).is_err());
+    assert_eq!(scripts::kept(home, ID, &name), Kept::Absent);
+    question.with = shown;
+    agrees(home, &question).unwrap();
+    assert!(asks(home, args.clone()).1.whole);
+
+    let record = home
+        .join("addon-scripts")
+        .join(ID)
+        .join(format!("{name}.json"));
+    let mut kept: Value = serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    kept["runner"]["program"] = json!(home.join("gone"));
+    std::fs::write(&record, kept.to_string()).unwrap();
+    assert_eq!(seen(home, ID).remove(0).state, ScriptState::NoProgram);
+    let sheet = asks(home, args).1;
+    assert!(!sheet.whole && sheet.scripts[0].again);
 }
 
 #[test]

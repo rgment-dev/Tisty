@@ -201,8 +201,10 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
           {fill("pluginScriptUsed", plainToSee(plugin), plainToSee(one.used))}
         </p>
       )}
-      {one.again && (
-        <p className="mt-2 text-[12.5px] leading-relaxed text-soft">{t("pluginScriptAgain")}</p>
+      {(one.again || one.paused) && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-soft">
+          {t(one.paused ? "pluginScriptWasPaused" : "pluginScriptAgain")}
+        </p>
       )}
       {warns.map((said) => (
         <p key={said} className="mt-2 text-[12.5px] leading-relaxed text-hue-amber">
