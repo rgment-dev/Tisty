@@ -1,0 +1,27 @@
+import { timeIn } from "./time.ts";
+
+export const en = {
+  loading: "Loading…",
+  none: "You have no recipes yet.",
+  failed: "It could not be done. Try again.",
+  untitled: "Untitled",
+  folder: "Recipes",
+  make: "New recipe",
+  bring: "Bring one from a file",
+  fresh: "New recipe",
+  blank: "## Ingredients\n\n- \n\n## Steps\n\n1. ",
+  recipe: "Recipe",
+  save: "Save",
+  discard: "Discard changes",
+  addPhoto: "Add a photo",
+  cook: "I cooked it today",
+  cooked: (day: string) => `Last cooked: ${day}`,
+  ingredients: "Ingredients",
+  buy: "Add them to my tasks",
+  bought: (tasks: number) => (tasks === 1 ? "1 task added." : `${tasks} tasks added.`),
+  keep: "Keep this version",
+  versions: "Versions",
+  goBack: "Go back to it",
+  waiting: "Somebody else changed the recipe. Your changes wait for you to decide.",
+  time: timeIn("en"),
+};

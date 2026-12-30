@@ -1,0 +1,21 @@
+{
+  "name": "Livre de recettes",
+  "description": "Garde vos recettes comme documents, avec leurs ingrédients sur le côté.",
+  "keywords": ["recettes", "cuisine", "courses"],
+  "about": "Liste vos recettes et montre chacune avec ses ingrédients sur le côté. Prenez-en une dans un fichier Word, HTML ou texte, ajoutez une photo, notez le jour où vous l'avez cuisinée, revenez à une version antérieure ou ajoutez ce qu'il faut à vos tâches.\n\nChaque recette est un document à vous : sans le plugin, elle s'ouvre comme un autre. Il ne se connecte à rien.",
+  "permissions": {
+    "docs.read": "Lister vos recettes et les montrer.",
+    "docs.write": "Créer une recette et enregistrer ce que vous changez.",
+    "docs.organize": "Créer le dossier de vos recettes et noter le jour où vous en cuisinez une.",
+    "files.pick": "Lire la recette ou la photo que vous choisissez.",
+    "files.add": "Garder la photo d'une recette dans Tisty.",
+    "history.read": "Lister les versions d'une recette.",
+    "history.keep": "Garder une version quand vous le demandez.",
+    "history.restore": "Vous proposer de revenir à une version.",
+    "tasks.write": "Ajouter les ingrédients à vos tâches.",
+    "ui.open": "Ouvrir la recette sur laquelle vous appuyez.",
+    "ui.sheets": "Montrer une recette avec ses ingrédients sur le côté.",
+    "ui.views": "Ajouter la vue de vos recettes."
+  },
+  "views": { "recipes": "Recettes" }
+}
