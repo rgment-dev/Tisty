@@ -598,6 +598,15 @@ fn a_file_of_one_that_is_not_in_order_is_not_for_another_to_take() {
 }
 
 #[test]
+fn the_folders_of_a_distribution_are_not_listened_to() {
+    let (here, linux) = (Path::new("here"), Path::new("linux"));
+    let (one, two) = (here.join("a.md"), linux.join("a.md"));
+    let all = [(here, one.as_path(), false), (linux, two.as_path(), true)];
+    let told = heard(all.into_iter());
+    assert_eq!(told, [(here.to_owned(), vec![one.clone()])].into());
+}
+
+#[test]
 fn a_round_tells_whether_the_book_is_another() {
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");

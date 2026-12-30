@@ -136,11 +136,7 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         last: None,
     };
     let stood = mirror::round(&home, &mut book, &things, &mut table);
-    let mut files: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
-    for one in &things {
-        let all = files.entry(one.root.to_owned()).or_default();
-        all.push(one.at.clone());
-    }
+    let files = heard(things.iter().map(|one| (one.root, &*one.at, one.plain)));
     Ran::Done(Told {
         noted: before.is_ok_and(|before| before != book),
         unready: (owners.iter())
@@ -151,6 +147,18 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         held: laid.held,
         files,
     })
+}
+
+/// The files to listen to, by their folder. Those in a distribution of Linux are left for the next look: listening goes
+/// to the disk by itself, and that would start one the person shut down.
+fn heard<'a>(
+    files: impl Iterator<Item = (&'a Path, &'a Path, bool)>,
+) -> BTreeMap<PathBuf, Vec<PathBuf>> {
+    let mut all: BTreeMap<PathBuf, Vec<PathBuf>> = BTreeMap::new();
+    for (root, at, _) in files.filter(|(_, _, in_linux)| !in_linux) {
+        all.entry(root.to_owned()).or_default().push(at.to_owned());
+    }
+    all
 }
 
 // Never waited for: whoever has it does all there is to do, and this one looks again later.
