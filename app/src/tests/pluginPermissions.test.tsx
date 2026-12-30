@@ -29,7 +29,7 @@ import {
   asksPermissions,
   CHECK_METHOD,
   forgetRequests,
-  MOST_QUESTIONS,
+  MOST_NOES,
   REQUEST_METHOD,
 } from "../plugins/permissions";
 import PluginAsking from "../ui/PluginAsking";
@@ -151,10 +151,10 @@ describe("permissions.ask", () => {
     expect(knock).not.toHaveBeenCalled();
   });
 
-  it("stops at so many questions, even when each is another folder", async () => {
+  it("stops at so many noes, even when each is another folder", async () => {
     standing.mockResolvedValue(NOW);
     render(<PluginAsking />);
-    for (let n = 0; n < MOST_QUESTIONS; n++) {
+    for (let n = 0; n < MOST_NOES; n++) {
       folders.mockResolvedValueOnce([{ folder: `/Volumes/${n}`, ask: "now" }]);
       const said = ask();
       await screen.findByRole("dialog");
@@ -163,6 +163,22 @@ describe("permissions.ask", () => {
     }
     folders.mockResolvedValueOnce([{ folder: "/Volumes/another", ask: "now" }]);
     expect(await ask()).toEqual(NOW);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("goes on asking while the person says yes, once for each folder", async () => {
+    standing.mockResolvedValue(NOW);
+    render(<PluginAsking />);
+    for (let n = 0; n <= MOST_NOES; n++) {
+      folders.mockResolvedValueOnce([{ folder: `/Volumes/${n}`, ask: "now" }]);
+      const said = ask();
+      await screen.findByRole("dialog");
+      await press(t("pluginNeedsGo"));
+      await said;
+    }
+    expect(knock).toHaveBeenCalledTimes(MOST_NOES + 1);
+    folders.mockResolvedValueOnce([{ folder: "/Volumes/0", ask: "now" }]);
+    await ask();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

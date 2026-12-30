@@ -2,7 +2,6 @@ use semver::Version;
 
 use crate::install;
 use crate::package::Package;
-use crate::permission::is_delicate;
 use crate::record::{Grant, Installed};
 use crate::trust::Provenance;
 use crate::update::{self, Update};
@@ -104,8 +103,7 @@ pub fn settle(package: &Package, prints: Prints<'_>, before: Before<'_>) -> Sett
             Err(why) => Settled::Refused(why),
         },
         Before::Never => {
-            let all = admission.optional().map(Grant::of);
-            let all: Vec<Grant> = all.filter(|one| !is_delicate(&one.id)).collect();
+            let all: Vec<Grant> = admission.optional().map(Grant::of).collect();
             laid_down(&admission, &all)
         }
         // What the person had turned off is not known, so nothing they could have turned off comes back on.
@@ -140,24 +138,18 @@ pub fn settle_first_over(
 ) -> Settled {
     match settle_over(package, prints, was, opens) {
         Settled::Paused(paused) if !paused.asks.iter().any(|one| left_out(was, one)) => {
-            Settled::Updated(given_at_first(paused.record, paused.asks))
+            let mut record = paused.record;
+            record.granted.extend(paused.asks);
+            Settled::Updated(record)
         }
         Settled::Updated(mut record)
             if !record.stated.unasked.iter().any(|one| left_out(was, one)) =>
         {
-            let new = std::mem::take(&mut record.stated.unasked);
-            Settled::Updated(given_at_first(record, new))
+            record.granted.append(&mut record.stated.unasked);
+            Settled::Updated(record)
         }
         other => other,
     }
-}
-
-fn given_at_first(mut record: Installed, new: Vec<Grant>) -> Installed {
-    let (apart, given): (Vec<Grant>, Vec<Grant>) =
-        new.into_iter().partition(|one| is_delicate(&one.id));
-    record.granted.extend(given);
-    record.stated.unasked.extend(apart);
-    record
 }
 
 fn left_out(was: &Installed, asked: &Grant) -> bool {

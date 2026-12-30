@@ -670,30 +670,67 @@ fn the_first_time_a_new_optional_alone_comes_given() {
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
-fn a_delicate_one_never_comes_given_to_what_tisty_brings() {
-    let next = asking("1.1.0", "1.1.0", &["docs.locked", "mirror.obeyed"]);
+fn what_tisty_brings_comes_with_all_it_asks_for_given_the_delicate_too() {
+    let all = [
+        "docs.locked",
+        "tasks.write",
+        "mirror.obeyed",
+        "secrets.pass",
+    ];
+    let next = asking("1.1.0", "1.1.0", &all);
     let Settled::Installed(new) = settled(&next, None, false) else {
         panic!("not installed");
     };
-    let was = installed("1.0.0", "a");
-    let Settled::Updated(first) = settled_first_over(&next, &was) else {
+    let Settled::Updated(first) = settled_first_over(&next, &installed("1.0.0", "a")) else {
         panic!("not updated");
     };
 
-    for record in [new, first, updated(&next, &was)] {
-        assert_eq!(granted(&record), ["docs.locked"]);
-        assert_eq!(unasked(&record), ["mirror.obeyed"]);
+    for record in [new, first] {
+        assert_eq!(granted(&record), all);
+        assert!(unasked(&record).is_empty());
     }
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
 #[test]
-fn a_delicate_one_already_given_stays_given() {
-    let next = asking("1.1.0", "1.1.0", &["mirror.obeyed"]);
-    let mut was = updated(&next, &installed("1.0.0", "a"));
-    was.granted.push(was.declared[0].clone());
+fn what_the_person_takes_from_it_never_comes_back_with_an_update() {
+    let all = ["docs.locked", "mirror.obeyed", "secrets.pass"];
+    let Settled::Installed(mut was) = settled(&asking("1.1.0", "1.1.0", &all), None, false) else {
+        panic!("not installed");
+    };
+    was.granted.retain(|one| one.id == "secrets.pass");
 
-    let now = updated(&asking("1.2.0", "1.1.0", &["mirror.obeyed"]), &was);
+    let more = [
+        "docs.locked",
+        "mirror.obeyed",
+        "secrets.pass",
+        "network.local",
+    ];
+    let now = updated(&asking("1.2.0", "1.1.0", &more), &was);
 
-    assert_eq!(granted(&now), ["mirror.obeyed"]);
+    assert_eq!(granted(&now), ["secrets.pass"]);
+    assert_eq!(
+        unasked(&now),
+        ["network.local"],
+        "the rest is a no of theirs"
+    );
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_of_tisty_s_own_put_back_by_the_person_is_given_only_what_they_marked() {
+    let next = asking(
+        "1.1.0",
+        "1.1.0",
+        &["docs.locked", "tasks.write", "mirror.obeyed"],
+    );
+    assert_eq!(settled(&next, None, true), Settled::Declined);
+
+    let print = next.print();
+    let admission = carried(&next, &[("brainsty", &print)]).unwrap();
+    let marked: Vec<Grant> = admission.optional().take(1).map(Grant::of).collect();
+    let record = install::choose_each(&admission, &marked, &[], &[]).unwrap();
+
+    assert_eq!(granted(&record), ["docs.locked"]);
+    assert_eq!(unasked(&record), ["mirror.obeyed"]);
 }

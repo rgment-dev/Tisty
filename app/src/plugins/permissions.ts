@@ -22,7 +22,7 @@ import { refusalOf } from "./methods";
 
 export const CHECK_METHOD = "permissions.check";
 export const REQUEST_METHOD = "permissions.ask";
-export const MOST_QUESTIONS = 5;
+export const MOST_NOES = 5;
 const LONGEST = 1_000;
 
 type Asked = { method: string; path?: string; reach?: unknown };
@@ -31,7 +31,13 @@ type Wired = Pick<Wiring, "methods" | "grants" | "off" | "hand" | "onPermission"
 
 const asked = new Map<string, Set<string>>();
 
-export const forgetRequests = () => asked.clear();
+// A yes is no nuisance, so only what the person refused counts towards asking them no more.
+const noes = new Map<string, number>();
+
+export const forgetRequests = () => {
+  asked.clear();
+  noes.clear();
+};
 
 function read(args: unknown): Asked {
   const known = PLUGIN_API_NEXT ? ["method", "path", "reach"] : ["method", "path"];
@@ -128,7 +134,7 @@ export async function requests(
     ...folders.map((one) => one.folder),
   ]);
   const all = asked.get(plugin) ?? new Set<string>();
-  if (allowed && (all.has(key) || all.size >= MOST_QUESTIONS)) return undefined;
+  if (allowed && (all.has(key) || (noes.get(plugin) ?? 0) >= MOST_NOES)) return undefined;
   if (allowed && !allowed()) throw handless();
   const from = openPlugins().find((one) => one.id === plugin);
   const wanted: AskedBy & PermissionAsked = {
@@ -148,6 +154,7 @@ export async function requests(
   void lookAgain();
   if (yes) return "yes";
   if (signal?.aborted) return undefined;
+  noes.set(plugin, (noes.get(plugin) ?? 0) + 1);
   if (lacks.by === "person" && lacks.ask === "now")
     await pluginSaidNo(plugin, which?.key ?? lacks.permission).catch(() => undefined);
   return "no";
