@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use tauri::webview::{PermissionKind, PermissionResponse};
@@ -68,7 +68,8 @@ pub struct Taken {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ended {
-    Taken(Taken),
+    /// Where it is kept.
+    Kept(String),
     /// The person closed it or put it aside, or whoever asked is gone.
     Declined,
     /// The system does not let Tisty use the microphone or the camera.
@@ -98,10 +99,16 @@ impl From<Said> for Ended {
     }
 }
 
+/// Keeps what the person accepts and says where. While it cannot, the window stays open with it.
+pub type Keeps = Arc<dyn Fn(&Taken) -> Answer<String> + Send + Sync>;
+
 struct Going {
     label: String,
     asked: Asked,
+    keeps: Keeps,
     ended: Sender<Ended>,
+    /// Whether leaving Tisty already stopped at it once.
+    stayed: bool,
 }
 
 /// One at a time: there is one microphone, and one person to ask.
@@ -116,7 +123,7 @@ impl Recorder {
         self.going.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn starts(&self, asked: Asked) -> Option<(String, Receiver<Ended>)> {
+    fn starts(&self, asked: Asked, keeps: Keeps) -> Option<(String, Receiver<Ended>)> {
         let mut going = self.held();
         if going.is_some() {
             return None;
@@ -126,7 +133,9 @@ impl Recorder {
         *going = Some(Going {
             label: label.clone(),
             asked,
+            keeps,
             ended,
+            stayed: false,
         });
         Some((label, waits))
     }
@@ -135,6 +144,20 @@ impl Recorder {
         let going = self.held();
         let mine = going.as_ref().filter(|one| one.label == label)?;
         Some(mine.asked.clone())
+    }
+
+    fn keeps(&self, label: &str) -> Option<(Asked, Keeps)> {
+        let going = self.held();
+        let mine = going.as_ref().filter(|one| one.label == label)?;
+        Some((mine.asked.clone(), Arc::clone(&mine.keeps)))
+    }
+
+    /// Once for each: leaving again goes on.
+    fn stays(&self) -> Option<String> {
+        let mut going = self.held();
+        let mine = going.as_mut().filter(|one| !one.stayed)?;
+        mine.stayed = true;
+        Some(mine.label.clone())
     }
 
     /// Only the first word counts: closing the window after it was accepted takes nothing back.
@@ -163,6 +186,16 @@ impl Recorder {
 /// The microphone and the camera are only for the window that records, and only the one it was opened for.
 pub fn lets(webview: &tauri::Webview, what: &PermissionKind) -> PermissionResponse {
     webview.state::<Recorder>().lets(webview.label(), what)
+}
+
+/// Whether Tisty stays open for a window that records, which then asks the person what to do with what it has.
+pub fn stays<R: tauri::Runtime>(app: &AppHandle<R>) -> bool {
+    let label = app.try_state::<Recorder>().and_then(|all| all.stays());
+    let Some(window) = label.and_then(|label| app.get_webview_window(&label)) else {
+        return false;
+    };
+    crate::viewing::brought(&window);
+    window.close().is_ok()
 }
 
 /// The window while it is open. Dropped, it closes, and what it had not handed over is gone.
@@ -198,13 +231,13 @@ impl Drop for Recording {
 }
 
 /// Nothing if one is open already.
-pub fn begin(app: &AppHandle, asked: Asked) -> Option<Recording> {
+pub fn begin(app: &AppHandle, asked: Asked, keeps: Keeps) -> Option<Recording> {
     let lang = crate::viewing::lang_of(app);
     let (title, size) = match asked.kind {
         Kind::Sound => ("recordSound", (440.0, 270.0)),
         Kind::Photo => ("recordPhoto", (560.0, 480.0)),
     };
-    let (label, waits) = app.state::<Recorder>().starts(asked)?;
+    let (label, waits) = app.state::<Recorder>().starts(asked, keeps)?;
     let page = tauri::WebviewUrl::App(crate::refusing::page(lang).into());
     let made = crate::engine::window(app, &label, page)
         .title(crate::native::text(lang, title))
@@ -284,8 +317,8 @@ pub fn recording_taken(
 }
 
 fn accepted(recorder: &Recorder, label: &str, bytes: &[u8]) -> Answer<()> {
-    let asked = recorder
-        .asked(label)
+    let (asked, keeps) = recorder
+        .keeps(label)
         .ok_or_else(|| Refusal::of("notAllowed"))?;
     if bytes.len() > LARGEST {
         return Err(Refusal::about(
@@ -295,7 +328,8 @@ fn accepted(recorder: &Recorder, label: &str, bytes: &[u8]) -> Answer<()> {
     }
     let form = Form::of(asked.kind, bytes).ok_or_else(|| Refusal::of("cannotRead"))?;
     let bytes = bytes.to_vec();
-    recorder.ends(label, Ended::Taken(Taken { bytes, form }));
+    let at = keeps(&Taken { bytes, form })?;
+    recorder.ends(label, Ended::Kept(at));
     Ok(())
 }
 

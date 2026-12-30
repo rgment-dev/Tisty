@@ -1,12 +1,10 @@
 //! Records for a plugin, in a window of Tisty's: the plugin learns of a file only once the person accepts it.
 
-use std::io::ErrorKind;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 use tauri::Manager;
-use tisty_core::Error;
-use tisty_core::api::documents::attach::{self, Kept, Via};
+use tisty_core::api::documents::attach::{self, Via};
 use tisty_plugin::calls::device::{DeviceRecord, LONGEST_SECONDS, Recorded};
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
@@ -15,10 +13,9 @@ use super::Asked;
 use crate::answers::attaching::Keeping;
 use crate::answers::pasting::{Part, Uploads, taken};
 use crate::answers::plugins::name_of;
-use crate::plugin_bridge::why::failed;
 use crate::plugin_bridge::{caught_up, json as said};
-use crate::recording::{self, Ended, Kind, LARGEST, Taken};
-use crate::{Session, held};
+use crate::recording::{self, Ended, Keeps, Kind, LARGEST, Taken};
+use crate::{Answer, Refusal, Session, held};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     let DeviceRecord { kind, seconds } = read(asked.args)?;
@@ -36,20 +33,29 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             kind,
             seconds: seconds.0.map_or(LONGEST_SECONDS, |most| most.0) as u32,
         },
+        keeps(asked.app.clone(), asked.record.id.clone(), kind),
     )
     .ok_or(Refused::Busy)?;
     let ended = window.ended(asked.stopped);
     if (asked.stopped)() {
         return Err(Refused::Cancelled.into());
     }
-    let settled = accepted(ended)?.map(|taken| {
+    Ok(said(&settled(ended)?)?)
+}
+
+/// In the window's own thread, which the person still has in front if it cannot be.
+fn keeps(app: tauri::AppHandle, plugin: String, kind: Kind) -> Keeps {
+    Arc::new(move |taken| {
         let _asked = crate::UNFINISHED.after();
-        let lang = crate::viewing::lang_of(asked.app);
-        let name = crate::native::text(lang, called(kind));
-        let turn = asked.app.state::<Keeping>().turn();
-        kept(&session, &turn, &asked.record.id, (name, &taken))
-    });
-    Ok(said(&settled_as(settled.transpose()?)?)?)
+        let name = crate::native::text(crate::viewing::lang_of(&app), called(kind));
+        let turn = app.state::<Keeping>().turn();
+        kept(
+            &app.state::<Mutex<Session>>(),
+            &turn,
+            &plugin,
+            (name, taken),
+        )
+    })
 }
 
 fn called(kind: Kind) -> &'static str {
@@ -59,28 +65,21 @@ fn called(kind: Kind) -> &'static str {
     }
 }
 
-/// Nothing when the person said no.
-fn accepted(ended: Ended) -> Result<Option<Taken>, Refused> {
-    match ended {
-        Ended::Taken(taken) => Ok(Some(taken)),
-        Ended::Declined => Ok(None),
-        Ended::Barred => Err(Refused::Barred),
-        Ended::Absent => Err(Refused::Absent),
-        Ended::Failed => Err(Refused::Failed),
-    }
-}
-
-fn settled_as(kept: Option<Kept>) -> Result<Settled, Refused> {
-    let things = kept
+fn settled(ended: Ended) -> Result<Settled, Refused> {
+    let (answer, at) = match ended {
+        Ended::Kept(at) => (Outcome::Done, Some(at)),
+        Ended::Declined => (Outcome::Declined, None),
+        Ended::Barred => return Err(Refused::Barred),
+        Ended::Absent => return Err(Refused::Absent),
+        Ended::Failed => return Err(Refused::Failed),
+    };
+    let things = at
         .iter()
-        .map(|one| serde_json::from_value(json!({ "attached": one.at })))
+        .map(|at| serde_json::from_value(json!({ "attached": at })))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| Refused::Failed)?;
     Ok(Settled {
-        answer: match kept {
-            Some(_) => Outcome::Done,
-            None => Outcome::Declined,
-        },
+        answer,
         things,
         print: None,
         review: None,
@@ -92,7 +91,7 @@ fn kept(
     turn: &Mutex<()>,
     plugin: &str,
     (name, what): (&str, &Taken),
-) -> Result<Kept, Fault> {
+) -> Answer<String> {
     let root = held(session).paths.data().to_path_buf();
     let most = LARGEST as u64;
     let whole = Part {
@@ -104,21 +103,11 @@ fn kept(
     };
     let laid = taken(&Uploads::default(), whole, most, |source, _| {
         let _alone = turn.lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(attach::keep(source, &root, most))
-    });
-    let (kept, _) = laid.ok().flatten().ok_or(Refused::Failed)?;
-    let kept = kept.map_err(unkept)?;
-    held(session)
-        .as_plugin(plugin, |now| now.commit(kept.told(Via::Plugin)))
-        .map_err(unkept)?;
-    Ok(kept)
-}
-
-fn unkept(why: Error) -> Fault {
-    match why {
-        Error::Io(why) if why.kind() == ErrorKind::StorageFull => Refused::Full.into(),
-        why => failed(why),
-    }
+        Ok(attach::keep(source, &root, most)?)
+    })?;
+    let (kept, _) = laid.ok_or_else(|| Refusal::about("cannotRead", name))?;
+    held(session).as_plugin(plugin, |now| now.commit(kept.told(Via::Plugin)))?;
+    Ok(kept.at)
 }
 
 #[cfg(test)]

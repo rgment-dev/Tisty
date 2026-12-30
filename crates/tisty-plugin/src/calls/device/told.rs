@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::told::{BARRED, FULL, INVALID, NEXT, NO_CLICK};
+use crate::calls::things::told::{BARRED, INVALID, NEXT, NO_CLICK};
 use crate::calls::things::{Outcome, Thing};
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -28,7 +28,6 @@ impl Described for DeviceRecord {
                 Refused::Absent,
                 "This computer has no microphone or no camera.",
             ),
-            FULL,
         ],
         limits: &[("secondsMost", LONGEST_SECONDS as u64)],
         ..NEXT
