@@ -137,13 +137,17 @@ impl World {
                 root: &self.paths.docs(),
                 cache: None,
                 computer: &DeviceId(HERE.into()),
-                reaches,
+                reaches: &|by, kept, _| reaches(by, kept),
                 owned: &|by, key| match key {
                     "shut" => Err(Why::Failed),
                     _ if *by != whose() => Ok(None),
                     _ => Ok(self.owned.get(key).cloned()),
                 },
-                places: &|_, place| match place {
+                lets: &|_, _, at, _| match at.ends_with("shut.md") {
+                    true => Err(Why::Barred),
+                    false => Ok(()),
+                },
+                places: &|_, place, _| match place {
                     "away" => Err(Why::NoPlace),
                     "moved" => Err(Why::Moved),
                     _ => Ok(Place {
@@ -1699,4 +1703,31 @@ fn what_a_plugin_keeps_takes_nothing_back_and_opens_no_other_document() {
     wide.of.made_here = true;
     assert_eq!(wide.fits(), Err(Unset::Everything));
     assert!(!serde_json::to_string(&plain()).unwrap().contains("own"));
+}
+
+#[test]
+fn a_file_that_may_not_be_kept_where_it_ends_up_waits_alone() {
+    let mut world = World::new();
+    let plans = world.doc(NOTES);
+    let shut = world.doc(&NOTES.replace("plans", "shut"));
+    world.with(&plain());
+    let laid = world.due();
+    let due: Vec<&Of> = laid.due.iter().map(|one| &one.id).collect();
+    assert_eq!(due, [&Of::Doc(plans)]);
+    let held: Vec<_> = laid.held.iter().map(|one| (&one.doc, one.why)).collect();
+    assert_eq!(held, [(&Some(Of::Doc(shut)), Why::Barred)]);
+    assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn what_signs_a_file_says_again_who_set_it_its_union_and_its_place() {
+    for loose in [false, true] {
+        let by = Whose {
+            plugin: "one.example".into(),
+            loose,
+        };
+        let from = signed(&named(&by, "notes"), "codex@Ubuntu");
+        assert_eq!(unsigned(&from), Some((by, "notes", "codex@Ubuntu")));
+    }
+    assert_eq!(unsigned("one.example/notes"), None);
 }
