@@ -33,16 +33,17 @@ test("the command adds a task", async (t) => {
 
 | Opción | Uso |
 | :-- | :-- |
-| `answers` | Define la respuesta de una llamada: un valor o una función |
+| `answers` | Define la respuesta de una llamada: un valor o una función. Una llamada para la que el Tisty simulado no tiene respuesta, como las de `history.*`, se rechaza hasta que la definas aquí |
 | `without` | Retira permisos, para probar un rechazo |
 | `language` | Elige el idioma |
 
 | Función | Uso |
 | :-- | :-- |
 | `mine.open("view.html")` | Abre una vista, un bloque o una hoja |
+| `mine.open("view.html", { near: "2026-01-01-trip.md" })` | Abre una vista como si la persona tuviera abierto ese documento. El plugin solo lo sabe si puede leerlo |
 | `mine.command("count", { doc })` | Ejecuta un comando |
 | `mine.ask(view, "events.changed", …)` | Envía un evento al plugin |
-| `mine.ask(view, "live.changed", { watch: "w-1", kind: "whole", value })` | Le da al plugin la nueva respuesta de lo que observa. `w-1` es la primera llamada que observó, `w-2` la segunda. Desde la API 1.1 |
+| `mine.change(view, "tasks.list", value)` | Le avisa a la página que cambió lo que lee con `watch` y le da la nueva respuesta. Desde la API 1.1 |
 | `mine.asked("tasks.create")` | Devuelve una lista con las veces que el plugin hizo esa llamada y sus parámetros |
 | `refuses("busy")` | Responde con un rechazo |
 | `eventually(…)` | Espera a que se cumpla una condición |
