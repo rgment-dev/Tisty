@@ -242,9 +242,8 @@ export interface TistyMethods
   /**
    * Saves what is held. If somebody else wrote meanwhile, Tisty puts both together and changes no
    * byte nobody touched. When it cannot, it answers waiting and the draft stays. An entry of a type
-   * no plugin rewrites whole, as a day of the diary is, goes in only when the person typed all that
-   * is held. Permission `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium).
-   * Since 1.1.
+   * no plugin rewrites whole goes in only when the person typed all that is held. Permission
+   * `docs.add` (medium) or `docs.write` (medium) or `blocks.write` (medium). Since 1.1.
    */
   "drafts.save": { args: DraftsSaveArgs; value: Settled };
   /**
