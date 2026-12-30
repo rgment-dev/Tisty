@@ -4,16 +4,20 @@ use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::Union;
 use tisty_core::model::{DocId, Kept};
-use tisty_plugin::bridge::holds;
-use tisty_plugin::calls::mirror::{MirrorAsked, MirrorSet};
+use tisty_plugin::bridge::{holds, unlocks};
+use tisty_plugin::calls::mirror::{MirrorAsked, MirrorList, MirrorSet};
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
-use crate::plugin_bridge::{caught_up, doc_named, doc_reached, doc_within, lacks};
+use crate::plugin_bridge::{
+    caught_up, doc_judged, doc_named, doc_reached, doc_within, json, lacks,
+};
 use crate::{Session, held};
 
 mod asked;
+pub mod here;
+mod list;
 
 const DOCS: &str = "docs.read";
 
@@ -22,6 +26,11 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     let session = asked.app.state::<Mutex<Session>>();
     match asked.door.name {
         "mirror.set" => set(&session, asked.record, asked.args),
+        "mirror.list" => {
+            let args = read::<MirrorList>(asked.args)?;
+            caught_up(&session)?;
+            Ok(json(&list::list(&session, asked.record, args)?)?)
+        }
         _ => Err(Refused::Unknown.into()),
     }
 }
@@ -56,6 +65,26 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
 fn reached(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     doc_within(state, record, kept, permission)
         && (!holds(record, DOCS) || doc_reached(state, record, kept))
+}
+
+/// The same, for whoever says by itself what is held back.
+fn reached_when(
+    state: &State,
+    record: &Installed,
+    kept: &Kept,
+    permission: &str,
+    held_back: bool,
+) -> bool {
+    let judged = |one| doc_judged(state, record, kept, one, held_back);
+    judged(permission) && (!holds(record, DOCS) || judged(DOCS))
+}
+
+/// Whether some permission of the mirrors lets the plugin see that a document is there.
+fn seen_by(state: &State, record: &Installed, kept: &Kept) -> bool {
+    let shut = !unlocks(record) && state.shut(kept.id);
+    let any = ["mirror.out", "mirror.in"];
+    any.iter()
+        .any(|one| holds(record, one) && reached_when(state, record, kept, one, shut))
 }
 
 #[cfg(test)]

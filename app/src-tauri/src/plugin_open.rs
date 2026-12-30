@@ -137,6 +137,15 @@ pub(crate) fn wanted(cache: &Path, community: bool, id: &str) -> Option<Installe
     record(cache, id).filter(|record| still_wanted(cache, &marks, community, record))
 }
 
+/// Every plugin the person wants on, as they approved it.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn all_wanted(cache: &Path, community: bool) -> Vec<Installed> {
+    let marks = crate::plugin_health::marks(cache);
+    let mut all = records(cache);
+    all.retain(|record| still_wanted(cache, &marks, community, record));
+    all
+}
+
 /// Of what the person picked for each `plugin/mode`, only that of the plugins they want on.
 pub(crate) fn left_on(
     session: &Session,
