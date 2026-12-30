@@ -37,5 +37,10 @@
   "pluginUnsavedCloseYes": "Close without saving",
   "pluginUnsavedQuit": "“{{name}}” says there are changes it has not saved. Quit Tisty without saving them?",
   "pluginUnsavedQuitYes": "Quit without saving",
-  "pluginUnsavedStay": "Stay"
+  "pluginUnsavedStay": "Stay",
+  "reviewChange": "A change to “{{name}}”",
+  "reviewNew": "A new document: “{{name}}”",
+  "reviewRuns": "It is a script that can run on this computer.",
+  "reviewStale": "The document changed after this was proposed.",
+  "reviewUntitled": "Untitled"
 }

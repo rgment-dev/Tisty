@@ -86,6 +86,14 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::live::plugin_unwatch,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::history::plugin_history_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::review_shown,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::review_take,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::review_leave,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::reviews::deciding::reviews_told,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,
@@ -108,6 +116,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_linked_approve,
         answers::plugins::plugin_linked_approved,
         answers::plugins::plugin_linked_withdraw,
+        answers::plugins::sites::plugin_sites,
+        answers::plugins::sites::plugin_site_withdraw,
         plugin_bridge::agents::plugin_linked_yes,
         plugin_bridge::agents::plugin_agents_yes,
         plugin_bridge::agents::plugin_agents_write,
@@ -150,6 +160,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_items::plugin_sees,
         plugin_media::plugin_media,
         plugin_bridge::aimed::plugin_cites,
+        plugin_bridge::aimed::plugin_follow,
         plugin_bridge::aimed::plugin_link,
         plugin_rounds::plugin_round,
         plugin_rounds::plugin_round_held,
@@ -165,6 +176,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_save::plugin_save,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_at,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed_forget,
         #[cfg(tisty_flag = "plugin_api_next")]

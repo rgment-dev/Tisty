@@ -9,7 +9,9 @@ use crate::{Error, Result};
 mod compared;
 mod logged;
 pub mod named;
-pub use compared::{Compared, LINES_AT_MOST, LeftOut, Line, Lines, Side, by_lines, compared};
+pub use compared::{
+    Compared, LINES_AT_MOST, LeftOut, Line, Lines, Side, between, by_lines, compared,
+};
 pub use logged::{Logged, Machines, Row, kept_earlier, logged, rows};
 
 pub const FOLDER: &str = "history";

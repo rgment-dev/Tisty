@@ -1,8 +1,13 @@
 use serde_json::Value;
 use tauri::AppHandle;
+use tisty_core::model::Kept;
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::family::Door;
 use tisty_plugin::record::Installed;
+
+use crate::Session;
+use crate::plugin_bridge::{doc_reached, doc_within};
 
 mod activity;
 mod clock;
@@ -14,13 +19,15 @@ pub mod history;
 pub mod live;
 mod mirror;
 mod network;
-mod reviews;
+pub mod reviews;
 mod scripts;
-mod selected;
+pub mod selected;
 pub mod store;
 #[cfg(tisty_flag = "plugin_talks")]
 pub mod talks;
 mod tending;
+
+const DOCS: &str = "docs.read";
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
 // Until the pieces that answer are in, nothing reads all of it.
@@ -36,6 +43,12 @@ pub struct Asked<'a> {
     pub pressed: bool,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
     pub stopped: &'a dyn Fn() -> bool,
+}
+
+// What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
+fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
+    doc_within(&now.state, record, kept, permission)
+        && (!holds(record, DOCS) || doc_reached(&now.state, record, kept))
 }
 
 type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;

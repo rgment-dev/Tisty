@@ -43,12 +43,15 @@ impl Answers {
 
     // The last word is the person's, wherever they said it: what they took away in an older Tisty takes with it what came from there.
     fn taken_since(&self, now: &Installed, asked: &Grant) -> bool {
-        let itself = (!is_newer(asked)).then_some(asked.id.as_str());
-        covering::came_from(&asked.id).chain(itself).any(|id| {
+        let taken = |id: &str| {
             let mut declared = now.declared.iter().filter(|one| one.id == id);
             declared.any(|one| !now.has_granted(one))
                 && !self.refused.iter().any(|one| one.id == id)
-        })
+        };
+        // What came from several stays while one of them is still on.
+        let still = |id: &str| now.granted.iter().any(|one| one.id == id);
+        let from = || covering::came_from(&asked.id);
+        (!is_newer(asked) && taken(&asked.id)) || (!from().any(still) && from().any(taken))
     }
 
     /// What they said of that one, in the very same package: given, with the place they chose for it, or refused.

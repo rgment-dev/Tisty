@@ -15,6 +15,7 @@ import type {
   Stored,
 } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
+import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
 import type { ClockRangArgs, ClockSetArgs } from "./clock";
 import type { DeviceRecordArgs } from "./device";
 import type {
@@ -166,6 +167,8 @@ export interface RefusalData extends Before.RefusalData {
 export interface TistyMethods
   extends Omit<
     Before.TistyMethods,
+    | "card.copyPath"
+    | "card.openMenu"
     | "docs.addEntry"
     | "docs.append"
     | "docs.create"
@@ -329,7 +332,7 @@ export interface TistyMethods
    * mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it
    * runs and its settings. Permission `mirror.in` (risky) or `mirror.out` (critical) or
    * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `secrets.pass`
-   * (critical) too. Since 1.1.
+   * (critical) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -338,7 +341,7 @@ export interface TistyMethods
    * to keep is told too, on its own. When two documents go to one file, neither is written until
    * the person chooses, with reviews.open, and their choice is kept on that computer. Permission
    * `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
-   * `mirror.runnable` (critical). Since 1.1.
+   * `mirror.runnable` (critical). Part of it needs `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -376,13 +379,16 @@ export interface TistyMethods
   "network.signIn": { args: NetworkSignInArgs; value: SignedIn };
   /**
    * Proposes a change to a document, or a new one, without writing it. It waits until the person
-   * takes it or leaves it, so it always answers waiting. Permission `reviews.propose` (minimal).
-   * Since 1.1.
+   * takes it or leaves it, on the computer where it was proposed. It answers done, and nothing
+   * waits, when the document says so already. Without docs.read it always answers waiting, so it
+   * tells nothing of the document, and one that cannot be taken the person can only leave.
+   * Permission `reviews.propose` (minimal). Since 1.1.
    */
   "reviews.propose": { args: ReviewsProposeArgs; value: Settled };
   /**
-   * Lists what waits for the person to decide. Only of what the plugin may read. Permission
-   * `reviews.read` (medium). Since 1.1.
+   * Lists what waits for the person to decide. Only of what the plugin may read, the newest first.
+   * What it proposed itself comes too, and what is out of its reach is neither told nor counted.
+   * Permission `reviews.read` (medium). Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**
@@ -571,6 +577,20 @@ export interface TistyMethods
    * title too. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
+  /**
+   * Copies the whole path of one place of the document, for the person to open it. Once for a click
+   * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
+   * folder where the plugin sees {home}, and the plugin never receives the whole path. Permission
+   * `ui.cards` (minimal) and `ui.copy` (medium). Since 1.0.
+   */
+  "card.copyPath": { args: CardCopyPathArgs; value: null };
+  /**
+   * Opens Tisty's own menu of one place of the document, to pause or resume it. It opens once for a
+   * click or a key in the card, within a second, and never out of the card. Tisty draws it, names
+   * the place and does what the person chooses. It answers the same whatever they choose, or if
+   * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
+   */
+  "card.openMenu": { args: CardOpenMenuArgs; value: null };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each
