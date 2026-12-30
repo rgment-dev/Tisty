@@ -18,6 +18,17 @@
         "unfit": "Se repite con más frecuencia de la que Tisty puede despertar al plugin."
       }
     },
+    "clock.list": {
+      "does": "Lista las alarmas que pidió el plugin.",
+      "notes": [
+        "No incluye una que ya sonó y no se repite. Sí incluye la que la persona apagó."
+      ],
+      "params": {},
+      "errors": {
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "La llamada incluye parámetros que no son válidos."
+      }
+    },
     "live.watch": {
       "does": "Vigila algo que Tisty guarda y avisa al plugin cada vez que cambia.",
       "notes": [
@@ -110,6 +121,15 @@
         "day": "Un día, aunque esa noche cambie la hora.",
         "week": "Una semana.",
         "month": "Un mes. Si un mes no tiene ese día, se usa el último."
+      }
+    },
+    "ClockAlarm": {
+      "is": "Una alarma del plugin.",
+      "fields": {
+        "alarm": "Nombre de la alarma, como se dio en `clock.set`.",
+        "every": "Cada cuánto despierta al plugin, o `null` si es una sola vez.",
+        "next": "Cuándo despierta al plugin la próxima vez, como `2026-12-21T09:30`, en la hora local de la persona. Es `null` mientras está apagada.",
+        "off": "`true` si la persona la apagó en Configuración. Solo ella puede volver a encenderla."
       }
     },
     "Opened": {

@@ -18,6 +18,17 @@
         "unfit": "It repeats more often than Tisty can wake the plugin."
       }
     },
+    "clock.list": {
+      "does": "Lists the alarms the plugin has set.",
+      "notes": [
+        "One that has rung and does not repeat is not included. One the person turned off is."
+      ],
+      "params": {},
+      "errors": {
+        "denied": "The plugin does not have the permission the call needs.",
+        "invalid": "The call includes parameters that are not valid."
+      }
+    },
     "live.watch": {
       "does": "Watches something Tisty holds and tells the plugin each time it changes.",
       "notes": [
@@ -110,6 +121,15 @@
         "day": "A day, even if the clocks change that night.",
         "week": "A week.",
         "month": "A month. A month without that day uses its last one."
+      }
+    },
+    "ClockAlarm": {
+      "is": "An alarm of the plugin.",
+      "fields": {
+        "alarm": "Name of the alarm, as given in `clock.set`.",
+        "every": "How often it wakes the plugin, or `null` if it is only once.",
+        "next": "When it wakes the plugin next, such as `2026-12-21T09:30`, in the person's local time. It is `null` while it is off.",
+        "off": "`true` if the person turned it off in Settings. Only they can turn it on again."
       }
     },
     "Opened": {
