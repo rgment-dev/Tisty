@@ -92,6 +92,16 @@ impl Room {
         std::fs::read_to_string(self.root.join(name)).ok()
     }
 
+    fn lets_go(&self) -> Result<Vec<Stood>, Unread> {
+        let all = Pause {
+            mirror: "m".into(),
+            doc: None,
+            place: None,
+        };
+        let roots = BTreeMap::from([("m/out".to_owned(), self.root.clone())]);
+        let_go(&self.home, "dev_here", &all, true, &roots)
+    }
+
     // Each document goes to the file of its name; `a+b` goes where `a` does.
     fn round(&mut self) -> Vec<Act> {
         let was = self.docs.clone();
@@ -1353,6 +1363,8 @@ fn all_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
         for one in std::fs::read_dir(folder).unwrap().flatten() {
             match one.path().is_dir() {
                 true => folders.push(one.path()),
+                // Held, some systems let nobody read it.
+                false if one.path().extension().is_some_and(|ext| ext == "lock") => {}
                 false => drop(all.insert(one.path(), std::fs::read(one.path()).unwrap())),
             }
         }
@@ -1438,4 +1450,45 @@ fn what_lets_a_file_be_written_is_told_which_one_it_is() {
     let acts: Vec<Act> = told.iter().map(|one| one.act).collect();
     assert_eq!(acts, [Act::Write, Act::Wait(Why::Unagreed)]);
     assert!(!room.root.join("b.md").exists());
+}
+
+// Whoever calls the round holds a lock of its own all along, as the app does.
+#[test]
+fn nothing_is_let_go_while_a_round_writes_and_nothing_is_left_halfway() {
+    struct LetsGo<'a>(&'a Room, Vec<Unread>);
+    impl Desk for LetsGo<'_> {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            Err(Why::Failed)
+        }
+
+        fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
+            let before = (all_in(&self.0.home), all_in(&self.0.root));
+            self.1.push(self.0.lets_go().unwrap_err());
+            assert_eq!((all_in(&self.0.home), all_in(&self.0.root)), before);
+            Ok(())
+        }
+    }
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n");
+    room.doc("b.md", "two\n");
+    std::fs::create_dir_all(&room.home).unwrap();
+    let outer = std::fs::File::create(room.home.join("round.lock")).unwrap();
+    outer.lock().unwrap();
+
+    let form = Form::default();
+    let things = things(&room, &form);
+    let mut book = Book::open(&room.home, "dev_here").unwrap();
+    let mut desk = LetsGo(&room, Vec::new());
+    let told = round(&room.home, &mut book, &things, &mut desk);
+    let told: Vec<Act> = told.iter().map(|one| one.act).collect();
+    assert_eq!(told, [Act::Write; 2]);
+    assert_eq!(desk.1, [Unread::Busy, Unread::Busy]);
+    assert_eq!(
+        (room.says("a.md"), room.says("b.md")),
+        (Some("one\n".into()), Some("two\n".into()))
+    );
+
+    let told: Vec<Act> = room.lets_go().unwrap().iter().map(|one| one.act).collect();
+    assert_eq!(told, [Act::Leave; 2], "with the round over, both go");
+    assert_eq!((room.says("a.md"), room.says("b.md")), (None, None));
 }
