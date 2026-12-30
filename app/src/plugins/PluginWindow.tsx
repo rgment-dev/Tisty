@@ -17,7 +17,7 @@ import {
 } from "../api/pluginKeeping";
 import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginsResume } from "../api/pluginStart";
-import { pluginLinkedWithdraw } from "../api/plugins";
+import { pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { leftUnsaved } from "../saving";
@@ -29,6 +29,7 @@ import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissio
 import PluginPlaced from "../ui/PluginPlaced";
 import { useRemoving } from "../ui/PluginRemoving";
 import PluginSettings from "../ui/PluginSettings";
+import PluginSites from "../ui/PluginSites";
 import PluginStanding, { standsWell } from "../ui/PluginStanding";
 import PluginSystem from "../ui/PluginSystem";
 import { mild, risky, strong } from "../ui/Rows";
@@ -199,6 +200,12 @@ export default function PluginWindow({ id, permission }: Props) {
             onTake={(pattern) =>
               doing(pluginLinkedWithdraw(id, pattern), fill("pluginApprovedTaken", name))
             }
+          />
+          <PluginSites
+            id={id}
+            kept={kept}
+            working={working}
+            onTake={(site) => doing(pluginSiteWithdraw(id, site), fill("pluginSitesTaken", site))}
           />
           {PLUGIN_API_NEXT && (
             <PluginPlaced

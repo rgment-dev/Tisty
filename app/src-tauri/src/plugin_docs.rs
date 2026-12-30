@@ -77,6 +77,16 @@ enum Whose {
     Plugin,
 }
 
+/// Whether what that hand wrote is the person's own: only the sheet of what comes with Tisty writes as they do.
+pub fn persons(approved: &Approved, hand: &tisty_core::model::Hand) -> bool {
+    let tisty_core::model::Hand::Sheet(id) = hand else {
+        return false;
+    };
+    approved
+        .record(id)
+        .is_some_and(|record| record.came_with_tisty())
+}
+
 impl Hand {
     /// Whether these are the words of the capture, whatever blanks go around them.
     pub fn wrote(&self, said: &str) -> bool {
