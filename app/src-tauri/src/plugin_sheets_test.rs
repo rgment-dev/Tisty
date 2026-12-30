@@ -820,6 +820,12 @@ fn one_that_only_reads_takes_the_type_of_another_from_nobody_unasked() {
 #[cfg(tisty_flag = "plugin_api_next")]
 fn without_write(mut one: (Installed, Opened)) -> (Installed, Opened) {
     one.0.granted.retain(|grant| grant.id != "docs.write");
+    // Taken back while required, the plugin would not open at all.
+    let mut asked = one.0.declared.iter_mut();
+    asked
+        .find(|grant| grant.id == "docs.write")
+        .unwrap()
+        .required = false;
     one
 }
 
