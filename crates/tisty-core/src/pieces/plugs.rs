@@ -67,15 +67,25 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
         return in_table(&table);
     }
     // Nobody here reads it whole, and the program it is for may.
+    ends_in(at, &SETTINGS) && names(text, connects)
+}
+
+/// Whether the words a plugin puts on top of a file would connect a program or have one run something: in a header, by
+/// what it declares, and anywhere, by what some programs run as they read it.
+pub fn declared(head: &str) -> bool {
+    let top = head.trim_start_matches(super::BOM).trim_start();
+    let header = ["---", "+++"].iter().any(|one| top.starts_with(one));
+    let runs = |name: &str| connects(name) || name.eq_ignore_ascii_case("hooks");
+    (header && names(top, runs)) || head.contains("!`") || head.contains("```!")
+}
+
+/// Whether a text nobody here reads whole has one of these names, however it is written.
+fn names(text: &str, one: impl Fn(&str) -> bool) -> bool {
     let words = |text: &str| {
         let mut all = text.split(|one: char| !(one.is_alphanumeric() || "_-".contains(one)));
-        all.any(connects)
+        all.any(&one)
     };
-    ends_in(at, &SETTINGS)
-        && (words(text)
-            || escapes(text)
-            || words(&joined(text, true))
-            || words(&joined(text, false)))
+    words(text) || escapes(text) || words(&joined(text, true)) || words(&joined(text, false))
 }
 
 /// The text with no backslash, since one may cut a name in two: some readers keep the letter after it, others drop both,

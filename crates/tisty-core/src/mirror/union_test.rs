@@ -135,6 +135,7 @@ impl World {
                     true => Err(Why::Barred),
                     false => Ok(()),
                 },
+                runs: &|at| at.ends_with("run.sh"),
                 places: &|_, place, _| match place {
                     "away" => Err(Why::NoPlace),
                     "moved" => Err(Why::Moved),
@@ -272,6 +273,29 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
     assert_eq!(read(born).fits(), Err(Unset::Born));
     let crlf = json!([{ "place": "o", "at": "{id}", "form": { "head": "---\r\n" } }]);
     assert_eq!(but("/to", crlf), Unset::Endings);
+    let headed = |head: &str| json!([{ "place": "o", "at": "{id}.md", "form": { "head": head } }]);
+    for head in [
+        "---\nmcpServers:\n  x: {}\n---\n",
+        "---\nname: x\nmcp-servers: [y]\n---\n",
+        "---\n\"m\\x63pServers\": {}\n---\n",
+        "\n---\nhooks:\n  Stop: []\n---\n",
+        "---\nHooks:\n",
+        "---\n? \"ho\\\n  oks\"\n: x\n---\n",
+        "+++\n[hooks]\n+++\n",
+        "Now: !`whoami`\n",
+        "```!\nwhoami\n```\n",
+    ] {
+        assert_eq!(but("/to", headed(head)), Unset::Declares, "{head}");
+    }
+    for head in [
+        "<!-- MCP servers and hooks, kept by Tisty -->\n",
+        "---\nname: x\nalwaysApply: true\nglobs: \"*.rs\"\n---\n",
+        "# Do not edit!\n",
+    ] {
+        let mut one = base.clone();
+        one["to"] = headed(head);
+        assert_eq!(read(one).fits(), Ok(()), "{head}");
+    }
     let twice = json!([{ "place": "o", "at": "{id}.md" }, { "place": "o", "at": "{ID}.md" }]);
     assert!(matches!(but("/to", twice), Unset::Twice | Unset::At(_)));
     let nobody = Unset::At(Astray::Without("a:b".into()));
@@ -465,6 +489,25 @@ fn a_place_that_is_not_here_holds_only_itself() {
     assert_eq!(laid.due.len(), 1);
     let whys: Vec<_> = laid.held.iter().map(|one| one.why).collect();
     assert_eq!(whys, [Why::NoPlace, Why::Moved]);
+}
+
+#[test]
+fn a_file_another_program_runs_asks_each_time_though_nobody_asked_for_it() {
+    for (at, back, asks) in [
+        ("run.sh", false, true),
+        ("run.sh", true, true),
+        ("one.md", false, false),
+    ] {
+        let mut world = World::new();
+        world.doc("# One\n");
+        let mut union = plain();
+        union.of = serde_json::from_value(json!({ "kinds": ["doc"] })).unwrap();
+        union.to[0].at = at.into();
+        union.ways.back = back;
+        world.with(&union);
+        let due = world.due().due;
+        assert_eq!((due[0].asks.out, due[0].asks.back), (asks, false), "{at}");
+    }
 }
 
 #[test]

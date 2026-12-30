@@ -15,7 +15,7 @@ use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
-use crate::pieces::{Piece, Unfit, connects_by_name};
+use crate::pieces::{Piece, Unfit, connects_by_name, declared};
 use crate::plugin_data::{Gone, Refused, Slot};
 use crate::selecting::{Selection, Sight, Wanted};
 use crate::{Error, State};
@@ -89,6 +89,8 @@ pub enum Unset {
     Targets,
     /// The fixed words of a target say how its lines end, which each file says for itself.
     Endings,
+    /// They would connect a program over MCP, or have one run something.
+    Declares,
     NoWay,
     /// Nothing says how a new file is, or two words say it.
     Born,
@@ -145,8 +147,12 @@ impl Union {
                 return Err(Unset::Twice);
             }
             files.insert((place, file, part));
-            if (one.form.head.as_deref()).is_some_and(|head| head.contains('\r')) {
+            let head = one.form.head.as_deref().unwrap_or_default();
+            if head.contains('\r') {
                 return Err(Unset::Endings);
+            }
+            if declared(head) {
+                return Err(Unset::Declares);
             }
             if let Some(part) = one.when.names().next() {
                 return Err(Unset::Part(part.to_owned()));
@@ -300,6 +306,8 @@ pub struct Here<'a> {
     pub places: &'a dyn Fn(&Whose, &str, Ways) -> Result<Place, Why>,
     /// Why one file of a place may not be kept, by where it ends up.
     pub lets: Lets<'a>,
+    /// Whether another program runs a file by its name. Each change of one waits for the person, asked for or not.
+    pub runs: &'a dyn Fn(&Path) -> bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -576,6 +584,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                 };
                 let doc = kept.id.to_string();
                 let been = book.been(&mirror, &doc);
+                let runs = (here.runs)(&to);
                 laid.due.push(Due {
                     mirror: mirror.clone(),
                     from: from.clone(),
@@ -587,7 +596,10 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     root: root.clone(),
                     ways,
                     short: union.ways.but(ways),
-                    asks: union.asks,
+                    asks: Ways {
+                        out: union.asks.out || runs,
+                        ..union.asks
+                    },
                     // Let out here once, it goes on; what is for one computer waits each time.
                     elsewhere: union.elsewhere
                         && !words_here(kept, here.computer)
