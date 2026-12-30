@@ -64,6 +64,26 @@ fn an_entry_goes_on_by_its_id_while_the_others_change() {
 }
 
 #[test]
+fn words_read_before_a_later_save_are_never_told_as_the_last_ones() {
+    let room = room();
+    let (who, doc) = (newer(), room.doc(SHEET));
+    let was = room.entries(&who, &doc);
+    let more = SHEET.replace("Loose.", "Looser.");
+    room.person_writes(&doc, &more);
+    let told = |now: &crate::Session| now.state.docs[&doc.id].print.clone();
+    let last = told(&crate::held(&room.session));
+
+    let by = tisty_core::api::documents::entries::By::Notes;
+    let late = crate::held(&room.session).entries_named(&doc.file, SHEET, by);
+
+    assert!(late.is_some());
+    assert!(last.is_some());
+    assert_eq!(told(&crate::held(&room.session)), last);
+    let now = room.entries(&who, &doc);
+    assert_eq!(now["items"][1]["entry"], was["items"][1]["entry"]);
+}
+
+#[test]
 fn a_note_changes_its_colour_and_its_words_at_once_and_is_still_the_same() {
     let room = room();
     let (who, doc) = (newer(), room.doc(SHEET));
