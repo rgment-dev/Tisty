@@ -481,6 +481,12 @@ impl Given {
     }
 }
 
+/// Whether it is written as an id is, whatever it leads to.
+pub fn is_id(said: &str) -> bool {
+    let digits = said.strip_prefix('e').map(str::as_bytes);
+    digits.is_some_and(|all| all.len() == 9 && all.iter().all(|one| DIGITS.contains(one)))
+}
+
 fn unused(key: &str, taken: impl Fn(&String) -> bool) -> String {
     (1..)
         .map(|nth| short(&format!("{key}|another|{nth}")))

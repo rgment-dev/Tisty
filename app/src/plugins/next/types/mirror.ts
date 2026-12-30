@@ -80,10 +80,7 @@ export type ComputerOf =
   /** None in particular. */
   | "everyone";
 
-/**
- * A piece of a file, when the rest of it is not the mirror's. A file of another format, as TOML or
- * YAML, answers unfit to it, and can only be kept whole.
- */
+/** A piece of a file, when the rest of it is not the mirror's. */
 export interface FilePart {
   /**
    * Where it is: the path of the key or of the list, with dots, the heading, or what the line
@@ -99,7 +96,8 @@ export interface Filter {
   /**
    * What else a field may say, by its name, beside what fields asks of it: words or patterns, up to
    * 20, or none. A document where it says anything else is held, neither in nor out, as a later
-   * version may write what this one does not know.
+   * version may write what this one does not know. So is one where it says two things that fit what
+   * fields or marked ask of it.
    */
   readonly beside?: Readonly<Record<string, readonly string[]>>;
   /** Whose computer its folder is for, any of these. Left out, any computer. */
@@ -440,7 +438,10 @@ export type PartAgainst =
   /** It would take the place of another one. */
   | "covers";
 
-/** Which piece of a file. */
+/**
+ * Which piece of a file. One of another format, as TOML or YAML, answers unfit to any of them, and
+ * can only be kept whole.
+ */
 export type PartKind =
   /** What a key holds, in a JSON file. */
   | "key"

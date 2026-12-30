@@ -620,6 +620,18 @@ const ROUND_WAITED_OUT: std::time::Duration = std::time::Duration::from_secs(120
 
 pub use leaving::{asked_to_unreach, unreach};
 
+// With the flag off nothing opens an agent, and cargo would ask for the crate to go.
+#[cfg(not(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))))]
+use tisty_talks as _;
+
+/// Whether this Tisty was started by another only to hold an agent, which it has done by now.
+pub fn held_for_another() -> bool {
+    #[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
+    return platform::Lead::held_for_another(&platform::Current);
+    #[cfg(not(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))))]
+    false
+}
+
 /// Leaving from the window as the uninstaller does; what could not be undone is named, unless asked to go anyway.
 #[tauri::command]
 async fn leave_here(
@@ -867,6 +879,7 @@ pub(crate) fn opened(
         plugin_swap::mended(&home);
         answers::plugins::given_again(&home);
         let (private, plugins) = (session.paths.private(), home.clone());
+        plugin_talked::remembered(&private);
         std::thread::spawn(move || plugin_secrets::forget_removed(&private, &plugins));
         let community = answers::plugins::community_waits(&session);
         app.state::<plugin_launch::Launch>().begin(&home, community);
@@ -948,6 +961,10 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<answers::paging::Placing>()
             .forget(window.label());
+        #[cfg(tisty_flag = "plugin_api_next")]
+        window
+            .state::<plugin_next::live::Watches>()
+            .forget(window.label());
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {
@@ -1002,7 +1019,13 @@ pub fn run() {
     let context = context();
     let window = engine::origin(context.config());
     plugin_frame::hearing(plugin_frame::served(plugged::plugged(), &window))
-        .setup(settled)
+        .setup(|app| {
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            app.manage(plugin_next::talks::Talks::default());
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            app.manage(plugin_next::talks::settling::Tries::default());
+            settled(app)
+        })
         .on_window_event(window_event)
         .manage(OneAtATime::default())
         .manage(tray::Asked::default())
