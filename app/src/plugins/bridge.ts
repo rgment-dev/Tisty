@@ -104,6 +104,8 @@ export interface Wiring {
   off?: readonly LeftOff[];
   // Whether the person is at it now, only to tell them what a call of theirs lacks.
   acting?: () => boolean;
+  // The person went to give a permission because the page asked for it.
+  onPermission?: (permission: string) => void;
   // Whether the person already left the page, which may stay a moment more to say its last words.
   away?: () => boolean;
   hand?: Hand;

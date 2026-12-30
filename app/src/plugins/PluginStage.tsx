@@ -5,11 +5,12 @@ import { allAhead, allowedOf } from "./ahead";
 import { useBeside } from "./besideOf";
 import { mountPlugin } from "./frame";
 import { handWhile, oneGesture } from "./gesture";
-import { grantsOf, official, useHosted, viewNames, viewOf } from "./host";
+import { official, useHosted, viewNames, viewOf } from "./host";
 import { escapesIn } from "./keyed";
 import { givesTheKeys } from "./keysKept";
 import { reads } from "./methods";
 import { leaves } from "./opening";
+import { usePageHeld } from "./pageHeld";
 import { pageMethods } from "./pageMethods";
 import { picturesBrought } from "./picturesBrought";
 import { settling } from "./settling";
@@ -83,6 +84,7 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
   }, [seen]);
 
   const owner = shown?.plugin;
+  const { runs, held } = usePageHeld(owner);
   const { known, near } = useBeside(owner?.id, asked);
   const entry = shown?.item.entry;
   const ownHeader = shown?.item.header === "own";
@@ -91,14 +93,16 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
   asks.current = shown?.item.ahead ?? [];
   // biome-ignore lint/correctness/useExhaustiveDependencies: opened again, it is another page
   useEffect(() => {
-    if (!owner || !entry || !known || !into.current) return;
+    const may = held.current;
+    if (!may || !entry || !known || !into.current) return;
+    const owner = may.plugin;
     setStopped(false);
     // A view the person already left may not move the window when its answer comes late.
     let here = true;
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
     const reading = picturesBrought(reads(owner.id, hand), gesture);
-    const grants = grantsOf(owner);
+    const grants = may.grants;
     const early = allowedOf(asks.current, reading, grants, ({ method, args }) => ({
       ...args,
       ...(method === NEAR && near !== undefined && { near }),
@@ -125,7 +129,8 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
           ),
         },
         grants,
-        off: owner.off,
+        off: may.off,
+        onPermission: may.onPermission,
         acting: () => here && gesture.recent(),
         hand,
         onActed: gesture.made,
@@ -147,7 +152,7 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
       ahead.stop();
       mounted.stop();
     };
-  }, [owner, entry, known, near, ownHeader, opening, times]);
+  }, [runs, entry, known, near, ownHeader, opening, times]);
 
   if (!shown) return null;
   const [title, whose] = viewNames(shown);

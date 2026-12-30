@@ -27,7 +27,7 @@ const LONGEST = 1_000;
 
 type Asked = { method: string; path?: string; reach?: unknown };
 type Standing = { readonly lacks: Lacks | null; readonly which?: WhichPermission };
-type Wired = Pick<Wiring, "methods" | "grants" | "off" | "hand">;
+type Wired = Pick<Wiring, "methods" | "grants" | "off" | "hand" | "onPermission">;
 
 const asked = new Map<string, Set<string>>();
 
@@ -180,7 +180,10 @@ export function asksPermissions(plugin: string, wired: Wired): Methods {
             waiting,
             allowed: claim,
           });
-          if (said === "yes") wired.hand?.agreed();
+          if (said === "yes") {
+            wired.hand?.agreed();
+            if (lacks.by === "person") wired.onPermission?.(lacks.permission);
+          }
           if (said === "no") wired.hand?.refused();
           return told(plugin, (await standing(plugin, wired, wanted)).lacks);
         }),

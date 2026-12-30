@@ -113,7 +113,7 @@ fn a_no_to_what_was_asked_is_kept_for_that_one_alone() {
     use tisty_plugin::calls::Ask;
     let cache = tempfile::tempdir().unwrap();
     let cache = cache.path();
-    std::fs::create_dir_all(tisty_plugin::approved::records_at(cache)).unwrap();
+    std::fs::create_dir_all(cache.join(tisty_plugin::record::RECORDS)).unwrap();
     let both = [
         asked("docs.write", json!(GENERAL)),
         asked("docs.write", json!("diary")),
