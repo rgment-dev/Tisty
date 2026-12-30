@@ -391,6 +391,25 @@ pub struct Laid {
 }
 
 impl Laid {
+    /// Leaves out what goes to one of these files, told by `path_key`. No file of a document that has one there, or had,
+    /// is taken for left behind meanwhile.
+    pub fn stand_still(&mut self, files: &BTreeSet<String>, book: &Book) {
+        let still = |at: &Path| files.contains(&path_key(at));
+        let had = book.rows().filter(|row| still(&row.at));
+        let mut whose: BTreeSet<(String, String)> =
+            had.map(|row| (row.from.clone(), row.doc.clone())).collect();
+        self.due.retain(|one| {
+            let stays = !still(&one.at);
+            if !stays {
+                whose.insert((one.from.clone(), one.doc.clone()));
+            }
+            stays
+        });
+        for one in &mut self.due {
+            one.partly |= whose.contains(&(one.from.clone(), one.doc.clone()));
+        }
+    }
+
     /// Files kept for a document that is in its union no more, or is nowhere, and those of a folder its place led to
     /// before. They stay until the person says.
     pub fn left<'b>(&self, book: &'b Book) -> Vec<&'b Row> {
