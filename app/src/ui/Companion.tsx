@@ -1,6 +1,6 @@
 import { useCompanionRoom } from "../breadth";
 import { useDesk } from "../desk";
-import { official, useHosted, viewNames, viewOf } from "../plugins/host";
+import { useHosted, viewNames, viewOf } from "../plugins/host";
 import PluginStage from "../plugins/PluginStage";
 import SideTurn from "./SideTurn";
 import { clearOfChrome } from "./WindowChrome";
@@ -28,9 +28,7 @@ export default function Companion() {
         {/* What does not fit wraps out of sight whole: whose it is goes before its name is cut. */}
         <div className="pointer-events-none flex h-5 min-w-0 flex-1 flex-wrap gap-x-2 overflow-hidden leading-5">
           <span className="max-w-full truncate text-[12.5px] font-semibold text-ink">{title}</span>
-          {whose && shown && !official(shown.plugin) && (
-            <span className="max-w-full truncate text-[11.5px] text-faint">{whose}</span>
-          )}
+          {whose && <span className="max-w-full truncate text-[11.5px] text-faint">{whose}</span>}
         </div>
         <span className="w-8 shrink-0" />
       </div>

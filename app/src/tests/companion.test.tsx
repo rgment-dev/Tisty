@@ -182,6 +182,24 @@ describe("the column of a view that stands beside", () => {
     expect(screen.getByTestId("stage").textContent).toBe("viewer main a.md true");
   });
 
+  it.each([undefined, "reviewedToChangeTisty"] as const)(
+    "says whose it is, wherever the plugin came from (%s)",
+    (provenance) => {
+      setOpen([{ ...viewer, provenance }]);
+      shows(main);
+
+      expect(screen.getByText("Main")).toBeTruthy();
+      expect(screen.getByText("Viewer")).toBeTruthy();
+    },
+  );
+
+  it("says once a name that the view and its plugin share", () => {
+    setOpen([{ ...viewer, name: "Main" }]);
+    shows(main);
+
+    expect(screen.getAllByText("Main")).toHaveLength(1);
+  });
+
   it("is closed by its own button", () => {
     shows(main);
 
