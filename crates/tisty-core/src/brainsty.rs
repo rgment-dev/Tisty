@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use jiff::Timestamp;
 use serde::Serialize;
@@ -138,6 +138,19 @@ pub fn file_seen(paths: &Paths, file: &str, shown: impl Fn(&str) -> bool) -> boo
     Brain::looked_at(paths.cache())
         .and_then(|brain| brain.file_seen(file, shown).ok())
         .unwrap_or(false)
+}
+
+/// The files any of these uses, each once and in order. None when nothing was indexed yet.
+pub fn files_used<'a>(
+    paths: &Paths,
+    users: impl Iterator<Item = &'a str>,
+) -> Option<BTreeSet<String>> {
+    let brain = Brain::looked_at(paths.cache())?;
+    let mut all = BTreeSet::new();
+    for user in users {
+        all.extend(brain.uses(user).ok()?);
+    }
+    Some(all)
 }
 
 // The person's network leaves out what they hid or let go and, unlike an agent's view, the diary even when open.

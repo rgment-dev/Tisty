@@ -28,8 +28,8 @@ pub const FAMILY: Family = Family {
     permissions: &[
         permission(PICK, Class::Medium).ready(),
         permission(READ, Class::Risky).ready(),
-        permission(ATTACHED, Class::Medium),
-        permission(ATTACHED_CONTENT, Class::Risky),
+        permission(ATTACHED, Class::Medium).ready(),
+        permission(ATTACHED_CONTENT, Class::Risky).ready(),
         permission(ADD, Class::Medium),
     ],
     doors: &[

@@ -1,4 +1,4 @@
-//! What a plugin lists and reads of the places the person let it read. Every word that leaves here goes through the
+//! What a plugin lists and reads of the places the person let it read, and of what is kept in Tisty. Every word that leaves here goes through the
 //! veil first, whatever the form it is asked in.
 
 use std::io::{ErrorKind, Read};
@@ -29,6 +29,7 @@ use crate::plugin_next::Asked;
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, on_this_computer, same};
 
+mod attached;
 mod picture;
 mod wording;
 
@@ -168,13 +169,6 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
-    fn wanted(&self, name: &str) -> bool {
-        let ending = name.rsplit_once('.').map(|(_, ending)| ending);
-        self.endings.as_ref().is_none_or(|all| {
-            ending.is_some_and(|ending| all.iter().any(|one| one.eq_ignore_ascii_case(ending)))
-        })
-    }
-
     /// Whether it ended before the end: the page is full, or it looked at enough.
     fn through(&mut self, folder: &Path, way: &mut Vec<String>) -> bool {
         let Ok(all) = std::fs::read_dir(folder) else {
@@ -235,7 +229,7 @@ impl Walk<'_> {
         }
         if told.is_file()
             && *way != self.after
-            && self.wanted(&name)
+            && wants(self.endings.as_deref(), &name)
             && closed::path(&at, false) != Some(Shut::Keys)
             && let Some(card) = card(self.place, Some(&way.join("/")), &at)
         {
@@ -243,6 +237,13 @@ impl Walk<'_> {
         }
         false
     }
+}
+
+fn wants(endings: Option<&[String]>, name: &str) -> bool {
+    let ending = name.rsplit_once('.').map(|(_, ending)| ending);
+    endings.is_none_or(|all| {
+        ending.is_some_and(|ending| all.iter().any(|one| one.eq_ignore_ascii_case(ending)))
+    })
 }
 
 /// Whether a plugin can name it back: what is trimmed or refused in what it says would be another file, or none.
@@ -304,7 +305,6 @@ fn way_of(said: &str) -> Vec<String> {
 
 pub fn list(asked: &Asked<'_>) -> Result<Value, Fault> {
     let args = tisty_plugin::calls::read::<FilesList>(asked.args)?;
-    let (named, inside) = place_of(&args.of)?;
     let endings = args.endings.0.map(|all| {
         let bare = |one: &str| one.trim_start_matches('.').to_owned();
         all.into_iter().map(|one| bare(one.as_str())).collect()
@@ -314,6 +314,11 @@ pub fn list(asked: &Asked<'_>) -> Result<Value, Fault> {
         deep: args.deep.0.unwrap_or(true),
         after: args.after.0.map(|one| one.into_string()),
     };
+    if !matches!(args.of, Thing::Place { .. }) {
+        let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
+        return Ok(said(&kept_in(asked, &session).list(&args.of, &wanted)?)?);
+    }
+    let (named, inside) = place_of(&args.of)?;
     let all = in_a_place(asked, named, |here, place, unasked| {
         listed(here, place, inside, wanted, unasked, asked.stopped)
     })?;
@@ -531,10 +536,16 @@ fn part(text: &str, from: usize) -> Result<(&str, Option<usize>), Refused> {
     Ok((&rest[..cut], Some(from + cut)))
 }
 
+fn kept_in<'a>(asked: &Asked<'a>, session: &'a Mutex<crate::Session>) -> attached::Kept<'a> {
+    attached::Kept {
+        session,
+        record: asked.record,
+        stopped: asked.stopped,
+    }
+}
+
 pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
-    static ONE_HEAVY: Mutex<()> = Mutex::new(());
     let args = tisty_plugin::calls::read::<FilesRead>(asked.args)?;
-    let (named, inside) = place_of(&args.of)?;
     let most = match args.form {
         FileForm::Bytes => BYTES_AT_MOST,
         FileForm::Preview => picture::AT_MOST,
@@ -542,27 +553,32 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
         _ => TEXT_AT_MOST,
     };
     let key = VeilKey::here(&private_of(asked)).map_err(|_| Refused::Failed)?;
-    // Each plugin and each file have marks and prints of their own, so neither says what two of them share.
-    let about = format!("{}\0{named}\0{}", asked.record.id, inside.unwrap_or(""));
-    let after = args.after.0.as_ref().map(|one| one.as_str());
-    let (given, print) = in_a_place(asked, named, |here, place, unasked| {
-        let (at, bytes) = taken(here, place, inside, most, unasked)?;
-        // What opens into another form takes many times its size, however small it is.
-        let opens = !matches!(args.form, FileForm::Text | FileForm::Bytes);
-        let _alone = (opens || bytes.len() > HEAVY)
-            .then(|| ONE_HEAVY.lock().unwrap_or_else(PoisonError::into_inner));
-        if (asked.stopped)() {
-            return Err(Refused::Cancelled);
+    let read = match &args.of {
+        Thing::Attached {
+            attached,
+            version: None,
+        } => {
+            let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
+            let (name, bytes) = kept_in(asked, &session).read(attached, args.form, most)?;
+            let about = format!("{}\0\0{}", asked.record.id, attached.as_str());
+            shown(
+                asked,
+                &args,
+                (&attached::judged(&name), &bytes),
+                (&key, &about),
+            )?
         }
-        let print = key.print(&about, &bytes);
-        let name = at.file_name().unwrap_or_default().to_string_lossy();
-        let seals = |nth: usize| match nth {
-            0 => key.seal(&about),
-            _ => key.seal(format!("{about}\0{nth}")),
-        };
-        let given = given(&name, &bytes, args.form, after, &print, &seals)?;
-        Ok((given, print))
-    })?;
+        _ => {
+            let (named, inside) = place_of(&args.of)?;
+            let about = format!("{}\0{named}\0{}", asked.record.id, inside.unwrap_or(""));
+            in_a_place(asked, named, |here, place, unasked| {
+                let (at, bytes) = taken(here, place, inside, most, unasked)?;
+                let name = at.file_name().unwrap_or_default().to_string_lossy();
+                shown(asked, &args, (&name, &bytes), (&key, &about))
+            })?
+        }
+    };
+    let (given, print) = read;
     Ok(said(&FileRead {
         of: args.of,
         content: given.content,
@@ -571,6 +587,31 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
         unchecked: given.unchecked,
         next: given.next,
     })?)
+}
+
+/// Each plugin and each file, by `about`, have marks and prints of their own, so neither says what two of them share.
+fn shown(
+    asked: &Asked<'_>,
+    args: &FilesRead,
+    (name, bytes): (&str, &[u8]),
+    (key, about): (&VeilKey, &str),
+) -> Result<(Given, String), Refused> {
+    static ONE_HEAVY: Mutex<()> = Mutex::new(());
+    // What opens into another form takes many times its size, however small it is.
+    let opens = !matches!(args.form, FileForm::Text | FileForm::Bytes);
+    let _alone = (opens || bytes.len() > HEAVY)
+        .then(|| ONE_HEAVY.lock().unwrap_or_else(PoisonError::into_inner));
+    if (asked.stopped)() {
+        return Err(Refused::Cancelled);
+    }
+    let print = key.print(about, bytes);
+    let seals = |nth: usize| match nth {
+        0 => key.seal(about),
+        _ => key.seal(format!("{about}\0{nth}")),
+    };
+    let after = args.after.0.as_ref().map(|one| one.as_str());
+    let given = given(name, bytes, args.form, after, &print, &seals)?;
+    Ok((given, print))
 }
 
 #[cfg(test)]

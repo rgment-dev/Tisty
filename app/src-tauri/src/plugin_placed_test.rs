@@ -522,6 +522,19 @@ fn the_folders_of_before_are_kept_as_if_the_person_had_said_yes_to_them() {
     assert_eq!(std::fs::read_to_string(&torn).unwrap(), "{");
 }
 
+/// Why `files.read` is given with no question to who had `agents.import`: it reaches nothing by itself.
+#[test]
+fn a_permission_to_read_files_reads_none_until_a_place_is_chosen() {
+    let record = holding(&["files.read", "files.pick"]);
+    let none = Places::default();
+    for place in ["notes", "a", "/", "C:", "~"] {
+        assert_eq!(
+            readable(&record, &none, &none, place),
+            Err(Refused::Missing)
+        );
+    }
+}
+
 /// Who may keep a place without asking the person. A call of a plugin or of the window is never one of them.
 const KEEP_USED: &[&str] = &["plugin_placed.rs"];
 
