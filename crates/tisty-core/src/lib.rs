@@ -35,6 +35,7 @@ pub(crate) mod doubled;
 pub(crate) mod dressing;
 pub(crate) mod entries;
 mod entries_changed;
+mod entries_placed;
 pub(crate) mod entry_names;
 pub mod event;
 pub(crate) mod forgotten;

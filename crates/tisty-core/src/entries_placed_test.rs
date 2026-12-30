@@ -1,0 +1,294 @@
+use super::*;
+use crate::entries_changed::attack::{at, made_up, places, rolls};
+
+const SHEET: &str = "---\nview: notes\n---\n\n# Ideas\n\nLoose.\n\n> [!IDEA] 2026-12-20 09:30 · teal\n> Bread\n\n\n> [!IDEA] Groceries\n>tight  \n\n> [!IDEA] lime\n> Rye\n";
+const MONTH: &str = "# 2026-12\n\n## Tuesday 29\n\nMine.\n\n> [!IDEA] pink\n> First\n\nMore.\n\n## Monday 28\n\nOther.\n\n> [!IDEA] lime\n> Second\n";
+const PAPER: &str = "# T\n\nOpening.\n\n## A\n\na\n\n### A one\n\na1\n\n## B\n\nb\n\n> [!IDEA] pink\n> n\n\n## C\n\nc\n";
+
+fn told(body: &str, by: By) -> Vec<String> {
+    let all = entries(body, by);
+    all.iter()
+        .map(|one| {
+            let texts: Vec<&str> = one.pieces.iter().map(|one| one.text.as_str()).collect();
+            [one.heading.as_deref().unwrap_or("-"), &texts.join("|")].join(": ")
+        })
+        .collect()
+}
+
+fn lines_of(body: &str) -> Vec<&str> {
+    let mut all: Vec<&str> = body
+        .split('\n')
+        .map(|one| one.strip_suffix('\r').unwrap_or(one))
+        .filter(|one| !one.trim().is_empty())
+        .collect();
+    all.sort_unstable();
+    all
+}
+
+#[test]
+fn a_note_goes_before_another_or_after_them_all_byte_for_byte() {
+    let up = moved(SHEET, By::Notes, at("3"), Some(at("1"))).unwrap();
+    assert_eq!(
+        up,
+        "---\nview: notes\n---\n\n# Ideas\n\nLoose.\n\n> [!IDEA] lime\n> Rye\n\n> [!IDEA] 2026-12-20 09:30 · teal\n> Bread\n\n\n> [!IDEA] Groceries\n>tight  \n"
+    );
+    let last = moved(SHEET, By::Notes, at("2"), None).unwrap();
+    assert!(
+        last.ends_with("> Rye\n\n> [!IDEA] Groceries\n>tight  \n"),
+        "{last:?}"
+    );
+    for (one, before) in [("2", Some("2")), ("2", Some("3")), ("3", None)] {
+        let same = moved(SHEET, By::Notes, at(one), before.map(at));
+        assert_eq!(same.as_deref(), Ok(SHEET), "{one} {before:?}");
+    }
+}
+
+#[test]
+fn a_section_goes_with_those_under_it_and_never_takes_those_of_another() {
+    let down = moved(PAPER, By::Headings, at("1"), Some(at("4"))).unwrap();
+    assert_eq!(
+        told(&down, By::Headings),
+        ["-: Opening.", "B: b|n", "A: a", "A one: a1", "C: c"]
+    );
+    for (one, before, why) in [
+        ("1", Some("2"), Unplaced::Nowhere),
+        ("3", Some("2"), Unplaced::Nowhere),
+        ("3", Some("0"), Unplaced::Nowhere),
+        ("0", None, Unplaced::Fixed),
+        ("3.0", None, Unplaced::Fixed),
+        ("3.1", Some("1"), Unplaced::Nowhere),
+        ("9", None, Unplaced::Gone),
+        ("1", Some("9"), Unplaced::Gone),
+    ] {
+        let said = moved(PAPER, By::Headings, at(one), before.map(at));
+        assert_eq!(said, Err(why), "{one} {before:?}");
+    }
+}
+
+#[test]
+fn a_day_stays_by_its_date_and_its_notes_move_between_days() {
+    assert_eq!(moved(MONTH, By::Days, at("0"), None), Err(Unplaced::Fixed));
+    let to = moved(MONTH, By::Days, at("0.1"), Some(at("1.1"))).unwrap();
+    assert_eq!(
+        to,
+        "# 2026-12\n\n## Tuesday 29\n\nMine.\n\nMore.\n\n## Monday 28\n\nOther.\n\n> [!IDEA] pink\n> First\n\n> [!IDEA] lime\n> Second\n"
+    );
+    let end = moved(MONTH, By::Days, at("0.1"), None).unwrap();
+    assert!(end.contains("Mine.\n\nMore.\n\n> [!IDEA] pink\n> First\n\n## Monday 28"));
+}
+
+#[test]
+fn an_entry_that_comes_is_written_as_those_of_its_document() {
+    let new = New {
+        heading: Some("Shop"),
+        text: "one\n\ntwo",
+        hue: None,
+    };
+    let (whole, place) = added(SHEET, By::Notes, &new, Some(at("2"))).unwrap();
+    assert_eq!(place, at("2"));
+    assert_eq!(
+        whole,
+        SHEET.replace(
+            "> [!IDEA] Groceries",
+            "> [!IDEA] Shop\n> one\n>\n> two\n\n> [!IDEA] Groceries"
+        )
+    );
+    let hued = New {
+        hue: Some("teal"),
+        ..new
+    };
+    let (whole, place) = added(SHEET, By::Notes, &hued, None).unwrap();
+    assert_eq!(place, at("4"));
+    assert_eq!(
+        whole,
+        format!("{SHEET}\n> [!IDEA] teal\n> Shop\n> one\n>\n> two\n")
+    );
+
+    let teal = New {
+        heading: Some("teal"),
+        ..new
+    };
+    let (whole, _) = added(SHEET, By::Notes, &teal, None).unwrap();
+    assert!(whole.ends_with("\n> [!IDEA]\n> teal\n> one\n>\n> two\n"));
+
+    let (whole, place) = added(PAPER, By::Headings, &new, Some(at("2"))).unwrap();
+    assert_eq!(place, at("2"));
+    assert!(whole.contains("a\n\n### Shop\n\none\n\ntwo\n\n### A one"));
+    let deeper = New {
+        text: "one\n\n### Under\n\nit",
+        ..new
+    };
+    let (whole, _) = added(PAPER, By::Headings, &deeper, None).unwrap();
+    assert!(whole.ends_with("c\n\n## Shop\n\none\n\n### Under\n\nit\n"));
+    for text in ["one\n\n## Another", "```\nopen", "one\n\n# Top"] {
+        let said = added(PAPER, By::Headings, &New { text, ..new }, Some(at("3")));
+        assert_eq!(said, Err(Unplaced::Breaks), "{text}");
+    }
+    let (whole, _) = added("# T\n", By::Headings, &new, None).unwrap();
+    assert_eq!(whole, "# T\n\n## Shop\n\none\n\ntwo\n");
+    assert_eq!(added(MONTH, By::Days, &new, None), Err(Unplaced::Fixed));
+}
+
+#[test]
+fn several_go_at_once_and_come_back_as_they_were() {
+    let all = [at("3"), at("1")];
+    let left = taken(SHEET, By::Notes, &all).unwrap();
+    assert_eq!(
+        told(&left, By::Notes),
+        ["-: Loose.", "Groceries: Groceries\ntight"]
+    );
+    assert_eq!(
+        back(SHEET, By::Notes, &all, &left),
+        Ok((SHEET.to_owned(), Vec::new()))
+    );
+    assert_eq!(
+        taken(SHEET, By::Notes, &[at("1"), at("1.0")]),
+        Err(Unplaced::Nowhere)
+    );
+    assert_eq!(
+        taken(SHEET, By::Notes, &[at("1"), at("8")]),
+        Err(Unplaced::Gone)
+    );
+}
+
+#[test]
+fn what_was_written_meanwhile_stays_when_they_come_back() {
+    let all = [at("1"), at("3")];
+    let left = taken(SHEET, By::Notes, &all).unwrap();
+    let since = left.replace("Loose.", "Looser.") + "\n> [!IDEA] cyan\n> New\n";
+    let (whole, lost) = back(SHEET, By::Notes, &all, &since).unwrap();
+    assert!(lost.is_empty());
+    assert_eq!(
+        told(&whole, By::Notes),
+        [
+            "-: Looser.",
+            "2026-12-20 09:30 · teal: Bread",
+            "Groceries: Groceries\ntight",
+            "lime: Rye",
+            "cyan: New"
+        ]
+    );
+
+    let days = [at("0.1"), at("1")];
+    let left = taken(MONTH, By::Days, &days).unwrap();
+    let since = left.replace("Mine.", "Mine, longer.");
+    let (whole, lost) = back(MONTH, By::Days, &days, &since).unwrap();
+    assert!(lost.is_empty());
+    assert!(whole.contains("## Monday 28\n\nOther.\n\n> [!IDEA] lime\n> Second\n"));
+    assert!(whole.contains("> [!IDEA] pink\n> First\n"));
+
+    let gone = back(
+        MONTH,
+        By::Days,
+        &[at("0.1")],
+        "# 2026-12\n\n## Monday 28\n\nOther.\n",
+    );
+    let (whole, lost) = gone.unwrap();
+    assert_eq!(whole, "# 2026-12\n\n## Monday 28\n\nOther.\n");
+    assert_eq!(lost, [at("0.1")]);
+}
+
+#[test]
+fn a_day_goes_whole_with_its_last_piece_and_comes_back_whole() {
+    let all = [at("1.0"), at("1.1")];
+    let left = taken(MONTH, By::Days, &all).unwrap();
+    assert!(!left.contains("Monday 28"));
+    assert_eq!(
+        back(MONTH, By::Days, &all, &left),
+        Ok((MONTH.to_owned(), Vec::new()))
+    );
+    let since = left.replace("More.", "More and more.");
+    let (whole, lost) = back(MONTH, By::Days, &all, &since).unwrap();
+    assert!(lost.is_empty());
+    assert!(whole.ends_with("## Monday 28\n\nOther.\n\n> [!IDEA] lime\n> Second\n"));
+}
+
+#[test]
+fn fuzz_what_moves_goes_whole_and_nothing_else_does() {
+    let mut roll = rolls(4242);
+    let (mut done, mut refused) = (0, 0);
+    let mut wrong = Vec::new();
+    for _ in 0..150 {
+        let (_, body) = made_up(&mut roll);
+        for by in [By::Notes, By::Headings, By::Days] {
+            let all = entries(&body, by);
+            let all = places(&all);
+            for one in &all {
+                let before = match roll(4) {
+                    0 => None,
+                    _ => Some(all[roll(all.len())]),
+                };
+                match moved(&body, by, *one, before) {
+                    Ok(whole) => {
+                        done += 1;
+                        if lines_of(&whole) != lines_of(&body) {
+                            wrong.push(format!("{body:?} {by:?} {one:?} {before:?} -> {whole:?}"));
+                        }
+                    }
+                    Err(Unplaced::Breaks) => refused += 1,
+                    Err(_) => {}
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} {:#?}",
+        wrong.len(),
+        &wrong[..wrong.len().min(3)]
+    );
+    assert!(done > refused, "{done} done, {refused} refused");
+}
+
+#[test]
+fn fuzz_what_is_taken_out_comes_back_beside_what_was_written_since() {
+    let mut roll = rolls(777);
+    let (mut done, mut lost) = (0, 0);
+    let mut wrong = Vec::new();
+    for _ in 0..150 {
+        let (_, body) = made_up(&mut roll);
+        for by in [By::Notes, By::Headings, By::Days] {
+            let all = places(&entries(&body, by));
+            if all.is_empty() {
+                continue;
+            }
+            let mut some: Vec<At> = (0..=roll(3)).map(|_| all[roll(all.len())]).collect();
+            some.sort_by_key(|one| (one.entry, one.piece));
+            some.dedup();
+            let Ok(left) = taken(&body, by, &some) else {
+                continue;
+            };
+            if back(&body, by, &some, &left) != Ok((body.clone(), Vec::new())) {
+                wrong.push(format!("not as it was: {body:?} {by:?} {some:?}"));
+            }
+            let since = format!("{}\n\nAdded since.\n", left.trim_end_matches(['\r', '\n']));
+            let (whole, stay) = back(&body, by, &some, &since).unwrap();
+            let mut expected = lines_of(&body);
+            expected.push("Added since.");
+            expected.sort_unstable();
+            match stay.is_empty() {
+                true => {
+                    done += 1;
+                    if lines_of(&whole) != expected {
+                        wrong.push(format!("{body:?} {by:?} {some:?} -> {whole:?}"));
+                    }
+                }
+                false => {
+                    lost += 1;
+                    let kept = lines_of(&since);
+                    let has = lines_of(&whole);
+                    if !kept.iter().all(|one| has.contains(one)) {
+                        wrong.push(format!("lost: {body:?} {by:?} {some:?} -> {whole:?}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} {:#?}",
+        wrong.len(),
+        &wrong[..wrong.len().min(3)]
+    );
+    assert!(done > lost, "{done} back, {lost} not");
+}
