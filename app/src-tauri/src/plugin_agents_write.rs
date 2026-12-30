@@ -990,7 +990,8 @@ fn write(
         return Err(why);
     }
     session.reload().map_err(|_| Refused::Failed)?;
-    let from = Whence::default().talking(crate::plugin_docs::converses(record));
+    let talks = crate::plugin_talked::talks(&session.paths.private(), record);
+    let from = Whence::default().talking(talks);
     let done = session.words_from(from, |now| done(now, record, homes, here, &shown));
     if done != Err(Refused::Failed) {
         waiting().remove(&record.id);

@@ -656,7 +656,7 @@ impl Asked<'_> {
         whose: Whose,
     ) -> Result<Written, Fault> {
         let persons = whose != Whose::Plugin;
-        let from = self.from(persons.then(|| Way::Sheet(self.record.id.clone())));
+        let from = self.from(now, persons.then(|| Way::Sheet(self.record.id.clone())));
         let made = now.words_from(from, |now| {
             crate::plugin_tasks::from_an_entry(now, self.record, text, file, list, persons)
         })?;
@@ -813,9 +813,10 @@ impl Asked<'_> {
             }
         };
         let made = match self.hand.wrote(&asked.text) {
-            true => now.words_from(self.from(Some(Way::Typed)), |now| {
-                self.signing(now, whose, make)
-            }),
+            true => {
+                let from = self.from(&now, Some(Way::Typed));
+                now.words_from(from, |now| self.signing(now, whose, make))
+            }
             false => self.signing(&mut now, whose, make),
         };
         let (file, was) = made.map_err(|fault| match fault.why {
@@ -887,16 +888,20 @@ impl Asked<'_> {
     ) -> T {
         match whose {
             Whose::Plugin => {
-                now.words_from(self.from(None), |now| now.as_plugin(&self.record.id, run))
+                let from = self.from(now, None);
+                now.words_from(from, |now| now.as_plugin(&self.record.id, run))
             }
-            _ => now.words_from(self.from(Some(Way::Sheet(self.record.id.clone()))), run),
+            _ => {
+                let from = self.from(now, Some(Way::Sheet(self.record.id.clone())));
+                now.words_from(from, run)
+            }
         }
     }
 
-    fn from(&self, way: Option<Way>) -> Whence {
+    fn from(&self, now: &Session, way: Option<Way>) -> Whence {
         Whence {
             way,
-            talks: converses(self.record),
+            talks: crate::plugin_talked::talks(&now.paths.private(), self.record),
         }
     }
 

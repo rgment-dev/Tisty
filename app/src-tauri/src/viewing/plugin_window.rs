@@ -454,7 +454,8 @@ fn write(
             return Ok(None);
         };
         session.corpus.forget(&file);
-        let from = Whence::default().talking(crate::plugin_docs::converses(record));
+        let talks = crate::plugin_talked::talks(&session.paths.private(), record);
+        let from = Whence::default().talking(talks);
         session.words_from(from, |now| now.retell_by_plugin(&file, &body, via));
         (viewing::Stirred::of(&file, &before, &body), told)
     };

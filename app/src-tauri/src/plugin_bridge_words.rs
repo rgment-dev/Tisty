@@ -143,7 +143,8 @@ impl<'a> Words<'a> {
         let title = docs::titled(&whole);
         let book = book_of(&now, file, &title);
         let hand = signing(&now.state);
-        let from = Whence::default().talking(crate::plugin_docs::converses(self.record));
+        let talks = crate::plugin_talked::talks(&now.paths.private(), self.record);
+        let from = Whence::default().talking(talks);
         now.words_from(from, |now| now.retell_written(file, &whole, hand));
         named_anew(&mut now, &root, book, file, &title);
         Ok(())

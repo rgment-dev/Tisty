@@ -1349,6 +1349,27 @@ fn create_makes_a_loose_document_with_the_text() {
 }
 
 #[test]
+fn what_one_that_ever_talked_writes_is_marked_whatever_it_may_do_now() {
+    let room = room();
+    let talked = |said: &Value| {
+        let now = crate::held(&room.session);
+        doc_named(&now.state, said["id"].as_str().unwrap())
+            .unwrap()
+            .talked
+    };
+    assert!(!talked(
+        &room.create(&scribe(), "# Before", None).unwrap().said
+    ));
+
+    crate::plugin_talked::keep(&room.paths().private(), &scribe().id).unwrap();
+
+    assert!(!crate::plugin_docs::converses(&scribe()));
+    assert!(talked(
+        &room.create(&scribe(), "# After", None).unwrap().said
+    ));
+}
+
+#[test]
 fn create_makes_a_document_in_a_folder_within_reach() {
     let room = room();
     let mine = room.folder("Mine", None);

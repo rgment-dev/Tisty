@@ -407,7 +407,7 @@ pub fn written(
         )));
     store.words_from(Some(Whence {
         way: None,
-        talks: crate::plugin_docs::converses(record),
+        talks: crate::plugin_talked::talks(&paths.private(), record),
     }));
     store.telling(planned.telling);
     match planned.from {

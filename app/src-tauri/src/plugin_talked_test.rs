@@ -43,3 +43,29 @@ fn one_that_cannot_be_kept_is_told() {
     std::fs::write(room.path().join(TALKED), b"in the way").unwrap();
     assert!(keep(room.path(), ID).is_err());
 }
+
+#[test]
+fn one_talks_while_it_may_and_for_good_once_it_did() {
+    let room = tempfile::tempdir().unwrap();
+    let holding = |granted: &[&str]| {
+        let held: Vec<_> = granted
+            .iter()
+            .map(|id| serde_json::json!({ "id": id, "required": false, "reach": "everything" }))
+            .collect();
+        let record = serde_json::json!({
+            "id": ID, "name": "Kanban", "version": "1.0.0", "api": "1.1.0",
+            "print": "abc", "provenance": "reviewed", "declared": held, "granted": held,
+        });
+        tisty_plugin::record::Installed::read(record.to_string().as_bytes()).unwrap()
+    };
+    let may = holding(&["talks.open"]);
+    assert_eq!(
+        talks(room.path(), &may),
+        crate::plugin_docs::converses(&may)
+    );
+    assert!(!talks(room.path(), &holding(&["network.local"])));
+
+    keep(room.path(), ID).unwrap();
+
+    assert!(talks(room.path(), &holding(&["network.local"])));
+}
