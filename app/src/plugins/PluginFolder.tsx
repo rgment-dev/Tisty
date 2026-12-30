@@ -85,7 +85,7 @@ export default function PluginFolder({ root, kept, folder, onFailed }: Props) {
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
     setBusy(true);
-    const settled = settling(picturesBrought(reads(mine.id), gesture), () =>
+    const settled = settling(picturesBrought(reads(mine.id, hand), gesture), () =>
       look(() => {
         pageStands(root, page, true);
         setBusy(false);
