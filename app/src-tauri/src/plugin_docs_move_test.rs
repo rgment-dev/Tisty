@@ -202,6 +202,38 @@ fn every_task_made_from_a_sheet_says_it_was_born_there() {
 }
 
 #[test]
+fn no_word_of_an_idea_is_missing_where_it_is_moved() {
+    let heads = [
+        "Groceries",
+        "Groceries · pink",
+        "left · Groceries",
+        "2026-01-06 10:30 · Groceries",
+        "2026-01-06 10:30 · Groceries · teal · right",
+    ];
+    for who in [shower(), guest()] {
+        for head in heads {
+            for kind in ["task", "doc", "diary"] {
+                let room = seated();
+                let sheet = room.sheet(&SHEET.replace(SECOND, head));
+                let there = room.doc(OLD);
+                let at = (kind == "doc").then(|| there.file.clone());
+
+                let said = room.shift(&who, &sheet, head, kind, at).unwrap().said;
+
+                let arrived = match kind {
+                    "task" => room.task(&said).title,
+                    "doc" => room.body(&there),
+                    _ => room.body(&room.doc_of(&said["id"])),
+                };
+                let whole = arrived.contains("Groceries") && arrived.contains("Second idea");
+                assert!(whole, "{kind} {head}: {arrived}");
+                assert!(!room.body(&sheet).contains("Groceries"));
+            }
+        }
+    }
+}
+
+#[test]
 fn an_idea_moved_to_a_task_with_no_list_is_loose() {
     let room = seated();
     let sheet = room.sheet(SHEET);
@@ -841,6 +873,7 @@ fn an_idea_no_task_can_be_made_of_says_why() {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
 #[test]
 fn a_task_is_closed_to_a_community_plugin_while_assistants_are_off() {
     let room = room();
@@ -852,6 +885,21 @@ fn a_task_is_closed_to_a_community_plugin_while_assistants_are_off() {
         .shift(&shower(), &sheet, SECOND, "task", None)
         .unwrap()
         .said;
+    assert_eq!(room.task(&said).title, "Second idea");
+    assert_eq!(room.body(&sheet), LEFT);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_task_is_made_for_a_community_plugin_while_assistants_are_off() {
+    let room = room();
+    let sheet = room.sheet(SHEET);
+
+    let said = room
+        .shift(&guest(), &sheet, SECOND, "task", None)
+        .unwrap()
+        .said;
+
     assert_eq!(room.task(&said).title, "Second idea");
     assert_eq!(room.body(&sheet), LEFT);
 }

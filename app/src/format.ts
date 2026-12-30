@@ -1,6 +1,7 @@
 import type { DateSpec, Repeat } from "./core";
 import type { Standing } from "./deadlines";
 import { type Counted, fill, filled, locale, perCount, t, type Word } from "./locales";
+import { weighed } from "./previews";
 
 type Formats = {
   day: Intl.DateTimeFormat;
@@ -178,27 +179,23 @@ function months(here: boolean): Intl.DateTimeFormat {
   return here ? named.here : named.away;
 }
 
+const SO_OFTEN = {
+  day: ["aDay", "days"],
+  week: ["aWeek", "weeks"],
+  month: ["aMonth", "months"],
+  year: ["aYear", "years"],
+} as const;
+
+export function everySo(count: number, unit: keyof typeof SO_OFTEN | "minute" | "hour"): string {
+  const one = count === 1;
+  if (unit === "minute") return one ? t("everyMinute") : fill("everyMinutes", String(count));
+  if (unit === "hour") return one ? t("everyHour") : fill("everyHours", String(count));
+  const [single, many] = SO_OFTEN[unit];
+  return one ? fill("everyOne", t(single)) : fill("everyMany", `${count} ${t(many)}`);
+}
+
 export function cadence(repeat: Repeat): string {
-  const { every, unit } = repeat.each;
-  const one = every === 1;
-  const word = t(
-    unit === "day"
-      ? one
-        ? "aDay"
-        : "days"
-      : unit === "week"
-        ? one
-          ? "aWeek"
-          : "weeks"
-        : unit === "month"
-          ? one
-            ? "aMonth"
-            : "months"
-          : one
-            ? "aYear"
-            : "years",
-  );
-  const said = one ? fill("everyOne", word) : fill("everyMany", `${every} ${word}`);
+  const said = everySo(repeat.each.every, repeat.each.unit);
   return repeat.until ? `${said} ${fill("untilDay", lastDay(repeat.until))}` : said;
 }
 
@@ -307,4 +304,7 @@ export function wroteAt(at: string, tz?: string, now = new Date(), reader = here
 const cityOf = (tz: string): string => (tz.split("/").pop() ?? tz).replace(/_/g, " ");
 
 // Every size the window shows is weighed by the same rule, wherever it is asked for.
-export { weighed as weigh } from "./previews";
+export const weigh = (bytes: number): string =>
+  weighed(bytes).replace(/\d+\.\d/, (many) =>
+    new Intl.NumberFormat(locale(), { minimumFractionDigits: 1 }).format(Number(many)),
+  );

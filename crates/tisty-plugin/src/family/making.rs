@@ -17,8 +17,11 @@ pub const FAMILIES: &[Family] = &[
     calls::scripts::FAMILY,
     calls::secrets::FAMILY,
     calls::store::FAMILY,
+    #[cfg(tisty_flag = "plugin_talks")]
     calls::talks::FAMILY,
     calls::tending::FAMILY,
+    calls::texts::FAMILY,
+    calls::views::FAMILY,
 ];
 
 const fn door(name: &'static str, does: Does, any: &'static [&'static str]) -> Door {
@@ -28,6 +31,8 @@ const fn door(name: &'static str, does: Does, any: &'static [&'static str]) -> D
         any,
         may: &[],
         gives: matches!(does, Does::Reads),
+        grows: false,
+        outside: false,
         ready: false,
     }
 }
@@ -57,6 +62,22 @@ impl Door {
     pub(crate) const fn gives(self) -> Self {
         Self {
             gives: true,
+            ..self
+        }
+    }
+
+    /// Of a read whose items never go nor move: one may only be said anew, in its place.
+    #[allow(dead_code)]
+    pub(crate) const fn grows(self) -> Self {
+        Self {
+            grows: true,
+            ..self
+        }
+    }
+
+    pub(crate) const fn outside(self) -> Self {
+        Self {
+            outside: true,
             ..self
         }
     }
@@ -94,6 +115,8 @@ pub(crate) const fn delicate(id: &'static str, class: Class) -> Promised {
 }
 
 impl Promised {
+    // Only talking asks for it, and it may be held back.
+    #[allow(dead_code)]
     pub(crate) const fn reviewed(self) -> Self {
         Self {
             rule: Rule {

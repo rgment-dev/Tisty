@@ -10,17 +10,15 @@ use tisty_core::api::documents::policy::{self, Index, Plugins};
 use tisty_core::api::links::{brainstorm, brainsty};
 use tisty_core::api::tasks::seats::standing_here;
 use tisty_core::api::tasks::task_docs;
-use tisty_core::model::{FlaggedIdea, FolderId, Kept};
-use tisty_core::{State, Task, TaskId};
+use tisty_core::model::{FolderId, Kept};
+use tisty_core::{State, Task};
 use tisty_plugin::api::SERVED;
 use tisty_plugin::bridge::{
     Kind, LINKED, Method, Seen, Target, holds, reaches, reaches_root, unlocks,
 };
 use tisty_plugin::calls::computer::{PlatformListWsl, SyncCheck, SyncMode, SyncState};
 pub use tisty_plugin::calls::docs::{Body, DocCard, DocRead, LONGEST_BODY};
-use tisty_plugin::calls::docs::{
-    DocsGet, DocsList, DocsListFolders, IdeaInstead, IdeaMark, IdeaReason, InsteadKind, MarkedIdea,
-};
+use tisty_plugin::calls::docs::{DocsGet, DocsList, DocsListFolders, MarkedIdea};
 use tisty_plugin::calls::linked::{LinkedAsk, LinkedCheck, LinkedGet, LinkedListArgs};
 use tisty_plugin::calls::links::{LinksGetCard, LinksGetNetwork};
 use tisty_plugin::calls::own::SettingsGet;
@@ -34,8 +32,11 @@ use tisty_plugin::record::{Installed, Standing};
 
 use crate::plugin_capture::Captures;
 use crate::plugin_journal::hand_named;
+use crate::plugin_letting;
 use crate::{Session, held};
 
+#[path = "plugin_bridge_agents.rs"]
+pub mod agents;
 #[path = "plugin_bridge_aimed.rs"]
 pub mod aimed;
 #[path = "plugin_bridge_asked.rs"]
@@ -50,6 +51,9 @@ pub mod cards;
 mod draw;
 #[path = "plugin_bridge_entries.rs"]
 mod entries;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_fields.rs"]
+mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
 #[path = "plugin_bridge_lacks.rs"]
@@ -61,14 +65,19 @@ mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
 // What a plugin sends off this computer, kept here so only the bridge can call it.
+#[path = "plugin_bridge_marks.rs"]
+mod marks;
 #[path = "plugin_bridge_net.rs"]
 mod net;
 #[path = "plugin_bridge_notices.rs"]
 mod notices;
 #[path = "plugin_bridge_own_folders.rs"]
-mod own_folders;
+pub(crate) mod own_folders;
 #[path = "plugin_bridge_process.rs"]
 pub mod process;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_promised.rs"]
+pub mod promised;
 #[path = "plugin_bridge_proposed.rs"]
 pub mod proposed;
 #[path = "plugin_bridge_search.rs"]
@@ -76,16 +85,19 @@ mod search;
 #[path = "plugin_bridge_why.rs"]
 pub mod why;
 #[path = "plugin_bridge_words.rs"]
-mod words;
+pub(crate) mod words;
 
 use cards::task_card;
 use words::Words;
 pub use words::{class_kept, own_kinds};
 
+pub(crate) use agents::undone;
 pub use asked::Approval;
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
-pub use calls::{MOST_EARLY, MOST_RUNNING, patience, until_free};
+pub use calls::{MOST_EARLY, MOST_RUNNING};
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
+pub use calls::{patience, until_free};
 pub use lacks::FolderKept;
 use lacks::{Doors, Lacks};
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
@@ -431,37 +443,6 @@ fn own_root(state: &State, kept: &Kept) -> Option<Root> {
     tisty_core::api::syncing::agents::holds(state, kept).then_some(Root::Agents)
 }
 
-fn pointed(said: &str) -> IdeaInstead {
-    let (id, heading) = match said.split_once('#') {
-        Some((id, heading)) => (id, Some(heading.trim().to_owned())),
-        None => (said, None),
-    };
-    let task = heading.is_none() && id.parse::<TaskId>().is_ok();
-    IdeaInstead {
-        kind: if task {
-            InsteadKind::Task
-        } else {
-            InsteadKind::Doc
-        },
-        id: id.trim().to_owned(),
-        heading,
-    }
-}
-
-fn idea_marked(one: &FlaggedIdea) -> MarkedIdea {
-    MarkedIdea {
-        heading: one.idea.heading.clone(),
-        text: one.idea.text.clone(),
-        mark: IdeaMark {
-            at: one.mark.at.to_string(),
-            said: one.mark.body.clone(),
-            via: one.mark.via.as_deref().map(hand_named),
-            reason: one.mark.reason.as_deref().and_then(IdeaReason::named),
-            instead: one.mark.instead.as_deref().map(pointed),
-        },
-    }
-}
-
 fn doc_card(state: &State, record: &Installed, kept: &Kept) -> DocCard {
     let above = kept.page_of.and_then(|up| state.docs.get(&up));
     let reached = above.filter(|up| doc_reached(state, record, up));
@@ -609,7 +590,6 @@ pub enum Planned {
     Settings(Box<Installed>, crate::plugin_settings::Named),
     Distros,
     Sessions(crate::plugin_sessions::Asked),
-    Fetch(net::Asked),
     LinkedList(Vec<String>),
     LinkedGet(Vec<String>, String),
     LinkedCheck(String, Vec<String>, Option<String>),
@@ -759,7 +739,7 @@ fn planned(
                 doc_card(state, record, kept),
                 kept.file.clone(),
                 after.0.map_or(0, |after| after.0),
-                kept.ideas_flagged.iter().map(idea_marked).collect(),
+                marks::all(state, record, kept),
             ))
         }
         Method::DocsListEntries => Ok(Planned::Entries(entries::asked(state, record, args)?)),
@@ -857,12 +837,12 @@ fn planned(
             tisty_plugin::calls::read::<PlatformListWsl>(args)?;
             Ok(Planned::Distros)
         }
-        Method::NetworkFetch => Ok(Planned::Fetch(net::asked(record, args)?)),
         // Told from the session's settings and places, which a plan on the state does not hold.
         Method::SyncCheck
         | Method::LinksGetFile
         | Method::LinksGetPreview
-        | Method::NoticesShow => Err(Refused::Unknown.into()),
+        | Method::NoticesShow
+        | Method::NetworkFetch => Err(Refused::Unknown.into()),
         Method::AgentsCheck
         | Method::AgentsList
         | Method::AgentsGetWaiting
@@ -976,6 +956,10 @@ fn finished(
                 body,
                 next,
                 ideas_flagged: marks.into_iter().filter(still).collect(),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                fields: fields::of(&whole),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                words_fields: fields::in_the_words(&whole),
             })
         }
         Planned::Entries(asked) => return entries::found(&asked, docs, words),
@@ -1017,10 +1001,6 @@ fn finished(
             json(&crate::plugin_sessions::told(asked, standing))
         }
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
-        Planned::Fetch(asked) => {
-            let key = net::keyed(&asked, brain)?;
-            net::fetched(asked, key, stopped).and_then(|said| json(&said))
-        }
         Planned::LinkedList(approved) => {
             let doors = Doors::here(&brain.ok_or(Refused::Failed)?.private());
             json(&linked::with_bases_here(|bases| {
@@ -1181,18 +1161,21 @@ pub fn call_until(
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);
     let words = Words::of(session, record);
-    finish_until(planned?, &paths, Some(&words), stopped)
+    let said = finish_until(planned?, &paths, Some(&words), stopped)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let said = promised::to(record, method, said);
+    Ok(said)
 }
 
 #[tauri::command]
 pub async fn plugin_call(
     window: tauri::WebviewWindow,
-    calls: tauri::State<'_, Calls>,
     id: String,
     call: String,
     method: String,
     args: Value,
     hand: Option<String>,
+    page: Option<String>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
     let record = window
@@ -1204,20 +1187,21 @@ pub async fn plugin_call(
         return Err(Refused::Lacks(lacks).into());
     }
     let until = calls::patience(method);
-    let app = window.app_handle();
-    let (record, asked) = (Arc::new(record), Arc::new((args, hand)));
+    let (app, calls) = (window.app_handle(), window.state::<Calls>());
+    let (record, asked) = (Arc::new(record), Arc::new((args, hand, page)));
     calls::until_free(&calls, (&id, &call), until, |ticket| {
         let (app, label) = (app.clone(), window.label().to_owned());
         let (record, asked) = (Arc::clone(&record), Arc::clone(&asked));
         // Off the async runtime: a plugin keeping its calls busy never holds a thread the window needs.
         let work = tauri::async_runtime::spawn_blocking(move || {
-            let (args, hand) = &*asked;
+            let (args, hand, page) = &*asked;
             crate::UNFINISHED.of_window(&label, || {
                 answered(
                     &app,
                     &label,
                     &record,
                     (method, args, hand.as_deref()),
+                    page.as_deref(),
                     &ticket,
                 )
             })
@@ -1227,11 +1211,12 @@ pub async fn plugin_call(
     .await
 }
 
-fn answered(
+pub(crate) fn answered(
     app: &tauri::AppHandle,
     label: &str,
     record: &Installed,
     (method, args, hand): (Method, &Value, Option<&str>),
+    _page: Option<&str>,
     ticket: &Ticket,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -1247,26 +1232,24 @@ fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
-        let _asked =
-            (door.does != tisty_plugin::family::Does::Reads).then(|| crate::UNFINISHED.after());
-        let stopped = &stopped;
+        plugin_letting::next_allowed(&session, record, door.name).map_err(ended)?;
         let asked = crate::plugin_next::Asked {
             app,
             label,
             record,
             door,
             args,
+            page: _page,
+            hand,
             pressed: hand.is_some(),
-            stopped,
+            stopped: &stopped,
         };
-        let said = crate::plugin_next::answer(&asked).map_err(ended)?;
-        // What something says is told only to who may still have it. What is done is told as done.
-        let late = door.gives && stopped();
-        return if late {
-            Err(ended(Refused::Cancelled.into()))
-        } else {
-            Ok(said)
-        };
+        return crate::plugin_next::answered(&asked).map_err(ended);
+    }
+    let apart = plugin_letting::asked_apart(&session, record, method);
+    let apart = apart.map_err(|why| ended(why.into()))?;
+    if method == Method::NetworkFetch {
+        return net::call(app, record, args, &stopped).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);
@@ -1298,7 +1281,12 @@ fn answered(
             crate::plugin_tasks::call(&session, record, method, args, &stopped).map_err(ended)?;
         return Ok(crate::plugin_tasks::said(app, record, written));
     }
-    call_until(&session, record, method, args, &stopped).map_err(ended)
+    let said = call_until(&session, record, method, args, &stopped).map_err(ended)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if writes {
+        crate::plugin_next::live::moved(app, tisty_plugin::watching::STORE, Some(&record.id));
+    }
+    Ok(plugin_letting::marked(said, apart))
 }
 
 #[tauri::command]
@@ -1384,107 +1372,6 @@ pub async fn plugin_knock(
 #[tauri::command]
 pub fn plugin_cancel(calls: tauri::State<'_, Calls>, id: String, call: String) {
     calls.cancel(&id, &call);
-}
-
-/// The person said yes to the proposal that ticket showed them.
-#[tauri::command]
-pub async fn plugin_linked_yes(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-) -> crate::Answer<()> {
-    said_yes(app, &approved, &id, move |session, record| {
-        proposed::write(&Words::of(session, record), &ticket).map(|moved| (moved, ()))
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn plugin_agents_yes(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-) -> crate::Answer<()> {
-    said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::resolve::said_yes(session, record, &ticket).map(|moved| (moved, ()))
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn plugin_agents_write(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
-    said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::write::said_yes(session, record, &ticket).map(|done| (true, done))
-    })
-    .await
-}
-
-pub(crate) fn undone(why: Refused) -> &'static str {
-    match why {
-        Refused::Failed => "notWritten",
-        Refused::Changed | Refused::Missing | Refused::Behind => "changed",
-        _ => "notDone",
-    }
-}
-
-/// `back`: whether an agent gets again its own entry, which Tisty had taken out, once the hook leaves.
-#[tauri::command]
-pub async fn plugin_agents_hook(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-    back: bool,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
-    said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::hooks::said_yes(session, record, &ticket, back)
-            .map(|done| (true, done))
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn plugin_agents_entry(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
-    said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::entry::said_yes(session, record, &ticket).map(|done| (true, done))
-    })
-    .await
-}
-
-async fn said_yes<T: Send + 'static>(
-    app: tauri::AppHandle,
-    approved: &Approved,
-    id: &str,
-    write: impl FnOnce(&Mutex<Session>, &Installed) -> Result<(bool, T), Refused> + Send + 'static,
-) -> crate::Answer<T> {
-    use tauri::Manager;
-    let record = approved
-        .record(id)
-        .ok_or_else(|| crate::Refusal::of("gone"))?;
-    let window = app.clone();
-    let (moved, done) = crate::elsewhere(move || {
-        let _asked = crate::UNFINISHED.after();
-        let session = app.state::<Mutex<Session>>();
-        write(&session, &record)
-    })
-    .await?
-    .map_err(|why| crate::Refusal::of(undone(why)))?;
-    if moved {
-        crate::to_window::wrote_beyond(&window);
-    }
-    Ok(done)
 }
 
 #[cfg(test)]

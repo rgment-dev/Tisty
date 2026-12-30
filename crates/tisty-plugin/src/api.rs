@@ -24,6 +24,16 @@ pub fn newest() -> Version {
     Version::new(major, minor, PATCH)
 }
 
+/// Whether that version is of the minor being built, or of a later one.
+pub(crate) fn is_next(api: &Version) -> bool {
+    (api.major, api.minor) >= (1, 1)
+}
+
+/// As the contract and the kit name it: `1.1`.
+pub fn minor_of(api: &Version) -> String {
+    format!("{}.{}", api.major, api.minor)
+}
+
 pub fn served(said: &str) -> Result<Version, Refusal> {
     let api = Version::parse(said).map_err(|_| Refusal::ApiUnreadable(said.to_owned()))?;
     if !api.pre.is_empty() || !api.build.is_empty() {

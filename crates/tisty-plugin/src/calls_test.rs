@@ -377,6 +377,8 @@ const REFUSALS: &[(Refused, &str, i32)] = &[
     (Refused::NotRunning, "not-running", 16),
     #[cfg(tisty_flag = "plugin_api_next")]
     (Refused::Off, "off", 17),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    (Refused::Declined, "declined", 18),
 ];
 
 #[test]
@@ -932,5 +934,17 @@ fn a_denial_says_what_it_lacks_and_an_unfit_answer_why() {
             (&said["message"], &said["data"]),
             (&json!("unfit"), &json!({ "cause": cause }))
         );
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn loose_words_of_a_thing_arrive_as_they_were_sent() {
+    for said in ["", "  \n", "  indented\r\nand ended\n\n", "a\u{0}b"] {
+        let read: things::Thing = serde_json::from_value(json!({ "text": said })).unwrap();
+        let things::Thing::Text { text } = read else {
+            panic!("{said:?} is loose words");
+        };
+        assert_eq!(text.as_str(), said);
     }
 }

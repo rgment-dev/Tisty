@@ -25,7 +25,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for MirrorSet {
     const TEXT: Text = Text {
         summary: "Keeps things of Tisty and files outside it in step, in one way or both.",
-        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. A document left with no words empties no file, and a file left with none empties no document. When a field or the title changes, the document goes to its new file and the old one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it runs and its settings.",
+        description: "Tisty watches both sides, puts them together and asks the person only for what clashes. All the mirrors are kept, or none, after one question that says both sides, the way and how many files. Outwards, only what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for that mirror. A document left with no words empties no file, and a file left with none empties no document. When a field or the title changes, the document goes to its new file and the old one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it runs and its settings. Tisty tells those by where each file ends up, every time it writes. It cannot know them all, so the question always shows the files.",
         result: "set",
         refusals: &[
             NO_CLICK,
@@ -106,7 +106,7 @@ impl Described for MirrorSet {
 impl Described for MirrorList {
     const TEXT: Text = Text {
         summary: "Lists what the plugin's mirrors keep in step, and how each thing stands.",
-        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. A mirror with nothing to keep is told too, on its own. When two documents go to one file, neither is written until the person chooses, with reviews.open, and their choice is kept on that computer.",
+        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. How a file stands, when it changed and what was left behind are told only where the plugin has mirror.in or files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one file, neither is written until the person chooses, with reviews.open, and their choice is kept on that computer.",
         result: "mirrors",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -229,8 +229,8 @@ impl Described for MirrorPause {
 
 impl Described for MirrorDrop {
     const TEXT: Text = Text {
-        summary: "Undoes a mirror. Its files stay, or go if the person agrees.",
-        description: "What it kept in Tisty stays.",
+        summary: "Undoes a mirror, or takes away the files of one thing. They go only if the person agrees.",
+        description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.",
         result: "dropped",
         refusals: &[DENIED, INVALID, MISSING, BARRED, CHANGED],
         limits: &[],
@@ -238,16 +238,28 @@ impl Described for MirrorDrop {
     };
 
     fn examples() -> Vec<Example<Settled>> {
-        vec![Example {
-            name: "The files stay",
-            args: json!({ "mirror": "notes" }),
-            value: Settled {
-                answer: Outcome::Done,
-                things: vec![],
-                print: None,
-                review: None,
+        vec![
+            Example {
+                name: "The files stay",
+                args: json!({ "mirror": "notes" }),
+                value: Settled {
+                    answer: Outcome::Done,
+                    things: vec![],
+                    print: None,
+                    review: None,
+                },
             },
-        }]
+            Example {
+                name: "The file of one document goes",
+                args: json!({ "mirror": "notes", "of": { "doc": DOC }, "place": "inbox", "remove": true }),
+                value: Settled {
+                    answer: Outcome::Waiting,
+                    things: vec![],
+                    print: None,
+                    review: Some("r-41".to_owned()),
+                },
+            },
+        ]
     }
 }
 

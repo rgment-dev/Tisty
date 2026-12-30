@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use tisty_plugin::api;
 use tisty_plugin::archive::{LIMITS, weighed};
 use tisty_plugin::bridge::{FREE, LINKED, METHODS, PRIVATE, READ, WINDOW_METHODS, published};
+use tisty_plugin::brought::brought;
 use tisty_plugin::calls;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::trees;
@@ -82,6 +83,9 @@ struct Rules {
     /// The version of the API that brought each call, for those the first one lacked.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     came: BTreeMap<String, String>,
+    /// The calls live.watch takes.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    watched: Vec<String>,
     /// What Tisty holds each call to besides its permission.
     calls: BTreeMap<String, Held>,
     manifest: Shape,
@@ -94,6 +98,9 @@ struct Rules {
     reserved_prefix: &'static str,
     /// Each library Tisty lends, and the blocks a plugin draws to be lent it.
     libraries: BTreeMap<&'static str, Option<&'static str>>,
+    /// Those that once went only to who draws its blocks.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    lent: BTreeMap<&'static str, Lent>,
     limits: Limited,
     /// Sent with each file, and what each ending is served as; any other is under the empty one.
     headers: BTreeMap<&'static str, String>,
@@ -148,6 +155,16 @@ struct Permitted {
     class: Class,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     optional_only: bool,
+    /// The version of the API that brought it, when the first one lacked it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    came: Option<String>,
+}
+
+/// What a plugin of an older API draws to be lent a library, and the version since which anyone is.
+#[derive(Serialize)]
+struct Lent {
+    draws: Option<&'static str>,
+    since: String,
 }
 
 #[derive(Serialize)]
@@ -195,12 +212,14 @@ fn rules() -> Result<Rules, String> {
                 id: one.id,
                 class: one.class,
                 optional_only: one.optional_only,
+                came: brought(one).as_ref().map(api::minor_of),
             })
             .collect(),
         methods: methods(),
         also: also()?,
         may: may()?,
         came: came(&contract),
+        watched: watched(&contract),
         calls: calls_held(&contract),
         manifest: shape(&contract),
         categories: &classified::CATEGORIES,
@@ -215,6 +234,19 @@ fn rules() -> Result<Rules, String> {
         libraries: SHARED
             .iter()
             .map(|one| (one.named, one.lent_for()))
+            .collect(),
+        lent: SHARED
+            .iter()
+            .filter_map(|one| {
+                let since = api::minor_of(&one.for_anyone()?);
+                Some((
+                    one.named,
+                    Lent {
+                        draws: one.fence,
+                        since,
+                    },
+                ))
+            })
             .collect(),
         limits: Limited {
             packed_bytes: LIMITS.packed_bytes,
@@ -352,6 +384,13 @@ fn came(contract: &Value) -> BTreeMap<String, String> {
     each.filter_map(|method| Some((method["name"].as_str()?, method["x-tisty-since"].as_str()?)))
         .filter(|(_, since)| *since != FIRST)
         .map(|(name, since)| (name.to_owned(), since.to_owned()))
+        .collect()
+}
+
+fn watched(contract: &Value) -> Vec<String> {
+    let each = contract["methods"].as_array().into_iter().flatten();
+    each.filter(|method| method["x-tisty-watch"] == true)
+        .filter_map(|method| Some(method["name"].as_str()?.to_owned()))
         .collect()
 }
 

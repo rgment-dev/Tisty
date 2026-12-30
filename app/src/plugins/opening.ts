@@ -1,12 +1,21 @@
 import type { CommandRunArgs, SettingsSection, TistyMethods, UiCopyArgs } from "tisty-api";
-import { copied, openLink } from "../api/app";
+import { copied } from "../api/app";
 import { viewPiece } from "../api/documents";
 import { pluginConfigure } from "../api/pluginKeeping";
-import { pluginCall, pluginCopy, pluginLink, pluginSees } from "../api/plugins";
+import {
+  callToken,
+  pluginCall,
+  pluginCopy,
+  pluginFollow,
+  pluginLink,
+  pluginSees,
+} from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { argued } from "./argued";
-import { BridgeRefusal, type Method, type Methods } from "./bridge";
+import { BridgeRefusal, type Method, type Methods, ungranted } from "./bridge";
 import { declaresPage, openPage } from "./folders";
 import { type Hand, handless } from "./gesture";
+import { openPlugins } from "./host";
 import { ledTo } from "./leading";
 import { refusalOf, refused } from "./methods";
 import { LONGEST_TEXT, painted, saidBy } from "./painting";
@@ -16,6 +25,7 @@ export const OPEN_METHOD = "ui.open";
 export const LINK_METHOD = "docs.openLink";
 export const COPY_METHOD = "ui.copy";
 export const LEAVE_METHOD = "ui.leave";
+const VIEWS = "ui.views";
 const MOVE = "docs.moveEntry" satisfies keyof TistyMethods;
 const LONGEST_ID = 200;
 
@@ -42,6 +52,14 @@ export function setSectionOpener(next: SectionOpener | null) {
   sectionOpener = next;
 }
 
+type ViewOpener = (plugin: string, view: string, beside: boolean) => void;
+
+let viewOpener: ViewOpener | null = null;
+
+export function setViewOpener(next: ViewOpener | null) {
+  viewOpener = next;
+}
+
 const SECTIONS: readonly SettingsSection[] = ["agents"];
 
 const THINGS = ["task", "doc", "tag", "file", "history"] as const;
@@ -61,10 +79,18 @@ const isId = (said: unknown): said is string =>
 type Asked =
   | Thing
   | { readonly kind: "settings"; readonly section?: SettingsSection }
-  | { readonly kind: "page"; readonly id?: string };
+  | { readonly kind: "page"; readonly id?: string }
+  | { readonly kind: "view"; readonly id: string; readonly beside: boolean };
+
+const viewAsked = (args: object): Asked | undefined => {
+  const { kind, id, beside = false, ...rest } = args as Record<string, unknown>;
+  const fits = kind === "view" && isId(id) && typeof beside === "boolean";
+  return fits && Object.keys(rest).length === 0 ? { kind, id, beside } : undefined;
+};
 
 export function askedOf(args: unknown): Asked | undefined {
   if (typeof args !== "object" || args === null || Array.isArray(args)) return undefined;
+  if (PLUGIN_API_NEXT && "kind" in args && args.kind === "view") return viewAsked(args);
   const { kind: said, id, inFolder, section: at, ...rest } = args as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
   if (said === "settings") {
@@ -180,6 +206,21 @@ export function wentBy(methods: Record<string, Method>): ReadonlySet<string> {
   return went;
 }
 
+async function showsView(
+  plugin: string,
+  { id, beside }: Extract<Asked, { kind: "view" }>,
+  allowed: () => boolean,
+  hand: Hand,
+) {
+  const owner = openPlugins().find((one) => one.id === plugin);
+  if (!owner?.contributes?.views?.some((one) => one.id === id)) throw new BridgeRefusal("invalid");
+  if (!owner.granted.includes(VIEWS)) {
+    const lacks = ungranted(VIEWS, owner.off);
+    throw new BridgeRefusal("denied", { data: { lacks } });
+  }
+  if (allowed() && (await hand.claim())?.() && allowed()) viewOpener?.(plugin, id, beside);
+}
+
 // The answer is the same whether or not the id exists, so opening tells a plugin nothing it could not read.
 export function opens(
   plugin: string,
@@ -204,6 +245,10 @@ export function opens(
           if (allowed()) openPage(plugin, asked.id);
           return null;
         }
+        if (asked.kind === "view") {
+          await showsView(plugin, asked, allowed, hand);
+          return null;
+        }
         // Read or not, the press is spent.
         const pressed = !PRESSED.includes(asked.kind) || (await hand.claim())?.();
         const found = pressed && allowed() ? finder?.(asked) : undefined;
@@ -215,6 +260,18 @@ export function opens(
     },
     ...follows(plugin, allowed, hand),
   };
+}
+
+// A page gives a call up long before a person reads an address, so past this it hears what it would hear for a no.
+const ANSWERS_WITHIN_MS = 5_000;
+
+async function followed(plugin: string, args: unknown): Promise<null> {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const asked = new Promise<null>((done) => {
+    late = setTimeout(() => done(null), ANSWERS_WITHIN_MS);
+  });
+  const opened = pluginFollow(plugin, args, callToken()).then(() => null, refused);
+  return Promise.race([opened, asked]).finally(() => clearTimeout(late));
 }
 
 // The plugin names a link of a document it reads and never where it leads: Rust reads that, once the person pressed.
@@ -236,15 +293,18 @@ function follows(plugin: string, allowed: () => boolean, hand: Hand): Methods {
         const led = ledTo(aimed.to);
         if (!led) throw new BridgeRefusal("missing");
         if (!allowed()) throw new BridgeRefusal("stopped");
-        if (led.kind !== "web") finder?.(led)?.open();
-        else
-          await openLink(led.href).catch(() => {
-            throw new BridgeRefusal("failed");
-          });
+        if (led.kind === "web") return followed(plugin, args);
+        finder?.(led)?.open();
         return null;
       },
     },
   };
+}
+
+/** Opens what a plugin named by itself, and only when it already reaches it: whether it did is told to nobody. */
+export async function openWithin(plugin: string, asked: Thing, allowed: () => boolean) {
+  const found = finder?.(asked);
+  if (found && (await reached(plugin, found.read)) && allowed()) found.open();
 }
 
 const copiesContent = async (plugin: string, content: { text: string } | { png: string }) => {
@@ -290,7 +350,7 @@ export function copies(plugin: string, allowed: () => boolean, hand: Hand): Meth
 export function leaves(leave: (() => void) | undefined, allowed: () => boolean): Methods {
   return {
     [LEAVE_METHOD]: {
-      permission: "ui.views",
+      permission: VIEWS,
       run: async (args) => {
         argued(args, []);
         if (allowed()) leave?.();

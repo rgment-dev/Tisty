@@ -2,10 +2,11 @@
 
 use std::ops::Range;
 
-use super::Hidden;
+use super::open::MOST_QUOTED;
 use super::pairs::is_quote;
 use super::value;
 use super::view::{NOTHING, View};
+use super::{HIDDEN, Hidden};
 
 const FARTHEST: usize = 1024;
 
@@ -38,45 +39,202 @@ const COMMANDS: &[(&str, Flag)] = &[
 pub(super) struct Going {
     nth: usize,
     due: bool,
+    quoted: Option<Quoted>,
+}
+
+/// Quotes that a command left open, for so many lines more.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Quoted {
+    with: char,
+    // What they hold is the secret itself.
+    hidden: bool,
+    left: usize,
+}
+
+impl Going {
+    /// The same one seen twice goes on once, as far as the one that goes farthest.
+    pub fn join(self, all: &mut Vec<Self>) {
+        let left = |one: &Self| one.quoted.map(|quoted| quoted.left);
+        let bare = |one: &Self| {
+            let quoted = one.quoted.map(|quoted| Quoted { left: 0, ..quoted });
+            Self { quoted, ..*one }
+        };
+        match all.iter_mut().find(|one| bare(one) == bare(&self)) {
+            Some(one) if left(one) < left(&self) => *one = self,
+            Some(_) => {}
+            None => all.push(self),
+        }
+    }
 }
 
 pub(super) fn find(view: &View, found: &mut Vec<Hidden>, before: &[Going]) -> Vec<Going> {
     let text = view.text.as_str();
-    let mut hide = |at: Range<usize>, named: &str| found.push(Hidden::new(view.span(at), named));
+    let carried = goes_on(text);
     let mut going: Vec<Going> = Vec::new();
-    let goes_on = goes_on(text);
-    let mut leave = |nth: usize, due: bool| {
-        let one = Going { nth, due };
-        if goes_on && !going.contains(&one) {
-            going.push(one);
-        }
-    };
     for one in before {
-        let (command, flag) = &COMMANDS[one.nth];
-        let (said, due) = after_a_flag(view, 0, flag, one.due);
-        if let Some(at) = said {
-            hide(at, command);
-        }
-        leave(one.nth, due);
+        let from = match one.quoted {
+            Some(quoted) => match still_quoted(view, one, quoted, found) {
+                Ok(from) => {
+                    said_by(view, from, one.nth, false, found, &mut going, carried);
+                    continue;
+                }
+                Err(next) => {
+                    next.into_iter().for_each(|next| next.join(&mut going));
+                    continue;
+                }
+            },
+            None => 0,
+        };
+        said_by(view, from, one.nth, one.due, found, &mut going, carried);
     }
-    for (nth, (command, flag)) in COMMANDS.iter().enumerate() {
+    for (nth, (command, _)) in COMMANDS.iter().enumerate() {
         let mut done = 0;
         for (at, _) in text.match_indices(command) {
             if at >= done {
-                done = at + command.len();
-                let (said, due) = after_a_flag(view, done, flag, false);
-                if let Some(at) = said {
-                    done = at.end;
-                    hide(at, command);
-                }
-                leave(nth, due);
+                let from = at + command.len();
+                done = said_by(view, from, nth, false, found, &mut going, carried);
             }
         }
     }
+    let mut hide = |at: Range<usize>, named: &str| found.push(Hidden::new(view.span(at), named));
     basic(text, &mut hide);
     cookies(text, &mut hide);
     password_file(text, &mut hide);
     going
+}
+
+// Where the quotes a line before left open close in this one, or else what is left for the next.
+fn still_quoted(
+    view: &View,
+    one: &Going,
+    quoted: Quoted,
+    found: &mut Vec<Hidden>,
+) -> Result<usize, Option<Going>> {
+    let text = view.text.as_str();
+    let shuts = text
+        .match_indices(quoted.with)
+        .map(|(at, _)| at)
+        .find(|at| quoted.with == '\'' || !text[..*at].ends_with('\\'));
+    let said = text[..shuts.unwrap_or(text.len())].trim();
+    let from = said.as_ptr() as usize - text.as_ptr() as usize;
+    let at = from..from + said.len();
+    let (command, flag) = &COMMANDS[one.nth];
+    // The flag was the last thing before the quote, so what it holds is what the flag gives.
+    let begins = one.due && !quoted.hidden && !said.is_empty();
+    let given = match flag {
+        _ if quoted.hidden => Some(at).filter(|at| !at.is_empty()),
+        _ if !begins => None,
+        Flag::Somebody => of_somebody(text, at),
+        _ => value::was_chosen(said).then_some(at),
+    };
+    let hidden = quoted.hidden || given.is_some();
+    found.extend(given.map(|at| Hidden {
+        more: quoted.hidden,
+        ..Hidden::new(view.span(at), command)
+    }));
+    shuts.map(|at| at + 1).ok_or_else(|| {
+        let left = quoted.left.checked_sub(1)?;
+        Some(Going {
+            due: one.due && !begins,
+            quoted: Some(Quoted {
+                hidden,
+                left,
+                ..quoted
+            }),
+            ..*one
+        })
+    })
+}
+
+// Hides what a command gives from here on, and leaves what the next line has to finish. Where it was read up to.
+fn said_by(
+    view: &View,
+    from: usize,
+    nth: usize,
+    due: bool,
+    found: &mut Vec<Hidden>,
+    going: &mut Vec<Going>,
+    carried: bool,
+) -> usize {
+    let text = view.text.as_str();
+    let (command, flag) = &COMMANDS[nth];
+    let (mut at, mut due, mut last) = (from, due, None);
+    loop {
+        let (said, cut) = after_a_flag(view, at, flag, due);
+        due = cut;
+        let Some(said) = said else {
+            break;
+        };
+        found.push(Hidden::new(view.span(said.clone()), command));
+        at = said.end;
+        last = Some(said);
+        // It may give another: one for the place, and one for what stands in between.
+        if !matches!(flag, Flag::Somebody) || cut {
+            break;
+        }
+        at += usize::from(text[at..].starts_with(is_quote));
+    }
+    let ends = reach(view, from);
+    let quoted = left_open(&text[from..ends])
+        // One with nothing after it is the sign that the command goes on.
+        .filter(|(quote, _)| !is_only_a_sign(&text[from + quote..]))
+        .filter(|_| text[ends..].trim_start().is_empty())
+        .map(|(quote, with)| Quoted {
+            with,
+            // Hidden before: whoever hid it knew how far it went.
+            hidden: last.is_some_and(|said| {
+                let new = text[said.clone()]
+                    .chars()
+                    .any(|one| one != HIDDEN && one != ' ');
+                new && from + quote < said.start && said.end >= ends
+            }),
+            left: MOST_QUOTED,
+        });
+    if quoted.is_some() || carried {
+        Going { nth, due, quoted }.join(going);
+    }
+    at
+}
+
+// How far a command may go: the string it is in, or as much as is looked at.
+fn reach(view: &View, from: usize) -> usize {
+    let text = view.text.as_str();
+    let far = text.floor_char_boundary(from + FARTHEST);
+    let mut ends = view.string_ends(from, u32::MAX).unwrap_or(text.len());
+    // A quote of what the command is given does not close the string that holds the command.
+    while ends < far && left_open(&text[from..ends]).is_some_and(|(_, with)| with == '\'') {
+        let Some(level) = view.level(ends).checked_sub(1) else {
+            break;
+        };
+        ends = view.string_ends(from, level).unwrap_or(text.len());
+    }
+    ends.min(far)
+}
+
+// The quote that nothing closes, as a shell reads them.
+fn left_open(text: &str) -> Option<(usize, char)> {
+    let (mut open, mut escaped, mut starts) = (None, false, None);
+    for (at, one) in text.char_indices() {
+        let was = escaped;
+        escaped = one == '\\' && !was;
+        match open {
+            Some((_, with)) if with == one && (with == '\'' || !was) => open = None,
+            Some(_) => {}
+            None if one.is_whitespace() || one == NOTHING => starts = None,
+            None => {
+                let start = *starts.get_or_insert(at);
+                if is_quote(one) && !was && opens(text, start, at) {
+                    open = Some((at, one));
+                }
+            }
+        }
+    }
+    open
+}
+
+// The one of don't opens nothing, but that of -p'one' does.
+fn opens(text: &str, start: usize, at: usize) -> bool {
+    !text[start..at].ends_with(char::is_alphanumeric) || text[start..].starts_with('-')
 }
 
 // With the sign each shell has for it.
@@ -89,8 +247,14 @@ fn is_a_sign(word: &str) -> bool {
     matches!(word, "\\" | "`" | "^" | "")
 }
 
+fn is_only_a_sign(text: &str) -> bool {
+    let bare = text.trim_start();
+    let past = bare.strip_prefix(['\\', '`', '^']).unwrap_or(bare);
+    past.trim_start().is_empty()
+}
+
 // The next word as a shell reads it: what is between quotes is not cut, wherever in the word they open.
-fn word(view: &View, from: usize, to: usize) -> Option<Range<usize>> {
+fn word(view: &View, from: usize, to: usize, listed: bool) -> Option<Range<usize>> {
     let text = &view.text[..to];
     let (mut starts, mut quote, mut escaped, mut carried) = (None, None, false, false);
     for (long, one) in text[from..].char_indices() {
@@ -107,17 +271,14 @@ fn word(view: &View, from: usize, to: usize) -> Option<Range<usize>> {
         if one == '|' || (one == '\n' && !carried) {
             return starts.map(|start| start..at);
         }
-        if one.is_whitespace() || one == NOTHING {
+        if one.is_whitespace() || one == NOTHING || (listed && one == ',') {
             match starts {
                 Some(start) => return Some(start..at),
                 None => continue,
             }
         }
         let start = *starts.get_or_insert(at);
-        // The one of don't opens nothing, but that of -p'one' does.
-        let inside = text[start..at].ends_with(char::is_alphanumeric);
-        let opens = !was && (!inside || text[start..].starts_with('-'));
-        if is_quote(one) && opens && text[at + 1..].contains(one) {
+        if is_quote(one) && !was && opens(text, start, at) && text[at + 1..].contains(one) {
             quote = Some(one);
         }
     }
@@ -141,21 +302,42 @@ fn unquoted(text: &str, at: Range<usize>) -> Range<usize> {
     }
 }
 
+// Each of its words has quotes of its own, so only those of a string around it end it.
+fn list_ends(view: &View, from: usize) -> usize {
+    let around = match view.text[from..].starts_with('"') {
+        true => view.level(from).checked_sub(1),
+        false => Some(u32::MAX),
+    };
+    let ends = around.and_then(|level| view.string_ends(from, level));
+    let far = view.text.floor_char_boundary(from + FARTHEST);
+    ends.unwrap_or(view.text.len()).min(far)
+}
+
 // What the flag gives, and whether it is only in the next line.
 fn after_a_flag(view: &View, from: usize, flag: &Flag, due: bool) -> (Option<Range<usize>>, bool) {
-    let ends = view.string_ends(from, u32::MAX).unwrap_or(view.text.len());
-    let ends = ends.min(view.text.floor_char_boundary(from + FARTHEST));
+    // ['curl', '-u', 'me:one']
+    let listed = ["',", "\","]
+        .iter()
+        .any(|one| view.text[from..].starts_with(one));
+    let ends = match listed {
+        true => list_ends(view, from),
+        false => reach(view, from),
+    };
     let text = &view.text[..ends];
-    let mut at = from;
+    let mut at = from + usize::from(listed);
     let mut next = || {
-        let word = word(view, at, ends)?;
+        let mut word = word(view, at, ends, listed)?;
         at = word.end;
+        if listed {
+            let bare = text[word.clone()].trim_end_matches([']', ')', '}', ';']);
+            word.end = word.start + bare.len();
+        }
         Some(unquoted(text, word))
     };
     // One that stops at the sign goes on in the next line.
     let given = |at: Option<Range<usize>>| match at.filter(|at| !is_a_sign(&text[at.clone()])) {
         Some(at) => {
-            let cut = text[at.clone()].ends_with('\\') && text[at.end..].trim().is_empty();
+            let cut = text[at.clone()].ends_with('\\') && text[at.end..].trim_start().is_empty();
             (value::was_chosen(&text[at.clone()]).then_some(at), cut)
         }
         None => (None, true),

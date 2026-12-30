@@ -65,23 +65,29 @@ mod plugin_journal;
 mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
+mod plugin_letting;
 mod plugin_media;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_mirroring;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_next;
 mod plugin_open;
 mod plugin_own;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_placed;
 mod plugin_rounds;
 #[cfg(test)]
 #[path = "plugin_samples_test.rs"]
 mod plugin_samples;
 mod plugin_save;
 mod plugin_secrets;
-// Whole, and called by nothing yet: each way out goes through it as it is connected.
+// Whole, and only links go through it yet: each other way out does as it is connected.
 #[allow(dead_code)]
 mod plugin_sends;
 mod plugin_sessions;
 mod plugin_settings;
 mod plugin_sheets;
+mod plugin_sites;
 mod plugin_swap;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_synced;
@@ -618,6 +624,18 @@ const ROUND_WAITED_OUT: std::time::Duration = std::time::Duration::from_secs(120
 
 pub use leaving::{asked_to_unreach, unreach};
 
+// With the flag off nothing opens an agent, and cargo would ask for the crate to go.
+#[cfg(not(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))))]
+use tisty_talks as _;
+
+/// Whether this Tisty was started by another only to hold an agent, which it has done by now.
+pub fn held_for_another() -> bool {
+    #[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
+    return platform::Lead::held_for_another(&platform::Current);
+    #[cfg(not(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))))]
+    false
+}
+
 /// Leaving from the window as the uninstaller does; what could not be undone is named, unless asked to go anyway.
 #[tauri::command]
 async fn leave_here(
@@ -859,12 +877,15 @@ pub(crate) fn opened(
         .store(came_back, std::sync::atomic::Ordering::SeqCst);
     answers::settings::appearance(app, session.config.theme);
     app.manage(answers::drafting::Drafts::of(&session.paths));
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_next::drafts::Drafts::of(app.clone(), &session.paths));
     {
         let home = session.paths.plugins();
         plugin_bundled::moved_home(session.paths.cache(), &home);
         plugin_swap::mended(&home);
         answers::plugins::given_again(&home);
         let (private, plugins) = (session.paths.private(), home.clone());
+        plugin_talked::remembered(&private);
         std::thread::spawn(move || plugin_secrets::forget_removed(&private, &plugins));
         let community = answers::plugins::community_waits(&session);
         app.state::<plugin_launch::Launch>().begin(&home, community);
@@ -888,6 +909,8 @@ pub(crate) fn opened(
         nudge.clone(),
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_mirroring::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());
@@ -900,6 +923,8 @@ pub(crate) fn opened(
     Current.follow_bar(app.clone());
     let perched = tray::raise(app, &words).is_some();
     app.manage(Perched(perched));
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_placed::Placing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 
@@ -944,6 +969,12 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<answers::paging::Placing>()
             .forget(window.label());
+        #[cfg(tisty_flag = "plugin_api_next")]
+        window
+            .state::<plugin_next::live::Watches>()
+            .forget(window.label());
+        #[cfg(tisty_flag = "plugin_api_next")]
+        plugin_next::drafts::window_gone(window.app_handle(), window.label());
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {
@@ -952,6 +983,11 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         return;
     }
     if window.label() != "main" {
+        return;
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let tauri::WindowEvent::Focused(true) = event {
+        plugin_mirroring::wake(window.app_handle(), plugin_mirroring::Wake::Look);
         return;
     }
     if let tauri::WindowEvent::ThemeChanged(_) = event {
@@ -998,7 +1034,13 @@ pub fn run() {
     let context = context();
     let window = engine::origin(context.config());
     plugin_frame::hearing(plugin_frame::served(plugged::plugged(), &window))
-        .setup(settled)
+        .setup(|app| {
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            app.manage(plugin_next::talks::Talks::default());
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            app.manage(plugin_next::talks::settling::Tries::default());
+            settled(app)
+        })
         .on_window_event(window_event)
         .manage(OneAtATime::default())
         .manage(tray::Asked::default())

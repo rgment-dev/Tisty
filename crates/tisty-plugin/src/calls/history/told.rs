@@ -4,9 +4,13 @@ use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
 use crate::calls::things::told::{
-    AT, BARRED, BEHIND, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, NO_CLICK,
+    AT, BARRED, BEHIND, BUSY, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, NO_CLICK,
 };
 use crate::calls::things::{Maker, Outcome};
+
+type Said = (Refused, &'static str);
+
+const NO_DOC: Said = (Refused::Unfit, "It is not a document as a whole.");
 
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
@@ -23,10 +27,10 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 
 impl Described for HistoryKeep {
     const TEXT: Text = Text {
-        summary: "Keeps a version of a document, a file or own data.",
-        description: "The person sees what is kept in Settings, and may delete it there. That of a file stays on this computer.",
+        summary: "Keeps a version of a document.",
+        description: "The person sees what is kept in Settings, and may delete it there.",
         result: "kept",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, LOCKED, FULL],
+        refusals: &[DENIED, INVALID, MISSING, BEHIND, BUSY, FULL, NO_DOC],
         limits: &[],
         ..NEXT
     };
@@ -47,10 +51,10 @@ impl Described for HistoryKeep {
 
 impl Described for HistoryList {
     const TEXT: Text = Text {
-        summary: "Lists the versions there are of something, the latest first.",
-        description: "It needs what reading the thing needs. Of a document of a type kept apart, as the diary, only with docs.private for it.",
+        summary: "Lists the versions there are of a document, the latest first.",
+        description: "It needs what reading the document needs. Of one of a type kept apart, as the diary, only with docs.private for it.",
         result: "versions",
-        refusals: &[DENIED, INVALID, MISSING, BEHIND],
+        refusals: &[DENIED, INVALID, MISSING, BEHIND, NO_DOC],
         limits: &[],
         ..NEXT
     };
@@ -64,10 +68,10 @@ impl Described for HistoryList {
                 name: Some("Before the cut".to_owned()),
                 at: AT.to_owned(),
                 bytes: 1_204,
-                by: MadeBy {
+                by: Some(MadeBy {
                     kind: Maker::Person,
                     name: None,
-                },
+                }),
             }]),
         }]
     }
@@ -75,16 +79,10 @@ impl Described for HistoryList {
 
 impl Described for HistoryGet {
     const TEXT: Text = Text {
-        summary: "Reads what something said in one of its versions.",
-        description: "It needs what reading the thing needs. Passwords and keys come covered when it was a file outside Tisty.",
+        summary: "Reads what a document said in one of its versions.",
+        description: "It needs what reading the document needs. Passwords and keys come covered.",
         result: "version",
-        refusals: &[
-            DENIED,
-            INVALID,
-            MISSING,
-            BEHIND,
-            (Refused::Unfit, "It is not text."),
-        ],
+        refusals: &[DENIED, INVALID, MISSING, BEHIND, NO_DOC],
         limits: &[],
         ..NEXT
     };
@@ -106,8 +104,8 @@ impl Described for HistoryGet {
 
 impl Described for HistoryCompare {
     const TEXT: Text = Text {
-        summary: "Tells how two things differ, line by line.",
-        description: "Versions, documents, files, own data or loose words, in any mix. It needs what reading each of them needs.",
+        summary: "Tells how two documents, versions or texts differ, line by line.",
+        description: "Documents, versions of them or loose words, in any mix. It needs what reading each of them needs.",
         result: "differences",
         refusals: &[
             (Refused::Denied, "The plugin may not read one of them."),
@@ -115,7 +113,10 @@ impl Described for HistoryCompare {
             MISSING,
             BARRED,
             BEHIND,
-            (Refused::Unfit, "One of them is not text."),
+            (
+                Refused::Unfit,
+                "One of them is neither a document as a whole nor loose words.",
+            ),
             (
                 Refused::TooBig,
                 "One of them is larger than Tisty compares.",
@@ -136,6 +137,8 @@ impl Described for HistoryCompare {
                     was: None,
                     now: Some(4),
                 }],
+                endings: false,
+                cut: false,
                 veiled: 0,
                 next: None,
             },
@@ -145,10 +148,22 @@ impl Described for HistoryCompare {
 
 impl Described for HistoryRestore {
     const TEXT: Text = Text {
-        summary: "Proposes to go back to a version.",
-        description: "It needs what reading the thing needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version.",
+        summary: "Proposes to go back to a version of a document.",
+        description: "It needs what reading the document needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version.",
         result: "restored",
-        refusals: &[NO_CLICK, INVALID, MISSING, BARRED, CHANGED, LOCKED, BEHIND],
+        refusals: &[
+            NO_CLICK,
+            INVALID,
+            MISSING,
+            BARRED,
+            CHANGED,
+            LOCKED,
+            BEHIND,
+            (
+                Refused::Unfit,
+                "It is not a document as a whole, or going back would change what the document is: its type, or what an agent takes it for.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };

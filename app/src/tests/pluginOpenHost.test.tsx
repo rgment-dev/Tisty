@@ -8,6 +8,7 @@ const wirings = new Map<
 >();
 const calls = new Map<string, ReturnType<typeof vi.fn>>();
 
+const followed = vi.hoisted(() => vi.fn(async () => ({ answer: "done" })));
 vi.mock("../api/plugins", () => ({
   pluginItems: () => Promise.resolve([]),
   pluginItemsForget: () => Promise.resolve(),
@@ -16,6 +17,8 @@ vi.mock("../api/plugins", () => ({
   pluginsOpen: vi.fn(),
   pluginCancel: vi.fn(async () => undefined),
   callToken: () => "token",
+  pluginTextLink: vi.fn(async () => "https://a.example/x"),
+  pluginTextFollow: followed,
   pluginWorked: vi.fn(async () => undefined),
   pluginFailed: vi.fn(async () => "again"),
 }));
@@ -37,6 +40,7 @@ vi.mock("../plugins/frame", async (original) => {
   };
 });
 
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { runCommand, setOpen } from "../plugins/host";
 import type { Thing } from "../plugins/opening";
 import PluginHost from "../plugins/PluginHost";
@@ -127,6 +131,29 @@ describe("PluginHost ui.open", () => {
     await asks();
     expect(configure).toHaveBeenCalledOnce();
   });
+
+  it.runIf(PLUGIN_API_NEXT)(
+    "opens one link of its own words for each command the person runs",
+    async () => {
+      render(<PluginHost load={() => Promise.resolve([one])} />);
+      await waitFor(() => expect(open()).toBeDefined());
+      const follow = () =>
+        wirings.get("with-commands")?.methods["texts.openLink"]?.run({ text: "x", link: 0 });
+      await expect(follow()).rejects.toMatchObject({ code: "denied" });
+
+      const told: unknown[] = [];
+      calls.get("with-commands")?.mockImplementation(async () => {
+        for (let time = 0; time < 3; time += 1)
+          told.push(await follow()?.catch((no: { code: string }) => no.code));
+      });
+      await runCommand("with-commands", { command: "run" });
+      expect(told).toEqual([{ answer: "done" }, "denied", "denied"]);
+      expect(followed).toHaveBeenCalledOnce();
+
+      await runCommand("with-commands", { command: "run" });
+      expect(followed).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("does not open when the command ends while reading", async () => {
     const opened = vi.fn();

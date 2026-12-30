@@ -1,6 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 export type * from "./activity";
 export type * from "./calls";
+export type * from "./card";
 export type * from "./clock";
 export type * from "./device";
 export type * from "./docs";
@@ -10,6 +11,7 @@ export type * from "./history";
 export type * from "./live";
 export type * from "./mirror";
 export type * from "./network";
+export type * from "./permissions";
 export type * from "./places";
 export type * from "./processes";
 export type * from "./reviews";
@@ -17,4 +19,7 @@ export type * from "./shared";
 export type * from "./store";
 export type * from "./talks";
 export type * from "./tasks";
+export type * from "./texts";
 export type * from "./tree";
+export type * from "./ui";
+export type * from "./view";

@@ -15,7 +15,8 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for LiveWatch {
     const TEXT: Text = Text {
         summary: "Asks for something Tisty holds, and hears of it each time it changes.",
-        description: "Any call that reads what Tisty already knows, with the permission of that call. live.changed brings it whole the first time, and again on each change: with no pages, nothing twice and nothing old. It ends when the page closes. Neither the network nor a program can be watched.",
+        description: "Any call marked x-tisty-watch: one that reads what Tisty already knows, with the permission of that call. live.changed brings it the first time and on each change, every page in one, and says nothing when it is as it was. Of what only grows, a change brings only what is new or changed. docs.draw always draws what the document says now, whatever the print. It ends when the page closes, and a page watches up to 16 things. Neither the network nor a program can be watched.",
+        who: Who::Window,
         result: "watching",
         refusals: &[
             (
@@ -26,10 +27,15 @@ impl Described for LiveWatch {
                 Refused::Invalid,
                 "What it sends is not what that call takes. data.field names it.",
             ),
+            (
+                Refused::Missing,
+                "What it names is not there, or is out of the reach of the plugin.",
+            ),
             (Refused::Unfit, "That call cannot be watched."),
+            (Refused::TooBig, "What it sends passes the limit."),
             (Refused::Full, "The page watches too many things."),
         ],
-        limits: &[],
+        limits: &[("timeoutMs", READ_WITHIN_MS)],
         ..NEXT
     };
 
@@ -68,9 +74,10 @@ impl Described for LiveDrop {
     const TEXT: Text = Text {
         summary: "Stops watching.",
         description: "One that is over already is no error.",
+        who: Who::Window,
         result: "nothing",
         refusals: &[INVALID],
-        limits: &[],
+        limits: &[("timeoutMs", TOLD_WITHIN_MS)],
         ..NEXT
     };
 

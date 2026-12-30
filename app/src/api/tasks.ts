@@ -141,7 +141,7 @@ export interface Habit {
 }
 
 // A task as a list holds it: of its notes only those the row quotes, of its records only the open ones.
-export type Row = Omit<Task, "description" | "marks"> & { print?: string };
+export type Row = Omit<Task, "description" | "marks" | "settled"> & { print?: string };
 
 export interface Snapshot extends Dated {
   tasks: Row[];

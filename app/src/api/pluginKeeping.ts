@@ -160,7 +160,58 @@ export const pluginsAhead = (): Promise<Ahead[]> => invoke("plugins_ahead");
 
 export const pluginsListed = (): Promise<Listed> => invoke("plugins_listed");
 
-export const pluginRemove = (id: string): Promise<void> => invoke("plugin_remove", { id });
+/** `everywhere` takes what it kept for the person's other computers from them too. */
+export const pluginRemove = (id: string, everywhere = false): Promise<void> =>
+  invoke("plugin_remove", { id, ...(everywhere && { everywhere }) });
+
+/** What outlives a plugin: the versions it gave a name, words it never saved, and what it proposed and nobody decided. */
+export interface Staying {
+  readonly versions: number;
+  readonly unsaved: number;
+  readonly proposed: number;
+}
+
+export const pluginStaying = (id: string): Promise<Staying | null> =>
+  invoke("plugin_staying", { id });
+
+/** Words the person wrote in a plugin that is gone, never saved. */
+export interface LeftText {
+  readonly id: string;
+  readonly plugin: string;
+  readonly to: "doc" | "new";
+  /** None when the document is here no more; empty when it has no title. */
+  readonly title: string | null;
+  readonly text: string;
+  readonly at: string;
+}
+
+export const pluginsLeft = (): Promise<LeftText[] | null> => invoke("plugins_left");
+
+export const pluginsLeftLetGo = (ids: readonly string[]): Promise<void> =>
+  invoke("plugins_left_let_go", { ids });
+
+export interface Room {
+  keys: number;
+  bytes: number;
+}
+
+/** What a plugin keeps on this computer, and what it keeps for all of them. */
+export interface DataKept {
+  here: Room;
+  synced: Room;
+  /** For all of them too, by one installed by hand with the same id: this one does not see it. */
+  byHand: Room;
+  /** How much of the last counts for the limit: what hangs from closed tasks does not. */
+  taken: number;
+  most: number;
+}
+
+export const pluginData = (id: string): Promise<DataKept | null> => invoke("plugin_data", { id });
+
+export type DataPart = "here" | "synced" | "byHand";
+
+export const pluginDataClear = (id: string, part: DataPart): Promise<void> =>
+  invoke("plugin_data_clear", { id, part });
 
 /** A plugin closed because its new version needs permissions the person never approved. */
 export interface PausedUpdate {

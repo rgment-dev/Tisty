@@ -511,7 +511,8 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
         | Op::ShareRevoked { .. }
         | Op::TaskPaged { .. }
         | Op::OwnKept { .. }
-        | Op::OwnLetGo { .. } => None,
+        | Op::OwnLetGo { .. }
+        | Op::AgentLeft { .. } => None,
     }
 }
 

@@ -9,7 +9,10 @@ import type {
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { OpenPlugin } from "../api/pluginOpened";
+import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
+import type { ReviewShown } from "../api/reviews";
 import { BridgeRefusal } from "./bridge";
+import type { ReviewLeaning } from "./next/types";
 
 // One file or folder outside Tisty a plugin asks for: the name its manifest gives it, and where that is on this computer.
 export interface Target {
@@ -31,6 +34,14 @@ export interface TargetsAsked {
   readonly targets: readonly Target[];
 }
 
+/** Folders or files of the person's that a plugin wants to use; `pick` opens the system's own way to look for one. */
+export interface PlacesAsked {
+  readonly kind: "places";
+  readonly plugin: string;
+  readonly shown: PlacesShown;
+  pick(): Promise<readonly PlaceOffer[]>;
+}
+
 // A file as it stands and as it would be left, for the person to see before it changes.
 export interface WriteAsked {
   readonly kind: "write";
@@ -44,7 +55,8 @@ export interface WriteAsked {
     | "adopts"
     | "keeps"
     | "theirs"
-    | "strikes";
+    | "strikes"
+    | "returns";
   // Empty for what a document of Tisty would lose.
   readonly at: string;
   readonly title: string | null;
@@ -79,7 +91,7 @@ export interface TogetherAsked {
   readonly plugin: string;
   readonly files: readonly ({
     readonly ticket: string;
-    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes">;
+    readonly does: Exclude<WriteAsked["does"], "keeps" | "theirs" | "strikes" | "returns">;
   } & Omit<WriteAsked, "kind" | "plugin" | "does">)[];
 }
 
@@ -192,6 +204,15 @@ export interface DraftAsked {
   settle(whom: DraftWhom | null): Promise<void>;
 }
 
+/** What a plugin proposed, for the person to take or leave. */
+export interface ReviewAsked {
+  readonly kind: "review";
+  readonly plugin: string;
+  readonly review: ReviewShown;
+  /** What stands out to begin with, as whoever opened it suggests. */
+  readonly leaning: ReviewLeaning | null;
+}
+
 // Tisty's own dialog to bring what the agents have; `brought` hears how many came in: none when it could not be done.
 export interface ImportAsked {
   readonly kind: "import";
@@ -231,6 +252,7 @@ export interface AskedBy {
 export type Asked = AskedBy &
   (
     | TargetsAsked
+    | PlacesAsked
     | WriteAsked
     | ProcessAsked
     | TogetherAsked
@@ -240,6 +262,7 @@ export type Asked = AskedBy &
     | EntryAsked
     | DraftAsked
     | ChangeAsked
+    | ReviewAsked
     | ImportAsked
     | SyncAsked
   );

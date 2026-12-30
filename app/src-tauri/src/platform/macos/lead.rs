@@ -5,15 +5,16 @@ use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int};
 use std::fs::File;
 use std::io::{Error, ErrorKind, Read, Result};
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::process::CommandExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use tisty_platform::Identity;
 use tisty_talks::open::{Held, Leash};
 
 use crate::platform::{Current, Lead};
@@ -90,6 +91,27 @@ impl Lead for Current {
             leash: Box::new(leash),
         })
     }
+
+    fn leads(&self) -> bool {
+        tells_who_starts(&self.os_version())
+    }
+
+    fn held_for_another(&self) -> bool {
+        let told = [LEASH, AGENT, TISTY];
+        if !told.iter().all(|one| std::env::var_os(one).is_some()) {
+            return false;
+        }
+        let _ = guard();
+        true
+    }
+}
+
+/// Before 14.1 the system does not say who started a program, and the guard serves nobody it cannot tell.
+fn tells_who_starts(version: &str) -> bool {
+    let numbers = version.rsplit(' ').next().unwrap_or_default().split('.');
+    let mut numbers = numbers.map(|one| one.parse::<u32>().unwrap_or(0));
+    let mut next = || numbers.next().unwrap_or(0);
+    (next(), next()) >= (14, 1)
 }
 
 /// All the guard is started with, laid out before the fork: nothing may be asked of the system for it after.
@@ -104,7 +126,7 @@ struct Guard {
 impl Guard {
     #[allow(unsafe_code)]
     fn new(command: &Command, leash: RawFd, agent: &[String]) -> Result<Self> {
-        let this = std::env::current_exe()?;
+        let (this, told) = super::lead_as::guard()?;
         let mut vars: Vec<(OsString, OsString)> = std::env::vars_os().collect();
         for (name, value) in command.get_envs() {
             vars.retain(|(one, _)| one != name);
@@ -133,7 +155,7 @@ impl Guard {
             CString::new(line).map_err(Error::from)
         });
         let args = std::iter::once(this.as_os_str())
-            .chain(super::lead_as::GUARD.iter().map(OsStr::new))
+            .chain(told.iter().map(OsStr::new))
             .map(|one| CString::new(one.as_bytes()).map_err(Error::from));
         Ok(Self {
             program: CString::new(this.as_os_str().as_bytes())?,
@@ -317,6 +339,56 @@ fn running() -> Vec<libc::pid_t> {
     all
 }
 
+/// Whether that program is this very one and was so when it started this process: what the guard starts goes with the leave
+/// macOS gave to Tisty, so nobody else may ask it to.
+pub(super) fn is_this_one(parent: u32) -> bool {
+    let this = std::env::current_exe().and_then(std::fs::canonicalize);
+    let theirs = program_of(parent).map(std::fs::canonicalize);
+    let same = matches!((this, theirs), (Ok(this), Some(Ok(theirs))) if this == theirs);
+    // The system numbers each program that starts or takes the place of another, so one that became Tisty later is told.
+    let (Some(this), Some(theirs)) = (turn_of(std::process::id()), turn_of(parent)) else {
+        return false;
+    };
+    // Zero where the system does not say it yet, and there nobody can be told from one that became Tisty later.
+    same && this.of_parent != 0 && this.of_parent == theirs.turn
+}
+
+#[allow(unsafe_code)]
+fn program_of(number: u32) -> Option<PathBuf> {
+    let mut room = vec![0_u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    // SAFETY: it writes no more than the room it is told of.
+    let long = unsafe {
+        let long = u32::try_from(room.len()).ok()?;
+        libc::proc_pidpath(number.cast_signed(), room.as_mut_ptr().cast(), long)
+    };
+    room.truncate(usize::try_from(long).ok().filter(|long| *long > 0)?);
+    Some(PathBuf::from(OsString::from_vec(room)))
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Told {
+    file: [u8; 16],
+    number: u64,
+    parent: u64,
+    turn: i32,
+    of_parent: i32,
+    kept: [u64; 2],
+}
+
+#[allow(unsafe_code)]
+fn turn_of(number: u32) -> Option<Told> {
+    const WHICH_ONE: c_int = 17;
+    let mut told = Told::default();
+    let long = c_int::try_from(std::mem::size_of::<Told>()).ok()?;
+    // SAFETY: it writes no more than the room it is told of.
+    let wrote = unsafe {
+        let told = (&raw mut told).cast();
+        libc::proc_pidinfo(number.cast_signed(), WHICH_ONE, 0, told, long)
+    };
+    (wrote == long).then_some(told)
+}
+
 static TOLD_TO_END: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn told_to_end(_: c_int) {
@@ -326,11 +398,14 @@ extern "C" fn told_to_end(_: c_int) {
 /// What the guard does, in a process of its own: it starts the agent, and ends all of it once the agent ends or Tisty lets
 /// go, which is what the end of Tisty does too.
 #[allow(unsafe_code)]
-pub fn guard() -> Option<()> {
+fn guard() -> Option<()> {
     let leash: RawFd = std::env::var(LEASH).ok()?.parse().ok()?;
     let agent: Vec<String> = serde_json::from_str(&std::env::var(AGENT).ok()?).ok()?;
     let (program, args) = agent.split_first()?;
     let tisty: u32 = std::env::var(TISTY).ok()?.parse().ok()?;
+    if std::os::unix::process::parent_id() != tisty || !super::lead_as::may_ask(tisty) {
+        return None;
+    }
     let nothing = File::options()
         .read(true)
         .write(true)

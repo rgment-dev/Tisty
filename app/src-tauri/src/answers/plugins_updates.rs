@@ -174,6 +174,34 @@ pub(super) fn updated(
     let new = judged.admission.manifest();
     // With the session let go, since the system may stop to ask the person. One left behind is still never sent.
     let _ = crate::plugin_secrets::keep_declared(&private, &new.id, &new.contributes.settings);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        let plugins = held(session).paths.plugins();
+        if let Ok(record) = super::record_of(&plugins, &new.id) {
+            crate::plugin_next::history::heard(session, &record);
+        }
+    }
+    Ok(())
+}
+
+fn put_in_place(
+    #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))] now: &Session,
+    cache: &Path,
+    record: &Installed,
+    judged: &Judged,
+) -> Answer<()> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let was = record_of(cache, &record.id)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_synced::turned(now, &was, record).map_err(|_| Refusal::of("unwritable"))?;
+    let swapped = plugin_swap::swapped(cache, record, judged.backing.as_ref());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if swapped.is_err() {
+        let _ = crate::plugin_synced::turned(now, record, &was);
+    }
+    swapped.map_err(|why| failed(&why))?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::drafts::turned(&now.paths, &was, record);
     Ok(())
 }
 
@@ -199,21 +227,23 @@ fn replaced(
                     None => "sealTakenBack",
                 }));
             }
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            let had = crate::plugin_next::talks::replaced(
+                &now.paths.private(),
+                &record_of(&cache, id)?,
+                &record,
+            )
+            .map_err(|_| Refusal::of("unwritable"))?;
             open.approved.close(id);
             if let Some(live) = open.live {
                 live.close(id);
             }
-            #[cfg(tisty_flag = "plugin_api_next")]
-            let was = record_of(&cache, id)?;
-            #[cfg(tisty_flag = "plugin_api_next")]
-            crate::plugin_synced::turned(&now, &was, &record)
-                .map_err(|_| Refusal::of("unwritable"))?;
-            let swapped = plugin_swap::swapped(&cache, &record, judged.backing.as_ref());
-            #[cfg(tisty_flag = "plugin_api_next")]
-            if swapped.is_err() {
-                let _ = crate::plugin_synced::turned(&now, &record, &was);
+            let went = put_in_place(&now, &cache, &record, judged);
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            if went.is_err() {
+                crate::plugin_next::talks::stayed(&now.paths.private(), id, &had);
             }
-            swapped.map_err(|why| failed(&why))?;
+            went?;
             let _ = crate::plugin_health::paused(&cache, id, false);
             Ok(())
         });

@@ -22,6 +22,7 @@ const IN: &str = "mirror.in";
 const OUT: &str = "mirror.out";
 const OBEYED: &str = "mirror.obeyed";
 const RUNNABLE: &str = "mirror.runnable";
+const FILES: &str = "files.read";
 const ANY: &[&str] = &[IN, OUT, OBEYED, RUNNABLE];
 
 pub const FAMILY: Family = Family {
@@ -32,8 +33,8 @@ pub const FAMILY: Family = Family {
         delicate(RUNNABLE, Class::Critical),
     ],
     doors: &[
-        asks("mirror.set", ANY).may(&["secrets.pass"]),
-        reads("mirror.list", ANY),
+        asks("mirror.set", ANY).may(&["secrets.pass", FILES]),
+        reads("mirror.list", ANY).may(&[FILES]),
         asks("mirror.run", ANY),
         writes("mirror.pause", ANY),
         asks("mirror.drop", ANY),
@@ -48,7 +49,7 @@ pub const FAMILY: Family = Family {
 pub enum MirrorWay {
     /// What is in Tisty goes to the files. It needs mirror.out.
     Out,
-    /// What is in the files comes to Tisty. It needs mirror.in.
+    /// What is in the files comes to Tisty: nothing before the person says yes to the mirror, and with asks.in nothing without their yes each time. It needs mirror.in.
     In,
     /// Each side takes what changes in the other. It needs both.
     Both,
@@ -70,25 +71,25 @@ pub enum MirrorFrom {
     /// Whatever meets a filter.
     Every {
         /// The filter.
-        every: Filter,
+        every: Box<Filter>,
         /// Whether they all go in one file, one after another. Only outwards.
         #[serde(default)]
         joined: Maybe<bool>,
     },
 }
 
-/// Which piece of a file.
+/// Which piece of a file. One of another format, as TOML or YAML, answers unfit to any of them, and can only be kept whole.
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum PartKind {
-    /// What a key holds, in JSON, TOML or YAML.
+    /// What a key holds, in a JSON file.
     Key,
-    /// One line.
+    /// One line, in a Markdown or a plain text file.
     Line,
-    /// What goes under a heading.
+    /// What goes under a heading, in a Markdown file.
     Section,
-    /// One item of a list, which Tisty marks as its own. It never touches those of the person.
+    /// One item of a list, in a JSON file. Tisty knows its own, and never touches those of the person.
     Item,
 }
 
@@ -209,7 +210,7 @@ pub struct MirrorAsked {
     /// In which way to ask the person every time. Left out, in none, but for what always waits.
     #[serde(default)]
     pub asks: Maybe<MirrorAsks>,
-    /// Whether what the person approved on another computer waits for their yes on each one.
+    /// Whether what the person approved on another computer waits for their yes before it first goes out on this one. After that it goes on by itself, but for what says it is for one computer, which waits each time.
     #[serde(default)]
     pub elsewhere: Maybe<bool>,
     /// Whether each thing waits for the person's yes before it first goes out, on each computer. That yes is for all the places of the mirror, and after it the thing goes on by itself.
@@ -274,7 +275,7 @@ pub struct MirrorsSet {
     pub answer: Outcome,
     /// The names of the mirrors, in the order they were asked for. Empty when none is kept.
     pub mirrors: Vec<String>,
-    /// What changed, or what would.
+    /// What changed, or what would. With try, a file no mirror keeps yet is told only to who has files.read, and more says that there are others.
     pub changes: Vec<MirrorChange>,
     /// Whether more changes than are told.
     pub more: bool,
@@ -289,7 +290,7 @@ pub enum MirrorState {
     InStep,
     /// The person paused it.
     Paused,
-    /// Tisty has not written it yet.
+    /// Tisty has not written it yet, or the plugin may not know: with neither mirror.in nor files.read in that place, it is told this whatever the file says.
     ToWrite,
     /// It waits for the person's yes.
     Waiting,
@@ -362,7 +363,7 @@ pub struct MirrorEnd {
     pub against: Option<PartAgainst>,
     /// The other documents that go to the same file. Empty when it goes alone.
     pub rivals: Vec<Thing>,
-    /// When the file last changed, in UTC, or null when there is none.
+    /// When the file last changed, in UTC. Null when there is none, or when the plugin may not know.
     pub changed_at: Option<String>,
     /// How it stands and why, in the person's language.
     pub said: String,
@@ -402,7 +403,7 @@ pub struct MirrorList {
     /// One thing, or a folder for all in it. Left out, all.
     #[serde(default)]
     pub of: Maybe<Thing>,
-    /// Whether to tell too the files of its places that no mirror keeps. It needs mirror.in.
+    /// Whether to tell too the files of its places that no mirror keeps. It needs mirror.in and files.read.
     #[serde(default)]
     pub unjoined: Maybe<bool>,
     /// What next said, for the page that follows.
@@ -460,6 +461,12 @@ pub struct MirrorDrop {
     /// Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out, they stay as they are.
     #[serde(default)]
     pub remove: Maybe<bool>,
+    /// One thing alone, with the files it left behind. The mirror stays, and that thing is paused in each place it still goes to. Only with remove.
+    #[serde(default)]
+    pub of: Maybe<Thing>,
+    /// One of its places alone. The mirror stays, and is paused there. Only with remove.
+    #[serde(default)]
+    pub place: Maybe<Text<LONGEST_PLACE>>,
 }
 
 /// What a piece is to be turned into.

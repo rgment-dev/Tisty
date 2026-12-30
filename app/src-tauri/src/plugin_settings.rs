@@ -60,6 +60,24 @@ impl Named {
         }
     }
 
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub fn moved(
+        paths: &tisty_core::Paths,
+        (was, now): (&State, &State),
+        record: &Installed,
+    ) -> bool {
+        let (was, now) = (Self::of(was, record), Self::of(now, record));
+        if (&was.folders, &was.lists) == (&now.folders, &now.lists) {
+            return false;
+        }
+        let Some(manifest) = crate::plugin_open::approved_manifest(&paths.plugins(), record) else {
+            return false;
+        };
+        let settings = &manifest.contributes.settings;
+        let held = |named: &Self| held_for(&paths.private(), &record.id, settings, named);
+        held(&was) != held(&now)
+    }
+
     fn told<T>(&self, private: &Path, id: &str, tell: impl FnOnce(&Here<'_>) -> T) -> T {
         let saved = crate::plugin_secrets::saved(private, id);
         tell(&Here {

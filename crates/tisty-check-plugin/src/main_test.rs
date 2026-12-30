@@ -541,6 +541,20 @@ fn the_rules_tell_the_icons_and_what_may_only_be_optional() {
 }
 
 #[test]
+fn the_rules_tell_which_calls_may_be_watched() {
+    let watched = rules().unwrap().watched;
+    let takes = |name: &str| watched.iter().any(|one| one == name);
+
+    assert_eq!(watched.is_empty(), !api::NEXT);
+    for name in ["tasks.list", "docs.draw", "history.list"] {
+        assert_eq!(takes(name), api::NEXT, "{name}");
+    }
+    for name in ["network.fetch", "files.read", "live.watch", "tasks.create"] {
+        assert!(!takes(name), "{name}");
+    }
+}
+
+#[test]
 fn the_rules_tell_which_version_brought_what_the_first_one_lacked() {
     let came = rules().unwrap().came;
 
@@ -552,4 +566,19 @@ fn the_rules_tell_which_version_brought_what_the_first_one_lacked() {
             .iter()
             .any(|((major, minor), _)| *since == format!("{major}.{minor}") && *since != FIRST)
     }));
+}
+
+#[test]
+fn the_rules_tell_which_version_brought_each_permission_and_lends_a_library_to_anyone() {
+    let said = rules().unwrap();
+    for one in &said.permissions {
+        let first = permission::TABLE.iter().any(|it| it.id == one.id);
+        assert_eq!(one.came.is_none(), first, "{}", one.id);
+    }
+    let lent = serde_json::to_value(&said.lent).unwrap();
+    let named = SHARED[0].named;
+    match api::NEXT {
+        true => assert_eq!(lent[named]["draws"], "mermaid"),
+        false => assert_eq!(lent, serde_json::json!({})),
+    }
 }

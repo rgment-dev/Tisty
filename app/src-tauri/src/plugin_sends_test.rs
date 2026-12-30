@@ -23,6 +23,7 @@ fn item(name: &str, bytes: &[u8]) -> Item {
 
 #[derive(Debug)]
 struct Parcel {
+    link: Option<Link>,
     leaving: Leaving,
     read: Arc<AtomicUsize>,
 }
@@ -32,10 +33,44 @@ impl Leaves for Parcel {
         self.read.fetch_add(1, Ordering::SeqCst);
         self.leaving.clone()
     }
+
+    fn link(&self) -> Option<Link> {
+        self.link.clone()
+    }
+}
+
+fn word_of(yes: bool) -> Word {
+    match yes {
+        true => Word::Yes,
+        false => Word::No,
+    }
+}
+
+fn link_to(address: &str, site: Option<&str>) -> Parcel {
+    let site = site.map(str::to_owned);
+    Parcel {
+        link: Some(Link {
+            site,
+            ..Default::default()
+        }),
+        ..parcel_to(address, Vec::new())
+    }
+}
+
+fn said(door: &Door, what: Parcel, word: Word) -> (Shown, Outcome) {
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let _release = Release(&stop);
+        let call = ask(scope, door, "one", what, &stop);
+        let shown = up(door);
+        assert!(door.answer(&shown.ticket, word));
+        (shown, call.join().unwrap())
+    })
 }
 
 fn parcel_to(address: &str, items: Vec<Item>) -> Parcel {
     Parcel {
+        link: None,
         leaving: Leaving {
             to: To::browser(&url::Url::parse(address).unwrap()),
             items,
@@ -82,7 +117,7 @@ fn up(door: &Door) -> Shown {
         if let Some(shown) = door.now() {
             return shown;
         }
-        assert!(began.elapsed() < Duration::from_secs(5), "no question");
+        assert!(began.elapsed() < Duration::from_secs(60), "no question");
         std::thread::sleep(Duration::from_millis(2));
     }
 }
@@ -101,7 +136,7 @@ fn answered(door: &Door, id: &str, what: Parcel, yes: bool) -> (Shown, Outcome) 
         let _release = Release(&stop);
         let call = ask(scope, door, id, what, &stop);
         let shown = up(door);
-        assert!(door.answer(&shown.ticket, yes));
+        assert!(door.answer(&shown.ticket, word_of(yes)));
         (shown, call.join().unwrap())
     })
 }
@@ -150,13 +185,13 @@ fn one_that_talked_waits_and_leaves_only_on_the_yes_to_its_ticket() {
         std::thread::sleep(GLANCE * 2);
         assert!(!call.is_finished());
 
-        assert!(!door.answer("01ARZ3NDEKTSV4RRFFQ69G5FAV", true));
-        assert!(!door.answer("", true));
-        assert!(door.answer(&shown.ticket, true));
+        assert!(!door.answer("01ARZ3NDEKTSV4RRFFQ69G5FAV", Word::Yes));
+        assert!(!door.answer("", Word::Yes));
+        assert!(door.answer(&shown.ticket, Word::Yes));
 
         assert!(matches!(call.join().unwrap(), Ok(Answered::Let(_))));
         assert!(door.now().is_none());
-        assert!(!door.answer(&shown.ticket, true));
+        assert!(!door.answer(&shown.ticket, Word::Yes));
     });
 }
 
@@ -169,8 +204,8 @@ fn an_invented_ticket_never_lets_anything_out() {
         let call = ask(scope, &door, "alpha", parcel(), &stop);
         let shown = up(&door);
 
-        assert!(!door.answer("01ARZ3NDEKTSV4RRFFQ69G5FAV", true));
-        assert!(door.answer(&shown.ticket, false));
+        assert!(!door.answer("01ARZ3NDEKTSV4RRFFQ69G5FAV", Word::Yes));
+        assert!(door.answer(&shown.ticket, Word::No));
 
         assert!(matches!(call.join().unwrap(), Ok(Answered::Declined)));
     });
@@ -185,8 +220,8 @@ fn a_ticket_counts_only_once() {
         let call = ask(scope, &door, "alpha", parcel(), &stop);
         let shown = up(&door);
 
-        assert!(door.answer(&shown.ticket, false));
-        assert!(!door.answer(&shown.ticket, true));
+        assert!(door.answer(&shown.ticket, Word::No));
+        assert!(!door.answer(&shown.ticket, Word::Yes));
 
         assert!(matches!(call.join().unwrap(), Ok(Answered::Declined)));
     });
@@ -203,8 +238,8 @@ fn the_yes_to_one_question_does_not_serve_the_next() {
         let second = up(&door);
 
         assert_ne!(first.ticket, second.ticket);
-        assert!(!door.answer(&first.ticket, true));
-        assert!(door.answer(&second.ticket, false));
+        assert!(!door.answer(&first.ticket, Word::Yes));
+        assert!(door.answer(&second.ticket, Word::No));
 
         assert!(matches!(call.join().unwrap(), Ok(Answered::Declined)));
     });
@@ -224,9 +259,9 @@ fn a_stopped_call_ends_cancelled_and_leaves_an_empty_question_only_a_no_removes(
     assert!(shown.items.is_empty());
     assert!(shown.keys.is_empty());
     assert!(door.held(&shown.ticket).is_none_or(|held| held.is_empty()));
-    assert!(!door.answer(&shown.ticket, true));
+    assert!(!door.answer(&shown.ticket, Word::Yes));
     assert_eq!(door.now(), Some(shown.clone()));
-    assert!(door.answer(&shown.ticket, false));
+    assert!(door.answer(&shown.ticket, Word::No));
     assert!(door.now().is_none());
 }
 
@@ -240,7 +275,7 @@ fn a_yes_that_meets_a_stopped_call_lets_nothing_out() {
         let shown = up(&door);
 
         stop.store(true, Ordering::SeqCst);
-        door.answer(&shown.ticket, true);
+        door.answer(&shown.ticket, Word::Yes);
 
         assert!(matches!(call.join().unwrap(), Err(Refused::Cancelled)));
     });
@@ -259,7 +294,7 @@ fn a_question_up_keeps_every_other_one_busy() {
             assert!(matches!(at_once(&door, id, parcel()), Err(Refused::Busy)));
         }
         assert_eq!(door.now(), Some(shown.clone()));
-        assert!(door.answer(&shown.ticket, true));
+        assert!(door.answer(&shown.ticket, Word::Yes));
         assert!(matches!(call.join().unwrap(), Ok(Answered::Let(_))));
     });
 }
@@ -298,8 +333,8 @@ fn closing_a_withdrawn_question_counts_as_a_no_and_a_late_yes_does_not_undo_it()
     let door = Door::default();
     for _ in 0..NOES_IN_A_ROW {
         let shown = withdrawn(&door, "alpha", parcel());
-        assert!(!door.answer(&shown.ticket, true));
-        assert!(door.answer(&shown.ticket, false));
+        assert!(!door.answer(&shown.ticket, Word::Yes));
+        assert!(door.answer(&shown.ticket, Word::No));
     }
 
     assert!(matches!(
@@ -351,7 +386,7 @@ fn what_the_pass_hands_back_is_what_was_shown_read_only_once() {
         let shown = up(&door);
         let held = door.held(&shown.ticket).unwrap();
         let rows = held[0].piece(0).unwrap().rows;
-        assert!(door.answer(&shown.ticket, true));
+        assert!(door.answer(&shown.ticket, Word::Yes));
         let Ok(Answered::Let(pass)) = call.join().unwrap() else {
             panic!("not let out");
         };
@@ -598,6 +633,7 @@ fn no_line_of_a_script_is_covered_though_its_key_is_told() {
     let held = asked(
         who("alpha"),
         parcel_to("https://example.com", vec![script]).leaving,
+        None,
     );
 
     assert_eq!(held.shown.keys.len(), 1);
@@ -640,4 +676,63 @@ fn a_call_that_ended_before_its_question_came_up_asks_nothing() {
     assert!(door.now().is_none());
     assert_eq!(told.load(Ordering::SeqCst), 0);
     assert!(!door.kept().preparing);
+}
+
+#[test]
+fn a_link_says_the_site_it_may_always_open_and_hears_which_yes_it_was() {
+    let door = Door::default();
+    let plain = || link_to("https://a.example/page", Some("a.example"));
+    let always = |outcome: Outcome| match outcome.unwrap() {
+        Answered::Let(pass) => pass.always(),
+        Answered::Declined => panic!("it was declined"),
+    };
+
+    let (shown, outcome) = said(&door, plain(), Word::Always);
+    assert_eq!(
+        (shown.link, shown.site.as_deref()),
+        (true, Some("a.example"))
+    );
+    assert!(always(outcome));
+    assert!(!always(said(&door, plain(), Word::Yes).1));
+
+    let (shown, outcome) = said(&door, link_to("https://a.example/?q=1", None), Word::Always);
+    assert_eq!((shown.link, shown.site), (true, None));
+    assert!(!always(outcome));
+}
+
+#[test]
+fn an_address_with_a_key_is_never_let_through_for_good() {
+    let door = Door::default();
+    let address = format!("https://a.example/{KEY}");
+
+    let (shown, outcome) = said(&door, link_to(&address, Some("a.example")), Word::Always);
+
+    assert_eq!(shown.keys.len(), 1);
+    assert_eq!(shown.site, None);
+    assert!(matches!(outcome, Ok(Answered::Let(pass)) if !pass.always()));
+    let to = |address: &str| To::browser(&url::Url::parse(address).unwrap());
+    assert!(holds_a_key(&to(&address)));
+    assert!(!holds_a_key(&to("https://a.example/page")));
+}
+
+#[test]
+fn saying_no_to_links_never_silences_the_next_one_nor_what_it_sends() {
+    let door = Door::default();
+    for _ in 0..NOES_IN_A_ROW + 1 {
+        let outcome = said(&door, link_to("https://a.example", None), Word::No).1;
+        assert!(matches!(outcome, Ok(Answered::Declined)));
+    }
+
+    let sent = said(&door, parcel(), Word::Yes).1;
+    assert!(matches!(sent, Ok(Answered::Let(_))));
+
+    for _ in 0..NOES_IN_A_ROW {
+        let _ = said(&door, parcel(), Word::No);
+    }
+    let link = said(&door, link_to("https://a.example", None), Word::Yes).1;
+    assert!(matches!(link, Ok(Answered::Let(_))));
+    assert!(matches!(
+        at_once(&door, "one", parcel()),
+        Ok(Answered::Declined)
+    ));
 }

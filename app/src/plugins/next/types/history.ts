@@ -4,21 +4,21 @@ import type { MadeBy, Thing } from "./shared";
 export interface HistoryCompareArgs {
   /** What it is, any of the same. */
   readonly now: Thing;
-  /** What it was: a version, a document, a file, own data or loose words. */
+  /** What it was: a document, a version of one or loose words. */
   readonly was: Thing;
   /** What next said, for the part that follows. */
   readonly after?: string;
 }
 
 export interface HistoryGetArgs {
-  /** The thing, with the version. */
+  /** The document, with the version. */
   readonly of: Thing;
   /** What next said, for the part that follows. */
   readonly after?: string;
 }
 
 export interface HistoryKeepArgs {
-  /** What to keep a version of: a document, a file or own data. */
+  /** The document to keep a version of, or one of its versions to give it a name. */
   readonly of: Thing;
   /** What to call it, for the person to find it later. Only for now. */
   readonly name?: string;
@@ -27,19 +27,23 @@ export interface HistoryKeepArgs {
 }
 
 export interface HistoryListArgs {
-  /** What to list the versions of. */
+  /** The document to list the versions of. */
   readonly of: Thing;
   /** What next said, for the page that follows. */
   readonly after?: string;
 }
 
 export interface HistoryRestoreArgs {
-  /** The thing, with the version to go back to. */
+  /** The document, with the version to go back to. */
   readonly of: Thing;
 }
 
-/** How two things differ. */
+/** How the two differ. */
 export interface Compared {
+  /** Whether what changed is longer than the lines told of it. */
+  readonly cut: boolean;
+  /** Whether how the lines end differs too, which no line shows. */
+  readonly endings: boolean;
   /** Each run of lines, in order. */
   readonly items: readonly Difference[];
   /** What to send back as after for the part that follows, or null when this is the last. */
@@ -108,12 +112,12 @@ export interface ThingRead {
 export interface VersionCard {
   /** When it was kept, in UTC. */
   readonly at: string;
-  /** Who made it. */
-  readonly by: MadeBy;
+  /** Who wrote it, or null when Tisty does not know. */
+  readonly by: MadeBy | null;
   /** How many bytes it holds. */
   readonly bytes: number;
   /** What it was called, or null. */
   readonly name: string | null;
-  /** The thing with that version, to name it in the other calls. */
+  /** The document with that version, to name it in the other calls. */
   readonly of: Thing;
 }

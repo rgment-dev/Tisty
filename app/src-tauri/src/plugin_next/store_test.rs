@@ -130,9 +130,17 @@ impl Room {
     }
 
     fn logged(&self, drawer: &str) -> usize {
+        self.logged_in(&board(&[]), drawer)
+    }
+
+    fn logged_in(&self, record: &Installed, drawer: &str) -> usize {
         let now = held(&self.session);
-        let data = &now.state.plugin_data;
-        data.usage(&whose(&board(&[])), drawer).keys
+        now.state.plugin_data.usage(&whose(record), drawer).keys
+    }
+
+    fn logged_of(&self, record: &Installed) -> usize {
+        let now = held(&self.session);
+        now.state.plugin_data.usage(&whose(record), OWN).keys
     }
 }
 
@@ -539,6 +547,56 @@ fn a_version_tisty_brings_without_store_synced_leaves_a_copy_here() {
 }
 
 #[test]
+fn a_board_and_a_reader_that_share_nothing_use_it_as_it_is() {
+    let room = Room::new();
+    let board = plugin("team-board", &["store.synced", "tasks.read"]);
+    let cards: Vec<Value> = (0..3).map(|_| json!({"task": room.task()})).collect();
+    for (card, column) in cards.iter().zip(["todo", "doing", "todo"]) {
+        room.set(
+            &board,
+            json!({"key": "column", "value": column, "of": card}),
+        )
+        .unwrap();
+    }
+    room.set(
+        &board,
+        json!({"key": "column", "value": "done", "of": cards[1]}),
+    )
+    .unwrap();
+    let drawn = room.all(&board, json!({"key": "column"}));
+    let columns: BTreeMap<String, &str> = drawn["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| (one["of"].to_string(), one["value"].as_str().unwrap()))
+        .collect();
+    let expected = cards.iter().map(Value::to_string);
+    assert_eq!(columns, expected.zip(["todo", "done", "todo"]).collect());
+
+    let reader = plugin("reading-place", &["store.own", "store.synced", "docs.read"]);
+    let (_, book) = room.doc();
+    let at = json!({"doc": book});
+    room.set(&reader, json!({"key": "size", "value": 18}))
+        .unwrap();
+    for page in 1..=4 {
+        room.set(&reader, json!({"key": "page", "value": page, "of": at}))
+            .unwrap();
+    }
+    assert_eq!(room.logged_of(&reader), 0);
+    room.set(
+        &reader,
+        json!({"key": "page", "value": 5, "of": at, "sync": true}),
+    )
+    .unwrap();
+    assert_eq!(room.logged_of(&reader), 1);
+    let kept = room.all(&reader, json!({}));
+    let kept = kept["items"].as_array().unwrap();
+    assert_eq!(kept.len(), 2);
+    assert!(kept.contains(&json!({"key": "page", "of": at, "value": 5, "synced": true})));
+    assert!(kept.contains(&json!({"key": "size", "of": null, "value": 18, "synced": false})));
+}
+
+#[test]
 fn a_write_that_waited_while_the_plugin_was_removed_leaves_nothing() {
     let room = Room::new();
     let one = board(BOTH);
@@ -574,4 +632,144 @@ fn what_stands_here_over_the_others_is_taken_from_them_only_when_told_to() {
         .unwrap();
     assert_eq!(room.get(&both, json!({"key": "zoom"})), 7);
     assert_eq!(room.logged("own"), 0);
+}
+
+#[test]
+fn writing_another_name_does_not_make_an_old_one_the_last() {
+    let room = Room::new();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    let far = |value: i32| {
+        room.set(&both, json!({"key": "zoom", "value": value, "sync": true}))
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let near = |key: &str, value: i32| {
+        room.set(&own, json!({"key": key, "value": value})).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    far(1);
+    near("zoom", 5);
+    held(&room.session)
+        .commit_last(vec![Op::OwnKept {
+            d: OwnKept {
+                whose: whose(&own),
+                drawer: OWN.to_owned(),
+                of: None,
+                key: "zoom".to_owned(),
+                value: Some(json!(9)),
+            },
+        }])
+        .unwrap();
+    near("theme", 2);
+    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    assert_eq!(room.get(&both, json!({"key": "zoom"})), 9);
+    assert_eq!(room.get(&both, json!({"key": "theme"})), 2);
+}
+
+#[test]
+fn a_name_let_go_leaves_no_copy_here() {
+    let room = Room::new();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    room.set(&both, json!({"key": "zoom", "value": 1, "sync": true}))
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    room.set(&own, json!({"key": "zoom", "value": 5})).unwrap();
+    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    assert_eq!(room.get(&both, json!({"key": "zoom"})), 5);
+    let gone = room.call(&both, Method::StoreDelete, json!({"key": "zoom"}));
+    assert_eq!(gone.unwrap(), json!({"deleted": true}));
+    for one in [&both, &own] {
+        assert_eq!(room.get(one, json!({"key": "zoom"})), Value::Null);
+    }
+    crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
+    assert_eq!(room.get(&own, json!({"key": "zoom"})), Value::Null);
+}
+
+#[test]
+fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
+    let (here, there) = (Room::new(), Room::new());
+    let both = plugin("board-that-talked", BOTH);
+    let talks = |room: &Room| crate::plugin_talked::talks(&room.private(), &both);
+    let set = |value: &str| {
+        here.set(&both, json!({"key": "said", "value": value, "sync": true}))
+            .unwrap();
+    };
+    set("before");
+    assert_eq!(here.logged_in(&both, "talked"), 0);
+
+    crate::plugin_talked::keep(&here.private(), &both.id).unwrap();
+    set("what the agent said");
+    assert_eq!(here.logged_in(&both, "talked"), 1);
+    let ops = {
+        let now = held(&here.session);
+        tisty_core::store::read_all(now.paths.store()).unwrap()
+    };
+    let kept = ops
+        .into_iter()
+        .filter(|one| matches!(one.op, Op::OwnKept { .. }));
+    held(&there.session)
+        .commit_last(kept.map(|one| one.op).collect())
+        .unwrap();
+
+    let reads: [&dyn Fn(&Room); 3] = [
+        &|room| drop(room.get(&both, json!({"key": "said"}))),
+        &|room| drop(room.list(&both, json!({}))),
+        &|room| drop(room.all(&both, json!({}))),
+    ];
+    for read in reads {
+        for room in [&here, &there] {
+            crate::plugin_own::forget(&room.private(), &both.id).unwrap();
+            assert!(!talks(room));
+            read(room);
+            assert!(talks(room));
+        }
+    }
+}
+
+#[test]
+fn each_computer_marks_what_it_sends_though_another_did_before() {
+    let room = Room::new();
+    let both = plugin("board-of-two-computers", BOTH);
+    crate::plugin_talked::keep(&room.private(), &both.id).unwrap();
+    let marks = || {
+        let paths = held(&room.session).paths.clone();
+        let all = tisty_core::store::read_all(paths.store()).unwrap();
+        let of = |op: &Op| matches!(op, Op::OwnKept { d } if d.drawer == "talked");
+        all.iter().filter(|one| of(&one.op)).count()
+    };
+    let set = |value: i32| {
+        room.set(&both, json!({"key": "said", "value": value, "sync": true}))
+            .unwrap();
+    };
+    room.commit(Op::OwnKept {
+        d: OwnKept {
+            whose: whose(&both),
+            drawer: "talked".to_owned(),
+            of: None,
+            key: "talked".to_owned(),
+            value: Some(json!("another computer")),
+        },
+    });
+    set(1);
+    assert_eq!(marks(), 2);
+    set(2);
+    assert_eq!(marks(), 2);
+}
+
+#[test]
+fn what_one_that_talked_sent_keeps_its_mark_once_it_may_no_longer_send() {
+    let room = Room::new();
+    let (both, own) = (
+        plugin("board-sent-once", BOTH),
+        plugin("board-sent-once", OWN_ONLY),
+    );
+    crate::plugin_talked::keep(&room.private(), &both.id).unwrap();
+    room.set(&both, json!({"key": "said", "value": 1, "sync": true}))
+        .unwrap();
+    crate::plugin_own::forget(&room.private(), &both.id).unwrap();
+
+    crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
+
+    assert_eq!(room.get(&own, json!({"key": "said"})), 1);
+    assert!(crate::plugin_talked::talks(&room.private(), &own));
 }

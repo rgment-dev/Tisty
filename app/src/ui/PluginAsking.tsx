@@ -38,11 +38,13 @@ import DraftAsking from "./DraftAsking";
 import EntryAsking from "./EntryAsking";
 import Modal, { UnderTitle } from "./Modal";
 import PathSaid from "./PathSaid";
+import PlacesAsking from "./PlacesAsking";
 import PluginAgentsAsking from "./PluginAgentsAsking";
 import PluginFrom from "./PluginFrom";
 import PluginHookAsking from "./PluginHookAsking";
+import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
-import { useRestInert } from "./restInert";
+import { useChromeOver, useRestInert } from "./restInert";
 import { useSeenToEnd } from "./seenToEnd";
 import { plainToSee } from "./unseen";
 import WholeScript from "./WholeScript";
@@ -57,6 +59,7 @@ const WRITE_TITLE = {
   keeps: "pluginWriteKeepsTitle",
   theirs: "pluginWriteTheirsTitle",
   strikes: "pluginWriteStrikesTitle",
+  returns: "pluginWriteReturnsTitle",
 } as const;
 
 const WRITE_YES = {
@@ -69,6 +72,7 @@ const WRITE_YES = {
   keeps: "pluginWriteYesKeeps",
   theirs: "pluginWriteYesTheirs",
   strikes: "pluginWriteYesStrikes",
+  returns: "pluginWriteYesReturns",
 } as const;
 
 const titled = (one: { readonly title: string | null }) =>
@@ -469,8 +473,10 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "draft") return <DraftAsking asked={asked} question={question} />;
   if (asked.kind === "import") return <Import asked={asked} question={question} />;
   if (asked.kind === "sync") return <Sync asked={asked} question={question} />;
+  if (asked.kind === "review") return <ReviewAsking asked={asked} question={question} />;
   if (asked.kind === "change") return <ChangeAsking asked={asked} question={question} />;
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
+  if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }
 
@@ -480,9 +486,10 @@ export default function PluginAsking() {
   // What a plugin would send comes first: it covers this one, and this one never covers it.
   useRestInert(question !== null, "[data-plugin-asking], [data-plugin-sending]");
   useNoOnClosing(question);
+  useChromeOver(question !== null, "asking");
   if (!question) return null;
   return createPortal(
-    <div data-plugin-asking className="tisty-own">
+    <div data-plugin-asking className="tisty-own relative z-[80]">
       <UnderTitle value={<PluginFrom from={question.asked.from} />}>
         <Asked question={question} />
       </UnderTitle>

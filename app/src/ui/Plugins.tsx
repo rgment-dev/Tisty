@@ -28,7 +28,7 @@ import {
   type Row,
 } from "../api/pluginKeeping";
 import { pluginsResume } from "../api/pluginStart";
-import { COMMUNITY_PLUGINS } from "../featureFlags";
+import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
 import { letGo, reopened } from "../plugins/health";
 import { useHosted } from "../plugins/host";
@@ -37,13 +37,15 @@ import MermaidPicker from "../plugins/MermaidPicker";
 import { seeAgentsWork } from "../plugins/seeingAgentsWork";
 import { NOTHING_NEW, nothingToTell, updated } from "../plugins/updating";
 import { settingAt } from "../settingsRows";
-import { sure } from "../sure";
 import type { Word } from "./Card";
 import Modal from "./Modal";
 import { CommunityCards, OfficialCards } from "./PluginCards";
 import PluginExplorer from "./PluginExplorer";
 import PluginInstall from "./PluginInstall";
+import PluginMirrorsStuck from "./PluginMirrorsStuck";
+import { useRemoving } from "./PluginRemoving";
 import { AuthorsGuide } from "./PluginsInvite";
+import PluginsLeft from "./PluginsLeft";
 import { Feedback, Heeded, Note, NoteButton } from "./RowNotes";
 import { Band, Knob, Line, mild, strong } from "./Rows";
 import StillAsking from "./StillAsking";
@@ -245,12 +247,12 @@ export default function Plugins({ tell, fail }: Props) {
     const start = () => (row.failed ? pluginsResume() : pluginTurnOn(row.id)).then(reopened);
     doing(besides(isOwn(row)), on ? start() : stop(row.id));
   };
+  const removing = useRemoving();
   const remove = async (row: Row) => {
-    const said = fill("pluginRemoveSure", row.name);
-    const back = isOwn(row) ? `${said} ${t("pluginRemoveBack")}` : said;
-    if (!(await sure(back, { yes: t("pluginRemove"), no: t("cancel") }))) return;
+    const said = await removing.ask({ id: row.id, name: row.name, back: isOwn(row) });
+    if (!said) return;
     letGo(row.id);
-    const removed = pluginRemove(row.id).then(reopened);
+    const removed = pluginRemove(row.id, said.everywhere).then(reopened);
     doing(besides(isOwn(row)), removed, fill("pluginRemoved", row.name));
   };
 
@@ -270,7 +272,10 @@ export default function Plugins({ tell, fail }: Props) {
     working,
     onTurn: turned,
     onConfigure: configure,
-    onRemove: (row: Row) => void remove(row),
+    onRemove: (row: Row) =>
+      void remove(row).catch((problem) =>
+        fail({ card: besides(isOwn(row)), text: troubleOf(problem) }),
+      ),
     onUpdate: update,
   };
   // What a plugin may do is asked here, so a plugin's theme never dresses this page or its dialogs.
@@ -312,6 +317,7 @@ export default function Plugins({ tell, fail }: Props) {
           }}
         />
       )}
+      {removing.dialog}
       {refused && (
         <Modal
           title={t(refused.keeps ? "pluginUpdateRefusedTitle" : "pluginRefusedTitle")}
@@ -350,6 +356,7 @@ export default function Plugins({ tell, fail }: Props) {
           </Note>
         </div>
       )}
+      {PLUGIN_API_NEXT && <PluginMirrorsStuck />}
       {(COMMUNITY_PLUGINS || theirs.length > 0) && (
         <section aria-label={t("pluginsFromCommunity")}>
           <Band
@@ -427,6 +434,7 @@ export default function Plugins({ tell, fail }: Props) {
         working={working}
         onPick={(id) => doing("plugins", pluginDrawsMermaid(id).then(reopened))}
       />
+      <PluginsLeft from={listed} />
     </div>
   );
 }

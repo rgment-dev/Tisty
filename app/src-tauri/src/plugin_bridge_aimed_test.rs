@@ -311,3 +311,131 @@ fn a_private_type_alone_shows_what_its_documents_cite_and_no_other() {
     assert_eq!(shows(&book), Ok(()));
     assert_eq!(shows(&plain), Err(Refused::Missing));
 }
+
+#[test]
+fn where_a_link_leads_and_who_wrote_it_are_told_of_one_reading() {
+    let mut room = Room::new();
+    let (_, file) = room.doc(None);
+    let readings = std::cell::Cell::new(0);
+    let changing = |_: &str| {
+        readings.set(readings.get() + 1);
+        Ok(match readings.get() {
+            1 => BODY.to_owned(),
+            _ => BODY.replace(WEB, "https://b.example/y"),
+        })
+    };
+
+    let ask = args(&file, at("[web]"));
+    let said = led(&room.state, &reader(), &ask, &changing).unwrap_or_else(|_| panic!());
+
+    assert_eq!(readings.get(), 1);
+    assert!(matches!(said.to, Aimed::To(to) if to == WEB));
+    assert_eq!(
+        (said.kept.file.as_str(), said.whole.as_str()),
+        (file.as_str(), BODY)
+    );
+}
+
+fn kept() -> Kept {
+    let mut room = Room::new();
+    let (id, _) = room.doc(None);
+    let mut kept = room.state.docs[&id].clone();
+    kept.print = Some(print_of_text(BODY));
+    kept.hands.clear();
+    kept
+}
+
+fn theirs(kept: &Kept) -> bool {
+    by_the_person(
+        kept,
+        BODY,
+        &|hand| matches!(hand, Hand::Sheet(id) if id == "diary"),
+    )
+}
+
+#[test]
+fn a_document_that_may_hold_what_an_agent_told_a_plugin_is_not_the_persons() {
+    let mut kept = kept();
+    kept.hands.insert(Hand::Sheet("diary".to_owned()));
+    assert!(theirs(&kept));
+    kept.talked = true;
+    assert!(!theirs(&kept));
+}
+
+#[test]
+fn only_a_document_nobody_else_wrote_in_is_the_persons() {
+    assert!(theirs(&kept()));
+    let sheet = |id: &str| Hand::Sheet(id.to_owned());
+    let mut typed = kept();
+    typed.hands.insert(sheet("diary"));
+    assert!(theirs(&typed));
+
+    for hand in [
+        Hand::Assistant,
+        Hand::Earlier,
+        Hand::Unknown,
+        Hand::Mirror("skills".to_owned()),
+        Hand::Plugin("diary".to_owned()),
+        Hand::Plugin("kanban-board".to_owned()),
+        sheet("kanban-board"),
+    ] {
+        let mut one = typed.clone();
+        one.hands.insert(hand.clone());
+        assert!(!theirs(&one), "{hand:?}");
+    }
+}
+
+#[test]
+fn a_document_changed_on_the_disk_of_another_or_of_a_task_is_nobodys() {
+    let changes: [fn(&mut Kept); 5] = [
+        |one| one.print = None,
+        |one| one.print = Some(print_of_text("other words")),
+        |one| one.guest = true,
+        |one| one.task_of = Some(Ulid::generate()),
+        |one| one.step_of = Some(Ulid::generate()),
+    ];
+    for (n, change) in changes.into_iter().enumerate() {
+        let mut one = kept();
+        change(&mut one);
+        assert!(!theirs(&one), "{n}");
+    }
+}
+
+#[test]
+fn one_that_talked_has_each_link_seen_and_no_site_let_through_for_good() {
+    let room = tempfile::tempdir().unwrap();
+    plugin_sites::keep(room.path(), "one", "a.example").unwrap();
+    let to = Url::parse(WEB).unwrap();
+    for own_words in [false, true] {
+        let shown = |id: &str, talks| {
+            to_show(room.path(), id, (&to, own_words), talks).map(|one| one.link().unwrap())
+        };
+        assert!(shown("one", false).is_none());
+
+        let talked = shown("one", true).unwrap();
+        assert_eq!((talked.site, talked.own_words), (None, own_words));
+        let other = shown("two", false).unwrap();
+        assert_eq!(other.site.as_deref(), Some("a.example"));
+    }
+}
+
+#[test]
+fn a_site_let_through_opens_its_plain_pages_and_shows_every_other() {
+    let room = tempfile::tempdir().unwrap();
+    let passes = |id: &str, to: &str| let_through(room.path(), id, &Url::parse(to).unwrap(), false);
+    assert!(!passes("one", WEB));
+    plugin_sites::keep(room.path(), "one", "a.example").unwrap();
+
+    assert!(passes("one", WEB));
+    let key = concat!("https://a.example/", "sk_live_", "abc123def456ghi789jkl");
+    for to in [
+        "https://a.example/x?what=read",
+        "https://a.example/x#read",
+        "https://read.a.example/x",
+        "https://a.example.evil.example/x",
+        key,
+    ] {
+        assert!(!passes("one", to), "{to}");
+    }
+    assert!(!passes("two", WEB));
+}

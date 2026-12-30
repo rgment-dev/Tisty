@@ -6,6 +6,11 @@ export interface PlacesAskArgs {
   readonly kind: PlaceKind;
   /** What the plugin will do there, all of it. The picker says so. */
   readonly uses: readonly PlaceUse[];
+  /**
+   * Whether to look for what it suggests in each Linux distribution of this computer too. It needs
+   * platform.wsl.
+   */
+  readonly distros?: boolean;
   /** The endings of the files it takes, without the dot. Left out, any. */
   readonly endings?: readonly string[];
   /**
@@ -16,10 +21,10 @@ export interface PlacesAskArgs {
   /** A place the plugin already has, to do more there or to say where it goes on this computer. */
   readonly place?: string;
   /**
-   * Where the person may want to look, each a path that may start with {home}. Tisty shows them
-   * those that are there, and never tells the plugin which.
+   * Where the person may want to look. Tisty shows them all of it, those that are not there yet
+   * apart, and never tells the plugin which are.
    */
-  readonly suggest?: readonly string[];
+  readonly suggest?: readonly Suggest[];
 }
 
 export type PlacesListArgs = Record<string, never>;
@@ -38,6 +43,8 @@ export interface ListOfPlaceCard {
 
 /** A place outside Tisty the person chose for the plugin. */
 export interface PlaceCard {
+  /** The Linux distribution it is in, or null. */
+  readonly distro: string | null;
   /** Whether it is files or a folder. */
   readonly kind: PlaceKind;
   /** Whether it is for this time alone. */
@@ -46,6 +53,8 @@ export interface PlaceCard {
   readonly place: string;
   /** How it stands on this computer. */
   readonly state: PlaceState;
+  /** The name the plugin suggested it by, or null when the person looked for it. */
+  readonly suggested: string | null;
   /** What the person sees it called. */
   readonly title: string;
   /** What the person lets the plugin do there. */
@@ -65,12 +74,19 @@ export type PlaceState =
   | "ready"
   /** It was chosen, and it is not there now. */
   | "missing"
-  /** It was chosen on another computer, and nobody said where it goes on this one. */
+  /** Where it goes on this computer is not known, as when its Linux distribution is gone. */
   | "unset"
   /** The person said it does not go on this computer. */
   | "not-here"
   /** The system does not let Tisty in. */
-  | "barred";
+  | "barred"
+  /**
+   * What it was suggested by leads somewhere else now. It is read as before, and nothing is written
+   * there until the person chooses again.
+   */
+  | "moved"
+  /** It is in a Linux distribution that is not running. Tisty does not start it. */
+  | "stopped";
 
 /** What a plugin does in a place. */
 export type PlaceUse =
@@ -91,4 +107,23 @@ export interface PlacesChosen {
   readonly answer: Outcome;
   /** What they chose. Empty when they said no. */
   readonly items: readonly PlaceCard[];
+}
+
+/** A place a plugin suggests. */
+export interface Suggest {
+  /**
+   * Where it is: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or
+   * {home}/notes-* for each whose name starts so.
+   */
+  readonly at: string;
+  /**
+   * What the plugin calls it: lowercase letters, digits and hyphens. It names the place on every
+   * computer.
+   */
+  readonly place: string;
+  /**
+   * What the person sees it called, such as Claude, always with where it is. It takes no slashes.
+   * Left out, or with a * in at, the name of its folder.
+   */
+  readonly title?: string;
 }

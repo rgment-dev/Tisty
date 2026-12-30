@@ -4,7 +4,14 @@ use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
 use crate::calls::things::Outcome;
-use crate::calls::things::told::{AT, BEHIND, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT};
+use crate::calls::things::told::{
+    AT, BEHIND, BUSY, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, Said,
+};
+
+const UNFIT: Said = (
+    Refused::Unfit,
+    "It is not a place whose words a plugin may change.",
+);
 
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
@@ -21,13 +28,15 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for DraftsHold {
     const TEXT: Text = Text {
         summary: "Holds what the person is writing, so nothing is lost before it is saved.",
-        description: "For a document, an entry, or an entry that is not there yet. Tisty shares it among windows and, if the page closes, saves it when it goes in cleanly and keeps it when it does not. It needs what writing there needs.",
+        description: "For a document, an entry, the block a window has open, or an entry that is not there yet. Tisty shares it among windows: what two of them type is put together where it fits, and is two drafts where it does not. Once the page closes it does what whenClosed says. Each place needs its own permission: docs.write for a document or an entry, blocks.write for a block and docs.add for what is not there yet.",
         result: "draft",
         refusals: &[
             DENIED,
             INVALID,
             MISSING,
             LOCKED,
+            BEHIND,
+            UNFIT,
             (Refused::TooBig, "It is longer than a document takes."),
             FULL,
         ],
@@ -46,8 +55,10 @@ impl Described for DraftsHold {
                         of: thing(json!({ "doc": DOC, "entry": "e-3" })),
                     },
                     text: "Slept well".to_owned(),
+                    print: "5e1f".to_owned(),
                     at: AT.to_owned(),
                     state: DraftState::Same,
+                    when_closed: WhenClosed::Save,
                 },
             },
             Example {
@@ -58,10 +69,14 @@ impl Described for DraftsHold {
                     to: DraftFor::New {
                         kind: serde_json::from_value(json!("dreams/night"))
                             .expect("the example is a type"),
+                        title: None,
+                        note: false,
                     },
                     text: "A long bridge".to_owned(),
+                    print: "b71d".to_owned(),
                     at: AT.to_owned(),
                     state: DraftState::Same,
+                    when_closed: WhenClosed::Save,
                 },
             },
         ]
@@ -71,7 +86,7 @@ impl Described for DraftsHold {
 impl Described for DraftsGet {
     const TEXT: Text = Text {
         summary: "Lists what the plugin holds and has not saved.",
-        description: "What lost its place comes too.",
+        description: "The last one written goes last. What lost its place comes too. Those of a place the plugin may not write in do not.",
         result: "drafts",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -88,8 +103,10 @@ impl Described for DraftsGet {
                     of: thing(json!({ "doc": DOC, "entry": "e-3" })),
                 },
                 text: "Slept well".to_owned(),
+                print: "5e1f".to_owned(),
                 at: AT.to_owned(),
                 state: DraftState::Same,
+                when_closed: WhenClosed::Save,
             }]),
         }]
     }
@@ -98,9 +115,19 @@ impl Described for DraftsGet {
 impl Described for DraftsSave {
     const TEXT: Text = Text {
         summary: "Saves what is held.",
-        description: "If somebody else wrote meanwhile, Tisty puts both together. When it cannot, it answers waiting and the person decides.",
+        description: "If somebody else wrote meanwhile, Tisty puts both together and changes no byte nobody touched. When it cannot, it answers waiting and the draft stays.",
         result: "saved",
-        refusals: &[DENIED, INVALID, MISSING, LOCKED, BEHIND],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            LOCKED,
+            BEHIND,
+            CHANGED,
+            BUSY,
+            UNFIT,
+            (Refused::TooBig, "The document would pass 500 KB."),
+        ],
         limits: &[],
         ..NEXT
     };

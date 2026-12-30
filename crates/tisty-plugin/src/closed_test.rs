@@ -1,0 +1,107 @@
+use super::*;
+use crate::targets::{DENIED, DENIED_ENDINGS, DENIED_FOLDERS};
+
+fn at(path: &str, is_folder: bool) -> Option<Shut> {
+    super::path(Path::new(path), is_folder)
+}
+
+#[test]
+fn all_that_was_shut_before_still_is_for_one_reason_or_the_other() {
+    for one in DENIED {
+        assert!(file(one).is_some(), "{one}");
+    }
+    for one in DENIED_ENDINGS {
+        assert!(file(&format!("a.{one}")).is_some(), "{one}");
+    }
+    for one in DENIED_FOLDERS {
+        assert!(folder(one).is_some(), "{one}");
+    }
+}
+
+#[test]
+fn keys_are_told_from_what_runs() {
+    for one in [
+        "id_rsa",
+        "ID_ED25519_SK",
+        ".netrc",
+        "Login Data",
+        "mine.KDBX",
+        ".npmrc",
+    ] {
+        assert_eq!(file(one), Some(Shut::Keys), "{one}");
+    }
+    for one in [
+        "config.toml",
+        "settings.json",
+        "run.sh",
+        ".gitconfig",
+        ".env",
+    ] {
+        assert_eq!(file(one), Some(Shut::Runs), "{one}");
+    }
+    for one in ["notes.md", "id_card.png", "session.jsonl", "cookies.md"] {
+        assert_eq!(file(one), None, "{one}");
+    }
+}
+
+#[test]
+fn a_path_is_shut_by_any_folder_on_the_way() {
+    assert_eq!(at("/home/me/.ssh/notes.md", false), Some(Shut::Keys));
+    assert_eq!(at("/home/me/.ssh", true), Some(Shut::Keys));
+    assert_eq!(
+        at(
+            "/home/me/AppData/Local/Google/Chrome/User Data/Default",
+            true
+        ),
+        Some(Shut::Keys)
+    );
+    assert_eq!(
+        at("/Users/me/Library/Keychains/login.db", false),
+        Some(Shut::Keys)
+    );
+    assert_eq!(at("/home/me/code/.git/HEAD", false), Some(Shut::Runs));
+    assert_eq!(at("/home/me/.git/.ssh/x", false), Some(Shut::Keys));
+    for one in [
+        "/home/me/.config/gh",
+        "/home/me/AppData/Roaming/GitHub CLI",
+        "/home/me/.config/rclone",
+        "/home/me/AppData/Local/Google/Chrome SxS/User Data",
+        "/home/me/.var/app/com.google.Chrome/config",
+        "/home/me/snap/chromium/common",
+    ] {
+        assert_eq!(at(one, true), Some(Shut::Keys), "{one}");
+    }
+    assert_eq!(at("/home/me/.codex/sessions", true), None);
+    assert_eq!(at("/home/me/Google/notes", true), None);
+    assert_eq!(at("/", true), None);
+    assert_eq!(at("/", false), None);
+}
+
+#[test]
+fn what_is_obeyed_is_told_by_its_name_or_by_a_folder_under_a_dot() {
+    for one in [
+        "/home/me/code/AGENTS.md",
+        "/home/me/code/AGENTS.override.md",
+        "/home/me/notes/SKILL.md",
+        "/home/me/notes/\u{17f}kill.md",
+        "/home/me/notes/style.mdc",
+        "/home/me/notes/rust.instructions.md",
+        "/home/me/notes/ship.prompt.md",
+        "/home/me/notes/judge.agent.md",
+        "/home/me/code/.cursorrules",
+        "/home/me/.claude/rules/mine/notes.md",
+        "/home/me/.codex/prompts/ship.markdown",
+    ] {
+        assert_eq!(at(one, false), Some(Shut::Obeys), "{one}");
+    }
+    for one in [
+        "/home/me/notes/trip.md",
+        "/home/me/.config/app/data.csv",
+        "/home/me/notes/.trip.md",
+    ] {
+        assert_eq!(at(one, false), None, "{one}");
+    }
+    assert_eq!(at("/home/me/.claude/rules", true), None);
+    assert_eq!(at("/home/me/.vscode/AGENTS.md", false), Some(Shut::Runs));
+    assert_eq!(at("/home/me/.ssh/AGENTS.md", false), Some(Shut::Keys));
+}

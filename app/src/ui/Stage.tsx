@@ -52,6 +52,7 @@ export default function Stage() {
     greeted,
     here,
     hereMenu,
+    leaveView,
     load,
     tasksChanged,
     lookPapers,
@@ -120,10 +121,6 @@ export default function Stage() {
     fresh.current = refreshed;
   });
   useEffect(() => afterMove(() => fresh.current()), []);
-  const leaveView = () => {
-    setChosen(chosen.before ?? { named: "tasks" });
-    if (chosen.besideTask) setSelected(chosen.besideTask);
-  };
   const root = agentsRoot(papers.folders)?.id;
   const atRoot = root !== undefined && standing?.id === root;
   const paged = useFolderKept("agents")?.tree.page !== undefined;

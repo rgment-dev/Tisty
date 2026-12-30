@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use jiff::Timestamp;
 use jiff::civil::Date;
-use tisty_core::event::Whose;
+use tisty_core::State;
+use tisty_core::api::programs::plugin_data::{self, Slot};
+use tisty_core::event::{Op, Whose};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::store::SYNCED;
@@ -17,6 +20,13 @@ pub fn whose(record: &Installed) -> Whose {
         plugin: record.id.clone(),
         loose: record.provenance == Provenance::Loose,
     }
+}
+
+/// The name of one installed by hand with this id. Published in its place, what that one sent is still there, out of its
+/// sight; another computer may have there one by somebody else.
+pub fn by_hand(record: &Installed) -> Option<Whose> {
+    let now = whose(record);
+    (!now.loose).then_some(Whose { loose: true, ..now })
 }
 
 /// What each plugin wrote for every computer since Tisty opened, by the day of this one's clock. The log dates it after
@@ -36,6 +46,46 @@ impl Spent {
     }
 }
 
+// A drawer of Tisty's, which no plugin reads or writes. It stays when the person lets go of the data: another computer may
+// still be writing some, and what comes without the mark would pass for clean.
+const TALKED: &str = "talked";
+
+pub fn mark() -> Slot {
+    Slot {
+        of: None,
+        key: TALKED.to_owned(),
+    }
+}
+
+/// What marks in the log that what this plugin keeps for every computer may be what an agent told it. Each computer marks
+/// its own writes: a third one may get them before those of the first.
+pub fn marking(
+    session: &Session,
+    record: &Installed,
+    now: Timestamp,
+) -> Result<Vec<Op>, plugin_data::Refused> {
+    match crate::plugin_talked::talks(&session.paths.private(), record) {
+        true => {
+            let by = session.store.device();
+            let said = Some(by.0.clone().into());
+            let whose = whose(record);
+            session
+                .state
+                .keeping(by, now, &whose, TALKED, vec![(mark(), said)])
+        }
+        false => Ok(Vec::new()),
+    }
+}
+
+/// Before the plugin is told anything of it here, where it may have never talked: whoever cannot keep it hands over nothing.
+pub fn heard(private: &Path, record: &Installed, state: &State) -> Result<(), Refused> {
+    let marked = state.plugin_data.drawer(&whose(record), TALKED).is_some();
+    if marked && !crate::plugin_talked::ever(private, &record.id) {
+        crate::plugin_talked::keep(private, &record.id).map_err(|_| Refused::Failed)?;
+    }
+    Ok(())
+}
+
 /// Taken back, what the plugin sent to the other computers stays whole on this one, and there as it was. Given again, the
 /// copy goes, or it would come back once it is deleted there.
 pub fn turned(session: &Session, was: &Installed, now: &Installed) -> Result<(), Refused> {
@@ -43,7 +93,10 @@ pub fn turned(session: &Session, was: &Installed, now: &Installed) -> Result<(),
     // Published where it was by hand, the log knows it as another, and what was sent as the first would be out of its sight.
     let same = whose(was) == whose(now);
     match (holds(was, SYNCED), holds(now, SYNCED) && same) {
-        (true, false) => crate::plugin_aside::copied(&private, was, &session.state),
+        (true, false) => {
+            heard(&private, was, &session.state)?;
+            crate::plugin_aside::copied(&private, was, &session.state)
+        }
         (false, true) => crate::plugin_aside::joined(&private, now, &session.state),
         _ => Ok(()),
     }

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
-use super::{Compared, LINES_AT_MOST, Lines, Side, by_lines, compared};
+use super::{Compared, LINES_AT_MOST, LeftOut, Lines, Side, by_lines, compared};
 use crate::history::Writer;
 
 const DOC: &str = "mac0-0001";
@@ -229,4 +229,22 @@ proptest! {
             .windows(2)
             .any(|two| two[0].side == Side::Came && two[1].side == Side::Gone));
     }
+}
+
+#[test]
+fn what_is_left_out_of_a_long_change_says_where_and_how_much_of_each_side() {
+    let ends = |said: &str, count| format!("head\n{}tail\n", numbered(count, said));
+    let told = by_lines(
+        ends("gone", 5_000).as_bytes(),
+        ends("came", 3_000).as_bytes(),
+    );
+
+    let left = LeftOut {
+        after: 1 + 2 * LINES_AT_MOST,
+        gone: 5_000 - LINES_AT_MOST,
+        came: 3_000 - LINES_AT_MOST,
+    };
+    assert_eq!(told.left_out, Some(left));
+    assert_eq!(told.lines.len(), left.after + 1);
+    assert_eq!(by_lines(UNO.as_bytes(), DOS.as_bytes()).left_out, None);
 }

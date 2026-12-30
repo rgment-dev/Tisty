@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::things::{LONGEST_PLACE, MadeBy, Settled, Thing, ThingRead};
 use super::{Call, Line, Listed, Maybe, Text};
-use crate::family::{Family, asks, permission, reads, writes};
-use crate::permission::Class;
+use crate::family::{Family, asks, narrowed, reads, writes};
+use crate::permission::{Class, Narrowing};
 
 pub const LONGEST_NAMED: usize = 100;
 pub const LONGEST_AFTER: usize = LONGEST_PLACE;
@@ -14,25 +14,22 @@ const RESTORE: &str = "history.restore";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(READ, Class::Risky),
-        permission(KEEP, Class::Minimal),
-        permission(RESTORE, Class::Medium),
+        narrowed(READ, Class::Risky, Narrowing::OptionalFolder).ready(),
+        narrowed(KEEP, Class::Minimal, Narrowing::OptionalFolder).ready(),
+        narrowed(RESTORE, Class::Medium, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("history.keep", &[KEEP]),
-        reads("history.list", &[READ]),
-        asks("history.get", &[READ]).may(&["secrets.pass"]).gives(),
+        writes("history.keep", &[KEEP]).ready(),
+        reads("history.list", &[READ]).ready(),
+        asks("history.get", &[READ])
+            .may(&["secrets.pass"])
+            .gives()
+            .ready(),
         asks("history.compare", &[])
-            .may(&[
-                READ,
-                "docs.read",
-                "files.read",
-                "files.attached-content",
-                "store.own",
-                "secrets.pass",
-            ])
-            .gives(),
-        asks("history.restore", &[RESTORE]),
+            .may(&[READ, "docs.read", "secrets.pass"])
+            .gives()
+            .ready(),
+        asks("history.restore", &[RESTORE]).ready(),
     ],
 };
 
@@ -53,7 +50,7 @@ pub enum KeepWhen {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryKeep {
-    /// What to keep a version of: a document, a file or own data.
+    /// The document to keep a version of, or one of its versions to give it a name.
     pub of: Thing,
     /// When. Left out, now.
     #[serde(default)]
@@ -67,7 +64,7 @@ pub struct HistoryKeep {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryList {
-    /// What to list the versions of.
+    /// The document to list the versions of.
     pub of: Thing,
     /// What next said, for the page that follows.
     #[serde(default)]
@@ -78,7 +75,7 @@ pub struct HistoryList {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct VersionCard {
-    /// The thing with that version, to name it in the other calls.
+    /// The document with that version, to name it in the other calls.
     pub of: Thing,
     /// What it was called, or null.
     pub name: Option<String>,
@@ -86,15 +83,15 @@ pub struct VersionCard {
     pub at: String,
     /// How many bytes it holds.
     pub bytes: u64,
-    /// Who made it.
-    pub by: MadeBy,
+    /// Who wrote it, or null when Tisty does not know.
+    pub by: Option<MadeBy>,
 }
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryGet {
-    /// The thing, with the version.
+    /// The document, with the version.
     pub of: Thing,
     /// What next said, for the part that follows.
     #[serde(default)]
@@ -105,7 +102,7 @@ pub struct HistoryGet {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryCompare {
-    /// What it was: a version, a document, a file, own data or loose words.
+    /// What it was: a document, a version of one or loose words.
     pub was: Thing,
     /// What it is, any of the same.
     pub now: Thing,
@@ -141,12 +138,16 @@ pub struct Difference {
     pub now: Option<u32>,
 }
 
-/// How two things differ.
+/// How the two differ.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct Compared {
     /// Each run of lines, in order.
     pub items: Vec<Difference>,
+    /// Whether how the lines end differs too, which no line shows.
+    pub endings: bool,
+    /// Whether what changed is longer than the lines told of it.
+    pub cut: bool,
     /// How many passwords or keys are covered in them.
     pub veiled: u32,
     /// What to send back as after for the part that follows, or null when this is the last.
@@ -157,7 +158,7 @@ pub struct Compared {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct HistoryRestore {
-    /// The thing, with the version to go back to.
+    /// The document, with the version to go back to.
     pub of: Thing,
 }
 

@@ -72,6 +72,7 @@ export type Which =
   | "pluginsAdd"
   | "pluginsCommunity"
   | "diaryReach"
+  | "talkAgents"
   | "docTypes"
   | "pluginSheets"
   | "pluginFolders";
@@ -155,6 +156,7 @@ export const NAMED: Record<Which, Parameters<typeof t>[0]> = {
   pluginsAdd: "pluginsAdd",
   pluginsCommunity: "pluginsCommunity",
   diaryReach: "agentsDiary",
+  talkAgents: "talkAgents",
   docTypes: "docTypes",
   pluginSheets: "pluginSheets",
   pluginFolders: "pluginFolders",

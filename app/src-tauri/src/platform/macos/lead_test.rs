@@ -51,7 +51,7 @@ fn let_go(held: Held) {
 #[test]
 #[ignore = "the guard, which the other tests start in a process of its own"]
 fn standing_guard() {
-    guard();
+    assert!(Current.held_for_another());
 }
 
 #[test]
@@ -155,17 +155,22 @@ fn a_chain_where_each_starts_the_next_and_ends_is_cut() {
     let room = tempfile::tempdir().unwrap();
     let beat = room.path().join("beat");
     // It ends by itself after a while, whatever this test finds.
-    let chain = "$t=time+20; while(time<$t){fork&&exit; open(F,'>',$ARGV[0]); print F $$; close F; select(undef,undef,undef,.0001)}";
+    // The first one stays: with it gone the guard would end the rest before anybody lets go.
+    let chain = "$t=time+20; if(fork){sleep 20; exit} while(time<$t){fork&&exit; open(F,'>',$ARGV[0]); print F $$; close F; select(undef,undef,undef,.0001)}";
     let mut command = Command::new("/usr/bin/perl");
     command.args(["-e", chain]).arg(&beat).stdin(Stdio::null());
     let held = Current.led(command).unwrap();
     let last = || std::fs::read_to_string(&beat).unwrap_or_default();
+    let began = Instant::now();
+    while last().is_empty() {
+        assert!(began.elapsed() < Duration::from_secs(20), "it never began");
+        std::thread::sleep(Duration::from_millis(20));
+    }
     std::thread::sleep(Duration::from_millis(300));
 
     let_go(held);
 
     let left = last();
-    assert!(!left.is_empty(), "it never began");
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(last(), left);
 }
@@ -217,4 +222,44 @@ fn the_agent_does_not_hear_of_its_guard() {
             .unwrap()
             .contains("TISTY_GUARD")
     );
+}
+
+#[test]
+fn only_the_same_program_that_was_so_from_the_start_is_taken_for_tisty() {
+    let mut other = Command::new("/bin/sleep").arg("20").spawn().unwrap();
+    let of_another = is_this_one(other.id());
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(!of_another);
+    // The same program, and started after this one: as one that took its place would be.
+    let mut later = Command::new(std::env::current_exe().unwrap());
+    later.args([
+        "--exact",
+        "platform::system::lead::tests::a_while",
+        "--ignored",
+    ]);
+    let mut later = later.stdout(Stdio::null()).spawn().unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let started_later = (program_of(later.id()), is_this_one(later.id()));
+    later.kill().unwrap();
+    later.wait().unwrap();
+    let this = std::env::current_exe().unwrap().canonicalize().unwrap();
+    assert_eq!(started_later, (Some(this), false));
+    assert!(!is_this_one(1));
+}
+
+#[test]
+#[ignore = "a program that only waits, started by the test above"]
+fn a_while() {
+    std::thread::sleep(Duration::from_secs(20));
+}
+
+#[test]
+fn only_where_the_system_says_who_started_it_is_one_led() {
+    for new in ["macOS 14.1", "macOS 15.0", "macOS 27.0.1"] {
+        assert!(tells_who_starts(new), "{new}");
+    }
+    for old in ["macOS 14.0", "macOS 14", "macOS 13.6.9", "macOS"] {
+        assert!(!tells_who_starts(old), "{old}");
+    }
 }

@@ -7,6 +7,7 @@ use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, ListAdd, TaskAdd};
 use tisty_core::model::TaskId;
 use tisty_platform::{Current, Folders};
 use tisty_plugin::calls::MOST_RUNNING_EACH;
+use tisty_plugin::calls::docs::{IdeaInstead, InsteadKind};
 use tisty_plugin::calls::{Ask, Lacks};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
@@ -2784,11 +2785,12 @@ fn a_permission_turned_off_holds_for_the_next_call_and_a_closed_plugin_is_not_op
     record.provenance = Provenance::Reviewed;
     let approved = Approved::default();
     assert!(approved.open(record.clone()));
-    let state = State::default();
     let ask = || {
         let held = approved.record(&record.id).unwrap();
         let args = json!({"url": "https://api.example.com/"});
-        plan(&state, &held, Method::NetworkFetch, &args).map(|_| ())
+        admitted(&held, Method::NetworkFetch)?;
+        let asked = net::asked(&held, &args).map(|_| ());
+        asked.map_err(|fault| fault.why)
     };
     assert_eq!(ask(), Ok(()));
 
@@ -3867,8 +3869,13 @@ fn a_mark_points_to_a_task_a_document_or_one_idea_of_a_document() {
             kind,
             id: id.to_owned(),
             heading: heading.map(str::to_owned),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            title: None,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            gone: true,
         };
-        assert_eq!(super::pointed(&said), expected, "{said}");
+        let said_of = super::marks::pointed(&State::default(), &everything(), &said);
+        assert_eq!(said_of, expected, "{said}");
     }
 }
 

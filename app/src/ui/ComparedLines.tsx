@@ -4,7 +4,8 @@ import { t } from "../locales";
 
 interface Props {
   readonly lines: readonly Line[];
-  readonly gone: string;
+  /** Left out where nothing goes: all of it is new. */
+  readonly gone?: string;
   readonly came: string;
   /** Whole has no scroll of its own: the window around it scrolls. */
   readonly tall?: boolean | "whole";
@@ -30,7 +31,7 @@ export default function ComparedLines({ lines, gone, came, tall, jumps, end }: P
   return (
     <div className="mt-3 rounded-[10px] border border-hair">
       <div className="flex gap-4 border-b border-hair px-3 py-1.5 text-[11.5px] text-faint">
-        <span className="text-hue-red">− {gone}</span>
+        {gone && <span className="text-hue-red">− {gone}</span>}
         <span className="text-hue-green">+ {came}</span>
       </div>
       <pre

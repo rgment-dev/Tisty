@@ -44,6 +44,15 @@ pub struct Line {
     pub text: String,
 }
 
+/// The part of a change that was too long to tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeftOut {
+    /// How many of the lines told come before it.
+    pub after: usize,
+    pub gone: usize,
+    pub came: usize,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lines {
     pub lines: Vec<Line>,
@@ -51,6 +60,7 @@ pub struct Lines {
     pub came: usize,
     /// What changed is longer than the lines told of it.
     pub cut: bool,
+    pub left_out: Option<LeftOut>,
     /// The bytes differ where no line shows it: how the lines end, or what is no text.
     pub untold: bool,
 }
@@ -59,14 +69,7 @@ pub struct Lines {
 /// body with a small change is told whole.
 pub fn by_lines(was: &[u8], now: &[u8]) -> Lines {
     let (a, b) = (apart(was), apart(now));
-    let alike = |(one, other): &(&Told<'_>, &Told<'_>)| one == other;
-    let head = a.iter().zip(&b).take_while(alike).count();
-    let tail = a[head..]
-        .iter()
-        .rev()
-        .zip(b[head..].iter().rev())
-        .take_while(alike)
-        .count();
+    let (head, tail) = alike(&a, &b);
     let (gone, came) = (&a[head..a.len() - tail], &b[head..b.len() - tail]);
     let mut out = Lines {
         cut: gone.len().max(came.len()) > LINES_AT_MOST,
@@ -76,8 +79,32 @@ pub fn by_lines(was: &[u8], now: &[u8]) -> Lines {
     out.same(&a[..head], &b[..head]);
     let most = |lines: &[Told<'_>]| lines.len().min(LINES_AT_MOST);
     out.weighed(&gone[..most(gone)], &came[..most(came)]);
+    out.left_out = out.cut.then(|| LeftOut {
+        after: out.lines.len(),
+        gone: gone.len() - most(gone),
+        came: came.len() - most(came),
+    });
     out.same(&a[a.len() - tail..], &b[b.len() - tail..]);
     out
+}
+
+/// Every line between the first change and the last, of each body, however many they are.
+pub fn between(was: &[u8], now: &[u8]) -> (Vec<String>, Vec<String>) {
+    let (a, b) = (apart(was), apart(now));
+    let (head, tail) = alike(&a, &b);
+    let told = |all: &[Told<'_>]| {
+        let changed = &all[head..all.len() - tail];
+        changed.iter().map(|one| one.text.to_string()).collect()
+    };
+    (told(&a), told(&b))
+}
+
+// How many lines both begin with, and how many both end with.
+fn alike(a: &[Told<'_>], b: &[Told<'_>]) -> (usize, usize) {
+    let same = |(one, other): &(&Told<'_>, &Told<'_>)| one == other;
+    let head = a.iter().zip(b).take_while(same).count();
+    let ends = a[head..].iter().rev().zip(b[head..].iter().rev());
+    (head, ends.take_while(same).count())
 }
 
 // Alike by what a person reads of it; its bytes tell what that leaves out.

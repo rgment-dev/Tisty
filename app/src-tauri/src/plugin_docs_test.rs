@@ -17,6 +17,9 @@ use ulid::Ulid;
 
 use crate::housed::Housed;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_attack_test.rs"]
+mod attack;
 #[path = "plugin_docs_busy_test.rs"]
 mod busy;
 #[path = "plugin_docs_entry_test.rs"]
@@ -25,6 +28,9 @@ mod entry;
 mod fields;
 #[path = "plugin_docs_hands_test.rs"]
 mod hands;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_ids_test.rs"]
+mod ids;
 #[path = "plugin_docs_move_test.rs"]
 mod moves;
 
@@ -286,6 +292,7 @@ fn typed(who: &Installed, kind: &str) -> Hand {
         sheet: Some(kind.to_owned()),
         chosen: tisty_plugin::sheets::may_show(who, kind),
         captured: None,
+        talked: false,
     }
 }
 
@@ -1346,6 +1353,25 @@ fn create_makes_a_loose_document_with_the_text() {
     let now = crate::held(&room.session);
     let made = doc_named(&now.state, said["id"].as_str().unwrap()).unwrap();
     assert_eq!(made.folder, None);
+}
+
+#[test]
+fn what_one_that_ever_talked_writes_is_marked_whatever_it_may_do_now() {
+    let room = room();
+    let mut who = scribe();
+    who.id = "scribe-that-talked".to_owned();
+    let talked = |said: &Value| {
+        let now = crate::held(&room.session);
+        doc_named(&now.state, said["id"].as_str().unwrap())
+            .unwrap()
+            .talked
+    };
+    assert!(!talked(&room.create(&who, "# Before", None).unwrap().said));
+
+    crate::plugin_talked::keep(&room.paths().private(), &who.id).unwrap();
+
+    assert!(!tisty_plugin::bridge::holds(&who, "talks.open"));
+    assert!(talked(&room.create(&who, "# After", None).unwrap().said));
 }
 
 #[test]

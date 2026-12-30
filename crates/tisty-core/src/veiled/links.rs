@@ -63,16 +63,14 @@ fn address(said: &str) -> &str {
     let Some(quote) = said.find(['\'', '`']) else {
         return said;
     };
-    let near = &said[..quote];
-    let inside = !near.contains('@')
-        && said.rfind('@').is_some_and(|at| {
-            let mut quotes = said[..at].match_indices(['\'', '`']);
-            quotes.all(|(quote, _)| {
-                said[..quote].ends_with(char::is_alphanumeric)
-                    && said[quote + 1..].starts_with(char::is_alphanumeric)
-            })
-        });
-    if inside { said } else { near }
+    let inside = said.rfind('@').is_some_and(|at| {
+        let mut quotes = said[..at].match_indices(['\'', '`']);
+        quotes.all(|(quote, _)| {
+            said[..quote].ends_with(char::is_alphanumeric)
+                && said[quote + 1..].starts_with(char::is_alphanumeric)
+        })
+    });
+    if inside { said } else { &said[..quote] }
 }
 
 // An address that is a key itself: whoever has it can write there.
