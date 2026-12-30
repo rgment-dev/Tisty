@@ -209,8 +209,10 @@ export default function BlockWindow({ shown, onAgain }: Props) {
           setSaving(true);
           try {
             const says = await carried(landing, { kind: "write", now, over: known.current });
-            if (says === null) written(now);
-            else {
+            if (says === null) {
+              written(now);
+              await drafts.wrote(now);
+            } else {
               source.current = says;
               throw new BridgeRefusal("changed");
             }
@@ -271,6 +273,11 @@ export default function BlockWindow({ shown, onAgain }: Props) {
       return next;
     };
     const letGo = () => void holding(null).catch(() => {});
+    const drafts = holdsBlock({
+      holding,
+      lacks: (now) => setUnsaved(now || words !== null),
+      landed: written,
+    });
     methods[BLOCK_HOLD] = {
       permission: BLOCKS,
       run: async (args) => {
@@ -292,11 +299,8 @@ export default function BlockWindow({ shown, onAgain }: Props) {
         acting: () => here && (running > 0 || gesture.recent()),
         hand,
         onActed: gesture.made,
-        onHeld: holdsBlock({
-          holding,
-          lacks: (now) => setUnsaved(now || words !== null),
-          landed: written,
-        }),
+        onHeld: drafts.onHeld,
+        onUnheld: drafts.onUnheld,
         onStopped: () => {
           // With no other copy of them, the window still asks before it closes over the words.
           if (!here || endedWith(words)) letGo();
