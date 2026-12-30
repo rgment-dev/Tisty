@@ -119,6 +119,7 @@ const NEXT_STAYS: &[&str] = &[
     "live.drop",
     "network.askSite",
     "places.ask",
+    "processes.drop",
     "reviews.drop",
     "reviews.open",
     "reviews.propose",

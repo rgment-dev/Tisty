@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tisty-api";
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
-import type { Opened, Settled } from "../plugins/next/types";
+import type { Opened, SaveKind as SaveKindNext, Settled } from "../plugins/next/types";
 import type { Official } from "../plugins/went";
 import type { OpenPlugin } from "./pluginOpened";
 
@@ -273,6 +273,14 @@ export const pluginSave = (
   kind: SaveKind,
   bytes: readonly number[],
 ): Promise<Answered> => invoke("plugin_save", { id, name, kind, bytes });
+
+/** A file as the plugin made it, which Tisty judges before it asks the person where. Bytes come in base64. */
+export const pluginSaveMade = (
+  id: string,
+  name: string,
+  kind: SaveKindNext,
+  made: { readonly text: string } | { readonly bytes: string },
+): Promise<Answered> => invoke("plugin_save_made", { id, name, kind, made });
 
 // By document, the plugins its blocks may go to: Rust judges, and the window lends to nobody else but Tisty's own.
 export const pluginBlocksLent = (

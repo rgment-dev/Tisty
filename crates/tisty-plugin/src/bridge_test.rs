@@ -659,7 +659,7 @@ fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several(
     #[cfg(tisty_flag = "plugin_api_next")]
     assert_eq!(
         Method::NetworkFetch.beside(),
-        ["network.site", "network.local"]
+        ["network.site", "network.local", "network.signIn"]
     );
     assert_eq!(
         Method::UiSetItems.beside(),

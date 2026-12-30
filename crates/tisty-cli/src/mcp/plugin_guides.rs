@@ -16,10 +16,13 @@ use super::jsonrpc::said_alone;
 
 // Off unless the person turned on community plugins on this computer, in Settings › Plugins.
 pub(crate) fn community_on(paths: &Paths) -> bool {
-    tisty_core::Config::load(&paths.config_file())
-        .ok()
-        .flatten()
-        .is_some_and(|config| config.community_plugins())
+    community_said(paths) == Some(true)
+}
+
+/// The same, or none when the settings do not read now.
+pub(crate) fn community_said(paths: &Paths) -> Option<bool> {
+    let config = tisty_core::Config::load(&paths.config_file()).ok()?;
+    Some(config.is_some_and(|config| config.community_plugins()))
 }
 
 // What the window opens offers a guide: a plugin removed, let in by no switch, turned off, stopped for failing, withdrawn, or

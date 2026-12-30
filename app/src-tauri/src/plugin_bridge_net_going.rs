@@ -83,6 +83,13 @@ fn let_go(
         // Told before anyone is asked, and looked at again after the yes.
         given::open_to(&paths.private(), &asked, may)?;
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let account = match &asked.account {
+        Some(name) => Some(account::open_to(&paths.private(), &asked, name)?.service()),
+        None => None,
+    };
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    let account = None;
     let key = || keyed(&asked, Some(paths));
     if !asks {
         let key = key()?;
@@ -100,7 +107,7 @@ fn let_go(
             drop(key()?);
             Some(named(paths, sends)?)
         }
-        None => None,
+        None => account,
     };
     let first = Going {
         asked: asked.clone(),
@@ -126,6 +133,9 @@ fn reached(
     follows: bool,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Reached, Refused> {
+    // No redirect takes the key of an account anywhere: it is the answer.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let follows = follows && asked.account.is_none();
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(may) = asked.given {
         return given::reached(asked, may, &paths.private(), follows, stopped);
@@ -181,6 +191,10 @@ fn sent_on(asked: &Asked, status: u16, to: &str) -> Option<Asked> {
         307 | 308 => true,
         _ => return None,
     };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if asked.account.is_some() {
+        return None;
+    }
     let mut url = asked.url.join(to).ok()?;
     url.set_fragment(None);
     let its_own = asked.url.host_str()?;

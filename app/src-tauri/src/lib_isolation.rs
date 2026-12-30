@@ -10,6 +10,9 @@ use tauri::{AppHandle, State, WebviewUrl};
 #[path = "lib_isolation_webrtc.rs"]
 mod webrtc;
 
+#[path = "../tests/isolation/unread.rs"]
+mod unread;
+
 const SEALED: [&str; 7] = [
     "plugin-strict",
     "plugin-packaged",
@@ -103,6 +106,7 @@ fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
         };
         (id.to_owned(), served)
     }));
+    unread::lay(&live, "packaged", at, true);
     live
 }
 
@@ -482,6 +486,7 @@ fn a_sandboxed_frame_never_reaches_a_command() {
     );
 
     plugins_keep_to_their_policy(&report);
+    unread::held(&report, true);
     a_busy_plugin_leaves_the_window_free(&report);
     assert!(
         hits.iter().any(|hit| hit == "main:raw-ipc"),
