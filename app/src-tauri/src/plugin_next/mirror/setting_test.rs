@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tisty_core::plugin_data::{MOST_A_DAY, day_of};
 
-use super::super::here::tests::{EVERY, Room, holding};
+use super::super::here::tests::{EVERY, Room, holding, holding_in};
 use super::*;
 
 struct Desk {
@@ -552,4 +552,55 @@ fn a_file_no_mirror_keeps_yet_is_told_before_a_yes_only_to_who_may_read_the_fold
     }
     let known = told(&["files.read"], Some("# Trip\n"));
     assert_eq!(known, (vec![MirrorDoes::Adopt], false));
+}
+
+const WHOLE: &[&str] = &["mirror.out", "mirror.in", "docs.read"];
+
+#[test]
+fn a_folder_it_does_not_see_is_as_one_that_is_not_there() {
+    let mut desk = Desk::new(&["out", "in"]);
+    let above = desk.room.files(None);
+    let (mine, other) = (desk.room.files(Some(above)), desk.room.files(None));
+    let (near, far) = (desk.room.doc("Near"), desk.room.doc("Far"));
+    desk.room.moves(&near, mine);
+    desk.room.moves(&far, other);
+    let every: fn(Ulid) -> Value = |id| json!({ "every": { "folder": id.to_string() } });
+    let alone: fn(Ulid) -> Value = |id| json!({ "things": [{ "folder": id.to_string() }] });
+    let asks = |record: &Installed, from: Value, only: bool| {
+        let mut args = of(&[], "out");
+        args["mirrors"][0]["from"] = from;
+        args["try"] = only.into();
+        desk.asks(record, args)
+    };
+    for record in [holding_in(mine, WHOLE), holding_in(mine, &["mirror.out"])] {
+        for (from, only) in [every, alone].into_iter().zip([true, false]) {
+            let none = asks(&record, from(Ulid::generate()), only).unwrap_err();
+            assert_eq!(none.why, Refused::Missing);
+            for unseen in [above, other] {
+                let why = asks(&record, from(unseen), only).unwrap_err();
+                assert_eq!(format!("{why:?}"), format!("{none:?}"));
+            }
+        }
+        let shown = asks(&record, every(mine), false).unwrap();
+        assert_eq!(shown.mirrors[0].docs, 1);
+    }
+    let all = asks(&holding(WHOLE), every(above), false).unwrap();
+    assert_eq!(all.mirrors[0].docs, 1);
+}
+
+#[test]
+fn what_it_does_not_see_in_a_folder_it_does_is_not_taken() {
+    let mut desk = Desk::new(&["out"]);
+    let mine = desk.room.files(None);
+    let (one, shut) = (desk.room.doc("One"), desk.room.doc("Shut"));
+    desk.room.moves(&one, mine);
+    desk.room.moves(&shut, mine);
+    desk.room.locks(&shut);
+    let mut args = of(&[], "out");
+    args["mirrors"][0]["from"] = json!({ "every": { "folder": mine.to_string() } });
+    args["try"] = true.into();
+    let done = desk.asks(&holding_in(mine, WHOLE), args).unwrap().done;
+    let done = done.unwrap();
+    assert_eq!((done.changes.len(), done.more), (1, false));
+    assert_eq!(json!(done.changes[0].of), json!({ "doc": one }));
 }

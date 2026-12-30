@@ -12,12 +12,12 @@ use tisty_core::api::syncing::mirror::{
     self, Book, Desk, Due, Held, Here, Place, Stood, Unread, Ways, Why, due,
 };
 use tisty_core::event::Whose;
-use tisty_core::model::{DocId, Kept};
+use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::record::Installed;
 
 use super::bringing::brought;
-use crate::plugin_next::mirror::{needs, reached};
+use crate::plugin_next::mirror::{folder_seen, needs, reached};
 use crate::session::{Aside, Reads};
 use crate::viewing::Stirred;
 use crate::{Session, held};
@@ -27,8 +27,16 @@ pub const BOOK: &str = "book.json";
 const OUT: &str = "mirror.out";
 pub const BACK: &str = "mirror.in";
 
-/// Whether a plugin has that permission, over a document or at all.
-pub type May<'a> = &'a dyn Fn(&State, &Installed, Option<&Kept>, &str) -> bool;
+/// What a permission is asked over.
+#[derive(Clone, Copy)]
+pub enum Over<'a> {
+    Nothing,
+    Doc(&'a Kept),
+    Folder(FolderId),
+}
+
+/// Whether a plugin has that permission, over a document or a folder, or at all.
+pub type May<'a> = &'a dyn Fn(&State, &Installed, Over<'_>, &str) -> bool;
 
 /// Why one file of a place may not go these ways, by where it ends up.
 pub type Lets<'a> = &'a dyn Fn(&Installed, &str, &Path, Ways) -> Result<(), Why>;
@@ -126,18 +134,20 @@ fn owner_of<'o, 'f>(owners: &'o Owners, from: &'f str) -> Option<(&'o str, &'o O
 }
 
 /// What the person let it do on this computer.
-pub fn may(state: &State, record: &Installed, kept: Option<&Kept>, permission: &str) -> bool {
-    match kept {
-        Some(kept) => reached(state, record, kept, permission),
-        None => holds(record, permission),
+pub fn may(state: &State, record: &Installed, over: Over<'_>, permission: &str) -> bool {
+    match over {
+        Over::Doc(kept) => reached(state, record, kept, permission),
+        Over::Folder(id) => folder_seen(state, record, id, permission),
+        Over::Nothing => holds(record, permission),
     }
 }
 
 impl Ground<'_> {
     /// Whether it may go all of these ways.
     fn let_in(&self, state: &State, record: &Installed, ways: Ways) -> Result<(), Why> {
-        let may =
-            |goes: bool, permission: &str| !goes || (self.may)(state, record, None, permission);
+        let may = |goes: bool, permission: &str| {
+            !goes || (self.may)(state, record, Over::Nothing, permission)
+        };
         match may(ways.out, OUT) && may(ways.back, BACK) {
             true => Ok(()),
             false => Err(Why::Unagreed),
@@ -185,7 +195,13 @@ pub fn round(ground: &Ground<'_>) -> Ran {
             computer: seen.device(),
             reaches: &|whose, kept, ways| {
                 of(whose).is_some_and(|one| {
-                    needs(ways).all(|all| (ground.may)(seen.state(), one, Some(kept), all))
+                    needs(ways).all(|all| (ground.may)(seen.state(), one, Over::Doc(kept), all))
+                })
+            },
+            sees: &|whose, folder, ways| {
+                of(whose).is_some_and(|one| {
+                    let over = Over::Folder(folder);
+                    needs(ways).all(|all| (ground.may)(seen.state(), one, over, all))
                 })
             },
             places: &|whose, place, ways| {
@@ -300,7 +316,7 @@ impl Desk for Table<'_> {
         let record = self.record(from, at, ways)?;
         let state = held(self.ground.session).state.clone();
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
-        let may = |kept, all| (self.ground.may)(&state, &record, Some(kept), all);
+        let may = |kept, all| (self.ground.may)(&state, &record, Over::Doc(kept), all);
         let still = |kept| !state.held_away(kept) && needs(ways).all(|all| may(kept, all));
         if !kept.is_some_and(still) {
             return Err(Why::Moving);

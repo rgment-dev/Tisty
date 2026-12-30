@@ -5,7 +5,7 @@ use tisty_core::Op;
 use tisty_core::api::syncing::mirror::{
     Act, Desk, Grant, foresee, named as mirror_of, round, signed,
 };
-use tisty_core::event::{DocAdd, Said, Way, Whence};
+use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_plugin::family::testing::{Early, early};
 use ulid::Ulid;
 
@@ -26,6 +26,18 @@ pub(crate) struct Room {
 
 pub(crate) fn holding(all: &[&str]) -> Installed {
     let one = |id: &&str| json!({ "id": id, "required": false, "reach": "everything" });
+    let granted: Vec<Value> = all.iter().map(one).collect();
+    let record = json!({
+        "id": HERE, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
+        "provenance": "reviewed", "declared": granted, "granted": granted,
+    });
+    Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+/// The same, only over what is in a folder.
+pub(crate) fn holding_in(folder: Ulid, all: &[&str]) -> Installed {
+    let reach = json!({ "folder": folder.to_string() });
+    let one = |id: &&str| json!({ "id": id, "required": false, "reach": reach });
     let granted: Vec<Value> = all.iter().map(one).collect();
     let record = json!({
         "id": HERE, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
@@ -56,6 +68,31 @@ impl Room {
         let at = self.away.path().join(name);
         std::fs::create_dir_all(&at).unwrap();
         at
+    }
+
+    /// A folder of Tisty.
+    pub fn files(&self, parent: Option<Ulid>) -> Ulid {
+        let id = Ulid::generate();
+        let d = FolderAdd {
+            name: "Work".into(),
+            order: "a0".into(),
+            parent,
+            icon: None,
+            color: None,
+            computer: None,
+        };
+        held(&self.session).commit(Op::FolderAdd { id, d }).unwrap();
+        id
+    }
+
+    pub fn moves(&self, file: &str, folder: Ulid) {
+        let id = self.known(file);
+        let d = Filed {
+            folder: Some(Some(folder)),
+            page_of: None,
+            order: None,
+        };
+        held(&self.session).commit(Op::DocMove { id, d }).unwrap();
     }
 
     pub fn doc(&mut self, title: &str) -> String {

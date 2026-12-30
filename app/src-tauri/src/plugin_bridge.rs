@@ -56,6 +56,9 @@ mod entries;
 mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_folders.rs"]
+pub mod folders;
 #[path = "plugin_bridge_lacks.rs"]
 pub(crate) mod lacks;
 #[path = "plugin_bridge_led.rs"]

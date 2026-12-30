@@ -16,6 +16,8 @@ struct World {
     out: PathBuf,
     store: Store,
     book: Book,
+    /// The folder whoever set the union does not see.
+    unseen: Option<FolderId>,
 }
 
 fn whose() -> Whose {
@@ -50,6 +52,7 @@ impl World {
             out,
             store,
             book: Book::fresh("dev_here"),
+            unseen: None,
         }
     }
 
@@ -131,6 +134,9 @@ impl World {
                 cache: None,
                 computer: &DeviceId(HERE.into()),
                 reaches: &|by, kept, _| reaches(by, kept),
+                sees: &|_, folder, _| {
+                    state.folders.contains_key(&folder) && Some(folder) != self.unseen
+                },
                 lets: &|_, _, at, _| match at.ends_with("shut.md") {
                     true => Err(Why::Barred),
                     false => Ok(()),
@@ -1816,4 +1822,29 @@ fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
         json!({ "kind": "key", "at": "theme" })
     );
     assert_eq!(read(said), parted);
+}
+
+#[test]
+fn nothing_is_taken_from_a_folder_that_is_not_seen_though_the_document_is() {
+    let mut world = World::new();
+    let folder = ulid::Ulid::generate();
+    let d = FolderAdd {
+        name: "Work".into(),
+        order: "a0".into(),
+        parent: None,
+        icon: None,
+        color: None,
+        computer: None,
+    };
+    world.append(Op::FolderAdd { id: folder, d }, Way::Typed);
+    world.doc_in(NOTES, Some(folder));
+    let mut union = plain();
+    union.of.folder = Some(folder);
+    world.with(&union);
+    assert_eq!(world.turn(), [Act::Write]);
+    world.unseen = Some(folder);
+    let laid = world.due();
+    assert!(laid.due.is_empty() && laid.held.is_empty(), "{laid:?}");
+    assert_eq!(world.turn(), [], "and what is there already stays");
+    assert_eq!(world.files().len(), 1);
 }

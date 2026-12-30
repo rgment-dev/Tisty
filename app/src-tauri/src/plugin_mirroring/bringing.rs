@@ -9,7 +9,7 @@ use tisty_core::event::{Way, Whence};
 use tisty_core::model::DocId;
 use tisty_plugin::record::Installed;
 
-use super::turn::{BACK, Ground};
+use super::turn::{BACK, Ground, Over};
 use crate::answers::laying::held_alone;
 use crate::answers::papers::{book_of, named_anew, writable};
 use crate::plugin_bridge::{linked_to, words::class_kept};
@@ -27,7 +27,7 @@ pub fn brought(
     let (mut now, alone) = held_alone(ground.session).map_err(|_| Why::Moving)?;
     let root = now.paths.docs();
     let kept = (now.state.docs.get(&id))
-        .filter(|kept| (ground.may)(&now.state, record, Some(kept), BACK))
+        .filter(|kept| (ground.may)(&now.state, record, Over::Doc(kept), BACK))
         .ok_or(Why::Moving)?;
     let file = kept.file.clone();
     // Of another hand, being judged whole, or locked by the person: it is not for a file outside to write.

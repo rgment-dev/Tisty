@@ -14,10 +14,10 @@ use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
 use crate::cache::Cache;
 use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
-use crate::model::{DocId, Hand, Kept};
+use crate::model::{DocId, FolderId, Hand, Kept};
 use crate::pieces::{Piece, Unfit, connects_by_name, declared};
 use crate::plugin_data::{Gone, Refused, Slot};
-use crate::selecting::{Selection, Sight, Wanted};
+use crate::selecting::{Selected, Selection, Sight, Wanted};
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
@@ -302,6 +302,9 @@ pub struct Here<'a> {
     pub computer: &'a DeviceId,
     /// Which documents whoever set the union may take, in the ways it goes.
     pub reaches: &'a dyn Fn(&Whose, &Kept, Ways) -> bool,
+    /// Whether whoever set the union sees the folder it chooses from, in the ways it goes. What is in one it does not see
+    /// is not taken, though it may take that document by itself.
+    pub sees: &'a dyn Fn(&Whose, FolderId, Ways) -> bool,
     /// The folder a place is here, links followed, or why nothing may go those ways in it.
     pub places: &'a dyn Fn(&Whose, &str, Ways) -> Result<Place, Why>,
     /// Why one file of a place may not be kept, by where it ends up.
@@ -492,20 +495,27 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             laid.held.push(held(None, None, Why::Unagreed));
             continue;
         };
-        let reached = |kept: &Kept| {
-            let reaches = |ways| (here.reaches)(set.whose, kept, ways);
-            let ways = union
-                .ways
-                .let_go(|ways| reaches(ways).then_some(()).ok_or(Why::Unagreed));
+        let may = |ways: Ways, goes: &dyn Fn(Ways) -> bool| {
+            let ways = ways.let_go(|ways| goes(ways).then_some(()).ok_or(Why::Unagreed));
             ways.map(|(_, ways)| ways)
         };
-        let selected = union.of.over(&Sight {
-            state: here.state,
-            root: here.root,
-            cache: here.cache,
-            computer: here.computer,
-            reaches: &|kept| reached(kept).is_ok(),
-        });
+        let seen = match union.of.folder {
+            Some(id) => may(union.ways, &|ways| (here.sees)(set.whose, id, ways)),
+            None => Ok(union.ways),
+        };
+        let reached = |kept: &Kept| {
+            seen.and_then(|ways| may(ways, &|ways| (here.reaches)(set.whose, kept, ways)))
+        };
+        let selected = match seen {
+            Ok(_) => union.of.over(&Sight {
+                state: here.state,
+                root: here.root,
+                cache: here.cache,
+                computer: here.computer,
+                reaches: &|kept| reached(kept).is_ok(),
+            }),
+            Err(_) => Selected::default(),
+        };
         let unread = selected.unread.iter();
         laid.held
             .extend(unread.map(|kept| held(None, Some(kept.id), Why::Away)));

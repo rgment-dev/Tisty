@@ -9,14 +9,14 @@ use tisty_core::Paths;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::{self, Book, Laid, Place, Ways, Why, unsigned};
 use tisty_core::event::{DeviceId, Whose};
-use tisty_core::model::Kept;
+use tisty_core::model::{FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
 use tisty_plugin::calls::files::{PlaceKind, PlaceState, PlaceUse};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::placed::Placed;
 use tisty_plugin::record::Installed;
 
-use super::{asked, reached_when};
+use super::{asked, folder_seen, reached_when};
 use crate::plugin_placed::standing::{self, Here as Computer};
 use crate::plugin_synced::whose;
 
@@ -94,6 +94,7 @@ impl<'a> Ground<'a> {
             cache: None,
             computer,
             reaches: &|by, kept, ways| self.reaches(state, by, kept, ways),
+            sees: &|by, folder, ways| self.sees(state, by, folder, ways),
             places: &|by, place, ways| self.place(by, place, ways),
             lets: &|by, place, at, ways| self.lets(by, place, at, ways),
             runs: &runs,
@@ -124,6 +125,12 @@ impl<'a> Ground<'a> {
         // What the person put away stays in its mirror, and there it waits.
         let shut = !unlocks(record) && state.shut(kept.id);
         asked::needs(ways).all(|one| reached_when(state, record, kept, one, shut))
+    }
+
+    fn sees(&self, state: &State, by: &Whose, folder: FolderId, ways: Ways) -> bool {
+        self.record(by).is_some_and(|record| {
+            asked::needs(ways).all(|one| folder_seen(state, record, folder, one))
+        })
     }
 
     /// Whether the plugin may go all of these ways in a place, and why not.

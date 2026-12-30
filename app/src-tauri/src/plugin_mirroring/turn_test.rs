@@ -51,14 +51,15 @@ fn holding(permissions: &[&str]) -> Installed {
 }
 
 // The permissions of the mirrors wait for the whole of 1.1, so two that do not stand in for them.
-fn opened(state: &State, record: &Installed, kept: Option<&Kept>, permission: &str) -> bool {
+fn opened(state: &State, record: &Installed, over: Over<'_>, permission: &str) -> bool {
     let stands_in = match permission {
         OUT => "tasks.read",
         _ => "docs.write",
     };
-    match kept {
-        Some(_) if stands_in == "tasks.read" => holds(record, stands_in),
-        kept => may(state, record, kept, stands_in),
+    match over {
+        Over::Nothing => may(state, record, over, stands_in),
+        _ if stands_in == "tasks.read" => holds(record, stands_in),
+        over => may(state, record, over, stands_in),
     }
 }
 
