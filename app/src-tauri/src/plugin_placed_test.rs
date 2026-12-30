@@ -475,6 +475,18 @@ fn the_whole_path_is_of_what_is_in_a_place_the_plugin_may_look_in() {
     let may = holds(&every, "mirror.in");
     assert_eq!(at(&every, &brought, None), whole(&folder).filter(|_| may));
 
+    let both = |lasting: &Placed, once: &Placed| {
+        let one = |placed: &Placed| {
+            let mut all = Places::default();
+            all.keep(placed.clone());
+            all
+        };
+        lab.here(|here| led_to(here, &every, (&one(lasting), &one(once)), &given.id, None))
+    };
+    assert_eq!(both(&written, &given), whole(&folder));
+    assert_eq!(both(&given, &written), whole(&folder));
+    assert_eq!(both(&written, &written), None);
+
     if crate::making_links::link(&lab.home.path().join("other"), &folder.join("out")) {
         assert_eq!(at(&every, &given, Some("out/two.md")), None);
     }

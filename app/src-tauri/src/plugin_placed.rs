@@ -768,6 +768,19 @@ fn whereabouts(
     (led.starts_with(&real) && !here.barred(&led, kind)).then(|| standing::shown(&within(&one.at)))
 }
 
+/// In the place that lasts, or in the one of the same name for once when that one gives none.
+fn led_to(
+    here: &Here<'_>,
+    record: &Installed,
+    (kept, once): (&Places, &Places),
+    place: &str,
+    file: Option<&Inside>,
+) -> Option<String> {
+    [(kept, false), (once, true)]
+        .into_iter()
+        .find_map(|(all, once)| whereabouts(here, record, (all.get(place)?, once), file))
+}
+
 /// The whole path of one file of a place, which Tisty's window copies and the plugin is never told.
 #[tauri::command(async)]
 pub fn plugin_placed_at(
@@ -786,11 +799,7 @@ pub fn plugin_placed_at(
     let (private, _) = session_of(&app);
     let (kept, once) =
         all_of(&app, &private, &id, window.label()).map_err(|_| Refusal::of("failed"))?;
-    let lasting = kept.get(&place).map(|one| (one, false));
-    let Some(one) = lasting.or_else(|| once.get(&place).map(|one| (one, true))) else {
-        return Ok(None);
-    };
-    on_this_computer(|here| whereabouts(here, &record, one, file.as_ref()))
+    on_this_computer(|here| led_to(here, &record, (&kept, &once), &place, file.as_ref()))
         .ok_or_else(|| Refusal::of("failed"))
 }
 
