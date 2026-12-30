@@ -9,7 +9,7 @@ use crate::api::NEXT;
 use crate::approved::{self, names_a_file};
 use crate::covering;
 use crate::permission::TABLE;
-use crate::record::{Grant, Installed};
+use crate::record::{Grant, Installed, REMOVED};
 use crate::trust::Provenance;
 
 /// One file per plugin, beside the records and as closed to plugins as they are.
@@ -179,12 +179,26 @@ pub fn put_back(cache: &Path, record: &mut Installed) -> bool {
     any
 }
 
+// An older Tisty that takes one of Tisty's own away leaves this file, and a mark in that folder. Whichever it took, what was
+// answered before is asked again.
+fn removed_since(cache: &Path, id: &str) -> bool {
+    let written = |at: PathBuf| std::fs::metadata(at)?.modified();
+    let answered = at(cache, id).and_then(written);
+    let removed = written(cache.join(REMOVED));
+    removed.is_ok_and(|removed| answered.is_ok_and(|answered| removed > answered))
+}
+
 /// The record with what only this file says of it.
 pub(crate) fn told(cache: &Path, mut record: Installed) -> Installed {
     if NEXT && let Some(given) = read(cache, &record) {
         let same = given.answers.print == record.print;
         record.stated.tried = given.tried && same && record.provenance == Provenance::Loose;
-        record.stated.answers = given.went_over.then_some(given.answers);
+        record.stated.answers = given
+            .went_over
+            .then(|| match removed_since(cache, &record.id) {
+                true => Answers::default(),
+                false => given.answers,
+            });
     }
     record
 }

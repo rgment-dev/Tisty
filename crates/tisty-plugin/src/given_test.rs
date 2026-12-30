@@ -242,3 +242,32 @@ fn what_the_person_took_away_in_an_older_tisty_takes_with_it_what_came_from_ther
     let back: Vec<&str> = left.granted.iter().map(|one| one.id.as_str()).collect();
     assert_eq!(back, ["tasks.close"]);
 }
+
+#[test]
+fn what_was_answered_before_an_older_tisty_took_it_away_is_asked_again() {
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    let older = Installed {
+        api: "1.0.0".to_owned(),
+        print: "older".to_owned(),
+        ..record(&[])
+    };
+    let next = record(&["tasks.close"]);
+    let removed = cache.join(REMOVED);
+    std::fs::create_dir_all(&removed).unwrap();
+    keep(cache, &next).unwrap();
+    let written = |at: std::time::SystemTime| {
+        let file = cache.join(GIVEN).join(format!("{ID}.json"));
+        let file = std::fs::File::options().write(true).open(file).unwrap();
+        file.set_modified(at).unwrap();
+    };
+    let answers = || told(cache, older.clone()).stated.answers;
+    let hour = std::time::Duration::from_secs(3600);
+    written(std::time::SystemTime::now() + hour);
+    assert_eq!(answers(), Some(Answers::to(&next)));
+
+    written(std::time::SystemTime::now() - hour);
+    std::fs::write(removed.join(ID), "").unwrap();
+    std::fs::remove_file(removed.join(ID)).unwrap();
+    assert_eq!(answers(), Some(Answers::default()));
+}
