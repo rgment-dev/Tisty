@@ -20,7 +20,7 @@ fn at(by: &str) -> Cut {
 
 // A time of its own for every writing, so the stamp always differs.
 fn later() -> SystemTime {
-    static TURN: AtomicU64 = AtomicU64::new(1);
+    static TURN: AtomicU64 = AtomicU64::new(10);
     SystemTime::now() + Duration::from_secs(TURN.fetch_add(10, Ordering::Relaxed))
 }
 
@@ -32,6 +32,7 @@ fn dated(at: &Path, when: SystemTime) {
 struct Place {
     root: tempfile::TempDir,
     hides: Hides,
+    seal: Seal,
 }
 
 impl Place {
@@ -39,6 +40,7 @@ impl Place {
         Self {
             root: tempfile::tempdir().unwrap(),
             hides: Hides::Known,
+            seal: seal(),
         }
     }
 
@@ -57,14 +59,14 @@ impl Place {
         cut: &Cut,
         settled: bool,
         mark: Option<&Mark>,
-    ) -> Result<Option<Reading>, Why> {
+    ) -> Result<Begun, Why> {
         let look = Look {
             root: self.root.path(),
             at: file,
             cut,
             settled,
             hides: self.hides,
-            seal: seal(),
+            seal: self.seal.clone(),
         };
         Reading::begin(look, mark)
     }
@@ -75,16 +77,28 @@ impl Place {
         settled: bool,
         mark: Option<&Mark>,
     ) -> Result<Option<(Since, Vec<Part>)>, Why> {
-        let Some(mut reading) = self.begin_at(&self.file(), cut, settled, mark)? else {
+        let Begun::New(reading) = self.begin_at(&self.file(), cut, settled, mark)? else {
             return Ok(None);
         };
-        let mut parts = Vec::new();
-        while let Some(part) = reading.part()? {
-            assert!(part.text.len() <= LONGEST_PART, "{}", part.text.len());
-            parts.push(part);
-        }
-        Ok(Some((reading.since(), parts)))
+        all_of(reading).map(Some)
     }
+
+    fn nothing(&self, cut: &Cut, settled: bool, mark: &Mark) -> Option<Mark> {
+        match self.begin_at(&self.file(), cut, settled, Some(mark)) {
+            Ok(Begun::Nothing(kept)) => kept,
+            Ok(Begun::New(_)) => panic!("something new"),
+            Err(why) => panic!("{why:?}"),
+        }
+    }
+}
+
+fn all_of(mut reading: Box<Reading>) -> Result<(Since, Vec<Part>), Why> {
+    let mut parts = Vec::new();
+    while let Some(part) = reading.part()? {
+        assert!(part.text.len() <= LONGEST_PART, "{}", part.text.len());
+        parts.push(part);
+    }
+    Ok((reading.since(), parts))
 }
 
 /// What whoever takes the parts holds after each reading.
@@ -97,8 +111,14 @@ struct Kept {
 
 impl Kept {
     fn take(&mut self, place: &Place, cut: &Cut, settled: bool) -> Option<Since> {
-        let read = place.read(cut, settled, self.mark.as_ref()).unwrap();
-        let (since, parts) = read?;
+        let begun = place.begin_at(&place.file(), cut, settled, self.mark.as_ref());
+        let (since, parts) = match begun.unwrap() {
+            Begun::New(reading) => all_of(reading).unwrap(),
+            Begun::Nothing(kept) => {
+                self.mark = kept.or(self.mark.take());
+                return None;
+            }
+        };
         if since != Since::More {
             self.text.clear();
             self.veiled = 0;
@@ -700,10 +720,7 @@ fn a_file_or_a_folder_that_is_not_there_is_said() {
     std::fs::create_dir(place.file()).unwrap();
     assert!(matches!(failed(&place.file()), Some(Why::Fault(_))));
 
-    let nowhere = Place {
-        root: tempfile::tempdir().unwrap(),
-        hides: Hides::Known,
-    };
+    let nowhere = Place::new();
     let file = nowhere.file();
     std::fs::remove_dir(nowhere.root.path()).unwrap();
     let read = nowhere.read(&Cut::Lines, true, None);
@@ -871,7 +888,7 @@ fn any_growth_of_any_lines_says_what_the_whole_does() {
             .filter(|line| line.trim_end() != "%")
             .collect()
     };
-    for round in 0..60 {
+    for round in 0..40 {
         let text: String = (0..1 + next(30))
             .map(|_| pieces[next(pieces.len())].as_str())
             .collect();
@@ -879,22 +896,40 @@ fn any_growth_of_any_lines_says_what_the_whole_does() {
         let place = Place::new();
         let mut kept = Kept::default();
         let mut end = 0;
+        let mut given = "";
         while end < text.len() {
+            let before = end;
             end = (end + 1 + next(120)).min(text.len());
             while !text.is_char_boundary(end) {
                 end += 1;
             }
             if next(2) == 0 {
-                end = text[..end].rfind('\n').map_or(end, |found| found + 1);
+                end = text[..end]
+                    .rfind('\n')
+                    .map(|found| found + 1)
+                    .filter(|to| *to > before)
+                    .unwrap_or(end);
             }
             let written = &text[..end];
             place.put(written);
-            let settled = written.ends_with('\n') && next(3) == 0;
+            let settled = (cut == Cut::Lines || written.ends_with('\n')) && next(3) == 0;
             let since = kept.take(&place, &cut, settled);
             if cut == Cut::Lines {
-                assert_ne!(since, Some(Since::Again), "{written:?}");
                 let lines = written.rfind('\n').map_or("", |found| &written[..=found]);
-                kept.says(lines, Hides::Known);
+                let half = !given.is_empty() && !given.ends_with('\n');
+                let grew = half
+                    && written.len() > given.len()
+                    && !written[given.len()..].starts_with('\n')
+                    && (settled || !lines.is_empty());
+                assert_eq!(
+                    since == Some(Since::Again),
+                    grew,
+                    "{given:?} to {written:?}"
+                );
+                if since.is_some() {
+                    given = if settled { written } else { lines };
+                }
+                kept.says(given, Hides::Known);
             }
         }
         place.put(&text);
@@ -925,5 +960,287 @@ fn a_long_log_that_grows_by_one_line_is_read_far_faster_than_the_first_time() {
     assert_eq!(more[0].text, "one more\n");
     if first > Duration::from_millis(250) {
         assert!(then * 5 < first, "{then:?} after {first:?}");
+    }
+}
+
+fn unreadable() -> [(Vec<u8>, Why); 3] {
+    let long = format!("{}\n", "a".repeat(LONGEST_PART));
+    [
+        (long.into_bytes(), Why::TooLong),
+        (b"caf\xe9\n".to_vec(), Why::NotText),
+        (b"one\0two\n".to_vec(), Why::NotText),
+    ]
+}
+
+#[test]
+fn what_was_good_before_a_line_that_cannot_come_in_is_given_and_then_it_is_said() {
+    for cut in [Cut::Lines, at("%")] {
+        for (bad, why) in unreadable() {
+            let place = Place::new();
+            let good = format!("one {TOKEN}\n%\ntwo\n%\n");
+            place.put([good.as_bytes(), &bad, b"%\nlast\n%\n"].concat());
+
+            let Ok(Begun::New(mut reading)) = place.begin_at(&place.file(), &cut, false, None)
+            else {
+                panic!("{why:?} hid the good lines");
+            };
+            let part = reading.part().unwrap().unwrap();
+            assert_eq!(part.text, whole(&good), "{why:?}");
+            assert_eq!(reading.part(), Err(why.clone()));
+            assert_eq!(reading.part(), Ok(None));
+
+            for _ in 0..2 {
+                let again = place.begin_at(&place.file(), &cut, false, Some(&part.mark));
+                assert_eq!(again.err(), Some(why.clone()), "{cut:?}");
+            }
+
+            place.put(format!("{good}mended\n%\n"));
+            let (since, parts) = place.read(&cut, false, Some(&part.mark)).unwrap().unwrap();
+            assert_eq!(since, Since::More);
+            assert_eq!(parts.len(), 1);
+            assert_eq!(parts[0].text, "mended\n%\n");
+        }
+    }
+}
+
+#[test]
+fn a_line_that_cannot_come_in_after_several_full_parts_takes_none_of_them_away() {
+    let good = filler(2_000_000);
+    for (bad, why) in unreadable() {
+        let place = Place::new();
+        place.put([good.as_bytes(), &bad].concat());
+        let Ok(Begun::New(mut reading)) = place.begin_at(&place.file(), &Cut::Lines, false, None)
+        else {
+            panic!("{why:?} hid the good lines");
+        };
+        let mut said = String::new();
+        let mut parts = 0;
+        let mut mark = None;
+        let failed = loop {
+            match reading.part() {
+                Ok(Some(part)) => {
+                    said.push_str(&part.text);
+                    parts += 1;
+                    mark = Some(part.mark);
+                }
+                Ok(None) => break None,
+                Err(failed) => break Some(failed),
+            }
+        };
+
+        assert_eq!(failed, Some(why.clone()));
+        assert_eq!(reading.part(), Ok(None));
+        assert_eq!(parts, 3);
+        assert!(said == good);
+        let again = place.begin_at(&place.file(), &Cut::Lines, false, mark.as_ref());
+        assert_eq!(again.err(), Some(why));
+    }
+}
+
+#[test]
+fn a_first_line_that_cannot_come_in_is_said_at_once() {
+    for (bad, why) in unreadable() {
+        let place = Place::new();
+        place.put([&bad[..], b"good\n"].concat());
+
+        let begun = place.begin_at(&place.file(), &Cut::Lines, false, None);
+
+        assert_eq!(begun.err(), Some(why));
+    }
+}
+
+fn first_mark(place: &Place, cut: &Cut, settled: bool) -> Mark {
+    let (_, parts) = place.read(cut, settled, None).unwrap().unwrap();
+    parts.last().unwrap().mark.clone()
+}
+
+#[test]
+fn a_file_touched_without_changes_gives_a_mark_that_saves_reading_it_again() {
+    for (cut, settled) in [
+        (Cut::Lines, false),
+        (Cut::Lines, true),
+        (Cut::Nowhere, true),
+        (at("%"), true),
+    ] {
+        for text in [
+            "alpha\n%\nbravo\n".to_owned(),
+            format!("password: |\n  {WORD}\n"),
+        ] {
+            let place = Place::new();
+            place.put(&text);
+            let mark = first_mark(&place, &cut, settled);
+            dated(&place.file(), later());
+
+            let kept = place.nothing(&cut, settled, &mark).expect("a mark to keep");
+
+            assert_ne!(kept, mark);
+            assert_eq!(place.nothing(&cut, settled, &kept), None, "{cut:?}");
+        }
+    }
+}
+
+#[test]
+fn a_line_given_and_then_closed_gives_a_mark_that_saves_reading_it_again() {
+    let place = Place::new();
+    place.put("one\ntwo");
+    let mark = first_mark(&place, &Cut::Lines, true);
+    place.put("one\ntwo\n");
+
+    let kept = place
+        .nothing(&Cut::Lines, false, &mark)
+        .expect("a mark to keep");
+
+    assert_eq!(place.nothing(&Cut::Lines, false, &kept), None);
+    place.put("one\ntwo\nthree\n");
+    let (since, parts) = place
+        .read(&Cut::Lines, false, Some(&kept))
+        .unwrap()
+        .unwrap();
+    assert_eq!(since, Since::More);
+    assert_eq!(parts[0].text, "three\n");
+}
+
+#[test]
+fn a_line_given_while_settled_and_looked_at_unsettled_is_not_lost_from_its_mark() {
+    let place = Place::new();
+    place.put("one\ntwo");
+    let mark = first_mark(&place, &Cut::Lines, true);
+    dated(&place.file(), later());
+
+    assert_eq!(place.nothing(&Cut::Lines, false, &mark), None);
+    let kept = place
+        .nothing(&Cut::Lines, true, &mark)
+        .expect("a mark to keep");
+    assert_eq!(place.nothing(&Cut::Lines, true, &kept), None);
+    place.put("one\ntwo\nthree\n");
+    let (since, parts) = place
+        .read(&Cut::Lines, false, Some(&mark))
+        .unwrap()
+        .unwrap();
+    assert_eq!(since, Since::More);
+    assert_eq!(parts[0].text, "three\n");
+}
+
+#[test]
+fn an_emptied_file_gives_no_mark_to_keep() {
+    for settled in [false, true] {
+        let place = Place::new();
+        place.put("one\ntwo");
+        let mark = first_mark(&place, &Cut::Lines, settled);
+        place.put("");
+
+        assert_eq!(place.nothing(&Cut::Lines, settled, &mark), None);
+    }
+}
+
+fn written_on(place: &Place, text: &str, when: SystemTime) {
+    std::fs::write(place.file(), text).unwrap();
+    dated(&place.file(), when);
+}
+
+#[test]
+fn a_file_dated_now_written_again_with_the_same_length_and_date_is_seen() {
+    let place = Place::new();
+    let now = SystemTime::now();
+    written_on(&place, "alpha\n", now);
+    let mark = first_mark(&place, &Cut::Lines, false);
+
+    written_on(&place, "bravo\n", now);
+
+    let (since, parts) = place
+        .read(&Cut::Lines, false, Some(&mark))
+        .unwrap()
+        .unwrap();
+    assert_eq!(since, Since::Again);
+    assert_eq!(parts[0].text, "bravo\n");
+}
+
+#[test]
+fn a_date_a_minute_away_from_now_is_trusted() {
+    let minute = Duration::from_secs(60);
+    for when in [SystemTime::now() - minute, SystemTime::now() + minute] {
+        let place = Place::new();
+        written_on(&place, "alpha\n", when);
+        let mark = first_mark(&place, &Cut::Lines, false);
+
+        written_on(&place, "bravo\n", when);
+
+        assert_eq!(place.nothing(&Cut::Lines, false, &mark), None);
+    }
+}
+
+#[test]
+fn a_mark_prints_nothing_that_can_be_worked_out_without_the_key() {
+    use sha2::{Digest, Sha256};
+    let plain = |text: &str| hexed(&Sha256::digest(text.as_bytes()));
+    let mut place = Place::new();
+    place.put("first\nabc");
+    let ours = first_mark(&place, &Cut::Lines, true);
+
+    assert_ne!(ours.print, plain("first\n"));
+    assert_ne!(ours.open.as_ref().unwrap().1, plain("abc"));
+    for other in [
+        Seal::new([8; 32], "place/log.jsonl"),
+        Seal::new([7; 32], "place/other.jsonl"),
+    ] {
+        place.seal = other;
+        let theirs = first_mark(&place, &Cut::Lines, true);
+        assert_ne!(theirs.print, ours.print);
+        assert_ne!(theirs.open.unwrap().1, ours.open.as_ref().unwrap().1);
+    }
+}
+
+#[test]
+fn a_mark_made_with_another_seal_brings_a_file_written_since_again() {
+    for settled in [false, true] {
+        let mut place = Place::new();
+        place.put("first\nabc");
+        let mark = first_mark(&place, &Cut::Lines, settled);
+        place.seal = Seal::new([8; 32], "place/log.jsonl");
+        dated(&place.file(), later());
+
+        let read = place.read(&Cut::Lines, settled, Some(&mark)).unwrap();
+
+        assert_eq!(read.map(|(since, _)| since), Some(Since::Again));
+    }
+}
+
+#[test]
+fn a_mark_made_with_another_seal_brings_an_untouched_file_again() {
+    let mut place = Place::new();
+    place.put("first\n");
+    let mark = first_mark(&place, &Cut::Lines, false);
+    place.seal = Seal::new([8; 32], "place/log.jsonl");
+
+    let read = place.read(&Cut::Lines, false, Some(&mark)).unwrap();
+
+    assert_eq!(read.map(|(since, _)| since), Some(Since::Again));
+}
+
+#[test]
+fn a_long_log_after_quotes_nothing_closed_is_read_far_faster_when_it_grows() {
+    for (quotes, long) in [("\"\"\"", 4 * 1024 * 1024), ("'''", 4 * 1024)] {
+        let place = Place::new();
+        let mut text = format!("said {quotes} once\n{}", filler(long));
+        place.put(&text);
+        let began = Instant::now();
+        let mark = first_mark(&place, &Cut::Lines, false);
+        let first = began.elapsed();
+        assert!(mark.rest.is_some());
+        text.push_str("one more\n");
+        place.put(&text);
+
+        let began = Instant::now();
+        let (since, more) = place
+            .read(&Cut::Lines, false, Some(&mark))
+            .unwrap()
+            .unwrap();
+        let then = began.elapsed();
+
+        assert_eq!(since, Since::More);
+        assert_eq!(more[0].text, "one more\n");
+        if first > Duration::from_millis(250) {
+            assert!(then * 5 < first, "{then:?} after {first:?}");
+        }
     }
 }

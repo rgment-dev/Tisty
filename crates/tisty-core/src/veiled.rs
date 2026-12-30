@@ -42,6 +42,15 @@ impl Seal {
         }
     }
 
+    /// A print to go on with, which says nothing to whoever has not the key.
+    pub(crate) fn print(&self) -> Sha256 {
+        Sha256::new()
+            .chain_update(b"tisty.print.v1\0")
+            .chain_update(self.key)
+            .chain_update((self.about.len() as u64).to_be_bytes())
+            .chain_update(self.about.as_bytes())
+    }
+
     // By its place in the text: the same file reads the same twice, and trying secrets one by one tells nothing.
     fn mark(&self, nth: usize) -> String {
         use hmac::{KeyInit, Mac};
@@ -244,11 +253,19 @@ pub struct Veiler {
 pub struct Rest {
     given: usize,
     line: usize,
+    /// Three quotes that nothing closed yet, by the one they repeat. They may stay so to the end of a file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quotes: Option<char>,
 }
 
 impl Veiler {
     pub fn new(hides: Hides, seal: Seal) -> Self {
-        Self::after(Rest { given: 0, line: 0 }, hides, seal)
+        let start = Rest {
+            given: 0,
+            line: 0,
+            quotes: None,
+        };
+        Self::after(start, hides, seal)
     }
 
     pub fn after(rest: Rest, hides: Hides, seal: Seal) -> Self {
@@ -256,19 +273,20 @@ impl Veiler {
             hides,
             seal,
             key: None,
-            left: Left::default(),
+            left: Left::within(rest.quotes.and_then(open::three)),
             variable: None,
             given: rest.given,
             line: rest.line,
         }
     }
 
-    /// `None` while something is open that the next lines may go on with.
+    /// `None` while something of a secret is open that the next lines may go on with.
     pub fn rest(&self) -> Option<Rest> {
         let shut = self.key.is_none() && self.variable.is_none() && self.left.is_shut();
         shut.then_some(Rest {
             given: self.given,
             line: self.line,
+            quotes: self.left.quotes.and_then(|with| with.chars().next()),
         })
     }
 

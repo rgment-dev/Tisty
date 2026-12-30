@@ -1787,6 +1787,7 @@ fn a_text_taken_up_at_any_rest_reads_as_the_one_that_went_on() {
     let mut texts: Vec<String> = attacks().into_iter().map(|(text, _)| text).collect();
     texts.push(texts.join("\n"));
     texts.push(IN_SIGHT.join("\n").replace("{T}", T));
+    texts.extend(after_quotes());
     for hides in [Hides::Known, Hides::Every] {
         for text in &texts {
             let lines: Vec<&str> = text.split_inclusive('\n').collect();
@@ -1865,4 +1866,60 @@ fn a_rest_kept_and_read_again_numbers_the_marks_as_the_whole_does() {
     let whole = hid(&format!("{first}{then}"));
     assert!(whole.text.ends_with(&said.text), "{}", said.text);
     assert_eq!(said.found, whole.found[1..]);
+}
+
+// Each opens three quotes in its first line and has secrets after it.
+fn after_quotes() -> Vec<String> {
+    ["\"\"\"", "'''"]
+        .iter()
+        .flat_map(|quotes| {
+            [
+                format!("said {quotes} once\n"),
+                format!("{quotes}\n"),
+                format!("x = {quotes}\n"),
+            ]
+        })
+        .map(|first| {
+            format!(
+                "{first}words\nsee {TOKEN}\nDB_PASSWORD={T}\npassword: |\n  {T}\nnext: 1\n\
+                 curl https://example.com \\\n  -u admin:{T}\npassword = \"{T}\"\n\
+                 {{\"password\":\"{T}\"}}\n''' then \"\"\"\npassword: {T}\n"
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn three_quotes_nothing_closes_leave_a_rest_that_reads_as_the_whole_does() {
+    for hides in [Hides::Known, Hides::Every] {
+        let assigned = |text: &String| hides == Hides::Every && text.starts_with("x = ");
+        for text in after_quotes().into_iter().filter(|text| !assigned(text)) {
+            let (first, then) = text.split_once('\n').unwrap();
+            let first = format!("{first}\n");
+            let mut veiler = Veiler::new(hides, seal());
+            let before = veiler.part(&first);
+            let rest = veiler.rest();
+            assert!(rest.is_some(), "{hides:?} {first:?}");
+
+            let kept = serde_json::to_string(&rest.unwrap()).unwrap();
+            let rest: Rest = serde_json::from_str(&kept).unwrap();
+            let said = Veiler::after(rest, hides, seal()).part(then);
+
+            let whole = veiled(&text, hides, &seal());
+            assert_eq!(before.text + &said.text, whole.text, "{first:?}");
+            assert_eq!(said.found, whole.found[before.found.len()..], "{first:?}");
+            assert!(!said.text.contains(T), "{}", said.text);
+        }
+    }
+}
+
+#[test]
+fn a_variable_whose_value_nothing_closed_yet_leaves_no_rest() {
+    for quotes in ["\"\"\"", "'''"] {
+        let first = format!("x = {quotes}\n");
+        let mut veiler = Veiler::new(Hides::Every, seal());
+        veiler.part(&first);
+
+        assert_eq!(veiler.rest(), None, "{first:?}");
+    }
 }

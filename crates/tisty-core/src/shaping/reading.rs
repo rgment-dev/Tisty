@@ -3,6 +3,7 @@
 use std::fs::{File, Metadata};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
@@ -11,6 +12,8 @@ use crate::linked::escapes;
 use crate::veiled::{Hides, Seal, Veiler};
 
 const BOM: &str = "\u{feff}";
+// Some disks count time two seconds at a time: written again within them, a file keeps its date.
+const COARSEST_DATE: Duration = Duration::from_secs(3);
 
 pub struct Look<'a> {
     /// The folder the person gave, and the file in it.
@@ -21,6 +24,12 @@ pub struct Look<'a> {
     pub settled: bool,
     pub hides: Hides,
     pub seal: Seal,
+}
+
+pub enum Begun {
+    /// Nothing new, and the mark to keep in place of the one there was when it saves reading it all to know it.
+    Nothing(Option<Mark>),
+    New(Box<Reading>),
 }
 
 /// What the parts are, for whoever keeps what they were turned into.
@@ -52,6 +61,9 @@ pub struct Reading {
     mark: Mark,
     /// Read, and too long for the part it was read for.
     held: Option<Unit>,
+    /// What stands in the way past the last part.
+    failed: Option<Why>,
+    seal: Seal,
     stamp: Option<(u64, i64)>,
     done: bool,
 }
@@ -65,16 +77,17 @@ struct Unit {
 }
 
 impl Reading {
-    /// `None` when there is nothing new. What is given then is kept by its mark, part by part or all at the end.
-    pub fn begin(look: Look<'_>, mark: Option<&Mark>) -> Result<Option<Self>, Why> {
+    /// What is given is kept by its mark, part by part or all at the end.
+    pub fn begin(look: Look<'_>, mark: Option<&Mark>) -> Result<Begun, Why> {
         let (mut file, told) = opened(look.root, look.at)?;
         let stamp = stamp_of(&told);
-        if stamp.is_some() && mark.is_some_and(|mark| mark.cut == *look.cut && mark.whole == stamp)
-        {
-            return Ok(None);
+        let seal = printed(&look.seal, &[]);
+        let known = mark.filter(|mark| mark.cut == *look.cut && mark.seal == seal);
+        if stamp.is_some() && known.is_some_and(|mark| mark.whole == stamp) {
+            return Ok(Begun::Nothing(None));
         }
-        let there = match mark.filter(|mark| mark.cut == *look.cut) {
-            Some(mark) => goes_on(&mut file, mark)?,
+        let there = match known {
+            Some(mark) => goes_on(&mut file, mark, &look.seal)?,
             None => None,
         };
         let since = match (mark, &there) {
@@ -89,8 +102,9 @@ impl Reading {
         ))?;
         let start = Mark {
             cut: look.cut.clone(),
+            seal,
             closed: 0,
-            print: hexed(&Sha256::digest([])),
+            print: hexed(&look.seal.print().finalize()),
             rest: None,
             open: None,
             whole: None,
@@ -102,9 +116,17 @@ impl Reading {
                     whole: None,
                     ..mark.clone()
                 };
-                (Veiler::after(rest, look.hides, look.seal), print, start)
+                (
+                    Veiler::after(rest, look.hides, look.seal.clone()),
+                    print,
+                    start,
+                )
             }
-            None => (Veiler::new(look.hides, look.seal), Sha256::new(), start),
+            None => (
+                Veiler::new(look.hides, look.seal.clone()),
+                look.seal.print(),
+                start,
+            ),
         };
         let mut one = Self {
             file,
@@ -115,31 +137,46 @@ impl Reading {
             print,
             mark: start,
             held: None,
-            stamp,
+            failed: None,
+            seal: look.seal,
+            stamp: stamp.filter(|_| dated_before_now(&told)),
             done: false,
         };
         if let (Since::More, Some(mark)) = (since, mark) {
             one.past(mark)?;
         }
         one.held = one.unit()?;
-        Ok(one.held.is_some().then_some(one))
+        if one.held.is_some() {
+            return Ok(Begun::New(Box::new(one)));
+        }
+        let seen = one.since == Since::More && one.mark.whole.is_some();
+        Ok(Begun::Nothing(seen.then_some(one.mark)))
     }
 
     pub fn since(&self) -> Since {
         self.since
     }
 
-    /// The next part, or `None` past the last.
+    /// The next part, or `None` past the last. What cannot be read is said once all before it was given.
     pub fn part(&mut self) -> Result<Option<Part>, Why> {
         let Some(first) = self.held.take() else {
-            return Ok(None);
+            return self.failed.take().map_or(Ok(None), Err);
         };
         let mut part = Part {
             text: first.text,
             veiled: first.veiled,
             mark: first.mark,
         };
-        while let Some(next) = self.unit()? {
+        loop {
+            let next = match self.unit() {
+                Ok(Some(next)) => next,
+                Ok(None) => break,
+                Err(why) => {
+                    self.done = true;
+                    self.failed = Some(why);
+                    break;
+                }
+            };
             if part.text.len() + next.text.len() > LONGEST_PART {
                 self.held = Some(next);
                 break;
@@ -196,7 +233,7 @@ impl Reading {
             }
             false => {
                 self.done = true;
-                self.mark.open = Some((raw.len() as u64, hexed(&Sha256::digest(&raw))));
+                self.mark.open = Some((raw.len() as u64, printed(&self.seal, &raw)));
                 self.mark.whole = self.stamp;
             }
         }
@@ -241,15 +278,30 @@ fn opened(root: &Path, at: &Path) -> Result<(BufReader<File>, Metadata), Why> {
 
 fn stamp_of(told: &Metadata) -> Option<(u64, i64)> {
     let when = told.modified().ok()?;
-    let when = when.duration_since(std::time::UNIX_EPOCH).ok()?;
+    let when = when.duration_since(UNIX_EPOCH).ok()?;
     Some((told.len(), when.as_nanos() as i64))
+}
+
+fn dated_before_now(told: &Metadata) -> bool {
+    let now = SystemTime::now();
+    told.modified().is_ok_and(|when| {
+        // One dated ahead gets another date as soon as it is written.
+        let apart = now
+            .duration_since(when)
+            .unwrap_or_else(|why| why.duration());
+        apart > COARSEST_DATE
+    })
+}
+
+fn printed(seal: &Seal, bytes: &[u8]) -> String {
+    hexed(&seal.print().chain_update(bytes).finalize())
 }
 
 /// The print of all that was given and closed, when it is there as it was, with nothing but what closes the rest of it
 /// written in between.
-fn goes_on(file: &mut BufReader<File>, mark: &Mark) -> Result<Option<Sha256>, Why> {
+fn goes_on(file: &mut BufReader<File>, mark: &Mark, seal: &Seal) -> Result<Option<Sha256>, Why> {
     let cut = &mark.cut;
-    let mut print = Sha256::new();
+    let mut print = seal.print();
     let mut left = mark.closed;
     while left > 0 {
         let near = file.fill_buf()?;
@@ -282,7 +334,7 @@ fn goes_on(file: &mut BufReader<File>, mark: &Mark) -> Result<Option<Sha256>, Wh
         next.is_some_and(|next| next.is_empty() || alone(next))
             || given.ends_with(b"\n") && alone(rest)
     };
-    let same = hexed(&Sha256::digest(given)) == *said;
+    let same = printed(seal, given) == *said;
     Ok((same && (rest.is_empty() || closed && ends(rest))).then_some(print))
 }
 

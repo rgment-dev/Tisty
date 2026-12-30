@@ -14,7 +14,7 @@ mod reading;
 
 pub use joined::{MOST_ONES, One, joined};
 pub use marks::Marks;
-pub use reading::{Look, Part, Reading, Since};
+pub use reading::{Begun, Look, Part, Reading, Since};
 
 /// In bytes, with its secrets covered or not.
 pub const LONGEST_PART: usize = 900_000;
@@ -31,11 +31,13 @@ pub enum Cut {
     At(String),
 }
 
-/// How far a file was read. Nothing of what it says can be told from it.
+/// How far a file was read. Nothing of what it says can be told from it without the key of its seal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mark {
     /// Read with another one, it says nothing of where this one may stop.
     cut: Cut,
+    /// Told apart from another seal, whose numbers are not those of what was given.
+    seal: String,
     /// All before here was given, and nothing written later changes where it ends.
     closed: u64,
     print: String,
@@ -45,7 +47,7 @@ pub struct Mark {
     /// What was given past it though nothing closed it, by its length and its print.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     open: Option<(u64, String)>,
-    /// How the file was when there was nothing more to give, so it is not read again to know it.
+    /// How long the file was, and of when, once there was nothing more to give, so it is not read again to know it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     whole: Option<(u64, i64)>,
 }
