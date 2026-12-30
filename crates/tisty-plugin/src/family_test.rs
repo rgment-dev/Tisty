@@ -274,23 +274,39 @@ fn a_name_that_says_a_plugin_is_found_however_it_is_written() {
 }
 
 #[cfg(feature = "contract")]
+fn is_answered(word: &str) -> bool {
+    match (door(word), rule_of(word)) {
+        (Some(door), _) => door.ready,
+        (None, Some(_)) => served(word),
+        (None, None) => {
+            Method::named(word).is_some() || WINDOW_METHODS.iter().any(|(name, _)| *name == word)
+        }
+    }
+}
+
+/// What takes the place of the others, as far as Tisty does not answer it yet.
+#[cfg(feature = "contract")]
+fn unanswered(instead: &str) -> Vec<&str> {
+    let named = instead.split([' ', ',']).filter(|word| word.contains('.'));
+    named.filter(|word| !is_answered(word)).collect()
+}
+
+#[cfg(feature = "contract")]
 #[test]
-fn what_the_next_minor_replaces_says_what_to_use_and_that_is_there() {
+fn what_is_marked_as_replaced_says_what_to_use_and_tisty_answers_it() {
     use crate::going::{CALLS, IN_MANIFEST};
 
-    assert_eq!((CALLS.len(), IN_MANIFEST.len()), (45, 10));
-    let known = |word: &str| {
-        door(word).is_some() || Method::named(word).is_some() || rule_of(word).is_some()
-    };
     for one in CALLS.iter().chain(IN_MANIFEST.iter().map(|(_, one)| one)) {
-        let named: Vec<&str> = one
-            .instead
-            .split([' ', ','])
-            .filter(|word| word.contains('.'))
-            .collect();
-        assert!(!named.is_empty(), "{}", one.name);
-        assert!(named.iter().all(|word| known(word)), "{}", one.name);
+        assert!(one.instead.contains('.'), "{}", one.name);
+        assert_eq!(unanswered(one.instead), Vec::<&str>::new(), "{}", one.name);
     }
+    assert_eq!(
+        unanswered("docs.get, store.getAll or docs.read"),
+        Vec::<&str>::new()
+    );
+    assert_eq!(unanswered("docs.get and nobody.knows"), ["nobody.knows"]);
+    let waits = doors().find(|one| !one.ready);
+    assert!(waits.is_none_or(|one| unanswered(one.name) == [one.name]));
 }
 
 // An agent is who does something, or whom the person talks with; `agents` is the folder of one plugin.
