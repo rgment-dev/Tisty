@@ -97,6 +97,7 @@ fn changed(private: &Path, id: &str, change: impl FnOnce(&mut Vec<Kept>)) -> std
 
 pub fn keep(private: &Path, id: &str, new: Vec<Kept>) -> std::io::Result<()> {
     changed(private, id, |all| {
+        let mut gone = Vec::new();
         for one in new {
             all.retain(|was| was.at() != one.at());
             let (toward, place) = (one.toward, one.place.clone());
@@ -106,9 +107,16 @@ pub fn keep(private: &Path, id: &str, new: Vec<Kept>) -> std::io::Result<()> {
             if all.iter().filter(|was| beside(was)).count() > MOST_FILES
                 && let Some(oldest) = all.iter().position(beside)
             {
-                all.remove(oldest);
+                gone.push(all.remove(oldest));
             }
         }
+        // One left out and forgotten would follow its place, which lets it through as it is.
+        let let_through = |was: &Kept| {
+            let of = |one: &Kept| one.toward == was.toward && one.place == was.place;
+            let left = |one: &Kept| one.word != Word::AsIs && of(one);
+            was.about.is_none() && was.word == Word::AsIs && gone.iter().any(left)
+        };
+        all.retain(|was| !let_through(was));
     })
 }
 
@@ -131,8 +139,8 @@ pub fn let_go(
     })
 }
 
-/// What was said of those keys in that very file, or else of all that comes from there. What no longer holds is forgotten the first time
-/// that is so.
+/// What was said of those keys in that very file, or else of all that comes from there. What no longer holds is forgotten
+/// the first time that is so.
 pub fn said(
     private: &Path,
     id: &str,
@@ -144,13 +152,18 @@ pub fn said(
     for one in one.map(Some).into_iter().chain([None]) {
         let about = one.map(|one| one.about.as_str());
         let at = (from.toward, from.place.as_str(), about);
-        match all.iter().find(|kept| kept.at() == at) {
-            Some(kept) if kept.holds(from, one, by) => return Some(kept.word),
-            Some(_) => {
-                let _ = let_go_of(private, id, |kept| kept.at() == at);
-            }
-            None => {}
+        let Some(kept) = all.iter().find(|kept| kept.at() == at) else {
+            continue;
+        };
+        if kept.holds(from, one, by) {
+            return Some(kept.word);
         }
+        // Kept from going as it is, with another key it never does by the word of its place: it is asked again.
+        if about.is_some() && kept.word != Word::AsIs && kept.mark == from.mark {
+            return None;
+        }
+        // That very one: the person may have said another thing since it was read.
+        let _ = let_go_of(private, id, |was| was == kept);
     }
     None
 }

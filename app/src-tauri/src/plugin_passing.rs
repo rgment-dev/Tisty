@@ -390,7 +390,8 @@ pub fn kept_of(
 }
 
 /// Asked from a window of Tisty's where the person decides, with no call of the plugin. What they say is kept of each of
-/// those, for the rounds that come after Tisty opens again.
+/// those, for the rounds that come after Tisty opens again. Past the ones listed, the rest is left out until the next
+/// review lists it, unless they said it of the whole place.
 #[allow(dead_code)]
 pub fn asked_in_a_review(
     app: &tauri::AppHandle,
@@ -398,7 +399,7 @@ pub fn asked_in_a_review(
     all: &[Holding],
     from: &Source,
     stopped: &dyn Fn() -> bool,
-) -> Result<Word, Refused> {
+) -> Result<Vec<Word>, Refused> {
     let passing = app.state::<Passing>();
     let session = app.state::<Mutex<crate::Session>>();
     let private = crate::held(&session).paths.private();
@@ -486,7 +487,7 @@ impl Asking<'_> {
     }
 
     /// The person is at it already, so it never tires the plugin. Closed, nothing moves and nothing is kept.
-    fn reviewed(&self, who: Who, all: &[Holding], from: &Source) -> Result<Word, Refused> {
+    fn reviewed(&self, who: Who, all: &[Holding], from: &Source) -> Result<Vec<Word>, Refused> {
         let id = who.id.clone();
         let _turn = self.passing.turn(self.heard.stopped)?;
         let readers = (self.readers)().ok_or(Refused::Missing)?;
@@ -500,14 +501,21 @@ impl Asking<'_> {
                 && (self.offered)().contains(&word)
         };
         let Some(word) = said.word.filter(|word| stands(*word)) else {
-            return Ok(Word::LeftOut);
+            return Ok(vec![Word::LeftOut; all.len()]);
         };
-        let each = all.iter().filter(|one| !one.keys.is_empty()).map(Some);
+        let listed = &all[..all.len().min(THINGS_SHOWN)];
+        let each = listed.iter().filter(|one| !one.keys.is_empty()).map(Some);
         let new = each.chain(said.lasting.then_some(None));
         let new = new.map(|one| Kept::of(from, one, word, &readers));
         let _asked = crate::UNFINISHED.after();
         kept::keep(self.private, &id, new.collect()).map_err(|_| Refused::Failed)?;
-        Ok(word)
+        let rest = match said.lasting {
+            true => word,
+            false => Word::LeftOut,
+        };
+        let mut words = vec![word; listed.len()];
+        words.resize(all.len(), rest);
+        Ok(words)
     }
 
     /// What is done with what they said. Who could read it is looked at again: they were told of those of before.

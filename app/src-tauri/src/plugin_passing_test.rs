@@ -186,6 +186,21 @@ impl Lab {
         from: &Source,
         answers: &dyn Fn(&Shown) -> (Option<Word>, bool),
     ) -> (Result<Word, Refused>, usize) {
+        let (said, asked) = self.review_each(passes, all, from, answers);
+        let one = said.map(|words| {
+            assert_eq!(words, vec![words[0]; all.len()]);
+            words[0]
+        });
+        (one, asked)
+    }
+
+    fn review_each(
+        &self,
+        passes: bool,
+        all: &[Holding],
+        from: &Source,
+        answers: &dyn Fn(&Shown) -> (Option<Word>, bool),
+    ) -> (Result<Vec<Word>, Refused>, usize) {
         let asked = AtomicUsize::new(0);
         let began = Instant::now();
         let tell = || {
@@ -629,4 +644,27 @@ fn another_key_in_a_file_is_asked_about_though_the_ones_before_may_stay_as_they_
     assert_eq!(of(&[]), None);
     says(&[]);
     assert!(lab.kept().is_empty());
+}
+
+#[test]
+fn a_review_says_nothing_of_what_it_did_not_list_unless_it_is_of_the_whole_place() {
+    let all: Vec<Holding> = (0..THINGS_SHOWN + 2)
+        .map(|nth| thing(&nth.to_string()))
+        .collect();
+    for lasts in [false, true] {
+        let lab = Lab::new();
+        let from = mirrored(Toward::In);
+        let (said, _) = lab.review_each(true, &all, &from, &|shown| {
+            assert_eq!((shown.things.len(), shown.more), (THINGS_SHOWN, 2));
+            (Some(Word::AsIs), lasts)
+        });
+        let rest = [Word::LeftOut, Word::AsIs][usize::from(lasts)];
+        let said = said.unwrap();
+        assert_eq!(said[..THINGS_SHOWN], vec![Word::AsIs; THINGS_SHOWN]);
+        assert_eq!(said[THINGS_SHOWN..], [rest, rest]);
+        let kept = lab.kept();
+        let files = kept.iter().filter(|one| one.about.is_some()).count();
+        assert_eq!(files, THINGS_SHOWN);
+        assert_eq!(kept.len() > files, lasts);
+    }
 }

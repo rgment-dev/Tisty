@@ -258,3 +258,56 @@ fn a_removed_plugin_takes_what_was_said_of_it_along() {
     assert!(all(private.path(), ID).unwrap().is_empty());
     forget(private.path(), ID).unwrap();
 }
+
+#[test]
+fn another_key_in_a_file_that_was_not_to_go_never_goes_by_the_word_of_its_place() {
+    let nobody = Readers::default();
+    let outward = from(Toward::Out, "notes");
+    for word in [Word::LeftOut, Word::Covered] {
+        let private = tempfile::tempdir().unwrap();
+        let of = |file: &Holding| said(private.path(), ID, &outward, Some(file), (&nobody, ALL));
+        let place = Kept::of(&outward, None, Word::AsIs, &nobody);
+        let file = Kept::of(&outward, Some(&file_of("a")), word, &nobody);
+        keep(private.path(), ID, vec![place, file]).unwrap();
+        let mut more = file_of("a");
+        more.keys.insert("another".to_owned());
+        assert_eq!(of(&more), None);
+        assert_eq!(of(&more), None);
+        assert_eq!(of(&file_of("a")), Some(word));
+        assert_eq!(of(&file_of("b")), Some(Word::AsIs));
+    }
+}
+
+#[test]
+fn one_left_out_that_is_forgotten_for_room_takes_as_it_is_from_its_place() {
+    let nobody = Readers::default();
+    let outward = from(Toward::Out, "notes");
+    let other = Kept::of(&from(Toward::In, "notes"), None, Word::AsIs, &nobody);
+    for (first, left) in [(Word::LeftOut, false), (Word::AsIs, true)] {
+        let private = tempfile::tempdir().unwrap();
+        let mut new = vec![
+            other.clone(),
+            Kept::of(&outward, Some(&file_of("first")), first, &nobody),
+        ];
+        new.extend((0..MOST_FILES).map(|nth| {
+            let file = file_of(&nth.to_string());
+            Kept::of(&outward, Some(&file), Word::AsIs, &nobody)
+        }));
+        new.push(Kept::of(&outward, None, Word::AsIs, &nobody));
+        keep(private.path(), ID, new).unwrap();
+        let kept = all(private.path(), ID).unwrap();
+        let of_places: Vec<_> = kept.iter().filter(|one| one.about.is_none()).collect();
+        assert_eq!(of_places.len(), 1 + usize::from(left));
+        assert_eq!(of_places[0], &other);
+    }
+}
+
+#[test]
+fn what_no_longer_holds_is_forgotten_and_not_what_was_said_since() {
+    let private = kept(Word::AsIs, &Readers::default());
+    let read = all(private.path(), ID).unwrap();
+    let new = Kept::of(&notes(), None, Word::LeftOut, &Readers::default());
+    keep(private.path(), ID, vec![new.clone()]).unwrap();
+    let_go_of(private.path(), ID, |was| *was == read[0]).unwrap();
+    assert_eq!(all(private.path(), ID).unwrap(), [new]);
+}
