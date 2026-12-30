@@ -81,6 +81,8 @@ Un espejo (`mirror.*`) vigila los dos lados por ti: no hace falta leer la carpet
 
 Con `of`, el plugin solo dice de qué documento o tarea se trata. Lo que el agente recibe lo prepara Tisty. Si no dices qué agente, la persona elige uno de los suyos.
 
+`talks.*` se activa aparte del resto de la API 1.1. En un Tisty que no la tenga, no se puede instalar un plugin que pida `talks.open`.
+
 Solo un plugin revisado por Tisty puede conversar con un agente. Para probar el tuyo mientras lo creas, actívalo en **Ajustes**.
 
 Si el plugin también envía datos fuera de Tisty, necesita además `sends.confirmed`: la persona ve y autoriza cada envío.

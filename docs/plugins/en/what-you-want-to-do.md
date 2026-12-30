@@ -81,6 +81,8 @@ A mirror (`mirror.*`) watches both sides for you: there is no need to read the f
 
 With `of`, the plugin only says which document or task it is about. Tisty prepares what the agent gets. If you name no agent, the person chooses one of theirs.
 
+`talks.*` is turned on apart from the rest of the API 1.1. In a Tisty without it, a plugin that asks for `talks.open` cannot be installed.
+
 Only a plugin Tisty reviewed can talk with an agent. To try yours while you make it, turn it on in **Settings**.
 
 If the plugin also sends data out of Tisty, it needs `sends.confirmed` as well: the person sees and authorizes each thing it sends.

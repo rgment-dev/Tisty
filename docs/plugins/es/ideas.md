@@ -10,14 +10,16 @@ Cada muestra es un plugin completo, con sus pruebas. Pide solo los permisos que 
 
 | Muestra | Piezas principales |
 | :-- | :-- |
-| [Conversación con un agente](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/agent-chat) | `talks.open` → `watch("talks.get")` → `talks.fill` |
-| [Preguntar a un agente](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/ask-agent) | `talks.open` → `texts.draw` → `docs.create` |
 | [Tablero de tareas](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/task-board) | `watch("tasks.list")` → `tasks.update` → `tasks.close` |
 | [Calendario](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/calendar) | `watch("tasks.list")` → `tasks.update` → `clock.set` → `notices.show` |
 | [Recetario](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/recipe-book) | `docs.create` → `drafts.*` → `history.list` → `tasks.create` |
 | [Notas de voz](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/voice-notes) | `places.ask` → `files.add` → `drafts.save` |
 | [Espejo en carpeta](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/folder-mirror) | `places.ask` → `mirror.set` → `watch("mirror.list")` |
 | [Bitácora de conversaciones](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/conversation-log) | `places.ask` → `mirror.set` → `mirror.shape` |
+| [Conversación con un agente](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/agent-chat) | `talks.open` → `watch("talks.get")` → `talks.fill` |
+| [Preguntar a un agente](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/ask-agent) | `talks.open` → `texts.draw` → `docs.create` |
+
+Las dos que conversan con un agente necesitan `talks.*`, que [se activa aparte](que-quieres-hacer.md#conversar-con-un-agente).
 
 ## Para imaginar
 

@@ -6,7 +6,7 @@ Requiere Tisty 1.62.0 o posterior. Un plugin de la 1.0 sigue funcionando sin cam
 
 - **Carpetas y archivos:** `places.*`, `files.*` y `mirror.*`, en un sentido o en ambos.
 - **Versiones y propuestas:** `history.*` y `reviews.*`, sobre cualquier documento.
-- **Conversar con un agente:** `talks.*`.
+- **Conversar con un agente:** `talks.*`, que se activa aparte del resto.
 - **Actualizarse solo:** `live.*`, con `watch` en el SDK.
 - **Tareas y documentos:** `tasks.update`, `tasks.close`, `docs.setFields`, `docs.move`, `docs.createFolder` y `drafts.*`.
 - **Datos del plugin:** `store.*` puede guardarlos en una tarea, un documento o una carpeta con `of`, y llevarlos a los otros equipos de la persona con `sync`.
