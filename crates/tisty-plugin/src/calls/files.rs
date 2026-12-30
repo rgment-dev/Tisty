@@ -3,14 +3,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::things::{FileName, LONGEST_PATH, Outcome, Thing};
-use super::{Call, Few, Listed, Maybe, Text};
+use super::{Call, Few, Line, Listed, Maybe, Text};
 use crate::family::{Family, asks, permission, reads, writes};
+use crate::manifest::hidden_or_reordering;
 use crate::permission::Class;
 
 pub const MOST_USES: usize = 5;
 pub const MOST_SUGGESTED: usize = 32;
 pub const LONGEST_SUGGESTED: usize = 300;
 pub const LONGEST_PLACE_NAME: usize = 32;
+pub const LONGEST_PLACE_TITLE: usize = 40;
 pub const MOST_ENDINGS: usize = 20;
 pub const LONGEST_ENDING: usize = 20;
 pub const LONGEST_PLACE: usize = 64;
@@ -132,6 +134,48 @@ impl<'de> Deserialize<'de> for PlaceName {
     }
 }
 
+/// What the person reads a place is called: one line that cannot pass for a path, nor cover the one under it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(inline, transparent)
+)]
+pub struct PlaceTitle(Line<LONGEST_PLACE_TITLE>);
+
+impl PlaceTitle {
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
+impl<'de> Deserialize<'de> for PlaceTitle {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let said = Line::deserialize(from)?;
+        match names_alone(said.as_str()) {
+            true => Ok(Self(said)),
+            false => Err(D::Error::custom("title")),
+        }
+    }
+}
+
+// What separates the names of a path, and what looks like it.
+const SLASHES: &str =
+    "/\\\u{2044}\u{2215}\u{2216}\u{2571}\u{2572}\u{29f5}\u{29f8}\u{29f9}\u{fe68}\u{ff0f}\u{ff3c}";
+// As many marks on one letter as writing needs.
+const MOST_MARKS: usize = 2;
+
+fn names_alone(said: &str) -> bool {
+    let marks = |c: char| matches!(c, '\u{300}'..='\u{36f}' | '\u{1ab0}'..='\u{1aff}' | '\u{1dc0}'..='\u{1dff}' | '\u{20d0}'..='\u{20ff}' | '\u{fe20}'..='\u{fe2f}');
+    let stacked = said
+        .split(|c| !marks(c))
+        .any(|run| run.chars().count() > MOST_MARKS);
+    !stacked
+        && !said
+            .chars()
+            .any(|c| hidden_or_reordering(c) || SLASHES.contains(c))
+}
+
 /// Where to look: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or {home}/notes-* for each whose name starts so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(
@@ -166,6 +210,9 @@ pub struct Suggest {
     pub place: PlaceName,
     /// Where it is: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or {home}/notes-* for each whose name starts so.
     pub at: Whereabouts,
+    /// What the person sees it called, such as Claude, always with where it is. It takes no slashes. Left out, or with a * in at, the name of its folder.
+    #[serde(default)]
+    pub title: Maybe<PlaceTitle>,
 }
 
 #[derive(Debug, Deserialize)]

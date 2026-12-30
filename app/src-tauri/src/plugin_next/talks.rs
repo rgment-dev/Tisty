@@ -236,23 +236,26 @@ fn send(
         .map(with.brought)
         .collect::<Result<Vec<_>, _>>()?;
     // Asked at the very moment it goes: a leave taken back while it waited for its turn is no leave.
-    let all = added::all(with.private).map_err(|_| Refused::Failed)?;
-    let mut theirs = all.open_to(own);
-    let agent = theirs.find(|now| now.id == one.agent).ok_or(Refused::Off)?;
-    if !agent.asks(&one.program) {
-        return Err(Refused::Unfit.into());
-    }
+    let agent = |all: &All| -> Result<Added, Refused> {
+        let mut theirs = all.open_to(own);
+        let agent = theirs.find(|now| now.id == one.agent).ok_or(Refused::Off)?;
+        let asks = agent.asks(&one.program);
+        asks.then(|| agent.clone()).ok_or(Refused::Unfit)
+    };
+    let text = asked.text.as_str();
     let go = || {
+        // Only read first: what is refused is no use of it, and does not keep it open.
+        one.open
+            .read(|talk| talk.may_say(By::Plugin, text, &beside))
+            .map_err(not_sent)?;
         one.open.with(|talk| match (with.stopped)() {
             true => Err(Refused::Cancelled),
-            false => talk
-                .say(By::Plugin, asked.text.as_str(), &beside)
-                .map_err(not_sent),
+            false => talk.say(By::Plugin, text, &beside).map_err(not_sent),
         })
     };
     let now = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system());
     let day = now.date();
-    let went = added::one_more(with.private, own, agent, day, go).map_err(|_| Refused::Failed)?;
+    let went = added::one_more(with.private, own, day, agent, go).map_err(|_| Refused::Failed)?;
     went.ok_or(Refused::Full)??;
     done()
 }
@@ -445,6 +448,32 @@ impl Seen {
 pub fn forget(private: &std::path::Path, plugin: &str) -> std::io::Result<()> {
     kept::forget(private, plugin)?;
     added::forget(private, plugin)
+}
+
+/// Another package takes its place. Unless both were reviewed it may be of anybody, so it begins with no agent. Gives back
+/// those the one before had, for when it stays after all.
+pub fn replaced(
+    private: &std::path::Path,
+    was: &Installed,
+    by: &Installed,
+) -> std::io::Result<Vec<String>> {
+    let rule = tisty_plugin::permission::rule_of("talks.open");
+    let reviewed = |one: &Installed| rule.is_some_and(|rule| one.provenance.allows(rule));
+    if reviewed(was) && reviewed(by) {
+        return Ok(Vec::new());
+    }
+    added::taken_from(private, &by.id)
+}
+
+/// The one that was to be replaced stays, with the agents it had.
+pub fn stayed(private: &std::path::Path, plugin: &str, had: &[String]) {
+    if !had.is_empty() {
+        let _ = added::change(private, |all| {
+            for one in all.agents.iter_mut().filter(|one| had.contains(&one.id)) {
+                one.plugins.insert(plugin.to_owned());
+            }
+        });
+    }
 }
 
 /// Where each conversation keeps what it needs, on this computer alone.

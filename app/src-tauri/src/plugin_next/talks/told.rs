@@ -206,7 +206,8 @@ impl Part {
 /// Whether it is over: what still arrives is told again when it changes, and only then is anybody asked about it.
 fn stands(one: &Piece) -> bool {
     match &one.kind {
-        Kind::Did(tool) => matches!(tool.step, Step::Done | Step::Failed),
+        // With more names than are kept all of it is covered, and there is no key to ask about.
+        Kind::Did(tool) => !tool.about.crowded() && matches!(tool.step, Step::Done | Step::Failed),
         // Each of these has a name that is said back, and one with a password in it is left out.
         Kind::Offers(_) => false,
         _ => one.end != End::Open,
@@ -271,7 +272,8 @@ impl Hidden<'_> {
             End::Open | End::Cut => whole_lines(&text[from..]),
         };
         let left = end == End::Cut && from + whole.len() < text.len();
-        let (mut said, found) = self.cover.over_after(before, place, whole, hides);
+        let before = format!("{before}{}", &text[..from]);
+        let (mut said, found) = self.cover.over_after(&before, place, whole, hides);
         self.noted(found);
         if from > 0 {
             self.many += 1;
@@ -305,18 +307,38 @@ fn short(mut text: String) -> String {
     text
 }
 
+/// Whether it says no more than what is done to one file, as `cat .env` does, with no value to cover.
+fn only_names(title: &str) -> bool {
+    let mut words = title.split_whitespace();
+    let does = words.next().unwrap_or_default();
+    let of = words.next().unwrap_or_default();
+    does.chars().all(char::is_alphabetic)
+        && !of.contains(['=', '<', '>', '|', ';', '&'])
+        && words.next().is_none()
+}
+
 fn did(id: String, tool: &Tool, hidden: &mut Hidden<'_>) -> TalkPiece {
     let end = match tool.step {
         Step::Pending | Step::Running => End::Open,
         _ if tool.unended => End::Cut,
         Step::Done | Step::Failed => End::Whole,
     };
-    let about = tool.paths.iter().chain(&tool.from).chain([&tool.title]);
-    let hides_all = hides(about.map(String::as_str));
+    let hides_all = match tool.about.crowded() {
+        true => Hides::Every,
+        false => hides(tool.about.names()),
+    };
+    let hides_title = match only_names(&tool.title) {
+        true => Hides::Known,
+        false => hides_all,
+    };
     let at = |part: &str, nth: usize| format!("{id} {part} {nth}");
     let paths = tool.paths.iter().take(PATHS_AT_MOST).enumerate();
     let diffs = tool.diffs.iter().enumerate().map(|(nth, one)| {
-        let hides = hides([one.path.as_str()]);
+        // With no word of which file it is, it may be any of those the call is about.
+        let hides = match one.path.is_empty() {
+            true => hides_all,
+            false => hides([one.path.as_str()]),
+        };
         TalkDiff {
             path: short(hidden.over(&at("at", nth), &one.path, Hides::Known)),
             was: one
@@ -328,7 +350,7 @@ fn did(id: String, tool: &Tool, hidden: &mut Hidden<'_>) -> TalkPiece {
     });
     let diffs = diffs.collect();
     TalkPiece::Tool {
-        title: short(hidden.over(&at("title", 0), &tool.title, Hides::Known)),
+        title: short(hidden.over(&at("title", 0), &tool.title, hides_title)),
         does: does(tool.does),
         step: step(tool.step),
         paths: paths
