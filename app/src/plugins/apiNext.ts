@@ -56,10 +56,13 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
   "files.list": { any: ["files.pick", "files.attached", "files.read"], does: "reads" },
+  "files.listAside": { any: ["mirror.obeyed", "mirror.runnable"], does: "reads" },
+  "files.putBack": { any: ["mirror.obeyed", "mirror.runnable"], does: "asks" },
   "files.read": {
     any: ["files.pick", "files.attached", "files.read", "files.attached-content"],
     does: "asks",
   },
+  "files.setAside": { any: ["mirror.obeyed", "mirror.runnable"], does: "asks" },
   // history
   "history.compare": { any: [], does: "asks" },
   "history.get": { any: ["history.read"], does: "asks" },

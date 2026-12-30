@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+mod apart;
 mod json;
 mod plugs;
 mod prose;
@@ -13,6 +14,7 @@ mod section;
 mod settings;
 mod tree;
 
+pub use apart::{Apart, Back};
 use settings::Sheet;
 
 const BOM: char = '\u{feff}';

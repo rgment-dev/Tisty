@@ -1,8 +1,8 @@
 //! Syncing and changes from outside: histories, rounds, vouched keys, parcels, backups, linked files, mirrors and the AGENTS folder.
 
 pub use crate::{
-    agents, answering, backup, counting, crossing, holes, lately, left_behind, linked, mirror,
-    moved, moving, parcel, parting, person, signed_parcel, turned, vouched,
+    agents, answering, aside, backup, counting, crossing, holes, lately, left_behind, linked,
+    mirror, moved, moving, parcel, parting, person, pieces, signed_parcel, turned, vouched,
 };
 
 pub mod stirring {

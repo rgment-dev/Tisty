@@ -10,6 +10,7 @@ pub mod answering;
 pub mod api;
 mod applying;
 pub mod arriving;
+pub mod aside;
 pub(crate) mod assistant_notes;
 pub mod attach;
 pub(crate) mod attached_text;
