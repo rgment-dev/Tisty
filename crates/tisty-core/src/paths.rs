@@ -65,6 +65,7 @@ impl Paths {
         swept.push(self.drafts());
         swept.push(self.proposals());
         swept.push(self.plugin_stores());
+        swept.push(self.plugin_alarms());
         swept.push(self.plugins_that_talked());
         swept.push(self.plugin_sites());
         swept.push(self.plugin_drafts());
@@ -128,6 +129,11 @@ impl Paths {
 
     pub fn plugin_stores(&self) -> PathBuf {
         self.private().join("addon-store")
+    }
+
+    /// When each plugin asked to be woken on this computer.
+    pub fn plugin_alarms(&self) -> PathBuf {
+        self.private().join("addon-alarms")
     }
 
     /// Which plugins talked with an agent on this computer. It goes with what they stored.

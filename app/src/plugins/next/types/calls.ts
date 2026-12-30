@@ -16,7 +16,7 @@ import type {
 } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
 import type { CardCopyPathArgs, CardOpenMenuArgs } from "./card";
-import type { ClockRangArgs, ClockSetArgs } from "./clock";
+import type { ClockListArgs, ClockRangArgs, ClockSetArgs, ListOfClockAlarm } from "./clock";
 import type { DeviceRecordArgs } from "./device";
 import type {
   DocDrawn,
@@ -193,9 +193,17 @@ export interface TistyMethods
   "activity.get": { args: ActivityGetArgs; value: Activity };
   /**
    * Asks Tisty to wake the plugin at a time, once or again and again, or to stop. The person sees
-   * it in Settings. Permission `clock.own` (minimal). Since 1.1.
+   * it in Settings and may turn it off there: from then on it is declined, under that name. All the
+   * alarms of a plugin wake it a limited number of times a day, and what does not fit comes once
+   * the next day. Permission `clock.own` (minimal). Since 1.1.
    */
   "clock.set": { args: ClockSetArgs; value: Opened };
+  /**
+   * Lists the alarms the plugin has set. Its own and no other's. One that has come and does not
+   * repeat is not there, and one the person turned off is. Permission `clock.own` (minimal). Since
+   * 1.1.
+   */
+  "clock.list": { args: ClockListArgs; value: ListOfClockAlarm };
   /**
    * Records sound or takes a photo, and keeps it as a file inside Tisty. A sign is in sight while
    * it records, and the person stops it when they want. Permission `device.record` (risky). Since
@@ -631,8 +639,8 @@ export interface TistyMethods
 export interface PluginMethods extends Before.PluginMethods {
   /**
    * Tells the plugin that a time it asked for has come. With no page open, Tisty opens the one out
-   * of sight. What passed while Tisty was closed comes when it opens. Permission `clock.own`
-   * (minimal). Since 1.1.
+   * of sight. What passed while Tisty was closed comes when it opens. One that no page could hear
+   * is told again within minutes. Permission `clock.own` (minimal). Since 1.1.
    */
   "clock.rang": { args: ClockRangArgs; value: null };
   /**
