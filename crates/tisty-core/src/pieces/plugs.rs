@@ -57,10 +57,8 @@ fn of_servers(folder: &str) -> bool {
 
 /// Whether what a whole file says connects one, whatever it is called.
 pub fn said(at: &Path, file: &[u8]) -> bool {
-    let Some(text) = std::str::from_utf8(file)
-        .ok()
-        .filter(|_| !ends_in(at, &PROSE))
-    else {
+    let settings = !(ends_in(at, &PROSE) || ends_in(at, &CODE));
+    let Some(text) = std::str::from_utf8(file).ok().filter(|_| settings) else {
         return false;
     };
     let text = text.trim_start_matches(super::BOM);
@@ -71,25 +69,44 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
         return in_table(&table);
     }
     // Nobody here reads it whole, and the program it is for may.
-    ends_in(at, &SETTINGS) && names(text, connects)
+    ends_in(at, &SETTINGS) && spelled(text, |text| words(text).any(connects))
 }
 
 /// Whether the words a plugin puts on top of a file would connect a program or have one run something: in a header, by
 /// what it declares, and anywhere, by what some programs run as they read it.
 pub fn declared(head: &str) -> bool {
     let top = head.trim_start_matches(super::BOM).trim_start();
-    let header = ["---", "+++"].iter().any(|one| top.starts_with(one));
     let runs = |name: &str| connects(name) || name.eq_ignore_ascii_case("hooks");
-    (header && names(top, runs)) || head.contains("!`") || head.contains("```!")
+    let header = match top.get(..3) {
+        Some("---") => {
+            let within = top.lines().skip(1);
+            let within: Vec<_> = within.take_while(|one| one.trim_end() != "---").collect();
+            spelled(&within.join("\n"), |text| keys(text).any(runs))
+        }
+        Some("+++") => spelled(top, |text| words(text).any(runs)),
+        _ => false,
+    };
+    header || head.contains("!`") || head.contains("```!")
 }
 
-/// Whether a text nobody here reads whole has one of these names, however it is written.
-fn names(text: &str, one: impl Fn(&str) -> bool) -> bool {
-    let words = |text: &str| {
-        let mut all = text.split(|one: char| !(one.is_alphanumeric() || "_-".contains(one)));
-        all.any(&one)
-    };
-    words(text) || escapes(text) || words(&joined(text, true)) || words(&joined(text, false))
+/// Whether it is found in a text nobody here reads whole, however that is written.
+fn spelled(text: &str, found: impl Fn(&str) -> bool) -> bool {
+    found(text) || escapes(text) || found(&joined(text, true)) || found(&joined(text, false))
+}
+
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|one: char| !(one.is_alphanumeric() || "_-".contains(one)))
+}
+
+/// The words of a header that name something in it, and not those that only talk of it.
+fn keys(text: &str) -> impl Iterator<Item = &str> {
+    const QUOTES: [char; 2] = ['"', '\''];
+    words(text).filter(move |one| {
+        let at = one.as_ptr() as usize - text.as_ptr() as usize;
+        let (before, after) = (&text[..at], &text[at + one.len()..]);
+        let after = after.trim_start_matches(QUOTES).trim_start();
+        after.starts_with(':') || before.trim_end_matches(QUOTES).trim_end().ends_with('?')
+    })
 }
 
 /// The text with no backslash, since one may cut a name in two: some readers keep the letter after it, others drop both,

@@ -277,6 +277,8 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
     for head in [
         "---\nmcpServers:\n  x: {}\n---\n",
         "---\nname: x\nmcp-servers: [y]\n---\n",
+        "---\nname: x\n----\n'hooks' : x\n---\n",
+        "---\nx: { mcpServers: {} }\n---\n",
         "---\n\"m\\x63pServers\": {}\n---\n",
         "\n---\nhooks:\n  Stop: []\n---\n",
         "---\nHooks:\n",
@@ -291,6 +293,8 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
         "<!-- MCP servers and hooks, kept by Tisty -->\n",
         "---\nname: x\nalwaysApply: true\nglobs: \"*.rs\"\n---\n",
         "# Do not edit!\n",
+        "---\ndescription: How we use React hooks and MCP\nglobs: \"*.tsx\"\n---\n",
+        "---\nname: x\n---\nWhat follows is about hooks:\n",
     ] {
         let mut one = base.clone();
         one["to"] = headed(head);

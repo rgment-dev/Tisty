@@ -117,9 +117,13 @@ fn to_go_on_takes_back_that_pause_alone_and_no_part_of_what_is_paused_whole() {
         assert!(!still());
     }
 
+    plugin(one(true)).unwrap();
     plugin(all(true)).unwrap();
     assert_eq!(plugin(one(false)), Err(Refused::Unfit));
-    assert!(still());
+    plugin(all(false)).unwrap();
+    assert!(still(), "what was refused took nothing back");
+    plugin(one(false)).unwrap();
+    plugin(all(true)).unwrap();
     person(all(true)).unwrap();
     assert_eq!(plugin(one(false)), Ok(Outcome::Waiting));
     assert_eq!(plugin(all(false)), Ok(Outcome::Waiting));

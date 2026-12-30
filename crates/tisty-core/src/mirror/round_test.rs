@@ -469,6 +469,7 @@ fn settings_that_connect_nothing_and_words_about_it_go_as_any_other() {
         ("config.yaml", "home: C:\\Users\\one\n"),
         ("mcp.md", "# mcpServers\n"),
         ("run.sh", "echo one\n"),
+        ("mcp_server.py", "MCP_PORT = 3000\nHOST = \"localhost\"\n"),
     ] {
         let mut room = room(OUT);
         room.doc(name, words);

@@ -286,6 +286,7 @@ fn who_paused_it_is_told_in_words() {
     room.gives("notes", &at, &["out", "in"]);
     let union = of_docs(&room, &[&doc], "{title}.md", (true, true));
     room.keeps(&record, union);
+    room.rounds(&record);
     let all = Pause {
         mirror: room.now().0.mirrors().next().unwrap().name(),
         doc: None,
@@ -318,6 +319,10 @@ fn who_paused_it_is_told_in_words() {
     let place = json!({ "of": null, "place": "notes", "by": "plugin" });
     let thing = json!({ "of": { "doc": doc }, "place": "notes", "by": "plugin" });
     assert_eq!(tells(&room), json!([place, thing]), "not those of another");
+    room.drops(&doc);
+    let card = told(&room, &record).remove(0);
+    assert!(card.of.is_none() && card.ends.len() == 1, "its file stays");
+    assert_eq!(json!(card.paused), json!([place]));
 }
 
 #[test]

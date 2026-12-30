@@ -57,24 +57,24 @@ pub fn pause(
     let what = named(&looked, record, asked, who)?;
     let machine = looked.machine().ok_or(Refused::Failed)?;
     let on = asked.paused;
-    let (held, still) = Book::change(&looked.home(), machine, |book| {
+    let told = Book::change(&looked.home(), machine, |book| {
+        let mut then = book.clone();
         for one in &what {
             match who {
-                Who::Person => book.pause(one.clone(), on),
-                Who::Plugin => book.pause_aside(one.clone(), on),
+                Who::Person => then.pause(one.clone(), on),
+                Who::Plugin => then.pause_aside(one.clone(), on),
             }
         }
-        (
-            what.iter().any(|one| book.paused_by_person(one)),
-            what.iter().any(|one| book.stands_still(one)),
-        )
-    })
-    .map_err(|_| Refused::Failed)?;
-    match (on, held, still) {
-        (true, _, _) | (false, false, false) => Ok(Outcome::Done),
-        (false, true, _) => Ok(Outcome::Waiting),
-        (false, false, true) => Err(Refused::Unfit.into()),
-    }
+        let told = match on {
+            false if what.iter().any(|one| then.paused_by_person(one)) => Outcome::Waiting,
+            // Refused, it takes back nothing.
+            false if what.iter().any(|one| then.stands_still(one)) => return Err(Refused::Unfit),
+            _ => Outcome::Done,
+        };
+        *book = then;
+        Ok(told)
+    });
+    Ok(told.map_err(|_| Refused::Failed)??)
 }
 
 fn named(

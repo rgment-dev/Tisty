@@ -461,13 +461,20 @@ impl Teller<'_> {
     fn paused(&self, mirror: &str, doc: Option<&str>) -> Vec<MirrorPaused> {
         let all = self.book.pauses_of(&mirror_of(&whose(self.record), mirror));
         let its = all.filter(|(one, _)| one.doc.is_none() || one.doc.as_deref() == doc);
-        its.map(|(one, person)| MirrorPaused {
-            of: one.doc.as_deref().and_then(|doc| self.thing(doc)),
-            place: one.place.clone(),
-            by: match person {
-                true => PausedBy::Person,
-                false => PausedBy::Plugin,
-            },
+        its.filter_map(|(one, person)| {
+            // One that cannot be named would read as all the mirror keeps.
+            let of = match &one.doc {
+                Some(doc) => Some(self.thing(doc)?),
+                None => None,
+            };
+            Some(MirrorPaused {
+                of,
+                place: one.place.clone(),
+                by: match person {
+                    true => PausedBy::Person,
+                    false => PausedBy::Plugin,
+                },
+            })
         })
         .collect()
     }

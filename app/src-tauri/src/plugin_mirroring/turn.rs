@@ -210,7 +210,12 @@ pub fn round(ground: &Ground<'_>) -> Ran {
         .collect();
     let ways = things
         .iter()
-        .map(|one| ((one.from.to_owned(), one.at.clone()), one.ways))
+        .map(|one| {
+            (
+                (one.from.to_owned(), one.doc.to_owned(), one.at.clone()),
+                one.ways,
+            )
+        })
         .collect();
     let mut table = Table {
         ground,
@@ -251,26 +256,26 @@ struct Table<'a> {
     owners: &'a Owners,
     /// Where each place led when the round began.
     roots: BTreeMap<String, PathBuf>,
-    /// Which ways each file could go when the round began. One that lost any of them since waits for the next.
-    ways: BTreeMap<(String, PathBuf), Ways>,
+    /// Which ways each document could go with its file when the round began. One that lost any since waits for the next.
+    ways: BTreeMap<(String, String, PathBuf), Ways>,
     /// The mirror and place last let go on, and the file: the words that come right after are through it.
     last: Option<(String, PathBuf)>,
 }
 
 impl Table<'_> {
     /// One that is not among them was left behind, and it is only taken away.
-    fn ways(&self, from: &str, at: &Path) -> Ways {
-        let known = self.ways.get(&(from.to_owned(), at.to_owned()));
+    fn ways(&self, from: &str, doc: &str, at: &Path) -> Ways {
+        let named = (from.to_owned(), doc.to_owned(), at.to_owned());
+        let known = self.ways.get(&named);
         known.copied().unwrap_or(Ways {
             out: true,
             back: false,
         })
     }
 
-    fn record(&self, from: &str, at: &Path) -> Result<Installed, Why> {
+    fn record(&self, from: &str, at: &Path, ways: Ways) -> Result<Installed, Why> {
         let (name, owner, place) = owner_of(self.owners, from).ok_or(Why::Unread)?;
         let record = (self.ground.standing)(&owner.whose).ok_or(Why::Paused)?;
-        let ways = self.ways(from, at);
         let now = (self.ground.places)(&record, place, ways)?;
         if self.roots.get(from) != Some(&now.root) {
             return Err(Why::Moved);
@@ -291,8 +296,8 @@ impl Table<'_> {
 impl Desk for Table<'_> {
     fn stands(&mut self, from: &str, doc: &str, at: &Path) -> Result<(), Why> {
         self.last = None;
-        let record = self.record(from, at)?;
-        let ways = self.ways(from, at);
+        let ways = self.ways(from, doc, at);
+        let record = self.record(from, at, ways)?;
         let state = held(self.ground.session).state.clone();
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
         let may = |kept, all| (self.ground.may)(&state, &record, Some(kept), all);
@@ -306,7 +311,7 @@ impl Desk for Table<'_> {
 
     fn bring(&mut self, doc: &str, was: &str, words: &str) -> Result<(), Why> {
         let (from, at) = self.last.take().ok_or(Why::Failed)?;
-        let record = self.record(&from, &at)?;
+        let record = self.record(&from, &at, self.ways(&from, doc, &at))?;
         let id = doc.parse::<DocId>().map_err(|_| Why::Failed)?;
         let will = docs::settled(words);
         let stirred = brought(self.ground, &record, id, &from, was, &will)?;
