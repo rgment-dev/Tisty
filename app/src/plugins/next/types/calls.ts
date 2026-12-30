@@ -1,10 +1,10 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
-import type { Deleted, ListOfKey, SaidData, Stored } from "tisty-api";
+import type { Deleted, DocsGetArgs, ListOfKey, SaidData, Stored } from "tisty-api";
 import type { Activity, ActivityGetArgs } from "./activity";
 import type { ClockRangArgs, ClockSetArgs } from "./clock";
 import type { DeviceRecordArgs } from "./device";
-import type { DocsCreateFolderArgs, DocsMoveArgs, DocsSetFieldsArgs } from "./docs";
+import type { DocRead, DocsCreateFolderArgs, DocsMoveArgs, DocsSetFieldsArgs } from "./docs";
 import type {
   DraftCard,
   DraftsDropArgs,
@@ -142,7 +142,7 @@ export interface RefusalData extends Before.RefusalData {
 export interface TistyMethods
   extends Omit<
     Before.TistyMethods,
-    "store.delete" | "store.get" | "store.list" | "store.set" | "tree.show"
+    "docs.get" | "store.delete" | "store.get" | "store.list" | "store.set" | "tree.show"
   > {
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
@@ -189,12 +189,13 @@ export interface TistyMethods
    * question, and the picker says what the plugin will do there. The plugin gets a name for each,
    * never where it is. Permission `files.pick` (medium) or `files.read` (risky) or `mirror.in`
    * (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable`
-   * (critical). Since 1.1.
+   * (critical). Part of it needs `platform.wsl` (critical) too. Since 1.1.
    */
   "places.ask": { args: PlacesAskArgs; value: PlacesChosen };
   /**
-   * Lists the places outside Tisty the person chose for the plugin. One chosen on another computer
-   * comes too, and says that nobody told where it goes on this one. No permission. Since 1.1.
+   * Lists the places outside Tisty the person chose for the plugin. Each says how it stands on this
+   * computer now: one whose folder is gone, or whose Linux distribution is not running, comes too.
+   * No permission. Since 1.1.
    */
   "places.list": { args: PlacesListArgs; value: ListOfPlaceCard };
   /**
@@ -220,8 +221,10 @@ export interface TistyMethods
    */
   "files.add": { args: FilesAddArgs; value: FileAdded };
   /**
-   * Changes the fields and the tags of a document, and leaves its words alone. The person is told,
-   * with a way to undo it. Permission `docs.organize` (medium). Since 1.1.
+   * Changes the fields and the tags of documents, and leaves their words alone. All of them, or
+   * none. The person is told once, with a way to undo it. The fields that say what a document is,
+   * such as kind, are not a plugin's to change, and tags have addTags and removeTags. Permission
+   * `docs.organize` (medium). Since 1.1.
    */
   "docs.setFields": { args: DocsSetFieldsArgs; value: Settled };
   /**
@@ -312,7 +315,9 @@ export interface TistyMethods
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
-   * Undoes a mirror. Its files stay, or go if the person agrees. What it kept in Tisty stays.
+   * Undoes a mirror, or takes away the files of one thing. They go only if the person agrees. What
+   * it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or
+   * place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.
    * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
    * `mirror.runnable` (critical). Since 1.1.
    */
@@ -370,8 +375,11 @@ export interface TistyMethods
    */
   "store.getAll": { args: StoreGetAllArgs; value: ListOfStoreCard };
   /**
-   * Tells the agents the person connected, and what each one takes. Tisty starts each one to know,
-   * so it needs a click. Permission `talks.open` (critical). Since 1.1.
+   * Tells the agents the person lets the plugin talk with, and what each one takes. The person adds
+   * each one in Settings and says there which plugins may have it: a new plugin has none. No plugin
+   * is told what runs. Tisty starts each one to know, so it needs a click. Only a plugin Tisty
+   * reviewed has any of these calls: to any other they come off, unless the person turned them on
+   * in Settings for one they are making. Permission `talks.open` (critical). Since 1.1.
    */
   "talks.check": { args: TalksCheckArgs; value: ListOfTalkAgent };
   /**
@@ -438,6 +446,12 @@ export interface TistyMethods
    * `tasks.close` (medium). Since 1.1.
    */
   "tasks.close": { args: TasksCloseArgs; value: Settled };
+  /**
+   * Reads one document the plugin reaches. A locked or archived document is read only with
+   * docs.locked. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
+   * `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.get": { args: DocsGetArgs; value: DocRead };
   /**
    * Reads what the plugin kept under a name. What a plugin keeps is its own and stays on this
    * computer, or goes to the person's others when it was kept with sync. A name is one for each

@@ -108,11 +108,11 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_linked_approve,
         answers::plugins::plugin_linked_approved,
         answers::plugins::plugin_linked_withdraw,
-        plugin_bridge::plugin_linked_yes,
-        plugin_bridge::plugin_agents_yes,
-        plugin_bridge::plugin_agents_write,
-        plugin_bridge::plugin_agents_hook,
-        plugin_bridge::plugin_agents_entry,
+        plugin_bridge::agents::plugin_linked_yes,
+        plugin_bridge::agents::plugin_agents_yes,
+        plugin_bridge::agents::plugin_agents_write,
+        plugin_bridge::agents::plugin_agents_hook,
+        plugin_bridge::agents::plugin_agents_entry,
         plugin_bridge::process::plugin_agents_try,
         plugin_bridge::process::plugin_process_yes,
         plugin_bridge::process::plugin_runs,
@@ -163,6 +163,16 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_open::plugins_open,
         plugin_open::plugins_in_force,
         plugin_save::plugin_save,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_forget,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_page_gone,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_pick,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_yes,
         plugin_copy::plugin_copy,
         plugin_cards::plugin_card,
         plugin_cards::plugin_card_place,
@@ -181,6 +191,22 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         viewing::plugin_window::plugin_block,
         viewing::plugin_window::plugin_block_order,
         plugin_lending::plugin_blocks_lent,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::opening::plugin_talk_look,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::opening::plugin_talk_yes,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agents,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agents_on,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agent_keep,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agent_on,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agent_remove,
+        #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+        crate::plugin_next::talks::settling::talk_agent_try,
         answers::directory::directory_open,
         answers::directory::directory_refresh,
         answers::directory::directory_install,

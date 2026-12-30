@@ -1,0 +1,108 @@
+use std::sync::Mutex;
+
+use tisty_plugin::record::Installed;
+
+use super::words::Words;
+use super::{Approved, Refused, proposed};
+use crate::Session;
+
+/// The person said yes to the proposal that ticket showed them.
+#[tauri::command]
+pub async fn plugin_linked_yes(
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    ticket: String,
+) -> crate::Answer<()> {
+    said_yes(app, &approved, &id, move |session, record| {
+        proposed::write(&Words::of(session, record), &ticket).map(|moved| (moved, ()))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn plugin_agents_yes(
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    ticket: String,
+) -> crate::Answer<()> {
+    said_yes(app, &approved, &id, move |session, record| {
+        crate::plugin_agents::resolve::said_yes(session, record, &ticket).map(|moved| (moved, ()))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn plugin_agents_write(
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    ticket: String,
+) -> crate::Answer<crate::plugin_agents::write::Written> {
+    said_yes(app, &approved, &id, move |session, record| {
+        crate::plugin_agents::write::said_yes(session, record, &ticket).map(|done| (true, done))
+    })
+    .await
+}
+
+pub(crate) fn undone(why: Refused) -> &'static str {
+    match why {
+        Refused::Failed => "notWritten",
+        Refused::Changed | Refused::Missing | Refused::Behind => "changed",
+        _ => "notDone",
+    }
+}
+
+/// `back`: whether an agent gets again its own entry, which Tisty had taken out, once the hook leaves.
+#[tauri::command]
+pub async fn plugin_agents_hook(
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    ticket: String,
+    back: bool,
+) -> crate::Answer<crate::plugin_agents::write::Written> {
+    said_yes(app, &approved, &id, move |session, record| {
+        crate::plugin_agents::hooks::said_yes(session, record, &ticket, back)
+            .map(|done| (true, done))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn plugin_agents_entry(
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    ticket: String,
+) -> crate::Answer<crate::plugin_agents::write::Written> {
+    said_yes(app, &approved, &id, move |session, record| {
+        crate::plugin_agents::entry::said_yes(session, record, &ticket).map(|done| (true, done))
+    })
+    .await
+}
+
+async fn said_yes<T: Send + 'static>(
+    app: tauri::AppHandle,
+    approved: &Approved,
+    id: &str,
+    write: impl FnOnce(&Mutex<Session>, &Installed) -> Result<(bool, T), Refused> + Send + 'static,
+) -> crate::Answer<T> {
+    use tauri::Manager;
+    let record = approved
+        .record(id)
+        .ok_or_else(|| crate::Refusal::of("gone"))?;
+    let window = app.clone();
+    let (moved, done) = crate::elsewhere(move || {
+        let _asked = crate::UNFINISHED.after();
+        let session = app.state::<Mutex<Session>>();
+        write(&session, &record)
+    })
+    .await?
+    .map_err(|why| crate::Refusal::of(undone(why)))?;
+    if moved {
+        crate::to_window::wrote_beyond(&window);
+    }
+    Ok(done)
+}

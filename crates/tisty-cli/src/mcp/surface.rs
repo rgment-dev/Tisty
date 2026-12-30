@@ -182,10 +182,10 @@ fn workspace_read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let view = match text(args, "view") {
         Some(said) => match said.as_str() {
             "content" | "card" | "links" | "marks" | "table" | "versions" | "markdown"
-            | "trail" => said,
+            | "trail" | "memory" => said,
             other => {
                 return Err(Refused::Tool(format!(
-                    "`view` must be content, card, links, marks, table, versions, trail, or markdown — not {other:?}. A document's outline is `view: \"card\"`."
+                    "`view` must be content, card, links, marks, table, versions, trail, memory, or markdown — not {other:?}. A document's outline is `view: \"card\"`."
                 )));
             }
         },
@@ -219,6 +219,7 @@ fn workspace_read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let clean = Value::Object(map_without(args, &["view"]));
     match view.as_str() {
         "trail" => task_trail::read(paths, &clean),
+        "memory" => super::memory_reading::read(paths, &clean),
         "card" => {
             if args.get("links").is_some() {
                 return Err(Refused::Tool(
