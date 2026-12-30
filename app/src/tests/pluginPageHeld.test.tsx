@@ -100,8 +100,15 @@ describe("a page as the permissions of its plugin change", () => {
 
     rerender(plugin());
     expect(result.current.runs).not.toBe(first);
+    const last = result.current.runs;
     rerender(undefined);
     expect(result.current.held.current).toBeNull();
+    expect(result.current.runs, "its page is shut as it goes").not.toBe(last);
+    const gone = result.current.runs;
+    rerender(undefined);
+    expect(result.current.runs).toBe(gone);
+    rerender(plugin());
+    expect(result.current.runs).not.toBe(gone);
   });
 });
 

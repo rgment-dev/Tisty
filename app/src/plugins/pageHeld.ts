@@ -76,6 +76,8 @@ export function usePageHeld(owner: OpenPlugin | undefined) {
   const place = owner && ownPlace(owner.id);
   const was = useRef(place);
   if (!owner) {
+    // The page of one that went is shut then, and not once another takes its place.
+    if (held.current) runs.current += 1;
     held.current = null;
   } else if (!held.current?.takes(owner) || was.current !== place) {
     held.current = pageHeld(owner);

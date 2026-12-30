@@ -161,7 +161,7 @@
   "pluginCanLinksRead": "Lire les liens entre tes tâches et tes documents, et voir la taille de leurs fichiers et leurs images en petit",
   "pluginCanEventsHear": "Savoir quand quelque chose change",
   "pluginCanStoreOwn": "Garder ses propres données",
-  "pluginCanSettingsOwn": "Garder ses propres réglages. Il ne voit jamais les clés que tu y écris",
+  "pluginCanSettingsOwn": "Garder ses propres réglages. Elle ne voit jamais les clés que tu y écris",
   "pluginCanSyncRead": "Voir où en est la synchronisation",
   "pluginCanSyncRun": "Lancer une synchronisation",
   "pluginCanSyncLinked": "Synchroniser tes fichiers liés",
