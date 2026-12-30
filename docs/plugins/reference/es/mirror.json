@@ -78,13 +78,16 @@
       }
     },
     "mirror.drop": {
-      "does": "Deshace una sincronización. Sus archivos se quedan, o se quitan si la persona acepta.",
+      "does": "Deshace una sincronización, o quita los archivos de una sola cosa. Los archivos se quitan solo si la persona acepta.",
       "notes": [
-        "Lo que la sincronización guardó en Tisty se conserva."
+        "Lo que la sincronización guardó en Tisty se conserva, igual que un archivo que alguien cambió después de que Tisty lo escribiera.",
+        "Con `of` o `place`, la sincronización sigue con todo lo demás, y `mirror.pause` recupera lo que se soltó."
       ],
       "params": {
         "mirror": "Nombre de la sincronización.",
-        "remove": "Con `true`, también se quitan sus archivos: Tisty pregunta a la persona y conserva una copia. Si se omite, quedan como están."
+        "remove": "Con `true`, también se quitan sus archivos: Tisty pregunta a la persona y conserva una copia. Si se omite, quedan como están.",
+        "of": "Una sola cosa, con los archivos que dejó atrás. La sincronización se mantiene, y esa cosa queda en pausa en cada lugar al que todavía va. Solo con `remove`.",
+        "place": "Uno solo de sus lugares. La sincronización se mantiene y queda en pausa ahí. Solo con `remove`."
       },
       "errors": {
         "barred": "El sistema operativo no le da acceso a Tisty.",
@@ -153,7 +156,8 @@
         "parent": "Identificador de un documento, para sus páginas.",
         "tags": "Etiquetas que debe tener el documento, todas ellas, sin `#`.",
         "madeHere": "Con `true`, solo los documentos creados en este equipo, estén donde estén ahora.",
-        "marked": "Cómo indica también la cabecera de un documento para qué equipo es. Un documento con ese campo va solo donde su carpeta indica el mismo equipo, o ninguno si el campo no nombra ninguno. Sin el campo, cuenta solo su carpeta. Se usa solo con `computers`."
+        "marked": "Cómo indica también la cabecera de un documento para qué equipo es. Un documento con ese campo va solo donde su carpeta indica el mismo equipo, o ninguno si el campo no nombra ninguno. Sin el campo, cuenta solo su carpeta. Se usa solo con `computers`.",
+        "beside": "Qué más puede decir un campo, por su nombre, además de lo que le pide `fields`: textos o patrones, hasta 20, o ninguno. Un documento donde dice otra cosa queda retenido, ni dentro ni fuera, porque una versión posterior puede escribir lo que esta no conoce. Lo mismo uno donde dice dos cosas que cumplen lo que le piden `fields` o `marked`."
       }
     },
     "ComputerOf": {
@@ -340,7 +344,9 @@
       "is": "Parámetros de `mirror.drop`.",
       "fields": {
         "mirror": "Nombre de la sincronización.",
-        "remove": "Con `true`, también se quitan sus archivos: Tisty pregunta a la persona y conserva una copia. Si se omite, quedan como están."
+        "remove": "Con `true`, también se quitan sus archivos: Tisty pregunta a la persona y conserva una copia. Si se omite, quedan como están.",
+        "of": "Una sola cosa, con los archivos que dejó atrás. La sincronización se mantiene, y esa cosa queda en pausa en cada lugar al que todavía va. Solo con `remove`.",
+        "place": "Uno solo de sus lugares. La sincronización se mantiene y queda en pausa ahí. Solo con `remove`."
       }
     },
     "MirrorShapeArgs": {

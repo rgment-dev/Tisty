@@ -43,12 +43,6 @@ export const TOPICS = [
     is: { en: "Calls to keep versions and compare them, hold what is not saved yet, propose changes and know what happened to something.", es: "Llamadas para guardar versiones y compararlas, conservar lo que falta guardar, proponer cambios y saber qué pasó con algo." }
   },
   {
-    page: { en: "api-talks", es: "api-conversaciones" },
-    areas: ["talks"],
-    title: { en: "Conversations with an agent", es: "Conversaciones con un agente" },
-    is: { en: "Calls to talk with an agent of the person, who approves each message before it is sent.", es: "Llamadas para conversar con un agente de la persona, que aprueba cada mensaje antes de que se envíe." }
-  },
-  {
     page: { en: "api-blocks", es: "api-bloques" },
     areas: ["block", "sheet"],
     title: { en: "Blocks and sheets", es: "Bloques y hojas" },

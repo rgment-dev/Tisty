@@ -491,7 +491,8 @@
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "La tarea está completada.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
-        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+        "off": "La persona desactivó en Configuración algo que esta llamada necesita.",
+        "unfit": "Un agente dijo que está hecha y la persona no ha respondido, o el paso que se quita tiene notas, registros o una página."
       }
     },
     "tasks.close": {
@@ -509,7 +510,8 @@
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
-        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+        "off": "La persona desactivó en Configuración algo que esta llamada necesita.",
+        "unfit": "Espera a la persona: un agente dijo que está hecha o pidió volver a abrirla, tiene partes abiertas, o se repite y ya existe una vuelta posterior."
       }
     },
     "store.getAll": {

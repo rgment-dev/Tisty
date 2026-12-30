@@ -13,7 +13,6 @@ It requires Tisty 1.62.0 or later, which for now is a candidate: [how to try it]
 - **Proposals** that write nothing until the person decides.
 - **Drafts** kept by Tisty while the person writes.
 - **Alarms,** to wake the plugin at a time.
-- **Conversations with an agent.** The person approves each message before it is sent.
 
 ### Replaced
 

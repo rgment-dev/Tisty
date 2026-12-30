@@ -23,7 +23,9 @@
         "It works with any call that reads what Tisty already knows, and needs the permission of that call.",
         "`live.changed` delivers the result the first time and again on each change, without pages, without repeats and without outdated data.",
         "Watching ends when the page closes.",
-        "Neither the network nor a program can be watched."
+        "Neither the network nor a program can be watched.",
+        "`docs.draw` always draws what the document says now, whatever its `print`.",
+        "A page watches up to 16 things."
       ],
       "params": {
         "method": "Name of a call that reads what Tisty holds, such as `tasks.list`.",
@@ -33,7 +35,8 @@
         "denied": "The plugin does not have the permission of the call named in `method`.",
         "full": "The page is watching too many things.",
         "invalid": "What `args` sends is not what that call takes. `data.field` names the parameter.",
-        "unfit": "That call cannot be watched."
+        "unfit": "That call cannot be watched.",
+        "missing": "What the call names does not exist or is outside the plugin's reach."
       }
     },
     "live.drop": {

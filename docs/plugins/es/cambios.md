@@ -13,7 +13,6 @@ Requiere Tisty 1.62.0 o posterior, que por ahora es una candidata: [cómo probar
 - **Propuestas** que no escriben nada hasta que la persona decide.
 - **Borradores** que Tisty guarda mientras la persona escribe.
 - **Alarmas,** para despertar al plugin a una hora.
-- **Conversaciones con un agente.** La persona aprueba cada mensaje antes de que se envíe.
 
 ### Reemplazos
 

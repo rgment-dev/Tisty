@@ -78,13 +78,16 @@
       }
     },
     "mirror.drop": {
-      "does": "Undoes a mirror. Its files stay, or are removed if the person agrees.",
+      "does": "Undoes a mirror, or takes away the files of one thing. Files are removed only if the person agrees.",
       "notes": [
-        "What the mirror saved in Tisty stays."
+        "What the mirror saved in Tisty stays, and so does a file somebody changed since Tisty wrote it.",
+        "With `of` or `place`, the mirror goes on for all the rest, and `mirror.pause` brings back what was let go."
       ],
       "params": {
         "mirror": "Name of the mirror.",
-        "remove": "With `true`, its files are removed too: Tisty asks the person and keeps a copy. If omitted, they stay as they are."
+        "remove": "With `true`, its files are removed too: Tisty asks the person and keeps a copy. If omitted, they stay as they are.",
+        "of": "One thing alone, with the files it left behind. The mirror stays, and that thing is paused in each place it still goes to. Only with `remove`.",
+        "place": "One of its places alone. The mirror stays, and is paused there. Only with `remove`."
       },
       "errors": {
         "barred": "The operating system does not give Tisty access.",
@@ -153,7 +156,8 @@
         "parent": "Id of a document, for its pages.",
         "tags": "Tags the document must have, all of them, without `#`.",
         "madeHere": "With `true`, only documents created on this computer, wherever they are now.",
-        "marked": "How the header of a document also says which computer it is for. A document with that field goes only where its folder says the same computer, or none if the field names none. Without the field, only its folder counts. It is used only with `computers`."
+        "marked": "How the header of a document also says which computer it is for. A document with that field goes only where its folder says the same computer, or none if the field names none. Without the field, only its folder counts. It is used only with `computers`.",
+        "beside": "What else a field may say, by its name, beside what `fields` asks of it: words or patterns, up to 20, or none. A document where it says anything else is held, neither in nor out, as a later version may write what this one does not know. So is one where it says two things that fit what `fields` or `marked` ask of it."
       }
     },
     "ComputerOf": {
@@ -340,7 +344,9 @@
       "is": "Parameters of `mirror.drop`.",
       "fields": {
         "mirror": "Name of the mirror.",
-        "remove": "With `true`, its files are removed too: Tisty asks the person and keeps a copy. If omitted, they stay as they are."
+        "remove": "With `true`, its files are removed too: Tisty asks the person and keeps a copy. If omitted, they stay as they are.",
+        "of": "One thing alone, with the files it left behind. The mirror stays, and that thing is paused in each place it still goes to. Only with `remove`.",
+        "place": "One of its places alone. The mirror stays, and is paused there. Only with `remove`."
       }
     },
     "MirrorShapeArgs": {

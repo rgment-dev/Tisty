@@ -21,17 +21,20 @@
     "drafts.hold": {
       "does": "Holds what the person is writing, so that nothing is lost before it is saved.",
       "notes": [
-        "It works for a document, an entry, or an entry that does not exist yet. It requires the same access as writing there.",
-        "Tisty shares the draft between windows. If the page closes, Tisty saves it when it can be saved cleanly, and keeps it when it cannot."
+        "It works for a document, an entry, the block a window has open, or an entry that does not exist yet. Each place needs its own permission: `docs.write` for a document or an entry, `blocks.write` for a block and `docs.add` for what does not exist yet.",
+        "Tisty shares the draft between windows: what two of them type is put together where it fits, and is two drafts where it does not.",
+        "Once the page closes, Tisty does what `whenClosed` says."
       ],
       "params": {
         "text": "Everything written so far.",
         "to": "Where it goes once it is saved.",
         "draft": "Id of a draft already held, to continue it. If omitted, a new one is created.",
-        "print": "Fingerprint of the content when the person started writing. Not used for something that does not exist yet."
+        "print": "Fingerprint of the last text this page took: of what was there when the person started writing, or of a draft it goes on with. Typing does not change it. What does not exist yet has none.",
+        "was": "All of what was there when the person started writing, instead of its fingerprint, for whoever kept the text and not the fingerprint.",
+        "whenClosed": "What Tisty does with it once this page closes. If omitted, `save`. With several pages, the most careful of what they said."
       },
       "errors": {
-        "denied": "The plugin has neither `docs.add` nor `docs.write`.",
+        "denied": "The plugin does not have the permission that place needs: `docs.add`, `docs.write` or `blocks.write`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
@@ -176,7 +179,9 @@
     "reviews.propose": {
       "does": "Proposes a change to a document, or a new one, without writing it.",
       "notes": [
-        "The proposal waits until the person accepts or rejects it, so the answer is always `waiting`."
+        "The proposal waits until the person accepts or rejects it, on the computer where it was proposed.",
+        "It answers `done`, and nothing waits, when the document already says so.",
+        "Without `docs.read` it always answers `waiting`, so it tells nothing about the document, and the person can only reject one that cannot be accepted."
       ],
       "params": {
         "text": "The whole proposed content, in Markdown.",
@@ -191,17 +196,21 @@
         "locked": "The item is locked, archived or closed.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
         "changed": "The content changed since the plugin read it. Nothing was written.",
-        "full": "The plugin reached the limit of what it can save or do in a period."
+        "full": "The plugin reached the limit of what it can save or do in a period.",
+        "too-big": "The text is longer than a Tisty document can be.",
+        "unfit": "It cannot be proposed there, or it would change what the document is: its type, or what an agent takes it for."
       }
     },
     "reviews.list": {
       "does": "Lists what is waiting for the person to decide.",
       "notes": [
-        "Only what concerns things the plugin can read is included."
+        "Only what concerns things the plugin can read is included.",
+        "The newest come first. What the plugin proposed itself is included too."
       ],
       "params": {
         "of": "What it is about, or a folder for everything in it. If omitted, everything.",
-        "after": "Value of `next` from the previous response. Used to get the following page."
+        "after": "Value of `next` from the previous response. Used to get the following page.",
+        "kinds": "Only these kinds. If omitted, all."
       },
       "errors": {
         "denied": "The plugin does not have the permission `reviews.read`.",
@@ -217,12 +226,14 @@
       ],
       "params": {
         "review": "Id of the pending item, as returned by `reviews.list` or by a call that answered `waiting`.",
-        "suggest": "Answer marked to start with. If omitted, none."
+        "suggest": "Answer marked to start with. If omitted, none.",
+        "print": "Fingerprint of the content the plugin saw waiting. If other content waits there by now, the call is refused and nothing opens."
       },
       "errors": {
         "denied": "The plugin does not have the permission `reviews.read`, or there was no click or key press right before.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
-        "missing": "What the call names does not exist or is outside the plugin's reach."
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "changed": "The content waiting is no longer the one `print` names. Nothing was opened."
       }
     },
     "reviews.drop": {
@@ -252,7 +263,9 @@
         "text": "Everything written so far.",
         "to": "Where it goes once it is saved.",
         "draft": "Id of a draft already held, to continue it. If omitted, a new one is created.",
-        "print": "Fingerprint of the content when the person started writing. Not used for something that does not exist yet."
+        "print": "Fingerprint of the last text this page took: of what was there when the person started writing, or of a draft it goes on with. Typing does not change it. What does not exist yet has none.",
+        "was": "All of what was there when the person started writing, instead of its fingerprint, for whoever kept the text and not the fingerprint.",
+        "whenClosed": "What Tisty does with it once this page closes. If omitted, `save`. With several pages, the most careful of what they said."
       }
     },
     "DraftsGetArgs": {
@@ -322,14 +335,16 @@
       "is": "Parameters of `reviews.list`.",
       "fields": {
         "of": "What it is about, or a folder for everything in it. If omitted, everything.",
-        "after": "Value of `next` from the previous response. Used to get the following page."
+        "after": "Value of `next` from the previous response. Used to get the following page.",
+        "kinds": "Only these kinds. If omitted, all."
       }
     },
     "ReviewsOpenArgs": {
       "is": "Parameters of `reviews.open`.",
       "fields": {
         "review": "Id of the pending item, as returned by `reviews.list` or by a call that answered `waiting`.",
-        "suggest": "Answer marked to start with. If omitted, none."
+        "suggest": "Answer marked to start with. If omitted, none.",
+        "print": "Fingerprint of the content the plugin saw waiting. If other content waits there by now, the call is refused and nothing opens."
       }
     },
     "ReviewsDropArgs": {
@@ -350,7 +365,7 @@
         "file": "A file or folder inside `place`, by its path from the place, with `/`. If omitted, the place itself.",
         "attached": "A file kept inside Tisty, as named by `files.list`.",
         "own": "Data the plugin keeps for itself, by the key `store.set` took.",
-        "talk": "A conversation with an agent, as named by `talks.list`.",
+        "talk": "A conversation with an agent.",
         "review": "Something waiting for the person to decide, as named by `reviews.list`: what is proposed, or the outside side of a clash.",
         "script": "A script of the plugin that the person approved, by the name `processes.keep` took.",
         "mirror": "Name of a mirror, to read what it would write in one of its files. Goes with `of` and `to`, and can only be read.",
@@ -442,10 +457,13 @@
       }
     },
     "DraftFor": {
-      "is": "Where a draft goes once it is saved. It holds only one of the two fields.",
+      "is": "Where a draft goes once it is saved. It takes one of three forms: `of`; `block`; or `kind`, with `title` and `note` if needed.",
       "fields": {
         "of": "A document or an entry that already exists.",
-        "kind": "For an entry that does not exist yet: the type of document that takes it, or the document itself, as in `docs.addEntry`."
+        "kind": "For an entry that does not exist yet: the type of document that takes it, or the document itself, as in `docs.addEntry`.",
+        "block": "The block this window has open. Only that window is given it.",
+        "note": "For an entry that does not exist yet: whether it is a short note and not text, as in `docs.addEntry`.",
+        "title": "For an entry that does not exist yet: how to name the document that takes it, if there is none yet, as in `docs.addEntry`."
       }
     },
     "DraftCard": {
@@ -454,8 +472,10 @@
         "at": "When it was last held, in UTC.",
         "draft": "Id of the draft, used in the other calls.",
         "state": "Whether the content it was written over is still there.",
-        "text": "What is written so far.",
-        "to": "Where it goes once it is saved."
+        "text": "What is written so far. Another page may have written part of it.",
+        "to": "Where it goes once it is saved.",
+        "print": "Names that text. A page that takes it sends this from then on; one that does not goes on with the one it had.",
+        "whenClosed": "What Tisty does with it once its page closes."
       }
     },
     "DraftState": {
@@ -551,7 +571,11 @@
         "mine": "`true` if the plugin itself proposed it, so it can withdraw it.",
         "of": "What it is about, or `null` if it does not exist yet.",
         "review": "Id of the item, used in the other calls.",
-        "said": "What it is, in the person's language."
+        "said": "What it is, in the person's language.",
+        "notes": "What the person should know before they decide, such as that the document changed since. One line each, in their language.",
+        "print": "Names the content that waits, so that `reviews.open` shows that very one.",
+        "title": "What it would be called, by the content that waits, or `null` if it gives no title.",
+        "why": "Why, as whoever proposed it told the person, or `null`."
       }
     },
     "ReviewKind": {
@@ -569,6 +593,20 @@
         "take": "Accept what is proposed, or what came from outside.",
         "leave": "Leave it as it is in Tisty.",
         "merge": "Merge both."
+      }
+    },
+    "TheBlock": {
+      "is": "The block a window of the plugin has open.",
+      "values": {
+        "open": "The one of the window that asks."
+      }
+    },
+    "WhenClosed": {
+      "is": "What Tisty does by itself with what is held once its page closes.",
+      "values": {
+        "save": "It is saved if it goes in cleanly, and kept if it does not.",
+        "keep": "It is kept, and nobody is asked.",
+        "ask": "It is kept, and the window of a block asks the person before closing over it."
       }
     }
   }

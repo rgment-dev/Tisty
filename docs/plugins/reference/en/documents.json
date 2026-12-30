@@ -471,22 +471,25 @@
       "notes": [
         "It works in any document that `docs.listEntries` reads, including the diary.",
         "A whole entry keeps its heading and its sticky notes, which go after the new text. Everything else in it is replaced, including what other plugins or agents signed.",
-        "A sticky note keeps its date, its color and its side.",
+        "A sticky note keeps its date, its color and its side. In a plugin made for API 1.1 it keeps its title too.",
         "It requires a click or a key in the plugin's sheet in the last second. Each one counts for one write.",
         "Tisty keeps the previous content in the document's history.",
-        "Whose name the change is recorded under follows the same rule as `docs.addEntry`."
+        "Whose name the change is recorded under follows the same rule as `docs.addEntry`.",
+        "The text, the color and the mark change separately: what is omitted stays, and nothing else in the document changes."
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
+        "print": "Fingerprint of the entry, or of the document, as returned by `docs.listEntries` or the last write. The entry changes only while it still names what it says.",
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
-        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line."
+        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line, and only a note may be left empty. If omitted, the text stays.",
+        "hue": "Color of a note, or `null` for none. If omitted, it stays. Since the API 1.1.",
+        "mark": "`null` takes off the mark an agent left on a note. If omitted, it stays. Since the API 1.1."
       },
       "errors": {
         "denied": "The plugin does not have `docs.write`, or the person did not click or press a key in the plugin's sheet in the last second.",
         "missing": "The document does not exist, is outside the plugin's reach or does not have that entry.",
-        "invalid": "The text is empty, contains control characters or is longer than an entry of that type can be, or `entry` is not an identifier.",
-        "changed": "The document has changed since `print` was obtained. The current fingerprint is in `data.print`.",
+        "invalid": "The text has control characters, is too long for an entry of that type or leaves something that is not a note empty; a color or a mark is sent for something that is not a note; nothing would change; or `entry` is not named as `docs.listEntries` names it.",
+        "changed": "The entry or the document says something else than what `print` names. The current fingerprint is in `data.print`.",
         "locked": "The document, or the item that contains it, is locked or archived.",
         "too-big": "The document would exceed 500 KB.",
         "unfit": "The document is also written to a file outside Tisty, belongs to an agent, has a shortened version waiting for the person's approval, or would change type. Also if the text leaves something open, such as a code block or a comment, that would absorb the next entry.",
@@ -520,21 +523,23 @@
       }
     },
     "docs.setFields": {
-      "does": "Changes the fields and tags of a document, without touching its text.",
+      "does": "Changes the fields and tags of documents, without touching their text.",
       "notes": [
-        "The person is told and can undo it."
+        "Either all of them change or none does.",
+        "The person is told once and can undo it.",
+        "A plugin cannot change the fields that say what a document is, such as `kind`. Tags are changed with `addTags` and `removeTags`."
       ],
       "params": {
-        "id": "Id of the document, as returned by `docs.list`.",
-        "fields": "New content of each field, by its name, or `null` to remove it. The fields omitted stay.",
-        "addTags": "Tags to add, without `#`.",
-        "removeTags": "Tags to remove, without `#`."
+        "items": "The documents and what changes in each one. Either all of them change or none does.",
+        "try": "With `true`, only tells whether it can be done, without writing anything."
       },
       "errors": {
         "denied": "The plugin does not have the permission `docs.organize`.",
-        "invalid": "A field cannot be changed by a plugin, or does not accept that value. `data.field` names it.",
+        "invalid": "A field is not one a plugin may change, or does not accept that value. `data.field` names it.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
+        "changed": "A document says something else than what its `print` names. None changed.",
+        "unfit": "A plugin may not change the header of one of the documents.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
         "off": "The person turned off in Settings something this call needs."
       }
@@ -557,7 +562,8 @@
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
-        "off": "The person turned off in Settings something this call needs."
+        "off": "The person turned off in Settings something this call needs.",
+        "unfit": "A document cannot go there, or there it would fall within a permission that does not reach it where it is now."
       }
     },
     "docs.createFolder": {
@@ -576,7 +582,8 @@
         "denied": "The plugin does not have the permission `docs.organize`.",
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
-        "full": "The plugin reached the limit of what it can save or do in a period.",
+        "locked": "The item is locked, archived or closed.",
+        "unfit": "No folder of a plugin's can go there, or it is one of Tisty's own.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
         "off": "The person turned off in Settings something this call needs."
       }
@@ -632,7 +639,9 @@
         "pageOf": "Id of the document it is a page of. It is `null` if it is not a page or if the plugin cannot read that document.",
         "print": "Fingerprint of the content, which `docs.update` requires to check that the document has not changed. It is `null` if the response does not hold the whole document.",
         "tags": "Tags of the document.",
-        "title": "Title of the document. It is `null` if it has none."
+        "title": "Title of the document. It is `null` if it has none.",
+        "fields": "What the header of the document says, by the name of each field, as `docs.setFields` takes it. It is empty if there is no header, and `null` if Tisty cannot read it. Since the API 1.1.",
+        "wordsFields": "What the header its text begins with says, under that of the document. It is `null` if the text begins with none that Tisty reads. Since the API 1.1."
       }
     },
     "MarkedIdea": {
@@ -658,7 +667,9 @@
       "fields": {
         "heading": "Heading of the idea within that document. It is `null` if the reference is to the whole document or to a task.",
         "id": "Id for `tasks.get` or `docs.get`. It may belong to an item that no longer exists or is outside the plugin's reach.",
-        "kind": "Whether it is a task or a document."
+        "kind": "Whether it is a task or a document.",
+        "gone": "Whether the plugin cannot find it: it is there no longer, or it is out of its reach. Since the API 1.1.",
+        "title": "What it is called. It is `null` if it has no title or `gone` is `true`. Since the API 1.1."
       }
     },
     "InsteadKind": {
@@ -711,7 +722,8 @@
       "is": "The document that was written to.",
       "fields": {
         "id": "Id of the document.",
-        "print": "Fingerprint of the current content. It allows calling `docs.update` without reading the document again."
+        "print": "Fingerprint of the current content. It allows calling `docs.update` without reading the document again.",
+        "entry": "The entry that was written, or `null` if the call names none by an id that lasts. Since the API 1.1."
       }
     },
     "DocsUpdateArgs": {
@@ -1260,21 +1272,26 @@
     "DocEntry": {
       "is": "An entry of a document.",
       "fields": {
-        "entry": "Identifies the entry while `print` does not change.",
+        "entry": "What names it. For a plugin made for API 1.1 it goes on naming it when it moves, when it changes and when the rest of the document changes, and never names another. For one made for 1.0, only while `print` stays the same.",
         "heading": "Heading of the entry. It is `null` in the text before the first heading.",
         "level": "Level of the heading, from 1 to 6. It is `null` in the text before the first heading and in the notes of the ideas sheet.",
         "day": "Day of the entry, such as `2026-12-21`, in a type written by days. It is `null` in any other type, or if the heading is not a date of that month. Two entries can have the same day.",
-        "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading."
+        "pieces": "Content of the entry, in order. It is empty if there is nothing under the heading.",
+        "print": "Fingerprint of what this entry says, heading included, whatever the rest of the document says. It is `null` for a plugin made for API 1.0. Since the API 1.1."
       }
     },
     "DocPiece": {
       "is": "A part of an entry.",
       "fields": {
-        "entry": "Identifies the part while `print` does not change.",
+        "entry": "What names it. For a plugin made for API 1.1 it goes on naming it when it moves, when it changes and when the rest of the document changes, and never names another. For one made for 1.0, only while `print` stays the same.",
         "kind": "Type of content.",
         "text": "Content, in Markdown. In a signed part, it starts with the line of the signature. A note comes without the marks that make it one.",
         "via": "Who signed the part. It is `null` if it is not signed.",
-        "at": "Date and time written in the signature or in the note, such as `2026-12-21 18:08`, without a time zone. It is `null` if there is none."
+        "at": "Date and time written in the signature or in the note, such as `2026-12-21 18:08`, without a time zone. It is `null` if there is none.",
+        "hue": "Color of a note, or `null`. Since the API 1.1.",
+        "mark": "Mark an agent left on a note, waiting for the person, or `null`. Since the API 1.1.",
+        "print": "Fingerprint of what this part says, whatever the rest of the document says. It is `null` for a plugin made for API 1.0. Since the API 1.1.",
+        "title": "What the first line of a note says when it names no date, color or side, or `null`. For a plugin made for API 1.0 the text begins with it too. Since the API 1.1."
       }
     },
     "PieceKind": {
@@ -1296,7 +1313,8 @@
       "is": "Entries of a document, drawn.",
       "fields": {
         "items": "Entries in this response, in the order they were requested.",
-        "next": "Value to send in `after`, with the same `entries`, to get what is left. It is `null` if nothing is."
+        "next": "Value to send in `after`, with the same `entries`, to get what is left. It is `null` if nothing is.",
+        "print": "Fingerprint of what the whole document says now, the same one `docs.get` returns. Since the API 1.1."
       }
     },
     "DrawnEntry": {
@@ -1320,8 +1338,10 @@
       "fields": {
         "entry": "Identifier of the entry or part, as returned by `docs.listEntries`.",
         "id": "Id of the document, as returned by `docs.list`.",
-        "print": "Fingerprint of the document's current content. It is returned by `docs.listEntries` and by every call that writes to it.",
-        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line."
+        "print": "Fingerprint of the entry, or of the document, as returned by `docs.listEntries` or the last write. The entry changes only while it still names what it says.",
+        "text": "New text, in Markdown, without its heading. For a sticky note, without its first line, and only a note may be left empty. If omitted, the text stays.",
+        "hue": "Color of a note, or `null` for none. If omitted, it stays. Since the API 1.1.",
+        "mark": "`null` takes off the mark an agent left on a note. If omitted, it stays. Since the API 1.1."
       }
     },
     "DocsDeleteEntryArgs": {
@@ -1343,10 +1363,8 @@
     "DocsSetFieldsArgs": {
       "is": "Parameters of `docs.setFields`.",
       "fields": {
-        "id": "Id of the document, as returned by `docs.list`.",
-        "fields": "New content of each field, by its name, or `null` to remove it. The fields omitted stay.",
-        "addTags": "Tags to add, without `#`.",
-        "removeTags": "Tags to remove, without `#`."
+        "items": "The documents and what changes in each one. Either all of them change or none does.",
+        "try": "With `true`, only tells whether it can be done, without writing anything."
       }
     },
     "DocsMoveArgs": {
@@ -1365,6 +1383,51 @@
         "folder": "Id of the folder it goes in. If omitted, it is in none.",
         "hue": "One of the colours Tisty has for a folder.",
         "icon": "One of the icons Tisty draws for a folder."
+      }
+    },
+    "FieldsOf": {
+      "is": "What changes in one document.",
+      "fields": {
+        "id": "Id of the document, as returned by `docs.list`.",
+        "addTags": "Tags to add, without `#`.",
+        "fields": "What each field is to say, by its name, or `null` to remove it. The fields omitted stay.",
+        "header": "Which header the fields are in. If omitted, that of the document.",
+        "print": "Fingerprint that `docs.get` or the last write returned. The document changes only while it still names what it says. If omitted, it changes whatever it says now.",
+        "removeTags": "Tags to remove, without `#`. One written in its text is not removed."
+      }
+    },
+    "Header": {
+      "is": "Which header of a document.",
+      "values": {
+        "document": "The one of the document. It is created if it has none.",
+        "words": "The one its text begins with, under that of the document. It is never created."
+      }
+    },
+    "FieldsRead": {
+      "is": "What a header says, by the name of each field, as `docs.setFields` takes it."
+    },
+    "EntryNow": {
+      "is": "An entry as it is after a write.",
+      "fields": {
+        "entry": "What names it, as in `docs.listEntries`.",
+        "print": "Fingerprint of what it says now."
+      }
+    },
+    "NoteHue": {
+      "is": "The color of the paper of a note.",
+      "values": {
+        "pink": "Pink.",
+        "coral": "Coral.",
+        "orange": "Orange.",
+        "yellow": "Yellow.",
+        "lime": "Lime.",
+        "green": "Green.",
+        "teal": "Teal.",
+        "cyan": "Cyan.",
+        "blue": "Blue.",
+        "lavender": "Lavender.",
+        "violet": "Violet.",
+        "magenta": "Magenta."
       }
     }
   }

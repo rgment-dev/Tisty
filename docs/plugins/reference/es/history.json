@@ -21,17 +21,20 @@
     "drafts.hold": {
       "does": "Retiene lo que la persona está escribiendo, para que nada se pierda antes de guardarlo.",
       "notes": [
-        "Sirve para un documento, una entrada o una entrada que todavía no existe. Requiere el mismo acceso que escribir ahí.",
-        "Tisty comparte el borrador entre ventanas. Si la página se cierra, Tisty lo guarda cuando puede hacerlo sin conflictos y, si no, lo conserva."
+        "Sirve para un documento, una entrada, el bloque que una ventana tiene abierto o una entrada que todavía no existe. Cada lugar requiere su permiso: `docs.write` para un documento o una entrada, `blocks.write` para un bloque y `docs.add` para lo que todavía no existe.",
+        "Tisty comparte el borrador entre ventanas: lo que escriben dos de ellas se junta donde encaja y queda en dos borradores donde no.",
+        "Cuando la página se cierra, Tisty hace lo que dice `whenClosed`."
       ],
       "params": {
         "text": "Todo lo escrito hasta el momento.",
         "to": "Dónde queda cuando se guarda.",
         "draft": "Identificador de un borrador ya retenido, para continuarlo. Si se omite, se crea uno nuevo.",
-        "print": "Huella del contenido cuando la persona empezó a escribir. No se usa para algo que todavía no existe."
+        "print": "Huella del último texto que tomó esta página: de lo que había cuando la persona empezó a escribir, o de un borrador que continúa. Escribir no la cambia. Lo que todavía no existe no tiene.",
+        "was": "Todo lo que había cuando la persona empezó a escribir, en lugar de su huella, para quien guardó el texto y no la huella.",
+        "whenClosed": "Lo que Tisty hace con él cuando esta página se cierra. Si se omite, `save`. Con varias páginas, lo más prudente de lo que hayan dicho."
       },
       "errors": {
-        "denied": "El plugin no tiene `docs.add` ni `docs.write`.",
+        "denied": "El plugin no tiene el permiso que requiere ese lugar: `docs.add`, `docs.write` o `blocks.write`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "El elemento está bloqueado, archivado o cerrado.",
@@ -176,7 +179,9 @@
     "reviews.propose": {
       "does": "Propone un cambio en un documento, o un documento nuevo, sin escribirlo.",
       "notes": [
-        "La propuesta queda a la espera hasta que la persona la acepte o la rechace, así que la respuesta siempre es `waiting`."
+        "La propuesta queda a la espera hasta que la persona la acepte o la rechace, en el equipo donde se propuso.",
+        "Responde `done`, y no queda nada a la espera, cuando el documento ya dice eso.",
+        "Sin `docs.read` siempre responde `waiting`, así que no dice nada del documento, y una que no se pueda aceptar la persona solo puede rechazarla."
       ],
       "params": {
         "text": "Todo el contenido propuesto, en Markdown.",
@@ -191,17 +196,21 @@
         "locked": "El elemento está bloqueado, archivado o cerrado.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
         "changed": "El contenido cambió desde que el plugin lo leyó. No se escribió nada.",
-        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período."
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "too-big": "El texto es más largo de lo que admite un documento de Tisty.",
+        "unfit": "No se puede proponer ahí, o cambiaría lo que es el documento: su tipo, o aquello por lo que lo toma un agente."
       }
     },
     "reviews.list": {
       "does": "Lista lo que está esperando una decisión de la persona.",
       "notes": [
-        "Solo incluye lo que se refiere a cosas que el plugin puede leer."
+        "Solo incluye lo que se refiere a cosas que el plugin puede leer.",
+        "Lo más reciente va primero. También incluye lo que propuso el propio plugin."
       ],
       "params": {
         "of": "Sobre qué es, o una carpeta para todo lo que hay en ella. Si se omite, todo.",
-        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente."
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente.",
+        "kinds": "Solo estos tipos. Si se omite, todos."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `reviews.read`.",
@@ -217,12 +226,14 @@
       ],
       "params": {
         "review": "Identificador del pendiente, como lo devuelve `reviews.list` o una llamada que respondió `waiting`.",
-        "suggest": "Respuesta marcada al inicio. Si se omite, ninguna."
+        "suggest": "Respuesta marcada al inicio. Si se omite, ninguna.",
+        "print": "Huella del contenido que el plugin vio a la espera. Si ahora espera otro contenido, la llamada se rechaza y no se abre nada."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `reviews.read`, o no hubo un clic ni una tecla justo antes.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
-        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "changed": "El contenido a la espera ya no es el que nombra `print`. No se abrió nada."
       }
     },
     "reviews.drop": {
@@ -252,7 +263,9 @@
         "text": "Todo lo escrito hasta el momento.",
         "to": "Dónde queda cuando se guarda.",
         "draft": "Identificador de un borrador ya retenido, para continuarlo. Si se omite, se crea uno nuevo.",
-        "print": "Huella del contenido cuando la persona empezó a escribir. No se usa para algo que todavía no existe."
+        "print": "Huella del último texto que tomó esta página: de lo que había cuando la persona empezó a escribir, o de un borrador que continúa. Escribir no la cambia. Lo que todavía no existe no tiene.",
+        "was": "Todo lo que había cuando la persona empezó a escribir, en lugar de su huella, para quien guardó el texto y no la huella.",
+        "whenClosed": "Lo que Tisty hace con él cuando esta página se cierra. Si se omite, `save`. Con varias páginas, lo más prudente de lo que hayan dicho."
       }
     },
     "DraftsGetArgs": {
@@ -322,14 +335,16 @@
       "is": "Parámetros de `reviews.list`.",
       "fields": {
         "of": "Sobre qué es, o una carpeta para todo lo que hay en ella. Si se omite, todo.",
-        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente."
+        "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente.",
+        "kinds": "Solo estos tipos. Si se omite, todos."
       }
     },
     "ReviewsOpenArgs": {
       "is": "Parámetros de `reviews.open`.",
       "fields": {
         "review": "Identificador del pendiente, como lo devuelve `reviews.list` o una llamada que respondió `waiting`.",
-        "suggest": "Respuesta marcada al inicio. Si se omite, ninguna."
+        "suggest": "Respuesta marcada al inicio. Si se omite, ninguna.",
+        "print": "Huella del contenido que el plugin vio a la espera. Si ahora espera otro contenido, la llamada se rechaza y no se abre nada."
       }
     },
     "ReviewsDropArgs": {
@@ -350,7 +365,7 @@
         "file": "Un archivo o una carpeta dentro de `place`, con su ruta desde el lugar, con `/`. Si se omite, es el lugar mismo.",
         "attached": "Un archivo guardado dentro de Tisty, como lo nombra `files.list`.",
         "own": "Un dato que el plugin guarda para sí, con la clave que recibió `store.set`.",
-        "talk": "Una conversación con un agente, como la nombra `talks.list`.",
+        "talk": "Una conversación con un agente.",
         "review": "Algo que espera una decisión de la persona, como lo nombra `reviews.list`: lo propuesto, o el lado externo de un conflicto.",
         "script": "Un script del plugin que la persona autorizó, con el nombre que recibió `processes.keep`.",
         "mirror": "Nombre de una sincronización, para leer lo que escribiría en uno de sus archivos. Va con `of` y `to`, y solo se puede leer.",
@@ -442,10 +457,13 @@
       }
     },
     "DraftFor": {
-      "is": "Dónde queda un borrador cuando se guarda. Lleva solo uno de los dos campos.",
+      "is": "Dónde queda un borrador cuando se guarda. Tiene una de tres formas: `of`; `block`; o `kind`, con `title` y `note` si hace falta.",
       "fields": {
         "of": "Un documento o una entrada que ya existe.",
-        "kind": "Para una entrada que todavía no existe: el tipo de documento que la recibe, o el documento mismo, como en `docs.addEntry`."
+        "kind": "Para una entrada que todavía no existe: el tipo de documento que la recibe, o el documento mismo, como en `docs.addEntry`.",
+        "block": "El bloque que esta ventana tiene abierto. Solo esa ventana lo recibe.",
+        "note": "Para una entrada que todavía no existe: si es una nota breve y no un texto, como en `docs.addEntry`.",
+        "title": "Para una entrada que todavía no existe: cómo nombrar el documento que la recibe, si todavía no hay ninguno, como en `docs.addEntry`."
       }
     },
     "DraftCard": {
@@ -454,8 +472,10 @@
         "at": "Cuándo se retuvo por última vez, en UTC.",
         "draft": "Identificador del borrador, que se usa en las demás llamadas.",
         "state": "Si el contenido sobre el que se escribió sigue ahí.",
-        "text": "Lo escrito hasta el momento.",
-        "to": "Dónde queda cuando se guarda."
+        "text": "Lo escrito hasta el momento. Otra página puede haber escrito una parte.",
+        "to": "Dónde queda cuando se guarda.",
+        "print": "Nombra ese texto. Una página que lo toma envía esta huella desde entonces; una que no, sigue con la que tenía.",
+        "whenClosed": "Lo que Tisty hace con él cuando su página se cierra."
       }
     },
     "DraftState": {
@@ -551,7 +571,11 @@
         "mine": "`true` si lo propuso el propio plugin, así que puede retirarlo.",
         "of": "Sobre qué es, o `null` si todavía no existe.",
         "review": "Identificador del pendiente, que se usa en las demás llamadas.",
-        "said": "Qué es, en el idioma de la persona."
+        "said": "Qué es, en el idioma de la persona.",
+        "notes": "Lo que la persona debe saber antes de decidir, como que el documento cambió desde entonces. Una línea cada una, en su idioma.",
+        "print": "Nombra el contenido que espera, para que `reviews.open` muestre justo ese.",
+        "title": "Cómo se llamaría según el contenido que espera, o `null` si no da un título.",
+        "why": "El motivo, como se lo dijo a la persona quien lo propuso, o `null`."
       }
     },
     "ReviewKind": {
@@ -569,6 +593,20 @@
         "take": "Aceptar lo propuesto, o lo que vino de fuera.",
         "leave": "Dejarlo como está en Tisty.",
         "merge": "Combinar ambos."
+      }
+    },
+    "TheBlock": {
+      "is": "El bloque que una ventana del plugin tiene abierto.",
+      "values": {
+        "open": "El de la ventana que lo pide."
+      }
+    },
+    "WhenClosed": {
+      "is": "Lo que Tisty hace por su cuenta con lo retenido cuando su página se cierra.",
+      "values": {
+        "save": "Se guarda si entra sin conflictos y, si no, se conserva.",
+        "keep": "Se conserva, sin preguntar a nadie.",
+        "ask": "Se conserva, y la ventana de un bloque pregunta a la persona antes de cerrarse sobre él."
       }
     }
   }

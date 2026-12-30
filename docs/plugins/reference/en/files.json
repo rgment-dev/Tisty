@@ -13,10 +13,11 @@
         "endings": "File extensions the plugin accepts, without the dot. If omitted, any.",
         "once": "With `true`, the choice is for this time only: it is forgotten when the page closes. If omitted, it is permanent.",
         "place": "A place the plugin already has, to do more there or to say where it goes on this computer.",
-        "suggest": "Paths where the person may want to look. Each can start with `{home}`. Tisty shows the ones that exist and never tells the plugin which."
+        "suggest": "Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are.",
+        "distros": "With `true`, also looks for what it suggests in each Linux distribution on this computer. It needs `platform.wsl`."
       },
       "errors": {
-        "denied": "The permission is missing, or the person did not click or press a key right before.",
+        "denied": "A permission is missing, such as `platform.wsl` for `distros`, or the person did not click or press a key right before.",
         "full": "The plugin reached the limit of what it can keep or do in a while.",
         "invalid": "A parameter is missing, does not exist or is not well formed.",
         "missing": "The plugin does not have the place named in `place`.",
@@ -107,7 +108,8 @@
         "endings": "File extensions the plugin accepts, without the dot. If omitted, any.",
         "once": "With `true`, the choice is for this time only: it is forgotten when the page closes. If omitted, it is permanent.",
         "place": "A place the plugin already has, to do more there or to say where it goes on this computer.",
-        "suggest": "Paths where the person may want to look. Each can start with `{home}`. Tisty shows the ones that exist and never tells the plugin which."
+        "suggest": "Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are.",
+        "distros": "With `true`, also looks for what it suggests in each Linux distribution on this computer. It needs `platform.wsl`."
       }
     },
     "PlaceKind": {
@@ -142,7 +144,9 @@
         "place": "Name of the place in other calls. It never says where it is.",
         "state": "State of the place on this computer.",
         "title": "Name the person sees for it.",
-        "uses": "What the person lets the plugin do there."
+        "uses": "What the person lets the plugin do there.",
+        "distro": "The Linux distribution it is in, or `null`.",
+        "suggested": "The name the plugin suggested it by, or `null` if the person looked for it."
       }
     },
     "PlaceState": {
@@ -152,7 +156,9 @@
         "missing": "It was chosen, but it is not there now.",
         "unset": "It was chosen on another computer, and nobody has said where it goes on this one.",
         "not-here": "The person said it does not go on this computer.",
-        "barred": "The operating system does not let Tisty in."
+        "barred": "The operating system does not let Tisty in.",
+        "moved": "What it was suggested by leads somewhere else now. It is read as before, and nothing is written there until the person chooses again.",
+        "stopped": "It is in a Linux distribution that is not running. Tisty does not start it."
       }
     },
     "PlacesListArgs": {
@@ -264,6 +270,13 @@
         "answer": "How it ended.",
         "cite": "Markdown that shows the file in a document, or `null` if it was not kept.",
         "things": "The file, to name it in other calls."
+      }
+    },
+    "Suggest": {
+      "is": "A place a plugin suggests.",
+      "fields": {
+        "at": "Where it is: `{home}/notes`, `{env:NOTES_HOME|{home}/notes}` for a folder a variable may move, or `{home}/notes-*` for each one whose name starts so.",
+        "place": "What the plugin calls it: lowercase letters, digits and hyphens. It names the place on every computer."
       }
     }
   }

@@ -23,7 +23,9 @@
         "Sirve con cualquier llamada que lea lo que Tisty ya sabe, y requiere el permiso de esa llamada.",
         "`live.changed` entrega el resultado la primera vez y de nuevo con cada cambio, sin páginas, sin repeticiones y sin datos antiguos.",
         "La vigilancia termina cuando se cierra la página.",
-        "No se puede vigilar la red ni un programa."
+        "No se puede vigilar la red ni un programa.",
+        "`docs.draw` siempre dibuja lo que el documento dice ahora, sea cual sea su `print`.",
+        "Una página vigila hasta 16 cosas."
       ],
       "params": {
         "method": "Nombre de una llamada que lee lo que Tisty guarda, como `tasks.list`.",
@@ -33,7 +35,8 @@
         "denied": "El plugin no tiene el permiso de la llamada indicada en `method`.",
         "full": "La página vigila demasiadas cosas.",
         "invalid": "Lo que envía `args` no es lo que admite esa llamada. `data.field` indica el parámetro.",
-        "unfit": "Esa llamada no se puede vigilar."
+        "unfit": "Esa llamada no se puede vigilar.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
       }
     },
     "live.drop": {

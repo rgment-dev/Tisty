@@ -193,19 +193,20 @@
       }
     },
     "card.copyPath": {
-      "does": "Copies the full path of one of the document's files to the clipboard, so the person can open it.",
+      "does": "Copies to the clipboard the full path of one of the document's files, or of something in a place the person chose, so the person can open it.",
       "notes": [
         "Requires a click or a key press by the person inside the card, at most one second earlier. Each one allows a single call.",
         "The plugin never receives the full path. Where the plugin sees `{home}`, Tisty copies the person's actual home folder."
       ],
       "params": {
         "kind": "Kind of item the path belongs to.",
-        "path": "File whose path is copied, as returned by `agents.get` in `path`."
+        "path": "File whose path is copied, as returned by `agents.get` in `path`. With the kind `place`, it is the file or the folder inside the place, by its path from it, with `/`, or `.` for the place itself.",
+        "place": "Only with the kind `place`, and always with it: the place, as named by `places.list`. The plugin has to be allowed to read there, or to bring files in from there. Since the API 1.1."
       },
       "errors": {
         "denied": "One of the two permissions is missing, the page is not a card, or there was no recent click or key press by the person.",
-        "missing": "The document has no such file.",
-        "invalid": "`kind` is not one of the accepted values, or `path` is not text.",
+        "missing": "The document has no such file, or, with `place`, there is nothing there that the plugin may read or bring in.",
+        "invalid": "`kind` is not one of the accepted values, `path` is not text, or `place` is missing with the kind `place` or sent with another.",
         "failed": "It could not be copied to the clipboard."
       }
     },
@@ -395,13 +396,14 @@
       }
     },
     "tree.show": {
-      "does": "Sets the rows that the agents folder shows in the sidebar.",
+      "does": "Sets the rows that a folder shows in the sidebar.",
       "notes": [
         "Tisty draws the rows with the texts from the manifest. The plugin only sends the names of agents and skills, and those of the options of the + button.",
         "A row that names something the plugin cannot read, or something outside the folder, is left out without an error. Documents that no row names appear at the end, so that none is hidden.",
         "An `action` row appears only while the plugin has the permission `ui.commands`.",
         "Tisty keeps the last rows on this computer and shows them when it opens, until the plugin is turned off, removed or updated.",
-        "Only one plugin shows the folder at a time: Tisty's official one, or another if the person chose it."
+        "Only one plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id.",
+        "A `docs` row shows the documents that meet a filter. Tisty looks for them again each time one changes, also with every page of the plugin closed. Up to 50 rows of a tree may ask."
       ],
       "params": {
         "rows": "All the rows. Each call completely replaces those of the previous one.",
@@ -411,7 +413,7 @@
       "errors": {
         "denied": "The plugin does not have the `ui.trees` permission.",
         "missing": "The manifest does not declare that id under `trees`.",
-        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, or a name does not fit on one line.",
+        "invalid": "A row uses something the manifest does not declare, a document or a folder appears twice, an `action` row is repeated within the same level, or a name does not fit on one line. Also if more than 50 rows are of the `docs` kind, or one of them asks by `parent`.",
         "too-big": "There are too many rows or levels, or the data is too large.",
         "busy": "Too many calls were made in one second."
       }
@@ -565,14 +567,16 @@
     "CardThing": {
       "is": "Kind of item a card refers to.",
       "values": {
-        "agent-place": "A file of a document in the agents folder, identified by the `path` that `agents.get` returns."
+        "agent-place": "A file of a document in the agents folder, identified by the `path` that `agents.get` returns.",
+        "place": "Something in a place outside Tisty that the person chose for the plugin. Only `card.copyPath` takes it."
       }
     },
     "CardCopyPathArgs": {
       "is": "Parameters of `card.copyPath`.",
       "fields": {
         "kind": "Kind of item the path belongs to.",
-        "path": "File whose path is copied, as returned by `agents.get` in `path`."
+        "path": "File whose path is copied, as returned by `agents.get` in `path`. With the kind `place`, it is the file or the folder inside the place, by its path from it, with `/`, or `.` for the place itself.",
+        "place": "Only with the kind `place`, and always with it: the place, as named by `places.list`. The plugin has to be allowed to read there, or to bring files in from there. Since the API 1.1."
       }
     },
     "CardOpenMenuArgs": {
@@ -735,12 +739,17 @@
       "fields": {
         "add": "The + button of the section. Only in `section` rows.",
         "id": "In `section`, id of a section declared in the manifest, not repeated at the same level. In `folder` and `doc`, id of a folder or a document inside the agents folder, used only once across all the rows. In `action`, id of an action declared in the manifest, not repeated at the same level.",
-        "kind": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document; `action`, a row with the title of an action that runs its command.",
+        "kind": "Type of row: `section`, a section from the manifest; `folder`, a subfolder; `group`, several documents under the name of an agent or a skill; `doc`, a document; `docs`, the documents that meet a filter; `action`, a row with the title of an action that runs its command.",
         "rows": "Rows it contains. In `folder`, anything in the folder that is not named appears afterwards, drawn by Tisty.",
         "name": "Name of an agent or a skill, on one line. If the group holds the files of a single skill, it can be collapsed. Only in `group` rows.",
-        "note": "Short text to the right. In a `group` row over the files of a single skill, it takes the place of the number of files. Only in `doc`, `group` and `action` rows.",
-        "icon": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. Only in `doc` rows.",
-        "state": "Id of a state declared in the manifest. In `doc`, if the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. Only in `doc` and `action` rows."
+        "note": "Short text to the right. In a `group` row over the files of a single skill, it takes the place of the number of files. In a `docs` row, it is that of each document (`TreeNoteOf`). Only in `doc`, `docs`, `group` and `action` rows.",
+        "icon": "Icon of the document, one of those the manifest accepts. Without it, the one Tisty gives it. In a `docs` row, it is that of each document. Only in `doc` and `docs` rows.",
+        "state": "Id of a state declared in the manifest. In `doc`, if the document changes, Tisty shows the state as unconfirmed until the next call to `tree.show`. In `docs`, it is the part or the field that says how each document stands, with the id of a state; any other word is none. Only in `doc`, `docs` and `action` rows.",
+        "where": "Which documents, among those of the folder that the plugin may read. A page of a document is no row, so `parent` is refused. With `head`, the one it tells goes before the others in its group. Only in `docs` rows. Since the API 1.1.",
+        "by": "The parts or the fields that say what goes together, up to 3. They make one group, not one inside another, called what the last one says. If omitted, the documents go one after another. A document that lacks one is in no group and goes after the rows like any other. With `head`, a group of one is only its document. Only in `docs` rows. Since the API 1.1.",
+        "first": "What goes first among what `by` says. The others go by their names. Only in `docs` rows. Since the API 1.1.",
+        "names": "How to say what a part or a field says, by what it says. If omitted, as it is said. Only in `docs` rows. Since the API 1.1.",
+        "sort": "How the documents go in their group. Only in `docs` rows. Since the API 1.1."
       }
     },
     "TreeAdd": {
@@ -770,6 +779,22 @@
         "rows": "All the rows. Each call completely replaces those of the previous one.",
         "tree": "Id given to these rows under `trees` in the manifest.",
         "folder": "Id of the folder these rows go in, only for a tree whose folder the person chooses. The person has to have the plugin show it, and the plugin has to be able to read it. Since the API 1.1."
+      }
+    },
+    "TreeNoteOf": {
+      "is": "The few words at the right of each document of a `docs` row.",
+      "fields": {
+        "id": "Id of a note of the tree in the manifest.",
+        "from": "The part or the field that says what goes where the note says `{name}`: it is there when the note says it, and only then. A document that says nothing there has no note."
+      }
+    },
+    "TreeSort": {
+      "is": "What documents go by, once they meet the filter of a row.",
+      "values": {
+        "order": "As the person has them.",
+        "title": "By their titles.",
+        "changed": "The last changed first.",
+        "made": "The last made first."
       }
     }
   }

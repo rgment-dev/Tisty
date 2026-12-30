@@ -68,8 +68,6 @@
   "secrets.pass": "Recibir también las claves y contraseñas que aparezcan en los archivos o en lo que responda un agente.",
   "sends.confirmed": "Enviar cosas fuera mientras el plugin conversa con agentes. La persona ve y autoriza cada envío.",
   "store.synced": "Llevar los datos propios del plugin a los otros equipos de la persona.",
-  "talks.open": "Abrir uno de los agentes de la persona para conversar. El plugin ve lo que el agente lea del equipo, también fuera de las carpetas que se le dieron. Cada mensaje lo envía la persona.",
-  "talks.send": "Enviar mensajes al agente sin que la persona los revise antes. El agente puede leer y enviar fuera lo que le pidan.",
   "tasks.change": "Cambiar tareas: título, lista, días, prioridad, recordatorios, etiquetas y pasos.",
   "tasks.close": "Completar tareas y volver a abrirlas."
 }

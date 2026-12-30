@@ -13,10 +13,11 @@
         "endings": "Extensiones de archivo que admite el plugin, sin el punto. Si se omite, cualquiera.",
         "once": "Con `true`, la elección es solo para esta vez: se olvida al cerrar la página. Si se omite, es permanente.",
         "place": "Un lugar que el plugin ya tiene, para hacer algo más en él o para indicar dónde está en este equipo.",
-        "suggest": "Rutas donde la persona podría querer buscar. Cada una puede empezar con `{home}`. Tisty muestra las que existen y nunca le dice al plugin cuáles son."
+        "suggest": "Dónde podría querer buscar la persona. Tisty se lo muestra todo, con lo que todavía no existe aparte, y nunca le dice al plugin cuáles existen.",
+        "distros": "Con `true`, también busca lo que sugiere en cada distribución de Linux de este equipo. Requiere `platform.wsl`."
       },
       "errors": {
-        "denied": "Falta el permiso, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "denied": "Falta un permiso, como `platform.wsl` para `distros`, o la persona no hizo clic ni presionó una tecla justo antes.",
         "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
         "invalid": "Falta un parámetro, no existe o no está bien formado.",
         "missing": "El plugin no tiene el lugar indicado en `place`.",
@@ -107,7 +108,8 @@
         "endings": "Extensiones de archivo que admite el plugin, sin el punto. Si se omite, cualquiera.",
         "once": "Con `true`, la elección es solo para esta vez: se olvida al cerrar la página. Si se omite, es permanente.",
         "place": "Un lugar que el plugin ya tiene, para hacer algo más en él o para indicar dónde está en este equipo.",
-        "suggest": "Rutas donde la persona podría querer buscar. Cada una puede empezar con `{home}`. Tisty muestra las que existen y nunca le dice al plugin cuáles son."
+        "suggest": "Dónde podría querer buscar la persona. Tisty se lo muestra todo, con lo que todavía no existe aparte, y nunca le dice al plugin cuáles existen.",
+        "distros": "Con `true`, también busca lo que sugiere en cada distribución de Linux de este equipo. Requiere `platform.wsl`."
       }
     },
     "PlaceKind": {
@@ -142,7 +144,9 @@
         "place": "Nombre del lugar en las demás llamadas. Nunca indica dónde está.",
         "state": "Estado del lugar en este equipo.",
         "title": "Nombre con el que lo ve la persona.",
-        "uses": "Lo que la persona le permite al plugin hacer ahí."
+        "uses": "Lo que la persona le permite al plugin hacer ahí.",
+        "distro": "La distribución de Linux en la que está, o `null`.",
+        "suggested": "El nombre con el que lo sugirió el plugin, o `null` si lo buscó la persona."
       }
     },
     "PlaceState": {
@@ -152,7 +156,9 @@
         "missing": "Se eligió, pero ahora no está.",
         "unset": "Se eligió en otro equipo, y nadie ha indicado dónde está en este.",
         "not-here": "La persona dijo que no corresponde a este equipo.",
-        "barred": "El sistema operativo no deja entrar a Tisty."
+        "barred": "El sistema operativo no deja entrar a Tisty.",
+        "moved": "La ruta con la que se sugirió ahora lleva a otro sitio. Se lee como antes, y no se escribe nada ahí hasta que la persona vuelva a elegir.",
+        "stopped": "Está en una distribución de Linux que no se está ejecutando. Tisty no la inicia."
       }
     },
     "PlacesListArgs": {
@@ -264,6 +270,13 @@
         "answer": "Cómo terminó.",
         "cite": "Markdown que muestra el archivo en un documento, o `null` si no se guardó.",
         "things": "El archivo, para indicarlo en otras llamadas."
+      }
+    },
+    "Suggest": {
+      "is": "Un lugar que sugiere un plugin.",
+      "fields": {
+        "at": "Dónde está: `{home}/notes`, `{env:NOTES_HOME|{home}/notes}` para una carpeta que una variable puede mover, o `{home}/notes-*` para cada una cuyo nombre empiece así.",
+        "place": "Cómo lo llama el plugin: letras minúsculas, números y guiones. Nombra el lugar en todos los equipos."
       }
     }
   }

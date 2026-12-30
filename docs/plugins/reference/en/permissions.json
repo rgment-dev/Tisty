@@ -68,8 +68,6 @@
   "secrets.pass": "Also receive the keys and passwords that appear in files or in what an agent answers.",
   "sends.confirmed": "Send things out while the plugin talks with agents. The person sees and allows each one.",
   "store.synced": "Take the plugin's own data to the person's other computers.",
-  "talks.open": "Open one of the person's agents to talk with it. The plugin sees what the agent reads on the computer, also outside the folders it was given. The person sends each message.",
-  "talks.send": "Send messages to the agent without the person checking them first. The agent can read and send out what it is asked to.",
   "tasks.change": "Change tasks: title, list, days, priority, reminders, tags and steps.",
   "tasks.close": "Complete tasks and open them again."
 }
