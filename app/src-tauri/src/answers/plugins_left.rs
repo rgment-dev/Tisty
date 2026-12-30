@@ -12,6 +12,7 @@ use tisty_core::model::Kept;
 use tisty_core::state::State;
 
 use crate::plugin_next::drafts;
+use crate::plugin_synced;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, held};
 
@@ -74,14 +75,11 @@ pub fn called(paths: &Paths, texts: Vec<String>, name: &str) {
     }
 }
 
-fn staying(paths: &Paths, id: &str) -> Answer<Staying> {
+fn staying(paths: &Paths, whose: &Whose) -> Answer<Staying> {
+    let id = &whose.plugin;
     let kept = named::kept_for(paths.data(), id).into_iter();
-    let shelf = Shelf::of(paths);
-    let waits = |loose| {
-        let plugin = id.to_owned();
-        shelf.undecided(&Whose { plugin, loose })
-    };
-    let proposed = waits(false).and_then(|some| Ok(some + waits(true)?));
+    // Only of the very one installed: what another of that id proposed can no longer be taken, whether this one goes or not.
+    let proposed = Shelf::of(paths).undecided(whose);
     Ok(Staying {
         versions: kept.filter(|one| one.keep.name.is_some()).count(),
         unsaved: drafts::held_by(paths, id).map_err(unreadable)?.len(),
@@ -140,7 +138,8 @@ pub fn plugin_staying(
 ) -> Answer<Staying> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let paths = held(&session).paths.clone();
-    staying(&paths, &id)
+    let record = super::record_of(&paths.plugins(), &id)?;
+    staying(&paths, &plugin_synced::whose(&record))
 }
 
 #[tauri::command(async)]

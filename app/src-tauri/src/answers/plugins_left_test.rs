@@ -198,13 +198,13 @@ fn before_it_goes_only_what_that_plugin_named_holds_and_proposed_is_counted() {
     keep("four", "other", Some("Theirs"));
     room.holds(PLUGIN, new(), "a");
 
+    let whose = |plugin: &str, loose| Whose {
+        plugin: plugin.to_owned(),
+        loose,
+    };
     let propose = |plugin: &str, loose, text: &str| {
-        let by = Whose {
-            plugin: plugin.to_owned(),
-            loose,
-        };
         let asked = awaiting::Asked {
-            by: &by,
+            by: &whose(plugin, loose),
             of: None,
             text,
             now: None,
@@ -225,7 +225,9 @@ fn before_it_goes_only_what_that_plugin_named_holds_and_proposed_is_counted() {
         unsaved,
         proposed,
     };
-    assert_eq!(staying(paths, PLUGIN).unwrap(), said(2, 1, 3));
-    assert_eq!(staying(paths, "other").unwrap(), said(1, 0, 1));
-    assert_eq!(staying(paths, "acme.none").unwrap(), said(0, 0, 0));
+    let of = |plugin, loose| staying(paths, &whose(plugin, loose)).unwrap();
+    assert_eq!(of(PLUGIN, false), said(2, 1, 2));
+    assert_eq!(of(PLUGIN, true), said(2, 1, 1));
+    assert_eq!(of("other", false), said(1, 0, 1));
+    assert_eq!(of("acme.none", false), said(0, 0, 0));
 }
