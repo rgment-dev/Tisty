@@ -66,6 +66,22 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "live.drop": { any: [], does: "reads" },
   "live.watch": { any: [], does: "reads" },
   // mirror
+  "mirror.list": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "reads",
+  },
+  "mirror.pause": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "writes",
+  },
+  "mirror.run": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "writes",
+  },
+  "mirror.set": {
+    any: ["mirror.in", "mirror.out", "mirror.obeyed", "mirror.runnable"],
+    does: "asks",
+  },
   // network
   "network.askSite": { any: ["network.site", "network.local"], does: "asks" },
   // places

@@ -203,7 +203,7 @@ fn a_permission_that_was_there_already_is_never_turned_on_by_another() {
 struct Whole {
     id: &'static str,
     why: &'static str,
-    /// The calls that have to prove it. None is there yet: whoever answers the first one proves it, or it leaves the table.
+    /// The calls that still have to prove it: whoever answers the first one proves it, or it leaves the table.
     proved_by: &'static [&'static str],
 }
 
@@ -220,12 +220,12 @@ const GIVEN_WHOLE: &[Whole] = &[
     Whole {
         id: "mirror.obeyed",
         why: PLACES,
-        proved_by: &["mirror.set", "mirror.run"],
+        proved_by: &[],
     },
     Whole {
         id: "mirror.runnable",
         why: PLACES,
-        proved_by: &["mirror.set", "mirror.run"],
+        proved_by: &[],
     },
     Whole {
         id: "files.read",

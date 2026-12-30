@@ -92,16 +92,6 @@ fn only_what_writes_says_by_itself_that_something_changed() {
 }
 
 #[test]
-fn a_mirror_is_there_only_once_tisty_keeps_it_in_step_by_itself() {
-    let set = doors().find(|one| one.name == "mirror.set").unwrap();
-    assert!(
-        !set.ready,
-        "mirror.set answers now: prove here, over a real file, that a change in the document reaches it and one in it \
-         reaches the document, with nobody calling mirror.run"
-    );
-}
-
-#[test]
 fn a_record_that_says_a_waiting_permission_was_given_opens_nothing() {
     use tisty_plugin::permission::{TABLE, all};
     for one in all().skip(TABLE.len()).map(|one| one.id) {

@@ -824,4 +824,4 @@ fn agreed(
 
 #[cfg(test)]
 #[path = "setting_test.rs"]
-mod tests;
+pub(crate) mod tests;

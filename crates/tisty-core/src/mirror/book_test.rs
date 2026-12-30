@@ -11,6 +11,7 @@ fn row(at: &Path, words: &str) -> Row {
         before: Vec::new(),
         words: print,
         finish: Finish::default(),
+        shaped: false,
         part: None,
     }
 }

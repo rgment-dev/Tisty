@@ -1,0 +1,301 @@
+//! A document and a file whose form only their plugin knows. What one turns into on the other side is asked before the
+//! round, which looks it up and wakes nobody: each side is told by its own print, for no form joins the two.
+
+use std::io::ErrorKind;
+
+use super::form::blank;
+use super::round::{Meant, Round, away, covered, reached, row, said, turns, went};
+use super::{Act, Book, Case, Desk, Drift, Finish, Row, Side, Thing, Why, decide};
+use crate::docs::{BODY_AT_MOST, READ_AT_MOST, settled};
+use crate::linked::printed;
+use crate::pieces::{connects_by_name, connects_by_words, holds_settings};
+use crate::shaping::{Cut, LARGEST};
+
+/// What the plugin gave for a document and its file. It holds only while both still have these prints.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Formed {
+    pub there: Option<String>,
+    /// That of the words of the document.
+    pub here: String,
+    pub gives: Result<Gives, Why>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Gives {
+    /// What the document is to say.
+    Words(String),
+    /// What the file is to say.
+    File(Vec<u8>),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Shaped<'a> {
+    pub cut: &'a Cut,
+    /// Not turned yet, it waits for the next round.
+    pub formed: Option<&'a Formed>,
+}
+
+/// One that has to be turned before a round can do anything with it.
+#[derive(Debug, Clone)]
+pub struct Unformed<'a> {
+    pub thing: &'a Thing<'a>,
+    /// The side the other one is made from.
+    pub from: Side,
+    pub here: String,
+    pub there: Option<String>,
+}
+
+enum Does<'a> {
+    Note,
+    Write(&'a [u8]),
+    Bring(String),
+}
+
+/// Those a round would write or bring now, and the files Tisty never wrote, which may say the same already.
+pub fn unformed<'a>(book: &Book, things: &'a [Thing<'a>]) -> Vec<Unformed<'a>> {
+    let turns = things.iter().zip(turns(book, things));
+    turns
+        .filter_map(|(thing, turn)| {
+            thing.shaped?;
+            let meant = meant(book, thing, turn?);
+            Some(Unformed {
+                thing,
+                from: source(thing, meant.act)?,
+                here: meant.here?,
+                there: meant.there,
+            })
+        })
+        .collect()
+}
+
+fn source(one: &Thing, act: Act) -> Option<Side> {
+    match act {
+        Act::Write => Some(Side::Doc),
+        Act::Bring => Some(Side::File),
+        Act::Wait(Why::Stranger) if one.ways.out => Some(Side::Doc),
+        Act::Wait(Why::Stranger) => Some(Side::File),
+        _ => None,
+    }
+}
+
+/// The print of the file, and all it says unless it is a long one.
+fn on_disk(one: &Thing) -> Result<Option<(String, Option<Vec<u8>>)>, Why> {
+    let long = match std::fs::metadata(&one.at) {
+        // A pipe would keep whoever reads it waiting for good.
+        Ok(meta) if !meta.is_file() => return Err(Why::Failed),
+        Ok(meta) => meta.len(),
+        Err(why) if why.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(Why::Failed),
+    };
+    if long <= READ_AT_MOST {
+        let now = crate::linked::on_disk(&one.at).map_err(|why| said(&why))?;
+        return Ok(now.map(|now| (printed(&now), Some(now))));
+    }
+    // Nobody looks through all of it here, so one that could connect a program does not pass.
+    if long > LARGEST || holds_settings(&one.at) {
+        return Err(Why::TooBig);
+    }
+    let print = crate::attach::fingerprint_of(&one.at).map_err(|_| Why::Failed)?;
+    Ok(Some((print, None)))
+}
+
+/// What a round would do, before any look at what the plugin gave.
+pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
+    let now = match reached(one).and_then(|()| on_disk(one)) {
+        Ok(now) => now,
+        Err(why) => return Meant::waits(why),
+    };
+    let (there, text) = now.map_or((None, None), |(print, text)| (Some(print), text));
+    let here = printed(one.words.as_bytes());
+    let told = |act, lost| Meant {
+        here: Some(here.clone()),
+        there: there.clone(),
+        lost,
+        ..Meant::only(act)
+    };
+    let connects = |text: &[u8]| connects_by_words(&one.at, text);
+    if connects_by_name(one.root, &one.at) || text.as_deref().is_some_and(connects) {
+        return told(Act::Wait(Why::Connects), false);
+    }
+    if away(book, one, emptied, &here) {
+        return told(Act::Wait(Why::NoPlace), true);
+    }
+    // A long one says something, whatever it is.
+    let text = text.unwrap_or_else(|| b"-".to_vec());
+    let base = book
+        .row(&one.at)
+        .filter(|row| row.doc == one.doc || there.as_ref() == Some(&row.file))
+        .map(|row| anew(row, one, &here));
+    let drift = drift(base.as_ref(), &here, there.as_deref(), text);
+    let case = Case {
+        ways: one.ways,
+        asks: one.asks,
+        others: one.others,
+        elsewhere: one.elsewhere,
+        first: one.first,
+        blank: blank(one.words),
+        seen: there.as_deref(),
+        answer: book.answered(&one.at),
+    };
+    let act = match decide(&drift, &here, &case) {
+        // Of what both said last there is only the print of the file, and nothing to join them by.
+        Act::Weave => Act::Wait(Why::Both),
+        act => one.told(act),
+    };
+    told(act, false)
+}
+
+fn drift(base: Option<&Row>, here: &str, there: Option<&str>, now: Vec<u8>) -> Drift {
+    let (base, there) = match (base, there) {
+        (None, None) => return Drift::New,
+        (Some(_), None) => return Drift::Gone,
+        (None, Some(_)) => return Drift::Stranger { now },
+        (Some(base), Some(there)) => (base, there),
+    };
+    match (base.words == here, base.file == there) {
+        (true, true) => Drift::Same,
+        (false, true) => Drift::Doc,
+        _ if base.before.iter().any(|one| one == there) => Drift::Older { now },
+        (true, false) => Drift::File { now },
+        (false, false) => Drift::Both { now },
+    }
+}
+
+/// What was agreed under another form is made again, from the document where it may go out.
+pub(super) fn anew(row: &Row, one: &Thing, here: &str) -> Row {
+    let row = row.clone();
+    match (row.shaped == one.shaped.is_some(), one.ways.out) {
+        (true, _) => row,
+        (false, true) => Row {
+            said: String::new(),
+            words: String::new(),
+            ..row
+        },
+        (false, false) => Row {
+            said: here.to_owned(),
+            words: here.to_owned(),
+            file: String::new(),
+            before: Vec::new(),
+            ..row
+        },
+    }
+}
+
+fn does<'a>(book: &Book, one: &Thing<'a>, meant: &Meant) -> Result<(Act, Does<'a>), Why> {
+    let from = match (source(one, meant.act), meant.act) {
+        (Some(from), _) => from,
+        (None, Act::Wait(why)) => return Err(why),
+        (None, act) => return Ok((act, Does::Note)),
+    };
+    let formed = one.shaped.and_then(|one| one.formed);
+    let formed = formed
+        .filter(|formed| meant.here.as_ref() == Some(&formed.here) && meant.there == formed.there);
+    let stranger = meant.act == Act::Wait(Why::Stranger);
+    let gives = match formed.map(|one| &one.gives) {
+        _ if stranger && !matches!(formed, Some(Formed { gives: Ok(_), .. })) => {
+            return Err(Why::Stranger);
+        }
+        None => return Err(Why::Moving),
+        Some(gives) => gives.as_ref().map_err(|why| *why)?,
+    };
+    match (gives, from) {
+        (Gives::File(file), Side::Doc) if meant.there.as_ref() == Some(&printed(file)) => {
+            Ok((Act::Note, Does::Note))
+        }
+        (Gives::Words(words), Side::File) if settled(words) == settled(one.words) => {
+            Ok((Act::Note, Does::Note))
+        }
+        _ if stranger => Err(Why::Stranger),
+        (Gives::File(file), Side::Doc) => {
+            if connects_by_words(&one.at, file) {
+                return Err(Why::Connects);
+            }
+            match covered(file) {
+                true => Err(Why::Covered),
+                false => Ok((Act::Write, Does::Write(file))),
+            }
+        }
+        (Gives::Words(words), Side::File) => {
+            let words = settled(words);
+            if words.len() as u64 > BODY_AT_MOST {
+                return Err(Why::TooBig);
+            }
+            if crate::agent::secret_in(words.as_bytes()).is_some() {
+                return Err(Why::Secret);
+            }
+            let yes = book.answered(&one.at).is_some_and(|yes| {
+                Some(&yes.here) == meant.here.as_ref() && yes.there == meant.there
+            });
+            // The file says something, and what came of it nothing: more often a form nobody knew than a person's wish.
+            match blank(&words) && !yes {
+                true => Err(Why::Emptied),
+                false => Ok((Act::Bring, Does::Bring(words))),
+            }
+        }
+        // Turned the other way, as when a way was closed since.
+        _ => Err(Why::Moving),
+    }
+}
+
+/// The same `stood` would do, or what is known of it while the plugin gave nothing yet.
+pub(super) fn foreseen(book: &Book, one: &Thing, emptied: usize) -> Meant {
+    let meant = meant(book, one, emptied);
+    if one.shaped.is_none_or(|one| one.formed.is_none()) {
+        return meant;
+    }
+    let act = match does(book, one, &meant) {
+        Ok((act, _)) => act,
+        Err(why) => Act::Wait(why),
+    };
+    Meant { act, ..meant }
+}
+
+pub(super) fn stood<D: Desk>(
+    round: &mut Round<'_, D>,
+    book: &mut Book,
+    one: &Thing,
+    emptied: usize,
+) -> Act {
+    let meant = meant(book, one, emptied);
+    let done = does(book, one, &meant).and_then(|(act, does)| {
+        let there = meant.there.clone().unwrap_or_default();
+        match does {
+            Does::Note if act == Act::Rest => book.kept_by(&one.at, one.from),
+            Does::Note => noted(round, book, one, one.words, there, None)?,
+            Does::Write(file) => {
+                let here = printed(one.words.as_bytes());
+                round.stands(one, &one.at)?;
+                round.lands(one, file, &meant.there, &here)?;
+                let was = book.row(&one.at).filter(|row| row.doc == one.doc);
+                let was = was.map(|row| row.file.clone());
+                let covered = [was, meant.there.clone()].into_iter().flatten();
+                noted(round, book, one, one.words, printed(file), covered)?;
+            }
+            Does::Bring(words) => {
+                round.stands(one, &one.at)?;
+                round.desk.bring(one.doc, one.words, &words)?;
+                noted(round, book, one, &words, there, None)?;
+            }
+        }
+        went(book, one, meant.act);
+        Ok(act)
+    });
+    done.unwrap_or_else(Act::Wait)
+}
+
+fn noted<D: Desk>(
+    round: &Round<'_, D>,
+    book: &mut Book,
+    one: &Thing,
+    words: &str,
+    file: String,
+    covered: impl IntoIterator<Item = String>,
+) -> Result<(), Why> {
+    let row = row(book, one, words, file, Finish::default(), covered);
+    let kept = book.agree(round.home, row, words);
+    kept.map_err(|why| said(&why))
+}
+
+#[cfg(test)]
+#[path = "shaped_test.rs"]
+mod tests;

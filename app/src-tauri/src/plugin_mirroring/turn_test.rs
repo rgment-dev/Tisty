@@ -8,11 +8,11 @@ use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_core::model::FolderId;
 use tisty_core::selecting::Selection;
 use tisty_core::{Op, Paths};
-use tisty_plugin::family::testing::{Early, early};
 use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
+use crate::plugin_next::mirror::setting::tests::{Shows, set_by_the_person};
 use crate::plugin_placed::standing::Linux;
 
 const MACHINE: &str = "dev_here";
@@ -36,8 +36,7 @@ pub(crate) struct Room {
     folder: FolderId,
     ways: Ways,
     _away: Option<tempfile::TempDir>,
-    /// The permissions of the mirrors wait for the whole of 1.1.
-    early: Cell<Option<Early>>,
+    machine: String,
     /// How many times what is outside Tisty was looked at.
     looks: Cell<usize>,
 }
@@ -91,19 +90,39 @@ impl Room {
             folder,
             ways,
             _away: None,
-            early: Cell::new(Some(early())),
+            machine: MACHINE.to_owned(),
             looks: Cell::new(0),
         }
     }
 
     pub fn new(ways: Ways) -> Housed<Self> {
         Housed::new(|at| {
-            let away = tempfile::Builder::new().prefix("away").tempdir().unwrap();
-            let mut room = Self::at(at, away.path(), ways);
-            room._away = Some(away);
-            room.gives(&whose(), &room.out);
+            let room = Self::given_a_place(at, ways);
             room.set();
             room.agree();
+            room
+        })
+    }
+
+    fn given_a_place(at: &Path, ways: Ways) -> Self {
+        let away = tempfile::Builder::new().prefix("away").tempdir().unwrap();
+        let mut room = Self::at(at, away.path(), ways);
+        room._away = Some(away);
+        room.gives(&whose(), &room.out);
+        room
+    }
+
+    /// One whose mirror was asked for by its plugin, with `mirror.set`, and let by the person as the window does it.
+    pub fn asked(ways: Ways) -> Housed<Self> {
+        Housed::new(|at| {
+            let mut room = Self::given_a_place(at, ways);
+            room.machine = tisty_core::machine::here().unwrap();
+            let args = json!({ "mirrors": [{
+                "mirror": "notes", "way": "both", "from": { "every": { "folder": room.folder } },
+                "to": [{ "place": "notes", "path": "{title}.md" }],
+            }] });
+            let on: Shows<'_> = &|look| room.on(look);
+            set_by_the_person(&room.session, &every_way(&whose()), args, on);
             room
         })
     }
@@ -126,6 +145,7 @@ impl Room {
             elsewhere: false,
             first: false,
             born: None,
+            shaped: None,
         }
     }
 
@@ -206,7 +226,7 @@ impl Room {
     }
 
     fn book<T>(&self, how: impl FnOnce(&mut Book) -> T) -> T {
-        Book::change(&self.home(), MACHINE, how).unwrap()
+        Book::change(&self.home(), &self.machine, how).unwrap()
     }
 
     fn home(&self) -> PathBuf {
@@ -276,26 +296,27 @@ impl Room {
         places.join(format!("{}.json", whose.plugin))
     }
 
+    fn on(&self, look: Look<'_>) {
+        self.looks.set(self.looks.get() + 1);
+        let linux = Linux {
+            registered: &Vec::new,
+            running: &Vec::new,
+            inside: &|_| None,
+        };
+        let home = self.at.join("home");
+        look(&Computer::with(home, &|_| None, &|_| false, linux));
+    }
+
     pub fn ran(
         &self,
         standing: &dyn Fn(&Whose) -> Option<Installed>,
         before: &dyn Fn(&Aside, &Path) -> BTreeSet<String>,
         wrote: &dyn Fn(Stirred),
     ) -> Ran {
-        let on = |look: Look<'_>| {
-            self.looks.set(self.looks.get() + 1);
-            let linux = Linux {
-                registered: &Vec::new,
-                running: &Vec::new,
-                inside: &|_| None,
-            };
-            let home = self.at.join("home");
-            look(&Computer::with(home, &|_| None, &|_| false, linux));
-        };
         round(&Ground {
             session: &self.session,
-            machine: MACHINE,
-            on: &on,
+            machine: &self.machine,
+            on: &|look| self.on(look),
             standing,
             before,
             wrote,
@@ -586,16 +607,6 @@ fn what_is_taken_back_stops_its_way_alone_and_nothing_is_lost_once_it_is_given_a
         );
         assert_eq!(room.says("Other.md"), None);
     }
-}
-
-#[test]
-fn while_the_permissions_of_the_mirrors_wait_nothing_moves() {
-    let room = Room::new(BOTH);
-    room.doc("# One\n\nFirst.\n");
-    room.early.set(None);
-    let told = room.round();
-    assert!(told.stood.is_empty());
-    assert_eq!(whys(&told), [Why::Unagreed]);
 }
 
 #[test]

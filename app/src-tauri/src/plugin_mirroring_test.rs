@@ -106,7 +106,19 @@ fn a_file_of_a_mirror_written_outside_is_heard_and_another_is_not() {
 
 #[test]
 fn a_file_goes_both_ways_while_tisty_is_open_and_nobody_asks_for_it() {
-    let room = Room::new(BOTH);
+    goes_both_ways(&Room::new(BOTH));
+}
+
+#[test]
+fn a_mirror_its_plugin_asked_for_goes_both_ways_once_the_person_says_yes_and_nobody_calls_for_a_round()
+ {
+    for name in ["mirror.set", "mirror.list", "mirror.run", "mirror.pause"] {
+        assert!(tisty_plugin::family::door(name).unwrap().ready, "{name}");
+    }
+    goes_both_ways(&Room::asked(BOTH));
+}
+
+fn goes_both_ways(room: &Room) {
     let id = room.doc("# One\n\nFirst.\n");
     let pace = Pace {
         slowest: Duration::from_secs(120),

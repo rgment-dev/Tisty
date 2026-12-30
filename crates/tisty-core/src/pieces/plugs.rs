@@ -55,6 +55,11 @@ fn of_servers(folder: &str) -> bool {
     ["mcpserver", "mcpservers", "contextserver", "contextservers"].contains(&said.as_str())
 }
 
+/// Whether a file is of those that hold settings, by the end of its name.
+pub fn holds_settings(at: &Path) -> bool {
+    ends_in(at, &SETTINGS)
+}
+
 /// Whether what a whole file says connects one, whatever it is called.
 pub fn said(at: &Path, file: &[u8]) -> bool {
     let settings = !(ends_in(at, &PROSE) || ends_in(at, &CODE));
@@ -69,7 +74,7 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
         return in_table(&table, &connects);
     }
     // Nobody here reads it whole, and the program it is for may.
-    ends_in(at, &SETTINGS) && spelled(text, |text| words(text).any(connects))
+    holds_settings(at) && spelled(text, |text| words(text).any(connects))
 }
 
 /// Whether the words a plugin puts on top of a file would connect a program or have one run something: in a header, by
@@ -97,7 +102,21 @@ pub fn declared(head: &str) -> bool {
         // Some programs take JSON for a header too.
         _ => top.starts_with(['{', ';']) && any(top),
     };
-    header || head.contains("!`") || head.contains("```!")
+    header || in_code(top) || head.contains("!`") || head.contains("```!")
+}
+
+/// Whether a header says it is in a language other than those of data: some readers run it to know what it says.
+fn in_code(top: &str) -> bool {
+    let opens = top.lines().next().unwrap_or_default();
+    let fence = ["---", "+++", ";;;"]
+        .iter()
+        .find_map(|one| opens.strip_prefix(one));
+    let named = fence
+        .map(|one| one.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    let named =
+        Some(named).filter(|one| one.starts_with(char::is_alphabetic) && !one.contains([' ', ':']));
+    named.is_some_and(|one| !["yaml", "yml", "toml", "json"].contains(&one.as_str()))
 }
 
 /// Whether it is found in a text nobody here reads whole, however that is written.

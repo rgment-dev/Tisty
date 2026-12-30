@@ -95,6 +95,46 @@ fn what_waits_for_a_yes_goes_on_waiting_and_is_told_so() {
 }
 
 #[test]
+fn what_no_round_may_look_at_waits_and_is_not_told_as_done() {
+    let record = holding(&["mirror.out", "docs.read", "files.read"]);
+    let (mut room, doc) = set(&["out", "read"]);
+    let looked = Looked::of(&room.session);
+    let args = asked(json!({}));
+    let before = room.on(|on| Before::of(on, looked, &record)).unwrap();
+    // As when all of its mirror stands still, no file of it is among those told.
+    let told = room.on(|on| before.told(on, &record, (&args, None), &[]));
+    assert_eq!(told.answer, Outcome::Waiting);
+
+    let name = mirror_of(&whose(&record), "notes");
+    room.book.grant(&name, None);
+    for said in [json!({}), json!({ "of": { "doc": doc } })] {
+        let told = runs(&mut room, &record, said);
+        assert_eq!((told.answer, told.changes.len()), (Outcome::Waiting, 0));
+    }
+}
+
+#[test]
+fn who_may_no_longer_read_is_not_told_which_documents_a_filter_takes() {
+    let told = |tag: &str| {
+        let mut room = Room::new();
+        let doc = room.writes("# Trip\n\n#salary\n");
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out"]);
+        let mut union = of_docs(&room, &[&doc], "{id}.md", (true, false));
+        union["of"] = json!({ "tags": [tag] });
+        room.keeps(&holding(EVERY), union);
+        let less = holding(&["mirror.out"]);
+        let one = runs(&mut room, &less, json!({ "of": { "doc": doc } }));
+        let all = runs(&mut room, &less, json!({}));
+        for told in [&one, &all] {
+            assert_eq!((told.answer, told.changes.len()), (Outcome::Waiting, 0));
+        }
+        (json!(one), json!(all))
+    };
+    assert_eq!(told("salary"), told("none"));
+}
+
+#[test]
 fn who_only_writes_there_is_told_the_same_whatever_the_round_did() {
     for less in [&["mirror.out"][..], &["mirror.out", "docs.read"]] {
         let said = |words: Option<&str>| {

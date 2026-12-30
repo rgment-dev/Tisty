@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Foreseen, Laid, Stood, Union, foresee, named as mirror_of,
+    Act, Book, Foreseen, Laid, Stood, Union, Why, foresee, named as mirror_of,
 };
 use tisty_core::model::DocId;
 use tisty_plugin::bridge::holds;
@@ -94,6 +94,21 @@ impl Before {
         (asked, only): (&MirrorRun, Option<DocId>),
         stood: &[Stood],
     ) -> MirrorRan {
+        let reads = holds(record, super::DOCS);
+        let by = whose(record);
+        let asked = |key: &str| (asked.mirror.0.as_ref()).is_none_or(|one| one.as_str() == key);
+        let all = self.looked.state.mirrors();
+        let all: Vec<(String, Option<Union>)> = all
+            .filter(|one| *one.whose == by && asked(one.key))
+            .map(|one| (mirror_of(&by, one.key), one.union))
+            .collect();
+        // Which documents those take says what is in them, so to who may not read any it is only told that they wait.
+        let hides = |one: &Union| !reads && super::chosen_by_words(one);
+        let hidden = all.iter().any(|(_, one)| one.as_ref().is_some_and(hides));
+        let held = self.laid.held.iter().any(|one| {
+            let its = one.doc.is_none() || only.is_none() || one.doc == only;
+            its && one.why != Why::Archived && all.iter().any(|(name, _)| *name == one.mirror)
+        });
         if let Some(id) = only {
             let doc = id.to_string();
             self.laid.due.retain(|one| one.id == id);
@@ -104,20 +119,21 @@ impl Before {
             let done = stood
                 .iter()
                 .find(|done| (&done.doc, &done.at, &done.part) == (&one.doc, &one.at, &one.part));
-            one.act = done.map_or(Act::Rest, |done| done.act);
+            one.act = match (done, one.act) {
+                (Some(done), _) => done.act,
+                (None, Act::Rest) => Act::Rest,
+                // The round left it as it was, for all of its mirror or its place stands still.
+                (None, _) => Act::Wait(Why::Moving),
+            };
         }
-        let (looked, by) = (&self.looked, whose(record));
-        let unions: Vec<(String, Union)> = (looked.state.mirrors())
-            .filter(|one| *one.whose == by)
-            .filter(|one| (asked.mirror.0.as_ref()).is_none_or(|key| key.as_str() == one.key))
-            .filter_map(|one| Some((mirror_of(&by, one.key), one.union?)))
-            .collect();
-        let mine: BTreeMap<String, &Union> = (unions.iter())
-            .map(|(name, union)| (name.clone(), union))
+        let looked = &self.looked;
+        let mine: BTreeMap<String, &Union> = (all.iter())
+            .filter_map(|(name, one)| Some((name.clone(), one.as_ref()?)))
+            .filter(|(_, one)| !hides(one))
             .collect();
         let records = looked.records(record);
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
-        let (changes, more) = match holds(record, super::DOCS) {
+        let (changes, more) = match reads {
             true => {
                 let kept = (&self.book, &mine);
                 setting::changes(looked, &ground, record, &self.laid, &self.seen, kept)
@@ -125,7 +141,7 @@ impl Before {
             false => setting::unnamed(looked, record, &self.laid, &mine),
         };
         let changes: Vec<_> = changes.into_iter().map(|one| one.change).collect();
-        let waits = changes.iter().any(|one| one.does == MirrorDoes::Wait);
+        let waits = hidden || held || changes.iter().any(|one| one.does == MirrorDoes::Wait);
         MirrorRan {
             answer: match waits {
                 true => Outcome::Waiting,

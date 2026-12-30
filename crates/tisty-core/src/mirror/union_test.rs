@@ -313,6 +313,9 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
         "+++\n[hooks]\n+++\n",
         "+++\n[x]\n\"m\\u0063pServers\" = {}\n+++\n",
         "+++\nhooks = not said well\n+++\n",
+        "---js\n{ a: 1 }\n---\n",
+        "--- JavaScript \nmodule.exports = 1\n---\n",
+        "---coffee\na: 1\n---\n",
         "Now: !`whoami`\n",
         "```!\nwhoami\n```\n",
     ] {
@@ -322,6 +325,8 @@ fn what_would_take_too_much_or_say_nothing_is_never_set() {
         "<!-- MCP servers and hooks, kept by Tisty -->\n",
         "---\nname: x\nalwaysApply: true\nglobs: \"*.rs\"\n---\n",
         "# Do not edit!\n",
+        "--- Kept by Tisty ---\n",
+        "---yaml\nname: x\n---\n",
         "---\ndescription: How we use React hooks and MCP\nglobs: \"*.tsx\"\n---\n",
         "---\nname: x\n---\nWhat follows is about hooks:\n",
         "+++\ndescription = \"How we use React hooks\"\n+++\nMCP:\n",
@@ -1858,6 +1863,36 @@ fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
         json!({ "kind": "key", "at": "theme" })
     );
     assert_eq!(read(said), parted);
+}
+
+#[test]
+fn what_a_plugin_makes_whole_takes_no_other_say_in_the_file() {
+    let shaped = |said: serde_json::Value| Union {
+        shaped: Some(serde_json::from_value(said).unwrap()),
+        ..plain()
+    };
+    let lines = shaped(serde_json::json!("lines"));
+    assert_eq!(lines.fits(), Ok(()));
+    assert_eq!(read(serde_json::to_value(&lines).unwrap()), lines);
+    let said = serde_json::to_string(&plain()).unwrap();
+    assert!(
+        !said.contains("shaped"),
+        "the yes to the others still stands"
+    );
+    let mut headed = lines.clone();
+    headed.to[0].form.head = Some("---\nx: y\n---\n".into());
+    let mut part = lines.clone();
+    part.to[0].form.taken = Taken::Always(Part::Body);
+    for one in [headed, part] {
+        assert_eq!(one.fits(), Err(Unset::Shaped));
+    }
+
+    let mut world = World::new();
+    world.doc(NOTES);
+    world.with(&lines);
+    let laid = world.due();
+    let shaped = laid.due[0].thing().shaped.unwrap();
+    assert!(*shaped.cut == Cut::Lines && shaped.formed.is_none());
 }
 
 #[test]
