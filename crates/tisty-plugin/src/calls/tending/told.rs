@@ -3,7 +3,7 @@ use serde_json::json;
 use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
-use crate::calls::things::told::{BEHIND, DENIED, ID, INVALID, MISSING, NEXT, OFF};
+use crate::calls::things::told::{BEHIND, BUSY, DENIED, ID, INVALID, MISSING, NEXT};
 use crate::calls::things::{Outcome, Thing};
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -31,7 +31,7 @@ impl Described for TasksUpdate {
                 "An agent said it is done and the person has not answered, or the step to take out holds notes, records or a page.",
             ),
             BEHIND,
-            OFF,
+            BUSY,
         ],
         limits: &[],
         ..NEXT
@@ -65,7 +65,7 @@ impl Described for TasksClose {
                 "It waits for the person: an agent said it is done or asked to open it again, parts of it are open, or it repeats and a later turn is already there.",
             ),
             BEHIND,
-            OFF,
+            BUSY,
         ],
         limits: &[],
         ..NEXT
