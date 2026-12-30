@@ -67,6 +67,73 @@
     "thisTimeHint": "Quelque chose de différent ce tour-ci ?"
   },
   "guideFolder": "Guide",
+  "activity": {
+    "endedWell_one": "S’est bien terminé {{good}} fois sur {{count}}.",
+    "endedWell_other": "S’est bien terminé {{good}} fois sur {{count}}.",
+    "speed": "Prend d’habitude {{typical}} ; 1 fois sur 10, plus de {{slow}}.",
+    "late_one": "A dépassé son délai {{count}} fois.",
+    "late_other": "A dépassé son délai {{count}} fois.",
+    "code_one": "S’est terminé avec le code {{code}} {{count}} fois.",
+    "code_other": "S’est terminé avec le code {{code}} {{count}} fois.",
+    "seconds": "{{whole}},{{tenth}} s",
+    "percent": "{{share}} %",
+    "part": {
+      "allChecked": "Tous les appels ont été vérifiés.",
+      "unchecked_one": "{{count}} appel sur {{of}} est passé sans vérification.",
+      "unchecked_other": "{{count}} appels sur {{of}} sont passés sans vérification.",
+      "published_one": "{{count}} appel non vérifié a publié vers un dépôt distant.",
+      "published_other": "{{count}} appels non vérifiés ont publié vers un dépôt distant.",
+      "stoppedOn_one": "Il a arrêté {{count}} appel, sur {{name}}.",
+      "stoppedOn_other": "Il a arrêté {{count}} appels, tous sur {{name}}.",
+      "stopped_one": "Il a arrêté {{count}} appel.",
+      "stopped_other": "Il a arrêté {{count}} appels.",
+      "handedBack_one": "Il a rendu le tour {{count}} fois.",
+      "handedBack_other": "Il a rendu le tour {{count}} fois.",
+      "elsewhere": "{{share}} de ses appels concernent des outils où il n’a jamais agi.",
+      "never_one": "Il a tourné {{count}} fois sans jamais rien changer.",
+      "never_other": "Il a tourné {{count}} fois sans jamais rien changer.",
+      "early": "Il n’a encore rien arrêté : trop tôt pour le dire.",
+      "unseen": "À ce moment, Tisty voit seulement qu’il tourne, pas ce qu’il fait.",
+      "asDeclared": "Il tourne comme il le déclare.",
+      "narrow": "Il déclare n’importe quel outil et n’a agi que sur {{name}}.",
+      "silent": "{{name}} est dans sa liste et ne l’a jamais appelé.",
+      "unasked": "{{name}} l’appelle sans ton accord.",
+      "deaf_one": "Il a fini par 2 dans {{count}} appel, ce qui ne change rien à ce moment.",
+      "deaf_other": "Il a fini par 2 dans {{count}} appels, ce qui ne change rien à ce moment.",
+      "mute_one": "{{count}} de ses arrêts n’a donné aucune raison.",
+      "mute_other": "{{count}} de ses arrêts n’ont donné aucune raison.",
+      "speaks": "Il semble répondre par ce qu’il affiche, et Tisty ne lit que son code de sortie.",
+      "beside": "Il cherche des fichiers à côté de lui, et Tisty exécute une copie gardée dans un autre dossier."
+    },
+    "advice": {
+      "narrow": "Limite ses outils à : {{name}}.",
+      "faster": "Accélère son script : ce qui pèse, c’est l’attente à chaque appel.",
+      "deadline": "Donne-lui plus de temps, ou accélère son script.",
+      "check": "Vérifie-le : un programme ne l’exécute pas comme tu l’as autorisé.",
+      "reason": "Fais-lui écrire la raison sur stderr quand il arrête un appel.",
+      "leave": "S’il ne protège rien d’utile, désactive-le."
+    },
+    "tools": {
+      "shell": "Terminal",
+      "write": "Écriture de fichiers",
+      "mcp": "MCP"
+    },
+    "signal": {
+      "secret": "Son script semble contenir un identifiant.",
+      "fetched": "Son script télécharge quelque chose et l’exécute.",
+      "network": "Son script parle au réseau.",
+      "credentials": "Son script lit là où sont gardés des identifiants.",
+      "thirdParty": "Il se trouve dans un plugin, une extension ou un dépôt cloné : quelqu’un d’autre l’a écrit."
+    },
+    "partName": {
+      "reliable": "Fiabilité",
+      "effect": "Effet",
+      "fast": "Rapidité",
+      "fits": "Ce qu’il déclare"
+    },
+    "waitHours": "Pas encore de note : {{hours}} sur {{ofHours}} heures d’utilisation.",
+    "waitCalls": "Pas encore de note : {{calls}} sur {{ofCalls}} appels."
+  },
   "homeFolder": "Ton dossier personnel",
   "wholeDrive": "Un disque entier",
   "mirror": {
