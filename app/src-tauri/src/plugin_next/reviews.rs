@@ -11,7 +11,7 @@ use tisty_core::api::documents::places::Making;
 use tisty_core::api::documents::policy;
 use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
-use tisty_core::event::{DocAdd, Event, Said, Thing as Kept};
+use tisty_core::event::{DocAdd, Event, Said as Told, Thing as Kept};
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, State};
@@ -161,7 +161,7 @@ fn would_be(now: &Session, id: ulid::Ulid, folder: Option<FolderId>, text: &str)
     let d = DocAdd {
         file: id.to_string(),
         order: id.to_string(),
-        said: Some(Said::of(text)),
+        said: Some(Told::of(text)),
         folder,
         ..DocAdd::default()
     };
