@@ -95,6 +95,7 @@ const NEXT_STAYS: &[&str] = &[
     "device.record",
     "docs.createFolder",
     "docs.move",
+    "docs.removeEntries",
     "docs.setFields",
     "drafts.drop",
     "drafts.hold",
