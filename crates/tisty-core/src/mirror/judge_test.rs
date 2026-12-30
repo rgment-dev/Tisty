@@ -41,6 +41,7 @@ fn row(said: &str, file: &str, before: Option<&str>) -> Row {
         before: before.iter().map(|one| printed(one.as_bytes())).collect(),
         words: String::new(),
         finish: Finish::default(),
+        part: None,
     }
 }
 

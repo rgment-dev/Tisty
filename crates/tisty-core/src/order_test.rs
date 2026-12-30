@@ -271,3 +271,13 @@ fn keys_that_did_not_come_from_here_still_work() {
     assert!("a0" < mid.as_str() && mid.as_str() < "a1", "{mid}");
     assert!(before("a0").as_str() < "a0");
 }
+
+#[test]
+fn between_two_at_the_same_key_the_run_is_dealt_again_and_rises() {
+    let (mine, fresh) = dealt(&["V", "V", "X"], Some(1));
+    let mut all: Vec<String> = fresh.into_iter().map(Option::unwrap).collect();
+    all.insert(1, mine);
+    assert!(all.windows(2).all(|two| two[0] < two[1]), "{all:?}");
+    let (_, fresh) = dealt(&["V", "V", "X"], Some(2));
+    assert_eq!(fresh, [None, None, None]);
+}

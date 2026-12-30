@@ -80,7 +80,10 @@ export type ComputerOf =
   /** None in particular. */
   | "everyone";
 
-/** A piece of a file, when the rest of it is not the mirror's. */
+/**
+ * A piece of a file, when the rest of it is not the mirror's. A file of another format, as TOML or
+ * YAML, answers unfit to it, and can only be kept whole.
+ */
 export interface FilePart {
   /**
    * Where it is: the path of the key or of the list, with dots, the heading, or what the line
@@ -93,6 +96,12 @@ export interface FilePart {
 
 /** Which documents: those that meet all of what it says. */
 export interface Filter {
+  /**
+   * What else a field may say, by its name, beside what fields asks of it: words or patterns, up to
+   * 20, or none. A document where it says anything else is held, neither in nor out, as a later
+   * version may write what this one does not know.
+   */
+  readonly beside?: Readonly<Record<string, readonly string[]>>;
   /** Whose computer its folder is for, any of these. Left out, any computer. */
   readonly computers?: readonly ComputerOf[];
   /**
@@ -433,13 +442,15 @@ export type PartAgainst =
 
 /** Which piece of a file. */
 export type PartKind =
-  /** What a key holds, in JSON, TOML or YAML. */
+  /** What a key holds, in a JSON file. */
   | "key"
-  /** One line. */
+  /** One line, in a Markdown or a plain text file. */
   | "line"
-  /** What goes under a heading. */
+  /** What goes under a heading, in a Markdown file. */
   | "section"
-  /** One item of a list, which Tisty marks as its own. It never touches those of the person. */
+  /**
+   * One item of a list, in a JSON file. Tisty knows its own, and never touches those of the person.
+   */
   | "item";
 
 /** What a piece is to be turned into. */

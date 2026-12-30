@@ -1256,6 +1256,32 @@ fn a_file_another_union_kept_waits_and_one_approved_goes_on_after_a_backup() {
 }
 
 #[test]
+fn a_document_that_says_what_this_tisty_does_not_know_waits_with_its_file_as_it_was() {
+    let mut world = World::new();
+    let body = |status: &str| format!("---\nstatus: {status}\n---\n# One\n");
+    let id = world.doc(&body("[done, bom]"));
+    world.with(&read(json!({
+        "of": { "fields": { "status": "done" }, "beside": { "status": ["bom"] } },
+        "to": [{ "place": "out", "at": "{title}.md" }],
+        "ways": { "out": true, "back": true },
+    })));
+    world.turn();
+    assert_eq!(world.files(), ["One.md"]);
+    world.says(
+        id,
+        &format!("{}More\n", body("[done, bom, sealed]")),
+        Way::Typed,
+    );
+    assert!(world.turn().is_empty());
+    let laid = world.due();
+    let held: Vec<_> = laid.held.iter().map(|one| (one.doc, one.why)).collect();
+    assert_eq!(held, [(Some(id), Why::Unread)]);
+    assert!(laid.left(&world.book).is_empty());
+    let file = std::fs::read_to_string(world.out.join("out/One.md")).unwrap();
+    assert!(!file.contains("More"));
+}
+
+#[test]
 fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
     struct Shut(usize);
     impl Desk for Shut {
@@ -1609,4 +1635,80 @@ fn what_signs_a_file_says_again_who_set_it_its_union_and_its_place() {
         assert_eq!(unsigned(&from), Some((by, "notes", "codex@Ubuntu")));
     }
     assert_eq!(unsigned("one.example/notes"), None);
+}
+
+fn pieces_to(to: serde_json::Value) -> Union {
+    read(json!({
+        "of": { "kinds": ["note"] },
+        "to": to,
+        "ways": { "out": true, "back": false },
+    }))
+}
+
+fn one_piece(at: &str, kind: &str, way: &str) -> serde_json::Value {
+    json!({ "place": "out", "at": at, "part": { "kind": kind, "at": way } })
+}
+
+#[test]
+fn a_file_takes_several_pieces_and_never_the_same_twice_nor_whole_beside_them() {
+    let theme = one_piece("s.json", "key", "theme");
+    let whole = json!({ "place": "out", "at": "S.json" });
+    let apart = json!([theme, one_piece("s.json", "key", "size")]);
+    assert_eq!(pieces_to(apart).fits(), Ok(()));
+    for twice in [
+        json!([theme, theme]),
+        json!([theme, one_piece("S.json", "key", "theme")]),
+        json!([theme, whole]),
+        json!([whole, theme]),
+    ] {
+        assert_eq!(
+            pieces_to(twice.clone()).fits(),
+            Err(Unset::Twice),
+            "{twice}"
+        );
+    }
+}
+
+#[test]
+fn a_piece_written_two_ways_is_the_same_piece() {
+    let to = json!([
+        one_piece("s.json", "key", "a.b"),
+        one_piece("s.json", "key", "\"a\".b"),
+    ]);
+    assert_eq!(pieces_to(to).fits(), Err(Unset::Twice));
+}
+
+#[test]
+fn a_piece_only_goes_out_with_nothing_above_it_to_a_file_that_takes_it() {
+    let theme = one_piece("s.json", "key", "theme");
+    let mut both = pieces_to(json!([theme]));
+    both.ways.back = true;
+    assert_eq!(both.fits(), Err(Unset::Alone));
+    let mut headed = theme.clone();
+    headed["form"] = json!({ "head": "---\n" });
+    assert_eq!(pieces_to(json!([headed])).fits(), Err(Unset::Alone));
+    for (at, kind, way, why) in [
+        ("s.md", "key", "theme", Unfit::Format),
+        ("s.md", "item", "list", Unfit::Format),
+        ("s.json", "line", "export A", Unfit::Format),
+        ("s.json", "key", "mcpServers.mine", Unfit::Connects),
+        ("mcp.json", "item", "list", Unfit::Connects),
+        ("s.json", "key", "a..b", Unfit::At),
+    ] {
+        let to = json!([one_piece(at, kind, way)]);
+        assert_eq!(pieces_to(to).fits(), Err(Unset::Piece(why)), "{at} {way}");
+    }
+}
+
+#[test]
+fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
+    let whole = serde_json::to_value(plain()).unwrap();
+    assert!(!whole.to_string().contains("\"part\":"), "{whole}");
+    let parted = pieces_to(json!([one_piece("s.json", "key", "theme")]));
+    let said = serde_json::to_value(&parted).unwrap();
+    assert_eq!(
+        said["to"][0]["part"],
+        json!({ "kind": "key", "at": "theme" })
+    );
+    assert_eq!(read(said), parted);
 }
