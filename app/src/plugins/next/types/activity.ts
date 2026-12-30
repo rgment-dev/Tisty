@@ -188,6 +188,6 @@ export interface ScorePart {
 export interface VersionScore {
   /** From 1 to 5, or null when it ran too little to tell. */
   readonly score: number | null;
-  /** The version, as history.list names it. */
+  /** The version, as history.list names it, or what it says now by the name it would have there. */
   readonly version: string;
 }

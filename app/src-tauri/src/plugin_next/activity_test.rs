@@ -328,9 +328,24 @@ fn a_diary_is_not_there_and_nothing_is_told_of_when_it_was_one() {
 fn a_version_is_named_only_to_who_reads_the_history() {
     let room = room();
     let page = room.page("# A\n", None);
+    let paths = held(&room.session).paths.clone();
+    let ask = named::Asked {
+        by: WHO,
+        name: None,
+        version: None,
+        at: room.now,
+        room: u64::MAX,
+    };
+    named::keep(&paths.docs(), paths.data(), &page.file, &ask).unwrap();
     room.says(&page, "# B\n");
-    let said = room.of(&everywhere(&[DOCS, READ]), &page).unwrap();
-    assert!(said.latest.iter().all(|one| one.version.is_none()));
+    let named = |who: &[&str]| {
+        let said = room.of(&everywhere(who), &page).unwrap();
+        let named = said.latest.into_iter().map(|one| one.version);
+        named.collect::<Vec<_>>()
+    };
+    assert_eq!(named(&[DOCS, READ]), [None, None]);
+    let was = Some(print_of_text("# A\n"));
+    assert_eq!(named(&[DOCS, READ, HISTORY]), [None, was]);
 }
 
 #[test]
@@ -877,6 +892,51 @@ mod of_agents {
                 .words
                 .is_some()
         );
+    }
+
+    #[test]
+    fn each_version_has_its_score_for_who_reads_the_history() {
+        let mut desk = desk(|_| {});
+        let page = hook(&desk, None);
+        let before = desk.room.body(&page);
+        let paths = held(&desk.room.session).paths.clone();
+        let ask = named::Asked {
+            by: WHO,
+            name: None,
+            version: None,
+            at: desk.room.now,
+            room: u64::MAX,
+        };
+        named::keep(&paths.docs(), paths.data(), &page.file, &ask).unwrap();
+        let now = before.replace("exit 2", "exit 0");
+        desk.room.says(&page, &now);
+        let (yes, _) = tisty_core::agents::yes_of(&now).unwrap();
+        let mut ledger = Ledger::open(paths.data(), &crate::answers::agents_sync::here());
+        ledger.register_hook(&page.file, yes);
+        ledger.keep(paths.data()).unwrap();
+        later(&mut desk, 10);
+        let (was, is) = (print_of_text(&before), print_of_text(&now));
+        for n in 0..120 {
+            called_as(&desk, 1 + n * 60, Outcome::Ran, hook_runs::version_of(&is));
+        }
+        called_as(
+            &desk,
+            8 * 24 * 60,
+            Outcome::Ran,
+            hook_runs::version_of(&was),
+        );
+        let mut who = in_agents();
+        assert!(desk.room.of(&who, &page).unwrap().versions.is_empty());
+        who.granted.push(grant(HISTORY, Reach::Root(Root::Agents)));
+        let said = desk.room.of(&who, &page).unwrap();
+        let named: Vec<&str> = said
+            .versions
+            .iter()
+            .map(|one| one.version.as_str())
+            .collect();
+        assert_eq!(named, [is.as_str(), was.as_str()]);
+        assert_eq!(said.versions[0].score, said.score);
+        assert!(said.score.is_some() && !said.parts.is_empty());
     }
 
     #[test]

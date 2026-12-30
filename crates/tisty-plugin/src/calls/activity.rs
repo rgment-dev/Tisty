@@ -154,7 +154,7 @@ pub struct ScorePart {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct VersionScore {
-    /// The version, as history.list names it.
+    /// The version, as history.list names it, or what it says now by the name it would have there.
     pub version: String,
     /// From 1 to 5, or null when it ran too little to tell.
     pub score: Option<u8>,

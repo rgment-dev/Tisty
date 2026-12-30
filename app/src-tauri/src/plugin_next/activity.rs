@@ -559,9 +559,12 @@ impl Looked<'_> {
             if self.reads_history(doc.kept)? {
                 let prints = doc.writes.iter().map(|one| one.print.as_str());
                 facts.versions = weighed::versions(&score.versions, prints);
-                facts
-                    .versions
-                    .retain(|one| self.text_of(doc.kept, &one.version).is_some());
+                // What it says now is kept nowhere apart, and is a version all the same.
+                let now = doc.says.map(print_of_text);
+                facts.versions.retain(|one| {
+                    now.as_ref() == Some(&one.version)
+                        || self.text_of(doc.kept, &one.version).is_some()
+                });
             }
         }
         Ok(())
