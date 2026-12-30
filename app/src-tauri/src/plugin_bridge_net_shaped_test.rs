@@ -345,3 +345,107 @@ fn a_long_markdown_comes_in_parts_that_are_markdown_too() {
     assert!(parts > 1);
     assert!(all == whole);
 }
+
+const PLAIN: Option<&str> = Some("text/plain");
+
+fn shaped_as(
+    form: AnswerForm,
+    kind: Option<&str>,
+    encoding: Option<&str>,
+    hidden: Option<&Hidden>,
+    bytes: &[u8],
+) -> Option<FileContent> {
+    let mut headers = HeaderMap::new();
+    if let Some(kind) = kind {
+        headers.insert(CONTENT_TYPE, kind.parse().unwrap());
+    }
+    if let Some(encoding) = encoding {
+        headers.insert(CONTENT_ENCODING, encoding.parse().unwrap());
+    }
+    let url = Url::parse(AT).unwrap();
+    let from = From {
+        url: &url,
+        headers: &headers,
+    };
+    tauri::async_runtime::block_on(shaped(form, from, bytes, hidden))
+}
+
+fn words(kind: Option<&str>, bytes: &[u8]) -> Option<String> {
+    shaped_as(AnswerForm::Text, kind, None, None, bytes).map(|one| match one {
+        FileContent::Text { text } => text,
+        other => panic!("{other:?}"),
+    })
+}
+
+#[test]
+fn text_is_read_by_the_letters_its_content_type_names() {
+    let latin = Some("text/plain; charset=iso-8859-1");
+    assert_eq!(words(latin, b"a\xf1o").as_deref(), Some("año"));
+    assert_eq!(
+        words(PLAIN, "año\t\r\n".as_bytes()).as_deref(),
+        Some("año\t\r\n")
+    );
+    assert_eq!(words(None, b"").as_deref(), Some(""));
+}
+
+#[test]
+fn one_letter_in_a_hundred_that_is_none_is_still_text_and_two_are_not() {
+    let with = |odd: &[u8]| [vec![b'a'; 100 - odd.len()], odd.to_vec()].concat();
+    assert!(words(PLAIN, &with(b"\x01")).is_some());
+    assert!(words(PLAIN, &with(b"\xff")).is_some());
+    assert!(words(PLAIN, &with(b"\x01\x01")).is_none());
+    assert!(words(PLAIN, &with(b"\xff\xff")).is_none());
+    assert!(words(None, &[0; 64]).is_none());
+}
+
+#[test]
+fn bytes_written_in_an_encoding_are_not_given_beside_a_secret() {
+    let hidden = hidden();
+    let given = |form, hidden| shaped_as(form, PLAIN, Some("br"), hidden, b"abc");
+    assert_eq!(given(AnswerForm::Bytes, Some(&hidden)), None);
+    assert!(given(AnswerForm::Bytes, None).is_some());
+    assert_eq!(given(AnswerForm::Text, Some(&hidden)), None);
+    assert!(given(AnswerForm::Text, None).is_some());
+}
+
+#[test]
+fn a_secret_does_not_leave_read_by_letters_that_are_not_its_own() {
+    let hidden = hidden();
+    let body = format!("you sent {SECRET}, twice: {SECRET}");
+    for charset in ["utf-16", "utf-16be", "gbk", "iso-8859-1"] {
+        let kind = format!("text/plain; charset={charset}");
+        let said = shaped_as(
+            AnswerForm::Text,
+            Some(&kind),
+            None,
+            Some(&hidden),
+            body.as_bytes(),
+        );
+        let Some(FileContent::Text { text }) = said else {
+            continue;
+        };
+        let written = [
+            text.as_bytes().to_vec(),
+            text.encode_utf16().flat_map(u16::to_le_bytes).collect(),
+            text.encode_utf16().flat_map(u16::to_be_bytes).collect(),
+        ];
+        for back in written {
+            let found = back
+                .windows(SECRET.len())
+                .any(|one| one == SECRET.as_bytes());
+            assert!(!found, "{charset}");
+        }
+    }
+}
+
+#[test]
+fn a_text_that_read_passes_twenty_megabytes_is_not_given() {
+    let latin = Some("text/plain; charset=iso-8859-1");
+    let half = vec![0xf1; LONGEST_FETCHED / 2];
+    assert_eq!(
+        words(latin, &half).map(|one| one.len()),
+        Some(LONGEST_FETCHED)
+    );
+    let past = vec![0xf1; LONGEST_FETCHED / 2 + 1];
+    assert_eq!(words(latin, &past), None);
+}

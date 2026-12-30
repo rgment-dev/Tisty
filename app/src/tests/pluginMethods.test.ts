@@ -8,6 +8,7 @@ vi.mock("../api/documents", () => ({
 vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn(),
   pluginCancel: vi.fn(async () => undefined),
+  pluginSend: vi.fn(async () => null),
   callToken: (() => {
     let made = 0;
     return () => `token-${++made}`;
@@ -16,7 +17,7 @@ vi.mock("../api/plugins", () => ({
 
 import { docAddress } from "../api/documents";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginCall, pluginCancel } from "../api/plugins";
+import { type PluginSend, pluginCall, pluginCancel, pluginSend } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { t } from "../locales";
 import { BridgeRefusal, granted, openBridge, type Refusal } from "../plugins/bridge";
@@ -33,15 +34,19 @@ import {
   WRITES,
 } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
-import { drawnHere, fileDrawn } from "../plugins/pictured";
+import { drawnHere } from "../plugins/pictured";
 import { DOORS, NUMBERS } from "../plugins/served";
 import { dismissed, useWrote, type Wrote } from "../plugins/wrote";
 import { above } from "./above";
 
 const call = vi.mocked(pluginCall);
 const cancel = vi.mocked(pluginCancel);
+const onScreen = vi.mocked(pluginSend);
 
-const refusedByRust = (word: Refusal) => ({ code: NUMBERS[word], message: word });
+const refusedByRust = (word: Refusal) => ({
+  code: NUMBERS[word],
+  message: word,
+});
 
 function noticed(): readonly Wrote[] {
   const shown = renderHook(() => useWrote());
@@ -60,7 +65,12 @@ const doorsThat = (some: (does: string) => boolean) =>
   Object.entries(DOORS).flatMap(([name, { does }]) => (some(does) ? [name] : []));
 
 it("has a window for every call of the next minor that asks the person", () => {
-  const plugin = { id: "acme", name: "Acme", granted: [], hears: [] } as unknown as OpenPlugin;
+  const plugin = {
+    id: "acme",
+    name: "Acme",
+    granted: [],
+    hears: [],
+  } as unknown as OpenPlugin;
   const shown = nextMethods(
     plugin,
     handOf(() => true),
@@ -73,7 +83,14 @@ it("has a window for every call of the next minor that asks the person", () => {
 describe("reads", () => {
   it("makes a method of each read and each store call with its permission", () => {
     const methods = reads("kanban-board");
-    const all = { ...READS, ...KEEPS, ...SENDS, ...WRITES, ...DRAFTS, ...SHOWS };
+    const all = {
+      ...READS,
+      ...KEEPS,
+      ...SENDS,
+      ...WRITES,
+      ...DRAFTS,
+      ...SHOWS,
+    };
     expect(Object.keys(methods).sort()).toEqual(
       [...Object.keys(all), ...doorsThat((does) => does !== "asks")].sort(),
     );
@@ -273,7 +290,10 @@ describe("reads", () => {
 
   it("forwards a store.set call with its key and value untouched", async () => {
     call.mockResolvedValue(null);
-    const args = { key: "board", value: { cols: [1, "two", null], nested: { a: true } } };
+    const args = {
+      key: "board",
+      value: { cols: [1, "two", null], nested: { a: true } },
+    };
     await expect(reads("kanban-board")["store.set"].run(args)).resolves.toBeNull();
     expect(call).toHaveBeenCalledWith("kanban-board", "store.set", args, expect.any(String));
     expect(call.mock.calls[0]?.[2]).toBe(args);
@@ -282,7 +302,9 @@ describe("reads", () => {
   it("passes a store.get value through, and a store.list list", async () => {
     call.mockResolvedValueOnce({ cols: 3 }).mockResolvedValueOnce(["board"]);
     const methods = reads("kanban-board");
-    await expect(methods["store.get"].run({ key: "board" })).resolves.toEqual({ cols: 3 });
+    await expect(methods["store.get"].run({ key: "board" })).resolves.toEqual({
+      cols: 3,
+    });
     await expect(methods["store.list"].run({})).resolves.toEqual(["board"]);
   });
 
@@ -333,7 +355,11 @@ describe("reads", () => {
   });
 
   it("hands the plugin the data Rust sends with a refusal", async () => {
-    call.mockRejectedValue({ code: -32602, message: "invalid", data: { field: "id" } });
+    call.mockRejectedValue({
+      code: -32602,
+      message: "invalid",
+      data: { field: "id" },
+    });
     const channel = new MessageChannel();
     const seen: unknown[] = [];
     channel.port2.onmessage = (event) => seen.push(JSON.parse(event.data));
@@ -343,7 +369,12 @@ describe("reads", () => {
       grants: granted(grant, grant),
     });
     channel.port2.postMessage(
-      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tasks.get", params: { id: "x" } }),
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tasks.get",
+        params: { id: "x" },
+      }),
     );
     await vi.waitFor(() => expect(seen).toHaveLength(1));
     expect(seen[0]).toEqual({
@@ -386,7 +417,9 @@ describe("reads", () => {
     "leaves telling the person of %s to Rust, which knows if anything was written",
     async (name, args) => {
       call.mockResolvedValue({ id: "T1" });
-      await expect(reads("kanban-board")[name].run(args)).resolves.toEqual({ id: "T1" });
+      await expect(reads("kanban-board")[name].run(args)).resolves.toEqual({
+        id: "T1",
+      });
       expect(noticed()).toEqual([]);
     },
   );
@@ -411,16 +444,11 @@ describe("reads", () => {
     expect((error as BridgeRefusal).code).not.toBe("failed");
   });
 
-  it("gives a longer while only to what draws words, and to what the person may be asked about", () => {
+  it("gives a longer while only to what draws a document, and to what the person may be asked about", () => {
     const slow = Object.entries(reads("p")).filter(([, one]) => one.within !== undefined);
     expect(slow.map(([name, one]) => [name, one.within])).toEqual([
       ["docs.draw", 30_000],
-      ...(PLUGIN_API_NEXT
-        ? [
-            ["network.fetch", 24 * 60 * 60 * 1000],
-            ["texts.draw", 30_000],
-          ]
-        : []),
+      ...(PLUGIN_API_NEXT ? [["network.fetch", 24 * 60 * 60 * 1000]] : []),
     ]);
   });
 
@@ -430,7 +458,7 @@ describe("reads", () => {
       "docs.draw",
       "links.getNetwork",
       "links.getPreview",
-      ...(PLUGIN_API_NEXT ? ["texts.draw"] : []),
+      ...(PLUGIN_API_NEXT ? ["network.fetch"] : []),
     ]);
     const whole = {
       nodes: Array.from({ length: 12_000 }, (_, n) => ({
@@ -467,7 +495,11 @@ describe("reads", () => {
   it("leaves telling the person of a document to Rust, so the window shows nothing itself", async () => {
     call.mockResolvedValue({ id: "D1", print: "p1" });
     await expect(
-      reads("notebook")["docs.update"].run({ id: "D1", print: "p0", text: "x" }),
+      reads("notebook")["docs.update"].run({
+        id: "D1",
+        print: "p0",
+        text: "x",
+      }),
     ).resolves.toEqual({ id: "D1", print: "p1" });
     expect(call).toHaveBeenCalledWith(
       "notebook",
@@ -495,7 +527,10 @@ describe("reads", () => {
       { id: "f1", name: "Work", color: "blue", agents: false },
       { id: "f2", name: "Home", color: null, agents: false },
     ]);
-    call.mockResolvedValueOnce({ nodes: [{ id: "n", group: "f1" }], edges: [] });
+    call.mockResolvedValueOnce({
+      nodes: [{ id: "n", group: "f1" }],
+      edges: [],
+    });
     const said = await reads("p")["links.getNetwork"].run({});
     setGroups(null);
     expect(said).toEqual({
@@ -508,7 +543,12 @@ describe("reads", () => {
   it("gives a plugin the card the contract shows, with the address Rust leaves for the window to write", async () => {
     const contract = JSON.parse(
       readFileSync(above("packages/tisty-api/contract/openrpc.json"), "utf8"),
-    ) as { methods: { name: string; examples: { result: { value: { address: string } } }[] }[] };
+    ) as {
+      methods: {
+        name: string;
+        examples: { result: { value: { address: string } } }[];
+      }[];
+    };
     const shown = contract.methods.find((one) => one.name === "links.getCard")?.examples[0]?.result
       .value;
     expect(shown?.address).toMatch(/^tisty:\/\/doc\//);
@@ -543,6 +583,94 @@ describe("reads", () => {
     const listed = [{ id: "T1", nodes: [] }];
     call.mockResolvedValueOnce(listed);
     expect(await reads("p")["tasks.list"].run({})).toBe(listed);
+  });
+});
+
+describe.runIf(PLUGIN_API_NEXT)("a request that says it waits long", () => {
+  const asksOf = (plugin: string) => ({ plugin: { id: plugin } }) as unknown as PluginSend;
+
+  let answer = (_: unknown) => {};
+  let held: boolean[] = [];
+  const waiting = async <T>(asked: Promise<T>) => {
+    const at = held.push(true) - 1;
+    try {
+      return await asked;
+    } finally {
+      held[at] = false;
+    }
+  };
+  const sent = (args: unknown) =>
+    reads("kanban-board")["network.fetch"].run(args, undefined, waiting);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    held = [];
+    onScreen.mockReset();
+    onScreen.mockResolvedValue(null);
+    call.mockReturnValue(
+      new Promise((done) => {
+        answer = done;
+      }),
+    );
+  });
+
+  afterEach(async () => {
+    answer({ status: 200 });
+    await vi.advanceTimersByTimeAsync(5_000);
+    vi.useRealTimers();
+  });
+
+  it("is never held while nothing is on screen, however long it takes", async () => {
+    sent({ waitSeconds: 600 });
+    await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS * 3);
+    expect(held).toEqual([]);
+  });
+
+  it("is not held by the question of another plugin, nor when Rust cannot say", async () => {
+    onScreen.mockResolvedValue(asksOf("other-board"));
+    sent({ waitSeconds: 60 });
+    await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS * 2);
+    onScreen.mockRejectedValue(new Error("gone"));
+    await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS * 2);
+    expect(held).toEqual([]);
+  });
+
+  it("is held only while the question on screen is of its plugin", async () => {
+    sent({ waitSeconds: 60 });
+    onScreen.mockResolvedValue(asksOf("kanban-board"));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(held).toEqual([true]);
+
+    onScreen.mockResolvedValue(null);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(held).toEqual([false]);
+
+    onScreen.mockResolvedValue(asksOf("kanban-board"));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(held).toEqual([false, true]);
+  });
+
+  it("is let go when it ends, and Rust is asked no more", async () => {
+    onScreen.mockResolvedValue(asksOf("kanban-board"));
+    const said = sent({ waitSeconds: 60 });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(held).toEqual([true]);
+
+    answer({ status: 200 });
+    await expect(said).resolves.toEqual({ status: 200 });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(held).toEqual([false]);
+
+    const looked = onScreen.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(onScreen).toHaveBeenCalledTimes(looked);
+  });
+
+  it("is held as any other when it says nothing of how long it waits", async () => {
+    sent({});
+    await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS);
+    expect(held).toEqual([true]);
+    expect(onScreen).not.toHaveBeenCalled();
   });
 });
 
@@ -643,33 +771,6 @@ describe("a picture Rust cannot draw", () => {
     size = [0, 0];
     await drawnHere({ image: svg });
     expect(drawnAt()).toEqual([640, 640]);
-  });
-
-  it("draws a file read as a preview, and never hands over the file itself", async () => {
-    const [, bytes = ""] = svg.split(",");
-    const content = {
-      form: "preview",
-      bytes,
-      media: "image/svg+xml",
-      width: 0,
-      height: 0,
-    } as const;
-    const read = {
-      of: { place: "a" },
-      content,
-      print: "p",
-      veiled: 0,
-      unchecked: true,
-      next: null,
-    };
-    const drawn = await fileDrawn(read);
-    expect(drawn.content).toMatchObject({ media: "image/png", width: 640, height: 320 });
-    expect(JSON.stringify(drawn)).not.toContain(bytes);
-    const avif = { ...read, content: { ...content, media: "image/avif" } };
-    size = [100_000, 50_000];
-    await expect(fileDrawn(avif)).rejects.toMatchObject({ code: "unfit" });
-    const photo = { ...read, content: { ...content, media: "image/jpeg" } };
-    await expect(fileDrawn(photo)).resolves.toBe(photo);
   });
 
   it("leaves what Rust drew, a null and other calls as they were", async () => {

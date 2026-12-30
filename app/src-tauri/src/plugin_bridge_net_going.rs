@@ -108,8 +108,7 @@ fn after(args: &Value) -> Result<Option<String>, Fault> {
         return Ok(None);
     };
     let given = args.as_object().into_iter().flatten();
-    let mut beside =
-        given.filter(|(name, value)| !value.is_null() && !BESIDE_AFTER.contains(&name.as_str()));
+    let mut beside = given.filter(|(name, _)| !BESIDE_AFTER.contains(&name.as_str()));
     match beside.next() {
         Some(_) => Err(Fault::invalid("after")),
         None => Ok(Some(after.into_string())),

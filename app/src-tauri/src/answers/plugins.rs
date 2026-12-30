@@ -227,6 +227,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         | Refused::MustBeOptional(_)
         | Refused::Unfitting { .. }
         | Refused::BadHost(_)
+        | Refused::HomeHost(_)
         | Refused::BadTarget(_)
         | Refused::TooManyTargets(_)
         | Refused::Repeated(_)
