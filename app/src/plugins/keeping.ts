@@ -103,7 +103,10 @@ export const typeSaid = (type: string): string => {
 const accountHosts = (lines: readonly string[]): readonly string[] => [
   ...new Set(
     lines.flatMap((line) =>
-      line.split(" ").map((one) => (one.includes("://") ? new URL(one).host : one)),
+      line
+        .split(" ")
+        .slice(1)
+        .map((one) => (one.includes("://") ? new URL(one).host : one)),
     ),
   ),
 ];

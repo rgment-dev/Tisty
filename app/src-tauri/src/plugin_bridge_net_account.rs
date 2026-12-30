@@ -26,6 +26,14 @@ struct Said {
     refresh_token: Option<String>,
 }
 
+/// What a service answers when it will never take that key again. Anything else may be a page on the way, or pass.
+const FOR_GOOD: [&str; 3] = ["invalid_grant", "invalid_client", "unauthorized_client"];
+
+#[derive(Deserialize)]
+struct No {
+    error: String,
+}
+
 #[derive(Deserialize)]
 struct Card {
     authorization_endpoint: Url,
@@ -106,9 +114,11 @@ fn posted(
         .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(form);
     let (status, said) = until(PATIENCE, stopped, heard(request)).map_err(ended)?;
+    if serde_json::from_slice::<No>(&said).is_ok_and(|no| FOR_GOOD.contains(&no.error.as_str())) {
+        return Err(Keyless::Gone);
+    }
     match status {
-        200 => keys(&said, now).ok_or(Keyless::Gone),
-        400 | 401 | 403 => Err(Keyless::Gone),
+        200 => keys(&said, now).ok_or(Keyless::Unfit),
         _ => Err(Keyless::Failed),
     }
 }
@@ -130,13 +140,15 @@ pub fn traded(
     posted(asking()?, key_from, &fields, now(), stopped)
 }
 
-fn renewed(account: &Account, refresh: &str, stopped: &dyn Fn() -> bool) -> Result<Keys, Keyless> {
+// Whoever asked for it may be gone: once sent it ends, or a service that changes the key that renews would have the new one
+// alone.
+fn renewed(account: &Account, refresh: &str) -> Result<Keys, Keyless> {
     let fields = [
         ("grant_type", "refresh_token"),
         ("refresh_token", refresh),
         ("client_id", account.client.as_str()),
     ];
-    posted(asking()?, &account.key_from, &fields, now(), stopped)
+    posted(asking()?, &account.key_from, &fields, now(), &|| false)
 }
 
 fn now() -> i64 {
@@ -167,7 +179,7 @@ fn says_so(client: &reqwest::Client, at: &Url, key_from: &Url, stopped: &dyn Fn(
 fn refused(why: Keyless) -> Refused {
     match why {
         Keyless::Gone => Refused::Unfit,
-        Keyless::Failed => Refused::Failed,
+        Keyless::Failed | Keyless::Unfit => Refused::Failed,
         Keyless::Stopped => Refused::Cancelled,
     }
 }
@@ -221,16 +233,10 @@ pub fn open_to(private: &Path, asked: &Asked, named: &Named) -> Result<Account, 
 }
 
 /// Its key, for the one host of that request.
-pub fn keyed(
-    private: &Path,
-    asked: &Asked,
-    named: &Named,
-    stopped: &dyn Fn() -> bool,
-) -> Result<Key, Refused> {
+pub fn keyed(private: &Path, asked: &Asked, named: &Named) -> Result<Key, Refused> {
     open_to(private, asked, named)?;
-    let renew = |account: &Account, refresh: &str| renewed(account, refresh, stopped);
     let key =
-        accounts::told(private, &asked.plugin, &named.name, now(), &renew).map_err(refused)?;
+        accounts::told(private, &asked.plugin, &named.name, now(), &renewed).map_err(refused)?;
     Ok(Key {
         header: AUTHORIZATION,
         value: header_of(&How::Bearer, &key).ok_or(Refused::Failed)?,

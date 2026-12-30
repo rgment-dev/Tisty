@@ -304,3 +304,34 @@ fn no_key_is_written_beside_it_or_told_by_any_of_it() {
         assert!(!one.contains(REFRESH), "{one}");
     }
 }
+
+#[test]
+fn signed_in_to_again_those_that_went_elsewhere_are_let_go() {
+    let room = tempfile::tempdir().unwrap();
+    let private = room.path();
+    let same = keep(private, ID, account(), &ending()).unwrap();
+    let url = |said: &str| Url::parse(said).unwrap();
+    let fewer = Account {
+        sites: vec!["old.example.com".to_owned()],
+        ..account()
+    };
+    let moved = Account {
+        key_from: url("https://old.example.com/token"),
+        ..account()
+    };
+    let other = Account {
+        at: url("https://other.example.com/authorize"),
+        ..fewer.clone()
+    };
+    let old = [fewer, moved].map(|one| {
+        let name = keep(private, ID, one, &ending()).unwrap();
+        entry(private, &name)
+    });
+    let other = keep(private, ID, other, &ending()).unwrap();
+
+    outgrown(private, ID, &account()).unwrap();
+
+    let left: Vec<String> = all(private, ID).unwrap().into_keys().collect();
+    assert_eq!(left, [same, other]);
+    assert!(old.into_iter().all(|one| in_the_system(one).is_none()));
+}

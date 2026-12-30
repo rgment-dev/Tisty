@@ -90,7 +90,7 @@ fn let_go(
     };
     #[cfg(not(tisty_flag = "plugin_api_next"))]
     let account = None;
-    let key = || keyed(&asked, Some(paths), stopped);
+    let key = || keyed(&asked, Some(paths));
     if !asks {
         let key = key()?;
         let going = Going {
@@ -116,7 +116,7 @@ fn let_go(
     };
     let send = |pass: Pass<Going>| {
         let Going { asked, .. } = pass.spent();
-        let key = keyed(&asked, Some(paths), stopped)?;
+        let key = keyed(&asked, Some(paths))?;
         let Reached { said, to } = reached(asked.clone(), key, paths, false, stopped)?;
         let next = to.and_then(|to| sent_on(&asked, said.status, &to));
         Ok((said, next))

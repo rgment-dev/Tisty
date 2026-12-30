@@ -265,6 +265,6 @@ describe("where the key of an account goes, as a permission says it", () => {
         ],
       },
     } as unknown as Asked);
-    expect(said).toBe(fill("pluginAccountsOf", "www.example.com, api.files.com, cdn.files.com"));
+    expect(said).toBe(fill("pluginAccountsOf", "api.files.com, cdn.files.com"));
   });
 });

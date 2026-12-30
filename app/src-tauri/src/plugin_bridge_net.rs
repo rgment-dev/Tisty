@@ -139,6 +139,8 @@ impl Hidden {
             Zeroizing::new(secret.to_owned()),
             Zeroizing::new(quoted[1..quoted.len() - 1].to_owned()),
         ];
+        // As some write it in JSON.
+        all.push(Zeroizing::new(all[1].replace('/', "\\/")));
         if let How::Basic(user) = how {
             all.push(paired(user, secret));
         }
@@ -212,16 +214,11 @@ fn sends(record: &Installed, said: SecretSent, beside: &HeaderMap) -> Result<Sen
 }
 
 /// Reads the secret a call names, once Tisty's own locks are let go: the system may stop to ask the person.
-#[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))]
-fn keyed(
-    asked: &Asked,
-    paths: Option<&Paths>,
-    stopped: &dyn Fn() -> bool,
-) -> Result<Option<Key>, Fault> {
+fn keyed(asked: &Asked, paths: Option<&Paths>) -> Result<Option<Key>, Fault> {
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(name) = &asked.account {
         let private = paths.ok_or(Refused::Failed)?.private();
-        return Ok(Some(account::keyed(&private, asked, name, stopped)?));
+        return Ok(Some(account::keyed(&private, asked, name)?));
     }
     let Some(sends) = &asked.secret else {
         return Ok(None);

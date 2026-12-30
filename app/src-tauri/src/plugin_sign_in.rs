@@ -203,7 +203,7 @@ fn asked_now(signing: &Signing, id: &str, sheet: &str, window: &str) -> Answer<S
 
 fn said_of(why: Keyless) -> Refusal {
     Refusal::of(match why {
-        Keyless::Gone => "accountUnfit",
+        Keyless::Gone | Keyless::Unfit => "accountUnfit",
         Keyless::Failed => "accountFailed",
         Keyless::Stopped => "stopped",
     })
@@ -260,7 +260,8 @@ fn signed_in(app: &tauri::AppHandle, record: &Installed, sheet: &Sheet) -> Answe
         &scope,
         &[],
     )
-    .map_err(failed)?;
+    .map_err(failed)?
+    .given_by(wanted.at());
     let page = Url::parse(&asking.url).map_err(|_| Refusal::of("accountFailed"))?;
     let page = match Letting::of(app, record, &left).map(|way| way.out(Page(page))) {
         Ok(Ok(pass)) => pass.spent().0,
@@ -306,7 +307,7 @@ fn kept(
         key_from: wanted.service.key_from.clone(),
         sites: wanted.service.hosts.clone(),
     };
-    let name = accounts::keep(&paths.private(), &record.id, account, keys)
+    let name = accounts::keep(&paths.private(), &record.id, account.clone(), keys)
         .map_err(|_| Refusal::of("accountFailed"))?;
     // Removed while it was kept, there is no one left to let go of it.
     let there = tisty_plugin::approved::record(&paths.plugins(), &record.id);
@@ -314,6 +315,8 @@ fn kept(
         let _ = accounts::let_go(&paths.private(), &record.id, &name);
         return Err(Refusal::of("stopped"));
     }
+    // Left behind they are still told in Settings, each with its way out.
+    let _ = accounts::outgrown(&paths.private(), &record.id, &account);
     Ok(name)
 }
 
@@ -331,7 +334,6 @@ pub async fn plugin_account_open(
         .record(&id)
         .filter(|now| now.print == asked.print)
         .ok_or_else(|| Refusal::of("stopped"))?;
-    asked.left.store(false, Ordering::SeqCst);
     let here = app.clone();
     // Of its own: it waits for a person, and holds no thread the window needs.
     let said = tauri::async_runtime::spawn_blocking(move || signed_in(&here, &record, &asked))

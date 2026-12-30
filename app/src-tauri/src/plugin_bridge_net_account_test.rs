@@ -178,7 +178,7 @@ fn an_ended_key_is_renewed_with_this_form_before_it_is_sent() {
     let name = kept(room.path(), at.url("token"), Some(0));
 
     let (asked, named) = with_account(at.url("token"), &name, HOSTS);
-    let key = keyed(room.path(), &asked, &named, &never).unwrap();
+    let key = keyed(room.path(), &asked, &named).unwrap();
 
     assert_eq!(key.value.as_bytes(), format!("Bearer {second}").as_bytes());
     assert_eq!(
@@ -188,17 +188,34 @@ fn an_ended_key_is_renewed_with_this_form_before_it_is_sent() {
 }
 
 #[test]
-fn a_renewal_the_service_refuses_is_unfit_and_one_it_fails_is_failed() {
-    for (status, told, left) in [(400, Refused::Unfit, 0), (500, Refused::Failed, 1)] {
-        let at = saying(status, json!({"error": "invalid_grant"}));
+fn only_a_refusal_that_never_heals_lets_the_account_go() {
+    for (status, said, told, left) in [
+        (400, json!({"error": "invalid_grant"}), Refused::Unfit, 0),
+        (401, json!({"error": "invalid_client"}), Refused::Unfit, 0),
+        (200, json!({"error": "invalid_grant"}), Refused::Unfit, 0),
+        (
+            400,
+            json!({"error": "temporarily_unavailable"}),
+            Refused::Failed,
+            1,
+        ),
+        (403, json!("a page on the way"), Refused::Failed, 1),
+        (200, json!("a page on the way"), Refused::Failed, 1),
+        (500, json!({}), Refused::Failed, 1),
+    ] {
+        let at = saying(status, said.clone());
         let room = tempfile::tempdir().unwrap();
         let name = kept(room.path(), at.url("token"), Some(0));
 
         let (asked, named) = with_account(at.url("token"), &name, HOSTS);
-        let said = keyed(room.path(), &asked, &named, &never);
+        let answer = keyed(room.path(), &asked, &named);
 
-        assert_eq!(said.err(), Some(told), "{status}");
-        assert_eq!(accounts::all(room.path(), ID).unwrap().len(), left);
+        assert_eq!(answer.err(), Some(told), "{status} {said}");
+        assert_eq!(
+            accounts::all(room.path(), ID).unwrap().len(),
+            left,
+            "{said}"
+        );
     }
 }
 
@@ -226,14 +243,14 @@ fn how_long_a_key_lasts_is_read_as_a_number_or_as_text() {
 }
 
 #[test]
-fn a_refusal_is_gone_and_any_other_trouble_is_failed() {
-    for status in [400, 401, 403] {
-        assert_eq!(why(status, good()), Some(Keyless::Gone), "{status}");
+fn a_named_refusal_is_gone_and_any_other_trouble_is_not() {
+    for error in FOR_GOOD {
+        assert_eq!(why(400, json!({ "error": error })), Some(Keyless::Gone));
     }
-    for status in [201, 302, 404, 429, 500, 503] {
+    for status in [201, 302, 400, 401, 403, 404, 429, 500, 503] {
         assert_eq!(why(status, good()), Some(Keyless::Failed), "{status}");
     }
-    assert_eq!(why(200, json!("not a key")), Some(Keyless::Gone));
+    assert_eq!(why(200, json!("not a key")), Some(Keyless::Unfit));
     let silent = posted(plain(), &nowhere(), &[], 0, &never);
     assert_eq!(silent.err(), Some(Keyless::Failed));
 }
@@ -262,7 +279,7 @@ fn only_a_bearer_key_is_taken() {
     assert_eq!(why(200, json!({"access_token": ACCESS})), None);
     for kind in ["mac", "Basic", ""] {
         let said = json!({"access_token": ACCESS, "token_type": kind});
-        assert_eq!(why(200, said), Some(Keyless::Gone), "{kind}");
+        assert_eq!(why(200, said), Some(Keyless::Unfit), "{kind}");
     }
 }
 
@@ -275,7 +292,7 @@ fn a_key_no_header_takes_is_refused() {
         "not-plain-ascii-ñ-and-long-enough",
     ] {
         let said = json!({"access_token": key});
-        assert_eq!(why(200, said), Some(Keyless::Gone), "{key:?}");
+        assert_eq!(why(200, said), Some(Keyless::Unfit), "{key:?}");
     }
 }
 
@@ -283,11 +300,11 @@ fn a_key_no_header_takes_is_refused() {
 fn a_key_too_short_to_hide_or_past_the_limit_is_refused() {
     let of = |length: usize| why(200, json!({"access_token": "k".repeat(length)}));
     assert_eq!(SHORTEST_HIDDEN, 20);
-    assert_eq!(of(0), Some(Keyless::Gone));
-    assert_eq!(of(SHORTEST_HIDDEN - 1), Some(Keyless::Gone));
+    assert_eq!(of(0), Some(Keyless::Unfit));
+    assert_eq!(of(SHORTEST_HIDDEN - 1), Some(Keyless::Unfit));
     assert_eq!(of(SHORTEST_HIDDEN), None);
     assert_eq!(of(LONGEST_KEY), None);
-    assert_eq!(of(LONGEST_KEY + 1), Some(Keyless::Gone));
+    assert_eq!(of(LONGEST_KEY + 1), Some(Keyless::Unfit));
 }
 
 #[test]
@@ -411,7 +428,7 @@ fn given_now(change: impl FnOnce(&mut Vec<Service>)) -> Option<Refused> {
     let name = kept(room.path(), at.url("token"), Some(0));
     let (asked, mut named) = with_account(at.url("token"), &name, HOSTS);
     change(&mut named.given);
-    let said = keyed(room.path(), &asked, &named, &never).err();
+    let said = keyed(room.path(), &asked, &named).err();
     if said.is_some() {
         assert!(at.heard().is_empty(), "renewed for nothing");
         assert_eq!(accounts::all(room.path(), ID).unwrap().len(), 1);
@@ -445,7 +462,7 @@ fn a_host_given_since_waits_for_them_to_sign_in_again() {
     let hosts = ["api.example.com", "new.example.com"];
     let (mut asked, named) = with_account(at.url("token"), &name, &hosts);
     asked.url = Url::parse("https://new.example.com/").unwrap();
-    let said = keyed(room.path(), &asked, &named, &never);
+    let said = keyed(room.path(), &asked, &named);
     assert_eq!(said.err(), Some(Refused::Unfit));
     assert!(at.heard().is_empty());
 }
@@ -469,7 +486,7 @@ fn an_unknown_account_or_one_of_another_plugin_is_unfit() {
     let (mut theirs, named) = with_account(nowhere(), &name, HOSTS);
     assert!(open_to(room.path(), &theirs, &named).is_ok());
     theirs.plugin = "home-board".to_owned();
-    let said = keyed(room.path(), &theirs, &named, &never);
+    let said = keyed(room.path(), &theirs, &named);
     assert_eq!(said.err(), Some(Refused::Unfit));
 }
 
@@ -479,7 +496,7 @@ fn the_key_goes_as_bearer_to_the_host_of_that_request_and_shows_nowhere() {
     let name = kept(room.path(), nowhere(), None);
     let (asked, named) = with_account(nowhere(), &name, HOSTS);
 
-    let key = keyed(room.path(), &asked, &named, &never).unwrap();
+    let key = keyed(room.path(), &asked, &named).unwrap();
 
     assert_eq!(key.header, AUTHORIZATION);
     assert_eq!(key.value.as_bytes(), format!("Bearer {ACCESS}").as_bytes());
@@ -493,7 +510,7 @@ fn what_the_host_repeats_of_the_key_is_hidden_from_the_answer_and_its_headers() 
     let room = tempfile::tempdir().unwrap();
     let name = kept(room.path(), nowhere(), None);
     let (mut asked, named) = with_account(nowhere(), &name, HOSTS);
-    let key = keyed(room.path(), &asked, &named, &never).unwrap();
+    let key = keyed(room.path(), &asked, &named).unwrap();
     crate::tls::secure_connections();
     let reply = format!(
         "HTTP/1.1 200 OK\r\nETag: {ACCESS}\r\nLink: <{ACCESS}>\r\nContent-Length: {}\r\nConnection: close\r\n\r\nyou sent {ACCESS}",
@@ -513,4 +530,13 @@ fn what_the_host_repeats_of_the_key_is_hidden_from_the_answer_and_its_headers() 
     let all = format!("{said:?}");
     assert!(all.contains(&format!("you sent {HIDDEN}")));
     assert!(!all.contains(ACCESS));
+}
+
+#[test]
+fn a_key_with_slashes_is_hidden_however_an_answer_writes_them() {
+    let key = "ab/cd/ef+gh==ij/klmnop-qrst";
+    let hidden = Hidden::of(&How::Bearer, key);
+    for said in [key.to_owned(), key.replace('/', "\\/")] {
+        assert_eq!(hidden.out_of(format!("<{said}>")), format!("<{HIDDEN}>"));
+    }
 }

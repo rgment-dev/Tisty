@@ -78,6 +78,8 @@ pub enum Keyless {
     Gone,
     /// It may work later: the service or the system did not answer.
     Failed,
+    /// The service answered with no key Tisty can send.
+    Unfit,
     Stopped,
 }
 
@@ -224,6 +226,14 @@ fn sealed_again(
         Ok(kept) if kept.entry == entry => seal(id, entry, keys).map_err(|_| Keyless::Failed),
         _ => Err(Keyless::Gone),
     }
+}
+
+/// Signed in to again, those of the same service that go elsewhere than it does now are of no more use.
+pub fn outgrown(private: &Path, id: &str, now: &Account) -> std::io::Result<()> {
+    let mut old = all(private, id)?.into_iter().filter(|(_, one)| {
+        one.at == now.at && (one.key_from != now.key_from || one.sites != now.sites)
+    });
+    old.try_for_each(|(name, _)| let_go(private, id, &name))
 }
 
 pub fn let_go(private: &Path, id: &str, name: &str) -> std::io::Result<()> {
