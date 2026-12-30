@@ -125,6 +125,7 @@ proptest.workspace = true
 # The updater is tried for real, in an app with no window.
 tauri = { version = "2", features = ["test"] }
 tisty-carrier = { workspace = true, features = ["testing"] }
+tisty-plugin = { workspace = true, features = ["testing"] }
 tisty-talks.workspace = true
 
 [target."cfg(windows)".dev-dependencies]
