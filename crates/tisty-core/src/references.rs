@@ -196,6 +196,21 @@ fn links_in(body: &str) -> impl Iterator<Item = Ref> {
         .filter(|one| !one.target.starts_with('#'))
 }
 
+/// What some links point at, each destination once, as it would be read from a task that wrote them.
+pub(crate) fn linked_in(state: &State, links: impl IntoIterator<Item = Ref>) -> Vec<Gathered> {
+    let mut seen: HashSet<String> = HashSet::new();
+    links
+        .into_iter()
+        .filter(|one| !one.target.starts_with('#'))
+        .filter_map(|link| {
+            let aim = Aim::of(state, &link);
+            let place = aim.place();
+            seen.insert(place.clone())
+                .then(|| of_link(state, &aim, &place, link))
+        })
+        .collect()
+}
+
 /// What a target names, however it was written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Aim {

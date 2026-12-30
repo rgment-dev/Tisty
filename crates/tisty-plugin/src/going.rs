@@ -13,14 +13,8 @@ pub struct Going {
 
 pub const PERMISSIONS: &str = "permissions";
 
-#[cfg(tisty_flag = "plugin_api_next")]
-mod next;
-#[cfg(tisty_flag = "plugin_api_next")]
-pub use next::{CALLS, IN_MANIFEST};
-
-#[cfg(not(tisty_flag = "plugin_api_next"))]
+/// Each goes in once Tisty answers what takes its place, whole: a warning with no way out helps nobody.
 pub const CALLS: &[Going] = &[];
 
 /// What a manifest may no longer say then: a permission by its id, or a word by the list it is in.
-#[cfg(not(tisty_flag = "plugin_api_next"))]
 pub const IN_MANIFEST: &[(&str, Going)] = &[];

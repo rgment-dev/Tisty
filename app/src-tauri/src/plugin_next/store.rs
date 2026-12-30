@@ -347,6 +347,9 @@ impl<'a> Store<'a> {
             plugin_aside::set(&private, id, &state, slot.clone(), value)?;
         } else {
             plugin_own::answered(&private, id, plugin_own::Asked::set(&slot.key, value)?)?;
+            if !self.synced {
+                plugin_aside::dated(&private, self.record, &state, &slot.key)?;
+            }
         }
         if back {
             self.written(session, vec![(slot.clone(), None)], stopped)?;
