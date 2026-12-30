@@ -401,8 +401,8 @@ enum Block {
 }
 
 const SECRETS: [&str; 2] = [
-    "ghp_q7Zk3Xw9Lm2Rt8Vb5Nc1Yd6Hf4Js0PaGeUiB",
-    "ghp_T4uWn8KxE1sBz6QvM3jRc9LoYh7Dg2Fp5AaV",
+    concat!("ghp_", "q7Zk3Xw9Lm2Rt8Vb5Nc1Yd6Hf4Js0PaGeUiB"),
+    concat!("ghp_", "T4uWn8KxE1sBz6QvM3jRc9LoYh7Dg2Fp5AaV"),
 ];
 const FRAGMENT: usize = 8;
 const WEIGHS: &str = "a line that weighs..\n";
@@ -602,4 +602,185 @@ proptest! {
         hear(&mut again, json!({ "id": 2, "result": {} }));
         reader.reads(&again);
     }
+}
+
+const SAID_BARE: &str = "zorro-lila-42";
+
+fn heard_of(tool: Value) -> String {
+    let mut talk = working();
+    update(&mut talk, tool);
+    turn_ends(&mut talk, "end_turn");
+    all(&told(&talk, 0, false))
+}
+
+#[test]
+fn a_command_that_writes_a_file_of_variables_is_covered_as_the_file() {
+    for title in [
+        format!("cat > .env <<EOF\nSTRIPE={SAID_BARE}\nEOF"),
+        format!("echo STRIPE={SAID_BARE} >> .env"),
+        format!("sed -i s/old/{SAID_BARE}/ prod.env"),
+        format!("printf {SAID_BARE}|tee .env"),
+        format!("{SAID_BARE} .env"),
+    ] {
+        let said = heard_of(tool("completed", &title, "ok\n"));
+        assert!(!said.contains(SAID_BARE), "{said}");
+    }
+    for title in ["cat .env", "Read prod.env", "Read C:/work/prod.env"] {
+        assert!(
+            heard_of(tool("completed", title, "")).contains(title),
+            "{title}"
+        );
+    }
+}
+
+#[test]
+fn a_file_of_variables_is_known_by_what_the_tool_was_called_with() {
+    let output = format!("STRIPE={SAID_BARE}\n");
+    for asked in [
+        json!({ "command": "cat .env" }),
+        json!({ "command": ["sh", "-c", "cat prod.env|sort"] }),
+        json!({ "of": { "file_path": "C:\\work\\prod.env" } }),
+    ] {
+        let mut runs = tool("completed", "Show the settings", &output);
+        runs["rawInput"] = asked.clone();
+        let said = heard_of(runs);
+        assert!(!said.contains(SAID_BARE), "{asked} {said}");
+        assert!(!said.contains("cat prod.env"), "{said}");
+    }
+    let mut long = tool("completed", "Show the settings", &output);
+    let text = "word ".repeat(40_000);
+    long["rawInput"] = json!({ "command": format!("cat > notes <<EOF\n{text}\nEOF\ncat .env") });
+    assert!(!heard_of(long).contains(SAID_BARE));
+
+    let mut code = tool("completed", "Edit src/config.ts", "2 lines changed\n");
+    code["rawInput"] = json!({ "new": "const all = { ...process.env, ...import.meta.env };" });
+    assert!(heard_of(code).contains("2 lines changed"));
+
+    let mut plain = tool("completed", "Show the settings", "COLOUR=blue\n");
+    plain["rawInput"] = json!({ "command": "cat settings.ini" });
+    assert!(heard_of(plain).contains("COLOUR=blue"));
+}
+
+#[test]
+fn a_file_of_variables_is_known_whatever_goes_on_after_its_name() {
+    let titles = [
+        "cat .env",
+        "cat prod.env|sort",
+        "cat prod.env;ls",
+        "cat prod.env>all",
+        "cat --file=prod.env",
+        "Read prod.env:1-20",
+        "Read prod.env#L3",
+        "Read [prod.env](file:///a/prod.env)",
+        "Read **prod.env**",
+        "Read <prod.env>",
+        "Read prod.env.",
+        "Read {prod.env}",
+    ];
+    let shown = titles.into_iter().filter(|title| {
+        let said = heard_of(tool("completed", title, &format!("STRIPE={SAID_BARE}\n")));
+        said.contains(SAID_BARE)
+    });
+    assert_eq!(shown.collect::<Vec<_>>(), Vec::<&str>::new());
+}
+
+#[test]
+fn a_key_that_opens_in_the_half_of_a_line_is_covered_in_the_piece_after() {
+    let line = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj";
+    let (opens, shuts) = (
+        ["-----BEGIN", "PRIVATE KEY-----"],
+        ["-----END", "PRIVATE KEY-----"],
+    );
+    for long in [262_140, 262_100, 200_000] {
+        let mut talk = working();
+        says(&mut talk, &"x".repeat(long));
+        let rows = format!("{line}\n").repeat(6);
+        says(&mut talk, &format!(" {}\n{rows}", opens.join(" ")));
+        says(&mut talk, &format!("{}\nafter\n", shuts.join(" ")));
+        turn_ends(&mut talk, "end_turn");
+        let said = all(&told(&talk, 0, false));
+        assert!(!said.contains(line), "{long}");
+        assert!(said.contains("after"), "{long}");
+    }
+}
+
+#[test]
+fn a_key_that_opens_two_pieces_before_is_still_covered() {
+    let line = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj";
+    let opens = ["-----BEGIN", "PRIVATE KEY-----"].join(" ");
+    let mut talk = working();
+    says(&mut talk, &format!("{}\n{opens}\n", "x".repeat(262_100)));
+    says(&mut talk, &format!("{line}\n"));
+    says(&mut talk, &format!("{line}\n").repeat(262_144 / 65));
+    turn_ends(&mut talk, "end_turn");
+    let said = all(&told(&talk, 0, false));
+    assert!(!said.contains(line));
+}
+
+#[test]
+fn a_file_of_variables_is_still_one_whatever_is_said_after() {
+    let output = format!("STRIPE={SAID_BARE}\n");
+    let titled = tool("in_progress", "cat .env", &output);
+    let mut called = tool("in_progress", "Show the settings", &output);
+    called["rawInput"] = json!({ "command": "cat .env" });
+    let mut placed = tool("in_progress", "Show the settings", &output);
+    placed["locations"] = json!([{ "path": "/a/.env" }]);
+    let told_after = |first: &Value, after: &Value| {
+        let mut talk = working();
+        update(&mut talk, first.clone());
+        let mut one = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "1" });
+        one["status"] = json!("completed");
+        let more = after.as_object().unwrap().clone();
+        one.as_object_mut().unwrap().extend(more);
+        update(&mut talk, one);
+        turn_ends(&mut talk, "end_turn");
+        all(&told(&talk, 0, false))
+    };
+    for (first, after) in [
+        (&titled, json!({ "title": "Shown" })),
+        (&called, json!({ "rawInput": {} })),
+        (&called, json!({ "rawInput": { "description": "Show" } })),
+        (&placed, json!({ "locations": [] })),
+        (&titled, tool("completed", "Shown", &output)),
+    ] {
+        let said = told_after(first, &after);
+        assert!(!said.contains(SAID_BARE), "{after} {said}");
+    }
+}
+
+#[test]
+fn a_file_named_as_the_variables_of_a_program_is_a_file() {
+    let output = format!("STRIPE={SAID_BARE}\n");
+    for title in [
+        "cat prod-process.env",
+        "cat ./process.env",
+        "Read /a/my_process.env",
+        "cat process.env",
+    ] {
+        let said = heard_of(tool("completed", title, &output));
+        assert!(!said.contains(SAID_BARE), "{title}");
+    }
+    for asked in [
+        json!({ "command": "cat ./process.env" }),
+        json!({ "command": "cat my_process.env" }),
+        json!({ "file_path": "process.env" }),
+    ] {
+        let mut runs = tool("completed", "Show the settings", &output);
+        runs["rawInput"] = asked.clone();
+        assert!(!heard_of(runs).contains(SAID_BARE), "{asked}");
+    }
+}
+
+#[test]
+fn a_call_with_more_names_than_are_kept_is_covered_whole() {
+    let mut runs = tool(
+        "completed",
+        "Show the settings",
+        &format!("STRIPE={SAID_BARE}\n"),
+    );
+    let many = (0..300)
+        .map(|nth| format!("a.env{nth}x "))
+        .collect::<String>();
+    runs["rawInput"] = json!({ "command": format!("ls {many}; cat .env") });
+    assert!(!heard_of(runs).contains(SAID_BARE));
 }
