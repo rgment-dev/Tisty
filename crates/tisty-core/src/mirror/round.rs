@@ -103,7 +103,7 @@ pub fn round(home: &Path, book: &mut Book, things: &[Thing], desk: &mut impl Des
             }
         })
         .collect();
-    let left = left_behind(&mut round, book, things, &told, &to);
+    let left = left_behind(&mut round, book, things, &told);
     told.extend(left);
     // Lost, it costs nothing: both sides already say the same, and the next round notes it.
     if *book != before && book.settle(home, &before).is_err() {
@@ -135,9 +135,11 @@ fn free<'a>(book: &Book, things: &[Thing<'a>], at: &str) -> Free<'a> {
     };
     let going: Vec<&&Thing<'a>> = all.iter().filter(goes).collect();
     let docs = going.iter().map(|one| one.doc);
+    // Each may spell that file its own way, and the person chose with one of them.
     let chosen = all
         .iter()
-        .find(|one| book.chosen(&one.at, docs.clone()) == Some(one.doc));
+        .find_map(|one| book.chosen(&one.at, docs.clone()))
+        .and_then(|doc| all.iter().find(|one| one.doc == doc));
     match (chosen, going.as_slice()) {
         (Some(one), _) => Free::To(one.doc, None),
         (None, [one]) => Free::To(one.doc, Some(one.from)),
@@ -271,16 +273,27 @@ fn left_behind<D: Desk>(
     book: &mut Book,
     things: &[Thing],
     told: &[Stood],
-    to: &BTreeMap<String, usize>,
 ) -> Vec<Stood> {
     let mut now: BTreeMap<(&str, &str), Vec<(&Thing, Act)>> = BTreeMap::new();
     for (one, stood) in things.iter().zip(told) {
         let files = now.entry((one.from, one.doc)).or_default();
         files.push((one, stood.act));
     }
+    // The same document may have spelled its file another way before, and some disks keep both.
+    let mut keys = BTreeSet::new();
+    let mut names: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+    for one in things {
+        keys.insert(path_key(&one.at));
+        names.entry(one_name(&one.at)).or_default().insert(one.doc);
+    }
+    let in_use = |row: &Row| {
+        keys.contains(&path_key(&row.at))
+            || (names.get(&one_name(&row.at)))
+                .is_some_and(|docs| docs.iter().any(|doc| *doc != row.doc))
+    };
     let behind: Vec<(Row, &Thing, Vec<&Path>)> = book
         .rows()
-        .filter(|row| !row.from.is_empty() && !to.contains_key(&one_name(&row.at)))
+        .filter(|row| !row.from.is_empty() && !in_use(row))
         .filter_map(|row| {
             let files = now.get(&(row.from.as_str(), row.doc.as_str()))?;
             let settled = |(one, act): &(&Thing, Act)| {
@@ -493,6 +506,9 @@ fn came<D: Desk>(
     if theirs.len() as u64 > crate::docs::BODY_AT_MOST {
         return Err(Why::TooBig);
     }
+    if covered(now) {
+        return Err(Why::Covered);
+    }
     if crate::agent::secret_in(now).is_some() {
         return Err(Why::Secret);
     }
@@ -509,7 +525,7 @@ fn came<D: Desk>(
     };
     let finish = made_plain(one, finish);
     let file = one.form.written(&words, finish).map_err(|_| Why::Unfit)?;
-    if file != *now && covered(&file) {
+    if covered(&file) {
         return Err(Why::Covered);
     }
     round.stands(one)?;

@@ -926,3 +926,74 @@ fn an_edit_undone_outside_comes_in_as_any_other() {
     room.file("a.md", "one\n");
     assert_eq!(room.round(), [Act::Wait(Why::Older)]);
 }
+
+#[test]
+fn a_file_with_a_covered_secret_never_takes_the_place_of_the_secret_in_its_document() {
+    use crate::veiled::{Hides, Seal, holds_a_mark, veiled};
+    let token = "ghp_FAKEsecretTOKEN1234567890abcdefgh";
+    for whole in [
+        format!("API_TOKEN={token}\n"),
+        format!("Sign in with {token} first.\n"),
+    ] {
+        let mut room = room(BOTH);
+        room.doc("a.md", &whole);
+        assert_eq!(room.round(), [Act::Write]);
+        let covered = veiled(&whole, Hides::Known, &Seal::new([0; 32], "x")).text;
+        assert!(holds_a_mark(&covered), "{covered}");
+        room.file("a.md", &covered);
+        assert_eq!(room.round(), [Act::Wait(Why::Covered)]);
+        assert_eq!(room.docs["a.md"], whole);
+    }
+}
+
+#[test]
+fn a_choice_is_kept_whichever_way_the_file_was_spelled_when_it_was_made() {
+    let mut room = room(BOTH);
+    let (one, other) = ("A\u{3a3} b.md", "a\u{3c3} b.md");
+    room.file(one, "x\n");
+    let same = room.says(other).is_some();
+    std::fs::remove_file(room.root.join(one)).unwrap();
+    if !same {
+        return;
+    }
+    room.doc(one, "x\n");
+    room.doc(other, "y\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Two); 2]);
+    room.book(|book, root| book.choose(&root.join(one), other, [one, other]));
+    assert_eq!(room.round(), [Act::Wait(Why::Two), Act::Write]);
+    assert_eq!(room.says(one).as_deref(), Some("y\n"));
+    assert_eq!(room.round(), [Act::Wait(Why::Two), Act::Rest]);
+}
+
+#[test]
+fn a_file_whose_accents_are_written_another_way_leaves_no_old_one_behind() {
+    let mut room = room(BOTH);
+    let (was, now) = ("Cafe\u{301}.md", "Caf\u{e9}.md");
+    let mut turn = |doc_at: &str| {
+        let mut book = Book::open(&room.home, "dev_here").unwrap();
+        let thing = Thing {
+            from: "m/out",
+            doc: "one",
+            words: "one\n",
+            root: &room.root,
+            at: room.root.join(doc_at),
+            form: &room.form,
+            ways: BOTH,
+            asks: Ways::default(),
+            elsewhere: false,
+            first: false,
+            born: Finish::default(),
+            plain: false,
+            others: false,
+            paused: false,
+            partly: false,
+        };
+        let mut desk = Docs(&mut room.docs);
+        round(&room.home, &mut book, &[thing], &mut desk).len()
+    };
+    turn(was);
+    assert_eq!(turn(now), 2, "the old one is told");
+    assert_eq!(turn(now), 1);
+    assert_eq!(room.says(now).as_deref(), Some("one\n"));
+    assert_eq!(std::fs::read_dir(&room.root).unwrap().count(), 1);
+}
