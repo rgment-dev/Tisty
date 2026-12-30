@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use crate::pieces::{Diff, Does, Planned, Step, TEXT_AT_MOST, Tool};
+use crate::pieces::{About, Diff, Does, Planned, Step, TEXT_AT_MOST, Tool, names};
 
 pub const VERSION: u64 = 1;
 
@@ -232,7 +232,7 @@ pub fn no_tool() -> Tool {
         output: None,
         cut: false,
         unended: false,
-        from: Vec::new(),
+        about: About::default(),
     }
 }
 
@@ -264,6 +264,49 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
     if said["content"].is_array() {
         content_told(tool, said);
     }
+    named(tool, said);
+}
+
+/// Keeps what may name a file of variables in all that is said of a call. What was named once stays, whatever is said after.
+fn named(tool: &mut Tool, said: &Value) {
+    let mut all_of = |text: Option<&str>| {
+        for one in text.into_iter().flat_map(names) {
+            tool.about.note(one);
+        }
+    };
+    all_of(said["title"].as_str());
+    for one in all(said, "locations") {
+        all_of(one["path"].as_str());
+    }
+    for one in all(said, "content") {
+        all_of(one["path"].as_str());
+        all_of(one["content"]["uri"].as_str());
+        all_of(one["content"]["resource"]["uri"].as_str());
+    }
+    called_with(&said["rawInput"], &mut tool.about);
+}
+
+fn called_with(said: &Value, about: &mut About) {
+    match said {
+        Value::String(text) => {
+            let (mut at, text) = (0, text.as_str());
+            for one in names(text) {
+                let from = at + text[at..].find(one).unwrap_or_default();
+                at = from + one.len();
+                // In code the variables of the program itself are read by a name that looks like a file.
+                let bare = one.trim_start_matches('.');
+                let of_code = matches!(bare, "process.env" | "import.meta.env")
+                    && bare != text
+                    && !text[..from].ends_with(['/', '\\']);
+                if !of_code {
+                    about.note(one);
+                }
+            }
+        }
+        Value::Array(each) => each.iter().for_each(|one| called_with(one, about)),
+        Value::Object(each) => each.values().for_each(|one| called_with(one, about)),
+        _ => {}
+    }
 }
 
 fn path(of: &Value) -> Option<String> {
@@ -283,7 +326,6 @@ fn content_told(tool: &mut Tool, said: &Value) {
     };
     let mut output = String::new();
     tool.diffs.clear();
-    tool.from.clear();
     for one in all(said, "content") {
         match one["type"].as_str() {
             Some("diff") if tool.diffs.len() < DIFFS_AT_MOST => {
@@ -312,7 +354,6 @@ fn content_told(tool: &mut Tool, said: &Value) {
                 };
                 tool.cut |= odd(from, Value::is_string);
                 let from = from.as_str();
-                tool.from.extend(from.map(str::to_owned));
                 let said = from.map_or_else(|| said.to_owned(), |from| format!("{from}\n{said}"));
                 let (said, short) = keep(said);
                 tool.cut |= short;

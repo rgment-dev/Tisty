@@ -4042,7 +4042,7 @@ describe("letting an assistant file work here", () => {
     expect(screen.getByText(/mcp add tisty/)).toBeTruthy();
   });
 
-  it("keeps the assistants on five shelves, and opens on the door while it is shut", async () => {
+  it("keeps the assistants on their shelves, and opens on the door while it is shut", async () => {
     await openTab();
 
     const shelves = screen.getByRole("tablist", { name: /^agents$/i });
@@ -4054,6 +4054,7 @@ describe("letting an assistant file work here", () => {
       [
         "Door",
         "Connected",
+        shelfOffered("protocol") ? "ACP protocol" : "",
         shelfOffered("folder") ? "Agents folder" : "",
         "How its signature looks",
         "What it can and cannot do",
@@ -4262,6 +4263,7 @@ describe("the settings search index", () => {
   const SHELVES = [
     ["door", /^door$/i],
     ["wired", /^connected$/i],
+    ["protocol", "ACP protocol"],
     ["folder", /^agents folder$/i],
     ["credit", /^how its signature looks$/i],
     ["can", /^what it can and cannot do$/i],
