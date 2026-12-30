@@ -773,6 +773,19 @@ pub fn secret_in(head: &[u8]) -> Option<Telling> {
 
 const VEIL: &str = "••••••••";
 
+/// A whole text with the same veil, one line under another.
+pub fn veiled_text(text: &str) -> String {
+    let veils = veils_in(text);
+    if veils.is_empty() {
+        return text.to_string();
+    }
+    let lines = text.split('\n').map(|line| {
+        let bare = line.strip_suffix('\r').unwrap_or(line);
+        veils.get(bare).map_or(line, String::as_str)
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
 /// Each line of a text that carries a secret, with what may be shown in its place. A private key goes to its last line.
 pub fn veils_in(text: &str) -> BTreeMap<String, String> {
     let lines: Vec<&str> = text.lines().collect();

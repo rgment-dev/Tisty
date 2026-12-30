@@ -46,6 +46,10 @@ pub fn open_link(app: tauri::AppHandle, url: String) -> Answer<()> {
         crate::viewing::to_doc(&app, doc);
         return Ok(());
     }
+    sent_out(said)
+}
+
+pub fn sent_out(said: &str) -> Answer<()> {
     if !openable(said) {
         return Err(Refusal::about("cannotOpen", said.to_string()));
     }

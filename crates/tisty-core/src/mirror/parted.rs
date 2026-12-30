@@ -360,17 +360,27 @@ fn taking(book: &Book, root: &Path, row: &Row, ahead: &Ahead) -> Result<Taking, 
     })
 }
 
-/// The print of a piece nobody changed since Tisty left it, or nothing where there is none to take.
-pub(super) fn as_left(
-    book: &Book,
+/// What `take_away` would take, by its print, done only to `ahead` and to a book nobody keeps.
+pub(super) fn leaves(
+    ahead: &mut Ahead,
+    book: &mut Book,
     root: &Path,
     row: &Row,
-    ahead: &Ahead,
 ) -> Result<Option<String>, Why> {
-    Ok(match taking(book, root, row, ahead)? {
-        Taking::Out { .. } => Some(row.file.clone()),
-        Taking::Nothing | Taking::Handed(_) => None,
-    })
+    let key = row.spot().key();
+    let Some(row) = book.row(row.spot()).cloned() else {
+        return reached(book, root, &row.at).map(|()| None);
+    };
+    match taking(book, root, &row, ahead)? {
+        Taking::Nothing => book.gone(&key),
+        Taking::Handed(heir) => book.handed(&key, &heir),
+        Taking::Out { now, .. } => {
+            ahead.0.insert(path_key(&row.at), now.into_bytes());
+            book.gone(&key);
+            return Ok(Some(row.file));
+        }
+    }
+    Ok(None)
 }
 
 /// Takes the piece out of its file, which keeps all the rest, and forgets it. Whether there was one to take.

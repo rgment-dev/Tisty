@@ -216,8 +216,8 @@ fn reads(method: Method) -> bool {
 /// How long a call waits while Tisty is busy, and whether it is next in line for a place or takes one that is left over.
 #[derive(Debug, Clone, Copy)]
 pub struct Wait {
-    until: Instant,
-    lined: bool,
+    pub until: Instant,
+    pub lined: bool,
 }
 
 // One past the pace of the tasks waits that while out too: given up sooner, those sent after it would land without it.

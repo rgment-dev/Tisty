@@ -3,17 +3,22 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
 use tisty_core::State;
+use tisty_core::api::documents::address;
 use tisty_core::api::documents::docs::print_of_text;
+use tisty_core::model::{Hand, Kept};
 use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::docs::DocsOpenLink;
 use tisty_plugin::calls::fault::Fault;
 use tisty_plugin::calls::{Refused, read};
 use tisty_plugin::record::Installed;
+use url::Url;
 
+use super::calls::Calls;
 use super::entries::reached;
 use super::words::Words;
 use super::{Approved, admitted, caught_up, doc_named, doc_reached, lacks, read_whole, why};
-use crate::{Session, held};
+use crate::plugin_sends::{Answered, Door, Heard, Leaves, Leaving, Link, To};
+use crate::{Session, held, plugin_sends, plugin_sites};
 
 const OPENS: &str = "ui.open";
 
@@ -33,6 +38,22 @@ fn aimed(
     words: Option<&Words<'_>>,
     args: &Value,
 ) -> Result<Aimed, Fault> {
+    led(state, record, args, &|file| read_whole(docs, file, words)).map(|led| led.to)
+}
+
+/// Where a link leads and the very words it was read in, so who wrote them is told of those and no others.
+struct Led<'a> {
+    to: Aimed,
+    kept: &'a Kept,
+    whole: String,
+}
+
+fn led<'a>(
+    state: &'a State,
+    record: &Installed,
+    args: &Value,
+    read_doc: &dyn Fn(&str) -> Result<String, Fault>,
+) -> Result<Led<'a>, Fault> {
     admitted(record, Method::DocsGet)?;
     if !holds(record, OPENS) {
         return Err(lacks::of(record, OPENS).into());
@@ -41,15 +62,50 @@ fn aimed(
     let kept = doc_named(state, id.as_str())
         .filter(|kept| doc_reached(state, record, kept))
         .ok_or(Refused::Missing)?;
-    let whole = read_whole(docs, &kept.file, words)?;
+    let whole = read_doc(&kept.file)?;
     if print_of_text(&whole) != print {
         return Err(Refused::Changed.into());
     }
     let at = usize::try_from(link).map_err(|_| Refused::Missing)?;
-    tisty_markdown::link_at(&whole, at)
+    let to = tisty_markdown::link_at(&whole, at)
         .map(Aimed::To)
         .or_else(|| tisty_markdown::diagrams::widget_at(&whole, at).map(Aimed::Widget))
-        .ok_or_else(|| Refused::Missing.into())
+        .ok_or(Refused::Missing)?;
+    Ok(Led { to, kept, whole })
+}
+
+/// Whether nobody but the person wrote what the document says now. What nobody can tell, they did not.
+/// The page of a task opens with the words of the task, which anyone may have written.
+fn by_the_person(kept: &Kept, whole: &str, theirs: &dyn Fn(&Hand) -> bool) -> bool {
+    !kept.guest
+        && kept.task_of.is_none()
+        && kept.step_of.is_none()
+        && kept.print.as_deref() == Some(print_of_text(whole).as_str())
+        && kept.hands.iter().all(theirs)
+}
+
+struct Opening(Url);
+
+impl Leaves for Opening {
+    fn leaving(&self) -> Leaving {
+        Leaving {
+            to: To::browser(&self.0),
+            items: Vec::new(),
+            with_key: None,
+        }
+    }
+
+    fn link(&self) -> Option<Link> {
+        Some(Link {
+            site: plugin_sites::plain(&self.0),
+        })
+    }
+}
+
+/// What the person already let through, or the address they are to see first.
+fn let_through(private: &Path, id: &str, to: &Url) -> bool {
+    plugin_sites::plain(to).is_some_and(|site| plugin_sites::always(private, id).contains(&site))
+        && !plugin_sends::holds_a_key(&To::browser(to))
 }
 
 // The page keeps what it was drawn as long as it likes, so what it may show is looked at again each time.
@@ -87,6 +143,81 @@ pub fn plugin_link(
     let (state, docs) = now_of(&session);
     let words = Words::of(&session, &record);
     aimed(&state, &docs, &record, Some(&words), &args).map_err(why::told_out)
+}
+
+/// Opens in the browser the link a plugin named. The person sees the whole address first, unless they wrote it.
+#[tauri::command]
+pub async fn plugin_follow(
+    app: tauri::AppHandle,
+    calls: tauri::State<'_, Calls>,
+    id: String,
+    call: String,
+    args: Value,
+) -> Result<(), Fault> {
+    use tauri::Manager;
+    let record = app
+        .state::<Approved>()
+        .record(&id)
+        .ok_or(Refused::Stopped)?;
+    let asked = Arc::new((record, args));
+    super::calls::until_free(&calls, (&id, &call), None, |ticket| {
+        let (app, asked) = (app.clone(), Arc::clone(&asked));
+        // The person takes the time they need, so it holds no thread the window needs.
+        let work = tauri::async_runtime::spawn_blocking(move || {
+            let (record, args) = &*asked;
+            followed(&app, record, args, &|| ticket.stopped()).map_err(why::told_out)
+        });
+        async { work.await.map_err(|_| Refused::Failed)? }
+    })
+    .await
+}
+
+fn followed(
+    app: &tauri::AppHandle,
+    record: &Installed,
+    args: &Value,
+    left: &dyn Fn() -> bool,
+) -> Result<(), Fault> {
+    use tauri::Manager;
+    let session = app.state::<Mutex<Session>>();
+    let approved = app.state::<Approved>();
+    let private = held(&session).paths.private();
+    let (state, docs) = now_of(&session);
+    let words = Words::of(&session, record);
+    let read_doc = |file: &str| read_whole(&docs, file, Some(&words));
+    let Led { to, kept, whole } = led(&state, record, args, &read_doc)?;
+    let Aimed::To(to) = to else {
+        return Err(Refused::Missing.into());
+    };
+    let theirs = by_the_person(kept, &whole, &|hand| {
+        crate::plugin_docs::persons(&approved, hand)
+    });
+    if let Some(doc) = address::doc_asked(&to) {
+        crate::viewing::to_doc(app, doc);
+        return Ok(());
+    }
+    let to = Url::parse(to.trim()).map_err(|_| Refused::Failed)?;
+    if !theirs && !let_through(&private, &record.id, &to) {
+        let who = crate::answers::plugins::who(record);
+        let heard = Heard {
+            tell: &|| plugin_sends::tell(app),
+            stopped: &|| left() || !approved.stands(record, Method::DocsGet),
+        };
+        let door = app.state::<Door>();
+        match door.out(who, true, Opening(to.clone()), heard)? {
+            Answered::Declined => return Ok(()),
+            Answered::Let(pass) => {
+                let always = pass.always();
+                let Opening(to) = pass.spent();
+                if let Some(site) = plugin_sites::plain(&to).filter(|_| always)
+                    && let Err(why) = plugin_sites::keep(&private, &record.id, &site)
+                {
+                    log::warn!("a site a plugin may always open could not be kept: {why}");
+                }
+            }
+        }
+    }
+    crate::linking::sent_out(to.as_str()).map_err(|_| Refused::Failed.into())
 }
 
 /// Whether that plugin still reads a document, and the document still links to that address.
