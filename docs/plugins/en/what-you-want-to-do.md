@@ -66,7 +66,11 @@ The person sees the changes and decides. The plugin does not get their answer: w
 
 `files.read` gives the file in the form you ask for: text, Markdown, a table or calendar events. The person chooses each folder, and the plugin never knows where it is.
 
-A mirror (`mirror.*`) watches both sides for you: there is no need to read the folder every so often or to compare files. It goes one way or both, and it requires neither versions nor any other permission.
+A mirror (`mirror.*`) watches both sides for you: there is no need to read the folder every so often or to compare files. It goes one way or both, and it requires neither versions nor any other permission, unless you choose the documents by their type, their tags or their fields, which needs `docs.read`.
+
+The name of a file may say what is in a document. That is why `mirror.list` gives it only to a plugin with `docs.read`: ask for it as optional, and without it show how many documents there are.
+
+What comes in as a document can hold up to 500 KB. A longer file waits, so when you answer `mirror.shape` leave out what the person does not need to read.
 
 ## Talk with an agent
 

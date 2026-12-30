@@ -66,7 +66,11 @@ La persona ve los cambios y decide. El plugin no recibe su respuesta: lo que ya 
 
 `files.read` entrega el archivo en la forma que pidas: texto, Markdown, tabla o eventos de calendario. La persona elige cada carpeta, y el plugin nunca sabe dónde está.
 
-Un espejo (`mirror.*`) vigila los dos lados por ti: no hace falta leer la carpeta cada cierto tiempo ni comparar archivos. Va en un sentido o en ambos, y no exige historial ni ningún otro permiso.
+Un espejo (`mirror.*`) vigila los dos lados por ti: no hace falta leer la carpeta cada cierto tiempo ni comparar archivos. Va en un sentido o en ambos, y no exige historial ni ningún otro permiso, salvo que elijas los documentos por su tipo, sus etiquetas o sus campos, que necesita `docs.read`.
+
+El nombre de un archivo puede decir lo que hay en un documento. Por eso `mirror.list` solo se lo da a un plugin con `docs.read`: pídelo como opcional y, sin él, muestra cuántos documentos hay.
+
+Lo que entra como documento puede tener hasta 500 KB. Un archivo más largo queda en espera, así que al responder `mirror.shape` deja fuera lo que la persona no necesita leer.
 
 ## Conversar con un agente
 
