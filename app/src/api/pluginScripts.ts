@@ -70,6 +70,8 @@ export interface ScriptShown {
   readonly used: string | null;
   /** The name of what it hangs from, and is taken back with. */
   readonly hangs: string | null;
+  /** The file it was read from, when its plugin named one. */
+  readonly from: string | null;
   /** Its lines end as in Windows, and Tisty changes that to run it. */
   readonly changesLineEnds: boolean;
   /** It holds a password or a key Tisty knows. */

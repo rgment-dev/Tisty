@@ -28,7 +28,7 @@ pub const FAMILY: Family = Family {
     permissions: &[permission(KEEP, Class::Critical).ready()],
     doors: &[
         asks("processes.keep", &[KEEP])
-            .may(&["platform.wsl"])
+            .may(&["platform.wsl", "files.pick", "files.read"])
             .ready(),
         reads("processes.list", &[KEEP]).ready(),
         writes("processes.drop", &[KEEP]).ready(),
@@ -192,8 +192,12 @@ pub struct ScriptLine {
 pub struct ScriptAsked {
     /// Its name. It ends in .ps1, .sh, .py or .js, and that says what runs it.
     pub name: FileName,
-    /// The script, whole. The person reads all of it before they say yes.
-    pub script: String,
+    /// The script, whole. The person reads all of it before they say yes. Left out, it is the one from says.
+    #[serde(default)]
+    pub script: Maybe<String>,
+    /// A file of a place the plugin may read, that holds the script: it needs what files.read needs for it. Tisty reads it when it asks, the person is shown the file too, and the plugin is not told what it holds. If the file changes later the approved one goes on running as it was, and asking again brings in the change. One of the two is said, this or script.
+    #[serde(default)]
+    pub from: Maybe<Thing>,
     /// In which programs it will be used and when, in a few words. The person reads them as yours, since Tisty cannot check them. No part of what they approve: a change in these words alone asks nothing. Left out, none are shown.
     #[serde(default)]
     pub used: Maybe<Text<LONGEST_USED>>,

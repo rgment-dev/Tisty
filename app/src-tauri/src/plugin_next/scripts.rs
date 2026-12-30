@@ -68,6 +68,8 @@ struct Taken {
     used: Option<String>,
     /// What it hangs from, by its name.
     hangs: Option<String>,
+    /// The file it was read from, when its plugin named one.
+    from: Option<String>,
 }
 
 /// One script as the person reads it before they say yes.
@@ -97,6 +99,8 @@ pub struct Shown {
     used: Option<String>,
     /// The name of what it hangs from, and is taken back with.
     hangs: Option<String>,
+    /// The file it was read from. What runs is what they read, whatever that file says later.
+    from: Option<String>,
     /// Whether its lines end as in Windows and are changed to run it.
     changes_line_ends: bool,
     /// Whether it holds a password or a key Tisty knows, and whether its lines do. The plugin is not told.
@@ -134,6 +138,10 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
                 hung: &|of| {
                     let state = &held(&session).state;
                     Ok(hanging(state, store::hung(state, asked.record, of)?))
+                },
+                filed: &|of| {
+                    let (said, at) = crate::plugin_files::script(asked, of)?;
+                    Ok((said, standing::shown(&at)))
                 },
             };
             let wanted = wanted(owner, read::<ProcessesKeep>(asked.args)?, &near)?;
@@ -241,6 +249,9 @@ fn left_without(home: &Path, private: &Path, id: &str) -> Answer<()> {
 /// What a script would hang from, with its name for the person.
 type Hung<'a> = &'a dyn Fn(&Thing) -> Result<(event::Thing, String), Fault>;
 
+/// The script a file holds, and where that file is.
+type Filed<'a> = &'a dyn Fn(&Thing) -> Result<(String, String), Fault>;
+
 /// What it hangs from as its plugin may name it, or none once it may not.
 type Told<'a> = &'a dyn Fn(&event::Thing) -> Option<Thing>;
 
@@ -248,6 +259,7 @@ type Told<'a> = &'a dyn Fn(&event::Thing) -> Option<Thing>;
 struct Near<'a> {
     placed: Giving<'a>,
     hung: Hung<'a>,
+    filed: Filed<'a>,
 }
 
 fn hanging(state: &State, of: event::Thing) -> (event::Thing, String) {
@@ -284,6 +296,15 @@ fn wanted(owner: &str, asked: ProcessesKeep, near: &Near<'_>) -> Result<Vec<Take
 }
 
 fn taken(owner: &str, asked: ScriptAsked, near: &Near<'_>) -> Result<Taken, Fault> {
+    let (script, from) = match (asked.script.0, asked.from.0) {
+        (Some(script), None) => (script, None),
+        (None, Some(from)) => {
+            let (script, at) = (near.filed)(&from)?;
+            (script, Some(at))
+        }
+        (Some(_), Some(_)) => return Err(Fault::invalid("from")),
+        (None, None) => return Err(Fault::invalid("script")),
+    };
     let caller = asked.works.0.unwrap_or_default() == ScriptWhere::Caller;
     let (place, distro) = match asked.place.0 {
         Some(place) => {
@@ -303,7 +324,7 @@ fn taken(owner: &str, asked: ScriptAsked, near: &Near<'_>) -> Result<Taken, Faul
     let one = Wanted {
         owner: owner.to_owned(),
         name: asked.name.as_str().to_owned(),
-        script: asked.script,
+        script,
         place: place.filter(|_| !caller),
         distro,
         seconds: u32::try_from(seconds).map_err(|_| Fault::invalid("seconds"))?,
@@ -315,7 +336,12 @@ fn taken(owner: &str, asked: ScriptAsked, near: &Near<'_>) -> Result<Taken, Faul
         },
     };
     let used = asked.used.0.map(|said| said.as_str().to_owned());
-    Ok(Taken { one, used, hangs })
+    Ok(Taken {
+        one,
+        used,
+        hangs,
+        from,
+    })
 }
 
 fn line(asked: ScriptLine) -> Line {
@@ -509,6 +535,7 @@ fn question(
         .map(|(one, taken)| Shown {
             used: None,
             hangs: taken.one.manner.of.clone().map(String::from),
+            from: None,
             ..one.clone()
         })
         .collect();
@@ -554,6 +581,7 @@ fn shown(taken: &Taken, again: bool, paused: bool) -> Result<Shown, Refused> {
         paused,
         used: taken.used.clone(),
         hangs: taken.hangs.clone(),
+        from: taken.from.clone(),
         changes_line_ends: scripts::changes_line_ends(one),
         secret: known_secret(&one.script),
         secret_in_lines: said.any(|text| known_secret(&text)),

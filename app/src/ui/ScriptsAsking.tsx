@@ -195,6 +195,15 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
         <dd className="text-ink">
           <PathSaid at={one.with} />
         </dd>
+        {one.from && (
+          <>
+            <dt className="text-faint">{t("pluginScriptFrom")}</dt>
+            <dd className="text-ink">
+              <PathSaid at={one.from} />
+              <span className="block text-soft">{t("pluginScriptFromWhy")}</span>
+            </dd>
+          </>
+        )}
         {distro && (
           <>
             <dt className="text-faint">{t("pluginScriptDistro")}</dt>

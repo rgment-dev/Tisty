@@ -664,6 +664,8 @@
   "pluginScriptsSeen": "Llegaste al final: ya puedes aprobar.",
   "pluginScriptsNo": "No aprobar",
   "pluginScriptsYes": "Aprobar",
+  "pluginScriptFrom": "Sacado del archivo",
+  "pluginScriptFromWhy": "Se ejecuta lo que lees aquí. Si ese archivo cambia, nada cambia hasta que apruebes el nuevo.",
   "pluginScriptWhere": "Trabaja en",
   "pluginScriptCaller": "La carpeta del programa que lo llame",
   "pluginScriptEmpty": "Una carpeta vacía de Tisty",

@@ -696,6 +696,7 @@ describe("the rest of the window while it asks", () => {
       paused: false,
       used: null,
       hangs: null,
+      from: null,
       changesLineEnds: false,
       secret: false,
       secretInLines: false,

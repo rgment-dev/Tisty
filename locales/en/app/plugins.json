@@ -664,6 +664,8 @@
   "pluginScriptsSeen": "You reached the end: you can approve now.",
   "pluginScriptsNo": "Don't approve",
   "pluginScriptsYes": "Approve",
+  "pluginScriptFrom": "Taken from the file",
+  "pluginScriptFromWhy": "What runs is what you read here. If that file changes, nothing does until you approve the new one.",
   "pluginScriptWhere": "Works in",
   "pluginScriptCaller": "The folder of the program that calls it",
   "pluginScriptEmpty": "An empty folder of Tisty's",

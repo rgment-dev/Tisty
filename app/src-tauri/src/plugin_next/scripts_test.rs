@@ -28,6 +28,10 @@ fn unhung(_: &Thing) -> Result<(event::Thing, String), Fault> {
     Err(Refused::Missing.into())
 }
 
+fn unfiled(_: &Thing) -> Result<(String, String), Fault> {
+    Err(Refused::Missing.into())
+}
+
 fn untold(_: &event::Thing) -> Option<Thing> {
     None
 }
@@ -36,6 +40,7 @@ fn near() -> Near<'static> {
     Near {
         placed: &nowhere,
         hung: &unhung,
+        filed: &unfiled,
     }
 }
 
@@ -258,6 +263,7 @@ fn what_a_script_hangs_from_is_named_to_the_person_and_told_back_to_the_plugin()
     let near = Near {
         placed: &nowhere,
         hung: &hung,
+        filed: &unfiled,
     };
     let asked = |of: Value| {
         let args = json!({ "scripts": [{ "name": named("s"), "script": "exit 0", "of": of }] });
@@ -286,6 +292,7 @@ fn a_no_to_a_script_of_one_thing_is_no_no_to_that_of_another_of_the_same_name() 
             let near = Near {
                 placed: &nowhere,
                 hung: &hung,
+                filed: &unfiled,
             };
             let of = json!({ "task": id });
             let args = json!({ "scripts": [{ "name": named("s"), "script": "exit 0", "of": of }] });
@@ -599,6 +606,7 @@ impl Lab {
         let near = Near {
             placed: &|id| self.given(id),
             hung: &unhung,
+            filed: &unfiled,
         };
         let one = json!({ "name": named("s"), "script": "exit 0", "place": "archive" });
         let taken = wanted(ID, read(&json!({ "scripts": [one] })).unwrap(), &near).unwrap();
@@ -785,4 +793,57 @@ fn a_folder_given_in_a_distro_that_runs_is_the_one_it_works_in() {
     let all = plugin_placed::lasting(&private, ID).unwrap();
     assert!(still_given(&all, &place, Some(&there)));
     assert_eq!(lab.given("far").unwrap_err().word(), "denied");
+}
+
+#[test]
+fn a_script_may_come_from_a_file_which_is_shown_and_is_read_only_when_it_is_asked_for() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("filed");
+    let said = std::cell::RefCell::new("exit 0".to_owned());
+    let filed = |_: &Thing| Ok((said.borrow().clone(), "/home/ana/tools/save.sh".to_owned()));
+    let near = Near {
+        placed: &nowhere,
+        hung: &unhung,
+        filed: &filed,
+    };
+    let from = json!({ "place": "tools", "file": "save.sh" });
+    let asked = || {
+        let args = json!({ "scripts": [{ "name": name, "from": from }] });
+        let taken = wanted(ID, read(&args).unwrap(), &near).unwrap();
+        question(home, &record(&[KEEP]), "main", taken).unwrap()
+    };
+
+    let (question, sheet) = asked();
+    let one = &sheet.scripts[0];
+    assert_eq!(one.script, "exit 0");
+    assert_eq!(one.from.as_deref(), Some("/home/ana/tools/save.sh"));
+    agrees(home, &question).unwrap();
+    assert!(asked().1.whole);
+
+    *said.borrow_mut() = "exit 1".to_owned();
+    let Kept::Here(kept) = scripts::kept(home, ID, &name) else {
+        panic!("the yes is gone");
+    };
+    assert_eq!(kept.print, tisty_core::attach::printed(b"exit 0"));
+    let (_, sheet) = asked();
+    assert!(!sheet.whole && sheet.scripts[0].again);
+
+    for (more, field) in [
+        (json!({ "from": from, "script": "exit 0" }), "from"),
+        (json!({}), "script"),
+    ] {
+        let mut one = json!({ "name": name });
+        one.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        let args = json!({ "scripts": [one] });
+        let refused = wanted(ID, read(&args).unwrap(), &near).unwrap_err();
+        assert_eq!(refused, Fault::invalid(field));
+    }
+    assert_eq!(
+        why(json!({ "scripts": [{ "name": name, "from": from }] })),
+        Refused::Missing.into()
+    );
 }
