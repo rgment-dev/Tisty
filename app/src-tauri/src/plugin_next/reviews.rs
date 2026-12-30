@@ -13,7 +13,7 @@ use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::{Thing as Kept, Whose};
 use tisty_core::i18n;
 use tisty_core::model::{FolderId, Kept as Paper};
-use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
+use tisty_plugin::bridge::{Kind as Types, Target, holds, reaches};
 use tisty_plugin::calls::reviews::{
     ReviewCard, ReviewKind, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsPropose,
 };
@@ -154,10 +154,6 @@ fn fits_something_new(
     }
     if let Some(at) = folder {
         crate::folder_open(&now.state, at, true).map_err(refused)?;
-        // The folder of agents opens only to who was let into that very one.
-        if agents::holds_folder(&now.state, at) && !holds_root(record, PROPOSE, Root::Agents) {
-            return Err(Refused::Unfit.into());
-        }
     }
     crate::answers::placing::may_make(now, folder, None, Making::Doc)
         .map_err(|_| Refused::Unfit.into())
@@ -509,26 +505,27 @@ fn stale(now: &Session, shelf: &Shelf, one: &Waits) -> bool {
     })
 }
 
-fn runs(now: &Session, one: &Waits) -> bool {
+fn runs(now: &Session, shelf: &Shelf, one: &Waits) -> bool {
+    let a_hook = |text: &str| Card::of(text).is_some_and(|card| card.kind == Written::Hook);
     match &one.name {
+        Name::Proposed(id) => shelf.read(*id).is_some_and(|one| a_hook(&one.text)),
         Name::AgentChange(id) => {
-            now.state.proposals.get(id).is_some_and(|one| {
-                Card::of(&one.body).is_some_and(|card| card.kind == Written::Hook)
-            })
+            let all = &now.state.proposals;
+            all.get(id).is_some_and(|one| a_hook(&one.body))
         }
-        Name::AgentDraft(id) => now
-            .state
-            .drafts
-            .get(id)
-            .is_some_and(|one| one.made.kind == Written::Hook.word()),
-        _ => false,
+        Name::AgentDraft(id) => {
+            let all = &now.state.drafts;
+            all.get(id)
+                .is_some_and(|one| one.made.kind == Written::Hook.word())
+        }
+        Name::Other(_) => false,
     }
 }
 
 fn notes(now: &Session, shelf: &Shelf, one: &Waits, lang: &str) -> Vec<String> {
     [
         (stale(now, shelf, one), "native.reviewStale"),
-        (runs(now, one), "native.reviewRuns"),
+        (runs(now, shelf, one), "native.reviewRuns"),
     ]
     .into_iter()
     .filter(|(so, _)| *so)

@@ -28,7 +28,10 @@ import { reviewsChanged, settleReview } from "../reviewSettling";
 import ReviewNotice from "../ui/ReviewNotice";
 import ReviewWindow from "../ui/ReviewWindow";
 import { SETTLES_MS } from "../ui/settled";
+import WaitingHere from "../ui/WaitingHere";
 import { leaves, shownReview } from "./reviewShown";
+
+vi.mock("../ui/ProposalBar", () => ({ default: () => <p>a proposal of an agent</p> }));
 
 type Word = Parameters<typeof t>[0];
 
@@ -376,6 +379,36 @@ describe("the line that says something waits", () => {
 
     await waitFor(() => expect(onError).toHaveBeenCalledExactlyOnceWith(t("reviewGone")));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("all that waits in a document", () => {
+  const here = (file: string) => (
+    <WaitingHere
+      doc={file}
+      card={{ file } as never}
+      carded={false}
+      went={false}
+      page={{} as never}
+      style={{}}
+    />
+  );
+
+  it("draws each once, and nothing of the one before", async () => {
+    const complained = vi.spyOn(console, "error");
+    told = [one("p-1", "acme")];
+    const drawnHere = render(here("doc-1"));
+    await screen.findByRole("status");
+
+    drawnHere.rerender(here("doc-2"));
+    await screen.findByRole("status");
+    drawnHere.rerender(here("doc-3"));
+    await screen.findByRole("status");
+
+    expect(screen.getAllByText("a proposal of an agent")).toHaveLength(1);
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(complained).not.toHaveBeenCalled();
+    complained.mockRestore();
   });
 });
 

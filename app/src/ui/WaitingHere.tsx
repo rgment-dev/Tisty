@@ -18,11 +18,17 @@ export default function WaitingHere({ doc, card, carded, went, page, style }: Pr
   return (
     <>
       {card && (
-        <ProposalBar key={card.file} card={card} carded={carded} went={went} style={style} />
+        <ProposalBar
+          key={`left ${card.file}`}
+          card={card}
+          carded={carded}
+          went={went}
+          style={style}
+        />
       )}
       {doc && (
         <ReviewNotice
-          key={doc}
+          key={`proposed ${doc}`}
           doc={doc}
           style={style}
           onSettle={() => settledOn(page)}

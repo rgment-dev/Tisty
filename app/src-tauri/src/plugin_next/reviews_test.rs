@@ -532,16 +532,19 @@ fn an_entry_a_version_or_a_task_is_unfit() {
 }
 
 #[test]
-fn a_locked_document_is_locked() {
+fn a_locked_document_is_locked_to_who_may_see_those_and_missing_to_the_rest() {
     let room = room();
     let page = room.page(UNO);
-    room.proposes(&all_of_it(), change(&page, UNO, TRES));
     room.commit(Op::DocLock { id: page.id });
+    let mut unlocks = all_of_it();
+    let locked = grant("docs.locked", Reach::Everything);
+    unlocks.declared.push(locked.clone());
+    unlocks.granted.push(locked);
 
-    assert_eq!(
-        room.no(&all_of_it(), "reviews.propose", change(&page, UNO, DOS)),
-        Refused::Locked
-    );
+    for (who, why) in [(all_of_it(), Refused::Missing), (unlocks, Refused::Locked)] {
+        let args = change(&page, UNO, DOS);
+        assert_eq!(room.no(&who, "reviews.propose", args), why);
+    }
 }
 
 fn missing_to_change(body: &str) {
@@ -560,8 +563,15 @@ fn a_sheet_of_the_diary_is_missing() {
 }
 
 #[test]
-fn a_sheet_of_ideas_is_missing() {
-    missing_to_change(SHEET);
+fn a_sheet_of_ideas_open_to_plugins_takes_a_change_that_waits() {
+    let room = room();
+    let page = room.page(SHEET);
+    let args = change(&page, SHEET, &SHEET.replace("uno", "dos"));
+
+    let said = room.call(&all_of_it(), "reviews.propose", args).unwrap();
+
+    assert_eq!(said["answer"], "waiting");
+    assert_eq!(room.body(&page), SHEET);
 }
 
 #[test]

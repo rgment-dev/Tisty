@@ -45,7 +45,7 @@ type Looked = ReviewLeaves["looked"];
 const calledIn = ({ title }: ReviewShown) => plainToSee(title) || t("untitledDoc");
 
 const placed = (shown: ReviewShown): string => {
-  if (!shown.new) return fill("pluginWriteInto", calledIn(shown));
+  if (!shown.new) return fill("reviewIn", calledIn(shown));
   return shown.folder
     ? fill("reviewInto", calledIn(shown), plainToSee(shown.folder))
     : fill("reviewLoose", calledIn(shown));
