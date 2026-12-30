@@ -155,7 +155,10 @@ impl Described for DocsRemoveEntries {
                 "The document is not one whose entries a plugin may take out.",
             ),
             BEHIND,
-            OFF,
+            (
+                Refused::Busy,
+                "Someone else is writing there right now, and still was after Tisty waited.",
+            ),
         ],
         limits: &[("itemsAtOnce", MOST_MOVED as u64)],
         ..NEXT
