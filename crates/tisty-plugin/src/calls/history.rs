@@ -20,7 +20,7 @@ pub const FAMILY: Family = Family {
     ],
     doors: &[
         writes("history.keep", &[KEEP])
-            .may(&["docs.read", "files.read", "mirror.in"])
+            .may(&[READ, "docs.read", "files.read", "mirror.in"])
             .ready(),
         reads("history.list", &[READ])
             .may(&["docs.read", "files.read", "mirror.in"])
@@ -43,6 +43,7 @@ pub const FAMILY: Family = Family {
             .ready(),
         asks("history.restore", &[RESTORE])
             .may(&[
+                READ,
                 "docs.read",
                 "files.read",
                 "mirror.in",

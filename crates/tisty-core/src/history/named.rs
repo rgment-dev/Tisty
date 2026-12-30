@@ -47,6 +47,8 @@ pub struct Asked<'a> {
     pub at: jiff::Timestamp,
     /// The bytes whoever asks may still take up.
     pub room: u64,
+    /// Whoever asks may not read it, so no answer may turn on what it says nor on whether that was already kept.
+    pub blind: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -213,11 +215,15 @@ pub fn keep(door: &(impl Door + ?Sized), data: &Path, id: &str, ask: &Asked<'_>)
     let asked = shelf.join(ASKED);
     let mut keeps = Keeps::read(&asked)?;
     let had = keeps.of(&print, ask.by);
-    let names = ask.name.is_some() && had.is_none_or(|one| one.name.is_none());
+    let names = ask.name.is_some() && (ask.blind || had.is_none_or(|one| one.name.is_none()));
     // One without a name goes to make room and one with a name never does, so naming it is weighed again.
-    let weighs = had.is_none() || names;
+    let weighs = ask.blind || had.is_none() || names;
     let crowded = names && keeps.names_of(ask.by) >= NAMED_AT_MOST;
-    if crowded || weighs && body.len() as u64 > ask.room {
+    let bytes = match ask.blind {
+        true => crate::docs::BODY_AT_MOST,
+        false => body.len() as u64,
+    };
+    if crowded || weighs && bytes > ask.room {
         return Ok(Kept::Full);
     }
     keeps.laid(&asked, &print, &body, ask, EACH_WEIGHS_AT_MOST)?;
@@ -284,6 +290,7 @@ pub(super) fn passed(shelf: &Path, id: &str, print: &str, was: &[u8], at: jiff::
                 version: None,
                 at,
                 room: u64::MAX,
+                blind: false,
             };
             keeps.laid(&asked, print, was, &ask, most.min(EACH_WEIGHS_AT_MOST))?;
         }
