@@ -390,6 +390,10 @@ impl Reading<'_> {
             return None;
         }
         let ends = self.closes(quote);
+        // Cut before it closes, nothing says where its line ends.
+        if ends >= self.text.len() {
+            return None;
+        }
         // Inside a string its line ends where the string does.
         let around = self.view.level(quote).checked_sub(1);
         let line = around.and_then(|level| self.view.string_ends(ends + 1, level));

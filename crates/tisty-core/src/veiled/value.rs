@@ -145,6 +145,9 @@ pub(super) fn is_a_setting(value: &str) -> bool {
                 .all(|one| one.is_ascii_uppercase() || one.is_ascii_digit() || one == b'_')
             && !said.is_empty()
             && !said.starts_with('=')
+            // A drawn one is hidden whatever name it was given.
+            && !mixes(said).all()
+            && !many_digits(said)
     })
 }
 

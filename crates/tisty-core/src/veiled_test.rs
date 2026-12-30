@@ -1466,6 +1466,20 @@ fn what_stands_under_a_name_is_hidden_by_itself_and_as_far_as_it_goes() {
 }
 
 #[test]
+fn a_text_cut_anywhere_is_still_read() {
+    for form in IN_SIGHT {
+        let whole = form.replace("{T}", T);
+        let once = serde_json::Value::from(whole.clone()).to_string();
+        let twice = serde_json::Value::from(once.clone()).to_string();
+        for text in [whole, once, twice] {
+            for (at, _) in text.char_indices() {
+                hid(&text[..at]);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_day_a_setting_or_a_test_under_a_name_is_none_of_its_own() {
     for text in [
         "Password:\n2026-12-30",
@@ -1479,6 +1493,12 @@ fn a_day_a_setting_or_a_test_under_a_name_is_none_of_its_own() {
     for (text, secret) in [
         ("password:\n  2026-12-30", "2026-12-30"),
         ("## Password\n\nDB_PASSWORD=hunter2x", "hunter2x"),
+        ("## Contraseña\n\nWIFI_CASA=hunter2x9", "hunter2x9"),
+        ("## Token\n\nGITHUB_PROD=aB3dE6gH9jK2", "aB3dE6gH9jK2"),
+        (
+            "## Token\n\nGITHUB_PROD=4f9d2c7ab1e84d60",
+            "4f9d2c7ab1e84d60",
+        ),
         ("## Token\n\nabcDEF123456==", "abcDEF123456"),
         ("The wifi pass:\nhunter2x9", "hunter2x9"),
         ("pass:\nhunter2x9", "hunter2x9"),
