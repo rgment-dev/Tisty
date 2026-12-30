@@ -106,7 +106,7 @@ impl Described for MirrorSet {
 impl Described for MirrorList {
     const TEXT: Text = Text {
         summary: "Lists what the plugin's mirrors keep in step, and how each thing stands.",
-        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. When two documents go to one file, neither is written until the person chooses, with reviews.open, and their choice is kept on that computer.",
+        description: "Each comes with the worst of its files, why, and what can be done, in the person's language. A mirror with nothing to keep is told too, on its own. When two documents go to one file, neither is written until the person chooses, with reviews.open, and their choice is kept on that computer.",
         result: "mirrors",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -132,6 +132,7 @@ impl Described for MirrorList {
                         state: MirrorState::ChangedBoth,
                         against: None,
                         rivals: vec![],
+                        changed_at: Some("2027-01-10T09:30:00Z".to_owned()),
                         said: "It changed here and in the file.".to_owned(),
                     }],
                     new: false,
@@ -154,9 +155,25 @@ impl Described for MirrorList {
                         state: MirrorState::Unjoined,
                         against: None,
                         rivals: vec![],
+                        changed_at: Some("2027-01-10T09:30:00Z".to_owned()),
                         said: "It is in the folder and is not joined to any document.".to_owned(),
                     }],
                     new: true,
+                }]),
+            },
+            Example {
+                name: "A mirror of a folder with nothing in it",
+                args: json!({ "mirror": "folder" }),
+                value: Listed::whole(vec![MirrorCard {
+                    mirror: "folder".to_owned(),
+                    of: None,
+                    way: MirrorWay::Out,
+                    state: MirrorState::InStep,
+                    said: "It has nothing to keep yet.".to_owned(),
+                    may: vec![MirrorMay::Pause, MirrorMay::Drop],
+                    review: None,
+                    ends: vec![],
+                    new: false,
                 }]),
             },
         ]

@@ -10,6 +10,8 @@ pub(super) struct View {
     // Where the distance between a place here and in the line changes.
     turns: Vec<(usize, usize)>,
     line: String,
+    object: bool,
+    unseen: bool,
     // What was looked for and from where, with where it was: a line with a thousand names is still read once.
     seen: RefCell<BTreeMap<What, (usize, Option<usize>)>>,
 }
@@ -26,11 +28,23 @@ impl View {
             text: line.to_owned(),
             turns: vec![(0, 0)],
             line: line.to_owned(),
+            object: opens_an_object(line),
+            unseen: false,
             seen: RefCell::default(),
         }
     }
 
     pub fn of(line: &str) -> Self {
+        Self::read(line, false)
+    }
+
+    /// As it is seen: what shows nothing is not there, so the words it was in the middle of are one.
+    pub fn joined(line: &str) -> Self {
+        Self::read(line, true)
+    }
+
+    fn read(line: &str, joins: bool) -> Self {
+        let mut unseen = false;
         let bytes = line.as_bytes();
         let mut text = String::with_capacity(line.len());
         let mut turns = vec![(0, 0)];
@@ -48,6 +62,10 @@ impl View {
                 b'%' => percent(bytes, at).map(|(one, next)| (at, one, next)),
                 b'&' => entity(line, at).map(|(one, next)| (at, one, next)),
                 ESC => Some((at, NOTHING, colour(bytes, at + 1))),
+                0xc2 | 0xe2 | 0xef => UNSEEN
+                    .iter()
+                    .find(|one| bytes[at..].starts_with(one.as_bytes()))
+                    .map(|one| (at, NOTHING, at + one.len())),
                 _ => None,
             };
             let Some((start, one, next)) = read else {
@@ -55,22 +73,32 @@ impl View {
                 continue;
             };
             text.push_str(&line[from..start]);
-            text.push(one);
+            unseen |= one == NOTHING;
+            if one != NOTHING || !joins {
+                text.push(one);
+            }
             turns.push((text.len(), next));
             at = next;
             from = next;
         }
         text.push_str(&line[from..]);
         Self {
+            object: opens_an_object(&text),
             text,
             turns,
             line: line.to_owned(),
+            unseen,
             seen: RefCell::default(),
         }
     }
 
     pub fn escapes(&self) -> bool {
         self.turns.len() > 1
+    }
+
+    /// Whether something in it shows nothing: a colour, a space with no width.
+    pub fn holds_unseen(&self) -> bool {
+        self.unseen
     }
 
     /// Whether it is a string with line breaks of its own written out.
@@ -170,7 +198,15 @@ impl View {
 
     /// Whether the line is an object written in one, and not a piece of something else.
     pub fn is_an_object(&self) -> bool {
-        self.text.trim_start().starts_with(['{', '[', '"'])
+        self.object
+    }
+
+    /// Whether the line break at this place is one that a command says it goes on past.
+    pub fn carries_on(&self, at: usize) -> bool {
+        let said = &self.line.as_bytes()[self.raw(at)..self.raw(at + 1)];
+        let run = said.iter().take_while(|one| **one == b'\\').count();
+        // One of its own and one of the break, twice as many for each string around them.
+        run > 0 && (run >> run.trailing_zeros()) == 3
     }
 
     /// Whether these backslashes stand for a letter that this view shows as it is written.
@@ -189,6 +225,14 @@ impl View {
         run.max(1).ilog2()
     }
 }
+
+fn opens_an_object(text: &str) -> bool {
+    text.trim_start().starts_with(['{', '[', '"'])
+}
+
+const UNSEEN: &[&str] = &[
+    "\u{ad}", "\u{200b}", "\u{200c}", "\u{200d}", "\u{2060}", "\u{feff}",
+];
 
 // Where the escape starts, what it says and where what follows it does.
 fn escaped(bytes: &[u8], at: usize, run: usize) -> Option<(usize, char, usize)> {
@@ -285,8 +329,8 @@ fn colour(bytes: &[u8], at: usize) -> usize {
     }
     let told = bytes[at + 1..]
         .iter()
-        .take(16)
-        .take_while(|one| one.is_ascii_digit() || **one == b';')
+        .take(32)
+        .take_while(|one| (b'0'..=b'?').contains(one))
         .count();
     match bytes.get(at + 1 + told) {
         Some(end) if end.is_ascii_alphabetic() => at + 2 + told,

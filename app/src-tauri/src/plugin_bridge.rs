@@ -13,7 +13,9 @@ use tisty_core::api::tasks::task_docs;
 use tisty_core::model::{FlaggedIdea, FolderId, Kept};
 use tisty_core::{State, Task, TaskId};
 use tisty_plugin::api::SERVED;
-use tisty_plugin::bridge::{Kind, LINKED, Method, Seen, Target, reaches, reaches_root, unlocks};
+use tisty_plugin::bridge::{
+    Kind, LINKED, Method, Seen, Target, holds, reaches, reaches_root, unlocks,
+};
 use tisty_plugin::calls::computer::{PlatformListWsl, SyncCheck, SyncMode, SyncState};
 pub use tisty_plugin::calls::docs::{Body, DocCard, DocRead, LONGEST_BODY};
 use tisty_plugin::calls::docs::{
@@ -387,7 +389,7 @@ pub(crate) fn doc_writable(state: &State, record: &Installed, kept: &Kept) -> bo
     doc_within(state, record, kept, "docs.write")
 }
 
-fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
+pub(crate) fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     let held_back = held_back(record, || put_away(state, kept));
     doc_judged(state, record, kept, permission, held_back)
 }
@@ -836,6 +838,10 @@ fn planned(
             ))
         }
         Method::StoreGet | Method::StoreSet | Method::StoreDelete | Method::StoreList => {
+            // What only travels opens these calls too, and is never read from here.
+            if !holds(record, tisty_plugin::own::PERMISSION) {
+                return Err(lacks::of(record, tisty_plugin::own::PERMISSION).into());
+            }
             let asked = crate::plugin_own::asked(method, args)?;
             Ok(Planned::Own(record.id.clone(), asked))
         }
@@ -1139,6 +1145,10 @@ pub fn call_until(
     if held(session).behind() {
         let _ = caught_up(session);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if crate::plugin_next::store::answers(method) {
+        return crate::plugin_next::store::call(session, record, method, args, stopped);
+    }
     if method == Method::SyncCheck {
         tisty_plugin::calls::read::<SyncCheck>(args)?;
         let said = sync_state(&held(session), record)?;
@@ -1246,6 +1256,7 @@ fn answered(
             record,
             door,
             args,
+            pressed: hand.is_some(),
             stopped,
         };
         let said = crate::plugin_next::answer(&asked).map_err(ended)?;

@@ -89,6 +89,7 @@ fn place(
     }
     std::fs::rename(&incoming, &live)?;
     let _ = std::fs::remove_dir_all(&outgoing);
+    tisty_plugin::given::keep(cache, record)?;
     let records = cache.join(RECORDS);
     std::fs::create_dir_all(&records)?;
     let written = records.join(format!(".{}.json.incoming", record.id));

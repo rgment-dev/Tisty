@@ -50,6 +50,13 @@ pub struct Grant {
     pub hands: BTreeSet<Hand>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Choice {
+    doc: String,
+    #[serde(default)]
+    over: BTreeSet<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Book {
     v: u32,
@@ -61,11 +68,17 @@ pub struct Book {
     answers: BTreeMap<String, Answer>,
     /// Which document goes to a file that two of them name.
     #[serde(default)]
-    chosen: BTreeMap<String, String>,
+    chosen: BTreeMap<String, Choice>,
     #[serde(default)]
     paused: BTreeSet<Pause>,
     #[serde(default)]
     grants: BTreeMap<String, Grant>,
+    /// The unions that began here with a yes the person had given before. It is said once, and stays said.
+    #[serde(default)]
+    began: BTreeSet<String>,
+    /// The documents that have been in each place of a union, though their files are known no more.
+    #[serde(default)]
+    been: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// A book that is there and cannot be read: begun again, it would forget what the person paused and said no to.
@@ -124,10 +137,31 @@ impl Book {
         self.rows.get(&path_key(at))
     }
 
-    pub(super) fn kept_by(&mut self, at: &Path, from: &str) {
+    pub(super) fn kept_by(&mut self, at: &Path, from: &str, doc: &str) {
         if let Some(row) = self.rows.get_mut(&path_key(at)) {
             row.from = from.to_owned();
+            self.came_by(from, doc);
         }
+    }
+
+    fn came_by(&mut self, from: &str, doc: &str) {
+        let docs = self.been.entry(from.to_owned()).or_default();
+        docs.insert(doc.to_owned());
+    }
+
+    /// The person let this document out by this union here before, wherever it went or though it is in no place yet.
+    pub fn let_out(&mut self, mirror: &str, doc: &str) {
+        self.came_by(mirror, doc);
+    }
+
+    /// Whether it went to any place of that union, or the person let it out.
+    pub fn been(&self, mirror: &str, doc: &str) -> bool {
+        let of_it = |from: &str| {
+            let rest = from.strip_prefix(mirror);
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        };
+        let mut all = self.been.iter();
+        all.any(|(from, docs)| of_it(from) && docs.contains(doc))
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &Row> {
@@ -145,6 +179,7 @@ impl Book {
         }
         let key = path_key(&row.at);
         self.answers.remove(&key);
+        self.came_by(&row.from, &row.doc);
         self.rows.insert(key, row);
         Ok(())
     }
@@ -161,6 +196,7 @@ impl Book {
             words: String::new(),
             finish,
         };
+        self.came_by(from, doc);
         self.rows.insert(path_key(at), row);
     }
 
@@ -194,12 +230,32 @@ impl Book {
         self.answers.get(&path_key(at))
     }
 
-    pub fn choose(&mut self, at: &Path, doc: &str) {
-        self.chosen.insert(path_key(at), doc.to_string());
+    /// `over` are the others that went to that file when the person chose.
+    pub fn choose<'a>(&mut self, at: &Path, doc: &str, over: impl IntoIterator<Item = &'a str>) {
+        let over = over.into_iter().filter(|one| *one != doc);
+        let choice = Choice {
+            doc: doc.to_owned(),
+            over: over.map(str::to_owned).collect(),
+        };
+        self.chosen.insert(path_key(at), choice);
     }
 
-    pub fn chosen(&self, at: &Path) -> Option<&str> {
-        self.chosen.get(&path_key(at)).map(String::as_str)
+    /// The one chosen, unless some other goes there now that the person did not see when they chose.
+    pub fn chosen<'a>(&self, at: &Path, now: impl IntoIterator<Item = &'a str>) -> Option<&str> {
+        let choice = self.chosen.get(&path_key(at))?;
+        now.into_iter()
+            .all(|one| one == choice.doc || choice.over.contains(one))
+            .then_some(choice.doc.as_str())
+    }
+
+    /// The yes a person had given to the same before there were unions. Once for each: what they take back later is
+    /// never given again, though all else that said so were lost.
+    pub fn began(&mut self, mirror: &str, grant: Grant) -> bool {
+        let first = self.began.insert(mirror.to_owned());
+        if first {
+            self.grants.insert(mirror.to_owned(), grant);
+        }
+        first
     }
 
     pub fn grant(&mut self, mirror: &str, grant: Option<Grant>) {

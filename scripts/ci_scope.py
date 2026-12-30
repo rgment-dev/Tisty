@@ -79,6 +79,7 @@ RUST_OS_CRATES = (
     "crates/tisty-carrier/",
     "crates/tisty-platform/",
     "crates/tisty-session/",
+    "crates/tisty-talks/",
 )
 
 RUST_ISOLATED_CRATES = (
@@ -96,11 +97,13 @@ RUST_ISOLATED_CRATES = (
 # What the plugin template is made of, and what checks it as an author would.
 TEMPLATE_PREFIXES = (
     "npm/create-plugin/",
+    "samples/",
     "biome.template.json",
     "scripts/check-plugin",
     "scripts/plugin-bridge",
     "scripts/community.",
-    "scripts/plugin-kit.mjs",
+    "scripts/check-samples.mjs",
+    "scripts/plugin-kit",
     "scripts/plugin-away.mjs",
     "scripts/plugin-create",
     "scripts/plugin-contract",
@@ -194,6 +197,11 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
     if path.startswith(TEMPLATE_PREFIXES):
         _mark(scope, "template")
 
+    if path.startswith("samples/"):
+        if path.endswith(".md"):
+            _mark(scope, "markdown")
+        return True
+
     if path.startswith("npm/create-plugin/") or path == "biome.template.json":
         if path.endswith(".md"):
             _mark(scope, "markdown")
@@ -204,7 +212,7 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
             _mark(scope, "workflows")
         return True
 
-    if path.startswith(("scripts/check-plugin", "scripts/plugin-kit.mjs", "scripts/plugin-away.mjs", "scripts/plugin-create", "scripts/plugin-deps")):
+    if path.startswith(("scripts/check-plugin", "scripts/check-samples.mjs", "scripts/plugin-kit", "scripts/plugin-away.mjs", "scripts/plugin-create", "scripts/plugin-deps")):
         _mark(scope, "workflows")
         return True
 

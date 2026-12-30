@@ -4,6 +4,10 @@ use serde::de::{Deserializer, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::Maybe;
+#[cfg(tisty_flag = "plugin_api_next")]
+use super::things::Thing;
 use super::{Call, Listed};
 use crate::own::key_ok;
 
@@ -29,6 +33,14 @@ pub struct StoreGet {
         schemars(description = "The name it was kept under.")
     )]
     pub key: Key,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),description = "What it hangs from. Left out, what hangs from nothing.")
+    )]
+    pub of: Maybe<Thing>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -47,6 +59,26 @@ pub struct StoreSet {
         schemars(description = "Any JSON, up to 64 KB once written.")
     )]
     pub value: Value,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "What it hangs from: a task, a document, an entry or a folder the plugin may read. It leaves with it for good."
+        )
+    )]
+    pub of: Maybe<Thing>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "Whether it goes to the person's other computers: true needs store.synced, false keeps it on this one alone and takes it from the others. Left out, it stays where it was, and something new stays on this computer, or goes to the others when the plugin has only store.synced."
+        )
+    )]
+    pub sync: Maybe<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,12 +90,41 @@ pub struct StoreDelete {
         schemars(description = "The name it was kept under.")
     )]
     pub key: Key,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),description = "What it hangs from. Left out, what hangs from nothing.")
+    )]
+    pub of: Maybe<Thing>,
 }
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
-pub struct StoreList {}
+pub struct StoreList {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "Only the names kept under this. Left out, those that hang from nothing."
+        )
+    )]
+    pub of: Maybe<Thing>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            extend("x-tisty-since" = "1.1"),
+            description = "True for those that go to the person's other computers, false for those that stay on this one. Left out, both."
+        )
+    )]
+    pub synced: Maybe<bool>,
+}
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
