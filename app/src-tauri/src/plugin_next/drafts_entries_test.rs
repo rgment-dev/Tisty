@@ -9,6 +9,7 @@ const FIRST: &str = "first\n\n\n\nsecond";
 const PAGE: Page<'static> = Page {
     name: "page",
     hand: None,
+    shown: None,
     block: None,
 };
 
@@ -248,6 +249,28 @@ fn a_cut_before_an_entry_was_written_saves_it_at_the_next_start() {
     room.again();
     room.begins(&who);
     assert_eq!(room.body(&doc), PAGES.replacen("same", "mine", 1));
+}
+
+#[test]
+fn held_in_a_sheet_an_entry_is_the_persons_only_in_the_document_it_shows() {
+    for (shown, told) in [(0, false), (1, true)] {
+        let room = room();
+        let who = writes();
+        let docs = [room.doc(SHEET), room.doc(SHEET)];
+        let one = room.one(&who, &docs[0], 1);
+        let page = Page {
+            hand: Some("ideas"),
+            shown: Some(&docs[shown]),
+            ..PAGE
+        };
+        room.holds(&who, page, &docs[0], &one, "Rye bread");
+        let did = room.closes(&who, "page");
+        let [Did::Written(written)] = did.as_slice() else {
+            panic!("it was not saved");
+        };
+        assert_eq!(written.told, told);
+        assert_eq!(room.body(&docs[0]), SHEET.replace("Bread", "Rye bread"));
+    }
 }
 
 #[test]

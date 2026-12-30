@@ -244,6 +244,12 @@ describe("the modes plugins add to the quick capture", () => {
     expect(screen.queryByText(/Notebook ·/)).toBeNull();
   });
 
+  it("wear in the field the line their plugin draws by itself", async () => {
+    ipc.modes = [community({ captures: [{ ...note, icon: "path:M3 3h18v18" }] })];
+    await inJot();
+    expect(document.querySelector('svg.glyph path[d="M3 3h18v18"]')).toBeTruthy();
+  });
+
   it("are only Task when no plugin adds one", async () => {
     ipc.modes = [];
 

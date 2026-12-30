@@ -107,8 +107,13 @@ impl Drafted<'_> {
     ) -> Result<Written, Fault> {
         caught_up(self.session)?;
         let titled = asked.title.0.is_some();
+        let kind = asked
+            .kind
+            .0
+            .as_ref()
+            .ok_or_else(|| Fault::invalid("kind"))?;
         let said = Asked {
-            opens: self.takes(asked.kind.as_str(), titled, asked.note)?,
+            opens: self.takes(kind.as_str(), titled, asked.note)?,
             about: Some(about),
             ..self.asked(hand)
         };

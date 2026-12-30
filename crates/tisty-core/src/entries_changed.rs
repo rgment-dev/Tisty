@@ -227,7 +227,7 @@ fn leaving(entry: &Entry, piece: Option<&Piece>, by: By) -> Range<usize> {
     }
 }
 
-fn found(all: &[Entry], at: At) -> Result<(&Entry, Option<&Piece>), Unchanged> {
+pub(crate) fn found(all: &[Entry], at: At) -> Result<(&Entry, Option<&Piece>), Unchanged> {
     let entry = all.get(at.entry).ok_or(Unchanged::Gone)?;
     match at.piece {
         // A note is one piece and has no heading of the document over it, so it is changed as that piece.
@@ -350,7 +350,7 @@ pub(crate) fn unblank<'a, 'b>(lines: &'b [&'a str]) -> &'b [&'a str] {
 }
 
 /// The document as it is written, by its lines, so that what does not change is never written anew.
-struct Lines<'a> {
+pub(crate) struct Lines<'a> {
     body: &'a str,
     each: Vec<Line<'a>>,
 }
@@ -380,7 +380,7 @@ struct Around<'a> {
 }
 
 // A line of any other blank, as a hard space, parts nothing: Markdown reads it as words.
-fn parts(gap: &str) -> bool {
+pub(crate) fn parts(gap: &str) -> bool {
     let mut lines = gap.split('\n').skip(1).peekable();
     std::iter::from_fn(|| lines.next().filter(|_| lines.peek().is_some()))
         .any(|line| line.chars().all(|one| matches!(one, ' ' | '\t' | '\r')))
@@ -402,7 +402,7 @@ struct Stood {
 
 fn stood(body: &str, by: By) -> Vec<Stood> {
     let lines = Lines::of(body);
-    let begins = |at: usize| lines.each.get(at).map_or(body.len(), |one| one.from);
+    let begins = |at: usize| lines.begins(at);
     let of = |entry: &Entry| {
         let whole = Stood {
             from: begins(entry.lines.start),
@@ -477,7 +477,7 @@ impl Others {
 }
 
 impl<'a> Lines<'a> {
-    fn of(body: &'a str) -> Self {
+    pub(crate) fn of(body: &'a str) -> Self {
         let mut from = 0;
         let each = body.split_inclusive('\n').map(|whole| {
             let said = whole.strip_suffix('\n').unwrap_or(whole);
@@ -499,8 +499,34 @@ impl<'a> Lines<'a> {
         }
     }
 
+    pub(crate) fn body(&self) -> &'a str {
+        self.body
+    }
+
+    pub(crate) fn count(&self) -> usize {
+        self.each.len()
+    }
+
+    /// Where that line begins, or the end of the document past the last one.
+    pub(crate) fn begins(&self, line: usize) -> usize {
+        self.each.get(line).map_or(self.body.len(), |one| one.from)
+    }
+
+    /// Where the words of that line end, before its line ending.
+    pub(crate) fn ends(&self, line: usize) -> usize {
+        self.each[line].end()
+    }
+
+    pub(crate) fn worded_from(&self, line: usize) -> Option<usize> {
+        (line..self.count()).find(|one| !self.each[*one].is_blank())
+    }
+
+    pub(crate) fn last_worded(&self, at: Range<usize>) -> Option<usize> {
+        at.rev().find(|one| !self.each[*one].is_blank())
+    }
+
     /// Those lines as they are written, but for the end of the last one.
-    fn said(&self, at: &Range<usize>) -> &'a str {
+    pub(crate) fn said(&self, at: &Range<usize>) -> &'a str {
         match (self.each.get(at.start), at.is_empty()) {
             (Some(first), false) => &self.body[first.from..self.each[at.end - 1].end()],
             _ => "",
@@ -508,10 +534,10 @@ impl<'a> Lines<'a> {
     }
 
     // How the lines there end, which may not be how the others of the document do.
-    fn ending(&self, at: usize) -> &'a str {
-        let near = [Some(at), at.checked_sub(1)];
-        near.into_iter()
-            .flatten()
+    pub(crate) fn ending(&self, at: usize) -> &'a str {
+        // The last line may have none, and then it is the one before it that tells.
+        (0..=at)
+            .rev()
             .filter_map(|one| self.each.get(one))
             .map(|one| one.ending)
             .find(|one| !one.is_empty())
@@ -598,7 +624,7 @@ impl<'a> Lines<'a> {
             .ok_or(Unchanged::Breaks)
     }
 
-    fn without(&self, at: &Range<usize>) -> String {
+    pub(crate) fn without(&self, at: &Range<usize>) -> String {
         let around = self.around(at);
         let ending = self.ending(at.start);
         let apart = |gap: &str| match parts(gap) || !is_odd(gap) {
@@ -626,4 +652,4 @@ mod tests;
 
 #[cfg(test)]
 #[path = "entries_attack_test.rs"]
-mod attack;
+pub(crate) mod attack;

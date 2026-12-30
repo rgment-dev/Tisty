@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::around::{DocOption, Panel};
-use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
+use crate::contributes::{Command, bad, entry, keyed, title};
 use crate::documents::DocumentType;
+use crate::icons;
 use crate::manifest::{Permission, Reach, type_well_formed};
 use crate::record::Installed;
 
@@ -20,6 +21,10 @@ pub(crate) const MOST_CHOICES: usize = 3;
 #[serde(deny_unknown_fields)]
 pub struct Row {
     pub title: String,
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     pub icon: String,
 }
 
@@ -55,6 +60,17 @@ pub(crate) struct SaidSheet {
 
 pub fn owner_of(kind: &str) -> Option<&str> {
     kind.split_once('/').map(|(owner, _)| owner)
+}
+
+// Tisty's own types name nobody, so whoever makes each is said here.
+const OF_TISTY: [(&str, &str); 2] = [("diary", "diary"), ("ideas", "ideas")];
+
+/// Whether that type is this plugin's, so showing it needs no choice of the person.
+pub fn makes(record: &Installed, kind: &str) -> bool {
+    match owner_of(kind) {
+        Some(owner) => owner == record.id,
+        None => record.is_official() && OF_TISTY.contains(&(kind, record.id.as_str())),
+    }
 }
 
 pub fn permission_for(plugin: &str, kind: &str) -> &'static str {
@@ -144,7 +160,7 @@ pub(crate) fn read(
 }
 
 fn row_of(said: Row, kind: &str) -> Result<Row, Refusal> {
-    if !ICONS.contains(&said.icon.as_str()) {
+    if !icons::fits(&said.icon) {
         return Err(bad(
             KIND,
             kind,

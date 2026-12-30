@@ -8,7 +8,7 @@ use tisty_plugin::record::Installed;
 use url::Url;
 
 use super::Asked;
-use crate::plugin_bridge::aimed::{at_ease, shown_first};
+use crate::plugin_bridge::aimed::{Stands, at_ease, shown_first};
 use crate::plugin_bridge::{Approved, Calls, admitted, json, why};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
@@ -77,7 +77,7 @@ fn followed(
     let approved = app.state::<Approved>();
     let method = Method::named(TextsOpenLink::NAME).ok_or(Refused::Unknown)?;
     let gone = || left() || !approved.stands(record, method);
-    let answer = match shown_first(app, record, (to, true), &gone)? {
+    let answer = match shown_first(app, record, (to, Stands::InItsText), &gone)? {
         true => Outcome::Done,
         false => Outcome::Declined,
     };

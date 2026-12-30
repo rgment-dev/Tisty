@@ -22,6 +22,7 @@ use super::{Asked, history, reviews};
 use crate::plugin_bridge::{
     Approved, Calls, answered, caught_up, doc_within, lacks, patience, until_free,
 };
+use crate::plugin_docs::HandAt;
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
 use crate::plugin_synced::whose;
@@ -427,7 +428,7 @@ pub async fn plugin_watched(
 }
 
 /// Nobody pressed for it, the first time or any other: a page watches, and Tisty reads.
-fn by_itself(method: Method, args: &Value) -> (Method, &Value, Option<&str>) {
+fn by_itself(method: Method, args: &Value) -> (Method, &Value, Option<&HandAt>) {
     (method, args, None)
 }
 
@@ -506,11 +507,13 @@ fn joined(said: &mut Value, mut more: Value) -> Result<(), Fault> {
     if said.get("print").is_some() && said["body"].is_null() && said["print"] != more["print"] {
         return Err(Refused::Changed.into());
     }
-    if let (Some(items), Value::Array(fresh)) = (
-        said.get_mut("items").and_then(Value::as_array_mut),
-        more["items"].take(),
-    ) {
-        items.extend(fresh);
+    for held in ["items", "apart"] {
+        if let (Some(all), Value::Array(fresh)) = (
+            said.get_mut(held).and_then(Value::as_array_mut),
+            more[held].take(),
+        ) {
+            all.extend(fresh);
+        }
     }
     if let (Some(Value::String(words)), Some(fresh)) = (
         said.pointer_mut("/body/text"),

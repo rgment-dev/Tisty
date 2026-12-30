@@ -149,8 +149,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/answers/plugins_updates.rs", has: "came_with_tisty(", why: "Trust: whose the installer's copy is, and no terms for its updates." },
   { file: "app/src-tauri/src/answers/plugins_rows.rs", has: "came_with_tisty(", why: "Safe start: only what comes with Tisty opens after two starts that failed." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "came_with_tisty(", why: "Safe start, and the process shared by what comes with Tisty." },
-  { file: "app/src-tauri/src/plugin_docs.rs", has: "came_with_tisty(", why: "Trust: any plugin the person chose writes as them; through what comes with Tisty, with no notice." },
-  { file: "app/src-tauri/src/plugin_sheets.rs", has: "came_with_tisty(", why: "Trust: what comes with Tisty needs no choice; any other gets the same once the person chooses it." },
+  { file: "crates/tisty-plugin/src/sheets.rs", has: "OF_TISTY.contains(", why: "The types diary and ideas are Tisty's own, and their names do not say who makes them, so it is told here." },
 ];
 
 const isSource = (path) => /^(?:app\/src|app\/src-tauri\/src|crates)\/.+\.(?:rs|tsx?)$/.test(path);

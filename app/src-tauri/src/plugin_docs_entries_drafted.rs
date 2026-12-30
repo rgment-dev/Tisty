@@ -78,7 +78,7 @@ impl Asked<'_> {
     ) -> Result<Written, Fault> {
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let change = self.put_in(&now, of, make, about)?;
-        let whose = self.whose(shown_as(change.class, &change.was));
+        let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         if change.was == change.will {
             return crate::plugin_docs::written(
                 &change.file,

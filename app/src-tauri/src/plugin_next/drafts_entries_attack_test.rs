@@ -9,11 +9,13 @@ use super::*;
 const PAGE: Page<'static> = Page {
     name: "page",
     hand: None,
+    shown: None,
     block: None,
 };
 const TYPED: Page<'static> = Page {
     name: "typed",
     hand: Some("diary"),
+    shown: None,
     block: None,
 };
 const PAGES: &str = "# Book\n\n## One\n\nfirst\n\nsecond\n\n## Two\n\nsame\n\n## Three\n\nsame\n";

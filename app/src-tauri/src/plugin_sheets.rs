@@ -15,7 +15,7 @@ use tisty_plugin::keeping::{
     CHOSEN, Chosen, FOLDER, Offer, folder_kept_by, holder, may_keep_folder,
 };
 use tisty_plugin::record::Installed;
-use tisty_plugin::sheets::{Sheet, may_show, owner_of};
+use tisty_plugin::sheets::{Sheet, makes, may_show, owner_of};
 use tisty_plugin::stands::Stands;
 
 use crate::answers::brainstorming::made_anew;
@@ -149,12 +149,16 @@ impl Sheets {
     }
 
     pub fn ways(&self, approved: &Approved, chosen: &Chosen) -> Vec<Way> {
-        self.contested()
+        // One the person left as Markdown keeps its way back, also once only its maker offers it.
+        let plain = chosen.kinds.iter().filter(|(_, one)| one.is_none());
+        let mut contested = self.contested();
+        contested.extend(plain.map(|(kind, _)| kind.clone()));
+        contested
             .into_iter()
             .filter_map(|kind| {
                 let kind = kind.as_str();
                 let offers = self.offers(approved, kind);
-                let holds = holder(kind, chosen, &offers).map(|one| one.plugin.clone());
+                let holds = held_by(approved, chosen, kind, &offers).map(|one| one.plugin.clone());
                 let plain = kind != FOLDER && chosen.kinds.get(kind) == Some(&None);
                 if offers.is_empty() {
                     return None;
@@ -197,7 +201,7 @@ impl Sheets {
         let shut = state.shut(kept.id) || state.held_away(kept);
         let held_back = shut && !unlocks(&record);
         let reached = |permission| doc_judged(state, &record, kept, permission, held_back);
-        if !reached(READS) || (others && !reached(WRITES)) {
+        if !reached(READS) || (others && !only_reads(&record) && !reached(WRITES)) {
             return None;
         }
         let above = kept.page_of.and_then(|up| state.docs.get(&up));
@@ -217,7 +221,7 @@ impl Sheets {
         })
     }
 
-    /// Whether the plugin draws that type because the person chose it. What comes with Tisty needs no choice, and
+    /// Whether the plugin draws that type because the person chose it. The one that makes the type needs no choice, and
     /// another that draws it for want of any other was not chosen.
     pub fn chose(
         &self,
@@ -232,7 +236,7 @@ impl Sheets {
         };
         self.shown_by(approved, chosen, kind)
             .is_some_and(|(shows, _)| shows.id == record.id)
-            && (record.came_with_tisty() || named())
+            && (makes(record, kind) || named())
     }
 
     /// The types with an entry in the sidebar, each with the plugin that shows it.
@@ -262,12 +266,37 @@ impl Sheets {
     ) -> Option<(Installed, Sheet)> {
         let offered = self.offered(approved, kind);
         let offers: Vec<Offer> = offered.iter().map(|(one, ..)| one.clone()).collect();
-        let holds = holder(kind, chosen, &offers)?.plugin.clone();
+        let holds = held_by(approved, chosen, kind, &offers)?.plugin.clone();
         offered
             .into_iter()
             .find(|(one, ..)| one.plugin == holds)
             .map(|(_, record, sheet)| (record, sheet))
     }
+}
+
+/// Whether it writes in no document. One that writes in others and may not in this one still leaves it as Markdown.
+fn only_reads(record: &Installed) -> bool {
+    record.speaks_next() && !record.granted.iter().any(|one| one.id == WRITES)
+}
+
+/// One that only reads takes the type of another once the person says so, or they could no longer write in it unasked.
+fn held_by<'a>(
+    approved: &Approved,
+    chosen: &Chosen,
+    kind: &str,
+    offers: &'a [Offer],
+) -> Option<&'a Offer> {
+    // A type of Tisty's own names no plugin, and is of the one with its very id, which no other may carry.
+    let maker = owner_of(kind).unwrap_or(kind);
+    let asks = |one: &Offer| {
+        one.plugin != maker
+            && approved
+                .record(&one.plugin)
+                .as_ref()
+                .is_some_and(only_reads)
+    };
+    let picked = |one: &Offer| chosen.picked(kind, &one.plugin);
+    holder(kind, chosen, offers).filter(|one| kind == FOLDER || picked(one) || !asks(one))
 }
 
 // A document of the person's own that says it is seen as notes is drawn as the ideas are, after any type of its own.
@@ -409,6 +438,7 @@ fn chose(
     let _one = CHOOSING.lock().unwrap_or_else(PoisonError::into_inner);
     let mut chosen = Chosen::read(private);
     chosen.kinds.insert(kind.to_owned(), plugin);
+    chosen.answered.insert(kind.to_owned());
     chosen
         .told
         .entry(kind.to_owned())
@@ -437,6 +467,10 @@ fn settled(private: &Path, sheets: &Sheets, approved: &Approved, kind: &str) -> 
     let was = chosen.clone();
     let ways = sheets.ways(approved, &was);
     if let Some(way) = ways.into_iter().find(|one| one.kind == kind) {
+        // With one it had not seen the person was asked, and this is their answer.
+        if !way.fresh.is_empty() {
+            chosen.answered.insert(way.kind.clone());
+        }
         let told = chosen.told.entry(way.kind.clone()).or_default();
         told.extend(way.others);
         told.extend(way.plugin.clone());

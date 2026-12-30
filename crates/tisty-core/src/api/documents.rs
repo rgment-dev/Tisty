@@ -35,8 +35,10 @@ pub mod entries {
         At, Changed, Unchanged, changed, corrected, put, shown, shown_words, without,
         without_words, words, woven,
     };
+    pub use crate::entries_placed::{From, New, Placed, Unplaced, added, back, moved, taken};
     pub use crate::entry_names::{
-        Led, Named, Names, Reading, Seen, is_id, keep, named, place_of, print_at, seen, telling,
+        Known, Led, Named, Names, Reading, Seen, is_id, keep, named, place_of, print_at, seen,
+        telling, telling_known,
     };
 }
 

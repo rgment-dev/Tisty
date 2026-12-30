@@ -25,7 +25,7 @@ use tisty_plugin::record::Installed;
 use super::Asked;
 use crate::plugin_bridge::{Approved, doc_judged, doc_named, doc_writable, json};
 use crate::plugin_docs::drafted::{self, Drafted, Said, may, sayable};
-use crate::plugin_docs::{self, Hand, Written};
+use crate::plugin_docs::{self, Hand, HandAt, Written};
 use crate::viewing::known_block::is_doubtful;
 use crate::viewing::plugin_window::{self, Put};
 use crate::viewing::{Fenced, Paper, Views};
@@ -199,9 +199,9 @@ struct Desk<'a> {
     record: &'a Installed,
     key: String,
     writer: &'a str,
-    /// The type of the sheet the person is typing in right now, as the window saw it.
-    hand: Option<&'a str>,
-    chosen: &'a dyn Fn(&str) -> bool,
+    /// Where the person is typing right now, as the window saw it.
+    hand: Option<&'a HandAt>,
+    chosen: &'a dyn Fn(&HandAt) -> bool,
     stopped: &'a dyn Fn() -> bool,
     blocks: Blocks,
 }
@@ -315,7 +315,8 @@ impl Desk<'_> {
             closed: closing(when_closed.0.unwrap_or_default()),
             whole,
             by: By {
-                hand: self.hand.map(str::to_owned),
+                hand: self.hand.map(|at| at.kind.clone()),
+                shown: self.hand.and_then(|at| at.doc.clone()),
                 talks: plugin_docs::converses(self.record),
             },
         };
@@ -747,10 +748,15 @@ impl Desk<'_> {
     }
 
     fn hand_of(&self, draft: &Draft) -> Hand {
-        let sheet = draft.by.hand.clone();
+        let By { hand, shown, .. } = &draft.by;
+        let at = hand.clone().map(|kind| HandAt {
+            kind,
+            doc: shown.clone(),
+        });
         Hand {
-            chosen: sheet.as_deref().is_some_and(self.chosen),
-            sheet,
+            chosen: at.as_ref().is_some_and(self.chosen),
+            sheet: hand.clone(),
+            doc: shown.clone(),
             captured: None,
             talked: draft.by.talks,
         }
@@ -1260,7 +1266,7 @@ fn writer(label: &str, page: Option<&str>) -> String {
 fn at_desk<T>(
     app: &AppHandle,
     record: &Installed,
-    (writer, hand): (&str, Option<&str>),
+    (writer, hand): (&str, Option<&HandAt>),
     blocks: Blocks,
     stopped: &dyn Fn() -> bool,
     run: impl FnOnce(&Desk<'_>) -> T,
@@ -1274,7 +1280,7 @@ fn at_desk<T>(
         key: key_of(record),
         writer,
         hand,
-        chosen: &|sheet| plugin_docs::handed(app, record, Some(sheet)).chosen,
+        chosen: &|at| plugin_docs::handed(app, record, Some(at)).chosen,
         stopped,
         blocks,
     })
