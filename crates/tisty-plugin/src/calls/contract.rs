@@ -775,6 +775,7 @@ fn next(made: &mut Made) -> Result<(), String> {
     super::network::told::all(made)?;
     super::reviews::told::all(made)?;
     super::scripts::told::all(made)?;
+    super::store::told::all(made)?;
     super::talks::told::all(made)?;
     super::tending::told::all(made)?;
     Ok(())
