@@ -71,6 +71,7 @@ export interface Told {
   pluginTrees: null;
   pluginTask: { plugin: string; task: string };
   pluginUndoable: Undoable;
+  reviews: null;
   pluginRuns: readonly PluginRun[];
   pluginSend: null;
   pluginSettings: string;
