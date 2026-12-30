@@ -175,6 +175,9 @@ pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Faul
                 .filter(|kept| within(now, record, through, Place::In(kept)))
                 .ok_or(Refused::Missing)?;
             let was = docs::read(&now.paths.docs(), &kept.file).map_err(unread)?;
+            if was == text {
+                return Ok(None);
+            }
             fits_a_change(now, (record, through), kept, (&was, &text))?;
         }
         (Some(Kept::Folder(_)) | None, None) => {

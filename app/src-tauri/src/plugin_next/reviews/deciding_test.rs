@@ -704,6 +704,8 @@ fn a_newer_one_takes_the_place_of_the_one_it_names() {
     assert_eq!(ended(&room, &who, &first), Became::Gone);
     assert!(unwait(&crate::held(&room.session), &who, &second).unwrap());
     assert_eq!(brought(&room, &who, &of, UNO, UNO, None), Ok(None));
+    room.file_says(&page, DOS);
+    assert_eq!(brought(&room, &who, &of, UNO, DOS, None), Ok(None));
 }
 
 #[test]

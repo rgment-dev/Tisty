@@ -79,6 +79,7 @@ pub enum Became {
 struct Ended {
     by: Whose,
     took: bool,
+    at: Timestamp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -318,7 +319,11 @@ impl Shelf {
     pub fn settle(&self, id: Ulid, took: bool) -> Result<bool> {
         let _turn = turn();
         if let Some(card) = card_at(id, &self.at(id, CARD)).filter(|one| one.through.is_some()) {
-            let ended = Ended { by: card.by, took };
+            let ended = Ended {
+                by: card.by,
+                took,
+                at: Timestamp::now(),
+            };
             let said =
                 serde_json::to_vec(&ended).map_err(|e| Error::Io(std::io::Error::other(e)))?;
             write_atomic(&self.at(id, ENDED), &said)?;
@@ -372,13 +377,16 @@ impl Shelf {
             .filter(|(_, part, _)| part == CARD)
             .map(|(id, _, _)| *id)
             .collect();
-        for (_, _, at) in files.iter().filter(|(id, part, _)| {
-            let most = match part.as_str() {
-                ENDED => UNASKED,
-                _ => UNCLAIMED,
-            };
-            !claimed.contains(id) && older(*id, now, most)
-        }) {
+        let over = |id: Ulid, part: &str| match part {
+            ENDED => self
+                .ended(id)
+                .is_none_or(|one| now.duration_since(one.at) > UNASKED),
+            _ => older(id, now),
+        };
+        for (_, _, at) in files
+            .iter()
+            .filter(|(id, part, _)| !claimed.contains(id) && over(*id, part))
+        {
             let _ = std::fs::remove_file(at);
         }
         let over = |card: &Card| {
@@ -441,11 +449,11 @@ fn card_at(id: Ulid, at: &Path) -> Option<Card> {
     Some(Card { id, ..card })
 }
 
-fn older(id: Ulid, now: Timestamp, most: SignedDuration) -> bool {
+fn older(id: Ulid, now: Timestamp) -> bool {
     i64::try_from(id.timestamp_ms())
         .ok()
         .and_then(|made| Timestamp::from_millisecond(made).ok())
-        .is_some_and(|made| now.duration_since(made) > most)
+        .is_some_and(|made| now.duration_since(made) > UNCLAIMED)
 }
 
 #[cfg(test)]
