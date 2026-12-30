@@ -21,6 +21,7 @@ pub const FAMILIES: &[Family] = &[
     calls::talks::FAMILY,
     calls::tending::FAMILY,
     calls::texts::FAMILY,
+    calls::views::FAMILY,
 ];
 
 const fn door(name: &'static str, does: Does, any: &'static [&'static str]) -> Door {
@@ -74,7 +75,6 @@ impl Door {
         }
     }
 
-    #[expect(dead_code, reason = "`files.list` takes it back once it is answered")]
     pub(crate) const fn outside(self) -> Self {
         Self {
             outside: true,

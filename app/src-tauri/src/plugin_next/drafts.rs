@@ -80,6 +80,21 @@ fn loose(id: &str) -> String {
     format!("{id}{LOOSE}")
 }
 
+/// The plugin that name is of.
+pub fn id_in(key: &str) -> &str {
+    key.strip_suffix(LOOSE).unwrap_or(key)
+}
+
+/// All a plugin holds by now, each by its name.
+pub fn held_by(paths: &tisty_core::Paths, id: &str) -> Result<Vec<String>, held_drafts::Refused> {
+    let drafts = HeldDrafts::at(paths);
+    let mut all = Vec::new();
+    for key in [id.to_owned(), loose(id)] {
+        all.extend(drafts.all(&key, "")?.into_iter().map(|one| one.id));
+    }
+    Ok(all)
+}
+
 /// A plugin that is gone leaves its words to the person, apart from any plugin that takes its id later. Asked again before
 /// one is installed: whoever was there may have been removed by a Tisty that knew nothing of them, or cut halfway.
 pub fn left_behind(private: &Path, id: &str) {
@@ -1020,7 +1035,7 @@ fn gone(app: &AppHandle, pages: impl Fn(&str) -> bool) {
     let _asked = crate::UNFINISHED.after();
     let left = app.state::<Drafts>().held.closed(pages);
     for (key, id) in left {
-        let name = key.strip_suffix(LOOSE).unwrap_or(&key);
+        let name = id_in(&key);
         let record = app.state::<Approved>().record(name);
         let Some(record) = record.filter(|one| key_of(one) == key) else {
             // Closed or changing right now: looked at again once it is back.

@@ -231,6 +231,17 @@ const HISTORY: &str = "history.";
 pub const LOCKED: &str = "docs.locked";
 pub const PRIVATE: &str = "docs.private";
 
+/// Any of them lets a plugin know whether the person lets assistants in.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub const KNOWS_OF_ASSISTANTS: &[&str] = &[
+    READ,
+    PRIVATE,
+    "activity.read",
+    "agents.read",
+    #[cfg(tisty_flag = "plugin_talks")]
+    "talks.open",
+];
+
 // Served by the window itself, never as bridge methods.
 // A round a plugin asks for is set out by the window, so it is told and settled as any other.
 pub const IN_WINDOW: &[&str] = &[

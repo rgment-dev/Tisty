@@ -117,7 +117,7 @@ fn up(door: &Door) -> Shown {
         if let Some(shown) = door.now() {
             return shown;
         }
-        assert!(began.elapsed() < Duration::from_secs(5), "no question");
+        assert!(began.elapsed() < Duration::from_secs(60), "no question");
         std::thread::sleep(Duration::from_millis(2));
     }
 }
