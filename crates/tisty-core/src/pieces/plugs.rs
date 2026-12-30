@@ -110,20 +110,26 @@ pub fn runs_in(at: &Path, file: &[u8]) -> Vec<Range<usize>> {
 pub fn adds(at: &Path, was: &str, now: &str) -> Option<Does> {
     let (was, now) = (prose_of(at, was.as_bytes())?, prose_of(at, now.as_bytes())?);
     let connecting = |text: &str| {
-        let lines = names_in_header(top(text), connects).then(|| header(text));
-        lines.map(|lines| said_in(text, [lines]))
+        let connects = names_in_header(top(text), connects);
+        said_in(text, connects.then(|| header(text)))
     };
-    if connecting(&now).is_some_and(|now| connecting(&was) != Some(now)) {
+    if any_new(connecting(&was), connecting(&now)) {
         return Some(Does::Connects);
     }
-    let mut had = said_in(&was, running(&was));
-    for line in said_in(&now, running(&now)) {
-        match had.iter().position(|one| *one == line) {
-            Some(at) => drop(had.swap_remove(at)),
-            None => return Some(Does::Runs),
-        }
-    }
-    None
+    let running = |text: &str| said_in(text, running(text));
+    any_new(running(&was), running(&now)).then_some(Does::Runs)
+}
+
+/// Each line counts once, so one said again is a new one.
+fn any_new(mut had: Vec<String>, now: Vec<String>) -> bool {
+    now.into_iter()
+        .any(|line| match had.iter().position(|one| *one == line) {
+            Some(at) => {
+                had.swap_remove(at);
+                false
+            }
+            None => true,
+        })
 }
 
 /// The lines of those that say something.

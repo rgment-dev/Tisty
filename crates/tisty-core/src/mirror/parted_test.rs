@@ -950,6 +950,19 @@ fn what_the_person_has_that_runs_and_stays_as_it_was_stops_no_piece() {
 }
 
 #[test]
+fn a_piece_is_taken_from_a_file_somebody_made_connect_or_run_since() {
+    for last in ["\"mcpServers\": {} }\n", "\"hooks\": {} }\n"] {
+        let mut room = room();
+        room.file("n.md", "{\n");
+        room.part("a", "n.md", RULE, "export A=1");
+        assert_eq!(room.round(), [Act::Write]);
+        room.file("n.md", &format!("{{\nexport A=1\n{last}"));
+        assert_eq!(room.taken("a"), [Ok(true)], "{last}");
+        assert_eq!(room.read("n.md"), format!("{{\n{last}"));
+    }
+}
+
+#[test]
 fn a_piece_that_hides_a_header_by_being_over_it_is_not_taken_away() {
     let mut room = room();
     room.file("n.md", "");
