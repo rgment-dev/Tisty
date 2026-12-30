@@ -26,11 +26,15 @@ import type {
   DocRead,
   DocsCreateFolderArgs,
   DocsDrawArgs,
+  DocsListArgs,
+  DocsListed,
   DocsMoveArgs,
+  DocsSearchArgs,
   DocsSetFieldsArgs,
   DocsUpdateEntryArgs,
   DocWritten,
   ListOfFolderCard,
+  SomeOfDocFound,
 } from "./docs";
 import type {
   DraftCard,
@@ -73,7 +77,13 @@ import type {
 } from "./mirror";
 import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
 import type { Lacking } from "./permissions";
-import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
+import type {
+  ListOfPlaceCard,
+  PlacesAskArgs,
+  PlacesChangedArgs,
+  PlacesChosen,
+  PlacesListArgs,
+} from "./places";
 import type { ProcessesKeepArgs, ScriptKept } from "./processes";
 import type {
   ListOfReviewCard,
@@ -183,8 +193,10 @@ export interface TistyMethods
     | "docs.create"
     | "docs.draw"
     | "docs.get"
+    | "docs.list"
     | "docs.listEntries"
     | "docs.listFolders"
+    | "docs.search"
     | "docs.unflag"
     | "docs.update"
     | "docs.updateEntry"
@@ -197,6 +209,14 @@ export interface TistyMethods
     | "tree.show"
     | "ui.open"
   > {
+  /**
+   * Lists the documents the plugin reaches. Up to 500 at a time, oldest first, without their words.
+   * A locked or archived one comes only with docs.locked. A folder that is not there, or out of its
+   * reach, gives none. With every, only those that meet it, none when it names a folder or a
+   * document out of reach, and apart names the ones nobody can tell yet. Permission `docs.read`
+   * (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.list": { args: DocsListArgs; value: DocsListed };
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
    * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
@@ -374,7 +394,10 @@ export interface TistyMethods
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
    * Looks at the mirrors and brings them up to date now. Tisty already does it by itself soon after
-   * something changes. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * something changes, and this does what it would do and nothing else: what is paused stays
+   * paused, and what waits for the person goes on waiting and is told so. It is told of the
+   * plugin's own mirrors, or of the one and the thing it names. One round at a time, and one every
+   * two seconds. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
    * (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.run": { args: MirrorRunArgs; value: MirrorRan };
@@ -628,6 +651,14 @@ export interface TistyMethods
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
   /**
+   * Searches the documents the plugin reads, best match first. It looks in titles and words with
+   * Tisty's own search, and never says that something out of reach matched. A locked or archived
+   * document is found only with docs.locked. In titles alone it counts for no limit, and a blank
+   * query gives what was changed last. Permission `docs.read` (minimal) or `docs.private` (risky).
+   * Part of it needs `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.search": { args: DocsSearchArgs; value: SomeOfDocFound };
+  /**
    * Copies the whole path of one place of the document, for the person to open it. Once for a click
    * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
    * folder where the plugin sees {home}, and the plugin never receives the whole path. Permission
@@ -720,6 +751,18 @@ export interface PluginMethods extends Before.PluginMethods {
    * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.shape": { args: MirrorShapeArgs; value: Shaped };
+  /**
+   * Tells the plugin that something may have changed in a folder the person gave it. It never says
+   * what: read the place again. It is for folders given for good to be read, so it needs files.read
+   * too. With no page open, Tisty opens the one out of sight. Many changes come as one, seconds
+   * after the last, and a folder that never rests is told minutes apart. It comes once as well each
+   * time Tisty starts to listen, since it may have changed before. On a network, on another disk or
+   * in a Linux distribution it may take half a minute or more, and one that is not running is left
+   * alone. A file where a program keeps passwords or keys is never told of. On Windows the folders
+   * above one it listens to cannot be renamed meanwhile. Permission `files.hear` (minimal). Since
+   * 1.1.
+   */
+  "places.changed": { args: PlacesChangedArgs; value: null };
   /**
    * Tells a view that stands beside what the person has open that they went to another. Only to a
    * view opened with beside, whose hello brings the first one. It comes once for each change the

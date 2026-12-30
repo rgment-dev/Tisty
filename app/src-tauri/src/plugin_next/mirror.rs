@@ -3,24 +3,27 @@ use std::sync::Mutex;
 use serde_json::Value;
 use tisty_core::State;
 use tisty_core::api::syncing::mirror::Union;
-use tisty_core::model::{DocId, Kept};
+use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_plugin::bridge::{holds, unlocks};
-use tisty_plugin::calls::mirror::{MirrorAsked, MirrorList, MirrorPause, MirrorSet};
-use tisty_plugin::calls::things::Settled;
+use tisty_plugin::calls::mirror::{MirrorAsked, MirrorList, MirrorPause, MirrorRun, MirrorSet};
+use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, read};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
 use super::Asked;
 use crate::Session;
+use crate::plugin_bridge::folders::{folder_judged, folder_known};
 use crate::plugin_bridge::{
     caught_up, doc_judged, doc_named, doc_reached, doc_within, json, lacks,
 };
 
 mod asked;
+mod dropping;
 pub mod here;
 mod list;
 pub mod pausing;
+mod running;
 pub mod setting;
 
 pub(crate) use asked::needs;
@@ -46,20 +49,30 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             caught_up(&session)?;
             Ok(json(&list::list(&session, asked.record, args)?)?)
         }
+        "mirror.run" => {
+            let args = read::<MirrorRun>(asked.args)?;
+            caught_up(&session)?;
+            let goes = || crate::plugin_mirroring::now(asked.app, &asked.record.id, asked.stopped);
+            Ok(json(&running::run(&session, asked.record, &args, &goes)?)?)
+        }
         "mirror.pause" => {
             let args = read::<MirrorPause>(asked.args)?;
             caught_up(&session)?;
             let answer = pausing::pause(&session, asked.record, &args, pausing::Who::Plugin)?;
             super::live::moved(asked.app, MIRROR, Some(&asked.record.id));
             crate::plugin_mirroring::noted(asked.app);
-            Ok(json(&Settled {
-                answer,
-                things: Vec::new(),
-                print: None,
-                review: None,
-            })?)
+            Ok(json(&settled(answer))?)
         }
         _ => Err(Refused::Unknown.into()),
+    }
+}
+
+fn settled(answer: Outcome) -> Settled {
+    Settled {
+        answer,
+        things: Vec::new(),
+        print: None,
+        review: None,
     }
 }
 
@@ -76,6 +89,13 @@ fn union(state: &State, record: &Installed, one: MirrorAsked) -> Result<Union, F
             .then_some(kept.id)
     };
     let union = asked::union_of(one, &finds)?;
+    if let Some(folder) = union.of.folder {
+        let known = |one: &str| folder_known(state, record, one, folder);
+        let sees = |one: &&str| known(one) && (!holds(record, DOCS) || known(DOCS));
+        if !needs.iter().all(sees) {
+            return Err(Refused::Missing.into());
+        }
+    }
     if chosen_by_words(&union) && !holds(record, DOCS) {
         return Err(lacks::of(record, DOCS).into());
     }
@@ -105,6 +125,23 @@ fn reached_when(
     held_back: bool,
 ) -> bool {
     let judged = |one| doc_judged(state, record, kept, one, held_back);
+    judged(permission) && (!holds(record, DOCS) || judged(DOCS))
+}
+
+/// Whether the plugin sees the folder of a mirror it set. One it does not see is as one that is not there: what is in a
+/// folder below it, which it may see, would tell that the one above holds it.
+// What the person put away since stays in its mirror, and there it waits.
+pub(crate) fn folder_seen(
+    state: &State,
+    record: &Installed,
+    folder: FolderId,
+    permission: &str,
+) -> bool {
+    let judged = |one: &str| {
+        let shut = |kept: &Kept| !unlocks(record) && state.shut(kept.id);
+        let takes = |kept: &Kept| reached_when(state, record, kept, one, shut(kept));
+        folder_judged(state, record, one, folder, (false, &takes))
+    };
     judged(permission) && (!holds(record, DOCS) || judged(DOCS))
 }
 

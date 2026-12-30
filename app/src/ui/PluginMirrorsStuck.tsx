@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
 import { onTold } from "../api/events";
 import { type MirrorsStuck, pluginMirrorsStuck } from "../api/pluginMirrors";
-import { t } from "../locales";
+import { fill, t } from "../locales";
+import { useHosted } from "../plugins/host";
 import { Note } from "./RowNotes";
 
 const WHY = {
   unread: "pluginMirrorsUnread",
   newer: "pluginMirrorsNewer",
-  before: "pluginMirrorsBefore",
-} as const satisfies Record<MirrorsStuck, string>;
+  unready: "pluginMirrorsUnready",
+} as const satisfies Record<MirrorsStuck["why"], string>;
 
-/** Said over the plugins, as it stops the folders of all of them. */
+/** Said over the plugins, as it may stop the folders of all of them. */
 export default function PluginMirrorsStuck() {
+  const { plugins } = useHosted();
   const [stuck, setStuck] = useState<MirrorsStuck | null>(null);
   useEffect(() => {
     let here = true;
@@ -27,10 +29,15 @@ export default function PluginMirrorsStuck() {
     };
   }, []);
   if (!stuck) return null;
+  const named = (id: string) => plugins.find((one) => one.id === id)?.name ?? id;
+  const title =
+    stuck.why === "unready"
+      ? fill("pluginMirrorsStuckOf", stuck.plugins.map(named).join(" · "))
+      : t("pluginMirrorsStuck");
   return (
     <div role="status" className="my-4">
-      <Note kind="warn" title={t("pluginMirrorsStuck")}>
-        {t(WHY[stuck])}
+      <Note kind="warn" title={title}>
+        {t(WHY[stuck.why])}
       </Note>
     </div>
   );

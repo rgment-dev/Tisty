@@ -3,9 +3,9 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::api::syncing::mirror::{
-    Act, Desk, Grant, foresee, named as mirror_of, round, signed,
+    Act, Desk, Grant, Stood, foresee, named as mirror_of, round, signed,
 };
-use tisty_core::event::{DocAdd, Said, Way, Whence};
+use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
 use tisty_plugin::family::testing::{Early, early};
 use ulid::Ulid;
 
@@ -26,6 +26,18 @@ pub(crate) struct Room {
 
 pub(crate) fn holding(all: &[&str]) -> Installed {
     let one = |id: &&str| json!({ "id": id, "required": false, "reach": "everything" });
+    let granted: Vec<Value> = all.iter().map(one).collect();
+    let record = json!({
+        "id": HERE, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
+        "provenance": "reviewed", "declared": granted, "granted": granted,
+    });
+    Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+/// The same, only over what is in a folder.
+pub(crate) fn holding_in(folder: Ulid, all: &[&str]) -> Installed {
+    let reach = json!({ "folder": folder.to_string() });
+    let one = |id: &&str| json!({ "id": id, "required": false, "reach": reach });
     let granted: Vec<Value> = all.iter().map(one).collect();
     let record = json!({
         "id": HERE, "name": "One", "version": "1.0.0", "api": "1.1.0", "print": "abc",
@@ -56,6 +68,31 @@ impl Room {
         let at = self.away.path().join(name);
         std::fs::create_dir_all(&at).unwrap();
         at
+    }
+
+    /// A folder of Tisty.
+    pub fn files(&self, parent: Option<Ulid>) -> Ulid {
+        let id = Ulid::generate();
+        let d = FolderAdd {
+            name: "Work".into(),
+            order: "a0".into(),
+            parent,
+            icon: None,
+            color: None,
+            computer: None,
+        };
+        held(&self.session).commit(Op::FolderAdd { id, d }).unwrap();
+        id
+    }
+
+    pub fn moves(&self, file: &str, folder: Ulid) {
+        let id = self.known(file);
+        let d = Filed {
+            folder: Some(Some(folder)),
+            page_of: None,
+            order: None,
+        };
+        held(&self.session).commit(Op::DocMove { id, d }).unwrap();
     }
 
     pub fn doc(&mut self, title: &str) -> String {
@@ -104,10 +141,21 @@ impl Room {
         let (device, at) = (&now.config.device_id, jiff::Timestamp::now());
         let ops = now.state.mirroring(device, at, &by, all);
         now.commit_all(ops.unwrap()).unwrap();
-        let said = now.state.mirrors().next().unwrap().print();
+        let set = now.state.mirrors().next().unwrap();
+        let (said, to) = (set.print(), set.union.unwrap().to);
+        let given = crate::plugin_placed::read(&now.paths.private(), HERE).unwrap();
         drop(now);
+        // One not given yet is in the folder of its name.
+        let leads = |place: &str| {
+            let given = given.get(place).map(|one| one.real.clone());
+            let at = given.unwrap_or_else(|| self.away.path().join(place));
+            PathBuf::from(standing::shown(&at.canonicalize().unwrap_or(at)))
+        };
         let grant = Grant {
             said,
+            roots: (to.iter())
+                .map(|one| (one.place.clone(), leads(&one.place)))
+                .collect(),
             ..Grant::default()
         };
         self.book.grant(&mirror_of(&by, "notes"), Some(grant));
@@ -143,7 +191,7 @@ impl Room {
     }
 
     /// All there is to do, with the places judged again before each file.
-    pub fn rounds(&mut self, record: &Installed) {
+    pub fn rounds(&mut self, record: &Installed) -> Vec<Stood> {
         struct Asks<'a>(&'a Ground<'a>, &'a State);
         impl Desk for Asks<'_> {
             fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
@@ -160,11 +208,12 @@ impl Room {
         let (state, paths) = self.now();
         let mut book = self.book.clone();
         book.keep(&paths.mirrors()).unwrap();
-        self.asks(record, |ground| {
+        let stood = self.asks(record, |ground| {
             let mut desk = Asks(ground, &state);
-            round(&paths.mirrors(), &mut book, &things, &mut desk);
+            round(&paths.mirrors(), &mut book, &things, &mut desk)
         });
         self.book = book;
+        stood
     }
 
     fn known(&self, file: &str) -> Ulid {

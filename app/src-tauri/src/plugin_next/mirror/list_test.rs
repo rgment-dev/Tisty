@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::super::here::tests::{EVERY, Room, holding, of_docs, to};
+use super::super::here::tests::{EVERY, Room, holding, holding_in, of_docs, to};
 use super::*;
 
 fn told(room: &Room, record: &Installed) -> Vec<MirrorCard> {
@@ -349,7 +349,7 @@ fn a_list_is_asked_by_mirror_by_thing_and_by_page() {
     room.keeps(&record, union);
     let all = told(&room, &record);
     let state = Looked::of(&room.session).state;
-    let of = |said| page(&state, all.clone(), asked(said));
+    let of = |said| page(&state, &record, all.clone(), asked(said));
     assert_eq!(of(json!({ "mirror": "notes" })).unwrap().items.len(), 3);
     assert_eq!(
         of(json!({ "mirror": "none" })).unwrap_err().why,
@@ -378,7 +378,7 @@ fn cards_that_say_the_same_are_all_told_once_page_by_page() {
     let all = vec![one; A_PAGE * 2 + 1];
     let (mut seen, mut said) = (Vec::new(), json!({}));
     loop {
-        let one = page(&state, all.clone(), asked(said)).unwrap();
+        let one = page(&state, &record, all.clone(), asked(said)).unwrap();
         seen.push(one.items.len());
         let Some(next) = one.next else { break };
         said = json!({ "after": next });
@@ -546,4 +546,50 @@ fn one_that_may_not_go_to_the_file_shares_it_with_nobody() {
     assert!(rivals(&laid).is_empty());
     laid.held = vec![one(Why::Two), one(Why::Two)];
     assert_eq!(rivals(&laid)[&path_key(Path::new("AGENTS.md"))].len(), 2);
+}
+
+#[test]
+fn a_folder_it_no_longer_sees_is_told_as_one_that_went() {
+    let told_of = |gone: bool, written: bool| {
+        let mut room = Room::new();
+        let above = room.files(None);
+        let mine = room.files(Some(above));
+        let near = room.doc("Near");
+        room.moves(&near, mine);
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "in"]);
+        let mut union = to("{title}.md");
+        union["of"] = json!({ "folder": above });
+        union["ways"] = json!({ "out": true, "back": false });
+        room.keeps(&holding(EVERY), union);
+        if written {
+            room.rounds(&holding(EVERY));
+            assert!(at.join("Near.md").exists());
+        }
+        let less = holding_in(mine, &["mirror.out", "mirror.in", "docs.read"]);
+        if gone {
+            crate::held(&room.session)
+                .commit(tisty_core::Op::FolderDelete { id: above })
+                .unwrap();
+        }
+        let mut cards = told(&room, &less);
+        for end in cards.iter_mut().flat_map(|one| &mut one.ends) {
+            assert!(
+                end.changed_at.take().is_some(),
+                "each room has its own hour"
+            );
+        }
+        let state = Looked::of(&room.session).state;
+        let of = |id: ulid::Ulid| {
+            let said = asked(json!({ "of": { "folder": id.to_string() } }));
+            page(&state, &less, cards.clone(), said).unwrap().items
+        };
+        assert_eq!(of(above), of(ulid::Ulid::generate()));
+        let cards = json!(cards).to_string();
+        cards.replace(&near, "near")
+    };
+    for written in [false, true] {
+        assert_eq!(told_of(false, written), told_of(true, written));
+    }
+    assert!(!told_of(false, false).contains("near"));
 }

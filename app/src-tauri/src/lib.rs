@@ -912,6 +912,8 @@ pub(crate) fn opened(
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
     #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_next::noticed::listen(app.clone());
+    #[cfg(tisty_flag = "plugin_api_next")]
     plugin_mirroring::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());

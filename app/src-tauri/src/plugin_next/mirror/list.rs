@@ -10,7 +10,7 @@ use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee};
 use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
-use tisty_core::model::DocId;
+use tisty_core::model::{DocId, FolderId};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
     MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorPaused, MirrorState, MirrorWay, PausedBy,
@@ -88,11 +88,12 @@ pub fn list(
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
         cards(&looked, &ground, record, &looked.book()?)
     });
-    page(&looked.state, cards.ok_or(Refused::Failed)??, asked)
+    page(&looked.state, record, cards.ok_or(Refused::Failed)??, asked)
 }
 
 fn page(
     state: &State,
+    record: &Installed,
     mut cards: Vec<MirrorCard>,
     asked: MirrorList,
 ) -> Result<Listed<MirrorCard>, Fault> {
@@ -107,6 +108,11 @@ fn page(
         }
     }
     if let Some(of) = &asked.of.0 {
+        if let Thing::Folder { folder } = of
+            && !sees(state, record, folder.0)
+        {
+            cards.clear();
+        }
         cards.retain(|card| {
             card.of
                 .as_ref()
@@ -150,6 +156,12 @@ fn print_of(card: &MirrorCard) -> String {
     let of = of.to_string();
     let print = tisty_plugin::package::sha256(of.as_bytes());
     format!("{}/{}", card.mirror, &print[..16])
+}
+
+fn sees(state: &State, record: &Installed, folder: FolderId) -> bool {
+    let any = ["mirror.out", "mirror.in"];
+    any.iter()
+        .any(|one| holds(record, one) && super::folder_seen(state, record, folder, one))
 }
 
 fn inside(state: &State, one: &Thing, of: &Thing) -> bool {
@@ -459,7 +471,8 @@ impl Teller<'_> {
 
     /// Those of the whole mirror, and with a document those of it too.
     fn paused(&self, mirror: &str, doc: Option<&str>) -> Vec<MirrorPaused> {
-        let all = self.book.pauses_of(&mirror_of(&whose(self.record), mirror));
+        let mirror = mirror_of(&whose(self.record), mirror);
+        let all = self.book.pauses_of(&mirror);
         let its = all.filter(|(one, _)| one.doc.is_none() || one.doc.as_deref() == doc);
         its.filter_map(|(one, person)| {
             // One that cannot be named would read as all the mirror keeps.
