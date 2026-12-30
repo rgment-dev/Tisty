@@ -77,6 +77,16 @@ fn notes(uses: &[&str]) -> Value {
     json!({ "kind": "folder", "uses": uses, "suggest": [{ "place": "notes", "at": "{home}/notes" }] })
 }
 
+/// Only Windows has distributions, so elsewhere asking for them is refused, whatever the plugin holds.
+fn refused_where_there_is_none(lab: &Lab, record: &Installed, args: &Value) -> bool {
+    let none = !holds(record, WSL);
+    if none {
+        let said = lab.ask(record, args.clone()).map(|_| ());
+        assert!(matches!(said, Err(Refused::Lacks(one)) if one.permission == WSL));
+    }
+    none
+}
+
 fn distro(name: &str) -> Registered {
     Registered {
         name: name.to_owned(),
@@ -211,9 +221,16 @@ fn one_in_a_distribution_that_is_another_now_is_asked_about_again() {
     let (sheet, _) = lab.ask(&record, notes(&["read"])).unwrap();
     let mut new = lab.say_yes(sheet).remove(0);
     new.distro = Some(tied_to(&distro("Ubuntu")));
-    lab.kept.keep(new);
+    lab.kept.keep(new.clone());
     let (_, shown) = lab.ask(&record, notes(&["read"])).unwrap();
     assert_eq!((shown.whole, shown.offers.len()), (false, 1));
+
+    // Put there by hand, it stands for the suggestion only while it is there.
+    new.suggested = None;
+    lab.kept = Places::default();
+    lab.kept.keep(new);
+    let (_, shown) = lab.ask(&record, notes(&["read"])).unwrap();
+    assert_eq!((shown.offers.len(), shown.had.len()), (1, 0));
 }
 
 #[test]
@@ -261,6 +278,9 @@ fn each_distribution_that_runs_is_looked_in_and_the_others_are_named() {
     let mut args = notes(&["read"]);
     args["distros"] = json!(true);
     let record = holding(&["files.read", "platform.wsl"]);
+    if refused_where_there_is_none(&lab, &record, &args) {
+        return;
+    }
     let (sheet, shown) = lab.ask(&record, args).unwrap();
     let mut ids: Vec<&str> = sheet.offers.values().map(|one| one.id.as_str()).collect();
     ids.sort_unstable();
@@ -354,6 +374,9 @@ fn a_home_inside_a_distribution_is_not_called_after_its_owner() {
         "suggest": [{ "place": "all", "at": "{home}" }] });
     args["distros"] = json!(true);
     let record = holding(&["files.read", "platform.wsl"]);
+    if refused_where_there_is_none(&lab, &record, &args) {
+        return;
+    }
     let (sheet, _) = lab.ask(&record, args).unwrap();
     assert_eq!(sheet.offers.len(), 2);
     assert!(sheet.offers.values().all(|one| one.title == "Home"));

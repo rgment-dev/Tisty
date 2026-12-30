@@ -205,7 +205,7 @@ fn a_way_into_a_distribution_is_told_by_its_words_and_those_of_its_links() {
         let to = |one: &str| root.join(one);
         match at.strip_prefix(&root).ok()?.to_str()? {
             ".codex" => Some(PathBuf::from("dot").join("codex")),
-            "dot" => Some(PathBuf::from(r"\\?\UNC\wsl.localhost\Ubuntu\home\me")),
+            "dot" => Some(PathBuf::from("//wsl.localhost/Ubuntu/home/me")),
             "round" => Some(to("about")),
             "about" => Some(to("round")),
             _ => None,
@@ -219,6 +219,8 @@ fn a_way_into_a_distribution_is_told_by_its_words_and_those_of_its_links() {
     let said = |at: &str| leads_into(Path::new(at), &|_| None);
     assert_eq!(said(r"\\wsl$\Debian\home").as_deref(), Some("debian"));
     assert_eq!(said("//WSL.localhost/Debian").as_deref(), Some("debian"));
+    let resolved = said(r"\\?\UNC\wsl.localhost\Ubuntu\home\me");
+    assert_eq!(resolved.as_deref(), Some("ubuntu"));
 }
 
 #[test]

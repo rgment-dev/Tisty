@@ -28,6 +28,8 @@ const KEPT: &str = "addon-places";
 const WSL: &str = "platform.wsl";
 /// How many folders one suggestion with a wildcard may offer.
 const MOST_FOUND: usize = 50;
+/// How many names that start so are looked at, to find them.
+const MOST_LOOKED: usize = 2_000;
 
 fn locked<T>(one: &Mutex<T>) -> MutexGuard<'_, T> {
     one.lock().unwrap_or_else(PoisonError::into_inner)
@@ -295,6 +297,7 @@ fn among(folder: &Path, starts: &str) -> Vec<(Option<String>, PathBuf)> {
         .flatten()
         .filter_map(|one| one.file_name().into_string().ok())
         .filter(|name| name.starts_with(starts) && name.len() > starts.len())
+        .take(MOST_LOOKED)
         .collect();
     names.sort();
     names
@@ -372,10 +375,7 @@ fn sheet(
                         .as_ref()
                         .is_none_or(|told| told.at == one.at.as_str())
             })
-            .filter(|old| {
-                let state = here.stands(old).state;
-                !matches!(state, PlaceState::Moved | PlaceState::Unset)
-            })
+            .filter(|old| still_there(here, old))
     };
     let all: Option<Vec<&Placed>> = match &again {
         Some(old) => {
@@ -474,7 +474,13 @@ fn gives(here: &Here<'_>, old: &Placed, new: &Placed) -> bool {
     (same || old.suggested.is_none())
         && old.kind == new.kind
         && new.uses.iter().all(|one| old.uses.contains(one))
-        && here.stands(old).state != PlaceState::Moved
+        && still_there(here, old)
+}
+
+/// Whether it is the one the person said yes to, though it may not be reached now.
+fn still_there(here: &Here<'_>, old: &Placed) -> bool {
+    let state = here.stands(old).state;
+    !matches!(state, PlaceState::Moved | PlaceState::Unset)
 }
 
 fn session_of(app: &tauri::AppHandle) -> (PathBuf, Called<'static>) {
