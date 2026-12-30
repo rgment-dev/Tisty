@@ -49,7 +49,7 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     match std::fs::remove_file(file(private, id)) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
-        _ => Ok(()),
+        _ => crate::plugin_talked::forget(private, id),
     }
 }
 
