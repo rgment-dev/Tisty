@@ -637,3 +637,135 @@ fn random_files_give_back_their_bytes_whatever_is_put_in_them() {
         short.join("\n")
     );
 }
+
+const WRITTEN: &[&str] = &[
+    "",
+    "",
+    "words of mine é 🎉 \"q\"",
+    "# Title",
+    "## Rules",
+    "### Sub",
+    "## Other",
+    "Setext\n---",
+    "- item",
+    "  indented",
+    "    code",
+    "> quoted",
+    "| a |\n|---|\n| 1 |",
+    "```\n## Rules\n```",
+    "<!--\n## Notes\n-->",
+    "see [x]",
+    "trailing   ",
+];
+
+fn markdown(dice: &mut Dice) -> Sample {
+    let mut text = String::new();
+    if dice.one_in(8) {
+        text.push_str("---\ntitle: x\n---\n");
+    }
+    for _ in 0..dice.below(10) {
+        text.push_str(dice.of(WRITTEN));
+        text.push('\n');
+    }
+    Sample {
+        text: ended(dice, text),
+        keys: Vec::new(),
+        lists: Vec::new(),
+    }
+}
+
+fn said_by_the_person(text: &str) -> Vec<String> {
+    text.trim_start_matches(BOM)
+        .lines()
+        .map(|one| one.trim_end().to_owned())
+        .filter(|one| !one.is_empty())
+        .collect()
+}
+
+fn edited_elsewhere(dice: &mut Dice, text: &str, now: &str, heading: &str) -> (String, String) {
+    let end = newline(now);
+    let (mut was, mut is) = (text.to_owned(), now.to_owned());
+    match dice.below(3) {
+        0 => {
+            let more = format!("{end}# Mine{end}{end}mine é");
+            was.push_str(&more);
+            is.push_str(&more);
+        }
+        1 => {
+            is = match is.contains('\r') {
+                true => is.replace("\r\n", "\n"),
+                false => is.replace('\n', "\r\n"),
+            };
+        }
+        _ => {
+            let at = |one: &str| one.len() - one.trim_start_matches(BOM).len();
+            if !header(&was).is_empty() {
+                return (was, is);
+            }
+            let more = format!("mine above{end}{end}");
+            if !is.trim_start_matches(BOM).starts_with(heading) {
+                was.insert_str(at(&was), &more);
+                is.insert_str(at(&is), &more);
+            }
+        }
+    }
+    (was, is)
+}
+
+fn header(text: &str) -> &str {
+    super::prose::header(text)
+}
+
+#[test]
+fn random_markdown_keeps_every_line_of_the_person_around_a_section() {
+    let mut dice = Dice(SEED);
+    let path = Path::new("notes.md");
+    let (mut written, mut changed, mut edited) = (0, 0, 0);
+    let mut wrong = Vec::new();
+    for _ in 0..600 {
+        let made = markdown(&mut dice);
+        let at = *dice.of(&["Rules", "## Notes", "Reglas é"]);
+        let one = piece(Kind::Section, at);
+        let words = *dice.of(&[
+            "ours",
+            "ours\n\nmore of ours",
+            "    ours",
+            "### ours\n\n- ours",
+        ]);
+        let other = *dice.of(&["ours é", "ours\nand ours", "```\nours\n```"]);
+        let Ok((now, left)) = one.put(path, &made.text, None, words) else {
+            continue;
+        };
+        if left.made.is_none() {
+            continue;
+        }
+        written += 1;
+        let case = |why: &str| format!("{why}: {at:?} {words:?} {:?} -> {now:?}", made.text);
+        if one.take(path, &now, &left).as_deref() != Ok(made.text.as_str()) {
+            wrong.push(case("take after put"));
+        }
+        let (now, left) = match one.put(path, &now, Some(&left), other) {
+            Ok((then, kept)) => {
+                changed += 1;
+                if one.take(path, &then, &kept).as_deref() != Ok(made.text.as_str()) {
+                    wrong.push(case("take after change"));
+                }
+                (then, kept)
+            }
+            Err(_) => (now.clone(), left.clone()),
+        };
+        let heading = at.trim_start_matches(['#', ' ']);
+        let (was, is) = edited_elsewhere(&mut dice, &made.text, &now, &format!("## {heading}"));
+        match one.take(path, &is, &left) {
+            Ok(back) if said_by_the_person(&back) == said_by_the_person(&was) => edited += 1,
+            back => wrong.push(format!("after an edit: {at:?} {is:?} -> {back:?}")),
+        }
+    }
+    let many = wrong.len();
+    wrong.truncate(6);
+    assert!(wrong.is_empty(), "{many} wrong:\n{}", wrong.join("\n"));
+    assert!(
+        written >= 300 && changed >= 300 && edited >= 300,
+        "too few accepted: {written} {changed} {edited}"
+    );
+}
