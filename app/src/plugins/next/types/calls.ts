@@ -297,10 +297,11 @@ export interface TistyMethods
   /**
    * Lists the versions there are of something, the latest first. It needs what reading the thing
    * needs. Of a document of a type kept apart, as the diary, only with docs.private for it. Of a
-   * file of a place, those Tisty kept each time it wrote over it, which stay on this computer. They
-   * are given though the place does not open now; with none to give, it is refused by what keeps
-   * the place from opening. Permission `history.read` (risky). Part of it needs `files.read`
-   * (risky) too. Since 1.1.
+   * file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on
+   * this computer: for them, history.read is asked for with no folder. They are given though the
+   * place does not open now; with none to give, it is refused by what keeps the place from opening.
+   * Those of a file cannot be watched. Permission `history.read` (risky). Part of it needs
+   * `files.read` (risky) too. Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**

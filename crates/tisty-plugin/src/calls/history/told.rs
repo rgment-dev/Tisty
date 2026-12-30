@@ -63,7 +63,7 @@ impl Described for HistoryKeep {
 impl Described for HistoryList {
     const TEXT: Text = Text {
         summary: "Lists the versions there are of something, the latest first.",
-        description: "It needs what reading the thing needs. Of a document of a type kept apart, as the diary, only with docs.private for it. Of a file of a place, those Tisty kept each time it wrote over it, which stay on this computer. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening.",
+        description: "It needs what reading the thing needs. Of a document of a type kept apart, as the diary, only with docs.private for it. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer: for them, history.read is asked for with no folder. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
         result: "versions",
         refusals: &[
             DENIED,
@@ -71,7 +71,9 @@ impl Described for HistoryList {
             MISSING,
             BARRED,
             BEHIND,
-            (Refused::Unfit, "It is a file of a place."),
+            UNAPPROVED,
+            NOT_RUNNING,
+            SHUT,
         ],
         limits: &[],
         ..NEXT
@@ -189,9 +191,7 @@ impl Described for HistoryRestore {
             CHANGED,
             LOCKED,
             BEHIND,
-            UNAPPROVED,
-            NOT_RUNNING,
-            SHUT,
+            (Refused::Unfit, "It is a file of a place."),
         ],
         limits: &[],
         ..NEXT

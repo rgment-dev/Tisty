@@ -163,3 +163,27 @@ fn neither_words_brought_nor_a_document_tell_whether_a_key_was_guessed() {
         assert_eq!(changes(ONE_KEY), changes(OTHER_KEY));
     }
 }
+
+#[test]
+fn a_document_and_a_file_that_say_the_same_differ_in_nothing_though_they_hide_a_key() {
+    for says in ["uno\ntoken: KEY\ndos\n", "a = \"KEY\"\n", "KEY\n"] {
+        let says = says.replace("KEY", ONE_KEY);
+        let file = Side::File(words(says.as_bytes()).unwrap());
+        let told = differences(Side::Kept(says.clone()), file, 0).unwrap();
+
+        let changes: Vec<_> = told.items.iter().map(|one| one.change).collect();
+        assert_eq!(changes, [LineChange::Same], "{told:?}");
+        assert_eq!(told.veiled, 1, "{told:?}");
+    }
+}
+
+#[test]
+fn a_document_that_holds_a_mark_reads_as_the_same_words_brought() {
+    let marked = words(format!("uno\ntoken: {ONE_KEY}\n").as_bytes()).unwrap();
+    let doc = Side::Kept(marked.covered.clone());
+
+    let told = differences(doc, Side::Loose(marked.covered), 0).unwrap();
+
+    let changes: Vec<_> = told.items.iter().map(|one| one.change).collect();
+    assert_eq!(changes, [LineChange::Same]);
+}

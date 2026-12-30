@@ -268,6 +268,10 @@ fn watch_of(
     if args.remove("after").is_some_and(|after| !after.is_null()) {
         return Err(Fault::invalid("after"));
     }
+    // What is outside Tisty changes without Tisty hearing of it, so the page would wait for nothing.
+    if args.get("of").is_some_and(|of| of.get("place").is_some()) {
+        return Err(Refused::Unfit.into());
+    }
     let args = Value::Object(args);
     if args.to_string().len() > LONGEST_ARGS {
         return Err(Refused::TooBig.into());

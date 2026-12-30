@@ -3,9 +3,12 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 use tisty_core::api::syncing::linked;
 use tisty_plugin::calls::files::PlaceKind;
+use tisty_plugin::manifest::Reach;
 use tisty_plugin::placed::{Placed, Places};
+use tisty_plugin::record::Grant;
+use tisty_plugin::trust::Provenance;
 
-use super::super::tests::{Room, holding, room};
+use super::super::tests::{Room, grant, holding, record, room};
 use crate::plugin_placed::standing;
 
 const READS: &[PlaceUse] = &[PlaceUse::Read];
@@ -280,4 +283,58 @@ fn copies_kept_under_other_capitals_are_found_only_where_the_system_tells_none_a
 
     let found = said["items"].as_array().unwrap().len();
     assert_eq!(found, usize::from(Current::NAMES_FOLD_CASE));
+}
+
+#[test]
+fn a_permission_held_to_a_folder_of_documents_opens_no_copy() {
+    let lab = Lab::new();
+    lab.writes(FILE, "one\n");
+    lab.writes(FILE, "two\n");
+    let reads = grant("files.read", Reach::Everything);
+    let narrow = grant("history.read", Reach::Folder("Work".to_owned()));
+    let chosen = Grant {
+        within: Some("Work".to_owned()),
+        ..grant("history.read", Reach::Everything)
+    };
+
+    for held in [narrow, chosen] {
+        let who = record("scribe", Provenance::Reviewed, vec![reads.clone(), held]);
+        for (name, args) in [
+            ("history.list", json!({ "of": now(FILE) })),
+            ("history.get", json!({ "of": then("1") })),
+            (
+                "history.compare",
+                json!({ "was": then("1"), "now": now(FILE) }),
+            ),
+        ] {
+            let said = lab.room.call(&who, name, args).unwrap_err();
+            assert_eq!(said.why, Refused::Denied, "{name}");
+        }
+        let now_alone = json!({ "was": { "text": "two" }, "now": now(FILE) });
+        lab.room.call(&who, "history.compare", now_alone).unwrap();
+    }
+}
+
+#[test]
+fn a_file_chosen_for_this_time_is_compared_and_has_no_copies() {
+    let lab = Lab::new();
+    lab.writes(FILE, "one\n");
+    let mut chosen = Places::default();
+    let kept = std::fs::read(lab.room.paths().plugin_places().join("scribe.json")).unwrap();
+    let all: Places = serde_json::from_slice(&kept).unwrap();
+    chosen.keep(Placed {
+        id: "picked".to_owned(),
+        ..all.get("agents").unwrap().clone()
+    });
+    let who = holding(&["history.read", "files.read", "files.pick"]);
+    let for_once = || chosen.clone();
+    let mut past = lab.room.past(&who);
+    past.for_once = &for_once;
+
+    let of = json!({ "place": "picked", "file": FILE });
+    let args = json!({ "was": { "text": "one\n" }, "now": of });
+    let told = past.answered("history.compare", &args).unwrap();
+    assert_eq!(told["items"][0]["change"], "same");
+    let said = past.answered("history.list", &json!({ "of": of }));
+    assert_eq!(said.unwrap_err().why, Refused::Missing);
 }

@@ -599,6 +599,21 @@ pub fn to_read(
     readable(record, &kept, &for_once, place)
 }
 
+/// The places the person chose for this time on that window.
+pub fn for_once(app: &tauri::AppHandle, window: &str, id: &str) -> Places {
+    app.state::<Placing>().for_once(id, window)
+}
+
+/// The same as `to_read`, for whoever has the ones chosen for this time.
+pub fn to_read_among(
+    private: &Path,
+    record: &Installed,
+    for_once: &Places,
+    place: &str,
+) -> Result<Placed, Refused> {
+    readable(record, &read(private, &record.id)?, for_once, place)
+}
+
 fn readable(
     record: &Installed,
     kept: &Places,

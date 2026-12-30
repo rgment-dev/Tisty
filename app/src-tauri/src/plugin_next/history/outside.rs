@@ -7,7 +7,7 @@ use tisty_core::api::syncing::linked;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::things::{Inside, Thing};
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::placed::Placed;
+use tisty_plugin::placed::{Placed, Places};
 use tisty_plugin::record::Installed;
 
 use super::Told;
@@ -38,21 +38,38 @@ pub(super) fn named(of: &Thing) -> Option<Named<'_>> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Wants {
+    /// What Tisty kept of it, which only a place chosen for good has.
+    Copies,
+    /// What it says now, as any reading of it.
+    Now,
+}
+
 /// Finds the file and hands it over while it still is the plugin's to be asked for.
 pub(super) struct Outside<'a> {
     pub private: &'a Path,
     pub mirrors: &'a Path,
     pub record: &'a Installed,
+    pub for_once: &'a dyn Fn() -> Places,
 }
 
 impl Outside<'_> {
     pub fn on<T>(
         &self,
         named: &Named<'_>,
+        wants: Wants,
         look: impl FnOnce(&Filed<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
-        let given =
-            || plugin_placed::lasting(self.private, self.record, &[PlaceUse::Read], named.place);
+        let (private, record) = (self.private, self.record);
+        let given = || match wants {
+            Wants::Copies => {
+                plugin_placed::lasting(private, record, &[PlaceUse::Read], named.place)
+            }
+            Wants::Now => {
+                plugin_placed::to_read_among(private, record, &(self.for_once)(), named.place)
+            }
+        };
         let place = given()?;
         // Asked again right before anything is given: it may have been taken back meanwhile.
         let still = || match given()? == place {

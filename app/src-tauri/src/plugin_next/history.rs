@@ -10,11 +10,11 @@ use tisty_core::api::documents::history::{self, Side as LineSide, named};
 use tisty_core::api::documents::policy;
 use tisty_core::api::links::brainstorm;
 use tisty_core::api::mcp::agent::{from_a_plugin, veils_in};
-use tisty_core::api::sharing::veiled::{holds_a_mark, unnumbered};
+use tisty_core::api::sharing::veiled::{Hides, Seal, holds_a_mark, unnumbered, veiled};
 use tisty_core::model::Kept;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::front;
-use tisty_plugin::bridge::holds;
+use tisty_plugin::bridge::{holds, holds_whole};
 use tisty_plugin::calls::docs::LONGEST_BODY;
 use tisty_plugin::calls::history::{
     Compared, Difference, HistoryCompare, HistoryGet, HistoryKeep, HistoryList, HistoryRestore,
@@ -22,10 +22,11 @@ use tisty_plugin::calls::history::{
 };
 use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingRead};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
+use tisty_plugin::placed::Places;
 use tisty_plugin::record::Installed;
 
 use self::filed::Filed;
-use self::outside::{Named, Outside};
+use self::outside::{Named, Outside, Wants};
 use super::Asked;
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
@@ -36,6 +37,7 @@ use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_bridge::{Approved, caught_up, doc_named, doc_reached, doc_within, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
+use crate::plugin_placed;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
@@ -59,6 +61,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         session: &session,
         record: asked.record,
         stopped: asked.stopped,
+        for_once: &|| plugin_placed::for_once(asked.app, asked.label, &asked.record.id),
     };
     caught_up(&session)?;
     past.answered(asked.door.name, asked.args)
@@ -68,6 +71,7 @@ struct Past<'a> {
     session: &'a Mutex<Session>,
     record: &'a Installed,
     stopped: &'a dyn Fn() -> bool,
+    for_once: &'a dyn Fn() -> Places,
 }
 
 /// Its plugin is gone: what it named stays, and the rest it had kept goes with it.
@@ -255,8 +259,13 @@ impl Past<'_> {
     fn outside<T>(
         &self,
         named: &Named<'_>,
+        wants: Wants,
         look: impl FnOnce(&Filed<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
+        // One held to a folder of documents says nothing of a file outside.
+        if wants == Wants::Copies && !holds_whole(self.record, READ) {
+            return Err(lacks::of(self.record, READ).into());
+        }
         let (private, mirrors) = {
             let now = held(self.session);
             (now.paths.private(), now.paths.mirrors())
@@ -265,9 +274,10 @@ impl Past<'_> {
             private: &private,
             mirrors: &mirrors,
             record: self.record,
+            for_once: self.for_once,
         };
         self.going()?;
-        outside.on(named, look)
+        outside.on(named, wants, look)
     }
 
     fn listed(&self, asked: &HistoryList) -> Result<Listed<VersionCard>, Fault> {
@@ -276,7 +286,7 @@ impl Past<'_> {
                 return Err(Fault::invalid("of"));
             }
             let after = asked.after.0.as_ref().map(|after| after.as_str());
-            return self.outside(&named, |file| file.listed(after));
+            return self.outside(&named, Wants::Copies, |file| file.listed(after));
         }
         let (id, None) = named_in(&asked.of)? else {
             return Err(Fault::invalid("of"));
@@ -326,7 +336,7 @@ impl Past<'_> {
         if let Some(named) = outside::named(&asked.of) {
             let version = named.version.ok_or_else(|| Fault::invalid("of"))?;
             let from = from_in(asked.after.0.as_ref().map(|after| after.as_str()))?;
-            let told = self.outside(&named, |file| file.then(version))?;
+            let told = self.outside(&named, Wants::Copies, |file| file.then(version))?;
             let (text, next) = part(&told.covered, from);
             return Ok(ThingRead {
                 of: asked.of.clone(),
@@ -356,13 +366,10 @@ impl Past<'_> {
             return Ok(Side::Loose(text.as_str().to_owned()));
         }
         if let Some(named) = outside::named(of) {
-            if named.version.is_some() && !holds(self.record, READ) {
-                return Err(lacks::of(self.record, READ).into());
-            }
-            let told = self.outside(&named, |file| match named.version {
-                Some(version) => file.then(version),
-                None => file.now(),
-            });
+            let told = match named.version {
+                Some(version) => self.outside(&named, Wants::Copies, |file| file.then(version)),
+                None => self.outside(&named, Wants::Now, |file| file.now()),
+            };
             return Ok(Side::File(told?));
         }
         let (id, version) = named_in(of)?;
@@ -570,35 +577,40 @@ struct Told {
     print: String,
 }
 
-impl Told {
-    /// The marks go by their place, so without their number one more of them leaves the lines after it as they were.
-    fn unnumbered(&self) -> (String, BTreeMap<String, String>) {
-        let covered = self.covered.lines().filter(|line| holds_a_mark(line));
-        let veils = covered.map(unnumbered).map(|one| (one.clone(), one));
-        (unnumbered(&self.covered), veils.collect())
-    }
+/// Some covered words, with which of their lines are. The marks go by their place, so without their number one more of
+/// them leaves the lines after it as they were.
+fn without_numbers(text: &str) -> (String, BTreeMap<String, String>) {
+    let marked = text.lines().filter(|line| holds_a_mark(line));
+    let veils = marked.map(unnumbered).map(|one| (one.clone(), one));
+    (unnumbered(text), veils.collect())
+}
+
+/// What a document says, to be told apart from what the plugin brings or may have written: a covered line would say
+/// whether it guessed what it covers. Next to a file outside, it is covered as the file is.
+fn as_covered(kept: &str, outside: bool) -> (String, BTreeMap<String, String>) {
+    let first = match outside {
+        true => veiled(kept, Hides::Known, &Seal::new([0; 32], "")).text,
+        false => kept.to_owned(),
+    };
+    let (text, mut veils) = without_numbers(&first);
+    let more = veils_in(&text).into_values();
+    veils.extend(more.map(|one| (one.clone(), one)));
+    (covered(&text).0, veils)
 }
 
 fn differences(was: Side, now: Side, from: usize) -> Result<Compared, Fault> {
-    // Told apart from what the plugin brings or may have written, a covered line would say whether it guessed what it
-    // covers.
-    let as_covered = |kept: &str| {
-        let shown = veils_in(kept).into_values();
-        (
-            covered(kept).0,
-            shown.map(|one| (one.clone(), one)).collect(),
-        )
-    };
     let (was, now, veils) = match (was, now) {
         (Side::Kept(was), Side::Kept(now)) => {
             let mut veils = veils_in(&was);
             veils.extend(veils_in(&now));
             (was, now, veils)
         }
+        (Side::Loose(was), Side::Loose(now)) => (was, now, BTreeMap::new()),
         (was, now) => {
+            let outside = [&was, &now].iter().any(|one| matches!(one, Side::File(_)));
             let side = |one| match one {
-                Side::Kept(kept) => as_covered(&kept),
-                Side::File(told) => told.unnumbered(),
+                Side::Kept(kept) => as_covered(&kept, outside),
+                Side::File(told) => without_numbers(&told.covered),
                 Side::Loose(text) => (unnumbered(&text), BTreeMap::new()),
             };
             let ((was, mut veils), (now, more)) = (side(was), side(now));
@@ -682,6 +694,7 @@ pub async fn plugin_history_yes(
             session: &session,
             record: &record,
             stopped: &|| false,
+            for_once: &Places::default,
         };
         let (settled, stirred) = caught_up(&session)
             .and_then(|()| past.restored(&read(&args)?, &over))

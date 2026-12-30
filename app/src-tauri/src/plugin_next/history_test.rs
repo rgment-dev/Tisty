@@ -35,7 +35,7 @@ pub(super) fn room() -> Room {
     Room { session }
 }
 
-fn grant(id: &str, reach: Reach) -> Grant {
+pub(super) fn grant(id: &str, reach: Reach) -> Grant {
     Grant {
         id: id.to_owned(),
         required: false,
@@ -44,7 +44,7 @@ fn grant(id: &str, reach: Reach) -> Grant {
     }
 }
 
-fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
+pub(super) fn record(id: &str, provenance: Provenance, granted: Vec<Grant>) -> Installed {
     Installed {
         id: id.to_owned(),
         name: id.to_owned(),
@@ -249,11 +249,12 @@ impl Room {
         named::read(self.paths().data(), &page.file, &print_of_text(body))
     }
 
-    fn past<'a>(&'a self, who: &'a Installed) -> Past<'a> {
+    pub(super) fn past<'a>(&'a self, who: &'a Installed) -> Past<'a> {
         Past {
             session: &self.session,
             record: who,
             stopped: &|| false,
+            for_once: &Places::default,
         }
     }
 
