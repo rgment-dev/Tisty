@@ -304,6 +304,10 @@ impl World {
     }
 
     pub(crate) fn laid(&self) -> Laid {
+        self.laid_by(&self.book)
+    }
+
+    pub(crate) fn laid_by(&self, book: &Book) -> Laid {
         let places = |_: &Whose, place: &str| {
             let (_, folder, _) = PLACES.iter().find(|one| one.0 == place).unwrap();
             match self.places.contains(&place) {
@@ -319,10 +323,10 @@ impl World {
             root: self.docs.path(),
             cache: None,
             computer: &self.me(),
-            reaches: &|_, kept| in_agents(&self.state, kept) && !self.state.held_away(kept),
+            reaches: &|_, kept| in_agents(&self.state, kept),
             places: &places,
         };
-        due(&here, &self.book)
+        due(&here, book)
     }
 
     pub(crate) fn told(&self) -> Option<Carried> {

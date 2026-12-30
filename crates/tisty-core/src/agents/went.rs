@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::carried::{Carried, FOR_ALL, Room, links, room};
+use super::carried::{Carried, FOR_ALL, Old, Room, carried, links, room};
 use super::homes::KNOWN;
 use super::{Ledger, Refused};
 use crate::State;
@@ -63,6 +63,65 @@ fn taken_away(state: &State, whose: &Whose, key: &str) -> bool {
 
 fn is_here(rooms: &[Room<'_>], link: &Union) -> bool {
     (link.to.iter()).any(|to| rooms.iter().any(|one| one.place == to.place))
+}
+
+/// Whether the old round is still the one that writes here, so the mirrors of Agents stand still. Always one of the two.
+pub fn not_yet(ledger: &Ledger) -> bool {
+    ledger.consented() && !ledger.went_over()
+}
+
+/// Goes over whole on this computer, once the links are set, and gives back the old book as it was left. `None` leaves
+/// the old round going, and all of it is done again to the same end. `lay` looks at the files with that book.
+pub fn go_over(
+    old: &Old<'_>,
+    state: &State,
+    (data, home, here): (&Path, &Path, &str),
+    lay: &dyn Fn(&Book) -> Laid,
+) -> Option<Ledger> {
+    over(old, state, (data, home, here), lay, Stage::Over)
+}
+
+/// The last thing kept before it is cut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Stage {
+    #[cfg(test)]
+    Nothing,
+    Book,
+    Went,
+    Over,
+}
+
+// The mark that stops the old round is written last, and only over the old book as it was read.
+fn over(
+    old: &Old<'_>,
+    state: &State,
+    (data, home, here): (&Path, &Path, &str),
+    lay: &dyn Fn(&Book) -> Laid,
+    until: Stage,
+) -> Option<Ledger> {
+    let reaches = |stage: Stage| (until >= stage).then_some(());
+    let mut went = Went::open(data, here)?;
+    if !old.ledger.consented() {
+        return None;
+    }
+    reaches(Stage::Book)?;
+    let carried = Book::change(home, here, |book| {
+        went.agree(old.ledger, old.rooms, (state, old.whose), book);
+        let all = carried(old, state, &lay(book))?;
+        went.carry(all, book);
+        Some(())
+    });
+    carried.ok()??;
+    reaches(Stage::Went)?;
+    went.keep(data).ok()?;
+    reaches(Stage::Over)?;
+    let mut ledger = Ledger::open(data, here);
+    if ledger != *old.ledger {
+        return None;
+    }
+    ledger.go_over();
+    ledger.keep(data).ok()?;
+    Some(ledger)
 }
 
 impl Went {

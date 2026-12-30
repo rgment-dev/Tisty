@@ -89,7 +89,15 @@ impl World {
             let there = std::fs::read(&at).ok().map(|now| printed(&now));
             let here = printed(said.as_bytes());
             let keep = Side::Doc;
-            self.book.answer(&at, Answer { keep, here, there });
+            self.book.answer(
+                &at,
+                Answer {
+                    keep,
+                    here,
+                    there,
+                    anew: false,
+                },
+            );
         }
     }
 
@@ -167,6 +175,99 @@ fn it_sets_only_what_has_a_folder_here_and_goes_on_as_before() {
             "{name}: the person stopped nothing new"
         );
     }
+}
+
+impl World {
+    fn now_says(&mut self, file: &str, was: &str, now: &str) {
+        let body = self.body(file).replace(was, now);
+        self.says(self.me, file, &body, true);
+    }
+
+    fn sets_the_links(&mut self) {
+        let roots = self.roots();
+        let all = unset(&self.ledger, &rooms(&roots), &self.state, &whose());
+        let by = DeviceId(self.me.into());
+        let now = jiff::Timestamp::from_millisecond(self.ms + 1).unwrap();
+        for op in self.state.mirroring(&by, now, &whose(), all).unwrap() {
+            self.apply(self.me, op);
+        }
+    }
+
+    fn goes_over_until(&mut self, stage: Stage) -> bool {
+        let (data, home) = (self.data.path(), self.data.path().join("mirrors"));
+        let (gate, roots) = (self.gate(), self.roots());
+        let (targets, rooms) = (self.targets(&gate), rooms(&roots));
+        let old = Old {
+            whose: &whose(),
+            ledger: &self.ledger,
+            gate: &gate,
+            targets: &targets,
+            rooms: &rooms,
+        };
+        let lay = |book: &Book| self.laid_by(book);
+        let done = over(&old, &self.state, (data, &home, SAID), &lay, stage).is_some();
+        self.ledger = Ledger::open(self.data.path(), SAID);
+        self.book = Book::open(&home, SAID).unwrap();
+        done
+    }
+}
+
+// As if Tisty had been closed right after each thing it keeps: one of the two rounds writes, and never both.
+#[test]
+fn cut_anywhere_the_old_round_goes_on_and_done_again_it_ends_the_same() {
+    for stage in [Stage::Nothing, Stage::Book, Stage::Went] {
+        let mut world = world(&["claude"]);
+        let going = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+        let stopped = world.doc(HERE, "claude/rule/b", "One.\n");
+        world.old_round();
+        world.ledger.refuse(&stopped);
+        world.ledger.keep(world.data.path()).unwrap();
+        world.sets_the_links();
+
+        assert!(!world.goes_over_until(stage), "{stage:?}");
+        assert!(not_yet(&world.ledger), "{stage:?}");
+        world.now_says(&going, "One.", "Two.");
+        world.now_says(&stopped, "One.", "Two.");
+        world.old_round();
+        let after = world.files();
+        assert_eq!(after[".claude/CLAUDE.md"], "Two.\n", "{stage:?}");
+
+        assert!(world.goes_over_until(Stage::Over), "{stage:?}");
+        assert!(!not_yet(&world.ledger), "{stage:?}");
+        assert_eq!(world.files(), after, "{stage:?}");
+        world.now_says(&going, "Two.", "Three.");
+        world.now_says(&stopped, "Two.", "Three.");
+        world.old_round();
+        assert_eq!(world.files(), after, "{stage:?}");
+        assert_eq!(wrote(world.new_round().into_values()), 1, "{stage:?}");
+        assert_eq!(world.files()[".claude/CLAUDE.md"], "Three.\n", "{stage:?}");
+    }
+}
+
+#[test]
+fn an_old_book_changed_while_it_went_over_is_not_written_over() {
+    let mut world = world(&["claude"]);
+    let one = world.doc(HERE, "claude/rule/CLAUDE.md", "One.\n");
+    world.old_round();
+    world.sets_the_links();
+    let mut meanwhile = world.ledger.clone();
+    meanwhile.refuse(&one);
+    meanwhile.keep(world.data.path()).unwrap();
+    assert!(!world.goes_over_until(Stage::Over));
+    assert!(world.ledger == meanwhile && not_yet(&world.ledger));
+    assert!(world.goes_over_until(Stage::Over));
+    world.now_says(&one, "One.", "Two.");
+    assert_eq!(wrote(world.new_round().into_values()), 0);
+}
+
+#[test]
+fn where_agents_was_never_let_in_there_is_nothing_to_wait_for() {
+    let mut world = world(&["claude"]);
+    world.ledger.consent(false);
+    world.ledger.keep(world.data.path()).unwrap();
+    assert!(!not_yet(&world.ledger));
+    assert!(!world.goes_over_until(Stage::Over));
+    assert!(!world.data.path().join("mirrors").exists());
 }
 
 #[test]

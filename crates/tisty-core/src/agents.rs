@@ -68,7 +68,7 @@ pub use standing::{
 };
 pub use subs::{computer_folder, room, sub_folders, sub_id};
 pub use trigger::{EXTENSIONS, Event, TIMEOUT_AT_MOST, Tools, Trigger, extension, hook_name};
-pub use went::{Went, unset};
+pub use went::{Went, go_over, not_yet, unset};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refused {
