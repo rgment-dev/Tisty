@@ -46,6 +46,7 @@ impl Desk for Docs<'_> {
 
 /// What was foreseen is what was done, but for what the document itself does not take.
 pub(crate) fn same(seen: &[Foreseen], told: &[Stood]) {
+    assert_eq!(seen.len(), told.len(), "{seen:?} against {told:?}");
     let one = |doc: &str, at: &Path, act: Act| (doc.to_owned(), at.to_owned(), act);
     let told = told.iter().zip(seen).map(|(told, seen)| match told.act {
         Act::Wait(Why::Barred) => one(&told.doc, &told.at, seen.act),
