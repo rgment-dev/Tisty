@@ -237,6 +237,32 @@ fn only_what_the_yes_does_not_cover_is_asked_and_it_all_comes_back_in_its_order(
 }
 
 #[test]
+fn the_permission_approves_no_script_each_is_shown_whole_and_waits_for_a_yes_at_every_change() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("s");
+    let one = |script: &str| json!({ "scripts": [{ "name": name, "script": script }] });
+    let kept = || match scripts::kept(home, ID, &name) {
+        Kept::Here(approval) => Some(approval.print),
+        Kept::Absent => None,
+        Kept::Unread => panic!("it does not read"),
+    };
+
+    let (question, sheet) = asks(home, one("exit 0"));
+    assert_eq!(sheet.scripts[0].script, "exit 0");
+    assert_eq!(kept(), None);
+    agrees(home, &question).unwrap();
+    let first = kept().expect("the yes keeps it");
+
+    let (question, sheet) = asks(home, one("exit 1"));
+    assert_eq!(sheet.scripts[0].script, "exit 1");
+    assert_eq!(kept().as_ref(), Some(&first));
+    agrees(home, &question).unwrap();
+    assert_ne!(kept(), Some(first));
+}
+
+#[test]
 fn a_yes_counts_only_for_that_question_of_that_window_while_the_plugin_may() {
     let _alone = alone();
     let home = tempfile::tempdir().unwrap();

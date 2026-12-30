@@ -81,12 +81,20 @@ fn it_holds_for_the_very_package_it_was_given_to_and_for_what_that_one_asks() {
 }
 
 #[test]
-fn nothing_is_kept_of_who_was_given_nothing_new() {
+fn nothing_is_kept_of_who_never_went_over_and_was_given_nothing_new() {
     let cache = tempfile::tempdir().unwrap();
     let cache = cache.path();
+    let record = |granted: &[&str]| Installed {
+        api: "1.0.0".to_owned(),
+        ..record(granted)
+    };
     keep(cache, &record(&["tasks.close"])).unwrap();
     assert!(cache.join(GIVEN).join(format!("{ID}.json")).exists());
-    keep(cache, &record(&["tasks.read"])).unwrap();
+    let old = Installed {
+        declared: vec![grant("tasks.read")],
+        ..record(&["tasks.read"])
+    };
+    keep(cache, &old).unwrap();
     assert!(!cache.join(GIVEN).join(format!("{ID}.json")).exists());
     forget(cache, ID).unwrap();
     assert!(forget(cache, "../out").is_err());
@@ -131,4 +139,135 @@ fn who_makes_a_plugin_may_try_what_only_a_reviewed_one_has_until_its_files_chang
     mine.stated.tried = false;
     keep(cache, &mine).unwrap();
     assert!(!may(&kept(&mine), "talks.open"));
+}
+
+#[test]
+fn a_plugin_that_went_over_once_is_known_whatever_version_an_older_tisty_put_after() {
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    let older = Installed {
+        api: "1.0.0".to_owned(),
+        print: "another".to_owned(),
+        declared: vec![grant("tasks.read")],
+        ..record(&[])
+    };
+    assert!(!told(cache, older.clone()).stated.answers.is_some());
+    keep(cache, &record(&[])).unwrap();
+    let after = told(cache, older.clone());
+    assert!(after.stated.answers.is_some());
+    keep(cache, &after).unwrap();
+    assert!(told(cache, older.clone()).stated.answers.is_some());
+
+    std::fs::write(cache.join(GIVEN).join(format!("{ID}.json")), "{").unwrap();
+    let unread = told(cache, older.clone());
+    assert!(unread.stated.answers.is_some() && !unread.stated.tried);
+
+    // Removed and put again it is new, and starts with nothing of before.
+    forget(cache, ID).unwrap();
+    assert!(!told(cache, older).stated.answers.is_some());
+}
+
+#[test]
+fn a_record_that_was_not_written_leaves_the_answers_of_the_one_on_disk() {
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    std::fs::create_dir_all(cache.join(RECORDS)).unwrap();
+    let write = |record: &Installed| {
+        let at = cache.join(RECORDS).join(format!("{ID}.json"));
+        std::fs::write(at, serde_json::to_vec(record).unwrap())
+    };
+    let fails = || Err::<(), io::Error>(ErrorKind::PermissionDenied.into());
+    let now = |record: &Installed| told(cache, record.clone()).stated.answers;
+
+    let old = Installed {
+        api: "1.0.0".to_owned(),
+        print: "old".to_owned(),
+        declared: vec![grant("tasks.read")],
+        ..record(&["tasks.read"])
+    };
+    assert!(beside(cache, &record(&["tasks.close"]), fails).is_err());
+    assert!(now(&old).is_none());
+
+    beside(cache, &old, || write(&old)).unwrap();
+    assert!(beside(cache, &record(&["tasks.close"]), fails).is_err());
+    assert!(now(&old).is_none());
+
+    let new = record(&["tasks.close"]);
+    beside(cache, &new, || write(&new)).unwrap();
+    assert_eq!(now(&old), Some(Answers::to(&new)));
+}
+
+#[test]
+fn what_the_person_took_away_in_an_older_tisty_takes_with_it_what_came_from_there() {
+    let given = ["agents.write", "docs.add", "tasks.close"];
+    let asked = |id: &str| grant(id);
+    let next = Installed {
+        declared: given.iter().map(|id| asked(id)).collect(),
+        ..record(&given)
+    };
+    let answers = Answers::to(&next);
+    let older = |granted: &[&str]| Installed {
+        api: "1.0.0".to_owned(),
+        print: "older".to_owned(),
+        declared: vec![asked("agents.write")],
+        ..record(granted)
+    };
+    let said = |now: &Installed, id: &str| answers.of(now, &next.print, &asked(id)).unwrap();
+    for id in given {
+        assert!(said(&older(&["agents.write"]), id).is_some(), "{id}");
+    }
+    let off = older(&[]);
+    assert_eq!(said(&off, "agents.write"), None);
+    assert_eq!(said(&off, "docs.add"), None);
+    assert!(said(&off, "tasks.close").is_some());
+
+    // It was off already when they gave the other, so nothing was taken away since.
+    let apart = Installed {
+        granted: vec![asked("docs.add")],
+        ..next.clone()
+    };
+    let answers = Answers::to(&apart);
+    let kept = answers.of(&off, &next.print, &asked("docs.add")).unwrap();
+    assert!(kept.is_some());
+
+    // The same package, which the older Tisty left with only what it knows.
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    keep(cache, &next).unwrap();
+    let mut left = Installed {
+        granted: Vec::new(),
+        ..next.clone()
+    };
+    assert!(put_back(cache, &mut left));
+    let back: Vec<&str> = left.granted.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(back, ["tasks.close"]);
+}
+
+#[test]
+fn what_was_answered_before_an_older_tisty_took_it_away_is_asked_again() {
+    let cache = tempfile::tempdir().unwrap();
+    let cache = cache.path();
+    let older = Installed {
+        api: "1.0.0".to_owned(),
+        print: "older".to_owned(),
+        ..record(&[])
+    };
+    let next = record(&["tasks.close"]);
+    let removed = cache.join(REMOVED);
+    std::fs::create_dir_all(&removed).unwrap();
+    keep(cache, &next).unwrap();
+    let written = |at: std::time::SystemTime| {
+        let file = cache.join(GIVEN).join(format!("{ID}.json"));
+        let file = std::fs::File::options().write(true).open(file).unwrap();
+        file.set_modified(at).unwrap();
+    };
+    let answers = || told(cache, older.clone()).stated.answers;
+    let hour = std::time::Duration::from_secs(3600);
+    written(std::time::SystemTime::now() + hour);
+    assert_eq!(answers(), Some(Answers::to(&next)));
+
+    written(std::time::SystemTime::now() - hour);
+    std::fs::write(removed.join(ID), "").unwrap();
+    std::fs::remove_file(removed.join(ID)).unwrap();
+    assert_eq!(answers(), Some(Answers::default()));
 }

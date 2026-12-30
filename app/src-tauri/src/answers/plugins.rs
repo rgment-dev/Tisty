@@ -775,14 +775,17 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
     let _ = std::fs::remove_dir_all(&at);
     std::fs::rename(&part, &at)?;
     backing::keep(cache, &record.id, judged.backing.as_ref())?;
-    given::keep(cache, record)?;
     let records = records_at(cache);
     std::fs::create_dir_all(&records)?;
-    tisty_core::store::write_atomic(
-        &records.join(format!("{}.json", record.id)),
-        &serde_json::to_vec_pretty(record)?,
-    )
-    .map_err(std::io::Error::other)
+    let said = serde_json::to_vec_pretty(record)?;
+    given::beside(cache, record, || {
+        in_one(&records.join(format!("{}.json", record.id)), &said)
+    })
+}
+
+// A script that runs reads it meanwhile, and half of it would say that the plugin is gone.
+fn in_one(at: &Path, said: &[u8]) -> std::io::Result<()> {
+    tisty_core::store::write_atomic(at, said).map_err(std::io::Error::other)
 }
 
 /// Closing the dialog without installing lets go of what it judged.
@@ -1328,17 +1331,8 @@ pub fn given_again(cache: &Path) {
 fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
     let unwritable = || Refusal::of("unwritable");
     let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
-    let was = tisty_plugin::approved::record(cache, &record.id);
-    given::keep(cache, &record).map_err(|_| unwritable())?;
     let at = records_at(cache).join(format!("{}.json", record.id));
-    // Whole at once: a script that runs reads it meanwhile, and half of it would say that the plugin is gone.
-    if tisty_core::store::write_atomic(&at, &said).is_err() {
-        // What the person was told is not saved is not to come back given at the next start.
-        if let Some(was) = was {
-            let _ = given::keep(cache, &was);
-        }
-        return Err(unwritable());
-    }
+    given::beside(cache, &record, || in_one(&at, &said)).map_err(|_| unwritable())?;
     Ok(record)
 }
 

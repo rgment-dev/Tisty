@@ -33,64 +33,150 @@ const COMMANDS: &[(&str, Flag)] = &[
     ("identified by", Flag::Next("")),
 ];
 
-pub(super) fn find(view: &View, found: &mut Vec<Hidden>) {
+/// A command that goes on in the next line, and whether what it last said is still to come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Going {
+    nth: usize,
+    due: bool,
+}
+
+pub(super) fn find(view: &View, found: &mut Vec<Hidden>, before: &[Going]) -> Vec<Going> {
     let text = view.text.as_str();
     let mut hide = |at: Range<usize>, named: &str| found.push(Hidden::new(view.span(at), named));
-    for (command, flag) in COMMANDS {
+    let mut going: Vec<Going> = Vec::new();
+    let goes_on = goes_on(text);
+    let mut leave = |nth: usize, due: bool| {
+        let one = Going { nth, due };
+        if goes_on && !going.contains(&one) {
+            going.push(one);
+        }
+    };
+    for one in before {
+        let (command, flag) = &COMMANDS[one.nth];
+        let (said, due) = after_a_flag(view, 0, flag, one.due);
+        if let Some(at) = said {
+            hide(at, command);
+        }
+        leave(one.nth, due);
+    }
+    for (nth, (command, flag)) in COMMANDS.iter().enumerate() {
         let mut done = 0;
         for (at, _) in text.match_indices(command) {
             if at >= done {
                 done = at + command.len();
-                if let Some(at) = after_a_flag(view, done, flag) {
+                let (said, due) = after_a_flag(view, done, flag, false);
+                if let Some(at) = said {
                     done = at.end;
                     hide(at, command);
                 }
+                leave(nth, due);
             }
         }
     }
     basic(text, &mut hide);
     cookies(text, &mut hide);
     password_file(text, &mut hide);
+    going
 }
 
-fn words(text: &str, from: usize) -> impl Iterator<Item = Range<usize>> {
-    let near = &text[from..text.floor_char_boundary(from + FARTHEST)];
-    let near = &near[..near.find(['\n', '|', NOTHING]).unwrap_or(near.len())];
-    let mut at = 0;
-    std::iter::from_fn(move || {
-        let rest = &near[at..];
-        let skip = rest.len() - rest.trim_start().len();
-        let start = at + skip;
-        let first = near[start..].chars().next()?;
-        let long = match is_quote(first) {
-            true => near[start + 1..].find(first).map(|long| long + 2),
-            false => near[start..].find(char::is_whitespace),
+// With the sign each shell has for it.
+fn goes_on(text: &str) -> bool {
+    let text = text.trim_end();
+    text.ends_with('\\') || text.ends_with(" `") || text.ends_with(" ^")
+}
+
+fn is_a_sign(word: &str) -> bool {
+    matches!(word, "\\" | "`" | "^" | "")
+}
+
+// The next word as a shell reads it: what is between quotes is not cut, wherever in the word they open.
+fn word(view: &View, from: usize, to: usize) -> Option<Range<usize>> {
+    let text = &view.text[..to];
+    let (mut starts, mut quote, mut escaped, mut carried) = (None, None, false, false);
+    for (long, one) in text[from..].char_indices() {
+        let at = from + long;
+        carried = one == '\n' && (carried || view.carries_on(at));
+        let was = escaped;
+        escaped = one == '\\' && !was;
+        if quote.is_some() {
+            if quote == Some(one) && !was {
+                quote = None;
+            }
+            continue;
+        }
+        if one == '|' || (one == '\n' && !carried) {
+            return starts.map(|start| start..at);
+        }
+        if one.is_whitespace() || one == NOTHING {
+            match starts {
+                Some(start) => return Some(start..at),
+                None => continue,
+            }
+        }
+        let start = *starts.get_or_insert(at);
+        // The one of don't opens nothing, but that of -p'one' does.
+        let inside = text[start..at].ends_with(char::is_alphanumeric);
+        let opens = !was && (!inside || text[start..].starts_with('-'));
+        if is_quote(one) && opens && text[at + 1..].contains(one) {
+            quote = Some(one);
+        }
+    }
+    starts.map(|start| start..to)
+}
+
+// Without the quotes around it; with one that never closes, as far as the line goes.
+fn unquoted(text: &str, at: Range<usize>) -> Range<usize> {
+    let said = &text[at.clone()];
+    let Some(quote) = said.chars().next().filter(|one| is_quote(*one)) else {
+        return at;
+    };
+    let inner = at.start + 1;
+    match text[inner..at.end].strip_suffix(quote) {
+        Some(whole) => inner..inner + whole.len(),
+        None if said[1..].contains(quote) => inner..at.end,
+        None => {
+            let left = &text[inner..];
+            inner..inner + left.find('\n').unwrap_or(left.len())
+        }
+    }
+}
+
+// What the flag gives, and whether it is only in the next line.
+fn after_a_flag(view: &View, from: usize, flag: &Flag, due: bool) -> (Option<Range<usize>>, bool) {
+    let ends = view.string_ends(from, u32::MAX).unwrap_or(view.text.len());
+    let ends = ends.min(view.text.floor_char_boundary(from + FARTHEST));
+    let text = &view.text[..ends];
+    let mut at = from;
+    let mut next = || {
+        let word = word(view, at, ends)?;
+        at = word.end;
+        Some(unquoted(text, word))
+    };
+    // One that stops at the sign goes on in the next line.
+    let given = |at: Option<Range<usize>>| match at.filter(|at| !is_a_sign(&text[at.clone()])) {
+        Some(at) => {
+            let cut = text[at.clone()].ends_with('\\') && text[at.end..].trim().is_empty();
+            (value::was_chosen(&text[at.clone()]).then_some(at), cut)
+        }
+        None => (None, true),
+    };
+    if due || matches!(flag, Flag::Next("")) {
+        let at = next();
+        return match flag {
+            Flag::Somebody => (at.and_then(|at| of_somebody(text, at)), false),
+            _ => given(at),
         };
-        at = start + long.unwrap_or(near.len() - start);
-        let inner = usize::from(is_quote(first));
-        let shut = usize::from(inner == 1 && long.is_some());
-        Some(from + start + inner..(from + at - shut).max(from + start + inner))
-    })
-}
-
-fn after_a_flag(view: &View, from: usize, flag: &Flag) -> Option<Range<usize>> {
-    let text = view.text.as_str();
-    let ends = view.string_ends(from, u32::MAX).unwrap_or(text.len());
-    let text = &text[..ends];
-    let mut all = words(text, from);
-    while let Some(at) = all.next() {
+    }
+    while let Some(at) = next() {
         let word = &text[at.clone()];
         match flag {
-            Flag::Next("") => return value::was_chosen(word).then_some(at),
-            Flag::Next(flag) if word == *flag => {
-                return all.next().filter(|at| value::was_chosen(&text[at.clone()]));
-            }
+            Flag::Next(flag) if word == *flag => return given(next()),
             Flag::Stuck(flag) => {
-                if let Some(said) = word
-                    .strip_prefix(flag)
-                    .filter(|said| value::was_chosen(said))
-                {
-                    return Some(at.end - said.len()..at.end);
+                if let Some(said) = word.strip_prefix(flag).filter(|one| !one.is_empty()) {
+                    let (said, cut) = given(Some(unquoted(text, at.end - said.len()..at.end)));
+                    if said.is_some() || cut {
+                        return (said, cut);
+                    }
                 }
             }
             Flag::Somebody => {
@@ -100,21 +186,26 @@ fn after_a_flag(view: &View, from: usize, flag: &Flag) -> Option<Range<usize>> {
                     .or_else(|| word.strip_prefix("-u"))
                     .filter(|said| said.contains(':'));
                 let at = match stuck {
-                    Some(said) => at.end - said.len()..at.end,
-                    None if short || matches!(word, "--user" | "--proxy-user") => all.next()?,
+                    Some(said) => Some(unquoted(text, at.end - said.len()..at.end)),
+                    None if short || matches!(word, "--user" | "--proxy-user") => next(),
                     None => continue,
                 };
-                let who = &text[at.clone()];
-                let (name, said) = who.trim_start_matches(is_quote).split_once(':')?;
-                let said = said.trim_end_matches(is_quote);
-                let from = said.as_ptr() as usize - text.as_ptr() as usize;
-                return (!name.is_empty() && value::opens_a_link(said))
-                    .then_some(from..from + said.len());
+                return match at.filter(|at| !is_a_sign(&text[at.clone()])) {
+                    Some(at) => (of_somebody(text, at), false),
+                    None => (None, true),
+                };
             }
             Flag::Next(_) => {}
         }
     }
-    None
+    (None, false)
+}
+
+// me:one, or me:'one'
+fn of_somebody(text: &str, at: Range<usize>) -> Option<Range<usize>> {
+    let (name, said) = text[at.clone()].split_once(':')?;
+    let at = unquoted(text, at.end - said.len()..at.end);
+    (!name.is_empty() && value::opens_a_link(&text[at.clone()])).then_some(at)
 }
 
 // Somebody and their password, as a header or a file of docker's writes them.
