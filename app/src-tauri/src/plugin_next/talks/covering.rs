@@ -4,6 +4,7 @@ use std::hash::{BuildHasher, RandomState};
 use std::sync::LazyLock;
 
 use tisty_core::api::sharing::veiled::{Hides, Seal, Veiler};
+use tisty_talks::pieces::names;
 
 /// In the place of a line there is only half of.
 pub const HALF_A_LINE: &str = "••••••••";
@@ -57,10 +58,9 @@ impl Cover {
 }
 
 /// How a text is covered by the files it is about: in one of variables every value is a secret.
-pub fn hides<'a>(names: impl IntoIterator<Item = &'a str>) -> Hides {
-    let quoted = |one: char| matches!(one, '"' | '\'' | '`' | '(' | ')' | ',' | ';' | ':');
-    let mut names = names.into_iter().flat_map(str::split_whitespace);
-    match names.any(|one| Hides::of(one.trim_matches(quoted)) == Hides::Every) {
+pub fn hides<'a>(about: impl IntoIterator<Item = &'a str>) -> Hides {
+    let mut names = about.into_iter().flat_map(names);
+    match names.any(|one| Hides::of(one) == Hides::Every) {
         true => Hides::Every,
         false => Hides::Known,
     }
