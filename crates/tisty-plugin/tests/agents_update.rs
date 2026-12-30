@@ -23,16 +23,16 @@ const WAS: &[(&str, bool, &str)] = &[
     ("agents.import", false, ""),
 ];
 
-/// The three that are optional: two for what the person may have refused, and one that no manifest may require.
+/// Only what it reads its documents with is required: without any other one, only what that one is for is gone.
 const NEEDS: &[(&str, bool, &str)] = &[
     ("docs.read", true, AGENTS),
-    ("mirror.out", true, ""),
+    ("mirror.out", false, ""),
     ("mirror.obeyed", false, ""),
-    ("mirror.in", true, ""),
+    ("mirror.in", false, ""),
     ("files.read", false, ""),
-    ("history.read", true, AGENTS),
-    ("history.restore", true, AGENTS),
-    ("reviews.read", true, AGENTS),
+    ("history.read", false, AGENTS),
+    ("history.restore", false, AGENTS),
+    ("reviews.read", false, AGENTS),
     ("agents.import", false, ""),
 ];
 
@@ -58,15 +58,19 @@ fn package(version: &str, api: &str, asks: &[(&str, bool, &str)]) -> Admission {
     .unwrap()
 }
 
-fn before(brings: bool) -> Installed {
-    let was = package("1.0.0", "1.0.0", WAS);
-    let offered: Vec<Grant> = was.offered().iter().map(Grant::of).collect();
-    let taken: Vec<Grant> = was.optional().map(Grant::of).filter(|_| brings).collect();
-    let read: Vec<Grant> = offered
-        .into_iter()
-        .filter(|one| one.required || brings)
+/// The person lets it all in but that one.
+fn chosen_but(of: &Admission, refused: Option<&str>) -> Installed {
+    let let_in = |one: &Grant| Some(one.id.as_str()) != refused;
+    let taken: Vec<Grant> = of.optional().map(Grant::of).filter(let_in).collect();
+    let read: Vec<Grant> = (of.offered().iter().map(Grant::of))
+        .filter(let_in)
         .collect();
-    choose_each(&was, &taken, &read, &[]).unwrap()
+    choose_each(of, &taken, &read, &[]).unwrap()
+}
+
+fn before(brings: bool) -> Installed {
+    let refused = (!brings).then_some("agents.import");
+    chosen_but(&package("1.0.0", "1.0.0", WAS), refused)
 }
 
 fn holds(record: &Installed, id: &str) -> bool {
@@ -97,4 +101,18 @@ fn who_turned_bringing_off_is_neither_stopped_nor_asked_and_reads_no_more_files_
 fn who_brings_files_goes_on_bringing_them() {
     let after = goes_over(true);
     assert!(NEEDS.iter().all(|(id, ..)| holds(&after, id)));
+}
+
+#[test]
+fn each_but_reading_its_documents_can_be_refused_alone_and_takes_no_other_with_it() {
+    let _early = early();
+    let new = package("2.0.0", "1.1.0", NEEDS);
+    let required: Vec<&str> = new.required().map(|one| one.rule.id).collect();
+    assert_eq!(required, ["docs.read"]);
+    for (refused, ..) in NEEDS.iter().filter(|(id, ..)| *id != "docs.read") {
+        let record = chosen_but(&new, Some(refused));
+        for (id, ..) in NEEDS {
+            assert_eq!(holds(&record, id), id != refused, "{id} without {refused}");
+        }
+    }
 }
