@@ -6,9 +6,12 @@ vi.mock("../api/plugins", () => ({
   pluginCancel: vi.fn(async () => undefined),
   callToken: () => "token",
 }));
+vi.mock("../plugins/served", async (real) => ({
+  ...(await real<typeof import("../plugins/served")>()),
+  DOORS: (await import("../plugins/apiNext")).DOORS,
+}));
 
 import { pluginCall } from "../api/plugins";
-import { PLUGIN_API_NEXT } from "../featureFlags";
 import { adopt } from "../locales";
 import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/gesture";
@@ -62,7 +65,7 @@ describe("the files a plugin lists", () => {
   });
 });
 
-describe.runIf(PLUGIN_API_NEXT)("a file a plugin reads", () => {
+describe("a file a plugin reads", () => {
   const read = files(
     plugin,
     handOf(() => false),
