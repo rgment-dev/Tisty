@@ -32,6 +32,17 @@ const tell = () => {
   for (const one of heard) one();
 };
 
+const COMPANION_WIDE = 360;
+const COMPANION_NARROW = 320;
+
+let accompanied = false;
+
+/// What a view that stands beside takes of the middle. It gives way first, and the sidebar never answers for it.
+const companionRoom = (): number =>
+  accompanied
+    ? Math.min(COMPANION_WIDE, Math.max(COMPANION_NARROW, window.innerWidth - NARROW_WINDOW))
+    : 0;
+
 const shipped = (across: number): number =>
   across >= WIDE_WINDOW ? AS_SHIPPED_WIDE : AS_SHIPPED_WIDTH;
 
@@ -107,6 +118,15 @@ export const useLeavesRoom = (need: number): boolean => {
   const { width, folded } = useStored(kept);
   return useSyncExternalStore(watch, () => leavesRoom(window.innerWidth, need, { width, folded }));
 };
+
+export const useCompanionRoom = (): number => useSyncExternalStore(watch, companionRoom);
+
+export const useAccompanied = (stands: boolean) =>
+  useLayoutEffect(() => {
+    if (accompanied === stands) return;
+    accompanied = stands;
+    tell();
+  }, [stands]);
 
 export const useChosenBreadth = (): Breadth => useStored(kept);
 

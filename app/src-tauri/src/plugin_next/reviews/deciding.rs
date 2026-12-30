@@ -15,6 +15,7 @@ use tisty_core::model::{FolderId, Kept};
 use tisty_core::witness::channel;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::REVIEWS;
 use ulid::Ulid;
 
 use super::{PROPOSE, Place, a_hook, fits_a_change, fits_something_new, whose, within};
@@ -25,6 +26,7 @@ use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_capture::only;
 use crate::plugin_docs::converses;
+use crate::plugin_next::live;
 use crate::to_window::{wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Answer, Refusal, Session, blamed, held};
@@ -580,6 +582,7 @@ pub fn review_take(
         wrote_in(app, stirred);
     }
     wrote_beyond(app);
+    live::moved(app, REVIEWS, None);
     Ok(())
 }
 
@@ -590,8 +593,11 @@ pub fn review_leave(
     review: String,
     print: String,
 ) -> Answer<()> {
+    use tauri::Manager;
     only(&window, "main")?;
-    left(&held(&session), named(&review)?, &print)
+    left(&held(&session), named(&review)?, &print)?;
+    live::moved(window.app_handle(), REVIEWS, None);
+    Ok(())
 }
 
 #[tauri::command(async)]

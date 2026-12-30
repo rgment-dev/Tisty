@@ -167,3 +167,56 @@ fn words_past_eight_megabytes_are_refused_before_they_are_read() {
         tisty_core::arriving::from_word(&docx(&[("word/document.xml", body.as_bytes())])).is_none()
     );
 }
+
+fn said_by(body: &str, rels: &str) -> Option<String> {
+    let body = format!(r#"<w:document {W}><w:body>{body}</w:body></w:document>"#);
+    let rels = format!(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{rels}</Relationships>"#
+    );
+    let bytes = docx(&[
+        ("word/document.xml", body.as_bytes()),
+        ("word/_rels/document.xml.rels", rels.as_bytes()),
+    ]);
+    Some(tisty_core::arriving::from_word(&bytes)?.html)
+}
+
+#[test]
+fn one_long_address_in_many_links_keeps_the_words_of_all_of_them() {
+    let mega = 1024 * 1024;
+    let link = r#"<w:p><w:hyperlink r:id="a"><w:r><w:t>word</w:t></w:r></w:hyperlink></w:p>"#;
+    let rels = format!(
+        r#"<Relationship Id="a" Target="https://x.y/{}"/>"#,
+        "a".repeat(mega)
+    );
+
+    let said = said_by(&link.repeat(40), &rels).unwrap();
+
+    assert_eq!(said.matches("word").count(), 40);
+    assert!(said.starts_with("<p><a href=\"https://x.y/a"));
+    assert!(said.len() < 9 * mega, "{}", said.len());
+}
+
+#[test]
+fn a_list_goes_as_deep_as_word_counts() {
+    let item = |level: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="{level}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>x</w:t></w:r></w:p>"#
+        )
+    };
+    for (level, lists) in [("0", 1), ("8", 9), ("20000", 9), ("-1", 1)] {
+        let said = said_by(&item(level), "").unwrap();
+        assert_eq!(said.matches("<ul>").count(), lists, "{level}");
+        assert_eq!(said.matches("</ul>").count(), lists, "{level}");
+    }
+}
+
+#[test]
+fn a_document_nested_past_what_word_writes_is_refused() {
+    let nested = |times: usize| {
+        let (open, shut) = ("<w:ins>".repeat(times), "</w:ins>".repeat(times));
+        format!("<w:p>{open}<w:r><w:t>word</w:t></w:r>{shut}</w:p>")
+    };
+
+    assert!(said_by(&nested(200), "").unwrap().contains("word"));
+    assert!(said_by(&nested(3000), "").is_none());
+}
