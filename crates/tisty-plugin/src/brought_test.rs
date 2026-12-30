@@ -1,13 +1,23 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::accounts::SIGN_IN;
 use crate::family;
 use crate::manifest::{self, Manifest};
 
 fn read(api: &str, permissions: &[&str], contributes: Value) -> Result<Manifest, Refusal> {
     let asked: Vec<Value> = permissions
         .iter()
-        .map(|id| json!({"id": id, "why": "It needs it.", "required": false}))
+        .map(|id| {
+            let mut asked = json!({"id": id, "why": "It needs it.", "required": false});
+            if *id == SIGN_IN {
+                asked["accounts"] = json!([{
+                    "signInAt": "https://id.example.com/a", "keyFrom": "https://id.example.com/t",
+                    "hosts": ["api.example.com"],
+                }]);
+            }
+            asked
+        })
         .collect();
     manifest::read(
         said_with(api, json!(asked), contributes)

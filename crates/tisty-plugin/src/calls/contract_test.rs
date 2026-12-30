@@ -660,7 +660,7 @@ fn copying_is_told_with_four_params_none_required_under_its_permission_and_limit
 }
 
 #[test]
-fn saving_a_file_is_told_with_its_kind_and_text_required_and_its_name_optional() {
+fn saving_a_file_is_told_with_its_kind_required_and_its_name_optional() {
     let document = document();
     let save = method_of(&document, "ui.save");
     let params: Vec<(&str, bool)> = save["params"]
@@ -675,7 +675,21 @@ fn saving_a_file_is_told_with_its_kind_and_text_required_and_its_name_optional()
         })
         .collect();
 
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
     assert_eq!(params, [("kind", true), ("text", true), ("name", false)]);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    {
+        assert_eq!(
+            BTreeMap::from_iter(params),
+            BTreeMap::from([
+                ("bytes", false),
+                ("kind", true),
+                ("name", false),
+                ("text", false),
+            ])
+        );
+        assert_eq!(save["x-tisty-limits"]["bytesCharacters"], 900_000);
+    }
     assert_eq!(save["x-tisty-permissions"]["of"][0]["id"], "ui.save");
     assert_eq!(save["x-tisty-permissions"]["of"][0]["risk"], "medium");
     assert_eq!(save["x-tisty-limits"]["textCharacters"], 900_000);

@@ -138,6 +138,14 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_given_sites::plugin_given_sites,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_given_sites::plugin_given_site_forget,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_sign_in::plugin_account_open,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_sign_in::plugin_account_leave,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_sign_in::plugin_accounts,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_sign_in::plugin_account_forget,
         plugin_bridge::agents::plugin_linked_yes,
         plugin_bridge::agents::plugin_agents_yes,
         plugin_bridge::agents::plugin_agents_write,
@@ -207,7 +215,21 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_open::plugins_in_force,
         plugin_save::plugin_save,
         #[cfg(tisty_flag = "plugin_api_next")]
+        plugin_save::plugin_save_made,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::scripts::plugin_scripts,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::scripts::plugin_scripts_off,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::scripts::plugin_scripts_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::scripts::plugin_script_forget,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::scripts::plugin_script_pause,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_mirroring::plugin_mirrors_stuck,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::setting::plugin_mirrored_yes,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed,
         #[cfg(tisty_flag = "plugin_api_next")]

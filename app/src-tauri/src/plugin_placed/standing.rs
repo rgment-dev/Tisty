@@ -110,10 +110,13 @@ impl<'a> Here<'a> {
             },
             None => None,
         };
-        match self.into(&place.at) {
-            Ok(None) => {}
-            Ok(Some((one, _))) if distro.is_some_and(|its| its.id == one.id) => {}
-            _ => return Stood::shut(PlaceState::Moved),
+        // A drive of the network says it leads there only by where it was seen to lead.
+        for at in [&place.at, &place.real] {
+            match self.into(at) {
+                Ok(None) => {}
+                Ok(Some((one, _))) if distro.is_some_and(|its| its.id == one.id) => {}
+                _ => return Stood::shut(PlaceState::Moved),
+            }
         }
         let real = match place.at.canonicalize() {
             Ok(real) => real,

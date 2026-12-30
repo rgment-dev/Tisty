@@ -181,8 +181,13 @@ fn opened_past(html: &str, most: usize) -> bool {
             .take_while(char::is_ascii_alphanumeric)
             .collect::<String>()
             .to_ascii_lowercase();
-        let ends = rest.find('>').unwrap_or(rest.len());
-        if name.is_empty() || SHUT_ALONE.contains(&name.as_str()) || rest[..ends].ends_with('/') {
+        if name.is_empty() || SHUT_ALONE.contains(&name.as_str()) {
+            continue;
+        }
+        // Up to the next tag alone, or a page of nothing but openings is read whole for each of them.
+        let ends = rest.find(['>', '<']).unwrap_or(rest.len());
+        // Of those of a page none shuts itself: `<div/>` stays open.
+        if rest[..ends].ends_with('/') && !element(&name) {
             continue;
         }
         if shut {

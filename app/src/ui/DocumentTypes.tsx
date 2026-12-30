@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { typesTold } from "../anyDocumentType";
+import { titleOf, typesTold } from "../anyDocumentType";
 import {
   documentTypeDecide,
   documentTypes,
@@ -10,7 +10,7 @@ import {
   type TypeRow,
 } from "../api/documentTypes";
 import { fixedDay } from "../format";
-import { fill, inTongue, t, type Word } from "../locales";
+import { fill, t, type Word } from "../locales";
 import { saidPlainly } from "../refusal";
 import type { Word as Heard, Run } from "./Card";
 import Modal from "./Modal";
@@ -85,9 +85,7 @@ const summed = ({ agents, share, plugins }: Rules): string =>
     .map((one) => t(one))
     .join(" · ");
 
-// A plugin's own title for the type, in the spoken language first; the kind always under it, so no title passes for another type.
-export const titleOf = (row: TypeRow): string | null => inTongue(row.titles) ?? row.title;
-
+// The kind always goes under the title, so none passes for another type.
 const spoken = (row: TypeRow): string => {
   const title = titleOf(row);
   return title ? `${title} (${row.kind})` : row.kind;

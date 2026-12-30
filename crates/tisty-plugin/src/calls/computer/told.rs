@@ -61,7 +61,11 @@ const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A 
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const UNFIT: &str = "The person has not saved the secret, or saved it for another host.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const UNFIT: &str = "The person has not saved the secret, or saved it for another host. Or a site they gave at home is not where it was, or shows another certificate: network.askSite asks them again.";
+const UNFIT: &str = "The person has not saved the secret, or saved it for another host. Or a site they gave at home is not where it was, or shows another certificate: network.askSite asks them again. Or the account is not signed in to any more: network.signIn asks them to.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const WRONG: &str = "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const WRONG: &str = "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from. Or an account goes beside a secret or a header with a key.";
 
 impl Described for NetworkFetch {
     const MAY_ASK: bool = cfg!(tisty_flag = "plugin_api_next");
@@ -76,10 +80,7 @@ impl Described for NetworkFetch {
                 Refused::Denied,
                 "The plugin lacks the permission, or the host is not one the person approved.",
             ),
-            (
-                Refused::Invalid,
-                "The address is not one, a header is Tisty's to say or passes a limit, GET or HEAD has a body, or the secret is not in the settings, is for another host, goes in a header the call already gives, or in one no server reads a key from.",
-            ),
+            (Refused::Invalid, WRONG),
             (Refused::Unfit, UNFIT),
             (Refused::TooBig, "What it sends passes the limit."),
             (
