@@ -58,6 +58,14 @@ export interface MirrorShapeArgs {
   readonly text: string;
 }
 
+/** How a header says whose computer its document is for. */
+export interface ComputerMark {
+  /** How it says it, with {computer} where it names the computer, as on-{computer}. */
+  readonly as: string;
+  /** The field that says it. */
+  readonly field: string;
+}
+
 /** Whose computer a folder is for. */
 export type ComputerOf =
   /** This one. */
@@ -97,6 +105,14 @@ export interface Filter {
    * Tisty's own.
    */
   readonly kinds?: readonly string[];
+  /** Whether only those first kept in Tisty on this computer, wherever they are now. */
+  readonly madeHere?: boolean;
+  /**
+   * What in its header also says whose computer it is for. One that has that field goes only where
+   * its folder says the same computer, or none when the field names none. One without it goes as
+   * its folder. It counts only with computers.
+   */
+  readonly marked?: ComputerMark;
   /** The id of a document, for its pages. */
   readonly parent?: string;
   /** The tags it wears, all of them, without #. */
@@ -129,6 +145,11 @@ export interface MirrorAsked {
   readonly cut?: MirrorCut;
   /** Whether what the person approved on another computer waits for their yes on each one. */
   readonly elsewhere?: boolean;
+  /**
+   * Whether each thing waits for the person's yes before it first goes out, on each computer. That
+   * yes is for all the places of the mirror, and after it the thing goes on by itself.
+   */
+  readonly first?: boolean;
   /**
    * The name the plugin gives it, with letters, digits, dots, dashes or underscores. The one it
    * already keeps by that name is changed. Left out, it is a new one and Tisty names it.
@@ -173,7 +194,7 @@ export interface MirrorBorn {
   readonly openEnd?: string;
 }
 
-/** One thing a mirror keeps in step. */
+/** One thing a mirror keeps in step, or the mirror itself while it has none. */
 export interface MirrorCard {
   /** Each file it is kept in. */
   readonly ends: readonly MirrorEnd[];
@@ -183,7 +204,10 @@ export interface MirrorCard {
   readonly mirror: string;
   /** Whether it is a file no mirror keeps that came since the last time they were asked for. */
   readonly new: boolean;
-  /** What it keeps, or null when it is only outside. */
+  /**
+   * What it keeps. Null when it is only outside, and when the mirror has nothing to keep yet, which
+   * has no ends either.
+   */
   readonly of: Thing | null;
   /** What reviews.open takes to show it, or null when nothing waits. */
   readonly review: string | null;
@@ -237,6 +261,8 @@ export type MirrorDoes =
 export interface MirrorEnd {
   /** What else holds that piece, or null. */
   readonly against: PartAgainst | null;
+  /** When the file last changed, in UTC, or null when there is none. */
+  readonly changedAt: string | null;
   /** The piece of it, or null when it is all of it. */
   readonly part: FilePart | null;
   /** The other documents that go to the same file. Empty when it goes alone. */
@@ -348,13 +374,17 @@ export interface MirrorTo {
   /** The piece of that file, when it is not all of it. */
   readonly part?: FilePart;
   /**
-   * The file in it. It may name the title of each thing and its fields, as {status}/{title}.md.
-   * Left out, each keeps its name.
+   * The file in it. It may name {title}, {id}, the parts the filter took and any field, as
+   * {status}/{title}.md. A part takes no /, unless it is asked for as {name...}. A thing that does
+   * not say that field, or says several things in it, waits. Left out, each keeps its name.
    */
   readonly path?: Inside;
   /** What of each document goes to the file. Left out, all of it. */
   readonly takes?: MirrorTakes;
-  /** What the fields of a thing say for it to go here. Left out, all go. */
+  /**
+   * What the fields of a thing say for it to go here. Several values are any of them. Left out, all
+   * go.
+   */
   readonly when?: Readonly<Record<string, string | number | boolean | readonly string[]>>;
 }
 

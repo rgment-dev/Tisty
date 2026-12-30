@@ -2,7 +2,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -18,7 +17,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::{DOCS, LINKS, REACH, SETTINGS, SYNC, TASKS, watched};
 
 use super::Asked;
-use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, until_free};
+use crate::plugin_bridge::{Approved, Calls, answered, caught_up, lacks, patience, until_free};
 use crate::plugin_events::{self, Stands};
 use crate::plugin_settings::Named;
 use crate::to_window::{Moved, ToWindow};
@@ -30,7 +29,6 @@ pub const LONGEST_ARGS: usize = 100_000;
 const LONGEST_WHOLE: usize = 24_000_000;
 // Read again from the start when something moved between two of its pages.
 const MOST_TRIES: usize = 3;
-const FIRST_WAITS: Duration = Duration::from_secs(10);
 
 type Print = [u8; 32];
 
@@ -355,15 +353,15 @@ pub async fn plugin_watched(
     if let Some(lacks) = lacks::person(&record, kept.method) {
         return Err(Refused::Lacks(lacks).into());
     }
-    let first = kept.told().is_none();
     let record = Arc::new(record);
-    let until = first.then(|| Instant::now() + FIRST_WAITS);
-    until_free(&calls, (&key.plugin, &call), until, |ticket| {
+    // As long as the same read asked for by itself: to watch is neither faster nor slower.
+    let wait = patience(kept.method);
+    until_free(&calls, (&key.plugin, &call), wait, |ticket| {
         let (app, label) = (app.clone(), key.window.clone());
         let (record, kept) = (Arc::clone(&record), Arc::clone(&kept));
         let work = tauri::async_runtime::spawn_blocking(move || {
             let one = |method: Method, args: &Value| {
-                answered(&app, &label, &record, (method, args, None), &ticket)
+                answered(&app, &label, &record, by_itself(method, args), &ticket)
             };
             let session = app.state::<Mutex<Session>>();
             let now = || Arc::clone(&held(&session).state);
@@ -381,6 +379,11 @@ pub async fn plugin_watched(
         async { work.await.map_err(|_| Refused::Failed)? }
     })
     .await
+}
+
+/// Nobody pressed for it, the first time or any other: a page watches, and Tisty reads.
+fn by_itself(method: Method, args: &Value) -> (Method, &Value, Option<&str>) {
+    (method, args, None)
 }
 
 /// What it may read changed while it was read: over when it may no longer, and read again when it still may, or may less.

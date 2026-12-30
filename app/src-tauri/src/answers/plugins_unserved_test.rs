@@ -112,3 +112,69 @@ fn an_untouched_plugin_that_breaks_a_newer_rule_says_which_and_one_that_changed_
     std::fs::write(folder.join("more.js"), "1").unwrap();
     assert_eq!(told(record), ("disabled", Some("unbacked"), None, false));
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_a_tisty_without_the_next_minor_took_out_of_a_record_is_there_again_and_goes_with_the_plugin()
+ {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = tisty_core::Paths::new(tmp.path().join("data"), tmp.path().join("config"));
+    let cache = paths.plugins();
+    let (_folder, judged) = judged_listed(&[perm("store.own", true)]);
+    let mut record = chosen(&judged, "all", false, true, &cache).unwrap();
+    for held in [&mut record.declared, &mut record.granted] {
+        held.push(grant("tasks.close", Reach::Everything));
+    }
+    written(&cache, &record, &judged).unwrap();
+    let older = Installed {
+        granted: vec![grant("store.own", Reach::Everything)],
+        ..record.clone()
+    };
+    let at = records_at(&cache).join(format!("{}.json", record.id));
+    std::fs::write(&at, serde_json::to_vec(&older).unwrap()).unwrap();
+
+    given_again(&cache);
+    let back = record_of(&cache, &record.id).unwrap();
+    assert_eq!(granted_ids(&back), ["store.own", "tasks.close"]);
+
+    recorded(&cache, older.clone()).unwrap();
+    given_again(&cache);
+    let back = record_of(&cache, &record.id).unwrap();
+    assert_eq!(granted_ids(&back), ["store.own"]);
+
+    recorded(&cache, record.clone()).unwrap();
+    removed(&paths, &record).unwrap();
+    std::fs::write(&at, serde_json::to_vec(&older).unwrap()).unwrap();
+    given_again(&cache);
+    let back = record_of(&cache, &record.id).unwrap();
+    assert_eq!(granted_ids(&back), ["store.own"]);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_was_told_as_not_saved_is_not_given_at_the_next_start() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = tmp.path();
+    let (_folder, judged) = judged_listed(&[perm("store.own", true)]);
+    let mut record = chosen(&judged, "all", false, true, cache).unwrap();
+    record
+        .declared
+        .push(grant("tasks.close", Reach::Everything));
+    written(cache, &record, &judged).unwrap();
+    let mut more = record.clone();
+    more.granted.push(grant("tasks.close", Reach::Everything));
+
+    let at = records_at(cache).join(format!("{}.json", record.id));
+    let sealed = |on: bool| {
+        let mut access = std::fs::metadata(&at).unwrap().permissions();
+        access.set_readonly(on);
+        std::fs::set_permissions(&at, access).unwrap();
+    };
+    sealed(true);
+    assert!(recorded(cache, more).is_err());
+    sealed(false);
+
+    given_again(cache);
+    let back = record_of(cache, &record.id).unwrap();
+    assert_eq!(granted_ids(&back), ["store.own"]);
+}

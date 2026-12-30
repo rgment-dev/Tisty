@@ -4,7 +4,7 @@ use serde::de::{Deserializer, Error};
 use serde::{Deserialize, Serialize};
 
 use super::docs::{LONGEST_DOC_ID, LONGEST_ENTRY};
-use super::{Few, Id, Line, Maybe, Text};
+use super::{Few, Id, Line, Maybe, Text, Words};
 
 pub const LONGEST_PLACE: usize = 64;
 pub const LONGEST_PATH: usize = 1_000;
@@ -196,7 +196,7 @@ pub enum Thing {
     /// Loose words, which are nowhere yet.
     Text {
         /// The words.
-        text: Text<LONGEST_LOOSE>,
+        text: Words<LONGEST_LOOSE>,
     },
 }
 
@@ -271,12 +271,38 @@ pub enum ComputerOf {
     Everyone,
 }
 
+/// How a header says whose computer its document is for.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct ComputerMark {
+    /// The field that says it.
+    pub field: Line<LONGEST_FIELD>,
+    /// How it says it, with {computer} where it names the computer, as on-{computer}.
+    #[serde(rename = "as")]
+    pub says: Line<LONGEST_WANTED>,
+}
+
 /// What a field has to say.
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 pub enum FieldWanted {
     One(Line<LONGEST_WANTED>),
     Any(Few<Line<LONGEST_WANTED>, MOST_WAYS>),
+}
+
+/// What a header says, by the name of each field, as docs.setFields takes it.
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct FieldsRead(pub BTreeMap<String, FieldRead>);
+
+/// The same as a [`FieldValue`], as long as the person wrote it.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(untagged)]
+pub enum FieldRead {
+    Yes(bool),
+    Number(f64),
+    Words(String),
+    Several(Vec<String>),
 }
 
 /// Which documents: those that meet all of what it says.
@@ -299,6 +325,12 @@ pub struct Filter {
     /// Whose computer its folder is for, any of these. Left out, any computer.
     #[serde(default)]
     pub computers: Maybe<Few<ComputerOf, MOST_COMPUTERS>>,
+    /// What in its header also says whose computer it is for. One that has that field goes only where its folder says the same computer, or none when the field names none. One without it goes as its folder. It counts only with computers.
+    #[serde(default)]
+    pub marked: Maybe<Box<ComputerMark>>,
+    /// Whether only those first kept in Tisty on this computer, wherever they are now.
+    #[serde(default, rename = "madeHere")]
+    pub made_here: bool,
     /// What its fields say, each the very same words or words with named parts, as {who}/notes/{name}. A part takes no /, and only the last one, as {name...}, takes the rest. Several are any of them, with the same parts.
     #[serde(default)]
     pub fields: Maybe<Named<FieldWanted, MOST_WANTED>>,
@@ -390,8 +422,8 @@ mod schema {
     use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 
     use super::{
-        FieldValue, FieldWanted, LONGEST_FIELD, LONGEST_FIELD_VALUE, LONGEST_WANTED,
-        MOST_FIELD_VALUES, MOST_WAYS, Named,
+        FieldRead, FieldValue, FieldWanted, FieldsRead, LONGEST_FIELD, LONGEST_FIELD_VALUE,
+        LONGEST_WANTED, MOST_FIELD_VALUES, MOST_WAYS, Named,
     };
 
     impl<T: JsonSchema, const MOST: usize> JsonSchema for Named<T, MOST> {
@@ -409,6 +441,37 @@ mod schema {
                 "maxProperties": MOST,
                 "propertyNames": { "minLength": 1, "maxLength": LONGEST_FIELD },
                 "additionalProperties": made.subschema_for::<T>(),
+            })
+        }
+    }
+
+    impl JsonSchema for FieldsRead {
+        fn schema_name() -> Cow<'static, str> {
+            "FieldsRead".into()
+        }
+
+        fn json_schema(made: &mut SchemaGenerator) -> Schema {
+            json_schema!({
+                "description": "What a header says, by the name of each field, as docs.setFields takes it.",
+                "type": "object",
+                "additionalProperties": made.subschema_for::<FieldRead>(),
+            })
+        }
+    }
+
+    impl JsonSchema for FieldRead {
+        fn inline_schema() -> bool {
+            true
+        }
+
+        fn schema_name() -> Cow<'static, str> {
+            "FieldRead".into()
+        }
+
+        fn json_schema(_: &mut SchemaGenerator) -> Schema {
+            json_schema!({
+                "type": ["string", "number", "boolean", "array"],
+                "items": { "type": "string" },
             })
         }
     }

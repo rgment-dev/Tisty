@@ -20,6 +20,7 @@ export const steps = ({ quick, bash }) => [
   ["the command that starts a plugin does what its tests say", "node", ["--test", "scripts/plugin-create.test.mjs"]],
   ["the list of plugin keys goes into the feed as its tests say", "node", ["--test", "scripts/feed-plugin-keys.test.mjs"]],
   ["the plugin template passes the check its author runs", "node", ["scripts/check-plugin.mjs", "npm/create-plugin/template"]],
+  ["each sample plugin passes the check its author runs", "node", ["scripts/check-samples.mjs"]],
   ["the plugin template checks in a folder of its own, with no Tisty around it", "node", ["scripts/plugin-away.mjs"]],
   ["the documents are linted", "pnpm", ["run", "lint:md"]],
   ["the house rules hold", bash, ["scripts/rules.sh"]],

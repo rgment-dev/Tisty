@@ -6,7 +6,7 @@ use super::{Call, Few, Listed, Maybe, Text};
 use crate::family::{Family, asks, permission, reads, writes};
 use crate::permission::Class;
 
-pub const MOST_USES: usize = 4;
+pub const MOST_USES: usize = 5;
 pub const MOST_SUGGESTED: usize = 32;
 pub const LONGEST_SUGGESTED: usize = 300;
 pub const MOST_ENDINGS: usize = 20;
@@ -73,6 +73,8 @@ pub enum PlaceUse {
     In,
     /// Writes there. It needs mirror.out.
     Out,
+    /// Writes there texts that another program reads and obeys. It needs mirror.obeyed.
+    Obeyed,
     /// Writes there what another program runs, and its settings. It needs mirror.runnable.
     Runnable,
 }

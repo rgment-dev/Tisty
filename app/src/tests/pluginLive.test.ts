@@ -91,6 +91,15 @@ describe("what a page watches", () => {
     expect(one.call).toHaveBeenCalledTimes(2);
   });
 
+  it("never says that somebody pressed for it, the first time or any other", async () => {
+    const one = opened();
+    await begun(one);
+    move();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(watched).toHaveBeenCalledTimes(2);
+    for (const said of watched.mock.calls) expect(said).toHaveLength(4);
+  });
+
   it("says nothing of a change that leaves it as it was, nor of another plugin's", async () => {
     const one = opened();
     await begun(one);

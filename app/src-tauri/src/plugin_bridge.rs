@@ -13,7 +13,9 @@ use tisty_core::api::tasks::task_docs;
 use tisty_core::model::{FlaggedIdea, FolderId, Kept};
 use tisty_core::{State, Task, TaskId};
 use tisty_plugin::api::SERVED;
-use tisty_plugin::bridge::{Kind, LINKED, Method, Seen, Target, reaches, reaches_root, unlocks};
+use tisty_plugin::bridge::{
+    Kind, LINKED, Method, Seen, Target, holds, reaches, reaches_root, unlocks,
+};
 use tisty_plugin::calls::computer::{PlatformListWsl, SyncCheck, SyncMode, SyncState};
 pub use tisty_plugin::calls::docs::{Body, DocCard, DocRead, LONGEST_BODY};
 use tisty_plugin::calls::docs::{
@@ -34,6 +36,8 @@ use crate::plugin_capture::Captures;
 use crate::plugin_journal::hand_named;
 use crate::{Session, held};
 
+#[path = "plugin_bridge_agents.rs"]
+pub mod agents;
 #[path = "plugin_bridge_aimed.rs"]
 pub mod aimed;
 #[path = "plugin_bridge_asked.rs"]
@@ -48,6 +52,9 @@ pub mod cards;
 mod draw;
 #[path = "plugin_bridge_entries.rs"]
 mod entries;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_fields.rs"]
+mod fields;
 #[path = "plugin_bridge_files.rs"]
 pub mod files;
 #[path = "plugin_bridge_lacks.rs"]
@@ -74,18 +81,19 @@ mod search;
 #[path = "plugin_bridge_why.rs"]
 pub mod why;
 #[path = "plugin_bridge_words.rs"]
-mod words;
+pub(crate) mod words;
 
 use cards::task_card;
 use words::Words;
 pub use words::{class_kept, own_kinds};
 
+pub(crate) use agents::undone;
 pub use asked::Approval;
-#[cfg(any(test, tisty_flag = "plugin_api_next"))]
-pub use calls::until_free;
 pub use calls::{Calls, Ticket};
 #[cfg(test)]
-pub use calls::{MOST_EARLY, MOST_RUNNING, patience};
+pub use calls::{MOST_EARLY, MOST_RUNNING};
+#[cfg(any(test, tisty_flag = "plugin_api_next"))]
+pub use calls::{patience, until_free};
 pub use lacks::FolderKept;
 use lacks::{Doors, Lacks};
 #[allow(unused_imports, reason = "Windows brings a press back by an address")]
@@ -389,7 +397,7 @@ pub(crate) fn doc_writable(state: &State, record: &Installed, kept: &Kept) -> bo
     doc_within(state, record, kept, "docs.write")
 }
 
-fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
+pub(crate) fn doc_within(state: &State, record: &Installed, kept: &Kept, permission: &str) -> bool {
     let held_back = held_back(record, || put_away(state, kept));
     doc_judged(state, record, kept, permission, held_back)
 }
@@ -838,6 +846,10 @@ fn planned(
             ))
         }
         Method::StoreGet | Method::StoreSet | Method::StoreDelete | Method::StoreList => {
+            // What only travels opens these calls too, and is never read from here.
+            if !holds(record, tisty_plugin::own::PERMISSION) {
+                return Err(lacks::of(record, tisty_plugin::own::PERMISSION).into());
+            }
             let asked = crate::plugin_own::asked(method, args)?;
             Ok(Planned::Own(record.id.clone(), asked))
         }
@@ -972,6 +984,10 @@ fn finished(
                 body,
                 next,
                 ideas_flagged: marks.into_iter().filter(still).collect(),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                fields: fields::of(&whole),
+                #[cfg(tisty_flag = "plugin_api_next")]
+                words_fields: fields::in_the_words(&whole),
             })
         }
         Planned::Entries(asked) => return entries::found(&asked, docs, words),
@@ -1141,6 +1157,10 @@ pub fn call_until(
     if held(session).behind() {
         let _ = caught_up(session);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if crate::plugin_next::store::answers(method) {
+        return crate::plugin_next::store::call(session, record, method, args, stopped);
+    }
     if method == Method::SyncCheck {
         tisty_plugin::calls::read::<SyncCheck>(args)?;
         let said = sync_state(&held(session), record)?;
@@ -1164,6 +1184,12 @@ pub fn call_until(
         let session = held(session);
         (Arc::clone(&session.state), session.paths.clone())
     };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if method == Method::DocsListFolders {
+        let DocsListFolders {} = tisty_plugin::calls::read(args)?;
+        let given = crate::plugin_folders::Given::read(&state, &paths.private(), &paths.plugins());
+        return Ok(json(&cards::folders_given(&state, record, &given))?);
+    }
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);
     let words = Words::of(session, record);
@@ -1242,6 +1268,7 @@ pub(crate) fn answered(
             record,
             door,
             args,
+            pressed: hand.is_some(),
             stopped,
         };
         let said = crate::plugin_next::answer(&asked).map_err(ended)?;
@@ -1374,107 +1401,6 @@ pub async fn plugin_knock(
 #[tauri::command]
 pub fn plugin_cancel(calls: tauri::State<'_, Calls>, id: String, call: String) {
     calls.cancel(&id, &call);
-}
-
-/// The person said yes to the proposal that ticket showed them.
-#[tauri::command]
-pub async fn plugin_linked_yes(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-) -> crate::Answer<()> {
-    said_yes(app, &approved, &id, move |session, record| {
-        proposed::write(&Words::of(session, record), &ticket).map(|moved| (moved, ()))
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn plugin_agents_yes(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-) -> crate::Answer<()> {
-    said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::resolve::said_yes(session, record, &ticket).map(|moved| (moved, ()))
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn plugin_agents_write(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
-    said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::write::said_yes(session, record, &ticket).map(|done| (true, done))
-    })
-    .await
-}
-
-pub(crate) fn undone(why: Refused) -> &'static str {
-    match why {
-        Refused::Failed => "notWritten",
-        Refused::Changed | Refused::Missing | Refused::Behind => "changed",
-        _ => "notDone",
-    }
-}
-
-/// `back`: whether an agent gets again its own entry, which Tisty had taken out, once the hook leaves.
-#[tauri::command]
-pub async fn plugin_agents_hook(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-    back: bool,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
-    said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::hooks::said_yes(session, record, &ticket, back)
-            .map(|done| (true, done))
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn plugin_agents_entry(
-    app: tauri::AppHandle,
-    approved: tauri::State<'_, Approved>,
-    id: String,
-    ticket: String,
-) -> crate::Answer<crate::plugin_agents::write::Written> {
-    said_yes(app, &approved, &id, move |session, record| {
-        crate::plugin_agents::entry::said_yes(session, record, &ticket).map(|done| (true, done))
-    })
-    .await
-}
-
-async fn said_yes<T: Send + 'static>(
-    app: tauri::AppHandle,
-    approved: &Approved,
-    id: &str,
-    write: impl FnOnce(&Mutex<Session>, &Installed) -> Result<(bool, T), Refused> + Send + 'static,
-) -> crate::Answer<T> {
-    use tauri::Manager;
-    let record = approved
-        .record(id)
-        .ok_or_else(|| crate::Refusal::of("gone"))?;
-    let window = app.clone();
-    let (moved, done) = crate::elsewhere(move || {
-        let _asked = crate::UNFINISHED.after();
-        let session = app.state::<Mutex<Session>>();
-        write(&session, &record)
-    })
-    .await?
-    .map_err(|why| crate::Refusal::of(undone(why)))?;
-    if moved {
-        crate::to_window::wrote_beyond(&window);
-    }
-    Ok(done)
 }
 
 #[cfg(test)]

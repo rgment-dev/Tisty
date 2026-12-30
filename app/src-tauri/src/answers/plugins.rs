@@ -9,6 +9,7 @@ use tisty_plugin::archive::{self, LIMITS, weighed};
 use tisty_plugin::backing::{self, Against, Backing, Backs, backs};
 use tisty_plugin::bundled::{OFFICIAL_ACCOUNT, Prints, carried};
 use tisty_plugin::documents::{DocumentType, Maker, Mode, Rewrite};
+use tisty_plugin::given;
 use tisty_plugin::install;
 use tisty_plugin::locale::Locales;
 use tisty_plugin::manifest::{Permission, Reach};
@@ -208,6 +209,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         | Refused::BundlesShared(_)
         | Refused::BundlesUnasked
         | Refused::ApiUnreadable(_)
+        | Refused::ApiBehind { .. }
         | Refused::MustBeOptional(_)
         | Refused::Unfitting { .. }
         | Refused::BadHost(_)
@@ -775,10 +777,10 @@ fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result
     backing::keep(cache, &record.id, judged.backing.as_ref())?;
     let records = records_at(cache);
     std::fs::create_dir_all(&records)?;
-    std::fs::write(
-        records.join(format!("{}.json", record.id)),
-        serde_json::to_vec_pretty(record)?,
-    )
+    let said = serde_json::to_vec_pretty(record)?;
+    given::beside(cache, record, || {
+        std::fs::write(records.join(format!("{}.json", record.id)), said)
+    })
 }
 
 /// Closing the dialog without installing lets go of what it judged.
@@ -1065,10 +1067,7 @@ fn record_of(cache: &Path, id: &str) -> Answer<Installed> {
     if !tisty_plugin::manifest::id_well_formed(id) {
         return Err(Refusal::of("invalid"));
     }
-    std::fs::read(records_at(cache).join(format!("{id}.json")))
-        .ok()
-        .and_then(|bytes| Installed::read(&bytes))
-        .ok_or_else(|| Refusal::of("gone"))
+    tisty_plugin::approved::record(cache, id).ok_or_else(|| Refusal::of("gone"))
 }
 
 // Taken away whole: its secrets and its store first, so one that cannot be emptied changes nothing, and its record
@@ -1079,15 +1078,19 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_own::forget(&paths.private(), &record.id)?;
     crate::plugin_settings::forget(&paths.private(), &record.id)?;
     crate::plugin_trees::forget(&paths.private(), &record.id);
+    crate::plugin_folders::forget(&paths.private(), &record.id)?;
     crate::plugin_bridge::proposed::disown(&paths.private(), &record.id);
     crate::plugin_agents::resolve::disown(&record.id);
     crate::plugin_agents::write::disown(&record.id);
     crate::plugin_agents::hooks::disown(&record.id);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::history::left(paths, &record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.
     if tisty_plugin::reserved(&record.id) {
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
     }
     std::fs::remove_file(records_at(cache).join(format!("{}.json", record.id)))?;
+    let _ = given::forget(cache, &record.id);
     // One saved meanwhile, before the record was gone, would stay in the system with no one to let go of it.
     let _ = crate::plugin_secrets::forget(&paths.private(), &record.id);
     // Installed again later, it starts without the mark that stopped it, paused it or turned it off.
@@ -1181,6 +1184,8 @@ pub fn plugin_grant(
     if !record.is_as_judged(&judged) {
         return Err(Refusal::of("lookAgain"));
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let before = record.clone();
     let changed = switched(
         record,
         &permission,
@@ -1189,17 +1194,30 @@ pub fn plugin_grant(
         within.as_ref(),
         &now.state,
     )?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_synced::turned(&now, &before, &changed).map_err(|_| Refusal::of("unwritable"))?;
     // What the person turns on or off holds for the very next call, not only once the plugins open again.
-    let record = recorded(&cache, changed)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let after = changed.clone();
+    let record = recorded(&cache, changed);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if record.is_err() {
+        let _ = crate::plugin_synced::turned(&now, &after, &before);
+    }
+    let record = record?;
     if record.standing(SERVED) != Standing::Ready
         && let Some(live) = app.try_state::<crate::plugin_frame::Live>()
     {
         live.close(&record.id);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let changed = record.clone();
     app.state::<crate::plugin_bridge::Approved>().renew(record);
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::live::moved(app, tisty_plugin::watching::REACH, Some(&id));
     drop(now);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::history::heard(&session, &changed);
     plugin_setup::tell(app, window.label(), Changed::of(&id));
     Ok(())
 }
@@ -1302,12 +1320,20 @@ pub fn let_go_unserved(cache: &Path) {
     }
 }
 
+/// Before anything weighs or opens a plugin: what a Tisty without the next minor took out of its record.
+pub fn given_again(cache: &Path) {
+    for mut record in installed(cache) {
+        if given::put_back(cache, &mut record) {
+            let _ = recorded(cache, record);
+        }
+    }
+}
+
 fn recorded(cache: &Path, record: Installed) -> Answer<Installed> {
-    std::fs::write(
-        records_at(cache).join(format!("{}.json", record.id)),
-        serde_json::to_vec_pretty(&record).map_err(|_| Refusal::of("unwritable"))?,
-    )
-    .map_err(|_| Refusal::of("unwritable"))?;
+    let unwritable = || Refusal::of("unwritable");
+    let said = serde_json::to_vec_pretty(&record).map_err(|_| unwritable())?;
+    let at = records_at(cache).join(format!("{}.json", record.id));
+    given::beside(cache, &record, || std::fs::write(at, said)).map_err(|_| unwritable())?;
     Ok(record)
 }
 
@@ -1324,7 +1350,7 @@ pub struct Places {
 }
 
 // Two folders may share a name under different parents, so each is shown by its path.
-fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> String {
+pub(crate) fn path_of(state: &tisty_core::State, from: tisty_core::model::FolderId) -> String {
     let mut names = Vec::new();
     let mut at = Some(from);
     while let Some(id) = at {

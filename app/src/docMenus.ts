@@ -12,6 +12,7 @@ import {
   inAgents,
   ofAnother,
 } from "./agentsSync";
+import type { FolderHere } from "./api/pluginFolders";
 import { docBackToLibrary } from "./closing";
 import { asLink, asPlain } from "./copying";
 import {
@@ -29,6 +30,7 @@ import {
   type Papers,
 } from "./core";
 import { deep, destinations } from "./folders";
+import { folderWith } from "./folderWith";
 import { agentsKeys, BRAINSTORM, hideChoice } from "./hiding";
 import { waysOut } from "./leaving";
 import { fill, perCount, t } from "./locales";
@@ -266,6 +268,7 @@ export const folderChoices = (
   folder: Folded,
   h: Hands,
   stage: AgentsStage | null = null,
+  shown: FolderHere | null = null,
 ): Choice[] => {
   if (agentsRoot(h.papers.folders)?.id === folder.id)
     return folderWithout([{ ...agentsHideChoice(agentsKeys(folder.id), stage, h), apart: false }]);
@@ -320,6 +323,7 @@ export const folderChoices = (
       },
       shelved,
     ),
+    ...(shown ? folderWith(shown, h).map((one) => unless(h, one, shelved)) : []),
     unless(
       h,
       {

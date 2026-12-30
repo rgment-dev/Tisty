@@ -6,7 +6,7 @@ import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { capped } from "../format";
 import { AGENTS, agentsHidden, useHidden } from "../hiding";
 import { fill, t } from "../locales";
-import { type FolderRoot, folderLook, useFolderKept } from "../plugins/folders";
+import { type FolderPlace, folderLook, useFolderKept } from "../plugins/folders";
 import SidePluginViews from "../plugins/SidePluginViews";
 import { type Chosen, datedOf, type Named } from "../views";
 import { agentsPaint, folderPaint, useAgentsStage } from "./AgentsMark";
@@ -47,7 +47,7 @@ interface Props {
   here?: string | null;
   onChoose: (chosen: Chosen) => void;
   onReveal: (folder?: string) => void;
-  onRoot?: (root: FolderRoot) => void;
+  onRoot?: (root: FolderPlace) => void;
   /// Pick up rows that came after its last look.
   pickup?: number;
 }

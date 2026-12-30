@@ -108,6 +108,7 @@ fn a_path_goes_neither_up_nor_elsewhere() {
 fn a_filter_takes_one_pattern_or_several_for_each_field() {
     let asked = json!({
         "kinds": ["ideas", "acme/card"], "computers": ["this", "everyone"], "tags": ["trip"],
+        "marked": { "field": "place", "as": "on-{computer}" }, "madeHere": true,
         "fields": { "agent": "{who}/skill/{name...}", "status": ["ready", "done"] },
     });
     let filter: Filter = from_value(asked).unwrap();
@@ -122,6 +123,9 @@ fn a_filter_takes_one_pattern_or_several_for_each_field() {
         json!({ "head": many }),
         json!({ "fields": { "status": "x".repeat(LONGEST_WANTED + 1) } }),
         json!({ "computers": ["other"] }),
+        json!({ "marked": { "field": "place" } }),
+        json!({ "marked": { "field": "place", "as": "on-{computer}", "whose": "this" } }),
+        json!({ "madeHere": "yes" }),
         json!({ "fields": { "status": 3 } }),
         json!({ "fields": { "status": vec!["x"; MOST_WAYS + 1] } }),
         json!({ "from": "2026-12-21" }),
@@ -179,9 +183,10 @@ fn what_is_left_out_of_a_change_stays_and_null_takes_it_out() {
 
     let task: TasksUpdate = read(&json!({ "id": ID, "day": null })).unwrap();
     assert_eq!((task.list, task.day), (Change::Keep, Change::Clear));
-    let fields = json!({ "id": "d1", "fields": { "due": null, "status": "ready" } });
+    let fields = json!({ "items": [{ "id": "d1", "fields": { "due": null, "status": "ready" } }] });
     let doc: DocsSetFields = read(&fields).unwrap();
-    let fields = doc.fields.0.unwrap().0;
+    let one = doc.items.into_iter().next().unwrap();
+    let fields = one.fields.0.unwrap().0;
     assert_eq!(fields["due"], None);
     assert!(fields["status"].is_some());
 }

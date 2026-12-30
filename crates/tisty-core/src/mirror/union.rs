@@ -7,21 +7,23 @@ use std::rc::Rc;
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
+use tisty_markdown::front;
 
 use super::route::{Astray, asked, laid};
 use super::{Book, Born, Finish, Form, Grant, Row, Shape, Thing, Ways, Why};
 use crate::cache::Cache;
-use crate::event::{DeviceId, Op, Said, Whose};
+use crate::event::{DeviceId, Op, Whose};
 use crate::linked::{path_key, printed};
 use crate::model::{DocId, Hand, Kept};
 use crate::plugin_data::{Gone, Refused, Slot};
-use crate::selecting::{Selection, Sight, of_a_computer};
+use crate::selecting::{Selection, Sight, Wanted};
 use crate::{Error, State};
 
 pub const DRAWER: &str = "mirror";
 pub const MOST_AT_ONCE: usize = 50;
 pub const MOST_TARGETS: usize = 20;
 const LONGEST_KEY: usize = 64;
+const LONGEST_FIELD: usize = 64;
 // In bytes, with room left in a name for what the pattern puts around it.
 const LONGEST_TITLE: usize = 160;
 const TITLE: &str = "title";
@@ -40,6 +42,9 @@ pub struct Union {
     /// Words that were last the person's on another computer wait on this one each time.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub elsewhere: bool,
+    /// Each document waits, once on each computer, before it first goes out. That yes is for every place of the union.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub born: Option<Born>,
 }
@@ -49,10 +54,19 @@ pub struct Union {
 pub struct Target {
     /// The name of a folder, which each computer finds for itself.
     pub place: String,
-    /// The file inside it, from the parts the selection took, `{title}` and `{id}`.
+    /// The file inside it, from the parts the selection took, `{title}`, `{id}`, and any field by its name.
     pub at: String,
+    /// What the header of a document says for it to come here. Whole words, with no parts to take.
+    #[serde(default, skip_serializing_if = "Wanted::is_empty")]
+    pub when: Wanted,
     #[serde(default)]
     pub form: Shape,
+}
+
+impl Target {
+    fn takes(&self, body: &str) -> bool {
+        self.when.is_empty() || self.when.caught(&front::fields(body)).is_some()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -80,7 +94,8 @@ pub enum Unset {
 impl Union {
     pub fn fits(&self) -> Result<(), Unset> {
         let of = &self.of;
-        if of.folder.is_none()
+        if of.docs.is_empty()
+            && of.folder.is_none()
             && of.parent.is_none()
             && of.kinds.is_empty()
             && of.tags.is_empty()
@@ -115,9 +130,12 @@ impl Union {
             if (one.form.head.as_deref()).is_some_and(|head| head.contains('\r')) {
                 return Err(Unset::Endings);
             }
+            if let Some(part) = one.when.names().next() {
+                return Err(Unset::Part(part.to_owned()));
+            }
             let mut parts = BTreeMap::new();
             for name in asked(&one.at).map_err(Unset::At)? {
-                if !(name == TITLE || name == ID || taken.contains(name.as_str())) {
+                if !(taken.contains(name.as_str()) || a_field(&name)) {
                     return Err(Unset::At(Astray::Without(name)));
                 }
                 parts.insert(name, "a".to_owned());
@@ -137,6 +155,13 @@ pub fn named(whose: &Whose, key: &str) -> String {
 /// How words that come back from a place are signed. They may go out there again, and to no other place on their own.
 pub fn signed(mirror: &str, place: &str) -> String {
     format!("{mirror}/{place}")
+}
+
+fn a_field(name: &str) -> bool {
+    (1..=LONGEST_FIELD).contains(&name.chars().count())
+        && name.trim() == name
+        && !name.contains([':', '#'])
+        && !name.chars().any(char::is_control)
 }
 
 fn key_ok(key: &str) -> bool {
@@ -259,6 +284,7 @@ pub struct Due {
     asks: Ways,
     others: bool,
     elsewhere: bool,
+    first: bool,
     born: Finish,
     plain: bool,
     paused: bool,
@@ -278,6 +304,7 @@ impl Due {
             asks: self.asks,
             others: self.others,
             elsewhere: self.elsewhere,
+            first: self.first,
             born: self.born,
             plain: self.plain,
             paused: self.paused,
@@ -333,6 +360,11 @@ impl Laid {
     }
 }
 
+fn within_union(from: &str, mirror: &str) -> bool {
+    let place = from.strip_prefix(mirror);
+    place.is_some_and(|rest| rest.starts_with('/'))
+}
+
 fn within(root: &Path, at: &Path) -> bool {
     Path::new(&path_key(at)).starts_with(path_key(root))
 }
@@ -368,13 +400,27 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         laid.held
             .extend(unread.map(|kept| held(None, Some(kept.id), Why::Away)));
         let mut docs = Vec::new();
+        let filed: BTreeSet<&str> = book
+            .rows()
+            .filter(|row| within_union(&row.from, &mirror))
+            .map(|row| row.doc.as_str())
+            .collect();
         for one in &selected.picked {
+            if here.state.held_away(one.kept) {
+                if filed.contains(one.kept.id.to_string().as_str()) {
+                    laid.held.push(held(None, Some(one.kept.id), Why::Archived));
+                }
+                continue;
+            }
             let body = read
                 .entry(one.kept.id)
                 .or_insert_with(|| words(here.root, &one.kept.file));
             // The words that go out say where they go: a header read before them may be of others.
             let parts = body.clone().and_then(|body| {
-                let parts = union.of.parts(&body).ok_or(Why::Moving)?;
+                let parts = union
+                    .of
+                    .parts(here.state, one.kept, &body)
+                    .ok_or(Why::Moving)?;
                 Ok((body, parts))
             });
             match parts {
@@ -395,6 +441,9 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
             let sign = Hand::Mirror(from.clone());
             laid.looked.insert(from.clone(), root.clone());
             for (kept, body, parts) in &docs {
+                if !target.takes(body) {
+                    continue;
+                }
                 let Ok(at) = routed(target, kept, body, parts) else {
                     laid.held
                         .push(held(Some(place), Some(kept.id), Why::Astray));
@@ -413,10 +462,11 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     ways: union.ways,
                     asks: union.asks,
                     elsewhere: union.elsewhere && !words_here(kept, here.computer),
+                    first: union.first && !book.been(&mirror, &doc),
                     born: (union.born.as_ref())
                         .map_or_else(Finish::default, |one| one.finish(body)),
                     plain,
-                    others: others(here.state, kept, body, &sign, grant),
+                    others: others(here.state, &union.of, kept, body, &sign, grant),
                     paused: book.paused(&mirror, &doc, place),
                     partly: false,
                     doc,
@@ -448,7 +498,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
 
 // The file is another document's, which is still there and nobody could look at now: not seen, it did not let it go.
 fn of_another(state: &State, book: &Book, seen: &BTreeSet<DocId>, one: &Due) -> bool {
-    let chosen = book.chosen(&one.at);
+    let chosen = book.chosen(&one.at, []);
     let wrote = book.row(&one.at).map(|row| row.doc.as_str());
     chosen != Some(one.doc.as_str())
         && [chosen, wrote]
@@ -481,6 +531,23 @@ fn routed(
     let mut parts = parts.clone();
     parts.insert(TITLE.to_owned(), as_a_name(&crate::docs::titled(body)));
     parts.insert(ID.to_owned(), kept.id.to_string());
+    let missing = asked(&target.at)?;
+    for name in missing
+        .iter()
+        .filter(|one| !parts.contains_key(*one))
+        .collect::<Vec<_>>()
+    {
+        // Said twice, nobody can tell which one was meant.
+        let said = front::fields(body)
+            .into_iter()
+            .filter(|one| one.key.eq_ignore_ascii_case(name))
+            .flat_map(|one| one.values)
+            .collect::<Vec<_>>();
+        let [one] = said.as_slice() else {
+            return Err(Astray::Without(name.clone()));
+        };
+        parts.insert(name.clone(), one.clone());
+    }
     laid(&target.at, &parts)
 }
 
@@ -513,20 +580,26 @@ fn words_here(kept: &Kept, here: &DeviceId) -> bool {
 
 /// Whether something in it, or its being there, is not the person's nor let out by them. What an earlier Tisty took as
 /// approved still is.
-fn others(state: &State, kept: &Kept, body: &str, sign: &Hand, grant: &Grant) -> bool {
+fn others(
+    state: &State,
+    of: &Selection,
+    kept: &Kept,
+    body: &str,
+    sign: &Hand,
+    grant: &Grant,
+) -> bool {
     let told = kept.print.as_deref() == Some(crate::docs::print_of_text(body).as_str());
     let let_out = |one: &Hand| *one == Hand::Earlier || one == sign || grant.hands.contains(one);
     let placed = crate::agents::placed_by_person(state, kept);
-    !told || !placed || !kept.hands.iter().all(let_out) || unknowing(state, kept, body)
+    !told || !placed || !kept.hands.iter().all(let_out) || unknowing(state, of, kept, body)
 }
 
 /// An earlier Tisty that does not know what is for one computer may have written such words anew before it took them
 /// as approved.
-fn unknowing(state: &State, kept: &Kept, body: &str) -> bool {
+fn unknowing(state: &State, of: &Selection, kept: &Kept, body: &str) -> bool {
     kept.hands.contains(&Hand::Earlier)
         && !kept.agreed_knowing
-        && of_a_computer(state, kept)
-        && Said::of(body).knows_computers
+        && of.for_one_computer(state, kept, body)
 }
 
 #[cfg(test)]

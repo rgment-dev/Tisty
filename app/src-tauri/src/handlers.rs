@@ -1,12 +1,13 @@
+use crate::recording;
 use crate::{
     admitting, answers, command, desktop, diagramming, entering, finishing, identity, light_view,
     linking, material, news, pieces, quick_keys, rekeying, sealing, spelling, tray, viewing,
 };
 use crate::{
     plugin_bridge, plugin_capture, plugin_cards, plugin_copy, plugin_create, plugin_events,
-    plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_media, plugin_open,
-    plugin_rounds, plugin_save, plugin_sends, plugin_settings, plugin_sheets, plugin_trees,
-    plugin_undo, plugin_went, plugin_written,
+    plugin_folders, plugin_health, plugin_items, plugin_launch, plugin_lending, plugin_media,
+    plugin_open, plugin_rounds, plugin_save, plugin_sends, plugin_settings, plugin_sheets,
+    plugin_trees, plugin_undo, plugin_went, plugin_written,
 };
 
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
@@ -83,6 +84,8 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugin_next::live::plugin_watch_judged,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::live::plugin_unwatch,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::history::plugin_history_yes,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
         answers::plugins::plugin_folders_kept,
@@ -101,11 +104,11 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_linked_approve,
         answers::plugins::plugin_linked_approved,
         answers::plugins::plugin_linked_withdraw,
-        plugin_bridge::plugin_linked_yes,
-        plugin_bridge::plugin_agents_yes,
-        plugin_bridge::plugin_agents_write,
-        plugin_bridge::plugin_agents_hook,
-        plugin_bridge::plugin_agents_entry,
+        plugin_bridge::agents::plugin_linked_yes,
+        plugin_bridge::agents::plugin_agents_yes,
+        plugin_bridge::agents::plugin_agents_write,
+        plugin_bridge::agents::plugin_agents_hook,
+        plugin_bridge::agents::plugin_agents_entry,
         plugin_bridge::process::plugin_agents_try,
         plugin_bridge::process::plugin_process_yes,
         plugin_bridge::process::plugin_runs,
@@ -159,6 +162,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_copy::plugin_copy,
         plugin_cards::plugin_card,
         plugin_cards::plugin_card_place,
+        plugin_folders::plugin_folder,
+        plugin_folders::plugin_folder_choose,
+        plugin_folders::plugin_folder_follow,
+        plugin_folders::plugin_folders,
         plugin_sheets::agents_kept,
         plugin_sheets::plugin_sheet,
         plugin_sheets::plugin_sheet_ways,
@@ -547,6 +554,9 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         desktop::kept_for_the_end,
         viewing::link_question_standing,
         viewing::link_question_answered,
+        recording::recording_asked,
+        recording::recording_ended,
+        recording::recording_taken,
         viewing::view_shown,
         viewing::view_fronted,
         light_view::view_read,

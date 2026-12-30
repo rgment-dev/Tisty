@@ -2,18 +2,21 @@
 
 use std::ops::Range;
 
+use super::commands::Going;
 use super::pairs::{beside_a_name, is_quote};
+use super::table::Table;
 use super::value::{self, Name, Written};
 use super::view::View;
 use super::{HIDDEN, Hidden, names};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Open {
-    /// Three quotes that have not closed.
+    /// Quotes that have not closed, and how many lines more they may take.
     Quotes {
         with: &'static str,
         named: String,
         marked: bool,
+        left: usize,
     },
     /// The lines under a name that are further in than it.
     Block {
@@ -29,17 +32,59 @@ pub(super) enum Open {
         named: String,
         listed: bool,
     },
-    /// A table with a column of them.
-    Column {
-        with: char,
-        nth: usize,
-        many: usize,
-        named: String,
-    },
 }
 
-const LONGEST_ROW: usize = 4_000;
+/// All that the lines so far left open.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Left {
+    pair: Option<Open>,
+    // Each goes on under whatever its own cells open, and ends by itself.
+    tables: Vec<Table>,
+    pub commands: Vec<Going>,
+}
+
+impl Left {
+    pub fn is_open(&self) -> bool {
+        self.pair.is_some() || !self.tables.is_empty()
+    }
+
+    /// Whether it holds the lines whole, so nothing in them opens anything else.
+    pub fn holds(&self) -> bool {
+        matches!(self.pair, Some(Open::Quotes { .. } | Open::Block { .. }))
+    }
+
+    pub fn leave(&mut self, open: Open) {
+        self.pair = Some(open);
+    }
+
+    pub fn leave_a_table(&mut self, table: Table) {
+        let same = |one: &&mut Table| one.with == table.with && one.many == table.many;
+        // A row that reads as the names of one adds to them, since only the first may be told from the rest.
+        if let Some(before) = self.tables.iter_mut().find(same) {
+            before.nth.extend(table.nth);
+            before.nth.sort_unstable();
+            before.nth.dedup();
+            return;
+        }
+        if self.tables.len() == MOST_TABLES {
+            self.tables.pop();
+        }
+        self.tables.push(table);
+    }
+
+    pub fn also(&mut self, commands: Vec<Going>) {
+        for one in commands {
+            if !self.commands.contains(&one) {
+                self.commands.push(one);
+            }
+        }
+    }
+}
+
 const FARTHEST_VALUE: usize = 4;
+const MOST_TABLES: usize = 8;
+// Quotes that open and never close hide this many lines, and no more.
+const MOST_QUOTED: usize = 16;
 
 // The things of a list that one line has, and whether the list goes on in the next one.
 fn of_a_list(line: &str) -> (Vec<&str>, bool) {
@@ -107,23 +152,33 @@ impl Open {
         }
     }
 
-    /// Whether it holds the lines whole, so nothing in them opens anything else.
-    pub fn holds(&self) -> bool {
-        matches!(self, Self::Quotes { .. } | Self::Block { .. })
+    /// A value whose quote does not close in its line.
+    pub fn quote(with: char, named: &str, marked: bool) -> Self {
+        Self::Quotes {
+            with: match with {
+                '"' => "\"",
+                '\'' => "'",
+                _ => "`",
+            },
+            named: named.to_owned(),
+            marked,
+            left: MOST_QUOTED,
+        }
     }
 }
 
 /// The part of this line that finishes what another left open.
-pub(super) fn goes_on(
-    view: &View,
-    at: Range<usize>,
-    open: &mut Option<Open>,
-    found: &mut Vec<Hidden>,
-) {
-    let Some(mut left) = open.take() else {
+pub(super) fn goes_on(view: &View, at: Range<usize>, all: &mut Left, found: &mut Vec<Hidden>) {
+    let line = &view.text[at.clone()];
+    all.tables.retain_mut(|table| {
+        table.row(line, |piece, named| {
+            let from = piece.as_ptr() as usize - view.text.as_ptr() as usize;
+            found.push(Hidden::new(view.span(from..from + piece.len()), named));
+        })
+    });
+    let Some(mut left) = all.pair.take() else {
         return;
     };
-    let line = &view.text[at.clone()];
     let blank = line.trim().is_empty();
     let mut hide = |piece: &str, named: &str, more: bool| -> bool {
         let said = piece.trim();
@@ -143,10 +198,14 @@ pub(super) fn goes_on(
             with,
             named,
             marked,
+            left,
         } => {
-            let shut = line.find(*with);
+            // Hidden before: whoever hid it knew how far it went.
+            let done = !blank && line.chars().all(|one| one == HIDDEN || one.is_whitespace());
+            let shut = shuts(line, with);
             *marked |= hide(&line[..shut.unwrap_or(line.len())], named, *marked);
-            shut.is_none()
+            *left -= 1;
+            shut.is_none() && *left > 0 && !done
         }
         Open::Block {
             indent,
@@ -201,29 +260,25 @@ pub(super) fn goes_on(
                 blank || (deep && one_of_them)
             }
         }
-        Open::Column {
-            with,
-            nth,
-            many,
-            named,
-        } => {
-            let cells = cells(line, *with);
-            let same = cells.len() == *many;
-            if same {
-                let cell = cells[*nth].trim().trim_matches(is_quote);
-                let said = value::mixes(cell);
-                if (!said.space || said.digit)
-                    && value::is_secret(cell, Name::Password, Written::Setting)
-                {
-                    hide(cell, named, false);
-                }
-            }
-            same
-        }
     };
     if goes_on {
-        *open = Some(left);
+        all.pair = Some(left);
     }
+}
+
+// Where the value ends: at its quote, or with the line when what is stuck to the quote may still be of it.
+fn shuts(line: &str, with: &str) -> Option<usize> {
+    if with.len() > 1 {
+        return line.find(with);
+    }
+    let slashes = |at: usize| at - line[..at].trim_end_matches('\\').len();
+    let at = line
+        .match_indices(with)
+        .map(|(at, _)| at)
+        .find(|at| slashes(*at).is_multiple_of(2))?;
+    let after = &line[at + with.len()..];
+    let stuck = after.starts_with(|one: char| one.is_alphanumeric() || is_quote(one));
+    Some(if stuck { line.len() } else { at })
 }
 
 fn value_beside(line: &str) -> Option<&str> {
@@ -235,54 +290,6 @@ fn value_beside(line: &str) -> Option<&str> {
         None => rest.find(['<', '#']),
     };
     Some(rest[..to.unwrap_or(rest.len())].trim())
-}
-
-// url,username,password or | user | password |
-pub(super) fn a_table(line: &str, name: &str) -> Option<Open> {
-    if line.len() > LONGEST_ROW {
-        return None;
-    }
-    let with = [',', ';', '\t', '|']
-        .into_iter()
-        .find(|one| line.contains(*one))?;
-    let cells = cells(line, with);
-    let outer = |nth: usize| with == '|' && (nth == 0 || nth + 1 == cells.len());
-    let named = |(nth, one): (usize, &&str)| {
-        let one = one.trim().trim_matches(is_quote);
-        (outer(nth) && one.is_empty())
-            || ((1..=40).contains(&one.len())
-                && one.split_whitespace().count() <= 3
-                && one
-                    .chars()
-                    .all(|one| one.is_alphabetic() || matches!(one, '_' | ' ' | '-')))
-    };
-    if cells.len() < 2 || !cells.iter().enumerate().all(named) {
-        return None;
-    }
-    let nth = cells.iter().position(|one| one.contains(name))?;
-    Some(Open::Column {
-        with,
-        nth,
-        many: cells.len(),
-        named: name.to_owned(),
-    })
-}
-
-fn cells(line: &str, with: char) -> Vec<&str> {
-    let mut all = Vec::new();
-    let (mut from, mut within) = (0, false);
-    for (at, one) in line.char_indices() {
-        match one {
-            '"' if with != '|' => within = !within,
-            one if one == with && !within => {
-                all.push(&line[from..at]);
-                from = at + one.len_utf8();
-            }
-            _ => {}
-        }
-    }
-    all.push(&line[from..]);
-    all
 }
 
 /// Past the number a listing puts before a line, or the sign a comparison does.
