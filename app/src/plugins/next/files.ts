@@ -5,7 +5,7 @@ import type { Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
 import { called, LONGEST_BOUNDED_IN_RUST } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
-import { choseOnce, pageGone } from "../placesOnce";
+import { askedForOnce } from "../placesOnce";
 import { DOORS } from "../served";
 import type { Family } from "./family";
 import type { PlaceCard, PlacesChosen } from "./types";
@@ -28,6 +28,8 @@ async function askedOnce(
   if (saidEnough(plugin)) return DECLINED;
   const shown = (await called(plugin.id, PLACES_ASK, args, signal)) as PlacesShown;
   if (shown.whole) return { answer: "done", items: shown.had };
+  // From now on its page says when it goes, so that a yes still on its way is kept for no other.
+  if (shown.once) askedForOnce(plugin.id);
   let chosen: readonly PlaceCard[] = [];
   const marked = await waiting(
     askPerson(
@@ -40,9 +42,6 @@ async function askedOnce(
       },
       async (tickets) => {
         chosen = await pluginPlacedYes(plugin.id, shown.sheet, tickets);
-        if (shown.once) choseOnce(plugin.id);
-        // Its page went while this was being kept, and nobody else would let go of it.
-        if (signal?.aborted) pageGone(plugin.id);
       },
       signal,
     ),

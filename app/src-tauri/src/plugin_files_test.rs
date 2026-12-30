@@ -339,6 +339,56 @@ fn a_few_empty_letters_or_two_ways_to_write_them_do_not_take_a_text_past_the_vei
     assert!(!words_of(&shown).contains(TOKEN) && shown.veiled == 1);
 }
 
+#[test]
+fn variables_and_private_keys_in_a_folder_come_covered_or_do_not_come() {
+    let lab = Lab::new();
+    let body = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n".repeat(8);
+    let pem = |of: &str| format!("-----BEGIN {of}-----\n{body}-----END {of}-----\n");
+    let variables = "# portal\nUSER=ana\nPIN=4821\nexport NOTE=\"two words\"\n";
+    let hidden = [
+        (".env", variables.to_owned()),
+        ("app/.env.local", variables.to_owned()),
+        ("server.pem", pem("RSA PRIVATE KEY")),
+        ("server.key", pem("PRIVATE KEY")),
+        ("locked.pem", pem("ENCRYPTED PRIVATE KEY")),
+        ("deploy.txt", pem("OPENSSH PRIVATE KEY")),
+    ];
+    let forms = [
+        FileForm::Text,
+        FileForm::Bytes,
+        FileForm::Markdown,
+        FileForm::Table,
+        FileForm::Data,
+        FileForm::Events,
+        FileForm::Preview,
+    ];
+    for (name, says) in &hidden {
+        lab.put(name, says);
+        let bytes = lab.take(name).unwrap();
+        let leaf = name.rsplit('/').next().unwrap();
+        for form in forms {
+            let Ok(got) = given(leaf, &bytes, form, None, "p1", &seals) else {
+                continue;
+            };
+            let words = match got.content {
+                FileContent::Text { text } | FileContent::Markdown { text } => text,
+                FileContent::Bytes { bytes } => {
+                    String::from_utf8(STANDARD.decode(bytes).unwrap()).unwrap()
+                }
+                other => panic!("{name}: {other:?}"),
+            };
+            assert!(got.veiled > 0 && !got.unchecked, "{name}");
+            for one in ["MIIEvQ", "ana", "4821", "two words"] {
+                assert!(!words.contains(one), "{name}: {words}");
+            }
+        }
+    }
+    // A certificate is told to everybody, so it is read as it is.
+    lab.put("site.pem", pem("CERTIFICATE"));
+    let bytes = lab.take("site.pem").unwrap();
+    assert_eq!(text("site.pem", &bytes, None).unwrap().veiled, 0);
+}
+
 fn shaped_as(name: &str, says: &[u8], form: FileForm) -> Result<Given, Refused> {
     given(name, says, form, None, "p1", &seals)
 }
