@@ -126,6 +126,32 @@ fn closing_waits_for_what_a_yes_writes() {
 }
 
 #[test]
+fn a_mirror_set_by_one_that_talked_with_an_agent_says_so_on_every_computer() {
+    let set = |talked: bool| {
+        let mut desk = Desk::new(&["out"]);
+        let mut record = holding(EVERY);
+        record.id = format!("one.talks-{talked}");
+        let private = desk.room.now().1.private();
+        let kept = desk.room.now().1.plugin_places();
+        let place = kept.join(format!("{}.json", record.id));
+        std::fs::copy(kept.join("one.example.json"), place).unwrap();
+        if talked {
+            crate::plugin_talked::keep(&private, &record.id).unwrap();
+        }
+        let doc = desk.room.doc("Trip");
+        desk.shows(&record, of(&[&doc], "out"));
+        desk.agrees(&record).unwrap();
+        crate::plugin_own::forget(&private, &record.id).unwrap();
+        assert!(!crate::plugin_talked::talks(&private, &record));
+        let state = desk.room.now().0;
+        crate::plugin_synced::heard(&private, &record, &state).unwrap();
+        crate::plugin_talked::talks(&private, &record)
+    };
+    assert!(set(true));
+    assert!(!set(false));
+}
+
+#[test]
 fn to_try_asks_nothing_and_leaves_nothing() {
     let mut desk = Desk::new(&["out", "in"]);
     let record = holding(EVERY);

@@ -55,3 +55,15 @@ export function useRestInert(shown: boolean, own: string, later = false) {
     [shown],
   );
 }
+
+// Said on the page and not asked with :has() on the body, which restyles the whole window at every change in it.
+export function useChromeOver(shown: boolean, by: "asking" | "sending") {
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const root = document.documentElement;
+    root.dataset[by] = "";
+    return () => {
+      delete root.dataset[by];
+    };
+  }, [shown, by]);
+}

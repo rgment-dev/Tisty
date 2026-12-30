@@ -81,6 +81,8 @@ pub fn list(
     asked: MirrorList,
 ) -> Result<Listed<MirrorCard>, Fault> {
     let looked = Looked::of(session);
+    // Its mirrors may have been set on another computer, where it talked with an agent.
+    crate::plugin_synced::heard(&looked.paths.private(), record, &looked.state)?;
     let records = looked.records(record);
     let cards = on_this_computer(|on| {
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
