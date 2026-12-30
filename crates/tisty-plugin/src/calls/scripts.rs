@@ -286,7 +286,7 @@ pub enum ScriptState {
     DistroMissing,
     /// What Tisty keeps of it is not what the person approved. It takes a new yes.
     Changed,
-    /// Nothing on this computer runs that kind of script now.
+    /// The program that ran it when the person approved it is not there now. It takes a new yes.
     NoProgram,
     /// This version of Tisty cannot read what was approved. It can still be dropped.
     Unreadable,

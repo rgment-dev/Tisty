@@ -27,7 +27,7 @@
   "script-why-place": "the folder it runs in is gone, leads somewhere else or is no longer allowed",
   "script-why-distro": "the Linux distro it runs in is gone or did not answer",
   "script-why-changed": "the copy Tisty keeps is not the one you approved; approve it again in Tisty",
-  "script-why-interpreter": "nothing where it runs can run that kind of script",
+  "script-why-interpreter": "the program that runs it is missing",
   "script-why-within": "it called itself",
   "script-why-start": "it could not start ({{why}})",
   "script-why-reach": "it was called with more permissions than the account that approved it",

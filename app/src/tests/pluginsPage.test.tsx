@@ -270,19 +270,19 @@ describe("Settings > Plugins", () => {
       distro: null,
     });
     try {
-      ipc.scripts = [script("paused"), script("ready", false)];
+      ipc.scripts = [script("paused"), script("unreadable"), script("ready", false)];
       await mount(listing([row(), row({ id: "acme.two", name: "Second" })]));
       await userEvent.click(plugin("acme.tidy").getByRole("switch"));
       await waitFor(() => expect(called("plugin_scripts")).toHaveLength(1));
       expect(asked).not.toHaveBeenCalled();
 
-      ipc.scripts = [script("ready"), script("paused")];
+      ipc.scripts = [script("ready"), script("no-program"), script("paused")];
       const second = plugin("acme.two").getByRole("switch");
       await waitFor(() => expect(second.hasAttribute("disabled")).toBe(false));
       await userEvent.click(second);
       await waitFor(() => expect(called("plugin_scripts_off")).toHaveLength(1));
       expect(called("plugin_scripts_off")[0].args).toEqual({ id: "acme.two" });
-      expect(asked.mock.calls[0]?.[0]).toBe(fill("pluginScriptGoesOn", "Second", "1"));
+      expect(asked.mock.calls[0]?.[0]).toBe(fill("pluginScriptsGoOn", "Second", "2"));
     } finally {
       flags.next = false;
       ipc.scripts = null;

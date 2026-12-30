@@ -30,6 +30,7 @@ pub use standing::{Standing, State, earlier, standing};
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";
 const RECORD: &str = "json";
+const PAUSED: &str = "paused";
 /// The command of Tisty that others call an approved script with.
 pub const RUNS: &str = "run-script";
 const VERSION: u32 = 1;
@@ -114,6 +115,24 @@ pub enum Rest {
     PlaceTaken,
 }
 
+/// The program of this computer that runs a script, and what it is told before the script.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Runner {
+    pub program: PathBuf,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
+}
+
+impl Runner {
+    /// The one found now for a script of that name. None for one that runs in a distro, which has its own.
+    pub fn of(name: &str, distro: Option<&Distro>) -> Option<Self> {
+        let ending = extension(name).filter(|_| distro.is_none())?;
+        let (program, args) = hook_run::interpreter(ending).ok()?;
+        Some(Self { program, args })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Approval {
@@ -124,6 +143,9 @@ pub struct Approval {
     pub place: Option<Place>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distro: Option<Distro>,
+    /// What ran that kind of script here when the person approved it: whoever calls it finds no other.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runner: Option<Runner>,
     pub seconds: u32,
     pub at: jiff::Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -311,6 +333,7 @@ fn approved(wanted: &Wanted, at: jiff::Timestamp) -> Approval {
         print: crate::attach::printed(wanted.script.as_bytes()),
         place: wanted.place.clone(),
         distro: wanted.distro.clone(),
+        runner: Runner::of(&wanted.name, wanted.distro.as_ref()),
         seconds: wanted.seconds,
         at,
         rest: None,
@@ -366,6 +389,7 @@ pub fn approve_all(
                 let _ = std::fs::remove_file(stale);
             }
         }
+        let _ = std::fs::remove_file(paused_mark(home, &approval.owner, &approval.name));
     }
     Ok(all)
 }
@@ -498,6 +522,37 @@ pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     if !fits_owner(owner) || !fits_name(name) {
         return Ok(false);
     }
+    gone(std::fs::remove_file(paused_mark(home, owner, name)))?;
+    let_go(home, owner, name)
+}
+
+/// The same, asked for by its owner: one the person had paused is remembered, to tell them if it asks for it again.
+pub fn dropped(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
+    if matches!(kept(home, owner, name), Kept::Here(one) if one.rest == Some(Rest::Paused)) {
+        std::fs::write(paused_mark(home, owner, name), "")?;
+    }
+    match fits_owner(owner) && fits_name(name) {
+        true => let_go(home, owner, name),
+        false => Ok(false),
+    }
+}
+
+/// Whether the person had it paused, also when its owner dropped it since.
+pub fn was_paused(home: &Path, owner: &str, name: &str) -> bool {
+    match kept(home, owner, name) {
+        Kept::Here(one) => one.rest == Some(Rest::Paused),
+        Kept::Absent => {
+            fits_owner(owner) && fits_name(name) && paused_mark(home, owner, name).exists()
+        }
+        Kept::Unread => false,
+    }
+}
+
+fn paused_mark(home: &Path, owner: &str, name: &str) -> PathBuf {
+    folder(home, owner).join(format!("{name}.{PAUSED}"))
+}
+
+fn let_go(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     let there_was = gone(std::fs::remove_file(record(home, owner, name)))?;
     for at in copies(home, owner, name) {
         let _ = std::fs::remove_file(at);
@@ -578,7 +633,11 @@ fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
     }
     let ending = extension(&approval.name).ok_or(NotRun::NoInterpreter)?;
     let here = match &approval.distro {
-        None => Some(hook_run::interpreter(ending).map_err(|_| NotRun::NoInterpreter)?),
+        None => {
+            let runner = approval.runner.clone().filter(|one| one.program.is_file());
+            let Runner { program, args } = runner.ok_or(NotRun::NoInterpreter)?;
+            Some((program, args))
+        }
         Some(distro) => {
             distro.called_now().ok_or(NotRun::Distro)?;
             None

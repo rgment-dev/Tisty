@@ -27,7 +27,7 @@
   "script-why-place": "le dossier où il s'exécute n'existe plus, mène ailleurs ou n'est plus autorisé",
   "script-why-distro": "la distribution Linux où il s'exécute n'existe plus ou n'a pas répondu",
   "script-why-changed": "la copie que garde Tisty n'est pas celle que tu as approuvée ; approuve-le de nouveau dans Tisty",
-  "script-why-interpreter": "rien, là où il s'exécute, ne peut lancer ce type de script",
+  "script-why-interpreter": "il manque le programme qui l'exécute",
   "script-why-within": "il s'est appelé lui-même",
   "script-why-start": "il n'a pas pu démarrer ({{why}})",
   "script-why-reach": "il a été appelé avec plus de droits que le compte qui l'a approuvé",
