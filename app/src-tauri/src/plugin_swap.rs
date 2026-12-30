@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use tisty_plugin::approved;
 use tisty_plugin::backing::{self, BACKINGS, Backing};
+use tisty_plugin::given;
 use tisty_plugin::record::{Installed, PACKAGES, RECORDS};
 
 const OUTGOING: &str = ".outgoing";
@@ -56,6 +57,7 @@ pub fn swapped(cache: &Path, record: &Installed, backing: Option<&Backing>) -> i
 }
 
 fn recorded(cache: &Path, record: &Installed) -> io::Result<()> {
+    given::keep(cache, record)?;
     let records = cache.join(RECORDS);
     let written = records.join(format!(".{}.json{INCOMING}", record.id));
     std::fs::write(&written, serde_json::to_vec_pretty(record)?)?;

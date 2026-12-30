@@ -97,7 +97,7 @@ export default function PluginStage({ plugin, view, near: asked, onGone, onLeave
     let here = true;
     const gesture = oneGesture();
     const hand = handWhile(() => here, gesture);
-    const reading = picturesBrought(reads(owner.id), gesture);
+    const reading = picturesBrought(reads(owner.id, hand), gesture);
     const grants = grantsOf(owner);
     const early = allowedOf(asks.current, reading, grants, ({ method, args }) => ({
       ...args,

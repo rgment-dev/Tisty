@@ -4,8 +4,9 @@ use super::*;
 
 const ONE: &str = "one-plugin";
 
-fn soon(ms: u64) -> Option<Instant> {
-    Some(Instant::now() + Duration::from_millis(ms))
+fn soon(ms: u64) -> Option<Wait> {
+    let until = Instant::now() + Duration::from_millis(ms);
+    Some(Wait { until, lined: true })
 }
 
 fn waited<T>(work: impl Future<Output = T>) -> T {
@@ -197,4 +198,44 @@ fn only_what_changes_something_of_the_person_or_of_the_plugin_waits() {
     ] {
         assert!(!waits(method), "{method:?}");
     }
+}
+
+#[test]
+fn a_read_waits_for_what_is_left_over_and_never_gets_ahead_of_a_write() {
+    let calls = Calls::default();
+    let mut reads = filled(&calls);
+    let _line = calls.line_up(ONE, "write");
+    let read = Some(Wait {
+        until: Instant::now() + Duration::from_millis(200),
+        lined: false,
+    });
+    reads.pop();
+    let done = |_: Ticket| async { Ok("read") };
+    let said = waited(until_free(&calls, (ONE, "read"), read, done));
+    assert_eq!(said.map_err(|fault| fault.why), Err(Refused::Busy));
+
+    drop(_line);
+    let read = Some(Wait {
+        until: Instant::now() + Duration::from_secs(5),
+        lined: false,
+    });
+    assert_eq!(
+        waited(until_free(&calls, (ONE, "read"), read, done)).unwrap(),
+        "read"
+    );
+}
+
+#[test]
+fn what_only_reads_waits_longer_than_the_window_once_the_next_minor_is_served() {
+    for method in READS {
+        assert!(!waits(*method), "{method:?}");
+        assert_eq!(patience(*method).is_some(), NEXT, "{method:?}");
+    }
+    for door in tisty_plugin::family::doors() {
+        let wait = patience(Method::Next(door)).unwrap();
+        assert_eq!(wait.lined, door.does != Does::Reads, "{}", door.name);
+    }
+    let longest = Duration::from_millis(30_000);
+    assert!(READING > longest);
+    assert!(patience(Method::NetworkFetch).is_none());
 }

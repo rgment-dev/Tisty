@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::Refusal;
 use crate::archive::LIMITS;
+use crate::given;
 use crate::health::{HEALTH, Marks};
 use crate::locale;
 use crate::manifest::{self, Manifest, id_well_formed};
@@ -64,7 +65,7 @@ fn gather(folder: &Path, under: &str, into: &mut Gathered) -> io::Result<()> {
 }
 
 // The id may come from a document or a page, and `con.json` is a device on Windows whatever its folder.
-fn names_a_file(id: &str) -> bool {
+pub(crate) fn names_a_file(id: &str) -> bool {
     id_well_formed(id) && !names_a_device(id)
 }
 
@@ -75,7 +76,12 @@ pub fn record(cache: &Path, id: &str) -> Option<Installed> {
     }
     let bytes = std::fs::read(cache.join(RECORDS).join(format!("{id}.json"))).ok()?;
     let record = Installed::read(&bytes)?;
-    (record.id == id).then_some(record)
+    (record.id == id).then(|| given::told(cache, record))
+}
+
+/// As `record`, from what was just read of it.
+pub fn record_from(cache: &Path, bytes: &[u8]) -> Option<Installed> {
+    Installed::read(bytes).map(|record| given::told(cache, record))
 }
 
 /// All that is installed here, whether or not it may open.
@@ -90,7 +96,7 @@ pub fn installed(cache: &Path) -> Vec<Installed> {
             let stem = path.file_stem()?.to_str()?.to_owned();
             let record = Installed::read(&std::fs::read(&path).ok()?)?;
             (path.extension()? == "json" && record.id == stem && id_well_formed(&record.id))
-                .then_some(record)
+                .then(|| given::told(cache, record))
         })
         .collect()
 }
