@@ -54,6 +54,7 @@ Finishing, dropping and deleting are always yours.
 - **Keep a copy of a file** you point it at, on a task or inside a document.
 - **Add to your Diary**, while it is open to agents and only when you ask. Its words go at the end of today, or of a day gone by you name, under a line with the minute and its name.
 - **Read and search** what is already there, including the archive.
+  - If you write in your own words, in a document your agent sees, the name of something you hid from it, your agent reads it.
 - **Propose a change to your rules and skills in [Agents](AGENTS-Folder#a-proposal-from-your-agent)**: it stays apart, on the document's card, until you approve or discard it.
 - **Propose [something new](AGENTS-Folder#something-new-your-agent-proposes)** when you ask: a rule, a skill, a hook or a memory. It waits under **Waiting for you** and is no document until you approve it.
 

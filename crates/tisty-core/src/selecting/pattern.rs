@@ -32,6 +32,8 @@ pub enum Unfit {
     TooManyFields,
     #[error("a field takes 1 to 20 patterns, and all of them name the same parts")]
     Ways,
+    #[error("a field takes at most 20 other patterns beside what is asked of it")]
+    Beside,
     #[error("a mark names a field and says the computer once, as on-{{computer}}")]
     Mark,
 }
@@ -237,6 +239,68 @@ impl Wanted {
     }
 }
 
+/// What else some fields may say beside what is asked of them. Any other word in one of them is one nobody here knows,
+/// as a later Tisty or plugin may write.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    try_from = "BTreeMap<String, Vec<Pattern>>",
+    into = "BTreeMap<String, Vec<Pattern>>"
+)]
+pub struct Beside(BTreeMap<String, Vec<Pattern>>);
+
+impl Beside {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether one of its fields says something that is neither asked for nor allowed.
+    pub(super) fn strange(&self, wanted: &Wanted, fields: &[Field]) -> bool {
+        fields.iter().any(|field| {
+            let same = |key: &String| field.key.eq_ignore_ascii_case(key);
+            let Some((_, others)) = self.0.iter().find(|(key, _)| same(key)) else {
+                return false;
+            };
+            let asked = wanted.0.iter().find(|(key, _)| same(key));
+            let known: Vec<&Pattern> = asked
+                .into_iter()
+                .flat_map(|(_, ways)| ways.all())
+                .chain(others)
+                .collect();
+            let is_known = |value: &String| known.iter().any(|one| one.caught(value).is_some());
+            !field.values.iter().all(is_known)
+        })
+    }
+}
+
+impl TryFrom<BTreeMap<String, Vec<Pattern>>> for Beside {
+    type Error = Unfit;
+
+    fn try_from(said: BTreeMap<String, Vec<Pattern>>) -> Result<Self, Unfit> {
+        if said.len() > MOST_FIELDS {
+            return Err(Unfit::TooManyFields);
+        }
+        if said.values().any(|all| all.len() > MOST_WAYS) {
+            return Err(Unfit::Beside);
+        }
+        match apart(said.keys()) {
+            true => Ok(Self(said)),
+            false => Err(Unfit::Repeated),
+        }
+    }
+}
+
+impl From<Beside> for BTreeMap<String, Vec<Pattern>> {
+    fn from(one: Beside) -> Self {
+        one.0
+    }
+}
+
+// A header reads its fields whatever their case, so two that differ only in it are one.
+fn apart<'a>(mut keys: impl Iterator<Item = &'a String>) -> bool {
+    let mut seen = BTreeSet::new();
+    keys.all(|key| seen.insert(key.to_ascii_lowercase()))
+}
+
 /// Which field of a header names a computer, and how: `on-{computer}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Marking", into = "Marking")]
@@ -309,12 +373,11 @@ impl TryFrom<BTreeMap<String, Ways>> for Wanted {
             return Err(Unfit::Ways);
         }
         let mut seen = BTreeSet::new();
-        let mut keys = BTreeSet::new();
         let once = said
             .values()
             .flat_map(Ways::names)
             .all(|one| seen.insert(one))
-            && said.keys().all(|key| keys.insert(key.to_ascii_lowercase()));
+            && apart(said.keys());
         match once {
             true => Ok(Self(said)),
             false => Err(Unfit::Repeated),
