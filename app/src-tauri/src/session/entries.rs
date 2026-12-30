@@ -21,6 +21,11 @@ pub(super) fn moved(
     Some(read)
 }
 
+pub(super) fn told_of(kept: &Kept, read: Option<&entries::Reading>) -> Option<Op> {
+    let d = read?.news.clone()?;
+    Some(Op::DocEntry { id: kept.id, d })
+}
+
 impl Session {
     // One not kept is only read again: the ids are told apart from the older one the next time.
     pub(super) fn entries_seen(&self, file: &str, read: Option<entries::Reading>) {

@@ -25,6 +25,25 @@ fn card() -> DocCard {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+fn listed(card: DocCard) -> Listed<DocCard> {
+    Listed::whole(vec![card])
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn listed(card: DocCard) -> DocsListed {
+    DocsListed {
+        items: vec![DocListed {
+            card,
+            above: None,
+            fields: None,
+            words_fields: None,
+        }],
+        next: None,
+        apart: Vec::new(),
+    }
+}
+
 impl DocCard {
     pub(crate) fn example() -> Self {
         card()
@@ -110,20 +129,35 @@ const DELETES: &str = concat!(
     " No other byte of the document changes, but for the blank lines the entry leaves behind."
 );
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const WRONG_LIST: &str = "The folder is not an id, or after is not what next said.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const WRONG_LIST: &str = "The folder is not an id, after is not what next said, or every asks for something Tisty cannot look for.";
+
+macro_rules! all {
+    () => {
+        "Up to 500 at a time, oldest first, without their words. A locked or archived one comes only with docs.locked. A folder that is not there, or out of its reach, gives none."
+    };
+}
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const ALL: &str = all!();
+#[cfg(tisty_flag = "plugin_api_next")]
+const ALL: &str = concat!(
+    all!(),
+    " With every, only those that meet it, none when it names a folder or a document out of reach, and apart names the ones nobody can tell yet."
+);
+
 impl Described for DocsList {
     const MAY: &'static [&'static str] = &["docs.locked"];
     const TEXT: Text = Text {
         summary: "Lists the documents the plugin reaches.",
-        description: "Up to 500 at a time, oldest first, without their words. A locked or archived one comes only with docs.locked. A folder that is not there, or out of its reach, gives none.",
+        description: ALL,
         who: Who::Tisty,
         since: "1.0",
         result: "documents",
         refusals: &[
             (Refused::Denied, "The plugin lacks the permission."),
-            (
-                Refused::Invalid,
-                "The folder is not an id, or after is not what next said.",
-            ),
+            (Refused::Invalid, WRONG_LIST),
         ],
         limits: &[("itemsAtOnce", 500)],
     };
@@ -132,10 +166,10 @@ impl Described for DocsList {
         vec![Example {
             name: "The documents of a folder",
             args: json!({ "folder": FOLDER }),
-            value: Listed::whole(vec![DocCard {
+            value: listed(DocCard {
                 folder: Some(FOLDER.to_owned()),
                 ..card()
-            }]),
+            }),
         }]
     }
 }
