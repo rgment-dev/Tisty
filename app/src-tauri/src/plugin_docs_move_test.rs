@@ -311,8 +311,42 @@ fn an_idea_moved_to_a_document_arrives_at_its_end_with_its_day_and_colour() {
 }
 
 #[test]
-fn any_plugin_brings_the_first_idea_into_a_document_and_one_of_the_community_signs_it() {
-    for (who, by) in [(shower(), None), (guest(), Some(through_plugin(WRITER)))] {
+fn a_move_is_the_persons_only_out_of_the_document_in_view() {
+    for who in [shower(), guest()] {
+        for (kind, seen) in [
+            ("doc", true),
+            ("doc", false),
+            ("task", true),
+            ("task", false),
+        ] {
+            let room = seated();
+            let (sheet, there) = (room.sheet(SHEET), room.doc(OLD));
+            let hand = Hand {
+                doc: Some(if seen { &sheet } else { &there }.file.clone()),
+                chosen: true,
+                ..typed(&who, "ideas")
+            };
+            let mut args = json!({
+                "doc": sheet.file,
+                "heading": SECOND,
+                "print": tisty_core::docs::print_of_text(SHEET),
+                "kind": kind,
+            });
+            if kind == "doc" {
+                args["to"] = json!(there.file);
+            }
+
+            let method = Method::DocsMoveEntry;
+            let done = call(&room.session, &who, method, &args, &hand, &|| false).unwrap();
+
+            assert_eq!(done.told, !seen, "{} {kind}", who.id);
+        }
+    }
+}
+
+#[test]
+fn any_plugin_brings_the_first_idea_into_a_document_and_its_history_says_which() {
+    for who in [shower(), guest()] {
         let room = seated();
         let sheet = room.sheet(SHEET);
         let there = room.doc(OLD);
@@ -321,7 +355,7 @@ fn any_plugin_brings_the_first_idea_into_a_document_and_one_of_the_community_sig
 
         assert_eq!(room.body(&there), format!("{OLD}\n{ARRIVED}"));
         assert_eq!(room.body(&sheet), LEFT);
-        assert_eq!(room.noted_on(&there), by);
+        assert_eq!(room.noted_on(&there), Some(through_plugin(&who.id)));
     }
 }
 
@@ -444,8 +478,7 @@ fn what_an_official_moves_is_the_persons_own_and_not_told() {
             room.log()[before..].iter().all(|one| one.via.is_none()),
             "{kind}"
         );
-        assert_eq!(noted_via(&room), None, "{kind}");
-        assert_eq!(room.noted_on(&sheet), None);
+        assert_eq!(room.noted_on(&sheet), Some(through_plugin("ideas")));
         assert_eq!(room.edited_by(&sheet).as_deref(), Some("Ana"), "{kind}");
         if kind != "task" {
             let landed = room.doc_of(&written.said["id"]);
@@ -1048,7 +1081,15 @@ fn an_idea_that_arrived_but_could_not_leave_is_told_and_announced() {
         });
         let method = Method::DocsMoveEntry;
 
-        let done = call(&room.session, &who, method, &args, &at_it(&who), &meanwhile).unwrap();
+        let done = call(
+            &room.session,
+            &who,
+            method,
+            &args,
+            &facing(&at_it(&who), &args),
+            &meanwhile,
+        )
+        .unwrap();
 
         assert_eq!(asked.get(), 2);
         assert_eq!(done.said["removed"], false);

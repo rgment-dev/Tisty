@@ -319,6 +319,26 @@ fn a_plugin_draws_the_diary_by_choice_only_once_the_person_said_so() {
 }
 
 #[test]
+fn one_of_tistys_that_draws_the_type_of_another_was_not_chosen() {
+    let granted = docs_grants("diary", true, true);
+    let ideas = showing("ideas", Provenance::ReviewedToChangeTisty, "diary", granted);
+    let (sheets, approved) = kept_in(std::slice::from_ref(&ideas));
+    let chose = |chosen: &Chosen| sheets.chose(&approved, chosen, "diary", &ideas.0);
+
+    assert!(!chose(&Chosen::default()));
+    assert!(chose(&chosen_for(Some("ideas"))));
+}
+
+#[test]
+fn the_one_that_makes_a_type_needs_no_choice_to_draw_it() {
+    let (sheets, approved) = kept_in(&[notebook(true, true), reader(true, true)]);
+    let chose = |who: &Installed| sheets.chose(&approved, &Chosen::default(), OWN_KIND, who);
+
+    assert!(chose(&notebook(true, true).0));
+    assert!(!chose(&reader(true, true).0));
+}
+
+#[test]
 fn the_official_one_needs_no_choice_and_loses_it_to_the_one_chosen() {
     let (sheets, approved) = kept_in(&[community_diary("scribe"), official_diary()]);
     let diary = official_diary().0;
@@ -759,6 +779,224 @@ fn a_plugin_showing_the_type_of_another_needs_to_write_in_it_too() {
     let (sheets, approved) = kept_in(&[reader(true, false)]);
 
     assert!(room.mounted(&sheets, &approved, id).is_none());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn next_reader(writes: bool) -> (Installed, Opened) {
+    let (mut record, opened) = reader(true, writes);
+    record.api = "1.1.0".to_owned();
+    (record, opened)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn mounted_with(room: &Room, all: &[(Installed, Opened)], chosen: &Chosen) -> Option<Mounted> {
+    let (sheets, approved) = kept_in(all);
+    let id = room.of_kind(OWN_KIND);
+    let now = held(&room.session);
+    let today = jiff::civil::date(2026, 12, 21);
+    let root = now.paths.docs();
+    let kept = &now.state.docs[&id];
+    sheets.for_doc(&approved, chosen, &root, &now.state, kept, today)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn named(plugin: Option<&str>) -> Chosen {
+    Chosen {
+        kinds: [(OWN_KIND.to_owned(), plugin.map(str::to_owned))].into(),
+        answered: [OWN_KIND.to_owned()].into(),
+        ..Chosen::default()
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_that_only_reads_shows_the_type_of_another_once_chosen_and_says_it_cannot_write() {
+    let room = room();
+
+    let got = mounted_with(&room, &[next_reader(false)], &named(Some("reader"))).unwrap();
+
+    assert_eq!(got.plugin, "reader");
+    assert!(!got.sheet.writable);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_that_only_reads_takes_the_type_of_another_from_nobody_unasked() {
+    let room = room();
+    let all = [next_reader(false)];
+    let (sheets, approved) = kept_in(&all);
+
+    let ways = sheets.ways(&approved, &Chosen::default());
+    let way = the_way(&ways, OWN_KIND);
+
+    assert_eq!(way.plugin, None);
+    assert_eq!(way.others, text(&["reader"]));
+    assert_eq!(way.fresh, text(&["reader"]));
+    assert!(mounted_with(&room, &all, &Chosen::default()).is_none());
+    assert!(mounted_with(&room, &all, &named(None)).is_none());
+    assert!(mounted_with(&room, &all, &named(Some("gone"))).is_none());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn without_write(mut one: (Installed, Opened)) -> (Installed, Opened) {
+    one.0.granted.retain(|grant| grant.id != "docs.write");
+    // Taken back while required, the plugin would not open at all.
+    let mut asked = one.0.declared.iter_mut();
+    asked
+        .find(|grant| grant.id == "docs.write")
+        .unwrap()
+        .required = false;
+    one
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_whose_write_is_taken_back_still_shows_the_type_it_was_chosen_for_and_only_reads() {
+    let room = room();
+    let all = [without_write(next_reader(true))];
+
+    let got = mounted_with(&room, &all, &named(Some("reader"))).unwrap();
+
+    assert_eq!(got.plugin, "reader");
+    assert!(!got.sheet.writable);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_nobody_chose_loses_the_type_of_another_when_its_write_is_taken_back() {
+    let room = room();
+
+    let had = mounted_with(&room, &[next_reader(true)], &Chosen::default()).unwrap();
+    let all = [without_write(next_reader(true))];
+    let got = mounted_with(&room, &all, &Chosen::default());
+
+    assert!(had.sheet.writable);
+    assert!(got.is_none());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn being_written_down_as_who_shows_a_type_is_not_being_chosen_for_it() {
+    let room = room();
+    let (sheets, approved) = kept_in(&[next_reader(true)]);
+    let told = [(OWN_KIND.to_owned(), ["reader".to_owned()].into())].into();
+    let seen = Chosen {
+        told,
+        ..Chosen::default()
+    };
+    write(&seen, &room.private()).unwrap();
+    settled(&room.private(), &sheets, &approved, OWN_KIND).unwrap();
+    let kept = Chosen::read(&room.private());
+    assert_eq!(kept.kinds[OWN_KIND].as_deref(), Some("reader"));
+
+    let all = [without_write(next_reader(true))];
+    assert!(mounted_with(&room, &all, &kept).is_none());
+
+    let (sheets, approved) = kept_in(&all);
+    chose(
+        &room.private(),
+        &sheets,
+        &approved,
+        OWN_KIND,
+        Some("reader".to_owned()),
+    )
+    .unwrap();
+    let kept = Chosen::read(&room.private());
+    assert!(!mounted_with(&room, &all, &kept).unwrap().sheet.writable);
+}
+
+#[test]
+fn a_type_left_as_markdown_can_go_back_to_the_one_that_makes_it() {
+    let room = room();
+    let left = Chosen {
+        kinds: [(OWN_KIND.to_owned(), None)].into(),
+        ..Chosen::default()
+    };
+    let (sheets, approved) = kept_in(&[notebook(true, true)]);
+
+    let ways = sheets.ways(&approved, &left);
+
+    let way = the_way(&ways, OWN_KIND);
+    assert!(way.plain && way.plugin.is_none());
+    assert_eq!(way.others, text(&["notebook"]));
+    let ways = chose(
+        &room.private(),
+        &sheets,
+        &approved,
+        OWN_KIND,
+        Some("notebook".to_owned()),
+    );
+    assert!(ways.is_ok());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_let_write_only_in_another_folder_leaves_the_document_as_markdown_though_chosen() {
+    let room = room();
+    let had = mounted_with(&room, &[next_reader(true)], &named(Some("reader"))).unwrap();
+    let mut narrowed = next_reader(true);
+    let grants = narrowed.0.granted.iter_mut();
+    for one in grants.filter(|one| one.id == "docs.write") {
+        one.within = Some(Ulid::generate().to_string());
+    }
+
+    let got = mounted_with(&room, &[narrowed], &named(Some("reader")));
+
+    assert!(had.sheet.writable);
+    assert!(got.is_none());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn the_official_diary_whose_write_is_taken_back_still_opens_the_diary_unasked_and_only_reads() {
+    let room = room();
+    let page = room.diary();
+    let mut diary = without_write(official_diary());
+    diary.0.api = "1.1.0".to_owned();
+    let (sheets, approved) = kept_in(&[diary]);
+
+    let got = room.mounted(&sheets, &approved, page).unwrap();
+
+    assert_eq!(got.plugin, "diary");
+    assert_eq!(got.kind, "diary");
+    assert!(!got.sheet.writable);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn another_official_that_only_reads_does_not_take_the_diary_unasked() {
+    let room = room();
+    let page = room.diary();
+    let mut other = showing(
+        "ideas",
+        Provenance::ReviewedToChangeTisty,
+        "diary",
+        docs_for("ideas", "diary", true, false),
+    );
+    other.0.api = "1.1.0".to_owned();
+    let (sheets, approved) = kept_in(&[other]);
+    let chosen = Chosen {
+        kinds: [("diary".to_owned(), Some("ideas".to_owned()))].into(),
+        answered: ["diary".to_owned()].into(),
+        ..Chosen::default()
+    };
+
+    let unasked = room.mounted(&sheets, &approved, page);
+    let now = held(&room.session);
+    let (root, kept) = (now.paths.docs(), &now.state.docs[&page]);
+    let today = jiff::civil::date(2026, 12, 21);
+    let asked = sheets.for_doc(&approved, &chosen, &root, &now.state, kept, today);
+
+    assert!(unasked.is_none());
+    assert!(!asked.unwrap().sheet.writable);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_made_for_the_first_api_still_needs_to_write_in_the_type_of_another() {
+    let room = room();
+
+    assert!(mounted_with(&room, &[reader(true, false)], &named(Some("reader"))).is_none());
 }
 
 #[test]

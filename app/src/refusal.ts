@@ -277,6 +277,8 @@ const KNOWN = [
   "siteUnfit",
   "sitesFull",
   "undoChanged",
+  "undoNoPlace",
+  "undoSome",
   "writesBehind",
   "notKeptBefore",
   "cannotWrite",

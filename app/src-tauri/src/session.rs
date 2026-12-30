@@ -612,12 +612,7 @@ impl Session {
             && !(read && self.outwritten(kept, &said))
         {
             entries = entries::moved(self.paths.data(), kept, body, self.known.as_ref());
-            if let Some(news) = entries.as_ref().and_then(|one| one.news.clone()) {
-                told.push(Op::DocEntry {
-                    id: kept.id,
-                    d: news,
-                });
-            }
+            told.extend(entries::told_of(kept, entries.as_ref()));
             if said.news_for(kept) {
                 told.push(Op::DocSaid {
                     id: kept.id,

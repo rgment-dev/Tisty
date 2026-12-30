@@ -391,6 +391,48 @@ fn what_the_person_wrote_since_stays_when_they_come_back() {
 }
 
 #[test]
+fn a_press_makes_an_entry_the_persons_only_in_the_document_its_sheet_shows() {
+    let body = SHEET.replacen("view: notes", "view: notes\nbrainstorm: on", 1);
+    for who in [super::moves::shower(), scribe()].map(next) {
+        for seen in [true, false] {
+            let room = room();
+            let (doc, other) = (room.doc(&body), room.doc(&body));
+            let hand = Hand {
+                doc: Some(if seen { &doc } else { &other }.file.clone()),
+                chosen: true,
+                ..typed(&who, "ideas")
+            };
+            let run = |method, args: Value| {
+                let before = room.log().len();
+                let told = call(&room.session, &who, method, &args, &hand, &|| false);
+                let via = (!seen).then(|| through_plugin(&who.id));
+                let wrote: Vec<_> = room.log()[before..].to_vec();
+                assert!(
+                    !wrote.is_empty() && wrote.iter().all(|one| one.via == via),
+                    "{wrote:?}"
+                );
+                assert_eq!(told.unwrap().told, !seen, "{} {method:?}", who.id);
+            };
+            // What it said before is told as nobody's once it is first read.
+            listed(&room, &who, &doc);
+            run(
+                Method::DocsAddEntry,
+                json!({"doc": doc.file, "text": "Milk"}),
+            );
+            let all = listed(&room, &who, &doc);
+            let one = &all["items"][1];
+            let args = json!({"doc": doc.file, "print": one["print"], "entry": one["entry"]});
+            run(Method::DocsMoveEntry, args);
+
+            let gone = json!([{"entry": one["entry"], "print": one["print"]}]);
+            let args = json!({"id": doc.file, "entries": gone});
+            let (written, _) = removed(&room.session, &who, &args, &hand, &|| false).unwrap();
+            assert_eq!(written.told, !seen, "{}", who.id);
+        }
+    }
+}
+
+#[test]
 fn from_the_diary_an_entry_goes_only_by_the_hand_of_the_person() {
     let room = room();
     let mut who = next(official("diary", Reach::Diary));

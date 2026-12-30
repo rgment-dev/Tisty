@@ -31,6 +31,7 @@ use tisty_plugin::manifest::Root;
 use tisty_plugin::record::{Installed, Standing};
 
 use crate::plugin_capture::Captures;
+use crate::plugin_docs::HandAt;
 use crate::plugin_journal::hand_named;
 use crate::plugin_letting;
 use crate::{Session, held};
@@ -1214,7 +1215,7 @@ pub async fn plugin_call(
     call: String,
     method: String,
     args: Value,
-    hand: Option<String>,
+    hand: Option<HandAt>,
     page: Option<String>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -1240,7 +1241,7 @@ pub async fn plugin_call(
                     &app,
                     &label,
                     &record,
-                    (method, args, hand.as_deref()),
+                    (method, args, hand.as_ref()),
                     page.as_deref(),
                     &ticket,
                 )
@@ -1255,7 +1256,7 @@ pub(crate) fn answered(
     app: &tauri::AppHandle,
     label: &str,
     record: &Installed,
-    (method, args, hand): (Method, &Value, Option<&str>),
+    (method, args, hand): (Method, &Value, Option<&HandAt>),
     _page: Option<&str>,
     ticket: &Ticket,
 ) -> Result<Value, Fault> {

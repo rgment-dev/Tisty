@@ -397,8 +397,8 @@ export interface TistyMethods
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
    * Lists the versions there are of a document, the latest first. It needs what reading the
-   * document needs. Of one of a type kept apart, as the diary, only with docs.private for it.
-   * Permission `history.read` (risky). Since 1.1.
+   * document needs. Of one of a type kept apart, only with docs.private for that type. Permission
+   * `history.read` (risky). Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
@@ -697,9 +697,10 @@ export interface TistyMethods
    * Adds an entry to a type, the way that type is written. Under today for a type written by days,
    * or one more for a type written by entries. It is the person's own word when they pressed or
    * typed in the sheet of the plugin they chose for that type right before, once for each write, or
-   * when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and
-   * in a type written by days its words go under the minute and the plugin's name. A note under a
-   * day holds up to 140 characters, and an entry as many as its type takes. With doc in place of
+   * when its words are the ones they wrote in the quick capture. In a document that is there
+   * already, it is only while that sheet shows that very document. Otherwise it is the plugin's,
+   * and in a type written by days its words go under the minute and the plugin's name. A note under
+   * a day holds up to 140 characters, and an entry as many as its type takes. With doc in place of
    * kind, it goes in any document docs.listEntries reads: a note where the document is seen as
    * notes, and a section anywhere else. A document written by days takes its entries by kind. No
    * byte of the others changes, and the answer names the new one by an id that lasts. Permission
@@ -809,7 +810,7 @@ export interface TistyMethods
   "store.list": { args: StoreListArgs; value: ListOfKey };
   /**
    * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
-   * from the manifest: only the names of agents and skills are free. A row that names what the
+   * from the manifest: only the names of its groups and notes are free. A row that names what the
    * plugin may not read, or what is not under the root, is left out without a word, and a document
    * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
    * on this computer and shows it when it opens, until the plugin is turned off, removed or
