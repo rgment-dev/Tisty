@@ -1185,8 +1185,7 @@ mod next {
     }
 
     #[test]
-    fn where_a_reference_leads_is_not_told_when_it_is_of_a_computer_or_holds_a_key_however_it_got_here()
-     {
+    fn a_folder_of_a_computer_and_a_key_in_an_address_are_never_told_however_they_got_here() {
         let tmp = room();
         let mut state = State::default();
         let id = task_in(&mut state, "Referring", None);
@@ -1218,9 +1217,10 @@ mod next {
         // What it was called stays, and where it led is told to nobody.
         let all = said["references"].as_array().unwrap();
         for one in all.iter().filter(|one| one["title"] != "commit") {
-            let leads = match one["title"] == "page" {
-                true => json!("https://example.com/a"),
-                false => Value::Null,
+            let leads = match one["title"].as_str() {
+                Some("page") => json!("https://example.com/a"),
+                Some("key") => json!("https://example.com/p"),
+                _ => Value::Null,
             };
             assert_eq!(one["target"], leads, "{one}");
         }
