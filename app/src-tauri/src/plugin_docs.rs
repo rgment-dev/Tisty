@@ -419,6 +419,9 @@ impl Asked<'_> {
             .filter(|kept| doc_within(&now.state, self.record, kept, self.opens))
             .ok_or(Refused::Missing)?;
         let opened = open_to_change(now, self.through(), kept)?;
+        // Those of another computer are only read here, by a plugin as by the person.
+        crate::answers::agents_homes::read_here(now, &kept.file)
+            .map_err(|why| because(Refused::Unfit, why))?;
         let class = policy::class_held(&root, &now.state, kept);
         let file = kept.file.clone();
         let was = docs::read(&root, &file).map_err(unread)?;

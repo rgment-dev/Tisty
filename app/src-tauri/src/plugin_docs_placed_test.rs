@@ -713,10 +713,8 @@ fn nothing_is_taken_out_of_what_an_assistant_reads() {
 fn a_note_goes_elsewhere_with_its_title_and_leaves_the_rest_as_it_was() {
     let room = super::moves::seated();
     let mut who = next(scribe());
-    for (id, reach) in [("tasks.write", Reach::Everything)] {
-        who.declared.push(grant(id, reach.clone()));
-        who.granted.push(grant(id, reach));
-    }
+    who.granted.push(grant("tasks.write", Reach::Everything));
+    who.declared.clone_from(&who.granted);
     let doc = room.doc("---\nview: notes\n---\n\n> [!IDEA] Groceries\n> milk\n\nMine.\n");
     let one = listed(&room, &who, &doc)["items"][0].clone();
     let args =
@@ -790,4 +788,42 @@ fn what_comes_back_is_never_written_over_words_that_nobody_read() {
     assert_eq!(refused.unwrap_err().code, "undoChanged");
     drop(now);
     assert_eq!(room.body(&doc), "# Any\n\nSaved meanwhile.\n");
+}
+
+#[test]
+fn what_is_another_computers_is_only_read_here_by_a_plugin_too() {
+    let room = room();
+    let agents = room.folder("AGENTS", Some("robot"));
+    let who = holds(&[("docs.add", Reach::Root(Root::Agents))]);
+    let here = crate::held(&room.session).store.device().clone();
+    for (computer, open) in [
+        (tisty_core::DeviceId("dev_laptop".into()), false),
+        (here, true),
+    ] {
+        let id = Ulid::generate();
+        let d = tisty_core::event::FolderAdd {
+            name: "Laptop".into(),
+            order: "a0".into(),
+            parent: Some(agents),
+            icon: None,
+            color: None,
+            computer: Some(computer.clone()),
+        };
+        // Only a computer makes the folder of its own.
+        let mut now = crate::held(&room.session);
+        let made = Op::FolderAdd { id, d };
+        if open {
+            now.commit(made).unwrap();
+        } else {
+            let mut theirs = tisty_core::Store::open(now.paths.store(), computer).unwrap();
+            theirs.append(made).unwrap();
+            now.reload().unwrap();
+        }
+        drop(now);
+        let card = room.doc_in(CARD, Some(id));
+        let args = json!({"id": card.file, "text": "Be kind."});
+        let said = does(&room, &who, Method::DocsAppend, args);
+        assert_eq!(said.is_ok(), open, "{:?}", said.err());
+        assert_eq!(room.body(&card) != CARD, open);
+    }
 }
