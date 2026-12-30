@@ -9,7 +9,9 @@ vi.mock("../api/plugins", () => ({
   callToken: () => "token",
 }));
 vi.mock("../api/pluginMirrors", () => ({ pluginMirroredYes: vi.fn() }));
+vi.mock("../api/documentTypes", () => ({ documentTypes: vi.fn() }));
 
+import { type DocumentTypes, documentTypes } from "../api/documentTypes";
 import { type MirrorShown, type MirrorsShown, pluginMirroredYes } from "../api/pluginMirrors";
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
@@ -22,6 +24,7 @@ import { SETTLES_MS } from "../ui/settled";
 
 const call = vi.mocked(pluginCall);
 const yes = vi.mocked(pluginMirroredYes);
+const types = vi.mocked(documentTypes);
 const plugin = { id: "acme", name: "Acme", granted: ["mirror.out"], hears: [] };
 const kept: MirrorsSet = { answer: "done", mirrors: ["notes"], changes: [], more: false };
 const DECLINED = { answer: "declined", mirrors: [], changes: [], more: false };
@@ -74,6 +77,7 @@ beforeEach(() => {
   forgetNoes();
   call.mockReset().mockResolvedValue(shown(one()));
   yes.mockReset().mockResolvedValue(kept);
+  types.mockReset().mockRejectedValue(new Error("nobody told"));
 });
 
 afterEach(() => {
@@ -214,6 +218,38 @@ describe("a plugin that asks to keep files in step", () => {
       screen.getByText(said);
     await press(t("cancel"));
     expect(await asked).toEqual(DECLINED);
+  });
+
+  it("calls each type as Tisty does, and tells apart two that go by one name", async () => {
+    const row = (kind: string, title: string | null) => ({ kind, title, titles: {} });
+    types.mockResolvedValue({
+      types: [row("rule", "Rule"), row("note", "Note"), row("memo", "Note"), row("bare", null)],
+    } as unknown as DocumentTypes);
+    const { of } = one();
+    const kinds = ["rule", "note", "bare", "doc", "diary"];
+    call.mockResolvedValue(shown(one({ of: { ...of, titles: [], kinds } })));
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    const said = ["Rule", "Note (note)", "bare", t("refKindDoc"), t("diary")].join(", ");
+    screen.getByText(fill("pluginMirrorKinds", said));
+    await press(t("cancel"));
+    await asked;
+  });
+
+  it("keeps the answers and what went wrong out of what is scrolled", async () => {
+    yes.mockRejectedValue({ code: "mirrorsChanged" });
+    render(<PluginAsking />);
+    const asked = ask();
+    const refused = expect(asked).rejects.toMatchObject({ code: "changed" });
+    await settle();
+    const go = screen.getByRole("button", { name: t("pluginMirrorsYes") });
+    expect(go.closest(".scroller")).toBeNull();
+    expect(screen.getByText("Trip.md").closest(".scroller")).not.toBeNull();
+    await user.click(go);
+    expect((await screen.findByRole("alert")).closest(".scroller")).toBeNull();
+    await press(t("close"));
+    await refused;
   });
 
   it("shows where a filter puts each file, and the words the plugin adds on top", async () => {

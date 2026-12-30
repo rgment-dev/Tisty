@@ -1,4 +1,5 @@
-import { type MirrorsShown, pluginMirroredYes } from "../../api/pluginMirrors";
+import { namesOfTypes } from "../../anyDocumentType";
+import { type MirrorShown, type MirrorsShown, pluginMirroredYes } from "../../api/pluginMirrors";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { askPerson, oneAtATime } from "../asking";
 import { BridgeRefusal, type Waiting } from "../bridge";
@@ -28,6 +29,11 @@ const onlyTries = (args: unknown) => (args as { try?: unknown } | null)?.try ===
 
 const codeOf = (problem: unknown) => (problem as { code?: unknown } | undefined)?.code;
 
+const named = async (one: MirrorShown): Promise<MirrorShown> => ({
+  ...one,
+  of: { ...one.of, kinds: await namesOfTypes(one.of.kinds) },
+});
+
 async function askedOnce(
   plugin: OpenPlugin,
   hand: Hand,
@@ -37,8 +43,9 @@ async function askedOnce(
 ): Promise<MirrorsSet> {
   if (!(await hand.claimToAsk())?.()) throw handless();
   if (saidEnough(plugin)) return DECLINED;
-  const shown = (await called(plugin.id, MIRROR_SET, args, signal)) as MirrorsShown;
-  if (shown.done) return shown.done;
+  const told = (await called(plugin.id, MIRROR_SET, args, signal)) as MirrorsShown;
+  if (told.done) return told.done;
+  const shown = { ...told, mirrors: await Promise.all(told.mirrors.map(named)) };
   let set: MirrorsSet = DECLINED;
   let stopped: keyof typeof STOPPED | undefined;
   const marked = await waiting(

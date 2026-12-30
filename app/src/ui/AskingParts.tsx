@@ -51,9 +51,9 @@ export function useAnswer(question: Question) {
   return { ready: settled && !busy, busy, trouble, left, spent, no, yes };
 }
 
-export function Trouble({ said }: { said?: string }) {
+export function Trouble({ said, foot }: { said?: string; foot?: boolean }) {
   return said ? (
-    <p role="alert" className="mt-3 text-[12.5px] text-urgent">
+    <p role="alert" className={`${foot ? "mb-3" : "mt-3"} text-[12.5px] text-urgent`}>
       {said}
     </p>
   ) : null;
@@ -63,19 +63,21 @@ interface Answering {
   readonly answer: ReturnType<typeof useAnswer>;
   readonly yes: string;
   readonly no?: string;
+  /** At the foot of the dialog, always in sight, and not after what it says. */
+  readonly foot?: boolean;
   // What keeps the yes waiting: the ids of what is still to be read whole, and whether it is.
   readonly reads?: string;
   readonly unread?: boolean;
 }
 
-export function Answers({ answer, yes, no: refusal, reads, unread }: Answering) {
+export function Answers({ answer, yes, no: refusal, foot, reads, unread }: Answering) {
   const { ready, busy, spent, no, yes: said } = answer;
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (spent && !busy) first.current?.focus({ preventScroll: true });
   }, [spent, busy]);
   return (
-    <div className="mt-5 flex justify-end gap-2">
+    <div className={`${foot ? "" : "mt-5 "}flex flex-wrap justify-end gap-2`}>
       <button
         ref={first}
         type="button"
