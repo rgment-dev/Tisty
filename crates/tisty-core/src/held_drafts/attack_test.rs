@@ -253,6 +253,7 @@ fn a_hand_never_comes_back_through_joins_landings_or_going_apart() {
                 by: match hand {
                     true => By {
                         hand: Some("diary".into()),
+                        shown: None,
                         talks: false,
                     },
                     false => By::default(),

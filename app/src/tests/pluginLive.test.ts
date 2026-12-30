@@ -353,6 +353,33 @@ describe("what a page watches", () => {
     answers(null);
   });
 
+  it("reads again at first, and never answers busy, when its reach moves as it is read", async () => {
+    const one = opened();
+    let times = 0;
+    watched.mockImplementation(async () => {
+      times += 1;
+      if (times < 3) move("reach", "acme");
+      return times === 1 ? whole(["a"]) : null;
+    });
+
+    await expect(begun(one)).resolves.toEqual({ watch: "w-1" });
+
+    expect(times).toBe(3);
+    expect(one.told()).toEqual([{ watch: "w-1", kind: "whole", value: ["a"] }]);
+  });
+
+  it("still refuses at first what it may no longer read", async () => {
+    const one = opened();
+    watched.mockImplementationOnce(async () => {
+      move("reach", "acme");
+      return whole(["a"]);
+    });
+    watched.mockRejectedValue(refusal("denied"));
+
+    await expect(begun(one)).rejects.toMatchObject({ code: "denied" });
+    expect(one.told()).toEqual([]);
+  });
+
   it("tells once what it read while its reach moved, if it may still read it", async () => {
     const one = opened();
     await begun(one);

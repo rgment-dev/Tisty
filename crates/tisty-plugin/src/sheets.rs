@@ -57,6 +57,17 @@ pub fn owner_of(kind: &str) -> Option<&str> {
     kind.split_once('/').map(|(owner, _)| owner)
 }
 
+// Tisty's own types name nobody, so whoever makes each is said here.
+const OF_TISTY: [(&str, &str); 2] = [("diary", "diary"), ("ideas", "ideas")];
+
+/// Whether that type is this plugin's, so showing it needs no choice of the person.
+pub fn makes(record: &Installed, kind: &str) -> bool {
+    match owner_of(kind) {
+        Some(owner) => owner == record.id,
+        None => record.is_official() && OF_TISTY.contains(&(kind, record.id.as_str())),
+    }
+}
+
 pub fn permission_for(plugin: &str, kind: &str) -> &'static str {
     match owner_of(kind) == Some(plugin) {
         true => OWN,

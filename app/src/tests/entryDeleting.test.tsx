@@ -21,6 +21,7 @@ const call = vi.mocked(pluginCall);
 const yes = vi.mocked(pluginEntryYes);
 const ENTRY = "docs.deleteEntry";
 const ARGS = { id: "month", print: "before", entry: "0.1" };
+const SHEET = { kind: "diary", doc: "month" };
 const plugin = { id: "acme", name: "Acme", granted: ["docs.write"], hears: [] };
 
 const pressed = () => {
@@ -29,7 +30,7 @@ const pressed = () => {
   return gesture;
 };
 const deleting = (gesture = pressed()) =>
-  deletesEntries(plugin as unknown as OpenPlugin, "diary", gesture)[ENTRY].run(ARGS);
+  deletesEntries(plugin as unknown as OpenPlugin, SHEET, gesture)[ENTRY].run(ARGS);
 
 const answer = async (word: Parameters<typeof t>[0]) => {
   await screen.findByRole("dialog");
@@ -68,8 +69,8 @@ describe("a page asks to take an entry out", () => {
     await answer("pluginWriteYesStrikes");
 
     await expect(answered).resolves.toStrictEqual({ answer: "done", print: "after" });
-    expect(call).toHaveBeenCalledExactlyOnceWith("acme", ENTRY, ARGS, "token", "diary");
-    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", ARGS, "diary");
+    expect(call).toHaveBeenCalledExactlyOnceWith("acme", ENTRY, ARGS, "token", SHEET);
+    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", ARGS, SHEET);
   });
 
   it("asks again after a no, once the person presses again", async () => {

@@ -330,8 +330,8 @@ export interface TistyMethods
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
    * Lists the versions there are of a document, the latest first. It needs what reading the
-   * document needs. Of one of a type kept apart, as the diary, only with docs.private for it.
-   * Permission `history.read` (risky). Since 1.1.
+   * document needs. Of one of a type kept apart, only with docs.private for that type. Permission
+   * `history.read` (risky). Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
@@ -617,9 +617,10 @@ export interface TistyMethods
    * Adds an entry to a type, the way that type is written. Under today for a type written by days,
    * or one more for a type written by entries. It is the person's own word when they pressed or
    * typed in the sheet of the plugin they chose for that type right before, once for each write, or
-   * when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and
-   * in the diary its words go under the minute and the plugin's name. An idea or a note holds up to
-   * 140 characters. Permission `docs.write` (medium). Since 1.0.
+   * when its words are the ones they wrote in the quick capture. In a document that is there
+   * already, it is only while that sheet shows that very document. Otherwise it is the plugin's,
+   * and in the diary its words go under the minute and the plugin's name. An idea or a note holds
+   * up to 140 characters. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
   /**
@@ -707,7 +708,7 @@ export interface TistyMethods
   "store.list": { args: StoreListArgs; value: ListOfKey };
   /**
    * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
-   * from the manifest: only the names of agents and skills are free. A row that names what the
+   * from the manifest: only the names of its groups and notes are free. A row that names what the
    * plugin may not read, or what is not under the root, is left out without a word, and a document
    * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
    * on this computer and shows it when it opens, until the plugin is turned off, removed or

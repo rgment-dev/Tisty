@@ -1,6 +1,6 @@
 import { callToken, pluginPageGone, pluginPageRead } from "../../api/plugins";
 import type { Bridge, Method, Methods, Wiring } from "../bridge";
-import { called, HOLD_METHOD, triesAgain } from "../methods";
+import { called, HOLD_METHOD, handAt, triesAgain } from "../methods";
 import { wasStopped } from "../unlanded";
 import type { Family } from "./family";
 import type { DraftCard, DraftsGetArgs, DraftsHoldArgs, ListOfDraftCard, Settled } from "./types";
@@ -65,7 +65,7 @@ export function holdsWords(
       ...method,
       run: async (args, signal, _waiting, hand) => {
         const typed = await hand;
-        const work = called(plugin, name, args, signal, typed?.kind, page);
+        const work = called(plugin, name, args, signal, typed && handAt(typed), page);
         const value = await follows(work).catch(async (error: unknown) => {
           if (triesAgain(error)) typed?.back();
           // With its page stopped, whoever tells the person of what was left has the words.
