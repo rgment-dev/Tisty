@@ -41,10 +41,10 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
     let mut here = false;
     let heads = heads(text);
     let mut heads = heads.iter().peekable();
-    let mut from = 0;
-    while from <= text.len() {
-        let long = text[from..].find('\n');
-        let ends = long.map_or(text.len(), |long| from + long);
+    for line in text.split('\n') {
+        let start = line.as_ptr() as usize - text.as_ptr() as usize;
+        let said = written_out(line);
+        let (from, ends) = (start + said.start, start + said.end);
         let mut at = from;
         while at < ends {
             let rest = &text[at..ends];
@@ -132,15 +132,86 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
             }
             at += said.end;
         }
-        if long.is_none() {
-            break;
-        }
-        from = ends + 1;
     }
     found.extend(spans.into_iter().map(|one| Hidden {
         at: view.span(one.at.clone()),
         ..one
     }));
+}
+
+const WRITES_OUT: [&str; 4] = ["echo ", "printf ", "print ", "Write-Output "];
+const WRITES_WHAT_COMES: [&str; 4] = ["tee ", "out-file", "add-content", "set-content"];
+const BEFORE_WHAT_IT_WRITES: [&str; 5] = ["-n ", "-e ", "-E ", "'%s\\n' ", "\"%s\\n\" "];
+
+/// echo 'a row' >> file: only what goes to the file is of the key.
+fn written_out(line: &str) -> Range<usize> {
+    let whole = 0..line.len();
+    let bare = line.trim_start_matches([' ', '\t', '(', '@']);
+    let shell = WRITES_OUT.iter().find_map(|one| bare.strip_prefix(one));
+    let mut said = shell.unwrap_or(bare);
+    while let Some(rest) = BEFORE_WHAT_IT_WRITES
+        .iter()
+        .filter(|_| shell.is_some())
+        .find_map(|one| said.trim_start().strip_prefix(one))
+    {
+        said = rest;
+    }
+    // The line break it writes after each row cuts this very line in two.
+    if shell.is_some() && matches!(said, "'%s" | "\"%s") {
+        return line.len()..line.len();
+    }
+    said = said.trim_start();
+    // And leaves the quote it closes before the row of the next one.
+    said = ["' ", "\" "]
+        .iter()
+        .find_map(|one| said.strip_prefix(one))
+        .filter(|one| one.starts_with(['"', '\'']))
+        .unwrap_or(said);
+    let from = line.len() - said.len();
+    let quote = said.chars().next().filter(|one| matches!(one, '"' | '\''));
+    let long = match quote {
+        Some(quote) => said[1..].find(quote).map(|long| long + 2),
+        None => said.find(['>', '|']).filter(|_| shell.is_some()),
+    };
+    match long.filter(|long| goes_to_a_file(&said[*long..], shell.is_some())) {
+        Some(long) => from..from + long,
+        None if shell.is_some() => from..line.len(),
+        None => whole,
+    }
+}
+
+// Anything that may be a row of the key itself is no name of a file.
+fn goes_to_a_file(rest: &str, in_a_shell: bool) -> bool {
+    let bare = rest.trim_start();
+    if bare.len() == rest.len() && !in_a_shell {
+        return false;
+    }
+    if let Some(next) = bare.strip_prefix('|') {
+        let next = next.trim_start().to_ascii_lowercase();
+        return WRITES_WHAT_COMES.iter().any(|one| next.starts_with(one))
+            && !next.contains([';', '&', '|'])
+            && !next.contains("----")
+            && !holds_a_row(&next);
+    }
+    let file = bare.trim_start_matches('>');
+    let of_the_key = holds_a_row(file);
+    let file = file.trim_matches([' ', ')', '"', '\'']);
+    file.len() < bare.len()
+        && bare.starts_with('>')
+        && !file.is_empty()
+        && !file.contains(char::is_whitespace)
+        && !file.contains("--")
+        && !of_the_key
+}
+
+fn holds_a_row(text: &str) -> bool {
+    text.split(|one: char| !one.is_ascii() || !of_a_key(one as u8))
+        .filter(|one| one.len() >= ROW)
+        .any(|one| {
+            let at = one.as_ptr() as usize - text.as_ptr() as usize;
+            let is_a_path = one.starts_with('/') || text[..at].ends_with('$');
+            !is_a_path || one.split('/').any(|name| name.len() >= ROW)
+        })
 }
 
 fn dashes_before(text: &str, at: usize) -> usize {
