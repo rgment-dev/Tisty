@@ -25,7 +25,10 @@ export interface MirrorListArgs {
   readonly mirror?: string;
   /** One thing, or a folder for all in it. Left out, all. */
   readonly of?: Thing;
-  /** Whether to tell too the files of its places that no mirror keeps. It needs mirror.in. */
+  /**
+   * Whether to tell too the files of its places that no mirror keeps. It needs mirror.in and
+   * files.read.
+   */
   readonly unjoined?: boolean;
 }
 
@@ -96,7 +99,8 @@ export interface Filter {
   /**
    * What else a field may say, by its name, beside what fields asks of it: words or patterns, up to
    * 20, or none. A document where it says anything else is held, neither in nor out, as a later
-   * version may write what this one does not know.
+   * version may write what this one does not know. So is one where it says two things that fit what
+   * fields or marked ask of it.
    */
   readonly beside?: Readonly<Record<string, readonly string[]>>;
   /** Whose computer its folder is for, any of these. Left out, any computer. */
@@ -409,7 +413,10 @@ export interface MirrorTo {
 export type MirrorWay =
   /** What is in Tisty goes to the files. It needs mirror.out. */
   | "out"
-  /** What is in the files comes to Tisty. It needs mirror.in. */
+  /**
+   * What is in the files comes to Tisty: nothing before the person says yes to the mirror, and with
+   * asks.in nothing without their yes each time. It needs mirror.in.
+   */
   | "in"
   /** Each side takes what changes in the other. It needs both. */
   | "both";
@@ -418,7 +425,10 @@ export type MirrorWay =
 export interface MirrorsSet {
   /** How it ended. Done too when it only tried. */
   readonly answer: Outcome;
-  /** What changed, or what would. */
+  /**
+   * What changed, or what would. With try, a file no mirror keeps yet is told only to who has
+   * files.read, and more says that there are others.
+   */
   readonly changes: readonly MirrorChange[];
   /** The names of the mirrors, in the order they were asked for. Empty when none is kept. */
   readonly mirrors: readonly string[];

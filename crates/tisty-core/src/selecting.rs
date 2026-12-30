@@ -95,8 +95,8 @@ pub struct Selected<'a> {
     /// Those nobody can tell yet: their files are in the cloud or do not open, a header past the limits hides whose
     /// computer they are for, or an assistant that is gone made them. They did not leave the selection.
     pub unread: Vec<&'a Kept>,
-    /// Those that are all that is asked, but a field `beside` names says something nobody here knows. They did not leave
-    /// the selection either.
+    /// Those that are all that is asked, but a field `beside` names says something nobody here knows, or says twice what
+    /// is asked of it or whose computer it is for. They did not leave the selection either.
     pub strange: Vec<&'a Kept>,
 }
 
@@ -123,6 +123,13 @@ impl Selection {
             let told = header.as_deref().is_some_and(|one| self.tells(one));
             if (!told && self.judges(state, kept)) || (self.made_here && homeless(state, kept)) {
                 selected.unread.push(kept);
+                continue;
+            }
+            if header
+                .as_deref()
+                .is_some_and(|one| self.torn(state, kept, one))
+            {
+                selected.strange.push(kept);
                 continue;
             }
             let Some(one) = self.picked(state, kept, header) else {
@@ -187,6 +194,21 @@ impl Selection {
     fn tells(&self, header: &str) -> bool {
         (self.mark().is_none() && self.beside.is_empty())
             || !(header == TOO_LONG || front::past(header))
+    }
+
+    /// Whether it is all that is asked, but says twice, and not alike, one of the things only one can be.
+    fn torn(&self, state: &State, kept: &Kept, header: &str) -> bool {
+        if self.beside.is_empty() {
+            return false;
+        }
+        let fields = front::fields(header);
+        let folder = folders_up(state, kept);
+        let mark = self.mark().filter(|one| self.beside.names(one.field()));
+        let computers = mark.is_some_and(|one| one.torn(&fields, computer_of(state, &folder)));
+        (computers || self.beside.torn(&self.fields, &fields))
+            && (computers || self.agrees(state, kept, &fields))
+            && self.fields.said_by(&fields)
+            && (self.kinds.is_empty() || self.of_a_kind(state, kept, header))
     }
 
     fn agrees(&self, state: &State, kept: &Kept, fields: &[front::Field]) -> bool {
