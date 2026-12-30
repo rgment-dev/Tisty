@@ -363,7 +363,8 @@ pub struct Settled {
     pub answer: Outcome,
     /// What it made or changed, once done. Empty otherwise.
     pub things: Vec<Thing>,
-    /// Names what the one thing it wrote says now, to send with the next write. Null when there is none, or several.
+    /// Names what the one thing it wrote said right after, to send with the next write. When nothing had to change, what it
+    /// says. Null when there is none, or several.
     pub print: Option<String>,
     /// What reviews.open takes to show it, while it waits. Null otherwise.
     pub review: Option<String>,

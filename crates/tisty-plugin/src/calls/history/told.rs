@@ -4,7 +4,7 @@ use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
 use crate::calls::things::told::{
-    AT, BARRED, BEHIND, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, NO_CLICK,
+    AT, BARRED, BEHIND, BUSY, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, NO_CLICK,
 };
 use crate::calls::things::{Maker, Outcome};
 
@@ -26,7 +26,18 @@ impl Described for HistoryKeep {
         summary: "Keeps a version of a document, a file or own data.",
         description: "The person sees what is kept in Settings, and may delete it there. That of a file stays on this computer.",
         result: "kept",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, LOCKED, FULL],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            BEHIND,
+            BUSY,
+            FULL,
+            (
+                Refused::Unfit,
+                "It is not something Tisty keeps versions of.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
