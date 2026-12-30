@@ -140,41 +140,67 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
 }
 
 const WRITES_OUT: [&str; 4] = ["echo ", "printf ", "print ", "Write-Output "];
+const WRITES_WHAT_COMES: [&str; 4] = ["tee ", "out-file", "add-content", "set-content"];
 const BEFORE_WHAT_IT_WRITES: [&str; 5] = ["-n ", "-e ", "-E ", "'%s\\n' ", "\"%s\\n\" "];
 
 /// echo 'a row' >> file: only what goes to the file is of the key.
 fn written_out(line: &str) -> Range<usize> {
+    let whole = 0..line.len();
     let bare = line.trim_start_matches([' ', '\t', '(', '@']);
-    let mut said = WRITES_OUT
-        .iter()
-        .find_map(|one| bare.strip_prefix(one))
-        .unwrap_or(bare);
-    if said.len() == bare.len() && !bare.starts_with(['"', '\'']) {
-        return 0..line.len();
-    }
+    let shell = WRITES_OUT.iter().find_map(|one| bare.strip_prefix(one));
+    let mut said = shell.unwrap_or(bare);
     while let Some(rest) = BEFORE_WHAT_IT_WRITES
         .iter()
+        .filter(|_| shell.is_some())
         .find_map(|one| said.trim_start().strip_prefix(one))
     {
         said = rest;
     }
     // The line break it writes after each row cuts this very line in two.
-    if matches!(said, "'%s" | "\"%s") {
+    if shell.is_some() && matches!(said, "'%s" | "\"%s") {
         return line.len()..line.len();
     }
-    let to_a_file = said.rfind('>').filter(|at| {
-        let file = said[at + 1..].trim_matches([' ', ')', '"', '\'']);
-        !file.is_empty() && !file.contains(char::is_whitespace)
-    });
-    let to_another = || {
-        let at = said.rfind('|')?;
-        let next = said[at + 1..].trim_start();
-        next.starts_with(|one: char| one.is_ascii_alphabetic())
-            .then_some(at)
-    };
-    let long = to_a_file.or_else(to_another).unwrap_or(said.len());
+    said = said.trim_start();
+    // And leaves the quote it closes before the row of the next one.
+    said = ["' ", "\" "]
+        .iter()
+        .find_map(|one| said.strip_prefix(one))
+        .filter(|one| one.starts_with(['"', '\'']))
+        .unwrap_or(said);
     let from = line.len() - said.len();
-    from..from + said[..long].trim_end_matches(['>', ' ']).len()
+    let quote = said.chars().next().filter(|one| matches!(one, '"' | '\''));
+    let long = match quote {
+        Some(quote) => said[1..].find(quote).map(|long| long + 2),
+        None => said.find(['>', '|']).filter(|_| shell.is_some()),
+    };
+    match long.filter(|long| goes_to_a_file(&said[*long..], shell.is_some())) {
+        Some(long) => from..from + long,
+        None if shell.is_some() => from..line.len(),
+        None => whole,
+    }
+}
+
+// Anything that may be a row of the key itself is no name of a file.
+fn goes_to_a_file(rest: &str, in_a_shell: bool) -> bool {
+    let bare = rest.trim_start();
+    if bare.len() == rest.len() && !in_a_shell {
+        return false;
+    }
+    if let Some(next) = bare.strip_prefix('|') {
+        let next = next.trim_start().to_ascii_lowercase();
+        return WRITES_WHAT_COMES.iter().any(|one| next.starts_with(one));
+    }
+    let file = bare.trim_start_matches('>');
+    let of_the_key = file
+        .split(|one: char| !one.is_ascii() || !of_a_key(one as u8))
+        .any(|one| one.len() >= ROW);
+    let file = file.trim_matches([' ', ')', '"', '\'']);
+    file.len() < bare.len()
+        && bare.starts_with('>')
+        && !file.is_empty()
+        && !file.contains(char::is_whitespace)
+        && !file.contains("--")
+        && !of_the_key
 }
 
 fn dashes_before(text: &str, at: usize) -> usize {

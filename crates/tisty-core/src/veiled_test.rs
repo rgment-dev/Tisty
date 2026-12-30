@@ -1866,6 +1866,22 @@ fn a_private_key_that_a_shell_writes_row_by_row_goes_whole() {
 }
 
 #[test]
+fn a_key_behind_a_sign_that_only_looks_like_one_of_a_shell_stays_hidden() {
+    let row = "MIIEvQIB".repeat(6);
+    let begins = format!("{0}BEGIN PRIVATE KEY", "-".repeat(5));
+    for (before, after) in [
+        ("\"", ">"),
+        ("\"", "\"|"),
+        ("'", "<br>"),
+        ("\"", "\" | "),
+        ("echo '", "' >"),
+    ] {
+        let text = format!("{before}{begins}{after}{row}\n");
+        assert!(!hid(&text).text.contains(&row), "{text}");
+    }
+}
+
+#[test]
 fn letters_of_one_byte_and_of_two_in_one_file_hide_no_key() {
     let two = |text: &str, read: fn(u16) -> [u8; 2]| -> Vec<u8> {
         text.encode_utf16().flat_map(read).collect()
