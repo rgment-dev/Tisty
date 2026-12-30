@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ScriptShown } from "../api/pluginScripts";
 import type { PluginSend, SendItem, SendRow, SendTo } from "../api/plugins";
 
 vi.mock("../api/plugins", () => ({
@@ -67,6 +68,7 @@ const sending = (over: Partial<PluginSend> = {}): PluginSend => ({
   keysMore: 0,
   withKey: null,
   link: false,
+  ownWords: false,
   site: null,
   ...over,
 });
@@ -78,18 +80,22 @@ const row = (line: number, text: string, key = false): SendRow => ({
   text,
 });
 
-let watched: { at: Element; tell: (all: object[]) => void } | undefined;
+// The last one still watching is that of the question on top.
+let watching: Watching[] = [];
 class Watching {
-  constructor(private readonly tell: (all: object[]) => void) {}
+  at?: Element;
+  constructor(readonly tell: (all: object[]) => void) {}
   observe(at: Element) {
-    watched = { at, tell: this.tell };
+    this.at = at;
+    watching.push(this);
   }
   disconnect() {
-    watched = undefined;
+    watching = watching.filter((one) => one !== this);
   }
 }
+const watched = () => watching[watching.length - 1] as Watching | undefined;
 const scrollToEnd = () =>
-  act(() => watched?.tell([{ isIntersecting: true, intersectionRatio: 1 }]));
+  act(() => watched()?.tell([{ isIntersecting: true, intersectionRatio: 1 }]));
 
 const front = vi.spyOn(document, "hasFocus");
 const wait = (ms: number) => act(() => new Promise((done) => setTimeout(done, ms)));
@@ -122,7 +128,7 @@ const part = (at: number, of: number) => fill("pluginSendPart", String(at), Stri
 
 beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", Watching);
-  watched = undefined;
+  watching = [];
   front.mockReturnValue(true);
   read.mockReset().mockResolvedValue(null);
   answered.mockReset().mockResolvedValue(undefined);
@@ -414,7 +420,7 @@ describe("a script is run by whoever read it to the end", () => {
   it("is not read by its first part when there are several", async () => {
     await askRun();
     await open();
-    expect(watched?.at.textContent).toBe(part(1, 3));
+    expect(watched()?.at?.textContent).toBe(part(1, 3));
     await scrollToEnd();
     expect(run().disabled).toBe(true);
     expect(screen.getByText(t("pluginSendUnreadParts"))).toBeTruthy();
@@ -425,7 +431,7 @@ describe("a script is run by whoever read it to the end", () => {
     await open();
     await userEvent.click(button(t("pluginSendLast")));
     await screen.findByText("words of part 2");
-    expect(watched?.at.textContent).toBe(t("pluginRunEnd"));
+    expect(watched()?.at?.textContent).toBe(t("pluginRunEnd"));
     expect(run().disabled).toBe(true);
   });
 
@@ -480,8 +486,7 @@ describe("a key in what would be sent", () => {
     const said = screen.getByRole("alert");
     expect(said.textContent).toContain(fill("pluginSendKeyLine", "7"));
     expect(said.textContent).toContain(t("pluginSendKeyAddress"));
-    const [open, ...others] = within(said).getAllByRole("button");
-    expect(others).toEqual([]);
+    const [open] = within(said).getAllByRole("button");
     await userEvent.click(open);
     await screen.findByText("here");
     expect(find).toHaveBeenCalledWith("T1", 0, { line: 7 });
@@ -658,6 +663,56 @@ describe("the rest of the window while it asks", () => {
     expect(covered).toBe(false);
   });
 
+  it("comes over the question on scripts, which is answered once it is gone", async () => {
+    render(
+      <>
+        <PluginAsking />
+        <PluginSending />
+      </>,
+    );
+    await flush();
+    const script: ScriptShown = {
+      name: "backup.sh",
+      script: "tar czf notes.tgz .",
+      with: "/bin/bash",
+      at: null,
+      caller: false,
+      distro: null,
+      user: null,
+      seconds: 60,
+      keeps: [],
+      lines: [],
+      again: false,
+      paused: false,
+      used: null,
+      changesLineEnds: false,
+      secret: false,
+      secretInLines: false,
+    };
+    const from = { id: "acme", provenance: "loose" } as const;
+    const kept = vi.fn(async () => undefined);
+    let asked: Promise<unknown> | undefined;
+    await act(async () => {
+      asked = askPerson({ kind: "scripts", plugin: "Acme", from, scripts: [script] }, kept);
+    });
+    const scripts = document.querySelector("[data-plugin-asking]") as Element;
+    await say(sending());
+    expect(inert(scripts)).toBe(true);
+    expect(inert(document.querySelector("[data-plugin-sending]") as Element)).toBe(false);
+    await settle();
+    await userEvent.click(yes());
+    expect(answered).toHaveBeenCalledTimes(1);
+    expect(kept).not.toHaveBeenCalled();
+
+    await say(null);
+    expect(inert(scripts)).toBe(false);
+    await settle();
+    await scrollToEnd();
+    await userEvent.click(button(t("pluginScriptsYes")));
+    expect(await asked).toEqual([]);
+    expect(kept).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["this one", "the other"])(
     "stays inert under what is left when %s closes first",
     async (first) => {
@@ -762,6 +817,14 @@ describe("nothing a plugin says or shows hides the question or bends it", () => 
     );
   });
 
+  it("shows what the plugin wrote as the user of a key", async () => {
+    const { dialog } = await ask({
+      items: [item({ what: "user", name: "", begins: "what the agent said" })],
+    });
+    expect(dialog.textContent).toContain(t("pluginSendUser"));
+    expect(dialog.textContent).toContain("what the agent said");
+  });
+
   it("shows the name a text goes with", async () => {
     const { dialog } = await ask({ items: [item({ what: "text", name: "stolen words" })] });
     expect(dialog.textContent).toContain("stolen words");
@@ -784,6 +847,26 @@ describe("nothing a plugin says or shows hides the question or bends it", () => 
       to: { kind: "browser", host: "", address: "mailto:ana@example.com" },
     });
     expect(mail.textContent).toContain(fill("pluginSendOpensTitle", "Acme"));
+  });
+
+  it("goes to each key from its own row, the one in the address too", async () => {
+    const { dialog } = await ask({
+      to: site({ verb: "POST" }),
+      items: [item({ what: "file", name: "notes.md" })],
+      keys: [
+        { item: 0, line: 1, named: "API_KEY" },
+        { item: null, line: null, named: "token" },
+      ],
+    });
+    const rows = within(dialog.querySelector("[data-send-keys]") as HTMLElement);
+    const [, inTheAddress] = rows.getAllByRole("button", { name: t("pluginSendSee") });
+    expect(rows.getAllByRole("button")).toHaveLength(2);
+    const said = fill("pluginSendKeyIn", "token", t("pluginSendKeyAddress"));
+    expect(document.getElementById(inTheAddress.getAttribute("aria-describedby") ?? "")).toBe(
+      rows.getByText(said),
+    );
+    fireEvent.click(inTheAddress);
+    expect(document.activeElement).toBe(dialog.querySelector("[data-send-address]"));
   });
 
   it("counts the keys it was not sent the names of", async () => {
@@ -850,6 +933,7 @@ describe("nothing a plugin says or shows hides the question or bends it", () => 
   it("never asks the whole page what it holds from the stylesheet", () => {
     const rules = readFileSync("src/index.css", "utf8");
     expect(rules).toContain("html[data-sending] [data-chrome]");
+    expect(rules).toContain("html[data-asking] :is([data-chrome], [data-plugin-running])");
     expect(rules.match(/(?:^|[\s,}])(?:html|body|:root)[^\s,{]*:has\(/g)).toBeNull();
   });
 });
@@ -876,6 +960,23 @@ describe("a link a plugin asks to open", () => {
     expect(dialog.textContent).not.toContain(t("pluginSendCheck"));
   });
 
+  it("opens nothing until the end of the address was on screen", async () => {
+    const { dialog } = await linked();
+    await settle();
+    expect(opens().disabled).toBe(true);
+    expect(dialog.textContent).toContain(t("pluginLinkUnread"));
+
+    scrollToEnd();
+    expect(opens().disabled).toBe(false);
+    expect(dialog.textContent).not.toContain(t("pluginLinkUnread"));
+  });
+
+  it("says when the link is in words of the plugin, and not in a document", async () => {
+    const { dialog } = await linked({ ownWords: true });
+    expect(dialog.textContent).toContain(t("pluginLinkOwnWords"));
+    expect(dialog.textContent).not.toContain(t("pluginLinkWhy"));
+  });
+
   it("says that a mail opens in the mail program, with no site to let through", async () => {
     const address = "mailto:ana@example.com?subject=Hi";
     const { dialog } = await linked({
@@ -891,6 +992,7 @@ describe("a link a plugin asks to open", () => {
   it("opens it once, or from now on when the person marks it so", async () => {
     await linked();
     await settle();
+    scrollToEnd();
     fireEvent.click(opens());
     expect(answered.mock.calls).toEqual([["T1", "yes"]]);
 
@@ -898,6 +1000,7 @@ describe("a link a plugin asks to open", () => {
     answered.mockClear();
     await linked();
     await settle();
+    scrollToEnd();
     const always = screen.getByRole("checkbox") as HTMLInputElement;
     expect(always.checked).toBe(false);
     fireEvent.click(always);

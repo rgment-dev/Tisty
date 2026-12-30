@@ -1,0 +1,4 @@
+{
+  "name": "Task board",
+  "views": { "board": "Task board" }
+}

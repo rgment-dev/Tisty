@@ -772,7 +772,11 @@ fn laid_down(
     crate::plugin_next::drafts::left_behind(private, &record.id);
     #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
     crate::plugin_next::talks::forget(private, &record.id)?;
-    written(cache, record, judged)
+    written(cache, record, judged)?;
+    // A yes to the one before, given while this one came in, is not this one's.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let _ = crate::plugin_given_sites::forget(private, &record.id);
+    Ok(())
 }
 
 fn taken_back(record: &Installed, judged: &Judged, keyring: &Keyring) -> bool {

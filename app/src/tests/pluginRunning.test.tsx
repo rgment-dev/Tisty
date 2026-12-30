@@ -13,6 +13,7 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginCall, pluginCancel, pluginProcessYes } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, t } from "../locales";
 import { handOf } from "../plugins/gesture";
 import { PROPOSE_METHOD, proposes } from "../plugins/linkedProposing";
@@ -168,7 +169,7 @@ describe("a plugin asks to run a script", () => {
       tookMs: 12,
     });
     expect(JSON.stringify(reply)).not.toMatch(/ticket|print|bash|tidy|echo/);
-    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "token");
+    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "token", false);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -233,7 +234,7 @@ describe("a plugin asks to run a script", () => {
     await answer("pluginRunYes");
 
     await expect(second).resolves.toMatchObject({ answer: "done" });
-    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-2", "token");
+    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-2", "token", false);
   });
 
   it("does not remember a yes: the same script asks again", async () => {
@@ -250,7 +251,7 @@ describe("a plugin asks to run a script", () => {
     await answer("pluginRunYes");
     await expect(second).resolves.toMatchObject({ answer: "done" });
     expect(yes).toHaveBeenCalledTimes(2);
-    expect(yes).toHaveBeenLastCalledWith("acme", "ticket-2", "token");
+    expect(yes).toHaveBeenLastCalledWith("acme", "ticket-2", "token", false);
   });
 
   it("stops asking, here and in linked.propose, after so many noes in a row between the two", async () => {
@@ -367,7 +368,7 @@ describe("a plugin asks to run a script", () => {
     const answered = run(ARGS, { signal: halt.signal });
 
     await answer("pluginRunYes");
-    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "token");
+    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "token", false);
     expect(cancel).not.toHaveBeenCalled();
     act(() => halt.abort());
 
@@ -558,5 +559,32 @@ describe("the yes to a script waits for its end", () => {
     expect(isOff()).toBe(true);
     await answer("pluginRunNo");
     await answered;
+  });
+});
+
+describe("a script of a plugin that talked with an agent", () => {
+  const apart = () => call.mockResolvedValue(looked({ askedApart: true }));
+
+  it("is asked about once, by the window of what leaves", async () => {
+    render(<PluginAsking />);
+    apart();
+    yes.mockResolvedValue(ENDED);
+
+    await expect(run()).resolves.toEqual({ answer: "done", ...ENDED });
+
+    expect(yes).toHaveBeenCalledWith("acme", "ticket-1", "token", true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.runIf(PLUGIN_API_NEXT)("hears of a no said there as of any other", async () => {
+    apart();
+    yes.mockRejectedValue({ code: NUMBERS.declined, message: "declined" });
+    await expect(run()).resolves.toEqual(DECLINED);
+  });
+
+  it("hears of what could not run as it did", async () => {
+    apart();
+    yes.mockRejectedValue({ code: NUMBERS.changed, message: "changed" });
+    await expect(run()).rejects.toMatchObject({ code: "changed" });
   });
 });

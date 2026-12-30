@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { onTold } from "../api/events";
+import { pluginGivenSiteForget } from "../api/pluginGivenSites";
 import {
   type Asked,
   type Card,
@@ -26,6 +27,7 @@ import PluginAlarms from "../ui/PluginAlarms";
 import PluginApproved from "../ui/PluginApproved";
 import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
+import PluginGivenSites from "../ui/PluginGivenSites";
 import PluginInstall from "../ui/PluginInstall";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
 import PluginPlaced from "../ui/PluginPlaced";
@@ -229,6 +231,16 @@ export default function PluginWindow({ id, permission }: Props) {
               working={working}
               onTake={(place) =>
                 doing(pluginPlacedForget(id, place), fill("pluginApprovedTaken", name))
+              }
+            />
+          )}
+          {PLUGIN_API_NEXT && (
+            <PluginGivenSites
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(site) =>
+                doing(pluginGivenSiteForget(id, site), fill("pluginGivenSitesTaken", site))
               }
             />
           )}
