@@ -170,22 +170,42 @@ pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
 
 /// What reads as a secret in a file, named and by its line, with nothing hidden.
 pub fn told(bytes: &[u8]) -> Vec<Found> {
-    let read = |text: &str| veiled(text, Hides::Known, &Seal::new([0; 32], "")).found;
-    let mut found = read(&words(bytes));
+    told_whole(bytes).found
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Told {
+    pub found: Vec<Found>,
+    /// Every line that holds some of one, those it only goes on in too.
+    pub lines: Vec<usize>,
+}
+
+pub fn told_whole(bytes: &[u8]) -> Told {
+    let read = |text: &str| {
+        let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
+        let found = veiler.part(text).found;
+        (found, veiler.holds)
+    };
+    let (mut found, mut lines) = read(&words(bytes));
     // An empty byte says that some letters take two, or only makes it look so: what any way of reading shows is told.
     if bytes.contains(&0) {
         let bare: Vec<u8> = bytes.iter().copied().filter(|one| *one != 0).collect();
-        let mut more = read(&letters(bytes));
+        let mut more = vec![read(&letters(bytes))];
         // Without them the names of a program run into each other and read as anything.
         if is_text(&bare) {
-            more.extend(read(&letters(&bare)));
+            more.push(read(&letters(&bare)));
         }
-        for one in more {
-            if !found.contains(&one) {
-                found.push(one);
+        for (others, held) in more {
+            for one in others {
+                if !found.contains(&one) {
+                    found.push(one);
+                }
             }
+            lines.extend(held);
         }
         found.sort_by_key(|one| one.line);
+        lines.sort_unstable();
+        lines.dedup();
     }
     // A key kept in binary has no words to read it by.
     if found.is_empty()
@@ -196,8 +216,9 @@ pub fn told(bytes: &[u8]) -> Vec<Found> {
             named: private_key::NAMED.into(),
             line: key.line,
         });
+        lines.push(key.line);
     }
-    found
+    Told { found, lines }
 }
 
 fn is_text(bytes: &[u8]) -> bool {
@@ -269,6 +290,7 @@ pub struct Veiler {
     joined: Option<pieces::Goes>,
     given: usize,
     line: usize,
+    holds: Vec<usize>,
 }
 
 /// Where a text can be taken up later as if all before had been read: how many marks it gave, and in how many lines.
@@ -301,6 +323,7 @@ impl Veiler {
             joined: None,
             given: rest.given,
             line: rest.line,
+            holds: Vec::new(),
         }
     }
 
@@ -327,6 +350,9 @@ impl Veiler {
             self.line += 1;
             let body = line.trim_end_matches(['\n', '\r']);
             let hidden = self.hidden(body);
+            if !hidden.is_empty() {
+                self.holds.push(self.line);
+            }
             let from = said.text.len();
             self.write(body, &hidden, &mut said);
             // A line that only went on with what another opened leaves nothing behind it.

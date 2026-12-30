@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { DateSpec } from "../core";
-import { daysFrom, dueLabel, lateLabel, monthOf, pill, todayShort, whenLabel } from "../format";
+import {
+  daysFrom,
+  dueLabel,
+  lateLabel,
+  monthOf,
+  pill,
+  todayShort,
+  weigh,
+  whenLabel,
+} from "../format";
 import { adopt } from "../locales";
 
 const spec = (at: string, has_time = false): DateSpec => ({
@@ -11,6 +20,15 @@ const spec = (at: string, has_time = false): DateSpec => ({
 });
 
 const noon = (day: string) => new Date(`${day} 12:00:00`);
+
+describe("weigh", () => {
+  it("parts the decimals as the language does, and nothing else of it", () => {
+    expect([weigh(940), weigh(12_300), weigh(1_000)]).toEqual(["940 B", "12.3 kB", "1.0 kB"]);
+    adopt("es");
+    expect([weigh(940), weigh(12_300), weigh(1_000)]).toEqual(["940 B", "12,3 kB", "1,0 kB"]);
+    adopt("en");
+  });
+});
 
 describe("monthOf", () => {
   it("says nothing about a task that never closed", () => {

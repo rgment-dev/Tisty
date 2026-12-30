@@ -4,12 +4,15 @@ use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
 use tisty_core::Paths;
+use tisty_core::api::documents::awaiting::Shelf;
 use tisty_core::api::documents::history::named;
 use tisty_core::api::programs::held_drafts::{Draft, HeldDrafts, Refused};
+use tisty_core::event::Whose;
 use tisty_core::model::Kept;
 use tisty_core::state::State;
 
 use crate::plugin_next::drafts;
+use crate::plugin_synced;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, held};
 
@@ -19,6 +22,8 @@ pub struct Staying {
     /// Of the person's documents, those it kept under a name: they stay in the history of each.
     versions: usize,
     unsaved: usize,
+    /// Proposed and not decided. With the plugin gone, the person can only discard them.
+    proposed: usize,
 }
 
 /// Words the person wrote in a plugin that is gone, which never went into a document.
@@ -70,11 +75,15 @@ pub fn called(paths: &Paths, texts: Vec<String>, name: &str) {
     }
 }
 
-fn staying(paths: &Paths, id: &str) -> Answer<Staying> {
+fn staying(paths: &Paths, whose: &Whose) -> Answer<Staying> {
+    let id = &whose.plugin;
     let kept = named::kept_for(paths.data(), id).into_iter();
+    // Only of the very one installed: what another of that id proposed can no longer be taken, whether this one goes or not.
+    let proposed = Shelf::of(paths).undecided(whose);
     Ok(Staying {
         versions: kept.filter(|one| one.keep.name.is_some()).count(),
         unsaved: drafts::held_by(paths, id).map_err(unreadable)?.len(),
+        proposed: proposed.map_err(|_| Refusal::of("unreadable"))?,
     })
 }
 
@@ -129,7 +138,8 @@ pub fn plugin_staying(
 ) -> Answer<Staying> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let paths = held(&session).paths.clone();
-    staying(&paths, &id)
+    let record = super::record_of(&paths.plugins(), &id)?;
+    staying(&paths, &plugin_synced::whose(&record))
 }
 
 #[tauri::command(async)]

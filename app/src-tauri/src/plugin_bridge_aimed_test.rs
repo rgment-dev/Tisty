@@ -354,6 +354,15 @@ fn theirs(kept: &Kept) -> bool {
 }
 
 #[test]
+fn a_document_that_may_hold_what_an_agent_told_a_plugin_is_not_the_persons() {
+    let mut kept = kept();
+    kept.hands.insert(Hand::Sheet("diary".to_owned()));
+    assert!(theirs(&kept));
+    kept.talked = true;
+    assert!(!theirs(&kept));
+}
+
+#[test]
 fn only_a_document_nobody_else_wrote_in_is_the_persons() {
     assert!(theirs(&kept()));
     let sheet = |id: &str| Hand::Sheet(id.to_owned());
@@ -393,9 +402,30 @@ fn a_document_changed_on_the_disk_of_another_or_of_a_task_is_nobodys() {
 }
 
 #[test]
+fn one_that_talked_has_each_link_seen_and_no_site_let_through_for_good() {
+    let room = tempfile::tempdir().unwrap();
+    plugin_sites::keep(room.path(), "one", "a.example").unwrap();
+    let to = Url::parse(WEB).unwrap();
+    assert!(let_through(room.path(), "one", &to, false));
+    assert!(!let_through(room.path(), "one", &to, true));
+
+    let offered = |always| {
+        Opening {
+            to: to.clone(),
+            always,
+        }
+        .link()
+        .unwrap()
+        .site
+    };
+    assert_eq!(offered(true).as_deref(), Some("a.example"));
+    assert_eq!(offered(false), None);
+}
+
+#[test]
 fn a_site_let_through_opens_its_plain_pages_and_shows_every_other() {
     let room = tempfile::tempdir().unwrap();
-    let passes = |id: &str, to: &str| let_through(room.path(), id, &Url::parse(to).unwrap());
+    let passes = |id: &str, to: &str| let_through(room.path(), id, &Url::parse(to).unwrap(), false);
     assert!(!passes("one", WEB));
     plugin_sites::keep(room.path(), "one", "a.example").unwrap();
 

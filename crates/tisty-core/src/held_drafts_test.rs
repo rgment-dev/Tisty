@@ -684,76 +684,6 @@ fn a_removed_plugin_leaves_the_words_to_the_person() {
 }
 
 #[test]
-fn a_full_house_refuses_a_new_one_and_never_the_words_of_one_begun() {
-    let room = tempfile::tempdir().unwrap();
-    let home = room.path().join(PLUGIN);
-    let one = Draft {
-        id: String::new(),
-        plugin: PLUGIN.into(),
-        to: new(),
-        text: "x".into(),
-        base: None,
-        at: at(0),
-        closed: WhenClosed::Save,
-        sent: None,
-        by: By::default(),
-    };
-    let mut line = Vec::new();
-    for _ in 0..MOST {
-        let id = Ulid::generate().to_string();
-        if line.is_empty() {
-            file::whole(
-                &home,
-                &Draft {
-                    id: id.clone(),
-                    ..one.clone()
-                },
-            )
-            .unwrap();
-            line = std::fs::read(file::named(&home, &id)).unwrap();
-            line = String::from_utf8(line)
-                .unwrap()
-                .replace(&id, "ID")
-                .into_bytes();
-        } else {
-            let said = String::from_utf8(line.clone()).unwrap().replace("ID", &id);
-            std::fs::write(file::named(&home, &id), said).unwrap();
-        }
-    }
-    let drafts = again(room.path());
-    let all = drafts.all(PLUGIN, "page").unwrap();
-    assert_eq!(all.len(), MOST);
-    assert!(matches!(
-        drafts.hold(PLUGIN, "page", says(None, &new(), "y", None), at(1)),
-        Err(Refused::Full)
-    ));
-    let id = all[0].id.as_str();
-    assert!(
-        drafts
-            .hold(PLUGIN, "page", says(Some(id), &new(), "xy", None), at(2))
-            .is_ok()
-    );
-    assert!(
-        drafts
-            .hold(PLUGIN, "stranger", says(Some(id), &new(), "z", None), at(3))
-            .is_ok()
-    );
-    drafts.sending(PLUGIN, id, sent("xy", doc())).unwrap();
-    drafts.landed(PLUGIN, id).unwrap();
-    assert!(texts(room.path()).len() >= MOST);
-    assert!(
-        drafts
-            .hold(PLUGIN, "page", says(Some(id), &new(), "xyz", None), at(3))
-            .is_ok()
-    );
-    let long = "x".repeat(MOST_CHARS + 1);
-    assert!(matches!(
-        drafts.hold(PLUGIN, "page", says(Some(id), &new(), &long, None), at(4)),
-        Err(Refused::TooBig)
-    ));
-}
-
-#[test]
 fn saving_takes_what_fits_and_waits_for_the_person_otherwise() {
     let of = |to: To, text: &str, base: Option<Base>| Draft {
         id: Ulid::generate().to_string(),
@@ -949,7 +879,7 @@ fn opening_a_place_writes_nothing_even_beside_words_that_do_not_fit() {
 }
 
 #[test]
-fn a_document_deleted_for_good_leaves_no_words_behind() {
+fn a_document_deleted_for_good_takes_its_words_but_those_a_removed_plugin_left() {
     let room = tempfile::tempdir().unwrap();
     let drafts = again(room.path());
     drafts.purged("d1").unwrap();
@@ -965,7 +895,9 @@ fn a_document_deleted_for_good_leaves_no_words_behind() {
     }
     drafts.left_behind("app.example.gone").unwrap();
     drafts.purged("d1").unwrap();
-    assert!(drafts.left().unwrap().is_empty());
+    let gone = drafts.left().unwrap();
+    assert_eq!(gone.len(), 1);
+    assert_eq!(gone[0].plugin, "app.example.gone");
     let left = again(room.path()).all(PLUGIN, "later").unwrap();
     assert_eq!(left.len(), 1);
     assert!(left[0].to.is_new());
@@ -1203,3 +1135,6 @@ fn only_what_no_other_page_has_open_is_left_when_one_closes() {
 
 #[path = "held_drafts/attack_test.rs"]
 mod attack;
+
+#[path = "held_drafts/room_test.rs"]
+mod room;
