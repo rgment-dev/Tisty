@@ -910,3 +910,45 @@ fn no_word_of_a_note_is_missing_where_it_goes() {
         &lost[..lost.len().min(4)]
     );
 }
+
+#[test]
+fn what_comes_back_in_parts_never_comes_back_twice() {
+    let room = room();
+    let who = next(scribe());
+    let doc = room.doc("# Paper\n\n## A\n\nwas a\n\n## B\n\nwas b\n\n## C\n\nwas c\n");
+    let was = listed(&room, &who, &doc);
+    let of = |name: &str| {
+        let all = was["items"].as_array().unwrap().iter();
+        let mut all = all.filter(|one| one["heading"] == json!(name));
+        all.next().unwrap()["pieces"][0].clone()
+    };
+    let (a, b, c) = (of("A"), of("B"), of("C"));
+    let taken = takes(&room, &who, &doc, &[&a, &b, &c], &Hand::default()).unwrap();
+    let taken = Mutex::new(taken);
+    let some = || {
+        let ended = returned(&room.session, &taken).ended;
+        assert_eq!(ended.unwrap_err().code, "undoSome");
+        room.body(&doc)
+    };
+    let times = |body: &str, said: &str| body.matches(said).count();
+
+    room.person_writes(&doc, "# Paper\n\n## A\n\nMine.\n");
+    let first = some();
+    assert!(first.contains("Mine."), "{first}");
+    let told = ["was a", "was b", "was c"].map(|one| times(&first, one));
+    assert_eq!(told, [1, 0, 0], "{first}");
+
+    // What came back is the person's again, to change or to take out.
+    let since = first.replace("was a", "now a") + "\n## B\n\nMine too.\n";
+    room.person_writes(&doc, &since);
+    let second = some();
+    let told = ["was a", "now a", "was b", "was c"].map(|one| times(&second, one));
+    assert_eq!(told, [0, 1, 1, 0], "{second}");
+    assert!(second.contains("Mine.") && second.contains("Mine too."));
+
+    room.person_writes(&doc, &(second.replace("was b\n", "") + "\n## C\n\nLast.\n"));
+    returned(&room.session, &taken).ended.unwrap();
+    let third = room.body(&doc);
+    let told = ["was a", "now a", "was b", "was c"].map(|one| times(&third, one));
+    assert_eq!(told, [0, 1, 0, 1], "{third}");
+}

@@ -242,6 +242,39 @@ fn no_word_of_an_idea_is_missing_where_it_is_moved() {
     }
 }
 
+// With the flag or without it: only a task has no first line to keep the mark in.
+#[test]
+fn for_a_plugin_of_the_first_api_only_a_task_takes_the_words_of_the_first_line_apart() {
+    for (head, title) in [
+        (SECOND, "Second idea"),
+        ("Groceries · pink", "Groceries Second idea"),
+        ("Groceries · pink · blue", "Groceries · pink Second idea"),
+        (
+            "Rye · 2026-01-06 10:30 · 2026-02-01",
+            "Rye · 2026-02-01 Second idea",
+        ),
+    ] {
+        let room = seated();
+        let whole = SHEET.replace(SECOND, head);
+        let moved = |kind: &str| {
+            let (sheet, there) = (room.sheet(&whole), room.doc(OLD));
+            let at = (kind == "doc").then(|| there.file.clone());
+            let said = room.shift(&guest(), &sheet, head, kind, at).unwrap().said;
+            assert_eq!(room.body(&sheet), LEFT);
+            (said, there)
+        };
+        let (said, _) = moved("task");
+        assert_eq!(room.task(&said).title, title);
+
+        let filed = format!("> [!IDEA] {head} · right\n> Second idea\n");
+        let (_, there) = moved("doc");
+        assert!(room.body(&there).ends_with(&filed), "{head}");
+        let (said, _) = moved("diary");
+        let page = room.body(&room.doc_of(&said["id"]));
+        assert!(page.contains(&filed), "{head}: {page}");
+    }
+}
+
 #[test]
 fn an_idea_moved_to_a_task_with_no_list_is_loose() {
     let room = seated();
