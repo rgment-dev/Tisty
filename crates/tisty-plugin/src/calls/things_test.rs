@@ -110,6 +110,7 @@ fn a_filter_takes_one_pattern_or_several_for_each_field() {
         "kinds": ["ideas", "acme/card"], "computers": ["this", "everyone"], "tags": ["trip"],
         "marked": { "field": "place", "as": "on-{computer}" }, "madeHere": true,
         "fields": { "agent": "{who}/skill/{name...}", "status": ["ready", "done"] },
+        "beside": { "agent": ["bom", "on-{computer}"], "status": [] },
     });
     let filter: Filter = from_value(asked).unwrap();
     let fields = filter.fields.0.unwrap().0;
@@ -128,6 +129,8 @@ fn a_filter_takes_one_pattern_or_several_for_each_field() {
         json!({ "madeHere": "yes" }),
         json!({ "fields": { "status": 3 } }),
         json!({ "fields": { "status": vec!["x"; MOST_WAYS + 1] } }),
+        json!({ "beside": { "status": "done" } }),
+        json!({ "beside": { "status": vec!["x"; MOST_WAYS + 1] } }),
         json!({ "from": "2026-12-21" }),
     ] {
         assert!(from_value::<Filter>(one.clone()).is_err(), "{one}");

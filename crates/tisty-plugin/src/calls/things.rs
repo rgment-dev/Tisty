@@ -320,6 +320,9 @@ pub struct Filter {
     /// What its fields say, each the very same words or words with named parts, as {who}/notes/{name}. A part takes no /, and only the last one, as {name...}, takes the rest. Several are any of them, with the same parts.
     #[serde(default)]
     pub fields: Maybe<Named<FieldWanted, MOST_WANTED>>,
+    /// What else a field may say, by its name, beside what fields asks of it: words or patterns, up to 20, or none. A document where it says anything else is held, neither in nor out, as a later version may write what this one does not know.
+    #[serde(default)]
+    pub beside: Maybe<Named<Few<Line<LONGEST_WANTED>, MOST_WAYS>, MOST_WANTED>>,
     /// The fields that tell which document goes before the others of its group. It leaves none out.
     #[serde(default)]
     pub head: Maybe<Named<FieldWanted, MOST_WANTED>>,
