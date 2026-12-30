@@ -10,6 +10,7 @@ import type {
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { AccountSite } from "../api/pluginAccounts";
 import type { SiteLooked } from "../api/pluginGivenSites";
+import type { MirrorsShown } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ReviewShown } from "../api/reviews";
@@ -42,6 +43,13 @@ export interface PlacesAsked {
   readonly plugin: string;
   readonly shown: PlacesShown;
   pick(): Promise<readonly PlaceOffer[]>;
+}
+
+/** What a plugin wants Tisty to keep in step from now on: which documents, with which files and in which ways. */
+export interface MirrorsAsked {
+  readonly kind: "mirrors";
+  readonly plugin: string;
+  readonly shown: MirrorsShown;
 }
 
 /** An address a plugin wants to connect to; `look` tells where the one the person wrote leads. */
@@ -280,6 +288,7 @@ export type Asked = AskedBy &
   (
     | TargetsAsked
     | PlacesAsked
+    | MirrorsAsked
     | SiteAsked
     | AccountAsked
     | WriteAsked
