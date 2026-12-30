@@ -30,3 +30,5 @@ Cada llamada indica:
 ## Especificación OpenRPC
 
 La API completa está disponible en formato [OpenRPC](https://open-rpc.org), para generar código o usarla con otras herramientas: [`openrpc.json`](https://plugins.tisty.app/openrpc.json).
+
+El contrato está escrito en OpenRPC 1.3.2, y sus tipos, en JSON Schema draft-07. Los mensajes entre Tisty y el plugin son de JSON-RPC 2.0, con tres límites: van de uno en uno, sin lotes; su `id` es un número entero, nunca un texto; y los parámetros van por nombre, nunca por posición. El `sdk/` ya los escribe así.
