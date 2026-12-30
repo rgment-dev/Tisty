@@ -13,6 +13,8 @@ pub mod bundled;
 pub mod calls;
 pub mod capture;
 pub mod cards;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod carries;
 pub mod classified;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub mod closed;

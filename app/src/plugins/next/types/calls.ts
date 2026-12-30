@@ -1,6 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type {
+  Answered,
   Deleted,
   DocsAddEntryArgs,
   DocsAppendArgs,
@@ -123,7 +124,7 @@ import type {
 import type { TasksCloseArgs, TasksUpdateArgs } from "./tasks";
 import type { TextDrawn, TextsDrawArgs, TextsOpenLinkArgs } from "./texts";
 import type { TreeShowArgs } from "./tree";
-import type { UiOpenArgs } from "./ui";
+import type { UiOpenArgs, UiSaveArgs } from "./ui";
 import type { ViewChangedArgs } from "./view";
 
 /** Why a call was refused. None of them counts against the plugin. */
@@ -210,6 +211,7 @@ export interface TistyMethods
     | "store.set"
     | "tree.show"
     | "ui.open"
+    | "ui.save"
   > {
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
@@ -749,6 +751,16 @@ export interface TistyMethods
    * too. Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
+  /**
+   * Saves a file the plugin made where the person says, in Tisty's own dialog. Once for a click or
+   * a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the
+   * SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it
+   * could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings
+   * nothing that runs before it asks the person where, and does not answer for what it says. The
+   * dialog names the plugin. The plugin is never told where it was saved. Permission `ui.save`
+   * (medium). Since 1.0.
+   */
+  "ui.save": { args: UiSaveArgs; value: Answered };
 }
 
 export interface PluginMethods extends Before.PluginMethods {
