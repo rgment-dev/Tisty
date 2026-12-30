@@ -145,12 +145,14 @@ fn whoever_says_yes_is_told_the_lines_a_program_would_run() {
         ("One.\n```!\nwhoami\n", vec![1..4]),
         ("One !`a`.\nTwo.\nThree !`b`.\n", vec![0..1, 2..3]),
         ("---\nabout: my hooks\n---\n", vec![]),
-        ("---\nmcpServers: x\n---\n!`a`\n", vec![]),
+        ("---\nmcpServers: x\n---\n!`a`\n", vec![3..4]),
+        ("{{< toc >}}\n# My hooks\n", vec![]),
+        ("{% raw %}\n# My hooks\n", vec![]),
         ("", vec![]),
     ] {
         assert_eq!(lines("a.md", text), told, "{text:?}");
-        let runs = does(Path::new("a.md"), text.as_bytes()) == Some(Does::Runs);
-        assert_eq!(runs, !told.is_empty(), "{text:?}");
+        let does = does(Path::new("a.md"), text.as_bytes());
+        assert_eq!(does.is_some(), !told.is_empty(), "{text:?}");
     }
     assert_eq!(lines("a.sh", header), []);
 }
