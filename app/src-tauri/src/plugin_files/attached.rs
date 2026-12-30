@@ -103,16 +103,18 @@ impl Kept<'_> {
             if (self.stopped)() {
                 return Err(Refused::Cancelled.into());
             }
+            let card = now.card(id).filter(|one| !keeps_keys(&one.name));
+            if card.is_none() || now.hides(&now.users_of(id)?, id) {
+                continue;
+            }
+            // Only one that is told of is left for the next page.
             let enough = listed.items.len() == MOST_LISTED || Instant::now() >= until;
             if enough && last.is_some() {
                 listed.next = last.cloned();
                 break;
             }
-            let card = now.card(id).filter(|one| !keeps_keys(&one.name));
-            if card.is_some() && !now.hides(&now.users_of(id)?, id) {
-                listed.items.extend(card);
-                last = Some(id);
-            }
+            listed.items.extend(card);
+            last = Some(id);
         }
         Ok(listed)
     }

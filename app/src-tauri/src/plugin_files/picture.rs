@@ -1,8 +1,10 @@
 //! A small picture of a file, made anew from its pixels: only what it shows is given, never what else it carries.
 
 use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use tisty_core::api::sharing::shaped::draws_too_much;
+use base64::alphabet;
+use base64::engine::DecodePaddingMode;
+use base64::engine::general_purpose::{GeneralPurpose, PAD, STANDARD};
+use tisty_core::api::sharing::shaped::{Eyes, draws_too_much};
 use tisty_envelope::pictures;
 use tisty_plugin::calls::Refused;
 use tisty_plugin::calls::files::FileContent;
@@ -24,7 +26,7 @@ pub fn of(name: &str, bytes: &[u8]) -> Result<FileContent, Refused> {
         _ => return small(bytes),
     };
     // Neither is drawn here: it goes to Tisty's window, which hands on the pixels alone.
-    match bytes.len() > most || (media == "image/svg+xml" && draws_too_much(bytes, &pixels)) {
+    match bytes.len() > most || (media == "image/svg+xml" && draws_too_much(bytes, EYES)) {
         true => Err(Refused::TooBig),
         false => Ok(FileContent::Preview {
             bytes: STANDARD.encode(bytes),
@@ -35,9 +37,19 @@ pub fn of(name: &str, bytes: &[u8]) -> Result<FileContent, Refused> {
     }
 }
 
-fn pixels(written: &str) -> Option<u64> {
-    pictures::pixels(&STANDARD.decode(written).ok()?)
-}
+// As a page reads them, with their end filled or not.
+const WRITTEN: GeneralPurpose = GeneralPurpose::new(
+    &alphabet::STANDARD,
+    PAD.with_decode_padding_mode(DecodePaddingMode::Indifferent),
+);
+
+const EYES: Eyes<'_> = Eyes {
+    bytes: &|written| {
+        let bare = written.iter().filter(|one| !one.is_ascii_whitespace());
+        WRITTEN.decode(bare.copied().collect::<Vec<u8>>()).ok()
+    },
+    pixels: &pictures::pixels,
+};
 
 fn small(bytes: &[u8]) -> Result<FileContent, Refused> {
     let made = pictures::shrunk(bytes, THUMB_LONGEST).map_err(|_| Refused::Unfit)?;

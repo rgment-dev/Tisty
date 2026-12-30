@@ -184,6 +184,10 @@ fn a_file_is_there_only_under_its_own_name() {
     ] {
         assert_eq!(lab.take(other).err(), Some(Refused::Missing), "{other}");
     }
+    lab.put("keys~1.kdbx", "x");
+    for shut in ["keys~1.kdbx", "keys~2.kdbx"] {
+        assert_eq!(lab.take(shut).err(), Some(Refused::Unfit), "{shut}");
+    }
 }
 
 fn every() -> Wanted {

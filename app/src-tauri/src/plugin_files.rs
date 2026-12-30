@@ -19,6 +19,7 @@ use tisty_plugin::calls::files::{
 };
 use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
 use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Refused};
+use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
 
@@ -88,7 +89,12 @@ fn reached(
     for step in inside.split('/') {
         at.push(step);
         if Current::BACKSLASH_PATHS && reads_as_another(step) && !is_listed(&at) {
-            return Err(Refused::Missing);
+            // By its name alone, there or not.
+            let keys = [true, false].map(|folder| closed::path(&at, folder) == Some(Shut::Keys));
+            return Err(match keys.contains(&true) {
+                true => Refused::Unfit,
+                false => Refused::Missing,
+            });
         }
         let told = std::fs::symlink_metadata(&at);
         let shut = |kind| here.barred(&at, kind);
