@@ -419,6 +419,7 @@
   "pluginSendYes": "Allow this once",
   "pluginSendText": "Text",
   "pluginSendHeaders": "Headers",
+  "pluginSendUser": "User name sent with your key",
   "pluginSendUnnamed": "Unnamed",
   "pluginSendBytes": "Data",
   "pluginSendLines_one": "{{count}} line",

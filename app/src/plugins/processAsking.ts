@@ -38,7 +38,7 @@ interface Kind<T extends Shown, R extends ProcessRan, E> {
   readonly method: string;
   readonly declined: E;
   asked(shown: T): Shown & Pick<ProcessAsked, "hook">;
-  yes(plugin: string, ticket: string, call: string): Promise<R>;
+  yes(plugin: string, ticket: string, call: string, apart: boolean): Promise<R>;
   ended(ran: R): E;
 }
 
@@ -46,7 +46,7 @@ const SCRIPT: Kind<Shown, ProcessRan, ProcessEnded> = {
   method: RUN_METHOD,
   declined: DECLINED,
   asked: (shown) => shown,
-  yes: (plugin, ticket, call) => pluginProcessYes(plugin, ticket, call),
+  yes: (...said) => pluginProcessYes(...said),
   ended: (ran) => ({ answer: "done", ...ran }),
 };
 
@@ -54,7 +54,7 @@ const HOOK: Kind<Shown & { readonly distro: string | null }, HookRan, HookTried>
   method: TRY_METHOD,
   declined: { ...DECLINED, needs: null },
   asked: ({ distro, ...shown }) => ({ ...shown, hook: { distro } }),
-  yes: (plugin, ticket, call) => pluginAgentsTry(plugin, ticket, call),
+  yes: (...said) => pluginAgentsTry(...said),
   ended: (ran) => ({ answer: "done", ...ran }),
 };
 
@@ -103,7 +103,7 @@ async function askedToRun<T extends Shown, R extends ProcessRan, E>(
     return kind.declined;
   }
   if (!askedApart) saidYes(plugin);
-  const start = (call: string) => kind.yes(plugin.id, ticket, call);
+  const start = (call: string) => kind.yes(plugin.id, ticket, call, askedApart === true);
   let ended: R;
   try {
     ended = await waiting(ran(plugin.id, start, signal));

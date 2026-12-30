@@ -762,6 +762,14 @@ describe("nothing a plugin says or shows hides the question or bends it", () => 
     );
   });
 
+  it("shows what the plugin wrote as the user of a key", async () => {
+    const { dialog } = await ask({
+      items: [item({ what: "user", name: "", begins: "what the agent said" })],
+    });
+    expect(dialog.textContent).toContain(t("pluginSendUser"));
+    expect(dialog.textContent).toContain("what the agent said");
+  });
+
   it("shows the name a text goes with", async () => {
     const { dialog } = await ask({ items: [item({ what: "text", name: "stolen words" })] });
     expect(dialog.textContent).toContain("stolen words");

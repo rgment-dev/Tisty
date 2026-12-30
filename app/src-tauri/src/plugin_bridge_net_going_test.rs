@@ -99,6 +99,32 @@ fn a_request_with_nothing_beside_its_address_is_shown_too() {
 }
 
 #[test]
+fn the_user_that_goes_with_a_key_is_shown_as_it_is_written() {
+    let mut asked = post();
+    let said = |how| {
+        Some(Sends {
+            record: Box::new(holding(&["api.example.com"])),
+            setting: "token".to_owned(),
+            header: AUTHORIZATION,
+            how,
+        })
+    };
+    asked.secret = said(How::Basic("what the agent said".to_owned()));
+    let leaving = going(asked.clone()).leaving();
+    assert_eq!(leaving.items[0].what, What::User);
+    assert_eq!(&*leaving.items[0].bytes, b"what the agent said");
+
+    let next = sent_on(&asked, 307, "/v2").unwrap();
+    assert_eq!(going(next).leaving().items[0].what, What::User);
+
+    for how in [How::Bearer, How::Whole, How::Basic(String::new())] {
+        asked.secret = said(how);
+        let items = going(asked.clone()).leaving().items;
+        assert!(items.iter().all(|one| one.what != What::User));
+    }
+}
+
+#[test]
 fn each_place_it_is_sent_on_to_is_asked_about() {
     let shown = RefCell::new(Vec::new());
     let out = |going: Going| {

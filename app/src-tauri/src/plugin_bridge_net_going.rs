@@ -34,6 +34,10 @@ impl Leaves for Going {
             bytes: said.as_bytes().into(),
         };
         let headers = (!headers.is_empty()).then(|| item(What::Headers, &headers));
+        let user = match self.asked.secret.as_ref().map(|sends| &sends.how) {
+            Some(How::Basic(user)) if !user.is_empty() => Some(item(What::User, user)),
+            _ => None,
+        };
         let body = self.asked.body.as_ref().map(|body| item(What::Text, body));
         Leaving {
             to: To::site(
@@ -41,7 +45,7 @@ impl Leaves for Going {
                 self.asked.verb.as_str(),
                 self.from.as_deref(),
             ),
-            items: headers.into_iter().chain(body).collect(),
+            items: user.into_iter().chain(headers).chain(body).collect(),
             with_key: self.with_key.clone(),
         }
     }

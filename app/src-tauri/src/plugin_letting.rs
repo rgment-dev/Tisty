@@ -55,6 +55,15 @@ pub fn goes_beyond(method: Method) -> bool {
     )
 }
 
+/// The same among the calls of the next minor.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn next_goes_beyond(name: &str) -> bool {
+    matches!(
+        name,
+        "mirror.set" | "mirror.run" | "mirror.drop" | "network.signIn" | "processes.keep"
+    )
+}
+
 /// Whether the person is asked of what `method` does once more here, in place of the question of the window that calls it.
 pub fn asked_apart(
     session: &Mutex<Session>,
@@ -63,6 +72,14 @@ pub fn asked_apart(
 ) -> Result<bool, Refused> {
     let runs = matches!(method, Method::ProcessesRun | Method::AgentsRunHook);
     Ok(goes_beyond(method) && allowed_now(session, record)? && runs)
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn next_allowed(session: &Mutex<Session>, record: &Installed, name: &str) -> Result<(), Fault> {
+    if next_goes_beyond(name) {
+        allowed_now(session, record)?;
+    }
+    Ok(())
 }
 
 /// Whether the person is asked, or why nothing of this plugin may leave now.
@@ -99,6 +116,12 @@ impl<'a> Letting<'a> {
             stopped,
             asks: allowed_now(&app.state::<Mutex<Session>>(), record)?,
         })
+    }
+
+    /// The window that calls it asked nobody, so it is asked here whatever the plugin may do by now.
+    pub fn unasked(mut self, unasked: bool) -> Self {
+        self.asks |= unasked;
+        self
     }
 
     pub fn asks(&self) -> bool {

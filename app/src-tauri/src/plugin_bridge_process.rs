@@ -351,12 +351,13 @@ pub async fn plugin_process_yes(
     id: String,
     ticket: String,
     call: String,
+    apart: bool,
 ) -> Result<Ran, Fault> {
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let place = calls.begin(&id, &call)?;
     held_run(app, record, place, Method::ProcessesRun, move |run| {
         let what = || leaving(&run.record.id, &ticket);
-        run.letting.out_unless_asked(what)?;
+        run.letting.unasked(apart).out_unless_asked(what)?;
         let scratch = held(run.session).paths.plugin_runs();
         Ok(self::run(
             run.record,
@@ -378,12 +379,13 @@ pub async fn plugin_agents_try(
     id: String,
     ticket: String,
     call: String,
+    apart: bool,
 ) -> Result<Ended, Fault> {
     let record = approved.record(&id).ok_or(Refused::Stopped)?;
     let place = calls.begin(&id, &call)?;
     held_run(app, record, place, Method::AgentsRunHook, move |run| {
         let what = || trying::leaving(&run.record.id, &ticket);
-        run.letting.out_unless_asked(what)?;
+        run.letting.unasked(apart).out_unless_asked(what)?;
         let Run {
             session,
             record,

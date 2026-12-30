@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use tisty_core::api::sharing::veiled;
@@ -27,13 +27,25 @@ fn ends(bytes: &[u8]) -> Vec<usize> {
         .collect()
 }
 
-/// The first key of each line that seems to hold one, in the order they come.
-pub fn told(bytes: &[u8]) -> BTreeMap<usize, String> {
+#[derive(Debug, Default)]
+pub struct Told {
+    /// The first key of each line that seems to open one, in the order they come.
+    pub keys: BTreeMap<usize, String>,
+    /// Every line that holds some of one.
+    pub lines: BTreeSet<usize>,
+}
+
+pub fn told(bytes: &[u8]) -> Told {
     let mut keys = BTreeMap::new();
     let ends = ends(bytes);
-    for one in veiled::told(bytes) {
-        keys.entry(ends.partition_point(|end| *end < one.line) + 1)
+    let shown = |line: usize| ends.partition_point(|end| *end < line) + 1;
+    let veiled::Told { found, lines } = veiled::told_whole(bytes);
+    for one in found {
+        keys.entry(shown(one.line))
             .or_insert_with(|| one.named.chars().take(LONGEST).collect());
     }
-    keys
+    Told {
+        keys,
+        lines: lines.into_iter().map(shown).collect(),
+    }
 }

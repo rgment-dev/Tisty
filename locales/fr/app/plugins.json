@@ -419,6 +419,7 @@
   "pluginSendYes": "Autoriser cet envoi",
   "pluginSendText": "Texte",
   "pluginSendHeaders": "En-têtes",
+  "pluginSendUser": "Nom d'utilisateur envoyé avec ta clé",
   "pluginSendUnnamed": "Sans nom",
   "pluginSendBytes": "Données",
   "pluginSendLines_one": "{{count}} ligne",

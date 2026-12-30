@@ -159,7 +159,20 @@ pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
 
 /// What reads as a secret in a file, named and by its line, with nothing hidden.
 pub fn told(bytes: &[u8]) -> Vec<Found> {
-    let mut found = veiled(&words(bytes), Hides::Known, &Seal::new([0; 32], "")).found;
+    told_whole(bytes).found
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Told {
+    pub found: Vec<Found>,
+    /// Every line that holds some of one, those it only goes on in too.
+    pub lines: Vec<usize>,
+}
+
+pub fn told_whole(bytes: &[u8]) -> Told {
+    let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
+    let mut found = veiler.part(&words(bytes)).found;
+    let mut lines = veiler.holds;
     // A key kept in binary has no words to read it by.
     if found.is_empty()
         && bytes.starts_with(&[0x30, 0x82])
@@ -169,8 +182,9 @@ pub fn told(bytes: &[u8]) -> Vec<Found> {
             named: private_key::NAMED.into(),
             line: key.line,
         });
+        lines.push(key.line);
     }
-    found
+    Told { found, lines }
 }
 
 /// The words of a file, whether it takes one byte or two for a letter, without the mark some programs open it with.
@@ -236,6 +250,7 @@ pub struct Veiler {
     variable: Option<variables::Open>,
     given: usize,
     line: usize,
+    holds: Vec<usize>,
 }
 
 impl Veiler {
@@ -248,6 +263,7 @@ impl Veiler {
             variable: None,
             given: 0,
             line: 0,
+            holds: Vec::new(),
         }
     }
 
@@ -261,6 +277,9 @@ impl Veiler {
             self.line += 1;
             let body = line.trim_end_matches(['\n', '\r']);
             let hidden = self.hidden(body);
+            if !hidden.is_empty() {
+                self.holds.push(self.line);
+            }
             let from = said.text.len();
             self.write(body, &hidden, &mut said);
             // A line that only went on with what another opened leaves nothing behind it.

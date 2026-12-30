@@ -1243,6 +1243,7 @@ fn answered(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Method::Next(door) = method {
+        plugin_letting::next_allowed(&session, record, door.name).map_err(ended)?;
         let _asked =
             (door.does != tisty_plugin::family::Does::Reads).then(|| crate::UNFINISHED.after());
         let stopped = &stopped;

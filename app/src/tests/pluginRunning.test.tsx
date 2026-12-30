@@ -169,7 +169,7 @@ describe("a plugin asks to run a script", () => {
       tookMs: 12,
     });
     expect(JSON.stringify(reply)).not.toMatch(/ticket|print|bash|tidy|echo/);
-    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "token");
+    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "token", false);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -234,7 +234,7 @@ describe("a plugin asks to run a script", () => {
     await answer("pluginRunYes");
 
     await expect(second).resolves.toMatchObject({ answer: "done" });
-    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-2", "token");
+    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-2", "token", false);
   });
 
   it("does not remember a yes: the same script asks again", async () => {
@@ -251,7 +251,7 @@ describe("a plugin asks to run a script", () => {
     await answer("pluginRunYes");
     await expect(second).resolves.toMatchObject({ answer: "done" });
     expect(yes).toHaveBeenCalledTimes(2);
-    expect(yes).toHaveBeenLastCalledWith("acme", "ticket-2", "token");
+    expect(yes).toHaveBeenLastCalledWith("acme", "ticket-2", "token", false);
   });
 
   it("stops asking, here and in linked.propose, after so many noes in a row between the two", async () => {
@@ -368,7 +368,7 @@ describe("a plugin asks to run a script", () => {
     const answered = run(ARGS, { signal: halt.signal });
 
     await answer("pluginRunYes");
-    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "token");
+    expect(yes).toHaveBeenCalledExactlyOnceWith("acme", "ticket-1", "token", false);
     expect(cancel).not.toHaveBeenCalled();
     act(() => halt.abort());
 
@@ -572,7 +572,7 @@ describe("a script of a plugin that talked with an agent", () => {
 
     await expect(run()).resolves.toEqual({ answer: "done", ...ENDED });
 
-    expect(yes).toHaveBeenCalledWith("acme", "ticket-1", "token");
+    expect(yes).toHaveBeenCalledWith("acme", "ticket-1", "token", true);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

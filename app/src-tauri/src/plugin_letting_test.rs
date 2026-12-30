@@ -88,6 +88,54 @@ fn every_call_that_does_more_than_read_says_whether_it_leaves_tisty() {
     }
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+const NEXT_STAYS: &[&str] = &[
+    "clock.set",
+    "device.record",
+    "docs.createFolder",
+    "docs.move",
+    "docs.setFields",
+    "drafts.drop",
+    "drafts.hold",
+    "drafts.save",
+    "files.add",
+    "files.read",
+    "history.compare",
+    "history.get",
+    "history.keep",
+    "history.restore",
+    "live.drop",
+    "mirror.pause",
+    "network.askSite",
+    "places.ask",
+    "reviews.drop",
+    "reviews.open",
+    "reviews.propose",
+    "talks.check",
+    "talks.close",
+    "talks.fill",
+    "talks.handOff",
+    "talks.open",
+    "talks.send",
+    "talks.set",
+    "talks.stop",
+    "tasks.close",
+    "tasks.update",
+];
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn every_call_of_the_next_minor_says_whether_it_leaves_tisty_too() {
+    use tisty_plugin::family::{Does, doors};
+    let does_more = |does| matches!(does, Does::Writes | Does::Asks);
+    let untold: Vec<_> = doors()
+        .filter(|door| does_more(door.does))
+        .map(|door| door.name)
+        .filter(|name| NEXT_STAYS.contains(name) == next_goes_beyond(name))
+        .collect();
+    assert!(untold.is_empty(), "{untold:?}");
+}
+
 #[test]
 fn only_the_window_is_told_that_it_is_asked_elsewhere() {
     let looked = || json!({"ticket": "T"});

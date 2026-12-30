@@ -50,6 +50,7 @@ const titleOf = ({ plugin, to, items, withdrawn, link }: PluginSend): string => 
 const nameOf = ({ what, name }: SendItem): string => {
   if (what === "text") return [t("pluginSendText"), plainToSee(name)].filter(Boolean).join(" · ");
   if (what === "headers") return t("pluginSendHeaders");
+  if (what === "user") return t("pluginSendUser");
   return name ? plainToSee(name) : t("pluginSendUnnamed");
 };
 

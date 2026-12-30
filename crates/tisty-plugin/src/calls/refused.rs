@@ -71,5 +71,5 @@ refusals! {
     #[cfg(tisty_flag = "plugin_api_next")]
     Off = 17, "off", "The person turned off in Settings what this call needs.";
     #[cfg(tisty_flag = "plugin_api_next")]
-    Declined = 18, "declined", "The person saw what would be sent and said no, so nothing was. Do not ask again by yourself.";
+    Declined = 18, "declined", "The person said no, so nothing was done. Do not ask again by yourself.";
 }

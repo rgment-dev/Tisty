@@ -134,9 +134,7 @@ export type Refusal =
   | "not-running"
   /** The person turned off in Settings what this call needs. */
   | "off"
-  /**
-   * The person saw what would be sent and said no, so nothing was. Do not ask again by yourself.
-   */
+  /** The person said no, so nothing was done. Do not ask again by yourself. */
   | "declined";
 
 export interface RefusalData extends Before.RefusalData {
