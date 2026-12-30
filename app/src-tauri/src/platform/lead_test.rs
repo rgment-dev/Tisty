@@ -122,6 +122,11 @@ fn answer_lines(deaf: bool, room: &Path) {
 }
 
 #[test]
+fn one_can_be_held_on_the_system_the_tests_run_on() {
+    assert!(Current.leads());
+}
+
+#[test]
 #[ignore = "a part the other tests start, each in a process of its own"]
 fn playing_a_part() {
     let (Ok(named), Some(room)) = (std::env::var(PART), std::env::var_os(ROOM)) else {
