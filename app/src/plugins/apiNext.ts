@@ -50,6 +50,10 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "docs.move": { any: ["docs.organize"], does: "writes" },
   "docs.setFields": { any: ["docs.organize"], does: "writes" },
   // drafts
+  "drafts.drop": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.get": { any: ["docs.add", "docs.write", "blocks.write"], does: "reads" },
+  "drafts.hold": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
+  "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
   // history
   "history.compare": { any: [], does: "asks" },

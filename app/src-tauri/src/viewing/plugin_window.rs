@@ -389,11 +389,60 @@ fn write(
     hand: &Hand,
 ) -> Answer<Option<String>> {
     let was = over.map_or_else(|| fenced.was.clone(), |said| known_as(&fenced.was, said));
+    let talks = crate::plugin_docs::converses(record);
+    let put = put(
+        session,
+        record,
+        fenced,
+        now,
+        was,
+        (hand, talks),
+        &|_| Ok(()),
+    )?;
+    let says = put.says.clone();
+    put.shown(app, Some(window.label()), views);
+    Ok(says)
+}
+
+/// What became of the words of a block on their way to its document.
+pub(crate) struct Put {
+    /// The block as its window knows it from here on.
+    kept: Fenced,
+    /// What it says instead, when somebody else changed it: nothing was written.
+    pub says: Option<String>,
+    stirred: Option<viewing::Stirred>,
+    told: Option<BlockWritten>,
+}
+
+impl Put {
+    pub(crate) fn shown(self, app: &AppHandle, label: Option<&str>, views: &Views) {
+        if let Some(label) = label {
+            viewing::reshow(views, label, Shown::Block(self.kept));
+        }
+        if let Some(stirred) = self.stirred {
+            wrote_in(app, stirred);
+        }
+        if let Some(told) = self.told {
+            let _ = ToWindow::BlockWritten(told).to(app, "main");
+        }
+    }
+}
+
+/// `about` hears how the whole document will read, right before it is written.
+fn put(
+    session: &Mutex<Session>,
+    record: &Installed,
+    fenced: Fenced,
+    now: &str,
+    was: String,
+    (hand, talks): (&Hand, bool),
+    about: &dyn Fn(&str) -> Answer<()>,
+) -> Answer<Put> {
     let file = fenced.paper.file.clone();
     let knew = fenced.knew.clone();
     let via = through_plugin(&fenced.plugin);
     let seek = Seek::Fence(&fenced.language);
-    let (stirred, told) = {
+    {
         let (mut session, alone) = crate::answers::papers::held_alone(session)?;
         if unfinished::left() {
             return Err(Refusal::of("notAllowed"));
@@ -408,6 +457,7 @@ fn write(
         )?;
         let mut written = Err(Unwritten::Moved);
         let mut before = String::new();
+        let mut heard = Ok(());
         let by = Writer::now(session.paths.data(), Some(via.clone()));
         let body = docs::amend(&alone, &by, &file, |text| {
             before = text.to_string();
@@ -415,14 +465,13 @@ fn write(
                 return None;
             }
             written = rewritten(text, seek, fenced.place, &was, now);
-            written
-                .as_ref()
-                .ok()
-                .map(|(body, _)| body.clone())
-                .filter(|body| body != text)
+            let body = written.as_ref().ok().map(|(body, _)| body.clone())?;
+            heard = about(&body);
+            (heard.is_ok() && body != text).then_some(body)
         })
         .map_err(unwritten)?;
         drop(alone);
+        heard?;
         let place = match written {
             Ok((_, place)) => place,
             Err(Unwritten::Unread) => {
@@ -438,8 +487,12 @@ fn write(
                     knew: before.into(),
                     ..fenced
                 };
-                viewing::reshow(views, window.label(), Shown::Block(kept));
-                return Ok(Some(says));
+                return Ok(Put {
+                    kept,
+                    says: Some(says),
+                    stirred: None,
+                    told: None,
+                });
             }
         };
         let told = hand.told(&via, &fenced.paper.title);
@@ -449,20 +502,49 @@ fn write(
             knew: body.as_deref().unwrap_or(&before).into(),
             ..fenced
         };
-        viewing::reshow(views, window.label(), Shown::Block(kept));
         let Some(body) = body else {
-            return Ok(None);
+            return Ok(Put {
+                kept,
+                says: None,
+                stirred: None,
+                told: None,
+            });
         };
         session.corpus.forget(&file);
-        let from = Whence::default().talking(crate::plugin_docs::converses(record));
+        let from = Whence::default().talking(talks);
         session.words_from(from, |now| now.retell_by_plugin(&file, &body, via));
-        (viewing::Stirred::of(&file, &before, &body), told)
-    };
-    wrote_in(app, stirred);
-    if let Some(told) = told {
-        let _ = ToWindow::BlockWritten(told).to(app, "main");
+        Ok(Put {
+            kept,
+            says: None,
+            stirred: Some(viewing::Stirred::of(&file, &before, &body)),
+            told,
+        })
     }
-    Ok(None)
+}
+
+/// The block this window has open, and whose it is.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn fenced_of(views: &Views, label: &str) -> Option<Fenced> {
+    match viewing::shown_in(views, label).ok()? {
+        Shown::Block(fenced) => Some(fenced),
+        _ => None,
+    }
+}
+
+/// The words a plugin holds for a block, written with no window of it needed: `was` is what the block says now.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn put_drafted(
+    session: &Mutex<Session>,
+    record: &Installed,
+    fenced: Fenced,
+    now: &str,
+    talks: bool,
+    about: &dyn Fn(&str) -> Answer<()>,
+) -> Answer<Put> {
+    let record = may_write(Some(record.clone()), true)?;
+    let hand = Hand::of(Some(&record), false);
+    let was = fenced.was.clone();
+    put(session, &record, fenced, now, was, (&hand, talks), about)
 }
 
 #[cfg(test)]
