@@ -2439,9 +2439,11 @@ document.body.append(old, well);`;
     }
   });
 
-  await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm", async () => {
+  await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm or a folder", async () => {
     assert.deepEqual((await its("testing.mjs")).oneWay(calling("live.drop"), { permissions: [], methods: { "live.drop": [] } }, []), []);
-    const built = packageOf("an alarm nobody hears", { manifest: { permissions: asks("ui.views", "clock.own") }, without: ["index.html"] });
-    assert.match((await its("reading.mjs")).read(built).refused.join("\n"), /has no index\.html, which Tisty opens/);
+    for (const [name, asked] of [["an alarm nobody hears", "clock.own"], ["a folder nobody hears", "files.hear"]]) {
+      const built = packageOf(name, { manifest: { permissions: asks("ui.views", asked) }, without: ["index.html"] });
+      assert.match((await its("reading.mjs")).read(built).refused.join("\n"), /has no index\.html, which Tisty opens/, asked);
+    }
   });
 });

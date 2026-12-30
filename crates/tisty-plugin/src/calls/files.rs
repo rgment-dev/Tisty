@@ -207,7 +207,7 @@ pub struct Suggest {
     pub place: PlaceName,
     /// Where it is: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or {home}/notes-* for each whose name starts so.
     pub at: Whereabouts,
-    /// What the person sees it called, such as Claude, always with where it is. It takes no slashes. Left out, or with a * in at, the name of its folder.
+    /// What the person sees it called, such as Notes, always with where it is. It takes no slashes. Left out, or with a * in at, the name of its folder.
     #[serde(default)]
     pub title: Maybe<PlaceTitle>,
 }

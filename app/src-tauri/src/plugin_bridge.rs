@@ -31,6 +31,7 @@ use tisty_plugin::manifest::Root;
 use tisty_plugin::record::{Installed, Standing};
 
 use crate::plugin_capture::Captures;
+use crate::plugin_docs::HandAt;
 use crate::plugin_journal::hand_named;
 use crate::plugin_letting;
 use crate::{Session, held};
@@ -64,6 +65,9 @@ mod led;
 mod linked;
 #[path = "plugin_bridge_links.rs"]
 mod links;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_listing.rs"]
+mod listing;
 // What a plugin sends off this computer, kept here so only the bridge can call it.
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
@@ -744,7 +748,7 @@ fn planned(
             Ok(Planned::Sessions(asked))
         }
         Method::DocsList => {
-            let DocsList { folder, after } = tisty_plugin::calls::read(args)?;
+            let DocsList { folder, after, .. } = tisty_plugin::calls::read(args)?;
             let folder = folder.0.map(|one| one.0.to_string());
             let after = after
                 .0
@@ -1204,6 +1208,10 @@ pub fn call_until(
     if network::answers(method, args) {
         return network::answered(session, record, args, stopped);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let Some(said) = listing::answered(session, record, method, args, stopped) {
+        return said;
+    }
     // Held until the answer is made, whichever way this ends.
     let _turn = match search::paced(method) {
         true => Some(search::turn(&record.id, method, std::time::Instant::now())?),
@@ -1236,7 +1244,7 @@ pub async fn plugin_call(
     call: String,
     method: String,
     args: Value,
-    hand: Option<String>,
+    hand: Option<HandAt>,
     page: Option<String>,
 ) -> Result<Value, Fault> {
     use tauri::Manager;
@@ -1262,7 +1270,7 @@ pub async fn plugin_call(
                     &app,
                     &label,
                     &record,
-                    (method, args, hand.as_deref()),
+                    (method, args, hand.as_ref()),
                     page.as_deref(),
                     &ticket,
                 )
@@ -1277,7 +1285,7 @@ pub(crate) fn answered(
     app: &tauri::AppHandle,
     label: &str,
     record: &Installed,
-    (method, args, hand): (Method, &Value, Option<&str>),
+    (method, args, hand): (Method, &Value, Option<&HandAt>),
     _page: Option<&str>,
     ticket: &Ticket,
 ) -> Result<Value, Fault> {

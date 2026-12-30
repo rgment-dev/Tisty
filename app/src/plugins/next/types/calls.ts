@@ -31,11 +31,15 @@ import type {
   DocRead,
   DocsCreateFolderArgs,
   DocsDrawArgs,
+  DocsListArgs,
+  DocsListed,
   DocsMoveArgs,
+  DocsSearchArgs,
   DocsSetFieldsArgs,
   DocsUpdateEntryArgs,
   DocWritten,
   ListOfFolderCard,
+  SomeOfDocFound,
 } from "./docs";
 import type {
   DraftCard,
@@ -79,7 +83,13 @@ import type {
 } from "./mirror";
 import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
 import type { Lacking } from "./permissions";
-import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
+import type {
+  ListOfPlaceCard,
+  PlacesAskArgs,
+  PlacesChangedArgs,
+  PlacesChosen,
+  PlacesListArgs,
+} from "./places";
 import type { ProcessesKeepArgs, ScriptKept } from "./processes";
 import type {
   ListOfReviewCard,
@@ -196,8 +206,10 @@ export interface TistyMethods
     | "docs.create"
     | "docs.draw"
     | "docs.get"
+    | "docs.list"
     | "docs.listEntries"
     | "docs.listFolders"
+    | "docs.search"
     | "docs.unflag"
     | "docs.update"
     | "docs.updateEntry"
@@ -216,6 +228,14 @@ export interface TistyMethods
     | "tree.show"
     | "ui.open"
   > {
+  /**
+   * Lists the documents the plugin reaches. Up to 500 at a time, oldest first, without their words.
+   * A locked or archived one comes only with docs.locked. A folder that is not there, or out of its
+   * reach, gives none. With every, only those that meet it, none when it names a folder or a
+   * document out of reach, and apart names the ones nobody can tell yet. Permission `docs.read`
+   * (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.list": { args: DocsListArgs; value: DocsListed };
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
    * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
@@ -329,8 +349,8 @@ export interface TistyMethods
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
    * Lists the versions there are of a document, the latest first. It needs what reading the
-   * document needs. Of one of a type kept apart, as the diary, only with docs.private for it.
-   * Permission `history.read` (risky). Since 1.1.
+   * document needs. Of one of a type kept apart, only with docs.private for that type. Permission
+   * `history.read` (risky). Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
@@ -616,9 +636,10 @@ export interface TistyMethods
    * Adds an entry to a type, the way that type is written. Under today for a type written by days,
    * or one more for a type written by entries. It is the person's own word when they pressed or
    * typed in the sheet of the plugin they chose for that type right before, once for each write, or
-   * when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and
-   * in the diary its words go under the minute and the plugin's name. An idea or a note holds up to
-   * 140 characters. Permission `docs.write` (medium). Since 1.0.
+   * when its words are the ones they wrote in the quick capture. In a document that is there
+   * already, it is only while that sheet shows that very document. Otherwise it is the plugin's,
+   * and in the diary its words go under the minute and the plugin's name. An idea or a note holds
+   * up to 140 characters. Permission `docs.write` (medium). Since 1.0.
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
   /**
@@ -657,6 +678,14 @@ export interface TistyMethods
    * 1.0.
    */
   "links.getCard": { args: LinksGetCardArgs; value: LinkCard | null };
+  /**
+   * Searches the documents the plugin reads, best match first. It looks in titles and words with
+   * Tisty's own search, and never says that something out of reach matched. A locked or archived
+   * document is found only with docs.locked. In titles alone it counts for no limit, and a blank
+   * query gives what was changed last. Permission `docs.read` (minimal) or `docs.private` (risky).
+   * Part of it needs `docs.locked` (medium) too. Since 1.0.
+   */
+  "docs.search": { args: DocsSearchArgs; value: SomeOfDocFound };
   /**
    * Copies the whole path of one place of the document, for the person to open it. Once for a click
    * or a key in the card, within a second, and never out of the card. Tisty puts the person's own
@@ -741,7 +770,7 @@ export interface TistyMethods
   "tasks.search": { args: TasksSearchArgs; value: SomeOfTaskFound };
   /**
    * Says which rows a folder of Tisty's own shows in the sidebar. Tisty draws them. The words come
-   * from the manifest: only the names of agents and skills are free. A row that names what the
+   * from the manifest: only the names of its groups and notes are free. A row that names what the
    * plugin may not read, or what is not under the root, is left out without a word, and a document
    * of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree
    * on this computer and shows it when it opens, until the plugin is turned off, removed or
@@ -779,6 +808,18 @@ export interface PluginMethods extends Before.PluginMethods {
    * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.shape": { args: MirrorShapeArgs; value: Shaped };
+  /**
+   * Tells the plugin that something may have changed in a folder the person gave it. It never says
+   * what: read the place again. It is for folders given for good to be read, so it needs files.read
+   * too. With no page open, Tisty opens the one out of sight. Many changes come as one, seconds
+   * after the last, and a folder that never rests is told minutes apart. It comes once as well each
+   * time Tisty starts to listen, since it may have changed before. On a network, on another disk or
+   * in a Linux distribution it may take half a minute or more, and one that is not running is left
+   * alone. A file where a program keeps passwords or keys is never told of. On Windows the folders
+   * above one it listens to cannot be renamed meanwhile. Permission `files.hear` (minimal). Since
+   * 1.1.
+   */
+  "places.changed": { args: PlacesChangedArgs; value: null };
   /**
    * Tells a view that stands beside what the person has open that they went to another. Only to a
    * view opened with beside, whose hello brings the first one. It comes once for each change the

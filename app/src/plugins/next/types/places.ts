@@ -27,6 +27,11 @@ export interface PlacesAskArgs {
   readonly suggest?: readonly Suggest[];
 }
 
+export interface PlacesChangedArgs {
+  /** Which place, as places.list names it. */
+  readonly place: string;
+}
+
 export type PlacesListArgs = Record<string, never>;
 
 /** One page of a list that can be read to its end. */
@@ -122,7 +127,7 @@ export interface Suggest {
    */
   readonly place: string;
   /**
-   * What the person sees it called, such as Claude, always with where it is. It takes no slashes.
+   * What the person sees it called, such as Notes, always with where it is. It takes no slashes.
    * Left out, or with a * in at, the name of its folder.
    */
   readonly title?: string;

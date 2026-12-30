@@ -11,12 +11,13 @@ vi.mock("../api/plugins", () => ({
 import { oneGesture } from "../plugins/gesture";
 import { reads, triesAgain, typedIn } from "../plugins/methods";
 
+const AT = { kind: "ideas", doc: "sheet" };
 const ARGS = { id: "sheet", print: "p", text: "words" };
 
 const sheet = () => {
   const gesture = oneGesture();
   const methods: Record<string, Method> = { ...reads("acme") };
-  typedIn(methods, "ideas", gesture);
+  typedIn(methods, AT, gesture);
   const write = (name = "docs.update") => {
     const method = methods[name];
     return method.run(ARGS, undefined, undefined, method.hand?.(ARGS));
@@ -37,7 +38,7 @@ describe("what a page of a sheet writes", () => {
     await write("docs.updateEntry");
     gesture.made();
     await write("docs.addEntry");
-    expect(hands()).toEqual(["ideas", undefined, "ideas"]);
+    expect(hands()).toEqual([AT, undefined, AT]);
   });
 
   it("gives back what stood behind one that wrote nothing", async () => {
@@ -47,7 +48,7 @@ describe("what a page of a sheet writes", () => {
     await expect(write()).rejects.toMatchObject({ code: "changed" });
     await write();
     await write();
-    expect(hands()).toEqual(["ideas", "ideas", undefined]);
+    expect(hands()).toEqual([AT, AT, undefined]);
   });
 
   it.each<Refusal>(["missing", "unfit", "denied", "invalid", "failed"])(
@@ -58,7 +59,7 @@ describe("what a page of a sheet writes", () => {
       gesture.made();
       await expect(write()).rejects.toMatchObject({ code });
       await write();
-      expect(hands()).toEqual(["ideas", undefined]);
+      expect(hands()).toEqual([AT, undefined]);
     },
   );
 
@@ -70,7 +71,7 @@ describe("what a page of a sheet writes", () => {
       const hand = methods["docs.update"].hand?.(ARGS);
       await vi.advanceTimersByTimeAsync(9_000);
       await methods["docs.update"].run(ARGS, undefined, undefined, hand);
-      expect(hands()).toEqual(["ideas"]);
+      expect(hands()).toEqual([AT]);
     } finally {
       vi.useRealTimers();
     }

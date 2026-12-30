@@ -25,6 +25,39 @@ pub struct DocsSearch {
         schemars(description = "How many to tell at most. Left out, 20.")
     )]
     pub limit: Maybe<Count<MOST_FOUND>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Where to look. Left out, in all they say.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub r#in: Maybe<SoughtIn>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Only those that meet it. One whose header cannot be read now is left out.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub every: Maybe<Box<super::things::Filter>>,
+}
+
+/// Where words are looked for.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "kebab-case")]
+pub enum SoughtIn {
+    /// In their titles and in what they say.
+    #[default]
+    All,
+    /// In their titles and in that of the document each is a page of. It opens no document, so it may be asked at every key. Blank, it gives those changed last.
+    Titles,
 }
 
 #[derive(Debug, Deserialize)]
@@ -65,6 +98,15 @@ pub struct TasksSearch {
 pub struct DocFound {
     #[serde(flatten)]
     pub card: DocCard,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "The document it is a page of, or null: it is none's, or the plugin may not read that one.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    pub above: Option<super::docs::DocAbove>,
     #[cfg_attr(
         feature = "contract",
         schemars(
@@ -118,11 +160,24 @@ mod told {
         ("whileMs", 10_000),
     ];
 
+    macro_rules! searches {
+        () => {
+            "It looks in titles and words with Tisty's own search, and never says that something out of reach matched. A locked or archived document is found only with docs.locked."
+        };
+    }
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    const SEARCHES: &str = searches!();
+    #[cfg(tisty_flag = "plugin_api_next")]
+    const SEARCHES: &str = concat!(
+        searches!(),
+        " In titles alone it counts for no limit, and a blank query gives what was changed last."
+    );
+
     impl Described for DocsSearch {
         const MAY: &'static [&'static str] = &["docs.locked"];
         const TEXT: Text = Text {
             summary: "Searches the documents the plugin reads, best match first.",
-            description: "It looks in titles and words with Tisty's own search, and never says that something out of reach matched. A locked or archived document is found only with docs.locked.",
+            description: SEARCHES,
             who: Who::Tisty,
             since: "1.0",
             result: "found",
@@ -147,6 +202,8 @@ mod told {
                 value: Partly {
                     items: vec![DocFound {
                         card: DocCard::example(),
+                        #[cfg(tisty_flag = "plugin_api_next")]
+                        above: None,
                         line: Some("The bus leaves at nine.".to_owned()),
                     }],
                     more: false,
