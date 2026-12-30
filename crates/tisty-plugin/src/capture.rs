@@ -38,6 +38,10 @@ pub struct Capture {
 pub(crate) struct SaidCapture {
     id: String,
     title: String,
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     icon: String,
     hint: String,
     to: String,

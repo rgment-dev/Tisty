@@ -149,6 +149,10 @@ pub(crate) struct Said {
     #[serde(default)]
     about: Option<String>,
     #[serde(default)]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     icon: Option<String>,
     #[cfg_attr(feature = "contract", schemars(required))]
     author: Option<SaidAuthor>,

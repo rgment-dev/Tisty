@@ -88,6 +88,10 @@ pub(crate) struct SaidBar {
     #[serde(default)]
     menu: bool,
     #[serde(default)]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     icon: Option<String>,
     #[serde(default)]
     #[cfg_attr(feature = "contract", schemars(with = "Option<When>"))]

@@ -25,7 +25,15 @@ fn read(api: &str, icon: Option<&str>, permission: &str, adds: Value) -> Result<
 
 #[test]
 fn a_drawing_of_its_own_is_the_line_of_one_path_and_nothing_else() {
-    for icon in [LEAF, "path:m3 3h18v18h-18z", "path:M3,3 L21,21", "leaf"] {
+    for icon in [
+        LEAF,
+        "path:m3 3h18v18h-18z",
+        "path:M3,3 L21,21",
+        "path:M3 3 21 21",
+        "path:M18 12a6 6 0 01-12 0",
+        "path:M.5.5l-1-1",
+        "leaf",
+    ] {
         assert!(fits(icon), "{icon}");
     }
     let long = format!("path:M0 0{}", "h1".repeat(LONGEST_DRAWN / 2));
@@ -34,6 +42,16 @@ fn a_drawing_of_its_own_is_the_line_of_one_path_and_nothing_else() {
         "path:M3 3",
         "path:M3 3z",
         "path:h18",
+        "path:Mh",
+        "path:M3 3h",
+        "path:M3 3l5",
+        "path:M3,,3h1",
+        "path:M3.h1",
+        "path:M-h1",
+        "path:M3 3h1,",
+        "path:M3 3a6 6 0 2 1 4 4",
+        "path:M99 99h1",
+        "path:M0 0h99999",
         "path: M3 3h18",
         "path:M3 3h1e9",
         "path:M3 3h18\"/><script>",

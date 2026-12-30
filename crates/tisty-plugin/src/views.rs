@@ -77,6 +77,10 @@ fn is_usual<T: Default + PartialEq>(said: &T) -> bool {
 pub(crate) struct SaidView {
     id: String,
     title: String,
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     icon: String,
     entry: String,
     #[serde(default)]
