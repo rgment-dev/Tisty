@@ -898,6 +898,23 @@ const IN_SIGHT: &[&str] = &[
     "password:\n  a {T}\n",
     "password:\n  {T}\n  {T}\nuser: me\n",
     "contrase\u{c3}\u{b1}a_bd={T}",
+    "password：{T}",
+    "password ： {T}",
+    "contraseña：\n{T}\n",
+    "La clave es:\n{T}\n",
+    "La clave del wifi es:\n\n{T}\n",
+    "The password for the shop is:\n```\n{T}\n```\n",
+    "**La contraseña es:**\n{T}\n",
+    "password -> {T}",
+    "- clave → {T}",
+    "DB_PASSWORD -> {T}, y ya",
+    "<password>\n{T}\n</password>\n",
+    "  <password>\n    {T}\n  </password>\n  <user>me</user>\n",
+    "<string name=\"password\">{T}</string>",
+    "<entry key=\"db.password\">{T}</entry>",
+    "\"password\"\t\"{T}\"",
+    "\"user\"\t\"me\"\n\"password\"\t\"{T}\"\n",
+    "«password\"\t\"\nDB_PASSWORD={T}\n",
 ];
 
 #[test]
@@ -936,6 +953,10 @@ fn letters_or_numbers_alone_are_hidden_where_only_a_password_stands() {
         "&& PGPASSWORD=correcthorse psql",
         "docker run -e DB_PASSWORD=correcthorse shop",
         "\u{feff}password: correcthorse",
+        "password：correcthorse",
+        "<password>\ncorrecthorse\n</password>",
+        "<string name=\"password\">correcthorse</string>",
+        "\"password\"\t\"correcthorse\"",
         "password = \"correct horse battery staple\"",
         "postgres://me:84719263@db/shop",
         "tool --password=correcthorse",
@@ -1083,6 +1104,40 @@ fn what_opens_nothing_hides_nothing_after_it() {
             "pub password: &'static str,\npub port: u16,\nrun(1, 2, 3)\n",
             "pub port: u16,\nrun(1, 2, 3)",
         ),
+        (
+            "La clave es:\n\nConfiar en el equipo.\n",
+            "Confiar en el equipo.",
+        ),
+        (
+            "La clave del éxito es:\n- probar 2 veces\n- no correr\n",
+            "- probar 2 veces\n- no correr",
+        ),
+        (
+            "The password is:\n\n- at least 12 letters\n- never the same\n",
+            "- at least 12 letters\n- never the same",
+        ),
+        ("Contraseña -> Ajustes -> Cuenta\n", "-> Ajustes -> Cuenta"),
+        (
+            "match name {\n    Password -> check2(one)\n}\n",
+            "-> check2(one)",
+        ),
+        (
+            "fn password(&self) -> Option<String2> {\n",
+            "-> Option<String2> {",
+        ),
+        (
+            "<string name=\"password_short\">escribe otra vez algo largo</string>\n",
+            "escribe otra vez algo largo",
+        ),
+        (
+            "<string name=\"password\">Contraseña</string>\n<label id=\"password\">Escribe la nueva</label>\n",
+            ">Contraseña</string>\n<label id=\"password\">Escribe la nueva<",
+        ),
+        (
+            "<Password>\n  <Field />\n</Password>\nrun2()\n",
+            "<Field />\n</Password>\nrun2()",
+        ),
+        ("\"password\"\t\"note\"\t\"totp2\"\n", "\"note\"\t\"totp2\""),
         (
             "Rotar `DB_PASSWORD=` en el .env\nluego, abc12345, y ya\n",
             "luego, abc12345, y ya",

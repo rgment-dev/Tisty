@@ -13,6 +13,8 @@ use super::{HIDDEN, Hidden, names};
 const LONGEST_NAME: usize = 128;
 const FARTHEST: usize = 64;
 const LONGEST_USUAL: usize = 1024;
+const WIDE: char = '：';
+const ARROWS: [&str; 3] = ["-> ", "→ ", "⇒ "];
 
 fn of_a_name(one: char) -> bool {
     one.is_alphanumeric() || matches!(one, '_' | '-' | '.') || names::is_lost(one)
@@ -247,7 +249,18 @@ impl Reading<'_> {
         let rest = &self.text[after..];
         let mut spaced = between.contains(is_blank);
         let opened = self.text[..self.start].ends_with("${");
+        if let Some(told) = self.in_the_next_cell() {
+            return Some(told);
+        }
+        if let Some(at) = self.shut_in_a_tag(after, shut) {
+            return self.said_in_a_tag(at);
+        }
         let (mark, step) = match rest.as_bytes() {
+            _ if rest.starts_with(WIDE) => (':', WIDE.len_utf8()),
+            _ if spaced && let Some(arrow) = ARROWS.iter().find(|one| rest.starts_with(**one)) => {
+                let at = self.past(after + arrow.len(), |one| is_blank(one) || one == '*');
+                return self.said_at(at, false, false, false);
+            }
             [b':', b'-' | b'=' | b'?', ..] if opened => return self.usual(after + 2),
             [b':', b'=', ..] | [b'=', b'>', ..] => (':', 2),
             [b':', b':', ..] => return None,
@@ -309,6 +322,29 @@ impl Reading<'_> {
         }
     }
 
+    // <string name="password">one</string>
+    fn shut_in_a_tag(&self, after: usize, shut: bool) -> Option<usize> {
+        let rest = self.text[after..].strip_prefix('>').filter(|_| shut)?;
+        let near = self.text.floor_char_boundary(self.start.saturating_sub(16));
+        let before = self.text[near..self.start].trim_end_matches(is_quote);
+        let named = ["name=", "key="].iter().any(|one| {
+            before
+                .strip_suffix(one)
+                .is_some_and(|left| left.ends_with(is_blank))
+        });
+        (named && !rest.is_empty() && !rest.starts_with('<')).then_some(after + 1)
+    }
+
+    // Labels go in one too, so a few plain words are not taken for a password.
+    fn said_in_a_tag(&self, at: usize) -> Option<Told> {
+        let told = self.said_at(at, false, false, true)?;
+        let Told::At(one) = &told else {
+            return Some(told);
+        };
+        let said = value::mixes(self.view.text.get(one.clone())?);
+        (!said.space || said.digit).then_some(told)
+    }
+
     // NAME=one, wherever a shell or an address takes it.
     fn is_a_setting(&self) -> bool {
         let loud = self.name().chars().all(|one| !one.is_lowercase());
@@ -321,6 +357,35 @@ impl Reading<'_> {
         let near = &self.text[at..self.text.floor_char_boundary(at + LONGEST_USUAL)];
         let long = near.find('}')?;
         self.judged(at..at + long, Written::Setting)
+    }
+
+    // "password"<tab>"one", with nothing else in its line: with more, it is the row that names the columns.
+    fn in_the_next_cell(&self) -> Option<Told> {
+        let rest = self.text[self.end..].strip_prefix(is_quote)?;
+        let rest = rest
+            .strip_prefix('\t')
+            .filter(|one| one.starts_with(is_quote))?;
+        let quote = self.text.len() - rest.len();
+        let before = self.text[..self.start].strip_suffix(is_quote);
+        let opens_a_string = before.is_some_and(|one| {
+            one.ends_with('"') && self.view.level(one.len() - 1) < self.view.level(quote)
+        });
+        let first = self
+            .stands_before()
+            .is_some_and(|one| one.trim().chars().all(is_quote));
+        if !first && !opens_a_string {
+            return None;
+        }
+        let ends = self.closes(quote);
+        // Inside a string its line ends where the string does.
+        let around = self.view.level(quote).checked_sub(1);
+        let line = around.and_then(|level| self.view.string_ends(ends + 1, level));
+        let line = line.unwrap_or(self.text.len()).min(self.text.len());
+        let last = self
+            .text
+            .get(ends + 1..line)
+            .is_some_and(|one| one.trim().is_empty());
+        last.then(|| self.judged(quote + 1..ends, Written::Quoted))?
     }
 
     fn cell(&self, at: usize) -> Option<Told> {
@@ -737,8 +802,19 @@ impl Reading<'_> {
         }
         let shuts = |one: char| is_quote(one) || is_blank(one) || one == '*';
         let quiet = |one: char| one == '*' || is_blank(one);
+        let opens_a_tag = self.stands_before().is_some_and(|one| one.trim() == "<")
+            && self.text[self.end..self.line.words.max(self.end)] == *">";
+        if opens_a_tag || self.is_said_to_be_under() {
+            return Some(Open::Under {
+                listed: false,
+                indent: self.line.indent,
+                named: self.name().to_owned(),
+                doubted: !opens_a_tag,
+                apart: false,
+            });
+        }
         let after = self.past(self.end, shuts);
-        if let Some(rest) = self.text[after..].strip_prefix(':')
+        if let Some(rest) = self.text[after..].strip_prefix([':', WIDE])
             && (self.opens_its_line() || self.is_labelled())
             && let rest = rest.trim_start_matches(quiet)
             && rest
@@ -769,6 +845,25 @@ impl Reading<'_> {
             doubted: true,
             apart: false,
         })
+    }
+
+    // The password of the wifi is:
+    fn is_said_to_be_under(&self) -> bool {
+        let said = &self.text[self.end..self.line.words.max(self.end)];
+        let Some(said) = said.trim_end_matches(['*', ' ']).strip_suffix([':', WIDE]) else {
+            return false;
+        };
+        if said.len() > FARTHEST {
+            return false;
+        }
+        let mut words = said.split_whitespace().rev();
+        words
+            .next()
+            .is_some_and(|one| matches!(one, "is" | "es" | "est"))
+            && words.count() <= 4
+            && said.chars().all(|one| {
+                one.is_alphanumeric() || matches!(one, ' ' | '\'' | '(' | ')' | '-' | '*')
+            })
     }
 
     // All that its line says before it, when that is not much.
