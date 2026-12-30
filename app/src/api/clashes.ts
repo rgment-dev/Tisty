@@ -25,6 +25,8 @@ export interface ClashShown {
   readonly looked: ReviewLeaves["looked"];
   readonly veiled: boolean;
   readonly doc: Kept;
+  /** What else keeping the document lets go, in words. */
+  readonly warns: readonly string[];
   readonly outside: Kept;
 }
 

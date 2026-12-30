@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use tauri::Manager;
 use tisty_core::State;
-use tisty_core::api::syncing::mirror::{Act, Place, Ways, Why, mended};
+use tisty_core::api::syncing::mirror::{Act, Place, Stood, Ways, Why, mended};
 use tisty_core::event::Whose;
 use tisty_core::state::same_name;
 use tisty_core::witness::{self, Fact, channel};
@@ -23,6 +23,8 @@ use crate::{Session, held};
 
 mod bringing;
 mod turn;
+
+pub use bringing::takes_in;
 
 use crate::to_window::{ToWindow, wrote_in};
 use turn::{Ground, Ran, Stuck, Told, Unready};
@@ -222,6 +224,7 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
     let mut due = Due::began(Instant::now(), &PACE);
     let mut ears = Ears::default();
     let mut last = None;
+    let mut waited = None;
     loop {
         let wait = due.at.saturating_duration_since(Instant::now());
         match hears.recv_timeout(wait) {
@@ -269,9 +272,14 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
                 stuck(app, None);
                 logged(&told);
                 ears.listen(told.files, says);
+                let waits = waiting(&told.stood);
                 if told.noted {
                     noted(app);
+                } else if waited.as_ref() != Some(&waits) {
+                    // The book says nothing of what only waits, and who shows it to the person has to look again.
+                    let _ = ToWindow::PluginMirrors.everywhere(app);
                 }
+                waited = Some(waits);
             }
             Some(Ran::Stuck(why)) => stuck(app, Some(why)),
             Some(Ran::Nothing) => stuck(app, None),
@@ -280,6 +288,11 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
         last = now;
         due.done(Instant::now(), &PACE);
     }
+}
+
+fn waiting(stood: &[Stood]) -> Vec<Stood> {
+    let waits = |one: &&Stood| matches!(one.act, Act::Wait(_));
+    stood.iter().filter(waits).cloned().collect()
 }
 
 fn logged(told: &Told) {

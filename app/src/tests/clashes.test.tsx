@@ -42,7 +42,10 @@ beforeEach(() => {
     return null;
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function drawn(more: Partial<ClashShown> = {}, leaning: "take" | "leave" | null = null) {
   const onKeep = vi.fn();
@@ -99,13 +102,36 @@ describe("a file and a document that say something else", () => {
     expect(onKeep).toHaveBeenCalledWith(next, "doc");
   });
 
+  it("says what else keeping the document lets go", () => {
+    drawn({ warns: ["Another program would run a part."] });
+    expect(dialog().textContent).toContain("Another program would run a part.");
+  });
+
   it("waits until two long texts are read to the end", () => {
+    const ends: ((all: object[]) => void)[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(tell: (all: object[]) => void) {
+          ends.push(tell);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
     const { lines: _, ...rest } = clash().looked;
     drawn({ looked: { ...rest, lines: [], long: { goes: "all of tisty", comes: "all of it" } } });
     expect(dialog().textContent).toContain("all of tisty");
     expect(dialog().textContent).toContain(t("clashLongUnseen"));
     expect(button("clashKeepDoc")?.disabled).toBe(true);
     expect(button("clashKeepFile")?.disabled).toBe(true);
+
+    const reached = [{ isIntersecting: true, intersectionRatio: 1 }];
+    act(() => ends[0]?.(reached));
+    expect(button("clashKeepDoc")?.disabled).toBe(true);
+    act(() => ends[1]?.(reached));
+    expect(button("clashKeepDoc")?.disabled).toBe(false);
+    expect(dialog().textContent).toContain(t("clashLongSeen"));
   });
 });
 

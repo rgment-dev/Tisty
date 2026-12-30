@@ -63,6 +63,7 @@ fn both_sides_are_whole_and_only_while_they_say_what_was_seen() {
     let both = sides(&book, &things[0], &seen[0]).unwrap();
     assert_eq!(both.here, b"# One\r\n\r\nmine\r\n");
     assert_eq!(both.there, b"# One\r\n\r\ntheirs\r\n");
+    assert_eq!(both.brings.as_deref(), Some("# One\n\ntheirs\n"));
 
     std::fs::write(room.at(), "# One\n\nlater\n").unwrap();
     assert_eq!(sides(&book, &things[0], &seen[0]), None);

@@ -109,6 +109,11 @@ export default function ClashWindow(props: Props) {
             {keptOf(shown, keep).why ?? t(word)}
           </p>
         ))}
+        {shown.warns.map((said) => (
+          <p key={said} className="mt-2 text-hue-amber">
+            {said}
+          </p>
+        ))}
         {looked.long && (
           <WholeWords
             looked={looked}

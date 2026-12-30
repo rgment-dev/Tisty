@@ -20,6 +20,7 @@ export const shownClash = (more: Partial<ClashShown> = {}): ClashShown => ({
   },
   veiled: false,
   doc: { may: true, why: null },
+  warns: [],
   outside: { may: true, why: null },
   ...more,
 });

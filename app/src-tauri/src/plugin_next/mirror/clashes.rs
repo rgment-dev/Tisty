@@ -1,23 +1,25 @@
 //! What a document and its file say when neither goes over the other: the person sees both and chooses. Nothing of it is
 //! kept but their answer, which says yes to those very words alone.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tisty_core::api::syncing::mirror::{
-    Act, Answer as Told, Book, Due, Foreseen, Side, Spot, Thing, Why, foresee, sides, unsigned,
+    Act, Answer as Told, Book, Due, Foreseen, Side, Sides, Thing, Why, foresee, sides, unsigned,
     would,
 };
+use tisty_core::model::DocId;
 use tisty_plugin::calls::reviews::ReviewsOpen;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::{MIRROR, REVIEWS};
+use tisty_plugin::watching::MIRROR;
 
 use super::here::{Ground, named};
 use super::list::{self, Looked};
 use crate::answers::agent_changes::veiled_text;
 use crate::plugin_capture::only;
+use crate::plugin_mirroring::takes_in;
 use crate::plugin_next::live;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, looked as compared};
 use crate::plugin_placed::standing::on_this_computer;
@@ -86,6 +88,8 @@ pub struct ClashShown {
     /// A line that carries a secret is covered in what is shown.
     veiled: bool,
     doc: Kept,
+    /// What else a yes to the document lets go, said as the mirrors say it.
+    warns: Vec<String>,
     /// What bringing the file in would do.
     #[serde(rename = "outside")]
     file_kept: Kept,
@@ -104,6 +108,14 @@ pub struct ClashTold {
 pub struct Seen {
     pub here: String,
     pub there: String,
+}
+
+/// What to write down of a choice.
+struct Chosen {
+    at: PathBuf,
+    told: Told,
+    /// The plugin whose mirror it is, when it knew that there was something to choose.
+    tells: Option<String>,
 }
 
 /// All that every mirror would do now, looked at once.
@@ -170,32 +182,65 @@ impl<'a> Table<'a> {
         (title, file.to_string_lossy().replace('\\', "/"))
     }
 
-    fn kept(&self, nth: usize, seen: &Foreseen, keep: Keep) -> Kept {
-        let ways = self.things[nth].ways;
-        let (open, does) = match keep {
-            Keep::Doc => (ways.out, Act::Write),
-            Keep::File => (ways.back, Act::Bring),
+    fn kept(&self, nth: usize, seen: &Foreseen, both: &Sides, keep: Keep) -> Kept {
+        let one = &self.things[nth];
+        let open = match keep {
+            Keep::Doc => one.ways.out,
+            Keep::File => one.ways.back,
         };
-        let home = self.looked.home();
-        let told = match open {
-            true => would(&home, self.book, &self.things, (nth, seen), keep.into()),
-            false => {
-                return Kept {
-                    may: false,
-                    why: None,
-                };
-            }
-        };
-        Kept {
-            may: told == does,
-            why: (told != does).then(|| list::says(self.looked.lang, list::standing_of(told))),
+        if !open {
+            return Kept {
+                may: false,
+                why: None,
+            };
         }
+        let home = self.looked.home();
+        let told = match would(&home, self.book, &self.things, (nth, seen), keep.into()) {
+            Act::Bring => self
+                .takes_in(one, both)
+                .map_or_else(Act::Wait, |()| Act::Bring),
+            told => told,
+        };
+        let shut = matches!(told, Act::Wait(_));
+        Kept {
+            may: !shut,
+            why: shut.then(|| self.says(told)),
+        }
+    }
+
+    fn says(&self, act: Act) -> String {
+        list::says(self.looked.lang, list::standing_of(act))
+    }
+
+    /// Asked now, or the choice would be of something the round never does.
+    fn takes_in(&self, one: &Thing<'_>, both: &Sides) -> Result<(), Why> {
+        let kept = one.doc.parse::<DocId>().ok();
+        let kept = kept.and_then(|id| self.looked.state.docs.get(&id));
+        let (kept, will) = kept.zip(both.brings.as_deref()).ok_or(Why::Unfit)?;
+        let (paths, state) = (&self.looked.paths, &self.looked.state);
+        takes_in(paths, state, kept, (one.words, will))
+    }
+
+    fn sides(&self, nth: usize, seen: &Foreseen) -> Answer<Sides> {
+        sides(self.book, &self.things[nth], seen).ok_or_else(|| Refusal::of("reviewChanged"))
+    }
+
+    /// What would have waited for its own yes, were it not that the person chooses here.
+    fn warns(&self, nth: usize, both: &Sides) -> Vec<String> {
+        let one = &self.things[nth];
+        let all = [
+            (both.runs, Why::Runs),
+            (one.others, Why::Others),
+            (one.elsewhere, Why::Elsewhere),
+        ];
+        let all = all.into_iter().filter(|(so, _)| *so);
+        all.map(|(_, why)| self.says(Act::Wait(why))).collect()
     }
 
     fn shown(&self, review: &str, bared: bool) -> Answer<ClashShown> {
         let (nth, seen) = self.find(review)?;
-        let both = sides(self.book, &self.things[nth], seen);
-        let both = both.ok_or_else(|| Refusal::of("reviewChanged"))?;
+        let both = self.sides(nth, seen)?;
+        let doc = self.kept(nth, seen, &both, Keep::Doc);
         let said = |words: &[u8]| String::from_utf8_lossy(words).into_owned();
         let looked = compared(&said(&both.here), &said(&both.there), bared);
         let (place, file) = self.place(nth);
@@ -218,19 +263,23 @@ impl<'a> Table<'a> {
             there: seen.there.clone().unwrap_or_default(),
             veiled: looked.veiled(),
             looked,
-            doc: self.kept(nth, seen, Keep::Doc),
-            file_kept: self.kept(nth, seen, Keep::File),
+            warns: match doc.may {
+                true => self.warns(nth, &both),
+                false => Vec::new(),
+            },
+            doc,
+            file_kept: self.kept(nth, seen, &both, Keep::File),
         })
     }
 
     /// What to write down in the book, only while both sides still say what the person saw.
-    fn answered(&self, review: &str, keep: Keep, saw: &Seen) -> Answer<(String, Told)> {
+    fn answered(&self, review: &str, keep: Keep, saw: &Seen) -> Answer<Chosen> {
         let (nth, seen) = self.find(review)?;
         let same = |print: &Option<String>, saw: &str| print.as_deref() == Some(saw);
         if !same(&seen.here, &saw.here) || !same(&seen.there, &saw.there) {
             return Err(Refusal::of("reviewChanged"));
         }
-        if !self.kept(nth, seen, keep).may {
+        if !self.kept(nth, seen, &self.sides(nth, seen)?, keep).may {
             return Err(Refusal::of("clashNotThat"));
         }
         let told = Told {
@@ -239,7 +288,13 @@ impl<'a> Table<'a> {
             there: Some(saw.there.clone()),
             anew: false,
         };
-        Ok((seen.at.to_string_lossy().into_owned(), told))
+        let of = unsigned(self.things[nth].from);
+        let knows = of.filter(|(by, _, place)| self.ground.reads(by, place));
+        Ok(Chosen {
+            at: seen.at.clone(),
+            told,
+            tells: knows.map(|(by, _, _)| by.plugin),
+        })
     }
 
     fn told(&self, doc: &str) -> Vec<ClashTold> {
@@ -257,14 +312,18 @@ impl<'a> Table<'a> {
     }
 }
 
-/// With all the plugins the person wants on, whoever's the mirror is.
-fn on_table<T>(session: &Mutex<Session>, look: impl FnOnce(&Table<'_>) -> Answer<T>) -> Answer<T> {
+/// `wanted` are all the plugins the person wants on, whoever's the mirror is.
+fn on_table<T>(
+    session: &Mutex<Session>,
+    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
+    look: impl FnOnce(&Table<'_>) -> Answer<T>,
+) -> Answer<T> {
     // A store nobody can read now is no reason to stop: what was read last still tells which two they are.
     let _ = crate::session::caught_up(session);
     let looked = Looked::of(session);
     let failed = || Refusal::of("clashUnread");
     let book = looked.book().map_err(|_| failed())?;
-    let records = looked.wanted();
+    let records = wanted(&looked);
     let told = on_this_computer(|on| {
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
         let laid = ground.laid(&looked.state, &looked.here, &book);
@@ -302,7 +361,9 @@ pub fn clash_shown(
     bared: bool,
 ) -> Answer<ClashShown> {
     only(&window, "main")?;
-    on_table(&session, |table| table.shown(&review, bared))
+    on_table(&session, Looked::wanted, |table| {
+        table.shown(&review, bared)
+    })
 }
 
 #[tauri::command(async)]
@@ -315,24 +376,30 @@ pub fn clash_settle(
 ) -> Answer<()> {
     use tauri::Manager;
     only(&window, "main")?;
-    settled(&session, &review, keep, &seen)?;
+    let tells = settled(&session, Looked::wanted, (&review, keep, &seen))?;
     let app = window.app_handle();
-    live::moved(app, REVIEWS, None);
-    live::moved(app, MIRROR, None);
+    if let Some(plugin) = tells {
+        live::moved(app, MIRROR, Some(&plugin));
+    }
     crate::plugin_mirroring::noted(app);
     Ok(())
 }
 
 /// Written down alone: the next round looks at both again and does it.
-fn settled(session: &Mutex<Session>, review: &str, keep: Keep, saw: &Seen) -> Answer<()> {
-    let (at, told) = on_table(session, |table| table.answered(review, keep, saw))?;
+fn settled(
+    session: &Mutex<Session>,
+    wanted: impl FnOnce(&Looked) -> Vec<Installed>,
+    (review, keep, saw): (&str, Keep, &Seen),
+) -> Answer<Option<String>> {
+    let chosen = on_table(session, wanted, |table| table.answered(review, keep, saw))?;
     let looked = Looked::of(session);
     let failed = || Refusal::of("clashUnread");
     let machine = looked.machine().ok_or_else(failed)?;
     Book::change(&looked.home(), machine, |book| {
-        book.answer(Spot::from(Path::new(&at)), told);
+        book.answer(&chosen.at, chosen.told);
     })
-    .map_err(|_| failed())
+    .map_err(|_| failed())?;
+    Ok(chosen.tells)
 }
 
 /// What waits so in one document. It costs nothing where no mirror is kept.
@@ -346,7 +413,7 @@ pub fn clashes_told(
     if crate::held(&session).state.mirrors().next().is_none() {
         return Ok(Vec::new());
     }
-    on_table(&session, |table| Ok(table.told(&doc)))
+    on_table(&session, Looked::wanted, |table| Ok(table.told(&doc)))
 }
 
 #[cfg(test)]
