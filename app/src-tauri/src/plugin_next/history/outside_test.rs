@@ -14,7 +14,7 @@ use super::super::tests::{Page, Room, assistants, grant, holding, record, room};
 use crate::plugin_placed::standing;
 
 const READS: &[PlaceUse] = &[PlaceUse::Read];
-const FILE: &str = "rules/style.txt";
+const FILE: &str = "notes/style.txt";
 const KEY: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 
 use super::*;
@@ -33,7 +33,7 @@ impl Lab {
             outside: tempfile::tempdir().unwrap(),
             _early: early(),
         };
-        let folder = lab.outside.path().join("agents");
+        let folder = lab.outside.path().join("given");
         std::fs::create_dir(&folder).unwrap();
         let at = match kind {
             PlaceKind::Folder => folder,
@@ -64,13 +64,16 @@ impl Lab {
     }
 
     fn folder(&self) -> PathBuf {
-        self.outside.path().join("agents")
+        self.outside.path().join("given")
     }
 
     /// As a round of the mirrors says it: by where the place leads, said plainly.
     fn root_of(&self, file: &str) -> PathBuf {
-        let root = PathBuf::from(standing::shown(&self.folder().canonicalize().unwrap()));
-        file.split('/').fold(root, |at, step| at.join(step))
+        file.split('/').fold(self.root(), |at, step| at.join(step))
+    }
+
+    fn root(&self) -> PathBuf {
+        PathBuf::from(standing::shown(&self.folder().canonicalize().unwrap()))
     }
 
     fn writes(&self, file: &str, says: &str) {
@@ -250,7 +253,7 @@ fn a_file_thrown_away_still_has_its_copies_and_one_never_there_has_none() {
     let lab = Lab::new();
     lab.writes(FILE, "one\n");
     lab.writes(FILE, "two\n");
-    std::fs::remove_file(lab.folder().join("rules").join("style.txt")).unwrap();
+    std::fs::remove_file(lab.folder().join(FILE)).unwrap();
 
     assert_eq!(lab.copies().len(), 1);
     let never = lab
@@ -279,7 +282,7 @@ fn a_file_behind_a_link_is_not_followed() {
     let elsewhere = lab.outside.path().join("elsewhere");
     std::fs::create_dir(&elsewhere).unwrap();
     std::fs::write(elsewhere.join("style.txt"), "theirs\n").unwrap();
-    if !crate::making_links::link(&elsewhere, &lab.folder().join("rules")) {
+    if !crate::making_links::link(&elsewhere, &lab.folder().join("notes")) {
         return;
     }
 
@@ -307,7 +310,7 @@ fn copies_kept_under_other_capitals_are_found_only_where_the_system_tells_none_a
     lab.writes(FILE, "one\n");
     lab.writes(FILE, "two\n");
 
-    let other = json!({ "of": now("Rules/Style.txt") });
+    let other = json!({ "of": now("Notes/Style.txt") });
     let said = lab.call("history.list", other).unwrap();
 
     let found = said["items"].as_array().unwrap().len();
@@ -443,6 +446,7 @@ impl Lab {
         let mut book = Book::open(&home, &tisty_core::machine::here().unwrap()).unwrap();
         let yes = tisty_core::api::syncing::mirror::Grant {
             said,
+            roots: [(place.to_owned(), self.root())].into(),
             ..Default::default()
         };
         book.grant(&name, Some(yes));

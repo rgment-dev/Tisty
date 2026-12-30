@@ -1343,41 +1343,94 @@ fn two_versions_with_a_key_read_the_same_whether_it_stayed_or_changed() {
     assert!(!changed.to_string().contains(TOKEN) && !changed.to_string().contains(&other));
 }
 
+/// How the key a plugin tries to guess came to be kept.
+#[derive(Debug, Clone, Copy)]
+enum Had {
+    ByTheCut,
+    ByAnother,
+    UnderItsName,
+    AmongAllItMayKeep,
+}
+
 /// All that a plugin is told once it writes a document with a guess of the key it had, and has it kept.
-fn told_after_guessing(guess: &str) -> String {
+fn told_after_guessing(had: Had, guess: &str) -> String {
     let room = room();
     let who = all_of_it();
     let page = room.page(UNO);
     let says = |pin: &str| format!("uno\npassword: {pin}\ndos\n");
-    for (turn, body) in ["first\n", &says("4821"), "between\n"].iter().enumerate() {
-        room.file_says(&page, body);
-        room.asked_at(&page, "another", None, turn as i64 - 100_000_000);
+    let ok = |name: &str, args: Value| room.ok(&who, name, args);
+    let listed = || ok("history.list", json!({ "of": of(&page) }));
+    match had {
+        Had::ByTheCut => {
+            room.plugin_writes(&page, "scribbler", &says("4821"));
+            room.plugin_writes(&page, "painter", "between\n");
+        }
+        _ => {
+            room.file_says(&page, &says("4821"));
+            room.asked_at(&page, "another", None, -100_000_000);
+            room.file_says(&page, "between\n");
+        }
     }
-    let had = items(&room.ok(&who, "history.list", json!({ "of": of(&page) })))[0]["of"].clone();
-    room.file_says(&page, &says(guess));
+    let first = then_as(&room, &who, &page, &says("4821"));
+    assert!(
+        items(&listed()).iter().any(|one| one["of"] == first),
+        "{had:?}"
+    );
+    if matches!(had, Had::UnderItsName | Had::AmongAllItMayKeep) {
+        ok(KEEP, json!({ "of": first, "name": "first" }));
+    }
+    if matches!(had, Had::AmongAllItMayKeep) {
+        for turn in 0..named::EACH_AT_MOST {
+            room.file_says(&page, &format!("{turn}\n"));
+            room.asked_at(&page, &who.id, None, turn as i64);
+        }
+    }
 
-    let kept = room.ok(&who, KEEP, json!({ "of": of(&page) }));
-    assert_eq!(kept["things"][0], had);
-    let named = room.ok(&who, KEEP, json!({ "of": had, "name": "mine" }));
-    let mut listed = room.ok(&who, "history.list", json!({ "of": of(&page) }));
-    for one in listed["items"].as_array_mut().unwrap() {
-        one["at"] = Value::Null;
-    }
-    let mut got = room.ok(&who, "history.get", json!({ "of": had }));
-    got["text"] = json!(unnumbered(got["text"].as_str().unwrap()));
-    let args = json!({ "was": had, "now": of(&page) });
-    let compared = room.ok(&who, "history.compare", args);
+    let before = jiff::Timestamp::now();
+    room.plugin_writes(&page, &who.id, &says(guess));
+    let kept = ok(KEEP, json!({ "of": of(&page) }));
+    assert_eq!(kept["things"][0], first);
+    let compared = ok("history.compare", json!({ "was": first, "now": of(&page) }));
     assert_eq!(changes(&compared), ["same"], "{compared}");
     assert_eq!(compared["veiled"], 1, "{compared}");
-    let said = json!([kept, named, listed, got, compared]).to_string();
+    let mut told = vec![kept, compared, listed()];
+    room.plugin_writes(&page, "scribbler", "after\n");
+    told.push(listed());
+    ok(KEEP, json!({ "of": first, "name": "mine" }));
+    told.push(listed());
+    let mut got = ok("history.get", json!({ "of": first }));
+    got["text"] = json!(unnumbered(got["text"].as_str().unwrap()));
+    told.push(got);
+    for one in &mut told {
+        for card in one["items"].as_array_mut().into_iter().flatten() {
+            let at = card["at"]
+                .as_str()
+                .and_then(|at| at.parse::<jiff::Timestamp>().ok());
+            if at.is_some_and(|at| at >= before) {
+                card["at"] = json!("since");
+            }
+        }
+    }
+    let said = json!(told).to_string();
     assert!(!said.contains("4821") && !said.contains(guess), "{said}");
-    said.replace(had["version"].as_str().unwrap(), "had")
+    said.replace(first["version"].as_str().unwrap(), "first")
         .replace(&page.file, "page")
 }
 
 #[test]
 fn nothing_of_a_document_tells_whether_its_key_was_guessed() {
-    assert_eq!(told_after_guessing("4821"), told_after_guessing("4822"));
+    for had in [
+        Had::ByTheCut,
+        Had::ByAnother,
+        Had::UnderItsName,
+        Had::AmongAllItMayKeep,
+    ] {
+        let (right, wrong) = (
+            told_after_guessing(had, "4821"),
+            told_after_guessing(had, "4822"),
+        );
+        assert_eq!(right, wrong, "{had:?}");
+    }
 }
 
 #[test]
