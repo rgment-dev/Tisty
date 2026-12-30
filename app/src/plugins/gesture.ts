@@ -141,14 +141,17 @@ export function commanded(running: () => boolean, hand: Hand): Hand {
     ...hand,
     claim: async () => (await command.claim()) ?? hand.claim(),
     claimToAsk: async () => (await command.claimToAsk()) ?? hand.claimToAsk(),
-    press: async () => (await command.press()) ?? hand.press(),
   };
 }
 
-// A command the person ran is their hand for as long as it runs, however many things it asks.
+// A command the person ran is their hand for as long as it runs, however many things it asks. It is no press of theirs.
 export function handOf(running: () => boolean): Hand {
   const claim = async () => (running() ? running : undefined);
-  const press = async () =>
-    running() ? { at: performance.now(), back: () => undefined } : undefined;
-  return { claim, claimToAsk: claim, agreed: () => undefined, refused: () => undefined, press };
+  return {
+    claim,
+    claimToAsk: claim,
+    agreed: () => undefined,
+    refused: () => undefined,
+    press: async () => undefined,
+  };
 }
