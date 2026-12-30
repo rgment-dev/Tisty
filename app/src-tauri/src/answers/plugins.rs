@@ -1083,6 +1083,8 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     crate::plugin_agents::resolve::disown(&record.id);
     crate::plugin_agents::write::disown(&record.id);
     crate::plugin_agents::hooks::disown(&record.id);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::history::left(paths, &record.id);
     // An official the installer carries would come back at the next start unless its removal is kept.
     if tisty_plugin::reserved(&record.id) {
         crate::plugin_bundled::mark_removed(cache, &record.id)?;
@@ -1208,8 +1210,12 @@ pub fn plugin_grant(
     {
         live.close(&record.id);
     }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let changed = record.clone();
     app.state::<crate::plugin_bridge::Approved>().renew(record);
     drop(now);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_next::history::heard(&session, &changed);
     plugin_setup::tell(app, window.label(), Changed::of(&id));
     Ok(())
 }
