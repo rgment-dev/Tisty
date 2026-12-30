@@ -659,6 +659,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         viewing::link_question_answered,
         recording::recording_asked,
         recording::recording_ended,
+        recording::recording_holds,
         recording::recording_taken,
         viewing::view_shown,
         viewing::view_fronted,
