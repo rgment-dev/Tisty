@@ -12,6 +12,8 @@ const ANSWERS_WITHIN_MS = 15_000;
 let standing = NONE;
 let reading: Promise<void> | undefined;
 let again = false;
+let asked = 0;
+let heard = 0;
 const listeners = new Set<() => void>();
 
 // Rust keeps the last tree of each plugin and judges it again at each read. What changes meanwhile is asked for once more
@@ -26,21 +28,29 @@ async function readWhileAsked(): Promise<void> {
   try {
     while (again) {
       again = false;
-      told(await answered());
+      await answered();
     }
   } finally {
     reading = undefined;
   }
 }
 
-// One that never comes would keep every later one waiting.
-function answered(): Promise<TreeStanding[] | null> {
-  let late: ReturnType<typeof setTimeout>;
-  const never = new Promise<null>((done) => {
-    late = setTimeout(() => done(null), ANSWERS_WITHIN_MS);
+// One that never comes would keep every later one waiting. One that is only late still counts, unless a newer one came.
+async function answered(): Promise<void> {
+  asked += 1;
+  const mine = asked;
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const never = new Promise<void>((done) => {
+    late = setTimeout(done, ANSWERS_WITHIN_MS);
   });
-  const said = pluginTrees().catch(() => null);
-  return Promise.race([said, never]).finally(() => clearTimeout(late));
+  const said = pluginTrees()
+    .catch(() => null)
+    .then((trees) => {
+      if (mine < heard) return;
+      heard = mine;
+      told(trees);
+    });
+  await Promise.race([said, never]).finally(() => clearTimeout(late));
 }
 
 function told(said: TreeStanding[] | null): void {

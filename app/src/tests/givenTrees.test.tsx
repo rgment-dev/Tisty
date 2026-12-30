@@ -275,4 +275,28 @@ describe("the rows that ask Tisty for documents", () => {
       vi.useRealTimers();
     }
   });
+
+  it("are drawn from an answer that came late, and not over a newer one", async () => {
+    await drawn();
+    vi.useFakeTimers();
+    try {
+      const answers: ((trees: TreeStanding[]) => void)[] = [];
+      const waits = async () => {
+        ipc.trees = new Promise((done) => {
+          answers.push(done);
+        });
+        const lost = readTrees();
+        await vi.advanceTimersByTimeAsync(15_000);
+        await lost;
+      };
+      await waits();
+      await waits();
+      await act(async () => answers[1]([standing("beta", "W", "w2")]));
+      expect(screen.getByText("Picked by Beta")).toBeTruthy();
+      await act(async () => answers[0]([standing("alfa", "H", "h2")]));
+      expect(screen.queryByText("Picked by Alfa")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
