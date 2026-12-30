@@ -27,10 +27,15 @@ impl Call for FolderChanged {
     type Value = ();
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const WHEN: &str = "It comes when the folder is made or goes, when what waits for the person changes, such as a draft, when an assistant is paused or resumed, after each round, when the window gets the focus back, and when the plugin asks for something to open while the page is there. The page reads again what it shows.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const WHEN: &str = "It comes when the folder is made or goes, when what waits for the person changes, such as a draft, when an assistant is paused or resumed, after each round, when the window gets the focus back, and when the plugin asks for something to open while the page is there. The page reads again what it shows. The page with no window of a plugin with a tree of the folders the person gives it gets it too, with null in both, when one is given to it or taken from it: docs.listFolders says which it shows now.";
+
 impl Described for FolderChanged {
     const TEXT: Text = Text {
         summary: "Tells the page of a folder that something it shows may be another now.",
-        description: "It comes when the folder is made or goes, when what waits for the person changes, such as a draft, when an assistant is paused or resumed, after each round, when the window gets the focus back, and when the plugin asks for something to open while the page is there. The page reads again what it shows.",
+        description: WHEN,
         who: Who::Plugin,
         since: "1.0",
         result: "nothing",

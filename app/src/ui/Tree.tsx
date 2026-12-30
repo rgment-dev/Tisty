@@ -16,12 +16,14 @@ import { AGENTS, agentsHidden, rowKey, useHidden } from "../hiding";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { docPlace, placeOf, rulesOf, useRuling } from "../places";
-import { type FolderRoot, folderHides, folderLook, useFolderKept } from "../plugins/folders";
+import { type FolderPlace, folderHides, folderLook, useFolderKept } from "../plugins/folders";
+import { folderWays, seeFolderWays } from "../plugins/folderWays";
 import { official } from "../plugins/host";
 import { useItems } from "../plugins/items";
 import PausedMark from "../plugins/PausedMark";
 import { countLabelOf, countOf, type TypeRow } from "../plugins/rows";
-import { runAdd, useTree } from "../plugins/trees";
+import { AGENTS_AT } from "../plugins/stands";
+import { runAdd, useTrees } from "../plugins/trees";
 import { type Gathered, useTyped } from "../plugins/typed";
 import { AGENTS_FOLDER, useWaitsFor } from "../plugins/waiting";
 import { compactedBy } from "../tidying";
@@ -53,10 +55,9 @@ import TreeStandIn from "./TreeStandIn";
 import TraceRow, { type Shelf, shelvesOf } from "./TreeTrace";
 import TreeTypeRow, { RowCount, RowGlyph } from "./TreeTypeRow";
 import { pagesIn, remembered, standingIn, treeIndex } from "./treeIndex";
-import { type LaidRow, layRows } from "./treeLaying";
+import { laidOver, type Put } from "./treeLaying";
 
 const STIRS = 4;
-const NOWHERE: ReadonlySet<string> = new Set();
 
 const isHome = (folder: Folded): boolean => !!folder.agents?.computer && folder.agents.mine;
 
@@ -100,7 +101,7 @@ interface Props {
   onPage?: (doc: string, pageOf: string) => void;
   onHere?: (folder?: string) => void;
   /// The page of a folder not made yet, which only the plugin that keeps it can show.
-  onRoot?: (root: FolderRoot) => void;
+  onRoot?: (root: FolderPlace) => void;
   onMove?: (folder: string, parent?: string, before?: string) => void;
   onFolderMenu?: (folder: Folded, at: { x: number; y: number }) => void;
   onHereMenu?: (at: { x: number; y: number }) => void;
@@ -156,7 +157,13 @@ export default function Tree({
   const look = folderLook("agents", keeper);
   const unborn = paged && !root && !agentsVeiled && !unfolded;
   const read = useAgentRows(papers);
-  const hosted = useTree("agents", papers);
+  const trees = useTrees(papers);
+  const { folders } = papers;
+  // A folder that moved, or went, may go with another plugin now, or with none.
+  useEffect(() => {
+    if (folderWays().chosen.length > 0) void seeFolderWays().catch(() => undefined);
+  }, [folders]);
+  const hosted = trees.get(AGENTS_AT) ?? null;
   // With no plugin that draws them, the documents of AGENTS stand in their folders like any other.
   const agentRows = hosted ? read : NO_ROWS;
   // The files of a skill would show loose for a moment and then fold under its name.
@@ -165,11 +172,11 @@ export default function Tree({
   const mayBeOfAgents = (doc: Filed) =>
     hosted && !gathering ? agentRows.has(doc.file) : inAgents(doc.folder, papers.folders);
   const laid = useMemo(
-    () => (root && hosted ? layRows(hosted, papers, agentRows, root) : null),
-    [papers, agentRows, root, hosted],
+    () => laidOver(trees, papers, agentRows, root),
+    [trees, papers, agentRows, root],
   );
-  // What the plugin draws in its rows is not drawn again where it is kept.
-  const projected = laid?.apart ?? NOWHERE;
+  // What a plugin draws in its rows is not drawn again where it is kept.
+  const projected = laid.apart;
   const index = useMemo(() => treeIndex(papers.docs), [papers.docs]);
   const own = useFolds();
   const { opened, setOpened, spread, setSpread, shut, setShut } = folds ?? own;
@@ -655,7 +662,7 @@ export default function Tree({
     agentsDrawn(under(parent), papers.folders, root).filter(
       (one) =>
         one.away ||
-        (!veiled(one.id) && !(one.id === root && agentsVeiled) && !laid?.folders.has(one.id)),
+        (!veiled(one.id) && !(one.id === root && agentsVeiled) && !laid.folders.has(one.id)),
     );
 
   // Only a row the tree draws can hold the tab stop: a page or a book folded away never would.
@@ -759,7 +766,7 @@ export default function Tree({
     const row = page ? undefined : agentRows.get(doc.file);
     const opens = page ? undefined : rowOpenedBy.get(doc.id);
     const counted = opens && countLabelOf(opens.row, items);
-    const said = laid?.said.get(doc.id);
+    const said = laid.said.get(doc.id);
     const whom = said?.note;
     const name = row
       ? inGroup
@@ -975,7 +982,7 @@ export default function Tree({
             <span className="truncate">{group.label}</span>
             <span className="ml-auto shrink-0 pl-2 text-[11.5px] text-faint">
               {group.note ??
-                laid?.said.get(group.docs[0]?.id ?? "")?.note ??
+                laid.said.get(group.docs[0]?.id ?? "")?.note ??
                 perCount("agentsSkillFiles", group.docs.length)}
             </span>
           </button>
@@ -1038,13 +1045,14 @@ export default function Tree({
     },
     className: over === section ? "bg-accent-soft" : "",
   });
-  const branch = (folder: Folded, depth: number, rows?: readonly LaidRow[]) => {
+  const branch = (folder: Folded, depth: number, put?: Put) => {
     const closed = !unfolded && !opened.has(folder.id);
     const isRoot = folder.id === root;
     const shown = folderShown(folder, papers.folders);
     const kids = drawnUnder(folder.id);
-    const given = isRoot ? laid?.rows : rows;
-    const papersIn = inside(folder.id).filter((one) => !laid?.placed.has(one.id));
+    const brought = laid.rows.get(folder.id);
+    const given = brought ?? put;
+    const papersIn = inside(folder.id).filter((one) => !laid.placed.has(one.id));
     const theirs = ofAnother(folder);
     const rest = () => [
       ...kids.map((child) => branch(child, depth + 1)),
@@ -1132,25 +1140,26 @@ export default function Tree({
         )}
         {!closed && !(isRoot && gathering) && (
           <ul id={`holds-${folder.id}`}>
-            {hosted && given && folder.id === root && !official(hosted.plugin) && (
+            {brought && !official(brought.by.plugin) && (
               <li
                 className="py-0.5 pr-2 text-[11.5px] text-faint"
                 style={{ paddingLeft: `${8 + (depth + 1) * STEP}px` }}
               >
-                {fill("pluginSheetBy", hosted.plugin.name)}
+                {fill("pluginSheetBy", brought.by.plugin.name)}
               </li>
             )}
-            {hosted && given && (
+            {given && (
               <PluginTreeRows
-                rows={given}
+                rows={given.rows}
                 folder={folder.id}
                 depth={depth + 1}
                 draw={{
                   ...homeDraw,
-                  branch: (at, deep, held) => (veiled(at.id) ? null : branch(at, deep, held)),
+                  branch: (at, deep, rows) =>
+                    veiled(at.id) ? null : branch(at, deep, { by: given.by, rows }),
                   dropOf,
                   onAdd: ({ command }, choice) =>
-                    runAdd(hosted, command, choice, (why) => onTrouble?.(why)),
+                    runAdd(given.by, command, choice, (why) => onTrouble?.(why)),
                 }}
               />
             )}
@@ -1158,7 +1167,7 @@ export default function Tree({
             {!agentsDrawn(under(folder.id), papers.folders, root).length &&
               !papersIn.length &&
               !standingIn(index, folder.id).some(holds) &&
-              !given?.length && (
+              !given?.rows.length && (
                 <li
                   className="py-0.5 text-[11.5px] text-faint italic"
                   style={{ paddingLeft: `${8 + (depth + 1) * STEP + ICON}px` }}
