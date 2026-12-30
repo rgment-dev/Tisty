@@ -228,7 +228,8 @@ impl<'a> Weights<'a> {
             return true;
         }
         let held: String = held.chars().filter(|one| !one.is_whitespace()).collect();
-        let known = kind.starts_with("image/") && kind.ends_with(";base64");
+        let known =
+            kind.starts_with("image/") && !kind.contains("svg") && kind.ends_with(";base64");
         let pixels = known.then(|| (self.pixels)(&held)).flatten();
         let left = pixels.and_then(|one| self.left.checked_sub(one));
         self.left = left.unwrap_or(0);
