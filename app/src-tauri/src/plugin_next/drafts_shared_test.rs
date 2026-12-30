@@ -744,3 +744,35 @@ fn a_save_of_words_typed_and_taken_out_tells_the_print_the_page_had() {
     );
     assert_eq!(room.body(&doc), LINES);
 }
+
+#[test]
+fn a_first_entry_written_right_before_a_cut_is_not_written_again() {
+    for kind in ["ideas", "diary"] {
+        let mut room = room();
+        let who = scribe();
+        let args = said!({ "to": new_of(kind, false), "text": "the very first" });
+        let draft = held_as(&room, &who, PAGE, args);
+        new_sent_and_cut(&room, &who, &draft, true);
+        let sent = room
+            .drafts
+            .one(&key_of(&who), &draft)
+            .unwrap()
+            .sent
+            .unwrap();
+        // A month of the diary is there before its first words; the sheet of ideas is made with them.
+        assert_eq!(sent.doc.is_empty(), kind == "ideas", "{kind}");
+        room.again();
+        room.begins(&who);
+        assert!(held_words(&room, &who).is_empty());
+        let now = held(&room.session);
+        let root = now.paths.docs();
+        let bodies = now
+            .state
+            .papers()
+            .filter_map(|kept| docs::read(&root, &kept.file).ok());
+        let times: usize = bodies
+            .map(|body| body.matches("the very first").count())
+            .sum();
+        assert_eq!(times, 1, "{kind}");
+    }
+}
