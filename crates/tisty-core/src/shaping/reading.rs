@@ -250,7 +250,7 @@ impl Reading {
     }
 }
 
-fn opened(root: &Path, at: &Path) -> Result<(BufReader<File>, Metadata), Why> {
+pub(super) fn opened(root: &Path, at: &Path) -> Result<(BufReader<File>, Metadata), Why> {
     if !root.is_dir() {
         return Err(Why::NoPlace);
     }

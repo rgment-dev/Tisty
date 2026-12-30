@@ -16,6 +16,11 @@ use crate::plugin_bridge::{
 use crate::{Session, held};
 
 mod asked;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the round of the mirrors takes what it turns")
+)]
+pub mod forming;
 pub mod here;
 mod list;
 pub mod shape;

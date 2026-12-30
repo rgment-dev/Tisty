@@ -190,7 +190,7 @@ fn in_markdown(items: &[SaidOne]) -> Result<(), Unshaped> {
     }
     match items
         .iter()
-        .all(|one| filing::takes(&one.text, &one.fields))
+        .all(|one| filing::with_fields(&one.text, &one.fields).is_some())
     {
         true => Ok(()),
         false => Err(Unshaped::Wrong("fields")),
