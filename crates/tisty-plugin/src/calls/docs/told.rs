@@ -482,10 +482,26 @@ impl Described for DocsAppend {
     }
 }
 
+macro_rules! adds {
+    ($end:literal) => {
+        concat!(
+            "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote ",
+            $end,
+            " the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters."
+        )
+    };
+}
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const ADDS: &str = adds!("in the quick capture; otherwise it is");
+#[cfg(tisty_flag = "plugin_api_next")]
+const ADDS: &str = adds!(
+    "in the quick capture. In a document that is there already, it is only while that sheet shows that very document. Otherwise it is"
+);
+
 impl Described for DocsAddEntry {
     const TEXT: Text = Text {
         summary: "Adds an entry to a type, the way that type is written.",
-        description: "Under today for a type written by days, or one more for a type written by entries. It is the person's own word when they pressed or typed in the sheet of the plugin they chose for that type right before, once for each write, or when its words are the ones they wrote in the quick capture. In a document that is there already, it is only while that sheet shows that very document. Otherwise it is the plugin's, and in the diary its words go under the minute and the plugin's name. An idea or a note holds up to 140 characters.",
+        description: ADDS,
         who: Who::Tisty,
         since: "1.0",
         result: "written",

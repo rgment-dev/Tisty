@@ -776,7 +776,7 @@ fn held_in_a_sheet_the_words_are_the_persons_only_in_the_document_it_shows() {
                 ..Page::one("page")
             };
             let text = NOTED.replace("One", &format!("One{}", "!".repeat(nth + 1)));
-            let mut args = said!({ "to": { "doc": docs[0] }, "text": text });
+            let mut args = said!({ "to": of(&docs[0]), "text": text });
             match draft.is_null() {
                 true => args["print"] = said!(room.print(&docs[0])),
                 false => args["draft"] = draft,
