@@ -77,7 +77,8 @@ impl Fields {
 pub(super) fn written(gate: &Gate, subject: Subject, found: &Found) -> Option<Memory> {
     let moves = moves(gate, found);
     let left = gate.state().agent_left.get(&subject.id());
-    let mine = |one: &&Words| !gate.stranger(&one.by);
+    // The person does not read what agents leave one another, so words that lead to something hidden since go whole.
+    let mine = |one: &&Words| !gate.stranger(&one.by) && !gate.leads_out_of_sight(&one.text);
     let start = left.and_then(|one| one.start_here.as_ref()).filter(mine);
     let compacted = left.and_then(|one| one.compacted.as_ref()).filter(mine);
     let open = open(gate, found);

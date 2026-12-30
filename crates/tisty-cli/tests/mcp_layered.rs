@@ -4257,7 +4257,7 @@ fn a_document_with_nothing_noted_says_so() {
 }
 
 #[test]
-fn a_memory_names_nothing_the_person_hides() {
+fn a_memory_leads_to_nothing_the_person_hides() {
     let served = Served::new();
     let person = served.person();
     let id = person.id_of("algo mio");
@@ -4267,7 +4267,7 @@ fn a_memory_names_nothing_the_person_hides() {
         id,
         &format!("After [Quokka merger](tisty:task/{hidden}) closes"),
     );
-    person.notes_as_the_agent(id, "Ask about [[Quokka merger]] first");
+    person.notes_as_the_agent(id, &format!("Ask about {hidden} first"));
     let doc = person.writes_doc(&format!("# Recipes\n\n[algo mio](tisty:task/{id})\n"));
     let mut talk = served.connect();
 
