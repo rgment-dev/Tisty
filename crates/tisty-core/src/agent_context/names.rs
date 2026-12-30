@@ -166,7 +166,8 @@ impl Gate<'_> {
             sight
         };
         labels::hidden(&line, seen, labels::unnamed);
-        gone.get() || self.names_what_is_away(&line)
+        let erased = |one: &str| one.parse().is_ok_and(|id| self.state().is_erased(id));
+        gone.get() || self.names_what_is_away(&line) || runs(&line).any(erased)
     }
 
     fn addressed(&self, about: About) -> Option<String> {

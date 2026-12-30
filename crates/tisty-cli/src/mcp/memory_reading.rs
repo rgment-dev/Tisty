@@ -63,5 +63,7 @@ pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         About::Task(_) => "task",
         About::Doc(_) => "doc",
     };
-    Ok(mirrored(told, json!({ key: which, "noted": noted })))
+    // Some clients hand the model the structured answer alone, so the memory goes in it too.
+    let shape = json!({ key: which, "noted": noted, "memory": told });
+    Ok(mirrored(told, shape))
 }

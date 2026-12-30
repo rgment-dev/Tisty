@@ -4236,7 +4236,10 @@ fn the_memory_of_a_task_and_of_a_document_is_read_by_itself() {
     let (of_task, shape) = memory(&mut talk, json!({ "task": id, "view": "memory" }));
     let (of_doc, _) = memory(&mut talk, json!({ "doc": doc, "view": "memory" }));
 
-    assert_eq!(shape, json!({ "task": id.to_string(), "noted": true }));
+    assert_eq!(
+        shape,
+        json!({ "task": id.to_string(), "noted": true, "memory": of_task })
+    );
     for told in [&of_task, &of_doc] {
         assert!(told.contains("Write it"), "{told}");
         assert!(told.contains("The draft is ready"), "{told}");
