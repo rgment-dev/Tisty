@@ -16,6 +16,8 @@ pub const LONGEST_AFTER: usize = 200;
 pub const LONGEST_HEAD: usize = 4_000;
 pub const LONGEST_MARK: usize = 40;
 pub const LONGEST_SHAPED: usize = 900_000;
+pub const MOST_SHAPED: usize = 500;
+pub const LONGEST_SHAPED_KEY: usize = 200;
 pub const SHAPED_WITHIN_MS: u64 = 10_000;
 
 const IN: &str = "mirror.in";
@@ -510,7 +512,7 @@ pub enum ShapeInto {
     File,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct MirrorShape {
@@ -540,7 +542,7 @@ pub struct ShapedOne {
 #[derive(Debug, Serialize, PartialEq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct Shaped {
-    /// Each one, in order. Those with the same key are put together. Into a file, one alone.
+    /// Each one, in order. Those with the same key are put together. Into a file, one alone, with no key and no fields.
     pub items: Vec<ShapedOne>,
 }
 

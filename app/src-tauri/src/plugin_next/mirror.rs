@@ -20,11 +20,13 @@ use crate::plugin_bridge::{
 
 mod asked;
 mod dropping;
+pub mod forming;
 pub mod here;
 pub(super) mod list;
 pub mod pausing;
 mod running;
 pub mod setting;
+pub mod shape;
 
 pub(crate) use asked::needs;
 

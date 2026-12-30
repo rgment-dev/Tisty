@@ -40,6 +40,17 @@ pub struct Rang {
     pub late: bool,
 }
 
+/// A piece of a file on its way to the one plugin that turns it into something else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ToShape {
+    pub ticket: String,
+    pub plugin: String,
+    /// How long its page has once it is open, in milliseconds.
+    pub within: u64,
+    /// What `mirror.shape` takes, and all the plugin is told.
+    pub piece: serde_json::Value,
+}
+
 /// Something the pages of the plugins may be watching is no longer as it was: of one plugin alone, or of any.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub(crate) struct Moved {
@@ -65,6 +76,8 @@ pub(crate) enum ToWindow {
     // Said only behind the flag of the next plugin API.
     #[allow(dead_code)]
     PluginRang(Rang),
+    #[allow(dead_code)]
+    PluginShape(ToShape),
     #[allow(dead_code)]
     PluginPlaces(PlacesTold),
     PluginDoc(crate::plugin_docs::Told),
@@ -150,6 +163,7 @@ impl ToWindow {
             Self::CaptureFiled(_) => "captureFiled",
             Self::PluginCapture(_) => "pluginCapture",
             Self::PluginRang(_) => "pluginRang",
+            Self::PluginShape(_) => "pluginShape",
             Self::PluginPlaces(_) => "pluginPlaces",
             Self::PluginDoc(_) => "pluginDoc",
             Self::PluginFell(_) => "pluginFell",
