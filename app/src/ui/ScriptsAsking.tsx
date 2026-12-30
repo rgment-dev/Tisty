@@ -154,6 +154,22 @@ const whereOf = (one: ScriptShown) => {
   );
 };
 
+// Said outside the fold: a program the script uses may run what one of them says, so none waits to be opened.
+function Vars({ lines }: Readonly<{ lines: readonly ScriptLine[] }>) {
+  const all = lines.flatMap(({ vars }) =>
+    Object.entries(vars).map(([name, said]) => `${name}=${said}`),
+  );
+  if (all.length === 0) return null;
+  return (
+    <div className="mt-2 text-[12.5px] leading-relaxed text-soft">
+      <p>{t("pluginScriptVars")}</p>
+      {[...new Set(all)].map((one) => (
+        <Said key={one} text={plainToSee(one)} />
+      ))}
+    </div>
+  );
+}
+
 function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
   const { lines, distro } = one;
   // Only what may do harm: the rest is told beside it, with no colour of its own.
@@ -212,6 +228,7 @@ function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
           {said}
         </p>
       ))}
+      <Vars lines={lines} />
       <WholeScript flat text={one.script} />
       {lines.length === 0 && beside.length > 0 && (
         <div className="mt-2 text-[12.5px] text-soft">{beside}</div>

@@ -73,7 +73,7 @@ pub(super) fn fits_line(name: &str) -> bool {
 }
 
 // Where the system or a shell looks for what it runs, and what a program reads its first words from.
-const NEVER_SET: [&str; 17] = [
+const NEVER_SET: [&str; 28] = [
     "PATH",
     "PATHEXT",
     "WSLENV",
@@ -91,9 +91,20 @@ const NEVER_SET: [&str; 17] = [
     "_JAVA_OPTIONS",
     "JDK_JAVA_OPTIONS",
     "PROMPT_COMMAND",
+    "LESSOPEN",
+    "LESSCLOSE",
+    "MAKEFILES",
+    "MAKEFLAGS",
+    "GNUMAKEFLAGS",
+    "GCONV_PATH",
+    "GOFLAGS",
+    "PHPRC",
+    "PHP_INI_SCAN_DIR",
+    "BUNDLE_GEMFILE",
+    "BUN_OPTIONS",
 ];
 // Whole families, since each program adds to its own.
-const NEVER_BEGINS: [&str; 20] = [
+const NEVER_BEGINS: [&str; 22] = [
     "LD_",
     "DYLD_",
     "GIT_",
@@ -114,6 +125,8 @@ const NEVER_BEGINS: [&str; 20] = [
     "MAVEN_",
     "GRADLE_",
     "SSH_",
+    "COMPLUS_",
+    "R_PROFILE",
 ];
 
 // One that says where code is loaded from would let an author run more than the person read.

@@ -19,6 +19,7 @@ import { SCRIPTS_KEEP, scripts } from "../plugins/next/scripts";
 import { forgetNoes } from "../plugins/noes";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
+import { plainToSee } from "../ui/unseen";
 
 const call = vi.mocked(pluginCall);
 const yes = vi.mocked(pluginScriptsYes);
@@ -200,8 +201,6 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptRoot"),
       t("pluginScriptHides"),
       fill("pluginScriptKeeps", "PYTHONPATH"),
-      "A=1⟨U+000A⟩B=2",
-      "STYLE=sh⟨U+202E⟩ort",
       fill("pluginScriptVar", "HOLIDAY"),
       t("pluginScriptSkips"),
       fill("pluginScriptNoField", "stop"),
@@ -227,6 +226,9 @@ describe("scripts a plugin asks the person to approve", () => {
       t("pluginScriptAsIs"),
     ])
       expect(screen.getByText(said)).toBeTruthy();
+    // Once before the script and once with the line that carries it.
+    for (const said of ["A=1⟨U+000A⟩B=2", "STYLE=sh⟨U+202E⟩ort"])
+      expect(screen.getAllByText(said)).toHaveLength(2);
     expect(screen.getAllByText(fill("pluginScriptAnswers", "0"))).toHaveLength(2);
     expect(screen.getAllByText(t("pluginScriptDistroPath"))).toHaveLength(2);
     const warned = [...document.querySelectorAll("section section .text-hue-amber")].map(
@@ -258,6 +260,28 @@ describe("scripts a plugin asks the person to approve", () => {
     const said = document.body.textContent ?? "";
     expect(said.split(at)).toHaveLength(3);
     expect(said.split(`${t("pluginPlacesLeads")} ${leads}`)).toHaveLength(2);
+    await userEvent.click(button("pluginScriptsNo"));
+    await asked;
+  });
+
+  it("say each variable they run with outside the fold, once", async () => {
+    const way = (name: string, vars: ScriptLine["vars"]) => ({ name, vars, answers: [] });
+    const lines = [
+      way("one", { STYLE: "short", LOOKS: "|sh x" }),
+      way("two", { STYLE: "short", MORE: "a\u202eb" }),
+    ];
+    call.mockResolvedValue(sheet({ scripts: [script({ lines }), script({ name: "b.sh" })] }));
+    render(<PluginAsking />);
+    const asked = keep();
+    await settle();
+    expect(screen.getAllByText(t("pluginScriptVars"))).toHaveLength(1);
+    const outside = [...document.querySelectorAll("pre")]
+      .filter((one) => !one.closest("details"))
+      .map((one) => one.textContent);
+    expect(outside).toEqual(
+      expect.arrayContaining(["STYLE=short", "LOOKS=|sh x", `MORE=${plainToSee("a\u202eb")}`]),
+    );
+    expect(outside.filter((one) => one === "STYLE=short")).toHaveLength(1);
     await userEvent.click(button("pluginScriptsNo"));
     await asked;
   });
