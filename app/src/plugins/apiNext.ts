@@ -81,4 +81,6 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },
   // talks
   // tasks
+  "tasks.close": { any: ["tasks.close"], does: "writes" },
+  "tasks.update": { any: ["tasks.change"], does: "writes" },
 };
