@@ -2129,3 +2129,14 @@ fn a_variable_whose_value_nothing_closed_yet_leaves_no_rest() {
         assert_eq!(veiler.rest(), None, "{first:?}");
     }
 }
+
+#[test]
+fn a_line_with_many_written_out_is_read_once() {
+    let start = std::time::Instant::now();
+    let blank = "\\n".repeat(400_000);
+    let said = format!("{{\"a\": \"{blank}\", \"password\": \"Tr0ub4dor3xK\"}}");
+    let shown = veiled(&said, Hides::Known, &Seal::new([0; 32], ""));
+    assert_eq!(shown.found.len(), 1);
+    assert!(!shown.text.contains("Tr0ub4dor3xK"));
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+}
