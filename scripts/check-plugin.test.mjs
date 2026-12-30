@@ -2426,6 +2426,19 @@ document.body.append(old, well);`;
       assert.deepEqual(await told(), ["ended"]);
     }));
 
+  await t.test("takes a reminder for a notice, and any other change of a task for none", async () => {
+    const { answering: asked } = await its("simulated.mjs");
+    const told = { ...FULL, methods: { "tasks.update": ["tasks.change"] }, permissions: ["tasks.change", "notices.show"].map((id) => ({ id })) };
+    const update = (granted, args) => asked({ told, granted: new Set(granted), answers: { "tasks.update": {} } })("index.html", "tasks.update", { id: "one", ...args });
+    const ring = { reminders: ["2031-04-01T08:00"] };
+    const no = await update(["tasks.change"], ring);
+    assert.equal(no.error, "denied");
+    assert.deepEqual(no.data.lacks, { by: "person", permission: "notices.show", ask: "settings" });
+    for (const [granted, args] of [[["tasks.change", "notices.show"], ring], [["tasks.change"], { reminders: [] }], [["tasks.change"], { title: "Mine" }]]) {
+      assert.equal((await update(granted, args)).ok, true);
+    }
+  });
+
   await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm", async () => {
     assert.deepEqual((await its("testing.mjs")).oneWay(calling("live.drop"), { permissions: [], methods: { "live.drop": [] } }, []), []);
     const built = packageOf("an alarm nobody hears", { manifest: { permissions: asks("ui.views", "clock.own") }, without: ["index.html"] });

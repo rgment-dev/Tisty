@@ -73,6 +73,27 @@ impl Tending<'_> {
     fn planned(&self, state: &State, task: &Task, asked: TasksUpdate) -> Result<Vec<Op>, Fault> {
         let id = task.id;
         let mut ops = Vec::new();
+        let reminders = asked
+            .reminders
+            .0
+            .map(|all| all.into_iter().map(rings).collect::<Result<Vec<_>, _>>())
+            .transpose()?
+            .map(|mut all| {
+                all.sort_by_key(|one| one.at);
+                all.dedup_by_key(|one| one.at);
+                // One that stays is kept as it was written, with the zone it rings in.
+                for one in &mut all {
+                    if let Some(had) = task.reminders.iter().find(|had| had.at == one.at) {
+                        *one = had.clone();
+                    }
+                }
+                all
+            })
+            .filter(|all| *all != task.reminders);
+        let new = |one| !task.reminders.contains(one);
+        if reminders.iter().flatten().any(new) {
+            crate::plugin_tasks::may_ring(self.record)?;
+        }
         let patch = TaskPatch {
             title: asked
                 .title
@@ -88,17 +109,7 @@ impl Tending<'_> {
             }
             .filter(|one| *one != task.priority),
             tags: tagged(task, asked.add_tags.0, asked.remove_tags.0)?,
-            reminders: asked
-                .reminders
-                .0
-                .map(|all| all.into_iter().map(rings).collect::<Result<Vec<_>, _>>())
-                .transpose()?
-                .map(|mut all| {
-                    all.sort_by_key(|one| one.at);
-                    all.dedup_by_key(|one| one.at);
-                    all
-                })
-                .filter(|all| *all != task.reminders),
+            reminders,
             ..TaskPatch::default()
         };
         if patch != TaskPatch::default() {
@@ -141,6 +152,7 @@ fn same(was: &Task, is: &Task) -> bool {
         && was.put_away() == is.put_away()
         && was.resolved.is_some() == is.resolved.is_some()
         && was.tags == is.tags
+        && was.reminders == is.reminders
         && was.steps == is.steps
 }
 

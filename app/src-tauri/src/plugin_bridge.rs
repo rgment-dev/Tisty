@@ -1156,7 +1156,8 @@ pub fn call_until(
     if method == Method::DocsListFolders {
         let DocsListFolders {} = tisty_plugin::calls::read(args)?;
         let given = crate::plugin_folders::Given::read(&state, &paths.private(), &paths.plugins());
-        return Ok(json(&cards::folders_given(&state, record, &given))?);
+        let said = json(&cards::folders_given(&state, record, &given))?;
+        return Ok(promised::to(record, method, said));
     }
     let planned = plan_until(&state, &paths.docs(), record, method, args, stopped);
     drop(state);

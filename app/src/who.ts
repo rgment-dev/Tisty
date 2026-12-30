@@ -45,18 +45,25 @@ export const byPlugin = (via: string | undefined | null): boolean =>
 export const clientNamed = (via: string | undefined | null): string | undefined =>
   via ? pluginNamed(via) || clients[via] || via : undefined;
 
+/** Whether anyone but the person wrote it: a plugin is no person, whoever's computer signs for it. */
+export const byAnother = (device: string | undefined, via: string | undefined | null): boolean =>
+  agentNamed(device) !== undefined || byPlugin(via);
+
 export const signedBy = (
   device: string | undefined,
   via: string | undefined | null,
 ): string | undefined =>
-  agentNamed(device) ? fill("agentWrote", clientNamed(via) || t("anAssistant")) : undefined;
+  byAnother(device, via) ? fill("agentWrote", clientNamed(via) || t("anAssistant")) : undefined;
 
 // The name is kept for the tooltip and the screen reader; at a glance it is only an agent.
 export const signedByAnAgent = (device: string | undefined): string | undefined =>
   agentNamed(device) ? fill("agentWrote", t("anAgent")) : undefined;
 
-const placed = (device: string | undefined): { here: boolean; name: string } | undefined => {
-  const machine = device ? hosts[device] : undefined;
+const placed = (
+  device: string | undefined,
+  via?: string | null,
+): { here: boolean; name: string } | undefined => {
+  const machine = device ? (hosts[device] ?? (byPlugin(via) ? device : undefined)) : undefined;
   return machine ? { here: machine === here, name: machines[machine] ?? machine } : undefined;
 };
 
@@ -64,8 +71,8 @@ const placed = (device: string | undefined): { here: boolean; name: string } | u
 export const machineOf = (device: string | undefined): string | undefined =>
   device ? machines[hosts[device] ?? device] : undefined;
 
-export const hostedOn = (device: string | undefined): string | undefined => {
-  const at = placed(device);
+export const hostedOn = (device: string | undefined, via?: string | null): string | undefined => {
+  const at = placed(device, via);
   if (!at) return undefined;
   return at.here ? t("fromThisMachine") : fill("fromMachine", at.name);
 };
@@ -74,9 +81,9 @@ export const wroteWhere = (
   device: string | undefined,
   via: string | undefined | null,
 ): string | undefined => {
-  if (!agentNamed(device)) return undefined;
+  if (!byAnother(device, via)) return undefined;
   const who = clientNamed(via) || t("anAssistant");
-  const at = placed(device);
+  const at = placed(device, via);
   const said = !at
     ? fill("agentWroteIt", who)
     : at.here

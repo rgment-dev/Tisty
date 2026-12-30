@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Method } from "../plugins/bridge";
+import { BridgeRefusal, type Method, type Refusal } from "../plugins/bridge";
 
 const pluginCall = vi.hoisted(() => vi.fn());
 vi.mock("../api/plugins", () => ({
@@ -9,7 +9,7 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { oneGesture } from "../plugins/gesture";
-import { reads, typedIn } from "../plugins/methods";
+import { reads, triesAgain, typedIn } from "../plugins/methods";
 
 const ARGS = { id: "sheet", print: "p", text: "words" };
 
@@ -50,6 +50,18 @@ describe("what a page of a sheet writes", () => {
     expect(hands()).toEqual(["ideas", "ideas", undefined]);
   });
 
+  it.each<Refusal>(["missing", "unfit", "denied", "invalid", "failed"])(
+    "does not give it back on %s, which the same write would meet again",
+    async (code) => {
+      const { gesture, write } = sheet();
+      pluginCall.mockRejectedValueOnce(code);
+      gesture.made();
+      await expect(write()).rejects.toMatchObject({ code });
+      await write();
+      expect(hands()).toEqual(["ideas", undefined]);
+    },
+  );
+
   it("takes the hand as the call comes in, however long its turn takes", async () => {
     vi.useFakeTimers();
     try {
@@ -69,5 +81,16 @@ describe("what a page of a sheet writes", () => {
     gesture.made();
     expect(methods["store.set"].hand).toBeUndefined();
     expect(reads("acme")["docs.update"].hand).toBeUndefined();
+  });
+});
+
+describe("whether a write is to come again", () => {
+  it("is so for a task only while Tisty is busy, and for typed words also when the document moved on", () => {
+    const codes: Refusal[] = ["busy", "changed", "missing", "unfit", "full", "failed"];
+    const again = (kind?: string) =>
+      codes.filter((code) => triesAgain(new BridgeRefusal(code), kind));
+    expect(again("pressed")).toEqual(["busy"]);
+    expect(again("ideas")).toEqual(["busy", "changed"]);
+    expect(triesAgain(new Error("busy"))).toBe(false);
   });
 });

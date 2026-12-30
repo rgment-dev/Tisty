@@ -23,6 +23,11 @@ pub fn to(record: &Installed, method: Method, mut said: Value) -> Value {
             }
         }
         Method::DocsDraw => without(&mut said, &["print"]),
+        Method::DocsListFolders => {
+            for folder in each(&mut said, "items") {
+                without(folder, &["shown"]);
+            }
+        }
         Method::DocsUpdate
         | Method::DocsAppend
         | Method::DocsAddEntry

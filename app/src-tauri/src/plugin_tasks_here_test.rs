@@ -16,7 +16,7 @@ fn logged(session: &Mutex<Session>) -> Vec<Event> {
 #[test]
 fn with_the_agents_off_a_task_and_its_note_are_signed_by_the_persons_computer_for_the_plugin() {
     let (_tmp, session, _) = unseated();
-    let record = writer();
+    let record = newer(writer());
     let person = held(&session).config.device_id.clone();
     let before = events(&session);
 
@@ -55,7 +55,7 @@ fn with_the_agents_off_a_task_and_its_note_are_signed_by_the_persons_computer_fo
 #[test]
 fn with_the_agents_off_a_page_still_makes_only_one_task() {
     let (_tmp, session, _) = unseated();
-    let record = writer();
+    let record = newer(writer());
     let source = "https://example.com/issues/1";
 
     let first = answer(&session, &record, source);
@@ -71,7 +71,7 @@ fn with_the_agents_off_a_page_still_makes_only_one_task() {
 #[test]
 fn with_the_agents_off_a_permission_over_one_list_still_holds() {
     let (_tmp, session, home) = unseated();
-    let record = only(home);
+    let record = newer(only(home));
     let id = Ulid::generate();
     let d = ListAdd {
         name: "Work".into(),
@@ -147,10 +147,32 @@ fn with_the_agents_off_a_note_is_not_left_on_a_task_moved_out_of_reach_meanwhile
     };
 
     let args = json!({"task": task.to_string(), "text": "noted"});
-    let said = call(&session, &only(home), Method::TasksAddNote, &args, &stopped);
+    let said = call(
+        &session,
+        &newer(only(home)),
+        Method::TasksAddNote,
+        &args,
+        &stopped,
+    );
 
     assert!(moved.get());
     assert_eq!(said.err().map(|one| one.why), Some(Refused::Missing));
     let state = State::replay(&logged(&session));
     assert!(state.tasks[&task].log.is_empty());
+}
+
+#[test]
+fn with_the_agents_off_one_made_for_the_first_minor_is_told_so_and_writes_nothing() {
+    let (_tmp, session, _) = unseated();
+    let before = events(&session);
+
+    let said = asked_of(
+        &session,
+        &writer(),
+        Method::TasksCreate,
+        json!({"title": "water"}),
+    );
+
+    assert_eq!(said, Err(Refused::AgentsOff));
+    assert_eq!(events(&session), before);
 }

@@ -87,6 +87,26 @@ fn a_plugin_that_never_stops_pushes_out_only_its_own() {
 }
 
 #[test]
+fn a_run_of_light_changes_leaves_what_was_closed_before_it_to_be_undone() {
+    let one = |did| vec![Done::new(did, "Water the plants")];
+    let offers = Offers::default();
+    let closed = offers.add("album", one(Did::TaskClosed), ());
+    let both = vec![
+        Done::new(Did::TaskChanged, "Water the plants"),
+        Done::new(Did::DocArchived, "Plants"),
+    ];
+    let archived = offers.add("album", both, ());
+    let light: Vec<_> = (0..=MOST_EACH)
+        .map(|_| offers.add("album", one(Did::TaskChanged), ()))
+        .collect();
+
+    assert!(offers.undone(&closed.ticket, |()| Ok(())).is_ok());
+    assert!(offers.undone(&archived.ticket, |()| Ok(())).is_ok());
+    assert!(offers.undone(&light[0].ticket, |()| Ok(())).is_err());
+    assert!(offers.undone(&light[1].ticket, |()| Ok(())).is_ok());
+}
+
+#[test]
 fn a_title_is_one_short_line_that_reads_as_it_is_written() {
     let said = Done::new(Did::FileKept, "photo\u{202e}gpj.\u{200b}exe\n second line");
     assert_eq!(said.title, "photogpj.exe second line");

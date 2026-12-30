@@ -509,7 +509,7 @@ export interface TistyMethods
   /**
    * Changes a task: its title, list, days, priority, reminders, tags and steps. What is left out
    * stays. The person is told, with a way to undo it, unless they did it with a click right before.
-   * Permission `tasks.change` (medium). Since 1.1.
+   * Permission `tasks.change` (medium). Part of it needs `notices.show` (medium) too. Since 1.1.
    */
   "tasks.update": { args: TasksUpdateArgs; value: Settled };
   /**

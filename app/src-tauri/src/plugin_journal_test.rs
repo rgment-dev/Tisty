@@ -1004,3 +1004,18 @@ fn an_after_that_is_no_note_of_the_task_names_after() {
         );
     }
 }
+
+#[test]
+fn what_a_plugin_writes_is_its_own_whoever_signs_for_it() {
+    let state = seated();
+    let through = through_plugin("kanban-board");
+
+    for who in [agent(), person()] {
+        let by = Some(&who);
+        assert_eq!(author(&state, by, Some(&through)), Author::Plugin);
+        let named = client(&state, by, Some(&through));
+        assert_eq!(named.as_deref(), Some("kanban-board"));
+    }
+    assert_eq!(author(&state, Some(&person()), None), Author::Person);
+    assert_eq!(author(&state, Some(&agent()), Some("codex")), Author::Agent);
+}

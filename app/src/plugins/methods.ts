@@ -295,6 +295,11 @@ const pressed = (methods: Methods, hand: Hand): Methods => {
   );
 };
 
+/** Whether the same write is to come again: Tisty was busy, or the document they type in moved on under their words. */
+export const triesAgain = (error: unknown, kind?: string): boolean =>
+  error instanceof BridgeRefusal &&
+  (error.code === "busy" || (kind !== PRESSED && error.code === "changed"));
+
 const byHand = async (
   plugin: string,
   name: string,
@@ -306,7 +311,7 @@ const byHand = async (
   try {
     return await called(plugin, name, args, signal, press?.kind);
   } catch (error) {
-    press?.back();
+    if (triesAgain(error, press?.kind)) press?.back();
     throw error;
   }
 };

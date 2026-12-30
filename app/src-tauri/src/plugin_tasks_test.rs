@@ -92,6 +92,13 @@ fn writer() -> Installed {
     holding(Reach::Everything, None)
 }
 
+fn newer(record: Installed) -> Installed {
+    Installed {
+        api: "1.1.0".to_owned(),
+        ..record
+    }
+}
+
 fn only(list: ListId) -> Installed {
     holding(Reach::List(list.to_string()), None)
 }
@@ -203,7 +210,7 @@ fn no_bridge_method_closes_or_deletes_a_task() {
 }
 
 #[test]
-fn with_no_agent_seated_a_write_is_closed_until_the_next_minor() {
+fn with_no_agent_seated_a_write_is_closed_but_to_one_made_for_the_next_minor() {
     let mut state = seated();
     let own = task_by(&mut state, &agent(), "water the plants", None, false);
     let id = own.to_string();
@@ -213,9 +220,12 @@ fn with_no_agent_seated_a_write_is_closed_until_the_next_minor() {
     ];
 
     for (method, args) in asks {
+        let off = Some(Refused::AgentsOff.into());
         let said = planned(&state, &writer(), None, method, &args).err();
-        let closed = cfg!(not(tisty_flag = "plugin_api_next")).then(|| Refused::AgentsOff.into());
-        assert_eq!(said, closed, "{method:?}");
+        assert_eq!(said, off, "{method:?}");
+        let said = planned(&state, &newer(writer()), None, method, &args).err();
+        let still = off.filter(|_| cfg!(not(tisty_flag = "plugin_api_next")));
+        assert_eq!(said, still, "{method:?}");
     }
 }
 

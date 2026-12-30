@@ -254,7 +254,7 @@ pub fn from_an_entry(
         crate::answers::tasks::planned_from_an_idea(&now.state, text, &spoken, there, born, false)
             .map_err(unmade)?;
     let (planned, title) = signed_by_a_plugin(plan)?;
-    let planned = let_in(&now.state, agent.as_ref(), planned)?;
+    let planned = let_in(&now.state, record, agent.as_ref(), planned)?;
     let made = Made {
         id: planned.about,
         title,
@@ -423,21 +423,36 @@ pub fn planned(
         Method::TasksAddNote => noted(state, record, args)?,
         _ => return Err(Refused::Unknown.into()),
     };
-    let_in(state, agent, planned)
+    let_in(state, record, agent, planned)
 }
 
 // The same door the MCP is held to decides, so a plugin never has more than an assistant. With none turned on, the next
 // minor signs with the person's computer, which has no door: what a plugin may write here is a task or a note, no more.
-fn let_in(state: &State, agent: Option<&DeviceId>, mut planned: Planned) -> Result<Planned, Fault> {
+fn let_in(
+    state: &State,
+    record: &Installed,
+    agent: Option<&DeviceId>,
+    mut planned: Planned,
+) -> Result<Planned, Fault> {
     match agent {
         Some(agent) if !planned.ops.iter().all(|op| state.door_lets(agent, op)) => {
             return Err(Refused::Unfit.into());
         }
-        None if cfg!(not(tisty_flag = "plugin_api_next")) => return Err(Refused::AgentsOff.into()),
+        None if !record.speaks_next() => return Err(Refused::AgentsOff.into()),
         _ => {}
     }
     planned.telling = state.telling(&planned.ops);
     Ok(planned)
+}
+
+/// What it leaves to ring shows as a notice of the system, so it asks for the same yes as one of its own.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub fn may_ring(record: &Installed) -> Result<(), Refused> {
+    use tisty_plugin::calls::tending::RINGS;
+    match tisty_plugin::bridge::holds(record, RINGS) {
+        true => Ok(()),
+        false => Err(lacks::of(record, RINGS)),
+    }
 }
 
 fn unwritten(error: tisty_core::Error) -> Fault {

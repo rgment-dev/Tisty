@@ -23,14 +23,16 @@ export interface TasksUpdateArgs {
   readonly priority?: Priority | null;
   /**
    * When it is to ring, each with its hour, in the person's own time. These take the place of those
-   * it had.
+   * it had. A new one needs notices.show too.
    */
   readonly reminders?: readonly string[];
   /** The tags to take off it, without #. */
   readonly removeTags?: readonly string[];
   /** The steps to add, change or take out. The rest stay. */
   readonly steps?: readonly StepChange[];
-  /** What it is called. */
+  /**
+   * What it is called. The reminders it has ring with this name, which needs no other permission.
+   */
   readonly title?: string;
 }
 
