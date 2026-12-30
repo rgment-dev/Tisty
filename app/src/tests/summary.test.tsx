@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hushedHere } from "../agentsAmiss";
 import { offeredHere } from "../agentsOffered";
 import type { Ready } from "../core";
+import { PLUGIN_TALKS } from "../featureFlags";
 import { adopt } from "../locales";
 import { useSettingsDesk } from "../settingsDesk";
 import { landedOn } from "../settingsRows";
@@ -342,7 +343,7 @@ describe("searching a setting", () => {
     await userEvent.type(box, "agentes en este");
 
     expect(await screen.findByRole("heading", { name: "«agentes en este»" })).toBeTruthy();
-    expect(screen.getByText("1 ajuste")).toBeTruthy();
+    expect(screen.getByText(PLUGIN_TALKS ? "2 ajustes" : "1 ajuste")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /Agentes en este equipo/ }));
 
     expect(await screen.findByRole("tab", { name: "Conectados", selected: true })).toBeTruthy();
