@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::things::{MadeBy, Opened, Settled, Thing};
-use super::{Call, Line, Listed, Maybe, Text};
+use super::{Call, Few, Line, Listed, Maybe, Text, Words};
 use crate::family::{Family, asks, narrowed, reads, writes};
 use crate::permission::{Class, Narrowing};
 
@@ -9,20 +9,21 @@ pub const LONGEST_REVIEW: usize = 64;
 pub const LONGEST_WHY: usize = 200;
 pub const LONGEST_PROPOSED: usize = 200_000;
 pub const LONGEST_AFTER: usize = 200;
+pub const MOST_REVIEW_KINDS: usize = 4;
 
 const READ: &str = "reviews.read";
 const PROPOSE: &str = "reviews.propose";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        narrowed(READ, Class::Medium, Narrowing::OptionalFolder),
-        narrowed(PROPOSE, Class::Minimal, Narrowing::OptionalFolder),
+        narrowed(READ, Class::Medium, Narrowing::OptionalFolder).ready(),
+        narrowed(PROPOSE, Class::Minimal, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("reviews.propose", &[PROPOSE]),
-        reads("reviews.list", &[READ]),
-        asks("reviews.open", &[READ]),
-        writes("reviews.drop", &[PROPOSE]),
+        writes("reviews.propose", &[PROPOSE]).ready(),
+        reads("reviews.list", &[READ]).ready(),
+        asks("reviews.open", &[READ]).ready(),
+        writes("reviews.drop", &[PROPOSE]).ready(),
     ],
 };
 
@@ -34,8 +35,8 @@ pub struct ReviewsPropose {
     #[serde(default)]
     pub of: Maybe<Thing>,
     /// What it is to say, whole, in Markdown.
-    pub text: Text<LONGEST_PROPOSED>,
-    /// The print of what it said when the plugin read it. To change something it is needed.
+    pub text: Words<LONGEST_PROPOSED>,
+    /// The print of what it said when the plugin read it. To change something it is needed. Only a plugin that may read it is told when it says something else by now.
     #[serde(default)]
     pub print: Maybe<String>,
     /// Why, on one line. The person reads it.
@@ -44,7 +45,7 @@ pub struct ReviewsPropose {
 }
 
 /// What waits for the person.
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ReviewKind {
@@ -74,6 +75,14 @@ pub struct ReviewCard {
     pub at: String,
     /// What it is, in the person's language.
     pub said: String,
+    /// What it would be called, by the words that wait, or null when they give no title.
+    pub title: Option<String>,
+    /// Names the words that wait, for reviews.open to show those very ones.
+    pub print: String,
+    /// Why, as who proposed it told the person, or null.
+    pub why: Option<String>,
+    /// What the person should know before they decide, as that the document changed since. One line each, in their language.
+    pub notes: Vec<String>,
     /// Whether the plugin itself proposed it, so it may take it back.
     pub mine: bool,
 }
@@ -85,6 +94,9 @@ pub struct ReviewsList {
     /// What it is about, or a folder for all in it. Left out, all.
     #[serde(default)]
     pub of: Maybe<Thing>,
+    /// Only these. Left out, all.
+    #[serde(default)]
+    pub kinds: Maybe<Few<ReviewKind, MOST_REVIEW_KINDS>>,
     /// What next said, for the page that follows.
     #[serde(default)]
     pub after: Maybe<Text<LONGEST_AFTER>>,
@@ -109,6 +121,9 @@ pub enum ReviewLeaning {
 pub struct ReviewsOpen {
     /// Which one, as reviews.list or a write names it.
     pub review: Text<LONGEST_REVIEW>,
+    /// The print of the words the plugin saw waiting. When others wait there by now, it is refused and not opened.
+    #[serde(default)]
+    pub print: Maybe<String>,
     /// What to mark to begin with. Left out, nothing.
     #[serde(default)]
     pub suggest: Maybe<ReviewLeaning>,
