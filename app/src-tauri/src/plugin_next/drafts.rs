@@ -13,7 +13,7 @@ use tisty_core::api::programs::held_drafts::{
     self, Base, By, Draft, HeldDrafts, Holding, Landing, Sent, Stands, To, Twin,
 };
 use tisty_core::model::Kept;
-use tisty_markdown::diagrams::{Place, Seek, sought_in, still_sought};
+use tisty_markdown::diagrams::{Place, Seek, as_read, sought_in, still_sought};
 use tisty_plugin::calls::drafts::{
     DraftCard, DraftFor, DraftState, DraftsDrop, DraftsGet, DraftsHold, DraftsSave, LONGEST_HELD,
     TheBlock, WhenClosed,
@@ -986,6 +986,59 @@ impl Desk<'_> {
         Some((fenced, sure && !doubted))
     }
 
+    /// The person writes these words in the block its window has open. What was held of them is in with them: offered
+    /// again once the block says something else, it would undo what came later.
+    fn accepting(
+        &self,
+        now: &str,
+        write: impl FnOnce() -> crate::Answer<Option<String>>,
+    ) -> crate::Answer<Option<String>> {
+        // Looked up before the block changes: after it, a draft may be taken for that of a twin.
+        let held = self.of_open_block();
+        let says = write()?;
+        if says.is_none() {
+            let _alone = self.saves.lock().unwrap_or_else(PoisonError::into_inner);
+            for id in &held {
+                self.accepted(id, now);
+            }
+        }
+        Ok(says)
+    }
+
+    fn of_open_block(&self) -> Vec<String> {
+        let Blocks::Open(open) = &self.blocks else {
+            return Vec::new();
+        };
+        let body = self.body(&open.paper.file);
+        let here = |draft: &Draft| {
+            let at = body
+                .as_ref()
+                .and_then(|body| held_drafts::block_at(draft, body));
+            at.as_ref().is_some_and(|one| one.sure)
+                && is_of(open, &draft.to, body.as_deref(), at.as_ref())
+        };
+        let all = self.drafts.all(&self.key, self.writer).unwrap_or_default();
+        let all = all.into_iter().filter(here);
+        all.map(|one| one.id).collect()
+    }
+
+    fn accepted(&self, id: &str, now: &str) {
+        let Ok(draft) = self.drafts.one(&self.key, id) else {
+            return;
+        };
+        if as_read(&draft.text) == as_read(now) {
+            let doc = draft.to.doc().unwrap_or_default();
+            let print = self.body(doc).map(|body| docs::print_of_text(&body));
+            if print.is_some_and(|print| self.sending(&draft, doc, print, 0).is_ok()) {
+                self.landed(&draft, None);
+            }
+        } else if may(self.record, &[BLOCKS]).is_err() {
+            // It could hold nothing since the person took the permission, so what it sent is newer.
+            let gone = self.drafts.drop(&self.key, id);
+            untold("words older than an accepted change are held", gone.err());
+        }
+    }
+
     fn drop(&self, name: &str) -> Result<Settled, Fault> {
         if self.at_rest(name).is_none() {
             self.found(name)?;
@@ -1245,6 +1298,22 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         window_gone(app, asked.label);
     }
     Ok(value)
+}
+
+/// The person writes in the block a window has open what its plugin asked for.
+pub fn accepting(
+    app: &AppHandle,
+    record: &Installed,
+    open: Fenced,
+    now: &str,
+    write: impl FnOnce() -> crate::Answer<Option<String>>,
+) -> crate::Answer<Option<String>> {
+    let blocks = Blocks::Open(Box::new(open));
+    let says = at_desk(app, record, ("", None), blocks, &|| false, |desk| {
+        desk.accepting(now, write)
+    })?;
+    super::live::moved(app, AREA, Some(&record.id));
+    Ok(says)
 }
 
 /// The person was told that the words of a window were not saved, and closed it all the same.
