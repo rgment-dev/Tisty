@@ -1,26 +1,34 @@
 use serde_json::Value;
 use tauri::AppHandle;
+use tisty_core::model::Kept;
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::family::Door;
+use tisty_plugin::family::{Does, Door};
 use tisty_plugin::record::Installed;
+
+use crate::Session;
+use crate::plugin_bridge::{doc_reached, doc_within};
 
 mod activity;
 pub mod assistants;
-mod clock;
+pub(crate) mod clock;
 mod device;
-mod drafts;
+pub mod drafts;
 mod files;
 mod filing;
 pub mod history;
-mod live;
+pub mod live;
 mod mirror;
 mod network;
-mod reviews;
+pub mod reviews;
 mod scripts;
-mod selected;
+pub mod selected;
 pub mod store;
-mod talks;
+#[cfg(tisty_flag = "plugin_talks")]
+pub mod talks;
 mod tending;
+
+const DOCS: &str = "docs.read";
 
 /// One call of the next minor, let in already: the plugin holds what opens it. What it reaches is for whoever answers to judge.
 // Until the pieces that answer are in, nothing reads all of it.
@@ -32,10 +40,20 @@ pub struct Asked<'a> {
     pub record: &'a Installed,
     pub door: &'static Door,
     pub args: &'a Value,
+    /// The page of that window, one from another of the same plugin.
+    pub page: Option<&'a str>,
+    /// The type of the sheet the person was pressing or typing in right then, if they were.
+    pub hand: Option<&'a str>,
     /// Whether the person did it right before, in a call whose family in the window asks for it. Nobody but the window says it.
     pub pressed: bool,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
     pub stopped: &'a dyn Fn() -> bool,
+}
+
+// What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
+fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
+    doc_within(&now.state, record, kept, permission)
+        && (!holds(record, DOCS) || doc_reached(&now.state, record, kept))
 }
 
 type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
@@ -58,6 +76,7 @@ fn answers(name: &str) -> Option<Answers> {
             "mirror" => mirror::answer,
             "reviews" => reviews::answer,
             "store" => store::answer,
+            #[cfg(tisty_flag = "plugin_talks")]
             "talks" => talks::answer,
             _ => return None,
         },
@@ -66,6 +85,18 @@ fn answers(name: &str) -> Option<Answers> {
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     answers(asked.door.name).ok_or(Refused::Unknown)?(asked)
+}
+
+/// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
+/// done is told as done.
+pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
+    let writes = asked.door.does != Does::Reads;
+    let _asked = writes.then(|| crate::UNFINISHED.after());
+    let said = answer(asked)?;
+    match asked.door.gives && (asked.stopped)() {
+        true => Err(Refused::Cancelled.into()),
+        false => Ok(said),
+    }
 }
 
 #[cfg(test)]

@@ -389,8 +389,6 @@ fn one_nobody_heard_is_handed_over_again_in_a_while() {
     room.book.unheard(&wake, now);
     assert!(room.wakes("2026-12-29T10:25:30").is_empty());
     assert_eq!(room.wakes("2026-12-29T10:26").len(), 1);
-    room.book.adrift();
-    assert_eq!(room.wakes("2026-12-29T10:26").len(), 1);
     room.restarts();
     assert_eq!(
         room.rings("2026-12-29T10:30"),
@@ -485,4 +483,238 @@ fn every_unit_finds_the_turn_whose_time_is_here() {
             }
         }
     }
+}
+
+#[test]
+fn what_cannot_be_read_is_put_apart_whole_and_the_rest_goes_on() {
+    let mut room = Room::new();
+    let now = when("2026-12-29T08:01", &room.here);
+    let here = room.here.clone();
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-29T08:00", "tea", "2026-12-29T09:00", daily);
+    room.set("2026-12-29T08:00", "bath", "2026-12-29T09:30", daily);
+    room.book.turn("one", "bath", true, now, &here).unwrap();
+    let weekly = every(1, Unit::Week);
+    room.set("2026-12-29T08:00", "rent", "2026-12-29T09:45", weekly);
+    let file = room.kept.path().join("alarms/one.json");
+    let aside = file.with_extension("kept-unread");
+    let later = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("\"week\"", "\"year\"");
+    std::fs::write(&file, &later).unwrap();
+    room.restarts();
+    assert!(room.book.lost("one"));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), later);
+
+    let bath = room.set("2026-12-29T08:02", "bath", "2026-12-29T09:10", None);
+    assert_eq!(bath, Set::Declined);
+    assert_eq!(room.rings("2026-12-29T10:00").len(), 1);
+    assert_eq!(std::fs::read_to_string(&aside).unwrap(), later);
+    room.restarts();
+    assert!(room.book.lost("one"));
+    assert_eq!(room.next("2026-12-29T10:01").len(), 2);
+
+    room.book.forget("one").unwrap();
+    assert!(!room.book.lost("one") && !aside.exists());
+}
+
+#[test]
+fn a_broken_file_is_put_apart_and_the_owner_may_ask_again() {
+    let mut room = Room::new();
+    let file = room.kept.path().join("alarms/one.json");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "\"all\":").unwrap();
+    room.restarts();
+    assert!(room.book.lost("one"));
+    let set = room.set("2026-12-29T08:00", "tea", "2026-12-29T09:00", None);
+    assert_eq!(set, Set::Done);
+    let aside = file.with_extension("kept-unread");
+    assert_eq!(std::fs::read_to_string(aside).unwrap(), "\"all\":");
+    assert_eq!(room.rings("2026-12-29T09:00").len(), 1);
+}
+
+#[test]
+fn a_clock_hours_behind_and_put_right_does_not_tell_again_what_it_told() {
+    let mut room = Room::new();
+    let often = every(15, Unit::Minute);
+    room.set("2026-12-29T08:00", "often", "2026-12-29T08:15", often);
+    assert_eq!(room.rings("2026-12-29T12:00").len(), 1);
+    assert!(room.rings("2026-12-29T09:00").is_empty());
+    room.restarts();
+    assert!(room.rings("2026-12-29T12:05").is_empty());
+    assert_eq!(room.rings("2026-12-29T12:15").len(), 1);
+}
+
+#[test]
+fn a_late_answer_to_one_set_anew_since_does_not_end_the_new_one() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let old = room.wakes("2026-12-29T10:25").remove(0);
+    room.set("2026-12-29T10:25:01", "tea", "2026-12-29T10:25:05", None);
+    let new = room.wakes("2026-12-29T10:25:05").remove(0);
+    room.book.answered(&old).unwrap();
+    assert!(room.wakes("2026-12-29T10:25:06").is_empty());
+    let now = when("2026-12-29T10:25:07", &room.here);
+    room.book.unheard(&new, now);
+    assert_eq!(room.rings("2026-12-29T10:26:30").len(), 1);
+    assert!(room.rings("2026-12-29T10:30").is_empty());
+}
+
+#[test]
+fn a_turn_answered_once_the_clock_went_back_does_not_ring_when_it_is_put_right() {
+    let mut room = Room::new();
+    let often = every(15, Unit::Minute);
+    room.set("2026-12-29T08:00", "often", "2026-12-29T08:15", often);
+    let noon = room.wakes("2026-12-29T12:00").remove(0);
+    assert!(room.wakes("2026-12-29T09:00").is_empty());
+    room.book.answered(&noon).unwrap();
+    assert!(room.rings("2026-12-29T12:05").is_empty());
+    assert_eq!(room.rings("2026-12-29T12:15").len(), 1);
+}
+
+#[test]
+fn a_file_it_cannot_put_apart_stays_whole_where_it_was() {
+    let mut room = Room::new();
+    let file = room.kept.path().join("alarms/one.json");
+    // A folder in the way of each copy: nothing may be written after it.
+    for one in apart(&file) {
+        std::fs::create_dir_all(one).unwrap();
+    }
+    std::fs::write(&file, "{").unwrap();
+    room.restarts();
+    let set = room.asks("2026-12-29T08:00", "tea", "2026-12-29T09:00", None);
+    assert_eq!(set, Err(Refused::Failed));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "{");
+    assert!(room.book.lost("one"));
+}
+
+#[test]
+fn a_file_put_apart_is_never_written_over_while_there_is_room() {
+    let mut room = Room::new();
+    let file = room.kept.path().join("alarms/one.json");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let mut spoils = |said: &str| {
+        std::fs::write(&file, said).unwrap();
+        room.restarts();
+        room.set("2026-12-29T08:00", "tea", "2026-12-29T09:00", None);
+        assert!(room.book.lost("one"));
+    };
+    let aside = || -> Vec<String> {
+        let there = apart(&file).filter_map(|one| std::fs::read_to_string(one).ok());
+        there.collect()
+    };
+    spoils("{ first");
+    spoils("{ second");
+    spoils("{ first");
+    assert_eq!(aside(), ["{ first", "{ second"]);
+    for one in ["{ 3", "{ 4", "{ 5", "{ 6"] {
+        spoils(one);
+    }
+    assert_eq!(aside(), ["{ first", "{ second", "{ 3", "{ 4", "{ 6"]);
+
+    room.book.forget("one").unwrap();
+    assert!(aside().is_empty() && !file.exists());
+}
+
+// A file as this Tisty writes it, with one alarm of an every it does not know, and that one as the person left it.
+fn with_one_unknown(room: &mut Room, off: bool) -> Vec<u8> {
+    let daily = every(1, Unit::Day);
+    room.set("2026-12-29T08:00", "daily", "2026-12-29T09:00", daily);
+    room.set("2026-12-29T08:00", "yearly", "2026-12-29T09:30", daily);
+    let at = room.kept.path().join("alarms/one.json");
+    let mut said: serde_json::Value = serde_json::from_slice(&std::fs::read(&at).unwrap()).unwrap();
+    said["all"]["yearly"]["every"]["unit"] = "year".into();
+    said["all"]["yearly"]["off"] = off.into();
+    let bytes = serde_json::to_vec(&said).unwrap();
+    std::fs::write(&at, &bytes).unwrap();
+    bytes
+}
+
+#[test]
+fn a_cut_between_the_copy_and_the_write_loses_nothing() {
+    for long in [usize::MAX, 10, 0] {
+        let mut room = Room::new();
+        let bytes = with_one_unknown(&mut room, false);
+        let folder = room.kept.path().join("alarms");
+        std::fs::write(
+            folder.join("one.kept-unread"),
+            &bytes[..long.min(bytes.len())],
+        )
+        .unwrap();
+        room.restarts();
+        assert!(room.book.lost("one"));
+        assert_eq!(room.rings("2026-12-29T09:00").len(), 1);
+        let kept = std::fs::read_dir(&folder).unwrap().flatten();
+        let whole = kept.filter(|one| std::fs::read(one.path()).unwrap() == bytes);
+        assert_eq!(whole.count(), 1, "{long}");
+    }
+}
+
+#[test]
+fn one_turned_off_that_cannot_be_read_is_not_brought_back_by_its_plugin() {
+    let mut room = Room::new();
+    with_one_unknown(&mut room, true);
+    room.restarts();
+    let daily = every(1, Unit::Day);
+    let set = room.set("2026-12-29T08:30", "yearly", "2026-12-29T09:30", daily);
+    assert_eq!(set, Set::Declined);
+
+    room.restarts();
+    let here = santiago();
+    let now = when("2026-12-29T08:40", &here);
+    let off = |room: &Room| {
+        let all = room.book.standing("one", now, &here);
+        let found = all.into_iter().find(|one| one.alarm == "yearly");
+        found.map(|one| (one.off, one.next))
+    };
+    assert_eq!(off(&room), Some((true, None)));
+    room.book.turn("one", "yearly", false, now, &here).unwrap();
+    assert_eq!(off(&room), None);
+    let set = room.set("2026-12-29T08:50", "yearly", "2026-12-29T09:30", daily);
+    assert_eq!(set, Set::Done);
+}
+
+#[test]
+fn a_file_that_cannot_be_opened_as_tisty_opens_rings_once_it_can() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let at = room.kept.path().join("alarms/one.json");
+    let aside = room.kept.path().join("aside");
+    std::fs::rename(&at, &aside).unwrap();
+    // Nobody can read a folder as a file, as with one that another program holds.
+    std::fs::create_dir(&at).unwrap();
+    room.restarts();
+    assert!(room.book.lost("one"));
+    assert!(room.wakes("2026-12-29T10:24").is_empty());
+    std::fs::remove_dir(&at).unwrap();
+    std::fs::rename(&aside, &at).unwrap();
+    assert_eq!(room.wakes("2026-12-29T10:25").len(), 1);
+    assert!(!room.book.lost("one"));
+}
+
+#[test]
+fn one_that_cannot_be_written_rings_all_the_same() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let folder = room.kept.path().join("alarms");
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::write(&folder, "a file where the folder goes").unwrap();
+    assert_eq!(room.wakes("2026-12-29T10:25").len(), 1);
+    assert!(room.wakes("2026-12-29T10:26").is_empty());
+}
+
+#[test]
+fn a_call_refused_right_after_the_file_opens_again_silences_no_other() {
+    let mut room = Room::new();
+    room.set("2026-12-29T10:00", "tea", "2026-12-29T10:25", None);
+    let at = room.kept.path().join("alarms/one.json");
+    let aside = room.kept.path().join("aside");
+    std::fs::rename(&at, &aside).unwrap();
+    std::fs::create_dir(&at).unwrap();
+    room.restarts();
+    std::fs::remove_dir(&at).unwrap();
+    std::fs::rename(&aside, &at).unwrap();
+    let past = room.asks("2026-12-29T10:20", "late", "2026-12-29T10:10", None);
+    assert_eq!(past, Err(Refused::Past));
+    assert_eq!(room.wakes("2026-12-29T10:25").len(), 1);
 }

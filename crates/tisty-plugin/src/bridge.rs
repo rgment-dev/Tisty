@@ -231,8 +231,14 @@ pub const PRIVATE: &str = "docs.private";
 
 /// Any of them lets a plugin know whether the person lets assistants in.
 #[cfg(tisty_flag = "plugin_api_next")]
-pub const KNOWS_OF_ASSISTANTS: [&str; 5] =
-    [READ, PRIVATE, "activity.read", "talks.open", "agents.read"];
+pub const KNOWS_OF_ASSISTANTS: &[&str] = &[
+    READ,
+    PRIVATE,
+    "activity.read",
+    "agents.read",
+    #[cfg(tisty_flag = "plugin_talks")]
+    "talks.open",
+];
 
 // Served by the window itself, never as bridge methods.
 // A round a plugin asks for is set out by the window, so it is told and settled as any other.
@@ -547,6 +553,13 @@ pub fn reaches_root(record: &Installed, permission: &str) -> bool {
         .granted
         .iter()
         .any(|grant| grant.id == permission && matches!(grant.reach, Reach::Root(_)))
+}
+
+/// Given over that very folder of Tisty's own, never over all or over one of the person's.
+pub fn holds_root(record: &Installed, permission: &str, root: Root) -> bool {
+    record.granted.iter().any(|grant| {
+        grant.id == permission && grant.reach == Reach::Root(root) && record.within_ceiling(grant)
+    })
 }
 
 pub fn holds_linked(record: &Installed) -> bool {

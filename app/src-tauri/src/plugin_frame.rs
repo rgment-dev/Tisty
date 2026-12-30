@@ -519,6 +519,17 @@ pub fn served<R: tauri::Runtime>(building: tauri::Builder<R>, window: &str) -> t
 
 // What the plugins keep while Tisty runs: what they hear, what was approved, the calls running and their health.
 pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    #[cfg(tisty_flag = "plugin_api_next")]
+    let building = building
+        .manage(crate::plugin_next::clock::Clock::default())
+        .manage(crate::plugin_next::live::Watches::default())
+        // A window that loads again left behind every page that watched from it.
+        .on_page_load(|webview, load| {
+            if load.event() == tauri::webview::PageLoadEvent::Started {
+                let watches = tauri::Manager::state::<crate::plugin_next::live::Watches>(webview);
+                watches.forget(webview.label());
+            }
+        });
     building
         .manage(crate::plugin_events::Hearing::default())
         .manage(crate::plugin_bridge::Approved::default())

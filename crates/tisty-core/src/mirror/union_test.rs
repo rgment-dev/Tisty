@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, round};
+use crate::mirror::{Act, Desk, Pause, let_go, round};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -802,6 +802,169 @@ fn what_the_union_says_of_its_files_reaches_each_of_them() {
     assert_eq!(script.asks, union.asks);
 }
 
+// Another computer of the person's, which writes in the same log.
+fn elsewhere() -> DeviceId {
+    DeviceId("dev_other".into())
+}
+
+fn away_by(world: &World, id: DocId, body: &str, by: DeviceId, via: Option<String>) {
+    let file = world.state().docs[&id].file.clone();
+    docs::write(&world.paths.docs(), &file, body).unwrap();
+    let mut other = Store::open(world.paths.store(), by)
+        .unwrap()
+        .speaking_through(via);
+    other.words_from(Some(Whence::by(Way::Typed)));
+    let d = Said::of(body);
+    other.append(Op::DocSaid { id, d }).unwrap();
+}
+
+fn away(world: &World, id: DocId, body: &str) {
+    away_by(world, id, body, elsewhere(), None);
+}
+
+fn asks_elsewhere() -> Union {
+    Union {
+        elsewhere: true,
+        ..plain()
+    }
+}
+
+#[test]
+fn what_was_let_out_here_once_goes_on_when_another_computer_changes_it() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    world.with(&asks_elsewhere());
+    assert_eq!(world.turn(), [Act::Write]);
+    for more in ["two\n", "three\n"] {
+        away(&world, id, &format!("{NOTES}{more}"));
+        assert_eq!(world.turn(), [Act::Write], "{more}");
+    }
+}
+
+#[test]
+fn a_yes_here_to_what_another_computer_wrote_is_given_once() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let first = format!("{NOTES}two\n");
+    away(&world, id, &first);
+    world.with(&asks_elsewhere());
+    let waits = Act::Wait(Why::Elsewhere);
+    assert_eq!(world.turn(), [waits]);
+    let at = world.due().due[0].at.clone();
+    let yes = crate::mirror::Answer {
+        keep: crate::mirror::Side::Doc,
+        here: printed(first.as_bytes()),
+        there: None,
+        anew: false,
+    };
+    world.book.answer(&at, yes);
+    assert_eq!(world.turn(), [Act::Write]);
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn a_file_that_said_the_same_already_is_no_yes_to_another_computer() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let first = format!("{NOTES}two\n");
+    away(&world, id, &first);
+    world.with(&asks_elsewhere());
+    let at = world.due().due[0].at.clone();
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(&at, &first).unwrap();
+    assert_eq!(world.turn(), [Act::Note]);
+    assert_eq!(world.turn(), [Act::Rest]);
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Elsewhere)]);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), first);
+}
+
+#[test]
+fn a_file_whose_lines_only_end_another_way_is_no_yes_to_another_computer() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    let first = format!("{NOTES}two\n");
+    away(&world, id, &first);
+    let mut union = asks_elsewhere();
+    union.to[0].place = "plain".into();
+    world.with(&union);
+    let at = world.due().due[0].at.clone();
+    std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+    std::fs::write(&at, first.replace('\n', "\r\n")).unwrap();
+    assert_eq!(world.turn(), [Act::Write]);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), first);
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Elsewhere)]);
+}
+
+#[test]
+fn what_a_program_changed_on_another_computer_waits_here_though_it_was_let_out() {
+    let agent = DeviceId("dev_agent".into());
+    let plugin = crate::agent::through_plugin("one.example");
+    for (by, via) in [(agent.clone(), None), (elsewhere(), Some(plugin))] {
+        let mut world = World::new();
+        let id = world.doc(NOTES);
+        world.with(&asks_elsewhere());
+        assert_eq!(world.turn(), [Act::Write]);
+        let mut joins = Store::open(world.paths.store(), agent.clone()).unwrap();
+        let d = agent.clone();
+        let k = Some(crate::event::DeviceKind::Agent);
+        joins.append(Op::DeviceJoin { d, k, p: None }).unwrap();
+        away_by(&world, id, &format!("{NOTES}two\n"), by, via);
+        assert_eq!(world.turn(), [Act::Wait(Why::Others)]);
+    }
+}
+
+#[test]
+fn what_is_for_one_computer_waits_each_time_another_changes_it() {
+    let mut world = World::new();
+    let folder = ulid::Ulid::generate();
+    let d = FolderAdd {
+        name: "Here".into(),
+        order: "a0".into(),
+        parent: None,
+        icon: None,
+        color: None,
+        computer: Some(DeviceId(HERE.into())),
+    };
+    world.append(Op::FolderAdd { id: folder, d }, Way::Typed);
+    let body = format!("---\nkind: note\nwhere: home/here\nlives: on-{HERE}\n---\n# One\n");
+    let id = world.doc_in(&body, Some(folder));
+    let mut union = asks_elsewhere();
+    union.of.computers = [Computer::This].into();
+    let says = Pattern::read("on-{computer}").unwrap();
+    union.of.marked = Some(ComputerMark::new("Lives".into(), says).unwrap());
+    world.with(&union);
+    assert_eq!(world.turn(), [Act::Write]);
+    for more in ["two\n", "three\n"] {
+        away(&world, id, &format!("{body}{more}"));
+        assert_eq!(world.turn(), [Act::Wait(Why::Elsewhere)], "{more}");
+    }
+}
+
+#[test]
+fn what_was_paused_or_let_go_here_stays_so_when_another_computer_changes_it() {
+    let mut world = World::new();
+    let id = world.doc(NOTES);
+    world.with(&asks_elsewhere());
+    assert_eq!(world.turn(), [Act::Write]);
+    let at = world.due().due[0].at.clone();
+    let what = Pause {
+        mirror: named(&whose(), "m"),
+        doc: Some(id.to_string()),
+        place: None,
+    };
+    world.book.pause(what, true);
+    away(&world, id, &format!("{NOTES}two\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Paused)]);
+    assert_eq!(std::fs::read_to_string(&at).unwrap(), NOTES);
+    std::fs::remove_file(&at).unwrap();
+    away(&world, id, &format!("{NOTES}three\n"));
+    assert_eq!(world.turn(), [Act::Wait(Why::Paused)]);
+    assert!(!at.exists());
+}
+
 #[test]
 fn words_approved_on_another_computer_wait_here_where_the_union_says_so() {
     let mut world = World::new();
@@ -1087,6 +1250,32 @@ fn a_file_another_union_kept_waits_and_one_approved_goes_on_after_a_backup() {
 }
 
 #[test]
+fn a_document_that_says_what_this_tisty_does_not_know_waits_with_its_file_as_it_was() {
+    let mut world = World::new();
+    let body = |status: &str| format!("---\nstatus: {status}\n---\n# One\n");
+    let id = world.doc(&body("[done, bom]"));
+    world.with(&read(json!({
+        "of": { "fields": { "status": "done" }, "beside": { "status": ["bom"] } },
+        "to": [{ "place": "out", "at": "{title}.md" }],
+        "ways": { "out": true, "back": true },
+    })));
+    world.turn();
+    assert_eq!(world.files(), ["One.md"]);
+    world.says(
+        id,
+        &format!("{}More\n", body("[done, bom, sealed]")),
+        Way::Typed,
+    );
+    assert!(world.turn().is_empty());
+    let laid = world.due();
+    let held: Vec<_> = laid.held.iter().map(|one| (one.doc, one.why)).collect();
+    assert_eq!(held, [(Some(id), Why::Unread)]);
+    assert!(laid.left(&world.book).is_empty());
+    let file = std::fs::read_to_string(world.out.join("out/One.md")).unwrap();
+    assert!(!file.contains("More"));
+}
+
+#[test]
 fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
     struct Shut(usize);
     impl Desk for Shut {
@@ -1222,6 +1411,37 @@ fn a_file_changed_while_its_document_was_away_is_not_written_over_once_it_is_bac
 }
 
 #[test]
+fn a_file_whose_document_is_held_is_let_go_by_nobody() {
+    let mut world = World::new();
+    let body = |status: &str, title: &str| format!("---\nstatus: {status}\n---\n# {title}\n");
+    let id = world.doc(&body("done", "One"));
+    world.with(&read(json!({
+        "of": { "fields": { "status": "done" }, "beside": { "status": ["bom"] } },
+        "to": [{ "place": "out", "at": "one.md" }],
+        "ways": { "out": true, "back": true },
+    })));
+    assert_eq!(world.turn(), [Act::Write]);
+    let file = world.out.join("out/one.md");
+    let was = std::fs::read_to_string(&file).unwrap();
+    world.says(id, &body("[done, sealed]", "One"), Way::Typed);
+    let whys = |world: &mut World| -> Vec<Why> {
+        let laid = world.due();
+        assert!(laid.left(&world.book).is_empty());
+        laid.held.iter().map(|one| one.why).collect()
+    };
+    assert_eq!(whys(&mut world), [Why::Unread]);
+
+    world.append(Op::DocArchive { id }, Way::Typed);
+    assert_eq!(whys(&mut world), [Why::Unread]);
+    world.append(Op::DocUnarchive { id }, Way::Typed);
+
+    world.doc(&body("done", "Two"));
+    assert_eq!(whys(&mut world), [Why::Unread, Why::Two]);
+    assert!(world.turn().is_empty());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), was);
+}
+
+#[test]
 fn a_place_added_to_a_mirror_waits_whatever_was_let_out_before() {
     let mut world = World::new();
     let id = world.doc(NOTES);
@@ -1275,4 +1495,218 @@ fn a_file_of_a_mirror_that_is_gone_is_still_of_its_document() {
     assert_eq!(world.turn(), [Act::Wait(Why::Two); 2]);
     let said = std::fs::read_to_string(world.out.join("out/one.md")).unwrap();
     assert_eq!(said, NOTES);
+}
+
+#[test]
+fn one_thing_let_go_takes_its_files_away_and_is_not_written_again() {
+    let mut world = World::new();
+    let (one, other) = (
+        world.doc(NOTES),
+        world.doc(&NOTES.replace("plans", "ideas")),
+    );
+    world.with(&plain());
+    assert_eq!(world.turn(), [Act::Write, Act::Write]);
+    let home = world.paths.data().join("mirrors");
+    let root = world.due().due[0].root.clone();
+    let from = world.due().due[0].from.clone();
+    let mirror = world.due().due[0].mirror.clone();
+    let roots = [(from, root.clone())].into();
+    let what = |doc: DocId, place: &str| Pause {
+        mirror: mirror.clone(),
+        doc: Some(doc.to_string()),
+        place: Some(place.into()),
+    };
+    let file = |world: &World, id: DocId| {
+        let laid = world.due();
+        laid.due.iter().find(|due| due.id == id).unwrap().at.clone()
+    };
+    let (first, second) = (file(&world, one), file(&world, other));
+
+    let none = let_go(&home, HERE, &what(one, "another"), true, &roots).unwrap();
+    assert!(none.is_empty() && first.exists(), "it is not of that place");
+
+    let away = root.with_file_name("away");
+    std::fs::rename(&root, &away).unwrap();
+    std::fs::create_dir(&root).unwrap();
+    let told = let_go(&home, HERE, &what(one, "out"), true, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Wait(Why::NoPlace), "the disk is not here");
+    std::fs::remove_dir(&root).unwrap();
+    std::fs::rename(&away, &root).unwrap();
+
+    let told = let_go(&home, HERE, &what(one, "out"), true, &roots).unwrap();
+    assert_eq!((told.len(), told[0].act), (1, Act::Leave));
+    assert!(!first.exists() && second.exists());
+    world.book = Book::open(&home, HERE).unwrap();
+    let mut acts = world.turn();
+    acts.sort_by_key(|act| *act != Act::Rest);
+    assert_eq!(acts, [Act::Rest, Act::Wait(Why::Paused)]);
+    assert!(!first.exists());
+
+    std::fs::write(&second, "somebody's own\n").unwrap();
+    let told = let_go(&home, HERE, &what(other, "out"), true, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Wait(Why::Behind));
+    assert!(second.exists(), "changed by hand, it stays");
+}
+
+#[test]
+fn a_file_its_document_left_behind_can_be_taken_away_and_comes_back_with_it() {
+    let mut world = World::new();
+    let body = |status: &str| format!("---\nkind: note\nstatus: {status}\n---\n# One\n");
+    let id = world.doc(&body("draft"));
+    world.with(&read(json!({
+        "of": { "docs": [id] },
+        "to": [{ "place": "out", "at": "{title}.md", "when": { "status": "draft" } }],
+        "ways": { "out": true, "back": true },
+    })));
+    assert_eq!(world.turn(), [Act::Write]);
+    let home = world.paths.data().join("mirrors");
+    let due = world.due().due.remove(0);
+    let roots = [(due.from.clone(), due.root.clone())].into();
+    world.says(id, &body("other"), Way::Typed);
+    assert!(world.turn().is_empty() && due.at.exists());
+
+    let what = Pause {
+        mirror: due.mirror.clone(),
+        doc: Some(id.to_string()),
+        place: Some("out".into()),
+    };
+    let away = due.root.with_file_name("away");
+    std::fs::rename(&due.root, &away).unwrap();
+    std::fs::create_dir(&due.root).unwrap();
+    let told = let_go(&home, HERE, &what, false, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Wait(Why::Gone), "its disk may be away");
+    std::fs::remove_dir(&due.root).unwrap();
+    std::fs::rename(&away, &due.root).unwrap();
+
+    let told = let_go(&home, HERE, &what, false, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Leave);
+    assert!(!due.at.exists());
+    world.book = Book::open(&home, HERE).unwrap();
+    world.says(id, &body("draft"), Way::Typed);
+    assert_eq!(world.turn(), [Act::Write]);
+}
+
+#[test]
+fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
+    struct Meanwhile<'a> {
+        home: &'a Path,
+        what: &'a Pause,
+        roots: &'a BTreeMap<String, PathBuf>,
+        things: &'a [Thing<'a>],
+    }
+    impl Desk for Meanwhile<'_> {
+        fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
+            Err(Why::Failed)
+        }
+
+        fn stands(&mut self, _: &str, _: &str) -> Result<(), Why> {
+            let told = let_go(self.home, HERE, self.what, true, self.roots);
+            assert_eq!(told, Err(crate::mirror::Unread::Busy));
+            let mut book = Book::open(self.home, HERE).unwrap();
+            let told = round(self.home, &mut book, self.things, &mut Nobody);
+            assert_eq!(told[0].act, Act::Wait(Why::Moving));
+            Ok(())
+        }
+    }
+    let mut world = World::new();
+    world.doc(NOTES);
+    world.with(&plain());
+    let home = world.paths.data().join("mirrors");
+    world.book.keep(&home).unwrap();
+    let laid = world.due();
+    let due = &laid.due[0];
+    let things: Vec<Thing> = laid.due.iter().map(Due::thing).collect();
+    let what = Pause {
+        mirror: due.mirror.clone(),
+        doc: Some(due.doc.clone()),
+        place: None,
+    };
+    let roots = [(due.from.clone(), due.root.clone())].into();
+    std::fs::create_dir_all(&due.root).unwrap();
+    let mut desk = Meanwhile {
+        home: &home,
+        what: &what,
+        roots: &roots,
+        things: &things,
+    };
+    let told = round(&home, &mut world.book, &things, &mut desk);
+    assert_eq!(told[0].act, Act::Write);
+    let told = let_go(&home, HERE, &what, true, &roots).unwrap();
+    assert_eq!(told[0].act, Act::Leave);
+}
+
+fn pieces_to(to: serde_json::Value) -> Union {
+    read(json!({
+        "of": { "kinds": ["note"] },
+        "to": to,
+        "ways": { "out": true, "back": false },
+    }))
+}
+
+fn one_piece(at: &str, kind: &str, way: &str) -> serde_json::Value {
+    json!({ "place": "out", "at": at, "part": { "kind": kind, "at": way } })
+}
+
+#[test]
+fn a_file_takes_several_pieces_and_never_the_same_twice_nor_whole_beside_them() {
+    let theme = one_piece("s.json", "key", "theme");
+    let whole = json!({ "place": "out", "at": "S.json" });
+    let apart = json!([theme, one_piece("s.json", "key", "size")]);
+    assert_eq!(pieces_to(apart).fits(), Ok(()));
+    for twice in [
+        json!([theme, theme]),
+        json!([theme, one_piece("S.json", "key", "theme")]),
+        json!([theme, whole]),
+        json!([whole, theme]),
+    ] {
+        assert_eq!(
+            pieces_to(twice.clone()).fits(),
+            Err(Unset::Twice),
+            "{twice}"
+        );
+    }
+}
+
+#[test]
+fn a_piece_written_two_ways_is_the_same_piece() {
+    let to = json!([
+        one_piece("s.json", "key", "a.b"),
+        one_piece("s.json", "key", "\"a\".b"),
+    ]);
+    assert_eq!(pieces_to(to).fits(), Err(Unset::Twice));
+}
+
+#[test]
+fn a_piece_only_goes_out_with_nothing_above_it_to_a_file_that_takes_it() {
+    let theme = one_piece("s.json", "key", "theme");
+    let mut both = pieces_to(json!([theme]));
+    both.ways.back = true;
+    assert_eq!(both.fits(), Err(Unset::Alone));
+    let mut headed = theme.clone();
+    headed["form"] = json!({ "head": "---\n" });
+    assert_eq!(pieces_to(json!([headed])).fits(), Err(Unset::Alone));
+    for (at, kind, way, why) in [
+        ("s.md", "key", "theme", Unfit::Format),
+        ("s.md", "item", "list", Unfit::Format),
+        ("s.json", "line", "export A", Unfit::Format),
+        ("s.json", "key", "mcpServers.mine", Unfit::Connects),
+        ("mcp.json", "item", "list", Unfit::Connects),
+        ("s.json", "key", "a..b", Unfit::At),
+    ] {
+        let to = json!([one_piece(at, kind, way)]);
+        assert_eq!(pieces_to(to).fits(), Err(Unset::Piece(why)), "{at} {way}");
+    }
+}
+
+#[test]
+fn a_union_with_no_piece_is_said_as_it_was_before_there_were_any() {
+    let whole = serde_json::to_value(plain()).unwrap();
+    assert!(!whole.to_string().contains("\"part\":"), "{whole}");
+    let parted = pieces_to(json!([one_piece("s.json", "key", "theme")]));
+    let said = serde_json::to_value(&parted).unwrap();
+    assert_eq!(
+        said["to"][0]["part"],
+        json!({ "kind": "key", "at": "theme" })
+    );
+    assert_eq!(read(said), parted);
 }

@@ -5,7 +5,7 @@ export interface Lacking extends Before.Lacking {
   /**
    * Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null
    * when the plugin may not know, as it holds none of docs.read, docs.private, activity.read,
-   * talks.open and agents.read.
+   * agents.read and talks.open.
    */
   readonly assistants: boolean | null;
 }

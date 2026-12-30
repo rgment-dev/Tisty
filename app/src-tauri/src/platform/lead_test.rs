@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tisty_platform::Processes;
-use tisty_talks::agents::Way;
 use tisty_talks::open::{Open, Opening, Patience};
 use tisty_talks::pieces::By;
 use tisty_talks::talk::{Errand, State, Why};
@@ -20,13 +19,7 @@ const ROOM: &str = "TISTY_LEAD_ROOM";
 const LONG: Duration = Duration::from_secs(50);
 const SILENCE: Duration = Duration::from_secs(3);
 
-const WAY: Way = Way {
-    client: "a-test",
-    program: "",
-    args: &["--exact", PLAYING, "--ignored", "--nocapture"],
-    named: &[],
-    asks: None,
-};
+const ARGS: [&str; 4] = ["--exact", PLAYING, "--ignored", "--nocapture"];
 
 fn appears(at: &Path, within: Duration) -> bool {
     let began = Instant::now();
@@ -41,7 +34,7 @@ fn appears(at: &Path, within: Duration) -> bool {
 
 fn part(named: &str, room: &Path) -> Command {
     let mut one = Command::new(std::env::current_exe().unwrap());
-    one.args(WAY.args)
+    one.args(ARGS)
         .env(PART, named)
         .env(ROOM, room)
         .stdin(Stdio::null())
@@ -52,12 +45,14 @@ fn part(named: &str, room: &Path) -> Command {
 
 fn opened(agent: &'static str, room: &Path) -> Open {
     let opening = Opening {
-        way: &WAY,
+        knows: &[],
         program: std::env::current_exe().unwrap(),
+        args: ARGS.map(str::to_owned).to_vec(),
         room: room.to_path_buf(),
         errand: Errand::Talk {
             folder: room.to_path_buf(),
             resume: None,
+            cut: false,
         },
         patience: Patience {
             stops: Duration::from_millis(200),

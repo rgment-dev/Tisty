@@ -10,6 +10,16 @@ use tisty_plugin::record::{Installed, Standing};
 use super::asked::{Asked, granted, offered};
 use super::{UNBACKED, code, provenance_name};
 use crate::answers::directory::by_an_account;
+use crate::plugin_sends::Who;
+
+/// The plugin that asks, as the window names it to the person.
+pub fn who(record: &Installed) -> Who {
+    Who {
+        id: record.id.clone(),
+        name: record.name.clone(),
+        provenance: provenance_name(record.provenance),
+    }
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -15,7 +15,7 @@ pub use contracts::distros::Distros;
 pub use contracts::file_stamp::FileStamp;
 pub use contracts::folder_guard::{FolderGuard, Guard};
 pub use contracts::global_shortcut::GlobalShortcut;
-#[cfg(test)]
+#[cfg(any(test, all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks")))]
 pub use contracts::lead::Lead;
 pub use contracts::lifecycle::Lifecycle;
 pub use contracts::links::Links;

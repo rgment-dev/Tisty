@@ -43,3 +43,20 @@ fn one_that_cannot_be_kept_is_told() {
     std::fs::write(room.path().join(TALKED), b"in the way").unwrap();
     assert!(keep(room.path(), ID).is_err());
 }
+
+#[test]
+fn it_is_known_at_once_and_after_tisty_starts_again_until_its_data_is_gone() {
+    let room = tempfile::tempdir().unwrap();
+    let id = "it-talked-once";
+    assert!(!talked(id));
+
+    keep(room.path(), id).unwrap();
+    assert!(talked(id));
+    known().these.remove(id);
+    remembered(room.path());
+    assert!(talked(id));
+
+    forget(room.path(), id).unwrap();
+    remembered(room.path());
+    assert!(!talked(id));
+}

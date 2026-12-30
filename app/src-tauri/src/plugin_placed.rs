@@ -1,0 +1,857 @@
+//! The places outside Tisty a person chose for a plugin: what the sheet offers them, what they said yes to and what
+//! is kept of it. A plugin learns a name for each, and never where it is.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use serde::Serialize;
+use tauri::Manager;
+use tauri_plugin_dialog::DialogExt;
+use tisty_plugin::bridge::holds;
+use tisty_plugin::calls::files::{PlaceCard, PlaceKind, PlaceState, PlaceUse, PlacesAsk, Suggest};
+use tisty_plugin::calls::things::Inside;
+use tisty_plugin::calls::{Fault, Listed, Refused};
+use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
+use tisty_plugin::record::Installed;
+use ulid::Ulid;
+
+use crate::plugin_bridge::{Approved, lacks};
+use crate::wiring::places::Registered;
+use crate::{Answer, Refusal, Session, held};
+
+pub mod standing;
+
+use standing::{Here, on_this_computer};
+
+/// As `Paths::plugin_places` has it.
+const KEPT: &str = "addon-places";
+const WSL: &str = "platform.wsl";
+/// How many folders one suggestion with a wildcard may offer.
+const MOST_FOUND: usize = 50;
+/// How many names that start so are looked at, to find them.
+const MOST_LOOKED: usize = 2_000;
+
+fn locked<T>(one: &Mutex<T>) -> MutexGuard<'_, T> {
+    one.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What the person is being asked, by plugin, and what they chose for one time alone, by plugin and window.
+#[derive(Default)]
+pub struct Placing {
+    sheets: Mutex<BTreeMap<String, Sheet>>,
+    once: Mutex<BTreeMap<(String, String), Places>>,
+}
+
+impl Placing {
+    pub fn closed(&self, window: &str) {
+        locked(&self.once).retain(|(_, at), _| at != window);
+    }
+
+    fn page_closed(&self, plugin: &str, window: &str) {
+        locked(&self.once).remove(&(plugin.to_owned(), window.to_owned()));
+    }
+
+    fn for_once(&self, plugin: &str, window: &str) -> Places {
+        locked(&self.once)
+            .get(&(plugin.to_owned(), window.to_owned()))
+            .cloned()
+            .unwrap_or_default()
+    }
+}
+
+/// One question to the person: what it is for, and each place it offers under a ticket only Tisty's window holds.
+#[derive(Debug, Clone)]
+struct Sheet {
+    ticket: String,
+    print: String,
+    window: String,
+    kind: PlaceKind,
+    uses: Vec<PlaceUse>,
+    once: bool,
+    endings: Vec<String>,
+    /// The place it asks anew about.
+    again: Option<Placed>,
+    offers: BTreeMap<String, Placed>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Offer {
+    ticket: String,
+    at: String,
+    /// Where it leads, when it is a link.
+    leads: Option<String>,
+    /// Whether it is there now. One that is not counts once it is.
+    there: bool,
+    distro: Option<String>,
+}
+
+/// What the window draws. The plugin is told `had` alone.
+#[derive(Debug, Clone, Serialize)]
+pub struct Shown {
+    sheet: String,
+    kind: PlaceKind,
+    uses: Vec<PlaceUse>,
+    once: bool,
+    again: Option<String>,
+    offers: Vec<Offer>,
+    /// The distributions that are not running, so nobody looked in them.
+    stopped: BTreeSet<String>,
+    /// All it asks for was given before, so there is nothing to ask. Told without a look at anything else: whether
+    /// the person is asked must say nothing of what is on their disk.
+    whole: bool,
+    had: Vec<PlaceCard>,
+}
+
+fn file(private: &Path, id: &str) -> PathBuf {
+    private.join(KEPT).join(format!("{id}.json"))
+}
+
+static WRITING: Mutex<()> = Mutex::new(());
+
+// One that is there and cannot be read is never taken for an empty one: what the person chose would be written over.
+fn read(private: &Path, id: &str) -> Result<Places, Refused> {
+    match std::fs::read(file(private, id)) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| Refused::Failed),
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(Places::default()),
+        Err(_) => Err(Refused::Failed),
+    }
+}
+
+fn changed<T>(
+    private: &Path,
+    id: &str,
+    change: impl FnOnce(&mut Places) -> Result<T, Refused>,
+) -> Result<T, Refused> {
+    let _one = locked(&WRITING);
+    let mut all = read(private, id)?;
+    let told = change(&mut all)?;
+    let at = file(private, id);
+    let written = || -> tisty_core::Result<()> {
+        if let Some(folder) = at.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        tisty_core::store::write_atomic(&at, &serde_json::to_vec(&all)?)
+    };
+    written().map_err(|_| Refused::Failed)?;
+    Ok(told)
+}
+
+/// A removed plugin takes with it what the person chose for it: another one with its id finds nothing.
+pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    let _one = locked(&WRITING);
+    match std::fs::remove_file(file(private, id)) {
+        Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
+        _ => Ok(()),
+    }
+}
+
+fn permission(one: PlaceUse, kind: PlaceKind, once: bool) -> &'static [&'static str] {
+    match one {
+        PlaceUse::Read if once && kind == PlaceKind::Files => &["files.pick", "files.read"],
+        PlaceUse::Read => &["files.read"],
+        PlaceUse::In => &["mirror.in"],
+        PlaceUse::Out => &["mirror.out"],
+        PlaceUse::Obeyed => &["mirror.obeyed"],
+        PlaceUse::Runnable => &["mirror.runnable"],
+    }
+}
+
+/// Everything it means to do there has to be the plugin's to do already: the sheet gives a place, never a permission.
+fn may(record: &Installed, uses: &[PlaceUse], kind: PlaceKind, once: bool) -> Result<(), Refused> {
+    for one in uses {
+        let any = permission(*one, kind, once);
+        if !any.iter().any(|id| holds(record, id)) {
+            return Err(Refused::Lacks(lacks::missing(record, any[0])));
+        }
+    }
+    Ok(())
+}
+
+fn card(here: &Here<'_>, one: &Placed, once: bool) -> PlaceCard {
+    PlaceCard {
+        place: one.id.clone(),
+        title: one.title.clone(),
+        kind: one.kind,
+        uses: one.uses.clone(),
+        once,
+        state: here.stands(one).state,
+        suggested: one.suggested.as_ref().map(|told| told.name.clone()),
+        distro: one.distro.as_ref().map(|distro| distro.name.clone()),
+    }
+}
+
+/// What the home folder and a whole drive are called.
+type Called<'a> = (&'a str, &'a str);
+
+// The home folder is called after its owner, which no plugin is to learn.
+fn title_of(at: &Path, home: &Path, (called, whole): Called<'_>) -> String {
+    let own = at == home || at.canonicalize().ok() == home.canonicalize().ok();
+    match at.file_name() {
+        Some(name) if !own => name.to_string_lossy().into_owned(),
+        // The root of a share may say whose it is.
+        None if !own => whole.to_owned(),
+        _ => called.to_owned(),
+    }
+}
+
+struct Look<'a> {
+    here: &'a Here<'a>,
+    called: Called<'a>,
+    kind: PlaceKind,
+    uses: &'a [PlaceUse],
+}
+
+impl Look<'_> {
+    fn placed(&self, id: String, at: PathBuf, home: &Path) -> Option<Placed> {
+        Some(Placed {
+            id,
+            title: title_of(&at, home, self.called),
+            kind: self.kind,
+            uses: self.uses.to_vec(),
+            real: self.here.reaches(&at, self.kind)?,
+            at,
+            suggested: None,
+            distro: None,
+        })
+    }
+
+    fn fits(&self, at: &Path) -> bool {
+        match std::fs::metadata(at) {
+            Ok(told) => match self.kind {
+                PlaceKind::Folder => told.is_dir(),
+                PlaceKind::Files => told.is_file(),
+            },
+            Err(_) => true,
+        }
+    }
+
+    /// What one suggestion is here, or in a distribution. What no yes could open is left out, and nobody is told.
+    fn suggested(
+        &self,
+        name: &str,
+        said: &str,
+        inside: Option<&Registered>,
+        stopped: &mut BTreeSet<String>,
+    ) -> Vec<Placed> {
+        let unsaid = |_: &str| None;
+        let found = Suggested::read(said).and_then(|one| match inside {
+            Some(distro) => {
+                let home = self.here.home_in(distro)?;
+                Some((one.leads(&home, &unsaid)?, home))
+            }
+            None => Some((
+                one.leads(&self.here.home, self.here.env)?,
+                self.here.home.clone(),
+            )),
+        });
+        let Some((leads, home)) = found else {
+            return Vec::new();
+        };
+        let (Leads::To(at) | Leads::Among(at, _)) = &leads;
+        // It may lead into a distribution of its own, by its variable or by a link.
+        let into = match (inside, self.here.into(at)) {
+            (Some(one), _) => Some(one),
+            (None, Ok(None)) => None,
+            (None, Ok(Some((one, true)))) => Some(one),
+            (None, Ok(Some((one, false)))) => {
+                stopped.insert(one.name.clone());
+                return Vec::new();
+            }
+            (None, Err(())) => return Vec::new(),
+        };
+        let all = match leads {
+            Leads::To(at) => vec![(None, at)],
+            Leads::Among(folder, starts) => among(&folder, &starts),
+        };
+        let distro = into.map(tied_to);
+        all.into_iter()
+            // Each one a wildcard finds may be a link of its own.
+            .filter(|(_, at)| match self.here.into(at) {
+                Ok(Some((led, _))) => into.is_some_and(|one| one.id == led.id),
+                Ok(None) => into.is_none() || inside.is_some(),
+                Err(()) => false,
+            })
+            .filter(|(_, at)| self.fits(at))
+            .filter_map(|(found, at)| {
+                let id = id_of(name, inside.map(|one| one.name.as_str()), found.as_deref());
+                Some(Placed {
+                    suggested: Some(Told {
+                        name: name.to_owned(),
+                        at: said.to_owned(),
+                        inside: inside.is_some(),
+                    }),
+                    distro: distro.clone(),
+                    ..self.placed(id, at, &home)?
+                })
+            })
+            .take(MOST_FOUND)
+            .collect()
+    }
+}
+
+fn among(folder: &Path, starts: &str) -> Vec<(Option<String>, PathBuf)> {
+    let Ok(all) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = all
+        .flatten()
+        .filter_map(|one| one.file_name().into_string().ok())
+        .filter(|name| name.starts_with(starts) && name.len() > starts.len())
+        .take(MOST_LOOKED)
+        .collect();
+    names.sort();
+    names
+        .into_iter()
+        .map(|name| (Some(name.clone()), folder.join(name)))
+        .collect()
+}
+
+fn offered(one: &Placed) -> (String, Offer) {
+    let ticket = Ulid::generate().to_string();
+    let plain = |at: &Path| standing::shown(at);
+    let leads = (!standing::same(&one.real, &one.at)).then(|| plain(&one.real));
+    let offer = Offer {
+        ticket: ticket.clone(),
+        at: plain(&one.at),
+        leads: leads.filter(|real| *real != plain(&one.at)),
+        there: one.at.exists(),
+        distro: one.distro.as_ref().map(|distro| distro.name.clone()),
+    };
+    (ticket, offer)
+}
+
+/// What the plugin has already goes back as it is; the rest is for the person to look at.
+fn sheet(
+    here: &Here<'_>,
+    record: &Installed,
+    window: &str,
+    asked: PlacesAsk,
+    (kept, called): (&Places, Called<'_>),
+) -> Result<(Sheet, Shown), Refused> {
+    let once = asked.once.0.unwrap_or(false);
+    let mut uses: Vec<PlaceUse> = Vec::new();
+    for one in asked.uses {
+        if !uses.contains(&one) {
+            uses.push(one);
+        }
+    }
+    if uses.is_empty() {
+        return Err(Refused::Invalid);
+    }
+    may(record, &uses, asked.kind, once)?;
+    let distros = asked.distros.0.unwrap_or(false);
+    if distros && !holds(record, WSL) {
+        return Err(Refused::Lacks(lacks::missing(record, WSL)));
+    }
+    let again = match &asked.place.0 {
+        Some(id) => {
+            let one = kept.get(id.as_str()).ok_or(Refused::Missing)?;
+            if one.kind != asked.kind || asked.suggest.0.is_some() {
+                return Err(Refused::Invalid);
+            }
+            Some(one.clone())
+        }
+        None => None,
+    };
+    let look = Look {
+        here,
+        called,
+        kind: asked.kind,
+        uses: &uses,
+    };
+    let suggested: Vec<Suggest> = asked.suggest.0.into_iter().flatten().collect();
+    let names: BTreeSet<&str> = suggested.iter().map(|one| one.place.as_str()).collect();
+    if names.len() < suggested.len() {
+        return Err(Refused::Invalid);
+    }
+    let enough =
+        |old: &Placed| old.kind == asked.kind && uses.iter().all(|one| old.uses.contains(one));
+    let given = |one: &Suggest| {
+        kept.get(one.place.as_str())
+            .filter(|old| {
+                enough(old)
+                    && old
+                        .suggested
+                        .as_ref()
+                        .is_none_or(|told| told.at == one.at.as_str())
+            })
+            .filter(|old| still_there(here, old))
+    };
+    let all: Option<Vec<&Placed>> = match &again {
+        Some(old) => {
+            (enough(old) && here.stands(old).state == PlaceState::Ready).then(|| vec![old])
+        }
+        None if suggested.is_empty() || distros => None,
+        None => suggested.iter().map(given).collect(),
+    };
+    let whole = all.is_some();
+    let mut had: Vec<PlaceCard> = all
+        .iter()
+        .flatten()
+        .map(|one| card(here, one, once))
+        .collect();
+    let (mut found, mut stopped) = (Vec::new(), BTreeSet::new());
+    let within: Vec<Option<&Registered>> = match distros {
+        true => std::iter::once(None)
+            .chain(
+                here.distros()
+                    .iter()
+                    .filter(|(_, runs)| *runs)
+                    .map(|(one, _)| Some(one)),
+            )
+            .collect(),
+        false => vec![None],
+    };
+    if distros {
+        stopped.extend(
+            here.distros()
+                .iter()
+                .filter(|(_, runs)| !runs)
+                .map(|(one, _)| one.name.clone()),
+        );
+    }
+    for one in suggested.iter().filter(|_| !whole) {
+        for inside in &within {
+            for new in look.suggested(one.place.as_str(), one.at.as_str(), *inside, &mut stopped) {
+                match kept.get(&new.id) {
+                    Some(old) if gives(here, old, &new) => had.push(card(here, old, once)),
+                    _ => found.push(new),
+                }
+            }
+        }
+    }
+    // The one it asks about, when it is only to do more there.
+    if let Some(old) = again.as_ref().filter(|_| !whole)
+        && here.stands(old).state == PlaceState::Ready
+    {
+        found.push(Placed {
+            uses: uses.clone(),
+            ..old.clone()
+        });
+    }
+    let ticket = Ulid::generate().to_string();
+    let (mut offers, mut shown) = (BTreeMap::new(), Vec::new());
+    for one in found {
+        let (key, offer) = offered(&one);
+        shown.push(offer);
+        offers.insert(key, one);
+    }
+    let shown = Shown {
+        sheet: ticket.clone(),
+        kind: asked.kind,
+        uses: uses.clone(),
+        once,
+        again: again.as_ref().map(|one| one.title.clone()),
+        offers: shown,
+        stopped,
+        whole,
+        had,
+    };
+    let sheet = Sheet {
+        ticket,
+        print: record.print.clone(),
+        window: window.to_owned(),
+        kind: asked.kind,
+        uses,
+        once,
+        endings: asked
+            .endings
+            .0
+            .into_iter()
+            .flatten()
+            .map(|one| one.as_str().trim_start_matches('.').to_owned())
+            .collect(),
+        again,
+        offers,
+    };
+    Ok((sheet, shown))
+}
+
+/// Whether what was given before is all that is asked now, in the same folder.
+fn gives(here: &Here<'_>, old: &Placed, new: &Placed) -> bool {
+    // One the person looked for by hand under that name stands for the suggestion.
+    let same = old.real == new.real && old.distro == new.distro;
+    (same || old.suggested.is_none())
+        && old.kind == new.kind
+        && new.uses.iter().all(|one| old.uses.contains(one))
+        && still_there(here, old)
+}
+
+/// Whether it is the one the person said yes to, though it may not be reached now.
+fn still_there(here: &Here<'_>, old: &Placed) -> bool {
+    let state = here.stands(old).state;
+    !matches!(state, PlaceState::Moved | PlaceState::Unset)
+}
+
+fn session_of(app: &tauri::AppHandle) -> (PathBuf, Called<'static>) {
+    let session = app.state::<Mutex<Session>>();
+    let session = held(&session);
+    let lang = crate::native::lang(session.locale.as_deref());
+    let said = |key| tisty_core::i18n::t(lang, key);
+    (
+        session.paths.private(),
+        (said("core.homeFolder"), said("core.wholeDrive")),
+    )
+}
+
+fn all_of(
+    app: &tauri::AppHandle,
+    private: &Path,
+    id: &str,
+    window: &str,
+) -> Result<(Places, Places), Refused> {
+    let once = app.state::<Placing>().for_once(id, window);
+    Ok((read(private, id)?, once))
+}
+
+/// What places.ask looks up before the person is shown anything. The window asks them, and says what they chose.
+pub fn ask(
+    app: &tauri::AppHandle,
+    window: &str,
+    record: &Installed,
+    asked: PlacesAsk,
+) -> Result<Shown, Fault> {
+    let (private, called) = session_of(app);
+    let (kept, for_once) = all_of(app, &private, &record.id, window)?;
+    let once = asked.once.0.unwrap_or(false);
+    let before = if once { &for_once } else { &kept };
+    let (sheet, shown) =
+        on_this_computer(|here| sheet(here, record, window, asked, (before, called)))
+            .ok_or(Refused::Failed)??;
+    locked(&app.state::<Placing>().sheets).insert(record.id.clone(), sheet);
+    Ok(shown)
+}
+
+pub fn list(
+    app: &tauri::AppHandle,
+    window: &str,
+    record: &Installed,
+) -> Result<Listed<PlaceCard>, Fault> {
+    let (private, _) = session_of(app);
+    let (kept, for_once) = all_of(app, &private, &record.id, window)?;
+    let all = on_this_computer(|here| {
+        let lasting = kept.iter().map(|one| card(here, one, false));
+        lasting
+            .chain(for_once.iter().map(|one| card(here, one, true)))
+            .collect()
+    });
+    Ok(Listed::whole(all.ok_or(Refused::Failed)?))
+}
+
+fn asked_now(
+    placing: &Placing,
+    approved: &Approved,
+    (id, ticket, window): (&str, &str, &str),
+) -> Answer<(Installed, Sheet)> {
+    let record = approved.record(id).ok_or_else(|| Refusal::of("stopped"))?;
+    let sheet = locked(&placing.sheets)
+        .get(id)
+        .filter(|one| one.ticket == ticket && one.window == window && one.print == record.print)
+        .cloned()
+        .ok_or_else(|| Refusal::of("stopped"))?;
+    may(&record, &sheet.uses, sheet.kind, sheet.once).map_err(|_| Refusal::of("stopped"))?;
+    Ok((record, sheet))
+}
+
+/// The system's own picker. What the person chooses there joins what the sheet offers, and is given nothing yet.
+#[tauri::command(async)]
+pub fn plugin_placed_pick(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    placing: tauri::State<'_, Placing>,
+    id: String,
+    sheet: String,
+) -> Answer<Vec<Offer>> {
+    let (_, asked) = asked_now(&placing, &approved, (&id, &sheet, window.label()))?;
+    let dialog = window.dialog().file().set_parent(&window);
+    let chosen = match asked.kind {
+        PlaceKind::Folder => dialog.blocking_pick_folder().map(|one| vec![one]),
+        PlaceKind::Files => {
+            let endings: Vec<&str> = asked.endings.iter().map(String::as_str).collect();
+            let dialog = match endings.is_empty() {
+                true => dialog,
+                false => dialog.add_filter(endings.join(", "), &endings),
+            };
+            match asked.again.is_some() {
+                true => dialog.blocking_pick_file().map(|one| vec![one]),
+                false => dialog.blocking_pick_files(),
+            }
+        }
+    };
+    let chosen: Vec<PathBuf> = chosen
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.into_path().ok())
+        .collect();
+    if chosen.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (_, called) = session_of(&app);
+    let found = on_this_computer(|here| picked(here, &asked, chosen, called))
+        .flatten()
+        .ok_or_else(|| Refusal::of("placeShut"))?;
+    let mut sheets = locked(&placing.sheets);
+    let now = sheets
+        .get_mut(&id)
+        .filter(|one| one.ticket == sheet)
+        .ok_or_else(|| Refusal::of("stopped"))?;
+    Ok(found
+        .into_iter()
+        .map(|one| {
+            let (ticket, offer) = offered(&one);
+            now.offers.insert(ticket, one);
+            offer
+        })
+        .collect())
+}
+
+fn picked(
+    here: &Here<'_>,
+    sheet: &Sheet,
+    chosen: Vec<PathBuf>,
+    called: Called<'_>,
+) -> Option<Vec<Placed>> {
+    let look = Look {
+        here,
+        called,
+        kind: sheet.kind,
+        uses: &sheet.uses,
+    };
+    chosen
+        .into_iter()
+        .map(|at| {
+            let id = match &sheet.again {
+                Some(old) => old.id.clone(),
+                None => Ulid::generate().to_string().to_lowercase(),
+            };
+            let inside = match here.into(&at) {
+                Ok(None) => return look.placed(id, at, &here.home),
+                Ok(Some((one, true))) => one,
+                _ => return None,
+            };
+            let home = here.home_in(inside).unwrap_or_else(|| here.home.clone());
+            Some(Placed {
+                distro: Some(tied_to(inside)),
+                ..look.placed(id, at, &home)?
+            })
+        })
+        .collect()
+}
+
+fn tied_to(one: &Registered) -> Distro {
+    Distro {
+        name: one.name.clone(),
+        id: one.id.clone(),
+    }
+}
+
+/// The person's yes: only to what this sheet showed them.
+#[tauri::command(async)]
+pub fn plugin_placed_yes(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    placing: tauri::State<'_, Placing>,
+    id: String,
+    sheet: String,
+    tickets: Vec<String>,
+) -> Answer<Vec<PlaceCard>> {
+    let (_, asked) = asked_now(&placing, &approved, (&id, &sheet, window.label()))?;
+    let chosen = tickets
+        .iter()
+        .map(|one| asked.offers.get(one).cloned())
+        .collect::<Option<Vec<Placed>>>()
+        .filter(|all| !all.is_empty())
+        .ok_or_else(|| Refusal::of("stopped"))?;
+    let (private, _) = session_of(&app);
+    let told = |why: Refused| {
+        Refusal::of(match why {
+            Refused::Full => "placesFull",
+            Refused::Cancelled => "stopped",
+            _ => "unwritable",
+        })
+    };
+    // Removed or changed since it was asked, it would find this waiting for it when it came back.
+    let still = || {
+        let now = approved.record(&id);
+        match now.is_some_and(|one| one.print == asked.print) {
+            true => Ok(()),
+            false => Err(Refused::Cancelled),
+        }
+    };
+    let chosen = if asked.once {
+        // Asked before the lock, which the window's thread takes: the answer may wait for the disk.
+        still().and_then(|()| {
+            let mut all = locked(&placing.once);
+            let mine = all
+                .entry((id.clone(), window.label().to_owned()))
+                .or_default();
+            kept(mine, chosen)
+        })
+    } else {
+        changed(&private, &id, |all| {
+            still().and_then(|()| kept(all, chosen))
+        })
+    }
+    .map_err(told)?;
+    locked(&placing.sheets).remove(&id);
+    on_this_computer(|here| {
+        chosen
+            .iter()
+            .map(|one| card(here, one, asked.once))
+            .collect()
+    })
+    .ok_or_else(|| Refusal::of("unwritable"))
+}
+
+fn kept(all: &mut Places, chosen: Vec<Placed>) -> Result<Vec<Placed>, Refused> {
+    // The same folder looked for twice is one place, which may do more.
+    let mut new = chosen;
+    for one in new.iter_mut().filter(|one| one.suggested.is_none()) {
+        let twin = all.iter().find(|old| {
+            old.suggested.is_none()
+                && old.real == one.real
+                && old.kind == one.kind
+                && old.distro == one.distro
+        });
+        if let Some(old) = twin
+            && all.get(&one.id).is_none()
+        {
+            one.id = old.id.clone();
+        }
+    }
+    if !all.fits(&new) {
+        return Err(Refused::Full);
+    }
+    let ids: Vec<String> = new.iter().map(|one| one.id.clone()).collect();
+    for one in new {
+        all.keep(one);
+    }
+    Ok(ids.iter().filter_map(|id| all.get(id)).cloned().collect())
+}
+
+/// Where a file of a place is, for the person alone: only in one they gave the plugin to read or to bring in from, and
+/// never through a link that leads out of it.
+fn whereabouts(
+    here: &Here<'_>,
+    record: &Installed,
+    (one, once): (&Placed, bool),
+    file: Option<&Inside>,
+) -> Option<String> {
+    let sees = [PlaceUse::Read, PlaceUse::In]
+        .into_iter()
+        .any(|its| one.uses.contains(&its) && may(record, &[its], one.kind, once).is_ok());
+    let real = here.stands(one).real.filter(|_| sees)?;
+    let Some(file) = file else {
+        return Some(standing::shown(&one.at));
+    };
+    let within = |from: &Path| {
+        let steps = file.as_str().split('/');
+        steps.fold(from.to_owned(), |at, step| at.join(step))
+    };
+    let at = within(&real);
+    let stays = match here.into(&at) {
+        Ok(None) => one.distro.is_none(),
+        Ok(Some((led, _))) => one.distro.as_ref().is_some_and(|its| its.id == led.id),
+        Err(()) => false,
+    };
+    if one.kind != PlaceKind::Folder || !stays {
+        return None;
+    }
+    let led = at.canonicalize().ok()?;
+    let kind = match led.is_dir() {
+        true => PlaceKind::Folder,
+        false => PlaceKind::Files,
+    };
+    (led.starts_with(&real) && !here.barred(&led, kind)).then(|| standing::shown(&within(&one.at)))
+}
+
+/// In the place that lasts, or in the one of the same name for once when that one gives none.
+fn led_to(
+    here: &Here<'_>,
+    record: &Installed,
+    (kept, once): (&Places, &Places),
+    place: &str,
+    file: Option<&Inside>,
+) -> Option<String> {
+    [(kept, false), (once, true)]
+        .into_iter()
+        .find_map(|(all, once)| whereabouts(here, record, (all.get(place)?, once), file))
+}
+
+/// The whole path of one file of a place, which Tisty's window copies and the plugin is never told.
+#[tauri::command(async)]
+pub fn plugin_placed_at(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    place: String,
+    file: Option<String>,
+) -> Answer<Option<String>> {
+    let record = approved.record(&id).ok_or_else(|| Refusal::of("stopped"))?;
+    let file: Option<Inside> = file
+        .map(|one| serde_json::from_value(one.into()))
+        .transpose()
+        .map_err(|_| Refusal::of("invalid"))?;
+    let (private, _) = session_of(&app);
+    let (kept, once) =
+        all_of(&app, &private, &id, window.label()).map_err(|_| Refusal::of("failed"))?;
+    on_this_computer(|here| led_to(here, &record, (&kept, &once), &place, file.as_ref()))
+        .ok_or_else(|| Refusal::of("failed"))
+}
+
+/// One place as the person sees it in Settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Seen {
+    place: String,
+    at: String,
+    uses: Vec<PlaceUse>,
+    state: PlaceState,
+    distro: Option<String>,
+}
+
+#[tauri::command(async)]
+pub fn plugin_placed(app: tauri::AppHandle, id: String) -> Answer<Vec<Seen>> {
+    let (private, _) = session_of(&app);
+    let all = read(&private, &id).map_err(|_| Refusal::of("unwritable"))?;
+    on_this_computer(|here| {
+        all.iter()
+            .map(|one| Seen {
+                place: one.id.clone(),
+                at: standing::shown(&one.at),
+                uses: one.uses.clone(),
+                state: here.stands(one).state,
+                distro: one.distro.as_ref().map(|distro| distro.name.clone()),
+            })
+            .collect()
+    })
+    .ok_or_else(|| Refusal::of("unwritable"))
+}
+
+/// Taken back from the next call on, whether the plugin is open or not.
+#[tauri::command(async)]
+pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) -> Answer<()> {
+    let (private, _) = session_of(&app);
+    changed(&private, &id, |all| {
+        all.forget(&place);
+        Ok(())
+    })
+    .map_err(|_| Refusal::of("unwritable"))
+}
+
+/// The page that asked is gone, and with it what was for one time alone.
+#[tauri::command]
+pub fn plugin_placed_page_gone(
+    window: tauri::WebviewWindow,
+    placing: tauri::State<'_, Placing>,
+    id: String,
+) {
+    placing.page_closed(&id, window.label());
+}
+
+#[cfg(test)]
+#[path = "plugin_placed_test.rs"]
+mod tests;

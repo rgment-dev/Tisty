@@ -11,6 +11,25 @@ export const setGroups = (next: Groups | null) => {
   groupsNow = next ?? NONE;
 };
 
+const hearing = new Set<() => void>();
+let last = "";
+
+/** Hears of it when the names the window gives are others. */
+export const onGroups = (hear: () => void): (() => void) => {
+  if (hearing.size === 0) last = JSON.stringify(groupsNow());
+  hearing.add(hear);
+  return () => void hearing.delete(hear);
+};
+
+/** Said by the window each time it draws itself again: with nobody hearing, it looks at nothing. */
+export const groupsDrawn = () => {
+  if (hearing.size === 0) return;
+  const now = JSON.stringify(groupsNow());
+  if (now === last) return;
+  last = now;
+  for (const hear of [...hearing]) hear();
+};
+
 const isRecord = (said: unknown): said is Record<string, unknown> =>
   typeof said === "object" && said !== null && !Array.isArray(said);
 

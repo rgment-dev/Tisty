@@ -14,6 +14,11 @@ const LOOK_AGAIN: &str = "Look again with permissions.check at what it was told 
 #[cfg(tisty_flag = "plugin_api_next")]
 const LOOK_AGAIN: &str = "Look again with permissions.check at what it was told it lacked. It comes too when the person lets AI assistants in Tisty or shuts them out, to a plugin that may know it.";
 
+#[cfg(all(tisty_flag = "plugin_api_next", not(tisty_flag = "plugin_talks")))]
+const ASSISTANTS: &str = "Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null when the plugin may not know, as it holds none of docs.read, docs.private, activity.read and agents.read.";
+#[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+const ASSISTANTS: &str = "Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null when the plugin may not know, as it holds none of docs.read, docs.private, activity.read, agents.read and talks.open.";
+
 const NOT_WELL_NAMED: (Refused, &str) = (
     Refused::Invalid,
     "The method or the path is too long or not a text, or the path names no base Tisty knows.",
@@ -62,7 +67,7 @@ pub struct Lacking {
     pub lacks: Option<Lacks>,
     #[cfg(tisty_flag = "plugin_api_next")]
     #[schemars(
-        description = "Whether the person lets AI assistants in Tisty: never which ones, nor how they are set. Null when the plugin may not know, as it holds none of docs.read, docs.private, activity.read, talks.open and agents.read.",
+        description = ASSISTANTS,
         extend("x-tisty-since" = "1.1")
     )]
     pub assistants: Option<bool>,
