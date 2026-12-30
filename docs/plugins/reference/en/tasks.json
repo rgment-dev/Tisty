@@ -7,7 +7,8 @@
         "Tisty follows a redirect only if it leads to another approved site. If the request includes a key, only within the same site. Otherwise, the response is the redirect itself, with its destination in `location`.",
         "An error status from the server, such as 404 or 500, is a normal response: it arrives in `status` and the call is not refused.",
         "A request that fails may have reached the server. Take this into account before sending it again.",
-        "To send a key, the plugin also needs the permission `settings.own`."
+        "To send a key, the plugin also needs the permission `settings.own`.",
+        "If the plugin has talked with an agent, the person sees each request whole and decides whether it goes out. The call waits for as long as they take."
       ],
       "params": {
         "url": "An `https://` address of an approved site, with no port and no user.",
@@ -22,7 +23,8 @@
         "unfit": "The person has not saved the key, or saved it for another site.",
         "too-big": "The content sent exceeds 500 KB.",
         "busy": "Two requests from the plugin are already in progress, or four across all plugins.",
-        "failed": "The site could not be reached, or the full response did not arrive within 8 seconds."
+        "failed": "The site could not be reached, or the full response did not arrive within 8 seconds.",
+        "declined": "The person did not let the request out, or said no so many times in a row that Tisty no longer asks."
       }
     },
     "notices.show": {
@@ -403,7 +405,8 @@
       "does": "Closes the plugin's view and returns to where the person was.",
       "notes": [
         "It is the same as pressing `Escape` in one of Tisty's views.",
-        "If the call does not come from a view that is in front, it does nothing."
+        "If the call does not come from a view that is in front, it does nothing.",
+        "From a view that stands beside something, it closes that view and leaves the rest open."
       ],
       "params": {},
       "errors": {
@@ -421,7 +424,8 @@
         "kind": "Type of item to open.",
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
-        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`."
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`.",
+        "beside": "With `true`, the view stands beside what the person has open, and stays there while they go from one thing to another. Only with `view`. One at a time: another takes its place."
       },
       "errors": {
         "denied": "The plugin does not have the permission `ui.open`.",
@@ -491,8 +495,8 @@
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The task is completed.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
-        "off": "The person turned off in Settings something this call needs.",
-        "unfit": "An agent said it is done and the person has not answered, or the step to remove holds notes, records or a page."
+        "unfit": "An agent said it is done and the person has not answered, or the step to remove holds notes, records or a page.",
+        "busy": "Someone else was writing there, and Tisty already waited."
       }
     },
     "tasks.close": {
@@ -510,8 +514,8 @@
         "invalid": "A parameter is missing, unknown or not in the right format.",
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
-        "off": "The person turned off in Settings something this call needs.",
-        "unfit": "It waits for the person: an agent said it is done or asked to open it again, parts of it are open, or it repeats and a later turn already exists."
+        "unfit": "It waits for the person: an agent said it is done or asked to open it again, parts of it are open, or it repeats and a later turn already exists.",
+        "busy": "Someone else was writing there, and Tisty already waited."
       }
     },
     "store.getAll": {
@@ -628,7 +632,8 @@
     "Lacking": {
       "is": "Whether a call can be used.",
       "fields": {
-        "lacks": "What is missing to use the call, or `null` if nothing is."
+        "lacks": "What is missing to use the call, or `null` if nothing is.",
+        "assistants": "Whether the person lets AI agents use Tisty, or `null` if the plugin may not know."
       }
     },
     "Lacks": {
@@ -1091,7 +1096,8 @@
         "file": "A file, in the program that opens it on this computer.",
         "history": "The earlier versions of a document, next to the document. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
         "settings": "The plugin's own settings window. It requires a click or a key press in the page within the last second, or a running command of the plugin. Otherwise, nothing opens.",
-        "page": "The page of the folder the plugin shows, declared in `trees` with `page`."
+        "page": "The page of the folder the plugin shows, declared in `trees` with `page`.",
+        "view": "One of the plugin's own views. It requires a click or a key press in the page within the last second, or a command of the plugin that is running. Otherwise, nothing opens."
       }
     },
     "UiOpenArgs": {
@@ -1100,7 +1106,8 @@
         "id": "Id of the task, document or file, or name of the tag without `#`. With `history`, the id of the document. Required, except with `settings`, which does not allow it, and with `page`, where it is one of the ids declared in `opens` and can be omitted.",
         "inFolder": "With `true`, opens the folder that contains the file instead of the file. Allowed only with `file`.",
         "kind": "Type of item to open.",
-        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`."
+        "section": "Page of the settings of Tisty that opens instead of the plugin's own. Allowed only with `settings`.",
+        "beside": "With `true`, the view stands beside what the person has open, and stays there while they go from one thing to another. Only with `view`. One at a time: another takes its place."
       }
     },
     "SettingsSection": {
@@ -1214,7 +1221,8 @@
         "page": "Type of page of the plugin.",
         "permissions": "Permissions the person gave the plugin.",
         "sheet": "Document the sheet shows. Included only in a sheet.",
-        "folder": "The folder the page belongs to and what to open in it. Included only in the page of a folder."
+        "folder": "The folder the page belongs to and what to open in it. Included only in the page of a folder.",
+        "beside": "`true` if the view stands beside what the person has open. Included only then."
       }
     },
     "InvalidData": {
@@ -1272,7 +1280,8 @@
         "barred": "The operating system does not give Tisty access.",
         "absent": "This system does not have the feature.",
         "not-running": "The item is not running, and Tisty does not start it just to read it.",
-        "off": "The person turned off in Settings something the call needs."
+        "off": "The person turned off in Settings something the call needs.",
+        "declined": "The person said no, or said no so many times in a row that Tisty no longer asks."
       }
     },
     "SaidData": {

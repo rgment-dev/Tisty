@@ -541,7 +541,8 @@
         "changed": "Un documento dice algo distinto de lo que nombra su `print`. No cambió ninguno.",
         "unfit": "Un plugin no puede cambiar la cabecera de uno de los documentos.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
-        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+        "busy": "Alguien más escribía ahí, y Tisty ya esperó.",
+        "too-big": "El documento pasaría de 500 KB."
       }
     },
     "docs.move": {
@@ -563,7 +564,6 @@
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "El elemento está bloqueado, archivado o cerrado.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
-        "off": "La persona desactivó en Configuración algo que esta llamada necesita.",
         "unfit": "Un documento no puede ir ahí, o ahí quedaría al alcance de un permiso que no lo alcanza donde está ahora. También si es una página de otro documento, o es de una tarea o de un agente."
       }
     },
@@ -585,8 +585,40 @@
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "El elemento está bloqueado, archivado o cerrado.",
         "unfit": "Ahí no puede ir ninguna carpeta de un plugin, o es una de las propias de Tisty.",
-        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
-        "off": "La persona desactivó en Configuración algo que esta llamada necesita."
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado."
+      }
+    },
+    "texts.draw": {
+      "does": "Dibuja como HTML un texto Markdown que el plugin ya tiene, sin un documento detrás.",
+      "notes": [
+        "Devuelve el mismo HTML que `docs.draw`. Colócalo en la página tal como llega, dentro de un elemento con la clase `tisty-words`, y enlaza `words.css`, del SDK.",
+        "No abre nada de lo que nombra el texto ni se conecta a internet: un documento, una tarea, un archivo, una imagen o un audio llegan como un enlace con las palabras del texto, y un widget, como su código.",
+        "Un texto que llega poco a poco se dibuja entero cada vez."
+      ],
+      "params": {
+        "text": "El Markdown que se dibuja. Hasta 200.000 caracteres."
+      },
+      "errors": {
+        "invalid": "`text` falta, está vacío o es demasiado largo.",
+        "too-big": "Lo que dibuja el texto supera el límite. Envíalo por partes."
+      }
+    },
+    "texts.openLink": {
+      "does": "Abre un enlace de un texto dibujado con `texts.draw`.",
+      "notes": [
+        "Requiere un clic o una tecla de la persona en la página, como máximo un segundo antes. Cada uno permite una sola llamada.",
+        "La persona ve entera una dirección web o de correo y decide si se abre, salvo que ya le haya permitido al plugin abrir las páginas de ese sitio.",
+        "Un documento, una tarea o un archivo se abre solo si el plugin ya puede acceder a él. La respuesta es la misma cuando no puede."
+      ],
+      "params": {
+        "text": "El mismo texto que se envió a `texts.draw`.",
+        "link": "Número del enlace, en su `data-link`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso `ui.open`, o no hubo un clic ni una tecla justo antes.",
+        "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
+        "missing": "El texto no tiene un enlace con ese número.",
+        "busy": "La persona tiene otra pregunta delante."
       }
     }
   },
@@ -1429,6 +1461,25 @@
         "lavender": "Lavanda.",
         "violet": "Violeta.",
         "magenta": "Magenta."
+      }
+    },
+    "TextsDrawArgs": {
+      "is": "Parámetros de `texts.draw`.",
+      "fields": {
+        "text": "El Markdown que se dibuja. Hasta 200.000 caracteres."
+      }
+    },
+    "TextDrawn": {
+      "is": "Un texto del plugin, dibujado.",
+      "fields": {
+        "html": "Su HTML, listo para ponerlo en la página."
+      }
+    },
+    "TextsOpenLinkArgs": {
+      "is": "Parámetros de `texts.openLink`.",
+      "fields": {
+        "text": "El mismo texto que se envió a `texts.draw`.",
+        "link": "Número del enlace, en su `data-link`."
       }
     }
   }

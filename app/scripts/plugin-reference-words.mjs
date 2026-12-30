@@ -8,7 +8,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-documents", es: "api-documentos" },
-    areas: ["docs"],
+    areas: ["docs", "texts"],
     title: { en: "Documents", es: "Documentos" },
     is: { en: "Calls to read, search, create and change the person's documents.", es: "Llamadas para leer, buscar, crear y modificar los documentos de la persona." }
   },
@@ -56,7 +56,7 @@ export const TOPICS = [
   },
   {
     page: { en: "api-interface", es: "api-interfaz" },
-    areas: ["ui", "notices"],
+    areas: ["ui", "view", "notices"],
     title: { en: "Interface", es: "Interfaz" },
     is: { en: "Calls to open, copy and save things in Tisty, update the entries of the plugin and show notices.", es: "Llamadas para abrir, copiar y guardar elementos en Tisty, actualizar las opciones del plugin y mostrar avisos." }
   },

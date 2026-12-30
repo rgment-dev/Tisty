@@ -417,6 +417,17 @@
         "too-big": "There are too many rows or levels, or the data is too large.",
         "busy": "Too many calls were made in one second."
       }
+    },
+    "view.changed": {
+      "does": "Tells a view that stands beside what the person has open that they went to something else.",
+      "notes": [
+        "It only reaches a view opened with `beside`. The first value comes in `near`, in `hello`.",
+        "It comes once for each change the plugin may know of. If the person goes between two things it cannot read, it receives nothing.",
+        "Knowing what is open does not give permission to read it."
+      ],
+      "params": {
+        "near": "Task or document the person has open now, with the id `links.getCard` uses. It is left out when nothing is open or the plugin cannot read it."
+      }
     }
   },
   "types": {
@@ -795,6 +806,12 @@
         "title": "By their titles.",
         "changed": "The last changed first.",
         "made": "The last made first."
+      }
+    },
+    "ViewChangedArgs": {
+      "is": "Parameters of `view.changed`.",
+      "fields": {
+        "near": "Task or document the person has open now, with the id `links.getCard` uses. It is left out when nothing is open or the plugin cannot read it."
       }
     }
   }

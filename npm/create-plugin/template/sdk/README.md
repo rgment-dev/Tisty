@@ -199,8 +199,8 @@ onAsked("look.changed", draw); // anything else Tisty asks of a page
 `TistyMethods` and `PluginMethods`, in `api.d.ts`, hold every call, with what it
 takes, what it gives and the permission it needs. All of the above comes from
 `sdk/bridge.ts`, and `watch` from `sdk/live.ts`. How long or how big each argument
-may be is in `rules.json`, under `calls`. What passes it is refused as `too-big` or as `invalid`, as each
-call says, in Tisty and in the one of your tests.
+may be is in `rules.json`, under `calls`. What passes it is refused as `too-big`
+or as `invalid`, as each call says, in Tisty and in the one of your tests.
 
 A task made from a web page takes its address as `source`, and one page makes one
 task: a page that has one already gives it back, with `created` as `false`. Tisty
@@ -233,8 +233,8 @@ time it changes, for whatever only reads what Tisty holds:
 
 - It asks for the permission of that call and no other. Refused, it throws as
   `call` does.
-- `hear` gets the whole answer each time, with every page of a list in `items`: put
-  it in the place of the one before, as the template's `src/view.ts` does.
+- `hear` gets the whole answer each time, with every page of a list in `items`:
+  put it in the place of the one before, as the template's `src/view.ts` does.
 - It gets `null` when that can no longer be read, as when the person takes the
   permission away. Leave what was read on screen, say so and offer to try again.
 - `watch` gives back what stops it. Closing the page does too.

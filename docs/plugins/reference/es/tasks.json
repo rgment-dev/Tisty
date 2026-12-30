@@ -7,7 +7,8 @@
         "Tisty sigue una redirección solo si lleva a otro sitio autorizado. Si la solicitud incluye una clave, solo dentro del mismo sitio. En los demás casos, la respuesta es la propia redirección, con su destino en `location`.",
         "Un estado de error del servidor, como 404 o 500, es una respuesta normal: llega en `status` y la llamada no se rechaza.",
         "Una solicitud que falla pudo haber llegado al servidor. Tenlo en cuenta antes de repetirla.",
-        "Para enviar una clave, el plugin también necesita el permiso `settings.own`."
+        "Para enviar una clave, el plugin también necesita el permiso `settings.own`.",
+        "Si el plugin conversó con un agente, la persona ve cada solicitud entera y decide si sale. La llamada espera lo que tarde."
       ],
       "params": {
         "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario.",
@@ -22,7 +23,8 @@
         "unfit": "La persona no ha guardado la clave, o la guardó para otro sitio.",
         "too-big": "El contenido enviado supera los 500 KB.",
         "busy": "Ya hay dos solicitudes del plugin en curso, o cuatro entre todos los plugins.",
-        "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos."
+        "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos.",
+        "declined": "La persona no dejó salir la solicitud, o dijo que no tantas veces seguidas que Tisty ya no le pregunta."
       }
     },
     "notices.show": {
@@ -403,7 +405,8 @@
       "does": "Cierra la vista del plugin y vuelve a donde estaba la persona.",
       "notes": [
         "Equivale a presionar `Escape` en una vista de Tisty.",
-        "Si la llamada no viene de una vista que está al frente, no hace nada."
+        "Si la llamada no viene de una vista que está al frente, no hace nada.",
+        "Desde una vista que está al lado de algo, cierra esa vista y deja abierto lo demás."
       ],
       "params": {},
       "errors": {
@@ -421,7 +424,8 @@
         "kind": "Tipo de elemento que se abre.",
         "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`.",
-        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`."
+        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`.",
+        "beside": "Con `true`, la vista queda al lado de lo que la persona tiene abierto, y sigue ahí mientras pasa de una cosa a otra. Solo se admite con `view`. Hay una a la vez: otra ocupa su lugar."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `ui.open`.",
@@ -491,8 +495,8 @@
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "La tarea está completada.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
-        "off": "La persona desactivó en Configuración algo que esta llamada necesita.",
-        "unfit": "Un agente dijo que está hecha y la persona no ha respondido, o el paso que se quita tiene notas, registros o una página."
+        "unfit": "Un agente dijo que está hecha y la persona no ha respondido, o el paso que se quita tiene notas, registros o una página.",
+        "busy": "Alguien más escribía ahí, y Tisty ya esperó."
       }
     },
     "tasks.close": {
@@ -510,8 +514,8 @@
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
-        "off": "La persona desactivó en Configuración algo que esta llamada necesita.",
-        "unfit": "Espera a la persona: un agente dijo que está hecha o pidió volver a abrirla, tiene partes abiertas, o se repite y ya existe una vuelta posterior."
+        "unfit": "Espera a la persona: un agente dijo que está hecha o pidió volver a abrirla, tiene partes abiertas, o se repite y ya existe una vuelta posterior.",
+        "busy": "Alguien más escribía ahí, y Tisty ya esperó."
       }
     },
     "store.getAll": {
@@ -628,7 +632,8 @@
     "Lacking": {
       "is": "Indica si una llamada se puede usar.",
       "fields": {
-        "lacks": "Lo que falta para usar la llamada, o `null` si no falta nada."
+        "lacks": "Lo que falta para usar la llamada, o `null` si no falta nada.",
+        "assistants": "Indica si la persona permite que los agentes de IA usen Tisty, o `null` si el plugin no puede saberlo."
       }
     },
     "Lacks": {
@@ -1091,7 +1096,8 @@
         "file": "Un archivo, con el programa que lo abre en este equipo.",
         "history": "Las versiones anteriores de un documento, junto al documento. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
         "settings": "La ventana de configuración del propio plugin. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada.",
-        "page": "La página de la carpeta que muestra el plugin, declarada en `trees` con `page`."
+        "page": "La página de la carpeta que muestra el plugin, declarada en `trees` con `page`.",
+        "view": "Una de las vistas del propio plugin. Requiere un clic o una tecla en la página en el último segundo, o un comando del plugin en ejecución. En otro caso, no se abre nada."
       }
     },
     "UiOpenArgs": {
@@ -1100,7 +1106,8 @@
         "id": "Identificador de la tarea, del documento o del archivo, o nombre de la etiqueta sin `#`. Con `history`, el identificador del documento. Es obligatorio, excepto con `settings`, que no lo admite, y con `page`, donde es uno de los declarados en `opens` y se puede omitir.",
         "inFolder": "Con `true`, abre la carpeta que contiene el archivo en lugar del archivo. Solo se admite con `file`.",
         "kind": "Tipo de elemento que se abre.",
-        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`."
+        "section": "Página de la configuración de Tisty que se abre en lugar de la del plugin. Solo se admite con `settings`.",
+        "beside": "Con `true`, la vista queda al lado de lo que la persona tiene abierto, y sigue ahí mientras pasa de una cosa a otra. Solo se admite con `view`. Hay una a la vez: otra ocupa su lugar."
       }
     },
     "SettingsSection": {
@@ -1214,7 +1221,8 @@
         "page": "Tipo de página del plugin.",
         "permissions": "Permisos que la persona le dio al plugin.",
         "sheet": "Documento que muestra la hoja. Solo se incluye en una hoja.",
-        "folder": "Carpeta a la que corresponde la página y qué abrir en ella. Solo se incluye en la página de una carpeta."
+        "folder": "Carpeta a la que corresponde la página y qué abrir en ella. Solo se incluye en la página de una carpeta.",
+        "beside": "`true` si la vista está al lado de lo que la persona tiene abierto. Solo se incluye en ese caso."
       }
     },
     "InvalidData": {
@@ -1272,7 +1280,8 @@
         "barred": "El sistema operativo no le da acceso a Tisty.",
         "absent": "Este sistema no tiene la función.",
         "not-running": "El elemento no está en ejecución, y Tisty no lo inicia solo para leerlo.",
-        "off": "La persona desactivó en Configuración algo que la llamada necesita."
+        "off": "La persona desactivó en Configuración algo que la llamada necesita.",
+        "declined": "La persona dijo que no, o lo dijo tantas veces seguidas que Tisty ya no le pregunta."
       }
     },
     "SaidData": {

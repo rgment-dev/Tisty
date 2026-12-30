@@ -417,6 +417,17 @@
         "too-big": "Hay demasiadas filas o niveles, o los datos ocupan demasiado.",
         "busy": "Se hicieron demasiadas llamadas en un segundo."
       }
+    },
+    "view.changed": {
+      "does": "Avisa a una vista que está al lado de lo que la persona tiene abierto de que pasó a otra cosa.",
+      "notes": [
+        "Solo llega a una vista abierta con `beside`. El primer valor llega en `near`, en `hello`.",
+        "Llega una vez por cada cambio que el plugin puede conocer. Si la persona va de una cosa a otra que el plugin no puede leer, no recibe nada.",
+        "Saber qué está abierto no da permiso para leerlo."
+      ],
+      "params": {
+        "near": "Tarea o documento que la persona tiene abierto ahora, con el identificador que usa `links.getCard`. Se omite si no hay nada abierto o el plugin no puede leerlo."
+      }
     }
   },
   "types": {
@@ -795,6 +806,12 @@
         "title": "Por sus títulos.",
         "changed": "Primero el último que cambió.",
         "made": "Primero el último que se creó."
+      }
+    },
+    "ViewChangedArgs": {
+      "is": "Parámetros de `view.changed`.",
+      "fields": {
+        "near": "Tarea o documento que la persona tiene abierto ahora, con el identificador que usa `links.getCard`. Se omite si no hay nada abierto o el plugin no puede leerlo."
       }
     }
   }

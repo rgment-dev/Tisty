@@ -541,7 +541,8 @@
         "changed": "A document says something else than what its `print` names. None changed.",
         "unfit": "A plugin may not change the header of one of the documents.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
-        "off": "The person turned off in Settings something this call needs."
+        "busy": "Someone else was writing there, and Tisty already waited.",
+        "too-big": "The document would pass 500 KB."
       }
     },
     "docs.move": {
@@ -563,7 +564,6 @@
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
         "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
-        "off": "The person turned off in Settings something this call needs.",
         "unfit": "A document cannot go there, or there it would fall within a permission that does not reach it where it is now. Also if it is a page of another document, or belongs to a task or an agent."
       }
     },
@@ -585,8 +585,40 @@
         "missing": "What the call names does not exist or is outside the plugin's reach.",
         "locked": "The item is locked, archived or closed.",
         "unfit": "No folder of a plugin's can go there, or it is one of Tisty's own.",
-        "behind": "Another computer may have a newer version, or it has not been downloaded yet.",
-        "off": "The person turned off in Settings something this call needs."
+        "behind": "Another computer may have a newer version, or it has not been downloaded yet."
+      }
+    },
+    "texts.draw": {
+      "does": "Draws as HTML a Markdown text the plugin already has, with no document behind it.",
+      "notes": [
+        "It returns the same HTML as `docs.draw`. Put it on the page exactly as it arrives, inside an element of class `tisty-words`, and link `words.css`, from the SDK.",
+        "Nothing the text names is opened, and nothing is asked of the internet: a document, a task, a file, a picture or a sound comes as a link with the words of the text, and a widget as its code.",
+        "A text that arrives little by little is drawn whole each time."
+      ],
+      "params": {
+        "text": "The Markdown to draw. Up to 200,000 characters."
+      },
+      "errors": {
+        "invalid": "`text` is missing, empty or too long.",
+        "too-big": "What the text draws passes the limit. Send it in parts."
+      }
+    },
+    "texts.openLink": {
+      "does": "Opens a link of a text drawn with `texts.draw`.",
+      "notes": [
+        "It requires a click or a key press of the person in the page, within the last second. Each one allows a single call.",
+        "The person sees a web or mail address whole and decides whether it opens, unless they already let the plugin open the pages of that site.",
+        "A document, a task or a file opens only if the plugin can already reach it. The answer is the same when it cannot."
+      ],
+      "params": {
+        "text": "The same text that was sent to `texts.draw`.",
+        "link": "Number of the link, in its `data-link`."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission `ui.open`, or there was no click or key press just before.",
+        "invalid": "A parameter is missing, unknown or not in the right format.",
+        "missing": "The text has no link with that number.",
+        "busy": "The person has another question in front."
       }
     }
   },
@@ -1429,6 +1461,25 @@
         "lavender": "Lavender.",
         "violet": "Violet.",
         "magenta": "Magenta."
+      }
+    },
+    "TextsDrawArgs": {
+      "is": "Parameters of `texts.draw`.",
+      "fields": {
+        "text": "The Markdown to draw. Up to 200,000 characters."
+      }
+    },
+    "TextDrawn": {
+      "is": "A text of the plugin, drawn.",
+      "fields": {
+        "html": "Its HTML, ready to put on the page."
+      }
+    },
+    "TextsOpenLinkArgs": {
+      "is": "Parameters of `texts.openLink`.",
+      "fields": {
+        "text": "The same text that was sent to `texts.draw`.",
+        "link": "Number of the link, in its `data-link`."
       }
     }
   }

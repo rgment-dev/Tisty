@@ -5,7 +5,8 @@
       "notes": [
         "Cuando llega la hora, Tisty llama a `clock.rang`.",
         "La persona ve la alarma en Configuración y puede apagarla ahí. Desde entonces, pedirla con ese nombre responde `declined`, y solo la persona puede volver a encenderla.",
-        "Un plugin tiene hasta 20 alarmas, contando las apagadas, y cada una suena con al menos 15 minutos de diferencia. Entre todas suenan hasta 100 veces al día; lo que no entra llega una sola vez al día siguiente."
+        "Un plugin tiene hasta 20 alarmas, contando las apagadas, y cada una suena con al menos 15 minutos de diferencia. Entre todas suenan hasta 100 veces al día; lo que no entra llega una sola vez al día siguiente.",
+        "Solo una página abierta puede poner la primera alarma. Un plugin sin vistas ni comandos necesita `\"awake\": true` en su manifiesto."
       ],
       "params": {
         "alarm": "Nombre que el plugin le da a la alarma. Si se repite, reemplaza a la anterior.",
@@ -33,7 +34,7 @@
       "does": "Vigila algo que Tisty guarda y avisa al plugin cada vez que cambia.",
       "notes": [
         "Funciona con `store.get`, `store.list`, `settings.get`, `sync.check`, `links.getNetwork`, `links.getCard`, las llamadas que leen tareas y las que leen documentos, salvo sus archivos. De las de la API 1.1, con las que listan, `drafts.get` y `store.getAll`. Requiere el permiso de esa llamada.",
-        "`live.changed` entrega el resultado la primera vez y de nuevo con cada cambio, sin páginas, sin repeticiones y sin datos antiguos.",
+        "`live.changed` entrega el resultado la primera vez y con cada cambio, con todas sus páginas juntas. Si nada cambió, no envía nada.",
         "La vigilancia termina cuando se cierra la página.",
         "No se puede vigilar la red ni un programa.",
         "`docs.draw` siempre dibuja lo que el documento dice ahora, sea cual sea su `print`.",
@@ -42,14 +43,15 @@
       ],
       "params": {
         "method": "Nombre de una llamada que lee lo que Tisty guarda, como `tasks.list`.",
-        "args": "Parámetros de esa llamada. No envíes `after`: la respuesta siempre llega completa."
+        "args": "Lo mismo que al llamarla, pero sin `after`: la respuesta siempre llega completa."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso de la llamada indicada en `method`.",
         "full": "La página vigila demasiadas cosas.",
         "invalid": "Lo que envía `args` no es lo que admite esa llamada. `data.field` indica el parámetro.",
         "unfit": "Esa llamada no se puede vigilar.",
-        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "too-big": "Lo que envía `args` supera el límite."
       }
     },
     "live.drop": {
@@ -160,7 +162,7 @@
       "is": "Parámetros de `live.watch`.",
       "fields": {
         "method": "Nombre de una llamada que lee lo que Tisty guarda, como `tasks.list`.",
-        "args": "Parámetros de esa llamada. No envíes `after`: la respuesta siempre llega completa."
+        "args": "Lo mismo que al llamarla, pero sin `after`: la respuesta siempre llega completa."
       }
     },
     "Watching": {
@@ -195,7 +197,7 @@
       "is": "Qué llega con un cambio.",
       "values": {
         "whole": "La respuesta completa, que reemplaza a la anterior.",
-        "more": "Solo lo que se agregó desde la anterior, en lo que solo crece.",
+        "more": "Solo los elementos nuevos o cambiados. Si la página ya tiene uno con ese `id`, el nuevo lo reemplaza.",
         "over": "No llegará nada más: ya no se puede leer. El plugin no necesita detenerla."
       }
     }

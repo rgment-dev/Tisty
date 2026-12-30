@@ -40,7 +40,9 @@
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "El elemento está bloqueado, archivado o cerrado.",
         "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
-        "too-big": "El texto es más largo de lo que admite un documento."
+        "too-big": "El texto es más largo de lo que admite un documento.",
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "unfit": "Un plugin no puede cambiar el texto de ese lugar."
       }
     },
     "drafts.get": {
@@ -71,7 +73,11 @@
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
         "locked": "El elemento está bloqueado, archivado o cerrado.",
-        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado."
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "changed": "El lugar ya no dice aquello desde lo que se empezó el borrador, y Tisty no pudo juntar los dos textos.",
+        "busy": "Alguien más escribía ahí, y Tisty ya esperó.",
+        "unfit": "Un plugin no puede cambiar el texto de ese lugar.",
+        "too-big": "El documento pasaría de 500 KB."
       }
     },
     "drafts.drop": {
@@ -101,9 +107,10 @@
         "denied": "El plugin no tiene el permiso `history.keep`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
-        "locked": "El elemento está bloqueado, archivado o cerrado.",
         "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
-        "barred": "El sistema operativo no permite el acceso a Tisty."
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "busy": "Alguien más escribía ahí, y Tisty ya esperó.",
+        "unfit": "No es un documento entero, ni una versión suya."
       }
     },
     "history.list": {
@@ -120,7 +127,8 @@
         "denied": "El plugin no tiene el permiso `history.read`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
-        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado."
+        "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
+        "unfit": "No es un documento entero, ni una versión suya."
       }
     },
     "history.get": {
@@ -179,7 +187,8 @@
         "locked": "El elemento está bloqueado, archivado o cerrado.",
         "behind": "Otro equipo puede tener una versión más reciente, o todavía no se ha descargado.",
         "barred": "El sistema operativo no permite el acceso a Tisty.",
-        "changed": "El documento cambió mientras la persona decidía. No se escribió nada."
+        "changed": "El documento cambió mientras la persona decidía. No se escribió nada.",
+        "unfit": "No es un documento entero, o volver atrás cambiaría su tipo o lo que es para un agente."
       }
     },
     "reviews.propose": {
@@ -222,7 +231,8 @@
       "errors": {
         "denied": "El plugin no tiene el permiso `reviews.read`.",
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
-        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin."
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "unfit": "No es un documento entero ni una carpeta."
       }
     },
     "reviews.open": {
@@ -590,9 +600,7 @@
       "is": "Tipo de pendiente que espera a la persona.",
       "values": {
         "change": "Alguien propone un cambio.",
-        "new": "Alguien propone algo nuevo.",
-        "clash": "Cambiaron los dos lados de una sincronización.",
-        "leaving": "Algo está por salir de Tisty."
+        "new": "Alguien propone algo nuevo."
       }
     },
     "ReviewLeaning": {

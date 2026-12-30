@@ -5,7 +5,8 @@
       "notes": [
         "Tisty calls `clock.rang` when the time comes.",
         "The person sees the alarm in Settings and can turn it off there. From then on, asking for it under that name answers `declined`, and only they can turn it on again.",
-        "A plugin has up to 20 alarms, counting those turned off, and each rings at least 15 minutes apart. All together they ring up to 100 times a day; what does not fit arrives once the next day."
+        "A plugin has up to 20 alarms, counting those turned off, and each rings at least 15 minutes apart. All together they ring up to 100 times a day; what does not fit arrives once the next day.",
+        "Only an open page can set the first alarm. A plugin with no views and no commands needs `\"awake\": true` in its manifest."
       ],
       "params": {
         "alarm": "Name the plugin gives the alarm. Using it again replaces the previous one.",
@@ -33,7 +34,7 @@
       "does": "Watches something Tisty holds and tells the plugin each time it changes.",
       "notes": [
         "It works with `store.get`, `store.list`, `settings.get`, `sync.check`, `links.getNetwork`, `links.getCard`, the calls that read tasks and those that read documents, except their files. Of those of the API 1.1, with the ones that list, `drafts.get` and `store.getAll`. It needs the permission of that call.",
-        "`live.changed` delivers the result the first time and again on each change, without pages, without repeats and without outdated data.",
+        "`live.changed` delivers the result the first time and on each change, with all its pages together. If nothing changed, it sends nothing.",
         "Watching ends when the page closes.",
         "Neither the network nor a program can be watched.",
         "`docs.draw` always draws what the document says now, whatever its `print`.",
@@ -42,14 +43,15 @@
       ],
       "params": {
         "method": "Name of a call that reads what Tisty holds, such as `tasks.list`.",
-        "args": "Parameters of that call. Do not send `after`: the response always comes whole."
+        "args": "The same as when calling it, but without `after`: the answer always arrives whole."
       },
       "errors": {
         "denied": "The plugin does not have the permission of the call named in `method`.",
         "full": "The page is watching too many things.",
         "invalid": "What `args` sends is not what that call takes. `data.field` names the parameter.",
         "unfit": "That call cannot be watched.",
-        "missing": "What the call names does not exist or is outside the plugin's reach."
+        "missing": "What the call names does not exist or is outside the plugin's reach.",
+        "too-big": "What `args` sends passes the limit."
       }
     },
     "live.drop": {
@@ -160,7 +162,7 @@
       "is": "Parameters of `live.watch`.",
       "fields": {
         "method": "Name of a call that reads what Tisty holds, such as `tasks.list`.",
-        "args": "Parameters of that call. Do not send `after`: the response always comes whole."
+        "args": "The same as when calling it, but without `after`: the answer always arrives whole."
       }
     },
     "Watching": {
@@ -195,7 +197,7 @@
       "is": "What comes with a change.",
       "values": {
         "whole": "The whole response, which replaces the previous one.",
-        "more": "Only what was added since the previous one, for things that only grow.",
+        "more": "Only the items that are new or changed. An item whose `id` the page already has replaces it.",
         "over": "Nothing more: it can no longer be read. The plugin does not need to drop it."
       }
     }
