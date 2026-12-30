@@ -76,6 +76,8 @@ mod plugin_next;
 mod plugin_open;
 mod plugin_own;
 #[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_passing;
+#[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_placed;
 mod plugin_rounds;
 #[cfg(test)]
@@ -927,6 +929,8 @@ pub(crate) fn opened(
     app.manage(plugin_placed::Placing::default());
     #[cfg(tisty_flag = "plugin_api_next")]
     app.manage(plugin_given_sites::Giving::default());
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_passing::Passing::default());
     app.manage(quick_keys::begin(app, session_keys.as_deref(), mode_keys));
     unfiled::shown(app, &private);
 

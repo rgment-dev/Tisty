@@ -46,6 +46,9 @@ it("says what Tisty tells of a conversation in the person's language, and leaves
 
   const notice = { kind: "notice", id: "2", text: t("pluginTalkStopped") };
   expect(told).toEqual({ talk: "a", items: [said, notice, own], next: "4" });
+  // The person may be asked about a password in it by the page that reads it.
+  expect(called.mock.lastCall?.[5]).toBeTruthy();
+  expect(methods(false)["talks.get"]).toMatchObject({ waits: true });
 });
 
 it("starts no agent to look at it unless the person pressed something", async () => {

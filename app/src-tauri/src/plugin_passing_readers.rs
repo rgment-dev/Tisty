@@ -1,0 +1,191 @@
+//! Who could read a password once a plugin has it, and by what ways it could leave this computer.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::Manager;
+use tisty_plugin::bridge::holds;
+use tisty_plugin::calls::network::{LOCAL, SITE};
+use tisty_plugin::manifest::Reach;
+use tisty_plugin::record::Installed;
+
+use crate::plugin_bridge::Approved;
+use crate::{Session, held};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Way {
+    /// It talks with an agent, or did.
+    Talks,
+    Sites,
+    /// It publishes documents.
+    Shares,
+    /// It runs scripts.
+    Runs,
+    /// It writes files outside Tisty.
+    Writes,
+}
+
+const WAYS: &[(&str, Way)] = &[
+    ("talks.open", Way::Talks),
+    ("talks.send", Way::Talks),
+    ("network.fetch", Way::Sites),
+    (SITE, Way::Sites),
+    (LOCAL, Way::Sites),
+    ("network.signIn", Way::Sites),
+    ("share.folio", Way::Shares),
+    ("share.provider", Way::Shares),
+    ("processes.run", Way::Runs),
+    ("processes.keep", Way::Runs),
+    ("agents.hooks", Way::Runs),
+    ("linked.write", Way::Writes),
+    ("linked.resolve", Way::Writes),
+    ("agents.write", Way::Writes),
+    ("agents.resolve", Way::Writes),
+    ("mirror.out", Way::Writes),
+    ("mirror.obeyed", Way::Writes),
+    ("mirror.runnable", Way::Writes),
+];
+
+/// What leaves words in Tisty, where others read them.
+const KEEPS: &[&str] = &[
+    "docs.write",
+    "docs.add",
+    "docs.organize",
+    "blocks.write",
+    "tasks.write",
+    "tasks.change",
+    "files.add",
+    "reviews.propose",
+];
+
+const READS: &[&str] = &[
+    "docs.read",
+    "docs.private",
+    "tasks.read",
+    "tasks.journal",
+    "files.attached",
+    "files.attached-content",
+    "history.read",
+    "reviews.read",
+];
+
+const TRAVELS: &str = "store.synced";
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reader {
+    pub name: String,
+    pub ways: BTreeSet<Way>,
+    /// Those of its manifest and those the person gave it.
+    pub sites: BTreeSet<String>,
+}
+
+impl Reader {
+    fn of(private: &Path, record: &Installed) -> Self {
+        let mut ways: BTreeSet<Way> = WAYS
+            .iter()
+            .filter(|(permission, _)| holds(record, permission))
+            .map(|(_, way)| *way)
+            .collect();
+        if crate::plugin_talked::talks(private, record) {
+            ways.insert(Way::Talks);
+        }
+        let named = record.granted.iter().filter_map(|one| match &one.reach {
+            Reach::Hosts(hosts) if holds(record, &one.id) => Some(hosts),
+            _ => None,
+        });
+        // One of these may name several addresses, each parted from the next by a blank.
+        let named = named.flatten().flat_map(|one| one.split_whitespace());
+        let mut sites: BTreeSet<String> = named.map(host_of).collect();
+        if holds(record, SITE) || holds(record, LOCAL) {
+            sites.extend(crate::plugin_given_sites::sites(private, &record.id));
+        }
+        Self {
+            name: record.name.clone(),
+            ways,
+            sites,
+        }
+    }
+
+    fn within(&self, then: &Self) -> bool {
+        self.ways.is_subset(&then.ways) && self.sites.is_subset(&then.sites)
+    }
+}
+
+fn host_of(said: &str) -> String {
+    let at = url::Url::parse(said).ok();
+    at.and_then(|at| at.host_str().map(str::to_owned))
+        .unwrap_or_else(|| said.to_owned())
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Readers {
+    /// The plugin that asks for it.
+    pub own: Reader,
+    /// By their ids, those that read what it may write in Tisty.
+    pub others: BTreeMap<String, Reader>,
+    /// Whether the agents of the person read it there too.
+    pub agents: bool,
+    /// Whether it goes to their other computers.
+    pub travels: bool,
+}
+
+impl Readers {
+    pub fn now(app: &tauri::AppHandle, record: &Installed) -> Self {
+        let (private, agents, syncs) = {
+            let session = app.state::<Mutex<Session>>();
+            let session = held(&session);
+            (
+                session.paths.private(),
+                !session.state.assistants.is_empty(),
+                session.config.sync.is_some(),
+            )
+        };
+        let all = app.state::<Approved>().records();
+        Self::of(&private, record, &all, (agents, syncs))
+    }
+
+    fn of(
+        private: &Path,
+        record: &Installed,
+        all: &[Installed],
+        (agents, syncs): (bool, bool),
+    ) -> Self {
+        let any = |record: &Installed, of: &[&str]| of.iter().any(|one| holds(record, one));
+        let keeps = any(record, KEEPS);
+        let others = all
+            .iter()
+            .filter(|one| keeps && one.id != record.id && any(one, READS))
+            .map(|one| (one.id.clone(), Reader::of(private, one)));
+        Self {
+            own: Reader::of(private, record),
+            others: others.collect(),
+            agents: keeps && agents,
+            travels: syncs && (keeps || holds(record, TRAVELS)),
+        }
+    }
+
+    /// Whether any of them could take it off this computer. An agent sends what it reads to whoever answers for it.
+    pub fn may_send(&self) -> bool {
+        let sends = |one: &Reader| !one.ways.is_empty();
+        self.agents || sends(&self.own) || self.others.values().any(sends)
+    }
+
+    /// Whether nobody reads it now that did not then, nor by a way that was not told.
+    pub fn within(&self, then: &Self) -> bool {
+        let known = |(id, one): (&String, &Reader)| {
+            let was = then.others.get(id);
+            was.is_some_and(|was| one.within(was))
+        };
+        self.own.within(&then.own)
+            && self.others.iter().all(known)
+            && (then.agents || !self.agents)
+            && (then.travels || !self.travels)
+    }
+}
+
+#[cfg(test)]
+#[path = "plugin_passing_readers_test.rs"]
+mod tests;

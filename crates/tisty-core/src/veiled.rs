@@ -31,6 +31,7 @@ const LETTERS: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
 pub struct Seal {
     key: [u8; 32],
     about: String,
+    hides: bool,
 }
 
 impl Seal {
@@ -38,7 +39,20 @@ impl Seal {
         Self {
             key,
             about: about.into(),
+            hides: true,
         }
+    }
+
+    /// Hides nothing: only for what the person said may go as it is.
+    pub fn open() -> Self {
+        Self {
+            hides: false,
+            ..Self::new([0; 32], "")
+        }
+    }
+
+    pub fn hides(&self) -> bool {
+        self.hides
     }
 
     // By its place in the text: the same file reads the same twice, and trying secrets one by one tells nothing.
@@ -269,6 +283,12 @@ impl Veiler {
 
     /// The next lines, whole ones: a secret cut in the middle of a line would not read as one.
     pub fn part(&mut self, lines: &str) -> Veiled {
+        if !self.seal.hides {
+            return Veiled {
+                text: lines.to_owned(),
+                found: Vec::new(),
+            };
+        }
         let mut said = Veiled {
             text: String::with_capacity(lines.len()),
             found: Vec::new(),

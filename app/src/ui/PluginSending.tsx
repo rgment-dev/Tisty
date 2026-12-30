@@ -403,7 +403,7 @@ function Sending({ sending }: { sending: PluginSend }) {
   );
 }
 
-const OWN = "[data-plugin-sending]";
+const OWN = "[data-plugin-sending], [data-plugin-passing]";
 
 // Tisty's own, in its own colours, over whatever a plugin shows. No call opens it, closes it, answers it or changes it.
 export default function PluginSending() {

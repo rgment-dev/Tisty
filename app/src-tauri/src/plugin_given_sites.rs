@@ -103,6 +103,12 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     gone
 }
 
+/// The names of those sites. With a list nobody can read there is none to name.
+pub fn sites(private: &Path, id: &str) -> Vec<String> {
+    let all = read(private, id).unwrap_or_default();
+    all.into_iter().map(|one| one.site).collect()
+}
+
 pub fn site_of(address: &Url) -> String {
     address.origin().ascii_serialization()
 }
@@ -431,7 +437,7 @@ pub fn plugin_site_yes(
 }
 
 // One that is gone has nothing here, and nothing is written anew for it.
-fn private_of(session: &Mutex<Session>, id: &str) -> Answer<PathBuf> {
+pub(crate) fn private_of(session: &Mutex<Session>, id: &str) -> Answer<PathBuf> {
     let paths = held(session).paths.clone();
     tisty_plugin::approved::record(&paths.plugins(), id)
         .map(|_| paths.private())

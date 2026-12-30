@@ -11,7 +11,7 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::sharing::shaped::{self, Seals, Unshaped};
-use tisty_core::api::sharing::veiled::{Hides, VeilKey, Veiled, veiled};
+use tisty_core::api::sharing::veiled::{Found, Hides, Seal, VeilKey, Veiled, veiled};
 use tisty_core::api::syncing::holes;
 use tisty_core::api::tasks::ics;
 use tisty_plugin::calls::files::{
@@ -26,6 +26,7 @@ use tisty_plugin::placed::Placed;
 use crate::platform::{Current, Facts};
 use crate::plugin_bridge::{json as said, lacks};
 use crate::plugin_next::Asked;
+use crate::plugin_passing::{self, Holding, Source, SourceKind, Word};
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, on_this_computer, same};
 
@@ -398,6 +399,8 @@ fn taken(
 struct Given {
     content: FileContent,
     veiled: usize,
+    /// Those of them that have a name and a line.
+    found: Vec<Found>,
     unchecked: bool,
     next: Option<String>,
 }
@@ -416,6 +419,7 @@ fn given(
         Ok(Given {
             content,
             veiled,
+            found: Vec::new(),
             unchecked,
             next: None,
         })
@@ -431,12 +435,14 @@ fn given(
     let shown = text.as_ref().map(|text| veiled(text, hides, &seals(0)));
     // Better no file at all than one whose other half says what this one covers.
     let covered = shown.as_ref().map(|one| one.text.as_str());
-    if wording::says_more(bytes, covered) || (covered.is_none() && hides == Hides::Every) {
+    let more = seals(0).hides() && wording::says_more(bytes, covered);
+    if more || (covered.is_none() && hides == Hides::Every) {
         return Err(Refused::Unfit);
     }
     let veiled = shown.as_ref().map_or(0, |one| one.found.len());
+    let found = shown.as_ref().map(|one| one.found.clone());
     let raw = text.as_deref().ok_or(Refused::Unfit);
-    match (form, shown) {
+    let made = match (form, shown) {
         (FileForm::Table, _) => {
             let one = shaped::table(raw?, name, seals).map_err(unshaped)?;
             whole(FileContent::Table { rows: one.given }, one.veiled, false)
@@ -475,7 +481,11 @@ fn given(
             whole(content, veiled, shown.is_none())
         }
         (FileForm::Preview, _) => Err(Refused::Unfit),
-    }
+    }?;
+    Ok(Given {
+        found: found.unwrap_or_default(),
+        ..made
+    })
 }
 
 fn unshaped(why: Unshaped) -> Refused {
@@ -511,6 +521,7 @@ fn in_parts(
     Ok(Given {
         content: content(part.to_owned()),
         veiled: shown.found.len(),
+        found: Vec::new(),
         unchecked: false,
         next: next.map(|at| format!("{at}.{print}")),
     })
@@ -562,7 +573,14 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
             let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
             let about = format!("{}\0\0{}", asked.record.id, attached.as_str());
             kept_in(asked, &session).read(attached, args.form, most, |name, bytes| {
-                shown(asked, &args, (name, bytes), (&key, &about))
+                let from = Source {
+                    place: ATTACHED.to_owned(),
+                    title: String::new(),
+                    mark: String::new(),
+                    kind: SourceKind::Attached,
+                    stays: true,
+                };
+                shown(asked, &args, (name, bytes, name), (&key, &about), &from)
             })?
         }
         _ => {
@@ -571,7 +589,15 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
             in_a_place(asked, named, |here, place, unasked| {
                 let (at, bytes) = taken(here, place, inside, most, unasked)?;
                 let name = at.file_name().unwrap_or_default().to_string_lossy();
-                shown(asked, &args, (&name, &bytes), (&key, &about))
+                let from = Source {
+                    place: source_of(named),
+                    title: place.title.clone(),
+                    mark: place.real.to_string_lossy().into_owned(),
+                    kind: SourceKind::Folder,
+                    stays: plugin_placed::stays(asked.app, &asked.record.id, named),
+                };
+                let title = inside.unwrap_or(&name);
+                shown(asked, &args, (&name, &bytes, title), (&key, &about), &from)
             })?
         }
     };
@@ -590,25 +616,75 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
 fn shown(
     asked: &Asked<'_>,
     args: &FilesRead,
-    (name, bytes): (&str, &[u8]),
+    (name, bytes, title): (&str, &[u8], &str),
     (key, about): (&VeilKey, &str),
+    from: &Source,
 ) -> Result<(Given, String), Refused> {
+    let print = key.print(about, bytes);
+    let after = args.after.0.as_ref().map(|one| one.as_str());
+    // What goes on with one given as it is has no place in the same one covered.
+    let open = format!("{print}{OPEN}");
+    let went_open = after.is_some_and(|after| after.ends_with(OPEN));
+    let covered = {
+        let after = after.filter(|_| !went_open);
+        let seals = |nth: usize| match nth {
+            0 => key.seal(about),
+            _ => key.seal(format!("{about}\0{nth}")),
+        };
+        one(asked, args.form, bytes, || {
+            given(name, bytes, args.form, after, &print, &seals)
+        })?
+    };
+    let word = match covered.veiled {
+        0 => Word::Covered,
+        _ => {
+            let holding = Holding {
+                about: format!("{about}\0{print}"),
+                title: title.to_owned(),
+                found: covered.found.clone(),
+            };
+            let said = plugin_passing::said_of(asked, &[holding], from)?;
+            said.first().copied().unwrap_or(Word::Covered)
+        }
+    };
+    match word {
+        Word::LeftOut => Err(Refused::Declined),
+        Word::Covered if went_open => Err(Refused::Changed),
+        Word::Covered => Ok((covered, print)),
+        Word::AsIs => {
+            let bare = one(asked, args.form, bytes, || {
+                given(name, bytes, args.form, after, &open, &|_| Seal::open())
+            })?;
+            Ok((bare, print))
+        }
+    }
+}
+
+/// At the end of what says where to go on, in one given as it is.
+const OPEN: char = '*';
+
+/// What is said of the passwords of a place is kept under this.
+pub fn source_of(place: &str) -> String {
+    format!("place {place}")
+}
+
+const ATTACHED: &str = "attached";
+
+fn one<T>(
+    asked: &Asked<'_>,
+    form: FileForm,
+    bytes: &[u8],
+    make: impl FnOnce() -> Result<T, Refused>,
+) -> Result<T, Refused> {
     static ONE_HEAVY: Mutex<()> = Mutex::new(());
     // What opens into another form takes many times its size, however small it is.
-    let opens = !matches!(args.form, FileForm::Text | FileForm::Bytes);
+    let opens = !matches!(form, FileForm::Text | FileForm::Bytes);
     let _alone = (opens || bytes.len() > HEAVY)
         .then(|| ONE_HEAVY.lock().unwrap_or_else(PoisonError::into_inner));
     if (asked.stopped)() {
         return Err(Refused::Cancelled);
     }
-    let print = key.print(about, bytes);
-    let seals = |nth: usize| match nth {
-        0 => key.seal(about),
-        _ => key.seal(format!("{about}\0{nth}")),
-    };
-    let after = args.after.0.as_ref().map(|one| one.as_str());
-    let given = given(name, bytes, args.form, after, &print, &seals)?;
-    Ok((given, print))
+    make()
 }
 
 #[cfg(test)]

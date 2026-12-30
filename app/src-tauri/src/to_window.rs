@@ -67,6 +67,9 @@ pub(crate) enum ToWindow {
     PluginTask(crate::plugin_tasks::Told),
     PluginTrees,
     PluginUndoable(crate::plugin_undo::Offered),
+    // Said only behind the flag of the next minor, so unused while it is off.
+    #[allow(dead_code)]
+    PluginPassing,
     PluginRuns(Vec<crate::plugin_bridge::process::going::Going>),
     PluginSend,
     PluginSettings(String),
@@ -141,6 +144,7 @@ impl ToWindow {
             Self::PluginTask(_) => "pluginTask",
             Self::PluginTrees => "pluginTrees",
             Self::PluginUndoable(_) => "pluginUndoable",
+            Self::PluginPassing => "pluginPassing",
             Self::PluginRuns(_) => "pluginRuns",
             Self::PluginSend => "pluginSend",
             Self::PluginSettings(_) => "pluginSettings",

@@ -1,0 +1,190 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PluginPassing as Passing, PassingReader } from "../api/pluginPassing";
+
+vi.mock("../api/plugins", () => ({ pluginSend: vi.fn(), pluginSendAnswer: vi.fn() }));
+vi.mock("../api/pluginPassing", () => ({
+  pluginPassing: vi.fn(),
+  pluginPassingAnswer: vi.fn(),
+  pluginPassingKept: vi.fn(),
+}));
+const heard = vi.hoisted(() => new Map<string, Set<() => void>>());
+vi.mock("../api/events", () => ({
+  onTold: async (word: string, then: () => void) => {
+    const all = heard.get(word) ?? new Set<() => void>();
+    heard.set(word, all.add(then));
+    return () => void all.delete(then);
+  },
+}));
+
+import type { Kept } from "../api/pluginKeeping";
+import { pluginPassing, pluginPassingAnswer, pluginPassingKept } from "../api/pluginPassing";
+import { type PluginSend, pluginSend } from "../api/plugins";
+import { fill, t } from "../locales";
+import PluginPassing from "../ui/PluginPassing";
+import PluginPassingKept from "../ui/PluginPassingKept";
+import { SETTLES_MS } from "../ui/settled";
+
+const read = vi.mocked(pluginPassing);
+const answered = vi.mocked(pluginPassingAnswer);
+const sends = vi.mocked(pluginSend);
+const kept = vi.mocked(pluginPassingKept);
+
+const reader = (over: Partial<PassingReader> = {}): PassingReader => ({
+  name: "Acme",
+  ways: [],
+  sites: [],
+  ...over,
+});
+const asking = (over: Partial<Passing> = {}): Passing => ({
+  ticket: "one",
+  plugin: { id: "acme", name: "Acme", provenance: "reviewed" },
+  things: [{ title: "deploy/notes.md", keys: [{ named: "API_KEY", line: 812 }], more: 2 }],
+  more: 0,
+  from: "folder",
+  fromTitle: "Notes",
+  readers: { own: reader(), others: {}, agents: false, travels: false },
+  lasts: true,
+  ...over,
+});
+
+let user: ReturnType<typeof userEvent.setup>;
+const wait = (ms: number) => act(() => new Promise((done) => setTimeout(done, ms)));
+const settle = () => wait(SETTLES_MS + 50);
+const shown = async (one: Passing) => {
+  read.mockResolvedValue(one);
+  render(<PluginPassing />);
+  await act(async () => undefined);
+  await settle();
+};
+const words = () => screen.getByRole("dialog").textContent ?? "";
+const choose = (label: string) => user.click(screen.getByRole("radio", { name: label }));
+const press = (name: string) => user.click(screen.getByRole("button", { name }));
+const lasting = () => screen.getByRole<HTMLInputElement>("checkbox");
+
+beforeEach(() => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  user = userEvent.setup();
+  read.mockReset().mockResolvedValue(null);
+  sends.mockReset().mockResolvedValue(null);
+  answered.mockReset().mockResolvedValue(undefined);
+  kept.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  heard.clear();
+  vi.restoreAllMocks();
+});
+
+describe("a plugin that reads something with a password in it", () => {
+  it("is told by its name and its line, and covered is what goes unless the person says another", async () => {
+    await shown(asking());
+    expect(words()).toContain(fill("pluginPassingTitle", "Acme"));
+    expect(words()).toContain(fill("pluginPassingFolder", "Notes"));
+    expect(words()).toContain("deploy/notes.md");
+    expect(words()).toContain(fill("pluginPassingKey", "API_KEY", "812"));
+    expect(words()).toContain(t("pluginSendKeysWhy"));
+    await press(t("pluginPassingGo"));
+    expect(answered).toHaveBeenCalledExactlyOnceWith("one", "covered", false);
+  });
+
+  it("closed with a key is covered this once, whatever was chosen", async () => {
+    await shown(asking());
+    await choose(t("pluginPassingAsIs"));
+    await user.click(lasting());
+    await user.keyboard("{Escape}");
+    expect(answered).toHaveBeenCalledExactlyOnceWith("one", "covered", false);
+  });
+
+  it("takes no answer meant for what was there before", async () => {
+    read.mockResolvedValue(asking());
+    render(<PluginPassing />);
+    await wait(SETTLES_MS / 2);
+    const go = screen.getByRole<HTMLButtonElement>("button", { name: t("pluginPassingGo") });
+    expect(go.disabled).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(answered).not.toHaveBeenCalled();
+  });
+
+  it("goes on being so for what comes next when the person says it", async () => {
+    await shown(asking());
+    await choose(t("pluginPassingLeftOut"));
+    await user.click(lasting());
+    await press(t("pluginPassingGo"));
+    expect(answered).toHaveBeenCalledExactlyOnceWith("one", "leftOut", true);
+  });
+
+  it("names everybody who could read it and how each could take it away", async () => {
+    await shown(
+      asking({
+        readers: {
+          own: reader({ ways: ["talks", "sites"], sites: ["a.com", "b.com"] }),
+          others: {
+            board: reader({ name: "Board" }),
+            web: reader({ name: "Web", ways: ["runs"] }),
+          },
+          agents: true,
+          travels: true,
+        },
+        lasts: false,
+      }),
+    );
+    const all = screen.getAllByRole("listitem").map((one) => one.textContent);
+    const own = all.find((one) => one?.startsWith("Acme"));
+    expect(own).toContain(t("pluginPassingTalks"));
+    expect(own).toContain("a.com");
+    expect(own).toContain("b.com");
+    expect(all).toContain(`Board ${t("pluginPassingSendsNot")}`);
+    expect(all).toContain(`Web ${fill("pluginPassingSends", t("pluginPassingRuns"))}`);
+    expect(all).toContain(t("pluginPassingAgents"));
+    expect(all).toContain(t("pluginPassingTravels"));
+  });
+
+  it("never lets «as it is» go on when somebody could send it away", async () => {
+    await shown(asking({ lasts: false }));
+    await user.click(lasting());
+    await choose(t("pluginPassingAsIs"));
+    expect(lasting().disabled).toBe(true);
+    expect(lasting().checked).toBe(false);
+    expect(words()).toContain(t("pluginPassingOnce"));
+    await press(t("pluginPassingYes"));
+    expect(answered).toHaveBeenCalledExactlyOnceWith("one", "asIs", false);
+  });
+
+  it("waits while something is about to leave, and another question starts anew", async () => {
+    sends.mockResolvedValue({ ticket: "send" } as PluginSend);
+    await shown(asking());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    sends.mockResolvedValue(null);
+    for (const then of heard.get("pluginSend") ?? []) then();
+    await settle();
+    await choose(t("pluginPassingAsIs"));
+    read.mockResolvedValue(asking({ ticket: "two" }));
+    for (const then of heard.get("pluginPassing") ?? []) then();
+    await settle();
+    const covered = screen.getByRole<HTMLInputElement>("radio", {
+      name: t("pluginPassingCovered"),
+    });
+    expect(covered.checked).toBe(true);
+  });
+});
+
+describe("what was said of the passwords of a place", () => {
+  it("is listed with its way back", async () => {
+    kept.mockResolvedValue([
+      { place: "place notes", title: "Notes", word: "asIs" },
+      { place: "attached", title: "", word: "covered" },
+    ]);
+    const take = vi.fn();
+    render(<PluginPassingKept id="acme" kept={{} as Kept} working={false} onTake={take} />);
+    const rows = await screen.findAllByRole("listitem");
+    expect(rows.map((one) => one.textContent)).toEqual([
+      `Notes${t("pluginPassingKeptAsIs")}${t("pluginApprovedTake")}`,
+      `${t("pluginPassingAttached")}${t("pluginPassingKeptCovered")}${t("pluginApprovedTake")}`,
+    ]);
+    await user.click(screen.getByRole("button", { name: `${t("pluginApprovedTake")}: Notes` }));
+    expect(take).toHaveBeenCalledExactlyOnceWith("place notes");
+  });
+});

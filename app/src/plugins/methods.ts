@@ -84,7 +84,7 @@ const WITHIN: Readonly<Record<string, number>> = {
 // Rust gives a request less than this once it goes, so one that takes longer is on screen, waiting for the person.
 export const SENT_WITHIN_MS = 9_000;
 
-const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
+export const shown = <T>(asked: Promise<T>, waiting: Waiting): Promise<T> => {
   const late = setTimeout(() => void waiting(asked).catch(() => undefined), SENT_WITHIN_MS);
   return asked.finally(() => clearTimeout(late));
 };

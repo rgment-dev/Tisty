@@ -228,6 +228,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     // The window names it in every build; only one with plugins ever sends it.
     here.push(ToWindow::BlockLeaving(0).name().to_string());
     here.push(ToWindow::PluginSend.name().to_string());
+    here.push(ToWindow::PluginPassing.name().to_string());
     here.push(ToWindow::PluginSettings(String::new()).name().to_string());
     here.push(ToWindow::PluginItems.name().to_string());
     let moved = crate::to_window::Moved {

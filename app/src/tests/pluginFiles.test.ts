@@ -11,7 +11,7 @@ import { pluginCall } from "../api/plugins";
 import { adopt } from "../locales";
 import { changedSaid, mediaSaid, sizeSaid } from "../plugins/filesSaid";
 import { handOf } from "../plugins/gesture";
-import { called } from "../plugins/methods";
+import { called, SENT_WITHIN_MS } from "../plugins/methods";
 import { FILES_READ, files } from "../plugins/next/files";
 import type { FileCard } from "../plugins/next/types";
 
@@ -79,5 +79,33 @@ describe("a file a plugin reads", () => {
       permission: "files.pick",
       beside: ["files.attached", "files.read", "files.attached-content"],
     });
+  });
+
+  it("says which page reads it, and is waited for while the person is asked about a password in it", async () => {
+    vi.useFakeTimers();
+    const page = () => call.mock.lastCall?.[5];
+    const held = vi.fn(async (asked: Promise<unknown>) => asked);
+    const said = { content: { form: "text", text: "hello" }, veiled: 1 };
+    let answer: (said: unknown) => void = () => undefined;
+    call.mockReturnValue(new Promise((done) => (answer = done)));
+    const reading = read.run({ of: { place: "notes" }, form: "text" }, undefined, held as never);
+    await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS);
+    expect(held).toHaveBeenCalledOnce();
+    answer(said);
+    expect(await reading).toEqual(said);
+    vi.useRealTimers();
+
+    const mine = page();
+    call.mockResolvedValue(said);
+    await read.run({ of: { place: "notes" }, form: "text" });
+    expect(page()).toBe(mine);
+    const another = files(
+      plugin,
+      handOf(() => false),
+      () => true,
+    )[FILES_READ];
+    await another.run({ of: { place: "notes" }, form: "text" });
+    expect(page()).toBeTruthy();
+    expect(page()).not.toBe(mine);
   });
 });

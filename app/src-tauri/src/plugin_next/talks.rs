@@ -1,6 +1,7 @@
 //! Conversations between a plugin and an agent of the person's. Those that ask the person first are the window's to
 //! begin, so from here they are not there.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -23,6 +24,7 @@ use super::Asked;
 use crate::Session;
 use crate::platform::{Current, Lead};
 use crate::plugin_bridge::Approved;
+use crate::plugin_passing::{self, Holding, Source, SourceKind, Word};
 use crate::wiring::talkers::found;
 
 pub mod added;
@@ -55,7 +57,9 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
             check(own, &private, &rooms, asked.stopped)
         }
         "talks.list" => list(&talks, own, &private, &read(args)?),
-        "talks.get" => get(&talks, own, rights, &read(args)?),
+        "talks.get" => get(&talks, own, &read(args)?, &|one, all| {
+            passing(asked, one, all)
+        }),
         "talks.fill" => fill(&talks, own, read(args)?),
         "talks.send" => {
             let brought = |thing: &Thing| brought(asked, thing);
@@ -125,7 +129,29 @@ fn card(one: &Talking) -> TalkCard {
     }
 }
 
-fn get(talks: &Talks, own: &str, rights: Rights, asked: &TalksGet) -> Result<Value, Fault> {
+/// What the person says of the passwords in those pieces of a conversation.
+fn passing(asked: &Asked<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<Word>, Refused> {
+    let holding: Vec<Holding> = all
+        .iter()
+        .map(|held| Holding {
+            about: format!("talk {}.{} {}", one.id.0, one.run, held.at),
+            title: String::new(),
+            found: held.found.clone(),
+        })
+        .collect();
+    let from = Source {
+        place: format!("talk {}", one.id.0),
+        title: one.title.clone().unwrap_or_else(|| one.name.clone()),
+        mark: String::new(),
+        kind: SourceKind::Talk,
+        stays: false,
+    };
+    plugin_passing::said_of(asked, &holding, &from)
+}
+
+type Says<'a> = &'a dyn Fn(&Talking, &[told::Held]) -> Result<Vec<Word>, Refused>;
+
+fn get(talks: &Talks, own: &str, asked: &TalksGet, says: Says<'_>) -> Result<Value, Fault> {
     let one = talks.one(own, asked.talk)?;
     let after = match &asked.after.0 {
         Some(after) => told_until(after.as_str()).ok_or_else(|| Fault::invalid("after"))?,
@@ -134,7 +160,17 @@ fn get(talks: &Talks, own: &str, rights: Rights, asked: &TalksGet) -> Result<Val
     // Opened again since, it is all told from its beginning.
     let then = if after.0 == one.run { after.1 } else { 0 };
     let part = one.open.read(|talk| told::Part::since(talk, then));
-    let told = part.told(&covering::Cover::new(rights.keys, one.id.0));
+    let cover = covering::Cover::new(one.id.0);
+    let mut told = part.told(&cover, &|_| Word::Covered);
+    let words = says(&one, &told.holding)?;
+    if words.iter().any(|word| *word != Word::Covered) {
+        let words: HashMap<_, _> = std::iter::zip(&told.holding, words)
+            .map(|(held, word)| (held.at, word))
+            .collect();
+        told = part.told(&cover, &|at| {
+            words.get(&at).copied().unwrap_or(Word::Covered)
+        });
+    }
     let mut value = said(TalkRead {
         talk: one.id,
         state: told.state,

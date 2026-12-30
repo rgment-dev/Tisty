@@ -32,7 +32,6 @@ const QUIET_FOR: jiff::SignedDuration = jiff::SignedDuration::from_secs(10);
 pub struct Rights {
     pub open: bool,
     pub send: bool,
-    pub keys: bool,
 }
 
 impl Rights {
@@ -45,7 +44,6 @@ impl Rights {
         Self {
             open,
             send: open && holds("talks.send"),
-            keys: holds("secrets.pass"),
         }
     }
 }

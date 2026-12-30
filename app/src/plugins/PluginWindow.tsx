@@ -16,6 +16,7 @@ import {
   pluginRemove,
   pluginTurnOn,
 } from "../api/pluginKeeping";
+import { pluginPassingForget } from "../api/pluginPassing";
 import { pluginPlacedForget } from "../api/pluginPlaces";
 import { pluginsResume } from "../api/pluginStart";
 import { pluginLinkedWithdraw, pluginSiteWithdraw } from "../api/plugins";
@@ -28,6 +29,7 @@ import PluginData from "../ui/PluginData";
 import PluginElsewhere from "../ui/PluginElsewhere";
 import PluginGivenSites from "../ui/PluginGivenSites";
 import PluginInstall from "../ui/PluginInstall";
+import PluginPassingKept from "../ui/PluginPassingKept";
 import PluginPermissions, { Allowing, type Pointed } from "../ui/PluginPermissions";
 import PluginPlaced from "../ui/PluginPlaced";
 import { useRemoving } from "../ui/PluginRemoving";
@@ -229,6 +231,14 @@ export default function PluginWindow({ id, permission }: Props) {
               onTake={(site) =>
                 doing(pluginGivenSiteForget(id, site), fill("pluginGivenSitesTaken", site))
               }
+            />
+          )}
+          {PLUGIN_API_NEXT && (
+            <PluginPassingKept
+              id={id}
+              kept={kept}
+              working={working}
+              onTake={(place) => doing(pluginPassingForget(id, place), t("pluginPassingTaken"))}
             />
           )}
           <PluginSystem id={id} from={kept} onFailed={failed} />

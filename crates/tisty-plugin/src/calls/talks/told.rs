@@ -181,7 +181,7 @@ impl Described for TalksSend {
 impl Described for TalksGet {
     const TEXT: Text = Text {
         summary: "Reads what was said in a conversation, in pieces that do not depend on the agent.",
-        description: "With live.watch it comes as the agent answers. Passwords and keys come covered without secrets.pass.",
+        description: "With live.watch it comes as the agent answers. Passwords and keys come covered, and veiled counts them. With secrets.pass the person is asked, however long they take, about the pieces that are over: those they leave out come as ••••••••. Watched, nobody is asked and what the person let through by itself is covered.",
         result: "talk",
         refusals: &[DENIED, INVALID, MISSING, OFF],
         limits: &[],

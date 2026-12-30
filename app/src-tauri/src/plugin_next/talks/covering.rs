@@ -3,7 +3,7 @@
 use std::hash::{BuildHasher, RandomState};
 use std::sync::LazyLock;
 
-use tisty_core::api::sharing::veiled::{Hides, Seal, Veiler};
+use tisty_core::api::sharing::veiled::{Found, Hides, Seal, Veiler};
 
 /// In the place of a line there is only half of.
 pub const HALF_A_LINE: &str = "••••••••";
@@ -18,41 +18,40 @@ static KEY: LazyLock<[u8; 32]> = LazyLock::new(|| {
 });
 
 pub struct Cover {
-    off: bool,
     talk: ulid::Ulid,
 }
 
 impl Cover {
-    /// Off only for a plugin the person let have them.
-    pub fn new(off: bool, talk: ulid::Ulid) -> Self {
-        Self { off, talk }
+    pub fn new(talk: ulid::Ulid) -> Self {
+        Self { talk }
     }
 
-    pub fn is_off(&self) -> bool {
-        self.off
-    }
-
-    /// The text at that place with what is secret covered, and how many were.
-    pub fn over(&self, place: &str, text: &str, hides: Hides) -> (String, u32) {
+    /// The text at that place with what is secret covered, and what was.
+    pub fn over(&self, place: &str, text: &str, hides: Hides) -> (String, Vec<Found>) {
         self.over_after("", place, text, hides)
     }
 
     /// The same for what goes on with other lines, in which a password of many may have begun.
-    pub fn over_after(&self, before: &str, place: &str, text: &str, hides: Hides) -> (String, u32) {
-        if self.off || text.is_empty() {
-            return (text.to_owned(), 0);
+    pub fn over_after(
+        &self,
+        before: &str,
+        place: &str,
+        text: &str,
+        hides: Hides,
+    ) -> (String, Vec<Found>) {
+        if text.is_empty() {
+            return (String::new(), Vec::new());
         }
         let seal = Seal::new(*KEY, format!("talk {} {place}", self.talk));
         let mut veiler = Veiler::new(hides, seal);
         veiler.part(before);
         let covered = veiler.part(text);
-        let many = u32::try_from(covered.found.len()).unwrap_or(u32::MAX);
-        (covered.text, many)
+        (covered.text, covered.found)
     }
 
     /// Whether a name can be said as it is: one with something covered would be no name any more.
     pub fn leaves(&self, name: &str) -> bool {
-        self.over("name", name, Hides::Known).1 == 0
+        self.over("name", name, Hides::Known).1.is_empty()
     }
 }
 

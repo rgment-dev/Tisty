@@ -163,6 +163,7 @@ fn changed<T>(
 
 /// A removed plugin takes with it what the person chose for it: another one with its id finds nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
+    crate::plugin_passing::kept::forget(private, id)?;
     let _one = locked(&WRITING);
     match std::fs::remove_file(file(private, id)) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
@@ -533,6 +534,12 @@ fn all_of(
 ) -> Result<(Places, Places), Refused> {
     let once = app.state::<Placing>().for_once(id, window);
     Ok((read(private, id)?, once))
+}
+
+/// Whether the plugin keeps that place, and has it for more than this once.
+pub fn stays(app: &tauri::AppHandle, id: &str, place: &str) -> bool {
+    let (private, _) = session_of(app);
+    read(&private, id).is_ok_and(|all| all.get(place).is_some())
 }
 
 /// What places.ask looks up before the person is shown anything. The window asks them, and says what they chose.
@@ -956,7 +963,10 @@ pub fn plugin_placed_forget(app: tauri::AppHandle, id: String, place: String) ->
         all.forget(&place);
         Ok(())
     })
-    .map_err(|_| Refusal::of("unwritable"))
+    .map_err(|_| Refusal::of("unwritable"))?;
+    // What was said of the passwords in it goes with it.
+    crate::plugin_passing::kept::let_go(&private, &id, &crate::plugin_files::source_of(&place))
+        .map_err(|_| Refusal::of("unwritable"))
 }
 
 /// The page that asked is gone, and with it what was for one time alone.

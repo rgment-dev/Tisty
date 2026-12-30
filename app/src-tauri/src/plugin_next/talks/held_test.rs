@@ -167,7 +167,6 @@ impl Trial {
             let rights = Rights {
                 open: open.load(Ordering::SeqCst),
                 send: send.load(Ordering::SeqCst),
-                keys: false,
             };
             May { rights, agent }
         });
@@ -196,10 +195,8 @@ fn until(what: &str, ready: impl Fn() -> bool) {
 
 fn said(one: &Talking) -> Vec<String> {
     let part = one.open.read(|talk| told::Part::since(talk, 0));
-    let told = part.told(&crate::plugin_next::talks::covering::Cover::new(
-        true,
-        ulid::Ulid::nil(),
-    ));
+    let cover = crate::plugin_next::talks::covering::Cover::new(ulid::Ulid::nil());
+    let told = part.told(&cover, &|_| crate::plugin_passing::Word::AsIs);
     let texts = told.items.into_iter().filter_map(|one| match one {
         tisty_plugin::calls::talks::TalkPiece::Said { text, .. } => Some(text),
         _ => None,
@@ -322,7 +319,7 @@ fn one_ended_is_gone_on_with_by_its_name_and_what_the_agent_calls_it_stays_here(
 fn sending_is_nothing_without_the_leave_to_open() {
     let rights = |given: &'static [&str]| Rights::told(|id| given.contains(&id));
     let both = rights(&["talks.open", "talks.send"]);
-    assert!(both.open && both.send && !both.keys);
+    assert!(both.open && both.send);
     let only = rights(&["talks.send", "secrets.pass"]);
     assert!(!only.open && !only.send);
 }
@@ -407,18 +404,22 @@ fn an_answer_too_long_is_cut_and_one_nobody_goes_on_with_closes() {
 mod answers {
     use super::super::super::{Sending, close, get, list, send, stop};
     use super::*;
+    use crate::plugin_passing::Word;
     use tisty_plugin::calls::{Fault, read};
     use tisty_talks::talk::Beside;
 
     const OPENS: Rights = Rights {
         open: true,
         send: false,
-        keys: true,
     };
     const SENDS: Rights = Rights {
         send: true,
         ..OPENS
     };
+
+    fn covered(_: &Talking, all: &[told::Held]) -> Result<Vec<Word>, Refused> {
+        Ok(vec![Word::Covered; all.len()])
+    }
 
     fn nothing(_: &Thing) -> Result<Beside, Fault> {
         Err(Refused::Missing.into())
@@ -537,7 +538,7 @@ mod answers {
             if !after.is_null() {
                 asked["after"] = after.clone();
             }
-            get(&trial.talks, "one", OPENS, &read(&asked).unwrap()).unwrap()
+            get(&trial.talks, "one", &read(&asked).unwrap(), &covered).unwrap()
         };
         let next = heard(&Value::Null)["next"].clone();
         assert_eq!(heard(&next)["items"], json!([]));
@@ -557,7 +558,7 @@ mod answers {
 
         let missing = Some(Refused::Missing);
         assert_eq!(
-            why(get(&trial.talks, "two", SENDS, &read(&its).unwrap())),
+            why(get(&trial.talks, "two", &read(&its).unwrap(), &covered)),
             missing
         );
         assert_eq!(
@@ -579,7 +580,7 @@ mod answers {
         until("it is kept", || !kept::earlier(private, "one").is_empty());
         let its = json!({ "talk": one.id });
 
-        let mut heard = get(&trial.talks, "one", OPENS, &read(&its).unwrap())
+        let mut heard = get(&trial.talks, "one", &read(&its).unwrap(), &covered)
             .unwrap()
             .to_string();
         close(&trial.talks, "one", private, &read(&its).unwrap()).unwrap();
@@ -589,5 +590,35 @@ mod answers {
 
         let room = trial.room.path().file_name().unwrap().to_str().unwrap();
         assert!(!heard.contains("theirs-1") && !heard.contains(room));
+    }
+
+    #[test]
+    fn what_is_said_of_a_piece_with_a_password_decides_how_it_is_read() {
+        let trial = Trial::new();
+        let one = trial.at_rest();
+        one.open
+            .with(|talk| talk.say(By::Person, "password=hunter2hunter2", &[]))
+            .unwrap();
+        until("it answers", || rests(&one) && !said(&one).is_empty());
+        let asked = json!({ "talk": one.id });
+        let heard = |word: Word| {
+            let asks = |_: &Talking, all: &[told::Held]| {
+                assert!(!all.is_empty());
+                Ok(vec![word; all.len()])
+            };
+            let read = get(&trial.talks, "one", &read(&asked).unwrap(), &asks).unwrap();
+            let items = read["items"].as_array().unwrap();
+            let answer = items.iter().find(|one| {
+                let text = one["text"].as_str().unwrap_or_default();
+                one["kind"] == "said" || text.starts_with("heard")
+            });
+            answer.unwrap_or_else(|| panic!("{read}"))["text"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        assert!(heard(Word::AsIs).contains("hunter2hunter2"));
+        assert!(!heard(Word::Covered).contains("hunter2"));
+        assert_eq!(heard(Word::LeftOut), "\u{2022}".repeat(8));
     }
 }

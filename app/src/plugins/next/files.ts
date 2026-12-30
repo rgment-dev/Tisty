@@ -3,7 +3,7 @@ import { type PlacesShown, pluginPlacedPick, pluginPlacedYes } from "../../api/p
 import { askPerson, oneAtATime } from "../asking";
 import type { Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
-import { called, LONGEST_BOUNDED_IN_RUST } from "../methods";
+import { called, LONGEST_BOUNDED_IN_RUST, shown } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
 import { askedForOnce } from "../placesOnce";
 import { DOORS } from "../served";
@@ -63,22 +63,30 @@ const openedBy = (name: string) => {
   return { permission, beside };
 };
 
-// A plugin is told that this never runs out of time, and large files are read one after another. It is only an end for
-// a disk that never answers.
-const READ_WITHIN_MS = 600_000;
+// A plugin is told that this never runs out of time: large files are read one after another, and the person may be asked
+// of one. It is only an end for a disk that never answers.
+const READ_WITHIN_MS = 86_400_000;
 
-export const files: Family = (plugin, hand) => ({
-  [PLACES_ASK]: {
-    ...openedBy(PLACES_ASK),
-    patient: true,
-    run: (args, signal, waiting) =>
-      oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting)),
-  },
-  [FILES_READ]: {
-    ...openedBy(FILES_READ),
-    waits: true,
-    longestAnswer: LONGEST_BOUNDED_IN_RUST,
-    within: READ_WITHIN_MS,
-    run: (args, signal) => called(plugin.id, FILES_READ, args, signal),
-  },
-});
+export const files: Family = (plugin, hand) => {
+  // What the person says of a password holds for whoever read it here, and no longer.
+  const page = crypto.randomUUID();
+  return {
+    [PLACES_ASK]: {
+      ...openedBy(PLACES_ASK),
+      patient: true,
+      run: (args, signal, waiting) =>
+        oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting)),
+    },
+    [FILES_READ]: {
+      ...openedBy(FILES_READ),
+      waits: true,
+      longestAnswer: LONGEST_BOUNDED_IN_RUST,
+      within: READ_WITHIN_MS,
+      // With something in it that reads as a password, the person may be asked what to do with it.
+      run: (args, signal, waiting) => {
+        const read = called(plugin.id, FILES_READ, args, signal, undefined, page);
+        return waiting ? shown(read, waiting) : read;
+      },
+    },
+  };
+};

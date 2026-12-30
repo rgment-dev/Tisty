@@ -4,7 +4,9 @@ import { onFocused, onTold, tellWindows } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
 import { pluginCaptured, pluginsOpen } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import PluginAsking from "../ui/PluginAsking";
+import PluginPassing from "../ui/PluginPassing";
 import PluginSending from "../ui/PluginSending";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
@@ -447,6 +449,7 @@ export default function PluginHost({
       <PluginRunning />
       <PluginAsking />
       <PluginSending />
+      {PLUGIN_API_NEXT && <PluginPassing />}
     </>
   );
 }
