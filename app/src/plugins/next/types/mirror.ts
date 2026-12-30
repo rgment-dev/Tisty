@@ -86,6 +86,12 @@ export interface FilePart {
 
 /** Which documents: those that meet all of what it says. */
 export interface Filter {
+  /**
+   * What else a field may say, by its name, beside what fields asks of it: words or patterns, up to
+   * 20, or none. A document where it says anything else is held, neither in nor out, as a later
+   * version may write what this one does not know.
+   */
+  readonly beside?: Readonly<Record<string, readonly string[]>>;
   /** Whose computer its folder is for, any of these. Left out, any computer. */
   readonly computers?: readonly ComputerOf[];
   /**
@@ -143,7 +149,11 @@ export interface MirrorAsked {
   readonly born?: MirrorBorn;
   /** Where a long file may be cut. Only with shaped. */
   readonly cut?: MirrorCut;
-  /** Whether what the person approved on another computer waits for their yes on each one. */
+  /**
+   * Whether what the person approved on another computer waits for their yes before it first goes
+   * out on this one. After that it goes on by itself, but for what says it is for one computer,
+   * which waits each time.
+   */
   readonly elsewhere?: boolean;
   /**
    * Whether each thing waits for the person's yes before it first goes out, on each computer. That

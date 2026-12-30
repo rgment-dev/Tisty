@@ -360,6 +360,11 @@ impl Laid {
     }
 }
 
+fn within_union(from: &str, mirror: &str) -> bool {
+    let place = from.strip_prefix(mirror);
+    place.is_some_and(|rest| rest.starts_with('/'))
+}
+
 fn within(root: &Path, at: &Path) -> bool {
     Path::new(&path_key(at)).starts_with(path_key(root))
 }
@@ -394,8 +399,22 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
         let unread = selected.unread.iter();
         laid.held
             .extend(unread.map(|kept| held(None, Some(kept.id), Why::Away)));
+        let strange = selected.strange.iter();
+        laid.held
+            .extend(strange.map(|kept| held(None, Some(kept.id), Why::Unread)));
         let mut docs = Vec::new();
+        let filed: BTreeSet<&str> = book
+            .rows()
+            .filter(|row| within_union(&row.from, &mirror))
+            .map(|row| row.doc.as_str())
+            .collect();
         for one in &selected.picked {
+            if here.state.held_away(one.kept) {
+                if filed.contains(one.kept.id.to_string().as_str()) {
+                    laid.held.push(held(None, Some(one.kept.id), Why::Archived));
+                }
+                continue;
+            }
             let body = read
                 .entry(one.kept.id)
                 .or_insert_with(|| words(here.root, &one.kept.file));
@@ -434,6 +453,7 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     continue;
                 };
                 let doc = kept.id.to_string();
+                let been = book.been(&mirror, &doc);
                 laid.due.push(Due {
                     mirror: mirror.clone(),
                     from: from.clone(),
@@ -445,8 +465,11 @@ pub fn due(here: &Here<'_>, book: &Book) -> Laid {
                     root: root.clone(),
                     ways: union.ways,
                     asks: union.asks,
-                    elsewhere: union.elsewhere && !words_here(kept, here.computer),
-                    first: union.first && !book.been(&mirror, &doc),
+                    // Let out here once, it goes on; what is for one computer waits each time.
+                    elsewhere: union.elsewhere
+                        && !words_here(kept, here.computer)
+                        && (!been || union.of.for_one_computer(here.state, kept, body)),
+                    first: union.first && !been,
                     born: (union.born.as_ref())
                         .map_or_else(Finish::default, |one| one.finish(body)),
                     plain,

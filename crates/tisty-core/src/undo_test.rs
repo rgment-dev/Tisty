@@ -636,6 +636,9 @@ fn same_but_for_growth(mut before: State, mut undone: State) {
     for task in before.tasks.values_mut().chain(undone.tasks.values_mut()) {
         task.grown_at = None;
         task.volume.grew = 0;
+        for settled in task.settled.values_mut() {
+            settled.at = jiff::Timestamp::UNIX_EPOCH;
+        }
     }
     assert_eq!(before, undone);
 }

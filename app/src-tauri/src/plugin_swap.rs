@@ -57,11 +57,11 @@ pub fn swapped(cache: &Path, record: &Installed, backing: Option<&Backing>) -> i
 }
 
 fn recorded(cache: &Path, record: &Installed) -> io::Result<()> {
-    given::keep(cache, record)?;
     let records = cache.join(RECORDS);
     let written = records.join(format!(".{}.json{INCOMING}", record.id));
     std::fs::write(&written, serde_json::to_vec_pretty(record)?)?;
-    std::fs::rename(written, records.join(format!("{}.json", record.id)))
+    let at = records.join(format!("{}.json", record.id));
+    given::beside(cache, record, || std::fs::rename(written, at))
 }
 
 fn brought_back(cache: &Path, id: &str) -> io::Result<()> {

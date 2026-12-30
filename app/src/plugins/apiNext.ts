@@ -44,9 +44,17 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // clock
   // device
   // docs
+  "docs.createFolder": { any: ["docs.organize"], does: "writes" },
+  "docs.move": { any: ["docs.organize"], does: "writes" },
+  "docs.setFields": { any: ["docs.organize"], does: "writes" },
   // drafts
   // files
   // history
+  "history.compare": { any: [], does: "asks" },
+  "history.get": { any: ["history.read"], does: "asks" },
+  "history.keep": { any: ["history.keep"], does: "writes" },
+  "history.list": { any: ["history.read"], does: "reads" },
+  "history.restore": { any: ["history.restore"], does: "asks" },
   // live
   // mirror
   // network

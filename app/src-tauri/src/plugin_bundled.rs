@@ -9,6 +9,7 @@ use tisty_plugin::archive::LIMITS;
 use tisty_plugin::backing::{self, Backs};
 pub use tisty_plugin::bundled::OFFICIALS;
 use tisty_plugin::bundled::{self, Before, Prints, Settled};
+use tisty_plugin::given;
 use tisty_plugin::health::HEALTH;
 use tisty_plugin::locale::{self, Locales};
 use tisty_plugin::manifest::Manifest;
@@ -59,8 +60,7 @@ fn read(folder: &Path, under: &str, into: &mut BTreeMap<String, Vec<u8>>) -> Opt
 }
 
 fn record_in(cache: &Path, id: &str) -> Option<Installed> {
-    let bytes = std::fs::read(cache.join(RECORDS).join(format!("{id}.json"))).ok()?;
-    Installed::read(&bytes)
+    approved::record(cache, id)
 }
 
 // The package lands whole beside the old one and takes its name in one rename; the record follows it.
@@ -89,13 +89,13 @@ fn place(
     }
     std::fs::rename(&incoming, &live)?;
     let _ = std::fs::remove_dir_all(&outgoing);
-    tisty_plugin::given::keep(cache, record)?;
     let records = cache.join(RECORDS);
     std::fs::create_dir_all(&records)?;
     let written = records.join(format!(".{}.json.incoming", record.id));
     let said = serde_json::to_vec_pretty(record).map_err(std::io::Error::other)?;
     std::fs::write(&written, said)?;
-    std::fs::rename(written, records.join(format!("{}.json", record.id)))
+    let at = records.join(format!("{}.json", record.id));
+    given::beside(cache, record, || std::fs::rename(written, at))
 }
 
 fn intact(cache: &Path, id: &str, carried: &BTreeMap<String, Vec<u8>>) -> bool {

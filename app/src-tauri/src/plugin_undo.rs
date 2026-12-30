@@ -37,7 +37,7 @@ pub struct Done {
 impl Done {
     #[cfg_attr(
         not(any(test, tisty_flag = "plugin_api_next")),
-        expect(dead_code, reason = "the first call that can be undone uses it")
+        expect(dead_code, reason = "only the calls of the next minor use it")
     )]
     pub fn new(did: Did, title: &str) -> Self {
         let seen: String = plainly(&one_line(title))
@@ -123,7 +123,7 @@ impl<B: Clone> Offers<B> {
 /// Tells the person what a plugin did, with a way to take it back. `back` judges for itself whether it still can.
 #[cfg_attr(
     not(tisty_flag = "plugin_api_next"),
-    expect(dead_code, reason = "the first call that can be undone uses it")
+    expect(dead_code, reason = "only the calls of the next minor use it")
 )]
 pub fn offer(
     app: &tauri::AppHandle,
