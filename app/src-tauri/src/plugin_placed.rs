@@ -9,7 +9,9 @@ use serde::Serialize;
 use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 use tisty_plugin::bridge::holds;
-use tisty_plugin::calls::files::{PlaceCard, PlaceKind, PlaceState, PlaceUse, PlacesAsk, Suggest};
+use tisty_plugin::calls::files::{
+    PlaceCard, PlaceKind, PlaceState, PlaceTitle, PlaceUse, PlacesAsk, Suggest,
+};
 use tisty_plugin::calls::things::Inside;
 use tisty_plugin::calls::{Fault, Listed, Refused};
 use tisty_plugin::placed::{Distro, Leads, Placed, Places, Suggested, Told, id_of};
@@ -78,12 +80,29 @@ struct Sheet {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Offer {
     ticket: String,
+    title: String,
     at: String,
     /// Where it leads, when it is a link.
     leads: Option<String>,
     /// Whether it is there now. One that is not counts once it is.
     there: bool,
     distro: Option<String>,
+}
+
+/// A place and where it is: a plugin may have said what it is called, so the person never reads the one without the other.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Named {
+    title: String,
+    at: String,
+}
+
+impl Named {
+    fn of(one: &Placed) -> Self {
+        Self {
+            title: one.title.clone(),
+            at: standing::shown(&one.at),
+        }
+    }
 }
 
 /// What the window draws. The plugin is told `had` alone.
@@ -93,7 +112,7 @@ pub struct Shown {
     kind: PlaceKind,
     uses: Vec<PlaceUse>,
     once: bool,
-    again: Option<String>,
+    again: Option<Named>,
     offers: Vec<Offer>,
     /// The distributions that are not running, so nobody looked in them.
     stopped: BTreeSet<String>,
@@ -195,6 +214,9 @@ fn title_of(at: &Path, home: &Path, (called, whole): Called<'_>) -> String {
     }
 }
 
+/// What a plugin calls a place it suggests, where it is, and what the person is to see it called.
+type Suggesting<'a> = (&'a str, &'a str, Option<&'a str>);
+
 struct Look<'a> {
     here: &'a Here<'a>,
     called: Called<'a>,
@@ -229,8 +251,7 @@ impl Look<'_> {
     /// What one suggestion is here, or in a distribution. What no yes could open is left out, and nobody is told.
     fn suggested(
         &self,
-        name: &str,
-        said: &str,
+        (name, said, title): Suggesting<'_>,
         inside: Option<&Registered>,
         stopped: &mut BTreeSet<String>,
     ) -> Vec<Placed> {
@@ -275,14 +296,18 @@ impl Look<'_> {
             .filter(|(_, at)| self.fits(at))
             .filter_map(|(found, at)| {
                 let id = id_of(name, inside.map(|one| one.name.as_str()), found.as_deref());
+                let new = self.placed(id, at, &home)?;
+                // Those a wildcard finds are told apart by the names of their folders alone.
+                let title = title.filter(|_| found.is_none());
                 Some(Placed {
+                    title: title.map_or_else(|| new.title.clone(), str::to_owned),
                     suggested: Some(Told {
                         name: name.to_owned(),
                         at: said.to_owned(),
                         inside: inside.is_some(),
                     }),
                     distro: distro.clone(),
-                    ..self.placed(id, at, &home)?
+                    ..new
                 })
             })
             .take(MOST_FOUND)
@@ -313,6 +338,7 @@ fn offered(one: &Placed) -> (String, Offer) {
     let leads = (!standing::same(&one.real, &one.at)).then(|| plain(&one.real));
     let offer = Offer {
         ticket: ticket.clone(),
+        title: one.title.clone(),
         at: plain(&one.at),
         leads: leads.filter(|real| *real != plain(&one.at)),
         there: one.at.exists(),
@@ -413,7 +439,9 @@ fn sheet(
     }
     for one in suggested.iter().filter(|_| !whole) {
         for inside in &within {
-            for new in look.suggested(one.place.as_str(), one.at.as_str(), *inside, &mut stopped) {
+            let title = one.title.0.as_ref().map(PlaceTitle::as_str);
+            let suggesting = (one.place.as_str(), one.at.as_str(), title);
+            for new in look.suggested(suggesting, *inside, &mut stopped) {
                 match kept.get(&new.id) {
                     Some(old) if gives(here, old, &new) => had.push(card(here, old, once)),
                     _ => found.push(new),
@@ -442,7 +470,7 @@ fn sheet(
         kind: asked.kind,
         uses: uses.clone(),
         once,
-        again: again.as_ref().map(|one| one.title.clone()),
+        again: again.as_ref().map(Named::of),
         offers: shown,
         stopped,
         whole,
@@ -807,6 +835,7 @@ pub fn plugin_placed_at(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Seen {
     place: String,
+    title: String,
     at: String,
     uses: Vec<PlaceUse>,
     state: PlaceState,
@@ -821,6 +850,7 @@ pub fn plugin_placed(app: tauri::AppHandle, id: String) -> Answer<Vec<Seen>> {
         all.iter()
             .map(|one| Seen {
                 place: one.id.clone(),
+                title: one.title.clone(),
                 at: standing::shown(&one.at),
                 uses: one.uses.clone(),
                 state: here.stands(one).state,

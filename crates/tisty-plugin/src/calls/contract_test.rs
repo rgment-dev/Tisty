@@ -866,6 +866,20 @@ fn asking_for_a_permission_takes_none_and_says_what_still_lacks() {
     assert!(lacks.to_string().contains("null"), "{lacks}");
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn whether_assistants_are_let_in_says_which_permissions_tell_it() {
+    use crate::bridge::KNOWS_OF_ASSISTANTS;
+    let document = document();
+    let told = &document["components"]["schemas"]["Lacking"]["properties"]["assistants"];
+    let said = told["description"].as_str().unwrap();
+    for one in KNOWS_OF_ASSISTANTS {
+        assert!(crate::permission::rule_of(one).is_some(), "{one}");
+        assert!(said.contains(one), "{one}: {said}");
+    }
+    assert_eq!(told["x-tisty-since"], "1.1");
+}
+
 #[test]
 fn the_contract_publishes_the_limits_the_window_reads() {
     assert_eq!(
