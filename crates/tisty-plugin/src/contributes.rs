@@ -203,6 +203,11 @@ pub(crate) fn read(
     asked(views::PERMISSION, "views", !said.views.is_empty())?;
     asked("ui.bars", "bars", !said.bars.is_empty())?;
     asked("ui.blocks", "blocks", !said.blocks.is_empty())?;
+    asked(
+        "ui.commands",
+        "create",
+        said.create.iter().any(SaidCreate::whole),
+    )?;
     asked(settings::PERMISSION, "settings", !said.settings.is_empty())?;
     asked(capture::PERMISSION, "captures", !said.captures.is_empty())?;
     asked(trees::PERMISSION, "trees", !said.trees.is_empty())?;

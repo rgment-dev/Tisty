@@ -1,8 +1,7 @@
 import { renderHook } from "@testing-library/react";
-import type { PluginCreate } from "tisty-api";
 import { HUES } from "tisty-editor/read";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OpenPlugin } from "../api/pluginOpened";
+import type { OpenPlugin, PluginCreate } from "../api/pluginOpened";
 import type { Folded, Papers } from "../core";
 import { freshFence } from "../diagrams";
 import { folderChoices, type Hands, hereChoices } from "../docMenus";
@@ -20,6 +19,7 @@ const core = vi.hoisted(() => ({
   folders: [] as unknown[],
   fails: false,
   open: [] as unknown[],
+  started: undefined as unknown,
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -28,7 +28,7 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (cmd === "plugin_start")
       return core.fails
         ? Promise.reject({ code: "notAllowed" })
-        : Promise.resolve({ source: "a\n", fence: "```charts\na\n```" });
+        : Promise.resolve(core.started ?? { source: "a\n", fence: "```charts\na\n```" });
     if (cmd === "plugins_open") return Promise.resolve(core.open);
     if (cmd === "docs") return Promise.resolve({ folders: core.folders });
     if (cmd === "folder_add") return Promise.resolve("new-folder");
@@ -78,6 +78,7 @@ beforeEach(() => {
   core.calls.length = 0;
   core.folders = [];
   core.fails = false;
+  core.started = undefined;
 });
 
 afterEach(() => setOpen(null));
@@ -129,6 +130,19 @@ describe("what a plugin offers to make", () => {
     expect(createAsked("diagramFrom")?.item.id).toBe("flow");
     expect(createAsked("create:charts/other")).toBeUndefined();
     expect(askedAs(asking())).toBe("create:charts/pie");
+  });
+
+  it("is offered with ui.commands when it starts a document, and never inside another", () => {
+    const { language: _, ...letter } = { ...chart, id: "letter" };
+    const both = (granted: string[]) => plugin([chart, letter], { granted });
+    const ids = (one: OpenPlugin) => offered(one).create?.map((item) => item.id);
+
+    expect(ids(both(["ui.blocks"]))).toEqual(["pie"]);
+    expect(ids(both(["ui.commands"]))).toEqual(["letter"]);
+    setOpen([both(["ui.blocks", "ui.commands"])]);
+    expect(createAsked("create:charts/pie")?.item.id).toBe("pie");
+    expect(createAsked("create:charts/letter")).toBeUndefined();
+    expect(keys(hereChoices(hands()))).toContain("create:charts/letter");
   });
 
   it("opens the block's window only when the block has one", async () => {
@@ -247,6 +261,21 @@ describe("making a document from a plugin's start", () => {
       at: new TextEncoder().encode("# Ventas é\n\n").length,
       source: "a\n",
     });
+  });
+
+  it("writes the text of a whole document under its header and its title, and opens no window", async () => {
+    const { language: _, ...letter } = { ...chart, id: "letter" };
+    const asked = { plugin: plugin([letter]), item: letter };
+    core.started = { source: "Dear…", fence: "Dear…", header: "---\nkind: charts/letter\n---\n" };
+
+    const drafted = await draftedBy("Ana", asked, "blank", "f1");
+    await openedIn(asked, { id: "", file: "d9", title: "Ana", place: "" }, drafted.at, 0, "Dear…");
+
+    expect(core.calls.find((one) => one.cmd === "doc_write")?.args).toMatchObject({
+      id: "d9",
+      body: "---\nkind: charts/letter\n---\n# Ana\n\nDear…\n",
+    });
+    expect(ran()).not.toContain("plugin_block");
   });
 
   it("makes no folder of the create's nor looks for one: with none open it stays in none", async () => {

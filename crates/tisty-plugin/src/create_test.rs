@@ -85,7 +85,7 @@ fn a_create_is_read_with_its_block_its_folder_and_its_starts() {
 
     let read = read_creates(&[said]).unwrap();
 
-    assert_eq!(read[0].language, "kanban-board:board");
+    assert_eq!(read[0].language.as_deref(), Some("kanban-board:board"));
     let home = read[0].folder.as_ref().unwrap();
     assert_eq!(home.title, "Charts");
     assert_eq!(home.icon.as_deref(), Some("shapes"));
@@ -105,6 +105,97 @@ fn a_create_writes_only_a_block_the_plugin_declares() {
         why_of(&[said]),
         ("create", "it writes a block the plugin does not declare")
     );
+}
+
+#[test]
+fn the_header_of_a_document_is_apart_from_the_rest_of_it() {
+    let header = "---\nkind: kanban-board/card\n---\n";
+
+    assert_eq!(
+        parted(&format!("{header}\nFirst\n\nLast\n")),
+        (header, "First\n\nLast")
+    );
+    assert_eq!(parted("First\n"), ("", "First"));
+    assert_eq!(parted("---\n\nFirst\n"), ("", "---\n\nFirst"));
+}
+
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+#[test]
+fn a_create_names_the_block_it_writes() {
+    let mut said = one_create();
+    said.as_object_mut().unwrap().remove("language");
+
+    assert!(read_creates(&[said]).is_err());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+mod whole {
+    use super::*;
+
+    const FOREIGN: &str = "a type that is not the plugin's own";
+
+    fn manifest_of(permissions: &[&str]) -> Vec<u8> {
+        let letter = json!({
+            "id": "letter", "title": "New letter", "starts": [a_start("blank", "starts/x.md")]
+        });
+        let mut said: Value = serde_json::from_slice(&manifest_bytes(&[letter])).unwrap();
+        said["api"] = json!("1.1.0");
+        said["permissions"] = permissions
+            .iter()
+            .map(|id| json!({"id": id, "why": "It needs it.", "required": true}))
+            .collect();
+        said.to_string().into_bytes()
+    }
+
+    fn admitted(files: &[(&str, &str)]) -> Result<Admission, Refusal> {
+        let manifest = manifest_of(&["ui.blocks", "ui.commands"]);
+        let mut all = BTreeMap::from([
+            ("manifest.json".to_owned(), manifest),
+            ("block.html".to_owned(), b"<p>".to_vec()),
+        ]);
+        for (path, text) in files {
+            all.insert((*path).to_owned(), text.as_bytes().to_vec());
+        }
+        admit(&Package::from_contents(all).unwrap(), Provenance::Loose)
+    }
+
+    #[test]
+    fn a_create_with_no_block_starts_a_document_and_asks_for_ui_commands() {
+        let read = manifest::read(&manifest_of(&["ui.blocks", "ui.commands"])).unwrap();
+        assert_eq!(read.contributes.create[0].language, None);
+
+        assert!(matches!(
+            manifest::read(&manifest_of(&["ui.blocks"])),
+            Err(Refusal::ContributionUnasked {
+                kind: "create",
+                permission: "ui.commands"
+            })
+        ));
+    }
+
+    #[test]
+    fn a_document_starts_as_none_or_as_a_type_of_the_plugin_in_every_language() {
+        let own = "---\nkind: kanban-board/card\n---\nHi\n";
+        assert!(admitted(&[("starts/x.md", "Hi\n")]).is_ok());
+        assert!(admitted(&[("starts/x.md", own)]).is_ok());
+
+        for said in [
+            "kind: other/card",
+            "kind: [kanban-board/card, other/card]",
+            "diary: on",
+            "brainstorm: on",
+        ] {
+            let foreign = format!("---\n{said}\n---\nHi\n");
+            for files in [
+                vec![("starts/x.md", foreign.as_str())],
+                vec![("starts/x.md", own), ("starts/x.es.md", &foreign)],
+            ] {
+                let got = admitted(&files);
+                let refused = matches!(&got, Err(Refusal::BadStart { why: FOREIGN, .. }));
+                assert!(refused, "{said}: {got:?}");
+            }
+        }
+    }
 }
 
 #[test]

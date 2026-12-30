@@ -5,7 +5,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { useAttended } from "../attended";
 import { firstWords, kindName, titleOf } from "../diagrams";
 import { t } from "../locales";
-import type { Creating } from "../plugins/creating";
+import type { CreatingBlock } from "../plugins/creating";
 import { MERMAID } from "../plugins/host";
 import { type LentIn, lentAnywhere, lentIn } from "../plugins/lending";
 import { blockPictures, pictureKey } from "../plugins/pictures";
@@ -60,7 +60,7 @@ export default function DiagramFinder({
   onPick,
   onError,
 }: Readonly<{
-  create: Creating;
+  create: CreatingBlock;
   onPick: (source: string) => void;
   onError?: (problem: unknown) => void;
 }>) {

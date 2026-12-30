@@ -1,4 +1,5 @@
 import { docNewDiagram } from "./api/documents";
+import type { PluginStarted } from "./api/plugins";
 import { docNew, docWrite } from "./core";
 import { docCard } from "./markdown";
 import { type Creating, startedAs } from "./plugins/creating";
@@ -25,8 +26,12 @@ export interface Drafted {
   readonly source: string;
 }
 
-const written = async (said: string, folder: string | undefined, source: string, fence: string) => {
-  const head = `# ${said}\n\n`;
+const written = async (
+  said: string,
+  folder: string | undefined,
+  { source, fence, header = "" }: PluginStarted,
+) => {
+  const head = `${header}# ${said}\n\n`;
   const made = await docNewDiagram(folder);
   await docWrite(made.id, `${head}${fence}\n`);
   return { id: made.id, title: said, folder, at: new TextEncoder().encode(head).length, source };
@@ -40,6 +45,5 @@ export const draftedBy = async (
 ): Promise<Drafted> => {
   const said = name.trim();
   if (!said) throw new Error("untitled");
-  const { source, fence } = await startedAs(create, start);
-  return written(said, into, source, fence);
+  return written(said, into, await startedAs(create, start));
 };

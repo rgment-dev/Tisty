@@ -42,6 +42,12 @@ pub(crate) fn asked_for(
             cards
                 .any(chosen)
                 .then_some("a card over the folders chosen")
+        })
+        .or_else(|| {
+            let mut creates = contributes.create.iter();
+            creates
+                .any(|one| one.language.is_none())
+                .then_some("a document to start from")
         });
     match what {
         Some(what) => Err(Refusal::ApiBehind { what, api: BY }),
