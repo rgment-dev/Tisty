@@ -891,11 +891,24 @@ impl Reading<'_> {
             return false;
         };
         let before = line.trim_matches(['#', '*', '-', ' ']);
-        before.len() <= FARTHEST
+        !self.is_what_tests_do(before)
+            && before.len() <= FARTHEST
             && before.split_whitespace().count() <= 5
             && before.chars().all(|one| {
                 one.is_alphanumeric() || matches!(one, ' ' | '\'' | '(' | ')' | '-' | '.')
             })
+    }
+
+    // The tests that pass: a verb there, and no password.
+    fn is_what_tests_do(&self, before: &str) -> bool {
+        let last = before.split_whitespace().next_back().unwrap_or_default();
+        self.name().eq_ignore_ascii_case("pass")
+            && [
+                "that", "which", "they", "all", "must", "should", "to", "now", "not", "tests",
+                "checks", "cases",
+            ]
+            .iter()
+            .any(|one| last.eq_ignore_ascii_case(one))
     }
 
     // A column of a table has nothing else in its cell.

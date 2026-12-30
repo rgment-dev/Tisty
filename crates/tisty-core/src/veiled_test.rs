@@ -1466,6 +1466,28 @@ fn what_stands_under_a_name_is_hidden_by_itself_and_as_far_as_it_goes() {
 }
 
 #[test]
+fn a_day_a_setting_or_a_test_under_a_name_is_none_of_its_own() {
+    for text in [
+        "Password:\n2026-12-30",
+        "## Token\n\n```\nTISTY_FLAGS=plugin_api_next2\n```",
+        "tests that pass:\ntest_login2",
+        "The tests that pass:\n- test_login2\n- test_logout3",
+        "## Checks that must pass\n\nbuild_x64",
+    ] {
+        assert_eq!(hid(text).text, text);
+    }
+    for (text, secret) in [
+        ("password:\n  2026-12-30", "2026-12-30"),
+        ("## Password\n\nDB_PASSWORD=hunter2x", "hunter2x"),
+        ("## Token\n\nabcDEF123456==", "abcDEF123456"),
+        ("The wifi pass:\nhunter2x9", "hunter2x9"),
+        ("pass:\nhunter2x9", "hunter2x9"),
+    ] {
+        assert!(!hid(text).text.contains(secret), "{text:?}");
+    }
+}
+
+#[test]
 fn what_lines_up_with_a_wrapped_key_is_no_part_of_it() {
     let first = format!("LS0tLS1CRUdJTiBSU0Eg{}", "QUJD".repeat(14));
     let said = hid(&format!("  tls.key: {first}\n  app.env: prod\n")).text;
