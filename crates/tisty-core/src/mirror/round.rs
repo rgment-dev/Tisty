@@ -11,7 +11,7 @@ use super::{
     decide, weigh,
 };
 use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
-use crate::pieces::Piece;
+use crate::pieces::{Piece, connects_by_name, connects_by_words};
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
@@ -398,6 +398,14 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
             ..Meant::waits(Why::Unfit)
         };
     };
+    let sides = [now.as_deref(), Some(here.as_slice())];
+    let mut sides = sides.into_iter().flatten();
+    if connects_by_name(one.root, &one.at) || sides.any(|file| connects_by_words(&one.at, file)) {
+        return Meant {
+            there: seen,
+            ..Meant::waits(Why::Connects)
+        };
+    }
     let print = printed(&here);
     if away(book, one, emptied, &print) {
         return Meant {
