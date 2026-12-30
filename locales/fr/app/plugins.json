@@ -442,6 +442,8 @@
   "pluginLinkGoneTitle": "{{name}} ne demande plus d'ouvrir ce lien",
   "pluginLinkGone": "Rien n'a été ouvert.",
   "pluginLinkWhy": "Il est dans un document, et Tisty ne peut pas être sûr que tu l'as écrit.",
+  "pluginLinkOwnWords": "Il est dans un texte de l'extension, pas dans un de tes documents.",
+  "pluginLinkUnread": "Va à la fin de l'adresse pour pouvoir l'ouvrir.",
   "pluginLinkSite": "En l'ouvrant, le site reçoit l'adresse complète.",
   "pluginLinkMail": "Il s'ouvre dans ton programme de courrier, avec ce que dit l'adresse.",
   "pluginLinkMore": "Il porte des données ajoutées : ce qui suit « ? » ou « # ». Vérifie qu'il n'y a rien à toi dedans.",

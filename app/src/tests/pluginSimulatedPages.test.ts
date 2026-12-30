@@ -92,7 +92,8 @@ describe("the pages of the simulated Tisty", () => {
   const real = new Map<string, Set<string>>();
   const drawing = Object.keys(readsToDraw(plugin.id));
   const rest = Object.keys(FILES).filter((page) => page !== "block-picture");
-  for (const method of everywhere) if (!drawing.includes(method)) real.set(method, new Set(rest));
+  for (const method of everywhere)
+    if (!drawing.includes(method) && !later(method)) real.set(method, new Set(rest));
   for (const [page, file] of Object.entries(FILES))
     for (const method of givenBy(read(file)))
       if (!everywhere.includes(method) && !later(method))

@@ -160,6 +160,8 @@ pub trait Leaves {
 pub struct Link {
     /// The site the person may let it open from now on.
     pub site: Option<String>,
+    /// It is in words the plugin gave, and in no document.
+    pub own_words: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
@@ -235,6 +237,7 @@ pub struct Shown {
     with_key: Option<String>,
     /// Whether it opens a link the person pressed, and the site they may let through from now on.
     link: bool,
+    own_words: bool,
     site: Option<String>,
 }
 
@@ -490,6 +493,7 @@ fn asked(who: Who, leaving: Leaving, link: Option<Link>) -> Asked {
             keys,
             with_key,
             link: link.is_some(),
+            own_words: link.is_some_and(|one| one.own_words),
         },
         held: Arc::new(held),
         stage: Stage::Waiting,
