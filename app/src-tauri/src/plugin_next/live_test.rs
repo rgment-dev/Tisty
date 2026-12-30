@@ -1,0 +1,294 @@
+use std::cell::{Cell, RefCell};
+
+use super::*;
+
+fn key(window: &str, plugin: &str, watch: &str) -> Key {
+    Key {
+        window: window.to_owned(),
+        plugin: plugin.to_owned(),
+        watch: watch.to_owned(),
+    }
+}
+
+fn watch(grows: bool) -> Watch {
+    Watch {
+        method: Method::TasksList,
+        args: json!({}),
+        grows,
+        heard: Mutex::default(),
+    }
+}
+
+fn holding(granted: &[&str]) -> Installed {
+    let held: Vec<Value> = granted
+        .iter()
+        .map(|id| json!({ "id": id, "required": false, "reach": "everything" }))
+        .collect();
+    let record = json!({
+        "id": "kanban-board", "name": "Kanban", "version": "1.0.0", "api": "1.0.0",
+        "print": "abc", "provenance": "loose", "declared": held, "granted": held,
+    });
+    Installed::read(record.to_string().as_bytes()).unwrap()
+}
+
+fn refused(record: &Installed, method: &str, args: Value) -> Fault {
+    watch_of(record, method, args).map(|_| ()).unwrap_err()
+}
+
+fn same() -> impl Fn() -> Arc<State> {
+    let state = Arc::new(State::default());
+    move || Arc::clone(&state)
+}
+
+#[test]
+fn only_what_the_plugin_may_read_is_watched() {
+    let record = holding(&["tasks.read", "network.fetch", "processes.run"]);
+    for name in [
+        "network.fetch",
+        "processes.run",
+        "live.watch",
+        "ui.copy",
+        "no.such",
+    ] {
+        assert_eq!(
+            refused(&record, name, json!({})).why,
+            Refused::Unfit,
+            "{name}"
+        );
+    }
+    for name in [
+        "docs.list",
+        "docs.draw",
+        "links.getNetwork",
+        "store.get",
+        "settings.get",
+    ] {
+        let why = refused(&record, name, json!({})).why;
+        assert_eq!(why, Refused::Denied, "{name}");
+    }
+    let (_, wakes) = watch_of(&record, "tasks.list", Value::Null).unwrap();
+    assert_eq!(wakes, ["tasks", "docs"]);
+}
+
+#[test]
+fn it_comes_whole_so_no_page_of_it_is_asked_for() {
+    let record = holding(&["tasks.read"]);
+    let after = json!({ "after": "01JH2Z8Q4W3N7RV5KX0M9TCDEF" });
+    assert_eq!(refused(&record, "tasks.list", after).why, Refused::Invalid);
+    assert!(watch_of(&record, "tasks.list", json!({ "after": null })).is_ok());
+    assert_eq!(
+        refused(&record, "tasks.list", json!([])).why,
+        Refused::Invalid
+    );
+    let long = json!({ "list": "x".repeat(LONGEST_ARGS) });
+    assert_eq!(refused(&record, "tasks.list", long).why, Refused::TooBig);
+}
+
+#[test]
+fn with_nobody_left_watching_nothing_is_wanted() {
+    let watches = Watches::default();
+    assert!(!watches.any());
+    watches.begin(key("main", "a", "1"), watch(false)).unwrap();
+    watches.begin(key("doc", "a", "1"), watch(false)).unwrap();
+    let again = watches.begin(key("main", "a", "1"), watch(false));
+    assert_eq!(again, Err(Refused::Invalid));
+    watches.forget("doc");
+    assert!(watches.any());
+    watches.end(|one| *one == key("main", "a", "1"));
+    assert!(!watches.any());
+}
+
+#[test]
+fn a_plugin_that_watches_too_much_leaves_room_to_the_others() {
+    let watches = Watches::default();
+    for nth in 0..MOST_OF_A_PLUGIN {
+        let one = key("main", "a", &nth.to_string());
+        watches.begin(one, watch(false)).unwrap();
+    }
+    let full = watches.begin(key("doc", "a", "more"), watch(false));
+    assert_eq!(full, Err(Refused::Full));
+    assert!(watches.begin(key("main", "b", "1"), watch(false)).is_ok());
+}
+
+#[test]
+fn what_was_already_heard_is_not_told_again() {
+    let kept = watch(false);
+    let said = json!({ "items": [1, 2], "next": null });
+    let first = kept.news(said.clone(), false).unwrap();
+    assert_eq!((first.kind, &first.value), (LiveKind::Whole, &said));
+    assert_eq!(kept.news(said.clone(), false), None);
+    assert!(kept.news(said, true).is_some());
+    let other = kept
+        .news(json!({ "items": [1], "next": null }), false)
+        .unwrap();
+    assert_eq!(other.value["items"], json!([1]));
+}
+
+#[test]
+fn of_what_only_grows_comes_what_is_new_or_was_said_anew() {
+    let kept = watch(true);
+    kept.news(json!({ "state": "working", "items": ["a", "b"] }), false);
+    let more = kept
+        .news(json!({ "state": "idle", "items": ["a", "B", "c"] }), false)
+        .unwrap();
+    assert_eq!(more.kind, LiveKind::More);
+    assert_eq!(more.value, json!({ "state": "idle", "items": ["B", "c"] }));
+    let shorter = kept.news(json!({ "state": "idle", "items": ["a"] }), false);
+    assert_eq!(shorter.unwrap().kind, LiveKind::Whole);
+    let afresh = kept.news(json!({ "state": "idle", "items": ["a", "b"] }), true);
+    assert_eq!(afresh.unwrap().kind, LiveKind::Whole);
+}
+
+#[test]
+fn a_reach_that_changed_meanwhile_ends_it_only_when_it_may_no_longer_be_read() {
+    let method = Method::TasksList;
+    assert_eq!(cut_off(None, method), Refused::Stopped);
+    let less = holding(&["docs.read"]);
+    assert!(matches!(cut_off(Some(&less), method), Refused::Lacks(_)));
+    assert_eq!(
+        cut_off(Some(&holding(&["tasks.read"])), method),
+        Refused::Busy
+    );
+}
+
+#[test]
+fn every_page_comes_as_one() {
+    let one = |_: Method, args: &Value| {
+        Ok(match args["after"].as_str() {
+            None => json!({ "items": [1, 2], "next": "2", "veiled": 1 }),
+            Some("2") => json!({ "items": [3], "next": "3", "veiled": 2 }),
+            _ => json!({ "items": [4], "next": null, "veiled": 0 }),
+        })
+    };
+    let said = whole(Method::TasksList, &json!({}), &one, &same()).unwrap();
+    assert_eq!(
+        said,
+        json!({ "items": [1, 2, 3, 4], "next": null, "veiled": 3 })
+    );
+}
+
+#[test]
+fn pages_of_two_moments_are_never_put_together() {
+    let moved = Cell::new(0);
+    let one = |_: Method, args: &Value| {
+        moved.set(moved.get() + 1);
+        Ok(match args["after"].is_null() {
+            true => json!({ "items": [moved.get()], "next": "1" }),
+            false => json!({ "items": [moved.get()], "next": null }),
+        })
+    };
+    let still = Arc::new(State::default());
+    let states = RefCell::new(vec![Arc::clone(&still), still]);
+    let now = || states.borrow_mut().pop().unwrap_or_default();
+    let said = whole(Method::TasksList, &json!({}), &one, &now);
+    assert_eq!(said.unwrap()["items"], json!([1, 2]));
+    let never = || Arc::new(State::default());
+    let said = whole(Method::TasksList, &json!({}), &one, &never);
+    assert_eq!(said.unwrap_err().why, Refused::Busy);
+}
+
+#[test]
+fn a_page_that_leads_to_itself_ends() {
+    let one = |_: Method, _: &Value| Ok(json!({ "items": [1], "next": "1" }));
+    let said = whole(Method::TasksList, &json!({}), &one, &same());
+    assert_eq!(said.unwrap_err().why, Refused::Failed);
+}
+
+#[test]
+fn what_is_too_long_is_said_so_before_it_is_all_held() {
+    let page = "x".repeat(1_000_000);
+    let asked = Cell::new(0);
+    let one = |_: Method, _: &Value| {
+        asked.set(asked.get() + 1);
+        Ok(json!({ "items": [page], "next": asked.get().to_string() }))
+    };
+    let said = whole(Method::TasksList, &json!({}), &one, &same());
+    assert_eq!(said.unwrap_err().why, Refused::TooBig);
+    assert!(asked.get() <= LONGEST_WHOLE / page.len() + 1);
+}
+
+#[test]
+fn a_long_document_comes_whole_with_the_print_of_all_of_it() {
+    let words = ["uno ", "dos"];
+    let one = |method: Method, args: &Value| {
+        Ok(match (method, args["after"].is_null()) {
+            (Method::DocsListEntries, _) => json!({ "print": print_of_text("uno dos") }),
+            (_, true) => {
+                json!({ "body": { "text": words[0], "cut": true }, "next": "4", "print": null })
+            }
+            _ => json!({ "body": { "text": words[1], "cut": false }, "next": null, "print": null }),
+        })
+    };
+    let said = whole(Method::DocsGet, &json!({ "id": "x" }), &one, &same()).unwrap();
+    assert_eq!(said["body"], json!({ "text": "uno dos", "cut": false }));
+    assert_eq!(said["print"], json!(print_of_text("uno dos")));
+}
+
+#[test]
+fn what_is_drawn_is_what_the_document_says_now() {
+    let drawn = RefCell::new(Vec::new());
+    let one = |method: Method, args: &Value| {
+        Ok(match method {
+            Method::DocsListEntries => json!({ "print": "now" }),
+            _ => {
+                drawn.borrow_mut().push(args["print"].clone());
+                json!({ "items": [], "next": null })
+            }
+        })
+    };
+    let args = json!({ "id": "x", "print": "long ago" });
+    whole(Method::DocsDraw, &args, &one, &same()).unwrap();
+    assert_eq!(drawn.into_inner(), [json!("now")]);
+}
+
+#[test]
+fn whoever_watches_hears_of_the_links_read_after_a_save_and_no_more() {
+    let watches = Watches::default();
+    watches.owes_links("nobody");
+    watches.begin(key("main", "a", "1"), watch(false)).unwrap();
+    watches.begin(key("main", "b", "1"), watch(false)).unwrap();
+    watches.end(|one| one.plugin == "b");
+    assert_eq!(watches.links_owed(), ["a"]);
+    assert_eq!(watches.links_owed(), ["a"]);
+    assert!(watches.links_owed().is_empty());
+    watches.owes_links("a");
+    assert_eq!(watches.links_owed(), ["a"]);
+}
+
+#[test]
+fn what_a_type_of_document_lets_out_reaches_every_plugin_that_watches() {
+    let was = State::default();
+    let mut now = State::default();
+    assert!(!plugin_events::types_judged((&was, &now)));
+    let kind = "recipe".to_owned();
+    now.policies.kinds.insert(kind, Default::default());
+    assert!(plugin_events::types_judged((&was, &now)));
+}
+
+#[test]
+fn what_no_event_says_wakes_only_what_is_made_with_it() {
+    let around = |day, diagrams: Option<&str>| {
+        Some(Around {
+            day: jiff::civil::date(2026, 12, day),
+            sync: None,
+            diagrams: diagrams.map(str::to_owned),
+        })
+    };
+    let mut seen = Surroundings::default();
+    assert!(seen.moved(None).is_empty());
+    assert_eq!(seen.moved(around(1, None)), [TASKS, DOCS, SYNC]);
+    assert!(seen.moved(around(1, None)).is_empty());
+    assert_eq!(seen.moved(around(1, Some("diagrams"))), [DOCS]);
+    assert_eq!(seen.moved(around(2, Some("diagrams"))), [TASKS, DOCS]);
+}
+
+#[test]
+fn what_is_watched_is_never_told_as_pressed_and_always_waits_as_the_read_it_is() {
+    let args = json!({ "of": { "doc": "x" } });
+    for name in ["tasks.list", "docs.draw", "store.getAll", "history.list"] {
+        let method = Method::named(name).unwrap();
+        let (asked, with, hand) = by_itself(method, &args);
+        assert_eq!((asked, with, hand), (method, &args, None), "{name}");
+        assert!(patience(method).is_some(), "{name}");
+    }
+}

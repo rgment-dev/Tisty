@@ -229,6 +229,11 @@ test("an addition needs a new minor version", () => {
   assert.deepEqual(released("1.1.0", [{}], now), []);
 });
 
+test("a call that may be watched goes on being so", () => {
+  adds({}, { "x-tisty-watch": true });
+  breaks({ "x-tisty-watch": true }, {});
+});
+
 test("a new major lets go of what was deprecated in the version before and nothing else", () => {
   const old = { ...TEXT, deprecated: true };
   assert.deepEqual(released("2.0.0", [{ deprecated: true }], []), []);

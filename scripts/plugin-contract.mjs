@@ -292,6 +292,8 @@ const membersOf = (code) => {
   return body.split(/(?<=;\n)(?= {2}(?:\/\*\*|readonly |"))/).filter((one) => one.trim());
 };
 
+const memberName = (code) => bare(code).match(/^(?:readonly )?"?([^"?:]+)"?\??:/)?.[1];
+
 /** The area of the calls each shape is of, for those that only one area uses. */
 function areasOf({ methods, components: { schemas } }) {
   const areas = {};
@@ -307,6 +309,21 @@ function areasOf({ methods, components: { schemas } }) {
   return (name) => (areas[name]?.size === 1 ? [...areas[name]][0] : "shared");
 }
 
+/** The shapes the minor before has that say something else now, with those that hold one of them however deep. */
+function changedIn(was, is) {
+  const changed = new Set([...is].filter(([name, code]) => was.has(name) && bare(was.get(name)) !== bare(code)).map(([name]) => name));
+  for (let before = -1; before !== changed.size; ) {
+    before = changed.size;
+    for (const [name, code] of is) if (was.has(name) && mentions(code, changed)) changed.add(name);
+  }
+  return changed;
+}
+
+const mentions = (code, names) => [...wordsIn(bare(code))].some((one) => names.has(one));
+
+// As the formatter sorts what is imported.
+const byName = (a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1);
+
 // Laid out as the window's formatter would, which reads these files too.
 function overBefore(name, but) {
   const head = `export interface ${name}`;
@@ -321,12 +338,11 @@ function overBefore(name, but) {
   return `${head}\n  extends Omit<\n    Before.${name},\n${rest}\n  >`;
 }
 
-function gainedBy(contract, was, is) {
+function gainedBy(was, is) {
   const gained = [];
-  const grew = new Set([...is].filter(([name, code]) => was.has(name) && bare(was.get(name)) !== bare(code)).map(([name]) => name));
-  const over = (one) => [...wordsIn(one)].some((word) => grew.has(word));
+  const changed = changedIn(was, is);
   for (const [name, code] of is) {
-    if (name === "TistyCall" || (was.has(name) && bare(was.get(name)) === bare(code))) continue;
+    if (name === "TistyCall" || (was.has(name) && !changed.has(name))) continue;
     // One that took nothing has no members to keep, so what it gained is all of it.
     const none = bare(was.get(name) ?? "") === `export type ${name} = Record<string, never>;`;
     if (!was.has(name) || none || !/^export interface /m.test(code)) {
@@ -336,11 +352,14 @@ function gainedBy(contract, was, is) {
     const old = new Set(membersOf(was.get(name)).map(bare));
     const all = membersOf(code);
     const fresh = all.filter((one) => !old.has(bare(one)));
-    if (all.length - fresh.length !== old.size) throw new Error(`${name} no longer says what the minor before it does`);
-    // Left as it was, one that names a shape that grew would still name the old one.
-    const again = all.filter((one) => old.has(bare(one)) && over(one));
-    const but = again.map((one) => bare(one).match(/^(?:readonly )?"?([\w.]+)"?\??:/)[1]);
-    gained.push([name, `${overBefore(name, but.sort())} {\n${[...fresh, ...again].join("")}}\n`]);
+    // Left as it was, one that names a shape that changed would still name the old one.
+    const again = all.filter((one) => old.has(bare(one)) && mentions(one, changed));
+    const told = [...fresh, ...again];
+    const stay = new Set(all.filter((one) => !told.includes(one)).map(bare));
+    const but = [...old].filter((one) => !stay.has(one)).map(memberName);
+    const names = new Set(told.map(memberName));
+    if (but.some((one) => !names.has(one))) throw new Error(`${name} no longer says what the minor before it does`);
+    gained.push([name, `${overBefore(name, but.sort())} {\n${told.join("")}}\n`]);
   }
   return gained;
 }
@@ -350,7 +369,7 @@ const WHOLE = new Set(["PluginMethods", "Refusal", "RefusalData", "TistyMethods"
 /** What one minor says that the one before does not, over the types of that one and by area: a shape that only gained is the old one and what it gained. */
 export function gainedOf(before, contract) {
   const was = declaredIn(typesOf(before));
-  const gained = gainedBy(contract, was, declaredIn(typesOf(contract)));
+  const gained = gainedBy(was, declaredIn(typesOf(contract)));
   const own = new Set(gained.map(([name]) => name));
   const areaOf = areasOf(contract);
   const files = {};
@@ -358,7 +377,7 @@ export function gainedOf(before, contract) {
     const file = WHOLE.has(one[0]) ? "calls" : areaOf(one[0]);
     files[file] = [...(files[file] ?? []), one];
   }
-  const old = [...was.keys()].filter((name) => !own.has(name)).sort();
+  const old = [...was.keys()].filter((name) => !own.has(name)).sort(byName);
   const written = Object.entries(files).map(([file, some]) => {
     const body = some.map(([, code]) => code).join("\n");
     const words = wordsIn(body);
@@ -366,7 +385,7 @@ export function gainedOf(before, contract) {
     if (stale) throw new Error(`${stale} is taken as it was, over a shape that changed`);
     const beside = Object.keys(files).filter((one) => one !== file).sort();
     const whole = words.has("Before") ? 'import type * as Before from "tisty-api";\n' : "";
-    const imports = whole + taken(body, { "": old }).replace('"./"', '"tisty-api"') + taken(body, Object.fromEntries(beside.map((one) => [one, files[one].map(([name]) => name).sort()])));
+    const imports = whole + taken(body, { "": old }).replace('"./"', '"tisty-api"') + taken(body, Object.fromEntries(beside.map((one) => [one, files[one].map(([name]) => name).sort(byName)])));
     return [`${file}.ts`, `${CONTRACT_HEAD}\n${imports}${imports && "\n"}${body}`];
   });
   const index = Object.keys(files).sort().map((file) => `export type * from "./${file}";\n`);
@@ -413,7 +432,12 @@ export function doorsOf(contract, before) {
     if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
     const does = doesOf(one);
     const ids = of.map(({ id }) => id);
-    return `  ${JSON.stringify(one.name)}: { any: [${ids.map((id) => JSON.stringify(id)).join(", ")}], does: "${does}" },\n`;
+    const any = `any: [${ids.map((id) => JSON.stringify(id)).join(", ")}]`;
+    const flat = `  ${JSON.stringify(one.name)}: { ${any}, does: "${does}" },`;
+    if (flat.length <= LONGEST_LINE) return `${flat}\n`;
+    const each = ids.map((id) => `      ${JSON.stringify(id)},\n`).join("");
+    const list = `    ${any},`.length <= LONGEST_LINE ? any : `any: [\n${each}    ]`;
+    return `  ${JSON.stringify(one.name)}: {\n    ${list},\n    does: "${does}",\n  },\n`;
   };
   const lines = [...new Set(gained.map(familyOf))].sort().flatMap((family) => [
     `  // ${family}\n`,

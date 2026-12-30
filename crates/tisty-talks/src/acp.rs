@@ -13,7 +13,8 @@ const STEPS_AT_MOST: usize = 200;
 const OFFERED_AT_MOST: usize = 500;
 const ANSWERS_AT_MOST: usize = 50;
 const LONGEST_NAME: usize = 1024;
-const LONGEST_PATH: usize = 32 * 1024;
+const LONGEST_TITLE: usize = 16 * 1024;
+const LONGEST_PATH: usize = 4096;
 /// Blank enough to push what comes after it out of sight.
 const BLANK_AT_MOST: usize = 100;
 
@@ -27,9 +28,7 @@ fn name(of: &Value, key: &str) -> Option<String> {
 }
 
 fn title(of: &Value, key: &str) -> Option<String> {
-    let mut title = text(of, key)?;
-    title.truncate(title.floor_char_boundary(LONGEST_NAME));
-    Some(title)
+    Some(fitting(text(of, key)?, LONGEST_TITLE).0)
 }
 
 fn all<'a>(of: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> + use<'a> {
@@ -188,11 +187,17 @@ pub fn words(content: &Value) -> Option<&str> {
     }
 }
 
-fn cut(mut said: String) -> (String, bool) {
-    if said.len() <= TEXT_AT_MOST {
+fn cut(said: String) -> (String, bool) {
+    fitting(said, TEXT_AT_MOST)
+}
+
+/// As much of it as fits, by whole lines: half a password reads as any other word.
+fn fitting(mut said: String, most: usize) -> (String, bool) {
+    if said.len() <= most {
         return (said, false);
     }
-    said.truncate(said.floor_char_boundary(TEXT_AT_MOST));
+    let fits = &said[..said.floor_char_boundary(most)];
+    said.truncate(fits.rfind('\n').unwrap_or_default());
     (said, true)
 }
 
@@ -226,6 +231,8 @@ pub fn no_tool() -> Tool {
         diffs: Vec::new(),
         output: None,
         cut: false,
+        unended: false,
+        from: Vec::new(),
     }
 }
 
@@ -246,6 +253,8 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
     }
     if let Some(status) = said["status"].as_str() {
         tool.step = step(status);
+        // With no word of what it brought, that is still what it was as it was left.
+        tool.unended &= !said["content"].is_array();
     }
     if said["locations"].is_array() {
         let paths = all(said, "locations").filter_map(path);
@@ -268,16 +277,13 @@ fn odd(said: &Value, right: fn(&Value) -> bool) -> bool {
 fn content_told(tool: &mut Tool, said: &Value) {
     let mut room = TEXT_AT_MOST;
     let mut keep = |said: String| {
-        let (mut said, mut short) = cut(said);
-        if said.len() > room {
-            said.truncate(said.floor_char_boundary(room));
-            short = true;
-        }
+        let (said, short) = fitting(said, room);
         room -= said.len();
         (said, short)
     };
     let mut output = String::new();
     tool.diffs.clear();
+    tool.from.clear();
     for one in all(said, "content") {
         match one["type"].as_str() {
             Some("diff") if tool.diffs.len() < DIFFS_AT_MOST => {
@@ -306,6 +312,7 @@ fn content_told(tool: &mut Tool, said: &Value) {
                 };
                 tool.cut |= odd(from, Value::is_string);
                 let from = from.as_str();
+                tool.from.extend(from.map(str::to_owned));
                 let said = from.map_or_else(|| said.to_owned(), |from| format!("{from}\n{said}"));
                 let (said, short) = keep(said);
                 tool.cut |= short;
@@ -331,7 +338,7 @@ pub fn plan(said: &Value) -> Vec<Planned> {
     let mut steps: Vec<Planned> = all(said, "entries").filter_map(planned).collect();
     steps.truncate(STEPS_AT_MOST);
     for one in &mut steps {
-        one.text.truncate(one.text.floor_char_boundary(room));
+        one.text = fitting(std::mem::take(&mut one.text), room).0;
         room -= one.text.len();
     }
     steps
@@ -482,11 +489,11 @@ fn hides(text: &str) -> bool {
         // A file may begin with its mark, and emoji are joined by one that takes no room.
         let meant = match one {
             '\u{FEFF}' => before.is_none(),
-            '\u{200D}' => before.is_some_and(|before| before > '\u{2000}'),
+            '\u{200D}' => before.is_some_and(|before| before > '\u{2100}'),
             _ => false,
         };
         before = Some(one);
-        blank > BLANK_AT_MOST || (unseen(one) && !meant)
+        blank >= BLANK_AT_MOST || (unseen(one) && !meant)
     })
 }
 
@@ -494,7 +501,7 @@ fn hides(text: &str) -> bool {
 fn unseen(one: char) -> bool {
     (one.is_control() && !matches!(one, '\n' | '\r' | '\t'))
         || matches!(one,
-            '\u{AD}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
+            '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
             | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{E0000}'..='\u{E0FFF}' | '\u{115F}' | '\u{1160}' | '\u{2800}' | '\u{3164}' | '\u{FFA0}')
 }
 
