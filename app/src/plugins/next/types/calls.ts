@@ -440,7 +440,8 @@ export interface TistyMethods
   /**
    * Opens the window where the person decides. It may mark an answer to begin with, and the person
    * decides. It never tells what they chose: reviews.list no longer brings it once they have.
-   * Permission `reviews.read` (medium). Since 1.1.
+   * Permission `reviews.read` (medium) or `mirror.in` (risky) or `mirror.out` (critical). Since
+   * 1.1.
    */
   "reviews.open": { args: ReviewsOpenArgs; value: Opened };
   /**

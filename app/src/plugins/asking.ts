@@ -7,6 +7,7 @@ import type {
   HookTools,
   Lacks,
 } from "tisty-api";
+import type { ClashShown } from "../api/clashes";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { SiteLooked } from "../api/pluginGivenSites";
 import type { MirrorsShown } from "../api/pluginMirrors";
@@ -225,6 +226,14 @@ export interface DraftAsked {
   settle(whom: DraftWhom | null): Promise<void>;
 }
 
+/** A file and its document that say something else, for the person to keep one. */
+export interface ClashAsked {
+  readonly kind: "clash";
+  readonly plugin: string;
+  readonly clash: ClashShown;
+  readonly leaning: ReviewLeaning | null;
+}
+
 /** What a plugin proposed, for the person to take or leave. */
 export interface ReviewAsked {
   readonly kind: "review";
@@ -286,6 +295,7 @@ export type Asked = AskedBy &
     | DraftAsked
     | ChangeAsked
     | ReviewAsked
+    | ClashAsked
     | ImportAsked
     | SyncAsked
   );

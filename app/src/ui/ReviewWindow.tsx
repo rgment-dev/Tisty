@@ -134,15 +134,19 @@ function Part({
   );
 }
 
-function Whole({
+/** What changes when it is too much to set side by side: each side whole, told once both were read. */
+export function WholeWords({
   looked,
   long,
   why,
+  heads,
   onSeen,
 }: Readonly<{
   looked: Looked;
   long: NonNullable<Looked["long"]>;
   why: string;
+  /** What each is called: what goes, and what comes. */
+  heads: readonly [Word, Word];
   onSeen: (looked: Looked) => void;
 }>) {
   const parts = (["goes", "comes"] as const).filter((one) => long[one] !== "");
@@ -161,7 +165,7 @@ function Whole({
       {parts.map((one) => (
         <Part
           key={one}
-          head={one === "goes" ? "reviewGoes" : "reviewComes"}
+          head={heads[one === "goes" ? 0 : 1]}
           text={long[one]}
           looked={looked}
           why={why}
@@ -295,7 +299,15 @@ export default function ReviewWindow({
           />
         )}
         {leaves?.uneven && <p className="mt-2 text-hue-amber">{t("reviewUneven")}</p>}
-        {leaves && long && <Whole looked={leaves.looked} long={long} why={why} onSeen={setRead} />}
+        {leaves && long && (
+          <WholeWords
+            looked={leaves.looked}
+            long={long}
+            why={why}
+            heads={["reviewGoes", "reviewComes"]}
+            onSeen={setRead}
+          />
+        )}
         {leaves?.looked.onlyEndings && <p className="mt-3 text-soft">{t("pluginWriteEndings")}</p>}
         {leaves && !long && !leaves.looked.onlyEndings && (
           <ComparedLines

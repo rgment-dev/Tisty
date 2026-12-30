@@ -22,7 +22,7 @@ pub const FAMILY: Family = Family {
     doors: &[
         writes("reviews.propose", &[PROPOSE]).ready(),
         reads("reviews.list", &[READ]).ready(),
-        asks("reviews.open", &[READ]).ready(),
+        asks("reviews.open", &[READ, "mirror.in", "mirror.out"]).ready(),
         writes("reviews.drop", &[PROPOSE]).ready(),
     ],
 };
@@ -123,7 +123,7 @@ pub enum ReviewLeaning {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ReviewsOpen {
-    /// Which one, as reviews.list or a write names it.
+    /// Which one, as reviews.list, mirror.list or a write names it.
     pub review: Text<LONGEST_REVIEW>,
     /// The print of the words the plugin saw waiting. When others wait there by now, it is refused and not opened.
     #[serde(default)]

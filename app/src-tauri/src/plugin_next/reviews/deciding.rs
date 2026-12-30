@@ -94,9 +94,9 @@ pub struct Leaves {
 /// All of what changes, one way or the other: the yes is only for words the person had in front.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Looked {
+pub(crate) struct Looked {
     /// Side by side, line by line, with what stays as it is around them.
-    pub(super) lines: Vec<Line>,
+    pub(crate) lines: Vec<Line>,
     pub(super) only_endings: bool,
     /// The lines end another way too, beside what changes in them.
     endings: bool,
@@ -106,14 +106,20 @@ pub(super) struct Looked {
     veiled: bool,
 }
 
+impl Looked {
+    pub(crate) fn veiled(&self) -> bool {
+        self.veiled
+    }
+}
+
 #[derive(Debug, PartialEq, Serialize)]
-pub(super) struct Long {
+pub(crate) struct Long {
     pub(super) goes: String,
     pub(super) comes: String,
 }
 
 /// Compared with nothing covered, so a line whose secret changes is told as one that does.
-fn looked(was: &str, will: &str, bared: bool) -> Looked {
+pub(crate) fn looked(was: &str, will: &str, bared: bool) -> Looked {
     let plain = |text: &str| String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned();
     let (was, will) = (plain(was), plain(will));
     let mut veils = veils_in(&was);

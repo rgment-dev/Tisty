@@ -370,7 +370,7 @@ impl Meant {
 }
 
 /// What its file says now, once it may be looked at.
-fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
+pub(super) fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
     if one.paused {
         return Err(Why::Paused);
     }
@@ -386,22 +386,31 @@ fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
     on_disk(&one.at).map_err(|why| said(&why))
 }
 
+/// What was last known of its file, and how what goes to it ends its lines.
+pub(super) fn agreed<'b>(
+    book: &'b Book,
+    one: &Thing,
+    now: Option<&[u8]>,
+) -> (Option<&'b Row>, Finish) {
+    // Written from another document, the file is only what Tisty left there while nobody touched it since.
+    let base = book
+        .row(&one.at)
+        .filter(|row| row.doc == one.doc || now.is_some_and(|now| printed(now) == row.file));
+    let finish = match (base, now) {
+        (Some(row), _) => row.finish,
+        (None, Some(now)) => found(one.form, now),
+        (None, None) => one.born,
+    };
+    (base, made_plain(one, finish))
+}
+
 fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
     let now = match looked(one) {
         Ok(now) => now,
         Err(why) => return Meant::waits(why),
     };
     let seen = now.as_deref().map(printed);
-    // Written from another document, the file is only what Tisty left there while nobody touched it since.
-    let base = book
-        .row(&one.at)
-        .filter(|row| row.doc == one.doc || seen.as_ref() == Some(&row.file));
-    let finish = match (base, &now) {
-        (Some(row), _) => row.finish,
-        (None, Some(now)) => found(one.form, now),
-        (None, None) => one.born,
-    };
-    let finish = made_plain(one, finish);
+    let (base, finish) = agreed(book, one, now.as_deref());
     let Ok(here) = one.form.written(one.words, finish) else {
         return Meant {
             there: seen,
