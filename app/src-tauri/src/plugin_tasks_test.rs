@@ -1211,21 +1211,122 @@ fn one_still_standing_answers_before_a_newer_one_the_person_dropped() {
     assert_eq!(told, json!({ "id": standing, "created": false }));
 }
 
-#[test]
-fn one_made_by_someone_else_out_of_reach_is_known_and_its_id_is_not_told() {
-    let mut state = seated();
-    let (mine, other) = (list(&mut state, "Mine"), list(&mut state, "Other"));
+fn add_list(session: &Mutex<Session>, name: &str) -> ListId {
     let id = Ulid::generate();
-    let mut d = TaskAdd::new("Hers", "a0");
-    (d.list, d.source) = (Some(other), Some(PULL.to_owned()));
-    put(&mut state, &person(), Op::TaskAdd { id, d });
+    let d = ListAdd {
+        name: name.into(),
+        order: "a1".into(),
+        color: None,
+    };
+    by_person(session, Op::ListAdd { id, d });
+    id
+}
 
-    let told = |record: &Installed| already_there(&state, record, PULL).unwrap().unwrap().said;
-    assert_eq!(told(&only(mine)), json!({ "id": null, "created": false }));
-    assert_eq!(
-        told(&writer()),
-        json!({ "id": id.to_string(), "created": false })
-    );
+fn to_list(id: TaskId, list: ListId) -> Op {
+    let d = tisty_core::event::TaskMove {
+        list: Some(Some(list)),
+        ..Default::default()
+    };
+    Op::TaskMove { id, d }
+}
+
+#[test]
+fn a_page_makes_a_task_in_the_list_a_plugin_is_kept_to_whatever_others_made_elsewhere() {
+    for let_go in [None, Some(|id| Op::TaskDelete { id })] {
+        let (_kept, session) = opened();
+        let (mine, other) = (add_list(&session, "Mine"), add_list(&session, "Other"));
+        let hers = Ulid::generate();
+        let mut d = TaskAdd::new("Hers", "a0");
+        (d.list, d.source) = (Some(other), Some(PULL.to_owned()));
+        by_person(&session, Op::TaskAdd { id: hers, d });
+        if let Some(let_go) = let_go {
+            by_person(&session, let_go(hers));
+        }
+        let asks = || {
+            let args = from_page(PULL, Some(mine));
+            call(&session, &only(mine), Method::TasksCreate, &args, &|| false).unwrap()
+        };
+
+        let id = asks().told.unwrap();
+        let written = events(&session);
+        let again = asks();
+        assert_eq!(
+            again.said,
+            json!({ "id": id.to_string(), "created": false })
+        );
+        assert_eq!(events(&session), written);
+    }
+}
+
+#[test]
+fn one_the_plugin_made_is_not_made_again_once_the_person_moved_it_away_or_erased_it() {
+    let (_kept, session) = opened();
+    let (mine, other) = (add_list(&session, "Mine"), add_list(&session, "Other"));
+    let args = from_page(PULL, Some(mine));
+    let asks = || call(&session, &only(mine), Method::TasksCreate, &args, &|| false).unwrap();
+    let id = asks().told.unwrap();
+    let mut hers = TaskAdd::new("Hers", "a0");
+    (hers.list, hers.source) = (Some(other), Some(PULL.to_owned()));
+    let hers = Op::TaskAdd {
+        id: Ulid::generate(),
+        d: hers,
+    };
+
+    for op in [to_list(id, other), Op::TaskDelete { id }, hers] {
+        by_person(&session, op);
+        let written = events(&session);
+        assert_eq!(asks().said, json!({ "id": null, "created": false }));
+        assert_eq!(events(&session), written);
+    }
+}
+
+#[test]
+fn a_note_is_not_left_on_a_task_moved_away_or_closed_since_it_was_planned() {
+    let (_kept, paths) = stored();
+    let (list, task) = seeded(&paths);
+    let other = Ulid::generate();
+    let d = ListAdd {
+        name: "Other".into(),
+        order: "a1".into(),
+        color: None,
+    };
+    let mut store = Store::open(paths.store(), person()).unwrap();
+    store.write_one(Op::ListAdd { id: other, d }).unwrap();
+    store.write_one(to_list(task, list)).unwrap();
+    let args = json!({ "task": task.to_string(), "text": "noted" });
+    let noted = || {
+        let state = replayed(&paths).0;
+        planned(
+            &state,
+            &only(list),
+            Some(&agent()),
+            Method::TasksAddNote,
+            &args,
+        )
+        .unwrap()
+    };
+    let notes = || replayed(&paths).0.tasks[&task].log.len();
+
+    let closed = noted();
+    store
+        .write_one(Op::TaskDone {
+            id: task,
+            filled: false,
+        })
+        .unwrap();
+    let said = written(&paths, &agent(), &only(list), closed);
+    assert_eq!(said.err().map(|fault| fault.why), Some(Refused::Locked));
+
+    store.write_one(Op::TaskReopen { id: task }).unwrap();
+    let moved = noted();
+    store.write_one(to_list(task, other)).unwrap();
+    let said = written(&paths, &agent(), &only(list), moved);
+    assert_eq!(said.err().map(|fault| fault.why), Some(Refused::Missing));
+    assert_eq!(notes(), 0);
+
+    store.write_one(to_list(task, list)).unwrap();
+    written(&paths, &agent(), &only(list), noted()).unwrap();
+    assert_eq!(notes(), 1);
 }
 
 #[test]

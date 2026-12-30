@@ -953,6 +953,19 @@ describe("BlockWindow over an agent's own file", () => {
       await methods()["block.propose"].run({ source: words });
     });
 
+  it("asks no more about words it could not hold once the person accepts them", async () => {
+    const { container } = render(<BlockWindow shown={shown()} />);
+    const words = "one\nthree";
+    const refused = { to: { block: "open" }, text: words };
+    await act(async () => void (await mounts[0].wiring.onUnheld?.("drafts.hold", refused)));
+    expect(pluginBlock).toHaveBeenLastCalledWith({ kind: "unsaved", unsaved: true });
+    expect(screen.getByText(t("pluginBlockUnsaved"))).toBeTruthy();
+    await proposed(words);
+    await accepted(container);
+    expect(pluginBlock).toHaveBeenLastCalledWith({ kind: "unsaved", unsaved: false });
+    expect(screen.queryByText(t("pluginBlockUnsaved"))).toBeNull();
+  });
+
   it("says in block.get that it asks, and that it does not when it does not", async () => {
     render(<BlockWindow shown={shown()} />);
     expect(await methods()["block.get"].run(undefined)).toEqual({

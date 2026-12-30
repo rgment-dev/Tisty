@@ -2,7 +2,7 @@ use crate::agent::{
     SHORTEST_KNOWN, a_key_named, a_link_with_a_password, a_secret_of_a_source, holds_a_secret,
 };
 use crate::record_link::{decoded, is_web, weakly_secret, without_secrets, without_user};
-use crate::{State, TaskId};
+use crate::{Event, Op, State, Task, TaskId};
 
 const TRACKING: [&str; 12] = [
     "notification_referrer_id",
@@ -357,12 +357,22 @@ fn web_page(link: &str) -> Option<String> {
 // Spellings of one source filed apart before they were read alike: the live one answers for all, and one the person let
 // go only when there is no other.
 pub fn already(state: &State, source: &str) -> Option<TaskId> {
+    already_among(state, source, |_| true, true)
+}
+
+/// The same, only of the tasks that count for whoever asks, and of the erased ones when `erased` says so.
+pub fn already_among(
+    state: &State,
+    source: &str,
+    counts: impl Fn(&Task) -> bool,
+    erased: bool,
+) -> Option<TaskId> {
     let want = one(source);
     let same = |other: &str| one(other) == want;
     let here = state
         .tasks
         .values()
-        .filter(|task| task.source.as_deref().is_some_and(same))
+        .filter(|task| task.source.as_deref().is_some_and(same) && counts(task))
         .max_by_key(|task| {
             (
                 task.twin_of.is_none(),
@@ -375,8 +385,21 @@ pub fn already(state: &State, source: &str) -> Option<TaskId> {
     here.or_else(|| {
         let gone = state.sourced.iter().filter(|(one, _)| same(one));
         gone.map(|(_, id)| *id)
+            .filter(|id| state.tasks.get(id).map_or(erased, &counts))
             .max_by_key(|id| (!state.is_erased(*id), *id))
     })
+}
+
+/// Whether whoever speaks through `via` ever made a task from that source, whatever became of it.
+pub fn made_through(events: &[Event], via: &str, source: &str) -> bool {
+    let want = one(source);
+    events
+        .iter()
+        .filter(|event| event.via.as_deref() == Some(via))
+        .any(|event| match &event.op {
+            Op::TaskAdd { d, .. } => d.source.as_deref().is_some_and(|said| one(said) == want),
+            _ => false,
+        })
 }
 
 impl State {
