@@ -151,7 +151,7 @@
       "notes": [
         "In a type organized by days, such as the diary, the text is added under today. In one organized by entries, such as the ideas, a new entry is added.",
         "By default, the entry is recorded as the plugin's. In the diary, the text appears under a line with the time and the plugin's name.",
-        "The entry is recorded as the person's own if they clicked or pressed a key in the plugin's sheet in the last second and they chose the plugin for that type of document. Each click or key counts for one write. The same applies if the text is exactly what they wrote in the quick capture. The plugins included with Tisty follow the same rule.",
+        "The entry is recorded as the person's own if they clicked or pressed a key in the plugin's sheet in the last second and they chose the plugin for that type of document. Each click or key counts for one write. When the plugin changes a document that already exists, it counts only if that sheet is showing it. The same applies if the text is exactly what they wrote in the quick capture. The plugins included with Tisty follow the same rule.",
         "An idea or a sticky note holds up to 140 characters."
       ],
       "params": {

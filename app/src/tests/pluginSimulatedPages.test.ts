@@ -32,7 +32,7 @@ const GIVEN: Record<string, Methods> = {
   asksTargets: asksTargets(plugin, hand),
   checks: checks(plugin),
   copies: copies(plugin.id, () => true, hand),
-  deletesEntries: deletesEntries(plugin, "diary", hand),
+  deletesEntries: deletesEntries(plugin, { kind: "diary" }, hand),
   importsAgents: importsAgents(plugin, hand),
   leaves: leaves(undefined, () => true),
   notices: notices(plugin.id),

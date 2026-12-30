@@ -128,6 +128,10 @@ impl Room {
     }
 
     fn at<T>(&self, who: &Installed, page: Page<'_>, run: impl FnOnce(&Desk<'_>) -> T) -> T {
+        let hand = page.hand.map(|kind| HandAt {
+            kind: kind.to_owned(),
+            doc: page.shown.map(str::to_owned),
+        });
         run(&Desk {
             session: &self.session,
             drafts: &self.drafts,
@@ -135,7 +139,7 @@ impl Room {
             record: who,
             key: key_of(who),
             writer: page.name,
-            hand: page.hand,
+            hand: hand.as_ref(),
             chosen: &|_| true,
             stopped: &|| false,
             blocks: match page.block {
@@ -223,6 +227,7 @@ impl Room {
 struct Page<'a> {
     name: &'a str,
     hand: Option<&'a str>,
+    shown: Option<&'a str>,
     block: Option<(&'a str, usize)>,
 }
 
@@ -231,6 +236,7 @@ impl<'a> Page<'a> {
         Self {
             name,
             hand: None,
+            shown: None,
             block: None,
         }
     }
@@ -742,6 +748,7 @@ fn what_an_agent_may_have_said_is_marked_even_once_the_plugin_talks_no_more() {
         closed: held_drafts::WhenClosed::Save,
         by: By {
             hand: Some("diary".to_owned()),
+            shown: Some("month".to_owned()),
             talks: true,
         },
     };
@@ -752,6 +759,40 @@ fn what_an_agent_may_have_said_is_marked_even_once_the_plugin_talks_no_more() {
     assert!(!plugin_docs::converses(&who));
     assert!(hand.talked && hand.chosen);
     assert_eq!(hand.sheet.as_deref(), Some("diary"));
+    assert_eq!(hand.doc.as_deref(), Some("month"));
+}
+
+#[test]
+fn held_in_a_sheet_the_words_are_the_persons_only_in_the_document_it_shows() {
+    const NOTED: &str = "---\nview: notes\n---\n\n# Notes\n\n> [!IDEA]\n> One\n";
+    let told = |sees: &[&str]| {
+        let room = room();
+        let docs = [room.doc(NOTED), room.doc(NOTED)];
+        let mut draft = Value::Null;
+        for (nth, seen) in sees.iter().enumerate() {
+            let page = Page {
+                hand: Some("ideas"),
+                shown: Some(if *seen == "it" { &docs[0] } else { &docs[1] }),
+                ..Page::one("page")
+            };
+            let text = NOTED.replace("One", &format!("One{}", "!".repeat(nth + 1)));
+            let mut args = said!({ "to": { "doc": docs[0] }, "text": text });
+            match draft.is_null() {
+                true => args["print"] = said!(room.print(&docs[0])),
+                false => args["draft"] = draft,
+            }
+            draft = room.call(&official(), page, "drafts.hold", args).unwrap()["draft"].clone();
+        }
+        match room.closes(&official(), "page").as_slice() {
+            [Did::Written(written)] => written.told,
+            _ => panic!("it was not saved"),
+        }
+    };
+    assert!(!told(&["it"]));
+    assert!(!told(&["it", "it"]));
+    assert!(told(&["another"]));
+    assert!(told(&["it", "another"]));
+    assert!(told(&["another", "it"]));
 }
 
 #[test]

@@ -269,6 +269,39 @@ fn an_idea_moved_to_a_document_arrives_at_its_end_with_its_day_and_colour() {
 }
 
 #[test]
+fn a_move_is_the_persons_only_out_of_the_document_in_view() {
+    for who in [shower(), guest()] {
+        for (kind, seen) in [
+            ("doc", true),
+            ("doc", false),
+            ("task", true),
+            ("task", false),
+        ] {
+            let room = seated();
+            let (sheet, there) = (room.sheet(SHEET), room.doc(OLD));
+            let hand = Hand {
+                doc: Some(if seen { &sheet } else { &there }.file.clone()),
+                ..typed(&who, "ideas")
+            };
+            let mut args = json!({
+                "doc": sheet.file,
+                "heading": SECOND,
+                "print": tisty_core::docs::print_of_text(SHEET),
+                "kind": kind,
+            });
+            if kind == "doc" {
+                args["to"] = json!(there.file);
+            }
+
+            let method = Method::DocsMoveEntry;
+            let done = call(&room.session, &who, method, &args, &hand, &|| false).unwrap();
+
+            assert_eq!(done.told, !seen, "{} {kind}", who.id);
+        }
+    }
+}
+
+#[test]
 fn any_plugin_brings_the_first_idea_into_a_document_and_its_history_says_which() {
     for who in [shower(), guest()] {
         let room = seated();
@@ -1005,7 +1038,15 @@ fn an_idea_that_arrived_but_could_not_leave_is_told_and_announced() {
         });
         let method = Method::DocsMoveEntry;
 
-        let done = call(&room.session, &who, method, &args, &at_it(&who), &meanwhile).unwrap();
+        let done = call(
+            &room.session,
+            &who,
+            method,
+            &args,
+            &facing(&at_it(&who), &args),
+            &meanwhile,
+        )
+        .unwrap();
 
         assert_eq!(asked.get(), 2);
         assert_eq!(done.said["removed"], false);

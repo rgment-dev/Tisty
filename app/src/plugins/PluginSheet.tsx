@@ -142,10 +142,11 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
       ...picturesBrought(reads(owner.id, hand), gesture),
     };
     const went = wentBy(methods);
-    typedIn(methods, kind, gesture);
+    const at = { kind, doc: page };
+    typedIn(methods, at, gesture);
     Object.assign(
       methods,
-      deletesEntries(owner, kind, hand),
+      deletesEntries(owner, at, hand),
       opens(owner.id, () => here, hand, went),
       copies(owner.id, () => here, hand),
     );
@@ -160,8 +161,8 @@ export default function PluginSheet({ file, mounted, body, saved = 0, onFailed }
               file,
               writable: () => told.current.writable,
               typed: async () => {
-                const at = await gesture.when();
-                return at === undefined ? undefined : { kind, at };
+                const when = await gesture.when();
+                return when === undefined ? undefined : { ...at, at: when };
               },
             },
             methods,

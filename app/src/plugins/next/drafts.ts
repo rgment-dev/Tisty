@@ -1,6 +1,6 @@
 import { callToken, pluginPageGone, pluginPageRead } from "../../api/plugins";
 import type { Bridge, Method, Methods, Wiring } from "../bridge";
-import { called, HOLD_METHOD } from "../methods";
+import { called, HOLD_METHOD, handAt } from "../methods";
 import type { Family } from "./family";
 import type { DraftCard, Settled } from "./types";
 
@@ -63,7 +63,7 @@ export function holdsWords(
       ...method,
       run: async (args, signal, _waiting, hand) => {
         const typed = await hand;
-        const work = called(plugin, name, args, signal, typed?.kind, page);
+        const work = called(plugin, name, args, signal, typed && handAt(typed), page);
         const value = await follows(work).catch((error: unknown) => {
           typed?.back();
           throw error;

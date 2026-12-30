@@ -60,11 +60,21 @@ pub fn converses(record: &Installed) -> bool {
     crate::plugin_talked::talked(&record.id) || tisty_plugin::bridge::holds(record, CONVERSES)
 }
 
+/// Where the person did it, as the window saw it: the type of the sheet, and the document it had in view.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct HandAt {
+    pub kind: String,
+    #[serde(default)]
+    pub doc: Option<String>,
+}
+
 /// What the person did right before a write, as the window saw it: it tells whose words they are.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hand {
     /// The type of the sheet they pressed or typed in, once for each write.
     pub sheet: Option<String>,
+    /// The document that sheet had in view: a press there says nothing of any other.
+    pub doc: Option<String>,
     /// Whether the plugin is the one they chose for that type.
     pub chosen: bool,
     /// What they last wrote in the quick capture for this plugin.
@@ -176,15 +186,16 @@ pub fn said(app: &tauri::AppHandle, record: &Installed, written: Written) -> Val
     written.said
 }
 
-pub fn handed(app: &tauri::AppHandle, record: &Installed, sheet: Option<&str>) -> Hand {
+pub fn handed(app: &tauri::AppHandle, record: &Installed, at: Option<&HandAt>) -> Hand {
     use tauri::Manager;
-    let chosen = sheet.is_some_and(|kind| {
+    let chosen = at.is_some_and(|at| {
         let private = crate::held(&app.state::<Mutex<Session>>()).paths.private();
         let (sheets, approved) = (app.state::<Sheets>(), app.state::<Approved>());
-        sheets.chose(&approved, &Chosen::read(&private), kind, record)
+        sheets.chose(&approved, &Chosen::read(&private), &at.kind, record)
     });
     Hand {
-        sheet: sheet.map(str::to_owned),
+        sheet: at.map(|at| at.kind.clone()),
+        doc: at.and_then(|at| at.doc.clone()),
         chosen,
         captured: app.state::<Captures>().last(&record.id),
         talked: false,
@@ -198,7 +209,7 @@ pub async fn plugin_entry_yes(
     approved: tauri::State<'_, Approved>,
     id: String,
     args: Value,
-    hand: String,
+    hand: HandAt,
 ) -> crate::Answer<Value> {
     use tauri::Manager;
     crate::plugin_capture::only(&window, "main")?;
@@ -391,7 +402,7 @@ impl<'a> Asked<'a> {
     ) -> Result<Written, Fault> {
         let (mut now, alone) = held_alone(self.session).map_err(refused)?;
         let change = self.judged(&now, id, Ideas::AsTheyAre, make)?;
-        let whose = self.whose(shown_as(change.class, &change.was));
+        let whose = self.whose(shown_as(change.class, &change.was), &change.file);
         self.put(&mut now, alone, change, whose)
     }
 
@@ -519,7 +530,7 @@ impl<'a> Asked<'a> {
         if !by_entries && !front::noted(&leaving.was) {
             return Err(Refused::Unfit.into());
         }
-        let whose = self.whose(shown_as(leaving.class, &leaving.was));
+        let whose = self.whose(shown_as(leaving.class, &leaving.was), &leaving.file);
         let arrived = match (asked.kind, to) {
             (EntryGoes::Task, list) => {
                 drop(alone);
@@ -638,7 +649,7 @@ impl<'a> Asked<'a> {
         if (self.stopped)() {
             return Err(Refused::Cancelled.into());
         }
-        let whose = self.whose(shown_as(class, &whole));
+        let whose = self.whose(shown_as(class, &whole), &file);
         let lift = |now: &mut Session| crate::answers::brainstorming::unflagging(now, &file, idea);
         self.signing(&mut now, whose, lift).map_err(refused)?;
         written(&file, &whole, &whole, whose.told())
@@ -683,7 +694,7 @@ impl<'a> Asked<'a> {
         let root = now.paths.docs();
         let (now_here, roll) = (jiff::ZonedDateTime::now(), brainstorm::roll());
         let at = now_here.datetime();
-        let whose = self.whose_said(class, Some(words));
+        let whose = self.whose_new(class, words);
         // On the page of a day nothing else tells its words from the person's own.
         let signed = (dated && !note && declared.write.signed && whose == Whose::Plugin)
             .then(|| assistant_notes::signed_by(&self.record.name, &now_here, words));
@@ -817,16 +828,25 @@ impl<'a> Asked<'a> {
         }
     }
 
-    fn whose(&self, class: &str) -> Whose {
-        self.whose_said(class, None)
+    // The same for every plugin: a hand in the sheet the person chose it for, with that very document in view.
+    fn whose(&self, class: &str, file: &str) -> Whose {
+        self.whose_when(
+            class,
+            self.pressed(class) && self.hand.doc.as_deref() == Some(file),
+        )
     }
 
-    // The same for every plugin: a hand in the sheet the person chose it for, or the very words of their capture.
-    fn whose_said(&self, class: &str, said: Option<&str>) -> Whose {
-        let pressed = self.hand.chosen && self.hand.sheet.as_deref() == Some(class);
-        let captured = said.is_some_and(|said| self.hand.wrote(said));
-        let theirs = kinds::declared(class).is_some_and(|one| one.write.persons);
-        match theirs && (pressed || captured) {
+    // A new entry has no place in view yet: it is theirs by the same hand, or as the very words of their capture.
+    fn whose_new(&self, class: &str, said: &str) -> Whose {
+        self.whose_when(class, self.pressed(class) || self.hand.wrote(said))
+    }
+
+    fn pressed(&self, class: &str) -> bool {
+        self.hand.chosen && self.hand.sheet.as_deref() == Some(class)
+    }
+
+    fn whose_when(&self, class: &str, theirs: bool) -> Whose {
+        match theirs && kinds::declared(class).is_some_and(|one| one.write.persons) {
             true => Whose::Person,
             false => Whose::Plugin,
         }

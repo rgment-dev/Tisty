@@ -135,7 +135,8 @@ describe("the words a page holds", () => {
   it("carry the hand of the person once for each thing they pressed in a sheet", async () => {
     const methods: Record<string, Method> = { ...reads("acme") };
     const gesture = oneGesture();
-    typedIn(methods, "acme/board", gesture);
+    const at = { kind: "acme/board", doc: "d1" };
+    typedIn(methods, at, gesture);
     const page = holdsWords("acme", { methods });
     const hold = async (method: string) => {
       const { hand, run } = page.methods[method];
@@ -147,13 +148,13 @@ describe("the words a page holds", () => {
     await hold("drafts.hold");
     await hold("drafts.hold");
     await hold("drafts.save");
-    expect(hands()).toEqual([undefined, "acme/board", undefined, undefined]);
+    expect(hands()).toEqual([undefined, at, undefined, undefined]);
 
     gesture.made();
     call.mockRejectedValueOnce({ code: 2, message: "busy" });
     await expect(hold("drafts.hold")).rejects.toMatchObject({ code: "busy" });
     await hold("drafts.hold");
-    expect(hands().slice(4)).toEqual(["acme/board", "acme/board"]);
+    expect(hands().slice(4)).toEqual([at, at]);
   });
 
   it("go on from what the page is given again, once it holds any", async () => {

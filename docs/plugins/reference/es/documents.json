@@ -151,7 +151,7 @@
       "notes": [
         "En un tipo organizado por días, como el diario, el texto se agrega en el día de hoy. En uno organizado por entradas, como las ideas, se agrega una entrada nueva.",
         "Por defecto, la entrada queda a nombre del plugin. En el diario, el texto aparece bajo una línea con la hora y el nombre del plugin.",
-        "La entrada queda a nombre de la persona si hizo clic o presionó una tecla en la hoja del plugin en el último segundo y eligió ese plugin para ese tipo de documento. Cada clic o tecla vale para una escritura. También si el texto es exactamente el que escribió en la captura rápida. Los plugins incluidos con Tisty siguen la misma regla.",
+        "La entrada queda a nombre de la persona si hizo clic o presionó una tecla en la hoja del plugin en el último segundo y eligió ese plugin para ese tipo de documento. Cada clic o tecla vale para una escritura. Si el plugin cambia un documento que ya existe, cuenta solo cuando es el que esa hoja muestra. También si el texto es exactamente el que escribió en la captura rápida. Los plugins incluidos con Tisty siguen la misma regla.",
         "Una idea o una nota adhesiva admite hasta 140 caracteres."
       ],
       "params": {

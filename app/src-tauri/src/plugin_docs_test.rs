@@ -169,11 +169,16 @@ impl Room {
     }
 
     fn run(&self, who: &Installed, method: Method, args: Value) -> Result<Written, Refused> {
-        call(&self.session, who, method, &args, &at_it(who), &|| false).map_err(|fault| fault.why)
+        self.done(who, method, &args).map_err(|fault| fault.why)
     }
 
     fn fault(&self, who: &Installed, method: Method, args: Value) -> Fault {
-        call(&self.session, who, method, &args, &at_it(who), &|| false).unwrap_err()
+        self.done(who, method, &args).unwrap_err()
+    }
+
+    fn done(&self, who: &Installed, method: Method, args: &Value) -> Result<Written, Fault> {
+        let hand = facing(&at_it(who), args);
+        call(&self.session, who, method, args, &hand, &|| false)
     }
 
     fn rewrite(&self, who: &Installed, doc: &Doc, text: &str) -> Result<Written, Refused> {
@@ -291,8 +296,17 @@ fn typed(who: &Installed, kind: &str) -> Hand {
     Hand {
         sheet: Some(kind.to_owned()),
         chosen: tisty_plugin::sheets::may_show(who, kind),
-        captured: None,
-        talked: false,
+        ..Hand::default()
+    }
+}
+
+/// The sheet stands over the very document that is written, unless the hand says another.
+fn facing(hand: &Hand, args: &Value) -> Hand {
+    let named = args.get("id").or_else(|| args.get("doc"));
+    let named = named.and_then(Value::as_str).map(str::to_owned);
+    Hand {
+        doc: hand.doc.clone().or(named),
+        ..hand.clone()
     }
 }
 
@@ -1582,6 +1596,7 @@ fn typed_on(room: &Room, who: &Installed, doc: &Doc, hand: &Hand) -> usize {
         let body = room.body(doc);
         let was = brainstorm::ideas_on(&body)[0].text.clone();
         let args = json!({"id": doc.file, "print": room.print(who, doc), "text": body.replace(&was, word)});
+        let hand = &facing(hand, &args);
         let told = call(&room.session, who, Method::DocsUpdate, &args, hand, &|| {
             false
         })

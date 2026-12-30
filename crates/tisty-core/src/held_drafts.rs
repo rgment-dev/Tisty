@@ -128,6 +128,9 @@ pub struct By {
     /// The type of the sheet the person was typing in at every hold. One without their hand takes it away for good.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hand: Option<String>,
+    /// The document that sheet had in view at every hold: in any other, those words are not taken for the person's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
     /// Whether at any of them the plugin might have had the words from an agent.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub talks: bool,
@@ -142,6 +145,7 @@ impl By {
     fn with(&self, other: &Self) -> Self {
         Self {
             hand: self.hand.clone().filter(|_| self.hand == other.hand),
+            shown: self.shown.clone().filter(|_| self.shown == other.shown),
             talks: self.talks || other.talks,
         }
     }
