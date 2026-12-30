@@ -48,10 +48,12 @@ const MOST_ON_A_PAGE: usize = 50;
 /// What stays around a change in a file too long to compare whole.
 const AROUND: usize = 40;
 
-/// What each plugin waits for the person to say yes to.
-static WAITING: Mutex<BTreeMap<String, Sheet>> = Mutex::new(BTreeMap::new());
+/// What each plugin waits for the person to say yes to, in each window that asks.
+static WAITING: Mutex<Waits> = Mutex::new(BTreeMap::new());
 /// Two yeses at once would each find the file as the other had not left it yet.
 static WRITING: Mutex<()> = Mutex::new(());
+
+type Waits = BTreeMap<(String, String), Sheet>;
 
 /// Where the pieces are kept and what the mirrors wrote, let go of the session while a file is looked at.
 struct Now {
@@ -91,7 +93,6 @@ enum Wish {
 struct Sheet {
     ticket: String,
     record: Installed,
-    window: String,
     wish: Wish,
     spot: Spot,
     change: aside::Asked,
@@ -176,12 +177,12 @@ fn asks(
     let sheet = Sheet {
         ticket: ticket.clone(),
         record: asked.record.clone(),
-        window: asked.label.to_owned(),
         wish,
         spot,
         change,
     };
-    waiting().insert(asked.record.id.clone(), sheet);
+    let window = (asked.record.id.clone(), asked.label.to_owned());
+    waiting().insert(window, sheet);
     Ok(Shown {
         sheet: ticket,
         looked: Some(looked),
@@ -465,7 +466,7 @@ fn locked<T>(one: &'static Mutex<T>) -> MutexGuard<'static, T> {
     one.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn waiting() -> MutexGuard<'static, BTreeMap<String, Sheet>> {
+fn waiting() -> MutexGuard<'static, Waits> {
     locked(&WAITING)
 }
 
@@ -474,9 +475,17 @@ fn copies(paths: &Paths) -> PathBuf {
     paths.asides().join("before")
 }
 
+// Another may have been asked for there while this one was written.
+fn answered(asks: &(String, String), ticket: &str) {
+    let mut all = waiting();
+    if all.get(asks).is_some_and(|one| one.ticket == ticket) {
+        all.remove(asks);
+    }
+}
+
 /// What a plugin taken away had waiting for a yes is gone. What it took out stays: it is the person's.
 pub fn disown(plugin: &str) {
-    waiting().remove(plugin);
+    waiting().retain(|(id, _), _| id != plugin);
 }
 
 fn refused(why: Why) -> Refused {
@@ -502,9 +511,10 @@ pub fn plugin_aside_yes(
     sheet: String,
 ) -> Answer<Value> {
     let stopped = || Refusal::of("stopped");
+    let asks = (id.clone(), window.label().to_owned());
     let asked = waiting()
-        .get(&id)
-        .filter(|one| one.ticket == sheet && one.window == window.label())
+        .get(&asks)
+        .filter(|one| one.ticket == sheet)
         .cloned()
         .ok_or_else(stopped)?;
     let still = || approved.record(&id).as_ref() == Some(&asked.record);
@@ -515,7 +525,7 @@ pub fn plugin_aside_yes(
     let spot = (asked.spot.place.as_str(), asked.spot.inside.as_str());
     let work = || work(&now, &asked.record, &asked.wish, spot);
     let told = agreed(&now.paths, &asked, &work, &still)?;
-    waiting().remove(&id);
+    answered(&asks, &sheet);
     moved(&app, FILES, Some(&id));
     Ok(told)
 }

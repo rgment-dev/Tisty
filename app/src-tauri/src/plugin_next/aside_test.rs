@@ -72,7 +72,6 @@ impl Desk {
         Ok(Sheet {
             ticket: "sheet-1".to_owned(),
             record: self.record.clone(),
-            window: "main".to_owned(),
             wish,
             spot,
             change,
@@ -337,12 +336,38 @@ fn disowning_a_plugin_drops_its_question_and_never_what_it_took_out() {
     desk.put("a.md", NOTES);
     desk.takes("a.md", (Kind::Line, "export", "export A=1"));
     let sheet = desk.sheet(export("export B=2"), "a.md").unwrap();
-    waiting().insert("disowned.example".to_owned(), sheet.clone());
-    waiting().insert("stays.example".to_owned(), sheet);
+    let asks = |plugin: &str, window: &str| (plugin.to_owned(), window.to_owned());
+    let all = [
+        asks("disowned.example", "main"),
+        asks("disowned.example", "own"),
+        asks("stays.example", "main"),
+    ];
+    for one in &all {
+        waiting().insert(one.clone(), sheet.clone());
+    }
     disown("disowned.example");
-    assert!(!waiting().contains_key("disowned.example"));
-    assert!(waiting().remove("stays.example").is_some());
+    assert!(!waiting().contains_key(&all[0]) && !waiting().contains_key(&all[1]));
+    assert!(waiting().remove(&all[2]).is_some());
     assert_eq!(desk.records(), 1);
+}
+
+#[test]
+fn one_answered_leaves_what_was_asked_since_and_what_another_window_asks() {
+    let desk = Desk::new();
+    desk.put("a.md", NOTES);
+    let sheet = desk.sheet(export("export B=2"), "a.md").unwrap();
+    let asks = |window: &str| ("answered.example".to_owned(), window.to_owned());
+    let later = Sheet {
+        ticket: "sheet-2".to_owned(),
+        ..sheet.clone()
+    };
+    waiting().insert(asks("main"), later);
+    waiting().insert(asks("own"), sheet);
+    answered(&asks("main"), "sheet-1");
+    assert!(waiting().contains_key(&asks("main")));
+    answered(&asks("main"), "sheet-2");
+    assert!(!waiting().contains_key(&asks("main")));
+    assert!(waiting().remove(&asks("own")).is_some());
 }
 
 #[test]

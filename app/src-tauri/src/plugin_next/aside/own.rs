@@ -19,7 +19,7 @@ use crate::plugin_files::covered;
 use crate::plugin_next::live::moved;
 use crate::plugin_placed::standing::shown as written;
 use crate::plugin_synced::whose;
-use crate::viewing::plugin_setup::main_or_any_setup;
+use crate::viewing::plugin_setup::{main_or_any_setup, main_or_its_own};
 use crate::{Answer, Refusal, Session};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -105,7 +105,15 @@ fn back(paths: &Paths, book: &Book, (id, print): (&str, &str), awake: Awake<'_>)
 }
 
 #[tauri::command(async)]
-pub fn plugin_asides(app: tauri::AppHandle, id: Option<String>) -> Answer<Vec<Kept>> {
+pub fn plugin_asides(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    id: Option<String>,
+) -> Answer<Vec<Kept>> {
+    match &id {
+        Some(id) => main_or_its_own(&window, id)?,
+        None => main_or_any_setup(&window)?,
+    }
     let paths = crate::held(&app.state::<Mutex<Session>>()).paths.clone();
     let records = crate::plugin_open::records(&paths.plugins());
     of(&paths, &records, id.as_deref()).map_err(|_| Refusal::of("unwritable"))

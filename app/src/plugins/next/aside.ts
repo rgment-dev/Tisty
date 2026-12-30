@@ -4,7 +4,7 @@ import { askPerson, oneAtATime } from "../asking";
 import { BridgeRefusal, type Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
 import { called } from "../methods";
-import { saidEnough, saidNo, saidYes } from "../noes";
+import { saidEnough, saidNo, saidNoTo, saidYes } from "../noes";
 import { DOORS } from "../served";
 import type { Family } from "./family";
 import type { FileSetAside, Settled } from "./types";
@@ -43,11 +43,13 @@ async function askedOnce(
   const shown = (await called(plugin.id, name, args, signal)) as AsideShown;
   if (shown.done) return shown.done;
   if (!shown.looked) throw new BridgeRefusal("failed");
+  const { print, ...looked } = shown.looked;
+  if (saidNoTo(plugin, print)) return DECLINED[name];
   let done: AsideDone = DECLINED[name];
   let stopped: keyof typeof STOPPED | undefined;
   const marked = await waiting(
     askPerson(
-      { ...shown.looked, kind: "write", plugin: plugin.name, from: plugin },
+      { ...looked, kind: "write", plugin: plugin.name, from: plugin },
       async () => {
         try {
           done = await pluginAsideYes(plugin.id, shown.sheet);
@@ -62,7 +64,7 @@ async function askedOnce(
   );
   if (!marked) {
     if (!signal?.aborted) {
-      saidNo(plugin, [], stopped !== undefined);
+      saidNo(plugin, print, stopped !== undefined);
       hand.refused();
     }
     if (stopped) throw new BridgeRefusal(STOPPED[stopped]);

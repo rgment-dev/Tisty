@@ -7,7 +7,7 @@ export type AsideDone = FileSetAside | Settled;
 export interface AsideShown {
   readonly sheet: string;
   /** The change, or nothing when there is nothing to ask. */
-  readonly looked: Omit<WriteAsked, "kind" | "plugin"> | null;
+  readonly looked: AsideLooked | null;
   /** What the plugin is told when nothing has to be asked. */
   readonly done: AsideDone | null;
 }

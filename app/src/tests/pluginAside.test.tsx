@@ -120,6 +120,7 @@ describe("a plugin that asks to take a piece out of a file", () => {
     async (name, no) => {
       render(<PluginAsking />);
       for (let n = 0; n < NOES_IN_A_ROW; n++) {
+        call.mockResolvedValue(shown({ print: `print-${n}` }));
         const asked = ask(name);
         await settle();
         await press(t("pluginWriteNo"));
@@ -131,6 +132,21 @@ describe("a plugin that asks to take a piece out of a file", () => {
       expect(ipc).not.toHaveBeenCalled();
     },
   );
+
+  it("does not ask again for the very change the person said no to, and does for another", async () => {
+    render(<PluginAsking />);
+    const asked = ask();
+    await settle();
+    await press(t("pluginWriteNo"));
+    expect(await asked).toEqual(DECLINED);
+    expect(await ask()).toEqual(DECLINED);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    call.mockResolvedValue(shown({ print: "print-2" }));
+    const other = ask();
+    await settle();
+    await press(t("pluginWriteYesAsides"));
+    expect(await other).toEqual(TAKEN);
+  });
 
   it.each([FILES_SET_ASIDE, FILES_PUT_BACK] as const)(
     "asks nothing for %s when there is nothing to ask",
