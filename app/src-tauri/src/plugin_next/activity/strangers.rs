@@ -64,6 +64,8 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
     let mut all = Spans::new();
     let mut tree: Option<BTreeSet<FolderId>> = None;
     let mut inside: BTreeSet<DocId> = BTreeSet::new();
+    // What one of those has ever hung from: a change of anything else is of itself alone.
+    let mut above: BTreeSet<DocId> = BTreeSet::new();
     as_it_went(log, &docs, |event, then| {
         let about = event.op.about_whom().filter(|id| docs.contains(id));
         if about.is_none() {
@@ -79,6 +81,7 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
             was.is_none_or(|was| was.page_of == Some(of) || was.hung_from.contains(&of))
         };
         let looked: Vec<DocId> = match about {
+            Some(id) if !above.contains(&id) => vec![id],
             Some(id) => {
                 let hung = inside.iter().filter(|one| near(one, id)).copied();
                 hung.chain([id]).collect()
@@ -92,6 +95,9 @@ fn hidden(log: &[Event], record: &Installed) -> Spans {
                 false => inside.remove(&id),
             };
             let was = then.docs.get(&id).filter(|_| is_in);
+            if let Some(was) = was {
+                above.extend(was.page_of.iter().chain(&was.hung_from));
+            }
             let reached = |was| {
                 [DOCS, READ]
                     .iter()
