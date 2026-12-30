@@ -178,10 +178,10 @@ fn it_is_judged_before_it_is_asked_and_again_once_it_answers() {
     assert!(!handed.get());
 
     let approved = Approved::default();
-    let (before, any) = (record("abc", &["docs.read"]), &["docs.write", "docs.read"]);
+    let before = record("abc", &["mirror.in"]);
     assert!(approved.open(before.clone()));
     let taken_back = shapes.deliver(
-        || stands(&approved, &before, any),
+        || stands(&approved, &before, ShapeInto::Markdown),
         PLUGIN,
         &piece("{}", "markdown"),
         SOON,
@@ -195,19 +195,19 @@ fn it_is_judged_before_it_is_asked_and_again_once_it_answers() {
 }
 
 #[test]
-fn it_stands_while_it_is_open_as_it_was_with_any_of_the_permissions() {
-    let any = &["docs.write", "docs.read"];
-    let before = record("abc", &["docs.read", "tasks.read"]);
+fn it_stands_while_it_is_open_as_it_was_and_may_go_that_very_way() {
+    let before = record("abc", &["mirror.in", "mirror.out"]);
     let now = |print: &str, granted: &[&str]| {
         let approved = Approved::default();
         assert!(approved.open(record(print, granted)));
-        stands(&approved, &before, any)
+        [ShapeInto::Markdown, ShapeInto::File].map(|into| stands(&approved, &before, into))
     };
-    assert!(now("abc", &["docs.read", "tasks.read"]));
-    assert!(now("abc", &["docs.write"]));
-    assert!(!now("abc", &["tasks.read"]));
-    assert!(!now("another", &["docs.read"]));
-    assert!(!stands(&Approved::default(), &before, any));
+    assert_eq!(now("abc", &["mirror.in", "mirror.out"]), [true, true]);
+    assert_eq!(now("abc", &["mirror.in"]), [true, false]);
+    assert_eq!(now("abc", &["mirror.out"]), [false, true]);
+    assert_eq!(now("abc", &["mirror.obeyed", "docs.read"]), [false, false]);
+    assert_eq!(now("another", &["mirror.in", "mirror.out"]), [false, false]);
+    assert!(!stands(&Approved::default(), &before, ShapeInto::Markdown));
 }
 
 #[test]
@@ -312,7 +312,10 @@ fn a_key_that_would_not_tell_one_document_from_another_is_refused() {
 fn a_text_with_control_characters_is_refused_either_way() {
     let text = |text: &str| said([one(Value::Null, text, json!({}))]);
     assert!(markdown(text("a\n\tb")).is_ok() && file(text("a\n\tb\n")).is_ok());
-    for odd in ["a\0b", "a\u{1b}[0m", "a\r\nb", "a\u{85}b"] {
+    let ended = text("a\r\nb\r\n");
+    assert_eq!(texts(&markdown(ended.clone()).unwrap()), ["a\nb\n"]);
+    assert_eq!(texts(&file(ended).unwrap()), ["a\r\nb\r\n"]);
+    for odd in ["a\0b", "a\u{1b}[0m", "a\rb", "a\u{85}b"] {
         assert_eq!(markdown(text(odd)), Err(Unshaped::Wrong("text")), "{odd:?}");
         assert_eq!(file(text(odd)), Err(Unshaped::Wrong("text")), "{odd:?}");
     }

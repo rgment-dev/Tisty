@@ -4,18 +4,19 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::Value;
 use tauri::Manager;
+use tisty_core::api::syncing::mirror::Ways;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
     LONGEST_SHAPED, LONGEST_SHAPED_KEY, MOST_SHAPED, MirrorShape, SHAPED_WITHIN_MS, ShapeInto,
     Shaped, ShapedOne,
 };
+use tisty_plugin::calls::plain;
 use tisty_plugin::calls::things::Fields;
-use tisty_plugin::calls::{Call, plain};
 use tisty_plugin::capture::reason;
-use tisty_plugin::family;
 use tisty_plugin::record::Installed;
 
 use super::super::filing;
+use super::needs;
 use crate::Answer;
 use crate::plugin_bridge::Approved;
 use crate::plugin_turns::{Turns, Unanswered};
@@ -28,7 +29,7 @@ const WITHIN: Duration = Duration::from_secs(60);
 /// Why a piece came back with no shape. Its file waits, and the others go on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unshaped {
-    /// The plugin is not there, is off, lacks every permission of the call, or its page closed.
+    /// The plugin is not there, is off, lacks the permission to go that way, or its page closed.
     Shut,
     Late,
     /// The piece, or what came back.
@@ -107,19 +108,22 @@ pub fn ask(
     veiled: &MirrorShape,
 ) -> Result<Shaped, Unshaped> {
     let approved = app.state::<Approved>();
-    let any = family::door(MirrorShape::NAME).map_or(&[][..], |door| door.any);
-    let may = || stands(&approved, record, any);
+    let may = || stands(&approved, record, veiled.into);
     let shapes = app.state::<Shapes>();
     shapes.deliver(may, &record.id, veiled, WITHIN, |piece| {
         app.get_webview_window(TO).is_some() && ToWindow::PluginShape(piece).to(app, TO).is_ok()
     })
 }
 
-/// Whether it is still open as it was, with one of these permissions.
-fn stands(approved: &Approved, record: &Installed, any: &[&str]) -> bool {
+/// Whether it is still open as it was, with what a mirror takes to go that way.
+fn stands(approved: &Approved, record: &Installed, into: ShapeInto) -> bool {
+    let ways = Ways {
+        out: into == ShapeInto::File,
+        back: into == ShapeInto::Markdown,
+    };
     approved
         .record(&record.id)
-        .is_some_and(|now| now.print == record.print && any.iter().any(|one| holds(&now, one)))
+        .is_some_and(|now| now.print == record.print && needs(ways).all(|one| holds(&now, one)))
 }
 
 #[derive(Deserialize)]
@@ -145,7 +149,7 @@ fn checked(said: Value, into: ShapeInto) -> Result<Shaped, Unshaped> {
     if characters(&said) > LONGEST_SHAPED {
         return Err(Unshaped::TooLong);
     }
-    let Said { items } = serde_json::from_value(said).map_err(|_| Unshaped::Wrong("shape"))?;
+    let Said { mut items } = serde_json::from_value(said).map_err(|_| Unshaped::Wrong("shape"))?;
     let blank = |one: &SaidOne| one.text.trim().is_empty() && one.fields.0.is_empty();
     if items.iter().all(blank) {
         return Err(Unshaped::Empty);
@@ -153,11 +157,18 @@ fn checked(said: Value, into: ShapeInto) -> Result<Shaped, Unshaped> {
     if items.len() > MOST_SHAPED {
         return Err(Unshaped::Wrong("items"));
     }
-    if !items.iter().all(|one| plain(&one.text)) {
+    // A plugin that cuts by lines gives back the end of each as the file had it.
+    let whole = |one: &SaidOne| plain(&one.text.replace("\r\n", "\n"));
+    if !items.iter().all(whole) {
         return Err(Unshaped::Wrong("text"));
     }
     match into {
-        ShapeInto::Markdown => in_markdown(&items)?,
+        ShapeInto::Markdown => {
+            for one in &mut items {
+                one.text = one.text.replace("\r\n", "\n");
+            }
+            in_markdown(&items)?;
+        }
         ShapeInto::File => in_a_file(&items)?,
     }
     let items = items.into_iter().map(|one| ShapedOne {
