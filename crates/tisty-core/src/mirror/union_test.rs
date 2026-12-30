@@ -1250,6 +1250,32 @@ fn a_file_another_union_kept_waits_and_one_approved_goes_on_after_a_backup() {
 }
 
 #[test]
+fn a_document_that_says_what_this_tisty_does_not_know_waits_with_its_file_as_it_was() {
+    let mut world = World::new();
+    let body = |status: &str| format!("---\nstatus: {status}\n---\n# One\n");
+    let id = world.doc(&body("[done, bom]"));
+    world.with(&read(json!({
+        "of": { "fields": { "status": "done" }, "beside": { "status": ["bom"] } },
+        "to": [{ "place": "out", "at": "{title}.md" }],
+        "ways": { "out": true, "back": true },
+    })));
+    world.turn();
+    assert_eq!(world.files(), ["One.md"]);
+    world.says(
+        id,
+        &format!("{}More\n", body("[done, bom, sealed]")),
+        Way::Typed,
+    );
+    assert!(world.turn().is_empty());
+    let laid = world.due();
+    let held: Vec<_> = laid.held.iter().map(|one| (one.doc, one.why)).collect();
+    assert_eq!(held, [(Some(id), Why::Unread)]);
+    assert!(laid.left(&world.book).is_empty());
+    let file = std::fs::read_to_string(world.out.join("out/One.md")).unwrap();
+    assert!(!file.contains("More"));
+}
+
+#[test]
 fn a_file_left_behind_stays_when_the_mirror_is_taken_back_first() {
     struct Shut(usize);
     impl Desk for Shut {

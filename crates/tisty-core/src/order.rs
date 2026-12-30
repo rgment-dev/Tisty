@@ -37,15 +37,19 @@ pub fn slotted(keys: &[&str], stop: Option<usize>) -> String {
 }
 
 pub fn dealt(keys: &[&str], stop: Option<usize>) -> (String, Vec<Option<String>>) {
-    let mine = slotted(keys, stop);
-    if mine.len() <= LONG {
+    // Two computers may have handed out one key twice, and nothing goes between two that are the same.
+    let same = stop
+        .and_then(|at| keys.get(at.checked_sub(1)?).zip(keys.get(at)))
+        .is_some_and(|(low, up)| low >= up);
+    let mine = (!same).then(|| slotted(keys, stop));
+    if let Some(mine) = mine.filter(|one| one.len() <= LONG) {
         return (mine, vec![None; keys.len()]);
     }
     let at = stop.unwrap_or(keys.len());
     let mut run: Vec<&str> = keys.to_vec();
-    run.insert(at, mine.as_str());
+    run.insert(at, "");
     let mut fresh = afresh(&run);
-    let taken = fresh.remove(at).unwrap_or(mine);
+    let taken = fresh.remove(at).unwrap_or_else(first);
     (taken, fresh)
 }
 

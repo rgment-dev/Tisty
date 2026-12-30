@@ -1,3 +1,4 @@
+use serde::de::{Deserializer, Error};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -9,6 +10,7 @@ use crate::permission::Class;
 pub const MOST_USES: usize = 5;
 pub const MOST_SUGGESTED: usize = 32;
 pub const LONGEST_SUGGESTED: usize = 300;
+pub const LONGEST_PLACE_NAME: usize = 32;
 pub const MOST_ENDINGS: usize = 20;
 pub const LONGEST_ENDING: usize = 20;
 pub const LONGEST_PLACE: usize = 64;
@@ -24,8 +26,8 @@ const ADD: &str = "files.add";
 
 pub const FAMILY: Family = Family {
     permissions: &[
-        permission(PICK, Class::Medium),
-        permission(READ, Class::Risky),
+        permission(PICK, Class::Medium).ready(),
+        permission(READ, Class::Risky).ready(),
         permission(ATTACHED, Class::Medium),
         permission(ATTACHED_CONTENT, Class::Risky),
         permission(ADD, Class::Medium),
@@ -41,8 +43,10 @@ pub const FAMILY: Family = Family {
                 "mirror.obeyed",
                 "mirror.runnable",
             ],
-        ),
-        reads("places.list", &[]),
+        )
+        .may(&["platform.wsl"])
+        .ready(),
+        reads("places.list", &[]).ready(),
         reads("files.list", &[ATTACHED, READ]),
         asks("files.read", &[PICK, ATTACHED, READ, ATTACHED_CONTENT])
             .may(&["secrets.pass"])
@@ -94,6 +98,71 @@ pub enum PlaceState {
     NotHere,
     /// The system does not let Tisty in.
     Barred,
+    /// What it was suggested by leads somewhere else now. It is read as before, and nothing is written there until the person chooses again.
+    Moved,
+    /// It is in a Linux distribution that is not running. Tisty does not start it.
+    Stopped,
+}
+
+/// The name a plugin gives a place it suggests: lowercase letters, digits and hyphens, with a letter first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(inline, transparent)
+)]
+pub struct PlaceName(Text<LONGEST_PLACE_NAME>);
+
+impl PlaceName {
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
+impl<'de> Deserialize<'de> for PlaceName {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let said = Text::deserialize(from)?;
+        match crate::placed::names(said.as_str()) {
+            true => Ok(Self(said)),
+            false => Err(D::Error::custom("name")),
+        }
+    }
+}
+
+/// Where to look: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or {home}/notes-* for each whose name starts so.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "contract",
+    derive(schemars::JsonSchema),
+    schemars(inline, transparent)
+)]
+pub struct Whereabouts(Text<LONGEST_SUGGESTED>);
+
+impl Whereabouts {
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
+impl<'de> Deserialize<'de> for Whereabouts {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let said = Text::deserialize(from)?;
+        match crate::placed::Suggested::read(said.as_str()) {
+            Some(_) => Ok(Self(said)),
+            None => Err(D::Error::custom("at")),
+        }
+    }
+}
+
+/// A place a plugin suggests.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct Suggest {
+    /// What the plugin calls it: lowercase letters, digits and hyphens. It names the place on every computer.
+    pub place: PlaceName,
+    /// Where it is: {home}/notes, {env:NOTES_HOME|{home}/notes} for a folder a variable may move, or {home}/notes-* for each whose name starts so.
+    pub at: Whereabouts,
 }
 
 #[derive(Debug, Deserialize)]
@@ -107,9 +176,12 @@ pub struct PlacesAsk {
     /// Whether it is for this time alone: it is forgotten when the page closes. Left out, it is for good.
     #[serde(default)]
     pub once: Maybe<bool>,
-    /// Where the person may want to look, each a path that may start with {home}. Tisty shows them those that are there, and never tells the plugin which.
+    /// Where the person may want to look. Tisty shows them all of it, those that are not there yet apart, and never tells the plugin which are.
     #[serde(default)]
-    pub suggest: Maybe<Few<Text<LONGEST_SUGGESTED>, MOST_SUGGESTED>>,
+    pub suggest: Maybe<Few<Suggest, MOST_SUGGESTED>>,
+    /// Whether to look for what it suggests in each Linux distribution of this computer too. It needs platform.wsl.
+    #[serde(default)]
+    pub distros: Maybe<bool>,
     /// The endings of the files it takes, without the dot. Left out, any.
     #[serde(default)]
     pub endings: Maybe<Few<Text<LONGEST_ENDING>, MOST_ENDINGS>>,
@@ -134,6 +206,10 @@ pub struct PlaceCard {
     pub once: bool,
     /// How it stands on this computer.
     pub state: PlaceState,
+    /// The name the plugin suggested it by, or null when the person looked for it.
+    pub suggested: Option<String>,
+    /// The Linux distribution it is in, or null.
+    pub distro: Option<String>,
 }
 
 /// What the person chose.
@@ -155,7 +231,7 @@ pub struct PlacesList {}
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct FilesList {
-    /// Where to look: a place or a folder in it, a document, a task, or a folder of Tisty for the files of its documents.
+    /// Where to look: a place or a folder in it, a document, a task, or a folder of Tisty for the files of its documents. A single file gives its own card.
     pub of: Thing,
     /// The endings to list, without the dot. Left out, any.
     #[serde(default)]
