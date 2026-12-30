@@ -18,7 +18,7 @@ fn record(granted: &[&str]) -> Installed {
     Installed::read(record.to_string().as_bytes()).unwrap()
 }
 
-fn taken_of(args: Value) -> Result<Vec<Wanted>, Fault> {
+fn taken_of(args: Value) -> Result<Vec<Taken>, Fault> {
     wanted(ID, read(&args)?, &nowhere)
 }
 
@@ -80,7 +80,7 @@ fn all_that_is_asked_for_reaches_what_the_yes_keeps() {
         ] }],
     }] });
 
-    let one = taken_of(args).unwrap().remove(0);
+    let one = taken_of(args).unwrap().remove(0).one;
 
     assert_eq!((one.seconds, one.manner.where_called), (90, true));
     assert_eq!(one.manner.keeps.iter().collect::<Vec<_>>(), ["PYTHONPATH"]);
@@ -102,6 +102,7 @@ fn all_that_is_asked_for_reaches_what_the_yes_keeps() {
         output: Says::Text {
             text: "{{errors}}".into(),
             silent: "none".into(),
+            trim: false,
         },
         errors: Says::Nothing,
         code: Some(0),
@@ -170,13 +171,14 @@ fn what_could_not_be_kept_or_shown_is_refused_before_anybody_is_asked() {
 }
 
 #[test]
-fn a_secret_is_refused_in_the_script_and_in_what_its_lines_say() {
+fn a_secret_is_told_to_the_person_and_never_to_the_plugin() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
     let secret = format!("ghp_{}", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8");
     assert!(secret_in(secret.as_bytes()).is_some());
-    let script = json!({ "scripts": [{ "name": "s.sh", "script": secret }] });
+    let script = json!({ "scripts": [{ "name": named("s"), "script": secret }] });
     let line = json!({ "line": "a", "vars": { "KEY": secret } });
-    let of =
-        |line: Value| json!({ "scripts": [{ "name": "s.sh", "script": "true", "lines": [line] }] });
+    let of = |line: Value| json!({ "scripts": [{ "name": named("s"), "script": "true", "lines": [line] }] });
     let rows = |row: Value| of(json!({ "line": "a", "answers": [{ "rows": [row] }] }));
     let output = rows(json!({ "on": 1, "output": { "text": secret } }));
     let errors = rows(json!({ "on": 1, "errors": { "text": "x", "silent": secret } }));
@@ -184,9 +186,37 @@ fn a_secret_is_refused_in_the_script_and_in_what_its_lines_say() {
         of(json!({ "line": "a", "answers": [{ "when": [{ "field": secret, "there": true }] }] }));
     let round =
         rows(json!({ "on": 1, "repeat": { "times": "once", "by": ["x"], "told": secret } }));
-    for args in [script, of(line), output, errors, when, round] {
-        assert_eq!(why(args), Refused::For(Cause::Secret));
+    let told = |args: Value| {
+        let (question, sheet) = asks(home.path(), args);
+        let one = &sheet.scripts[0];
+        let kept = json!(agrees(home.path(), &question).unwrap()).to_string();
+        assert!(!kept.contains("ecret") && !kept.contains(&secret));
+        (one.secret, one.secret_in_lines)
+    };
+    assert_eq!(told(script), (true, false));
+    for args in [of(line), output, errors, when, round] {
+        assert_eq!(told(args), (false, true));
     }
+    let list = json!(cards(home.path(), ID, None).unwrap()).to_string();
+    assert!(!list.contains("ecret") && !list.contains(&secret));
+}
+
+#[test]
+fn what_the_plugin_says_of_its_use_is_shown_as_its_own_and_asks_nothing_by_itself() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let name = named("s");
+    let one =
+        |used: &str| json!({ "scripts": [{ "name": name, "script": "exit 0", "used": used }] });
+    let (_, first) = asks(home.path(), one("The editor, on saving"));
+    let (question, other) = asks(home.path(), one("Something else"));
+    let said = |sheet: &Sheet| sheet.scripts[0].used.clone();
+    assert_eq!(said(&first).as_deref(), Some("The editor, on saving"));
+    assert_eq!(said(&other).as_deref(), Some("Something else"));
+    assert_eq!(first.print, other.print);
+    agrees(home.path(), &question).unwrap();
+    assert!(asks(home.path(), one("And another")).1.whole);
+    assert_eq!(why(one(&"x".repeat(201))), Refused::Invalid);
 }
 
 #[test]

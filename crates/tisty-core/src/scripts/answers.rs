@@ -77,6 +77,9 @@ pub enum Answer {
         text: String,
         /// What goes there when the script wrote no errors.
         silent: String,
+        /// Whether those errors go without the spaces and line ends around them.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        trim: bool,
     },
 }
 
@@ -231,7 +234,9 @@ impl Asked<'_> {
         }
         let own = match on {
             On::Code(code) => Some(code),
-            On::AnyOther | On::Late | On::NotRun => None,
+            // Something ended it before it gave one, and that is never all well.
+            On::AnyOther => Some(1),
+            On::Late | On::NotRun => None,
         };
         Some(Reply {
             output: row.output.filled(output, errors),
@@ -282,11 +287,12 @@ impl Answer {
         match self {
             Self::AsIs => own.to_vec(),
             Self::Nothing => Vec::new(),
-            Self::Text { text, silent } => {
+            Self::Text { text, silent, trim } => {
                 let said = String::from_utf8_lossy(errors);
                 let said: String = match said.trim() {
                     "" => silent.clone(),
-                    said => said.chars().take(SAID_CHARS).collect(),
+                    bare if *trim => bare.chars().take(SAID_CHARS).collect(),
+                    _ => said.chars().take(SAID_CHARS).collect(),
                 };
                 let quoted = Value::from(said.as_str()).to_string();
                 let inside = &quoted[1..quoted.len() - 1];

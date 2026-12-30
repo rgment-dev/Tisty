@@ -16,7 +16,10 @@ const ENDS = {
   "not-run": "pluginScriptNotRun",
 } as const;
 
-const REPEATS = { once: "pluginScriptOnce", "not-twice": "pluginScriptNotTwice" } as const;
+const REPEATS = {
+  once: ["pluginScriptOnce", "pluginScriptOnceBlind"],
+  "not-twice": ["pluginScriptNotTwice", "pluginScriptNotTwiceBlind"],
+} as const;
 
 const endOf = ({ on }: ScriptRow) =>
   typeof on === "string" ? t(ENDS[on]) : fill("pluginScriptCode", String(on.code));
@@ -52,6 +55,7 @@ function Words({ row, of }: Readonly<{ row: ScriptRow; of: "output" | "errors" }
     <div>
       {t(says)}
       <Said text={shownLines(said.text.text)} />
+      {said.text.trim && <p>{t("pluginScriptTrim")}</p>}
       {said.text.silent && (
         <>
           {t("pluginScriptSilent")}
@@ -71,10 +75,11 @@ function codeSaid({ on, code }: ScriptRow): string {
 
 function Repeats({ repeat }: Readonly<{ repeat: NonNullable<ScriptRow["repeat"]> }>) {
   const { times, by, told } = repeat;
+  const [often, blind] = REPEATS[times];
   return (
     <>
       <p>
-        {t(REPEATS[times])} {fill("pluginScriptRounds", by.map(plainToSee).join(", "))}
+        {t(often)} {fill("pluginScriptRounds", by.map(plainToSee).join(", "))} {t(blind)}
       </p>
       {told && <p>{fill("pluginScriptTold", plainToSee(told))}</p>}
       <p>{t("pluginScriptHeld")}</p>
@@ -125,6 +130,9 @@ function Way({ line }: Readonly<{ line: ScriptLine }>) {
         <p className="mt-1.5 text-ink">{t("pluginScriptOtherwise")}</p>
       )}
       {!covered && <p>{t("pluginScriptWhole")}</p>}
+      {answers.some(({ rows }) => rows !== null) && (
+        <p className="mt-1.5">{t("pluginScriptWaits")}</p>
+      )}
     </li>
   );
 }
@@ -134,8 +142,10 @@ const whereOf = (one: ScriptShown) => {
   return one.at ? <PathSaid at={one.at} /> : t("pluginScriptEmpty");
 };
 
-function One({ one }: Readonly<{ one: ScriptShown }>) {
+function One({ one, plugin }: Readonly<{ one: ScriptShown; plugin: string }>) {
   const warns = [
+    one.secret && t("pluginScriptSecret"),
+    one.secretInLines && t("pluginScriptSecretWays"),
     one.again && t("pluginScriptAgain"),
     one.keeps.length > 0 && fill("pluginScriptKeeps", one.keeps.join(", ")),
     one.distro && t("pluginScriptDistroPath"),
@@ -162,6 +172,11 @@ function One({ one }: Readonly<{ one: ScriptShown }>) {
         <dt className="text-faint">{t("pluginRunSeconds")}</dt>
         <dd className="text-ink">{one.seconds}</dd>
       </dl>
+      {one.used && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-soft">
+          {fill("pluginScriptUsed", plainToSee(plugin), plainToSee(one.used))}
+        </p>
+      )}
       {warns.map((said) => (
         <p key={said} className="mt-2 text-[12.5px] leading-relaxed text-hue-amber">
           {said}
@@ -215,7 +230,7 @@ export default function ScriptsAsking({ asked, question }: Asking<ScriptsAsked>)
         <p className="text-[12.5px] leading-relaxed text-soft">{t("pluginScriptsPowers")}</p>
         <p className="mt-2 text-[12.5px] leading-relaxed text-soft">{t("pluginScriptsLeaves")}</p>
         {scripts.map((one) => (
-          <One key={one.name} one={one} />
+          <One key={one.name} one={one} plugin={plugin} />
         ))}
         <p
           ref={end}

@@ -14,14 +14,17 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 
 fn call(script: &str, line: Option<&str>) -> ScriptCall {
     let named = line.map(|one| format!(":{one}")).unwrap_or_default();
+    let key = format!("notes-backup:{script}{named}");
+    let rest = format!("run-script --name {key}");
     ScriptCall {
         line: line.map(str::to_owned),
         program: "/usr/bin/tisty".to_owned(),
-        args: vec![
-            "run-script".to_owned(),
-            "--name".to_owned(),
-            format!("notes-backup:{script}{named}"),
-        ],
+        args: vec!["run-script".to_owned(), "--name".to_owned(), key],
+        written: ScriptWritten {
+            cmd: Some(format!("\"/usr/bin/tisty\" {rest}")),
+            powershell: format!("& '/usr/bin/tisty' {rest}; exit $LASTEXITCODE"),
+            sh: format!("'/usr/bin/tisty' {rest}"),
+        },
     }
 }
 
@@ -53,7 +56,7 @@ impl Described for ProcessesKeep {
             BARRED,
             (
                 Refused::Unfit,
-                "Nothing on this computer runs that kind of script, it would not be shown as it runs, or it holds a password or a key.",
+                "Nothing on this computer runs that kind of script, or it would not be shown as it runs.",
             ),
             (
                 Refused::TooBig,
@@ -77,13 +80,13 @@ impl Described for ProcessesKeep {
         vec![
             Example {
                 name: "A script that the system runs every night in a folder of the person's",
-                args: json!({ "scripts": [{ "name": "backup.sh", "script": "tar czf backup.tgz notes", "place": "archive", "seconds": 300 }] }),
+                args: json!({ "scripts": [{ "name": "backup.sh", "script": "tar czf backup.tgz notes", "place": "archive", "seconds": 300, "used": "The task scheduler, every night" }] }),
                 value: kept("backup.sh", &[None]),
             },
             Example {
                 name: "One script for two programs, each told in its own way that something is wrong",
                 args: json!({ "scripts": [{ "name": "check.py", "script": "import check", "where": "caller", "keeps": ["PYTHONPATH"], "lines": [
-                    { "line": "editor", "vars": { "STYLE": "short" }, "answers": [{ "rows": [{ "on": 1, "output": { "text": "{\"problem\":\"{{errors:json}}\"}" }, "errors": { "text": "" }, "code": 0 }] }] },
+                    { "line": "editor", "vars": { "STYLE": "short" }, "answers": [{ "rows": [{ "on": 1, "output": { "text": "{\"problem\":\"{{errors:json}}\"}", "trim": true }, "errors": { "text": "" }, "code": 0 }] }] },
                     { "line": "nightly", "answers": [{ "when": [{ "var": "HOLIDAY", "there": true }] }, { "rows": [{ "on": "late", "errors": { "text": "It took too long." }, "code": 1 }] }] },
                 ] }] }),
                 value: kept("check.py", &[Some("editor"), Some("nightly")]),

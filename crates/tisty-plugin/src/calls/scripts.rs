@@ -20,6 +20,7 @@ pub const MOST_CONDITIONS: usize = 8;
 pub const MOST_ROWS: usize = 16;
 pub const LONGEST_NAMED: usize = 64;
 pub const LONGEST_SAID: usize = 4_000;
+pub const LONGEST_USED: usize = 200;
 
 const KEEP: &str = "processes.keep";
 
@@ -94,11 +95,14 @@ pub enum ScriptOn {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ScriptSays {
-    /// The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them inside a JSON string: their first 2000 characters, with no spaces or line ends around them. Empty, nothing is written.
+    /// The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them inside a JSON string: their first 2000 characters. Empty, nothing is written.
     pub text: Sought<LONGEST_SAID>,
     /// What goes in that spot when the script wrote no errors. Left out, nothing.
     #[serde(default)]
     pub silent: Maybe<Sought<LONGEST_SAID>>,
+    /// Whether those errors go without the spaces and line ends around them. Left out, they go as they are.
+    #[serde(default)]
+    pub trim: bool,
 }
 
 /// How often one answer may come.
@@ -106,9 +110,9 @@ pub struct ScriptSays {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "kebab-case")]
 pub enum ScriptTimes {
-    /// Once in a round.
+    /// Once in a round. When none of those fields comes, every time.
     Once,
-    /// Never twice in a row.
+    /// Never twice in a row. When none of those fields comes, never.
     NotTwice,
 }
 
@@ -139,7 +143,7 @@ pub struct ScriptRow {
     /// What goes to the errors. Left out, what the script wrote there.
     #[serde(default)]
     pub errors: Maybe<ScriptSays>,
-    /// The code. Left out, the script's own, or 0 when it has none.
+    /// The code. Left out, the script's own. When it gave none: 1 if something else ended it, and 0 if it ran out of time or could not run.
     #[serde(default)]
     pub code: Maybe<u8>,
     /// How often this may be answered. Left out, every time.
@@ -170,7 +174,7 @@ pub struct ScriptLine {
     /// The variables the script finds when it is called this way. None may say where code is loaded from.
     #[serde(default)]
     pub vars: Maybe<Named<Sought<LONGEST_SAID>, MOST_VARS>>,
-    /// What it answers its caller. The first whose conditions hold is the one that counts. Left out, all is handed on as the script writes it. With them nothing goes out until the script ends, and of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field, the caller has ten seconds to send in all it has, up to 16 MB.
+    /// What it answers its caller. The first whose conditions hold is the one that counts. Left out, all is handed on as the script writes it. With them nothing goes out until the script ends, and of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field, the caller has ten seconds to send in all it has, up to 16 MB. When it does not come whole, the script does not run and the caller is told with code 1.
     #[serde(default)]
     pub answers: Maybe<Few<ScriptAnswer, MOST_ANSWERS>>,
 }
@@ -184,6 +188,9 @@ pub struct ScriptAsked {
     pub name: FileName,
     /// The script, whole. The person reads all of it before they say yes.
     pub script: String,
+    /// In which programs it will be used and when, in a few words. The person reads them as yours, since Tisty cannot check them. No part of what they approve: a change in these words alone asks nothing. Left out, none are shown.
+    #[serde(default)]
+    pub used: Maybe<Text<LONGEST_USED>>,
     /// A place, as places.list names it. One inside a Linux distribution of WSL has the script run in that distribution, and needs platform.wsl.
     #[serde(default)]
     pub place: Maybe<Text<LONGEST_PLACE>>,
@@ -209,6 +216,18 @@ pub struct ProcessesKeep {
     pub scripts: Few<ScriptAsked, MOST_SCRIPTS>,
 }
 
+/// The same call as one text, for a program that keeps the line of a shell. Each gives the script's own code.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+pub struct ScriptWritten {
+    /// For cmd, or null when Tisty is in a folder that no line of cmd can name.
+    pub cmd: Option<String>,
+    /// For PowerShell.
+    pub powershell: String,
+    /// For sh and those that read as it does.
+    pub sh: String,
+}
+
 /// A line another program calls a script with. It stays the same for as long as the script is approved.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -219,6 +238,8 @@ pub struct ScriptCall {
     pub program: String,
     /// What to start it with, each as it goes.
     pub args: Vec<String>,
+    /// All of that written as one text, with its quotes.
+    pub written: ScriptWritten,
 }
 
 /// A script and the lines it is called with.

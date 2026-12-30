@@ -23,7 +23,17 @@ import { SETTLES_MS } from "../ui/settled";
 const call = vi.mocked(pluginCall);
 const yes = vi.mocked(pluginScriptsYes);
 const ITEMS = [
-  { script: "backup.sh", lines: [{ line: null, program: "tisty", args: ["run-script"] }] },
+  {
+    script: "backup.sh",
+    lines: [
+      {
+        line: null,
+        program: "tisty",
+        args: ["run-script"],
+        written: { cmd: null, powershell: "& 'tisty' run-script", sh: "'tisty' run-script" },
+      },
+    ],
+  },
 ];
 const ARGS = { scripts: [{ name: "backup.sh", script: "tar czf notes.tgz ." }] };
 
@@ -38,6 +48,9 @@ const script = (over: Partial<ScriptShown> = {}): ScriptShown => ({
   keeps: [],
   lines: [],
   again: false,
+  used: null,
+  secret: false,
+  secretInLines: false,
   ...over,
 });
 
@@ -119,7 +132,7 @@ describe("scripts a plugin asks the person to approve", () => {
             rows: [
               {
                 on: { code: 2 },
-                output: { text: { text: "stop: {{errors}}", silent: "no\nreason" } },
+                output: { text: { text: "stop: {{errors}}", silent: "no\nreason", trim: true } },
                 errors: "nothing",
                 code: 0,
                 repeat: { times: "once", by: ["session", "turn"], told: "again" },
@@ -135,6 +148,9 @@ describe("scripts a plugin asks the person to approve", () => {
       distro: "Ubuntu",
       keeps: ["PYTHONPATH"],
       again: true,
+      used: "The editor, on saving\u202e",
+      secret: true,
+      secretInLines: true,
       lines,
     });
     call.mockResolvedValue(sheet({ scripts: [one, script({ name: "other.sh" })] }));
@@ -157,7 +173,12 @@ describe("scripts a plugin asks the person to approve", () => {
       fill("pluginScriptCode", "2"),
       "stop: {{errors}}",
       t("pluginScriptErrorsNone"),
-      `${t("pluginScriptOnce")} ${fill("pluginScriptRounds", "session, turn")}`,
+      `${t("pluginScriptOnce")} ${fill("pluginScriptRounds", "session, turn")} ${t("pluginScriptOnceBlind")}`,
+      t("pluginScriptTrim"),
+      t("pluginScriptWaits"),
+      fill("pluginScriptUsed", "Acme", "The editor, on saving⟨U+202E⟩"),
+      t("pluginScriptSecret"),
+      t("pluginScriptSecretWays"),
       fill("pluginScriptTold", "again"),
       t("pluginScriptHeld"),
       t("pluginScriptErrorsAsIs"),
@@ -198,11 +219,22 @@ describe("scripts a plugin asks the person to approve", () => {
       vars: { STYLE: "short" },
       answers: [{ when: [{ of: { var: "X" }, there: true }], rows: null }, { rows: [quiet] }],
     });
+    const field = line("field", {
+      answers: [{ when: [{ of: { field: "st\u200bop" }, there: true }], rows: [] }],
+    });
+    const again: ScriptRow = {
+      on: "any-other",
+      output: "as-is",
+      errors: "as-is",
+      repeat: { times: "not-twice", by: ["session"] },
+    };
     const lines = [
       [line("plain")],
       nine,
       [all],
       [line("odd", { answers: [{ rows: [says("a\u202eb")] }] })],
+      [field],
+      [line("round", { answers: [{ rows: [again] }] })],
     ];
     const named = lines.map((one, at) => script({ name: `${at}.sh`, lines: one }));
     call.mockResolvedValue(sheet({ scripts: named }));
@@ -217,14 +249,16 @@ describe("scripts a plugin asks the person to approve", () => {
       [
         t("pluginScriptWay"),
         t("pluginScriptMaySkip"),
-        t("pluginScriptMayCode"),
         t("pluginScriptMayQuiet"),
+        t("pluginScriptMayHush"),
         t("pluginScriptMayVars"),
       ].join(" · "),
       [t("pluginScriptWay"), t("pluginScriptMaySay")].join(" · "),
+      [t("pluginScriptWay"), t("pluginScriptPlain")].join(" · "),
+      [t("pluginScriptWay"), t("pluginScriptMayCode"), t("pluginScriptMayQuiet")].join(" · "),
     ]);
-    expect(folds.map((one) => one.open)).toEqual([false, false, false, true]);
-    expect(screen.getAllByText(t("pluginScriptHides"))).toHaveLength(1);
+    expect(folds.map((one) => one.open)).toEqual([false, false, false, true, true, false]);
+    expect(screen.getAllByText(t("pluginScriptHides"))).toHaveLength(2);
     await userEvent.click(button("pluginScriptsNo"));
   });
 

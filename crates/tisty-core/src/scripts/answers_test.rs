@@ -16,6 +16,7 @@ fn text(text: &str) -> Answer {
     Answer::Text {
         text: text.to_string(),
         silent: "no \"reason\"".to_string(),
+        trim: false,
     }
 }
 
@@ -75,9 +76,6 @@ fn the_scripts_errors_fit_whole_in_a_json_string_and_cannot_open_another_hole() 
         let read: Value = serde_json::from_str(&out(reply)).unwrap();
         assert_eq!(read["deny"], said);
     }
-    let edged = asked.reply(&rows, On::Code(2), b"", b"\n  two\r\nlines \r\n");
-    let read: Value = serde_json::from_str(&out(edged)).unwrap();
-    assert_eq!(read["deny"], "two\r\nlines");
     let silent = asked.reply(&rows, On::Code(2), b"", b" \n");
     let read: Value = serde_json::from_str(&out(silent)).unwrap();
     assert_eq!(read["deny"], "no \"reason\"");
@@ -86,6 +84,40 @@ fn the_scripts_errors_fit_whole_in_a_json_string_and_cannot_open_another_hole() 
     let raw = [row(On::Code(2), text("<{{errors}}>"))];
     let said = out(asked.reply(&raw, On::Code(2), b"", long.as_bytes()));
     assert_eq!(said.chars().count(), SAID_CHARS + 2);
+}
+
+#[test]
+fn one_cut_short_never_ends_well_unless_its_row_says_so() {
+    let cache = tempfile::tempdir().unwrap();
+    let asked = asked(cache.path(), json!({}));
+    let ends = |code: Option<u8>, on: On| {
+        let mut one = row(on, Answer::AsIs);
+        one.code = code;
+        asked.reply(&[one], on, b"", b"").unwrap().code
+    };
+    assert_eq!(ends(None, On::AnyOther), Some(1));
+    assert_eq!(ends(Some(0), On::AnyOther), Some(0));
+    assert_eq!(
+        (ends(None, On::Late), ends(None, On::NotRun)),
+        (Some(0), Some(0))
+    );
+}
+
+#[test]
+fn the_edges_of_the_scripts_errors_go_only_when_the_row_says_so() {
+    let cache = tempfile::tempdir().unwrap();
+    let asked = asked(cache.path(), json!({}));
+    for (trim, left) in [(true, "two\r\nlines"), (false, "\n  two\r\nlines \r\n")] {
+        let says = Answer::Text {
+            text: r#"{"deny":"{{errors:json}}"}"#.to_string(),
+            silent: String::new(),
+            trim,
+        };
+        let rows = [row(On::Code(2), says)];
+        let reply = asked.reply(&rows, On::Code(2), b"", b"\n  two\r\nlines \r\n");
+        let read: Value = serde_json::from_str(&out(reply)).unwrap();
+        assert_eq!(read["deny"], left);
+    }
 }
 
 #[test]

@@ -12,15 +12,20 @@ const textsOf = ({ output, errors }: ScriptRow) =>
 const rowsOf = (lines: readonly ScriptLine[]) =>
   lines.flatMap(({ answers }) => answers.flatMap(({ rows }) => rows ?? []));
 
-// One held back by its round ends with 0, and so does one that never ran unless its row says another.
-function otherCode({ on, code, repeat }: ScriptRow): boolean {
-  if (repeat) return true;
-  if (typeof on !== "string") return code !== undefined && code !== on.code;
-  return on !== "any-other" || code !== undefined;
-}
+// One held back by its round ends with 0 and says nothing.
+const otherCode = ({ on, code, repeat }: ScriptRow) =>
+  repeat !== undefined || (code !== undefined && (typeof on === "string" || code !== on.code));
 
-const quiets = ({ on, output, errors }: ScriptRow) =>
-  on !== "not-run" && (output === "nothing" || errors === "nothing");
+const quiets = ({ output, errors, repeat }: ScriptRow) =>
+  repeat !== undefined || output === "nothing" || errors === "nothing";
+
+const hushes = ({ on }: ScriptRow) => on === "late" || on === "not-run";
+
+const namesOf = ({ answers }: ScriptLine) =>
+  answers.flatMap(({ when = [], rows }) => [
+    ...when.map(({ of }) => ("field" in of ? of.field : of.var)),
+    ...(rows ?? []).flatMap(({ repeat }) => (repeat ? [...repeat.by, repeat.told ?? ""] : [])),
+  ]);
 
 /** What the ways to call a script may do that the script itself does not show, in one line. */
 export function inShort(lines: readonly ScriptLine[]): string {
@@ -31,6 +36,7 @@ export function inShort(lines: readonly ScriptLine[]): string {
     [rows.some((row) => textsOf(row).some((text) => text !== "")), "pluginScriptMaySay"],
     [rows.some(otherCode), "pluginScriptMayCode"],
     [rows.some(quiets), "pluginScriptMayQuiet"],
+    [rows.some(hushes), "pluginScriptMayHush"],
     [lines.some(({ vars }) => Object.keys(vars).length > 0), "pluginScriptMayVars"],
   ];
   const said = facts.filter(([holds]) => holds).map(([, word]) => t(word));
@@ -41,7 +47,9 @@ export function inShort(lines: readonly ScriptLine[]): string {
 
 /** Whether something in them would not be seen as it is. */
 export const hides = (lines: readonly ScriptLine[]) =>
-  [
-    ...lines.flatMap(({ name, vars }) => [name, ...Object.entries(vars).flat()]),
-    ...rowsOf(lines).flatMap(textsOf),
-  ].some((text) => shownLines(text) !== text);
+  rowsOf(lines)
+    .flatMap(textsOf)
+    .some((text) => shownLines(text) !== text) ||
+  lines
+    .flatMap((line) => [...Object.entries(line.vars).flat(), ...namesOf(line)])
+    .some((text) => plainToSee(text) !== text);

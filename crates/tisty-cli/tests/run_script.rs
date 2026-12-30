@@ -5,7 +5,9 @@ use std::time::{Duration, Instant};
 
 use tisty_core::hook_runs::{self, Outcome};
 use tisty_core::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
-use tisty_core::scripts::{Distro, Line, Manner, Place, Rest, Wanted, approve, forget, set_rest};
+use tisty_core::scripts::{
+    Distro, Line, Manner, Place, Rest, Wanted, approve, forget, set_rest, written_for_shells,
+};
 use tisty_core::{Config, Paths};
 use tisty_platform::{Current, Facts};
 use tisty_plugin::health::{Fault, Marks};
@@ -742,6 +744,47 @@ fn what_the_person_takes_back_ends_a_script_that_is_running_and_all_it_started()
     }
 }
 
+// Gives cmd its words just as they are, where a list of them would come with quotes of its own.
+const HANDS_CMD: &str =
+    "exit (Start-Process cmd -ArgumentList $env:HANDED -NoNewWindow -Wait -PassThru).ExitCode";
+
+// Each shell as other programs start it with a line of theirs, among them cmd with and without its `/s`.
+#[test]
+fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its_code() {
+    let home = Home::new();
+    home.approves(&format!("{MARKS_THAT_IT_RAN}exit 7\n"));
+    let bash = tisty_core::agents::hook_run::interpreter("sh").unwrap().0;
+    for folder in ["Mis cosas", "Peña (casa) & ’l' $HOME ^1"] {
+        let at = home.root().join(folder);
+        std::fs::create_dir(&at).unwrap();
+        let program = at.join(Path::new(env!("CARGO_BIN_EXE_tisty")).file_name().unwrap());
+        std::fs::copy(env!("CARGO_BIN_EXE_tisty"), &program).unwrap();
+        let written = written_for_shells(program.to_str().unwrap(), KEY);
+        let mut calls = vec![(bash.clone(), vec!["-c"], written.sh, None)];
+        // Where programs end so, cmd and its PowerShell are there.
+        if Current::EXE_SUFFIX == ".exe" {
+            let shell = || PathBuf::from("powershell");
+            let bare = vec!["-NoProfile", "-NonInteractive", "-Command"];
+            let cmd = written.cmd.unwrap();
+            for handed in [format!("/d /c {cmd}"), format!("/d /s /c \"{cmd}\"")] {
+                calls.push((shell(), bare.clone(), HANDS_CMD.to_string(), Some(handed)));
+            }
+            calls.push((shell(), bare, written.powershell, None));
+        }
+        for (shell, args, line, handed) in calls {
+            let mut command = Command::new(&shell);
+            command
+                .args(args)
+                .arg(&line)
+                .env("HANDED", handed.unwrap_or_default());
+            home.told(&mut command);
+            let out = command.stdin(Stdio::null()).output().unwrap();
+            assert_eq!(out.status.code(), Some(7), "{line}: {out:?}");
+            assert!(home.ran(), "{line}");
+        }
+    }
+}
+
 fn by_a_field() -> Manner {
     let when = vec![When {
         of: Of::Field("stop".to_string()),
@@ -795,6 +838,92 @@ fn what_a_caller_takes_to_send_is_not_the_scripts_time_and_a_no_meanwhile_still_
     let out = slowly(&|| ());
     assert!(out.status.success(), "{out:?}");
     assert!(home.ran());
+}
+
+#[test]
+fn a_no_while_it_runs_ends_the_call_though_the_caller_never_closes_what_it_sends() {
+    let home = Home::new();
+    home.approves(": > \"$ROOM/begun\"; sleep 60\n");
+    let mut child = home.start(&["run-script", "--name", KEY]);
+    let open = child.stdin.take().unwrap();
+    assert!(appears(&home.at("begun"), LONG));
+    home.paused();
+    let began = Instant::now();
+    quiet(&child.wait_with_output().unwrap());
+    assert!(began.elapsed() < Duration::from_secs(20));
+    drop(open);
+}
+
+#[test]
+fn a_yes_replaced_while_the_caller_sends_never_runs_as_it_was() {
+    let home = Home::new();
+    let approves = |manner: Manner, script: &str| {
+        let wanted = Wanted {
+            owner: OWNER.to_string(),
+            name: NAME.to_string(),
+            script: script.to_string(),
+            place: None,
+            distro: None,
+            seconds: 20,
+            manner,
+        };
+        approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    };
+    let key = format!("{KEY}:told");
+    let meanwhile = |then: &dyn Fn()| {
+        let mut child = home.start(&["run-script", "--name", &key]);
+        std::thread::sleep(Duration::from_secs(2));
+        then();
+        child.stdin.take().unwrap().write_all(b"{}").unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let mut other = by_a_field();
+    other.lines[0].vars.insert("SET".into(), "x".into());
+
+    approves(by_a_field(), MARKS_THAT_IT_RAN);
+    let out = meanwhile(&|| approves(other.clone(), MARKS_THAT_IT_RAN));
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(!home.ran());
+
+    approves(by_a_field(), "exit 3");
+    let out = meanwhile(&|| approves(by_a_field(), &format!("{MARKS_THAT_IT_RAN}exit 4")));
+    assert_eq!(out.status.code(), Some(4), "{out:?}");
+    assert!(home.ran());
+}
+
+#[test]
+fn what_a_caller_sends_and_never_closes_counts_when_it_is_whole_and_is_told_when_it_is_not() {
+    let home = Home::new();
+    let mut manner = by_a_field();
+    manner.lines[0].answers.push(Table {
+        when: Vec::new(),
+        rows: None,
+    });
+    let wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: NAME.to_string(),
+        script: MARKS_THAT_IT_RAN.to_string(),
+        place: None,
+        distro: None,
+        seconds: 20,
+        manner,
+    };
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    let key = format!("{KEY}:told");
+    let sends = |sent: &[u8]| {
+        let mut child = home.start(&["run-script", "--name", &key]);
+        let mut open = child.stdin.take().unwrap();
+        open.write_all(sent).unwrap();
+        let out = child.wait_with_output().unwrap();
+        drop(open);
+        out
+    };
+    quiet(&sends(b"{\"stop\":true}"));
+    assert!(!home.ran());
+    let out = sends(b"{\"stop\":tr");
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(text(&out.stderr).contains("did not come whole"), "{out:?}");
+    assert!(!home.ran());
 }
 
 #[test]
@@ -1116,6 +1245,7 @@ fn said(text: &str) -> Answer {
     Answer::Text {
         text: text.to_string(),
         silent: "nothing said".to_string(),
+        trim: false,
     }
 }
 

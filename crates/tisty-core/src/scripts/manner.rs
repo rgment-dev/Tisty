@@ -111,7 +111,7 @@ impl Line {
 }
 
 fn fits_table(table: &Table) -> bool {
-    let named = |name: &String| !name.is_empty() && name.len() <= NAME_AT_MOST;
+    let named = |name: &String| (1..=NAME_AT_MOST).contains(&name.chars().count());
     let rows = table.rows.as_deref().unwrap_or_default();
     let ends: Vec<_> = rows.iter().map(|one| one.on).collect();
     let once = |at: usize| !ends[..at].contains(&ends[at]);
@@ -123,7 +123,7 @@ fn fits_table(table: &Table) -> bool {
         && (0..ends.len()).all(once)
         && rows.iter().all(|row| {
             let said = [&row.output, &row.errors].into_iter().all(|one| match one {
-                Answer::Text { text, silent } => fits_text(text) && fits_text(silent),
+                Answer::Text { text, silent, .. } => fits_text(text) && fits_text(silent),
                 Answer::AsIs | Answer::Nothing => true,
             });
             said && row.repeat.as_ref().is_none_or(|one| {

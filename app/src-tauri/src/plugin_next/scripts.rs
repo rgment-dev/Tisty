@@ -19,10 +19,10 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::scripts::{
     MOST_KEPT, ProcessesDrop, ProcessesKeep, ProcessesList, SCRIPTS_AT_MOST, SECONDS, ScriptAnswer,
     ScriptAsked, ScriptCall, ScriptCalls, ScriptCard, ScriptEnd, ScriptLine, ScriptOn, ScriptRow,
-    ScriptSays, ScriptState, ScriptTimes, ScriptWhen, ScriptWhere,
+    ScriptSays, ScriptState, ScriptTimes, ScriptWhen, ScriptWhere, ScriptWritten,
 };
 use tisty_plugin::calls::things::{Outcome, Settled};
-use tisty_plugin::calls::{Cause, Fault, Listed, Maybe, Refused, read};
+use tisty_plugin::calls::{Fault, Listed, Maybe, Refused, read};
 use tisty_plugin::record::Installed;
 
 use super::Asked;
@@ -52,8 +52,16 @@ struct Question {
     names: Vec<String>,
 }
 
+/// A script asked for, and the words of its plugin on where it will be used, which no yes covers.
+#[derive(Debug)]
+struct Taken {
+    one: Wanted,
+    used: Option<String>,
+}
+
 /// One script as the person reads it before they say yes.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Shown {
     name: String,
     script: String,
@@ -68,6 +76,11 @@ pub struct Shown {
     lines: Vec<Line>,
     /// Whether the person approved another one of this name before.
     again: bool,
+    /// Where and when it will be used, as its plugin says it.
+    used: Option<String>,
+    /// Whether it holds a password or a key Tisty knows, and whether its lines do. The plugin is not told.
+    secret: bool,
+    secret_in_lines: bool,
 }
 
 /// What the window draws. The plugin is told `items` alone.
@@ -121,29 +134,28 @@ fn nowhere(_: &str) -> Result<(Place, Option<Distro>), Refused> {
     Err(Refused::Missing)
 }
 
-fn wanted(owner: &str, asked: ProcessesKeep, placed: Placed<'_>) -> Result<Vec<Wanted>, Fault> {
-    let all = asked
+fn wanted(owner: &str, asked: ProcessesKeep, placed: Placed<'_>) -> Result<Vec<Taken>, Fault> {
+    let all: Vec<Taken> = asked
         .scripts
         .into_iter()
         .map(|one| taken(owner, one, placed))
-        .collect::<Result<Vec<_>, _>>()?;
-    let names: BTreeSet<&str> = all.iter().map(|one| one.name.as_str()).collect();
+        .collect::<Result<_, _>>()?;
+    let scripts = || all.iter().map(|taken| &taken.one);
+    let names: BTreeSet<&str> = scripts().map(|one| one.name.as_str()).collect();
     if all.is_empty() {
         return Err(Fault::invalid("scripts"));
     }
     if names.len() != all.len() {
         return Err(Fault::invalid("name"));
     }
-    if all.iter().map(|one| one.script.len()).sum::<usize>() > SCRIPTS_AT_MOST {
+    if scripts().map(|one| one.script.len()).sum::<usize>() > SCRIPTS_AT_MOST {
         return Err(Refused::TooBig.into());
     }
-    for one in &all {
-        judged(one)?;
-    }
+    scripts().try_for_each(judged)?;
     Ok(all)
 }
 
-fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Wanted, Fault> {
+fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Taken, Fault> {
     let caller = asked.works.0.unwrap_or_default() == ScriptWhere::Caller;
     let (place, distro) = match asked.place.0 {
         Some(place) => {
@@ -159,7 +171,7 @@ fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Wanted, 
     let seconds = asked.seconds.0.map_or(SECONDS, |one| one.0);
     let keeps = asked.keeps.0.into_iter().flatten();
     let lines = asked.lines.0.into_iter().flatten();
-    Ok(Wanted {
+    let one = Wanted {
         owner: owner.to_owned(),
         name: asked.name.as_str().to_owned(),
         script: asked.script,
@@ -171,7 +183,9 @@ fn taken(owner: &str, asked: ScriptAsked, placed: Placed<'_>) -> Result<Wanted, 
             keeps: keeps.map(|one| one.as_str().to_owned()).collect(),
             lines: lines.map(line).collect(),
         },
-    })
+    };
+    let used = asked.used.0.map(|said| said.as_str().to_owned());
+    Ok(Taken { one, used })
 }
 
 fn line(asked: ScriptLine) -> Line {
@@ -245,6 +259,7 @@ fn says(asked: Maybe<ScriptSays>) -> Says {
                 .0
                 .map(|one| one.into_string())
                 .unwrap_or_default(),
+            trim: asked.trim,
         },
     }
 }
@@ -267,11 +282,11 @@ fn judged(one: &Wanted) -> Result<(), Fault> {
     if (shell && one.script.contains('\r')) || ends_a_line_unseen(&one.script) {
         return Err(Refused::Unfit.into());
     }
-    let secret = |said: String| secret_in(said.as_bytes()).is_some();
-    if secret(one.script.clone()) || one.manner.lines.iter().flat_map(texts).any(secret) {
-        return Err(Refused::For(Cause::Secret).into());
-    }
     Ok(())
+}
+
+fn known_secret(said: &str) -> bool {
+    secret_in(said.as_bytes()).is_some()
 }
 
 // Each by itself: among others, a secret is not in the shape it is known by.
@@ -291,7 +306,7 @@ fn texts(line: &Line) -> Vec<String> {
     let said = rows()
         .flat_map(|row| [&row.output, &row.errors])
         .filter_map(|one| match one {
-            Says::Text { text, silent } => Some([text.clone(), silent.clone()]),
+            Says::Text { text, silent, .. } => Some([text.clone(), silent.clone()]),
             Says::AsIs | Says::Nothing => None,
         });
     vars.chain(named)
@@ -321,7 +336,7 @@ fn question(
     home: &Path,
     record: &Installed,
     window: &str,
-    wanted: Vec<Wanted>,
+    wanted: Vec<Taken>,
 ) -> Result<(Question, Sheet), Fault> {
     let owner = &record.id;
     let standing = scripts::standing(home, owner);
@@ -329,26 +344,37 @@ fn question(
         let one = standing.iter().find(|one| one.name == name);
         one.is_some_and(|one| one.state == State::Changed)
     };
-    let names: Vec<String> = wanted.iter().map(|one| one.name.clone()).collect();
+    let names: Vec<String> = wanted.iter().map(|taken| taken.one.name.clone()).collect();
     let covered = |one: &Wanted| match scripts::kept(home, owner, &one.name) {
         Kept::Here(before) => before.covers(one) && !changed(&one.name),
         Kept::Absent | Kept::Unread => false,
     };
-    let new: Vec<Wanted> = wanted.into_iter().filter(|one| !covered(one)).collect();
+    let new: Vec<Taken> = wanted
+        .into_iter()
+        .filter(|taken| !covered(&taken.one))
+        .collect();
     let known = |name: &str| standing.iter().any(|one| one.name == name);
-    let more = new.iter().filter(|one| !known(&one.name)).count();
+    let more = new.iter().filter(|taken| !known(&taken.one.name)).count();
     if standing.len() + more > MOST_KEPT {
         return Err(Refused::Full.into());
     }
     let scripts = new
         .iter()
-        .map(|one| shown(one, known(&one.name)))
+        .map(|taken| shown(taken, known(&taken.one.name)))
         .collect::<Result<Vec<_>, _>>()?;
+    // Other words of the plugin's do not make another question of one the person said no to.
+    let bare: Vec<Shown> = scripts
+        .iter()
+        .map(|one| Shown {
+            used: None,
+            ..one.clone()
+        })
+        .collect();
     let whole = new.is_empty();
     let ticket = ulid::Ulid::generate().to_string();
     let sheet = Sheet {
         ticket: ticket.clone(),
-        print: printed(json(&scripts)?.to_string().as_bytes()),
+        print: printed(json(&bare)?.to_string().as_bytes()),
         scripts,
         whole,
         items: match whole {
@@ -360,13 +386,15 @@ fn question(
         ticket,
         print: record.print.clone(),
         window: window.to_owned(),
-        shown: new,
+        shown: new.into_iter().map(|taken| taken.one).collect(),
         names,
     };
     Ok((question, sheet))
 }
 
-fn shown(one: &Wanted, again: bool) -> Result<Shown, Refused> {
+fn shown(taken: &Taken, again: bool) -> Result<Shown, Refused> {
+    let one = &taken.one;
+    let mut said = one.manner.lines.iter().flat_map(texts);
     Ok(Shown {
         name: one.name.clone(),
         script: String::from_utf8_lossy(&plain_to_see(one.script.as_bytes())).into_owned(),
@@ -378,6 +406,9 @@ fn shown(one: &Wanted, again: bool) -> Result<Shown, Refused> {
         keeps: one.manner.keeps.iter().cloned().collect(),
         lines: one.manner.lines.clone(),
         again,
+        used: taken.used.clone(),
+        secret: known_secret(&one.script),
+        secret_in_lines: said.any(|text| known_secret(&text)),
     })
 }
 
@@ -401,10 +432,18 @@ fn called(one: &Approval, program: &str) -> Vec<ScriptCall> {
         true => vec![None],
         false => named.collect(),
     };
-    let call = |(line, key): (Option<String>, String)| ScriptCall {
-        line,
-        program: program.to_owned(),
-        args: vec!["run-script".to_owned(), "--name".to_owned(), key],
+    let call = |(line, key): (Option<String>, String)| {
+        let written = scripts::written_for_shells(program, &key);
+        ScriptCall {
+            line,
+            program: program.to_owned(),
+            args: vec![scripts::RUNS.to_owned(), "--name".to_owned(), key],
+            written: ScriptWritten {
+                cmd: written.cmd,
+                powershell: written.powershell,
+                sh: written.sh,
+            },
+        }
     };
     named.into_iter().zip(one.keys()).map(call).collect()
 }

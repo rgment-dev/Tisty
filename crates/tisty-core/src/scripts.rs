@@ -17,16 +17,20 @@ pub mod answers;
 mod calling;
 mod distro;
 pub mod manner;
+mod shells;
 mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
 pub use distro::Distro;
 pub use manner::{Line, Manner};
+pub use shells::{Written, written as written_for_shells};
 pub use standing::{Standing, State, earlier, standing};
 
 const FOLDER: &str = "addon-scripts";
 const ROOMS: &str = "script-runs";
 const RECORD: &str = "json";
+/// The command of Tisty that others call an approved script with.
+pub const RUNS: &str = "run-script";
 const VERSION: u32 = 1;
 const RECORD_AT_MOST: usize = 1024 * 1024;
 const PRINT_CHARS: usize = 12;

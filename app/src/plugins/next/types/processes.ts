@@ -62,6 +62,12 @@ export interface ScriptAsked {
   readonly place?: string;
   /** How long it may take, in seconds. Left out, a minute. */
   readonly seconds?: number;
+  /**
+   * In which programs it will be used and when, in a few words. The person reads them as yours,
+   * since Tisty cannot check them. No part of what they approve: a change in these words alone asks
+   * nothing. Left out, none are shown.
+   */
+  readonly used?: string;
   /** Where it works. Left out, in its place. */
   readonly where?: ScriptWhere;
 }
@@ -77,6 +83,8 @@ export interface ScriptCall {
   readonly line: string | null;
   /** The program to start, which is Tisty's own on this computer. */
   readonly program: string;
+  /** All of that written as one text, with its quotes. */
+  readonly written: ScriptWritten;
 }
 
 /** A script and the lines it is called with. */
@@ -122,7 +130,8 @@ export interface ScriptLine {
    * What it answers its caller. The first whose conditions hold is the one that counts. Left out,
    * all is handed on as the script writes it. With them nothing goes out until the script ends, and
    * of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field,
-   * the caller has ten seconds to send in all it has, up to 16 MB.
+   * the caller has ten seconds to send in all it has, up to 16 MB. When it does not come whole, the
+   * script does not run and the caller is told with code 1.
    */
   readonly answers?: readonly ScriptAnswer[];
   /**
@@ -149,7 +158,10 @@ export interface ScriptRepeat {
 export interface ScriptRow {
   /** How it ended. No two rows of an answer say the same. */
   readonly on: number | ScriptEnd;
-  /** The code. Left out, the script's own, or 0 when it has none. */
+  /**
+   * The code. Left out, the script's own. When it gave none: 1 if something else ended it, and 0 if
+   * it ran out of time or could not run.
+   */
   readonly code?: number;
   /** What goes to the errors. Left out, what the script wrote there. */
   readonly errors?: ScriptSays;
@@ -163,12 +175,16 @@ export interface ScriptRow {
 export interface ScriptSays {
   /**
    * The words. Where they say {{errors}} go the script's own errors, and {{errors:json}} fits them
-   * inside a JSON string: their first 2000 characters, with no spaces or line ends around them.
-   * Empty, nothing is written.
+   * inside a JSON string: their first 2000 characters. Empty, nothing is written.
    */
   readonly text: string;
   /** What goes in that spot when the script wrote no errors. Left out, nothing. */
   readonly silent?: string;
+  /**
+   * Whether those errors go without the spaces and line ends around them. Left out, they go as they
+   * are.
+   */
+  readonly trim?: boolean;
 }
 
 /** Whether a call to a script would run it now. */
@@ -190,9 +206,9 @@ export type ScriptState =
 
 /** How often one answer may come. */
 export type ScriptTimes =
-  /** Once in a round. */
+  /** Once in a round. When none of those fields comes, every time. */
   | "once"
-  /** Never twice in a row. */
+  /** Never twice in a row. When none of those fields comes, never. */
   | "not-twice";
 
 /** Something of the caller's that is there, or is not. */
@@ -220,6 +236,19 @@ export type ScriptWhere =
   | "place"
   /** In the folder of whoever calls it, whichever that is. */
   | "caller";
+
+/**
+ * The same call as one text, for a program that keeps the line of a shell. Each gives the script's
+ * own code.
+ */
+export interface ScriptWritten {
+  /** For cmd, or null when Tisty is in a folder that no line of cmd can name. */
+  readonly cmd: string | null;
+  /** For PowerShell. */
+  readonly powershell: string;
+  /** For sh and those that read as it does. */
+  readonly sh: string;
+}
 
 /** What the person approved. */
 export interface ScriptsKept {

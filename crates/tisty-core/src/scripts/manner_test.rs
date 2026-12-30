@@ -91,10 +91,21 @@ fn a_table_names_each_end_once_and_goes_by_something_when_it_repeats() {
         told: None,
     });
     assert!(!with(vec![again]));
+    let named = |name: String| {
+        let mut again = row(On::Late);
+        again.repeat = Some(Repeat {
+            times: Times::Once,
+            by: vec![name],
+            told: None,
+        });
+        with(vec![again])
+    };
+    assert!(named("ñ".repeat(NAME_AT_MOST)) && !named("ñ".repeat(NAME_AT_MOST + 1)));
     let mut long = row(On::Late);
     long.output = Answer::Text {
         text: "x".repeat(TEXT_AT_MOST + 1),
         silent: String::new(),
+        trim: false,
     };
     assert!(!with(vec![long]));
 }

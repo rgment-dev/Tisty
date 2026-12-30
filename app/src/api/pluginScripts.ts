@@ -7,7 +7,11 @@ export interface ScriptWhen {
 }
 
 export type ScriptWords =
-  "as-is" | "nothing" | { readonly text: { readonly text: string; readonly silent: string } };
+  | "as-is"
+  | "nothing"
+  | {
+      readonly text: { readonly text: string; readonly silent: string; readonly trim?: boolean };
+    };
 
 export interface ScriptRow {
   readonly on: { readonly code: number } | "any-other" | "late" | "not-run";
@@ -52,6 +56,12 @@ export interface ScriptShown {
   readonly lines: readonly ScriptLine[];
   /** The person approved another one of this name before. */
   readonly again: boolean;
+  /** Where and when it will be used, in the words of its plugin, which nobody checked. */
+  readonly used: string | null;
+  /** It holds a password or a key Tisty knows. */
+  readonly secret: boolean;
+  /** So do the ways to call it. */
+  readonly secretInLines: boolean;
 }
 
 export interface ScriptsSheet {
