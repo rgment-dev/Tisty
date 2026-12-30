@@ -55,6 +55,8 @@ pub struct Tool {
     pub unended: bool,
     /// Where what it brought was read from, when the agent says it apart from the paths.
     pub from: Vec<String>,
+    /// The words of what it was called with, to know what it is about. Nobody is shown them from here.
+    pub asked: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,7 +170,10 @@ impl Kind {
                 let diffs = diffs.map(|one| {
                     LEAST + one.path.len() + one.now.len() + one.was.as_ref().map_or(0, String::len)
                 });
+                let from = tool.from.iter().map(|one| LEAST + one.len());
                 tool.title.len()
+                    + tool.asked.len()
+                    + from.sum::<usize>()
                     + tool.output.as_ref().map_or(0, String::len)
                     + tool
                         .paths
@@ -210,7 +215,7 @@ pub struct Piece {
     pub end: End,
     /// Whether it goes on with a line that began in the one before.
     pub starts_midway: bool,
-    /// The last lines of the one it goes on with, for a password may open in them.
+    /// The last of the one it goes on with, up to where it begins, for a password may open there.
     pub before: String,
 }
 
@@ -370,9 +375,10 @@ impl Log {
                 // The next begins where a line does, so no word is in two halves.
                 let whole = whole_lines(words).len();
                 midway = whole == 0;
+                // What opens in a line with no end yet is still open in the next.
+                before = last_lines(if midway { words } else { &words[..whole] });
                 if !midway {
                     left.insert_str(0, &words[whole..]);
-                    before = last_lines(&words[..whole]);
                     self.change(id, |kind| kind.keeps(whole));
                 }
             }
@@ -384,7 +390,7 @@ impl Log {
             let whole = whole_lines(&left[..most]).len();
             let rest = left.split_off(if whole == 0 { most } else { whole });
             let words = std::mem::replace(&mut left, rest);
-            let after = std::mem::replace(&mut before, last_lines(whole_lines(&words)));
+            let after = std::mem::replace(&mut before, last_lines(&words));
             let id = self.add(voice(words));
             self.begins(
                 id,

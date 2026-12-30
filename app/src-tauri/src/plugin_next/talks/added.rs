@@ -204,16 +204,21 @@ impl Sent {
     }
 }
 
-/// Has a plugin send one more to that agent, if the day still holds one. Counted before it goes, so no crash gives it back.
+/// Has a plugin send one more to an agent, if the day still holds one. The agent is asked for with the turn taken, so a leave
+/// the person was taking back is no leave. Counted before it goes, so no crash gives it back.
 /// `None` when the day is full.
 pub fn one_more<T, E>(
     private: &Path,
     plugin: &str,
-    agent: &Added,
     day: jiff::civil::Date,
+    agent: impl FnOnce(&All) -> std::result::Result<Added, E>,
     send: impl FnOnce() -> std::result::Result<T, E>,
 ) -> Result<Option<std::result::Result<T, E>>> {
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
+    let agent = match agent(&all(private)?) {
+        Ok(agent) => agent,
+        Err(why) => return Ok(Some(Err(why))),
+    };
     let at = private.join(SENT);
     let mut sent = Sent::read(&at, day.to_string())?;
     if sent.lost {

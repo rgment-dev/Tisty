@@ -603,3 +603,92 @@ proptest! {
         reader.reads(&again);
     }
 }
+
+const SAID_BARE: &str = "zorro-lila-42";
+
+fn heard_of(tool: Value) -> String {
+    let mut talk = working();
+    update(&mut talk, tool);
+    turn_ends(&mut talk, "end_turn");
+    all(&told(&talk, 0, false))
+}
+
+#[test]
+fn a_command_that_writes_a_file_of_variables_is_covered_as_the_file() {
+    for title in [
+        format!("cat > .env <<EOF\nSTRIPE={SAID_BARE}\nEOF"),
+        format!("echo STRIPE={SAID_BARE} >> .env"),
+        format!("sed -i s/old/{SAID_BARE}/ prod.env"),
+    ] {
+        let said = heard_of(tool("completed", &title, "ok\n"));
+        assert!(!said.contains(SAID_BARE), "{said}");
+    }
+    for title in ["cat .env", "Read prod.env", "cat prod.env|sort"] {
+        assert!(
+            heard_of(tool("completed", title, "")).contains(title),
+            "{title}"
+        );
+    }
+}
+
+#[test]
+fn a_file_of_variables_is_known_by_what_the_tool_was_called_with() {
+    let output = format!("STRIPE={SAID_BARE}\n");
+    for asked in [
+        json!({ "command": "cat .env" }),
+        json!({ "command": ["sh", "-c", "cat prod.env|sort"] }),
+        json!({ "of": { "file_path": "C:\\work\\prod.env" } }),
+    ] {
+        let mut runs = tool("completed", "Show the settings", &output);
+        runs["rawInput"] = asked.clone();
+        let said = heard_of(runs);
+        assert!(!said.contains(SAID_BARE), "{asked} {said}");
+        assert!(!said.contains("cat prod.env"), "{said}");
+    }
+    let mut plain = tool("completed", "Show the settings", "COLOUR=blue\n");
+    plain["rawInput"] = json!({ "command": "cat settings.ini" });
+    assert!(heard_of(plain).contains("COLOUR=blue"));
+}
+
+#[test]
+fn a_file_of_variables_is_known_whatever_goes_on_after_its_name() {
+    let titles = [
+        "cat .env",
+        "cat prod.env|sort",
+        "cat prod.env;ls",
+        "cat prod.env>all",
+        "cat --file=prod.env",
+        "Read prod.env:1-20",
+        "Read prod.env#L3",
+        "Read [prod.env](file:///a/prod.env)",
+        "Read **prod.env**",
+        "Read <prod.env>",
+        "Read prod.env.",
+        "Read {prod.env}",
+    ];
+    let shown = titles.into_iter().filter(|title| {
+        let said = heard_of(tool("completed", title, &format!("STRIPE={SAID_BARE}\n")));
+        said.contains(SAID_BARE)
+    });
+    assert_eq!(shown.collect::<Vec<_>>(), Vec::<&str>::new());
+}
+
+#[test]
+fn a_key_that_opens_in_the_half_of_a_line_is_covered_in_the_piece_after() {
+    let line = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7VJTUt9Us8cKj";
+    let (opens, shuts) = (
+        ["-----BEGIN", "PRIVATE KEY-----"],
+        ["-----END", "PRIVATE KEY-----"],
+    );
+    for long in [262_140, 262_100, 200_000] {
+        let mut talk = working();
+        says(&mut talk, &"x".repeat(long));
+        let rows = format!("{line}\n").repeat(6);
+        says(&mut talk, &format!(" {}\n{rows}", opens.join(" ")));
+        says(&mut talk, &format!("{}\nafter\n", shuts.join(" ")));
+        turn_ends(&mut talk, "end_turn");
+        let said = all(&told(&talk, 0, false));
+        assert!(!said.contains(line), "{long}");
+        assert!(said.contains("after"), "{long}");
+    }
+}

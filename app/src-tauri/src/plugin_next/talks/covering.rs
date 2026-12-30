@@ -57,10 +57,11 @@ impl Cover {
 }
 
 /// How a text is covered by the files it is about: in one of variables every value is a secret.
-pub fn hides<'a>(names: impl IntoIterator<Item = &'a str>) -> Hides {
-    let quoted = |one: char| matches!(one, '"' | '\'' | '`' | '(' | ')' | ',' | ';' | ':');
-    let mut names = names.into_iter().flat_map(str::split_whitespace);
-    match names.any(|one| Hides::of(one.trim_matches(quoted)) == Hides::Every) {
+pub fn hides<'a>(about: impl IntoIterator<Item = &'a str>) -> Hides {
+    // Whatever cannot be in the middle of such a name ends it, for a command or a sentence goes on right after.
+    let ends = |one: char| !one.is_alphanumeric() && !matches!(one, '.' | '-' | '_');
+    let mut names = about.into_iter().flat_map(|one| one.split(ends));
+    match names.any(|one| Hides::of(one.trim_end_matches('.')) == Hides::Every) {
         true => Hides::Every,
         false => Hides::Known,
     }

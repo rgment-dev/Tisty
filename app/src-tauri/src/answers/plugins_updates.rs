@@ -206,6 +206,9 @@ fn replaced(
                     None => "sealTakenBack",
                 }));
             }
+            #[cfg(all(tisty_flag = "plugin_api_next", tisty_flag = "plugin_talks"))]
+            crate::plugin_next::talks::replaced(&now.paths.private(), &record)
+                .map_err(|_| Refusal::of("unwritable"))?;
             open.approved.close(id);
             if let Some(live) = open.live {
                 live.close(id);

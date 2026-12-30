@@ -437,3 +437,41 @@ fn the_installers_copy_that_goes_back_waiting_can_be_answered_unless_the_newer_o
     assert_eq!(said(&looked)["code"], "notAnUpdate");
     assert!(judged.is_none());
 }
+
+#[cfg(all(
+    tisty_flag = "community_plugins",
+    tisty_flag = "plugin_api_next",
+    tisty_flag = "plugin_talks"
+))]
+#[test]
+fn another_package_with_no_signature_begins_with_none_of_the_agents() {
+    use crate::plugin_next::talks::{added, replaced};
+
+    let mut world = World::with(&[perm("store.own", true)]);
+    let private = held(&world.session).paths.private();
+    let lets = || {
+        let one = serde_json::json!({ "id": "a", "name": "A", "command": "a", "plugins": [ID], "on": true });
+        let one = serde_json::from_value(one).unwrap();
+        added::change(&private, |all| {
+            *all = added::All {
+                on: true,
+                agents: vec![one],
+            }
+        })
+        .unwrap();
+    };
+    let has = || added::all(&private).unwrap().open_to(ID).count();
+    lets();
+    assert_eq!(has(), 1);
+
+    let (_, judged) = world.look("1.1.0", "Ana", &[perm("store.own", true)]);
+    world.update(&judged.unwrap(), &answers(&[], true)).unwrap();
+    assert_eq!(world.record().version, "1.1.0");
+    assert_eq!(has(), 0);
+
+    lets();
+    let mut reviewed = world.record();
+    reviewed.provenance = Provenance::Reviewed;
+    replaced(&private, &reviewed).unwrap();
+    assert_eq!(has(), 1);
+}

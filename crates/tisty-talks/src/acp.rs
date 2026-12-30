@@ -15,6 +15,8 @@ const ANSWERS_AT_MOST: usize = 50;
 const LONGEST_NAME: usize = 1024;
 const LONGEST_TITLE: usize = 16 * 1024;
 const LONGEST_PATH: usize = 4096;
+const ASKED_EACH: usize = 8 * 1024;
+const ASKED_AT_MOST: usize = 64 * 1024;
 /// Blank enough to push what comes after it out of sight.
 const BLANK_AT_MOST: usize = 100;
 
@@ -233,6 +235,7 @@ pub fn no_tool() -> Tool {
         cut: false,
         unended: false,
         from: Vec::new(),
+        asked: String::new(),
     }
 }
 
@@ -263,6 +266,23 @@ pub fn tool_told(tool: &mut Tool, said: &Value) {
     }
     if said["content"].is_array() {
         content_told(tool, said);
+    }
+    if !said["rawInput"].is_null() {
+        tool.asked.clear();
+        asked(&said["rawInput"], &mut tool.asked);
+    }
+}
+
+/// The words of what a tool was called with, as many as tell what it is about: a whole file may come among them.
+fn asked(said: &Value, all: &mut String) {
+    match said {
+        Value::String(text) if all.len() < ASKED_AT_MOST => {
+            all.push_str(&text[..text.floor_char_boundary(ASKED_EACH)]);
+            all.push('\n');
+        }
+        Value::Array(each) => each.iter().for_each(|one| asked(one, all)),
+        Value::Object(each) => each.values().for_each(|one| asked(one, all)),
+        _ => {}
     }
 }
 
@@ -312,7 +332,12 @@ fn content_told(tool: &mut Tool, said: &Value) {
                 };
                 tool.cut |= odd(from, Value::is_string);
                 let from = from.as_str();
-                tool.from.extend(from.map(str::to_owned));
+                // The name is at the end, and says enough by itself.
+                let named = |from: &str| {
+                    let at = from.len().saturating_sub(LONGEST_PATH);
+                    from[from.ceil_char_boundary(at)..].to_owned()
+                };
+                tool.from.extend(from.map(named));
                 let said = from.map_or_else(|| said.to_owned(), |from| format!("{from}\n{said}"));
                 let (said, short) = keep(said);
                 tool.cut |= short;

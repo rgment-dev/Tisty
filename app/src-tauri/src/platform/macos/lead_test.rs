@@ -253,3 +253,13 @@ fn only_the_same_program_that_was_so_from_the_start_is_taken_for_tisty() {
 fn a_while() {
     std::thread::sleep(Duration::from_secs(20));
 }
+
+#[test]
+fn only_where_the_system_says_who_started_it_is_one_led() {
+    for new in ["macOS 14.1", "macOS 15.0", "macOS 27.0.1"] {
+        assert!(tells_who_starts(new), "{new}");
+    }
+    for old in ["macOS 14.0", "macOS 14", "macOS 13.6.9", "macOS"] {
+        assert!(!tells_who_starts(old), "{old}");
+    }
+}

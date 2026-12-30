@@ -14,6 +14,7 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use tisty_platform::Identity;
 use tisty_talks::open::{Held, Leash};
 
 use crate::platform::{Current, Lead};
@@ -91,6 +92,10 @@ impl Lead for Current {
         })
     }
 
+    fn leads(&self) -> bool {
+        tells_who_starts(&self.os_version())
+    }
+
     fn held_for_another(&self) -> bool {
         let told = [LEASH, AGENT, TISTY];
         if !told.iter().all(|one| std::env::var_os(one).is_some()) {
@@ -99,6 +104,14 @@ impl Lead for Current {
         let _ = guard();
         true
     }
+}
+
+/// Before 14.1 the system does not say who started a program, and the guard serves nobody it cannot tell.
+fn tells_who_starts(version: &str) -> bool {
+    let numbers = version.rsplit(' ').next().unwrap_or_default().split('.');
+    let mut numbers = numbers.map(|one| one.parse::<u32>().unwrap_or(0));
+    let mut next = || numbers.next().unwrap_or(0);
+    (next(), next()) >= (14, 1)
 }
 
 /// All the guard is started with, laid out before the fork: nothing may be asked of the system for it after.
