@@ -70,7 +70,7 @@ pub enum MirrorFrom {
     /// Whatever meets a filter.
     Every {
         /// The filter.
-        every: Filter,
+        every: Box<Filter>,
         /// Whether they all go in one file, one after another. Only outwards.
         #[serde(default)]
         joined: Maybe<bool>,
@@ -209,7 +209,7 @@ pub struct MirrorAsked {
     /// In which way to ask the person every time. Left out, in none, but for what always waits.
     #[serde(default)]
     pub asks: Maybe<MirrorAsks>,
-    /// Whether what the person approved on another computer waits for their yes on each one.
+    /// Whether what the person approved on another computer waits for their yes before it first goes out on this one. After that it goes on by itself, but for what says it is for one computer, which waits each time.
     #[serde(default)]
     pub elsewhere: Maybe<bool>,
     /// Whether each thing waits for the person's yes before it first goes out, on each computer. That yes is for all the places of the mirror, and after it the thing goes on by itself.
@@ -460,6 +460,12 @@ pub struct MirrorDrop {
     /// Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out, they stay as they are.
     #[serde(default)]
     pub remove: Maybe<bool>,
+    /// One thing alone, with the files it left behind. The mirror stays, and that thing is paused in each place it still goes to. Only with remove.
+    #[serde(default)]
+    pub of: Maybe<Thing>,
+    /// One of its places alone. The mirror stays, and is paused there. Only with remove.
+    #[serde(default)]
+    pub place: Maybe<Text<LONGEST_PLACE>>,
 }
 
 /// What a piece is to be turned into.

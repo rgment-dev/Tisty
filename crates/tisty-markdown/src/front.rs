@@ -437,6 +437,267 @@ pub fn without_field(text: &str, key: &str) -> String {
     )
 }
 
+/// What a property is to say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Put {
+    /// As it is, such as a number or a yes.
+    Bare(String),
+    Words(String),
+    Several(Vec<String>),
+}
+
+impl Put {
+    pub fn values(&self) -> Vec<String> {
+        match self {
+            Self::Bare(one) | Self::Words(one) => vec![one.clone()],
+            Self::Several(all) => all.clone(),
+        }
+    }
+
+    fn lines(&self, key: &str, ending: &str) -> String {
+        match self {
+            Self::Bare(one) => format!("{key}: {one}{ending}"),
+            Self::Words(one) => format!("{key}: {}{ending}", worded(one)),
+            Self::Several(all) if all.is_empty() => format!("{key}: []{ending}"),
+            Self::Several(all) => {
+                let items = all.iter().map(|one| format!("  - {}{ending}", worded(one)));
+                std::iter::once(format!("{key}:{ending}"))
+                    .chain(items)
+                    .collect()
+            }
+        }
+    }
+}
+
+// Bare only what any reader takes for those very words.
+fn worded(said: &str) -> String {
+    let safe = said.starts_with(char::is_alphabetic)
+        && said
+            .chars()
+            .all(|one| one.is_alphanumeric() || matches!(one, ' ' | '-' | '_' | '.' | '/'))
+        && !said.ends_with(' ')
+        && !matches!(
+            said.to_ascii_lowercase().as_str(),
+            "true" | "false" | "yes" | "no" | "on" | "off" | "null" | "y" | "n"
+        );
+    match safe {
+        true => said.to_owned(),
+        false => quoted(said),
+    }
+}
+
+/// Where the block the words under the document's own begin with starts, when they begin with one.
+pub fn inner(text: &str) -> Option<usize> {
+    let mut at = span(text)?.end;
+    let blank = text[at..]
+        .split_inclusive('\n')
+        .take_while(|line| line.trim().is_empty());
+    at += blank.map(str::len).sum::<usize>();
+    span(&text[at..]).map(|_| at)
+}
+
+/// The text with the property that `named` tells said whole again, with every line it took, or taken out.
+pub fn with_put(text: &str, named: impl Fn(&str) -> bool, key: &str, put: Option<&Put>) -> String {
+    let Some(at) = span(text) else {
+        let Some(put) = put else {
+            return text.to_owned();
+        };
+        let skip = text.len() - text.trim_start_matches('\u{feff}').len();
+        let ending = ending_of(&text[skip..]);
+        let said = put.lines(key, ending);
+        return format!(
+            "{}---{ending}{said}---{ending}{}",
+            &text[..skip],
+            &text[skip..]
+        );
+    };
+    let block = &text[at.clone()];
+    let lines: Vec<&str> = block.split_inclusive('\n').collect();
+    let closing = lines.len() - 1;
+    let mut said = put.map(|put| put.lines(key, ending_of(block)));
+    let mut kept = String::with_capacity(block.len());
+    let mut going = false;
+    for line in &lines[1..closing] {
+        let flat = line.trim();
+        let under = line.starts_with([' ', '\t']) || flat == "-" || flat.starts_with("- ");
+        if flat.is_empty() || flat.starts_with('#') && !under {
+            kept.push_str(line);
+            continue;
+        }
+        if !under {
+            going = line
+                .split_once(':')
+                .is_some_and(|(one, _)| named(one.trim()));
+            if going {
+                kept.push_str(&said.take().unwrap_or_default());
+            }
+        }
+        if !going {
+            kept.push_str(line);
+        }
+    }
+    kept.push_str(&said.unwrap_or_default());
+    // A blank line right under the first one would leave the block no block.
+    let blank = kept
+        .split_inclusive('\n')
+        .take_while(|line| line.trim().is_empty());
+    let kept = &kept[blank.map(str::len).sum()..];
+    let (before, rest) = (&text[..at.start], &text[at.end..]);
+    match put.is_none() && kept.is_empty() {
+        true => format!(
+            "{before}{}",
+            rest.strip_prefix("\r\n")
+                .or_else(|| rest.strip_prefix('\n'))
+                .unwrap_or(rest)
+        ),
+        false => format!("{before}{}{kept}{}{rest}", lines[0], lines[closing]),
+    }
+}
+
+/// Every property of the block at the top as it was meant, each once, or nothing when the block is past what is read.
+pub fn written(text: &str) -> Option<Vec<(String, Put)>> {
+    let Some(at) = span(text) else {
+        return Some(Vec::new());
+    };
+    if at.len() > OWN_BLOCK_AT_MOST {
+        return None;
+    }
+    let lines: Vec<&str> = text[at].lines().collect();
+    let mut found: Vec<(&str, &str, Vec<&str>)> = Vec::new();
+    for line in &lines[1..lines.len() - 1] {
+        let flat = line.trim();
+        let indented = line.starts_with([' ', '\t']);
+        if let Some((_, _, below)) = found
+            .last_mut()
+            .filter(|(_, value, _)| of_several_lines(value) && (flat.is_empty() || indented))
+        {
+            below.push(line);
+            continue;
+        }
+        if flat.is_empty() || flat.starts_with('#') {
+            continue;
+        }
+        let under = indented || item(flat).is_some();
+        match (under, found.last_mut()) {
+            (true, Some((_, _, below))) => below.push(flat),
+            _ => {
+                if let Some((key, value)) = flat.split_once(':') {
+                    let key = key.trim().trim_matches(['"', '\'']);
+                    found.push((key, value.trim(), Vec::new()));
+                }
+            }
+        }
+    }
+    if found.len() > KEYS_AT_MOST {
+        return None;
+    }
+    let mut out: Vec<(String, Put)> = Vec::with_capacity(found.len());
+    for (key, value, below) in found {
+        if !out.iter().any(|(one, _)| one == key) {
+            out.push((key.to_owned(), meant(value, &below)));
+        }
+    }
+    Some(out)
+}
+
+fn item(flat: &str) -> Option<&str> {
+    match flat {
+        "-" => Some(""),
+        _ => flat.strip_prefix("- "),
+    }
+}
+
+fn of_several_lines(value: &str) -> bool {
+    value
+        .strip_prefix(['|', '>'])
+        .is_some_and(|rest| rest.chars().all(|one| matches!(one, '+' | '-' | '0'..='9')))
+}
+
+// With `>` a line goes on with the next one and an empty one parts them; with `|` each stands as it is.
+fn joined(folds: bool, below: &[&str]) -> String {
+    let inset = |line: &&&str| line.len() - line.trim_start_matches([' ', '\t']).len();
+    let least = below.iter().filter(|one| !one.trim().is_empty());
+    let least = least.map(|one| inset(&one)).min().unwrap_or_default();
+    let lines = below
+        .iter()
+        .map(|one| one.get(least..).unwrap_or_default().trim_end());
+    let lines: Vec<&str> = lines.collect();
+    let whole = match folds {
+        true => lines
+            .split(|one| one.is_empty())
+            .map(|some| some.join(" "))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        false => lines.join("\n"),
+    };
+    whole.trim_matches('\n').to_owned()
+}
+
+fn meant(value: &str, below: &[&str]) -> Put {
+    let listed = |one: &str| item(one).map(str::trim).map(unquoted);
+    if value.is_empty() {
+        return match below {
+            [] => Put::Words(String::new()),
+            all => match all.iter().map(|one| listed(one)).collect() {
+                Some(items) => Put::Several(items),
+                None if !all
+                    .iter()
+                    .any(|one| one.contains(": ") || one.ends_with(':')) =>
+                {
+                    Put::Words(unquoted(&all.join(" ")))
+                }
+                None => Put::Several(all.iter().map(|one| (*one).to_owned()).collect()),
+            },
+        };
+    }
+    if of_several_lines(value) {
+        return Put::Words(joined(value.starts_with('>'), below));
+    }
+    let whole = std::iter::once(value).chain(below.iter().copied());
+    let whole = whole.collect::<Vec<_>>().join(" ");
+    if let Some(inner) = whole
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+    {
+        return Put::Several(parted(inner));
+    }
+    // Only a number that is written back as it stands is one: 007, 1.10 and 2026-12-29 are words.
+    let number = whole
+        .parse::<f64>()
+        .is_ok_and(|one| one.is_finite() && one.to_string() == whole);
+    match number || matches!(whole.as_str(), "true" | "false") {
+        true => Put::Bare(whole),
+        false => Put::Words(unquoted(&whole)),
+    }
+}
+
+// A comma between quotes parts nothing.
+fn parted(inner: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let (mut from, mut within) = (0, None);
+    for (at, one) in inner.char_indices() {
+        match (one, within) {
+            ('"' | '\'', None) if inner[from..at].trim().is_empty() => within = Some(one),
+            (_, Some(quote)) if one == quote => within = None,
+            (',', None) => {
+                out.push(&inner[from..at]);
+                from = at + 1;
+            }
+            _ => {}
+        }
+    }
+    out.push(&inner[from..]);
+    let all = out.into_iter().filter(|one| !one.trim().is_empty());
+    all.map(unquoted).collect()
+}
+
+fn ending_of(text: &str) -> &'static str {
+    match text.split_inclusive('\n').next() {
+        Some(line) if line.ends_with("\r\n") => "\r\n",
+        _ => "\n",
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mended {
     pub text: String,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type DataKept, type Kept, pluginData } from "../api/pluginKeeping";
+import { type DataKept, type DataPart, type Kept, pluginData } from "../api/pluginKeeping";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
 import { fill, t } from "../locales";
@@ -11,7 +11,7 @@ interface Props {
   readonly name: string;
   readonly kept: Kept;
   readonly working: boolean;
-  readonly onClear: (synced: boolean) => void;
+  readonly onClear: (part: DataPart) => void;
 }
 
 /** What a plugin saved here and for every computer, with how much room it takes and a way to let go of it. */
@@ -31,25 +31,32 @@ export default function PluginData({ id, name, kept, working, onClear }: Props) 
   if (!data) return null;
   const rows = [
     {
-      synced: false,
+      part: "here",
       said: t("pluginDataHere"),
       keys: data.here.keys,
       room: weigh(data.here.bytes),
       asks: "pluginDataClearHere",
     },
     {
-      synced: true,
+      part: "synced",
       said: t("pluginDataAll"),
       keys: data.synced.keys,
       room: fill("pluginDataMost", weigh(data.taken), weigh(data.most)),
       asks: "pluginDataClearAll",
+    },
+    {
+      part: "byHand",
+      said: t("pluginDataByHand"),
+      keys: data.byHand.keys,
+      room: weigh(data.byHand.bytes),
+      asks: "pluginDataClearByHand",
     },
   ] as const;
   const some = rows.filter((one) => one.keys > 0);
   if (some.length === 0) return null;
   const clear = async (one: (typeof rows)[number]) => {
     if (await sure(fill(one.asks, name), { yes: t("pluginDataClear"), no: t("cancel") }))
-      onClear(one.synced);
+      onClear(one.part);
   };
   return (
     <>

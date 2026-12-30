@@ -12,6 +12,14 @@ export interface DocsCreateFolderArgs {
   readonly icon?: string;
 }
 
+export interface DocsDrawArgs extends Omit<Before.DocsDrawArgs, "print"> {
+  /**
+   * The print docs.listEntries gave: the entries are drawn only while it still names what the
+   * document says. Left out, as they are now.
+   */
+  readonly print?: string;
+}
+
 export interface DocsMoveArgs {
   /** The ids of the documents, as docs.list gives them. */
   readonly ids: readonly string[];
@@ -27,17 +35,156 @@ export interface DocsMoveArgs {
 }
 
 export interface DocsSetFieldsArgs {
+  /** The documents and what changes in each. All of them change, or none. */
+  readonly items: readonly FieldsOf[];
+  /** Whether only to tell if it can be done, with nothing written. */
+  readonly try?: boolean;
+}
+
+export interface DocsUpdateEntryArgs extends Omit<Before.DocsUpdateEntryArgs, "text"> {
+  /** The colour of a note, or null for none. Left out, it stays. */
+  readonly hue?: NoteHue | null;
+  /** Null takes off the mark an assistant left on a note. Left out, it stays. */
+  readonly mark?: null;
+  /**
+   * What it is to say, in Markdown, without its heading. Of a note, without its first line, and
+   * only a note may be left empty. Left out, its words stay.
+   */
+  readonly text?: string;
+}
+
+export interface DocDrawn extends Before.DocDrawn {
+  /** What the whole document says now, in one mark, the same docs.get gives. */
+  readonly print: string;
+}
+
+export interface DocEntries extends Omit<Before.DocEntries, "items"> {
+  /** What this page holds. */
+  readonly items: readonly DocEntry[];
+}
+
+export interface DocEntry extends Omit<Before.DocEntry, "pieces"> {
+  /**
+   * Names what this entry says, heading and all, whatever the rest of the document says. Null for a
+   * plugin made for 1.0.
+   */
+  readonly print: string | null;
+  /** What it holds, in order. An entry with nothing under its heading has none. */
+  readonly pieces: readonly DocPiece[];
+}
+
+export interface DocPiece extends Before.DocPiece {
+  /** The colour a note names, or null. */
+  readonly hue: NoteHue | null;
+  /** The mark an assistant left on a note, waiting for the person, or null. */
+  readonly mark: IdeaMark | null;
+  /**
+   * Names what this piece says, whatever the rest of the document says. Null for a plugin made for
+   * 1.0.
+   */
+  readonly print: string | null;
+  /**
+   * What the first line of a note says when it names no date, colour or side, or null. For a plugin
+   * made for 1.0 the text begins with it too.
+   */
+  readonly title: string | null;
+}
+
+export interface DocRead extends Omit<Before.DocRead, "ideasFlagged"> {
+  /**
+   * What the header of the document says, by the name of each field, as docs.setFields takes it. It
+   * is empty when there is no header, and null when Tisty cannot read it.
+   */
+  readonly fields: FieldsRead | null;
+  /**
+   * What the header its words begin with says, under that of the document, or null when they begin
+   * with none Tisty reads.
+   */
+  readonly wordsFields: FieldsRead | null;
+  /** The ideas on it an assistant left a mark on, waiting for the person. */
+  readonly ideasFlagged: readonly MarkedIdea[];
+}
+
+export interface DocWritten extends Before.DocWritten {
+  /** The entry that was written, or null when the call names none by an id that lasts. */
+  readonly entry: EntryNow | null;
+}
+
+/** An entry as it is after a write. */
+export interface EntryNow {
+  /** What names it, as docs.listEntries does. */
+  readonly entry: string;
+  /** Names what it says now. */
+  readonly print: string;
+}
+
+/** What changes in one document. */
+export interface FieldsOf {
   /** The id of the document, as docs.list gives it. */
   readonly id: string;
   /** The tags to put on it, without #. */
   readonly addTags?: readonly string[];
   /** What each field is to say, by its name, or null to take it out. Those left out stay. */
   readonly fields?: Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
-  /** The tags to take off it, without #. */
+  /** Which header the fields are in. Left out, that of the document. */
+  readonly header?: Header;
+  /**
+   * The print docs.get or the last write gave: it changes only while it still names what the
+   * document says. Left out, whatever it says now.
+   */
+  readonly print?: string;
+  /** The tags to take off it, without #. One written in its words is not taken off. */
   readonly removeTags?: readonly string[];
 }
+
+/** What a header says, by the name of each field, as docs.setFields takes it. */
+export type FieldsRead = Readonly<Record<string, string | number | boolean | readonly string[]>>;
 
 export interface FolderCard extends Before.FolderCard {
   /** Whether the person has the plugin show this very folder. What is under it goes with it. */
   readonly shown: boolean;
 }
+
+/** Which header of a document. */
+export type Header =
+  /** The one of the document, which is made when it has none. */
+  | "document"
+  /** The one its words begin with, under that of the document. It is never made. */
+  | "words";
+
+export interface IdeaInstead extends Before.IdeaInstead {
+  /** Whether the plugin cannot find it: it is there no longer, or it is out of its reach. */
+  readonly gone: boolean;
+  /** What it is called, or null when it has no title or gone is true. */
+  readonly title: string | null;
+}
+
+export interface IdeaMark extends Omit<Before.IdeaMark, "instead"> {
+  /** What holds it now, for one that is duplicate, moved or superseded, or null. */
+  readonly instead: IdeaInstead | null;
+}
+
+export interface ListOfFolderCard extends Omit<Before.ListOfFolderCard, "items"> {
+  /** What this page holds. */
+  readonly items: readonly FolderCard[];
+}
+
+export interface MarkedIdea extends Omit<Before.MarkedIdea, "mark"> {
+  /** The mark on it. */
+  readonly mark: IdeaMark;
+}
+
+/** The colour of the paper of a note. */
+export type NoteHue =
+  | "pink"
+  | "coral"
+  | "orange"
+  | "yellow"
+  | "lime"
+  | "green"
+  | "teal"
+  | "cyan"
+  | "blue"
+  | "lavender"
+  | "violet"
+  | "magenta";
