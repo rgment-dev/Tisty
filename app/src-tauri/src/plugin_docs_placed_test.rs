@@ -827,3 +827,83 @@ fn what_is_another_computers_is_only_read_here_by_a_plugin_too() {
         assert_eq!(room.body(&card) != CARD, open);
     }
 }
+
+#[test]
+fn no_word_of_a_note_is_missing_where_it_goes() {
+    let titles = ["", "Groceries", "Rye · Bread"];
+    let marks = [
+        "",
+        "pink",
+        "left",
+        "2026-12-20 09:30",
+        "2026-12-20 09:30 · teal · right",
+    ];
+    let texts = ["milk\n> eggs\n>\n> flour", ""];
+    let mut who = next(scribe());
+    for (id, reach) in [
+        ("tasks.write", Reach::Everything),
+        ("docs.write", Reach::Diary),
+        ("docs.read", Reach::Diary),
+    ] {
+        who.granted.push(grant(id, reach));
+    }
+    who.declared.clone_from(&who.granted);
+    let mut lost = Vec::new();
+    let mut went = 0;
+    let mut room = super::moves::seated();
+    for kind in ["task", "doc", "diary"] {
+        for title in titles {
+            for mark in marks {
+                for text in texts {
+                    for said in [[title, mark], [mark, title]] {
+                        let head = said.map(str::to_owned).into_iter();
+                        let head: Vec<String> = head.filter(|one| !one.is_empty()).collect();
+                        let head = head.join(" · ");
+                        let turned = said[0] == mark && (title.is_empty() || mark.is_empty());
+                        if turned || (title.is_empty() && text.is_empty()) {
+                            continue;
+                        }
+                        // A plugin makes only so many tasks at a time.
+                        if went % 15 == 14 {
+                            room = super::moves::seated();
+                        }
+                        let body = format!(
+                            "---\nview: notes\n---\n\n> [!IDEA] {head}\n> {text}\n\nMine.\n"
+                        );
+                        let (doc, to) = (room.doc(&body), room.doc("# Other\n"));
+                        let one = listed(&room, &who, &doc)["items"][0].clone();
+                        let mut args = json!({"doc": doc.file, "print": one["print"], "entry": one["entry"], "kind": kind});
+                        if kind == "doc" {
+                            args["to"] = json!(to.file);
+                        }
+                        let written = does(&room, &who, Method::DocsMoveEntry, args).unwrap();
+                        assert_eq!(written["removed"], json!(true));
+                        let there = match kind {
+                            "task" => {
+                                let id: Ulid = written["id"].as_str().unwrap().parse().unwrap();
+                                format!("{:?}", crate::held(&room.session).state.tasks[&id])
+                            }
+                            "doc" => room.body(&to),
+                            _ => room.body(&room.doc_of(&written["id"])),
+                        };
+                        went += 1;
+                        let words = [title, text].join(" ");
+                        let mut words = words
+                            .split_whitespace()
+                            .filter(|one| !matches!(*one, "·" | ">"));
+                        if words.any(|one| !there.contains(one)) {
+                            lost.push(format!("{kind}: {head:?} {text:?} -> {there}"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(went > 100, "{went}");
+    assert!(
+        lost.is_empty(),
+        "{} {:#?}",
+        lost.len(),
+        &lost[..lost.len().min(4)]
+    );
+}
