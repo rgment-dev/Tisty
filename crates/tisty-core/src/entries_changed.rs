@@ -478,6 +478,11 @@ impl<'a> Lines<'a> {
         self.each.get(line).map_or(self.body.len(), |one| one.from)
     }
 
+    /// Where the words of that line end, before its line ending.
+    pub(crate) fn ends(&self, line: usize) -> usize {
+        self.each[line].end()
+    }
+
     pub(crate) fn worded_from(&self, line: usize) -> Option<usize> {
         (line..self.count()).find(|one| !self.each[*one].is_blank())
     }

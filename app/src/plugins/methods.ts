@@ -77,6 +77,9 @@ const BESIDE: Readonly<Record<string, readonly string[]>> = {
   "docs.listFolders": ["docs.private"],
   "docs.search": ["docs.private"],
   "docs.listBlocks": ["docs.private"],
+  "docs.append": ["docs.add"],
+  "docs.addEntry": ["docs.add"],
+  "docs.create": ["docs.add"],
   "ui.setItems": ["ui.views", "ui.sheets", "ui.sheets-others"],
 };
 
@@ -219,7 +222,7 @@ const opened = (plugin: string): Methods =>
             any: [permission = "", ...beside],
             does,
           },
-        ]) => [
+        ]): [string, Method] => [
           name,
           {
             permission,
@@ -227,7 +230,8 @@ const opened = (plugin: string): Methods =>
             line: lineOf(plugin, name),
             ...(permission === "" && { free: true as const }),
             ...(does === "writes" && { lasting: true as const }),
-            run: (args: unknown, signal?: AbortSignal) => called(plugin, name, args, signal),
+            run: (args, signal, _waiting, hand) =>
+              hand ? byHand(plugin, name, args, hand, signal) : called(plugin, name, args, signal),
           },
         ],
       ),
@@ -255,7 +259,8 @@ export function typedIn(methods: Record<string, Method>, kind: string, gesture: 
     const press = await gesture.press();
     return press && { ...press, kind };
   };
-  for (const name of Object.keys(DRAFTS)) methods[name] = { ...methods[name], hand };
+  for (const name of [...Object.keys(DRAFTS), "docs.removeEntries"])
+    if (methods[name]) methods[name] = { ...methods[name], hand };
 }
 
 export const CHECK_LINKED = "linked.check";

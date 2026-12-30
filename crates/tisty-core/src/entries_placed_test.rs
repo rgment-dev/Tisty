@@ -37,6 +37,10 @@ fn a_note_goes_before_another_or_after_them_all_byte_for_byte() {
         last.ends_with("> Rye\n\n> [!IDEA] Groceries\n>tight  \n"),
         "{last:?}"
     );
+    let ended = "# T\n\n> [!IDEA] pink\n> a\n\n> [!IDEA] lime\n>b  \n";
+    let ended = ["---\nview: notes\n---\n\n", ended].concat();
+    let last = moved(&ended, By::Notes, at("0"), None).unwrap();
+    assert!(last.ends_with(">b  \n\n> [!IDEA] pink\n> a\n"), "{last:?}");
     for (one, before) in [("2", Some("2")), ("2", Some("3")), ("3", None)] {
         let same = moved(SHEET, By::Notes, at(one), before.map(at));
         assert_eq!(same.as_deref(), Ok(SHEET), "{one} {before:?}");

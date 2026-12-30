@@ -5,7 +5,7 @@ use tisty_plugin::calls::docs::{EntryNow, NoteHue};
 use super::*;
 use crate::plugin_bridge::json;
 
-fn named(hue: NoteHue) -> Result<String, Fault> {
+pub(in crate::plugin_docs) fn named(hue: NoteHue) -> Result<String, Fault> {
     let said = json(&hue)?.as_str().map(str::to_owned);
     said.ok_or_else(|| Fault::invalid("hue"))
 }

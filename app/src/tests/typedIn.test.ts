@@ -8,6 +8,11 @@ vi.mock("../api/plugins", () => ({
   callToken: () => "token",
 }));
 
+vi.mock("../plugins/served", async (original) => ({
+  ...(await original<typeof import("../plugins/served")>()),
+  DOORS: (await import("../plugins/apiNext")).DOORS,
+}));
+
 import { oneGesture } from "../plugins/gesture";
 import { reads, typedIn } from "../plugins/methods";
 
@@ -38,6 +43,13 @@ describe("what a page of a sheet writes", () => {
     gesture.made();
     await write("docs.addEntry");
     expect(hands()).toEqual(["ideas", undefined, "ideas"]);
+  });
+
+  it("says it of the entries it takes out as well", async () => {
+    const { gesture, write } = sheet();
+    gesture.made();
+    await write("docs.removeEntries");
+    expect(hands()).toEqual(["ideas"]);
   });
 
   it("gives back what stood behind one that wrote nothing", async () => {

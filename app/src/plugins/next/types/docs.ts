@@ -1,5 +1,28 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
+import type { EntryGoes } from "tisty-api";
+
+export interface DocsAddEntryArgs extends Omit<Before.DocsAddEntryArgs, "kind"> {
+  /**
+   * The entry of that document it goes right before, by the id that lasts, or null for the end.
+   * Left out, the end.
+   */
+  readonly before?: string | null;
+  /** The id of the document that takes it, as docs.list gives it, in place of kind. */
+  readonly doc?: string;
+  /**
+   * What goes over it in that document: the heading of a section, which always has one, or the
+   * title of a note. A note with none says when it was added, as those Tisty adds.
+   */
+  readonly heading?: string;
+  /**
+   * The colour of the note. Left out, one Tisty picks when the note says when it was added, and
+   * none otherwise.
+   */
+  readonly hue?: NoteHue;
+  /** The type that takes the entry, such as diary or ideas. Left out, doc says where it goes. */
+  readonly kind?: string;
+}
 
 export interface DocsCreateFolderArgs {
   /** What it is called. */
@@ -32,6 +55,30 @@ export interface DocsMoveArgs {
   readonly before?: string;
   /** The id of the folder they go in, or null for none. Left out, they stay where they are. */
   readonly folder?: string | null;
+}
+
+export interface DocsMoveEntryArgs extends Omit<Before.DocsMoveEntryArgs, "heading" | "kind"> {
+  /**
+   * With no kind, the entry it goes right before, by the id that lasts, or null for the end: of the
+   * document, or of its entry for a note among the words of one. Left out, the end.
+   */
+  readonly before?: string | null;
+  /**
+   * The entry or the note, by the id that lasts docs.listEntries gives, in place of heading and
+   * text.
+   */
+  readonly entry?: string;
+  /** The heading of the entry, as the document writes it. Left out, entry names it. */
+  readonly heading?: string;
+  /** What it becomes. Left out, it stays in its document and changes its place there. */
+  readonly kind?: EntryGoes;
+}
+
+export interface DocsRemoveEntriesArgs {
+  /** What goes. All of them go, or none. */
+  readonly entries: readonly EntryRead[];
+  /** The id of the document, as docs.list gives it. */
+  readonly id: string;
 }
 
 export interface DocsSetFieldsArgs {
@@ -110,11 +157,29 @@ export interface DocWritten extends Before.DocWritten {
   readonly entry: EntryNow | null;
 }
 
+export interface EntryMoved extends Before.EntryMoved {
+  /** The entry in its new place, or null when it went elsewhere. */
+  readonly entry: EntryNow | null;
+  /** What the document it was on says now, in one mark, for the next call. */
+  readonly print: string;
+}
+
 /** An entry as it is after a write. */
 export interface EntryNow {
   /** What names it, as docs.listEntries does. */
   readonly entry: string;
   /** Names what it says now. */
+  readonly print: string;
+}
+
+/** One entry, as it was when the plugin read it. */
+export interface EntryRead {
+  /** The entry or the piece, as docs.listEntries names it. */
+  readonly entry: string;
+  /**
+   * Its print, or that of the document, as docs.listEntries or the last write gave it: it goes only
+   * while it still names what it says.
+   */
   readonly print: string;
 }
 

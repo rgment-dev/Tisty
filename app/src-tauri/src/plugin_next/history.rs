@@ -362,9 +362,10 @@ impl Past<'_> {
         coming: &earlier::Returning,
     ) -> Result<(), Fault> {
         let kept = doc_named(&now.state, file).ok_or(Refused::Missing)?;
-        open_to_change(now, kept)?;
+        let opened = open_to_change(now, None, kept)?;
         let class = policy::class_held(&now.paths.docs(), &now.state, kept);
-        stays_as_it_is(class, &coming.now, &coming.will, Ideas::AsTheyAre)
+        let sides = (coming.now.as_str(), coming.will.as_str());
+        stays_as_it_is(opened, class, sides, Ideas::AsTheyAre)
     }
 
     /// `over` names what the document said when the person was shown the change, and nothing is written over anything else.

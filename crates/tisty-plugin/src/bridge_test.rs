@@ -613,7 +613,7 @@ fn the_root_is_looked_for_only_under_the_permission_granted_with_it() {
 }
 
 #[test]
-fn only_reading_documents_and_ones_own_entries_open_with_one_of_several() {
+fn reading_or_adding_to_documents_and_ones_own_entries_open_with_one_of_several() {
     let beside: Vec<Method> = METHODS
         .iter()
         .map(|(_, method)| *method)
@@ -629,10 +629,18 @@ fn only_reading_documents_and_ones_own_entries_open_with_one_of_several() {
             Method::DocsListBlocks,
             Method::DocsListEntries,
             Method::DocsDraw,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Method::DocsAppend,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Method::DocsAddEntry,
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Method::DocsCreate,
             Method::UiSetItems
         ]
     );
     assert_eq!(Method::DocsGet.beside(), [PRIVATE]);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    assert_eq!(Method::DocsAppend.beside(), [ADD]);
     assert_eq!(
         Method::UiSetItems.beside(),
         ["ui.views", "ui.sheets", "ui.sheets-others"]
@@ -1139,4 +1147,22 @@ fn changing_a_task_or_its_steps_is_no_method_of_tisty() {
     for name in ["tasks.update", "tasks.updateSteps"] {
         assert_eq!(Method::named(name), None, "{name}");
     }
+}
+
+#[test]
+fn a_root_is_held_only_by_what_was_given_over_that_very_folder() {
+    let over = |reach: Reach| holding(vec![grant("docs.read", reach)]);
+    assert!(holds_root(
+        &over(Reach::Root(Root::Agents)),
+        "docs.read",
+        Root::Agents
+    ));
+    for reach in [Reach::Everything, Reach::Folder("AGENTS".to_owned())] {
+        assert!(!holds_root(&over(reach), "docs.read", Root::Agents));
+    }
+    assert!(!holds_root(
+        &over(Reach::Root(Root::Agents)),
+        "docs.write",
+        Root::Agents
+    ));
 }

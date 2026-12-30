@@ -29,6 +29,8 @@ pub struct Asked<'a> {
     pub record: &'a Installed,
     pub door: &'static Door,
     pub args: &'a Value,
+    /// The sheet of the plugin the person pressed or typed in right before, if they did.
+    pub hand: Option<&'a str>,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
     pub stopped: &'a dyn Fn() -> bool,
 }
@@ -38,7 +40,9 @@ type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 /// Each piece answers in its own file, by the first word of the call, or by the whole name when it shares that word.
 fn answers(name: &str) -> Option<Answers> {
     Some(match name {
-        "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
+        "docs.setFields" | "docs.move" | "docs.createFolder" | "docs.removeEntries" => {
+            filing::answer
+        }
         "tasks.update" | "tasks.close" => tending::answer,
         "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" => scripts::answer,

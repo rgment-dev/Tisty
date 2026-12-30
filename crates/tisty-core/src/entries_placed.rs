@@ -139,7 +139,10 @@ fn put(lines: &Lines<'_>, before: Option<usize>, said: &str) -> String {
     let ending = lines.ending(before.unwrap_or(lines.count()));
     let apart = ending.repeat(2);
     let from = before.map_or(body.len(), |line| lines.begins(line));
-    let up = body[..from].trim_end().len();
+    // The blanks that end the last line of words are its own.
+    let up = lines
+        .last_worded(0..before.unwrap_or(lines.count()))
+        .map_or(0, |line| lines.ends(line));
     let (above, gap, below) = (&body[..up], &body[up..from], &body[from..]);
     match (above.is_empty(), below.is_empty()) {
         (true, true) => [said, ending].concat(),

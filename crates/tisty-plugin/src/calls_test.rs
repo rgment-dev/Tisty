@@ -843,6 +843,11 @@ fn a_call_of_documents_and_links_missing_what_it_needs_names_it() {
         for field in good.as_object().unwrap().keys() {
             let mut args = good.clone();
             args.as_object_mut().unwrap().remove(field);
+            // A document may take its place, which whoever answers tells.
+            if cfg!(tisty_flag = "plugin_api_next") && field == "kind" {
+                assert_eq!(refused(args.clone()), None, "{args}");
+                continue;
+            }
             assert_eq!(refused(args.clone()), Some(invalid_at(field)), "{args}");
         }
     }

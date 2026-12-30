@@ -2,10 +2,12 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::agents;
 use tisty_plugin::calls::Fault;
 use tisty_plugin::record::Installed;
 
 use super::{Asked, Change, Hand, Ideas, Keeps, Whose, refused};
+use crate::answers::agent_rewrite;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::writable;
 use crate::plugin_bridge::{Refused, caught_up, doc_named, doc_within};
@@ -26,6 +28,8 @@ pub struct Rewritten {
     pub file: String,
     pub was: String,
     pub whole: String,
+    /// Written for an assistant and never approved by the person: going back to it approves nothing either.
+    waited: bool,
 }
 
 impl Rewritten {
@@ -86,6 +90,7 @@ pub fn rewritten(
             file: change.file.clone(),
             was: change.was.clone(),
             whole: change.will.clone(),
+            waited: waits(&now, &change.file, &change.was),
         })
         .collect();
     if only_try {
@@ -120,6 +125,11 @@ pub fn rewritten(
     drop(now);
     let _ = caught_up(session);
     Ok(done)
+}
+
+fn waits(now: &Session, file: &str, was: &str) -> bool {
+    let owned = |kept| agents::owns(&now.paths.docs(), &now.state, kept);
+    doc_named(&now.state, file).is_some_and(owned) && !agent_rewrite::approved(now, file, was)
 }
 
 fn read_again(now: &Session, done: &mut [Rewritten], wrote: &[usize]) {
@@ -159,7 +169,12 @@ fn back(now: &mut Session, all: &[Rewritten]) -> Answer<Vec<Stirred>> {
     });
     let mut stirred = Vec::with_capacity(left.len());
     for one in left {
-        crate::answers::earlier::put_back(now, &one.file, &one.was)?;
+        if one.waited {
+            agent_rewrite::put_back(now, &one.file, &one.was, false)?;
+            now.corpus.forget(&one.file);
+        } else {
+            crate::answers::earlier::put_back(now, &one.file, &one.was)?;
+        }
         stirred.push(Stirred::of(&one.file, &one.whole, &one.was));
     }
     Ok(stirred)

@@ -1,7 +1,6 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type {
-  DocsAddEntryArgs,
   DocsAppendArgs,
   DocsCreateArgs,
   DocsGetArgs,
@@ -18,12 +17,16 @@ import type {
   DocDrawn,
   DocEntries,
   DocRead,
+  DocsAddEntryArgs,
   DocsCreateFolderArgs,
   DocsDrawArgs,
   DocsMoveArgs,
+  DocsMoveEntryArgs,
+  DocsRemoveEntriesArgs,
   DocsSetFieldsArgs,
   DocsUpdateEntryArgs,
   DocWritten,
+  EntryMoved,
   ListOfFolderCard,
 } from "./docs";
 import type {
@@ -164,6 +167,7 @@ export interface TistyMethods
     | "docs.addEntry"
     | "docs.create"
     | "docs.unflag"
+    | "docs.moveEntry"
     | "docs.updateEntry"
     | "tree.show"
   > {
@@ -221,7 +225,8 @@ export interface TistyMethods
   "docs.update": { args: DocsUpdateArgs; value: DocWritten };
   /**
    * Adds a text at the end of a document. Tisty keeps what it said before in its history, and tells
-   * the person unless the entry is their own. Permission `docs.write` (medium). Since 1.0.
+   * the person unless the entry is their own. Permission `docs.write` (medium) or `docs.add`
+   * (medium). Since 1.0.
    */
   "docs.append": { args: DocsAppendArgs; value: DocWritten };
   /**
@@ -230,13 +235,16 @@ export interface TistyMethods
    * typed in the sheet of the plugin they chose for that type right before, once for each write, or
    * when its words are the ones they wrote in the quick capture; otherwise it is the plugin's, and
    * in the diary its words go under the minute and the plugin's name. An idea or a note holds up to
-   * 140 characters. Permission `docs.write` (medium). Since 1.0.
+   * 140 characters. With doc in place of kind, it goes in any document docs.listEntries reads: a
+   * note where the document is seen as notes, and a section anywhere else. A document written by
+   * days takes its entries by kind. No byte of the others changes, and the answer names the new one
+   * by an id that lasts. Permission `docs.write` (medium) or `docs.add` (medium). Since 1.0.
    */
   "docs.addEntry": { args: DocsAddEntryArgs; value: DocWritten };
   /**
    * Creates a document in a folder the plugin reaches, or loose. Loose is only for a plugin that
    * reaches every document: one kept to a folder has to name it. Tisty tells the person. Permission
-   * `docs.write` (medium). Since 1.0.
+   * `docs.write` (medium) or `docs.add` (medium). Since 1.0.
    */
   "docs.create": { args: DocsCreateArgs; value: DocWritten };
   /**
@@ -246,6 +254,18 @@ export interface TistyMethods
    */
   "docs.unflag": { args: DocsUnflagArgs; value: DocWritten };
   /**
+   * Moves an entry from a document written by entries, such as the ideas, or shown as notes, to a
+   * task, another document or the diary. It is written there first and taken off here next, so it
+   * may be in both places, never in none: removed says which. A task also needs tasks.write, and is
+   * the person's. It is the person's own word on the terms docs.addEntry says. In a task, its words
+   * are read as Tisty reads the ones a person captures: a date, a tag or the name of a list there
+   * is becomes the task's. With no kind it stays in its document and goes before another, and no
+   * byte of the others changes: a section goes with the ones under it, a note goes among the notes
+   * or between the entries it can be in, and a day stays by its date. Permission `docs.write`
+   * (medium). Part of it needs `tasks.write` (medium) too. Since 1.0.
+   */
+  "docs.moveEntry": { args: DocsMoveEntryArgs; value: EntryMoved };
+  /**
    * Puts other words in one entry of a document, or in one piece of it. In any document
    * docs.listEntries reads, the diary too. A whole entry keeps its heading and its notes, which go
    * after the words; the words of others in it go with the ones it had. A note keeps its day, its
@@ -253,7 +273,8 @@ export interface TistyMethods
    * Tisty keeps what the document said before in its history. It is the person's own word on the
    * terms docs.addEntry says. Its words, its colour and its mark change apart: what is left out
    * stays, and no other byte of the document changes. In a plugin made for 1.1 a note keeps its
-   * title too. Permission `docs.write` (medium). Since 1.0.
+   * title too, and only a type nobody rewrites, as the diary, asks for the click or the key.
+   * Permission `docs.write` (medium). Since 1.0.
    */
   "docs.updateEntry": { args: DocsUpdateEntryArgs; value: DocWritten };
   /**
@@ -358,6 +379,16 @@ export interface TistyMethods
    * is not made twice: it is told as made. Permission `docs.organize` (medium). Since 1.1.
    */
   "docs.createFolder": { args: DocsCreateFolderArgs; value: Settled };
+  /**
+   * Takes entries out of a document, one or several at once. All of them, or none. Tisty asks
+   * nothing: it tells the person how many went and from which document, with a way to undo it that
+   * puts each back in its place, beside whatever was written since. A whole entry goes with its
+   * heading, and a day with the last of its pieces. No other byte of the document changes, but for
+   * the blank lines they leave behind. In a type nobody rewrites, as the diary, only right after a
+   * click or a key in the sheet of the plugin. docs.deleteEntry asks first. Permission `docs.write`
+   * (medium). Since 1.1.
+   */
+  "docs.removeEntries": { args: DocsRemoveEntriesArgs; value: Settled };
   /**
    * Keeps a version of a document, a file or own data. The person sees what is kept in Settings,
    * and may delete it there. That of a file stays on this computer. Permission `history.keep`

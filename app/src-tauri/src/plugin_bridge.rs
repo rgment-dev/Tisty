@@ -1228,6 +1228,7 @@ fn answered(
             record,
             door,
             args,
+            hand,
             stopped,
         };
         let said = crate::plugin_next::answer(&asked).map_err(ended)?;

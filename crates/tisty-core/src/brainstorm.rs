@@ -149,6 +149,20 @@ fn free_slot(
     }
 }
 
+/// The first line of a note to come: the minute it is added, and the colour it is given or one that is free.
+pub fn slot(was: &str, hue: Option<&str>, at: jiff::civil::DateTime, roll: u32) -> String {
+    let taken = taken_on(was, &[]);
+    let Some(hue) = hue.and_then(|hue| COLOURS.into_iter().find(|one| *one == hue)) else {
+        let (when, colour) = free_slot(&taken, last_hue(was), at, roll);
+        return format!("{} · {colour}", minute_of(when));
+    };
+    let mut when = at;
+    while taken.contains(&(minute_of(when), hue)) {
+        when = when.saturating_add(jiff::Span::new().minutes(1));
+    }
+    format!("{} · {hue}", minute_of(when))
+}
+
 fn last_hue(body: &str) -> Option<&'static str> {
     let mut openers = Openers::default();
     lines(body)

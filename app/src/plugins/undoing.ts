@@ -12,11 +12,14 @@ export type Did =
   | "doc-changed"
   | "doc-moved"
   | "doc-archived"
-  | "folder-made";
+  | "folder-made"
+  | "entries-gone";
 
 export interface Done {
   readonly did: Did;
   readonly title: string;
+  /** How many, of what comes by several at once. */
+  readonly count?: number;
 }
 
 /** Something a plugin did, and the ticket that takes it back. */
