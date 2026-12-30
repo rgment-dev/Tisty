@@ -101,8 +101,7 @@ fn prose_of(at: &Path, file: &[u8]) -> Option<String> {
 /// The lines of it a program would run, counted from the first, to show them to whoever says yes. All of a header, which
 /// may say it in a roundabout way, and all of a block.
 pub fn runs_in(at: &Path, file: &[u8]) -> Vec<Range<usize>> {
-    let text = prose_of(at, file).filter(|text| told(text) == Some(Does::Runs));
-    text.map_or_else(Vec::new, |text| running(&text))
+    prose_of(at, file).map_or_else(Vec::new, |text| running(&text))
 }
 
 /// What the file does once it says `now` that it did not when it said `was`: what somebody had in it and stays as it
@@ -210,8 +209,11 @@ fn names_in_header(top: &str, is: impl Fn(&str) -> bool) -> bool {
             Err(_) => any(toml),
         },
         (Some((all, _)), _) | (_, Some((all, _))) => any(all),
-        // Some programs take JSON for a header too.
-        _ => top.starts_with(['{', ';']) && any(top),
+        // Some programs take JSON for a header too, which never opens as the marks of a template do.
+        _ => {
+            let json = |rest: &str| !rest.trim_start().starts_with(['{', '%']);
+            (top.starts_with(';') || top.strip_prefix('{').is_some_and(json)) && any(top)
+        }
     }
 }
 

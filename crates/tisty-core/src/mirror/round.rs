@@ -612,17 +612,38 @@ pub fn let_go(
     let untold: Vec<Stood> = untold
         .map(|row| left(row, Act::Wait(Why::Moving)))
         .collect();
-    let mut went = BTreeSet::new();
-    let told = letting(&book.clone(), what, roots)
-        .into_iter()
-        .filter_map(|one| one.taken(home, &mut book, &mut went))
-        .chain(untold)
-        .collect();
+    let known = book.clone();
+    let mut told = taken_all(home, &mut book, letting(&known, what, roots));
+    told.extend(untold);
     if book != was {
         let failed = |why: Fault| Unread::Io(why.to_string());
         book.settle(home, &was).map_err(failed)?;
     }
     Ok(told)
+}
+
+/// A piece that keeps another from opening its file goes once that one is gone, so those are gone over again.
+fn taken_all(home: &Path, book: &mut Book, mut all: Vec<Letting>) -> Vec<Stood> {
+    let mut went = BTreeSet::new();
+    let mut told = Vec::new();
+    loop {
+        let many = all.len();
+        let mut waits = Vec::new();
+        all.retain(|one| match one.taken(home, book, &mut went) {
+            Some(stood) if stood.act == Act::Wait(Why::Runs) => {
+                waits.push(stood);
+                true
+            }
+            stood => {
+                told.extend(stood);
+                false
+            }
+        });
+        if all.len() == many || all.is_empty() {
+            told.extend(waits);
+            return told;
+        }
+    }
 }
 
 /// One file to let go of, as its folder was before the first of them went.
