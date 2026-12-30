@@ -825,17 +825,15 @@ fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its
             for handed in [format!("/d /c {cmd}"), format!("/d /s /c \"{cmd}\"")] {
                 calls.push((shell(), bare.clone(), HANDS_CMD.to_string(), Some(handed)));
             }
-            let gone = format!(
-                "cmd /c exit 0; {}",
-                written.powershell.replace("tisty.exe", "gone.exe")
-            );
-            let out = Command::new(shell())
-                .args(&bare)
-                .arg(&gone)
-                .output()
-                .unwrap();
-            assert_eq!(out.status.code(), Some(1), "{gone}: {out:?}");
-            calls.push((shell(), bare, written.powershell, None));
+            // The newer PowerShell is not on every computer.
+            for shell in ["powershell", "pwsh"] {
+                let gone = written.powershell.replace("tisty.exe", "gone.exe");
+                let gone = format!("cmd /c exit 0; {gone}");
+                let tried = Command::new(shell).args(&bare).arg(&gone).output();
+                let Ok(out) = tried else { continue };
+                assert_eq!(out.status.code(), Some(1), "{shell}, {gone}: {out:?}");
+                calls.push((shell.into(), bare.clone(), written.powershell.clone(), None));
+            }
         }
         for (shell, args, line, handed) in calls {
             let mut command = Command::new(&shell);
@@ -1006,7 +1004,7 @@ fn what_a_caller_sends_and_never_closes_counts_when_it_is_whole_and_is_told_when
     let wanted = Wanted {
         owner: OWNER.to_string(),
         name: NAME.to_string(),
-        script: MARKS_THAT_IT_RAN.to_string(),
+        script: format!("{MARKS_THAT_IT_RAN}cat\n"),
         place: None,
         distro: None,
         seconds: 20,
@@ -1036,6 +1034,10 @@ fn what_a_caller_sends_and_never_closes_counts_when_it_is_whole_and_is_told_when
         assert!(text(&out.stderr).contains("did not come whole"), "{out:?}");
         assert!(!home.ran());
     }
+    let sent = "\u{feff}{\"a\":\"\\ud83d\"}".as_bytes();
+    let out = home.call_with(&["run-script", "--name", &key], sent.to_vec());
+    assert_eq!(out.stdout, sent, "{out:?}");
+    assert!(home.ran());
 }
 
 #[test]
