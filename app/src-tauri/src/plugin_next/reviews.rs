@@ -121,7 +121,12 @@ fn fits_a_change(
     kept: &Paper,
     (was, will): (&str, &str),
 ) -> Result<(), Fault> {
-    open_to_change(now, Some((record, permission)), kept).and_then(|opened| {
+    // Not every permission can be given over the folder of assistants; whoever may propose there was let in by the person.
+    let door = match holds_root(record, permission, Root::Agents) {
+        true => permission,
+        false => PROPOSE,
+    };
+    open_to_change(now, Some((record, door)), kept).and_then(|opened| {
         let class = policy::class_held(&now.paths.docs(), &now.state, kept);
         stays_as_it_is(opened, class, (was, will), Ideas::AsTheyAre)
     })?;
@@ -176,7 +181,7 @@ pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Faul
                 .ok_or(Refused::Missing)?;
             let was = docs::read(&now.paths.docs(), &kept.file).map_err(unread)?;
             if was == text {
-                return Ok(None);
+                return agreed(now, brought);
             }
             fits_a_change(now, (record, through), kept, (&was, &text))?;
         }
@@ -192,13 +197,14 @@ pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Faul
         }
         _ => return Err(Refused::Unfit.into()),
     }
-    let since = brought.since.map(print_of_text);
+    let base = brought.since.map(docs::settled);
+    let since = base.as_deref().map(print_of_text);
     let why = brought.why.map(veiled_text);
     let asking = Proposing {
         by: &whose(record),
         of: brought.of,
         text: &text,
-        now: brought.since,
+        now: base.as_deref(),
         read: since.as_deref(),
         why: why.as_deref(),
         at: jiff::Timestamp::now(),
@@ -207,19 +213,30 @@ pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Faul
     };
     match Shelf::of(&now.paths).propose(&asking).map_err(failed)? {
         Proposed::As(id) => Ok(Some(Name::Proposed(id).to_string())),
-        Proposed::Same => Ok(None),
+        Proposed::Same => agreed(now, brought),
         Proposed::Changed | Proposed::Unfit => Err(Refused::Unfit.into()),
         Proposed::TooLong => Err(Refused::TooBig.into()),
         Proposed::Full => Err(Refused::Full.into()),
     }
 }
 
-/// How what `wait` left ended, even with Tisty closed in between.
+// Both sides say the same, so what waited before has nothing left to ask.
+fn agreed(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Fault> {
+    if let Some(old) = brought.instead {
+        unwait(now, brought.record, old)?;
+    }
+    Ok(None)
+}
+
+/// How what `wait` left ended, even with Tisty closed in between. What cannot be read now is asked again later.
 #[allow(dead_code)]
-pub fn became(now: &Session, record: &Installed, name: &str) -> Became {
-    proposed_as(name).map_or(Became::Gone, |id| {
-        Shelf::of(&now.paths).became(id, &whose(record))
-    })
+pub fn became(now: &Session, record: &Installed, name: &str) -> Result<Became, Fault> {
+    match proposed_as(name) {
+        Some(id) => Shelf::of(&now.paths)
+            .became(id, &whose(record))
+            .map_err(failed),
+        None => Ok(Became::Gone),
+    }
 }
 
 /// Whoever left it waiting has noted how it ended.

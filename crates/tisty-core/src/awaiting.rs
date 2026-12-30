@@ -318,7 +318,8 @@ impl Shelf {
     /// The person decided it. What Tisty laid for a plugin says how it ended until who laid it has heard.
     pub fn settle(&self, id: Ulid, took: bool) -> Result<bool> {
         let _turn = turn();
-        if let Some(card) = card_at(id, &self.at(id, CARD)).filter(|one| one.through.is_some()) {
+        let card: Option<Card> = there(&self.at(id, CARD))?;
+        if let Some(card) = card.filter(|one| one.through.is_some()) {
             let ended = Ended {
                 by: card.by,
                 took,
@@ -332,29 +333,31 @@ impl Shelf {
     }
 
     /// How it ended, asked by whoever laid it.
-    pub fn became(&self, id: Ulid, by: &Whose) -> Became {
+    pub fn became(&self, id: Ulid, by: &Whose) -> Result<Became> {
         let _turn = turn();
-        if card_at(id, &self.at(id, CARD)).is_some_and(|one| one.by == *by) {
-            return Became::Waits;
+        let card: Option<Card> = there(&self.at(id, CARD))?;
+        if card.is_some_and(|one| one.by == *by) {
+            return Ok(Became::Waits);
         }
-        match self.ended(id).filter(|one| one.by == *by) {
+        let ended = self.ended(id)?.filter(|one| one.by == *by);
+        Ok(match ended {
             Some(ended) if ended.took => Became::Taken,
             Some(_) => Became::Left,
             None => Became::Gone,
-        }
+        })
     }
 
     /// Whoever laid it knows by now how it ended.
     pub fn heard(&self, id: Ulid, by: &Whose) -> Result<()> {
         let _turn = turn();
-        match self.ended(id).filter(|one| one.by == *by) {
+        match self.ended(id)?.filter(|one| one.by == *by) {
             Some(_) => Ok(std::fs::remove_file(self.at(id, ENDED))?),
             None => Ok(()),
         }
     }
 
-    fn ended(&self, id: Ulid) -> Option<Ended> {
-        serde_json::from_slice(&std::fs::read(self.at(id, ENDED)).ok()?).ok()
+    fn ended(&self, id: Ulid) -> Result<Option<Ended>> {
+        there(&self.at(id, ENDED))
     }
 
     /// How many of its proposals nobody has decided.
@@ -378,9 +381,10 @@ impl Shelf {
             .map(|(id, _, _)| *id)
             .collect();
         let over = |id: Ulid, part: &str| match part {
+            // One that cannot be read now may be later.
             ENDED => self
                 .ended(id)
-                .is_none_or(|one| now.duration_since(one.at) > UNASKED),
+                .is_ok_and(|one| one.is_none_or(|one| now.duration_since(one.at) > UNASKED)),
             _ => older(id, now),
         };
         for (_, _, at) in files
@@ -440,6 +444,15 @@ fn title_of(text: &str) -> String {
     match said.chars().count() < TITLE_AT_MOST {
         true => said,
         false => crate::docs::titled(&crate::agent::veiled_text(text)),
+    }
+}
+
+/// None when it is not there or says nothing; a file that is there and does not open is told as that.
+fn there<T: serde::de::DeserializeOwned>(at: &Path) -> Result<Option<T>> {
+    match std::fs::read(at) {
+        Ok(said) => Ok(serde_json::from_slice(&said).ok()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
     }
 }
 

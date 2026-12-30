@@ -632,7 +632,7 @@ fn brought(
 }
 
 fn ended(room: &Room, who: &Installed, name: &str) -> Became {
-    became(&crate::held(&room.session), who, name)
+    became(&crate::held(&room.session), who, name).unwrap()
 }
 
 #[test]
@@ -743,4 +743,58 @@ fn a_rule_is_brought_only_by_who_was_let_into_the_folder_of_assistants_and_stays
             .unwrap()
             .is_some()
     );
+}
+
+#[test]
+fn a_permission_that_is_never_given_over_a_folder_brings_to_a_rule_of_who_may_propose_there() {
+    let room = room();
+    let mut who = bringing(Reach::Everything);
+    let rule = room.page_in(RULE, Some(room.assistants()));
+    let of = Thing::Doc(rule.id);
+    who.granted.extend(let_into_assistants().granted);
+    who.declared.extend(let_into_assistants().declared);
+    crate::held(&room.session).retell_written(&rule.file, RULE, None);
+
+    let name = brought(&room, &who, &of, RULE, OTHER_RULE, None)
+        .unwrap()
+        .unwrap();
+    let seen = look(&room, Some(&who), id_of(&name));
+    assert_eq!(seen.shut.as_ref().map(|why| why.code), None);
+    take(&room, Some(&who), id_of(&name), &[], &saw(&seen)).unwrap();
+
+    assert_eq!(room.body(&rule), OTHER_RULE);
+}
+
+#[test]
+fn nothing_older_goes_on_waiting_once_both_sides_say_the_same() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    let page = room.page(UNO);
+    let of = Thing::Doc(page.id);
+
+    // Put back outside, and written here by hand.
+    for (since, text) in [(UNO, UNO), (DOS, UNO)] {
+        let old = brought(&room, &who, &of, UNO, DOS, None).unwrap().unwrap();
+        assert_eq!(brought(&room, &who, &of, since, text, Some(&old)), Ok(None));
+        assert!(!waits(&room, id_of(&old)));
+    }
+}
+
+#[test]
+fn a_last_line_with_no_end_outside_is_no_clash() {
+    let room = room();
+    let who = bringing(Reach::Everything);
+    let page = room.page("uno\ndos\n");
+
+    let name = brought(
+        &room,
+        &who,
+        &Thing::Doc(page.id),
+        "uno\ndos",
+        "uno\ntres",
+        None,
+    );
+
+    let shown = look(&room, Some(&who), id_of(&name.unwrap().unwrap()));
+    assert_eq!(shown.stands, Stands::Takes);
 }

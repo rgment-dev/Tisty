@@ -1531,15 +1531,45 @@ fn how_one_ended_is_kept_until_heard_or_ninety_days_pass() {
     for id in [heard, forgotten, plain] {
         shelf.settle(id, false).unwrap();
     }
-    assert_eq!(shelf.became(plain, &by), Became::Gone);
+    assert_eq!(shelf.became(plain, &by).unwrap(), Became::Gone);
     shelf.heard(heard, &by_hand("notes")).unwrap();
-    assert_eq!(shelf.became(heard, &by), Became::Left);
+    assert_eq!(shelf.became(heard, &by).unwrap(), Became::Left);
     shelf.heard(heard, &by).unwrap();
-    assert_eq!(shelf.became(heard, &by), Became::Gone);
+    assert_eq!(shelf.became(heard, &by).unwrap(), Became::Gone);
 
     let in_days = |days: i64| Timestamp::now() + SignedDuration::from_hours(24 * days);
     shelf.swept(in_days(80), |_| false).unwrap();
-    assert_eq!(shelf.became(forgotten, &by), Became::Left);
+    assert_eq!(shelf.became(forgotten, &by).unwrap(), Became::Left);
     shelf.swept(in_days(91), |_| false).unwrap();
-    assert_eq!(shelf.became(forgotten, &by), Became::Gone);
+    assert_eq!(shelf.became(forgotten, &by).unwrap(), Became::Gone);
+}
+
+#[test]
+fn an_ending_that_cannot_be_read_now_is_not_told_as_taken_back() {
+    let (_dir, paths, shelf) = desk();
+    let by = published("notes");
+    let doc = some_doc();
+    let read = print_of_text("now\n");
+    let id = put(
+        &shelf,
+        &Asked {
+            through: Some("mirror.in"),
+            ..changing(&by, &doc, "now\n", &read, "one\n")
+        },
+    );
+    let part = |one: &str| paths.proposals().join(format!("{id}.{one}"));
+    let card = std::fs::read(part("json")).unwrap();
+
+    // A folder in its place opens for nobody as a file, on every system.
+    std::fs::remove_file(part("json")).unwrap();
+    std::fs::create_dir(part("json")).unwrap();
+    assert!(shelf.became(id, &by).is_err());
+    assert!(shelf.settle(id, false).is_err());
+
+    std::fs::remove_dir(part("json")).unwrap();
+    std::fs::write(part("json"), card).unwrap();
+    assert_eq!(shelf.became(id, &by).unwrap(), Became::Waits);
+    std::fs::remove_file(part("json")).unwrap();
+    std::fs::create_dir(part("ended")).unwrap();
+    assert!(shelf.became(id, &by).is_err());
 }
