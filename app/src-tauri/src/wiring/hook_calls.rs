@@ -1,7 +1,7 @@
 //! Whether anything calls a hook of the person's still. Taking its approval back rests on this, so what is not known is
 //! never taken for a no.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
@@ -11,31 +11,30 @@ use super::hook_clients::Wired;
 use super::places::Place;
 use super::{Stuck, files, found_hooks, hooks, json, user_hooks};
 
-/// A file that calls it, and whether taking Tisty's entry out would leave it calling.
-struct Calling {
-    at: PathBuf,
-    stays: bool,
+/// A file that calls it, with each command that does, as it is written there.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Calls {
+    pub at: String,
+    pub commands: Vec<String>,
 }
 
 /// The files that call it, however the call is written. None when an agent has no place here now, or a file of its
 /// does not read.
-pub fn calls(place: &Place, name: &str, asked: &[String]) -> Option<Vec<String>> {
-    Some(told(calling(place, name, asked)?.iter()))
+pub fn calls(place: &Place, name: &str, asked: &[String]) -> Option<Vec<Calls>> {
+    let all = calling(place, name, asked)?;
+    Some(all.into_iter().map(|(one, _)| one).collect())
 }
 
 /// Those that would call it still once Tisty took its own entry out.
 pub fn would_stay(place: &Place, name: &str, asked: &[String]) -> Option<Vec<String>> {
     let all = calling(place, name, asked)?;
-    Some(told(all.iter().filter(|one| one.stays)))
+    let stay = all.into_iter().filter(|(_, goes)| !goes);
+    Some(stay.map(|(one, _)| one.at).collect())
 }
 
-fn told<'a>(all: impl Iterator<Item = &'a Calling>) -> Vec<String> {
-    let apart: BTreeSet<String> = all.map(|one| one.at.display().to_string()).collect();
-    apart.into_iter().collect()
-}
-
-fn calling(place: &Place, name: &str, asked: &[String]) -> Option<Vec<Calling>> {
-    let mut all = Vec::new();
+// Each file once, and whether taking Tisty's entry out leaves nothing in it that calls.
+fn calling(place: &Place, name: &str, asked: &[String]) -> Option<Vec<(Calls, bool)>> {
+    let mut all = BTreeMap::new();
     for id in asked {
         let client = id.split_once('@').map_or(id.as_str(), |(one, _)| one);
         // Tisty never wrote in the files of one it does not know.
@@ -57,54 +56,73 @@ fn calling(place: &Place, name: &str, asked: &[String]) -> Option<Vec<Calling>> 
             .chain([own.clone()])
         {
             let text = files::text(&at).ok()?;
-            if !says(&text, name)? {
+            let commands = commands_of(&text, name)?;
+            if commands.is_empty() {
                 continue;
             }
             let left = || user_hooks::taken_away(kind, &text, name, files::before(&at).as_deref());
-            let goes = at == own
-                && super::writable(&place).is_ok()
-                && left().is_some_and(|now| says(&now, name) == Some(false));
-            all.push(Calling { at, stays: !goes });
+            let quiet = |now: String| commands_of(&now, name).is_some_and(|all| all.is_empty());
+            let goes = at == own && super::writable(&place).is_ok() && left().is_some_and(quiet);
+            let at = at.display().to_string();
+            all.insert(at.clone(), (Calls { at, commands }, goes));
         }
     }
-    Some(all)
+    Some(all.into_values().collect())
 }
 
 // None when it says something nobody can read: whatever is wrong in it may be put right.
-fn says(text: &str, name: &str) -> Option<bool> {
+fn commands_of(text: &str, name: &str) -> Option<Vec<String>> {
     if text.trim().is_empty() {
-        return Some(false);
+        return Some(Vec::new());
     }
     json::value(text).map(|doc| within(&doc, name))
 }
 
-fn within(doc: &Value, name: &str) -> bool {
+fn within(doc: &Value, name: &str) -> Vec<String> {
     match doc {
-        Value::String(said) => runs(said, name),
+        Value::String(said) => whole(said.clone(), name),
         Value::Array(all) => {
-            runs(&words(all.iter()), name) || all.iter().any(|one| within(one, name))
+            let found: Vec<String> = all.iter().flat_map(|one| within(one, name)).collect();
+            match found.is_empty() {
+                true => whole(words(all), name),
+                false => found,
+            }
         }
         Value::Object(all) => {
+            let apart = all.values().filter_map(Value::as_str);
+            let found: Vec<String> = apart.flat_map(|said| whole(said.into(), name)).collect();
+            if !found.is_empty() {
+                return found;
+            }
             // Some agents keep the program in one key and what it is given in another.
-            let lists = all.values().filter_map(Value::as_array).flatten();
-            runs(&words(all.values().chain(lists)), name)
-                || all.values().any(|one| within(one, name))
+            let lists = || all.values().filter_map(Value::as_array).flatten();
+            let told = words(all.get("command").into_iter().chain(lists()));
+            let any = words(all.values().chain(lists()));
+            let found = [told, any].into_iter().map(|said| whole(said, name));
+            found
+                .into_iter()
+                .find(|found| !found.is_empty())
+                .unwrap_or_else(|| all.values().flat_map(|one| within(one, name)).collect())
         }
-        _ => false,
+        _ => Vec::new(),
     }
 }
 
-fn words<'a>(all: impl Iterator<Item = &'a Value>) -> String {
-    all.filter_map(Value::as_str).collect::<Vec<_>>().join(" ")
+fn words<'a>(all: impl IntoIterator<Item = &'a Value>) -> String {
+    let said = all.into_iter().filter_map(Value::as_str);
+    said.collect::<Vec<_>>().join(" ")
 }
 
-fn runs(said: &str, name: &str) -> bool {
+fn whole(said: String, name: &str) -> Vec<String> {
     let apart = |one: char| one.is_whitespace() || "\"'`=;&|()".contains(one);
     let has = |word: &str| {
         said.split(apart)
             .any(|one| one.trim_matches(['\\', '^']) == word)
     };
-    has("run-hook") && has(name)
+    match has("run-hook") && has(name) {
+        true => vec![said],
+        false => Vec::new(),
+    }
 }
 
 /// What some files said, to leave them so again when a change to them stops half way.

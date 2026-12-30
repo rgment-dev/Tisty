@@ -18,6 +18,7 @@ use super::{Asked, scripts::state_of};
 use crate::answers::agents_sync;
 use crate::answers::hooks_earlier::{self as hooks, Earlier, Goes, Stays, Which};
 use crate::plugin_bridge::{Approved, json, lacks};
+use crate::wiring::hook_calls::Calls;
 use crate::wiring::{self, places::Place};
 use crate::{Answer, Refusal, Session, held};
 
@@ -51,7 +52,7 @@ pub struct Shown {
     gone: bool,
     programs: Vec<String>,
     /// The files of this computer that call it now. Nobody looks in a distro only to ask.
-    files: Vec<String>,
+    files: Vec<Calls>,
     /// What the person had there before, which comes back.
     returns: Vec<Returned>,
     /// One of those files cannot be read.

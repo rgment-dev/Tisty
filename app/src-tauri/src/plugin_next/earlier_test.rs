@@ -76,7 +76,11 @@ fn one_goes_with_what_calls_it_and_what_the_person_had_comes_back() {
 
     let one = &sheet.scripts[0];
     assert_eq!((one.name.as_str(), one.unread), (NAME, false));
-    assert_eq!(one.files, [set.settings.display().to_string()]);
+    let [calls] = one.files.as_slice() else {
+        panic!("{:?}", one.files)
+    };
+    assert_eq!(calls.at, set.settings.display().to_string());
+    assert!(calls.commands[0].contains(&format!("run-hook --name {NAME}")));
     assert!(one.returns[0].raw.contains("bash ~/.claude/hooks/guard.sh"));
     assert_ne!(one.programs, Vec::<String>::new());
 
@@ -167,7 +171,7 @@ fn a_call_the_person_wrapped_by_hand_keeps_the_approval() {
 
     let (question, sheet) = asks(&set, false).unwrap();
     let at = set.settings.display().to_string();
-    assert_eq!(sheet.scripts[0].files, [at.as_str()]);
+    assert_eq!(sheet.scripts[0].files[0].at, at);
     let done = says_yes(&set, &question).unwrap();
     assert!(!done.items[0].dropped);
     assert_eq!(done.left, [at]);

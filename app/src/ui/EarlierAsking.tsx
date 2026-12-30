@@ -6,15 +6,30 @@ import Modal from "./Modal";
 import PathSaid from "./PathSaid";
 import { plainToSee } from "./unseen";
 
-function Files({ said, all }: Readonly<{ said: string; all: readonly string[] }>) {
+interface Place {
+  readonly at: string;
+  readonly texts: readonly string[];
+}
+
+function Files({ said, all }: Readonly<{ said: string; all: readonly Place[] }>) {
   if (all.length === 0) return null;
   return (
     <div className="mt-1.5">
       <p>{said}</p>
       <ul>
-        {all.map((at) => (
-          <li key={at} className="text-ink">
-            <PathSaid at={at} />
+        {all.map(({ at, texts }) => (
+          <li key={at}>
+            <p className="text-ink">
+              <PathSaid at={at} />
+            </p>
+            {[...new Set(texts)].map((text) => (
+              <pre
+                key={text}
+                className="mt-0.5 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed [overflow-wrap:anywhere]"
+              >
+                {text.split("\n").map(plainToSee).join("\n")}
+              </pre>
+            ))}
           </li>
         ))}
       </ul>
@@ -33,16 +48,20 @@ function One({ one, replaced }: Readonly<{ one: EarlierShown; replaced: boolean 
       {distro && (
         <p>{fill(gone ? "pluginEarlierDistroGone" : "pluginEarlierDistro", plainToSee(distro))}</p>
       )}
-      {!replaced && <Files said={t("pluginEarlierFiles")} all={files} />}
+      {!replaced && (
+        <Files
+          said={t("pluginEarlierFiles")}
+          all={files.map(({ at, commands }) => ({ at, texts: commands }))}
+        />
+      )}
       {unread && <p className="text-hue-amber">{t("pluginEarlierUnread")}</p>}
-      {returns.map(({ at, raw }) => (
-        <div key={`${at} ${raw}`} className="mt-1.5">
-          <Files said={t("pluginEarlierReturns")} all={[at]} />
-          <pre className="mt-0.5 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed [overflow-wrap:anywhere]">
-            {raw.split("\n").map(plainToSee).join("\n")}
-          </pre>
-        </div>
-      ))}
+      <Files
+        said={t("pluginEarlierReturns")}
+        all={[...new Set(returns.map(({ at }) => at))].map((at) => ({
+          at,
+          texts: returns.filter((one) => one.at === at).map(({ raw }) => raw),
+        }))}
+      />
     </li>
   );
 }

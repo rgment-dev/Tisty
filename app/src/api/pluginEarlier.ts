@@ -9,8 +9,8 @@ export interface EarlierShown {
   /** That distribution is no longer on this computer. */
   readonly gone: boolean;
   readonly programs: readonly string[];
-  /** The files of this computer that call it now. */
-  readonly files: readonly string[];
+  /** The files of this computer that call it now, each with the commands that do. */
+  readonly files: readonly { readonly at: string; readonly commands: readonly string[] }[];
   /** What the person had there before, which comes back. */
   readonly returns: readonly { readonly at: string; readonly raw: string }[];
   /** One of those files cannot be read. */

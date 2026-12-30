@@ -21,7 +21,7 @@ fn here(home: &std::path::Path) -> Place {
 
 #[test]
 fn a_call_is_known_however_it_is_written_and_what_does_not_read_is_no_answer() {
-    let says = |text: &str| says(text, "guard.sh");
+    let says = |text: &str| commands_of(text, "guard.sh").map(|all| !all.is_empty());
     for text in [
         r#"{"command":"/opt/tisty run-hook --name guard.sh --agent codex"}"#,
         r#"{"command":"tisty  run-hook --name \"guard.sh\" --agent codex"}"#,
@@ -43,6 +43,15 @@ fn a_call_is_known_however_it_is_written_and_what_does_not_read_is_no_answer() {
         assert_eq!(says(text), Some(false), "{text}");
     }
     assert_eq!(says(r#"{"x": 1 "hooks": {}}"#), None);
+    let said = commands_of(
+        r#"{"a":[{"type":"command","command":"tisty","args":["run-hook","--name","guard.sh"]},{"command":"x; tisty run-hook --name 'guard.sh'"}]}"#,
+        "guard.sh",
+    );
+    let both = [
+        "tisty run-hook --name guard.sh",
+        "x; tisty run-hook --name 'guard.sh'",
+    ];
+    assert_eq!(said.unwrap(), both);
 }
 
 #[test]

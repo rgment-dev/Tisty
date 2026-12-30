@@ -260,6 +260,12 @@ pub fn running_distros() -> Vec<String> {
     Current.running()
 }
 
+/// Starts a distro, for what the person said yes to in it.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn distro_starts(name: &str) -> bool {
+    Current.starts(name)
+}
+
 pub fn hooks_place(named: Option<&str>) -> Result<Place, Stuck> {
     match named {
         Some(_) if alias_off() => Err(Stuck::AliasOff),

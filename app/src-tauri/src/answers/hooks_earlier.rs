@@ -4,7 +4,7 @@ use tisty_core::api::syncing::agents::{self, HookYes, Ledger};
 use tisty_platform::{Current, Interpreters};
 
 use super::{agents_sync, hooks_original};
-use crate::wiring::hook_calls::{self, Before};
+use crate::wiring::hook_calls::{self, Before, Calls};
 use crate::wiring::{self, Stuck, places::Place, user_hooks};
 
 /// Which of the yeses given before a script could be approved by itself: its name, and the distro it runs in by its id.
@@ -77,7 +77,7 @@ pub(crate) fn found(data: &Path, which: &Which) -> Option<Earlier> {
 }
 
 /// The files that call it now, or none when one of them cannot be read.
-pub(crate) fn callers(place: &Place, one: &Earlier) -> Option<Vec<String>> {
+pub(crate) fn callers(place: &Place, one: &Earlier) -> Option<Vec<Calls>> {
     let found = hook_calls::calls(place, &one.yes.name, &one.yes.agents);
     // In a distro that stopped meanwhile, a file that is there reads as one that is not.
     found.filter(|_| one.which.distro.is_none() || place.home.is_dir())
@@ -99,7 +99,7 @@ pub(crate) fn returns(data: &Path, one: &Earlier) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Where the programs that call it keep their files, or none when its distro is gone. It may start that distro.
+/// Where the programs that call it keep their files, or none when its distro is gone. It starts that distro.
 pub(crate) fn place_of(which: &Which) -> Result<Option<Place>, Stays> {
     let Some(id) = &which.distro else {
         return wiring::hooks_place(None)
@@ -110,6 +110,9 @@ pub(crate) fn place_of(which: &Which) -> Result<Option<Place>, Stays> {
     let Some(name) = Current.distro_named(id) else {
         return Ok(None);
     };
+    if !wiring::distro_starts(&name) {
+        return Err(Stays::Unreached);
+    }
     let place = wiring::hooks_place(Some(&name));
     place.map(Some).map_err(|_| Stays::Unreached)
 }
@@ -133,7 +136,7 @@ pub(crate) fn withdrawn(
         }
         let left = callers(place, one).ok_or(Stays::Unreached)?;
         if !left.is_empty() {
-            return Err(Stays::Called(left));
+            return Err(Stays::Called(left.into_iter().map(|one| one.at).collect()));
         }
     }
     ledger.drop_hook(&file);
@@ -165,7 +168,10 @@ fn whole(
 ) -> Result<(), Stays> {
     let calling = callers(place, one).ok_or(Stays::Unreached)?;
     let back = ledger.brought(file).into_iter().flat_map(|all| &all.from);
-    let touched = calling.into_iter().chain(back.map(|from| from.at.clone()));
+    let touched = calling
+        .into_iter()
+        .map(|one| one.at)
+        .chain(back.map(|from| from.at.clone()));
     let before = Before::of(touched.map(PathBuf::from)).map_err(|_| Stays::Unreached)?;
     let was = ledger.clone();
     if taken_out(data, ledger, file, one, place).is_ok() {
