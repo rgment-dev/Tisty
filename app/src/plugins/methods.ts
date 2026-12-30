@@ -63,6 +63,7 @@ const waits = (name: string) =>
   (name in READS || name === "store.get" || name === "store.list" || DOORS[name]?.does === "reads");
 
 export const DRAWS = "docs.draw";
+export const HOLD_METHOD = "drafts.hold";
 
 const LONGEST_BOUNDED_IN_RUST = 32_000_000;
 const LONGEST_ANSWER: Readonly<Record<string, number>> = {
@@ -188,6 +189,7 @@ export function called(
   args: unknown,
   signal?: AbortSignal,
   sheet?: string,
+  page?: string,
 ) {
   const call = callToken();
   const stop = () => {
@@ -196,10 +198,8 @@ export function called(
     void pluginCancel(plugin, call).catch(() => undefined);
   };
   signal?.addEventListener("abort", stop, { once: true });
-  const asked = sheet
-    ? pluginCall(plugin, name, args, call, sheet)
-    : pluginCall(plugin, name, args, call);
-  return asked
+  const from = page ? [sheet, page] : sheet ? [sheet] : [];
+  return pluginCall(plugin, name, args, call, ...from)
     .then((value) => brought(plugin, name, value, args), refused)
     .finally(() => signal?.removeEventListener("abort", stop));
 }
@@ -293,7 +293,9 @@ export function typedIn(methods: Record<string, Method>, kind: string, gesture: 
     const press = await gesture.press();
     return press && { ...press, kind };
   };
-  for (const name of Object.keys(DRAFTS)) methods[name] = { ...methods[name], hand };
+  // What is held is saved with no other press, so each hold spends the one it stands for.
+  for (const name of [...Object.keys(DRAFTS), HOLD_METHOD])
+    if (name in methods) methods[name] = { ...methods[name], hand };
 }
 
 export const CHECK_LINKED = "linked.check";

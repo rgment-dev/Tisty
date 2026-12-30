@@ -3,16 +3,16 @@ use tauri::AppHandle;
 use tisty_core::model::Kept;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::{Fault, Refused};
-use tisty_plugin::family::Door;
+use tisty_plugin::family::{Does, Door};
 use tisty_plugin::record::Installed;
 
 use crate::Session;
 use crate::plugin_bridge::{doc_reached, doc_within};
 
 mod activity;
-mod clock;
+pub(crate) mod clock;
 mod device;
-mod drafts;
+pub mod drafts;
 mod files;
 mod filing;
 pub mod history;
@@ -39,6 +39,10 @@ pub struct Asked<'a> {
     pub record: &'a Installed,
     pub door: &'static Door,
     pub args: &'a Value,
+    /// The page of that window, one from another of the same plugin.
+    pub page: Option<&'a str>,
+    /// The type of the sheet the person was pressing or typing in right then, if they were.
+    pub hand: Option<&'a str>,
     /// Whether the person did it right before, in a call whose family in the window asks for it. Nobody but the window says it.
     pub pressed: bool,
     /// Whether it is to end: the plugin gave it up, or the person took something back. Whoever waits or writes asks it right before.
@@ -80,6 +84,18 @@ fn answers(name: &str) -> Option<Answers> {
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     answers(asked.door.name).ok_or(Refused::Unknown)?(asked)
+}
+
+/// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
+/// done is told as done.
+pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
+    let writes = asked.door.does != Does::Reads;
+    let _asked = writes.then(|| crate::UNFINISHED.after());
+    let said = answer(asked)?;
+    match asked.door.gives && (asked.stopped)() {
+        true => Err(Refused::Cancelled.into()),
+        false => Ok(said),
+    }
 }
 
 #[cfg(test)]

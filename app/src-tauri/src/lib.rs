@@ -876,6 +876,8 @@ pub(crate) fn opened(
         .store(came_back, std::sync::atomic::Ordering::SeqCst);
     answers::settings::appearance(app, session.config.theme);
     app.manage(answers::drafting::Drafts::of(&session.paths));
+    #[cfg(tisty_flag = "plugin_api_next")]
+    app.manage(plugin_next::drafts::Drafts::of(app.clone(), &session.paths));
     {
         let home = session.paths.plugins();
         plugin_bundled::moved_home(session.paths.cache(), &home);
@@ -970,6 +972,8 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<plugin_next::live::Watches>()
             .forget(window.label());
+        #[cfg(tisty_flag = "plugin_api_next")]
+        plugin_next::drafts::window_gone(window.app_handle(), window.label());
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {
