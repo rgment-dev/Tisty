@@ -111,11 +111,17 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugins_listed,
         answers::plugins::plugin_kept,
         viewing::plugin_setup::plugin_configure,
-        answers::plugins::plugin_remove,
+        answers::plugins::removing::plugin_remove,
         #[cfg(tisty_flag = "plugin_api_next")]
         answers::plugins::kept::plugin_data,
         #[cfg(tisty_flag = "plugin_api_next")]
         answers::plugins::kept::plugin_data_clear,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        answers::plugins::left::plugin_staying,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        answers::plugins::left::plugins_left,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        answers::plugins::left::plugins_left_let_go,
         answers::plugins::plugin_grant,
         answers::plugins::plugin_linked_approve,
         answers::plugins::plugin_linked_approved,
