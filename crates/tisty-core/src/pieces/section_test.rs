@@ -225,9 +225,7 @@ fn a_section_edited_emptied_or_doubled_by_hand_waits() {
     let (now, left) = put(&rules(), FILE, "# T\n", "be kind");
     for (text, why) in [
         (now.replace("kind", "rude"), Refused::Edited),
-        (format!("{now}and mine\n"), Refused::Edited),
-        (format!("{now}\nand mine\n"), Refused::Edited),
-        (format!("{now}### Mine\n"), Refused::Edited),
+        (now.replace("be kind", "mine\n\nbe kind"), Refused::Edited),
         (now.replace("be kind", ""), Refused::Gone),
         ("# T\n".to_owned(), Refused::Gone),
         (
@@ -546,4 +544,50 @@ fn words_that_leave_details_open_are_refused() {
 fn a_heading_that_would_open_a_comment_is_refused() {
     let got = piece(Kind::Section, "a <!--").fits(Path::new(FILE));
     assert_eq!(got, Err(Unfit::At));
+}
+
+#[test]
+fn a_heading_of_tisty_goes_when_a_line_of_the_person_ends_in_another_way() {
+    for (was, theirs) in [("# T\n", "new\r\n"), ("# T\r\n", "new\n")] {
+        let (now, left) = put(&rules(), FILE, was, "be kind\nand brief");
+        let around = format!("{theirs}{now}");
+        assert_eq!(
+            take(&rules(), FILE, &around, &left),
+            format!("{theirs}{was}")
+        );
+    }
+}
+
+#[test]
+fn what_others_write_under_the_words_of_tisty_stays_there_when_they_change_and_go() {
+    for under in [
+        "@notes.md\n",
+        "\nand mine\n",
+        "\n### Mine\n\nkeep\n",
+        "```\ncode\n```\n",
+    ] {
+        let (now, left) = put(&rules(), FILE, "# T\n", "be kind\nand brief");
+        let around = format!("{now}{under}");
+        let (changed, kept) = again(&rules(), FILE, &around, &left, "be brief");
+        assert_eq!(changed, format!("# T\n\n## Rules\n\nbe brief\n{under}"));
+        let (same, _) = again(&rules(), FILE, &changed, &kept, "be brief");
+        assert_eq!(same, changed);
+        let back = take(&rules(), FILE, &changed, &kept);
+        assert_eq!(back, format!("# T\n\n## Rules\n\n{under}"));
+    }
+}
+
+#[test]
+fn a_line_that_goes_on_where_the_words_of_tisty_ended_is_an_edit() {
+    let (now, left) = put(&rules(), FILE, "", "be kind");
+    let edited = now.replace("be kind", "be kinder");
+    let got = rules().take(Path::new(FILE), &edited, &left);
+    assert_eq!(got, Err(Refused::Edited));
+}
+
+#[test]
+fn one_heading_is_one_name_however_its_marks_are_written() {
+    let name = |at: &str| piece(Kind::Section, at).name();
+    assert_eq!(name("## Rules"), name("##   Rules ##"));
+    assert_ne!(name("## Rules"), name("### Rules"));
 }

@@ -226,6 +226,7 @@ impl Piece {
     pub(crate) fn name(&self) -> String {
         match (self.kind, self.steps()) {
             (Kind::Key | Kind::Item, Ok(steps)) => serde_json::Value::from(steps).to_string(),
+            (Kind::Section, _) => section::name(&self.at),
             _ => self.at.clone(),
         }
     }
@@ -385,7 +386,7 @@ impl Piece {
         };
         let now = match self.kind {
             Kind::Line => prose::line_taken(text, hit, made),
-            Kind::Section => section::taken(text, hit, made)?,
+            Kind::Section => section::taken(text, &self.at, hit, made)?,
             Kind::Key | Kind::Item => Sheet::read(text, &self.way()?)?.take(hit, made)?,
         };
         self.sound(text, &now)?;

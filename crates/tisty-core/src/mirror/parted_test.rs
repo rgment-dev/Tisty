@@ -1882,3 +1882,21 @@ fn a_document_whose_words_open_with_a_code_line_keeps_its_blanks_and_rests() {
     assert_eq!(room.taken("a"), [Ok(true)]);
     assert_eq!(room.read("n.md"), NOTES);
 }
+
+#[test]
+fn a_section_and_a_line_of_tisty_in_one_file_change_and_go_in_any_order() {
+    for order in [["a", "b"], ["b", "a"]] {
+        let mut room = room();
+        room.file("n.md", NOTES);
+        room.part("a", "n.md", SECTION, "be kind");
+        room.part("b", "n.md", (Kind::Line, "@notes.md"), "@notes.md");
+        assert_eq!(room.round(), [Act::Write, Act::Write]);
+        assert_eq!(room.round(), [Act::Rest, Act::Rest]);
+        room.says("a", "be brief");
+        assert_eq!(room.round(), [Act::Write, Act::Rest]);
+        for one in order {
+            assert_eq!(room.taken(one), [Ok(true)], "{order:?} {one}");
+        }
+        assert_eq!(room.read("n.md"), NOTES, "{order:?}");
+    }
+}

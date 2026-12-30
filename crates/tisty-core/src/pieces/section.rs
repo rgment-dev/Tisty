@@ -28,6 +28,14 @@ fn named(at: &str) -> (Option<u8>, &str) {
     }
 }
 
+/// The same however its marks are written.
+pub fn name(at: &str) -> String {
+    match named(at) {
+        (level @ Some(_), name) => line_of(level, name),
+        (None, name) => name.to_owned(),
+    }
+}
+
 pub fn heading_fits(at: &str) -> bool {
     let (level, name) = named(at);
     let line = line_of(level, name);
@@ -121,12 +129,15 @@ pub fn seen(text: &str, at: &str, left: Option<&str>, words: Option<&str>) -> Se
     let hits = hits
         .filter(|(_, one)| !one.said.is_empty())
         .map(|(nth, one)| {
-            let said = text[one.said.clone()].replace("\r\n", "\n");
+            let whole = &text[one.said.clone()];
+            let ours = left.and_then(|left| opening(whole, left));
+            let span = one.said.start..one.said.start + ours.unwrap_or(whole.len());
+            let said = text[span.clone()].replace("\r\n", "\n");
             Hit {
                 nth,
-                as_left: left.is_some_and(|left| left.replace("\r\n", "\n") == said),
+                as_left: ours.is_some(),
                 as_words: words == Some(said.as_str()),
-                span: one.said,
+                span,
             }
         });
     Seen {
@@ -134,6 +145,22 @@ pub fn seen(text: &str, at: &str, left: Option<&str>, words: Option<&str>) -> Se
         last_wins: false,
         bare: false,
     }
+}
+
+// How far the words Tisty left go, whatever its line ends. What others write goes under them.
+fn opening(whole: &str, left: &str) -> Option<usize> {
+    let mut at = 0;
+    for (nth, line) in left.split('\n').enumerate() {
+        if nth > 0 {
+            let rest = &whole[at..];
+            let rest = rest.strip_prefix('\r').unwrap_or(rest);
+            at = whole.len() - rest.strip_prefix('\n')?.len();
+        }
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        at = whole.len() - whole[at..].strip_prefix(line)?.len();
+    }
+    let rest = &whole[at..];
+    (rest.is_empty() || rest.starts_with(['\r', '\n'])).then_some(at)
 }
 
 pub fn put(text: &str, at: &str, words: &str) -> Result<Laid, Unfit> {
@@ -187,36 +214,59 @@ pub fn changed(text: &str, at: &str, hit: &Hit, words: &str) -> Result<(String, 
     let piece = words.replace('\n', newline(text));
     let (head, tail) = (&text[..hit.span.start], &text[hit.span.end..]);
     let now = format!("{head}{piece}{tail}");
-    let added = head.len()..head.len() + piece.len();
-    let stands = sections(&now, at)
-        .get(hit.nth)
-        .is_some_and(|one| one.said == added);
-    let same = stands && beside(text, &hit.span) == beside(&now, &added);
+    let was = under(text, at, hit)?;
+    let after = was.start..was.end - hit.span.len() + piece.len();
+    let there = under(&now, at, hit)?;
+    let same = there == after && beside(text, &was) == beside(&now, &after);
     same.then_some((now, piece)).ok_or(Unfit::Drifts)
 }
 
-pub fn taken(text: &str, hit: &Hit, made: &Made) -> Result<String, Unfit> {
-    let end = newline(text);
-    let ends = |one: &str| one.replace("\r\n", "\n").replace('\n', end);
-    let (lead, trail) = (ends(&made.lead), ends(&made.trail));
+fn under(text: &str, at: &str, hit: &Hit) -> Result<Range<usize>, Unfit> {
+    let one = sections(text, at).into_iter().nth(hit.nth);
+    one.map(|one| one.said).ok_or(Unfit::Drifts)
+}
+
+pub fn taken(text: &str, at: &str, hit: &Hit, made: &Made) -> Result<String, Unfit> {
+    let was = under(text, at, hit)?;
     let (head, tail) = (&text[..hit.span.start], &text[hit.span.end..]);
-    let tail = tail.strip_prefix(trail.as_str()).unwrap_or(tail);
-    // With words of the person right above it, the heading Tisty made still goes.
-    let heading = lead.trim_start_matches(['\r', '\n']);
-    let head = match head.strip_suffix(lead.as_str()) {
-        Some(head) => head,
-        None if heading.is_empty() => head,
-        None => head.strip_suffix(heading).unwrap_or(head),
+    let tail = spelled(&made.trail)
+        .iter()
+        .find_map(|one| tail.strip_prefix(one.as_str()))
+        .unwrap_or(tail);
+    let ended = |by: &str| {
+        let all = spelled(by).into_iter();
+        // Half an end of line is not one.
+        all.filter_map(|one| Some((head.strip_suffix(one.as_str())?, one.starts_with('\n'))))
+            .find_map(|(rest, opens)| (!(opens && rest.ends_with('\r'))).then_some(rest))
+    };
+    // With words of the person right above it, the heading Tisty made still goes. With some under it, it is theirs too.
+    let heading = made.lead.trim_start_matches(['\r', '\n']);
+    let head = match was.end > hit.span.end {
+        true => head,
+        false => ended(&made.lead).or_else(|| ended(heading)).unwrap_or(head),
     };
     // The end of line that went with it was all that kept two lines of the person apart.
     let bare = head.trim_start_matches(BOM);
     let joins = !bare.is_empty() && !bare.ends_with('\n') && !tail.is_empty();
-    let glue = if joins { end } else { "" };
+    let glue = if joins { newline(text) } else { "" };
     let now = format!("{head}{glue}{tail}");
-    let gone = head.len()..text.len() - tail.len();
-    let at = head.len();
-    let same = beside(text, &gone) == beside(&now, &(at..at));
+    let from = head.len();
+    let left = from..now.len() - (text.len() - was.end).min(tail.len());
+    let gone = from..was.end.max(text.len() - tail.len());
+    let left = if was.end > hit.span.end {
+        left
+    } else {
+        from..from
+    };
+    let same = beside(text, &gone) == beside(&now, &left);
     same.then_some(now).ok_or(Unfit::Drifts)
+}
+
+// As it was written, and with each of the ends of line somebody may have given it since.
+fn spelled(one: &str) -> [String; 3] {
+    let plain = one.replace("\r\n", "\n");
+    let wide = plain.replace('\n', "\r\n");
+    [one.to_owned(), wide, plain]
 }
 
 /// All the file says out of there, block by block.
