@@ -1,7 +1,8 @@
 import type { BarPlace, CommandRunArgs, PluginBarItem } from "tisty-api";
 import type { AgentsAt } from "../agentsSync";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginSees, type Seen } from "../api/plugins";
+import { type BarsMet, pluginBarsMet, pluginSees, type Seen } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import type { Choice } from "../ui/Menu";
 import { barOf, commandsOf, offered, openPlugins, runCommand } from "./host";
 import { countSaid, itemOf } from "./items";
@@ -44,13 +45,20 @@ const choice = (
   onPick: () => commandSaid(plugin, asked, failWith),
 });
 
+/** Whether only Rust can tell if it goes here, by what a document says or whose folder it is in. */
+const looks = ({ when = {} }: PluginBarItem): boolean => "filter" in when || "folder" in when;
+
+const NONE_MET: BarsMet = {};
+
 const holds = (
   item: PluginBarItem,
   plugin: string,
   seen: Seen,
   agents: AgentsAt | null,
+  met: BarsMet,
 ): boolean => {
   if (!(plugin in seen.by)) return false;
+  if (looks(item) && !met[plugin]?.includes(item.id)) return false;
   const { kinds, locked = seen.locked, archived = seen.archived } = item.when ?? {};
   const { agents: at = agents?.at, syncs = agents?.syncs } = item.when ?? {};
   if (at !== agents?.at || syncs !== agents?.syncs) return false;
@@ -68,9 +76,10 @@ export const barChoices = (
   context: Context,
   failWith: FailWith,
   agents: AgentsAt | null = null,
+  met = NONE_MET,
 ): Choice[] =>
   barOf(openPlugins(), where)
-    .filter(({ plugin, item }) => holds(item, plugin.id, seen, agents))
+    .filter(({ plugin, item }) => holds(item, plugin.id, seen, agents, met))
     .flatMap(({ plugin, item }): Choice[] => {
       const now = itemOf(plugin.id, "bar", item.id);
       if (now?.hidden || !item.command) return [];
@@ -115,8 +124,13 @@ export const withBars = (
   const theirs = barOf(openPlugins(), where);
   if (theirs.length === 0) return open([]);
   for (const { plugin } of theirs) wake(plugin.id);
-  void soon(pluginSees(where, id))
-    .then((seen) => barChoices(where, seen, context, failWith, agents))
+  const looking = theirs.filter(({ item }) => looks(item)).map(({ plugin }) => plugin.id);
+  const met =
+    PLUGIN_API_NEXT && looking.length > 0
+      ? pluginBarsMet(where, id, [...new Set(looking)]).catch(() => NONE_MET)
+      : NONE_MET;
+  void soon(Promise.all([pluginSees(where, id), met]))
+    .then(([seen, met]) => barChoices(where, seen, context, failWith, agents, met))
     .catch((): Choice[] => [])
     .then((choices) => {
       if (mine === latest) open(choices);

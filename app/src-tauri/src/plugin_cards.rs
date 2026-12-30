@@ -70,7 +70,7 @@ impl Cards {
 }
 
 // A page sits wherever the document it belongs to sits.
-fn folder_of(state: &State, kept: &Kept) -> Option<FolderId> {
+pub(crate) fn folder_of(state: &State, kept: &Kept) -> Option<FolderId> {
     let up = kept.page_of.and_then(|up| state.docs.get(&up));
     up.map_or(kept.folder, |up| up.folder)
 }

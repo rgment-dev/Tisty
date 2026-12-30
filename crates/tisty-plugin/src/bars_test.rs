@@ -5,8 +5,9 @@ fn read_with(bar: &str, documents: &str) -> Result<BarItem, Refusal> {
     let asked = ["ui.commands", "ui.bars", "agents.read"]
         .map(|id| format!(r#"{{"id":"{id}","why":"It needs it.","required":true}}"#))
         .join(",");
+    let api = if crate::api::NEXT { "1.1.0" } else { "1.0.0" };
     let bytes = format!(
-        r#"{{"id":"kanban","name":"Kanban","version":"1.0.0","api":"1.0.0","description":"A board.",
+        r#"{{"id":"kanban","name":"Kanban","version":"1.0.0","api":"{api}","description":"A board.",
         "author":{{"name":"Ana","url":"https://example.com"}},"repository":"https://example.com/kanban",
         "license":"MIT","tisty":">=1.0.0","platforms":["windows"],"permissions":[{asked}],
         "contributes":{{"commands":[{{"id":"go","title":"Go"}}],
@@ -440,4 +441,66 @@ fn an_option_that_waits_for_no_agents_needs_no_permission_to_read_them() {
     let bar =
         r#"{"id":"send","title":"Send","where":"folder","command":"go","when":{"archived":false}}"#;
     assert!(read_asking(&["ui.commands", "ui.bars"], bar).is_ok());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn an_option_waits_for_what_a_document_says_or_for_a_folder_the_person_gave() {
+    let filter = r#"{"fields":{"state":["draft","ready"]},"tags":["work"]}"#;
+    let when = |at: &str, when: &str| {
+        read_bar(&format!(r#""where":"{at}","when":{when}"#)).map(|one| one.when.unwrap())
+    };
+
+    let said = when("doc", &format!(r#"{{"filter":{filter}}}"#)).unwrap();
+    assert!(said.looks());
+    assert_eq!(said.filter, serde_json::from_str(filter).ok());
+
+    for at in ["doc", "folder"] {
+        let said = when(at, r#"{"folder":"chosen"}"#).unwrap();
+        assert_eq!((said.folder, said.looks()), (Some(OfFolders::Chosen), true));
+    }
+    assert!(!when("doc", r#"{"locked":true}"#).unwrap().looks());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_filter_of_an_option_names_nothing_of_the_person_and_says_something() {
+    let folder = "01MB1BZ3K6NP6KR21Q57HWWDP2";
+    for filter in [
+        "{}".to_owned(),
+        "[]".to_owned(),
+        "true".to_owned(),
+        r#"{"mood":"calm"}"#.to_owned(),
+        format!(r#"{{"folder":"{folder}"}}"#),
+        r#"{"parent":"pc-1"}"#.to_owned(),
+        r#"{"tags":["work"],"head":{"lang":"en"}}"#.to_owned(),
+    ] {
+        let said = read_bar(&format!(r#""where":"doc","when":{{"filter":{filter}}}"#));
+        assert!(
+            why(said).starts_with("its `when` takes a filter"),
+            "{filter}"
+        );
+    }
+    let said = read_bar(r#""where":"doc","when":{"folder":"all"}"#);
+    assert_eq!(why(said), "its `when` takes chosen for folder");
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_filter_and_a_folder_go_only_where_there_is_one() {
+    let filter = r#"{"filter":{"tags":["work"]}}"#;
+    let chosen = r#"{"folder":"chosen"}"#;
+    for (at, when) in [
+        ("folder", filter),
+        ("task", filter),
+        ("list", chosen),
+        ("task", chosen),
+    ] {
+        let said = read_bar(&format!(r#""where":"{at}","when":{when}"#));
+        assert_eq!(
+            why(said),
+            "its `when` names a condition that place does not have",
+            "{at} {when}"
+        );
+    }
 }

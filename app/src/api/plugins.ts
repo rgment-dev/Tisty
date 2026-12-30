@@ -352,6 +352,15 @@ export interface Seen {
 export const pluginSees = (at: BarPlace, id: string): Promise<Seen> =>
   invoke("plugin_sees", { at, id });
 
+/** The options that wait for what this very document says, or for a folder the person gave the plugin. */
+export type BarsMet = Readonly<Record<string, readonly string[]>>;
+
+export const pluginBarsMet = (
+  at: BarPlace,
+  id: string,
+  plugins: readonly string[],
+): Promise<BarsMet> => invoke("plugin_bars_met", { at, id, plugins });
+
 export const pluginRound = (id: string): Promise<void> => invoke("plugin_round", { id });
 export const pluginRoundHeld = (id: string): Promise<void> => invoke("plugin_round_held", { id });
 

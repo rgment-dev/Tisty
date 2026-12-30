@@ -40,6 +40,12 @@ fn every_permission_of_the_next_minor_asks_for_it_and_none_of_the_first_does() {
 #[test]
 fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
     let tree = |id: &str, root: &str| json!({"id": id, "root": root});
+    let option = |when: Value| {
+        json!({
+            "commands": [{"id": "send", "title": "Send"}],
+            "bars": [{"id": "send", "title": "Send", "where": "doc", "command": "send", "when": when}],
+        })
+    };
     let card = json!({"id": "client", "title": "Client", "entry": "card.html", "root": "chosen"});
     for (permission, adds, what) in [
         (
@@ -57,9 +63,20 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
             json!({"cards": [card]}),
             "a card over the folders chosen",
         ),
+        (
+            "ui.bars",
+            option(json!({"filter": {"fields": {"state": "draft"}}})),
+            "an option for the documents or the folders it is for",
+        ),
+        (
+            "ui.bars",
+            option(json!({"folder": "chosen"})),
+            "an option for the documents or the folders it is for",
+        ),
     ] {
-        assert_eq!(behind(read("1.0.0", &[permission], adds.clone())), what);
-        let asked = read("1.1.0", &[permission], adds);
+        let permissions = [permission, "ui.commands"];
+        assert_eq!(behind(read("1.0.0", &permissions, adds.clone())), what);
+        let asked = read("1.1.0", &permissions, adds);
         assert!(asked.is_ok(), "{what}: {asked:?}");
     }
     let first = json!({"trees": [tree("agents", "agents")]});
