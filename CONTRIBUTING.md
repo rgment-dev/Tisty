@@ -388,6 +388,13 @@ takes it unsigned; only `tisty-officials` asks for the signature.
 
 The tests run over small samples of the five, in `fixtures/officials/`.
 
+## The plugin API
+
+What a plugin may ask of Tisty has rules of its own, because it stands between a
+plugin and the person. Read [how it is changed](docs/PLUGIN-API.md) before you
+touch a call, a permission or the sentence that explains one, and use
+[its template](.github/PULL_REQUEST_TEMPLATE/plugin-api.md).
+
 ## The contract
 
 `contracts/` is what Tisty and whoever shows a document agree on. If what its
