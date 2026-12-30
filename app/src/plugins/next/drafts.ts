@@ -149,9 +149,10 @@ export function holdsBlock({ holding, lacks, landed }: Block): {
     if (method === SAVE && (value as Settled).answer === "done") landed(text);
     else if (method !== DROP) return;
     held.delete(draft);
-    unheld = null;
-    await asking(null);
-    lacks(false);
+    // What it would not hold went nowhere with an older draft that was saved.
+    if (method === DROP || unheld === text) unheld = null;
+    await asking(unheld);
+    lacks(unheld !== null);
   };
   return {
     onHeld,

@@ -264,6 +264,10 @@ impl Desk<'_> {
             _ => None,
         };
         let base = base.map(|base| self.with_twin(base));
+        if let (Some(id), To::Block { .. }, None, Some(now)) = (&draft, &to, print, &base) {
+            let put = self.drafts.put_by(&self.key, self.writer, id, now);
+            put.map_err(refused)?;
+        }
         let said = Holding {
             draft: draft.as_deref(),
             to: &to,
@@ -558,6 +562,15 @@ impl Desk<'_> {
             return Ok(Saved { settled, did: None });
         }
         let (draft, now) = self.found(name)?;
+        let draft = match (&draft.to, &now) {
+            (To::Block { .. }, Some(now)) => {
+                let now = self.with_twin(Base::of(now));
+                let put = self.drafts.put_by(&self.key, self.writer, name, &now);
+                put.map_err(refused)?;
+                self.drafts.one(&self.key, name).map_err(refused)?
+            }
+            _ => draft,
+        };
         match &draft.to {
             To::Doc { doc } => {
                 let saved = self.in_doc(&draft, doc, now)?;

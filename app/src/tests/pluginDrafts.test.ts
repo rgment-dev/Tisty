@@ -267,6 +267,21 @@ describe("in the window of a block", () => {
     expect(holding).toHaveBeenCalledTimes(4);
   });
 
+  it("goes on asking about what it would not hold though an older draft is saved", async () => {
+    const { holding, lacks, onHeld, onUnheld } = block();
+    await onHeld("drafts.hold", {}, card("a", "one"));
+    await onUnheld("drafts.hold", { to: { block: "open" }, text: "one, and more" });
+    await onHeld("drafts.save", { draft: "a" }, { answer: "done" });
+    expect(holding).toHaveBeenLastCalledWith("one, and more");
+    expect(lacks).toHaveBeenLastCalledWith(true);
+
+    await onHeld("drafts.hold", {}, card("a", "one"));
+    await onUnheld("drafts.hold", { to: { block: "open" }, text: "one, and more" });
+    await onHeld("drafts.drop", { draft: "a" }, { answer: "done" });
+    expect(holding).toHaveBeenLastCalledWith(null);
+    expect(lacks).toHaveBeenLastCalledWith(false);
+  });
+
   it("says from the start whether anything waits for it, and nothing of a part it asked for", async () => {
     const { holding, lacks, onHeld, onUnheld } = block();
     await onHeld("drafts.get", {}, { items: [], next: null });

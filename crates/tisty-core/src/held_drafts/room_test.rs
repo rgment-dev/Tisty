@@ -165,13 +165,17 @@ fn closing_without_saving_lets_go_of_what_was_asked_about_and_of_nothing_else() 
     };
     hold("two/b", both);
     let mine = |page: &str| page.starts_with("one/");
-    assert_eq!(drafts.unwanted(mine).unwrap(), [PLUGIN]);
+    assert_eq!(drafts.unwanted(mine).unwrap(), [PLUGIN, PLUGIN]);
     assert!(matches!(
         drafts.one(PLUGIN, &asked.id),
         Err(Refused::Missing)
     ));
     let left = ["a doc\n", "a kept\n", "a other\n", "a shared\n"];
     assert_eq!(texts(room.path()), left);
+    // What was to be saved by itself is not, now nor at the next start.
+    let all = again(room.path()).all(PLUGIN, "later").unwrap();
+    let kept = all.iter().find(|one| one.text == "a kept\n").unwrap();
+    assert_eq!(kept.closed, WhenClosed::Keep);
     assert!(drafts.unwanted(mine).unwrap().is_empty());
 }
 

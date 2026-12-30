@@ -1024,5 +1024,38 @@ fn what_is_typed_while_the_page_writes_its_block_itself_stays_in_one_draft() {
     assert!(left().is_empty(), "{:?}", left());
 }
 
+#[test]
+fn a_page_that_writes_its_block_itself_saves_the_rest_and_one_written_by_somebody_else_waits() {
+    for (holds_after, theirs) in [(true, false), (false, false), (true, true), (false, true)] {
+        let room = room();
+        let who = drawer();
+        let doc = room.doc(BOARD);
+        let page = Page::over("page", &doc, 1);
+        let hold = |text: &str, draft: Option<&Value>| {
+            let mut args = said!({ "to": { "block": "open" }, "text": text });
+            if let Some(draft) = draft {
+                args["draft"] = draft.clone();
+            }
+            room.call(&who, page, "drafts.hold", args).unwrap()["draft"].clone()
+        };
+        let one = hold("two\nmine\n", None);
+        let one = hold("two\nmine\nlater\n", Some(&one));
+        let put = if theirs { "two\ntheirs" } else { "two\nmine" };
+        room.else_writes(&doc, &BOARD.replace("two", put));
+        let one = match holds_after {
+            true => hold("two\nmine\nlater\n", Some(&one)),
+            false => one,
+        };
+        let saved = room.call(&who, page, "drafts.save", said!({ "draft": one }));
+        let (answer, says) = match theirs {
+            true => ("waiting", "two\ntheirs"),
+            false => ("done", "two\nmine\nlater"),
+        };
+        assert_eq!(saved.unwrap()["answer"], answer, "{holds_after}");
+        assert_eq!(room.body(&doc), BOARD.replace("two", says));
+        assert_eq!(room.items(&who, page).len(), usize::from(theirs));
+    }
+}
+
 #[path = "drafts_attack_test.rs"]
 mod attack;
