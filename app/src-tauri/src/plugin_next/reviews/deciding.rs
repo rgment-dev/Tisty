@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tisty_core::api::documents::awaiting::{
-    self, Landing, Lands, NotLanded, Proposal, Shelf, Shown,
+    self, Landing, Lands, NotLanded, Proposal, Shelf, Shown, Taken,
 };
 use tisty_core::api::documents::docs::{self, BODY_AT_MOST};
 use tisty_core::api::documents::history::{LINES_AT_MOST, Side, between, by_lines};
@@ -18,7 +18,7 @@ use tisty_plugin::record::Installed;
 use tisty_plugin::watching::REVIEWS;
 use ulid::Ulid;
 
-use super::{PROPOSE, Place, fits_a_change, fits_something_new, is_run, whose, within};
+use super::{PROPOSE, Place, fits_a_change, fits_something_new, made, taken_of, whose, within};
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync::Line;
 use crate::answers::papers::{made_as, written_by_hand};
@@ -183,7 +183,7 @@ pub struct ReviewShown {
     /// A line that carries a secret is covered in what is shown.
     pub(super) veiled: bool,
     /// It is a script an agent can run on this computer.
-    pub(super) runs: bool,
+    pub(super) taken: Option<Taken>,
 }
 
 /// One that waits in a document or in a folder, for the notice that tells it there.
@@ -363,7 +363,7 @@ fn shown(
         Stands::There | Stands::Lost => None,
         _ => may_land(now, record, &proposal, &site, will).err(),
     };
-    let runs = is_run(&proposal.card, will);
+    let taken = taken_of(&proposal.card, will);
     let leaves = lands.map(|lands| {
         let looked = looked(site.now.as_deref().unwrap_or_default(), &lands.text, bared);
         veiled |= looked.veiled;
@@ -389,7 +389,7 @@ fn shown(
         leaves,
         shut,
         veiled,
-        runs,
+        taken,
     })
 }
 
@@ -613,6 +613,20 @@ pub fn review_leave(
     left(&held(&session), named(&review)?, &print)?;
     live::moved(window.app_handle(), REVIEWS, None);
     Ok(())
+}
+
+/// What a plugin is told of it once the window where the person decides is closed.
+#[tauri::command(async)]
+pub fn plugin_review_made(
+    window: tauri::WebviewWindow,
+    session: tauri::State<'_, Mutex<Session>>,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    review: String,
+) -> Answer<Vec<tisty_plugin::calls::things::Thing>> {
+    only(&window, "main")?;
+    let record = approved.record(&id).ok_or_else(gone)?;
+    made(&held(&session), &record, &review).map_err(refusal)
 }
 
 #[tauri::command(async)]

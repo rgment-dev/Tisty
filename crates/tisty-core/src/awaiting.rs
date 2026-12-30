@@ -63,9 +63,16 @@ pub struct Card {
     /// The permission it came under, when Tisty laid it here for the plugin; none when the plugin proposed it itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub through: Option<String>,
-    /// Its words go to a file that another program runs.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub runs: bool,
+    /// What another program does with the file its words go to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Taken>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Taken {
+    Obeyed,
+    Run,
 }
 
 /// How something that waited ended, for whoever laid it here.
@@ -104,7 +111,7 @@ pub struct Asked<'a> {
     pub why: Option<&'a str>,
     pub at: Timestamp,
     pub through: Option<&'a str>,
-    pub runs: bool,
+    pub taken: Option<Taken>,
     /// One of its own that this comes in place of.
     pub instead: Option<Ulid>,
 }
@@ -183,7 +190,7 @@ impl Shelf {
             bytes: (asked.text.len() + base.filter(|_| !blind).map_or(0, str::len)) as u64,
             agreed: None,
             through: asked.through.map(str::to_owned),
-            runs: asked.runs,
+            taken: asked.taken,
         };
         let _turn = turn();
         let mine: Vec<Card> = self

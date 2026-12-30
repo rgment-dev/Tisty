@@ -832,14 +832,23 @@ fn reach_over_the_folder_of_assistants_lists_only_what_is_in_it() {
 fn a_narrowed_reading_of_documents_leaves_only_what_both_reach() {
     let spread = spread();
 
+    let of_another = |mut who: Installed| {
+        who.id = "another-one".to_owned();
+        who
+    };
+
     spread.sees(
-        &reading(Reach::Everything, over_that(spread.a)),
+        &of_another(reading(Reach::Everything, over_that(spread.a))),
         &[&spread.near, &spread.new_near],
     );
-    spread.sees(&reading(over_that(spread.a), over_that(spread.b)), &[]);
+    spread.sees(
+        &of_another(reading(over_that(spread.a), over_that(spread.b))),
+        &[],
+    );
+    // What it proposed itself it still follows, wherever it may.
     spread.sees(
         &reading(Reach::Root(Root::Agents), over_that(spread.a)),
-        &[],
+        &[&spread.plugin_rule, &spread.new_rule],
     );
 }
 
@@ -1123,6 +1132,8 @@ fn who_only_proposes_follows_its_own_and_nothing_else() {
         &spread.new_near,
         &spread.new_far,
         &spread.loose,
+        &spread.plugin_rule,
+        &spread.new_rule,
     ];
     spread.sees(&everywhere, &own);
     let there = granted(&[(PROPOSE, over_that(spread.a))]);
@@ -1142,15 +1153,15 @@ fn how_a_proposal_ended_is_told_to_who_made_it_alone() {
     let [took, left, same] =
         [DOS, TRES, "# Another\n"].map(|text| room.lay_on(&page, UNO, text, 1));
     let told = |review: &str| room.ok(&who, "reviews.outcome", json!({ "review": review }));
-    assert_eq!(told(&took), json!({ "answer": "waiting" }));
+    assert_eq!(told(&took), json!({ "answer": "waiting", "things": [] }));
 
     let shelf = Shelf::of(&room.paths());
     let id = |review: &str| proposed_as(review).unwrap();
     shelf.settle(id(&took), true).unwrap();
     shelf.settle(id(&left), false).unwrap();
 
-    assert_eq!(told(&took), json!({ "answer": "done" }));
-    assert_eq!(told(&left), json!({ "answer": "declined" }));
+    assert_eq!(told(&took), json!({ "answer": "done", "things": [] }));
+    assert_eq!(told(&left), json!({ "answer": "declined", "things": [] }));
     let mut another = granted(&[(PROPOSE, Reach::Everything)]);
     another.id = "another-one".to_owned();
     for (who, review) in [

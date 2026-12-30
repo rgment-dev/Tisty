@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { MadeBy, Thing } from "./shared";
+import type { MadeBy, Outcome, Thing } from "./shared";
 
 export interface ReviewsDropArgs {
   /** Which one, as reviews.propose named it. */
@@ -25,6 +25,11 @@ export interface ReviewsOpenArgs {
   readonly print?: string;
   /** What to mark to begin with. Left out, nothing. */
   readonly suggest?: ReviewLeaning;
+}
+
+export interface ReviewsOutcomeArgs {
+  /** Which one, as reviews.propose named it. */
+  readonly review: string;
 }
 
 export interface ReviewsProposeArgs {
@@ -104,3 +109,9 @@ export type ReviewLeaning =
   | "leave"
   /** Put both together. */
   | "merge";
+
+/** How something the plugin proposed ended. */
+export interface ReviewOutcome {
+  /** Done when the person took it, declined when they left it, and waiting until they decide. */
+  readonly answer: Outcome;
+}

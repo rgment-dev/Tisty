@@ -77,9 +77,11 @@ import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } fro
 import type { ProcessesKeepArgs, ScriptKept } from "./processes";
 import type {
   ListOfReviewCard,
+  ReviewOutcome,
   ReviewsDropArgs,
   ReviewsListArgs,
   ReviewsOpenArgs,
+  ReviewsOutcomeArgs,
   ReviewsProposeArgs,
 } from "./reviews";
 import type { Opened, Settled } from "./shared";
@@ -404,17 +406,26 @@ export interface TistyMethods
    */
   "reviews.propose": { args: ReviewsProposeArgs; value: Settled };
   /**
-   * Lists what waits for the person to decide. Only of what the plugin may read, the newest first.
-   * What it proposed itself comes too, and what is out of its reach is neither told nor counted.
-   * Permission `reviews.read` (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
+   * Lists what waits for the person to decide. The newest first. With reviews.read, of all that the
+   * plugin may read; with reviews.propose alone, only what it proposed itself. What is out of its
+   * reach is neither told nor counted. Permission `reviews.propose` (minimal) or `reviews.read`
+   * (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.list": { args: ReviewsListArgs; value: ListOfReviewCard };
   /**
    * Opens the window where the person decides. It may mark an answer to begin with, and the person
-   * decides. It never tells what they chose: reviews.list no longer brings it once they have.
-   * Permission `reviews.read` (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
+   * decides. With reviews.propose alone it opens only what the plugin proposed itself. It never
+   * tells what they chose: reviews.list no longer brings it once they have, and reviews.outcome
+   * tells how one of its own ended. Permission `reviews.propose` (minimal) or `reviews.read`
+   * (medium). Part of it needs `docs.read` (minimal) too. Since 1.1.
    */
   "reviews.open": { args: ReviewsOpenArgs; value: Opened };
+  /**
+   * Tells how something the plugin itself proposed ended. It answers waiting until the person
+   * decides, then done or declined, and nothing of what they saw or wrote. It can be asked for 90
+   * days after they decide. Permission `reviews.propose` (minimal). Since 1.1.
+   */
+  "reviews.outcome": { args: ReviewsOutcomeArgs; value: ReviewOutcome };
   /**
    * Takes back something the plugin itself proposed.  Permission `reviews.propose` (minimal). Since
    * 1.1.

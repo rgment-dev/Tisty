@@ -98,19 +98,20 @@ impl Described for ReviewsList {
 impl Described for ReviewsOpen {
     const TEXT: Text = Text {
         summary: "Opens the window where the person decides.",
-        description: "It may mark an answer to begin with, and the person decides. With reviews.propose alone it opens only what the plugin proposed itself. It never tells what they chose: reviews.list no longer brings it once they have, and reviews.outcome tells how one of its own ended.",
+        description: "It may mark an answer to begin with, and the person decides. With reviews.propose alone it opens only what the plugin proposed itself. It never tells what they chose, but for a new document it may read: reviews.list no longer brings it once they have, and reviews.outcome tells how one of its own ended.",
         result: "opened",
         refusals: &[DENIED, NO_CLICK, INVALID, MISSING, CHANGED],
         limits: &[],
         ..NEXT
     };
 
-    fn examples() -> Vec<Example<Opened>> {
+    fn examples() -> Vec<Example<ReviewOpened>> {
         vec![Example {
             name: "With one marked",
             args: json!({ "review": "r-41", "print": "9f3a", "suggest": "merge" }),
-            value: Opened {
+            value: ReviewOpened {
                 answer: Outcome::Done,
+                things: vec![],
             },
         }]
     }
@@ -119,7 +120,7 @@ impl Described for ReviewsOpen {
 impl Described for ReviewsOutcome {
     const TEXT: Text = Text {
         summary: "Tells how something the plugin itself proposed ended.",
-        description: "It answers waiting until the person decides, then done or declined, and nothing of what they saw or wrote. It can be asked for 90 days after they decide.",
+        description: "It answers waiting until the person decides, then done or declined, with the new document if they took one the plugin may read, and nothing of what they saw or wrote. It answers only of what the plugin itself proposed. It can be asked for 90 days after they decide.",
         result: "outcome",
         refusals: &[
             DENIED,
@@ -139,6 +140,10 @@ impl Described for ReviewsOutcome {
             args: json!({ "review": "r-41" }),
             value: ReviewOutcome {
                 answer: Outcome::Done,
+                things: vec![
+                    serde_json::from_value(json!({ "doc": "7q1f8k2a-0044" }))
+                        .expect("the example is a thing"),
+                ],
             },
         }]
     }

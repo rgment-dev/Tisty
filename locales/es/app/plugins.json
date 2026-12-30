@@ -819,6 +819,7 @@
   "reviewOutOfReach": "El complemento que propuso esto ya no tiene tu permiso en este lugar, así que solo puedes descartarlo.",
   "reviewPartKeep": "Qué dejar en esta parte",
   "reviewReason": "Según {{name}}: «{{other}}»",
+  "reviewObeyed": "Otro programa obedece lo que dice. Léelo entero antes de aceptar.",
   "reviewRuns": "Es un script que puede correr en este equipo. Léelo entero antes de aceptar.",
   "reviewTake": "Aceptar el cambio",
   "reviewTheirs": "Lo que propone",

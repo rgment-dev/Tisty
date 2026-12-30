@@ -82,8 +82,9 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // processes
   // reviews
   "reviews.drop": { any: ["reviews.propose"], does: "writes" },
-  "reviews.list": { any: ["reviews.read"], does: "reads" },
-  "reviews.open": { any: ["reviews.read"], does: "asks" },
+  "reviews.list": { any: ["reviews.propose", "reviews.read"], does: "reads" },
+  "reviews.open": { any: ["reviews.propose", "reviews.read"], does: "asks" },
+  "reviews.outcome": { any: ["reviews.propose"], does: "reads" },
   "reviews.propose": { any: ["reviews.propose"], does: "writes" },
   // store
   "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },
