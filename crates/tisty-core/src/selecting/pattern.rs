@@ -3,11 +3,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use tisty_markdown::front::{Field, VALUE_AT_MOST};
 
+use crate::event::DeviceId;
+
 pub const LONGEST_PART: usize = 40;
 pub const MOST_PARTS: usize = 8;
 pub const MOST_FIELDS: usize = 10;
 pub const MOST_WAYS: usize = 20;
 const REST: &str = "...";
+const COMPUTER: &str = "computer";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Unfit {
@@ -29,6 +32,8 @@ pub enum Unfit {
     TooManyFields,
     #[error("a field takes 1 to 20 patterns, and all of them name the same parts")]
     Ways,
+    #[error("a mark names a field and says the computer once, as on-{{computer}}")]
+    Mark,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -229,6 +234,63 @@ impl Wanted {
             );
         }
         Some(all)
+    }
+}
+
+/// Which field of a header names a computer, and how: `on-{computer}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Marking", into = "Marking")]
+pub struct ComputerMark {
+    field: String,
+    says: Pattern,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Marking {
+    field: String,
+    #[serde(rename = "as")]
+    says: Pattern,
+}
+
+impl ComputerMark {
+    pub fn new(field: String, says: Pattern) -> Result<Self, Unfit> {
+        // A name no header can have would find no mark in any, and every document would go as one that names no computer.
+        let there = !field.is_empty() && field.trim() == field && !field.contains([':', '#', '\n']);
+        match there && says.names().eq([COMPUTER]) {
+            true => Ok(Self { field, says }),
+            false => Err(Unfit::Mark),
+        }
+    }
+
+    /// Whether a header and the folder of its document say the same computer. One without the field goes as its folder.
+    pub(super) fn agrees(&self, fields: &[Field], folder: Option<&DeviceId>) -> bool {
+        let mut there = fields
+            .iter()
+            .filter(|one| one.key.eq_ignore_ascii_case(&self.field))
+            .peekable();
+        if there.peek().is_none() {
+            return true;
+        }
+        let said: BTreeSet<&str> = there
+            .flat_map(|one| &one.values)
+            .filter_map(|value| self.says.caught(value)?.first().map(|(_, taken)| *taken))
+            .collect();
+        said == folder.iter().map(|one| one.0.as_str()).collect()
+    }
+}
+
+impl TryFrom<Marking> for ComputerMark {
+    type Error = Unfit;
+
+    fn try_from(Marking { field, says }: Marking) -> Result<Self, Unfit> {
+        Self::new(field, says)
+    }
+}
+
+impl From<ComputerMark> for Marking {
+    fn from(ComputerMark { field, says }: ComputerMark) -> Self {
+        Self { field, says }
     }
 }
 

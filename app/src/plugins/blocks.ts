@@ -264,7 +264,7 @@ export function pluginBlocks(
       let acts = 0;
       let moved = false;
       const methods: Record<string, Method> = {
-        ...reads(plugin.id),
+        ...reads(plugin.id, hand),
         ...checks(plugin),
         ...opens(plugin.id, () => here, hand),
         ...copies(plugin.id, () => here, hand),

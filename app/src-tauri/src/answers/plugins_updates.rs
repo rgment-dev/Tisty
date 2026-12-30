@@ -203,8 +203,17 @@ fn replaced(
             if let Some(live) = open.live {
                 live.close(id);
             }
-            plugin_swap::swapped(&cache, &record, judged.backing.as_ref())
-                .map_err(|why| failed(&why))?;
+            #[cfg(tisty_flag = "plugin_api_next")]
+            let was = record_of(&cache, id)?;
+            #[cfg(tisty_flag = "plugin_api_next")]
+            crate::plugin_synced::turned(&now, &was, &record)
+                .map_err(|_| Refusal::of("unwritable"))?;
+            let swapped = plugin_swap::swapped(&cache, &record, judged.backing.as_ref());
+            #[cfg(tisty_flag = "plugin_api_next")]
+            if swapped.is_err() {
+                let _ = crate::plugin_synced::turned(&now, &record, &was);
+            }
+            swapped.map_err(|why| failed(&why))?;
             let _ = crate::plugin_health::paused(&cache, id, false);
             Ok(())
         });

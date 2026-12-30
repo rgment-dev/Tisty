@@ -23,6 +23,7 @@ pub mod documents;
 pub mod family;
 pub mod fences;
 pub mod frame;
+pub mod given;
 #[cfg(feature = "contract")]
 pub mod going;
 pub mod guide;

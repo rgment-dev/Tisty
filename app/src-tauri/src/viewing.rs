@@ -657,7 +657,7 @@ pub fn heard(app: &AppHandle, argv: &[String], cwd: Option<&Path>) -> bool {
     any || tasked || papers || noticed
 }
 
-fn lang_of<R: tauri::Runtime>(app: &AppHandle<R>) -> &'static str {
+pub(crate) fn lang_of<R: tauri::Runtime>(app: &AppHandle<R>) -> &'static str {
     app.try_state::<Mutex<Session>>()
         .map(|session| crate::native::lang(held(&session).locale.as_deref()))
         .unwrap_or_else(crate::native::own_lang)
