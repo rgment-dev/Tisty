@@ -15,7 +15,7 @@ pub const NEXT: Text = Text {
     limits: &[],
 };
 
-type Said = (Refused, &'static str);
+pub type Said = (Refused, &'static str);
 
 pub const DENIED: Said = (Refused::Denied, "The plugin lacks the permission.");
 pub const NO_CLICK: Said = (
@@ -39,6 +39,7 @@ pub const BEHIND: Said = (
     Refused::Behind,
     "Another computer may hold something newer, or it has not come down from it yet.",
 );
+#[cfg(tisty_flag = "plugin_talks")]
 pub const OFF: Said = (
     Refused::Off,
     "The person turned off in Settings what this needs.",
@@ -46,6 +47,10 @@ pub const OFF: Said = (
 pub const BARRED: Said = (
     Refused::Barred,
     "The system does not let Tisty through to it.",
+);
+pub const BUSY: Said = (
+    Refused::Busy,
+    "Someone else is writing there right now, and still was after Tisty waited.",
 );
 pub const FULL: Said = (
     Refused::Full,

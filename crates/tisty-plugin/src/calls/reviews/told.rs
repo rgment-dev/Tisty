@@ -65,7 +65,15 @@ impl Described for ReviewsList {
         summary: "Lists what waits for the person to decide.",
         description: "Only of what the plugin may read, the newest first. What it proposed itself comes too, and what is out of its reach is neither told nor counted.",
         result: "reviews",
-        refusals: &[DENIED, INVALID, MISSING],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "It is neither a document as a whole nor a folder.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
