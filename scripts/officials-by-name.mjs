@@ -79,7 +79,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugin_open.rs", has: "together: one.together", why: "One process for the frames of what comes with Tisty; any other gets its own." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "community || record.is_official()", why: "Community switch: what comes with Tisty opens without it." },
   { file: "app/src-tauri/src/plugin_open.rs", has: "provenance_name(record.provenance)", why: "Where it came from, told to the window, and needed to claim a block." },
-  { file: "app/src-tauri/src/plugin_open.rs", has: "fences::may_claim(record.provenance)", why: "Where it came from, told to the window, and needed to claim a block." },
+  { file: "app/src-tauri/src/plugin_open.rs", has: "fences::may_claim(record.provenance, &manifest.api)", why: "Where it came from, told to the window, and needed to claim a block." },
   { file: "app/src-tauri/src/plugin_sheets.rs", has: "official: record.is_official()", why: "Told to the window, which says whose sheet it is for any other." },
   { file: "app/src-tauri/src/plugin_sheets.rs", has: "official: one.official", why: "Told to the window, which says whose sheet it is for any other." },
   { file: "app/src-tauri/src/viewing/plugin_window.rs", has: "(!self.official).then", why: "Trust: what any other writes in a document says who wrote it." },
