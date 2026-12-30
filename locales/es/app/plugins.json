@@ -370,6 +370,8 @@
   "pluginRunNo": "No ejecutar",
   "pluginRunYes": "Ejecutar una vez",
   "pluginAddressTitle": "{{name}} quiere abrir esta dirección",
+  "pluginAddressSaid": "La dirección",
+  "pluginAddressUnseen": "Llega al final de la dirección para poder abrirla.",
   "pluginAddressWhy": "El enlace lo escribió el complemento. El sitio que se abra recibe todo lo que diga la dirección.",
   "pluginAddressNo": "No abrir",
   "pluginAddressYes": "Abrir",

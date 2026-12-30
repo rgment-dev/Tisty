@@ -62,6 +62,20 @@ fn a_link_is_found_by_the_number_it_was_drawn_with() {
 }
 
 #[test]
+fn a_text_whose_lines_end_as_in_windows_is_drawn_and_followed_alike() {
+    let text = "# Trip\r\n\r\nSee [a](https://example.org/a)\r\n";
+    let said = html(text);
+    assert_eq!(said, html(&text.replace("\r\n", "\n")));
+    let at = said.split("data-link=\"").nth(1).unwrap();
+    let link: u32 = at.split('"').next().unwrap().parse().unwrap();
+    let to = led(
+        &holding(&["ui.open"]),
+        &json!({ "text": text, "link": link }),
+    );
+    assert_eq!(to.unwrap(), "https://example.org/a");
+}
+
+#[test]
 fn a_page_written_in_the_text_keeps_nothing_that_runs_or_leads_out() {
     let said = html(concat!(
         "<img src=\"https://example.org/a.png\" onerror=\"go()\">\n\n",

@@ -527,20 +527,49 @@ describe("an address a plugin wrote", () => {
       open,
     );
 
-  it("is read whole before it opens, and nothing opens with a no", async () => {
+  let reached: () => void = () => undefined;
+  class Watching {
+    constructor(told: (all: object[]) => void) {
+      reached = () => told([{ isIntersecting: true, intersectionRatio: 1 }]);
+    }
+    observe() {}
+    disconnect() {}
+  }
+  beforeEach(() => void vi.stubGlobal("IntersectionObserver", Watching));
+  afterEach(() => void vi.unstubAllGlobals());
+
+  const shown = () => {
     const open = vi.fn(async () => undefined);
     render(<PluginAsking />);
-    let said: Promise<unknown> = Promise.resolve();
+    const held: { said?: Promise<unknown> } = {};
     act(() => {
-      said = put(open);
+      held.said = put(open);
     });
-
     const dialog = screen.getByRole("dialog", { name: fill("pluginAddressTitle", "Acme") });
+    const button = (name: "pluginAddressYes" | "pluginAddressNo") =>
+      within(dialog).getByRole("button", { name: t(name) }) as HTMLButtonElement;
+    return { open, held, dialog, button };
+  };
+
+  it("opens only once its end was on screen", async () => {
+    const { open, held, dialog, button } = shown();
     expect(dialog.textContent).toContain(ADDRESS);
     await settle();
-    await userEvent.click(within(dialog).getByRole("button", { name: t("pluginAddressNo") }));
+    expect(button("pluginAddressYes").disabled).toBe(true);
+    expect(dialog.textContent).toContain(t("pluginAddressUnseen"));
 
-    await expect(said).resolves.toBeNull();
+    act(() => reached());
+    expect(dialog.textContent).not.toContain(t("pluginAddressUnseen"));
+    await userEvent.click(button("pluginAddressYes"));
+    await expect(held.said).resolves.toEqual([]);
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("opens nothing with a no", async () => {
+    const { open, held, button } = shown();
+    await settle();
+    await userEvent.click(button("pluginAddressNo"));
+    await expect(held.said).resolves.toBeNull();
     expect(open).not.toHaveBeenCalled();
   });
 });

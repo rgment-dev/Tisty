@@ -1,4 +1,5 @@
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::things::{LONGEST_LOOSE, Opened};
 use super::{Call, Text};
@@ -15,11 +16,19 @@ pub const FAMILY: Family = Family {
     ],
 };
 
+// A text comes from wherever the plugin had it, so its lines may end as Windows ends them.
+fn in_lines<'de, D: Deserializer<'de>>(from: D) -> Result<Text<LONGEST_LOOSE>, D::Error> {
+    let said = String::deserialize(from)?.replace("\r\n", "\n");
+    Text::deserialize(serde::de::value::StringDeserializer::<D::Error>::new(said))
+        .map_err(D::Error::custom)
+}
+
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TextsDraw {
     /// The Markdown to draw, as a document of Tisty writes it.
+    #[serde(deserialize_with = "in_lines")]
     pub text: Text<LONGEST_LOOSE>,
 }
 
@@ -36,6 +45,7 @@ pub struct TextDrawn {
 #[serde(deny_unknown_fields)]
 pub struct TextsOpenLink {
     /// The very text texts.draw was given.
+    #[serde(deserialize_with = "in_lines")]
     pub text: Text<LONGEST_LOOSE>,
     /// The number texts.draw gave the link, in its data-link.
     pub link: u32,

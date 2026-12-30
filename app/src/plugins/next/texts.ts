@@ -1,10 +1,11 @@
 import { openLink } from "../../api/app";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { pluginTextLink } from "../../api/plugins";
+import { addressedDoc } from "../../markdown";
 import { askPerson, oneAtATime } from "../asking";
 import { BridgeRefusal, type Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
-import { ledTo } from "../leading";
+import { type Led, ledTo } from "../leading";
 import { refused } from "../methods";
 import { OPEN_METHOD, openWithin } from "../opening";
 import type { Family } from "./family";
@@ -17,6 +18,12 @@ const asOpened = (href: string): string => {
   } catch {
     throw new BridgeRefusal("missing");
   }
+};
+
+// An address of Tisty is one more way to name a document, never one to hand to the browser.
+const leadsTo = (link: string): Led | undefined => {
+  const id = addressedDoc(link);
+  return id ? { kind: "doc", id } : ledTo(link);
 };
 
 /**
@@ -33,7 +40,7 @@ async function followed(
 ): Promise<Opened> {
   const [press, question] = await Promise.all([hand.claim(), hand.claimToAsk()]);
   if (!press && !question) throw handless();
-  const to = ledTo(await pluginTextLink(plugin.id, args).catch(refused));
+  const to = leadsTo(await pluginTextLink(plugin.id, args).catch(refused));
   if (!to) throw new BridgeRefusal("missing");
   if (to.kind !== "web") {
     if (!press?.() || !here()) throw handless();

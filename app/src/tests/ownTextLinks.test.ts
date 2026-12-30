@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 
@@ -10,7 +12,10 @@ vi.mock("../api/plugins", () => ({
 vi.mock("../api/app", () => ({ copied: vi.fn(), openLink: vi.fn() }));
 vi.mock("../plugins/served", async (real) => ({
   ...(await real<typeof import("../plugins/served")>()),
-  DOORS: { "texts.openLink": { any: ["ui.open"], does: "asks" } },
+  DOORS: {
+    "texts.draw": { any: [], does: "reads" },
+    "texts.openLink": { any: ["ui.open"], does: "asks" },
+  },
 }));
 vi.mock("../plugins/asking", async (real) => ({
   ...(await real<typeof import("../plugins/asking")>()),
@@ -21,8 +26,10 @@ import { openLink } from "../api/app";
 import { pluginCall, pluginSees, pluginTextLink } from "../api/plugins";
 import { askPerson } from "../plugins/asking";
 import { oneGesture } from "../plugins/gesture";
+import { reads as readsOf } from "../plugins/methods";
 import { textLinks } from "../plugins/next";
 import { type Found, setOpener, type Thing } from "../plugins/opening";
+import { readsToDraw } from "../plugins/pictures";
 
 const led = vi.mocked(pluginTextLink);
 const asks = vi.mocked(askPerson);
@@ -84,6 +91,7 @@ describe("a link of a text the plugin wrote", () => {
 
   it.each([
     ["tisty:doc/dev_a-9", { kind: "doc", id: "dev_a-9" }],
+    ["tisty://doc?id=dev_a-9", { kind: "doc", id: "dev_a-9" }],
     ["tisty:task/t1", { kind: "task", id: "t1" }],
     ["attachments/a-1a2b3c4d.pdf", { kind: "file", id: "attachments/a-1a2b3c4d.pdf" }],
   ])("opens in Tisty only what the plugin reaches, and never says which: %s", async (to, thing) => {
@@ -102,5 +110,23 @@ describe("a link of a text the plugin wrote", () => {
     led.mockResolvedValue("javascript:alert(1)");
     await expect(pressed()).rejects.toMatchObject({ code: "missing" });
     expect(asks).not.toHaveBeenCalled();
+  });
+});
+
+describe("where a text of the plugin is drawn", () => {
+  it("is everywhere but the page that draws a block, which could ask for itself without end", () => {
+    expect(readsOf("talker")).toHaveProperty(["texts.draw"]);
+    expect(readsToDraw("talker")).not.toHaveProperty(["texts.draw"]);
+  });
+
+  it("opens its links wherever a plugin opens anything", () => {
+    const folder = resolve(process.cwd(), "src/plugins");
+    const opening = readdirSync(folder)
+      .filter((name) => /\.tsx?$/.test(name) && name !== "opening.ts")
+      .map((name) => ({ name, code: readFileSync(resolve(folder, name), "utf8") }))
+      .filter(({ code }) => /\bopens\(\w+\.id,/.test(code));
+    expect(opening.length).toBeGreaterThan(3);
+    for (const { name, code } of opening)
+      expect(code, name).toMatch(/\b(?:textLinks|nextMethods)\(/);
   });
 });

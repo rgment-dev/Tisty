@@ -370,6 +370,8 @@
   "pluginRunNo": "Ne pas lancer",
   "pluginRunYes": "Lancer une fois",
   "pluginAddressTitle": "{{name}} veut ouvrir cette adresse",
+  "pluginAddressSaid": "L'adresse",
+  "pluginAddressUnseen": "Va à la fin de l'adresse pour pouvoir l'ouvrir.",
   "pluginAddressWhy": "Ce lien a été écrit par l'extension. Le site ouvert reçoit tout ce que dit l'adresse.",
   "pluginAddressNo": "Ne pas ouvrir",
   "pluginAddressYes": "Ouvrir",
