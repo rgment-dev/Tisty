@@ -609,7 +609,6 @@ pub enum Planned {
     Settings(Box<Installed>, crate::plugin_settings::Named),
     Distros,
     Sessions(crate::plugin_sessions::Asked),
-    Fetch(net::Asked),
     LinkedList(Vec<String>),
     LinkedGet(Vec<String>, String),
     LinkedCheck(String, Vec<String>, Option<String>),
@@ -857,12 +856,12 @@ fn planned(
             tisty_plugin::calls::read::<PlatformListWsl>(args)?;
             Ok(Planned::Distros)
         }
-        Method::NetworkFetch => Ok(Planned::Fetch(net::asked(record, args)?)),
         // Told from the session's settings and places, which a plan on the state does not hold.
         Method::SyncCheck
         | Method::LinksGetFile
         | Method::LinksGetPreview
-        | Method::NoticesShow => Err(Refused::Unknown.into()),
+        | Method::NoticesShow
+        | Method::NetworkFetch => Err(Refused::Unknown.into()),
         Method::AgentsCheck
         | Method::AgentsList
         | Method::AgentsGetWaiting
@@ -1017,10 +1016,6 @@ fn finished(
             json(&crate::plugin_sessions::told(asked, standing))
         }
         Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
-        Planned::Fetch(asked) => {
-            let key = net::keyed(&asked, brain)?;
-            net::fetched(asked, key, stopped).and_then(|said| json(&said))
-        }
         Planned::LinkedList(approved) => {
             let doors = Doors::here(&brain.ok_or(Refused::Failed)?.private());
             json(&linked::with_bases_here(|bases| {
@@ -1267,6 +1262,9 @@ fn answered(
         } else {
             Ok(said)
         };
+    }
+    if method == Method::NetworkFetch {
+        return net::call(app, record, args, &stopped).map_err(ended);
     }
     if notices::answers(method) {
         return notices::call(app, record, args, &stopped).map_err(ended);

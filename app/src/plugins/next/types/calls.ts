@@ -133,9 +133,14 @@ export type Refusal =
   /** What it names is not running, and Tisty does not start it only to read it. */
   | "not-running"
   /** The person turned off in Settings what this call needs. */
-  | "off";
+  | "off"
+  /**
+   * The person saw what would be sent and said no, so nothing was. Do not ask again by yourself.
+   */
+  | "declined";
 
 export interface RefusalData extends Before.RefusalData {
+  readonly declined: SaidData;
   readonly off: SaidData;
 }
 

@@ -54,10 +54,16 @@ impl Described for PlatformListWsl {
     }
 }
 
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const FETCH: &str = "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again. Once a plugin has talked with an agent, the person sees each request whole and lets it out, and so with each place it is sent on to, however long they take.";
+
 impl Described for NetworkFetch {
+    const MAY_ASK: bool = cfg!(tisty_flag = "plugin_api_next");
     const TEXT: Text = Text {
         summary: "Sends a request to a host the person approved.",
-        description: "Tisty sends it, since a frame reaches nothing by itself. A redirect is followed only to another approved host, and with a secret only to its own: to any other, the answer is the redirect itself, with its location. One that fails may have reached the host all the same, so think before sending it again.",
+        description: FETCH,
         who: Who::Tisty,
         since: "1.0",
         result: "answer",
@@ -82,6 +88,11 @@ impl Described for NetworkFetch {
             (
                 Refused::Failed,
                 "There was no whole answer within answerMs, or the host could not be reached.",
+            ),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            (
+                Refused::Declined,
+                "The person did not let it out, or said no to so many in a row that they are no longer asked.",
             ),
         ],
         limits: &[

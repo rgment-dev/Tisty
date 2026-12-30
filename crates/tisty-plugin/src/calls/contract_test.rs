@@ -355,6 +355,8 @@ fn every_published_word_keeps_its_number() {
         ("not-running", 16),
         #[cfg(tisty_flag = "plugin_api_next")]
         ("off", 17),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        ("declined", 18),
     ]);
     let document = document();
     let published: BTreeMap<&str, i64> = document["components"]["errors"]
