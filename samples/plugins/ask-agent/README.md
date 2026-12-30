@@ -4,9 +4,9 @@ A plugin for [Tisty](https://www.tisty.app/) that asks one of your agents
 something and keeps the answer as a document, if you want.
 
 It is as small as talking with an agent gets, and each thing it does is a piece
-apart that knows nothing of the others: one talks, one draws and one keeps.
-[Agent chat](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/agent-chat) shows the rest of a conversation: its steps, its
-plan, its options and what it is about.
+apart that knows nothing of the others: one talks, one draws and one keeps. The
+rest of a conversation, as its steps, its plan and what it is about, is in
+[Agent chat](https://github.com/rgment-dev/Tisty/tree/main/samples/plugins/agent-chat).
 
 Write your question and choose the agent. The question waits in Tisty's own field
 until you send it, and what the agent asks you, you answer to Tisty.
