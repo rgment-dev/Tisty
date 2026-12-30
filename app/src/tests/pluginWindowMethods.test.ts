@@ -12,6 +12,23 @@ const section = (name: string) =>
 const TABLE = [
   ...section("WINDOW_METHODS").matchAll(/\("([a-zA-Z.]+)", (?:"[a-zA-Z.]+"|[A-Z_]+)\)/g),
 ].map(([, name]) => name);
+const constantsIn = (code: string) =>
+  new Map(
+    [...code.matchAll(/const ([A-Z_]+)(?:: &str)? = "([a-z]+\.[a-zA-Z-]+)"/g)].map(
+      ([, name, said]) => [name, said] as const,
+    ),
+  );
+const OF_RUST = new Map([
+  ...constantsIn(BRIDGE),
+  ...constantsIn(read("../crates/tisty-plugin/src/sheets.rs")),
+]);
+const OPENED_BY = new Map(
+  [
+    ...section("WINDOW_METHODS").matchAll(
+      /\("([a-zA-Z.]+)", (?:"([a-zA-Z.]+)"|(?:[a-z_]+::)*([A-Z_]+))\)/g,
+    ),
+  ].map(([, name, said, constant]) => [name, said ?? OF_RUST.get(constant)] as const),
+);
 const FREE = [...section("FREE").matchAll(/"([a-zA-Z.]+)"/g)].map(([, name]) => name);
 // What Rust answers: the window only passes these along.
 const RUST = new Set(
@@ -47,6 +64,20 @@ const BY_ITSELF = [...REGISTERED]
   .filter((name) => name && !RUST.has(name) && !SENT.has(name))
   .sort();
 
+// Those a block or a card registers as it is drawn, so only their code says what opens them. A sheet asks by whose type it is.
+const DRAWN =
+  /(?:\[([A-Z_]+)\]|"([a-z]+\.[a-zA-Z]+)")\s*[:=]\s*\{\s*(?:\/\/[^\n]*\n\s*)*permission: (?:"([a-zA-Z.-]+)"|([A-Z_]+))/g;
+const ASKED = new Map(
+  sources.flatMap((code) => {
+    const own = constantsIn(code);
+    const said = (constant: string) => own.get(constant) ?? constants.get(constant);
+    return [...code.matchAll(DRAWN)].map(
+      ([, constant, literal, permission, named]) =>
+        [constant ? said(constant) : literal, permission ?? said(named)] as const,
+    );
+  }),
+);
+
 describe("the methods the window answers by itself", () => {
   it("reads both sides", () => {
     expect(TABLE).toContain("ui.open");
@@ -57,5 +88,14 @@ describe("the methods the window answers by itself", () => {
   // A method added to the window and not to Rust's table is a call whose permission nobody checks the plugin asks for.
   it("is the table of Rust, no more and no less", () => {
     expect(BY_ITSELF).toEqual([...TABLE, ...FREE].sort());
+  });
+
+  it("asks for the permission Rust says of each it draws", () => {
+    const drawn = [...OPENED_BY].filter(([name]) => /^(?:block|card)\./.test(name));
+    expect(drawn.length).toBeGreaterThan(10);
+    for (const [name, permission] of drawn) {
+      expect(permission, name).toBeDefined();
+      expect(ASKED.get(name), name).toBe(permission);
+    }
   });
 });
