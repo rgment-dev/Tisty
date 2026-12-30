@@ -158,6 +158,9 @@ export const LABELS = {
 };
 
 export const LIMITS = {
+  alarmsMost: { en: "Alarms at most", es: "Alarmas como máximo" },
+  minutesApart: { en: "Minutes between two rings of an alarm, at least", es: "Minutos entre dos avisos de una alarma, como mínimo" },
+  ringsADay: { en: "Rings a day, of all the alarms", es: "Avisos al día, entre todas las alarmas" },
   runningAtOnce: { en: "Calls of the plugin running at the same time, of any kind", es: "Llamadas del plugin en curso al mismo tiempo, de cualquier tipo" },
   secondsMost: { en: "Seconds it can record", es: "Segundos que puede grabar" },
   bytesCharacters: { en: "Characters of a file in Base64", es: "Caracteres de un archivo en Base64" },
