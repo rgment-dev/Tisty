@@ -22,6 +22,16 @@ pub(crate) struct Saved {
     pub docs: Vec<String>,
 }
 
+/// A time that came, on its way to the one plugin that asked for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Rang {
+    pub ticket: String,
+    pub plugin: String,
+    pub alarm: String,
+    pub at: String,
+    pub late: bool,
+}
+
 /// Something the pages of the plugins may be watching is no longer as it was: of one plugin alone, or of any.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub(crate) struct Moved {
@@ -44,6 +54,9 @@ pub(crate) enum ToWindow {
     BlockLeaving(u64),
     CaptureFiled(String),
     PluginCapture(crate::plugin_capture::Handed),
+    // Said only behind the flag of the next plugin API.
+    #[allow(dead_code)]
+    PluginRang(Rang),
     PluginDoc(crate::plugin_docs::Told),
     /// The process of a frame ended, with the addresses the engine names, or none when it only knows that one is gone.
     PluginFell(Vec<String>),
@@ -123,6 +136,7 @@ impl ToWindow {
             Self::BlockLeaving(_) => "blockLeaving",
             Self::CaptureFiled(_) => "captureFiled",
             Self::PluginCapture(_) => "pluginCapture",
+            Self::PluginRang(_) => "pluginRang",
             Self::PluginDoc(_) => "pluginDoc",
             Self::PluginFell(_) => "pluginFell",
             Self::PluginItems => "pluginItems",

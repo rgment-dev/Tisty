@@ -620,3 +620,28 @@ fn what_a_field_may_say_beside_is_bounded_and_named_once() {
     let said = serde_json::to_value(&kept).unwrap();
     assert_eq!(asked(said), kept);
 }
+
+#[test]
+fn selections_answered_together_look_at_each_file_once() {
+    let mut world = World::new();
+    let id = world.doc("---\nstatus: ready\n---\n", None, None);
+    let state = world.state();
+    let sight = Sight {
+        state: &state,
+        root: &world.paths.docs(),
+        cache: None,
+        computer: &DeviceId(HERE.into()),
+        reaches: &|_| true,
+    };
+    let ready = Pattern::read("ready").unwrap();
+    let fields = BTreeMap::from([("status".to_owned(), Ways::One(ready))]);
+    let selection = Selection {
+        fields: Wanted::try_from(fields).unwrap(),
+        ..Selection::default()
+    };
+    let mut headers = Headers::default();
+    assert_eq!(selection.over_read(&sight, &mut headers).picked.len(), 1);
+    std::fs::remove_file(world.file(&state, id)).unwrap();
+    assert_eq!(selection.over_read(&sight, &mut headers).picked.len(), 1);
+    assert_eq!(selection.over(&sight).unread.len(), 1);
+}

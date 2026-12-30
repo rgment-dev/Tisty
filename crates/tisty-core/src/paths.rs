@@ -65,7 +65,9 @@ impl Paths {
         swept.push(self.drafts());
         swept.push(self.proposals());
         swept.push(self.plugin_stores());
+        swept.push(self.plugin_alarms());
         swept.push(self.plugins_that_talked());
+        swept.push(self.plugin_sites());
         swept.push(self.plugin_drafts());
         swept.push(self.plugin_places());
         swept.extend(crate::mirror::kept_files(&self.mirrors()));
@@ -130,9 +132,19 @@ impl Paths {
         self.private().join("addon-store")
     }
 
+    /// When each plugin asked to be woken on this computer.
+    pub fn plugin_alarms(&self) -> PathBuf {
+        self.private().join("addon-alarms")
+    }
+
     /// Which plugins talked with an agent on this computer. It goes with what they stored.
     pub fn plugins_that_talked(&self) -> PathBuf {
         self.private().join("addon-talked")
+    }
+
+    /// The sites the person lets each plugin open without asking.
+    pub fn plugin_sites(&self) -> PathBuf {
+        self.private().join("addon-sites")
     }
 
     /// The folders and files outside Tisty the person chose for each plugin on this computer.
@@ -157,7 +169,11 @@ impl Paths {
 
     /// Apart from `drafts`, whose files an earlier release reads as its own.
     pub fn plugin_drafts(&self) -> PathBuf {
-        self.private().join("addon-drafts")
+        Self::plugin_drafts_in(&self.private())
+    }
+
+    pub fn plugin_drafts_in(private: &Path) -> PathBuf {
+        private.join("addon-drafts")
     }
 
     /// What each mirror last left in its files, and what the person said of them on this computer.

@@ -1,0 +1,31 @@
+use std::collections::BTreeSet;
+use std::sync::Mutex;
+
+use super::{Changed, plugin_setup, record_of};
+use crate::{Answer, Session, held};
+
+/// The sites the person lets that plugin open without asking.
+#[tauri::command(async)]
+pub fn plugin_sites(
+    id: String,
+    session: tauri::State<'_, Mutex<Session>>,
+) -> Answer<BTreeSet<String>> {
+    let paths = held(&session).paths.clone();
+    record_of(&paths.plugins(), &id)?;
+    Ok(crate::plugin_sites::always(&paths.private(), &id))
+}
+
+#[tauri::command(async)]
+pub fn plugin_site_withdraw(
+    id: String,
+    site: String,
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    session: tauri::State<'_, Mutex<Session>>,
+) -> Answer<()> {
+    plugin_setup::main_or_its_own(&window, &id)?;
+    let private = held(&session).paths.private();
+    crate::plugin_sites::withdraw(&private, &id, &site)?;
+    plugin_setup::tell(&app, window.label(), Changed::of(&id));
+    Ok(())
+}

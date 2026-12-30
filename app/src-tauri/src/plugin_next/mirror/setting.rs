@@ -663,6 +663,7 @@ pub fn plugin_mirrored_yes(
     // Kept by half, it changed too.
     if told.as_ref().map_or_else(|why| why.code == HALF, |_| true) {
         moved(&app, MIRROR, Some(&id));
+        crate::plugin_mirroring::noted(&app);
     }
     let told = told?;
     setting.sheets().remove(&id);

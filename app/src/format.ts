@@ -178,27 +178,23 @@ function months(here: boolean): Intl.DateTimeFormat {
   return here ? named.here : named.away;
 }
 
+const SO_OFTEN = {
+  day: ["aDay", "days"],
+  week: ["aWeek", "weeks"],
+  month: ["aMonth", "months"],
+  year: ["aYear", "years"],
+} as const;
+
+export function everySo(count: number, unit: keyof typeof SO_OFTEN | "minute" | "hour"): string {
+  const one = count === 1;
+  if (unit === "minute") return one ? t("everyMinute") : fill("everyMinutes", String(count));
+  if (unit === "hour") return one ? t("everyHour") : fill("everyHours", String(count));
+  const [single, many] = SO_OFTEN[unit];
+  return one ? fill("everyOne", t(single)) : fill("everyMany", `${count} ${t(many)}`);
+}
+
 export function cadence(repeat: Repeat): string {
-  const { every, unit } = repeat.each;
-  const one = every === 1;
-  const word = t(
-    unit === "day"
-      ? one
-        ? "aDay"
-        : "days"
-      : unit === "week"
-        ? one
-          ? "aWeek"
-          : "weeks"
-        : unit === "month"
-          ? one
-            ? "aMonth"
-            : "months"
-          : one
-            ? "aYear"
-            : "years",
-  );
-  const said = one ? fill("everyOne", word) : fill("everyMany", `${every} ${word}`);
+  const said = everySo(repeat.each.every, repeat.each.unit);
   return repeat.until ? `${said} ${fill("untilDay", lastDay(repeat.until))}` : said;
 }
 
