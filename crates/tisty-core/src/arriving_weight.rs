@@ -8,13 +8,15 @@ use html5ever::tendril::{StrTendril, TendrilSink};
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::{Attribute, LocalName, Namespace, ParseOpts, QualName, parse_document};
 
+use super::html::OPENED_AT_MOST;
+
 // What is open is made anew in each paragraph: a few hundred never closed make a page into many times what it says.
 const MADE_AT_LEAST: usize = 500_000;
 // The square of so little is less than that.
 const SMALL: usize = 4 * 1024;
 
-/// Whether it opens deeper than that, or into more than a page of its size says.
-pub(super) fn swells(html: &str, deepest: usize) -> bool {
+/// Whether it opens too deep, or into more than a page of its size says.
+pub fn swells(html: &str) -> bool {
     if html.len() <= SMALL {
         return false;
     }
@@ -25,7 +27,7 @@ pub(super) fn swells(html: &str, deepest: usize) -> bool {
     html.split_inclusive('>').any(|piece| {
         parser.process(StrTendril::from(piece));
         let scale = &parser.tokenizer.sink.sink;
-        scale.made.get() > most || scale.deep.get() > deepest
+        scale.made.get() > most || scale.deep.get() > OPENED_AT_MOST
     })
 }
 
