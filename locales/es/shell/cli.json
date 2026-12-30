@@ -23,6 +23,7 @@
   "script-cut": "Tisty: el script {{name}} se detuvo antes de terminar y no lo detuvo Tisty.",
   "script-why-home": "no se encontraron las carpetas de esta cuenta",
   "script-why-unread": "no se puede leer su aprobación; quizás la escribió un Tisty más nuevo",
+  "script-why-unheard": "lo que le envió el programa que lo llama no llegó entero",
   "script-why-place": "la carpeta donde se ejecuta ya no está, lleva a otro lugar o dejó de estar permitida",
   "script-why-distro": "la distro de Linux donde se ejecuta ya no está o no respondió",
   "script-why-changed": "la copia que guarda Tisty no es la que aprobaste; vuelve a aprobarlo en Tisty",

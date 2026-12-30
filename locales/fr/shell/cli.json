@@ -23,6 +23,7 @@
   "script-cut": "Tisty : le script {{name}} a été arrêté avant la fin, et pas par Tisty.",
   "script-why-home": "les dossiers de ce compte sont introuvables",
   "script-why-unread": "son approbation est illisible ; un Tisty plus récent l'a peut-être écrite",
+  "script-why-unheard": "ce que le programme appelant a envoyé n'est pas arrivé en entier",
   "script-why-place": "le dossier où il s'exécute n'existe plus, mène ailleurs ou n'est plus autorisé",
   "script-why-distro": "la distribution Linux où il s'exécute n'existe plus ou n'a pas répondu",
   "script-why-changed": "la copie que garde Tisty n'est pas celle que tu as approuvée ; approuve-le de nouveau dans Tisty",

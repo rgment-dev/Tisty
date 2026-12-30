@@ -1,12 +1,13 @@
 use std::cell::Cell;
 use std::io::{Cursor, IsTerminal, Read, Write};
 use std::process::ExitCode;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
 use tisty_core::api::mcp::hook_runs::{self, Outcome, Run};
 use tisty_core::api::programs::scripts::answers::{self, Asked, Reply, Row};
-use tisty_core::api::programs::scripts::{self, Approval, Kept, Line, NotRun, Ready};
+use tisty_core::api::programs::scripts::{self, Approval, Kept, Line, NotRun, Ready, Rest};
 use tisty_core::processes::{Ends, Held, Ran};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::{Current, Permissions, Processes, Tether};
@@ -18,7 +19,7 @@ use crate::i18n::Lang;
 use crate::mcp::plugin_guides::community_on;
 
 const PERMISSION: &str = "processes.keep";
-const HEARD_AT_MOST: u64 = 16 * 1024 * 1024;
+const HEARD_AT_MOST: usize = 16 * 1024 * 1024;
 const RUNS: &str = "script-calls";
 const BY_A_PROGRAM: &str = "program";
 /// Never 2, which some callers read as «stop what you were doing».
@@ -164,13 +165,24 @@ fn ended(
     witness::opens(paths, witness::mark::HOOK);
     witness::catches(channel::HOOK);
     let (heard, way) = match chosen(paths, said, &line) {
-        Some(chosen) => chosen,
-        None => return (Ended::Quiet, approval.seconds),
+        Chosen::Runs(heard, way) => (heard, way),
+        Chosen::Skips => return (Ended::Quiet, approval.seconds),
+        Chosen::Unheard => {
+            let why = said.why("script-why-unheard");
+            return (Ended::Failed(Outcome::Failed, why), approval.seconds);
+        }
     };
     // The caller may have taken its time, which is not the script's, and the person may have said no meanwhile.
     let begins = Instant::now();
     if taken_back(paths, plugin, name) {
         return (Ended::Quiet, approval.seconds);
+    }
+    match scripts::kept(&paths.plugins(), plugin, name) {
+        Kept::Here(now) if has(&now, &line) => approval = *now,
+        // What was chosen for this call is of a line the person has replaced.
+        Kept::Here(_) => return (failed(&NotRun::Changed, said), approval.seconds),
+        Kept::Absent => return (Ended::Quiet, approval.seconds),
+        Kept::Unread => return unread(),
     }
     let ready = prepared(paths, &mut approval, &line);
     let cache = paths.cache().join(RUNS);
@@ -206,7 +218,7 @@ fn ended(
             (done.ran, done.answered.then_some(done.reply))
         }
     };
-    if ran.is_err() && taken_back(paths, plugin, name) {
+    if taken_back(paths, plugin, name) {
         taken.set(true);
     }
     let ended = match ran {
@@ -258,14 +270,24 @@ fn present(named: &str) -> bool {
     std::env::var_os(named).is_some_and(|said| !said.is_empty())
 }
 
-// None when the table that answers says not to run. No table at all, and it goes on as it comes.
-fn chosen(paths: &Paths, said: &Said, line: &Line) -> Option<(Heard, Way)> {
+enum Chosen {
+    /// With no table that holds, all goes on as it comes.
+    Runs(Heard, Way),
+    /// The table that holds says not to run it.
+    Skips,
+    /// What tells the tables apart did not come whole.
+    Unheard,
+}
+
+fn chosen(paths: &Paths, said: &Said, line: &Line) -> Chosen {
     if line.answers.is_empty() {
-        return Some((Box::new(std::io::stdin()), None));
+        return Chosen::Runs(Box::new(std::io::stdin()), None);
     }
     let (heard, fields): (Heard, _) = match answers::reads(&line.answers) {
         true => {
-            let whole = whole(SENT_WITHIN);
+            let Some(whole) = whole(SENT_WITHIN) else {
+                return Chosen::Unheard;
+            };
             let fields = serde_json::from_slice(&whole).unwrap_or_default();
             (Box::new(Cursor::new(whole)), fields)
         }
@@ -279,20 +301,35 @@ fn chosen(paths: &Paths, said: &Said, line: &Line) -> Option<(Heard, Way)> {
         .with(&present, paths.cache())
         .table(&line.answers)
         .cloned();
-    match table {
-        None => Some((heard, None)),
-        Some(table) => Some((heard, Some((sent, table.rows?)))),
+    match table.map(|table| table.rows) {
+        None => Chosen::Runs(heard, None),
+        Some(None) => Chosen::Skips,
+        Some(Some(rows)) => Chosen::Runs(heard, Some((sent, rows))),
     }
 }
 
-fn whole(at_most: Duration) -> Vec<u8> {
+// None when it is too long or stops halfway. One that sent all it had and never closes counts as whole.
+fn whole(at_most: Duration) -> Option<Vec<u8>> {
+    let heard = Arc::new(Mutex::new(Vec::new()));
     let (tell, told) = std::sync::mpsc::channel();
+    let into = heard.clone();
     std::thread::spawn(move || {
-        let mut whole = Vec::new();
-        let _ = std::io::stdin().take(HEARD_AT_MOST).read_to_end(&mut whole);
-        let _ = tell.send(whole);
+        let mut stdin = std::io::stdin().lock();
+        let mut chunk = [0; 8 * 1024];
+        while let Ok(read @ 1..) = stdin.read(&mut chunk) {
+            let mut heard = into.lock().unwrap_or_else(PoisonError::into_inner);
+            heard.extend_from_slice(&chunk[..read]);
+            if heard.len() > HEARD_AT_MOST {
+                break;
+            }
+        }
+        let _ = tell.send(());
     });
-    told.recv_timeout(at_most).unwrap_or_default()
+    let closed = told.recv_timeout(at_most).is_ok();
+    let whole = std::mem::take(&mut *heard.lock().unwrap_or_else(PoisonError::into_inner));
+    let read = || serde_json::from_slice::<serde_json::Value>(&whole).is_ok();
+    let fits = whole.len() <= HEARD_AT_MOST && (closed || whole.is_empty() || read());
+    fits.then_some(whole)
 }
 
 // Its caller may be gone or read nothing, and neither changes how it ended.
@@ -369,7 +406,7 @@ impl<W: Write> Write for Legible<W> {
 fn taken_back(paths: &Paths, plugin: &str, name: &str) -> bool {
     let gone = match scripts::kept(&paths.plugins(), plugin, name) {
         Kept::Absent => true,
-        Kept::Here(approval) => approval.rest.is_some(),
+        Kept::Here(approval) => matches!(approval.rest, Some(Rest::Paused | Rest::Off)),
         Kept::Unread => false,
     };
     gone || stands(paths, plugin) == Some(false) || shut_to(paths).is_some()
@@ -455,14 +492,12 @@ fn shut_to(paths: &Paths) -> Option<&'static str> {
 
 // Whoever pipes into this must not break for finding nobody reading, nor wait on one that never closes.
 fn drained() {
-    let mut stdin = std::io::stdin();
-    if stdin.is_terminal() {
-        return;
-    }
     let (tell, told) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
+        // On Windows even asking what it is waits, while something else still reads from it.
+        let mut stdin = std::io::stdin();
         let mut chunk = [0u8; 4096];
-        while let Ok(1..) = stdin.read(&mut chunk) {}
+        while !stdin.is_terminal() && matches!(stdin.read(&mut chunk), Ok(1..)) {}
         let _ = tell.send(());
     });
     let _ = told.recv_timeout(DRAINED_WITHIN);
