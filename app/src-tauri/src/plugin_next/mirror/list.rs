@@ -11,6 +11,7 @@ use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Why, foresee};
 use tisty_core::api::syncing::mirror::{Thing as Kept, unsigned};
 use tisty_core::event::{DeviceId, Whose};
 use tisty_core::model::DocId;
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
     MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorState, MirrorWay,
 };
@@ -403,7 +404,7 @@ impl Teller<'_> {
         let others = at.and_then(|at| self.rivals.get(&path_key(at)));
         let rivals = others.into_iter().flatten();
         Some(MirrorEnd {
-            to: to(&one.place, root, at)?,
+            to: to(self.record, &one.place, root, at)?,
             part: None,
             state,
             against: None,
@@ -434,9 +435,16 @@ pub fn thing(state: &State, record: &Installed, doc: &str) -> Option<Thing> {
         .flatten()
 }
 
-/// A file as a plugin names it: by its place, never by where it is.
-pub fn to(place: &str, root: Option<&Path>, at: Option<&Path>) -> Option<Thing> {
+/// A file as a plugin names it: by its place, never by where it is. Its name may say a title or any field of the
+/// document, so who may not read documents is told the place alone.
+pub fn to(
+    record: &Installed,
+    place: &str,
+    root: Option<&Path>,
+    at: Option<&Path>,
+) -> Option<Thing> {
     let mut to = json!({ "place": place });
+    let at = at.filter(|_| holds(record, super::DOCS));
     let inside = at
         .zip(root)
         .and_then(|(at, root)| at.strip_prefix(root).ok());

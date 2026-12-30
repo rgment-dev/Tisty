@@ -143,6 +143,24 @@ fn to_try_asks_nothing_and_leaves_nothing() {
 }
 
 #[test]
+fn to_try_says_no_title_nor_field_to_who_may_not_read_documents() {
+    let mut desk = Desk::new(&["out", "in"]);
+    let record = holding(&["mirror.out", "mirror.in"]);
+    let doc = desk.room.doc("Trip");
+    let mut args = of(&[&doc], "both");
+    args["try"] = true.into();
+    let done = desk.asks(&record, args).unwrap().done.unwrap();
+    assert_eq!(done.changes[0].does, MirrorDoes::Create);
+    assert_eq!(json!(done.changes[0].to), json!({ "place": "notes" }));
+    assert!(!json!(done).to_string().contains("Trip"), "{done:?}");
+    let shown = desk.shows(&record, of(&[&doc], "both"));
+    assert!(
+        shown.mirrors[0].some[0].at.ends_with("Trip.md"),
+        "the person sees it"
+    );
+}
+
+#[test]
 fn a_yes_to_something_that_changed_keeps_nothing() {
     let record = holding(EVERY);
     let asked = |desk: &mut Desk| {

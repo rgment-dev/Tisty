@@ -261,7 +261,7 @@ pub enum MirrorDoes {
 pub struct MirrorChange {
     /// What in Tisty, or null when it is not there yet.
     pub of: Option<Thing>,
-    /// The file.
+    /// The file. Without docs.read only its place, as the name may say what is in the document.
     pub to: Thing,
     /// What it does to it.
     pub does: MirrorDoes,
@@ -353,7 +353,7 @@ pub enum MirrorMay {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct MirrorEnd {
-    /// The file.
+    /// The file. Without docs.read only its place, as the name may say what is in the document.
     pub to: Thing,
     /// The piece of it, or null when it is all of it.
     pub part: Option<FilePart>,

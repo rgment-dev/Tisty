@@ -158,6 +158,21 @@ fn two_that_go_to_one_file_name_each_other() {
 }
 
 #[test]
+fn who_may_not_read_documents_is_told_no_name_of_a_file() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    room.gives("notes", &at, &["out"]);
+    let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    let record = holding(&["mirror.out"]);
+    room.keeps(&record, union);
+    let cards = told(&room, &record);
+    assert_eq!(json!(cards[0].of), json!({ "doc": doc }));
+    assert_eq!(json!(cards[0].ends[0].to), json!({ "place": "notes" }));
+    assert!(!json!(cards).to_string().contains("Trip"), "{cards:?}");
+}
+
+#[test]
 fn a_plugin_is_told_nothing_of_the_mirrors_of_another() {
     let mut room = Room::new();
     let record = holding(EVERY);

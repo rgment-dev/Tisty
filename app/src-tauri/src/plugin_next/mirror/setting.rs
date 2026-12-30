@@ -583,7 +583,10 @@ fn changes(
         let of = thing(&looked.state, record, doc);
         let unkept = there && book.row(at).is_none();
         let hushed = unkept && ground.reads(&by, place) && !ground.reads_all(&by, place);
-        if let Some(((does, of), to)) = does.zip(of).zip(to(place, root.as_deref(), Some(at))) {
+        if let Some(((does, of), to)) =
+            does.zip(of)
+                .zip(to(record, place, root.as_deref(), Some(at)))
+        {
             let key = (doc.to_owned(), place.to_owned(), at.to_owned());
             all.insert(
                 key,

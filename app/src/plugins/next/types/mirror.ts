@@ -189,7 +189,7 @@ export interface MirrorChange {
   readonly does: MirrorDoes;
   /** What in Tisty, or null when it is not there yet. */
   readonly of: Thing | null;
-  /** The file. */
+  /** The file. Without docs.read only its place, as the name may say what is in the document. */
   readonly to: Thing;
 }
 
@@ -237,7 +237,7 @@ export interface MirrorEnd {
   readonly said: string;
   /** How it stands. */
   readonly state: MirrorState;
-  /** The file. */
+  /** The file. Without docs.read only its place, as the name may say what is in the document. */
   readonly to: Thing;
 }
 
