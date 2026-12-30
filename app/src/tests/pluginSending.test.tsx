@@ -850,6 +850,7 @@ describe("nothing a plugin says or shows hides the question or bends it", () => 
   it("never asks the whole page what it holds from the stylesheet", () => {
     const rules = readFileSync("src/index.css", "utf8");
     expect(rules).toContain("html[data-sending] [data-chrome]");
+    expect(rules).toContain("html[data-asking] :is([data-chrome], [data-plugin-running])");
     expect(rules.match(/(?:^|[\s,}])(?:html|body|:root)[^\s,{]*:has\(/g)).toBeNull();
   });
 });
