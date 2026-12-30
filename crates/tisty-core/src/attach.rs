@@ -25,6 +25,8 @@ pub struct Kept {
     pub bytes: u64,
 }
 
+pub(crate) const LOOSE: &str = "plugin-by-hand";
+
 /// How a file came to be kept, written down with it so a later question has an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Via {
@@ -34,6 +36,8 @@ pub enum Via {
     Parcel,
     Guide,
     Plugin,
+    /// One the person installed by hand, which may go by the id of another.
+    LoosePlugin,
 }
 
 /// Why a name was retired, written with the retirement so the log can answer for it later.
@@ -61,6 +65,7 @@ impl Via {
             Via::Parcel => "parcel",
             Via::Guide => "guide",
             Via::Plugin => "plugin",
+            Via::LoosePlugin => LOOSE,
         }
     }
 }

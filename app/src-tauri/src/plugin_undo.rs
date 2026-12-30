@@ -10,7 +10,8 @@ use ulid::Ulid;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 
-pub const MOST_EACH: usize = 200;
+/// As many as one plugin may do in a row and the notice counts.
+pub const MOST_EACH: usize = 2_000;
 
 /// What was done, as the notice words it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

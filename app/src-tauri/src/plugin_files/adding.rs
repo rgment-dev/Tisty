@@ -25,6 +25,7 @@ use crate::answers::attaching::Keeping;
 use crate::plugin_bridge::caught_up;
 use crate::plugin_bridge::why::failed;
 use crate::plugin_next::Asked;
+use crate::plugin_synced::whose;
 use crate::plugin_undo::{Did, Done, offer};
 use crate::{Answer, Session, held};
 
@@ -46,6 +47,16 @@ impl Added {
         day.push_back((now, bytes));
         Ok(())
     }
+
+    /// What was asked for and wrote nothing.
+    fn give_back(&self, plugin: &str, bytes: u64, now: Instant) {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(day) = all.get_mut(plugin)
+            && let Some(at) = day.iter().rposition(|one| *one == (now, bytes))
+        {
+            day.remove(at);
+        }
+    }
 }
 
 pub fn add(asked: &Asked<'_>) -> Result<Value, Fault> {
@@ -65,16 +76,21 @@ pub fn add(asked: &Asked<'_>) -> Result<Value, Fault> {
     caught_up(&session)?;
     let bytes_long = bytes.len() as u64;
     let day = asked.app.state::<Added>();
-    day.fits(&asked.record.id, bytes_long, Instant::now())?;
+    let began = Instant::now();
+    day.fits(&asked.record.id, bytes_long, began)?;
 
     let brought = {
         let turn = asked.app.state::<Keeping>().turn();
         let _alone = turn.lock().unwrap_or_else(PoisonError::into_inner);
-        if (asked.stopped)() {
-            return Err(Refused::Cancelled.into());
+        match (asked.stopped)() {
+            true => Err(Refused::Cancelled.into()),
+            false => kept(&kept_in(asked, &session), name, &bytes),
         }
-        kept(&kept_in(asked, &session), name, &bytes)?
     };
+    if !brought.as_ref().is_ok_and(|one| one.new) {
+        day.give_back(&asked.record.id, bytes_long, began);
+    }
+    let brought = brought?;
     if brought.new {
         let done = vec![Done::new(Did::FileKept, name)];
         let at = brought.kept.at.clone();
@@ -119,15 +135,21 @@ fn kept(seen: &Kept<'_>, name: &str, bytes: &[u8]) -> Result<Brought, Fault> {
     };
     let lent = seen.lent();
     let brought = attach::bring(bytes, name, &root, &state, &lent).map_err(unkept)?;
-    let told = brought.kept.told(Via::Plugin);
+    let told = brought.kept.told(match whose(seen.record).loose {
+        true => Via::LoosePlugin,
+        false => Via::Plugin,
+    });
     let plugin = seen.record.id.as_str();
     let wrote = match brought.new {
         true => held(seen.session).as_plugin(plugin, |now| now.commit(told)),
         false => Ok(()),
     };
     wrote.map_err(|why| {
-        let now = jiff::Timestamp::now().as_second();
-        let _ = attach::set_aside(&root, &brought.kept.at, now);
+        // Any other may come with it written already, and what the log keeps is not taken from under it.
+        if matches!(why, Error::AlreadyRunning) {
+            let now = jiff::Timestamp::now().as_second();
+            let _ = attach::set_aside(&root, &brought.kept.at, now);
+        }
         unkept(why)
     })?;
     Ok(brought)

@@ -28,6 +28,7 @@ use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_bridge::files::shared_shut;
 use crate::plugin_bridge::hidden::hidden;
 use crate::plugin_bridge::{Sight, caught_up, folders_up, lacks, sight};
+use crate::plugin_synced::whose;
 use crate::{Session, held};
 
 const ATTACHED: &str = "files.attached";
@@ -177,7 +178,7 @@ impl Now {
     }
 
     fn brought(&self, record: &Installed, id: &str) -> bool {
-        self.state.brought.get(id) == Some(&record.id)
+        self.state.brought.get(id) == Some(&whose(record))
     }
 
     fn users_of(&self, id: &str) -> Result<Vec<String>, Refused> {

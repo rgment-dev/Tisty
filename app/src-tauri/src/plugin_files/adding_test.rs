@@ -1,6 +1,7 @@
 use tisty_core::Op;
 use tisty_plugin::calls::files::FileForm;
 use tisty_plugin::record::Installed;
+use tisty_plugin::trust::Provenance;
 
 use super::super::attached::tests::{Room, plugin};
 use super::*;
@@ -15,6 +16,13 @@ fn brings(room: &Room, record: &Installed, name: &str, words: &str) -> Brought {
         within: super::super::LISTS_WITHIN,
     };
     kept(&seen, name, words.as_bytes()).unwrap()
+}
+
+fn other_hand(of: &Installed) -> Provenance {
+    match of.provenance {
+        Provenance::Loose => Provenance::Reviewed,
+        _ => Provenance::Loose,
+    }
 }
 
 fn is_kept(room: &Room, at: &str) -> bool {
@@ -37,6 +45,17 @@ fn a_plugin_sees_what_it_brought_and_nobody_else_does() {
     let read = |who| room.read(who, at, FileForm::Text);
     assert_eq!(read(&album).as_deref(), Ok("list.txt: Bread"));
     assert_eq!(read(&board), Err(Refused::Missing));
+    let by_hand = Installed {
+        provenance: other_hand(&album),
+        ..plugin(SEES)
+    };
+    assert_eq!(read(&by_hand), Err(Refused::Missing));
+    let own = brings(&room, &by_hand, "list.txt", "Bread");
+    assert!(own.new && room.read(&by_hand, &own.kept.at, FileForm::Text).is_ok());
+    assert_eq!(
+        room.read(&album, &own.kept.at, FileForm::Text),
+        Err(Refused::Missing)
+    );
     assert!(!brings(&room, &album, "list.txt", "Bread").new);
     assert!(brings(&room, &board, "list.txt", "Bread").new);
 }
@@ -64,18 +83,31 @@ fn it_is_not_taken_back_once_something_uses_it() {
 
 #[test]
 fn it_is_signed_by_the_plugin_that_brought_it() {
-    let room = Room::new();
-    let one = brings(&room, &plugin(SEES), "list.txt", "Bread");
-    let store = held(&room.session).paths.store().to_path_buf();
-    let all = tisty_core::store::read_all(&store).unwrap();
-    let told = all.iter().find_map(|event| match &event.op {
-        Op::AttachKept { d } if d.at == one.kept.at => Some((event.via.clone(), d.came.clone())),
-        _ => None,
-    });
-    let said = (Some("plugin:viewer".into()), Some("plugin".into()));
-    assert_eq!(told, Some(said));
-    let read = tisty_core::cache::project(&store, held(&room.session).paths.cache()).unwrap();
-    assert_eq!(read.brought.get(&one.kept.at).unwrap(), "viewer");
+    for (provenance, came) in [
+        (Provenance::Reviewed, "plugin"),
+        (Provenance::Loose, "plugin-by-hand"),
+    ] {
+        let room = Room::new();
+        let who = Installed {
+            provenance,
+            ..plugin(SEES)
+        };
+        let one = brings(&room, &who, "list.txt", "Bread");
+        let store = held(&room.session).paths.store().to_path_buf();
+        let all = tisty_core::store::read_all(&store).unwrap();
+        let told = all.iter().find_map(|event| match &event.op {
+            Op::AttachKept { d } if d.at == one.kept.at => {
+                Some((event.via.clone(), d.came.clone()))
+            }
+            _ => None,
+        });
+        assert_eq!(
+            told,
+            Some((Some("plugin:viewer".into()), Some(came.into())))
+        );
+        let read = tisty_core::cache::project(&store, held(&room.session).paths.cache()).unwrap();
+        assert_eq!(read.brought.get(&one.kept.at).unwrap(), &whose(&who));
+    }
 }
 
 #[test]
@@ -105,6 +137,8 @@ fn a_plugin_brings_so_much_a_day_and_no_more() {
         assert_eq!(day.fits("album", large, now), Ok(()));
     }
     assert_eq!(day.fits("album", 1, now), Err(Refused::Full));
+    day.give_back("album", large, now);
+    assert_eq!(day.fits("album", large, now), Ok(()));
     assert_eq!(day.fits("board", 1, now), Ok(()));
     assert_eq!(day.fits("album", 1, now + DAY), Ok(()));
     for _ in 1..MOST_ADDED_A_DAY {

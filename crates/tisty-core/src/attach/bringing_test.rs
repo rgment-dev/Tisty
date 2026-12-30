@@ -42,7 +42,7 @@ impl Room {
 
     fn brings(&mut self, by: &str, name: &str, words: &str) -> Brought {
         let state = self.state();
-        let own = |at: &str| state.brought.get(at).is_some_and(|one| one == by);
+        let own = |at: &str| state.brought.get(at).is_some_and(|one| one.plugin == by);
         let brought = bring(words.as_bytes(), name, self.root(), &state, &own).unwrap();
         if brought.new {
             self.told(&brought.kept, Some(by));
@@ -61,7 +61,7 @@ fn what_the_person_has_is_never_told_by_what_is_brought() {
     assert_eq!(one, other);
     assert!(one.new && one.kept.at != had.at);
     let state = with.state();
-    assert_eq!(state.brought.get(&one.kept.at).unwrap(), "album");
+    assert_eq!(state.brought.get(&one.kept.at).unwrap().plugin, "album");
     assert!(!state.brought.contains_key(&had.at));
 }
 
@@ -95,6 +95,7 @@ fn any_name_is_kept_as_one_of_tisty() {
         "photo.jpg\u{202e}gnp.exe",
         "no ending",
         &long,
+        &"\u{130}".repeat(60),
     ]
     .iter()
     .enumerate()
@@ -107,7 +108,7 @@ fn any_name_is_kept_as_one_of_tisty() {
             assert_eq!(std::fs::read_to_string(at).unwrap(), words, "{name}");
         }
     }
-    assert_eq!(room.state().brought.len(), 24);
+    assert_eq!(room.state().brought.len(), 27);
 }
 
 #[test]

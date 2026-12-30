@@ -81,8 +81,9 @@ fn beside(
             && !state.retired.contains(&at)
             && !root.join(SHED).join(leaf).exists()
     };
-    // Cut before its number goes on, or a long name would lose it.
-    let short: String = stem.chars().take(40).collect();
+    // Cut as it will be written and before its number goes on, or a long name would lose it.
+    let short = crate::text::composed(&stem).to_lowercase();
+    let short: String = short.chars().take(40).collect();
     let numbered = |nth: usize| match nth {
         1 => named(Path::new(&format!("{stem}.x")), stamp, &ext),
         _ => named(Path::new(&format!("{short}-{nth}.x")), stamp, &ext),

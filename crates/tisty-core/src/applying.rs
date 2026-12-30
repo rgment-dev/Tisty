@@ -804,7 +804,11 @@ impl State {
         };
         let by = event.via.as_deref().and_then(crate::agent::plugin_in);
         if let Some(by) = by.filter(|_| !self.kept.contains_key(&at)) {
-            self.brought.insert(at.clone(), by.to_owned());
+            let whose = crate::event::Whose {
+                plugin: by.to_owned(),
+                loose: d.came.as_deref() == Some(crate::attach::LOOSE),
+            };
+            self.brought.insert(at.clone(), whose);
         }
         let said = (d.sha256.to_ascii_lowercase(), d.bytes);
         self.kept.insert(at.clone(), said);

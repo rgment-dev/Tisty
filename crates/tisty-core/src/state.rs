@@ -47,7 +47,7 @@ pub struct State {
     pub dropped: BTreeSet<DeviceId>,
     pub kept: BTreeMap<String, (String, u64)>,
     /// The plugin that brought each file that was in Tisty by nobody else before.
-    pub brought: BTreeMap<String, String>,
+    pub brought: BTreeMap<String, crate::event::Whose>,
     pub holders: BTreeMap<String, BTreeSet<DeviceId>>,
     pub keys: BTreeMap<DeviceId, String>,
     pub retired: BTreeSet<String>,
