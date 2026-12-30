@@ -11,10 +11,12 @@ use tisty_core::cache::Cache;
 use tisty_core::event::DeviceId;
 use tisty_core::model::{FolderId, Kept};
 use tisty_core::{Paths, State};
-use tisty_plugin::bars::When;
+use tisty_plugin::bars::{OfMirrors, When};
+use tisty_plugin::calls::files::PlaceKind;
 use tisty_plugin::contributes::{Bar, BarItem};
 use tisty_plugin::record::Installed;
 
+use super::mirror::here::given_for;
 use super::mirror::kept;
 use super::selected::selection;
 use crate::plugin_bridge::{Approved, doc_named, doc_reached, folders_up};
@@ -110,20 +112,23 @@ impl<'a> Ground<'a> {
         !only.over(&sight).picked.is_empty()
     }
 
-    fn stands_as_asked(&self, record: &Installed, when: &When, under: &Under<'_>) -> bool {
-        let Some(asked) = when.mirror else {
-            return true;
+    fn stand(&self, record: &Installed, under: &Under<'_>) -> Option<OfMirrors> {
+        let places = crate::plugin_placed::read(&self.paths.private(), &record.id).ok()?;
+        let gives = |place: &str, ways| {
+            let one = places
+                .get(place)
+                .filter(|one| one.kind == PlaceKind::Folder);
+            one.is_some_and(|one| given_for(&one.uses, ways))
         };
-        self.book().is_some_and(|book| {
-            let here = kept::Here {
-                state: self.state,
-                root: &self.paths.docs(),
-                cache: self.cache(),
-                computer: self.computer,
-                book,
-            };
-            here.stand(record, &|one| under.holds(self.state, one)) == Some(asked)
-        })
+        let here = kept::Here {
+            state: self.state,
+            root: &self.paths.docs(),
+            cache: self.cache(),
+            computer: self.computer,
+            book: self.book()?,
+            gives: &gives,
+        };
+        here.stand(record, &|one| under.holds(self.state, one))
     }
 
     fn met(
@@ -138,18 +143,20 @@ impl<'a> Ground<'a> {
         };
         let readers = readers(self.state, records, at, id);
         let over = under.folder.and_then(|folder| given.over(folder));
-        let holds = |record: &Installed, when: &When| {
-            let shown = over.is_some_and(|(_, plugin)| plugin == record.id);
-            (when.folder.is_none() || shown)
-                && self.is_as_asked(record, when, under.kept)
-                && self.stands_as_asked(record, when, &under)
-        };
         let reading = records.iter().filter(|one| readers.contains(&one.id));
         reading
             .map(|record| {
+                let shown = over.is_some_and(|(_, plugin)| plugin == record.id);
+                let stands = OnceCell::new();
+                let stood = || *stands.get_or_init(|| self.stand(record, &under));
+                let holds = |when: &When| {
+                    (when.folder.is_none() || shown)
+                        && self.is_as_asked(record, when, under.kept)
+                        && when.mirror.is_none_or(|asked| stood() == Some(asked))
+                };
                 let here = bars(record).into_iter().filter(|one| {
                     let when = one.when.as_ref().filter(|when| when.looks());
-                    one.at == at && when.is_some_and(|when| holds(record, when))
+                    one.at == at && when.is_some_and(holds)
                 });
                 (record.id.clone(), here.map(|one| one.id).collect())
             })

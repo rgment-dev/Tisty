@@ -103,6 +103,16 @@ impl Room {
         std::fs::write(private.join("addon-places.json"), said.to_string()).unwrap();
     }
 
+    fn lend(&self, place: &str, plugin: &str, uses: &[&str]) {
+        let places = self.session.paths.plugin_places();
+        std::fs::create_dir_all(&places).unwrap();
+        let at = self.session.paths.docs();
+        let said = json!([{
+            "id": place, "title": "Notes", "kind": "folder", "uses": uses, "at": at, "real": at,
+        }]);
+        std::fs::write(places.join(format!("{plugin}.json")), said.to_string()).unwrap();
+    }
+
     fn met(
         &self,
         records: &[Installed],
@@ -256,6 +266,11 @@ fn an_option_that_waits_for_a_mirror_goes_by_what_the_book_of_this_computer_says
     };
     book.grant(&mirror, Some(agreed));
     book.keep(&home).unwrap();
+    shown(&room, &["page"], &["tidy"]);
+
+    room.lend("notes", "kanban", &["in"]);
+    shown(&room, &["page"], &["tidy"]);
+    room.lend("notes", "kanban", &["out"]);
     shown(&room, &["stop", "page"], &["stopall", "tidy"]);
 
     let what = Pause {

@@ -1,10 +1,11 @@
 //! Whether what a plugin keeps in step goes on or stands still on this computer, with nothing outside Tisty looked at.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use tisty_core::State;
-use tisty_core::api::documents::selecting::{Selection, Sight};
-use tisty_core::api::syncing::mirror::Book;
+use tisty_core::api::documents::selecting::{Headers, Selected, Selection, Sight};
+use tisty_core::api::syncing::mirror::{Book, Ways};
 use tisty_core::cache::Cache;
 use tisty_core::event::DeviceId;
 use tisty_core::model::Kept;
@@ -20,6 +21,8 @@ pub struct Here<'a> {
     pub cache: Option<&'a Cache>,
     pub computer: &'a DeviceId,
     pub book: &'a Book,
+    /// Whether the person still gives the plugin that place, for those ways.
+    pub gives: &'a dyn Fn(&str, Ways) -> bool,
 }
 
 impl Here<'_> {
@@ -27,6 +30,7 @@ impl Here<'_> {
     pub fn stand(&self, record: &Installed, those: &dyn Fn(&Kept) -> bool) -> Option<OfMirrors> {
         let by = whose(record);
         let mut stands = None;
+        let mut read = Headers::default();
         for set in self.state.mirrors().filter(|set| *set.whose == by) {
             let mirror = set.name();
             let agreed = self.book.granted(&mirror, &set.print()).is_some();
@@ -39,16 +43,20 @@ impl Here<'_> {
                 root: self.root,
                 cache: self.cache,
                 computer: self.computer,
+                // The document its pages are asked by is not one of them, and without it there would be none.
                 reaches: &|kept| {
-                    those(kept)
-                        && !self.state.held_away(kept)
+                    let asked = those(kept) && !self.state.held_away(kept);
+                    (asked || union.of.parent == Some(kept.id))
                         && needs(union.ways).all(|one| may(kept, one))
                 },
             };
-            let docs: Vec<_> = union.of.over(&sight).picked;
-            for to in &union.to {
+            let docs: BTreeSet<_> = within(union.of.over_read(&sight, &mut read))
+                .map(|kept| kept.id)
+                .collect();
+            let given = (union.to.iter()).filter(|to| (self.gives)(&to.place, union.ways));
+            for to in given {
                 let asked = Selection {
-                    docs: docs.iter().map(|one| one.kept.id).collect(),
+                    docs: docs.clone(),
                     fields: to.when.clone(),
                     ..Selection::default()
                 };
@@ -56,8 +64,8 @@ impl Here<'_> {
                 if asked.docs.is_empty() {
                     break;
                 }
-                for one in asked.over(&sight).picked {
-                    let doc = one.kept.id.to_string();
+                for kept in within(asked.over_read(&sight, &mut read)) {
+                    let doc = kept.id.to_string();
                     if !self.book.paused(&mirror, &doc, &to.place) {
                         return Some(OfMirrors::Kept);
                     }
@@ -67,6 +75,12 @@ impl Here<'_> {
         }
         stands
     }
+}
+
+// One nobody can tell yet did not leave its mirror: it waits there, and the person may still pause it.
+fn within(selected: Selected<'_>) -> impl Iterator<Item = &Kept> {
+    let picked = selected.picked.into_iter().map(|one| one.kept);
+    picked.chain(selected.unread).chain(selected.strange)
 }
 
 #[cfg(test)]

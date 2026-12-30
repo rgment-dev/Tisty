@@ -49,13 +49,14 @@ pub enum OfFolders {
     Chosen,
 }
 
-/// How what the plugin keeps in step with files stands on this computer: the document, or all that is in the folder and below.
+/// How what the plugin keeps in step with files stands on this computer: the document, or all that is in the folder and
+/// below. What has no place the person gives here stands no way at all.
 #[cfg(tisty_flag = "plugin_api_next")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum OfMirrors {
-    /// Some of it goes on.
+    /// Some of it is not paused.
     Kept,
     /// All of it is paused.
     Paused,
