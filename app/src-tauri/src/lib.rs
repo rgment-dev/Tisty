@@ -65,7 +65,10 @@ mod plugin_journal;
 mod plugin_keys;
 mod plugin_launch;
 mod plugin_lending;
+mod plugin_letting;
 mod plugin_media;
+#[cfg(tisty_flag = "plugin_api_next")]
+mod plugin_mirroring;
 #[cfg(tisty_flag = "plugin_api_next")]
 mod plugin_next;
 mod plugin_open;
@@ -908,6 +911,8 @@ pub(crate) fn opened(
         nudge.clone(),
     ));
     herald::watch(app.clone(), watched, nudge, moved, own);
+    #[cfg(tisty_flag = "plugin_api_next")]
+    plugin_mirroring::begin(app);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());
@@ -980,6 +985,11 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         return;
     }
     if window.label() != "main" {
+        return;
+    }
+    #[cfg(tisty_flag = "plugin_api_next")]
+    if let tauri::WindowEvent::Focused(true) = event {
+        plugin_mirroring::wake(window.app_handle(), plugin_mirroring::Wake::Look);
         return;
     }
     if let tauri::WindowEvent::ThemeChanged(_) = event {

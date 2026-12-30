@@ -70,6 +70,7 @@ impl Paths {
         swept.push(self.plugin_sites());
         swept.push(self.plugin_drafts());
         swept.push(self.plugin_places());
+        swept.extend(crate::mirror::kept_files(&self.mirrors()));
         // The week a folder's machines are taken up unchecked ends with whoever left, as it did in the cache.
         swept.push(self.data.join(crate::vouched::ADOPTING));
         swept
@@ -173,6 +174,11 @@ impl Paths {
 
     pub fn plugin_drafts_in(private: &Path) -> PathBuf {
         private.join("addon-drafts")
+    }
+
+    /// What each mirror last left in its files, and what the person said of them on this computer.
+    pub fn mirrors(&self) -> PathBuf {
+        self.private().join("mirrors")
     }
 
     /// What plugins propose and waits for the person, on this computer alone.

@@ -939,7 +939,13 @@ fn kinds_tell_changes_from_what_is_new() {
     assert_eq!(of(json!(["change"])), [changed.as_str()]);
     assert_eq!(of(json!(["new"])), [new.as_str()]);
     assert_eq!(of(json!(["new", "change"])), [new, changed]);
-    assert!(of(json!(["clash", "leaving"])).is_empty());
+    for unknown in ["clash", "leaving"] {
+        let args = json!({ "kinds": [unknown] });
+        assert_eq!(
+            room.no(&all_of_it(), "reviews.list", args),
+            Refused::Invalid
+        );
+    }
 }
 
 #[test]

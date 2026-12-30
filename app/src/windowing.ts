@@ -52,6 +52,12 @@ const modeKept = (): Mode => {
   }
 };
 
+/** A view of a plugin that stands beside whatever the person has open. */
+export interface Companion {
+  readonly plugin: string;
+  readonly view: string;
+}
+
 export function useWindow() {
   const { ready, lookAgain, underway, setUnderway, behind, setBehind } = useUpdates();
   const tight = useTight();
@@ -86,6 +92,7 @@ export function useWindow() {
   const [renaming, setRenaming] = useState<Folded | null>(null);
   const [editingList, setEditingList] = useState<List | null>(null);
   const [docRoom, setDocRoom] = useState(DOC_ASIDE_FROM);
+  const [companion, setCompanion] = useState<Companion | null>(null);
   const side = useDress().rightBar;
   const upcomingHidden = useStored(upcomingKept).hidden;
   const { note, noted, said } = useNote();
@@ -285,6 +292,8 @@ export function useWindow() {
     setEditingList,
     docRoom,
     setDocRoom,
+    companion,
+    setCompanion,
     note,
     noted,
     said,

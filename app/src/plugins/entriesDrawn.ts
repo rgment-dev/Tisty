@@ -1,5 +1,6 @@
 import type { DocDrawn } from "tisty-api";
 import { asCode, coloredAll, iconed, pinned, saidKinds } from "tisty-editor/read";
+import type { OpenPlugin } from "../api/pluginOpened";
 import { locale, t } from "../locales";
 import { pictureFigure } from "../ui/pictureFigure";
 import { darkNow } from "../ui/theming";
@@ -7,7 +8,8 @@ import { languageOf } from "./blocks";
 import { entriesCarded } from "./entriesCarded";
 import { glanceTicket } from "./glanceTickets";
 import { openPlugins } from "./host";
-import { lentIn } from "./lending";
+import { lentAnywhere, lentIn } from "./lending";
+import type { TextDrawn } from "./next/types";
 import { blockPictures, pages, pictureKey, WEB_ACROSS } from "./pictures";
 
 // What the window adds to the 8 million characters Rust counts, so the answer always fits in the one it may give.
@@ -40,7 +42,9 @@ const before = async <T>(until: number, work: () => Promise<T>): Promise<T | nul
   return Promise.race([work().catch(() => null), none]).finally(() => clearTimeout(late));
 };
 
-const blocks = async (page: Document, id: string, room: Room, until: number) => {
+type Lenders = () => Promise<readonly OpenPlugin[]> | readonly OpenPlugin[];
+
+const blocks = async (page: Document, lenders: Lenders, room: Room, until: number) => {
   asCode(page);
   const fences = Array.from(page.querySelectorAll(FENCES), (code) => ({
     figure: code.closest("figure"),
@@ -48,7 +52,7 @@ const blocks = async (page: Document, id: string, room: Room, until: number) => 
     source: code.textContent ?? "",
   }));
   if (fences.length === 0) return;
-  const lent = (await lentIn([id], openPlugins()))(id);
+  const lent = await lenders();
   const drawers = pages(lent);
   const asked = fences.filter(({ language, source }) => drawers.has(language) && source.trim());
   if (asked.length === 0) return;
@@ -104,24 +108,37 @@ const reachable = (page: Document) => {
   }
 };
 
-/** What Rust drew of a document's entries, with what only this window can draw: blocks, icons, code in colour. */
-export async function entriesDrawn(said: DocDrawn, id: string, plugin: string): Promise<DocDrawn> {
-  // A document that is never shown runs nothing and fetches nothing.
-  const page = document.implementation.createHTMLDocument("");
-  const held = said.items.map(({ entry, html }) => {
-    const box = page.createElement("article");
-    box.innerHTML = html;
-    page.body.append(box);
-    return { entry, box };
-  });
+const boxed = (page: Document, html: string) => {
+  const box = page.createElement("article");
+  box.innerHTML = html;
+  page.body.append(box);
+  return box;
+};
+
+const pins = (box: Element, name: string) =>
+  pinned(box, locale(), `pin-${name}`.replace(/[^\w-]/g, "-"));
+
+/** What only this window can draw: blocks, icons, code in colour. `brings` puts in what the words name, for who may see it. */
+const finished = async (page: Document, lenders: Lenders, brings?: () => Promise<void>) => {
   const room = { left: MOST_ADDED };
   const until = Date.now() + DRAWN_WITHIN_MS;
   saidKinds(page, (kind) => t(`said${kind}` as Parameters<typeof t>[0]));
   for (const one of page.querySelectorAll(PLAYERS)) one.remove();
-  await before(until, () => entriesCarded(page, plugin));
-  await blocks(page, id, room, until);
+  if (brings) await before(until, brings);
+  await blocks(page, lenders, room, until);
   await iconed(page);
   await coloredAll(page).catch(() => undefined);
+};
+
+// A document that is never shown runs nothing and fetches nothing.
+const unseen = () => document.implementation.createHTMLDocument("");
+
+/** What Rust drew of a document's entries, with what only this window can draw. */
+export async function entriesDrawn(said: DocDrawn, id: string, plugin: string): Promise<DocDrawn> {
+  const page = unseen();
+  const held = said.items.map(({ entry, html }) => ({ entry, box: boxed(page, html) }));
+  const lenders = async () => (await lentIn([id], openPlugins()))(id);
+  await finished(page, lenders, () => entriesCarded(page, plugin));
   const cited = Array.from(page.querySelectorAll("a[data-link][data-to]"), (link) => ({
     link,
     ticket: glanceTicket(plugin, id, link.getAttribute("data-to") ?? ""),
@@ -130,7 +147,31 @@ export async function entriesDrawn(said: DocDrawn, id: string, plugin: string): 
   reachable(page);
   for (const { link, ticket } of cited) if (ticket) link.setAttribute("data-glance", ticket);
   // Once swept, which takes every id: these are the pins' own, the same each time, so an entry nobody touched is drawn the same.
-  for (const { entry, box } of held)
-    pinned(box, locale(), `pin-${id}-${entry}`.replace(/[^\w-]/g, "-"));
+  for (const { entry, box } of held) pins(box, `${id}-${entry}`);
   return { items: held.map(({ entry, box }) => ({ entry, html: box.innerHTML })), next: said.next };
+}
+
+// Two texts of one page must not share the ids of their pins, and the same one is drawn the same each time.
+const named = (text: string) => {
+  let sum = 0;
+  for (let at = 0; at < text.length; at += 1) sum = (Math.imul(sum, 31) + text.charCodeAt(at)) | 0;
+  return `text-${(sum >>> 0).toString(36)}`;
+};
+
+/**
+ * What Rust drew of a text of the plugin's own. Nothing its words name is looked for: the plugin may have written the
+ * name to learn what is there, so no file is lent or weighed and no link is given a preview.
+ */
+export async function textDrawn(
+  { html }: TextDrawn,
+  text: string,
+  plugin: string,
+): Promise<TextDrawn> {
+  const page = unseen();
+  const box = boxed(page, html);
+  await finished(page, lentAnywhere);
+  swept(page, plugin);
+  reachable(page);
+  pins(box, named(text));
+  return { html: box.innerHTML };
 }

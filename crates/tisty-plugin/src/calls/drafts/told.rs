@@ -4,7 +4,14 @@ use super::*;
 use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text};
 use crate::calls::things::Outcome;
-use crate::calls::things::told::{AT, BEHIND, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT};
+use crate::calls::things::told::{
+    AT, BEHIND, BUSY, CHANGED, DENIED, DOC, FULL, INVALID, LOCKED, MISSING, NEXT, Said,
+};
+
+const UNFIT: Said = (
+    Refused::Unfit,
+    "It is not a place whose words a plugin may change.",
+);
 
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
@@ -28,6 +35,8 @@ impl Described for DraftsHold {
             INVALID,
             MISSING,
             LOCKED,
+            BEHIND,
+            UNFIT,
             (Refused::TooBig, "It is longer than a document takes."),
             FULL,
         ],
@@ -108,7 +117,17 @@ impl Described for DraftsSave {
         summary: "Saves what is held.",
         description: "If somebody else wrote meanwhile, Tisty puts both together and changes no byte nobody touched. When it cannot, it answers waiting and the draft stays.",
         result: "saved",
-        refusals: &[DENIED, INVALID, MISSING, LOCKED, BEHIND],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            LOCKED,
+            BEHIND,
+            CHANGED,
+            BUSY,
+            UNFIT,
+            (Refused::TooBig, "The document would pass 500 KB."),
+        ],
         limits: &[],
         ..NEXT
     };
