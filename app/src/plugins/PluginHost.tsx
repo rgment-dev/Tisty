@@ -31,7 +31,7 @@ import { ownPlace } from "./homes";
 import { COMMAND_METHOD, openPlugins, setOpen, setRunner, useHosted } from "./host";
 import { forgetItems, readItems } from "./items";
 import { answersKeys } from "./keyed";
-import { lookAgain } from "./lacking";
+import { lookAgain, tellsChange } from "./lacking";
 import { asksTargets, takenBack } from "./linkedAsking";
 import { proposes } from "./linkedProposing";
 import { groupsDrawn, setGroups } from "./linksSeen";
@@ -400,8 +400,10 @@ export default function PluginHost({
       const made = madeOf(plugin);
       const place = ownPlace(plugin.id);
       const before = frames.current.get(plugin.id);
+      const had = before?.held.given;
       if (before?.place === place && before?.held.takes(plugin) && !before.frame.bridge.stopped) {
         before.made = made;
+        if (before.held.given !== had) tellsChange(plugin.id);
         continue;
       }
       before?.frame.stop();

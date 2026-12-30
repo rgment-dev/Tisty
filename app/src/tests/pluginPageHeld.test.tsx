@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { t } from "../locales";
-import { ungranted } from "../plugins/bridge";
+import { openBridge, ungranted } from "../plugins/bridge";
 import { oneGesture } from "../plugins/gesture";
+import { onChange } from "../plugins/lacking";
+import { asksTargets } from "../plugins/linkedAsking";
 import { pageHeld, usePageHeld } from "../plugins/pageHeld";
 import { asksPermissions, forgetRequests, REQUEST_METHOD } from "../plugins/permissions";
 import PluginAsking from "../ui/PluginAsking";
@@ -109,6 +111,74 @@ describe("a page as the permissions of its plugin change", () => {
     expect(result.current.runs).toBe(gone);
     rerender(plugin());
     expect(result.current.runs).not.toBe(gone);
+  });
+
+  it("is told of what it was given as it goes on, and of nothing else", () => {
+    const heard = vi.fn();
+    const deaf = onChange("ideas", heard);
+    const { result, rerender } = renderHook((one: OpenPlugin | undefined) => usePageHeld(one), {
+      initialProps: plugin(),
+    });
+    rerender(plugin({ off: [{ id: "docs.write" }, { id: "ui.copy" }] }));
+    expect(heard, "a no is what it just heard").not.toHaveBeenCalled();
+
+    result.current.held.current?.onPermission("docs.write");
+    rerender(given);
+    expect(heard).toHaveBeenCalledOnce();
+    rerender({ ...given, name: "Ideas and more" });
+    expect(heard).toHaveBeenCalledOnce();
+    rerender(plugin());
+    expect(heard, "it starts again, and reads what it may do then").toHaveBeenCalledOnce();
+    deaf();
+  });
+
+  it("goes on in the page that asked, and starts again in another of the same plugin", () => {
+    const pages = renderHook(
+      (one: OpenPlugin | undefined) => ({ asks: usePageHeld(one), other: usePageHeld(one) }),
+      { initialProps: plugin() },
+    );
+    const runs = () => [pages.result.current.asks.runs, pages.result.current.other.runs];
+    const [asks, other] = runs();
+    pages.result.current.asks.held.current?.onPermission("docs.write");
+    pages.rerender(given);
+    expect(runs()).toEqual([asks, other + 1]);
+    expect(pages.result.current.other.held.current?.grants.has("docs.write")).toBe(true);
+
+    pages.rerender(plugin());
+    expect(runs(), "taken away, both start again").toEqual([asks + 1, other + 2]);
+    for (const { held } of [pages.result.current.asks, pages.result.current.other])
+      expect(held.current?.grants.has("docs.write")).toBe(false);
+  });
+
+  it("asks for its files with any of their permissions given as it goes on", async () => {
+    const before = plugin({
+      granted: [],
+      off: [{ id: "linked.read" }, { id: "linked.write", unasked: true }],
+    });
+    const held = pageHeld(before);
+    const run = vi.fn(async () => "asked");
+    const hand = oneGesture();
+    const made = asksTargets(held.plugin, hand)["linked.ask"];
+    const { port1, port2 } = new MessageChannel();
+    const bridge = openBridge(port1, {
+      methods: { "linked.ask": { ...made, run } },
+      grants: held.grants,
+      off: held.off,
+    });
+    const asks = (id: number) =>
+      new Promise<Record<string, unknown>>((done) => {
+        port2.onmessage = ({ data }) => done(JSON.parse(data));
+        port2.postMessage(JSON.stringify({ jsonrpc: "2.0", id, method: "linked.ask", params: {} }));
+      });
+    expect(await asks(1)).toHaveProperty("error");
+
+    held.onPermission("linked.write");
+    expect(held.takes(plugin({ granted: ["linked.write"], off: [{ id: "linked.read" }] }))).toBe(
+      true,
+    );
+    expect(await asks(2)).toMatchObject({ result: "asked" });
+    bridge.stop();
+    port2.close();
   });
 });
 

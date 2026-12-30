@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { LeftOff, OpenPlugin } from "../api/pluginOpened";
 import type { Grant } from "./bridge";
 import { ownPlace } from "./homes";
+import { tellsChange } from "./lacking";
 
 const count = (all: readonly string[]) => {
   const times = new Map<string, number>();
@@ -30,6 +31,8 @@ export interface PageHeld {
   readonly plugin: OpenPlugin;
   readonly grants: Map<string, Grant>;
   readonly off: LeftOff[];
+  /** How many times it was given something as it went on, for whoever has to tell it. */
+  readonly given: number;
   /** The person was asked for it from this page and went to give it. */
   onPermission(permission: string): void;
   /** Whether the page goes on with that: the same plugin, that at most was given what this page asked for. */
@@ -38,6 +41,7 @@ export interface PageHeld {
 
 export function pageHeld(plugin: OpenPlugin): PageHeld {
   let now = plugin;
+  let times = 0;
   const asked = new Set<string>();
   const grants = new Map<string, Grant>();
   const off: LeftOff[] = [];
@@ -56,6 +60,9 @@ export function pageHeld(plugin: OpenPlugin): PageHeld {
     plugin: live,
     grants,
     off,
+    get given() {
+      return times;
+    },
     onPermission: (permission) => void asked.add(permission),
     takes(next) {
       if (restOf(next) !== restOf(now)) return false;
@@ -64,6 +71,7 @@ export function pageHeld(plugin: OpenPlugin): PageHeld {
       if (added(idsOff(next), idsOff(now))?.sort().join() !== [...given].sort().join())
         return false;
       holds(next);
+      if (given.length > 0) times += 1;
       return true;
     },
   };
@@ -85,5 +93,10 @@ export function usePageHeld(owner: OpenPlugin | undefined) {
     runs.current += 1;
   }
   was.current = place;
+  const id = owner?.id;
+  const given = held.current?.given ?? 0;
+  useEffect(() => {
+    if (id && given > 0) tellsChange(id);
+  }, [id, given]);
   return { runs: runs.current, held };
 }
