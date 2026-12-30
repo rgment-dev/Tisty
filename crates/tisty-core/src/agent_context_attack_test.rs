@@ -170,6 +170,64 @@ fn what_an_agent_left_names_nothing_that_was_hidden_since() {
 }
 
 #[test]
+fn what_an_agent_left_is_not_told_once_it_leads_to_something_hidden() {
+    let mut desk = Desk::new();
+    let other = desk.task("Zebra name");
+    let paper = desk.doc("zebrafile-0001", "Zebra paper", "Nothing.\n");
+    let task = desk.task("Seen");
+    desk.decides(task, "Two columns");
+    let stands = desk.events.len();
+    for (named, about) in [
+        (format!("[x](tisty:task/{other})"), About::Task(other)),
+        (format!("the task {other}"), About::Task(other)),
+        ("see zebrafile-0001".to_owned(), About::Doc(paper)),
+        (format!("tisty:doc/{paper}"), About::Doc(paper)),
+    ] {
+        let start = format!("Go on with {named}, where the numat plan stands");
+        desk.agent_said(Thing::Task(task), Some(&start), Some("The wombat half"));
+        let before = desk.about(About::Task(task)).unwrap().memory.unwrap();
+        assert!(before.contains("numat plan"), "{named}\n{before}");
+
+        match about {
+            About::Task(id) => desk.say(Op::TaskHide { id }),
+            About::Doc(id) => desk.say(Op::DocTrash { id, with: None }),
+        }
+
+        let after = desk.about(About::Task(task)).unwrap().memory.unwrap();
+        assert!(!after.contains("numat"), "{named}\n{after}");
+        assert!(!after.contains("start_here"), "{named}\n{after}");
+        assert!(after.contains("The wombat half"), "{named}\n{after}");
+        assert!(after.contains("Two columns"), "{named}\n{after}");
+        desk.events.truncate(stands);
+    }
+}
+
+#[test]
+fn what_an_agent_left_is_not_told_once_what_it_names_is_erased() {
+    let mut desk = Desk::new();
+    let task = desk.task("Seen");
+    desk.decides(task, "Two columns");
+    let stands = desk.events.len();
+    for form in ["the task ID", "[x](tisty:task/ID)", "tisty:task/ID"] {
+        let other = desk.task("Zebra name");
+        let start = format!(
+            "Go on with the numat plan of {}",
+            form.replace("ID", &other.to_string())
+        );
+        desk.agent_said(Thing::Task(task), Some(&start), None);
+        let before = desk.about(About::Task(task)).unwrap().memory.unwrap();
+        assert!(before.contains("numat plan"), "{form}\n{before}");
+
+        desk.say(Op::TaskDelete { id: other });
+
+        let after = desk.about(About::Task(task)).unwrap().memory.unwrap();
+        assert!(!after.contains("numat"), "{form}\n{after}");
+        assert!(after.contains("Two columns"), "{form}\n{after}");
+        desk.events.truncate(stands);
+    }
+}
+
+#[test]
 fn a_secret_in_a_commit_is_hidden_before_it_is_cut() {
     let key = key();
     let mut desk = Desk::new();
