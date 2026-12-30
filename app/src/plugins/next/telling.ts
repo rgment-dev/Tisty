@@ -14,30 +14,38 @@ export interface Pages {
 const unheard = (error: unknown): boolean =>
   error instanceof BridgeRefusal && (error.code === "stopped" || error.code === "busy");
 
-/** Tells the page of a plugin, opened out of sight when it is not, each of these in turn. False when no page could hear it. */
+/** How many of them the page heard, one after the other, and whether the next one went without an answer. */
+export interface Heard {
+  readonly many: number;
+  readonly silent: boolean;
+}
+
+const NONE: Heard = { many: 0, silent: false };
+
+/** Tells the page of a plugin, opened out of sight when it is not, each of these in turn, until one is not heard. */
 export async function tells(
   { hold, placed }: Pages,
   plugin: string,
   method: string,
   each: readonly object[],
-): Promise<boolean> {
+): Promise<Heard> {
   const here = () => openPlugins().some((one) => one.id === plugin);
   if (!here()) await reopened().catch(() => undefined);
-  if (!here()) return false;
+  if (!here()) return NONE;
   const release = hold(plugin);
   try {
     const bridge = (await placed(plugin))?.frame.bridge;
-    if (!bridge || bridge.stopped) return false;
-    for (const [at, told] of each.entries())
+    if (!bridge || bridge.stopped) return NONE;
+    for (const [many, told] of each.entries())
       try {
         const within = bridge.heard ? CALL_TIMEOUT_MS : OPENING_MS;
         await tended(plugin, bridge.call(method, told, within));
       } catch (error) {
-        if (unheard(error)) return false;
+        if (unheard(error)) return { many, silent: false };
         // Each silence counts against the plugin, so one slow moment is not asked about again with the next.
-        if (faultOf(error) && at < each.length - 1) return false;
+        if (faultOf(error)) return { many, silent: true };
       }
-    return true;
+    return { many: each.length, silent: false };
   } finally {
     release();
   }

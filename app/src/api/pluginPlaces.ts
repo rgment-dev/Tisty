@@ -69,6 +69,9 @@ export interface PluginPlacesTold {
   readonly places: readonly string[];
 }
 
-/** Whether the plugin's page could hear it. If not, it is told again in a while. */
-export const pluginPlacesHeard = (ticket: string, heard: boolean): Promise<void> =>
-  invoke("plugin_places_heard", { ticket, heard });
+/** The places its page heard of, and the one it left without an answer. The others are told again in a while. */
+export const pluginPlacesHeard = (
+  ticket: string,
+  heard: readonly string[],
+  silent?: string,
+): Promise<void> => invoke("plugin_places_heard", { ticket, heard, silent });

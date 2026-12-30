@@ -41,7 +41,7 @@ type Place = (String, String);
 
 struct Ear {
     place: Placed,
-    own: Arc<Vec<PathBuf>>,
+    own: Vec<PathBuf>,
     stirred: Arc<AtomicBool>,
     _watch: Watch,
 }
@@ -49,8 +49,9 @@ struct Ear {
 impl Ear {
     fn is_for(&self, one: &Placed, own: &[PathBuf]) -> bool {
         let place = &self.place;
+        let own = near(own, &one.real);
         (&place.at, &place.real, &place.distro) == (&one.at, &one.real, &one.distro)
-            && *self.own == own
+            && self.own == own
     }
 }
 
@@ -84,18 +85,35 @@ struct Waits {
 struct Kept {
     waiting: BTreeMap<String, Waits>,
     again: BTreeSet<Place>,
+    /// Those the page left without an answer last time.
+    silenced: BTreeSet<Place>,
 }
 
 impl Kept {
-    fn ended(&mut self, ticket: &str, heard: bool) {
-        let Some(one) = self.waiting.remove(ticket) else {
+    /// The page may have heard what it did not answer, and each silence counts against it, so that is told once more
+    /// and no further.
+    fn ended(&mut self, ticket: &str, heard: &[String], silent: Option<&str>) {
+        let Some(told) = self.waiting.remove(ticket) else {
             return;
         };
-        if !heard {
-            let all = one.places.into_iter();
-            self.again
-                .extend(all.map(|place| (one.plugin.clone(), place)));
+        for place in told.places {
+            let (was_heard, went_silent) = (heard.contains(&place), silent == Some(&*place));
+            let one = (told.plugin.clone(), place);
+            if was_heard || (went_silent && self.silenced.contains(&one)) {
+                self.silenced.remove(&one);
+                continue;
+            }
+            if went_silent {
+                self.silenced.insert(one.clone());
+            }
+            self.again.insert(one);
         }
+    }
+
+    /// What went silent goes last, so it keeps no other from being told.
+    fn in_turn(&self, plugin: &str, mut places: Vec<String>) -> Vec<String> {
+        places.sort_by_key(|one| self.silenced.contains(&(plugin.to_owned(), one.clone())));
+        places
     }
 
     fn silent(&mut self, now: Instant) {
@@ -103,7 +121,7 @@ impl Kept {
         let all = self.waiting.iter().filter(|(_, one)| late(one));
         let tickets: Vec<String> = all.map(|(ticket, _)| ticket.clone()).collect();
         for ticket in tickets {
-            self.ended(&ticket, false);
+            self.ended(&ticket, &[], None);
         }
     }
 
@@ -152,8 +170,17 @@ fn runs(distro: &Distro) -> bool {
         .is_some_and(|(_, all)| all.contains(&distro.name))
 }
 
-fn listens(one: &Placed, own: &Arc<Vec<PathBuf>>) -> Option<Ear> {
+/// Those of Tisty that hold the folder or are in it. The others may come and go and say nothing of it.
+fn near(own: &[PathBuf], real: &Path) -> Vec<PathBuf> {
+    let all = own.iter();
+    all.filter(|one| inside(one, real) || inside(real, one))
+        .cloned()
+        .collect()
+}
+
+fn listens(one: &Placed, own: &[PathBuf]) -> Option<Ear> {
     let stirred = Arc::new(AtomicBool::new(false));
+    let own = near(own, &one.real);
     let (says, theirs, real) = (stirred.clone(), own.clone(), one.real.clone());
     let distro = one.distro.clone();
     let watch = watch(
@@ -164,7 +191,7 @@ fn listens(one: &Placed, own: &Arc<Vec<PathBuf>>) -> Option<Ear> {
     );
     Some(Ear {
         place: one.clone(),
-        own: own.clone(),
+        own,
         stirred,
         _watch: watch.ok()?,
     })
@@ -238,14 +265,24 @@ impl Listening {
             wanted
         })
         .unwrap_or_default();
-        let own = Arc::new(OwnFolders::default().all());
-        self.ears
-            .retain(|key, ear| wanted.get(key).is_some_and(|one| ear.is_for(one, &own)));
+        self.listens_to(wanted, &OwnFolders::default().all());
+    }
+
+    fn listens_to(&mut self, wanted: BTreeMap<Place, Placed>, own: &[PathBuf]) {
+        self.ears.retain(|key, _| wanted.contains_key(key));
         for (key, one) in wanted {
-            if !self.ears.contains_key(&key)
-                && let Some(ear) = listens(&one, &own)
-            {
-                self.ears.insert(key, ear);
+            let before = self.ears.get(&key);
+            if before.is_some_and(|ear| ear.is_for(&one, own)) {
+                continue;
+            }
+            // What changed between the two, that the folder went away too, would be heard by neither.
+            let anew = before.is_some();
+            match listens(&one, own) {
+                Some(ear) => {
+                    ear.stirred.fetch_or(anew, Ordering::AcqRel);
+                    self.ears.insert(key, ear);
+                }
+                None => drop(self.ears.remove(&key)),
             }
         }
     }
@@ -294,6 +331,7 @@ impl Listening {
         let ticket = ulid::Ulid::generate().to_string();
         let now = Instant::now();
         let noticed = app.state::<Noticed>();
+        let places = noticed.held().in_turn(&plugin, places);
         let waits = Waits {
             plugin: plugin.clone(),
             places: places.clone(),
@@ -308,7 +346,7 @@ impl Listening {
             places,
         };
         if ToWindow::PluginPlaces(told).to(app, TO).is_err() {
-            noticed.held().ended(&ticket, false);
+            noticed.held().ended(&ticket, &[], None);
         }
     }
 }
@@ -360,10 +398,11 @@ pub fn plugin_places_heard(
     window: tauri::WebviewWindow,
     noticed: tauri::State<'_, Noticed>,
     ticket: String,
-    heard: bool,
+    heard: Vec<String>,
+    silent: Option<String>,
 ) -> Answer<()> {
     crate::plugin_capture::only(&window, TO)?;
-    noticed.held().ended(&ticket, heard);
+    noticed.held().ended(&ticket, &heard, silent.as_deref());
     Ok(())
 }
 

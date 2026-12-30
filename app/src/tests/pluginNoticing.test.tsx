@@ -65,26 +65,29 @@ describe("a folder of a plugin that changed", () => {
     ]);
     expect(pages.hold).toHaveBeenCalledWith("notes");
     expect(release).toHaveBeenCalledOnce();
-    expect(pluginPlacesHeard).toHaveBeenCalledWith("t1", true);
+    expect(pluginPlacesHeard).toHaveBeenCalledWith("t1", ["inbox", "drafts"], undefined);
   });
 
   it("is told again later when no page could hear it, and not when the page failed", async () => {
     await tells("other", ["inbox"]);
-    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", false);
+    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", [], undefined);
     call.mockRejectedValueOnce(new BridgeRefusal("stopped"));
     await tells("notes", ["inbox", "drafts"]);
-    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", false);
+    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", [], undefined);
     call.mockRejectedValueOnce(new BridgeRefusal("failed"));
     await tells("notes", ["inbox", "drafts"]);
-    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", true);
+    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", ["inbox", "drafts"], undefined);
     expect(call).toHaveBeenLastCalledWith("places.changed", { place: "drafts" }, expect.anything());
   });
 
-  it("asks no more of a page that went silent, and tells it all again later", async () => {
-    call.mockRejectedValueOnce(new BridgeRefusal("timeout"));
+  it("asks no more of a page that went silent, and says which one it was", async () => {
+    call.mockResolvedValueOnce(null).mockRejectedValueOnce(new BridgeRefusal("timeout"));
     await tells("notes", ["inbox", "drafts", "sent"]);
-    expect(call).toHaveBeenCalledOnce();
-    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", false);
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", ["inbox"], "drafts");
+    call.mockRejectedValueOnce(new BridgeRefusal("timeout"));
+    await tells("notes", ["drafts"]);
+    expect(pluginPlacesHeard).toHaveBeenLastCalledWith("t1", [], "drafts");
   });
 
   it("opens the page only of a plugin that may hear it", () => {

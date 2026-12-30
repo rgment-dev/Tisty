@@ -12,8 +12,10 @@ export function useNoticing({ hold, placed }: Pages) {
     const heard = onTold("pluginPlaces", ({ payload: { ticket, plugin, places } }) => {
       const each = places.map((place): PlacesChangedArgs => ({ place }));
       void tells({ hold, placed }, plugin, CHANGED_METHOD, each)
-        .catch(() => false)
-        .then((heard) => pluginPlacesHeard(ticket, heard))
+        .catch(() => ({ many: 0, silent: false }))
+        .then(({ many, silent }) =>
+          pluginPlacesHeard(ticket, places.slice(0, many), silent ? places[many] : undefined),
+        )
         .catch(() => undefined);
     });
     return () => void heard.then((off) => off()).catch(() => undefined);

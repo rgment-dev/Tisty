@@ -10,9 +10,10 @@ export const RANG_METHOD = "clock.rang";
 export function useRinging({ hold, placed }: Pages) {
   const underWay = useRef(new Map<string, Promise<boolean>>());
   useEffect(() => {
-    const rings = ({ plugin, alarm, at, late }: PluginRang): Promise<boolean> => {
+    const rings = async ({ plugin, alarm, at, late }: PluginRang): Promise<boolean> => {
       const told: ClockRangArgs = { alarm, at, late };
-      return tells({ hold, placed }, plugin, RANG_METHOD, [told]);
+      const { many, silent } = await tells({ hold, placed }, plugin, RANG_METHOD, [told]);
+      return many === 1 || silent;
     };
     // Told again while its page is still at it, it waits for that same answer.
     const once = (rang: PluginRang): Promise<boolean> => {

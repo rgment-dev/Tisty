@@ -127,12 +127,12 @@ fn what_no_page_could_hear_or_nobody_answered_is_told_again() {
     kept.waiting
         .insert("t1".to_owned(), waiting(&["a", "b"], began));
     assert!(kept.waits("notes-reader") && !kept.waits("another"));
-    kept.ended("t1", true);
+    kept.ended("t1", &["a".to_owned(), "b".to_owned()], None);
     assert!(kept.again.is_empty() && !kept.waits("notes-reader"));
 
     kept.waiting.insert("t2".to_owned(), waiting(&["a"], began));
-    kept.ended("t2", false);
-    kept.ended("t2", true);
+    kept.ended("t2", &[], None);
+    kept.ended("t2", &["a".to_owned()], None);
     assert_eq!(kept.again.len(), 1);
 
     kept.waiting.insert("t3".to_owned(), waiting(&["b"], began));
@@ -157,7 +157,7 @@ fn what_the_person_gives_or_takes_back_is_noticed_by_its_turn() {
 #[test]
 fn a_folder_that_changes_stirs_and_a_key_in_it_does_not() {
     let room = tempfile::tempdir().unwrap();
-    let ear = listens(&placed("notes", room.path()), &Arc::default()).unwrap();
+    let ear = listens(&placed("notes", room.path()), &[]).unwrap();
     let stirs = |within: Duration| {
         let until = Instant::now() + within;
         while Instant::now() < until {
@@ -179,9 +179,12 @@ fn a_folder_that_changes_stirs_and_a_key_in_it_does_not() {
 fn a_place_given_anew_or_a_new_folder_of_tisty_is_listened_to_anew() {
     let room = tempfile::tempdir().unwrap();
     let place = placed("notes", room.path());
-    let ear = listens(&place, &Arc::default()).unwrap();
+    let ear = listens(&place, &[]).unwrap();
     assert!(ear.is_for(&place, &[]));
-    assert!(!ear.is_for(&place, &[room.path().join("Tisty")]));
+    assert!(!ear.is_for(&place, &[place.real.join("Tisty")]));
+    // One of Tisty that has nothing to do with it may come and go.
+    let far = std::env::temp_dir().join("elsewhere-of-tisty");
+    assert!(ear.is_for(&place, &[far]));
     let elsewhere = Placed {
         real: room.path().join("another"),
         ..place
@@ -192,7 +195,7 @@ fn a_place_given_anew_or_a_new_folder_of_tisty_is_listened_to_anew() {
 #[test]
 fn what_cannot_be_judged_when_it_is_told_is_not_forgotten() {
     let room = tempfile::tempdir().unwrap();
-    let ear = listens(&placed("notes", room.path()), &Arc::default()).unwrap();
+    let ear = listens(&placed("notes", room.path()), &[]).unwrap();
     ear.stirred.store(true, Ordering::Release);
     let key = ("notes-reader".to_owned(), "notes".to_owned());
     let mut listening = Listening::default();
@@ -205,4 +208,40 @@ fn what_cannot_be_judged_when_it_is_told_is_not_forgotten() {
             .is_empty()
     );
     assert!(listening.ears.is_empty(), "it is listened to anew");
+}
+
+#[test]
+fn a_page_that_goes_silent_is_told_once_more_and_after_the_others() {
+    let began = Instant::now();
+    let both = || vec!["a".to_owned(), "b".to_owned()];
+    let mut kept = Kept::default();
+    let tells = |kept: &mut Kept, places: &[&str]| {
+        kept.waiting.insert("t".to_owned(), waiting(places, began));
+        kept.again.clear();
+    };
+    tells(&mut kept, &["a", "b"]);
+    kept.ended("t", &[], Some("a"));
+    assert_eq!(kept.again.len(), 2);
+    assert_eq!(kept.in_turn("notes-reader", both()), ["b", "a"]);
+    assert_eq!(kept.in_turn("another", both()), ["a", "b"]);
+
+    tells(&mut kept, &["b", "a"]);
+    kept.ended("t", &["b".to_owned()], Some("a"));
+    assert!(kept.again.is_empty() && kept.silenced.is_empty());
+}
+
+#[test]
+fn a_folder_listened_to_anew_is_told_of_even_if_it_is_gone() {
+    let room = tempfile::tempdir().unwrap();
+    let gone = placed("notes", &room.path().join("gone"));
+    let key = ("notes-reader".to_owned(), "notes".to_owned());
+    let wanted = || BTreeMap::from([(key.clone(), gone.clone())]);
+    let stirred = |one: &Listening| one.ears[&key].stirred.load(Ordering::Acquire);
+    let mut listening = Listening::default();
+    listening.listens_to(wanted(), &[]);
+    assert!(!stirred(&listening), "it was never there");
+    listening.listens_to(wanted(), &[]);
+    assert!(!stirred(&listening), "nothing changed");
+    listening.listens_to(wanted(), &[gone.real.join("Tisty")]);
+    assert!(stirred(&listening), "it is listened to anew");
 }
