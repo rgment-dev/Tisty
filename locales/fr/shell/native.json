@@ -37,5 +37,10 @@
   "pluginUnsavedCloseYes": "Fermer sans enregistrer",
   "pluginUnsavedQuit": "« {{name}} » indique des modifications non enregistrées. Quitter Tisty sans les enregistrer ?",
   "pluginUnsavedQuitYes": "Quitter sans enregistrer",
-  "pluginUnsavedStay": "Rester"
+  "pluginUnsavedStay": "Rester",
+  "reviewChange": "Un changement dans « {{name}} »",
+  "reviewNew": "Un nouveau document : « {{name}} »",
+  "reviewRuns": "C’est un script qui peut s’exécuter sur cet ordinateur.",
+  "reviewStale": "Le document a changé après cette proposition.",
+  "reviewUntitled": "Sans titre"
 }
