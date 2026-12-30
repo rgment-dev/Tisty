@@ -118,7 +118,8 @@ const asleep = async (list: readonly OpenPlugin[]) => {
   made.length = 0;
   return view;
 };
-const savedFor = (...docs: string[]) => {
+const savedFor = (...plugins: string[]) => {
+  const docs = Object.fromEntries(plugins.map((id) => [id, { items: [], more: true }]));
   for (const one of told.get("saved") ?? []) one({ payload: { kinds: ["docs"], tasks: {}, docs } });
 };
 const saved = () => savedFor("one", "second");
