@@ -46,6 +46,7 @@ import PluginHookAsking from "./PluginHookAsking";
 import ReviewAsking from "./ReviewAsking";
 import { mild, strong } from "./Rows";
 import { useChromeOver, useRestInert } from "./restInert";
+import SiteAsking from "./SiteAsking";
 import { useSeenToEnd } from "./seenToEnd";
 import { plainToSee } from "./unseen";
 import WholeScript from "./WholeScript";
@@ -479,6 +480,7 @@ function Asked({ question }: { question: Question }) {
   if (asked.kind === "together") return <Together asked={asked} question={question} />;
   if (asked.kind === "places") return <PlacesAsking asked={asked} question={question} />;
   if (asked.kind === "mirrors") return <MirrorsAsking asked={asked} question={question} />;
+  if (asked.kind === "site") return <SiteAsking asked={asked} question={question} />;
   return <Targets asked={asked} question={question} />;
 }
 
