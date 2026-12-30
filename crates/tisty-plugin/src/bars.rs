@@ -6,6 +6,8 @@ use crate::Refusal;
 use crate::calls::things::Filter;
 use crate::contributes::{Command, ICONS, bad, key_well_formed, keyed, title};
 use crate::documents::DocumentType;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::manifest::Permission;
 
 const KIND: &str = "bars";
 pub const MOST: usize = 20;
@@ -47,6 +49,18 @@ pub enum OfFolders {
     Chosen,
 }
 
+/// How what the plugin keeps in step with files stands on this computer: the document, or all that is in the folder and below.
+#[cfg(tisty_flag = "plugin_api_next")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum OfMirrors {
+    /// Some of it goes on.
+    Kept,
+    /// All of it is paused.
+    Paused,
+}
+
 /// What must hold for an option to show, judged by Tisty without asking the plugin.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
@@ -74,13 +88,17 @@ pub struct When {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub folder: Option<OfFolders>,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    pub mirror: Option<OfMirrors>,
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
 impl When {
     /// Whether it waits for what the window does not know by itself.
     pub fn looks(&self) -> bool {
-        self.filter.is_some() || self.folder.is_some()
+        self.filter.is_some() || self.folder.is_some() || self.mirror.is_some()
     }
 }
 
@@ -225,7 +243,7 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
             #[cfg(tisty_flag = "plugin_api_next")]
             "filter" => at == Bar::Doc,
             #[cfg(tisty_flag = "plugin_api_next")]
-            "folder" => matches!(at, Bar::Doc | Bar::Folder),
+            "folder" | "mirror" => matches!(at, Bar::Doc | Bar::Folder),
             _ => return Err("its `when` names a condition Tisty does not know"),
         };
         if !goes {
@@ -247,6 +265,14 @@ fn when(said: &Map<String, Value>, at: Bar, plugin: &str) -> Result<When, &'stat
                 when.folder = Some(match value.as_str() {
                     Some("chosen") => OfFolders::Chosen,
                     _ => return Err("its `when` takes chosen for folder"),
+                });
+            }
+            #[cfg(tisty_flag = "plugin_api_next")]
+            "mirror" => {
+                when.mirror = Some(match value.as_str() {
+                    Some("kept") => OfMirrors::Kept,
+                    Some("paused") => OfMirrors::Paused,
+                    _ => return Err("its `when` takes kept or paused for mirror"),
                 });
             }
             "agents" => {
@@ -297,6 +323,15 @@ fn kinds(said: &Value, plugin: &str) -> Result<Vec<String>, &'static str> {
             .iter()
             .all(|kind| OF_TISTY.contains(&kind.as_str()) || own(kind));
     if fits { Ok(all) } else { Err(WHY) }
+}
+
+/// The first option that waits for a mirror in a plugin that may keep none.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn unmirrored<'a>(bars: &'a [BarItem], asked: &[Permission]) -> Option<&'a str> {
+    let keeps = |one: &Permission| ["mirror.out", "mirror.in"].contains(&one.rule.id);
+    let waits = |one: &&BarItem| one.when.as_ref().is_some_and(|when| when.mirror.is_some());
+    let bar = bars.iter().find(waits).filter(|_| !asked.iter().any(keeps));
+    bar.map(|one| one.id.as_str())
 }
 
 /// The first option that waits for a type of the plugin its manifest never declares.

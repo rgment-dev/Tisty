@@ -503,3 +503,66 @@ fn a_filter_and_a_folder_go_only_where_there_is_one() {
         );
     }
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn read_keeping(permissions: &[&str], at: &str, when: &str) -> Result<BarItem, Refusal> {
+    let asked = permissions
+        .iter()
+        .map(|id| format!(r#"{{"id":"{id}","why":"It needs it.","required":true}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    let bytes = format!(
+        r#"{{"id":"kanban","name":"Kanban","version":"1.0.0","api":"1.1.0","description":"A board.",
+        "author":{{"name":"Ana","url":"https://example.com"}},"repository":"https://example.com/kanban",
+        "license":"MIT","tisty":">=1.0.0","platforms":["windows"],"permissions":[{asked}],
+        "contributes":{{"commands":[{{"id":"go","title":"Go"}}],
+        "bars":[{{"id":"send","title":"Send","where":"{at}","command":"go","when":{when}}}]}}}}"#
+    );
+    manifest::read(bytes.as_bytes()).map(|one| one.contributes.bars[0].clone())
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+const MIRRORS: &[&str] = &["ui.commands", "ui.bars", "mirror.out"];
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn an_option_waits_for_how_a_mirror_stands_on_a_document_or_a_folder() {
+    for at in ["doc", "folder"] {
+        for (word, stands) in [("kept", OfMirrors::Kept), ("paused", OfMirrors::Paused)] {
+            let read = read_keeping(MIRRORS, at, &format!(r#"{{"mirror":"{word}"}}"#)).unwrap();
+            let when = read.when.unwrap();
+            assert_eq!((when.mirror, when.looks()), (Some(stands), true), "{at}");
+        }
+    }
+    for said in [r#""running""#, "true", r#"["kept"]"#] {
+        let read = read_keeping(MIRRORS, "doc", &format!(r#"{{"mirror":{said}}}"#));
+        assert_eq!(
+            why(read),
+            "its `when` takes kept or paused for mirror",
+            "{said}"
+        );
+    }
+    for at in ["list", "task", "view"] {
+        let read = read_keeping(MIRRORS, at, r#"{"mirror":"kept"}"#);
+        assert_eq!(
+            why(read),
+            "its `when` names a condition that place does not have",
+            "{at}"
+        );
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn an_option_that_waits_for_a_mirror_is_refused_where_none_may_be_kept() {
+    let when = r#"{"mirror":"paused"}"#;
+    let without = read_keeping(&["ui.commands", "ui.bars"], "doc", when);
+    assert_eq!(
+        why(without),
+        "its `when` waits for a mirror and the plugin asks for neither mirror.out nor mirror.in"
+    );
+    for one in ["mirror.out", "mirror.in"] {
+        let read = read_keeping(&["ui.commands", "ui.bars", one], "doc", when);
+        assert!(read.is_ok(), "{one}: {read:?}");
+    }
+}

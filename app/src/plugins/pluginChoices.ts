@@ -45,8 +45,9 @@ const choice = (
   onPick: () => commandSaid(plugin, asked, failWith),
 });
 
-/** Whether only Rust can tell if it goes here, by what a document says or whose folder it is in. */
-const looks = ({ when = {} }: PluginBarItem): boolean => "filter" in when || "folder" in when;
+/** Whether only Rust can tell if it goes here: by what a document says, whose folder it is in or how its mirror stands. */
+const looks = ({ when = {} }: PluginBarItem): boolean =>
+  ["filter", "folder", "mirror"].some((one) => one in when);
 
 const NONE_MET: BarsMet = {};
 
@@ -127,9 +128,9 @@ export const withBars = (
   const looking = theirs.filter(({ item }) => looks(item)).map(({ plugin }) => plugin.id);
   const met =
     PLUGIN_API_NEXT && looking.length > 0
-      ? pluginBarsMet(where, id, [...new Set(looking)]).catch(() => NONE_MET)
+      ? soon(pluginBarsMet(where, id, [...new Set(looking)])).catch(() => NONE_MET)
       : NONE_MET;
-  void soon(Promise.all([pluginSees(where, id), met]))
+  void Promise.all([soon(pluginSees(where, id)), met])
     .then(([seen, met]) => barChoices(where, seen, context, failWith, agents, met))
     .catch((): Choice[] => [])
     .then((choices) => {

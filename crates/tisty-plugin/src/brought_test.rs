@@ -79,6 +79,14 @@ fn what_a_plugin_adds_with_the_next_minor_asks_for_it_too() {
         let asked = read("1.1.0", &permissions, adds);
         assert!(asked.is_ok(), "{what}: {asked:?}");
     }
+    let waits = option(json!({"mirror": "kept"}));
+    let permissions = ["mirror.out", "ui.commands"];
+    assert_eq!(
+        behind(read("1.0.0", &permissions, waits.clone())),
+        "mirror.out"
+    );
+    let asked = read("1.1.0", &permissions, waits);
+    assert!(asked.is_ok(), "{asked:?}");
     let first = json!({"trees": [tree("agents", "agents")]});
     assert!(read("1.0.0", &["ui.trees"], first).is_ok());
 }

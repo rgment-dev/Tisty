@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Op;
+use tisty_core::api::syncing::mirror::{Grant as Yes, Pause, named as mirror_of};
 use tisty_core::event::{DocAdd, FolderAdd};
 use tisty_plugin::manifest::Reach;
 use tisty_plugin::record::Grant;
@@ -7,6 +8,7 @@ use tisty_plugin::trust::Provenance;
 use ulid::Ulid;
 
 use super::*;
+use crate::plugin_synced::whose;
 
 const DRAFT: &str = "---\nstate: draft\n---\nWords.";
 const READY: &str = "---\nstate: ready\n---\nWords.";
@@ -110,11 +112,7 @@ impl Room {
         let state = &self.session.state;
         let paths = &self.session.paths;
         let given = Given::among(state, &paths.private(), records);
-        let ground = Ground {
-            state,
-            paths,
-            computer: &self.session.config.device_id,
-        };
+        let ground = Ground::new(state, paths, &self.session.config.device_id);
         ground.met(records, at, &given, |_| bars.to_vec())
     }
 }
@@ -189,4 +187,83 @@ fn nothing_is_told_of_a_document_the_plugin_may_not_read() {
     ] {
         assert!(room.met(&all, at, &bars).is_empty(), "{at:?}");
     }
+}
+
+#[test]
+fn an_option_that_waits_for_a_mirror_goes_by_what_the_book_of_this_computer_says() {
+    let mut room = room();
+    let work = room.folder(None);
+    let (file, apart) = (room.doc(DRAFT, Some(work)), room.doc(DRAFT, None));
+    room.give(work, "kanban");
+    let mut record = reader("kanban", Reach::Everything);
+    let out = Grant {
+        id: "mirror.out".to_owned(),
+        ..record.granted[0].clone()
+    };
+    record.declared.push(out.clone());
+    record.granted.push(out);
+    let by = whose(&record);
+    let all = [record];
+    let bars = [
+        option("stop", "doc", json!({"mirror": "kept"})),
+        option("resume", "doc", json!({"mirror": "paused"})),
+        option(
+            "page",
+            "doc",
+            json!({"filter": {"fields": {"state": "draft"}}}),
+        ),
+        option("stopall", "folder", json!({"mirror": "kept"})),
+        option("resumeall", "folder", json!({"mirror": "paused"})),
+        option("tidy", "folder", json!({"folder": "chosen"})),
+    ];
+    let folder = work.to_string();
+    let shown = |room: &Room, doc: &[&str], over: &[&str]| {
+        assert_eq!(
+            room.met(&all, (Bar::Doc, &file), &bars),
+            said("kanban", doc)
+        );
+        assert_eq!(
+            room.met(&all, (Bar::Folder, &folder), &bars),
+            said("kanban", over)
+        );
+        assert_eq!(
+            room.met(&all, (Bar::Doc, &apart), &bars),
+            said("kanban", &["page"])
+        );
+    };
+    shown(&room, &["page"], &["tidy"]);
+
+    let id = doc_named(&room.session.state, &file).unwrap().id;
+    let union = json!({
+        "of": {"docs": [id]},
+        "to": [{"place": "notes", "at": "{title}.md"}],
+        "ways": {"out": true, "back": false},
+    });
+    let union = serde_json::from_value(union).unwrap();
+    let device = room.session.config.device_id.clone();
+    let unions = vec![("notes".to_owned(), Some(union))];
+    let now = jiff::Timestamp::now();
+    let ops = room.session.state.mirroring(&device, now, &by, unions);
+    room.session.commit_all(ops.unwrap()).unwrap();
+    shown(&room, &["page"], &["tidy"]);
+
+    let home = room.session.paths.mirrors();
+    let mirror = mirror_of(&by, "notes");
+    let mut book = Book::fresh(&tisty_core::machine::here().unwrap());
+    let agreed = Yes {
+        said: room.session.state.mirrors().next().unwrap().print(),
+        ..Yes::default()
+    };
+    book.grant(&mirror, Some(agreed));
+    book.keep(&home).unwrap();
+    shown(&room, &["stop", "page"], &["stopall", "tidy"]);
+
+    let what = Pause {
+        mirror,
+        doc: None,
+        place: None,
+    };
+    book.pause(what, true);
+    book.keep(&home).unwrap();
+    shown(&room, &["resume", "page"], &["resumeall", "tidy"]);
 }

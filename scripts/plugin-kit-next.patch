@@ -664,10 +664,10 @@ index f8daf17..2709d70 100644
    color: var(--tisty-urgent, currentColor);
  }
 diff --git a/reading.mjs b/reading.mjs
-index 4c75fde..ce9e2f3 100644
+index 4c75fde..d827e35 100644
 --- a/reading.mjs
 +++ b/reading.mjs
-@@ -208,6 +208,28 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
+@@ -208,6 +208,30 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
    return [`manifest.json says "${tisty}" as its tisty, and the first that has the API ${api} is ${first}: an older one would install the plugin and lack its calls, so say ">=${first}"`];
  }
  
@@ -681,9 +681,11 @@ index 4c75fde..ce9e2f3 100644
 +  const came = new Map(RULES.permissions.map((one) => [one.id, one.came]));
 +  const draws = (fence) => added(contributes, "blocks").some(({ language }) => language === fence);
 +  const isChosen = (kind) => added(contributes, kind).some(({ root }) => root === "chosen");
++  const waits = new Set(added(contributes, "bars").flatMap(({ when }) => Object.keys(when ?? {})));
 +  const used = [
 +    ...permissions.map(({ id }) => [id, came.get(id)]),
 +    ...(added(contributes, "trees").length > 1 ? [["a second tree", "1.1"]] : []),
++    ...["filter", "folder", "mirror"].filter((one) => waits.has(one)).map((one) => [`an option that waits for a ${one}`, "1.1"]),
 +    ...["trees", "cards"].filter(isChosen).map((kind) => [`${kind} over the folders the person chooses`, "1.1"]),
 +    ...uses.flatMap((one) => (RULES.lent?.[one] && !draws(RULES.lent[one].draws) ? [[`${one} and draws none of its blocks`, RULES.lent[one].since]] : [])),
 +    ...[...calls].map((name) => [name, RULES.came?.[name]]),
@@ -696,7 +698,7 @@ index 4c75fde..ce9e2f3 100644
  export function read(built) {
    const refused = [];
    const names = filesIn(built);
-@@ -233,10 +255,10 @@ export function read(built) {
+@@ -233,10 +257,10 @@ export function read(built) {
    for (const { id, required } of said.permissions) {
      if (required && known.get(id)?.optional_only) refused.push(`${id} is one the person may always refuse: ask for it with "required": false`);
    }
@@ -739,7 +741,7 @@ index 5316d8d..ce2755e 100644
    command(id: string, on?: Omit<PluginMethods["command.run"]["args"], "command">): Promise<boolean>;
  }
 diff --git a/simulated.mjs b/simulated.mjs
-index 1414658..0de3967 100644
+index 1414658..1d056a0 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
 @@ -61,7 +61,7 @@ export const ANSWERS = {

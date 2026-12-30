@@ -1,9 +1,12 @@
-//! The options of a menu that wait for what a document says or for a folder the person gave, judged with no plugin asked.
+//! The options of a menu that wait for what a document says, for a folder the person gave or for how a mirror stands,
+//! judged with no plugin asked.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use tisty_core::api::documents::selecting::{Selection, Sight};
+use tisty_core::api::syncing::mirror::Book;
 use tisty_core::cache::Cache;
 use tisty_core::event::DeviceId;
 use tisty_core::model::{FolderId, Kept};
@@ -12,8 +15,9 @@ use tisty_plugin::bars::When;
 use tisty_plugin::contributes::{Bar, BarItem};
 use tisty_plugin::record::Installed;
 
+use super::mirror::kept;
 use super::selected::selection;
-use crate::plugin_bridge::{Approved, doc_named, doc_reached};
+use crate::plugin_bridge::{Approved, doc_named, doc_reached, folders_up};
 use crate::plugin_cards::folder_of;
 use crate::plugin_folders::Given;
 use crate::plugin_items::readers;
@@ -25,13 +29,47 @@ struct Under<'a> {
     folder: Option<FolderId>,
 }
 
+impl Under<'_> {
+    fn holds(&self, state: &State, one: &Kept) -> bool {
+        match (self.kept, self.folder) {
+            (Some(kept), _) => kept.id == one.id,
+            (None, Some(folder)) => {
+                folders_up(state, folder_of(state, one)).contains(&folder.to_string())
+            }
+            (None, None) => false,
+        }
+    }
+}
+
 struct Ground<'a> {
     state: &'a State,
     paths: &'a Paths,
     computer: &'a DeviceId,
+    cache: OnceCell<Option<Cache>>,
+    book: OnceCell<Option<Book>>,
 }
 
 impl<'a> Ground<'a> {
+    fn new(state: &'a State, paths: &'a Paths, computer: &'a DeviceId) -> Self {
+        Self {
+            state,
+            paths,
+            computer,
+            cache: OnceCell::new(),
+            book: OnceCell::new(),
+        }
+    }
+
+    fn cache(&self) -> Option<&Cache> {
+        let open = || Cache::open(self.paths.cache()).ok().flatten();
+        self.cache.get_or_init(open).as_ref()
+    }
+
+    fn book(&self) -> Option<&Book> {
+        let open = || Book::open(&self.paths.mirrors(), &tisty_core::machine::here()?).ok();
+        self.book.get_or_init(open).as_ref()
+    }
+
     fn under(&self, at: Bar, id: &str) -> Option<Under<'a>> {
         match at {
             Bar::Doc => {
@@ -62,15 +100,30 @@ impl<'a> Ground<'a> {
             docs: [kept.id].into(),
             ..read
         };
-        let cache = Cache::open(self.paths.cache()).ok().flatten();
         let sight = Sight {
             state: self.state,
             root: &self.paths.docs(),
-            cache: cache.as_ref(),
+            cache: self.cache(),
             computer: self.computer,
             reaches: &|one| doc_reached(self.state, record, one),
         };
         !only.over(&sight).picked.is_empty()
+    }
+
+    fn stands_as_asked(&self, record: &Installed, when: &When, under: &Under<'_>) -> bool {
+        let Some(asked) = when.mirror else {
+            return true;
+        };
+        self.book().is_some_and(|book| {
+            let here = kept::Here {
+                state: self.state,
+                root: &self.paths.docs(),
+                cache: self.cache(),
+                computer: self.computer,
+                book,
+            };
+            here.stand(record, &|one| under.holds(self.state, one)) == Some(asked)
+        })
     }
 
     fn met(
@@ -87,7 +140,9 @@ impl<'a> Ground<'a> {
         let over = under.folder.and_then(|folder| given.over(folder));
         let holds = |record: &Installed, when: &When| {
             let shown = over.is_some_and(|(_, plugin)| plugin == record.id);
-            (when.folder.is_none() || shown) && self.is_as_asked(record, when, under.kept)
+            (when.folder.is_none() || shown)
+                && self.is_as_asked(record, when, under.kept)
+                && self.stands_as_asked(record, when, &under)
         };
         let reading = records.iter().filter(|one| readers.contains(&one.id));
         reading
@@ -120,11 +175,7 @@ pub fn plugin_bars_met(
     let mut records = approved.records();
     records.retain(|one| plugins.contains(&one.id));
     let given = Given::read(&state, &paths.private(), &cache);
-    let ground = Ground {
-        state: &state,
-        paths: &paths,
-        computer: &computer,
-    };
+    let ground = Ground::new(&state, &paths, &computer);
     ground.met(&records, (at, &id), &given, |record| {
         let manifest = crate::plugin_open::approved_manifest(&cache, record);
         manifest.map_or_else(Vec::new, |one| one.contributes.bars)
