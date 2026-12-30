@@ -516,9 +516,22 @@ fn a_yes_this_computer_cannot_write_down_is_told_by_half() {
     let doc = desk.room.doc("Trip");
     desk.shows(&record, of(&[&doc], "out"));
     let home = Looked::of(&desk.room.session).home();
-    std::fs::write(&home, "a file where the folder goes").unwrap();
+    // It is read as before and cannot be written, which a file in the way of the folder is not on every system.
+    std::fs::create_dir_all(home.join("book.lock")).unwrap();
     assert_eq!(desk.agrees(&record).unwrap_err(), "mirrorsHalf");
     assert_eq!((desk.sets(), desk.room.now().0.mirrors().count()), (1, 1));
+}
+
+#[test]
+fn a_yes_over_what_this_computer_cannot_read_is_not_told_as_a_change() {
+    let mut desk = Desk::new(&["out"]);
+    let record = holding(EVERY);
+    let doc = desk.room.doc("Trip");
+    desk.shows(&record, of(&[&doc], "out"));
+    let home = Looked::of(&desk.room.session).home();
+    std::fs::create_dir_all(home.join("book.json")).unwrap();
+    assert_eq!(desk.agrees(&record).unwrap_err(), "unwritable");
+    assert_eq!(desk.sets(), 0);
 }
 
 #[test]
