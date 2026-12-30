@@ -12,7 +12,7 @@ use tisty_core::api::programs::held_drafts::{
     self, Base, By, Draft, HeldDrafts, Holding, Landing, Sent, Stands, To, Twin,
 };
 use tisty_core::model::Kept;
-use tisty_markdown::diagrams::{Place, Seek, sought_in, still_sought};
+use tisty_markdown::diagrams::{Place, Seek, as_read, sought_in, still_sought};
 use tisty_plugin::calls::drafts::{
     DraftCard, DraftFor, DraftState, DraftsDrop, DraftsGet, DraftsHold, DraftsSave, LONGEST_HELD,
     TheBlock, WhenClosed,
@@ -264,8 +264,11 @@ impl Desk<'_> {
             _ => None,
         };
         let base = base.map(|base| self.with_twin(base));
-        if let (Some(id), To::Block { .. }, None, Some(now)) = (&draft, &to, print, &base) {
-            let put = self.drafts.put_by(&self.key, self.writer, id, now);
+        // What the page says was there may be words of its own that never got to the block.
+        let there = |base: &&Base| now.as_deref().map(as_read) == Some(as_read(&base.text));
+        let says = base.as_ref().filter(there);
+        if let (Some(id), To::Block { .. }, None, Some(says)) = (&draft, &to, print, says) {
+            let put = self.drafts.put_by(&self.key, self.writer, id, says);
             put.map_err(refused)?;
         }
         let said = Holding {

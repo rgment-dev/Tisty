@@ -130,6 +130,9 @@ export function holdsBlock({ holding, lacks, landed }: Block): {
   const onHeld = async (method: string, args: unknown, value: unknown) => {
     if (method === GET) {
       const { items } = value as ListOfDraftCard;
+      // One left from another time is saved or let go of by its name too.
+      for (const { draft, text, to } of items)
+        if ("block" in to && !held.has(draft)) held.set(draft, text);
       if (unheld === null && (args as DraftsGetArgs).of === undefined)
         lacks(items.some(({ to }) => "block" in to));
       return;

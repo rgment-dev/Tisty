@@ -143,6 +143,9 @@ export default function BlockWindow({ shown, onAgain }: Props) {
   // The write on its way, if any: Tisty never goes unasked before it lands, nor over one that did not.
   const landing = useRef<Promise<void> | null>(null);
 
+  // What Tisty would not hold is in the block by now, whoever wrote it.
+  const wrote = useRef<(now: string) => Promise<void>>(async () => {});
+
   const landed = (now: string) => {
     source.current = now;
     setNote(null);
@@ -278,6 +281,7 @@ export default function BlockWindow({ shown, onAgain }: Props) {
       lacks: (now) => setUnsaved(now || words !== null),
       landed: written,
     });
+    wrote.current = drafts.wrote;
     methods[BLOCK_HOLD] = {
       permission: BLOCKS,
       run: async (args) => {
@@ -409,6 +413,7 @@ export default function BlockWindow({ shown, onAgain }: Props) {
       .then((says) => {
         if (says === null) {
           landed(now);
+          void wrote.current(now).catch(() => {});
           return ended("done");
         }
         source.current = says;

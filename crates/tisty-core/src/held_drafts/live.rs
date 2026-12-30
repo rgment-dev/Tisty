@@ -2,6 +2,8 @@ use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use tisty_markdown::diagrams::as_read;
+
 use super::file::{self, Read, named};
 use super::landing::change;
 use super::{
@@ -9,7 +11,6 @@ use super::{
     WhenClosed,
 };
 use crate::Result;
-use crate::merge::bytes::alike;
 
 // Past these, the draft is written whole again so that reading it stays quick and it takes little more than its words.
 const LINES: usize = 1000;
@@ -388,7 +389,8 @@ impl Live {
         let Some(page) = page.and_then(|pages| pages.get_mut(&named(home, id))) else {
             return false;
         };
-        let is_its_own = page.before.iter().any(|one| alike(one, &now.text));
+        let says = as_read(&now.text);
+        let is_its_own = page.before.iter().any(|one| as_read(one) == says);
         if let Some(said) = page.said.as_mut().filter(|_| is_its_own) {
             said.base = Some(now.clone());
         }

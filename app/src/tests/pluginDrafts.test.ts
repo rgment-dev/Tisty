@@ -294,6 +294,20 @@ describe("in the window of a block", () => {
     expect(lacks).toHaveBeenLastCalledWith(true);
   });
 
+  it("one left from another time is saved or let go of like one held here", async () => {
+    for (const [method, value] of [
+      ["drafts.save", { answer: "done" }],
+      ["drafts.drop", { answer: "done" }],
+    ] as const) {
+      const { holding, lacks, landed, onHeld } = block();
+      await onHeld("drafts.get", {}, { items: [card("a", "one")], next: null });
+      await onHeld(method, { draft: "a" }, value);
+      expect(lacks.mock.calls).toEqual([[true], [false]]);
+      expect(landed.mock.calls).toEqual(method === "drafts.save" ? [["one"]] : []);
+      expect(holding).not.toHaveBeenCalled();
+    }
+  });
+
   it("hears that words were refused before the page does, and not once its page was stopped", async () => {
     const said: string[] = [];
     const onUnheld = async (method: string) => void said.push(method);
