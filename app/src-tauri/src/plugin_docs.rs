@@ -33,14 +33,18 @@ use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part};
 use crate::plugin_bridge::why::{because, told, unread};
 use crate::plugin_bridge::{
-    Refused, admitted, caught_up, class_kept, doc_judged, doc_named, doc_writable, folders_up,
-    json, linked_to, own_kinds,
+    Refused, admitted, caught_up, class_kept, doc_judged, doc_named, doc_within, doc_writable,
+    folders_up, json, linked_to, own_kinds,
 };
 use crate::plugin_capture::Captures;
 use crate::plugin_sheets::Sheets;
 use crate::to_window::{ToWindow, wrote_beyond, wrote_in};
 use crate::viewing::Stirred;
 use crate::{Refusal, Session};
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_many.rs"]
+pub mod many;
 
 pub const PERMISSION: &str = "docs.write";
 
@@ -116,6 +120,7 @@ pub fn call(
     let said = Asked {
         session,
         record,
+        opens: PERMISSION,
         hand,
         stopped,
     };
@@ -147,6 +152,7 @@ pub fn leaving(
     let said = Asked {
         session,
         record,
+        opens: PERMISSION,
         hand,
         stopped,
     };
@@ -301,6 +307,8 @@ struct Change {
 struct Asked<'a> {
     session: &'a Mutex<Session>,
     record: &'a Installed,
+    /// The permission whose reach these documents are judged by.
+    opens: &'static str,
     hand: &'a Hand,
     stopped: &'a dyn Fn() -> bool,
 }
@@ -451,7 +459,7 @@ impl Asked<'_> {
     ) -> Result<Change, Fault> {
         let root = now.paths.docs();
         let kept = doc_named(&now.state, id)
-            .filter(|kept| doc_writable(&now.state, self.record, kept))
+            .filter(|kept| doc_within(&now.state, self.record, kept, self.opens))
             .ok_or(Refused::Missing)?;
         open_to_change(now, kept)?;
         let class = policy::class_held(&root, &now.state, kept);

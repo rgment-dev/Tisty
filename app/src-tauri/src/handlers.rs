@@ -100,11 +100,11 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::plugin_linked_approve,
         answers::plugins::plugin_linked_approved,
         answers::plugins::plugin_linked_withdraw,
-        plugin_bridge::plugin_linked_yes,
-        plugin_bridge::plugin_agents_yes,
-        plugin_bridge::plugin_agents_write,
-        plugin_bridge::plugin_agents_hook,
-        plugin_bridge::plugin_agents_entry,
+        plugin_bridge::agents::plugin_linked_yes,
+        plugin_bridge::agents::plugin_agents_yes,
+        plugin_bridge::agents::plugin_agents_write,
+        plugin_bridge::agents::plugin_agents_hook,
+        plugin_bridge::agents::plugin_agents_entry,
         plugin_bridge::process::plugin_agents_try,
         plugin_bridge::process::plugin_process_yes,
         plugin_bridge::process::plugin_runs,
@@ -161,6 +161,16 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         plugin_open::plugins_open,
         plugin_open::plugins_in_force,
         plugin_save::plugin_save,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_forget,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_page_gone,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_pick,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_placed::plugin_placed_yes,
         plugin_copy::plugin_copy,
         plugin_cards::plugin_card,
         plugin_cards::plugin_card_place,

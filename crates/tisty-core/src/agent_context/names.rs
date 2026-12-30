@@ -1,6 +1,6 @@
 //! What a text names by the id or the file of something the person keeps from agents, and what is told in its place.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use super::About;
@@ -154,6 +154,20 @@ impl Gate<'_> {
             },
             Some((_, Standing::Away)) | None => Sight::Nothing,
         }
+    }
+
+    /// Whether words left earlier lead to what may no longer be told, or name it by its id or its file.
+    pub(super) fn leads_out_of_sight(&self, text: &str) -> bool {
+        let line = crate::text::drawn_line(text);
+        let gone = Cell::new(false);
+        let seen = |target: &str| {
+            let sight = self.seen(target);
+            gone.set(gone.get() || sight == Sight::Nothing);
+            sight
+        };
+        labels::hidden(&line, seen, labels::unnamed);
+        let erased = |one: &str| one.parse().is_ok_and(|id| self.state().is_erased(id));
+        gone.get() || self.names_what_is_away(&line) || runs(&line).any(erased)
     }
 
     fn addressed(&self, about: About) -> Option<String> {
