@@ -65,28 +65,40 @@ pub fn call(
         .clone();
     // Held while the person reads too: told busy after their yes, they would have read it for nothing.
     let _place = Place::taken(&SENDING, &asked.plugin)?;
+    let out = |going| letting.out(going);
+    let said = let_go(asked, letting.asks(), &paths, &out, stopped)?;
+    Ok(super::super::json(&said)?)
+}
+
+/// The one way out of a request, wherever it goes: `out` is what lets each thing leave.
+fn let_go(
+    asked: Asked,
+    asks: bool,
+    paths: &Paths,
+    out: &dyn Fn(Going) -> Result<Pass<Going>, Fault>,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Fetched, Fault> {
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(may) = asked.given {
         // Told before anyone is asked, and looked at again after the yes.
         given::open_to(&paths.private(), &asked, may)?;
     }
-    let key = || keyed(&asked, Some(&paths));
-    if !letting.asks() {
+    let key = || keyed(&asked, Some(paths));
+    if !asks {
         let key = key()?;
         let going = Going {
             asked: asked.clone(),
             from: None,
             with_key: None,
         };
-        let Going { asked, .. } = letting.out(going)?.spent();
-        let Reached { said, .. } = reached(asked, key, &paths, true, stopped)?;
-        return Ok(super::super::json(&said)?);
+        let Going { asked, .. } = out(going)?.spent();
+        return Ok(reached(asked, key, paths, true, stopped)?.said);
     }
     let with_key = match &asked.secret {
         Some(sends) => {
             // Told before anyone is asked, and read again after the yes, which may come much later.
             drop(key()?);
-            Some(named(&paths, sends)?)
+            Some(named(paths, sends)?)
         }
         None => None,
     };
@@ -97,13 +109,12 @@ pub fn call(
     };
     let send = |pass: Pass<Going>| {
         let Going { asked, .. } = pass.spent();
-        let key = keyed(&asked, Some(&paths))?;
-        let Reached { said, to } = reached(asked.clone(), key, &paths, false, stopped)?;
+        let key = keyed(&asked, Some(paths))?;
+        let Reached { said, to } = reached(asked.clone(), key, paths, false, stopped)?;
         let next = to.and_then(|to| sent_on(&asked, said.status, &to));
         Ok((said, next))
     };
-    let said = one_by_one(first, &|going| letting.out(going), &send)?;
-    Ok(super::super::json(&said)?)
+    one_by_one(first, out, &send)
 }
 
 /// `follows`: whether it goes on by itself where it is sent, which it does only when nobody is asked.
