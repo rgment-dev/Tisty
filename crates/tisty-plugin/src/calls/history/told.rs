@@ -36,7 +36,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for HistoryKeep {
     const TEXT: Text = Text {
         summary: "Keeps a version of a document or of a file of a place.",
-        description: "The person sees what is kept of a document in Settings, and may delete it there. A plugin that may not read the document is not told which version it is, and names none. That of a file of a place chosen for good stays on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with a name. For it, history.keep is asked for with no folder, and when is only now.",
+        description: "The person sees what is kept of a document in Settings, and may delete it there. A plugin that may not read the document is not told which version it is, and names none. That of a file of a place chosen for good stays on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with a name. For it, history.keep is asked for with no folder and history.read beside it, and when is only now.",
         result: "kept",
         refusals: &[
             DENIED,
@@ -75,7 +75,7 @@ impl Described for HistoryKeep {
 impl Described for HistoryList {
     const TEXT: Text = Text {
         summary: "Lists the versions there are of a document or of a file of a place, the latest first.",
-        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin keeps, and those that came from documents it may see so; with history.read for one folder of documents, also only those. The rest are not given, though the names of those that are may show that there are more. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
+        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin keeps now. None that came from a document whose history it may not see. Those left out are not told of, though the names of those that are may show that there are more. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
         result: "versions",
         refusals: &[
             DENIED,
@@ -197,7 +197,7 @@ impl Described for HistoryCompare {
 impl Described for HistoryRestore {
     const TEXT: Text = Text {
         summary: "Proposes to go back to a version of a document or of a file of a place.",
-        description: "It needs what reading it needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version. The file has to be of a place chosen for good to write in it, and mirror.obeyed or mirror.runnable is asked for when another program obeys it or runs it.",
+        description: "It needs what reading it needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version. A file needs history.read too, and has to be of a place chosen for good to write in it, and mirror.obeyed or mirror.runnable is asked for when another program obeys it or runs it.",
         result: "restored",
         refusals: &[
             NO_CLICK,

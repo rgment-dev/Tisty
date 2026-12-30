@@ -16,7 +16,7 @@ const DIARY_UNO: &str = "---\ndiary: on\n---\n\nquerido uno\n";
 const TOKEN: &str = "ghp_1234567890abcdefghijklmnopqrstuvwx";
 
 pub(super) struct Room {
-    session: Housed<Mutex<Session>>,
+    pub(super) session: Housed<Mutex<Session>>,
 }
 
 pub(super) struct Page {
@@ -206,6 +206,7 @@ impl Room {
             version: None,
             at: jiff::Timestamp::from_second(1_800_000_000 + second).unwrap(),
             room: u64::MAX,
+            blind: false,
         };
         match named::keep(&paths.docs(), paths.data(), &page.file, &ask).unwrap() {
             named::Kept::As(print) => print,
@@ -261,6 +262,25 @@ impl Room {
             ..Filed::default()
         };
         self.commit(Op::DocMove { id: page.id, d });
+    }
+
+    pub(super) fn hang(&self, page: &Page, from: &Page) {
+        let d = Filed {
+            page_of: Some(Some(from.id)),
+            ..Filed::default()
+        };
+        self.commit(Op::DocMove { id: page.id, d });
+    }
+
+    pub(super) fn lock(&self, page: &Page) {
+        self.commit(Op::DocLock { id: page.id });
+    }
+
+    pub(super) fn throw_out(&self, page: &Page) {
+        self.commit(Op::DocTrash {
+            id: page.id,
+            with: None,
+        });
     }
 
     fn reads_back(&self, page: &Page, body: &str) -> Option<Vec<u8>> {

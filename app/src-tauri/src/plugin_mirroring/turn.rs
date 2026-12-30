@@ -292,11 +292,6 @@ impl Table<'_> {
         if set.print() != owner.print {
             return Err(Why::Unagreed);
         }
-        let folder = owner.union.of.folder;
-        let sees = |one: &str| folder.is_none_or(|id| folder_seen(seen.state(), &record, id, one));
-        if !needs(ways).all(sees) {
-            return Err(Why::Moving);
-        }
         // Looked at anew for each file: a distribution may have been shut down since, and a folder be another one.
         let stands = self.ground.looks(|on| {
             let places = BTreeSet::from([(by.clone(), place.to_owned())]);
@@ -308,6 +303,11 @@ impl Table<'_> {
             }
         });
         stands.unwrap_or(Err(Why::Failed))?;
+        let folder = owner.union.of.folder;
+        let sees = |one: &str| folder.is_none_or(|id| folder_seen(seen.state(), &record, id, one));
+        if !needs(ways).all(sees) {
+            return Err(Why::Moving);
+        }
         Ok(record)
     }
 }

@@ -78,8 +78,10 @@ fn source(one: &Thing, act: Act) -> Option<Side> {
     }
 }
 
-/// The print of the file, and all it says unless it is a long one.
-fn on_disk(one: &Thing) -> Result<Option<(String, Option<Vec<u8>>)>, Why> {
+/// The print of a file, and all it says unless it is a long one.
+type Seen = (String, Option<Vec<u8>>);
+
+fn on_disk(one: &Thing) -> Result<Option<Seen>, Why> {
     let long = match std::fs::metadata(&one.at) {
         // A pipe would keep whoever reads it waiting for good.
         Ok(meta) if !meta.is_file() => return Err(Why::Failed),
