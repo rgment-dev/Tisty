@@ -963,6 +963,10 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window
             .state::<answers::paging::Placing>()
             .forget(window.label());
+        #[cfg(tisty_flag = "plugin_api_next")]
+        window
+            .state::<plugin_next::live::Watches>()
+            .forget(window.label());
     }
     if window.label() == "quick" {
         if let tauri::WindowEvent::Focused(false) = event {

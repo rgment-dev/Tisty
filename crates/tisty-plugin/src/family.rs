@@ -23,6 +23,10 @@ pub struct Door {
     pub may: &'static [&'static str],
     /// Whether it hands over what something says and changes nothing, so it is judged again right before it does.
     pub gives: bool,
+    /// Whether a read only gains: watched, it is told what came since and not all of it again.
+    pub grows: bool,
+    /// Whether a read looks past what Tisty holds, as in a folder of the person's: nothing says when that moves, so it is not watched.
+    pub outside: bool,
     /// A call that waits is not there for a plugin.
     pub ready: bool,
 }

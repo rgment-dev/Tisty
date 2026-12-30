@@ -319,3 +319,277 @@ fn the_words_of_a_day_the_document_has_not_are_gone() {
     assert_eq!(without_words(MONTH, By::Days, 2), Err(Unchanged::Gone));
     assert_eq!(shown_words(MONTH, By::Days, 2), Err(Unchanged::Gone));
 }
+
+fn sheets() -> Vec<(&'static str, Vec<&'static str>, &'static str, &'static str)> {
+    let bread = "> [!IDEA] 2026-12-20 09:30 · teal\n> Bread";
+    let trip = "> [!IDEA] 2026-12-21 10:15 · coral\n> July   \n>\n> and a map";
+    let milk = "> [!IDEA] 2026-12-22 08:00 · lime · right\n> Milk, ñandú y 🚀";
+    let windows = "> [!IDEA] 2026-12-21 10:15 · coral\r\n> July   \r\n>\r\n> and a map";
+    vec![
+        ("# Ideas", vec![bread, trip, milk], "\n\n", "\n"),
+        ("# Ideas", vec![windows, windows], "\r\n\r\n", "\r\n"),
+        ("# Ideas", vec![bread, milk, bread, bread], "\n\n", "\n"),
+        (
+            "---\nview: notes\n---\n\n# Ideas\n\nLoose,   with spaces.\n\n```\n> [!IDEA] pink\n> code\n```",
+            vec![bread, "> [!IDEA] pink\n> ~~~\n> left open", milk],
+            "\n\n",
+            "\n",
+        ),
+        (
+            "# Ideas",
+            vec![
+                "> [!idea] 2026-12-20 09:30 · teal\n>no space",
+                "  > [!Idea] 2026-12-21 10:15 · coral\n  > indented",
+                "> [!IDEA]\n> no heading",
+                "> [!IDEA] Groceries\n> a lazy line\ngoes on",
+                "> [!IDEA] 2026-12-21 · pink",
+                "> [!IDEA] blue\n> One\n\nLoose after it.",
+            ],
+            "\n\n",
+            "\n",
+        ),
+        ("# Ideas", vec![bread, windows, milk], "\n\n", "\n"),
+        ("# Ideas", vec![bread, trip, milk], "\n\n\n", "\n"),
+        ("\u{feff}# Ideas", vec![bread, trip, milk], "\n\n", ""),
+        ("# Ideas", vec![bread, trip, milk], "\n\n", "\n\n\n"),
+    ]
+}
+
+fn whole(head: &str, ideas: &[&str], between: &str, end: &str) -> String {
+    let each: Vec<&str> = std::iter::once(head).chain(ideas.iter().copied()).collect();
+    format!("{}{end}", each.join(between))
+}
+
+// The first entry of a sheet is what it says before its notes, when it says something.
+fn first_note(body: &str) -> usize {
+    let all = entries(body, By::Notes);
+    all.iter().position(|one| one.heading.is_some()).unwrap()
+}
+
+#[test]
+fn not_a_byte_changes_around_the_note_that_does() {
+    for (head, ideas, between, end) in sheets() {
+        let body = whole(head, &ideas, between, end);
+        let from = first_note(&body);
+        for nth in 0..ideas.len() {
+            let mut left = ideas.clone();
+            left.remove(nth);
+            let place = At {
+                entry: from + nth,
+                piece: None,
+            };
+            assert_eq!(
+                without(&body, By::Notes, place).unwrap(),
+                whole(head, &left, between, end)
+            );
+            for to in [
+                Changed::default(),
+                Changed {
+                    text: Some("Other\n\nwords"),
+                    titled: true,
+                    ..Changed::default()
+                },
+                Changed {
+                    text: Some(""),
+                    ..Changed::default()
+                },
+                Changed {
+                    hue: Some(Some("blue")),
+                    ..Changed::default()
+                },
+            ] {
+                let made = changed(&body, By::Notes, place, &to).unwrap();
+                let start = whole(head, &ideas[..nth], between, between);
+                let rest = whole("", &ideas[nth + 1..], between, end);
+                assert!(made.starts_with(&start) && made.ends_with(&rest), "{made}");
+                let its = &made[start.len()..made.len() - rest.len()];
+                match to == Changed::default() {
+                    true => assert_eq!(its, ideas[nth]),
+                    false => assert!(
+                        its != ideas[nth] || to.text == Some("") || its.contains("blue"),
+                        "{its}"
+                    ),
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn not_a_byte_changes_around_the_day_or_the_section_that_does() {
+    let day = "# May\r\n\r\n\r\n## Day 3\nGlued.\n> [!IDEA] pink\n> note\n\n\n## Day 2\r\n\r\nTwo.  \r\n\r\n## Day 1\n\nOne.\n\n\n";
+    for by in [By::Days, By::Headings] {
+        for (id, was) in [
+            ("0.0", "Glued."),
+            ("1", "Two.  "),
+            ("1.0", "Two.  "),
+            ("2", "One."),
+        ] {
+            assert_eq!(fixed(day, by, id, "Else"), day.replace(was, "Else"), "{id}");
+        }
+        assert_eq!(
+            without(day, by, at("1")).unwrap(),
+            day.replace("## Day 2\r\n\r\nTwo.  \r\n\r\n", "")
+        );
+        assert_eq!(
+            without(day, by, at("2")).unwrap(),
+            day.replace("\r\n\r\n## Day 1\n\nOne.", "")
+        );
+        assert_eq!(
+            without_words(day, by, 0).unwrap(),
+            day.replace("Glued.\n", "\n")
+        );
+    }
+}
+
+#[test]
+fn words_put_under_a_heading_with_none_take_nothing_from_what_follows() {
+    let bare = "# T\n\n## A\n## B\n\n\n\n## C\n";
+    assert_eq!(
+        fixed(bare, By::Headings, "0", "a"),
+        "# T\n\n## A\n\na\n\n## B\n\n\n\n## C\n"
+    );
+    assert_eq!(
+        fixed(bare, By::Headings, "1", "b"),
+        "# T\n\n## A\n## B\n\nb\n\n\n\n## C\n"
+    );
+    assert_eq!(
+        fixed(bare, By::Headings, "2", "c"),
+        "# T\n\n## A\n## B\n\n\n\n## C\n\nc\n"
+    );
+}
+
+#[test]
+fn what_was_apart_from_what_goes_is_not_joined_when_it_does() {
+    let glued = "# T\n\nOne\n> [!IDEA] pink\n> note\n\nTwo\n";
+    assert_eq!(
+        without(glued, By::Headings, at("0.1")).unwrap(),
+        "# T\n\nOne\n\nTwo\n"
+    );
+}
+
+#[test]
+fn a_colour_changes_alone_and_the_title_of_a_note_is_never_lost() {
+    let hue = |sheet: &str, hue: Option<&str>, text: Option<&str>| {
+        let to = Changed {
+            text,
+            hue: Some(hue),
+            titled: true,
+        };
+        changed(sheet, By::Notes, at("0"), &to).unwrap()
+    };
+    let dated = "> [!IDEA] 2026-12-20 09:30 · Teal · left\n>no space\n";
+    assert_eq!(
+        hue(dated, Some("blue"), None),
+        dated.replace("Teal", "blue")
+    );
+    assert_eq!(hue(dated, None, None), dated.replace("Teal · ", ""));
+    let plain = "> [!IDEA] 2026-12-20\n> a\n";
+    assert_eq!(
+        hue(plain, Some("blue"), Some("b")),
+        "> [!IDEA] 2026-12-20 · blue\n> b\n"
+    );
+    let titled = "> [!IDEA] Groceries\n> milk\n";
+    assert_eq!(hue(titled, None, None), titled);
+    assert_eq!(
+        hue(titled, Some("blue"), None),
+        "> [!IDEA] blue\n> Groceries\n> milk\n"
+    );
+    assert_eq!(
+        hue(titled, Some("blue"), Some("bread")),
+        "> [!IDEA] blue\n> Groceries\n> bread\n"
+    );
+    let words = |text: &str| {
+        let to = Changed {
+            text: Some(text),
+            titled: true,
+            ..Changed::default()
+        };
+        changed(titled, By::Notes, at("0"), &to).unwrap()
+    };
+    assert_eq!(words("bread"), "> [!IDEA] Groceries\n> bread\n");
+    assert_eq!(words(""), "> [!IDEA] Groceries\n");
+    for (body, id) in [(MONTH, "0"), (MONTH, "0.0"), (":::idea\na\n:::\n", "0.0")] {
+        let to = Changed {
+            hue: Some(Some("blue")),
+            ..Changed::default()
+        };
+        assert_eq!(
+            changed(body, By::Days, at(id), &to),
+            Err(Unchanged::NotANote),
+            "{body}"
+        );
+    }
+}
+
+#[test]
+fn the_title_of_a_note_is_told_apart_from_its_words() {
+    let sheet = "> [!IDEA] Groceries\n> milk\n\n> [!IDEA] Alone\n\n> [!IDEA] teal\n> One\n";
+    let all = entries(sheet, By::Notes);
+    let said: Vec<_> = all.iter().map(|one| one.pieces[0].apart()).collect();
+    assert_eq!(
+        said,
+        [
+            (Some("Groceries"), "milk"),
+            (Some("Alone"), ""),
+            (None, "One")
+        ]
+    );
+    assert_eq!(all[2].pieces[0].hue(), Some("teal"));
+}
+
+#[test]
+fn the_id_of_a_note_outlives_every_change_made_to_it() {
+    use crate::entry_names::{Led, named, telling};
+    let text = |said| Changed {
+        text: Some(said),
+        titled: true,
+        ..Changed::default()
+    };
+    let hue = |hue| Changed {
+        hue: Some(hue),
+        ..Changed::default()
+    };
+    let changes = [
+        text("Other words"),
+        text("Other words again"),
+        hue(Some("violet")),
+        hue(None),
+        text(""),
+        text("Back"),
+    ];
+    let mut lost = Vec::new();
+    for (sheet, (head, ideas, between, end)) in sheets().into_iter().enumerate() {
+        let first = whole(head, &ideas, between, end);
+        let from = first_note(&first);
+        for nth in 0..ideas.len() {
+            let place = At {
+                entry: from + nth,
+                piece: None,
+            };
+            let mut body = first.clone();
+            let mut led = Led::default();
+            let mut read = named(&body, By::Notes, &led, None, None);
+            let ids: Vec<String> = read.named.iter().map(|one| one.id.clone()).collect();
+            let id = read.of(place).unwrap().id.clone();
+            for (step, to) in changes.iter().enumerate() {
+                body = changed(&body, By::Notes, place, to)
+                    .unwrap_or_else(|why| panic!("{why:?} {to:?} {body}"));
+                let seen = read.seen.clone();
+                read = telling(&body, By::Notes, &led, seen.as_ref());
+                if let Some(news) = &read.news {
+                    led.told(news);
+                }
+                let led_to = read.found(&id).map(|one| one.at);
+                if led_to != Some(place) {
+                    lost.push((sheet, nth, step, led_to));
+                }
+                for (at, other) in ids.iter().enumerate().filter(|(_, one)| **one != id) {
+                    let led_to = read.found(other).map(|one| one.at);
+                    assert_eq!(led_to, read.named.get(at).map(|one| one.at), "{body}");
+                }
+            }
+        }
+    }
+    assert!(lost.is_empty(), "{lost:?}");
+}

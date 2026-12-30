@@ -2,18 +2,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Call, Maybe, Text};
-use crate::family::{Family, hears, reads, writes};
+use crate::family::{Family, hears, reads};
 
 pub const LONGEST_METHOD: usize = 64;
 pub const LONGEST_WATCH: usize = 64;
 pub const TOLD_WITHIN_MS: u64 = 10_000;
+pub const READ_WITHIN_MS: u64 = 30_000;
 
 pub const FAMILY: Family = Family {
     permissions: &[],
     doors: &[
-        reads("live.watch", &[]),
-        hears("live.changed", &[]),
-        writes("live.drop", &[]),
+        reads("live.watch", &[]).ready(),
+        hears("live.changed", &[]).ready(),
+        reads("live.drop", &[]).ready(),
     ],
 };
 
