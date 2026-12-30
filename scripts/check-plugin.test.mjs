@@ -2094,6 +2094,9 @@ test("the kit of the next minor", async (t) => {
     const drawn = (name, icon) => packageOf(`it draws ${name}/package`, { files: view(), manifest: { api: "1.1.0", tisty: ">=1.62.0", contributes: { views: [{ id: "open", title: "Open", icon, entry: "view.html" }] } } });
     assert.deepEqual(readNext(drawn("its own icon", "path:M3 3h18v18")).refused ?? [], []);
     assert.match((readNext(drawn("a link for an icon", "path:url(#a)")).refused ?? []).join("\n"), /is "path:url\(#a\)", which is none of manifest\.icons/);
+    const { isDrawn } = await its("reading.mjs");
+    for (const icon of ["path:M3 3 21 21", "path:M18 12a6 6 0 01-12 0", "path:M.5.5l-1-1"]) assert.ok(isDrawn(icon), icon);
+    for (const icon of ["path:M3 3", "path:M3 3h", "path:M3 3l5", "path:M99 99h1", "path:M0 0h99999", "path:M3 3\u017f1 1 1 1", `path:M0 0${"h1".repeat(512)}`]) assert.ok(!isDrawn(icon), icon);
   });
 
   await t.test("a watch misses nothing said before its name, joins what comes after and hears no more once stopped", async () => {

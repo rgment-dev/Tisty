@@ -17,12 +17,6 @@ use crate::contributes::ICONS;
 use crate::manifest::hidden_or_reordering;
 use crate::trees::{Tree, takes_a_name};
 
-#[cfg(all(feature = "contract", not(tisty_flag = "plugin_api_next")))]
-const OF_TISTY: &str =
-    "One of the icons the manifest may name, in place of the one Tisty gives it.";
-#[cfg(all(feature = "contract", tisty_flag = "plugin_api_next"))]
-const OF_TISTY: &str = "One of the icons Tisty has, in place of the one it gives it.";
-
 pub const MOST_ROWS: usize = 5_000;
 pub const MOST_LEVELS: usize = 6;
 pub const MOST_BYTES: usize = 512 * 1024;
@@ -175,7 +169,7 @@ pub struct TreeDocs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "contract", schemars(with = "Maybe<TreeNoteOf>"))]
     pub note: Option<TreeNoteOf>,
-    /// One of the icons Tisty has, in place of the one it gives each.
+    /// One of the icons the manifest may name, in place of the one Tisty gives each.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "contract", schemars(with = "Maybe<String>"))]
     pub icon: Option<String>,
@@ -271,7 +265,7 @@ pub enum TreeRow {
             feature = "contract",
             schemars(
                 with = "Maybe<String>",
-                description = OF_TISTY
+                description = "One of the icons the manifest may name, in place of the one Tisty gives it."
             )
         )]
         icon: Option<String>,
