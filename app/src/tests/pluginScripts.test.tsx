@@ -288,6 +288,7 @@ describe("scripts a plugin asks the person to approve", () => {
           answers: [{ rows: [{ ...says("It took too long."), on: "late", code: 1 }] }],
         }),
       ],
+      [line("about", { about: "tool_name" })],
     ];
     const named = lines.map((one, at) => script({ name: `${at}.sh`, lines: one }));
     call.mockResolvedValue(sheet({ scripts: named }));
@@ -311,8 +312,10 @@ describe("scripts a plugin asks the person to approve", () => {
       [t("pluginScriptWay"), t("pluginScriptPlain")].join(" · "),
       [t("pluginScriptWay"), t("pluginScriptMayCode"), t("pluginScriptMayQuiet")].join(" · "),
       [t("pluginScriptWay"), t("pluginScriptMaySay"), t("pluginScriptMayCode")].join(" · "),
+      [t("pluginScriptWay"), t("pluginScriptMayAbout")].join(" · "),
     ]);
-    expect(folds.map((one) => one.open)).toEqual([false, false, false, true, true, false, false]);
+    const open = folds.map((one, at) => (one.open ? at : -1)).filter((at) => at >= 0);
+    expect(open).toEqual([3, 4]);
     expect(screen.getAllByText(t("pluginScriptHides"))).toHaveLength(2);
     await userEvent.click(button("pluginScriptsNo"));
   });

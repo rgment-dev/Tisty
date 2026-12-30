@@ -56,9 +56,10 @@ export interface ScriptAsked {
    */
   readonly lines?: readonly ScriptLine[];
   /**
-   * What it hangs from: a document, one of its entries, a task or a folder the plugin may read.
-   * When that is deleted, here or on another computer, the approval goes with it, as with
-   * processes.drop. Left out, it hangs from nothing.
+   * What it hangs from: a document, one of its entries, a task or a folder the plugin may read. An
+   * entry counts as its document. While that is in the trash the script does not run. Once it is
+   * deleted for good, here or on another computer, the approval goes with it, as with
+   * processes.drop. Tisty sees to it while it is open. Left out, it hangs from nothing.
    */
   readonly of?: Thing;
   /**
@@ -139,9 +140,9 @@ export interface ScriptLine {
   readonly line: string;
   /**
    * The field of what the caller sends in that says what the call is for, such as the name of a
-   * tool. Its value is kept with the run, short and in one line, for the person to know it by, and
-   * nothing else of what came. To look at it, the caller has the same time and the same limits as
-   * for the conditions. Left out, nothing is kept.
+   * tool. Of its value, the plain letters, the digits and _ - . : @ are kept with the run, up to
+   * 64, for the person to know it by, and nothing else of what came. To look at it, the caller has
+   * the same time and the same limits as for the conditions. Left out, nothing is kept.
    */
   readonly about?: string;
   /**
@@ -217,6 +218,8 @@ export type ScriptState =
   | "ready"
   /** The person paused it. */
   | "paused"
+  /** What it hangs from is in the trash. It runs again once that is back. */
+  | "away"
   /** Its place is not there, leads somewhere else or was taken back. */
   | "place-missing"
   /** Its Linux distribution is no longer on this computer. */

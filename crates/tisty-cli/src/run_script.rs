@@ -244,6 +244,9 @@ fn ended(
     if taken_back(paths, plugin, name, rests) {
         taken.set(true);
     }
+    if taken.get() {
+        call.acted = None;
+    }
     let ended = match ran {
         _ if taken.get() => Ended::Quiet,
         Ok(ran) => {
@@ -440,7 +443,9 @@ impl<W: Write> Write for Legible<W> {
 fn taken_back(paths: &Paths, plugin: &str, name: &str, rests: &[Rest]) -> bool {
     let gone = match scripts::kept(&paths.plugins(), plugin, name) {
         Kept::Absent => true,
-        Kept::Here(approval) => approval.rest.is_some_and(|rest| rests.contains(&rest)),
+        Kept::Here(approval) => {
+            approval.away || approval.rest.is_some_and(|rest| rests.contains(&rest))
+        }
         Kept::Unread => false,
     };
     gone || stands(paths, plugin) == Some(false) || shut_to(paths).is_some()

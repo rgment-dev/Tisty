@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use tisty_platform::{self as platform, Current, Workplaces};
 
 use crate::agents::{extension, hook_name, hook_run};
-use crate::event::Thing;
 use crate::processes::{self, Ends, Held, NotRan, Output, Ran, Sink};
 use crate::store::write_atomic;
 use distro::There;
@@ -128,6 +127,9 @@ pub struct Approval {
     pub at: jiff::Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rest: Option<Rest>,
+    /// What it hangs from is in the trash: it goes on once that is back.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub away: bool,
     #[serde(default, skip_serializing_if = "Manner::plain")]
     pub manner: Manner,
 }
@@ -315,6 +317,7 @@ fn approved(wanted: &Wanted, at: jiff::Timestamp) -> Approval {
         seconds: wanted.seconds,
         at,
         rest: None,
+        away: false,
         manner: wanted.manner.clone(),
     }
 }
@@ -332,6 +335,7 @@ pub fn approve_all(
     at: jiff::Timestamp,
 ) -> Result<Vec<Approval>, Unfit> {
     wanted.iter().try_for_each(fits)?;
+    let _alone = alone();
     let all: Vec<Approval> = wanted.iter().map(|one| approved(one, at)).collect();
     for (one, approval) in wanted.iter().zip(&all) {
         let folder = folder(home, &one.owner);
@@ -470,28 +474,42 @@ fn leaves(folder: &Path) -> impl Iterator<Item = String> {
         .filter_map(|at| Some(at.file_name()?.to_str()?.to_ascii_lowercase()))
 }
 
-/// Takes back what hangs from something that is not there any more, for whoever asked for it.
+/// Takes back what hangs from something deleted for good, and stops what hangs from something in the trash while it is
+/// there. What this state knows nothing of stays as it is: the store may not be whole here yet.
 pub fn follow(home: &Path, state: &crate::state::State) {
-    let there = |of: &Thing| match of {
-        Thing::Task(id) => state.tasks.contains_key(id),
-        Thing::Doc(id) | Thing::Entry(id, _) => state.docs.contains_key(id),
-        Thing::Folder(id) => state.folders.contains_key(id),
-        // Only a later Tisty knows what it is.
-        Thing::Unknown(_) => true,
-    };
     for owner in owners(home) {
         for name in names(home, &owner) {
-            let Kept::Here(one) = kept(home, &owner, &name) else {
+            let _alone = alone();
+            let Kept::Here(mut one) = kept(home, &owner, &name) else {
                 continue;
             };
-            if one.manner.of.as_ref().is_some_and(|of| !there(of)) {
-                let _ = forget(home, &owner, &name);
+            let Some(of) = &one.manner.of else {
+                continue;
+            };
+            let Some(id) = of.anchor() else {
+                continue;
+            };
+            let away = state.trash.contains_key(&id);
+            let known = away || state.thing_stands(of);
+            if state.is_erased(id) {
+                let _ = forgotten(home, &owner, &name);
+            } else if known && away != one.away {
+                one.away = away;
+                let _ = written(home, &one);
             }
         }
     }
 }
 
+// What reads a yes and then writes it does so with nobody else in between.
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 pub fn set_rest(home: &Path, owner: &str, name: &str, rest: Option<Rest>) -> Result<bool, Unfit> {
+    let _alone = alone();
     let Kept::Here(mut approval) = kept(home, owner, name) else {
         return Ok(false);
     };
@@ -520,6 +538,11 @@ pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     if !fits_owner(owner) || !fits_name(name) {
         return Ok(false);
     }
+    let _alone = alone();
+    forgotten(home, owner, name)
+}
+
+fn forgotten(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
     let there_was = gone(std::fs::remove_file(record(home, owner, name)))?;
     for at in copies(home, owner, name) {
         let _ = std::fs::remove_file(at);
@@ -528,6 +551,7 @@ pub fn forget(home: &Path, owner: &str, name: &str) -> std::io::Result<bool> {
 }
 
 pub fn forget_all(home: &Path, owner: &str) -> std::io::Result<bool> {
+    let _alone = alone();
     match fits_owner(owner) {
         true => gone(std::fs::remove_dir_all(folder(home, owner))),
         false => Ok(false),
@@ -586,6 +610,9 @@ struct Checked {
 
 // The one answer to whether it would run, for whoever runs it and for whoever lists it.
 fn checked(home: &Path, approval: &Approval) -> Result<Checked, NotRun> {
+    if approval.away {
+        return Err(NotRun::Paused);
+    }
     match approval.rest {
         Some(Rest::Paused | Rest::Off) => return Err(NotRun::Paused),
         Some(Rest::PlaceTaken) => return Err(NotRun::Place),

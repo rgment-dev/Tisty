@@ -180,7 +180,7 @@ pub struct ScriptLine {
     /// What it answers its caller. The first whose conditions hold is the one that counts. Left out, all is handed on as the script writes it. When one does, nothing goes out until the script ends, and of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field, the caller has ten seconds to send in all it has, up to 16 MB, as JSON. When it is something else or does not come whole, the script does not run and the caller is told with code 1.
     #[serde(default)]
     pub answers: Maybe<Few<ScriptAnswer, MOST_ANSWERS>>,
-    /// The field of what the caller sends in that says what the call is for, such as the name of a tool. Its value is kept with the run, short and in one line, for the person to know it by, and nothing else of what came. To look at it, the caller has the same time and the same limits as for the conditions. Left out, nothing is kept.
+    /// The field of what the caller sends in that says what the call is for, such as the name of a tool. Of its value, the plain letters, the digits and _ - . : @ are kept with the run, up to 64, for the person to know it by, and nothing else of what came. To look at it, the caller has the same time and the same limits as for the conditions. Left out, nothing is kept.
     #[serde(default)]
     pub about: Maybe<Text<LONGEST_NAMED>>,
 }
@@ -197,7 +197,7 @@ pub struct ScriptAsked {
     /// In which programs it will be used and when, in a few words. The person reads them as yours, since Tisty cannot check them. No part of what they approve: a change in these words alone asks nothing. Left out, none are shown.
     #[serde(default)]
     pub used: Maybe<Text<LONGEST_USED>>,
-    /// What it hangs from: a document, one of its entries, a task or a folder the plugin may read. When that is deleted, here or on another computer, the approval goes with it, as with processes.drop. Left out, it hangs from nothing.
+    /// What it hangs from: a document, one of its entries, a task or a folder the plugin may read. An entry counts as its document. While that is in the trash the script does not run. Once it is deleted for good, here or on another computer, the approval goes with it, as with processes.drop. Tisty sees to it while it is open. Left out, it hangs from nothing.
     #[serde(default)]
     pub of: Maybe<Thing>,
     /// A place, as places.list names it. One inside a Linux distribution of WSL has the script run in that distribution, and needs platform.wsl.
@@ -289,6 +289,8 @@ pub enum ScriptState {
     Ready,
     /// The person paused it.
     Paused,
+    /// What it hangs from is in the trash. It runs again once that is back.
+    Away,
     /// Its place is not there, leads somewhere else or was taken back.
     PlaceMissing,
     /// Its Linux distribution is no longer on this computer.

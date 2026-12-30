@@ -107,6 +107,9 @@ pub struct Sheet {
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     let session = asked.app.state::<Mutex<Session>>();
+    if held(&session).behind() {
+        let _ = crate::plugin_bridge::caught_up(&session);
+    }
     let home = held(&session).paths.plugins();
     let owner = &asked.record.id;
     match asked.door.name {
@@ -356,6 +359,7 @@ fn texts(line: &Line) -> Vec<String> {
             Says::AsIs | Says::Nothing => None,
         });
     vars.chain(named)
+        .chain(line.about.clone())
         .chain(rounds)
         .chain(said.flatten())
         .collect()
@@ -408,11 +412,13 @@ fn question(
         .iter()
         .map(|taken| shown(taken, known(&taken.one.name)))
         .collect::<Result<Vec<_>, _>>()?;
-    // Other words of the plugin's do not make another question of one the person said no to.
+    // Other words do not make another question of one the person said no to, and another thing of the same name does.
     let bare: Vec<Shown> = scripts
         .iter()
-        .map(|one| Shown {
+        .zip(&new)
+        .map(|(one, taken)| Shown {
             used: None,
+            hangs: taken.one.manner.of.clone().map(String::from),
             ..one.clone()
         })
         .collect();
@@ -519,6 +525,7 @@ fn state_of(one: Stands) -> ScriptState {
     match one {
         Stands::Runs => ScriptState::Ready,
         Stands::Paused => ScriptState::Paused,
+        Stands::Away => ScriptState::Away,
         Stands::PlaceTaken | Stands::PlaceGone => ScriptState::PlaceMissing,
         Stands::DistroGone => ScriptState::DistroMissing,
         Stands::Changed => ScriptState::Changed,

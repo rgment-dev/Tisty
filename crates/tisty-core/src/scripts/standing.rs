@@ -10,6 +10,8 @@ use crate::agents::{self, HookYes, Ledger, hook_run};
 pub enum State {
     Runs,
     Paused,
+    /// What it hangs from is in the trash.
+    Away,
     /// The person took back the folder it runs in.
     PlaceTaken,
     /// The folder it runs in is not there, or leads somewhere else.
@@ -74,6 +76,7 @@ fn state(home: &Path, approval: &Approval) -> State {
     seen.place.take_if(|one| one.on_a_distros_share());
     match checked(home, &seen) {
         Ok(_) => State::Runs,
+        Err(NotRun::Paused) if approval.away => State::Away,
         Err(NotRun::Paused) => State::Paused,
         Err(NotRun::Place) if approval.rest == Some(Rest::PlaceTaken) => State::PlaceTaken,
         Err(NotRun::Place) => State::PlaceGone,

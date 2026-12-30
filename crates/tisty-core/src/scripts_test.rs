@@ -4,6 +4,7 @@ use std::time::Instant;
 use tisty_platform::{Current, Facts, Tether};
 
 use super::*;
+use crate::event::Thing;
 
 struct Home {
     home: tempfile::TempDir,
@@ -206,7 +207,7 @@ fn what_stops_with_its_owner_goes_on_with_it_and_what_the_person_paused_does_not
 }
 
 #[test]
-fn a_script_goes_with_what_it_hangs_from_and_no_other_does() {
+fn a_script_waits_with_what_it_hangs_from_in_the_trash_and_goes_with_it_for_good() {
     use crate::event::{DeviceId, DocAdd, Event, Op};
     let home = Home::new();
     let mut state = crate::State::default();
@@ -232,32 +233,65 @@ fn a_script_goes_with_what_it_hangs_from_and_no_other_does() {
         born_open: false,
     };
     tell(&mut state, Op::DocAdd { id: doc, d });
+    let (leaf, script) = pick("true", "exit 0");
+    let named = |one: &str| leaf.replacen('s', one, 1);
     let hung = |name: &str, of: Option<Thing>| {
-        let (_, script) = pick("true", "exit 0");
-        let mut one = wanted("caller", name, &script);
+        let mut one = wanted("caller", &named(name), &script);
         one.manner.of = of;
         home.approves(&one)
     };
-    let approval = hung("doc.sh", Some(Thing::Doc(doc)));
-    hung("entry.sh", Some(Thing::Entry(doc, "one".into())));
-    hung("later.sh", Some(Thing::Unknown("star:1".into())));
-    hung("free.sh", None);
+    let approval = hung("doc", Some(Thing::Doc(doc)));
+    hung("entry", Some(Thing::Entry(doc, "one".into())));
+    hung("later", Some(Thing::Unknown("star:1".into())));
+    hung("free", None);
     let left = || -> Vec<String> {
         let all = standing(home.home(), "caller");
         all.into_iter().map(|one| one.name).collect()
     };
 
+    let stands = |name: &str| {
+        let all = standing(home.home(), "caller");
+        all.into_iter()
+            .find(|one| one.name == named(name))
+            .unwrap()
+            .state
+    };
+
+    follow(home.home(), &crate::State::default());
     follow(home.home(), &state);
     assert_eq!(left().len(), 4);
-    let mut elsewhere = wanted("caller", "doc.sh", &pick("true", "exit 0").1);
+    assert_eq!(stands("doc"), State::Runs);
+    let mut elsewhere = wanted("caller", &named("doc"), &script);
     assert!(!approval.covers(&elsewhere));
     elsewhere.manner.of = Some(Thing::Doc(doc));
     assert!(approval.covers(&elsewhere));
 
+    set_rest(home.home(), "caller", &named("entry"), Some(Rest::Paused)).unwrap();
+    let trash = Op::DocTrash {
+        id: doc,
+        with: None,
+    };
+    tell(&mut state, trash);
+    follow(home.home(), &state);
+    follow(home.home(), &crate::State::default());
+    assert_eq!(left().len(), 4);
+    assert_eq!(stands("doc"), State::Away);
+    assert_eq!(stands("entry"), State::Away);
+    assert_eq!(stands("free"), State::Runs);
+    let Kept::Here(now) = kept(home.home(), "caller", &named("doc")) else {
+        panic!("it was lost in the trash");
+    };
+    assert_eq!(home.refused(&now), NotRun::Paused);
+
+    tell(&mut state, Op::DocRestore { id: doc });
+    follow(home.home(), &state);
+    assert_eq!(stands("doc"), State::Runs);
+    assert_eq!(stands("entry"), State::Paused);
+
     tell(&mut state, Op::DocDelete { id: doc });
     follow(home.home(), &state);
-    assert_eq!(left(), ["free.sh", "later.sh"]);
-    assert_eq!(kept(home.home(), "caller", "doc.sh"), Kept::Absent);
+    assert_eq!(left(), ["free", "later"].map(named));
+    assert_eq!(kept(home.home(), "caller", &named("doc")), Kept::Absent);
 }
 
 #[test]

@@ -745,6 +745,42 @@ fn what_the_person_takes_back_ends_a_script_that_is_running_and_all_it_started()
     }
 }
 
+#[test]
+fn a_script_stopped_half_way_is_not_kept_as_one_that_stopped_its_caller() {
+    let home = Home::new();
+    home.installed(&["processes.keep"]);
+    let mut manner = by_a_field();
+    let row = Row {
+        on: On::AnyOther,
+        output: Answer::Nothing,
+        errors: Answer::Nothing,
+        code: Some(2),
+        repeat: None,
+        stops: true,
+    };
+    manner.lines[0].answers = vec![Table {
+        when: Vec::new(),
+        rows: Some(vec![row]),
+    }];
+    let wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: NAME.to_string(),
+        script: ": > \"$ROOM/begun\"\nsleep 90\n".to_string(),
+        place: None,
+        distro: None,
+        seconds: 120,
+        manner,
+    };
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    let child = home.start(&["run-script", "--name", &format!("{KEY}:told")]);
+    assert!(appears(&home.at("begun"), LONG), "it never began");
+    home.paused();
+    quiet(&child.wait_with_output().unwrap());
+    let runs = home.calls();
+    assert_eq!(runs.len(), 1);
+    assert_eq!((runs[0].outcome, runs[0].acted), (Outcome::TurnedOff, None));
+}
+
 // Gives cmd its words just as they are, where a list of them would come with quotes of its own.
 const HANDS_CMD: &str =
     "exit (Start-Process cmd -ArgumentList $env:HANDED -NoNewWindow -Wait -PassThru).ExitCode";

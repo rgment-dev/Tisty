@@ -17,6 +17,7 @@ interface Props {
 const STATE = {
   ready: "pluginScriptReady",
   paused: "pluginScriptPaused",
+  away: "pluginScriptAway",
   "place-missing": "pluginScriptPlaceMissing",
   "distro-missing": "pluginScriptDistroMissing",
   changed: "pluginScriptChanged",

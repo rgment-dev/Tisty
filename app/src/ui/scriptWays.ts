@@ -44,6 +44,7 @@ export function inShort(lines: readonly ScriptLine[]): string {
     [rows.some(quiets), "pluginScriptMayQuiet"],
     [rows.some(hushes), "pluginScriptMayHush"],
     [lines.some(({ vars }) => Object.keys(vars).length > 0), "pluginScriptMayVars"],
+    [lines.some(({ about }) => about !== undefined), "pluginScriptMayAbout"],
   ];
   const said = facts.filter(([holds]) => holds).map(([, word]) => t(word));
   const many =

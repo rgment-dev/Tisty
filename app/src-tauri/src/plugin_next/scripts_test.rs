@@ -263,6 +263,27 @@ fn what_a_script_hangs_from_is_named_to_the_person_and_told_back_to_the_plugin()
 }
 
 #[test]
+fn a_no_to_a_script_of_one_thing_is_no_no_to_that_of_another_of_the_same_name() {
+    let home = tempfile::tempdir().unwrap();
+    let prints = [ulid::Ulid::generate(), ulid::Ulid::generate()].map(|id| {
+        ["Notes", "Notes, renamed"].map(|title| {
+            let hung = |_: &Thing| Ok((event::Thing::Task(id), title.to_owned()));
+            let near = Near {
+                placed: &nowhere,
+                hung: &hung,
+            };
+            let of = json!({ "task": id });
+            let args = json!({ "scripts": [{ "name": named("s"), "script": "exit 0", "of": of }] });
+            let taken = wanted(ID, read(&args).unwrap(), &near).unwrap();
+            let (_, sheet) = question(home.path(), &record(&[KEEP]), "main", taken).unwrap();
+            sheet.print
+        })
+    });
+    assert_eq!(prints[0][0], prints[0][1]);
+    assert_ne!(prints[0][0], prints[1][0]);
+}
+
+#[test]
 fn the_person_sees_as_whom_it_runs_in_a_distribution() {
     let distro = Distro {
         id: "{12345678-1234-1234-1234-123456789abc}".into(),
