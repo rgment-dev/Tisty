@@ -56,8 +56,8 @@ impl Lab {
         inside: Option<&str>,
         wanted: Wanted,
     ) -> Result<(Vec<String>, Option<String>), Refused> {
-        let none = |_: &Path| false;
-        let all = self.here(|here| listed(here, &self.place, inside, wanted, &none, &|| false))?;
+        let all =
+            self.here(|here| listed(here, &self.place, inside, wanted, &|_| None, &|| false))?;
         let names = all.items.iter().map(|one| match &one.of {
             Thing::Place { file, .. } => file.as_ref().map_or("", Inside::as_str).to_owned(),
             _ => unreachable!(),
@@ -70,9 +70,59 @@ impl Lab {
     }
 
     fn take(&self, inside: &str) -> Result<Vec<u8>, Refused> {
-        self.here(|here| taken(here, &self.place, Some(inside), TEXT_AT_MOST))
+        self.here(|here| taken(here, &self.place, Some(inside), TEXT_AT_MOST, &|_| None))
             .map(|(_, bytes)| bytes)
     }
+}
+
+#[test]
+fn what_the_system_would_ask_the_person_about_is_neither_listed_nor_read() {
+    let lab = Lab::new();
+    lab.put("Documents/a.md", "x");
+    lab.put("b.md", "x");
+    let lacks = Lacks::system(tisty_plugin::calls::Ask::Now);
+    let unasked = |at: &Path| at.ends_with("Documents").then_some(lacks);
+    lab.here(|here| {
+        let list = |inside| listed(here, &lab.place, inside, every(), &unasked, &|| false);
+        assert_eq!(list(None).unwrap().items.len(), 1);
+        assert!(matches!(list(Some("Documents")), Err(Refused::Lacks(_))));
+        let read = taken(here, &lab.place, Some("Documents/a.md"), 9, &unasked);
+        assert!(matches!(read, Err(Refused::Lacks(_))));
+    });
+}
+
+#[test]
+fn a_list_that_takes_long_hands_back_what_it_has_and_goes_on_from_there() {
+    let lab = Lab::new();
+    for one in ["a/1.md", "a/2.md", "b/3.md"] {
+        lab.put(one, "x");
+    }
+    let (mut told, mut last) = (Vec::new(), Vec::new());
+    for _ in 0..20 {
+        let more = lab.here(|here| {
+            let mut walk = Walk {
+                here,
+                place: "notes",
+                endings: None,
+                deep: true,
+                after: std::mem::take(&mut last),
+                unasked: &|_| None,
+                until: Instant::now(),
+                stopped: &|| false,
+                found: Vec::new(),
+                looked: 0,
+                last: Vec::new(),
+            };
+            let more = walk.through(&lab.place.real, &mut Vec::new());
+            told.extend(walk.found.into_iter().map(|one| one.name));
+            last = walk.last;
+            more
+        });
+        if !more {
+            break;
+        }
+    }
+    assert_eq!(told, ["1.md", "2.md", "3.md"]);
 }
 
 fn every() -> Wanted {
@@ -155,7 +205,10 @@ fn what_a_link_leads_to_is_neither_listed_nor_read() {
         return;
     }
     assert_eq!(lab.all(), ["own.md"]);
-    assert_eq!(lab.take("way/private.md"), Err(Refused::For(Cause::Link)));
+    // Whether something is there past it is not told either.
+    for one in ["way", "way/private.md", "way/nothing.md"] {
+        assert_eq!(lab.take(one), Err(Refused::For(Cause::Link)), "{one}");
+    }
     assert_eq!(
         lab.page(Some("way"), every()),
         Err(Refused::For(Cause::Link))
@@ -172,7 +225,13 @@ fn only_one_way_to_write_a_file_reads_it_and_a_folder_of_keys_never_is() {
     for one in ["setup.md.", "setup.md ", "setup.md::$DATA", "nothing.md"] {
         assert!(lab.take(one).is_err(), "{one}");
     }
-    for one in [".aws/config", "credentials"] {
+    for one in [
+        ".aws/config",
+        ".aws/nothing",
+        "credentials",
+        ".ssh/id_none",
+        "id_rsa",
+    ] {
         assert_eq!(lab.take(one), Err(Refused::Unfit), "{one}");
     }
     assert!(lab.take("credentials::$DATA").is_err());
@@ -193,7 +252,8 @@ fn a_place_that_is_gone_or_leads_elsewhere_now_reads_nothing() {
 fn one_larger_than_it_takes_is_told_so() {
     let lab = Lab::new();
     lab.put("a.md", "12345");
-    let take = |most| lab.here(|here| taken(here, &lab.place, Some("a.md"), most).map(|_| ()));
+    let take =
+        |most| lab.here(|here| taken(here, &lab.place, Some("a.md"), most, &|_| None).map(|_| ()));
     assert_eq!((take(4), take(5)), (Err(Refused::TooBig), Ok(())));
 }
 
@@ -247,18 +307,53 @@ fn a_key_is_covered_in_the_words_and_in_the_bytes_alike() {
 }
 
 #[test]
-fn a_few_empty_letters_do_not_take_a_text_past_the_veil() {
+fn a_few_empty_letters_or_two_ways_to_write_them_do_not_take_a_text_past_the_veil() {
     let says = format!("{}\0token = {TOKEN}\n", "words and more words\n".repeat(20));
-    let one = given(
-        "a.log",
-        says.as_bytes(),
-        FileForm::Bytes,
-        None,
-        "p1",
-        &seal(),
-    )
-    .unwrap();
+    let read = |says: &[u8], name: &str| given(name, says, FileForm::Bytes, None, "p1", &seal());
+    let one = read(says.as_bytes(), "a.log").unwrap();
     assert_eq!((one.veiled, one.unchecked), (1, false));
+
+    // Whichever of them the most of the file takes.
+    let wide = |says: &str| {
+        let letters = says.encode_utf16().flat_map(u16::to_le_bytes);
+        letters.collect::<Vec<u8>>()
+    };
+    let token = format!("token = {TOKEN}\r\n");
+    let log = "words and more words\n".repeat(600);
+    let mostly_narrow = [log.clone().into_bytes(), wide(&token)].concat();
+    let short = [b"words\n".to_vec(), wide(&token)].concat();
+    let mostly_wide = [vec![0xff, 0xfe], wide(&log), token.into_bytes()].concat();
+    let both = [
+        vec![0xff, 0xfe],
+        wide("contraseña: Zr7kPq2mX9\n"),
+        format!("token = {TOKEN}\n").into_bytes(),
+    ]
+    .concat();
+    for one in [mostly_narrow, mostly_wide, both] {
+        assert_eq!(read(&one, "a.log").err(), Some(Refused::Unfit));
+        assert_eq!(text("a.log", &one, None).err(), Some(Refused::Unfit));
+    }
+    // One it does make sense of is covered.
+    let shown = text("a.log", &short, None).unwrap();
+    assert!(!words_of(&shown).contains(TOKEN) && shown.veiled == 1);
+}
+
+#[test]
+fn a_text_cut_in_the_middle_of_a_letter_keeps_the_others() {
+    let whole = "año, niño, señal\n".repeat(20);
+    let cut = &whole.as_bytes()[2..];
+    let one = text("a.log", cut, None).unwrap();
+    assert!(words_of(&one).ends_with("año, niño, señal\n"));
+}
+
+#[test]
+fn a_file_of_variables_written_the_old_way_covers_all_of_them_too() {
+    let old = b"# contrase\xf1a del portal\nPORTAL=juanito77\nPIN=4821\n";
+    let one = text(".env", old, None).unwrap();
+    assert!(words_of(&one).starts_with("# contraseña") && one.veiled == 2);
+    let read = |says: &[u8]| given(".env", says, FileForm::Bytes, None, "p1", &seal());
+    assert_eq!(read(old).unwrap().veiled, 2);
+    assert_eq!(read(&[0, 1, 2, 3, 200, 201]).err(), Some(Refused::Unfit));
 }
 
 #[test]

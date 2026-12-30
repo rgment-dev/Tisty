@@ -14,6 +14,11 @@ const STOPPED: (Refused, &str) = (
     "It is in a Linux distribution that is not running, and Tisty does not start it.",
 );
 
+const SWAPPED: (Refused, &str) = (
+    Refused::Changed,
+    "It, or what the person lets the plugin read there, changed while it was looked at.",
+);
+
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
 }
@@ -117,6 +122,7 @@ impl Described for FilesList {
             MISSING,
             BARRED,
             STOPPED,
+            SWAPPED,
             (
                 Refused::Unfit,
                 "It is where a program keeps passwords or keys, or it lies outside the place by a link.",
@@ -147,7 +153,7 @@ impl Described for FilesList {
 impl Described for FilesRead {
     const TEXT: Text = Text {
         summary: "Reads a file, in the form the plugin asks for.",
-        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers what it knows, and a password made of common words may still show. The print serves to compare on this computer, never with another.",
+        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers what it knows, and a password made of common words may still show. The print tells whether that file changed on this computer, and serves for nothing else. Bytes that read as text come covered too, and a file that mixes two ways to write letters is refused when one of them would uncover something.",
         result: "file",
         refusals: &[
             DENIED,
@@ -168,7 +174,7 @@ impl Described for FilesRead {
                 Refused::TooBig,
                 "It is larger than Tisty reads in that form.",
             ),
-            (Refused::Changed, "It changed while it was read in parts."),
+            SWAPPED,
         ],
         limits: &[("bytesCharacters", LONGEST_BYTES as u64)],
         ..NEXT

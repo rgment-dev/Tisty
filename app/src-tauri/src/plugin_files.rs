@@ -3,26 +3,31 @@
 
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, told, veiled, words};
+use tisty_core::api::sharing::veiled::{Hides, Seal, VeilKey, veiled};
 use tisty_core::api::syncing::holes;
 use tisty_plugin::calls::files::{
     FileContent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
 };
-use tisty_plugin::calls::things::{Inside, Thing};
-use tisty_plugin::calls::{Cause, Fault, Listed, Refused};
+use tisty_plugin::calls::things::{Inside, LONGEST_PATH, Thing};
+use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Refused};
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
 
+use crate::platform::{Current, Facts};
 use crate::plugin_bridge::{json as said, lacks};
 use crate::plugin_next::Asked;
 use crate::plugin_placed;
 use crate::plugin_placed::standing::{Here, on_this_computer, same};
+
+mod wording;
 
 const MOST_LISTED: usize = 500;
 /// How much one call goes through before it hands back what it has, with where to go on.
@@ -32,8 +37,12 @@ const TEXT_AT_MOST: u64 = 32 * 1024 * 1024;
 const BYTES_AT_MOST: u64 = 20 * 1024 * 1024;
 /// How long one part of a text is. The window takes 32 million characters, and one of these may be written as six.
 const PART: usize = 5_000_000;
-/// One letter in so many that is none, and it is no text.
-const FEW: usize = 100;
+/// The window lets go of a list that takes longer than a few seconds, and it would start again from nothing.
+const LISTS_WITHIN: Duration = Duration::from_secs(4);
+/// Past this a file is read alone: the veil holds it several times over.
+const HEAVY: usize = 4 * 1024 * 1024;
+
+type Unasked<'a> = &'a dyn Fn(&Path) -> Option<Lacks>;
 
 fn place_of(of: &Thing) -> Result<(&str, Option<&str>), Refused> {
     match of {
@@ -48,9 +57,14 @@ fn place_of(of: &Thing) -> Result<(&str, Option<&str>), Refused> {
 
 /// Where a file or a folder of a place is, judged as it stands now: nothing below the place may be a link, and what
 /// keeps passwords or keys, or is Tisty's, is shut though the place holds it.
-fn reached(here: &Here<'_>, place: &Placed, inside: Option<&str>) -> Result<PathBuf, Refused> {
+fn reached(
+    here: &Here<'_>,
+    place: &Placed,
+    inside: Option<&str>,
+    unasked: Unasked<'_>,
+) -> Result<PathBuf, Refused> {
     let stood = here.stands(place);
-    let root = match (stood.state, stood.real) {
+    let mut at = match (stood.state, stood.real) {
         (PlaceState::Ready | PlaceState::Moved, Some(real)) => real,
         (PlaceState::Moved, None) => return Err(Refused::For(Cause::Link)),
         (PlaceState::Stopped, _) => return Err(Refused::NotRunning),
@@ -58,30 +72,38 @@ fn reached(here: &Here<'_>, place: &Placed, inside: Option<&str>) -> Result<Path
         _ => return Err(Refused::Missing),
     };
     let Some(inside) = inside else {
-        return Ok(root);
+        return Ok(at);
     };
-    if place.kind == PlaceKind::Files {
+    // There a colon names another content of the same file, which no list tells of.
+    if place.kind == PlaceKind::Files || (Current::BACKSLASH_PATHS && inside.contains(':')) {
         return Err(Refused::Missing);
     }
-    let at = inside.split('/').fold(root, |at, one| at.join(one));
-    // A link below may lead into a distribution that is stopped, and one look there would start it.
-    let tied = place.distro.as_ref().map(|one| one.id.as_str());
-    match here.into(&at) {
-        Ok(into) if into.map(|(one, _)| one.id.as_str()) == tied || into.is_none() => {}
-        _ => return Err(Refused::For(Cause::Link)),
+    // Step by step, and shut before it is looked for: whether something is there is told of nothing past a link, nor
+    // of what is shut.
+    for step in inside.split('/') {
+        at.push(step);
+        let told = std::fs::symlink_metadata(&at);
+        let shut = |kind| here.barred(&at, kind);
+        let barred = match &told {
+            Ok(told) if told.is_dir() => shut(PlaceKind::Folder),
+            Ok(_) => shut(PlaceKind::Files),
+            Err(_) => shut(PlaceKind::Folder) || shut(PlaceKind::Files),
+        };
+        if barred {
+            return Err(Refused::Unfit);
+        }
+        if let Some(lacks) = unasked(&at) {
+            return Err(Refused::Lacks(lacks));
+        }
+        let told = told.map_err(|why| missed(&why))?;
+        if told.is_symlink() || std::fs::read_link(&at).is_ok() {
+            return Err(Refused::For(Cause::Link));
+        }
     }
-    let real = at.canonicalize().map_err(|why| missed(&why))?;
     // Another way to write it, such as a short name of Windows, is refused as a link is: only one way is judged.
-    if !same(&real, &at) {
-        return Err(Refused::For(Cause::Link));
-    }
-    let kind = match real.is_dir() {
-        true => PlaceKind::Folder,
-        false => PlaceKind::Files,
-    };
-    match here.barred(&real, kind) {
-        true => Err(Refused::Unfit),
-        false => Ok(real),
+    match same(&at.canonicalize().map_err(|why| missed(&why))?, &at) {
+        true => Ok(at),
+        false => Err(Refused::For(Cause::Link)),
     }
 }
 
@@ -132,7 +154,8 @@ struct Walk<'a> {
     deep: bool,
     after: Vec<String>,
     /// Folders the system would ask the person about, only for looking into them.
-    unasked: &'a dyn Fn(&Path) -> bool,
+    unasked: Unasked<'a>,
+    until: Instant,
     stopped: &'a dyn Fn() -> bool,
     found: Vec<Card>,
     looked: usize,
@@ -152,9 +175,14 @@ impl Walk<'_> {
         let Ok(all) = std::fs::read_dir(folder) else {
             return false;
         };
+        // Put in its place since it was looked at, a link would have led this elsewhere.
+        if !folder.canonicalize().is_ok_and(|real| same(&real, folder)) {
+            return false;
+        }
         let mut names: Vec<String> = all
             .flatten()
             .filter_map(|one| one.file_name().into_string().ok())
+            .filter(|name| nameable(name))
             .collect();
         names.sort();
         for name in names {
@@ -169,15 +197,24 @@ impl Walk<'_> {
     }
 
     fn one(&mut self, folder: &Path, way: &mut Vec<String>) -> bool {
-        // Told already, unless the last one told is still below it.
-        if way.as_slice() <= self.after.as_slice() && !self.after.starts_with(way) {
-            return false;
+        // On the way to the last one told, it is only gone through again.
+        let on_the_way = self.after.starts_with(way);
+        if !on_the_way {
+            if way.as_slice() < self.after.as_slice() {
+                return false;
+            }
+            let late = self.looked > 0 && Instant::now() >= self.until;
+            let full = self.found.len() >= MOST_LISTED || self.looked >= MOST_LOOKED;
+            if full || late || (self.stopped)() {
+                return true;
+            }
+            // What comes after could not be asked for from here.
+            if way.iter().map(|one| one.chars().count() + 1).sum::<usize>() > LONGEST_PATH {
+                return false;
+            }
+            self.looked += 1;
+            self.last.clone_from(way);
         }
-        if self.found.len() >= MOST_LISTED || self.looked >= MOST_LOOKED || (self.stopped)() {
-            return true;
-        }
-        self.looked += 1;
-        self.last.clone_from(way);
         let Some(name) = way.last().cloned() else {
             return false;
         };
@@ -188,7 +225,7 @@ impl Walk<'_> {
         if told.is_dir() {
             // A junction says it is a folder, and still leads elsewhere.
             let led = std::fs::read_link(&at).is_ok();
-            let goes = self.deep && way.len() < DEEPEST && !led && !(self.unasked)(&at);
+            let goes = self.deep && way.len() < DEEPEST && !led && (self.unasked)(&at).is_none();
             return goes && !self.here.barred(&at, PlaceKind::Folder) && self.through(&at, way);
         }
         if told.is_file()
@@ -203,6 +240,11 @@ impl Walk<'_> {
     }
 }
 
+/// Whether a plugin can name it back: what is trimmed or refused in what it says would be another file, or none.
+fn nameable(name: &str) -> bool {
+    name.trim() == name && !name.contains(|one: char| one.is_control() || one == '\\')
+}
+
 struct Wanted {
     endings: Option<Vec<String>>,
     deep: bool,
@@ -214,10 +256,11 @@ fn listed(
     place: &Placed,
     inside: Option<&str>,
     wanted: Wanted,
-    unasked: &dyn Fn(&Path) -> bool,
+    unasked: Unasked<'_>,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Listed<Card>, Refused> {
-    let at = reached(here, place, inside)?;
+    let until = Instant::now() + LISTS_WITHIN;
+    let at = reached(here, place, inside, unasked)?;
     if !at.is_dir() {
         let one = card(&place.id, inside, &at).ok_or(Refused::Missing)?;
         return Ok(Listed::whole(vec![one]));
@@ -232,6 +275,7 @@ fn listed(
             None => Vec::new(),
         },
         unasked,
+        until,
         stopped,
         found: Vec::new(),
         looked: 0,
@@ -255,8 +299,7 @@ fn way_of(said: &str) -> Vec<String> {
 
 pub fn list(asked: &Asked<'_>) -> Result<Value, Fault> {
     let args = tisty_plugin::calls::read::<FilesList>(asked.args)?;
-    let (place, inside) = place_of(&args.of)?;
-    let place = plugin_placed::to_read(asked.app, asked.label, asked.record, place)?;
+    let (named, inside) = place_of(&args.of)?;
     let endings = args.endings.0.map(|all| {
         let bare = |one: &str| one.trim_start_matches('.').to_owned();
         all.into_iter().map(|one| bare(one.as_str())).collect()
@@ -266,12 +309,34 @@ pub fn list(asked: &Asked<'_>) -> Result<Value, Fault> {
         deep: args.deep.0.unwrap_or(true),
         after: args.after.0.map(|one| one.into_string()),
     };
+    let all = in_a_place(asked, named, |here, place, unasked| {
+        listed(here, place, inside, wanted, unasked, asked.stopped)
+    })?;
+    Ok(said(&all)?)
+}
+
+/// Looks in a place the person gave, and hands back what it found only while it still is theirs to be read: taken
+/// back, or gone with its page meanwhile, it gives nothing.
+fn in_a_place<T>(
+    asked: &Asked<'_>,
+    named: &str,
+    look: impl FnOnce(&Here<'_>, &Placed, Unasked<'_>) -> Result<T, Refused>,
+) -> Result<T, Refused> {
+    let given = || plugin_placed::to_read(asked.app, asked.label, asked.record, named);
+    let place = given()?;
     let doors = lacks::Doors::here(&private_of(asked));
-    let all = on_this_computer(|here| {
-        let unasked = |at: &Path| doors.unasked(Some(&here.home), at).is_some();
-        listed(here, &place, inside, wanted, &unasked, asked.stopped)
-    });
-    Ok(said(&all.ok_or(Refused::Failed)??)?)
+    let found = on_this_computer(|here| {
+        // Choosing a folder the system guards already asked about it, so only others are asked about here.
+        let guarded = |at: &Path| doors.unasked(Some(&here.home), at);
+        let chosen = guarded(&place.real).is_some();
+        let unasked = |at: &Path| guarded(at).filter(|_| !chosen);
+        look(here, &place, &unasked)
+    })
+    .ok_or(Refused::Failed)??;
+    match given()? == place {
+        true => Ok(found),
+        false => Err(Refused::Changed),
+    }
 }
 
 fn private_of(asked: &Asked<'_>) -> PathBuf {
@@ -287,8 +352,9 @@ fn taken(
     place: &Placed,
     inside: Option<&str>,
     most: u64,
+    unasked: Unasked<'_>,
 ) -> Result<(PathBuf, Vec<u8>), Refused> {
-    let at = reached(here, place, inside)?;
+    let at = reached(here, place, inside, unasked)?;
     let told = std::fs::symlink_metadata(&at).map_err(|why| missed(&why))?;
     if !told.is_file() {
         return Err(Refused::Missing);
@@ -309,7 +375,7 @@ fn taken(
     if bytes.len() as u64 > most {
         return Err(Refused::TooBig);
     }
-    let again = reached(here, place, inside)?;
+    let again = reached(here, place, inside, unasked)?;
     let now = std::fs::symlink_metadata(&again).map_err(|_| Refused::Changed)?;
     let still = again == at
         && now.is_file()
@@ -317,16 +383,6 @@ fn taken(
         && now.len() == opened.len()
         && now.modified().ok() == opened.modified().ok();
     still.then_some((at, bytes)).ok_or(Refused::Changed)
-}
-
-/// A few letters that are none are a text with something broken in it, and the veil still looks at the rest.
-fn is_text(text: &str) -> bool {
-    let (mut all, mut none) = (0, 0);
-    for one in text.chars() {
-        all += 1;
-        none += usize::from(matches!(one, '\0' | char::REPLACEMENT_CHARACTER));
-    }
-    none * FEW <= all
 }
 
 struct Given {
@@ -346,45 +402,47 @@ fn given(
     print: &str,
     seal: &Seal,
 ) -> Result<Given, Refused> {
-    let text = words(bytes);
-    let reads = is_text(&text);
-    match form {
-        FileForm::Text if reads => {
+    let hides = Hides::of(name);
+    let text = wording::read(bytes);
+    let shown = text.as_ref().map(|text| veiled(text, hides, seal));
+    // Better no file at all than one whose other half says what this one covers.
+    let covered = shown.as_ref().map(|one| one.text.as_str());
+    if wording::says_more(bytes, covered) || (covered.is_none() && hides == Hides::Every) {
+        return Err(Refused::Unfit);
+    }
+    let veiled = shown.as_ref().map_or(0, |one| one.found.len());
+    match (form, shown) {
+        (FileForm::Text, Some(shown)) => {
             let from = match after {
                 Some(after) => went_on(after, print)?,
                 None => 0,
             };
-            let shown = veiled(&text, Hides::of(name), seal);
             let (part, next) = part(&shown.text, from)?;
             Ok(Given {
                 content: FileContent::Text {
                     text: part.to_owned(),
                 },
-                veiled: shown.found.len(),
+                veiled,
                 unchecked: false,
                 next: next.map(|at| format!("{at}.{print}")),
             })
         }
-        FileForm::Bytes if after.is_none() => {
-            let shown = reads.then(|| veiled(&text, Hides::of(name), seal));
-            let hidden = shown.as_ref().map_or(0, |one| one.found.len());
+        (FileForm::Bytes, _) if after.is_some() => Err(Refused::Invalid),
+        (FileForm::Bytes, shown) => {
             // With nothing to hide it goes as it is, to the last byte.
             let given = match &shown {
-                Some(shown) if hidden > 0 => shown.text.as_bytes(),
-                Some(_) => bytes,
-                None if told(bytes).is_empty() => bytes,
-                None => return Err(Refused::Unfit),
+                Some(shown) if veiled > 0 => shown.text.as_bytes(),
+                _ => bytes,
             };
             Ok(Given {
                 content: FileContent::Bytes {
                     bytes: STANDARD.encode(given),
                 },
-                veiled: hidden,
-                unchecked: !reads,
+                veiled,
+                unchecked: shown.is_none(),
                 next: None,
             })
         }
-        FileForm::Bytes => Err(Refused::Invalid),
         _ => Err(Refused::Unfit),
     }
 }
@@ -410,30 +468,29 @@ fn part(text: &str, from: usize) -> Result<(&str, Option<usize>), Refused> {
 }
 
 pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
+    static ONE_HEAVY: Mutex<()> = Mutex::new(());
     let args = tisty_plugin::calls::read::<FilesRead>(asked.args)?;
-    let (place, inside) = place_of(&args.of)?;
-    let place = plugin_placed::to_read(asked.app, asked.label, asked.record, place)?;
+    let (named, inside) = place_of(&args.of)?;
     let most = match args.form {
         FileForm::Bytes => BYTES_AT_MOST,
         _ => TEXT_AT_MOST,
     };
-    let (at, bytes) =
-        on_this_computer(|here| taken(here, &place, inside, most)).ok_or(Refused::Failed)??;
-    if (asked.stopped)() {
-        return Err(Refused::Cancelled.into());
-    }
     let key = VeilKey::here(&private_of(asked)).map_err(|_| Refused::Failed)?;
-    let print = key.print(&bytes);
-    // Two plugins, or two files, never see the same mark over two secrets.
-    let about = format!(
-        "{}\0{}\0{}",
-        asked.record.id,
-        place.id,
-        inside.unwrap_or("")
-    );
-    let name = at.file_name().unwrap_or_default().to_string_lossy();
+    // Each plugin and each file have marks and prints of their own, so neither says what two of them share.
+    let about = format!("{}\0{named}\0{}", asked.record.id, inside.unwrap_or(""));
     let after = args.after.0.as_ref().map(|one| one.as_str());
-    let given = given(&name, &bytes, args.form, after, &print, &key.seal(about))?;
+    let (given, print) = in_a_place(asked, named, |here, place, unasked| {
+        let (at, bytes) = taken(here, place, inside, most, unasked)?;
+        let _alone =
+            (bytes.len() > HEAVY).then(|| ONE_HEAVY.lock().unwrap_or_else(PoisonError::into_inner));
+        if (asked.stopped)() {
+            return Err(Refused::Cancelled);
+        }
+        let print = key.print(&about, &bytes);
+        let name = at.file_name().unwrap_or_default().to_string_lossy();
+        let given = given(&name, &bytes, args.form, after, &print, &key.seal(&about))?;
+        Ok((given, print))
+    })?;
     Ok(said(&FileRead {
         of: args.of,
         content: given.content,

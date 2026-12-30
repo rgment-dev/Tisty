@@ -203,15 +203,18 @@ struct Look<'a> {
 
 impl Look<'_> {
     fn placed(&self, id: String, at: PathBuf, home: &Path) -> Option<Placed> {
+        let real = self.here.reaches(&at, self.kind)?;
+        // A drive of the network may be one of its folders, and only where it leads says so.
+        let into = self.here.into(&real).ok()?;
         Some(Placed {
             id,
             title: title_of(&at, home, self.called),
             kind: self.kind,
             uses: self.uses.to_vec(),
-            real: self.here.reaches(&at, self.kind)?,
+            distro: into.map(|(one, _)| tied_to(one)),
+            real,
             at,
             suggested: None,
-            distro: None,
         })
     }
 
@@ -280,8 +283,11 @@ impl Look<'_> {
                         at: said.to_owned(),
                         inside: inside.is_some(),
                     }),
-                    distro: distro.clone(),
                     ..self.placed(id, at, &home)?
+                })
+                .map(|one| Placed {
+                    distro: distro.clone().or_else(|| one.distro.clone()),
+                    ..one
                 })
             })
             .take(MOST_FOUND)

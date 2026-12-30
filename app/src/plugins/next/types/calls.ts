@@ -251,9 +251,11 @@ export interface TistyMethods
    * Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and
    * keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do
    * with them. It covers what it knows, and a password made of common words may still show. The
-   * print serves to compare on this computer, never with another. Permission `files.pick` (medium)
-   * or `files.attached` (medium) or `files.read` (risky) or `files.attached-content` (risky). Part
-   * of it needs `secrets.pass` (critical) too. Since 1.1.
+   * print tells whether that file changed on this computer, and serves for nothing else. Bytes that
+   * read as text come covered too, and a file that mixes two ways to write letters is refused when
+   * one of them would uncover something. Permission `files.pick` (medium) or `files.attached`
+   * (medium) or `files.read` (risky) or `files.attached-content` (risky). Part of it needs
+   * `secrets.pass` (critical) too. Since 1.1.
    */
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
