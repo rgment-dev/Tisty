@@ -32,6 +32,11 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     Ok(())
 }
 
+const UNLOOKED: (Refused, &str) = (
+    Refused::Busy,
+    "Tisty has not yet looked at what each document uses. Ask again in a few seconds.",
+);
+
 impl Described for PlacesAsk {
     const TEXT: Text = Text {
         summary: "Asks the person for files or a folder outside Tisty.",
@@ -113,7 +118,7 @@ impl Described for PlacesList {
 impl Described for FilesList {
     const TEXT: Text = Text {
         summary: "Lists the files of a place, a document, a task or a folder.",
-        description: "Those of a place need files.read, or files.pick when it was chosen for once, and those kept inside Tisty need files.attached. What a link leads out to, what keeps passwords or keys and what the system asks the person about are left out. A page may come with fewer files, even none, and still have a next. Sizes, dates and types come in the person's language too.",
+        description: "Those of a place need files.read, or files.pick when it was chosen for once, and those kept inside Tisty need files.attached. What a link leads out to, what keeps passwords or keys and what the system asks the person about are left out. A page may come with fewer files, even none, and still have a next. A file kept inside Tisty that is also used by something the person hid from plugins, a locked document or a private one without its permission, is hidden with it. A file just put in a document takes a few seconds to be told. Sizes, dates and types come in the person's language too.",
         result: "files",
         refusals: &[
             DENIED,
@@ -123,6 +128,7 @@ impl Described for FilesList {
             BARRED,
             STOPPED,
             SWAPPED,
+            UNLOOKED,
             (
                 Refused::Unfit,
                 "It is where a program keeps passwords or keys, or it lies outside the place by a link.",
@@ -137,7 +143,7 @@ impl Described for FilesList {
             name: "The files of a document",
             args: json!({ "of": { "doc": DOC } }),
             value: Listed::whole(vec![FileCard {
-                of: thing(json!({ "attached": "files/map.png" })),
+                of: thing(json!({ "attached": "attachments/map-1a2b3c4d.png" })),
                 name: "map.png".to_owned(),
                 media: "image/png".to_owned(),
                 media_said: "PNG image".to_owned(),
@@ -153,7 +159,7 @@ impl Described for FilesList {
 impl Described for FilesRead {
     const TEXT: Text = Text {
         summary: "Reads a file, in the form the plugin asks for.",
-        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers what it knows, and a password made of common words may still show. The print tells whether that file changed on this computer, and serves for nothing else. Bytes that read as text come covered too, and a file that mixes two ways to write letters is refused when one of them would uncover something.",
+        description: "Tisty knows the formats, so the plugin does not. A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside Tisty needs files.attached for a preview and files.attached-content for the rest, and is hidden with anything that uses it and the person hid from plugins. Passwords and keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers what it knows, and a password made of common words may still show. The name of a file kept inside Tisty holds a short print of all it says, so a very weak password that is the only thing covered could be guessed from it. The print tells whether that file changed on this computer, and serves for nothing else. Bytes that read as text come covered too, and a file that mixes two ways to write letters is refused when one of them would uncover something.",
         result: "file",
         refusals: &[
             DENIED,
@@ -175,6 +181,7 @@ impl Described for FilesRead {
                 "It is larger than Tisty reads in that form, or it would open into far more than it is.",
             ),
             SWAPPED,
+            UNLOOKED,
         ],
         limits: &[("bytesCharacters", LONGEST_BYTES as u64)],
         ..NEXT

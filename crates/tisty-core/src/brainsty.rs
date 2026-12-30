@@ -140,6 +140,11 @@ pub fn file_seen(paths: &Paths, file: &str, shown: impl Fn(&str) -> bool) -> boo
         .unwrap_or(false)
 }
 
+/// The documents and tasks that use a file. None when nothing was indexed yet.
+pub fn users_of(paths: &Paths, file: &str) -> Option<Vec<String>> {
+    Brain::looked_at(paths.cache())?.used_by(file).ok()
+}
+
 /// The files any of these uses, each once and in order. None when nothing was indexed yet.
 pub fn files_used<'a>(
     paths: &Paths,

@@ -66,6 +66,9 @@ mod links;
 // What a plugin sends off this computer, kept here so only the bridge can call it.
 #[path = "plugin_bridge_marks.rs"]
 mod marks;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_bridge_hidden.rs"]
+pub mod hidden;
 #[path = "plugin_bridge_net.rs"]
 mod net;
 #[path = "plugin_bridge_notices.rs"]

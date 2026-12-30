@@ -1,24 +1,31 @@
 //! The files kept inside Tisty. One is in sight of a plugin only while something it may read uses it: with no
-//! document nor task of its own to read, it sees none.
+//! document nor task of its own to read, it sees none. One that something hidden from plugins uses too is hidden with it.
 
 use std::collections::BTreeSet;
+use std::io::Read;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
 use tisty_core::api::documents::attach;
-use tisty_core::api::links::brainsty;
+use tisty_core::api::links::{brainsty, links};
+use tisty_core::api::sharing::veiled::Hides;
+use tisty_core::model::{DocId, Kept as Doc, Task};
 use tisty_core::state::State;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::FileForm;
 use tisty_plugin::calls::things::{Inside, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused};
+use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::record::Installed;
 
 use super::{Card, MOST_LISTED, Wanted, holes, missed, wants};
 use crate::finding::{changed_at, where_it_lies};
+use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_bridge::files::shared_shut;
+use crate::plugin_bridge::hidden::hidden;
 use crate::plugin_bridge::{Sight, caught_up, folders_up, lacks, sight};
 use crate::{Session, held};
 
@@ -29,6 +36,8 @@ pub struct Kept<'a> {
     pub session: &'a Mutex<Session>,
     pub record: &'a Installed,
     pub stopped: &'a dyn Fn() -> bool,
+    /// How long a list looks before it hands back what it has.
+    pub within: Duration,
 }
 
 struct Now {
@@ -36,6 +45,7 @@ struct Now {
     paths: Paths,
     shared: Option<PathBuf>,
     sight: Sight,
+    hidden: Vec<DocId>,
 }
 
 impl Kept<'_> {
@@ -56,7 +66,13 @@ impl Kept<'_> {
             )
         };
         let sight = sight(&state, self.record).in_the_brain(&paths.docs(), &state);
+        let docs = state.docs.values();
+        let hidden = docs
+            .filter(|one| hidden(&state, self.record, one))
+            .map(|one| one.id)
+            .collect();
         Now {
+            hidden,
             state,
             paths,
             shared,
@@ -73,30 +89,49 @@ impl Kept<'_> {
                 attached,
                 version: None,
             } => return Ok(Listed::whole(vec![self.one(&now, attached)?])),
-            _ => now.used(&now.users(of, wanted.deep)?),
+            _ => now.files(self.record, of, wanted.deep)?,
         };
+        let until = Instant::now() + self.within;
         let after = wanted.after.as_deref();
-        let mut left = all
+        let left = all
             .iter()
             .filter(|id| after.is_none_or(|after| id.as_str() > after))
-            .filter(|id| wants(wanted.endings.as_deref(), id))
-            .filter_map(|id| Some((id, now.card(id)?)));
-        let (ids, items): (Vec<&String>, Vec<Card>) = left.by_ref().take(MOST_LISTED).unzip();
-        let next = left.next().and(ids.last()).map(|id| (*id).clone());
-        if (self.stopped)() {
-            return Err(Refused::Cancelled.into());
+            .filter(|id| wants(wanted.endings.as_deref(), id));
+        let mut listed = Listed::whole(Vec::new());
+        let mut last: Option<&String> = None;
+        for id in left {
+            if (self.stopped)() {
+                return Err(Refused::Cancelled.into());
+            }
+            let enough = listed.items.len() == MOST_LISTED || Instant::now() >= until;
+            if enough && last.is_some() {
+                listed.next = last.cloned();
+                break;
+            }
+            last = Some(id);
+            let card = now.card(id).filter(|one| !keeps_keys(&one.name));
+            if card.is_some() && !now.hides(&now.users_of(id)?, id) {
+                listed.items.extend(card);
+            }
         }
-        Ok(Listed { items, next })
+        Ok(listed)
     }
 
     fn one(&self, now: &Now, file: &Inside) -> Result<Card, Refused> {
         self.seen(now, file.as_str())?;
-        now.card(file.as_str()).ok_or(Refused::Missing)
+        let card = now.card(file.as_str()).ok_or(Refused::Missing)?;
+        match keeps_keys(&card.name) {
+            true => Err(Refused::Unfit),
+            false => Ok(card),
+        }
     }
 
     fn seen(&self, now: &Now, id: &str) -> Result<(), Refused> {
-        let shows = |one: &str| !(self.stopped)() && now.sight.shows(one);
-        let seen = now.state.kept.contains_key(id) && brainsty::file_seen(&now.paths, id, shows);
+        let users = now.users_of(id)?;
+        let mut using = users.iter().take_while(|_| !(self.stopped)());
+        let seen = now.state.kept.contains_key(id)
+            && using.any(|one| now.uses(one, id))
+            && !now.hides(&users, id);
         match seen {
             true => Ok(()),
             false if (self.stopped)() => Err(Refused::Cancelled),
@@ -104,13 +139,14 @@ impl Kept<'_> {
         }
     }
 
-    /// The name and the bytes of one, only while it is in sight before and after they are read.
-    pub fn read(
+    /// What `shape` makes of its name and its bytes, given only while it is still in sight once it is made.
+    pub fn read<T>(
         &self,
         file: &Inside,
         form: FileForm,
         most: u64,
-    ) -> Result<(String, Vec<u8>), Fault> {
+        shape: impl FnOnce(&str, &[u8]) -> Result<T, Refused>,
+    ) -> Result<T, Fault> {
         self.may(match form {
             FileForm::Preview => ATTACHED,
             _ => CONTENT,
@@ -118,70 +154,138 @@ impl Kept<'_> {
         caught_up(self.session)?;
         let id = file.as_str();
         let now = self.now();
-        self.seen(&now, id)?;
-        let Some(at) = where_it_lies(id, now.paths.data(), now.shared.as_deref()) else {
-            let lacks = shared_shut(&now.paths.private(), now.shared.as_deref());
-            return Err(lacks.map_or(Refused::Behind, Refused::Lacks).into());
-        };
-        // Reading one a cloud left behind would bring it down, and nobody asked for that.
-        if holes::a_hole(&at) {
-            return Err(Refused::Behind.into());
-        }
-        let long = std::fs::metadata(&at).map_err(|why| missed(&why))?.len();
-        if long > most {
-            return Err(Refused::TooBig.into());
-        }
-        let bytes = std::fs::read(&at).map_err(|why| missed(&why))?;
+        self.one(&now, file)?;
+        let bytes = now.bytes(id, most)?;
+        let made = shape(&as_it_was(&name_of(id)), &bytes)?;
         self.seen(&self.now(), id)?;
-        Ok((name_of(id), bytes))
+        Ok(made)
     }
 }
 
 impl Now {
-    /// The documents and tasks whose files it is about, of those in sight.
-    fn users(&self, of: &Thing, deep: bool) -> Result<Vec<String>, Refused> {
-        let state = &self.state;
-        let docs = |fits: &dyn Fn(&tisty_core::model::Kept) -> bool| -> Vec<String> {
-            let mut all = state.docs.values().filter(|one| fits(one));
-            let shown = all.by_ref().filter(|one| self.sight.shows(&one.file));
-            shown.map(|one| one.file.clone()).collect()
+    /// Whether that document or task is in sight and uses the file by what the plugin may read of it.
+    fn uses(&self, user: &str, id: &str) -> bool {
+        let task = user.parse().ok().and_then(|id| self.state.tasks.get(&id));
+        self.sight.shows(user) && task.is_none_or(|task| self.of_task(task).contains(id))
+    }
+
+    fn users_of(&self, id: &str) -> Result<Vec<String>, Refused> {
+        brainsty::users_of(&self.paths, id).ok_or(Refused::Busy)
+    }
+
+    /// Whether something the person keeps from plugins uses it too: then it is kept from them with it.
+    fn hides(&self, users: &[String], id: &str) -> bool {
+        let used = |kept: &Doc| match self.state.of_a_task(kept) {
+            Some(task) => users.contains(&task.to_string()) && self.of_page(kept).contains(id),
+            None => users.contains(&kept.file),
         };
+        self.hidden
+            .iter()
+            .filter_map(|id| self.state.docs.get(id))
+            .any(used)
+    }
+
+    fn pages(&self, task: &Task) -> impl Iterator<Item = &Doc> {
+        let all = self.state.docs.values();
+        let id = task.id;
+        all.filter(move |one| self.state.of_a_task(one) == Some(id))
+    }
+
+    fn of_task(&self, task: &Task) -> BTreeSet<String> {
+        let shown = self.pages(task).filter(|one| self.sight.shows(&one.file));
+        let mut all = links::files_of(task);
+        all.extend(shown.flat_map(|page| self.of_page(page)));
+        all
+    }
+
+    fn of_page(&self, page: &Doc) -> BTreeSet<String> {
+        let text = tisty_session::reading::doc(&self.paths.docs(), &page.file, || false);
+        text.map(|text| links::files_in(&text)).unwrap_or_default()
+    }
+
+    /// The files of what is in sight of that, by the documents and tasks that use them.
+    fn files(
+        &self,
+        record: &Installed,
+        of: &Thing,
+        deep: bool,
+    ) -> Result<BTreeSet<String>, Refused> {
+        let state = &self.state;
+        let docs = state
+            .docs
+            .values()
+            .filter(|one| self.sight.shows(&one.file));
         match of {
             Thing::Doc {
                 doc,
                 entry: None,
                 version: None,
             } => {
-                let one = docs(&|kept| kept.file == doc.as_str());
-                (!one.is_empty()).then_some(one).ok_or(Refused::Missing)
+                let mut docs = docs;
+                let kept = docs.find(|one| one.file == doc.as_str());
+                let kept = kept.ok_or(Refused::Missing)?;
+                match state.of_a_task(kept) {
+                    Some(_) => Ok(self.of_page(kept)),
+                    None => self.indexed([kept.file.as_str()].into_iter()),
+                }
             }
             Thing::Task { task } => {
-                let id = task.0.to_string();
-                let known = state.tasks.keys().find(|one| one.to_string() == id);
-                let known = known
-                    .filter(|_| self.sight.shows(&id))
-                    .ok_or(Refused::Missing)?;
-                let mut all = docs(&|kept| state.of_a_task(kept) == Some(*known));
-                all.push(id);
-                Ok(all)
+                let shown = |id: &str| self.sight.shows(id);
+                let task = state
+                    .tasks
+                    .values()
+                    .find(|one| one.id.to_string() == task.0.to_string());
+                let task = task.filter(|one| shown(&one.id.to_string()));
+                Ok(self.of_task(task.ok_or(Refused::Missing)?))
             }
             Thing::Folder { folder } => {
                 let id = folder.0.to_string();
-                if !state.folders.keys().any(|one| one.to_string() == id) {
+                let known = state.folders.keys().find(|one| one.to_string() == id);
+                if !known.is_some_and(|one| folder_reached(state, record, *one)) {
                     return Err(Refused::Missing);
                 }
-                Ok(docs(&|kept| match deep {
+                let inside = docs.filter(|kept| match deep {
                     true => folders_up(state, kept.folder).contains(&id),
                     false => kept.folder.is_some_and(|one| one.to_string() == id),
-                }))
+                });
+                self.indexed(inside.map(|one| one.file.as_str()))
             }
             _ => Err(Refused::Unfit),
         }
     }
 
-    fn used(&self, users: &[String]) -> BTreeSet<String> {
-        let users = users.iter().map(String::as_str);
-        brainsty::files_used(&self.paths, users).unwrap_or_default()
+    /// With nothing indexed yet it is asked again later, never told as a document with no files.
+    fn indexed<'a>(
+        &self,
+        users: impl Iterator<Item = &'a str>,
+    ) -> Result<BTreeSet<String>, Refused> {
+        brainsty::files_used(&self.paths, users).ok_or(Refused::Busy)
+    }
+
+    /// The very bytes Tisty kept: in a shared folder, or through a link, there may be others under its name.
+    fn bytes(&self, id: &str, most: u64) -> Result<Vec<u8>, Refused> {
+        let shared = self.shared.as_deref();
+        let Some(at) = where_it_lies(id, self.paths.data(), shared) else {
+            let lacks = shared_shut(&self.paths.private(), shared);
+            return Err(lacks.map_or(Refused::Behind, Refused::Lacks));
+        };
+        // Reading one a cloud left behind would bring it down, and nobody asked for that.
+        if holes::a_hole(&at) {
+            return Err(Refused::Behind);
+        }
+        let file = std::fs::File::open(&at).map_err(|why| missed(&why))?;
+        let mut bytes = Vec::new();
+        file.take(most + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|why| missed(&why))?;
+        if bytes.len() as u64 > most {
+            return Err(Refused::TooBig);
+        }
+        let kept = self.state.kept.get(id).map(|(sha256, _)| sha256);
+        match kept == Some(&attach::printed(&bytes)) {
+            true => Ok(bytes),
+            false => Err(Refused::Changed),
+        }
     }
 
     fn card(&self, id: &str) -> Option<Card> {
@@ -209,12 +313,25 @@ fn name_of(id: &str) -> String {
     }
 }
 
-/// A file of variables loses its first dot as it is kept, and is one all the same.
-pub fn judged(name: &str) -> String {
-    match name == "env" || name.starts_with("env.") {
-        true => format!(".{name}"),
-        false => name.to_owned(),
-    }
+/// The names it may have had: as it is kept it loses a first dot, and other marks are written as hyphens.
+fn may_have_been(name: &str) -> impl Iterator<Item = String> {
+    let all = [
+        name.to_owned(),
+        name.replace('-', "."),
+        name.replace('-', "_"),
+    ];
+    all.into_iter().flat_map(|one| [format!(".{one}"), one])
+}
+
+fn keeps_keys(name: &str) -> bool {
+    may_have_been(name).any(|one| closed::file(&one) == Some(Shut::Keys))
+}
+
+/// A file of variables is known as one again, so all its values are covered.
+fn as_it_was(name: &str) -> String {
+    may_have_been(name)
+        .find(|one| Hides::of(one) == Hides::Every)
+        .unwrap_or_else(|| name.to_owned())
 }
 
 #[cfg(test)]

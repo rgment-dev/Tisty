@@ -1,5 +1,5 @@
-//! What a plugin lists and reads of the places the person let it read, and of what is kept in Tisty. Every word that leaves here goes through the
-//! veil first, whatever the form it is asked in.
+//! What a plugin lists and reads of the places the person let it read, and of what is kept in Tisty. Every word that
+//! leaves here goes through the veil first, whatever the form it is asked in.
 
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
@@ -541,6 +541,7 @@ fn kept_in<'a>(asked: &Asked<'a>, session: &'a Mutex<crate::Session>) -> attache
         session,
         record: asked.record,
         stopped: asked.stopped,
+        within: LISTS_WITHIN,
     }
 }
 
@@ -559,14 +560,10 @@ pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {
             version: None,
         } => {
             let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
-            let (name, bytes) = kept_in(asked, &session).read(attached, args.form, most)?;
             let about = format!("{}\0\0{}", asked.record.id, attached.as_str());
-            shown(
-                asked,
-                &args,
-                (&attached::judged(&name), &bytes),
-                (&key, &about),
-            )?
+            kept_in(asked, &session).read(attached, args.form, most, |name, bytes| {
+                shown(asked, &args, (name, bytes), (&key, &about))
+            })?
         }
         _ => {
             let (named, inside) = place_of(&args.of)?;
