@@ -161,6 +161,9 @@ struct Standing {
     which: Which,
     notices: Option<RecommendedWatcher>,
     print: Option<u64>,
+    /// When the last look began, and how long it took.
+    seen: Instant,
+    took: Duration,
     look_at: Instant,
 }
 
@@ -217,6 +220,7 @@ impl Watching {
     fn due(&mut self) {
         let passed = |at: Instant| at <= Instant::now();
         if self.stir.told_at(&self.pace).is_some_and(passed) {
+            self.catch_up();
             self.stir = Stir::default();
             self.tell(Heard::Changed);
         }
@@ -226,6 +230,33 @@ impl Watching {
         if self.stands.as_ref().is_some_and(|one| passed(one.look_at)) {
             self.look();
         }
+    }
+
+    /// Sees what it is about to tell, or the next look would find it and tell it again.
+    fn catch_up(&mut self) {
+        self.settle();
+        let behind = self.stands.as_ref().filter(|one| {
+            // Where a look takes long, told twice is better than looking all the time.
+            one.notices.is_some() && one.seen.elapsed() >= one.took * 10
+        });
+        let Some(real) = behind.map(|one| one.which.real.clone()) else {
+            return;
+        };
+        if (self.may)() {
+            self.sees(&real);
+        }
+    }
+
+    /// Whether it is not as it was the last time.
+    fn sees(&mut self, real: &Path) -> bool {
+        let seen = Instant::now();
+        let (print, took) = self.print_of(real);
+        let Some(stands) = &mut self.stands else {
+            return false;
+        };
+        stands.look_at = Instant::now() + self.pace.next_look(stands.notices.is_some(), took);
+        (stands.seen, stands.took) = (seen, took);
+        std::mem::replace(&mut stands.print, print) != print
     }
 
     fn tell(&mut self, what: Heard) {
@@ -266,12 +297,15 @@ impl Watching {
             true => self.listens(&which.real),
             false => None,
         };
+        let seen = Instant::now();
         let (print, took) = self.print_of(&which.real);
         let look_at = Instant::now() + self.pace.next_look(notices.is_some(), took);
         self.stands = Some(Standing {
             which,
             notices,
             print,
+            seen,
+            took,
             look_at,
         });
     }
@@ -294,15 +328,9 @@ impl Watching {
             }
             return;
         }
-        let (print, took) = self.print_of(&real);
-        let Some(stands) = &mut self.stands else {
-            return;
-        };
-        if stands.print != print {
-            stands.print = print;
+        if self.sees(&real) {
             self.stir.stirred(Instant::now());
         }
-        stands.look_at = Instant::now() + self.pace.next_look(stands.notices.is_some(), took);
     }
 
     fn print_of(&self, real: &Path) -> (Option<u64>, Duration) {

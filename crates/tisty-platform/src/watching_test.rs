@@ -352,3 +352,24 @@ fn while_it_may_not_look_it_touches_nothing_and_hears_later_what_came_meanwhile(
     may.store(true, std::sync::atomic::Ordering::Release);
     changed(&heard, "written while it might not look");
 }
+
+#[test]
+fn what_the_system_told_is_not_told_again_by_the_next_looks() {
+    let room = room();
+    let looks_too = Pace {
+        slowest: Duration::from_millis(1500),
+        same: Duration::from_millis(1500),
+        ..TOLD_ONLY
+    };
+    let (_watch, heard) = hearing(&room.at, looks_too, true);
+    standing(&heard);
+    let again = || {
+        let first = heard.recv_timeout(LONG);
+        let next = heard.recv_timeout(Duration::from_secs(5));
+        (first, next.is_ok())
+    };
+    fs::write(room.at.join("one.md"), "one").unwrap();
+    assert_eq!(again(), (Ok(Heard::Changed), false), "written");
+    fs::remove_dir_all(&room.at).unwrap();
+    assert_eq!(again(), (Ok(Heard::Changed), false), "gone");
+}
