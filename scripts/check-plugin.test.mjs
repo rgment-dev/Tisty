@@ -1923,6 +1923,7 @@ const WATCHES_TWICE = `window.addEventListener("message", (event) => {
   port.onmessage = ({ data }) => {
     const { id, method, params } = JSON.parse(data);
     if (!method) return;
+    if (method === "look.changed") port.postMessage(JSON.stringify({ jsonrpc: "2.0", id: 9, method: "live.drop", params: { watch: "w-2" } }));
     if (method === "live.changed") document.body.append(\`\${params.watch}=\${params.kind} \${JSON.stringify(params.value && params.value.items)} ; \`);
     port.postMessage(JSON.stringify({ jsonrpc: "2.0", id, result: null }));
   };
@@ -1987,7 +1988,7 @@ test("the kit of the next minor", async (t) => {
     }
   });
 
-  await t.test("tells a page a new value of what it watches, and which of two watches of one call", async (one) => {
+  await t.test("tells a page a new value of what it watches, and never one it stopped", async (one) => {
     const built = packageOf("a page told of changes/package", { files: { "view.html": page(), "view.js": WATCHES_TWICE }, manifest: { permissions: asks("ui.views", "tasks.read") } });
     const { tisty: next } = await its("simulated.mjs");
     const from = process.cwd();
@@ -1996,9 +1997,11 @@ test("the kit of the next minor", async (t) => {
       const mine = await next(one, { answers: { "tasks.list": ({ status }) => ({ items: [status], next: null }) } });
       const view = await mine.open("view.html");
       await mine.change(view, "tasks.list", { items: ["one more"], next: null }, { args: { status: "closed" } });
-      await mine.change(view, "tasks.list", null, { kind: "over", args: { status: "open" } });
+      await mine.ask(view, "look.changed", {});
+      await eventually(() => mine.asked("live.drop").length === 1, "the second is stopped");
+      await mine.change(view, "tasks.list", { items: ["to the one left"], next: null });
       const told = (await view.locator("body").innerText()).split(" ;").map((one) => one.trim()).filter(Boolean).sort();
-      assert.deepEqual(told, ['w-1=over null', 'w-1=whole ["open"]', 'w-2=whole ["closed"]', 'w-2=whole ["one more"]']);
+      assert.deepEqual(told, ['w-1=whole ["open"]', 'w-1=whole ["to the one left"]', 'w-2=whole ["closed"]', 'w-2=whole ["one more"]']);
     } finally {
       process.chdir(from);
     }
@@ -2075,14 +2078,61 @@ test("the kit of the next minor", async (t) => {
     ]);
   });
 
+  await t.test("nothing typed is lost while a draft waits to be saved or is let go of", async () => {
+    const [{ draftFor }, { bridge }] = await inPage("draft.ts");
+    const waiting = [];
+    let drafts = 0;
+    bridge.answer = (method, { draft }) => new Promise((done) => waiting.push(() => done(method === "drafts.hold" ? { draft: draft ?? `d${++drafts}` } : { answer: "done" })));
+    const answers = async (times) => {
+      for (let one = 0; one < times; one += 1) {
+        await eventually(() => waiting.length > 0, "a call waits for its answer");
+        waiting.shift()();
+      }
+    };
+    const draft = draftFor({ kind: "demo/note" });
+    const typed = [draft.hold("a")];
+    await eventually(() => waiting.length === 1, "the first is on its way");
+    const saving = draft.save();
+    typed.push(draft.hold("ab"));
+    await answers(3);
+    await Promise.all([...typed, saving]);
+    const again = draft.hold("c");
+    await answers(1);
+    await again;
+    const dropping = draft.drop();
+    await eventually(() => waiting.length === 1, "it is being let go of");
+    const after = draft.hold("d");
+    await answers(2);
+    await Promise.all([dropping, after]);
+    const saved = draft.save();
+    await answers(1);
+    assert.deepEqual(await saved, { answer: "done" });
+    assert.deepEqual(bridge.calls.map(([method, { text, draft: name }]) => [method, text ?? name]), [
+      ["drafts.hold", "a"], ["drafts.hold", "ab"], ["drafts.save", "d1"],
+      ["drafts.hold", "c"], ["drafts.drop", "d2"],
+      ["drafts.hold", "d"], ["drafts.save", "d3"],
+    ]);
+  });
+
   await t.test("what was left is found by its place, and who may not write left nothing", async () => {
     const [{ draftFor }, { bridge, Refused }] = await inPage("draft.ts");
-    const items = [{ draft: "d1", to: { kind: "demo/other" }, text: "Other" }, { draft: "d2", to: { kind: "demo/note" }, text: "Mine" }];
+    const doc = "2026-01-01-trip.md";
+    const left = (draft, to, text, at) => ({ draft, to, text, at: `2026-01-0${at}T10:00:00Z` });
+    const items = [
+      left("d5", { of: { doc, entry: "e-3" } }, "An entry", 5),
+      left("d2", { kind: "demo/note" }, "Mine", 4),
+      left("d1", { kind: "demo/other" }, "Other", 3),
+      left("d3", { kind: "demo/note" }, "Mine before", 2),
+      left("d4", { of: { doc } }, "The document", 1),
+    ];
     bridge.answer = async () => ({ items, next: null });
     const draft = draftFor({ kind: "demo/note" });
     assert.equal(await draft.left(), "Mine");
     await draft.drop();
     assert.deepEqual(bridge.calls.at(-1), ["drafts.drop", { draft: "d2" }]);
+    assert.equal(await draftFor({ of: { doc } }).left(), "The document");
+    assert.equal(await draftFor({ of: { entry: "e-3", doc } }).left(), "An entry");
+    assert.equal(await draftFor({ of: { doc, entry: "e-4" } }).left(), null);
     bridge.answer = async () => { throw new Refused("denied"); };
     assert.equal(await draft.left(), null);
     bridge.answer = async () => { throw new Refused("failed"); };

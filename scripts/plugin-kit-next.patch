@@ -1,10 +1,10 @@
 diff --git a/draft.ts b/draft.ts
 new file mode 100644
-index 0000000..eb4f654
+index 0000000..002dd6c
 --- /dev/null
 +++ b/draft.ts
-@@ -0,0 +1,76 @@
-+import type { DraftFor, Settled } from "tisty-api";
+@@ -0,0 +1,94 @@
++import type { DraftCard, DraftFor, Settled } from "tisty-api";
 +import { call, Refused } from "./bridge.ts";
 +
 +export interface Draft {
@@ -17,6 +17,9 @@ index 0000000..eb4f654
 +  /** Lets go of it. */
 +  drop(): Promise<void>;
 +}
++
++const placeOf = ({ of, kind }: DraftFor): string =>
++  JSON.stringify([kind, Object.entries(of ?? {}).sort()]);
 +
 +/** What the person writes for one place, which Tisty keeps until it is saved: closing the page loses nothing. */
 +export function draftFor(to: DraftFor): Draft {
@@ -40,12 +43,35 @@ index 0000000..eb4f654
 +    return line;
 +  }
 +
++  /** Waits until nothing is in line, also what joins it meanwhile. */
++  async function caughtUp(refused: () => Promise<void> | void) {
++    let last: Promise<void>;
++    do {
++      last = line;
++      await last.catch(refused);
++    } while (last !== line);
++  }
++
++  /** Lets go of what there was as this call began. What is typed meanwhile waits in line, and goes in a draft of its own. */
++  function letGo(isGone: Promise<boolean>): Promise<void> {
++    const before = latest;
++    line = isGone.then((gone) => {
++      if (!gone) return;
++      name = null;
++      if (latest === before) latest = null;
++    });
++    return line;
++  }
++
 +  return {
 +    async left() {
 +      try {
 +        const { items } = await call("drafts.get", to.of === undefined ? {} : { of: to.of });
-+        const mine = items.findLast((one) => to.kind === undefined || one.to.kind === to.kind);
-+        if (mine === undefined || latest !== null) return null;
++        // Those of a document come with those of its entries, and two windows may have left one each.
++        const mine = items
++          .filter((one) => placeOf(one.to) === placeOf(to))
++          .reduce<DraftCard | null>((last, one) => (last && last.at > one.at ? last : one), null);
++        if (mine === null || latest !== null) return null;
 +        name = mine.draft;
 +        return mine.text;
 +      } catch (error) {
@@ -59,24 +85,16 @@ index 0000000..eb4f654
 +    },
 +    async save() {
 +      // What could not be held before is tried once more, so nothing is saved without its last words.
-+      await line.catch(send);
++      await caughtUp(send);
 +      if (name === null) return null;
-+      const [draft, saved] = [name, latest];
-+      const saving = call("drafts.save", { draft });
-+      // What is typed meanwhile waits in line, and goes in a draft of its own.
-+      line = saving.then(({ answer }) => {
-+        if (answer === "declined") return;
-+        name = null;
-+        if (latest === saved) latest = null;
-+      });
-+      await line;
++      const saving = call("drafts.save", { draft: name });
++      await letGo(saving.then(({ answer }) => answer !== "declined"));
 +      return saving;
 +    },
 +    async drop() {
-+      await line.catch(() => {});
-+      if (name !== null) await call("drafts.drop", { draft: name });
-+      name = null;
-+      latest = null;
++      await caughtUp(() => {});
++      const dropping = name === null ? Promise.resolve() : call("drafts.drop", { draft: name });
++      await letGo(dropping.then(() => true));
 +    },
 +  };
 +}
@@ -180,7 +198,7 @@ index 5316d8d..ce2755e 100644
    command(id: string, on?: Omit<PluginMethods["command.run"]["args"], "command">): Promise<boolean>;
  }
 diff --git a/simulated.mjs b/simulated.mjs
-index 1414658..92c03ea 100644
+index 1414658..5667c74 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
 @@ -430,7 +430,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
@@ -212,7 +230,7 @@ index 1414658..92c03ea 100644
  const saidOf = (error) => `What Tisty says of ${error}, in the language of the person.`;
  
  export const wired = ({ ok, value, error, data }) =>
-@@ -467,13 +480,25 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -467,13 +480,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
    }
  
    const answered = answering({ told, granted, answers, broken });
@@ -231,6 +249,10 @@ index 1414658..92c03ea 100644
 +      if (now.ok) first = { watch: `w-${++watches}`, kind: "whole", value: now.value };
 +      said = now.ok ? { ok: true, value: { watch: first.watch } } : now;
 +    }
++    if (method === "live.drop" && said.ok) {
++      const at = watching.findIndex((one) => one.watch === args.watch);
++      if (at >= 0) watching.splice(at, 1);
++    }
      if (!said.ok) call.refused = said.error;
      await page.evaluate(([to, what]) => window.tisty.reply(to, what), [id, wired(said)]);
 +    if (!first) return;
@@ -239,7 +261,7 @@ index 1414658..92c03ea 100644
    };
  
    const hearing = async (page, entry, kind) => {
-@@ -529,7 +554,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -529,7 +558,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
      }
      if (broken.length > 0) throw broken[0];
    };
@@ -248,7 +270,7 @@ index 1414658..92c03ea 100644
  }
  
  /// Looks again until it is so: what a page asks of Tisty, or draws, comes a moment after what set it off.
-@@ -594,6 +619,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
+@@ -594,6 +623,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
        return one.frame;
      },
      ask: (view, method, args = null) => reply(views.get(view), method, args),
