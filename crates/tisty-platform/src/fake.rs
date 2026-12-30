@@ -37,6 +37,7 @@ pub struct Said {
     pub bash: Option<PathBuf>,
     pub python: Option<(PathBuf, Vec<String>)>,
     pub wsl: Option<PathBuf>,
+    pub outreaches: bool,
 }
 
 #[derive(Debug, Default)]
@@ -171,6 +172,11 @@ impl Permissions for System {
     fn made_private(&self, at: &Path) -> io::Result<File> {
         self.ask(format!("permissions.made_private {}", at.display()));
         OpenOptions::new().write(true).create_new(true).open(at)
+    }
+
+    fn outreaches(&self, kept: &Path) -> bool {
+        self.ask(format!("permissions.outreaches {}", kept.display()));
+        self.said.outreaches
     }
 }
 

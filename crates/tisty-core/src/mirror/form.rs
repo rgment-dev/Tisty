@@ -1,5 +1,8 @@
 //! Which bytes a document becomes in a file, and which words the file gives back.
 
+use std::collections::BTreeSet;
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 use tisty_markdown::front;
 
@@ -38,6 +41,7 @@ pub struct Finish {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Form {
     #[serde(default, rename = "as")]
     pub part: Part,
@@ -114,7 +118,11 @@ impl Form {
             Part::Whole | Part::Body => &doc[start..],
             Part::Code => unfenced(&doc[start..]).ok_or(Unfit::Fence)?,
         };
-        let saved_crlf = finish.endings != Endings::AsIs || Endings::of(doc) == Endings::Crlf;
+        let ends_crlf = match front::span(doc).filter(|_| self.part != Part::Whole) {
+            Some(span) => doc[..span.end].ends_with("\r\n"),
+            None => Endings::of(doc) == Endings::Crlf,
+        };
+        let saved_crlf = finish.endings != Endings::AsIs || ends_crlf;
         let text = finish.on(inner, saved_crlf);
         let Some(head) = self.head.as_deref().filter(|_| !blank(&text)) else {
             return Ok(text.into_bytes());
@@ -168,6 +176,98 @@ impl Form {
         match self.part {
             Part::Code => doc.len() - doc[front..].trim_start_matches(['\n', '\r']).len(),
             _ => front,
+        }
+    }
+}
+
+/// Which part goes to a file, said once for files of several kinds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Taken {
+    /// Markdown takes the body, and any other file the code.
+    ByExtension,
+    #[serde(untagged)]
+    Always(Part),
+}
+
+impl Default for Taken {
+    fn default() -> Self {
+        Self::Always(Part::default())
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shape {
+    #[serde(default, rename = "as")]
+    pub taken: Taken,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head: Option<String>,
+}
+
+impl Shape {
+    pub fn of(&self, at: &Path) -> Form {
+        let part = match self.taken {
+            Taken::Always(part) => part,
+            Taken::ByExtension if markdown(at) => Part::Body,
+            Taken::ByExtension => Part::Code,
+        };
+        Form {
+            part,
+            head: self.head.clone(),
+        }
+    }
+}
+
+pub(super) fn markdown(at: &Path) -> bool {
+    at.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ["md", "markdown", "mdc"].contains(&ext.to_ascii_lowercase().as_str()))
+}
+
+/// How a document says what its file is like when there is none yet: words among the values of one of its fields.
+/// What it does not say is as everywhere, `\n` at every end and no byte order mark.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Born {
+    pub field: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crlf: Option<String>,
+    /// Its lines end as the document's do, one by one.
+    #[serde(default, rename = "as-is", skip_serializing_if = "Option::is_none")]
+    pub as_is: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bom: Option<String>,
+    #[serde(default, rename = "open-end", skip_serializing_if = "Option::is_none")]
+    pub open_end: Option<String>,
+}
+
+impl Born {
+    pub fn fits(&self) -> bool {
+        let words = [&self.crlf, &self.as_is, &self.bom, &self.open_end];
+        let said: Vec<&String> = words.into_iter().flatten().collect();
+        let own = said.iter().collect::<BTreeSet<_>>().len() == said.len();
+        !self.field.is_empty() && !said.is_empty() && own && said.iter().all(|one| !one.is_empty())
+    }
+
+    pub fn finish(&self, doc: &str) -> Finish {
+        let fields = front::fields(doc);
+        let said = |word: &Option<String>| {
+            word.as_ref().is_some_and(|word| {
+                fields
+                    .iter()
+                    .filter(|one| one.key.eq_ignore_ascii_case(&self.field))
+                    .any(|one| one.values.contains(word))
+            })
+        };
+        Finish {
+            endings: match (said(&self.as_is), said(&self.crlf)) {
+                (true, _) => Endings::AsIs,
+                (false, true) => Endings::Crlf,
+                (false, false) => Endings::Lf,
+            },
+            bom: said(&self.bom),
+            open_end: said(&self.open_end),
         }
     }
 }

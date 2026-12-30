@@ -1,4 +1,4 @@
-use tisty_core::event::{Way, Whence};
+use tisty_core::event::{Telling, Way, Whence};
 
 use super::Session;
 use tisty_core::api::documents::docs;
@@ -18,6 +18,19 @@ impl Session {
         self.store.words_from(Some(said));
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self)));
         self.store.words_from(was);
+        done.unwrap_or_else(|broke| std::panic::resume_unwind(broke))
+    }
+
+    /// As `words_from`, for words Tisty takes out of `file`: the mark of an agent goes along, and nothing else.
+    pub fn taken_from<T>(&mut self, file: &str, run: impl FnOnce(&mut Self) -> T) -> T {
+        self.telling(self.state.telling_of(file), run)
+    }
+
+    pub fn telling<T>(&mut self, which: Telling, run: impl FnOnce(&mut Self) -> T) -> T {
+        let was = self.store.telling(Telling::None);
+        self.store.telling(was.clone().and(which));
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(self)));
+        self.store.telling(was);
         done.unwrap_or_else(|broke| std::panic::resume_unwind(broke))
     }
 

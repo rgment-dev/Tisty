@@ -1485,3 +1485,142 @@ fn a_step_with_its_own_page_is_not_handed_on_either() {
     let id: tisty_core::model::TaskId = task.parse().unwrap();
     assert_eq!(served.person().state().tasks[&id].steps.len(), 1);
 }
+
+#[test]
+fn a_box_an_assistant_writes_on_a_marked_task_page_is_a_marked_step_and_on_any_other_is_not() {
+    for told in [true, false] {
+        let served = Served::new();
+        let (task, _) = served.filed_with_a_step();
+        served.written_for(&task, "My words.");
+        let file = format!("t_{}-0001", task.to_ascii_lowercase());
+        if told {
+            served.marked(&file);
+        }
+        assert_eq!(served.person().state().talked_in(&file), told);
+
+        let edited = served.call(
+            "doc_edit",
+            serde_json::json!({ "mode": "patch", "doc": file, "old": "My words.",
+                "content": "My words.\n\n- [ ] call the vet" }),
+        );
+        assert_ne!(edited["result"]["isError"], true, "{edited}");
+
+        let state = served.person().state();
+        let held = &state.tasks[&task.parse::<tisty_core::model::TaskId>().unwrap()];
+        let new = held
+            .steps
+            .iter()
+            .find(|one| one.text == "call the vet")
+            .unwrap()
+            .id;
+        assert_eq!(held.talked.contains(&new), told, "{edited}");
+        assert_eq!(held.talked.len(), usize::from(told));
+    }
+}
+
+impl Served {
+    fn marked(&self, file: &str) {
+        let data = self.home.path().join("data");
+        let store = data.join("store");
+        let events = tisty_core::store::read_all(&store).unwrap();
+        let state = tisty_core::State::replay(&events);
+        let id = state.docs.values().find(|one| one.file == file).unwrap().id;
+        let body = tisty_core::docs::read(&data.join("docs"), file).unwrap();
+        let mut store =
+            tisty_core::Store::open(&store, events.last().unwrap().device.clone()).unwrap();
+        store.words_from(Some(tisty_core::event::Whence::default().talking(true)));
+        store
+            .append(tisty_core::Op::DocSaid {
+                id,
+                d: tisty_core::event::Said::of(&body),
+            })
+            .unwrap();
+    }
+}
+
+#[test]
+fn a_box_in_a_copy_an_assistant_brings_back_keeps_the_mark_of_the_page_it_left() {
+    for told in [true, false] {
+        let served = Served::new();
+        let (task, _) = served.filed_with_a_step();
+        served.written_for(&task, "My words.\n\n- [ ] pay the fee");
+        if told {
+            served.marked(&format!("t_{}-0001", task.to_ascii_lowercase()));
+        }
+        let read = served.call("workspace_read", serde_json::json!({ "task": task }));
+        let copy = format!("{}\n- [ ] call the vet\n", served.page_in(&read).trim_end());
+        let at = served.home.path().join("copy.md");
+        std::fs::write(&at, copy).unwrap();
+
+        let brought = served.call(
+            "file_transfer",
+            serde_json::json!({ "action": "import_doc", "path": at.to_string_lossy() }),
+        );
+        assert_ne!(brought["result"]["isError"], true, "{brought}");
+
+        assert_eq!(served.step_marked(&task, "call the vet"), told, "{brought}");
+    }
+}
+
+#[test]
+fn a_step_handed_to_another_task_keeps_its_own_mark_and_gives_it_to_no_other() {
+    for hand in ["to", "to_person"] {
+        let served = Served::new();
+        let (task, step) = served.filed_with_a_step();
+        served.call(
+            "task_edit_steps",
+            serde_json::json!({ "action": "add", "task": &task, "steps": ["book the van"] }),
+        );
+        served.step_told(&task, &step);
+        let mut asked = serde_json::json!({
+            "action": "remove", "task": &task, "steps": ["pay the fee", "book the van"],
+        });
+        if hand == "to" {
+            let other = served.call(
+                "task_create",
+                serde_json::json!({ "for": "agent", "title": "The other one" }),
+            );
+            asked["to"] = other["result"]["structuredContent"]["id"].clone();
+        } else {
+            asked["to_person"] = serde_json::json!(true);
+        }
+
+        let handed = served.call("task_edit_steps", asked);
+        assert_ne!(handed["result"]["isError"], true, "{handed}");
+
+        let there = handed["result"]["structuredContent"]["to"]
+            .as_str()
+            .unwrap();
+        assert!(served.step_marked(there, "pay the fee"), "{hand}");
+        assert!(!served.step_marked(there, "book the van"), "{hand}");
+    }
+}
+
+impl Served {
+    fn step_marked(&self, task: &str, words: &str) -> bool {
+        let state = self.person().state();
+        let held = &state.tasks[&task.parse::<tisty_core::model::TaskId>().unwrap()];
+        let step = held.steps.iter().find(|one| one.text == words).unwrap();
+        held.talked.contains(&step.id)
+    }
+
+    fn step_told(&self, task: &str, step: &str) {
+        let store = self.home.path().join("data").join("store");
+        let device = tisty_core::store::read_all(&store)
+            .unwrap()
+            .pop()
+            .unwrap()
+            .device;
+        let mut store = tisty_core::Store::open(&store, device).unwrap();
+        store.words_from(Some(tisty_core::event::Whence::default().talking(true)));
+        store
+            .append(tisty_core::Op::StepText {
+                id: task.parse().unwrap(),
+                d: tisty_core::event::StepText {
+                    step: step.parse().unwrap(),
+                    text: "pay the fee".into(),
+                },
+            })
+            .unwrap();
+    }
+}

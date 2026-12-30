@@ -80,7 +80,9 @@ export type PlaceUse =
   | "in"
   /** Writes there. It needs mirror.out. */
   | "out"
-  /** Writes there what another program runs or obeys. It needs mirror.runnable. */
+  /** Writes there texts that another program reads and obeys. It needs mirror.obeyed. */
+  | "obeyed"
+  /** Writes there what another program runs, and its settings. It needs mirror.runnable. */
   | "runnable";
 
 /** What the person chose. */

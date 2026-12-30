@@ -15,16 +15,20 @@ pub enum Astray {
     Step(String),
 }
 
-/// `{name}` is one step or a piece of one, `{name...}` may be several, and `{{` and `}}` are the marks themselves.
-pub fn laid(pattern: &str, parts: &BTreeMap<String, String>) -> Result<PathBuf, Astray> {
-    let mut whole = String::new();
+enum Piece<'a> {
+    Words(&'a str),
+    Part { name: &'a str, several: bool },
+}
+
+fn pieces(pattern: &str) -> Result<Vec<Piece<'_>>, Astray> {
+    let mut all = Vec::new();
     let mut rest = pattern;
     while let Some(at) = rest.find(['{', '}']) {
-        whole.push_str(&rest[..at]);
+        all.push(Piece::Words(&rest[..at]));
         let mark = &rest[at..at + 1];
         rest = &rest[at + 1..];
         if let Some(after) = rest.strip_prefix(mark) {
-            whole.push_str(mark);
+            all.push(Piece::Words(mark));
             rest = after;
             continue;
         }
@@ -36,16 +40,39 @@ pub fn laid(pattern: &str, parts: &BTreeMap<String, String>) -> Result<PathBuf, 
             Some(name) => (name, true),
             None => (named, false),
         };
-        let value = parts
-            .get(name)
-            .ok_or_else(|| Astray::Without(name.to_string()))?;
-        if value.is_empty() || (!several && value.contains('/')) {
-            return Err(Astray::Step(value.clone()));
-        }
-        whole.push_str(value);
+        all.push(Piece::Part { name, several });
         rest = after;
     }
-    whole.push_str(rest);
+    all.push(Piece::Words(rest));
+    Ok(all)
+}
+
+/// The parts a pattern asks for.
+pub(super) fn asked(pattern: &str) -> Result<Vec<String>, Astray> {
+    let names = pieces(pattern)?.into_iter().filter_map(|one| match one {
+        Piece::Part { name, .. } => Some(name.to_owned()),
+        Piece::Words(_) => None,
+    });
+    Ok(names.collect())
+}
+
+/// `{name}` is one step or a piece of one, `{name...}` may be several, and `{{` and `}}` are the marks themselves.
+pub fn laid(pattern: &str, parts: &BTreeMap<String, String>) -> Result<PathBuf, Astray> {
+    let mut whole = String::new();
+    for one in pieces(pattern)? {
+        match one {
+            Piece::Words(words) => whole.push_str(words),
+            Piece::Part { name, several } => {
+                let value = parts
+                    .get(name)
+                    .ok_or_else(|| Astray::Without(name.to_string()))?;
+                if value.is_empty() || (!several && value.contains('/')) {
+                    return Err(Astray::Step(value.clone()));
+                }
+                whole.push_str(value);
+            }
+        }
+    }
     if whole.len() > LONGEST {
         return Err(Astray::Pattern);
     }

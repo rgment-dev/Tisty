@@ -5,6 +5,7 @@ import { type Mounted, pluginSheet, type SheetWay } from "../api/pluginSheets";
 import { offered, openPlugins } from "./host";
 import { FOLDER, keepersOf, seenPlain } from "./sheets";
 import { soon } from "./soon";
+import { AGENTS_AT, isOf } from "./stands";
 
 /** What stands around a document while a plugin draws it: what the manifest leaves out stays as Tisty has it. */
 export interface Around {
@@ -32,7 +33,9 @@ export const aroundCard = (
   plugins: readonly OpenPlugin[] = openPlugins(),
   ways?: readonly SheetWay[],
 ): Around | null => {
-  const card = keepersOf(FOLDER, plugins, ways).flatMap((one) => offered(one).cards ?? [])[0];
+  const card = keepersOf(FOLDER, plugins, ways)
+    .flatMap((one) => offered(one).cards ?? [])
+    .find((one) => isOf(one, AGENTS_AT));
   return card ? told(card) : null;
 };
 

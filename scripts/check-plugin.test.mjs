@@ -1897,3 +1897,74 @@ test("run from a hook of git, update asks nothing of the author's repository", (
   const sparse = spawnSync("git", ["-C", author, "config", "core.sparseCheckout"], { encoding: "utf8" });
   assert.equal(sparse.stdout.trim(), "");
 });
+
+const nextKit = (folder) =>
+  spawnSync(process.execPath, [join(ROOT, "scripts", "plugin-kit.mjs"), "--next", folder], { cwd: ROOT, encoding: "utf8" });
+const NEXT = join(ROOT, "node_modules", ".plugin-kit-next");
+
+const WATCHES = `window.addEventListener("message", (event) => {
+  const port = event.ports[0];
+  if (!port) return;
+  const write = (words) => document.body.append(\`\${words} \`);
+  port.onmessage = ({ data }) => {
+    const { id, method, params, result, error } = JSON.parse(data);
+    if (!method) return write(error ? \`\${id}:\${error.message}\` : \`\${id}:\${result.watch}\`);
+    write(\`\${params.watch}=\${params.kind}\${JSON.stringify(params.value)}\`);
+    port.postMessage(JSON.stringify({ jsonrpc: "2.0", id, result: null }));
+  };
+  for (const [at, method] of ["tasks.list", "docs.get", "network.fetch", "live.watch", "tasks.burn", "tasks.create"].entries()) {
+    port.postMessage(JSON.stringify({ jsonrpc: "2.0", id: at + 1, method: "live.watch", params: { method } }));
+  }
+});`;
+
+test("the kit of the next minor", async (t) => {
+  const folder = join(NEXT, "sdk");
+  rmSync(NEXT, { recursive: true, force: true });
+  t.after(() => rmSync(NEXT, { recursive: true, force: true }));
+  const wrote = nextKit(folder);
+  assert.equal(wrote.status, 0, wrote.stderr);
+  const its = (name) => import(pathToFileURL(join(folder, name)).href);
+
+  await t.test("is whole and says its own version", () => {
+    assert.deepEqual(touched(folder), []);
+    const { api } = JSON.parse(readFileSync(join(folder, "kit.json"), "utf8"));
+    assert.notEqual(api, RULES.api);
+    assert.equal(JSON.parse(readFileSync(join(folder, "rules.json"), "utf8")).api, api);
+  });
+
+  await t.test("is written over an older one, and never where npm publishes from nor over what is no kit", () => {
+    assert.equal(nextKit(folder).status, 0);
+    assert.deepEqual(touched(folder), []);
+    const mine = write(join(NEXT, "mine"), { "notes.md": "Mine" });
+    for (const [where, why] of [[join(ROOT, "npm", "create-plugin", "template", "sdk"), /npm publishes/], [mine, /not a kit/]]) {
+      const refused = nextKit(where);
+      assert.equal(refused.status, 1);
+      assert.match(refused.stderr, why);
+    }
+    assert.deepEqual(readdirSync(mine), ["notes.md"]);
+  });
+
+  await t.test("brings what is watched whole the first time, under the permission of its own call, and counts it as asked", async () => {
+    const { built, told } = packed("page-watches", { "view.html": page(), "view.js": WATCHES });
+    const permissions = ["tasks.read", "tasks.write", "docs.read", "network.fetch"].map((id) => ({ id }));
+    const methods = { "live.watch": [], "tasks.list": ["tasks.read"], "tasks.create": ["tasks.write"], "docs.get": ["docs.read"], "network.fetch": ["network.fetch"] };
+    const mine = await (await its("simulated.mjs")).simulated({ built, told: { ...told, permissions, methods }, without: ["docs.read"], answers: { "tasks.list": () => [1] } });
+    try {
+      const { frame } = await mine.open("view.html");
+      await frame.getByText("w-1=whole[1]").waitFor({ timeout: 5000 });
+      await frame.getByText("6:unfit").waitFor({ timeout: 5000 });
+      const words = (await frame.locator("body").innerText()).split(" ").filter((one) => /^\d:/.test(one));
+      assert.deepEqual(words.sort(), ["1:w-1", "2:denied", "3:unfit", "4:unfit", "5:unfit", "6:unfit"]);
+      const beside = mine.calls.filter(({ method }) => method !== "live.watch");
+      assert.deepEqual(beside.map(({ method, refused }) => [method, refused]), [["tasks.list", null], ["docs.get", "denied"]]);
+    } finally {
+      await mine.close();
+    }
+  });
+
+  await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm", async () => {
+    assert.deepEqual((await its("testing.mjs")).oneWay(calling("live.drop"), { permissions: [], methods: { "live.drop": [] } }, []), []);
+    const built = packageOf("an alarm nobody hears", { manifest: { permissions: asks("ui.views", "clock.own") }, without: ["index.html"] });
+    assert.match((await its("reading.mjs")).read(built).refused.join("\n"), /has no index\.html, which Tisty opens/);
+  });
+});

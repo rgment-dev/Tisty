@@ -23,7 +23,7 @@ fn letting_go_comes_back_once_every_one_of_many_is_gone() {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     let mut child = command.creation_flags(CREATE_NO_WINDOW.0).spawn().unwrap();
-    let held = Emptied(Job::holding(&child).unwrap());
+    let held = Emptied::holding(&child).unwrap();
     let began = Instant::now();
     while held.numbers().len() < 80 {
         assert!(began.elapsed() < Duration::from_secs(30));

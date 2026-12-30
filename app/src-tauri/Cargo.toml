@@ -43,7 +43,6 @@ windows = { version = "0.62", features = [
   "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
-  "Win32_System_JobObjects",
   "Win32_System_Recovery",
   "Win32_System_Registry",
   "Win32_System_Threading",
@@ -129,7 +128,7 @@ tisty-carrier = { workspace = true, features = ["testing"] }
 tisty-talks.workspace = true
 
 [target."cfg(windows)".dev-dependencies]
-windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 # Already in the tree through the standard bindings of others: what starts and ends an agent there.

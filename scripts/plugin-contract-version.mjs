@@ -415,6 +415,7 @@ const permissionOf = (id, was, now, changes, announced) => {
   if (reach === "wider") changes.adds(`${id} is narrowed another way`);
   for (const [key, told] of [
     ["optionalOnly", "asked for only as optional"],
+    ["reviewedOnly", "kept for reviewed plugins"],
     ["changesTisty", "kept for Tisty's own plugins"],
   ]) {
     if (Boolean(was[key]) === Boolean(now[key])) continue;

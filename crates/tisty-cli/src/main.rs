@@ -7,6 +7,7 @@ mod hooks;
 mod i18n;
 mod mcp;
 mod run_hook;
+mod run_script;
 
 use std::process::ExitCode;
 
@@ -22,6 +23,7 @@ fn main() -> ExitCode {
         Some("hook") => hook::run(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("hooks") => hooks::run(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("run-hook") => run_hook::run(&std::env::args().skip(2).collect::<Vec<_>>()),
+        Some("run-script") => run_script::run(&std::env::args().skip(2).collect::<Vec<_>>()),
         Some("--version" | "-V") => {
             let said = spoken().fill("version", &[("version", env!("CARGO_PKG_VERSION"))]);
             println!("{said}");

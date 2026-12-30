@@ -248,6 +248,16 @@ export const referenceOf = ({ api, rules, contract, handlers, words, code }) => 
     return `${text} ${label(of, number(most))}`;
   };
 
+  // What to use instead is written in English in the contract, so of it only the names are told.
+  const NAMED = /[a-z]+(?:\.[a-zA-Z-]+)+/g;
+  const inPlace = ({ instead }, from) => {
+    const names = [...new Set(instead.match(NAMED))];
+    const lost = names.find((one) => !methods.has(one) && !level.has(one));
+    if (lost || names.length === 0) throw new Error(`"${instead}" names ${lost ?? "nothing"} to use instead`);
+    return names.map((one) => (methods.has(one) ? linkedCall(one, from) : `\`${one}\``)).join(", ");
+  };
+  const going = { calls: {}, permissions: {}, ...rules.deprecated };
+
   const card = (call, from) => {
     const { by, args, value } = api.calls.get(call);
     const told = words.calls[call];
@@ -259,6 +269,7 @@ export const referenceOf = ({ api, rules, contract, handlers, words, code }) => 
     const errors = Object.entries(told.errors ?? {});
     return [
       `## ${call}`,
+      going.calls[call] && `**${label("replaced", going.calls[call].since, inPlace(going.calls[call], from))}**`,
       told.does,
       `**${label("permission")}:** ${permitted(call)} · **${label("since")}:** ${label("sinceSaid", since, rules.since[since])}`,
       may.length && label("partly", each(may, "and")),
@@ -332,15 +343,26 @@ export const referenceOf = ({ api, rules, contract, handlers, words, code }) => 
   }
   pages.set(SHARED, `${[`# ${label("types")}`, label("typesIntro"), ...listed.filter((one) => !homeOf(one)).map((type) => typeCard(type, SHARED, "##"))].join("\n\n")}\n`);
 
+  const replaced = () => {
+    const rows = (all, named) => Object.entries(all).map(([one, said]) => [named(one), inPlace(said)]);
+    const [calls, permissions] = [rows(going.calls, (one) => linkedCall(one)), rows(going.permissions, (one) => `\`${one}\``)];
+    const tables = [
+      calls.length && table([label("call"), label("now")], calls),
+      permissions.length && table([label("permission"), label("now")], permissions),
+    ].filter(Boolean);
+    return tables.join("\n\n") || label("noneReplaced");
+  };
+
   const users = (id) => contract.methods.filter(({ "x-tisty-permissions": { of, also = [], may = [] } }) => [...of, ...also, ...may].some((one) => one.id === id)).map(({ name }) => linkedCall(name));
   const marks = {
     groups: `${table([label("topic"), label("calls")], TOPICS.map((topic) => [`[${topic.title[code]}](${topic.page[code]}.md)`, [...api.calls.keys()].filter((one) => topicOf(one) === topic).map((one) => linkedCall(one)).join(", ")]))}\n\n${label("sharedTypes", `${SHARED}.md`)}`,
     errors: table([label("reason"), label("meaning"), label("todo")], Object.keys(rules.refusals).map((word) => [`\`${word}\``, words.errors[word].is, words.errors[word].do])),
     permissions: LEVELS.map((level) => {
       const some = rules.permissions.filter((one) => one.class === level);
-      const rows = some.map((one) => [`\`${one.id}\`${one.optional_only ? ` (${label("optionalOnly")})` : ""}`, words.permissions[one.id], users(one.id).join(", ") || "—"]);
+      const rows = some.map((one) => [`\`${one.id}\`${one.optional_only ? ` (${label("optionalOnly")})` : ""}`, [words.permissions[one.id], going.permissions[one.id] && label("replacedAllows", going.permissions[one.id].since, inPlace(going.permissions[one.id]))].filter(Boolean).join(" "), users(one.id).join(", ") || "—"]);
       return `## ${label(level)}\n\n${table([label("permission"), label("allows"), label("usedBy")], rows)}`;
     }).join("\n\n"),
+    replaced: replaced(),
   };
   return { pages, marks };
 };

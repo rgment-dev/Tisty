@@ -108,17 +108,17 @@ impl Selection {
         selected
     }
 
+    /// What each named part takes of a body, or nothing when its fields say something else.
+    pub fn parts(&self, body: &str) -> Option<BTreeMap<String, String>> {
+        self.fields.caught(&front::fields(body))
+    }
+
     /// All that is known of a document with its file closed.
     fn near(&self, sight: &Sight<'_, '_>, kept: &Kept) -> bool {
         let up = folders_up(sight.state, kept);
-        let computer = || {
-            let whose = up
-                .iter()
-                .find_map(|id| sight.state.folders.get(id)?.computer.as_ref());
-            match whose {
-                None => self.computers.contains(&Computer::Everyone),
-                Some(one) => one == sight.computer && self.computers.contains(&Computer::This),
-            }
+        let computer = || match computer_of(sight.state, &up) {
+            None => self.computers.contains(&Computer::Everyone),
+            Some(one) => one == sight.computer && self.computers.contains(&Computer::This),
         };
         self.parent.is_none_or(|id| kept.page_of == Some(id))
             && self.folder.is_none_or(|id| up.contains(&id))
@@ -164,6 +164,16 @@ impl Selection {
             false => marks.iter().any(|one| self.kinds.contains(one)),
         }
     }
+}
+
+fn computer_of<'s>(state: &'s State, up: &[FolderId]) -> Option<&'s DeviceId> {
+    up.iter()
+        .find_map(|id| state.folders.get(id)?.computer.as_ref())
+}
+
+/// Whether the folder it is in, or any above, is for one computer.
+pub(crate) fn of_a_computer(state: &State, kept: &Kept) -> bool {
+    computer_of(state, &folders_up(state, kept)).is_some()
 }
 
 fn folders_up(state: &State, kept: &Kept) -> Vec<FolderId> {

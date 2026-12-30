@@ -480,3 +480,35 @@ fn a_global_rule_with_a_copilot_place_lists_copilot_among_where_it_can_be_copied
     .unwrap();
     assert_eq!(card["copyTo"], serde_json::json!(["codex", "copilot"]));
 }
+
+#[test]
+fn a_copy_of_a_marked_rule_marks_the_rule_it_lands_in_whether_it_was_there_or_is_made() {
+    for (told, there) in [(true, true), (true, false), (false, true), (false, false)] {
+        let mut room = rooted();
+        if there {
+            room.bring(&[".copilot/copilot-instructions.md"]);
+        } else {
+            std::fs::remove_file(room.at(".copilot/copilot-instructions.md")).unwrap();
+        }
+        let global = written(&mut room, "style.md", "Spanish.\n");
+        if told {
+            let body = format!("{}\nShort.\n", text_of(&room, &global));
+            tisty_core::docs::write(&room.session.paths.docs(), &global, &body).unwrap();
+            let talking = tisty_core::event::Whence::default().talking(true);
+            room.session
+                .words_from(talking, |now| now.retell(&global, &body, None));
+        }
+        assert_eq!(room.session.state.talked_in(&global), told);
+        let held = rules_of(&room, "copilot");
+        assert_eq!(held.len(), usize::from(there), "{held:?}");
+
+        let landed = copied_to(&mut room, &global, "copilot").unwrap().id;
+
+        assert_eq!(held.contains(&landed), there);
+        assert_eq!(
+            room.session.state.talked_in(&landed),
+            told,
+            "told {told}, there {there}"
+        );
+    }
+}

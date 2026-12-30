@@ -3,6 +3,7 @@ import type { AgentRow } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../api/documents";
 import { below } from "../folders";
 import { t } from "../locales";
+import { AGENTS_AT, type FolderPlace } from "../plugins/stands";
 import { mayAdd, type TreeShown } from "../plugins/trees";
 import type { SkillGroup } from "./agentRows";
 
@@ -197,4 +198,41 @@ export function layRows(
     );
   });
   return { rows, said, placed, apart, folders: new Set([...own, ...emptied]) };
+}
+
+/** The rows drawn in a folder, and what each may do, which goes by whoever said them. */
+export interface Put {
+  readonly by: TreeShown;
+  readonly rows: readonly LaidRow[];
+}
+
+export interface LaidOver extends Omit<Laid, "rows"> {
+  /** Those of each folder a plugin shows, by the id of the folder. */
+  readonly rows: ReadonlyMap<string, Put>;
+}
+
+const NO_AGENTS: ReadonlyMap<string, AgentRow> = new Map();
+
+/** What every plugin put, together: a document goes with one folder alone, so no two of them speak of it. */
+export function laidOver(
+  trees: ReadonlyMap<FolderPlace, TreeShown>,
+  papers: Papers,
+  agentRows: ReadonlyMap<string, AgentRow>,
+  root: string | null | undefined,
+): LaidOver {
+  const rows = new Map<string, Put>();
+  const said = new Map<string, DocSaid>();
+  const [placed, apart, folders] = [new Set<string>(), new Set<string>(), new Set<string>()];
+  for (const [place, by] of trees) {
+    const ofAgents = place === AGENTS_AT;
+    const at = ofAgents ? root : place;
+    if (!at || !papers.folders.some((one) => one.id === at && !one.away)) continue;
+    const laid = layRows(by, papers, ofAgents ? agentRows : NO_AGENTS, at);
+    rows.set(at, { by, rows: laid.rows });
+    for (const [doc, words] of laid.said) said.set(doc, words);
+    for (const one of laid.placed) placed.add(one);
+    for (const one of laid.apart) apart.add(one);
+    for (const one of laid.folders) folders.add(one);
+  }
+  return { rows, said, placed, apart, folders };
 }

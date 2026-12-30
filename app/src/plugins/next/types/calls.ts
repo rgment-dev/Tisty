@@ -132,9 +132,9 @@ export interface RefusalData extends Before.RefusalData {
 
 export interface TistyMethods extends Before.TistyMethods {
   /**
-   * Tells what happened to something: how often it changed, was read or run, and by whom. Day by
-   * day, with no gaps. They are facts, and what Tisty thinks of them comes apart in notes.
-   * Permission `activity.read` (medium). Since 1.1.
+   * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
+   * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
+   * of them comes apart in notes. Permission `activity.read` (medium). Since 1.1.
    */
   "activity.get": { args: ActivityGetArgs; value: Activity };
   /**
@@ -175,7 +175,8 @@ export interface TistyMethods extends Before.TistyMethods {
    * Asks the person for files or a folder outside Tisty. Choosing is giving: there is no second
    * question, and the picker says what the plugin will do there. The plugin gets a name for each,
    * never where it is. Permission `files.pick` (medium) or `files.read` (risky) or `mirror.in`
-   * (risky) or `mirror.out` (critical) or `mirror.runnable` (critical). Since 1.1.
+   * (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable`
+   * (critical). Since 1.1.
    */
   "places.ask": { args: PlacesAskArgs; value: PlacesChosen };
   /**
@@ -227,15 +228,15 @@ export interface TistyMethods extends Before.TistyMethods {
    */
   "history.keep": { args: HistoryKeepArgs; value: Settled };
   /**
-   * Lists the versions there are of something, the latest first. Of a document of a type kept
-   * apart, as the diary, only with docs.private for it. Permission `history.read` (risky). Since
-   * 1.1.
+   * Lists the versions there are of something, the latest first. It needs what reading the thing
+   * needs. Of a document of a type kept apart, as the diary, only with docs.private for it.
+   * Permission `history.read` (risky). Since 1.1.
    */
   "history.list": { args: HistoryListArgs; value: ListOfVersionCard };
   /**
-   * Reads what something said in one of its versions. Passwords and keys come covered when it was a
-   * file outside Tisty. Permission `history.read` (risky). Part of it needs `secrets.pass`
-   * (critical) too. Since 1.1.
+   * Reads what something said in one of its versions. It needs what reading the thing needs.
+   * Passwords and keys come covered when it was a file outside Tisty. Permission `history.read`
+   * (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
    */
   "history.get": { args: HistoryGetArgs; value: ThingRead };
   /**
@@ -247,8 +248,9 @@ export interface TistyMethods extends Before.TistyMethods {
    */
   "history.compare": { args: HistoryCompareArgs; value: Compared };
   /**
-   * Proposes to go back to a version. Tisty shows the person how they differ, and they decide. What
-   * it says now is kept as one more version. Permission `history.restore` (medium). Since 1.1.
+   * Proposes to go back to a version. It needs what reading the thing needs. Tisty shows the person
+   * how they differ, and they decide. What it says now is kept as one more version. Permission
+   * `history.restore` (medium). Since 1.1.
    */
   "history.restore": { args: HistoryRestoreArgs; value: Settled };
   /**
@@ -265,33 +267,40 @@ export interface TistyMethods extends Before.TistyMethods {
    * sides, puts them together and asks the person only for what clashes. All the mirrors are kept,
    * or none, after one question that says both sides, the way and how many files. Outwards, only
    * what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for
-   * that mirror. Inwards it needs mirror.in, outwards mirror.out, and mirror.runnable for what
-   * another program runs or obeys. Permission `mirror.in` (risky) or `mirror.out` (critical) or
-   * `mirror.runnable` (critical). Part of it needs `secrets.pass` (critical) too. Since 1.1.
+   * that mirror. A document left with no words empties no file, and a file left with none empties
+   * no document. When a field or the title changes, the document goes to its new file and the old
+   * one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out,
+   * mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it
+   * runs and its settings. Permission `mirror.in` (risky) or `mirror.out` (critical) or
+   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `secrets.pass`
+   * (critical) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
    * Lists what the plugin's mirrors keep in step, and how each thing stands. Each comes with the
-   * worst of its files, why, and what can be done, in the person's language. Permission `mirror.in`
-   * (risky) or `mirror.out` (critical) or `mirror.runnable` (critical). Since 1.1.
+   * worst of its files, why, and what can be done, in the person's language. When two documents go
+   * to one file, neither is written until the person chooses, with reviews.open, and their choice
+   * is kept on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or
+   * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
    * Looks at the mirrors and brings them up to date now. Tisty already does it by itself soon after
-   * something changes. Permission `mirror.in` (risky) or `mirror.out` (critical) or
-   * `mirror.runnable` (critical). Since 1.1.
+   * something changes. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.run": { args: MirrorRunArgs; value: MirrorRan };
   /**
-   * Pauses the plugin's mirrors on this computer, or goes on with them. The person sees it in
-   * Settings, and may do the same there. Permission `mirror.in` (risky) or `mirror.out` (critical)
-   * or `mirror.runnable` (critical). Since 1.1.
+   * Pauses the plugin's mirrors on this computer, or goes on with them. A whole mirror, one thing
+   * of it, one of its places, or that thing there. The person sees it in Settings, and may do the
+   * same there. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * (critical) or `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.pause": { args: MirrorPauseArgs; value: Settled };
   /**
    * Undoes a mirror. Its files stay, or go if the person agrees. What it kept in Tisty stays.
-   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.runnable` (critical).
-   * Since 1.1.
+   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.drop": { args: MirrorDropArgs; value: Settled };
   /**
@@ -422,8 +431,8 @@ export interface PluginMethods extends Before.PluginMethods {
   /**
    * Turns a piece of a file into Markdown, or back. Only of a mirror that says shaped, for a format
    * Tisty does not know. The plugin keeps nothing between two pieces: Tisty cuts, joins and keeps.
-   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.runnable` (critical).
-   * Since 1.1.
+   * Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
+   * `mirror.runnable` (critical). Since 1.1.
    */
   "mirror.shape": { args: MirrorShapeArgs; value: Shaped };
 }

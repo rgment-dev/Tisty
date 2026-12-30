@@ -5,6 +5,7 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginLoaded, pluginLoading, pluginsOpened } from "../api/pluginStart";
 import { pluginCaptured, pluginsOpen } from "../api/plugins";
 import PluginAsking from "../ui/PluginAsking";
+import PluginSending from "../ui/PluginSending";
 import { PluginSheetAsk } from "../ui/PluginSheets";
 import { importsAgents } from "./agentsImporting";
 import { marksHooks } from "./agentsMarking";
@@ -21,7 +22,8 @@ import {
 import { openedWith } from "./carrying";
 import { settlesChanges } from "./changesAsking";
 import { settlesDrafts } from "./draftsAsking";
-import { type FolderRoot, setPageOpener } from "./folders";
+import { type FolderPlace, setPageOpener } from "./folders";
+import { seeFolderWays, setFoldersTeller } from "./folderWays";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { type Gesture, handOf, oneGesture } from "./gesture";
 import { hearsFalls, reopened, stopAll } from "./health";
@@ -45,8 +47,10 @@ import {
   takesCaptures,
   usedAtOf,
   useOnDemand,
+  wake,
 } from "./onDemand";
 import { type Found, opens, setOpener, setSectionOpener, type Thing, withinReach } from "./opening";
+import { FOLDER_CHANGED } from "./PluginFolder";
 import PluginRunning from "./PluginRunning";
 import PluginShut from "./PluginShut";
 import PluginsHeld from "./PluginsHeld";
@@ -57,6 +61,7 @@ import { setProviders } from "./providing";
 import { rounds } from "./rounds";
 import { seeAgentsWork } from "./seeingAgentsWork";
 import { seeWays } from "./sheets";
+import { CHOSEN, isOf } from "./stands";
 import { started } from "./starting";
 import { tended } from "./tended";
 import { useThemeChosen, wearTheme } from "./theming";
@@ -67,11 +72,13 @@ import { wentSeen } from "./went";
 import { backAgain } from "./whereabouts";
 import { told, toldDoc } from "./wrote";
 
+const FOLDER_TOLD_TIMEOUT_MS = 2_000;
+
 interface Props {
   readonly load?: () => Promise<readonly OpenPlugin[]>;
   readonly onOpen?: (asked: Thing) => Found | undefined;
   readonly onView?: (plugin: string, view: string) => void;
-  readonly onFolder?: (root: FolderRoot) => void;
+  readonly onFolder?: (root: FolderPlace) => void;
   readonly onSettings?: (section: SettingsSection) => void;
   readonly groups?: () => readonly LinkGroup[];
 }
@@ -143,6 +150,7 @@ export default function PluginHost({
   const { plugins, loaded } = useHosted();
   useEffect(() => {
     void seeWays(plugins).catch(() => undefined);
+    void seeFolderWays().catch(() => undefined);
   }, [plugins]);
   // The first opening may install one that keeps the folder of the agents.
   useEffect(() => {
@@ -204,6 +212,17 @@ export default function PluginHost({
         release?.();
       }
     });
+    // Of what it is given, its page asks again: that it may no longer read one is not told here.
+    setFoldersTeller((id) => {
+      const plugin = openPlugins().find((one) => one.id === id);
+      if (!plugin?.contributes?.trees?.some((one) => isOf(one, CHOSEN))) return;
+      const bridge = kept.get(id)?.frame.bridge;
+      if (bridge && !bridge.stopped)
+        void bridge
+          .call(FOLDER_CHANGED, { folder: null, open: null }, FOLDER_TOLD_TIMEOUT_MS)
+          .catch(() => undefined);
+      else wake(id);
+    });
     setProviders((id) => {
       const frame = kept.get(id)?.frame;
       return frame && !frame.bridge.stopped ? { id, bridge: frame.bridge } : undefined;
@@ -211,6 +230,7 @@ export default function PluginHost({
     return () => {
       setRunner(null);
       setProviders(null);
+      setFoldersTeller(null);
       for (const { frame } of kept.values()) frame.stop();
       kept.clear();
     };
@@ -421,6 +441,7 @@ export default function PluginHost({
       <PluginSheetAsk />
       <PluginRunning />
       <PluginAsking />
+      <PluginSending />
     </>
   );
 }

@@ -6,8 +6,13 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[lints]
-workspace = true
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+too_many_lines = "deny"
+disallowed_methods = "allow"
 
 [features]
 # The double and the checks every system passes, for the tests of whoever takes the contracts.
@@ -33,6 +38,13 @@ same-file.workspace = true
 winapi-util.workspace = true
 winreg.workspace = true
 roxmltree.workspace = true
+# Holding a child with all it starts, and asking how far this process reaches, have no safe crate here.
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
 
 [dev-dependencies]
 tempfile.workspace = true

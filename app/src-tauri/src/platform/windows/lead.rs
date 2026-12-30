@@ -10,8 +10,11 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
 };
 use windows::Win32::System::JobObjects::{
-    IsProcessInJob, JOBOBJECT_BASIC_PROCESS_ID_LIST, JobObjectBasicProcessIdList,
-    QueryInformationJobObject, TerminateJobObject,
+    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT,
+    JOB_OBJECT_LIMIT_ACTIVE_PROCESS, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    JOBOBJECT_BASIC_PROCESS_ID_LIST, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectBasicProcessIdList, JobObjectExtendedLimitInformation, QueryInformationJobObject,
+    SetInformationJobObject, TerminateJobObject,
 };
 use windows::Win32::System::Threading::{
     CREATE_NO_WINDOW, CREATE_SUSPENDED, OpenProcess, OpenThread, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -19,19 +22,52 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::BOOL;
 
-use super::tether::Job;
 use crate::platform::{Current, Lead};
 
 const EMPTIED_WITHIN: Duration = Duration::from_secs(5);
 const NUMBERS_AT_MOST: usize = 100_000;
 
-struct Emptied(Job);
+/// Ends with its last handle, and Tisty holds the only one: however Tisty ends, so does all in it.
+struct Emptied(OwnedHandle);
 
 impl Leash for Emptied {}
 
 impl Emptied {
+    #[allow(unsafe_code)]
+    fn holding(child: &Child) -> Result<Self> {
+        // SAFETY: the job handle is ours from here on.
+        let job = Self(unsafe { OwnedHandle::from_raw_handle(CreateJobObjectW(None, None)?.0) });
+        job.limited(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, 0)?;
+        // SAFETY: both handles are alive in this call: the job is ours and the child is in the caller's hands.
+        unsafe { AssignProcessToJobObject(job.job(), HANDLE(child.as_raw_handle()))? };
+        Ok(job)
+    }
+
     fn job(&self) -> HANDLE {
-        HANDLE(self.0.0.as_raw_handle())
+        HANDLE(self.0.as_raw_handle())
+    }
+
+    #[allow(unsafe_code)]
+    fn limited(&self, flags: JOB_OBJECT_LIMIT, many: u32) -> Result<()> {
+        let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        limits.BasicLimitInformation.LimitFlags = flags;
+        limits.BasicLimitInformation.ActiveProcessLimit = many;
+        // SAFETY: the job handle is ours while this lives, and the limits are read during the call alone.
+        unsafe {
+            SetInformationJobObject(
+                self.job(),
+                JobObjectExtendedLimitInformation,
+                (&raw const limits).cast(),
+                std::mem::size_of_val(&limits) as u32,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Nothing more may start in it. What already runs goes on.
+    fn full(&self) -> Result<()> {
+        let flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+        self.limited(flags, 1)
     }
 
     /// Every program in it, held by a handle, which is what tells when each is truly gone.
@@ -94,7 +130,7 @@ impl Drop for Emptied {
     // Ending them all does not wait, and the job counts none while they still end: whoever hears they are gone may look at once.
     #[allow(unsafe_code)]
     fn drop(&mut self) {
-        let _ = self.0.full();
+        let _ = self.full();
         let all = self.all();
         // SAFETY: the job is ours, and nothing but the agent and what it started is in it.
         let _ = unsafe { TerminateJobObject(self.job(), 1) };
@@ -112,14 +148,14 @@ impl Lead for Current {
     fn led(&self, mut command: Command) -> Result<Held> {
         command.creation_flags(CREATE_NO_WINDOW.0 | CREATE_SUSPENDED.0);
         let mut child = command.spawn()?;
-        let held = Job::holding(&child).and_then(|job| {
+        let held = Emptied::holding(&child).and_then(|job| {
             woken(&child)?;
             Ok(job)
         });
         match held {
             Ok(job) => Ok(Held {
                 child,
-                leash: Box::new(Emptied(job)),
+                leash: Box::new(job),
             }),
             Err(why) => {
                 let _ = child.kill();

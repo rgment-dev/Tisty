@@ -8,18 +8,16 @@ use windows::Win32::System::JobObjects::{
     JobObjectExtendedLimitInformation, SetInformationJobObject,
 };
 
-use tisty_core::processes::{Tie, Tied};
+use super::System;
+use crate::{Tether, Tie, Tied};
 
-use crate::platform::{Current, Tether};
-
-pub(super) struct Job(pub(super) OwnedHandle);
+struct Job(OwnedHandle);
 
 impl Job {
     #[allow(unsafe_code)]
-    fn limited(&self, flags: JOB_OBJECT_LIMIT, many: u32) -> std::io::Result<()> {
+    fn limited(&self, flags: JOB_OBJECT_LIMIT) -> std::io::Result<()> {
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
         limits.BasicLimitInformation.LimitFlags = flags;
-        limits.BasicLimitInformation.ActiveProcessLimit = many;
         // SAFETY: the job handle is ours while this lives, and the limits are read during the call alone.
         unsafe {
             SetInformationJobObject(
@@ -35,35 +33,25 @@ impl Job {
 
 impl Tie for Job {
     fn loosed(self: Box<Self>) {
-        let _ = self.limited(JOB_OBJECT_LIMIT::default(), 0);
+        let _ = self.limited(JOB_OBJECT_LIMIT::default());
     }
 }
 
-impl Tether for Current {
-    fn tethered(&self, child: &Child) -> std::io::Result<Tied> {
-        Ok(Box::new(Job::holding(child)?))
-    }
-}
-
-impl Job {
-    /// Nothing more may start in it. What already runs goes on.
-    #[cfg(test)]
-    pub(super) fn full(&self) -> std::io::Result<()> {
-        use windows::Win32::System::JobObjects::JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
-        let flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
-        self.limited(flags, 1)
-    }
-
+impl Tether for System {
     // The job ends with its last handle, and Tisty holds the only one: however Tisty ends, so does all in it.
     #[allow(unsafe_code)]
-    pub(super) fn holding(child: &Child) -> std::io::Result<Self> {
+    fn tethered(&self, child: &Child) -> std::io::Result<Tied> {
         // SAFETY: the job handle is ours from here on.
         let job = Job(unsafe { OwnedHandle::from_raw_handle(CreateJobObjectW(None, None)?.0) });
-        job.limited(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, 0)?;
+        job.limited(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)?;
         // SAFETY: both handles are alive in this call: the job is ours and the child is in the caller's hands.
         unsafe {
             AssignProcessToJobObject(HANDLE(job.0.as_raw_handle()), HANDLE(child.as_raw_handle()))?;
         }
-        Ok(job)
+        Ok(Box::new(job))
     }
 }
+
+#[cfg(test)]
+#[path = "tether_test.rs"]
+mod tests;

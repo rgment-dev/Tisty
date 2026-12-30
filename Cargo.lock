@@ -6041,6 +6041,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "winapi-util",
+ "windows",
  "winreg",
 ]
 
