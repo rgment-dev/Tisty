@@ -18,12 +18,13 @@ vi.mock("../api/pluginAccounts", () => ({
 
 import {
   type AccountShown,
+  type AccountSite,
   pluginAccountLeave,
   pluginAccountOpen,
   pluginAccounts,
 } from "../api/pluginAccounts";
 import { pluginCall } from "../api/plugins";
-import { fill, t } from "../locales";
+import { fill, perCount, t } from "../locales";
 import { handOf } from "../plugins/gesture";
 import { reachSaid } from "../plugins/keeping";
 import { network, SIGN_IN } from "../plugins/next/network";
@@ -117,26 +118,69 @@ describe("a plugin that asks to sign in to an account", () => {
     await asked;
   });
 
-  it("warns of any other site and says which the service publishes", async () => {
+  const site = (host: string, is: AccountSite["is"], named: string | null = null) => ({
+    host,
+    named,
+    is,
+  });
+  const lists = () =>
+    screen.getAllByRole("list").map((one) => ({
+      said: one.previousElementSibling?.textContent,
+      warns: one.previousElementSibling?.classList.contains("text-urgent"),
+      sites: within(one)
+        .queryAllByRole("listitem")
+        .map((row) => row.textContent),
+    }));
+
+  it("warns once of every other site, after those of the service", async () => {
     call.mockResolvedValue(
       shown({
         sites: [
-          { host: "www.example.com", named: null, is: "same" },
-          { host: "api.files.com", named: null, is: "published" },
-          { host: "cdn.other.net", named: null, is: "other" },
+          site("cdn.other.net", "other"),
+          site("api.files.com", "published"),
+          site("xn--bcher-kva.example", "other", "bücher.example"),
+          site("www.example.com", "same"),
         ],
         scopes: [],
       }),
     );
     const { asked } = await asking();
-    const said = screen.getAllByRole("listitem").map((one) => one.textContent);
-    expect(said).toEqual([
-      "www.example.com",
-      `api.files.com${t("pluginAccountPublished")}`,
-      `cdn.other.net${t("pluginAccountOther")}`,
+    expect(lists()).toEqual([
+      {
+        said: t("pluginAccountSites"),
+        warns: false,
+        sites: [`api.files.com${t("pluginAccountPublished")}`, "www.example.com"],
+      },
+      {
+        said: perCount("pluginAccountElsewhere", 2),
+        warns: true,
+        sites: ["cdn.other.net", "xn--bcher-kva.example (bücher.example)"],
+      },
     ]);
     await press(t("pluginTargetsNo"));
     await asked;
+  });
+
+  it("warns of one other site in the singular, and of none when there is none", async () => {
+    for (const others of [1, 0]) {
+      call.mockResolvedValue(
+        shown({
+          sites: [site("www.example.com", "same"), site("cdn.other.net", "other")].slice(
+            0,
+            1 + others,
+          ),
+          scopes: [],
+        }),
+      );
+      const { asked } = await asking();
+      expect(lists().map((one) => one.said)).toEqual([
+        t("pluginAccountSites"),
+        ...(others ? [perCount("pluginAccountElsewhere", 1)] : []),
+      ]);
+      await press(t("pluginTargetsNo"));
+      await asked;
+      cleanup();
+    }
   });
 
   it("has no heading for scopes when none are asked", async () => {
@@ -184,7 +228,7 @@ describe("a plugin that asks to sign in to an account", () => {
     );
     expect(screen.queryByRole("button", { name: t("pluginAccountYes") })).toBeNull();
     expect(leave).not.toHaveBeenCalled();
-    await press(t("pluginAccountLeave"));
+    await press(t("cancel"));
     expect(leave).toHaveBeenCalledExactlyOnceWith("acme", "sheet-1");
     await act(async () => end({ answer: "declined", account: null }));
     expect(await asked).toEqual(declined);

@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import type { AccountSite } from "../api/pluginAccounts";
-import { fill, t } from "../locales";
+import { fill, perCount, t } from "../locales";
 import type { AccountAsked } from "../plugins/asking";
 import { type Asking, Trouble, useAnswer } from "./AskingParts";
 import Modal from "./Modal";
@@ -13,21 +13,44 @@ function Site({ site }: { site: AccountSite }) {
     <li>
       <PathSaid at={site.host} />
       {site.named && <span className="text-soft"> ({plainToSee(site.named)})</span>}
-      {site.is !== "same" && (
-        <span
-          className={`block leading-relaxed ${site.is === "other" ? "text-urgent" : "text-soft"}`}
-        >
-          {t(site.is === "other" ? "pluginAccountOther" : "pluginAccountPublished")}
-        </span>
+      {site.is === "published" && (
+        <span className="block leading-relaxed text-soft">{t("pluginAccountPublished")}</span>
       )}
     </li>
   );
 }
 
-function Listed({ label, children }: { label: string; children: ReactNode }) {
+// Those of the service first, and any other under a warning of its own.
+function Sites({ all }: { all: readonly AccountSite[] }) {
+  const elsewhere = all.filter((one) => one.is === "other");
+  const drawn = (some: readonly AccountSite[]) =>
+    some.map((one) => <Site key={one.host} site={one} />);
+  return (
+    <>
+      <Listed label={t("pluginAccountSites")}>
+        {drawn(all.filter((one) => one.is !== "other"))}
+      </Listed>
+      {elsewhere.length > 0 && (
+        <Listed label={perCount("pluginAccountElsewhere", elsewhere.length)} warns>
+          {drawn(elsewhere)}
+        </Listed>
+      )}
+    </>
+  );
+}
+
+interface ListedProps {
+  readonly label: string;
+  readonly warns?: boolean;
+  readonly children: ReactNode;
+}
+
+function Listed({ label, warns, children }: ListedProps) {
   return (
     <div className="mt-3">
-      <p className="text-[12.5px] text-ink">{label}</p>
+      <p className={`text-[12.5px] leading-relaxed ${warns ? "text-urgent" : "text-ink"}`}>
+        {label}
+      </p>
       <ul className="mt-1 space-y-1 text-[12.5px] text-ink">{children}</ul>
     </div>
   );
@@ -66,11 +89,7 @@ export default function AccountAsking({ asked, question }: Asking<AccountAsked>)
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-soft">
             {t(asked.asks ? "pluginAccountPowersAsked" : "pluginAccountPowers")}
           </p>
-          <Listed label={t("pluginAccountSites")}>
-            {asked.sites.map((one) => (
-              <Site key={one.host} site={one} />
-            ))}
-          </Listed>
+          <Sites all={asked.sites} />
           {asked.scopes.length > 0 && (
             <Listed label={t("pluginAccountScopes")}>
               {asked.scopes.map((one) => (
@@ -91,7 +110,7 @@ export default function AccountAsking({ asked, question }: Asking<AccountAsked>)
           disabled={busy && leaving}
           onClick={busy ? leave : no}
         >
-          {t(busy ? "pluginAccountLeave" : "pluginTargetsNo")}
+          {t(busy ? "cancel" : "pluginTargetsNo")}
         </button>
         {!busy && (
           <button type="button" className={strong} disabled={!ready} onClick={() => yes([])}>
