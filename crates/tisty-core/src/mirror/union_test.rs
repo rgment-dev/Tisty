@@ -2,7 +2,7 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, Stood, foresee, foresee_let_go, let_go, round};
+use crate::mirror::{Act, Desk, Pause, Row, Stood, foresee, foresee_let_go, let_go, round};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -1634,31 +1634,21 @@ fn one_thing_let_go_takes_its_files_away_and_is_not_written_again() {
     };
     let (first, second) = (file(&world, one), file(&world, other));
 
-    let none = let_go(
-        &home,
-        HERE,
-        (&what(one, "another"), true),
-        &roots,
-        &|_, _| Ok(()),
-    )
+    let none = let_go(&home, HERE, (&what(one, "another"), true), &roots, &|_| {
+        Ok(())
+    })
     .unwrap();
     assert!(none.is_empty() && first.exists(), "it is not of that place");
 
     let away = root.with_file_name("away");
     std::fs::rename(&root, &away).unwrap();
     std::fs::create_dir(&root).unwrap();
-    let told = let_go(&home, HERE, (&what(one, "out"), true), &roots, &|_, _| {
-        Ok(())
-    })
-    .unwrap();
+    let told = let_go(&home, HERE, (&what(one, "out"), true), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told[0].act, Act::Wait(Why::NoPlace), "the disk is not here");
     std::fs::remove_dir(&root).unwrap();
     std::fs::rename(&away, &root).unwrap();
 
-    let told = let_go(&home, HERE, (&what(one, "out"), true), &roots, &|_, _| {
-        Ok(())
-    })
-    .unwrap();
+    let told = let_go(&home, HERE, (&what(one, "out"), true), &roots, &|_| Ok(())).unwrap();
     assert_eq!((told.len(), told[0].act), (1, Act::Leave));
     assert!(!first.exists() && second.exists());
     world.book = Book::open(&home, HERE).unwrap();
@@ -1668,9 +1658,13 @@ fn one_thing_let_go_takes_its_files_away_and_is_not_written_again() {
     assert!(!first.exists());
 
     std::fs::write(&second, "somebody's own\n").unwrap();
-    let told = let_go(&home, HERE, (&what(other, "out"), true), &roots, &|_, _| {
-        Ok(())
-    })
+    let told = let_go(
+        &home,
+        HERE,
+        (&what(other, "out"), true),
+        &roots,
+        &|_| Ok(()),
+    )
     .unwrap();
     assert_eq!(told[0].act, Act::Wait(Why::Behind));
     assert!(second.exists(), "changed by hand, it stays");
@@ -1701,12 +1695,12 @@ fn a_file_its_document_left_behind_can_be_taken_away_and_comes_back_with_it() {
     let away = due.root.with_file_name("away");
     std::fs::rename(&due.root, &away).unwrap();
     std::fs::create_dir(&due.root).unwrap();
-    let told = let_go(&home, HERE, (&what, false), &roots, &|_, _| Ok(())).unwrap();
+    let told = let_go(&home, HERE, (&what, false), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told[0].act, Act::Wait(Why::Gone), "its disk may be away");
     std::fs::remove_dir(&due.root).unwrap();
     std::fs::rename(&away, &due.root).unwrap();
 
-    let told = let_go(&home, HERE, (&what, false), &roots, &|_, _| Ok(())).unwrap();
+    let told = let_go(&home, HERE, (&what, false), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told[0].act, Act::Leave);
     assert!(!due.at.exists());
     world.book = Book::open(&home, HERE).unwrap();
@@ -1728,9 +1722,7 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
         }
 
         fn stands(&mut self, _: &str, _: &str, _: &Path) -> Result<(), Why> {
-            let told = let_go(self.home, HERE, (self.what, true), self.roots, &|_, _| {
-                Ok(())
-            });
+            let told = let_go(self.home, HERE, (self.what, true), self.roots, &|_| Ok(()));
             assert_eq!(told, Err(crate::mirror::Unread::Busy));
             let mut book = Book::open(self.home, HERE).unwrap();
             let told = round(self.home, &mut book, self.things, &mut Nobody);
@@ -1761,7 +1753,7 @@ fn nothing_is_let_go_nor_another_round_begins_while_one_goes_on() {
     };
     let told = round(&home, &mut world.book, &things, &mut desk);
     assert_eq!(told[0].act, Act::Write);
-    let told = let_go(&home, HERE, (&what, true), &roots, &|_, _| Ok(())).unwrap();
+    let told = let_go(&home, HERE, (&what, true), &roots, &|_| Ok(())).unwrap();
     assert_eq!(told[0].act, Act::Leave);
 }
 
@@ -1939,9 +1931,9 @@ fn what_letting_go_would_take_is_told_ahead_and_a_file_it_may_not_take_stays() {
     let at = |id: DocId| laid.due.iter().find(|due| due.id == id).unwrap().at.clone();
     let [goes, changed, shut] = ids.map(at);
     std::fs::write(&changed, "somebody's own\n").unwrap();
-    let lets = |from: &str, at: &Path| match at == shut {
+    let lets = |row: &Row| match row.at == shut {
         true => Err(Why::Unagreed),
-        false if from == due.from => Ok(()),
+        false if row.from == due.from => Ok(()),
         false => Err(Why::Unread),
     };
 

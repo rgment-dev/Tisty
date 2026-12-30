@@ -582,8 +582,8 @@ fn left_behind<D: Desk>(
         .collect()
 }
 
-/// Whether a file may be taken away, by what `signed` says of it and where it is.
-pub type LetsGo<'a> = &'a dyn Fn(&str, &Path) -> Result<(), Why>;
+/// Whether a file, or a piece of one, may be taken away.
+pub type LetsGo<'a> = &'a dyn Fn(&Row) -> Result<(), Why>;
 
 /// The same as `let_go` of each of these, with nothing written nor kept.
 pub fn foresee_let_go(
@@ -616,7 +616,7 @@ pub fn foresee_let_go(
 /// Stops what the person let go of here, and takes away the files it left, those of before too. One somebody changed
 /// since stays, and so does one whose folder, which `roots` gives by what `signed` says, is not here. What does not go
 /// there any more, `goes` says, is not stopped: it would not come back if one day it did. `lets` says whether a file may
-/// be taken away, by what signs it and where it is.
+/// be taken away.
 pub fn let_go(
     home: &Path,
     here: &str,
@@ -698,7 +698,7 @@ impl Letting<'_> {
             (Some(root), 0) => Ok(root),
             _ => Err(Why::NoPlace),
         }?;
-        lets(&self.row.from, at).map(|()| root)
+        lets(self.row).map(|()| root)
     }
 
     fn taken(

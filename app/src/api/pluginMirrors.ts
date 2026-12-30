@@ -89,6 +89,8 @@ export const pluginMirroredYes = (id: string, sheet: string): Promise<MirrorsSet
 export interface MirrorUndoneFile {
   readonly title: string | null;
   readonly at: string;
+  /** The only piece of it that would go. */
+  readonly part: string | null;
   /** Why it stays, or nothing for one that goes. */
   readonly stays: string | null;
   /** Another program obeys it, or runs it. */
@@ -107,6 +109,8 @@ export interface MirrorUndone {
   readonly places: readonly MirrorGone[];
   /** How many files go. */
   readonly goes: number;
+  /** How many pieces go, of files that stay. */
+  readonly pieces: number;
   /** Every file that goes, and then those that stay. */
   readonly some: readonly MirrorUndoneFile[];
   /** How many that stay are not among those. */

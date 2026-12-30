@@ -10,12 +10,16 @@ const TAKEN = { obeyed: "pluginMirrorObeyed", runnable: "pluginMirrorRuns" } as 
 
 const titled = (title: string | null) => (title ? plainToSee(title) : t("untitledDoc"));
 
+const ends = (one: MirrorUndoneFile) =>
+  one.stays ??
+  (one.part === null ? t("pluginMirrorRemoves") : fill("pluginUndoPiece", plainToSee(one.part)));
+
 function File({ one }: { one: MirrorUndoneFile }) {
   return (
     <li className="py-1.5">
       <PathSaid at={one.at} />
       <span className="block text-soft">
-        {titled(one.title)} · {one.stays ?? t("pluginMirrorRemoves")}
+        {titled(one.title)} · {ends(one)}
       </span>
       {one.taken && <span className="block text-hue-amber">{t(TAKEN[one.taken])}</span>}
     </li>
@@ -25,7 +29,7 @@ function File({ one }: { one: MirrorUndoneFile }) {
 /** What a plugin wants kept in step no more. Every file that would go is named, and every one that stays says why. */
 export default function MirrorUndoneAsking({ asked, question }: Asking<MirrorUndoneAsked>) {
   const answer = useAnswer(question);
-  const { whole, removes, of, docs, places, goes, some, more } = asked.shown;
+  const { whole, removes, of, docs, places, goes, pieces, some, more } = asked.shown;
   return (
     <Modal
       title={fill(whole ? "pluginUndoTitle" : "pluginUndoFilesTitle", asked.plugin)}
@@ -64,14 +68,16 @@ export default function MirrorUndoneAsking({ asked, question }: Asking<MirrorUnd
           </div>
         )}
         {removes && (
-          <p className="mt-3">
-            {goes > 0 ? perCount("pluginUndoTakes", goes) : t("pluginUndoNone")}
-          </p>
+          <div className="mt-3">
+            {goes > 0 && <p>{perCount("pluginUndoTakes", goes)}</p>}
+            {pieces > 0 && <p>{perCount("pluginUndoPieces", pieces)}</p>}
+            {goes + pieces === 0 && <p>{t("pluginUndoNone")}</p>}
+          </div>
         )}
         {some.length > 0 && (
           <ul className="mt-1 max-h-56 overflow-auto rounded-[10px] border border-hair px-3 py-1 text-[11.5px]">
             {some.map((file) => (
-              <File key={`${file.at} ${file.title}`} one={file} />
+              <File key={`${file.at} ${file.part} ${file.title}`} one={file} />
             ))}
             {more > 0 && <li className="py-1.5 text-soft">{perCount("pluginMirrorMore", more)}</li>}
           </ul>

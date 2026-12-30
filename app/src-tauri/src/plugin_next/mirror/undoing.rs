@@ -9,11 +9,12 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::Manager;
 use tisty_core::api::syncing::mirror::{
-    Act, Pause, Stood, Unread, Ways, Why, foresee_let_go, let_go, named as mirror_of, signed,
+    Act, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go, let_go, named as mirror_of, signed,
     unsigned,
 };
 use tisty_core::event::Whose;
 use tisty_core::model::DocId;
+use tisty_core::pieces::Piece;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
 use tisty_plugin::calls::mirror::MirrorDrop;
@@ -89,8 +90,20 @@ struct Plan {
     parts: Vec<(Pause, bool)>,
     roots: BTreeMap<String, PathBuf>,
     stood: Vec<Stood>,
-    /// The files another program obeys or runs.
-    taken: BTreeMap<PathBuf, PlaceUse>,
+    /// What another program obeys or runs.
+    taken: BTreeMap<One, PlaceUse>,
+}
+
+/// One file or one piece of it, by its document, where it is and what the piece is.
+type One = (String, PathBuf, Option<Piece>);
+
+fn of_row(row: &Row) -> One {
+    let part = row.part.as_ref().map(|one| one.piece.clone());
+    (row.doc.clone(), row.at.clone(), part)
+}
+
+fn of_stood(one: &Stood) -> One {
+    (one.doc.clone(), one.at.clone(), one.part.clone())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -103,8 +116,9 @@ pub struct Shown {
     pub of: Option<Titled>,
     pub docs: usize,
     pub places: Vec<ShownPlace>,
-    /// How many files go.
+    /// How many files go, and how many pieces of files that stay.
     pub goes: usize,
+    pub pieces: usize,
     pub some: Vec<ShownFile>,
     /// How many files that stay are not among those.
     pub more: usize,
@@ -125,6 +139,8 @@ pub struct ShownPlace {
 pub struct ShownFile {
     pub title: Option<String>,
     pub at: String,
+    /// The only piece of it that would go.
+    pub part: Option<String>,
     /// Why it stays, in the person's words. Nothing for one that goes.
     pub stays: Option<String>,
     pub taken: Option<PlaceUse>,
@@ -292,12 +308,13 @@ fn planned(
     };
     let roots = roots(&ground, &by, &name, &places);
     let pauses: Vec<Pause> = parts.iter().map(|(one, _)| one.clone()).collect();
-    let lets = |from: &str, at: &Path| ground.stands(state, from, at, GOES);
+    let lets = |row: &Row| ground.stands(state, &row.from, &row.at, GOES);
     let stood = foresee_let_go(&book, &pauses, &roots, &lets);
-    let taken = stood.iter().filter_map(|one| {
-        let from = &book.row(&one.at)?.from;
-        let (_, _, place) = unsigned(from)?;
-        Some((one.at.clone(), ground.taken(&by, place, &one.at)?))
+    let shown_now: BTreeSet<One> = stood.iter().map(of_stood).collect();
+    let taken = book.rows().filter_map(|row| {
+        let one = Some(of_row(row)).filter(|one| shown_now.contains(one))?;
+        let (_, _, place) = unsigned(&row.from)?;
+        Some((one, ground.taken(&by, place, &row.at)?))
     });
     let named = |place: &String| {
         let (title, root) = ground.called(&by, place)?;
@@ -315,19 +332,15 @@ fn planned(
     })
 }
 
-/// The folders it may write in now. What is in any other stays.
+/// The folders that are here. Whether it may take anything away from one is asked for each file.
 fn roots(
     ground: &Ground<'_>,
     by: &Whose,
     mirror: &str,
     places: &BTreeSet<String>,
 ) -> BTreeMap<String, PathBuf> {
-    let given = places
-        .iter()
-        .filter(|place| ground.gives(by, place, GOES).is_ok());
-    given
-        .filter_map(|place| Some((signed(mirror, place), ground.root(by, place)?)))
-        .collect()
+    let there = |place: &String| Some((signed(mirror, place), ground.root(by, place)?));
+    places.iter().filter_map(there).collect()
 }
 
 fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
@@ -353,8 +366,9 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
     let some = some.map(|one| ShownFile {
         title: one.doc.parse().ok().and_then(titled),
         at: shown(&one.at),
+        part: one.part.as_ref().map(|part| part.at.clone()),
         stays: stays(one.act),
-        taken: plan.taken.get(&one.at).copied(),
+        taken: plan.taken.get(&of_stood(one)).copied(),
     });
     Shown {
         sheet,
@@ -364,7 +378,8 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
         docs: plan.docs,
         places: plan.places.clone(),
         some: some.collect(),
-        goes: goes.len(),
+        goes: goes.iter().filter(|one| one.part.is_none()).count(),
+        pieces: goes.iter().filter(|one| one.part.is_some()).count(),
         more: left.len().saturating_sub(MOST_STAY),
     }
 }
@@ -430,31 +445,49 @@ fn undone(
 fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
     let (record, plan) = (&asked.record, &asked.plan);
     let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
-    let places = places(looked, &whose(record), &asked.what);
-    let places = places.map_err(|_| Refusal::of("unwritable"))?;
-    let (home, records) = (looked.home(), looked.records(record));
+    let (home, records, by) = (looked.home(), looked.records(record), whose(record));
+    let (goes, stays): (Vec<_>, Vec<_>) =
+        (plan.stood.iter()).partition(|one| one.act == Act::Leave);
+    let goes: BTreeSet<One> = goes.into_iter().map(of_stood).collect();
+    let stays: BTreeSet<One> = stays.into_iter().map(of_stood).collect();
     // Asked again of the computer for each file, right before it is taken away.
-    let lets = |from: &str, at: &Path| {
-        let ground = ground(looked, on, &records, &whose(record), &places);
-        ground.stands(&looked.state, from, at, GOES)
+    let lets = |row: &Row| {
+        // A round may have written it after the person looked.
+        if !goes.contains(&of_row(row)) {
+            return Err(Why::Moving);
+        }
+        let (_, _, place) = unsigned(&row.from).ok_or(Why::Unread)?;
+        let ground = Ground::of(
+            on,
+            &looked.paths,
+            &records,
+            [(by.clone(), place.to_owned())].into(),
+        );
+        ground.stands(&looked.state, &row.from, &row.at, GOES)
     };
-    for (what, goes) in &plan.parts {
-        let mut told = let_go(&home, machine, (what, *goes), &plan.roots, &lets);
+    let mut half = false;
+    for (what, still) in &plan.parts {
+        let mut told = let_go(&home, machine, (what, *still), &plan.roots, &lets);
         for _ in 0..TRIES {
             if !matches!(told, Err(Unread::Busy)) {
                 break;
             }
             std::thread::sleep(BETWEEN);
-            told = let_go(&home, machine, (what, *goes), &plan.roots, &lets);
+            told = let_go(&home, machine, (what, *still), &plan.roots, &lets);
         }
-        told.map_err(|why| {
+        let told = told.map_err(|why| {
             Refusal::of(match why {
                 Unread::Busy => "mirrorsBusy",
                 _ => "unwritable",
             })
         })?;
+        half |= (told.iter()).any(|one| one.act != Act::Leave && !stays.contains(&of_stood(one)));
     }
-    Ok(())
+    // The mirror stays, paused: undone, nobody would keep what could not go.
+    match half {
+        true => Err(Refusal::of("undoneHalf")),
+        false => Ok(()),
+    }
 }
 
 #[cfg(test)]

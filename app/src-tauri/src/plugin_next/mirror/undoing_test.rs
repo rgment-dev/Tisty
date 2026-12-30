@@ -194,7 +194,8 @@ fn a_file_in_a_folder_it_may_no_longer_write_in_stays() {
     let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
     let shown = shown.unwrap();
     assert_eq!(shown.goes, 0);
-    assert!(shown.some[0].stays.is_some());
+    let lang = Looked::of(&desk.room.session).lang;
+    assert_eq!(shown.some[0].stays, Some(says(lang, "notGiven")));
     desk.agrees(&record).unwrap();
     assert_eq!(desk.there(), [true, false]);
 }
@@ -249,4 +250,62 @@ fn every_file_that_goes_is_shown_first_and_only_those_that_stay_are_cut_short() 
     let (goes, stays) = shown.some.split_at(shown.goes);
     assert!(goes.iter().all(|one| one.stays.is_none()));
     assert!(stays.len() == MOST_STAY && stays.iter().all(|one| one.stays.is_some()));
+}
+
+fn takes(desk: &Desk, sheet: &Sheet) -> Result<(), String> {
+    let looked = Looked::of(&desk.room.session);
+    let told = desk.room.on(|on| taken(&looked, on, sheet));
+    told.map_err(|why| why.code.to_owned())
+}
+
+#[test]
+fn a_file_written_after_the_person_looked_stays_and_so_does_the_mirror() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    desk.asks(&record, json!({ "mirror": "notes", "remove": true }))
+        .unwrap();
+    let mut sheet = desk.undoing.sheets().values().next().unwrap().clone();
+    sheet.plan.stood.retain(|one| one.at.ends_with("Trip.md"));
+    assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
+    assert_eq!(desk.there(), [false, true]);
+    assert!(desk.is_set() && desk.is_paused(&desk.docs[1]));
+}
+
+#[test]
+fn one_that_was_to_go_and_could_not_is_told_and_goes_the_next_time() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let all = json!({ "mirror": "notes", "remove": true });
+    desk.asks(&record, all.clone()).unwrap();
+    let sheet = desk.undoing.sheets().values().next().unwrap().clone();
+    let plan = desk.at.join("Plan.md");
+    let was = std::fs::read(&plan).unwrap();
+    std::fs::write(&plan, "mine\n").unwrap();
+    assert_eq!(takes(&desk, &sheet), Err("undoneHalf".to_owned()));
+    assert_eq!(desk.there(), [false, true]);
+
+    std::fs::write(&plan, was).unwrap();
+    assert_eq!(desk.asks(&record, all).unwrap().goes, 1);
+    desk.agrees(&record).unwrap();
+    assert!(!desk.is_set() && desk.there() == [false, false]);
+}
+
+#[test]
+fn a_piece_is_shown_as_one_and_still_says_that_a_program_obeys_its_file() {
+    let obeyed: Vec<&str> = EVERY.iter().copied().chain(["mirror.obeyed"]).collect();
+    let record = holding(&obeyed);
+    let mut desk = Desk::new(&record, &["Trip"]);
+    let at = desk.at.clone();
+    let uses = &["out", "in", "obeyed"];
+    desk.room.gives("notes", &at, uses);
+    std::fs::write(at.join("Notes.md"), "# Mine\n\nkept\n").unwrap();
+    let mut union = of_docs(&desk.room, &[&desk.docs[0]], "Notes.md", (true, false));
+    union["to"][0]["part"] = json!({ "kind": "section", "at": "Trip" });
+    desk.room.keeps(&record, union);
+    desk.room.rounds(&record);
+    let shown = desk.asks(&record, json!({ "mirror": "notes", "remove": true }));
+    let shown = shown.unwrap();
+    let piece = shown.some.iter().find(|one| one.part.is_some()).unwrap();
+    assert_eq!((shown.pieces, piece.stays.as_deref()), (1, None));
+    assert_eq!(piece.taken, Some(PlaceUse::Obeyed));
 }

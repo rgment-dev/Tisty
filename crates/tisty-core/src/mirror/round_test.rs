@@ -99,7 +99,7 @@ impl Room {
             place: None,
         };
         let roots = BTreeMap::from([("m/out".to_owned(), self.root.clone())]);
-        let_go(&self.home, "dev_here", (&all, true), &roots, &|_, _| Ok(()))
+        let_go(&self.home, "dev_here", (&all, true), &roots, &|_| Ok(()))
     }
 
     // Each document goes to the file of its name; `a+b` goes where `a` does.

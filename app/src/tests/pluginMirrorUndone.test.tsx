@@ -33,6 +33,7 @@ const shown = (over: Partial<MirrorUndone> = {}): MirrorUndone => ({
   docs: 2,
   places: [{ title: "Notes", at: "C:/away/notes" }],
   goes: 0,
+  pieces: 0,
   some: [],
   more: 0,
   ...over,
@@ -83,8 +84,14 @@ it("names each file that goes, and says why another stays", async () => {
       of: { title: "Trip" },
       goes: 1,
       some: [
-        { title: "Trip", at: "C:/away/notes/Trip.md", stays: null, taken: "obeyed" },
-        { title: "Trip", at: "C:/away/notes/Old.md", stays: "Somebody changed it.", taken: null },
+        { title: "Trip", at: "C:/away/notes/Trip.md", part: null, stays: null, taken: "obeyed" },
+        {
+          title: "Trip",
+          at: "C:/away/notes/Old.md",
+          part: null,
+          stays: "Somebody changed it.",
+          taken: null,
+        },
       ],
     }),
   );
@@ -118,4 +125,18 @@ it("tells the plugin that something changed while the person looked", async () =
   expect((await screen.findByRole("alert")).textContent).toBe(t("undoneChanged"));
   await press(t("close"));
   await refused;
+});
+
+it("says that a file stays when only a piece of it goes", async () => {
+  const at = "C:/away/notes/settings.json";
+  const one = { title: "Trip", at, part: "theme.dark", stays: null, taken: null };
+  call.mockResolvedValue(shown({ removes: true, pieces: 1, some: [one] }));
+  render(<PluginAsking />);
+  const asked = ask({ mirror: "notes", remove: true });
+  await settle();
+  screen.getByText(perCount("pluginUndoPieces", 1));
+  screen.getByText(new RegExp(fill("pluginUndoPiece", "theme.dark")));
+  expect(screen.queryByText(t("pluginUndoNone"))).toBeNull();
+  await press(t("cancel"));
+  await asked;
 });

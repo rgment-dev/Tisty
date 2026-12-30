@@ -263,6 +263,7 @@ const KNOWN = [
   "mirrorsFull",
   "mirrorsHalf",
   "undoneChanged",
+  "undoneHalf",
   "siteAtHome",
   "siteNotSecure",
   "siteNowhere",

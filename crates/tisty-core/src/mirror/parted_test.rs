@@ -1074,7 +1074,7 @@ fn stopped(room: &Room, doc: Option<&str>) -> Vec<Stood> {
         place: None,
     };
     let roots = BTreeMap::from([("m/out".to_owned(), room.root.clone())]);
-    let_go(&room.home, HERE, (&what, false), &roots, &|_, _| Ok(())).unwrap()
+    let_go(&room.home, HERE, (&what, false), &roots, &|_| Ok(())).unwrap()
 }
 
 #[test]

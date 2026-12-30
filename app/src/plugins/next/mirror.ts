@@ -28,6 +28,7 @@ const STOPPED = {
   mirrorsBusy: "busy",
   mirrorsChanged: "changed",
   undoneChanged: "changed",
+  undoneHalf: "failed",
   mirrorsFull: "full",
   mirrorsHalf: "failed",
   unwritable: "failed",
