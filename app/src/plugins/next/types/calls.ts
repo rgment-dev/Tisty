@@ -329,7 +329,7 @@ export interface TistyMethods
    * mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it
    * runs and its settings. Permission `mirror.in` (risky) or `mirror.out` (critical) or
    * `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of it needs `secrets.pass`
-   * (critical) too. Since 1.1.
+   * (critical) and `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -338,7 +338,7 @@ export interface TistyMethods
    * to keep is told too, on its own. When two documents go to one file, neither is written until
    * the person chooses, with reviews.open, and their choice is kept on that computer. Permission
    * `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed` (critical) or
-   * `mirror.runnable` (critical). Since 1.1.
+   * `mirror.runnable` (critical). Part of it needs `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
