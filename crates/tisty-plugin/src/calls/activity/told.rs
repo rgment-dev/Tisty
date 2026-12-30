@@ -18,13 +18,17 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for ActivityGet {
     const TEXT: Text = Text {
         summary: "Tells what happened to something: how often it changed, was read or run, and by whom.",
-        description: "It needs what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks of them comes apart in notes.",
+        description: "It needs what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks of them comes apart in notes. Runs and reads are kept for thirty days, and only those of this computer. Nothing is told of the time the plugin could not have read it.",
         result: "activity",
         refusals: &[
             DENIED,
             INVALID,
             MISSING,
             (Refused::TooBig, "It asks for too many days."),
+            (
+                Refused::Unfit,
+                "Tisty keeps no activity of a thing of that kind.",
+            ),
         ],
         limits: &[],
         ..NEXT

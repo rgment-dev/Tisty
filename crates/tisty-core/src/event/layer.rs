@@ -130,6 +130,20 @@ enum Paper {
 }
 
 impl Op {
+    /// Whether it is of a folder or a list, where other things are.
+    pub fn about_a_place(&self) -> bool {
+        matches!(self.about_which(), Some(Paper::Folder(_)))
+            || matches!(
+                self,
+                Op::ListAdd { .. }
+                    | Op::ListRename { .. }
+                    | Op::ListLook { .. }
+                    | Op::ListArchive { .. }
+                    | Op::ListUnarchive { .. }
+                    | Op::ListDelete { .. }
+            )
+    }
+
     fn about_which(&self) -> Option<Paper> {
         Some(match self {
             Op::FolderAdd { id, .. }

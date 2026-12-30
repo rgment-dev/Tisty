@@ -37,6 +37,10 @@ pub mod entries {
     pub use crate::entry_names::{Led, Named, Names, Reading, Seen, keep, named, seen, telling};
 }
 
+pub mod reached_since {
+    pub use crate::reached_since::reached_since;
+}
+
 pub mod dressing {
     pub use crate::dressing::dressed;
 }

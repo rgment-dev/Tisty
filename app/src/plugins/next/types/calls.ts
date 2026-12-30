@@ -147,7 +147,10 @@ export interface TistyMethods
   /**
    * Tells what happened to something: how often it changed, was read or run, and by whom. It needs
    * what reading the thing needs. Day by day, with no gaps. They are facts, and what Tisty thinks
-   * of them comes apart in notes. Permission `activity.read` (medium). Since 1.1.
+   * of them comes apart in notes. Runs and reads are kept for thirty days, and only those of this
+   * computer. Nothing is told of the time the plugin could not have read it. Permission
+   * `activity.read` (medium). Part of it needs `docs.read` (minimal) and `docs.private` (risky) and
+   * `tasks.read` (minimal) and `tasks.journal` (medium) and `history.read` (risky) too. Since 1.1.
    */
   "activity.get": { args: ActivityGetArgs; value: Activity };
   /**

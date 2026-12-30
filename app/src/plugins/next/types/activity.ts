@@ -2,9 +2,7 @@
 import type { MadeBy, Thing } from "./shared";
 
 export interface ActivityGetArgs {
-  /**
-   * What to tell the activity of: a document, a task, a folder, a file, a conversation or own data.
-   */
+  /** What to tell the activity of: a document, a task or a script of the plugin's own. */
   readonly of: Thing;
   /** The first day, that day too. Left out, thirty days back. */
   readonly from?: string;
@@ -20,7 +18,7 @@ export interface Activity {
   readonly latest: readonly Deed[];
   /** What Tisty remarks of it. Facts are in the rest. */
   readonly notes: readonly ActivityNote[];
-  /** Who is at it now. */
+  /** Which agents are at it now. Only of a task. */
   readonly now: readonly MadeBy[];
   /** The thing. */
   readonly of: Thing;
@@ -34,15 +32,19 @@ export interface ActivityDay {
   readonly changes: number;
   /** The day. */
   readonly day: string;
-  /** How many of those failed. */
+  /** How many of those did not end well. */
   readonly failed: number;
   /**
-   * How many times it was read by an agent. Zero while the person does not let Tisty look at that.
+   * How many times an agent read it as one of its skills. Zero while the person does not let Tisty
+   * look at that.
    */
   readonly reads: number;
-  /** How many times it was run. */
+  /**
+   * How many times it was called to run, as a hook or as a script, also while the person had it
+   * off.
+   */
   readonly runs: number;
-  /** How many words it had at the end of the day, or null when it has none to count. */
+  /** How many words it had at the end of the day, or null when that is not known. */
   readonly words: number | null;
 }
 
@@ -66,7 +68,10 @@ export interface Deed {
   readonly kind: DeedKind;
   /** How long it took, in milliseconds, when it was run, or null. */
   readonly tookMs: number | null;
-  /** The version it left, as history.list names it, or null. */
+  /**
+   * The version it left, as history.list names it, or null when it is not kept or the plugin may
+   * not read its history.
+   */
   readonly version: string | null;
 }
 

@@ -66,5 +66,15 @@
     "thisTime": "This time",
     "thisTimeHint": "Anything different this round?"
   },
-  "guideFolder": "Guide"
+  "guideFolder": "Guide",
+  "activity": {
+    "endedWell_one": "It ended well {{good}} of {{count}} time.",
+    "endedWell_other": "It ended well {{good}} of {{count}} times.",
+    "speed": "It usually takes {{typical}}; 1 of every 10 times takes more than {{slow}}.",
+    "late_one": "It ran out of time {{count}} time.",
+    "late_other": "It ran out of time {{count}} times.",
+    "code_one": "It ended with code {{code}} {{count}} time.",
+    "code_other": "It ended with code {{code}} {{count}} times.",
+    "seconds": "{{whole}}.{{tenth}} s"
+  }
 }

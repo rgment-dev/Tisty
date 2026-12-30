@@ -66,5 +66,15 @@
     "thisTime": "Esta vez",
     "thisTimeHint": "¿Algo distinto en esta vuelta?"
   },
-  "guideFolder": "Guía"
+  "guideFolder": "Guía",
+  "activity": {
+    "endedWell_one": "Terminó bien {{good}} de {{count}} vez.",
+    "endedWell_other": "Terminó bien {{good}} de {{count}} veces.",
+    "speed": "Suele tardar {{typical}}; 1 de cada 10 veces pasa de {{slow}}.",
+    "late_one": "Se le acabó el plazo {{count}} vez.",
+    "late_other": "Se le acabó el plazo {{count}} veces.",
+    "code_one": "Terminó con el código {{code}} {{count}} vez.",
+    "code_other": "Terminó con el código {{code}} {{count}} veces.",
+    "seconds": "{{whole}},{{tenth}} s"
+  }
 }

@@ -41,6 +41,7 @@ export interface Door {
 
 export const DOORS: Readonly<Record<string, Door>> = {
   // activity
+  "activity.get": { any: ["activity.read"], does: "reads" },
   // clock
   // device
   // docs

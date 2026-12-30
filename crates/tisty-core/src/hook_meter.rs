@@ -157,7 +157,7 @@ pub struct Meter {
 }
 
 // A shut door or an agent without its yes is the person's choice, not something amiss.
-fn amiss(outcome: Outcome) -> bool {
+pub fn amiss(outcome: Outcome) -> bool {
     outcome.unchecked() && !matches!(outcome, Outcome::NotAllowed | Outcome::TurnedOff)
 }
 

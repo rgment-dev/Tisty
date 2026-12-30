@@ -896,6 +896,17 @@ fn measured_as(session: &impl Reads, file: &str) -> Option<String> {
     (told == file).then(|| name.clone())
 }
 
+/// The documents whose calls are kept under the same name as that one's: a line of a call names no document.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn sharing_a_name(session: &impl Reads, file: &str) -> Vec<String> {
+    let files = hook_files(session);
+    let Some((name, _)) = files.iter().find(|(_, one)| one == file) else {
+        return Vec::new();
+    };
+    let same = files.iter().filter(|(one, _)| one == name);
+    same.map(|(_, file)| file.clone()).collect()
+}
+
 /// Marks from when the calls of the hook of a document count; `None` where that document has no calls of its own.
 pub(crate) fn meter_marked(
     session: &impl Reads,

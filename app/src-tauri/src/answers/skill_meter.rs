@@ -173,6 +173,50 @@ fn meter(one: &Installed, runs: &[&SkillRun], zone: &jiff::tz::TimeZone) -> Skil
     }
 }
 
+/// Each time a skill was called, and the documents it may have been: a line of a call names it, and names no document.
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) struct Called {
+    pub docs: Vec<String>,
+    pub runs: Vec<SkillRun>,
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+pub(crate) fn called(
+    session: &Mutex<Session>,
+    here: &str,
+    file: &str,
+    now: jiff::Timestamp,
+) -> Option<Called> {
+    let (seen, on) = {
+        let session = held(session);
+        (Aside::of(&session), session.config.skill_use())
+    };
+    let skills: Vec<(String, Installed)> = bodies(&seen)
+        .into_iter()
+        .filter_map(|(file, body)| {
+            let card = Card::of(&body)?;
+            let mine = card
+                .computer
+                .as_ref()
+                .is_none_or(|one| one == seen.device());
+            let skill = card.kind == Kind::Skill && mine && skill_file(&card);
+            skill.then(|| (file, installed_of(&card, &body, BTreeSet::new())))
+        })
+        .collect();
+    let (_, own) = skills.iter().find(|(one, _)| one == file)?;
+    if !Ledger::open(seen.paths().data(), here).consented() {
+        return None;
+    }
+    let mut runs = uses(seen.paths().cache(), now, on);
+    runs.retain(|run| own.called.contains(&key(&run.skill)));
+    let same = |one: &Installed| !one.called.is_disjoint(&own.called);
+    let docs = skills.iter().filter(|(_, one)| same(one));
+    Some(Called {
+        docs: docs.map(|(file, _)| file.clone()).collect(),
+        runs,
+    })
+}
+
 pub(super) fn uses(cache: &Path, now: jiff::Timestamp, on: bool) -> Vec<SkillRun> {
     // Also while Tisty stays open for weeks with nothing measured.
     skill_runs::swept(cache, now);

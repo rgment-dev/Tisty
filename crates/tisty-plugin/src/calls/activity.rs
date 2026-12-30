@@ -5,18 +5,31 @@ use super::{Call, Maybe, WholeDay};
 use crate::family::{Family, narrowed, reads};
 use crate::permission::{Class, Narrowing};
 
+/// The most days told at once.
+pub const MOST_DAYS: i64 = 366;
+/// How many of the latest things are told.
+pub const MOST_LATEST: usize = 50;
+
 const READ: &str = "activity.read";
 
 pub const FAMILY: Family = Family {
-    permissions: &[narrowed(READ, Class::Medium, Narrowing::OptionalFolder)],
-    doors: &[reads("activity.get", &[READ])],
+    permissions: &[narrowed(READ, Class::Medium, Narrowing::OptionalFolder).ready()],
+    doors: &[reads("activity.get", &[READ])
+        .may(&[
+            "docs.read",
+            "docs.private",
+            "tasks.read",
+            "tasks.journal",
+            "history.read",
+        ])
+        .ready()],
 };
 
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ActivityGet {
-    /// What to tell the activity of: a document, a task, a folder, a file, a conversation or own data.
+    /// What to tell the activity of: a document, a task or a script of the plugin's own.
     pub of: Thing,
     /// The first day, that day too. Left out, thirty days back.
     #[serde(default)]
@@ -34,13 +47,13 @@ pub struct ActivityDay {
     pub day: String,
     /// How many times it changed.
     pub changes: u32,
-    /// How many times it was read by an agent. Zero while the person does not let Tisty look at that.
+    /// How many times an agent read it as one of its skills. Zero while the person does not let Tisty look at that.
     pub reads: u32,
-    /// How many times it was run.
+    /// How many times it was called to run, as a hook or as a script, also while the person had it off.
     pub runs: u32,
-    /// How many of those failed.
+    /// How many of those did not end well.
     pub failed: u32,
-    /// How many words it had at the end of the day, or null when it has none to count.
+    /// How many words it had at the end of the day, or null when that is not known.
     pub words: Option<u32>,
 }
 
@@ -68,7 +81,7 @@ pub struct Deed {
     pub at: String,
     /// Who did it.
     pub by: MadeBy,
-    /// The version it left, as history.list names it, or null.
+    /// The version it left, as history.list names it, or null when it is not kept or the plugin may not read its history.
     pub version: Option<String>,
     /// The code it ended with, when it was run, or null.
     pub code: Option<i32>,
@@ -109,7 +122,7 @@ pub struct Activity {
     pub days: Vec<ActivityDay>,
     /// The latest things that happened, the last first.
     pub latest: Vec<Deed>,
-    /// Who is at it now.
+    /// Which agents are at it now. Only of a task.
     pub now: Vec<MadeBy>,
     /// What Tisty remarks of it. Facts are in the rest.
     pub notes: Vec<ActivityNote>,

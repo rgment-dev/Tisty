@@ -66,5 +66,15 @@
     "thisTime": "Cette fois",
     "thisTimeHint": "Quelque chose de différent ce tour-ci ?"
   },
-  "guideFolder": "Guide"
+  "guideFolder": "Guide",
+  "activity": {
+    "endedWell_one": "S’est bien terminé {{good}} fois sur {{count}}.",
+    "endedWell_other": "S’est bien terminé {{good}} fois sur {{count}}.",
+    "speed": "Prend d’habitude {{typical}} ; 1 fois sur 10, plus de {{slow}}.",
+    "late_one": "A dépassé son délai {{count}} fois.",
+    "late_other": "A dépassé son délai {{count}} fois.",
+    "code_one": "S’est terminé avec le code {{code}} {{count}} fois.",
+    "code_other": "S’est terminé avec le code {{code}} {{count}} fois.",
+    "seconds": "{{whole}},{{tenth}} s"
+  }
 }
