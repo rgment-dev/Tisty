@@ -22,6 +22,13 @@ pub fn whose(record: &Installed) -> Whose {
     }
 }
 
+/// The name of one installed by hand with this id. Published in its place, what that one sent is still there, out of its
+/// sight; another computer may have there one by somebody else.
+pub fn by_hand(record: &Installed) -> Option<Whose> {
+    let now = whose(record);
+    (!now.loose).then_some(Whose { loose: true, ..now })
+}
+
 /// What each plugin wrote for every computer since Tisty opened, by the day of this one's clock. The log dates it after
 /// another computer's, and one that runs ahead would leave today's always empty.
 #[derive(Debug, Default)]

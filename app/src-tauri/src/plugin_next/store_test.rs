@@ -707,7 +707,6 @@ fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
     held(&there.session)
         .commit_last(kept.map(|one| one.op).collect())
         .unwrap();
-    assert!(!talks(&there));
 
     let reads: [&dyn Fn(&Room); 3] = [
         &|room| drop(room.get(&both, json!({"key": "said"}))),

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::acp::{self, Call, Greeted};
 pub use crate::acp::{Choice, Command, Offered, Wants};
-use crate::agents::Way;
+use crate::agents::{Asks, Familiar};
 use crate::pieces::{Attached, By, Kind, Log, Notice};
 use crate::wire::{self, Answer, Heard};
 
@@ -37,6 +37,8 @@ pub enum Errand {
         folder: PathBuf,
         /// The session it goes on with, as the agent names it.
         resume: Option<String>,
+        /// Whether something was left midway in it, which the agent says again as if it were whole.
+        cut: bool,
     },
 }
 
@@ -137,7 +139,7 @@ enum Waits {
 
 #[derive(Debug)]
 pub struct Talk {
-    way: Way,
+    knows: &'static [Familiar],
     errand: Errand,
     state: State,
     can: Greeted,
@@ -148,7 +150,6 @@ pub struct Talk {
     offered: Vec<String>,
     /// Whether it said a mode since it was last asked for one.
     moved: bool,
-    commands: Vec<Command>,
     log: Log,
     asks: Vec<Pending>,
     calls: HashMap<String, Known>,
@@ -165,9 +166,10 @@ pub struct Talk {
 }
 
 impl Talk {
-    pub fn begin(way: &Way, errand: Errand) -> Self {
+    pub fn begin(knows: &'static [Familiar], errand: Errand) -> Self {
         let mut talk = Self {
-            way: *way,
+            knows,
+            log: Log::of(matches!(errand, Errand::Talk { cut: true, .. })),
             errand,
             state: State::Opening,
             can: Greeted::default(),
@@ -176,8 +178,6 @@ impl Talk {
             mode: None,
             offered: Vec::new(),
             moved: false,
-            commands: Vec::new(),
-            log: Log::default(),
             asks: Vec::new(),
             calls: HashMap::new(),
             calls_weigh: 0,
@@ -210,10 +210,6 @@ impl Talk {
         &self.log
     }
 
-    pub fn commands(&self) -> &[Command] {
-        &self.commands
-    }
-
     /// What the agent calls this conversation, to go on with it another day. Never for a plugin.
     pub fn session(&self) -> Option<&str> {
         self.session.as_deref()
@@ -237,23 +233,57 @@ impl Talk {
 
     /// Whether that choice is what says if it asks first, which no plugin may touch.
     pub fn guards(&self, choice: &str) -> bool {
-        self.way.asks.is_some_and(|asks| asks.option == choice) || choice == "mode"
+        self.how_it_asks().is_some_and(|asks| asks.option == choice) || choice == "mode"
     }
 
     /// Whether Tisty can tell, now, that the agent asks before it acts.
     pub fn asks_first(&self) -> bool {
-        self.known() && self.mode.as_deref().is_some_and(|mode| self.asks_in(mode))
+        self.mode.as_deref().is_some_and(|mode| self.asks_in(mode))
     }
 
     fn asks_in(&self, mode: &str) -> bool {
-        self.way.asks.is_some_and(|asks| asks.modes.contains(&mode))
+        self.how_it_asks()
+            .is_some_and(|asks| asks.modes.contains(&mode))
     }
 
-    fn known(&self) -> bool {
-        self.can
-            .name
-            .as_deref()
-            .is_some_and(|name| self.way.named.contains(&name))
+    /// Which of its answers is going on, to tell it from the one before.
+    pub fn turn(&self) -> Option<u64> {
+        let turn = |one: &Waits| matches!(one, Waits::Turn(_));
+        self.waits
+            .iter()
+            .find_map(|(id, one)| turn(one).then_some(*id))
+    }
+
+    /// Whose message it is answering now.
+    pub fn answers(&self) -> Option<By> {
+        self.waits.values().find_map(|one| match one {
+            Waits::Turn(by) => Some(*by),
+            _ => None,
+        })
+    }
+
+    /// Whether it is an agent of which Tisty knows how to tell if it asks first.
+    pub fn can_be_checked(&self) -> bool {
+        self.known().is_some()
+    }
+
+    /// What it calls itself. Its own word, and nothing else is known of who it is.
+    pub fn name(&self) -> Option<&str> {
+        self.can.name.as_deref()
+    }
+
+    /// The client it is in Tisty's own list, when it is one Tisty knows.
+    pub fn client(&self) -> Option<&'static str> {
+        self.known().map(|one| one.client)
+    }
+
+    fn known(&self) -> Option<&'static Familiar> {
+        let name = self.name()?;
+        self.knows.iter().find(|one| one.named == name)
+    }
+
+    fn how_it_asks(&self) -> Option<Asks> {
+        self.known().map(|one| one.asks)
     }
 
     pub fn is_stopping(&self) -> bool {
@@ -333,6 +363,7 @@ impl Talk {
             return;
         }
         self.stopping = true;
+        self.log.stops(true);
         if let Some(session) = &self.session {
             let session = json!({ "sessionId": session });
             self.out.push(wire::telling("session/cancel", session));
@@ -414,7 +445,11 @@ impl Talk {
         }
         self.asks.clear();
         self.waits.clear();
+        self.log.said_all(false);
         self.log.unfinished_failed();
+        if self.state == State::Opening {
+            self.doubt();
+        }
         self.state = State::Closed(why);
     }
 
@@ -432,13 +467,25 @@ impl Talk {
                 }
                 // Asked before the last change it answered, it names the mode it was in before that.
                 let sets = matches!(what, Waits::Set | Waits::Guard);
-                if sets && id < self.guard_told && answer.is_ok() {
-                    return;
+                if sets
+                    && id < self.guard_told
+                    && let Ok(said) = &answer
+                {
+                    return self.said_late(said);
                 }
                 self.answered(what, answer);
             }
             Heard::Asked { id, method, params } => self.asked(id, &method, &params),
             Heard::Told { method, params } => self.told(&method, &params),
+        }
+    }
+
+    /// One line as it came. What there is no reading whole ends it.
+    pub fn hear_line(&mut self, line: &[u8]) {
+        match wire::read(line) {
+            Ok(Some(heard)) => self.hear(heard),
+            Ok(None) => {}
+            Err(wire::Unreadable) => self.over(Why::Unreadable),
         }
     }
 
@@ -484,7 +531,7 @@ impl Talk {
     }
 
     fn enter(&mut self) {
-        let Errand::Talk { folder, resume } = self.errand.clone() else {
+        let Errand::Talk { folder, resume, .. } = self.errand.clone() else {
             return self.over(Why::Done);
         };
         let folder = folder.to_string_lossy();
@@ -514,10 +561,12 @@ impl Talk {
         // What was said again of an earlier day may name the mode of that day.
         (self.mode, self.offered) = acp::modes(said);
         self.chosen(said);
+        self.log.said_all(true);
         self.log.unfinished_failed();
+        self.doubt();
         self.voice = None;
         // Even one gone on with is put in it: it comes back in the mode it was left in.
-        let asks = self.way.asks.filter(|_| self.known() && !self.asks_first());
+        let asks = self.how_it_asks().filter(|_| !self.asks_first());
         let Some((asks, mode)) = asks.and_then(|asks| Some((asks, *asks.modes.first()?))) else {
             self.state = State::Resting;
             return;
@@ -535,14 +584,41 @@ impl Talk {
         }
     }
 
+    fn doubt(&mut self) {
+        if matches!(self.errand, Errand::Talk { cut: true, .. }) {
+            self.log.doubted();
+        }
+    }
+
+    pub fn is_midway_at_rest(&self) -> bool {
+        self.state == State::Resting && self.log.is_speaking()
+    }
+
+    /// What it said with nobody asking is said to its end, once it has been quiet for a while.
+    pub fn settle(&mut self) {
+        if self.state == State::Resting {
+            self.log.said_all(true);
+        }
+    }
+
     // With options it says them all again, and is believed by those. With modes alone it says nothing, so the yes is it,
     // unless it named another since.
     fn mode_set(&mut self, said: &Value) {
         if !said["configOptions"].is_null() {
             self.chosen(said);
-        } else if self.choices.is_empty() && !self.moved {
-            let mode = self.way.asks.and_then(|asks| asks.modes.first());
+        } else if self.choices.is_empty() && !self.moved && (said.is_object() || said.is_null()) {
+            let mode = self.how_it_asks().and_then(|asks| asks.modes.first());
             self.in_mode(mode.map(|mode| (*mode).to_owned()));
+        }
+    }
+
+    // Only that it no longer asks is worth believing of one that comes late.
+    fn said_late(&mut self, said: &Value) {
+        let mode = self
+            .how_it_asks()
+            .and_then(|asks| acp::only_value(said, asks.option));
+        if mode.as_deref().is_some_and(|mode| !self.asks_in(mode)) {
+            self.in_mode(mode);
         }
     }
 
@@ -551,7 +627,7 @@ impl Talk {
             return;
         }
         self.choices = acp::choices(said).unwrap_or_default();
-        let Some(asks) = self.way.asks else {
+        let Some(asks) = self.how_it_asks() else {
             return;
         };
         // One that no longer says its mode, or says two, says none.
@@ -577,6 +653,11 @@ impl Talk {
 
     fn turn_ended(&mut self, answer: Answer) {
         self.withdraw();
+        let ended = answer
+            .as_ref()
+            .is_ok_and(|said| said["stopReason"] == "end_turn");
+        self.log.said_all(ended);
+        self.log.stops(false);
         self.stopping = false;
         self.voice = None;
         self.log.unfinished_failed();
@@ -595,24 +676,29 @@ impl Talk {
     }
 
     fn asked(&mut self, id: Value, method: &str, params: &Value) {
+        let asks = method == "session/request_permission";
+        // Told as if it were asked, there is no answering it, and what it says may be of the mode it is in.
+        if method == "session/update" {
+            return self.over(Why::Unreadable);
+        }
+        let ours = params["sessionId"].as_str() == self.session.as_deref();
+        // Kept even of one that is refused: it is what the call is from now on.
+        if asks && ours && self.session.is_some() {
+            self.call_told(&params["toolCall"], false);
+        }
         // An answer has to say it whole, and nobody honest has one this long.
         if !is_a_name(&id) {
             return;
         }
-        if method != "session/request_permission" {
+        if !asks {
             self.out.push(wire::unknown(&id));
             return;
         }
-        let ours = params["sessionId"].as_str() == self.session.as_deref();
         let open = matches!(self.state, State::Working | State::Asking | State::Resting);
         let call = &params["toolCall"];
         let of = named(call);
-        // Kept even of one that is refused: it is what the call is from now on.
-        if ours && open {
-            self.call_told(call, false);
-        }
         // Two under one name, or of one call, cannot be told apart by who answers, so both are a no.
-        let same = |one: &Pending| one.asked == id || (of.is_some() && one.call == of);
+        let same = |one: &Pending| same_name(&one.asked, &id) || (of.is_some() && one.call == of);
         let (twice, others): (Vec<_>, Vec<_>) =
             std::mem::take(&mut self.asks).into_iter().partition(same);
         self.asks = others;
@@ -716,6 +802,9 @@ impl Talk {
             "session/update" => {
                 // Before it has a name, nothing can be told to be of this conversation.
                 let whose = params["sessionId"].as_str();
+                if whose.is_none() && self.session.is_some() {
+                    return self.over(Why::Unreadable);
+                }
                 if whose.is_some() && whose == self.session.as_deref() {
                     self.updated(&params["update"]);
                 }
@@ -752,11 +841,14 @@ impl Talk {
                 self.log.change(id, |kind| *kind = usage);
             }
             "available_commands_update" => {
-                self.commands = acp::commands(said);
+                let offers = Kind::Offers(acp::commands(said));
+                let id = self.log.named("offers", || offers.clone());
+                self.log.change(id, |kind| *kind = offers);
             }
             "current_mode_update" => {
                 self.in_mode(acp::mode(said));
             }
+            "config_option_update" if said["configOptions"].is_null() => self.in_mode(None),
             "config_option_update" => self.chosen(said),
             "compaction_update" => {
                 if said["status"].as_str() == Some("completed") {
@@ -803,12 +895,14 @@ impl Talk {
         let id = self
             .log
             .named(&format!("tool {call}"), || Kind::Did(acp::no_tool()));
+        let stopping = self.stopping;
         self.log.change(id, |kind| {
             if let Kind::Did(tool) = kind {
                 if first {
                     *tool = acp::no_tool();
                 }
                 acp::tool_told(tool, said);
+                tool.unended |= stopping;
             }
         });
     }
@@ -864,13 +958,18 @@ fn mark(call: &str) -> u64 {
     mark.finish()
 }
 
-/// The name of a request, if it is one: a whole number or a short word. JavaScript takes 1 and 1.0 for the same.
+/// The name of a request, if it is one: a number or a short word.
 fn is_a_name(asked: &Value) -> bool {
     match asked {
-        Value::Number(number) => number.is_i64() || number.is_u64(),
+        Value::Number(_) => true,
         Value::String(word) => word.len() <= LONGEST_NAME,
         _ => false,
     }
+}
+
+/// JavaScript takes 1 and 1.0 for the same.
+fn same_name(one: &Value, other: &Value) -> bool {
+    one == other || one.as_f64().is_some_and(|one| Some(one) == other.as_f64())
 }
 
 fn settled(id: &Value, chosen: Option<String>) -> String {

@@ -68,6 +68,7 @@ impl Paths {
         swept.push(self.plugins_that_talked());
         swept.push(self.plugin_sites());
         swept.push(self.plugin_drafts());
+        swept.push(self.plugin_places());
         // The week a folder's machines are taken up unchecked ends with whoever left, as it did in the cache.
         swept.push(self.data.join(crate::vouched::ADOPTING));
         swept
@@ -139,9 +140,19 @@ impl Paths {
         self.private().join("addon-sites")
     }
 
+    /// The folders and files outside Tisty the person chose for each plugin on this computer.
+    pub fn plugin_places(&self) -> PathBuf {
+        self.private().join("addon-places")
+    }
+
     /// Where a script a plugin runs has its folder while it runs: nothing to keep, so in the cache.
     pub fn plugin_runs(&self) -> PathBuf {
         self.cache.join("addon-runs")
+    }
+
+    /// The empty folders where the agents a plugin talks with start, and write when nobody chose another.
+    pub fn plugin_talks(&self) -> PathBuf {
+        self.cache.join("addon-talks")
     }
 
     /// This computer's unsaved task words: never in `data`, which travels to other computers.

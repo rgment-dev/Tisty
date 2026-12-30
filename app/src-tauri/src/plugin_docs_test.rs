@@ -17,6 +17,9 @@ use ulid::Ulid;
 
 use crate::housed::Housed;
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_attack_test.rs"]
+mod attack;
 #[path = "plugin_docs_busy_test.rs"]
 mod busy;
 #[path = "plugin_docs_entry_test.rs"]
@@ -25,6 +28,9 @@ mod entry;
 mod fields;
 #[path = "plugin_docs_hands_test.rs"]
 mod hands;
+#[cfg(tisty_flag = "plugin_api_next")]
+#[path = "plugin_docs_ids_test.rs"]
+mod ids;
 #[path = "plugin_docs_move_test.rs"]
 mod moves;
 
@@ -1363,7 +1369,7 @@ fn what_one_that_ever_talked_writes_is_marked_whatever_it_may_do_now() {
 
     crate::plugin_talked::keep(&room.paths().private(), &scribe().id).unwrap();
 
-    assert!(!crate::plugin_docs::converses(&scribe()));
+    assert!(!tisty_plugin::bridge::holds(&scribe(), "talks.open"));
     assert!(talked(
         &room.create(&scribe(), "# After", None).unwrap().said
     ));

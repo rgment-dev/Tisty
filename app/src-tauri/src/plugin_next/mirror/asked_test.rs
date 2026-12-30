@@ -36,6 +36,7 @@ fn a_filter_becomes_what_tisty_looks_for_word_by_word() {
         "folder": folder.to_string(), "parent": DOC, "kinds": ["note", "one/board"], "tags": ["home"],
         "computers": ["this", "everyone"], "marked": { "field": "lives", "as": "on-{computer}" }, "madeHere": true,
         "fields": { "status": ["{who}/a", "b/{who}"], "area": "house" },
+        "beside": { "status": ["bom", "on-{computer}"], "area": [] },
     });
     let of = but("/from/every", every).unwrap().of;
     assert_eq!(
@@ -51,6 +52,14 @@ fn a_filter_becomes_what_tisty_looks_for_word_by_word() {
     let fields = serde_json::to_value(&of.fields).unwrap();
     let said = json!({ "status": ["{who}/a", "b/{who}"], "area": "house" });
     assert_eq!(fields, said);
+    let beside = serde_json::to_value(&of.beside).unwrap();
+    let said = json!({ "status": ["bom", "on-{computer}"], "area": [] });
+    assert_eq!(beside, said);
+    let unread = json!({ "kinds": ["note"], "beside": { "status": ["on-{computer"] } });
+    assert_eq!(
+        but("/from/every", unread).unwrap_err().why,
+        Refused::Invalid
+    );
     for wrong in [
         json!({ "field": "lives", "as": "here" }),
         json!({ "field": "a:b", "as": "on-{computer}" }),

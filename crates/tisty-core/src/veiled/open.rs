@@ -26,11 +26,17 @@ pub(super) enum Open {
     },
     /// A name alone, whose value one of the next lines says.
     Name { named: String, left: usize },
+    /// The first word of the next line, which goes on with one hidden already when it is marked.
+    Word { named: String, marked: bool },
     /// A name with nothing after it: what is under it is its value, or a list of them.
     Under {
         indent: usize,
         named: String,
         listed: bool,
+        /// With nothing that says a value comes, only one that reads as drawn or chosen is taken for it.
+        doubted: bool,
+        /// A line stood in between, so what is no further in than the name may be about it.
+        apart: bool,
     },
 }
 
@@ -41,9 +47,38 @@ pub(super) struct Left {
     // Each goes on under whatever its own cells open, and ends by itself.
     tables: Vec<Table>,
     pub commands: Vec<Going>,
+    /// The three quotes something else opened, which the next ones close.
+    pub quotes: Option<&'static str>,
+}
+
+pub(super) const THREE_QUOTES: [&str; 2] = ["\"\"\"", "'''"];
+
+/// The three quotes still open past this text.
+pub(super) fn quotes_after(before: Option<&'static str>, text: &str) -> Option<&'static str> {
+    let (mut open, mut at) = (before, 0);
+    while let Some(long) = text[at..].find(['"', '\'']) {
+        at += long;
+        let here = THREE_QUOTES
+            .into_iter()
+            .find(|with| text[at..].starts_with(with))
+            .filter(|with| open.is_none_or(|open| open == *with));
+        at += here.map_or(1, str::len);
+        if here.is_some() {
+            open = here.filter(|_| open.is_none());
+        }
+    }
+    open
 }
 
 impl Left {
+    /// With nothing left open but the quotes that a text is already inside of.
+    pub fn within(quotes: Option<&'static str>) -> Self {
+        Self {
+            quotes,
+            ..Self::default()
+        }
+    }
+
     pub fn is_open(&self) -> bool {
         self.pair.is_some() || !self.tables.is_empty()
     }
@@ -54,6 +89,10 @@ impl Left {
     }
 
     pub fn leave(&mut self, open: Open) {
+        // An item called password, in a list of them, does not end it.
+        if self.pair.is_some() && matches!(open, Open::Under { doubted: true, .. }) {
+            return;
+        }
         self.pair = Some(open);
     }
 
@@ -74,9 +113,7 @@ impl Left {
 
     pub fn also(&mut self, commands: Vec<Going>) {
         for one in commands {
-            if !self.commands.contains(&one) {
-                self.commands.push(one);
-            }
+            one.join(&mut self.commands);
         }
     }
 }
@@ -84,7 +121,7 @@ impl Left {
 const FARTHEST_VALUE: usize = 4;
 const MOST_TABLES: usize = 8;
 // Quotes that open and never close hide this many lines, and no more.
-const MOST_QUOTED: usize = 16;
+pub(super) const MOST_QUOTED: usize = 16;
 
 // The things of a list that one line has, and whether the list goes on in the next one.
 fn of_a_list(line: &str) -> (Vec<&str>, bool) {
@@ -132,10 +169,11 @@ fn of_a_list(line: &str) -> (Vec<&str>, bool) {
     }
 }
 
-// PORT=3000, port: 3000
+// PORT=3000, port: 3000, but not one:3000, which may be one of the list with its own name.
 fn names_a_value(word: &str) -> bool {
     word.split_once(['=', ':']).is_some_and(|(name, said)| {
-        !said.starts_with('=')
+        let own = word[name.len()..].starts_with(':') && !said.is_empty();
+        !own && !said.starts_with('=')
             && !(said.is_empty() && word.ends_with('='))
             && !name.is_empty()
             && name
@@ -231,10 +269,27 @@ pub(super) fn goes_on(view: &View, at: Range<usize>, all: &mut Left, found: &mut
                 None => *left > 0 && !line.trim_start().starts_with("- "),
             }
         }
+        Open::Word { named, marked } => {
+            let said = line.trim_start();
+            let quote = said.chars().next().filter(|one| is_quote(*one) && !*marked);
+            let said = &said[quote.map_or(0, char::len_utf8)..];
+            let ends = match quote {
+                Some(quote) => said.find(quote),
+                None => said.find(char::is_whitespace),
+            };
+            let word = &said[..ends.unwrap_or(said.len())];
+            let of = names::of(named, "").unwrap_or(Name::Perhaps);
+            if *marked || value::is_secret(word, of, Written::Quoted) {
+                hide(word, named, *marked);
+            }
+            *marked && said[word.len()..].trim().is_empty() && view.goes_on_past(at.end)
+        }
         Open::Under {
             indent,
             named,
             listed,
+            doubted,
+            apart,
         } => {
             let item = undecorated(line).trim();
             let of = names::of(named, "").unwrap_or(Name::Perhaps);
@@ -247,17 +302,48 @@ pub(super) fn goes_on(view: &View, at: Range<usize>, all: &mut Left, found: &mut
                 }
                 more
             } else {
+                // A fence or a comment stands before it, not in its place.
+                let ruled = item.len() >= 3
+                    && ['-', '=']
+                        .iter()
+                        .any(|one| item.trim_matches(*one).is_empty());
+                let stands_before =
+                    ruled || ["```", "~~~", "# "].iter().any(|one| item.starts_with(one));
                 let one_of_them = item.starts_with("- ");
                 let item = item
                     .trim_start_matches("- ")
                     .trim_matches(|one| is_quote(one) || one == ',');
                 let deep = indent_of(line) > *indent || one_of_them;
-                let said = value::mixes(item);
-                let alone = deep || (said.digit && (said.upper || said.lower));
-                if !blank && alone && !said.space && value::is_secret(item, of, Written::Quoted) {
+                // Alone in its line it stands where only the value can, whatever it looks like.
+                let alone = !item.contains(char::is_whitespace);
+                let phrase = deep && !one_of_them && !*doubted && !*apart && !item.contains(": ");
+                // What it hides of an address is judged by itself.
+                let linked = item.trim_start_matches('!').starts_with('[')
+                    && item.contains("](")
+                    && item.ends_with(')');
+                let whole = (alone && !linked) || phrase;
+                let mixes = value::mixes(item);
+                let drawn = mixes.digit && (mixes.lower || mixes.upper);
+                let written = if *doubted {
+                    Written::Line
+                } else {
+                    Written::Quoted
+                };
+                let says = !blank
+                    && !stands_before
+                    && whole
+                    && (drawn || !*doubted && (deep || !*apart))
+                    && !(*doubted && value::names_something_else(item))
+                    // Under a title of passwords, each may have the name of what it opens.
+                    && !(*doubted && of != Name::Password && value::is_a_setting(item))
+                    && (deep || !value::is_a_day(item))
+                    && !(one_of_them && item.ends_with(':'))
+                    && value::is_secret(item, of, written);
+                if says {
                     hide(item, named, false);
                 }
-                blank || (deep && one_of_them)
+                *apart |= blank || says;
+                blank || stands_before || deep
             }
         }
     };
@@ -292,8 +378,12 @@ fn value_beside(line: &str) -> Option<&str> {
     Some(rest[..to.unwrap_or(rest.len())].trim())
 }
 
-/// Past the number a listing puts before a line, or the sign a comparison does.
+/// Past the number a listing puts before a line, the sign a comparison does or those of a quote.
 pub(super) fn undecorated(line: &str) -> &str {
+    let mut line = line;
+    while let Some(rest) = line.strip_prefix('>') {
+        line = rest.strip_prefix(' ').unwrap_or(rest);
+    }
     let bare = line.trim_start_matches(' ');
     let digits = bare.bytes().take_while(u8::is_ascii_digit).count();
     let line = match digits {

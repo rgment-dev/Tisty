@@ -1,4 +1,5 @@
 use super::*;
+use tisty_plugin::calls::Lacks;
 
 const MONTH: &str = "Words of mine.\n\n> [!IDEA] 2026-12-26 10:11 · pink\n> Buy stamps\n\n**2026-12-26 11:30** · Helper\n\nWhat it did.";
 
@@ -408,4 +409,48 @@ fn keeping_the_notes_is_invalid_for_a_piece_and_for_an_entry_with_no_notes() {
         assert_eq!(taken.unwrap_err(), Fault::invalid("keepNotes"), "{entry}");
         assert_eq!(room.body(on), was);
     }
+}
+
+// Whatever this build serves, one made for 1.0 is told these very bytes.
+#[test]
+fn what_one_made_for_the_first_api_is_told_never_changes() {
+    let room = room();
+    let who = scribe();
+    let doc = room.doc("---\nview: notes\n---\n\n# Ideas\n\n> [!IDEA] Groceries\n> milk\n\n> [!IDEA] 2026-12-20 09:30 · teal\n> Bread\n");
+    let asks = |method: Method, args: Value| {
+        crate::plugin_bridge::call_until(&room.session, &who, method, &args, &|| false)
+            .unwrap()
+            .to_string()
+    };
+    let print = docs::print_of_text(&room.body(&doc));
+    let id = &doc.file;
+
+    let listed = asks(Method::DocsListEntries, json!({"id": id}));
+    let drawn = asks(
+        Method::DocsDraw,
+        json!({"id": id, "print": print, "entries": ["1"]}),
+    );
+    let written = room
+        .correct(&who, &doc, "0", "bread", &typed(&who, "ideas"))
+        .unwrap();
+
+    let sorted = |said: &str| serde_json::from_str::<Value>(said).unwrap().to_string();
+    assert_eq!(
+        listed,
+        sorted(&format!(
+            r#"{{"items":[{{"entry":"0","heading":"Groceries","level":null,"day":null,"pieces":[{{"entry":"0.0","kind":"note","text":{{"text":"Groceries\nmilk","cut":false}},"via":null,"at":null}}]}},{{"entry":"1","heading":"2026-12-20 09:30 · teal","level":null,"day":null,"pieces":[{{"entry":"1.0","kind":"note","text":{{"text":"Bread","cut":false}},"via":null,"at":"2026-12-20 09:30"}}]}}],"next":null,"print":"{print}"}}"#
+        ))
+    );
+    assert_eq!(
+        drawn,
+        sorted(
+            r#"{"items":[{"entry":"1","html":"<section data-entry=\"1.0\"><p data-at=\"60-100\">Bread</p></section>"}],"next":null}"#
+        )
+    );
+    let print = docs::print_of_text(&room.body(&doc));
+    assert_eq!(
+        written.said.to_string(),
+        sorted(&format!(r#"{{"id":"{id}","print":"{print}"}}"#))
+    );
+    assert!(room.body(&doc).contains("> [!IDEA]\n> bread\n"));
 }

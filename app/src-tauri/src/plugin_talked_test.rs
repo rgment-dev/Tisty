@@ -69,3 +69,20 @@ fn one_talks_while_it_may_and_for_good_once_it_did() {
 
     assert!(talks(room.path(), &holding(&["network.local"])));
 }
+
+#[test]
+fn it_is_known_at_once_and_after_tisty_starts_again_until_its_data_is_gone() {
+    let room = tempfile::tempdir().unwrap();
+    let id = "it-talked-once";
+    assert!(!talked(id));
+
+    keep(room.path(), id).unwrap();
+    assert!(talked(id));
+    known().these.remove(id);
+    remembered(room.path());
+    assert!(talked(id));
+
+    forget(room.path(), id).unwrap();
+    remembered(room.path());
+    assert!(!talked(id));
+}
