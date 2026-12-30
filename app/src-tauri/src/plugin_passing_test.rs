@@ -34,6 +34,7 @@ fn thing(about: &str) -> Holding {
             named: "password".to_owned(),
             line: 1,
         }],
+        keys: [about.to_owned()].into(),
     }
 }
 
@@ -571,7 +572,10 @@ fn a_document_somebody_could_send_away_lets_a_file_stay_as_it_is_and_not_its_pla
 #[test]
 fn each_place_is_shown_once_in_each_sense_with_how_many_files_were_said_apart() {
     let nobody = Readers::default();
-    let one = |toward, about, word| Kept::of(&mirrored(toward), about, word, &nobody);
+    let one = |toward, about: Option<&str>, word| {
+        let file = about.map(thing);
+        Kept::of(&mirrored(toward), file.as_ref(), word, &nobody)
+    };
     let shown = by_place(vec![
         one(Toward::Out, Some("a"), Word::AsIs),
         one(Toward::In, Some("a"), Word::AsIs),
@@ -590,4 +594,39 @@ fn each_place_is_shown_once_in_each_sense_with_how_many_files_were_said_apart() 
         (shown[0].place.as_str(), shown[0].title.as_str()),
         ("notes", "notes")
     );
+}
+
+#[test]
+fn another_key_in_a_file_is_asked_about_though_the_ones_before_may_stay_as_they_are() {
+    let lab = Lab::new();
+    let from = mirrored(Toward::In);
+    let holds = |keys: &[&str]| Holding {
+        keys: keys.iter().map(|one| (*one).to_owned()).collect(),
+        ..thing("a")
+    };
+    let of = |keys: &[&str]| {
+        let now = Readers::default();
+        let by = (&now, from.toward.offers(true));
+        kept::said(
+            lab.private.path(),
+            "home-board",
+            &from,
+            Some(&holds(keys)),
+            by,
+        )
+    };
+    let says = |keys: &[&str]| {
+        let answer = |_: &Shown| (Some(Word::AsIs), false);
+        lab.review(true, &[holds(keys)], &from, &answer).0.unwrap()
+    };
+    says(&["one", "two"]);
+    assert_eq!(of(&["one", "two"]), Some(Word::AsIs));
+    assert_eq!(of(&["one"]), Some(Word::AsIs));
+    assert_eq!(of(&["one", "three"]), None);
+    assert_eq!(of(&["one"]), None);
+
+    says(&["one"]);
+    assert_eq!(of(&[]), None);
+    says(&[]);
+    assert!(lab.kept().is_empty());
 }

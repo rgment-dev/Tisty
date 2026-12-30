@@ -644,6 +644,7 @@ fn shown(
                 about: format!("{about}\0{print}"),
                 title: title.to_owned(),
                 found: covered.found.clone(),
+                keys: Default::default(),
             };
             let said = plugin_passing::said_of(asked, &[holding], from)?;
             said.first().copied().unwrap_or(Word::Covered)

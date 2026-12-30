@@ -19,6 +19,15 @@ fn from(toward: Toward, place: &str) -> Source {
     }
 }
 
+fn file_of(about: &str) -> Holding {
+    Holding {
+        about: about.to_owned(),
+        title: about.to_owned(),
+        found: Vec::new(),
+        keys: [about.to_owned()].into(),
+    }
+}
+
 fn notes() -> Source {
     from(Toward::Read, "notes")
 }
@@ -150,7 +159,8 @@ fn a_place_let_go_takes_its_files_and_leaves_the_others() {
         (Toward::In, "other", None),
     ];
     let new = |(toward, place, about): (Toward, &str, Option<&str>)| {
-        Kept::of(&from(toward, place), about, Word::LeftOut, &nobody)
+        let file = about.map(file_of);
+        Kept::of(&from(toward, place), file.as_ref(), Word::LeftOut, &nobody)
     };
     keep(private.path(), ID, all.map(new).into()).unwrap();
 
@@ -168,16 +178,19 @@ fn what_was_said_of_a_file_goes_before_what_was_said_of_its_place() {
     let private = tempfile::tempdir().unwrap();
     let nobody = Readers::default();
     let inward = from(Toward::In, "notes");
-    let of = |about| said(private.path(), ID, &inward, about, (&nobody, ALL));
+    let of = |about| {
+        let file = file_of(about);
+        said(private.path(), ID, &inward, Some(&file), (&nobody, ALL))
+    };
     let place = Kept::of(&inward, None, Word::Covered, &nobody);
-    let file = Kept::of(&inward, Some("a"), Word::AsIs, &nobody);
+    let file = Kept::of(&inward, Some(&file_of("a")), Word::AsIs, &nobody);
     keep(private.path(), ID, vec![place, file]).unwrap();
 
-    assert_eq!(of(Some("a")), Some(Word::AsIs));
-    assert_eq!(of(Some("b")), Some(Word::Covered));
-    let again = Kept::of(&inward, Some("a"), Word::LeftOut, &nobody);
+    assert_eq!(of("a"), Some(Word::AsIs));
+    assert_eq!(of("b"), Some(Word::Covered));
+    let again = Kept::of(&inward, Some(&file_of("a")), Word::LeftOut, &nobody);
     keep(private.path(), ID, vec![again]).unwrap();
-    assert_eq!(of(Some("a")), Some(Word::LeftOut));
+    assert_eq!(of("a"), Some(Word::LeftOut));
     assert_eq!(all(private.path(), ID).unwrap().len(), 2);
 }
 
@@ -191,9 +204,15 @@ fn a_file_stays_as_it_is_though_who_was_told_could_send_it_and_until_somebody_ne
     let inward = from(Toward::In, "notes");
     let of = |now: &Readers, offered| {
         let private = tempfile::tempdir().unwrap();
-        let file = Kept::of(&inward, Some("a"), Word::AsIs, &then);
+        let file = Kept::of(&inward, Some(&file_of("a")), Word::AsIs, &then);
         keep(private.path(), ID, vec![file]).unwrap();
-        let word = said(private.path(), ID, &inward, Some("a"), (now, offered));
+        let word = said(
+            private.path(),
+            ID,
+            &inward,
+            Some(&file_of("a")),
+            (now, offered),
+        );
         (word, all(private.path(), ID).unwrap().len())
     };
     assert_eq!(of(&then, ALL), (Some(Word::AsIs), 1));
@@ -210,8 +229,14 @@ fn past_so_many_files_of_a_place_the_oldest_is_forgotten() {
     let nobody = Readers::default();
     let outward = from(Toward::Out, "notes");
     let place = Kept::of(&outward, None, Word::LeftOut, &nobody);
-    let files =
-        (0..=MOST_FILES).map(|nth| Kept::of(&outward, Some(&nth.to_string()), Word::AsIs, &nobody));
+    let files = (0..=MOST_FILES).map(|nth| {
+        Kept::of(
+            &outward,
+            Some(&file_of(&nth.to_string())),
+            Word::AsIs,
+            &nobody,
+        )
+    });
     keep(
         private.path(),
         ID,

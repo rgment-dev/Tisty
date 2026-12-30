@@ -1,7 +1,7 @@
 //! What is done with the passwords and keys Tisty finds in what a plugin reads. The person says it, in a window of
 //! Tisty's that no plugin opens, changes or answers. Whatever nobody said is covered.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -76,6 +76,8 @@ pub struct Holding {
     /// What the person knows it by.
     pub title: String,
     pub found: Vec<Found>,
+    /// Those very ones, by `veiled::prints`. What is said in a review holds for them alone, so without any it is not kept.
+    pub keys: BTreeSet<String>,
 }
 
 /// Where it comes from, and what else will.
@@ -372,19 +374,19 @@ fn standing(app: &tauri::AppHandle, record: &Installed) -> Option<Installed> {
     now.filter(|now| now.print == record.print)
 }
 
-/// What the person said already of that file, or of all that comes from there. A round of the mirrors asks nobody.
+/// What the person said already of those keys in that file, or of all that comes from there. A round of the mirrors asks nobody.
 #[allow(dead_code)]
 pub fn kept_of(
     app: &tauri::AppHandle,
     record: &Installed,
     from: &Source,
-    about: &str,
+    one: &Holding,
 ) -> Option<Word> {
     let session = app.state::<Mutex<crate::Session>>();
     let private = crate::held(&session).paths.private();
     let now = Readers::now(app, record, from.toward);
     let offered = from.toward.offers(holds(record, PASS));
-    kept::said(&private, &record.id, from, Some(about), (&now, offered))
+    kept::said(&private, &record.id, from, Some(one), (&now, offered))
 }
 
 /// Asked from a window of Tisty's where the person decides, with no call of the plugin. What they say is kept of each of
@@ -500,9 +502,9 @@ impl Asking<'_> {
         let Some(word) = said.word.filter(|word| stands(*word)) else {
             return Ok(Word::LeftOut);
         };
-        let each = all.iter().map(|one| Some(one.about.as_str()));
+        let each = all.iter().filter(|one| !one.keys.is_empty()).map(Some);
         let new = each.chain(said.lasting.then_some(None));
-        let new = new.map(|about| Kept::of(from, about, word, &readers));
+        let new = new.map(|one| Kept::of(from, one, word, &readers));
         let _asked = crate::UNFINISHED.after();
         kept::keep(self.private, &id, new.collect()).map_err(|_| Refused::Failed)?;
         Ok(word)

@@ -137,6 +137,7 @@ fn passing(asked: &Asked<'_>, one: &Talking, all: &[told::Held]) -> Result<Vec<W
             about: format!("talk {}.{} {}", one.id.0, one.run, held.at),
             title: String::new(),
             found: held.found.clone(),
+            keys: Default::default(),
         })
         .collect();
     let from = Source {

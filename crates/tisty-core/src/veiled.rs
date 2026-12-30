@@ -2,9 +2,12 @@
 //! is told apart from any other on every computer, and nothing of the secret can be worked out from it.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use sha2::{Digest, Sha256};
+
+use crate::veil_key::VeilKey;
 
 mod commands;
 mod links;
@@ -172,6 +175,20 @@ pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
     Veiler::new(hides, seal.clone()).part(text)
 }
 
+/// Each secret of a text by a name only this computer gives it: the same while it says the same in that very thing, and
+/// nobody learns from it what it says.
+pub fn prints(text: &str, hides: Hides, key: &VeilKey, about: &str) -> BTreeSet<String> {
+    let mut veiler = Veiler {
+        said: Some(Vec::new()),
+        ..Veiler::new(hides, Seal::new([0; 32], ""))
+    };
+    veiler.part(text);
+    let said = veiler.said.unwrap_or_default();
+    said.iter()
+        .map(|one| key.print(about, one.as_bytes()))
+        .collect()
+}
+
 /// What reads as a secret in a file, named and by its line, with nothing hidden.
 pub fn told(bytes: &[u8]) -> Vec<Found> {
     told_whole(bytes).found
@@ -295,6 +312,8 @@ pub struct Veiler {
     given: usize,
     line: usize,
     holds: Vec<usize>,
+    /// What each one says, for whoever has to tell one from another.
+    said: Option<Vec<String>>,
 }
 
 impl Veiler {
@@ -309,6 +328,7 @@ impl Veiler {
             given: 0,
             line: 0,
             holds: Vec::new(),
+            said: None,
         }
     }
 
@@ -406,6 +426,15 @@ impl Veiler {
         for one in hidden {
             said.text.push_str(&body[from..one.at.start]);
             from = one.at.end;
+            if let Some(all) = &mut self.said {
+                match all.last_mut().filter(|_| one.more) {
+                    Some(last) => last.push('\n'),
+                    None => all.push(String::new()),
+                }
+                if let Some(last) = all.last_mut() {
+                    last.push_str(&body[one.at.clone()]);
+                }
+            }
             if one.more {
                 continue;
             }

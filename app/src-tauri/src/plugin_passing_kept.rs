@@ -1,5 +1,6 @@
 //! What the person wants done, from now on, with the passwords found in one place, or in one file of it.
 
+use std::collections::BTreeSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -7,7 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use super::readers::Readers;
-use super::{Source, Toward, Word};
+use super::{Holding, Source, Toward, Word};
 
 /// As `Paths::plugin_passing` has it.
 const KEPT: &str = "addon-passing";
@@ -20,6 +21,8 @@ pub struct Kept {
     pub place: String,
     /// The very file it was said of, or none when it was of whatever comes from there.
     pub about: Option<String>,
+    /// The keys they saw in it. Another one there was never told to them.
+    pub keys: BTreeSet<String>,
     pub word: Word,
     /// What the place is called, for the person to know it by.
     pub title: String,
@@ -30,11 +33,12 @@ pub struct Kept {
 }
 
 impl Kept {
-    pub fn of(from: &Source, about: Option<&str>, word: Word, readers: &Readers) -> Self {
+    pub fn of(from: &Source, one: Option<&Holding>, word: Word, readers: &Readers) -> Self {
         Self {
             toward: from.toward,
             place: from.place.clone(),
-            about: about.map(str::to_owned),
+            about: one.map(|one| one.about.clone()),
+            keys: one.map(|one| one.keys.clone()).unwrap_or_default(),
             word,
             title: from.title.clone(),
             mark: from.mark.clone(),
@@ -48,9 +52,16 @@ impl Kept {
 
     /// «As it is» holds only while nobody new could read it, nor by a new way, and of a whole place only while nobody who
     /// reads there could send it away.
-    fn holds(&self, from: &Source, now: &Readers, offered: &[Word]) -> bool {
+    fn holds(
+        &self,
+        from: &Source,
+        one: Option<&Holding>,
+        (now, offered): (&Readers, &[Word]),
+    ) -> bool {
         let known = || now.within(&self.readers) && (self.about.is_some() || !now.may_send());
+        let seen = one.is_none_or(|one| !one.keys.is_empty() && one.keys.is_subset(&self.keys));
         self.mark == from.mark
+            && seen
             && offered.contains(&self.word)
             && (self.word != Word::AsIs || known())
     }
@@ -120,22 +131,23 @@ pub fn let_go(
     })
 }
 
-/// What was said of that very file, or else of all that comes from there. What no longer holds is forgotten the first time
+/// What was said of those keys in that very file, or else of all that comes from there. What no longer holds is forgotten the first time
 /// that is so.
 pub fn said(
     private: &Path,
     id: &str,
     from: &Source,
-    about: Option<&str>,
-    (now, offered): (&Readers, &[Word]),
+    one: Option<&Holding>,
+    by: (&Readers, &[Word]),
 ) -> Option<Word> {
     let all = all(private, id).ok()?;
-    let looked = about.map(Some).into_iter().chain([None]);
-    for at in looked.map(|about| (from.toward, from.place.as_str(), about)) {
-        match all.iter().find(|one| one.at() == at) {
-            Some(one) if one.holds(from, now, offered) => return Some(one.word),
+    for one in one.map(Some).into_iter().chain([None]) {
+        let about = one.map(|one| one.about.as_str());
+        let at = (from.toward, from.place.as_str(), about);
+        match all.iter().find(|kept| kept.at() == at) {
+            Some(kept) if kept.holds(from, one, by) => return Some(kept.word),
             Some(_) => {
-                let _ = let_go_of(private, id, |one| one.at() == at);
+                let _ = let_go_of(private, id, |kept| kept.at() == at);
             }
             None => {}
         }
