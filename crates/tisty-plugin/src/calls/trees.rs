@@ -220,7 +220,7 @@ pub enum TreeRow {
         #[cfg_attr(
             feature = "contract",
             schemars(
-                description = "The name of an agent or a skill, on one line. Over the files of one skill it folds, as a skill does.",
+                description = "What it gathers, in the plugin's own words, on one line. Over the files kept with one document it folds.",
                 length(min = 1, max = LONGEST_NAME)
             )
         )]
@@ -230,7 +230,7 @@ pub enum TreeRow {
             feature = "contract",
             schemars(
                 with = "Maybe<TreeNote>",
-                description = "The few words at its right, over the files of one skill: without them, how many files it has."
+                description = "The few words at its right, over the files kept with one document: without them, how many there are."
             )
         )]
         note: Option<TreeNote>,
@@ -571,7 +571,7 @@ mod told {
         const MAY: &'static [&'static str] = &["ui.commands"];
         const TEXT: Text = Text {
             summary: "Says which rows a folder of Tisty's own shows in the sidebar.",
-            description: "Tisty draws them. The words come from the manifest: only the names of agents and skills are free. A row that names what the plugin may not read, or what is not under the root, is left out without a word, and a document of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens, until the plugin is turned off, removed or updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id.",
+            description: "Tisty draws them. The words come from the manifest: only the names of its groups and notes are free. A row that names what the plugin may not read, or what is not under the root, is left out without a word, and a document of the folder that no row names goes at the end, so none is hidden. Tisty keeps the last tree on this computer and shows it when it opens, until the plugin is turned off, removed or updated. One plugin draws a folder at a time: Tisty's own first, and otherwise the first by its id.",
             who: Who::Tisty,
             since: "1.0",
             result: "nothing",
@@ -600,16 +600,16 @@ mod told {
         fn examples() -> Vec<Example<()>> {
             vec![
                 Example {
-                    name: "A section with a skill only Claude reads",
+                    name: "A section with a trip that only one computer holds",
                     args: json!({
-                        "tree": "agents",
+                        "tree": "trips",
                         "rows": [{
-                            "kind": "section", "id": "skills",
-                            "add": { "action": "new-skill" },
+                            "kind": "section", "id": "next",
+                            "add": { "action": "new-trip" },
                             "rows": [{
-                                "kind": "doc", "id": "2026-01-01-review.md",
+                                "kind": "doc", "id": "2026-01-01-lisbon.md",
                                 "state": "synced",
-                                "note": { "id": "only", "name": "Claude" }
+                                "note": { "id": "only", "name": "Laptop" }
                             }]
                         }]
                     }),
