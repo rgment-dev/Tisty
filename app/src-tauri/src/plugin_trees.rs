@@ -5,9 +5,10 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tisty_core::State;
 use tisty_core::api::syncing::agents;
 use tisty_core::model::{FolderId, Kept};
+use tisty_core::paths::Paths;
+use tisty_core::{DeviceId, State};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::trees::{MOST_IN_A_SECOND, TreeRow, TreeShow, fits};
 use tisty_plugin::calls::{Fault, Refused};
@@ -22,8 +23,13 @@ use crate::plugin_sheets::Sheets;
 use crate::to_window::ToWindow;
 use crate::{Session, held};
 
+#[cfg(tisty_flag = "plugin_api_next")]
+mod asked;
+
 const FILE: &str = "addon-trees.json";
 const FOLDER: &str = "folder";
+#[cfg(tisty_flag = "plugin_api_next")]
+const ROWS: &str = "rows";
 const A_SECOND: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,7 +38,15 @@ struct Shown {
     rows: Vec<TreeRow>,
     /// What each document said when the plugin told how it stood.
     marks: BTreeMap<String, String>,
+    /// The rows with those that ask for documents, when some do. Apart, so a Tisty that knows nothing of them still
+    /// reads the rest.
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    asked: Option<Vec<TreeRow>>,
 }
+
+/// What the rows that ask for documents are looked for on: where the documents are, and which computer this is.
+type Ground<'a> = (&'a Paths, &'a DeviceId);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Said {
@@ -142,12 +156,14 @@ struct Sight<'a> {
 
 impl Sight<'_> {
     fn doc(&self, id: &str) -> Option<&Kept> {
-        doc_named(self.state, id).filter(|kept| {
-            kept.page_of.is_none()
-                && !self.state.held_away(kept)
-                && self.spot.holds(self.state, kept)
-                && doc_reached(self.state, self.record, kept)
-        })
+        doc_named(self.state, id).filter(|kept| self.sees(kept))
+    }
+
+    fn sees(&self, kept: &Kept) -> bool {
+        kept.page_of.is_none()
+            && !self.state.held_away(kept)
+            && self.spot.holds(self.state, kept)
+            && doc_reached(self.state, self.record, kept)
     }
 
     fn folder(&self, id: &str) -> bool {
@@ -161,24 +177,12 @@ impl Sight<'_> {
 
     fn within(&self, rows: Vec<TreeRow>) -> Vec<TreeRow> {
         rows.into_iter()
-            .filter_map(|row| match row {
-                TreeRow::Doc { ref id, .. } => self.doc(id).is_some().then_some(row),
-                TreeRow::Action { .. } => Some(row),
-                TreeRow::Folder { id, rows } => self.folder(&id).then(|| TreeRow::Folder {
-                    id,
-                    rows: self.within(rows),
-                }),
-                TreeRow::Section { id, add, rows } => Some(TreeRow::Section {
-                    id,
-                    add,
-                    rows: self.within(rows),
-                }),
-                TreeRow::Group { name, note, rows } => Some(TreeRow::Group {
-                    name,
-                    note,
-                    rows: self.within(rows),
-                }),
+            .filter(|row| match row {
+                TreeRow::Doc { id, .. } => self.doc(id).is_some(),
+                TreeRow::Folder { id, .. } => self.folder(id),
+                _ => true,
             })
+            .map(|row| row.holding(|rows| self.within(rows)))
             .collect()
     }
 
@@ -189,9 +193,17 @@ impl Sight<'_> {
             .collect()
     }
 
-    fn standing(&self, tree: String, shown: Shown) -> Standing {
-        let rows = self.within(shown.rows);
+    fn standing(&self, ground: Ground<'_>, tree: String, shown: Shown) -> Standing {
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let said = shown.asked.unwrap_or(shown.rows);
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
+        let said = shown.rows;
+        let rows = self.within(said);
         let now = self.marks(&rows);
+        #[cfg(tisty_flag = "plugin_api_next")]
+        let rows = asked::answered(self, ground, rows);
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
+        let _ = ground;
         let unsure = now
             .into_iter()
             .filter(|(id, now)| shown.marks.get(id) != Some(now))
@@ -272,7 +284,12 @@ pub fn forget_all_but<'a>(private: &Path, open: impl Iterator<Item = &'a Install
 }
 
 /// The rows of whoever shows the folder, or none where nobody does.
-fn standing(private: &Path, approved: &Approved, keeper: &str, state: &State) -> Vec<Standing> {
+fn standing(
+    private: &Path,
+    approved: &Approved,
+    keeper: &str,
+    (state, ground): (&State, Ground<'_>),
+) -> Vec<Standing> {
     let Some((record, said)) = said_by(&mut Shelf::read(private), approved, keeper) else {
         return Vec::new();
     };
@@ -283,7 +300,7 @@ fn standing(private: &Path, approved: &Approved, keeper: &str, state: &State) ->
     };
     said.trees
         .into_iter()
-        .map(|(tree, shown)| sight.standing(tree, shown))
+        .map(|(tree, shown)| sight.standing(ground, tree, shown))
         .collect()
 }
 
@@ -292,7 +309,7 @@ fn standing_in(
     private: &Path,
     approved: &Approved,
     given: &Given<'_>,
-    state: &State,
+    (state, ground): (&State, Ground<'_>),
 ) -> Vec<Standing> {
     let mut shelf = Shelf::read(private);
     let mut said = BTreeMap::new();
@@ -316,7 +333,7 @@ fn standing_in(
         all.extend(
             trees
                 .into_iter()
-                .map(|(tree, shown)| sight.standing(tree, shown)),
+                .map(|(tree, shown)| sight.standing(ground, tree, shown)),
         );
     }
     all
@@ -384,10 +401,17 @@ fn show(
         record,
         spot,
     };
+    #[cfg(tisty_flag = "plugin_api_next")]
+    asked::fits(&sight, &asked.rows)?;
     let rows = sight.within(asked.rows);
     let shown = Shown {
         root: tree.root,
         marks: sight.marks(&rows),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        asked: asked::any(&rows).then(|| rows.clone()),
+        #[cfg(tisty_flag = "plugin_api_next")]
+        rows: asked::without(rows),
+        #[cfg(not(tisty_flag = "plugin_api_next"))]
         rows,
     };
     let place = (tree.id.as_str(), spot.folder());
@@ -424,17 +448,19 @@ pub fn plugin_trees(
     sheets: tauri::State<'_, Sheets>,
     approved: tauri::State<'_, Approved>,
 ) -> Vec<Standing> {
-    let (state, paths) = {
+    let (state, paths, computer) = {
         let now = held(&session);
-        (Arc::clone(&now.state), now.paths.clone())
+        let computer = now.store.device().clone();
+        (Arc::clone(&now.state), now.paths.clone(), computer)
     };
+    let ground = (&paths, &computer);
     let private = paths.private();
     let given = Given::read(&state, &private, &paths.plugins());
     let mut all = match sheets.keeper(&approved, &Chosen::read(&private)) {
-        Some(keeper) => standing(&private, &approved, &keeper, &state),
+        Some(keeper) => standing(&private, &approved, &keeper, (&state, ground)),
         None => Vec::new(),
     };
-    all.extend(standing_in(&private, &approved, &given, &state));
+    all.extend(standing_in(&private, &approved, &given, (&state, ground)));
     all
 }
 
