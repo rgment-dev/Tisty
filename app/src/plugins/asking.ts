@@ -9,7 +9,7 @@ import type {
 } from "tisty-api";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { SiteLooked } from "../api/pluginGivenSites";
-import type { MirrorsShown } from "../api/pluginMirrors";
+import type { MirrorsShown, MirrorUndone } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ReviewShown } from "../api/reviews";
@@ -49,6 +49,13 @@ export interface MirrorsAsked {
   readonly kind: "mirrors";
   readonly plugin: string;
   readonly shown: MirrorsShown;
+}
+
+/** What a plugin wants Tisty to keep in step no more, and the files it would take away with it. */
+export interface MirrorUndoneAsked {
+  readonly kind: "undone";
+  readonly plugin: string;
+  readonly shown: MirrorUndone;
 }
 
 /** An address a plugin wants to connect to; `look` tells where the one the person wrote leads. */
@@ -275,6 +282,7 @@ export type Asked = AskedBy &
     | TargetsAsked
     | PlacesAsked
     | MirrorsAsked
+    | MirrorUndoneAsked
     | SiteAsked
     | WriteAsked
     | ProcessAsked

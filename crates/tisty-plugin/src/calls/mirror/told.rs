@@ -5,7 +5,7 @@ use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text, Who};
 use crate::calls::things::Outcome;
 use crate::calls::things::told::{
-    BARRED, BEHIND, CHANGED, DENIED, DOC, ID, INVALID, MISSING, NEXT, NO_CLICK,
+    BARRED, BEHIND, BUSY, CHANGED, DENIED, DOC, ID, INVALID, MISSING, NEXT, NO_CLICK,
 };
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -242,10 +242,20 @@ impl Described for MirrorPause {
 
 impl Described for MirrorDrop {
     const TEXT: Text = Text {
-        summary: "Undoes a mirror, or takes away the files of one thing. They go only if the person agrees.",
+        summary: "Undoes a mirror, or takes away the files of one thing or of one place, only if the person agrees.",
         description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.",
         result: "dropped",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, CHANGED],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            (
+                Refused::Unfit,
+                "The mirror only brings what its files say, so they are not its to take away.",
+            ),
+            CHANGED,
+            BUSY,
+        ],
         limits: &[],
         ..NEXT
     };
@@ -266,10 +276,10 @@ impl Described for MirrorDrop {
                 name: "The file of one document goes",
                 args: json!({ "mirror": "notes", "of": { "doc": DOC }, "place": "inbox", "remove": true }),
                 value: Settled {
-                    answer: Outcome::Waiting,
+                    answer: Outcome::Done,
                     things: vec![],
                     print: None,
-                    review: Some("r-41".to_owned()),
+                    review: None,
                 },
             },
         ]

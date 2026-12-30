@@ -582,15 +582,47 @@ fn left_behind<D: Desk>(
         .collect()
 }
 
+/// Whether a file may be taken away, by what `signed` says of it and where it is.
+pub type LetsGo<'a> = &'a dyn Fn(&str, &Path) -> Result<(), Why>;
+
+/// The same as `let_go` of each of these, with nothing written nor kept.
+pub fn foresee_let_go(
+    book: &Book,
+    what: &[Pause],
+    roots: &BTreeMap<String, PathBuf>,
+    lets: LetsGo<'_>,
+) -> Vec<Stood> {
+    let mut book = book.clone();
+    book.resumed();
+    let (all, none) = (book.clone(), BTreeSet::new());
+    let mut ahead = parted::Ahead::default();
+    let each = what.iter().flat_map(|what| letting(&all, what, roots));
+    each.filter_map(|one| {
+        let there = one.root(&none, lets).and_then(|root| match &one.row.part {
+            Some(_) => parted::leaves(&mut ahead, &mut book, root, one.row),
+            None if escapes(root, &one.row.at) => Err(Why::Linked),
+            None => as_left(&book, &one.row.at),
+        });
+        let act = match there {
+            Ok(None) => return None,
+            Ok(Some(_)) => Act::Leave,
+            Err(why) => Act::Wait(why),
+        };
+        Some(left(one.row, act))
+    })
+    .collect()
+}
+
 /// Stops what the person let go of here, and takes away the files it left, those of before too. One somebody changed
 /// since stays, and so does one whose folder, which `roots` gives by what `signed` says, is not here. What does not go
-/// there any more, `goes` says, is not stopped: it would not come back if one day it did.
+/// there any more, `goes` says, is not stopped: it would not come back if one day it did. `lets` says whether a file may
+/// be taken away, by what signs it and where it is.
 pub fn let_go(
     home: &Path,
     here: &str,
-    what: &Pause,
-    goes: bool,
+    (what, goes): (&Pause, bool),
     roots: &BTreeMap<String, PathBuf>,
+    lets: LetsGo<'_>,
 ) -> Result<Vec<Stood>, Unread> {
     let _going = going(home)?;
     // Stopped first: cut halfway, nothing writes again what was just taken away.
@@ -609,7 +641,7 @@ pub fn let_go(
     let mut went = BTreeSet::new();
     let told = letting(&book.clone(), what, roots)
         .into_iter()
-        .filter_map(|one| one.taken(home, &mut book, &mut went))
+        .filter_map(|one| one.taken(home, &mut book, &mut went, lets))
         .chain(untold)
         .collect();
     if book != was {
@@ -652,20 +684,34 @@ fn letting<'a>(
 }
 
 impl Letting<'_> {
-    /// `went` are the files taken away so far: the book may know one by two names, or by several pieces.
-    fn taken(&self, home: &Path, book: &mut Book, went: &mut BTreeSet<String>) -> Option<Stood> {
+    /// The folder it is in, once it may be taken away from there. `went` are the files taken away so far: the book may
+    /// know one by two names, or by several pieces.
+    fn root(&self, went: &BTreeSet<String>, lets: LetsGo<'_>) -> Result<&Path, Why> {
         let at = &self.row.at;
-        let name = one_name(at);
-        let took = match (self.root, self.gone) {
+        let root = match (self.root, self.gone) {
             // The only file it had: thrown away, or on a disk that is not here.
             (Some(_), 1) => Err(Why::Gone),
             // It was there a moment ago: forgotten now, nobody would keep it once its disk is back.
-            (Some(_), 0) if self.there && !went.contains(&name) && !at.exists() => {
+            (Some(_), 0) if self.there && !went.contains(&one_name(at)) && !at.exists() => {
                 Err(Why::NoPlace)
             }
-            (Some(root), 0) => take(home, book, root, self.row, &[]),
+            (Some(root), 0) => Ok(root),
             _ => Err(Why::NoPlace),
-        };
+        }?;
+        lets(&self.row.from, at).map(|()| root)
+    }
+
+    fn taken(
+        &self,
+        home: &Path,
+        book: &mut Book,
+        went: &mut BTreeSet<String>,
+        lets: LetsGo<'_>,
+    ) -> Option<Stood> {
+        let at = &self.row.at;
+        let name = one_name(at);
+        let root = self.root(went, lets);
+        let took = root.and_then(|root| take(home, book, root, self.row, &[]));
         let act = match took {
             Ok(true) => Act::Leave,
             Ok(false) => return None,

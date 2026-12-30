@@ -808,6 +808,11 @@ impl Book {
         self.been.retain(|from, _| !from.starts_with(&all));
     }
 
+    /// Whoever set it keeps it no more, so what they paused of it is paused no more.
+    pub fn unpause_aside(&mut self, mirror: &str) {
+        self.aside.retain(|one| one.mirror != mirror);
+    }
+
     /// The person took one place away: each union goes on in its others.
     pub fn ungrant_place(&mut self, whose: &Whose, place: &str) {
         let all = named(whose, "");

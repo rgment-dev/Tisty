@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { MirrorsSet, MirrorWay } from "../plugins/next/types";
+import type { MirrorsSet, MirrorWay, Settled } from "../plugins/next/types";
 
 /** Why folders that a plugin keeps up to date stand still on this computer: all of them, or those of some plugins. */
 export type MirrorsStuck =
@@ -85,3 +85,33 @@ export interface MirrorsShown {
 
 export const pluginMirroredYes = (id: string, sheet: string): Promise<MirrorsSet> =>
   invoke("plugin_mirrored_yes", { id, sheet });
+
+export interface MirrorUndoneFile {
+  readonly title: string | null;
+  readonly at: string;
+  /** Why it stays, or nothing for one that goes. */
+  readonly stays: string | null;
+  /** Another program obeys it, or runs it. */
+  readonly taken: "obeyed" | "runnable" | null;
+}
+
+/** A mirror to undo, or the files of one thing or one place of it. */
+export interface MirrorUndone {
+  readonly sheet: string;
+  /** The mirror goes, and not only some files. */
+  readonly whole: boolean;
+  readonly removes: boolean;
+  /** One thing alone. */
+  readonly of: MirrorLimit | null;
+  readonly docs: number;
+  readonly places: readonly MirrorGone[];
+  /** How many files go. */
+  readonly goes: number;
+  /** Every file that goes, and then those that stay. */
+  readonly some: readonly MirrorUndoneFile[];
+  /** How many that stay are not among those. */
+  readonly more: number;
+}
+
+export const pluginUndoneYes = (id: string, sheet: string): Promise<Settled> =>
+  invoke("plugin_undone_yes", { id, sheet });

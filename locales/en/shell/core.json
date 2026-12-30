@@ -96,6 +96,7 @@
     "blank": "One side was left with no words, and Tisty does not empty the other.",
     "two": "Another document goes to the same file, and you have yet to choose which.",
     "behind": "The document does not go to this file any more, and the file stayed.",
+    "changedSince": "Somebody changed it since, so it stays.",
     "noPlace": "Its folder is not here now. It may be on a disk that is not connected.",
     "away": "The file is in the cloud and is not downloaded here.",
     "unplaced": "You have yet to choose its folder on this computer.",

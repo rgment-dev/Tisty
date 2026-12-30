@@ -96,6 +96,7 @@
     "blank": "Un lado quedó sin texto, y Tisty no vacía el otro.",
     "two": "Otro documento va al mismo archivo, y falta que elijas cuál.",
     "behind": "El documento ya no va a este archivo, y el archivo se quedó.",
+    "changedSince": "Alguien lo cambió después, así que se queda.",
     "noPlace": "Su carpeta no está ahora. Puede estar en un disco que no está conectado.",
     "away": "El archivo está en la nube y no está descargado aquí.",
     "unplaced": "Falta que elijas su carpeta en este equipo.",

@@ -96,6 +96,7 @@
     "blank": "Un côté est resté sans texte, et Tisty ne vide pas l'autre.",
     "two": "Un autre document va dans le même fichier, et il te reste à choisir lequel.",
     "behind": "Le document ne va plus dans ce fichier, et le fichier est resté.",
+    "changedSince": "Quelqu'un l'a changé depuis, donc il reste.",
     "noPlace": "Son dossier n'est pas là. Il est peut-être sur un disque non connecté.",
     "away": "Le fichier est dans le cloud et n'est pas téléchargé ici.",
     "unplaced": "Il te reste à choisir son dossier sur cet ordinateur.",
