@@ -1,6 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type {
+  Answered,
   Deleted,
   DocsAddEntryArgs,
   DocsAppendArgs,
@@ -10,6 +11,7 @@ import type {
   DocsListFoldersArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
+  Fetched,
   ListOfKey,
   PermissionsAskArgs,
   PermissionsCheckArgs,
@@ -75,7 +77,13 @@ import type {
   MirrorsSet,
   Shaped,
 } from "./mirror";
-import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
+import type {
+  NetworkAskSiteArgs,
+  NetworkFetchArgs,
+  NetworkSignInArgs,
+  SignedIn,
+  SiteGiven,
+} from "./network";
 import type { Lacking } from "./permissions";
 import type {
   ListOfPlaceCard,
@@ -84,7 +92,13 @@ import type {
   PlacesChosen,
   PlacesListArgs,
 } from "./places";
-import type { ProcessesKeepArgs, ScriptKept } from "./processes";
+import type {
+  ListOfScriptCard,
+  ProcessesDropArgs,
+  ProcessesKeepArgs,
+  ProcessesListArgs,
+  ScriptsKept,
+} from "./processes";
 import type {
   ListOfReviewCard,
   ReviewsDropArgs,
@@ -120,7 +134,7 @@ import type {
 import type { TasksCloseArgs, TasksUpdateArgs } from "./tasks";
 import type { TextDrawn, TextsDrawArgs, TextsOpenLinkArgs } from "./texts";
 import type { TreeShowArgs } from "./tree";
-import type { UiOpenArgs } from "./ui";
+import type { UiOpenArgs, UiSaveArgs } from "./ui";
 import type { ViewChangedArgs } from "./view";
 
 /** Why a call was refused. None of them counts against the plugin. */
@@ -200,6 +214,7 @@ export interface TistyMethods
     | "docs.unflag"
     | "docs.update"
     | "docs.updateEntry"
+    | "network.fetch"
     | "permissions.ask"
     | "permissions.check"
     | "store.delete"
@@ -208,6 +223,7 @@ export interface TistyMethods
     | "store.set"
     | "tree.show"
     | "ui.open"
+    | "ui.save"
   > {
   /**
    * Lists the documents the plugin reaches. Up to 500 at a time, oldest first, without their words.
@@ -286,18 +302,28 @@ export interface TistyMethods
   "places.list": { args: PlacesListArgs; value: ListOfPlaceCard };
   /**
    * Lists the files of a place, a document, a task or a folder. Those of a place need files.read,
-   * and those kept inside Tisty need files.attached. Sizes, dates and types come in the person's
-   * language too. Permission `files.attached` (medium) or `files.read` (risky). Since 1.1.
+   * or files.pick when it was chosen for once, and those kept inside Tisty need files.attached.
+   * What a link leads out to, what keeps passwords or keys and what the system asks the person
+   * about are left out. A page may come with fewer files, even none, and still have a next. A file
+   * kept inside Tisty that is also used by something the person hid from plugins, a locked document
+   * or a private one without its permission, is hidden with it. A file just put in a document takes
+   * a few seconds to be told. Sizes, dates and types come in the person's language too. Permission
+   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky). Since 1.1.
    */
   "files.list": { args: FilesListArgs; value: ListOfFileCard };
   /**
    * Reads a file, in the form the plugin asks for. Tisty knows the formats, so the plugin does not.
    * A file of a place needs files.read, or files.pick when it was chosen for once; one kept inside
-   * Tisty needs files.attached for a preview and files.attached-content for the rest. Passwords and
-   * keys come covered, and veiled counts them: with secrets.pass, the person is asked what to do
-   * with them. Permission `files.pick` (medium) or `files.attached` (medium) or `files.read`
-   * (risky) or `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too.
-   * Since 1.1.
+   * Tisty needs files.attached for a preview and files.attached-content for the rest, and is hidden
+   * with anything that uses it and the person hid from plugins. Passwords and keys come covered,
+   * and veiled counts them: with secrets.pass, the person is asked what to do with them. It covers
+   * what it knows, and a password made of common words may still show. The name of a file kept
+   * inside Tisty holds a short print of all it says, so a very weak password that is the only thing
+   * covered could be guessed from it. The print tells whether that file changed on this computer,
+   * and serves for nothing else. Bytes that read as text come covered too, and a file that mixes
+   * two ways to write letters is refused when one of them would uncover something. Permission
+   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky) or
+   * `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
    */
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
@@ -425,8 +451,11 @@ export interface TistyMethods
   "network.askSite": { args: NetworkAskSiteArgs; value: SiteGiven };
   /**
    * Lets the person sign in to an account of a service. Tisty opens their browser and keeps the
-   * key. The plugin never sees it, nor the password: it names the account in network.fetch.
-   * Permission `network.signIn` (risky). Since 1.1.
+   * key. The plugin never sees it, nor the password: it names the account in network.fetch, which
+   * needs no other permission for it. The key goes only to the hosts the manifest gives for that
+   * account, and the person sees them all. When a new version adds one, they sign in again before
+   * it goes there. Tisty renews the key while the service lets it. The plugin can do with the
+   * account all that the service lets that key do. Permission `network.signIn` (risky). Since 1.1.
    */
   "network.signIn": { args: NetworkSignInArgs; value: SignedIn };
   /**
@@ -455,13 +484,27 @@ export interface TistyMethods
    */
   "reviews.drop": { args: ReviewsDropArgs; value: Settled };
   /**
-   * Asks the person to approve a script once, so another program can run it from then on. They read
-   * it whole, and where it runs. If either changes they are asked again, and the approved one goes
-   * on running meanwhile. Any program of the computer may use the line it answers. With the plugin
-   * off or gone, the line does nothing and ends well. Permission `processes.keep` (critical). Since
-   * 1.1.
+   * Asks the person to approve scripts once, so another program can run them from then on. They
+   * read each one whole, with where it works and what it answers. If any of that changes they are
+   * asked again, and the approved one goes on running meanwhile. What was approved already is not
+   * asked again. Any program of the computer may use the lines it gives. They go on working while
+   * the plugin is off, unless the person stops them too. Without the permission, or once the plugin
+   * is removed, a line does nothing and ends well. Permission `processes.keep` (critical). Part of
+   * it needs `platform.wsl` (critical) too. Since 1.1.
    */
-  "processes.keep": { args: ProcessesKeepArgs; value: ScriptKept };
+  "processes.keep": { args: ProcessesKeepArgs; value: ScriptsKept };
+  /**
+   * Lists the scripts of the plugin the person approved, and whether each would run now. Nothing is
+   * started to tell it. A script the person took back is not here any more. Permission
+   * `processes.keep` (critical). Since 1.1.
+   */
+  "processes.list": { args: ProcessesListArgs; value: ListOfScriptCard };
+  /**
+   * Takes back the approval of a script of the plugin. From then on its lines do nothing and end
+   * well, and one that is running is stopped. To use it again the person has to approve it again.
+   * Permission `processes.keep` (critical). Since 1.1.
+   */
+  "processes.drop": { args: ProcessesDropArgs; value: Settled };
   /**
    * Reads what the plugin keeps, with what each hangs from. One name on every task it was kept for,
    * or all there is, in pages. What hangs from something the plugin may not read, or that is in the
@@ -554,9 +597,9 @@ export interface TistyMethods
   /**
    * Opens one link of a text texts.draw drew, by its number. Once for a click or a key in the frame
    * that asks, within a second. An address of the internet or of mail is shown whole to the person
-   * first, who says whether it opens, unless they already let the plugin open the plain pages of
-   * that site. A document, a task or a file opens only when the plugin already reaches it, and the
-   * answer is the same when it does not. Permission `ui.open` (minimal). Since 1.1.
+   * first, each time, and they say whether it opens. A document, a task or a file opens only when
+   * the plugin already reaches it, and the answer is the same when it does not. Permission
+   * `ui.open` (minimal). Since 1.1.
    */
   "texts.openLink": { args: TextsOpenLinkArgs; value: Opened };
   /**
@@ -670,6 +713,17 @@ export interface TistyMethods
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
   /**
+   * Sends a request to a host the person approved. Tisty sends it, since a frame reaches nothing by
+   * itself. A redirect is followed only to another approved host, and with a secret only to its
+   * own: to any other, the answer is the redirect itself, with its location. One that fails may
+   * have reached the host all the same, so think before sending it again. Once a plugin has talked
+   * with an agent, the person sees each request whole and lets it out, and so with each place it is
+   * sent on to, however long they take. A no to one of those leaves the redirect as the answer,
+   * since the request before it did go. Permission `network.fetch` (risky) or `network.site`
+   * (risky) or `network.local` (risky) or `network.signIn` (risky). Since 1.0.
+   */
+  "network.fetch": { args: NetworkFetchArgs; value: Fetched };
+  /**
    * Has Tisty ask the person for what a method lacks, and answers with what it lacks after that. In
    * a dialog of Tisty's own. Once for a click or a key in the view that asks, within a second, or
    * while one of its commands runs; a yes makes room for one more. Each thing is asked for once
@@ -727,6 +781,16 @@ export interface TistyMethods
    * too. Since 1.0.
    */
   "ui.open": { args: UiOpenArgs; value: null };
+  /**
+   * Saves a file the plugin made where the person says, in Tisty's own dialog. Once for a click or
+   * a key in the frame that asks, within a second. Given text, Tisty paints a png or a jpg from the
+   * SVG, at twice its size where that fits and a jpg on white; an svg is saved without what it
+   * could run or fetch. Given bytes, Tisty checks that the file is of the kind it says and brings
+   * nothing that runs before it asks the person where, and does not answer for what it says. The
+   * dialog names the plugin. The plugin is never told where it was saved. Permission `ui.save`
+   * (medium). Since 1.0.
+   */
+  "ui.save": { args: UiSaveArgs; value: Answered };
 }
 
 export interface PluginMethods extends Before.PluginMethods {

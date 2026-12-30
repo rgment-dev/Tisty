@@ -3,14 +3,15 @@ import { type PlacesShown, pluginPlacedPick, pluginPlacedYes } from "../../api/p
 import { askPerson, oneAtATime } from "../asking";
 import type { Waiting } from "../bridge";
 import { type Hand, handless } from "../gesture";
-import { called } from "../methods";
+import { called, LONGEST_BOUNDED_IN_RUST } from "../methods";
 import { saidEnough, saidNo, saidYes } from "../noes";
-import { choseOnce, pageGone } from "../placesOnce";
+import { askedForOnce } from "../placesOnce";
 import { DOORS } from "../served";
 import type { Family } from "./family";
 import type { PlaceCard, PlacesChosen } from "./types";
 
 export const PLACES_ASK = "places.ask";
+export const FILES_READ = "files.read";
 
 const DECLINED: PlacesChosen = { answer: "declined", items: [] };
 
@@ -27,6 +28,8 @@ async function askedOnce(
   if (saidEnough(plugin)) return DECLINED;
   const shown = (await called(plugin.id, PLACES_ASK, args, signal)) as PlacesShown;
   if (shown.whole) return { answer: "done", items: shown.had };
+  // From now on its page says when it goes, so that a yes still on its way is kept for no other.
+  if (shown.once) askedForOnce(plugin.id);
   let chosen: readonly PlaceCard[] = [];
   const marked = await waiting(
     askPerson(
@@ -39,9 +42,6 @@ async function askedOnce(
       },
       async (tickets) => {
         chosen = await pluginPlacedYes(plugin.id, shown.sheet, tickets);
-        if (shown.once) choseOnce(plugin.id);
-        // Its page went while this was being kept, and nobody else would let go of it.
-        if (signal?.aborted) pageGone(plugin.id);
       },
       signal,
     ),
@@ -58,15 +58,27 @@ async function askedOnce(
   return { answer: "done", items: [...shown.had, ...chosen] };
 }
 
-export const files: Family = (plugin, hand) => {
-  const [permission = "", ...beside] = DOORS[PLACES_ASK]?.any ?? [];
-  return {
-    [PLACES_ASK]: {
-      permission,
-      beside,
-      patient: true,
-      run: (args, signal, waiting) =>
-        oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting)),
-    },
-  };
+const openedBy = (name: string) => {
+  const [permission = "", ...beside] = DOORS[name]?.any ?? [];
+  return { permission, beside };
 };
+
+// A plugin is told that this never runs out of time, and large files are read one after another. It is only an end for
+// a disk that never answers.
+const READ_WITHIN_MS = 600_000;
+
+export const files: Family = (plugin, hand) => ({
+  [PLACES_ASK]: {
+    ...openedBy(PLACES_ASK),
+    patient: true,
+    run: (args, signal, waiting) =>
+      oneAtATime(plugin.id, () => askedOnce(plugin, hand, args, signal, waiting)),
+  },
+  [FILES_READ]: {
+    ...openedBy(FILES_READ),
+    waits: true,
+    longestAnswer: LONGEST_BOUNDED_IN_RUST,
+    within: READ_WITHIN_MS,
+    run: (args, signal) => called(plugin.id, FILES_READ, args, signal),
+  },
+});

@@ -4,7 +4,11 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use tisty_core::hook_runs::{self, Outcome};
-use tisty_core::scripts::{Distro, Place, Rest, Wanted, approve, set_rest};
+use tisty_core::scripts::answers::{Answer, Of, On, Repeat, Row, Table, Times, When};
+use tisty_core::scripts::{
+    Distro, Line, Manner, Place, Rest, Runner, Wanted, approve, forget, set_rest,
+    written_for_shells,
+};
 use tisty_core::{Config, Paths};
 use tisty_platform::{Current, Facts};
 use tisty_plugin::health::{Fault, Marks};
@@ -153,8 +157,14 @@ impl Home {
             place,
             distro: None,
             seconds,
+            manner: Default::default(),
         };
         approve(&self.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    }
+
+    fn paused(&self) {
+        let rest = Some(Rest::Paused);
+        assert!(set_rest(&self.plugins(), OWNER, NAME, rest).unwrap());
     }
 
     fn told(&self, command: &mut Command) {
@@ -330,6 +340,11 @@ fn what_is_gone_withdrawn_or_paused_runs_nothing_and_says_nothing() {
 
     std::fs::remove_file(home.record()).unwrap();
     silent(&home, "removed");
+    for unread in ["", "not json", "{\"id\":\"another\"}"] {
+        std::fs::write(home.record(), unread).unwrap();
+        loud(&home.call(), "cannot be read");
+        assert!(!home.ran());
+    }
     home.installed(&["processes.keep"]);
 
     home.installed(&["docs.read"]);
@@ -379,6 +394,55 @@ fn the_community_switch_stops_the_scripts_of_all_but_what_comes_with_tisty() {
         let taken = tisty_core::config::COMMUNITY_PLUGINS && on;
         assert_eq!(ran("caller:s.sh"), taken, "community {on}");
     }
+
+    std::fs::write(home.paths().config_file(), "= not toml").unwrap();
+    assert!(ran(KEY));
+    let out = home.call_with(&["run-script", "--name", "caller:s.sh"], Vec::new());
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(text(&out.stderr).contains("cannot be read"), "{out:?}");
+    assert!(!home.ran());
+}
+
+#[test]
+fn whoever_calls_it_lends_no_other_program_to_run_it() {
+    let home = Home::new();
+    home.approves(MARKS_THAT_IT_RAN);
+    let planted = home.at("planted");
+    std::fs::create_dir_all(planted.join("bin")).unwrap();
+    let bash = Runner::of(NAME, None).unwrap().program;
+    let bash = bash.file_name().unwrap();
+    // On Windows it is looked for beside git.
+    let git = format!("git{}", std::env::consts::EXE_SUFFIX);
+    for one in [
+        planted.join(bash),
+        planted.join("bin").join(bash),
+        planted.join(git),
+    ] {
+        std::fs::copy(env!("CARGO_BIN_EXE_tisty"), one).unwrap();
+    }
+    let call = || {
+        let mut command = home.tisty(&["run-script", "--name", KEY]);
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let first = std::iter::once(planted.clone()).chain(std::env::split_paths(&path));
+        command
+            .env("PATH", std::env::join_paths(first).unwrap())
+            .stdin(Stdio::null());
+        command.output().unwrap()
+    };
+    quiet(&call());
+    assert!(home.ran());
+
+    let record = home
+        .plugins()
+        .join("addon-scripts")
+        .join(OWNER)
+        .join(format!("{NAME}.json"));
+    let mut kept: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&record).unwrap()).unwrap();
+    kept["runner"]["program"] = home.at("gone").to_str().unwrap().into();
+    std::fs::write(&record, kept.to_string()).unwrap();
+    loud(&call(), "runs it is missing");
+    assert!(!home.ran());
 }
 
 #[test]
@@ -702,6 +766,349 @@ fn what_a_script_leaves_holding_its_output_in_silence_does_not_hold_its_caller()
 }
 
 #[test]
+fn what_the_person_takes_back_ends_a_script_that_is_running_and_all_it_started() {
+    let home = Home::new();
+    let taken: [(&str, &dyn Fn()); 4] = [
+        ("paused", &|| home.paused()),
+        ("permission", &|| home.installed(&[])),
+        ("plugin", &|| std::fs::remove_file(home.record()).unwrap()),
+        ("approval", &|| {
+            assert!(forget(&home.plugins(), OWNER, NAME).unwrap());
+        }),
+    ];
+    let running = "( while [ ! -e \"$ROOM/asked\" ]; do sleep 0.1; done; : > \"$ROOM/alive\" ) &\n\
+                   : > \"$ROOM/begun\"\nsleep 90\n";
+    for (what, takes) in taken {
+        home.installed(&["processes.keep"]);
+        home.approves_for(running, 120, None);
+        let _ = std::fs::remove_file(home.at("begun"));
+        let child = home.start(&["run-script", "--name", KEY]);
+        assert!(appears(&home.at("begun"), LONG), "{what}: it never began");
+
+        takes();
+
+        let began = Instant::now();
+        quiet(&child.wait_with_output().unwrap());
+        assert!(began.elapsed() < Duration::from_secs(30), "{what}");
+        std::fs::write(home.at("asked"), "").unwrap();
+        assert!(
+            !appears(&home.at("alive"), Duration::from_secs(1)),
+            "{what}"
+        );
+        std::fs::remove_file(home.at("asked")).unwrap();
+    }
+}
+
+// Gives cmd its words just as they are, where a list of them would come with quotes of its own.
+const HANDS_CMD: &str =
+    "exit (Start-Process cmd -ArgumentList $env:HANDED -NoNewWindow -Wait -PassThru).ExitCode";
+
+// Each shell as other programs start it with a line of theirs, among them cmd with and without its `/s`.
+#[test]
+fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its_code() {
+    let home = Home::new();
+    home.approves(&format!("{MARKS_THAT_IT_RAN}cat\nexit 7\n"));
+    let sent = "ñandú\n";
+    let bash = tisty_core::agents::hook_run::interpreter("sh").unwrap().0;
+    for folder in ["Mis cosas", "Peña (casa) & ’l' $HOME ^1", "a,b=c;d"] {
+        let at = home.root().join(folder);
+        std::fs::create_dir(&at).unwrap();
+        let program = at.join(Path::new(env!("CARGO_BIN_EXE_tisty")).file_name().unwrap());
+        std::fs::copy(env!("CARGO_BIN_EXE_tisty"), &program).unwrap();
+        let written = written_for_shells(program.to_str().unwrap(), KEY);
+        let mut calls = vec![(bash.clone(), vec!["-c"], written.sh, None)];
+        // Where programs end so, cmd and its PowerShell are there.
+        if Current::EXE_SUFFIX == ".exe" {
+            let shell = || PathBuf::from("powershell");
+            let bare = vec!["-NoProfile", "-NonInteractive", "-Command"];
+            let cmd = written.cmd.unwrap();
+            for handed in [format!("/d /c {cmd}"), format!("/d /s /c \"{cmd}\"")] {
+                calls.push((shell(), bare.clone(), HANDS_CMD.to_string(), Some(handed)));
+            }
+            // The newer PowerShell is not on every computer.
+            for shell in ["powershell", "pwsh"] {
+                let gone = written.powershell.replace("tisty.exe", "gone.exe");
+                let gone = format!("cmd /c exit 0; {gone}");
+                let tried = Command::new(shell).args(&bare).arg(&gone).output();
+                let Ok(out) = tried else { continue };
+                assert_eq!(out.status.code(), Some(1), "{shell}, {gone}: {out:?}");
+                calls.push((shell.into(), bare.clone(), written.powershell.clone(), None));
+            }
+        }
+        for (shell, args, line, handed) in calls {
+            let mut command = Command::new(&shell);
+            command
+                .args(args)
+                .arg(&line)
+                .env("HANDED", handed.unwrap_or_default());
+            home.told(&mut command);
+            let pipes = [Stdio::piped(), Stdio::piped(), Stdio::piped()];
+            let [input, output, errors] = pipes;
+            command.stdin(input).stdout(output).stderr(errors);
+            let mut child = command.spawn().unwrap();
+            let mut into = child.stdin.take().unwrap();
+            into.write_all(sent.as_bytes()).unwrap();
+            drop(into);
+            let out = child.wait_with_output().unwrap();
+            assert_eq!(out.status.code(), Some(7), "{line}: {out:?}");
+            assert_eq!(text(&out.stdout), sent, "{line}");
+            assert!(home.ran(), "{line}");
+        }
+    }
+}
+
+fn by_a_field() -> Manner {
+    let when = vec![When {
+        of: Of::Field("stop".to_string()),
+        there: false,
+    }];
+    let rows = Some(Vec::new());
+    Manner {
+        lines: vec![Line {
+            name: "told".to_string(),
+            vars: Default::default(),
+            answers: vec![Table { when, rows }],
+        }],
+        ..Manner::default()
+    }
+}
+
+#[test]
+fn what_a_caller_takes_to_send_is_not_the_scripts_time_and_a_no_meanwhile_still_counts() {
+    let home = Home::new();
+    let approves = || {
+        let wanted = Wanted {
+            owner: OWNER.to_string(),
+            name: NAME.to_string(),
+            script: MARKS_THAT_IT_RAN.to_string(),
+            place: None,
+            distro: None,
+            seconds: 3,
+            manner: by_a_field(),
+        };
+        approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    };
+    let key = format!("{KEY}:told");
+    let slowly = |meanwhile: &dyn Fn()| {
+        let mut child = home.start(&["run-script", "--name", &key]);
+        std::thread::sleep(Duration::from_secs(4));
+        meanwhile();
+        child.stdin.take().unwrap().write_all(b"{}").unwrap();
+        child.wait_with_output().unwrap()
+    };
+
+    approves();
+    for takes in [
+        &(|| home.paused()) as &dyn Fn(),
+        &(|| assert!(forget(&home.plugins(), OWNER, NAME).unwrap())),
+    ] {
+        quiet(&slowly(takes));
+        assert!(!home.ran());
+    }
+
+    approves();
+    let out = slowly(&|| ());
+    assert!(out.status.success(), "{out:?}");
+    assert!(home.ran());
+}
+
+#[test]
+fn a_folder_taken_back_ends_what_runs_in_it_and_is_told_to_whoever_calls_after() {
+    let home = Home::new();
+    let folder = home.at("folder");
+    std::fs::create_dir(&folder).unwrap();
+    let place = Place::of("p", &folder).unwrap();
+    home.approves_for(": > \"$ROOM/begun\"; sleep 60\n", 60, Some(place));
+    let child = home.start(&["run-script", "--name", KEY]);
+    assert!(appears(&home.at("begun"), LONG));
+    let taken = Some(Rest::PlaceTaken);
+    assert!(set_rest(&home.plugins(), OWNER, NAME, taken).unwrap());
+    let began = Instant::now();
+    quiet(&child.wait_with_output().unwrap());
+    assert!(began.elapsed() < Duration::from_secs(20));
+
+    let out = home.call();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(text(&out.stderr).contains("no longer allowed"), "{out:?}");
+}
+
+#[test]
+fn a_script_with_the_line_ends_of_windows_runs_as_it_is_read() {
+    let home = Home::new();
+    home.approves("\u{feff}x=1\r\nif [ \"$x\" = 1 ]; then\r\n  echo in\r\nfi\r\nexit 7\r\n");
+    let out = home.call();
+    assert_eq!(out.status.code(), Some(7), "{out:?}");
+    assert_eq!(text(&out.stdout), "in\n");
+}
+
+#[test]
+fn a_no_while_it_runs_ends_the_call_though_the_caller_never_closes_what_it_sends() {
+    let home = Home::new();
+    home.approves(": > \"$ROOM/begun\"; sleep 60\n");
+    let mut child = home.start(&["run-script", "--name", KEY]);
+    let open = child.stdin.take().unwrap();
+    assert!(appears(&home.at("begun"), LONG));
+    home.paused();
+    let began = Instant::now();
+    quiet(&child.wait_with_output().unwrap());
+    assert!(began.elapsed() < Duration::from_secs(20));
+    drop(open);
+}
+
+#[test]
+fn a_yes_replaced_while_the_caller_sends_never_runs_as_it_was() {
+    let home = Home::new();
+    let approves = |manner: Manner, script: &str| {
+        let wanted = Wanted {
+            owner: OWNER.to_string(),
+            name: NAME.to_string(),
+            script: script.to_string(),
+            place: None,
+            distro: None,
+            seconds: 20,
+            manner,
+        };
+        approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    };
+    let key = format!("{KEY}:told");
+    let meanwhile = |then: &dyn Fn()| {
+        let mut child = home.start(&["run-script", "--name", &key]);
+        std::thread::sleep(Duration::from_secs(2));
+        then();
+        child.stdin.take().unwrap().write_all(b"{}").unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let mut other = by_a_field();
+    other.lines[0].vars.insert("SET".into(), "x".into());
+
+    approves(by_a_field(), MARKS_THAT_IT_RAN);
+    let out = meanwhile(&|| approves(other.clone(), MARKS_THAT_IT_RAN));
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(!home.ran());
+
+    approves(by_a_field(), "exit 3");
+    let out = meanwhile(&|| approves(by_a_field(), &format!("{MARKS_THAT_IT_RAN}exit 4")));
+    assert_eq!(out.status.code(), Some(4), "{out:?}");
+    assert!(home.ran());
+}
+
+#[test]
+fn what_a_caller_sends_and_never_closes_counts_when_it_is_whole_and_is_told_when_it_is_not() {
+    let home = Home::new();
+    let mut manner = by_a_field();
+    manner.lines[0].answers.push(Table {
+        when: Vec::new(),
+        rows: None,
+    });
+    let wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: NAME.to_string(),
+        script: format!("{MARKS_THAT_IT_RAN}cat\n"),
+        place: None,
+        distro: None,
+        seconds: 20,
+        manner,
+    };
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    let key = format!("{KEY}:told");
+    let sends = |sent: &[u8]| {
+        let mut child = home.start(&["run-script", "--name", &key]);
+        let mut open = child.stdin.take().unwrap();
+        open.write_all(sent).unwrap();
+        let out = child.wait_with_output().unwrap();
+        drop(open);
+        out
+    };
+    quiet(&sends(b"{\"stop\":true}"));
+    quiet(&sends(
+        "\u{feff}{\"stop\":true,\"a\":\"\\ud83d\"}".as_bytes(),
+    ));
+    assert!(!home.ran());
+    let half = b"{\"stop\":tr";
+    let open: [&[u8]; 3] = [b"", "\u{feff}".as_bytes(), half];
+    // At once, since each waits its ten seconds.
+    let mut unheard = std::thread::scope(|all| {
+        let sends = &sends;
+        let begun = open.map(|sent| all.spawn(move || sends(sent)));
+        begun.map(|one| one.join().unwrap()).to_vec()
+    });
+    unheard.push(home.call_with(&["run-script", "--name", &key], half.to_vec()));
+    for out in unheard {
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert!(text(&out.stderr).contains("did not come whole"), "{out:?}");
+        assert!(!home.ran());
+    }
+    let sent = "\u{feff}{\"a\":\"\\ud83d\"}".as_bytes();
+    let out = home.call_with(&["run-script", "--name", &key], sent.to_vec());
+    assert_eq!(out.stdout, sent, "{out:?}");
+    assert!(home.ran());
+}
+
+#[test]
+fn in_a_distro_what_is_left_in_silence_is_not_waited_for_though_it_writes_elsewhere() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    let left = "( while :; do echo log >> /tmp/its-log; sleep 0.1; done ) &\necho x\nexit 3\n";
+    inside(&distro, "rm -f /tmp/its-log");
+    home.approves_there(&distro, left, 120, None);
+    let began = Instant::now();
+
+    let out = home.call();
+
+    assert_eq!(
+        (text(&out.stdout), out.status.code()),
+        ("x\n".into(), Some(3))
+    );
+    assert!(began.elapsed() < Duration::from_secs(40));
+    let lines = || inside(&distro, "wc -l < /tmp/its-log");
+    let before = lines();
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!((lines(), before.trim() == "0"), (before, false));
+    assert_eq!(inside(&distro, "ls -d /tmp/tisty-script.* 2>/dev/null"), "");
+    inside(&distro, "rm -f /tmp/its-log");
+}
+
+#[test]
+fn in_a_distro_a_script_may_work_where_it_is_called_from_and_takes_the_variables_of_its_line() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    let line = Line {
+        name: "there".to_string(),
+        vars: [("STYLE".to_string(), "a b".to_string())].into(),
+        answers: Vec::new(),
+    };
+    let wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: NAME.to_string(),
+        script: "echo \"$STYLE\"\npwd\n: > ran\n".to_string(),
+        place: None,
+        distro: Some(distro),
+        seconds: 60,
+        manner: Manner {
+            where_called: true,
+            lines: vec![line],
+            ..Manner::default()
+        },
+    };
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    let from = home.at("");
+    let out = home
+        .tisty(&["run-script", "--name", &format!("{KEY}:there")])
+        .current_dir(&from)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+
+    let said = text(&out.stdout);
+    assert!(said.starts_with("a b\n/mnt/"), "{out:?}");
+    assert!(from.join("ran").exists(), "{out:?}");
+}
+
+#[test]
 fn with_agents_off_a_caller_that_is_no_agent_still_runs_it() {
     let home = Home::new();
     home.approves(MARKS_THAT_IT_RAN);
@@ -770,6 +1177,7 @@ impl Home {
             place,
             distro: Some(distro.clone()),
             seconds,
+            manner: Default::default(),
         };
         approve(&self.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
     }
@@ -934,6 +1342,7 @@ fn in_a_distro_a_script_that_calls_its_own_line_does_not_loop_and_a_missing_inte
         place: None,
         distro: Some(distro),
         seconds: 60,
+        manner: Default::default(),
     };
     approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
     // The caller's own folders must not lend the distro what it lacks.
@@ -947,5 +1356,125 @@ fn in_a_distro_a_script_that_calls_its_own_line_does_not_loop_and_a_missing_inte
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(1), "{out:?}");
-    assert!(text(&out.stderr).contains("kind of script"), "{out:?}");
+    assert!(text(&out.stderr).contains("runs it is missing"), "{out:?}");
+}
+
+fn said(text: &str) -> Answer {
+    Answer::Text {
+        text: text.to_string(),
+        silent: "nothing said".to_string(),
+        trim: false,
+    }
+}
+
+fn row(on: On, output: Answer) -> Row {
+    Row {
+        on,
+        output,
+        errors: Answer::Nothing,
+        code: Some(0),
+        repeat: None,
+    }
+}
+
+#[test]
+fn a_line_answers_its_caller_as_its_table_says_and_another_line_as_its_own() {
+    let home = Home::new();
+    let line = |name: &str, answers| Line {
+        name: name.to_string(),
+        vars: [("APP_LINE".to_string(), name.to_string())].into(),
+        answers,
+    };
+    let mut again = row(On::Code(2), said(r#"{"deny":"{{errors:json}}"}"#));
+    again.repeat = Some(Repeat {
+        times: Times::Once,
+        by: vec!["round".to_string()],
+        told: None,
+    });
+    let elsewhere = Table {
+        when: vec![When {
+            of: Of::Field("elsewhere".to_string()),
+            there: true,
+        }],
+        rows: None,
+    };
+    let table = Table {
+        when: Vec::new(),
+        rows: Some(vec![
+            again,
+            row(On::Late, said("late")),
+            row(On::NotRun, said("not run")),
+        ]),
+    };
+    let mut wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: NAME.to_string(),
+        script:
+            "read -r heard; echo \"$APP_LINE\"; pwd; echo \"a \\\"b\\\"\" >&2; : > \"$ROOM/ran\"\n\
+                 case $heard in *slow*) sleep 30;; *five*) exit 5;; esac; exit 2\n"
+                .to_string(),
+        place: None,
+        distro: None,
+        seconds: 4,
+        manner: Manner {
+            where_called: true,
+            lines: vec![
+                line("plain", Vec::new()),
+                line("told", vec![elsewhere, table]),
+            ],
+            ..Manner::default()
+        },
+    };
+    let approves = |wanted: &Wanted| {
+        approve(&home.plugins(), wanted, jiff::Timestamp::now()).unwrap();
+    };
+    approves(&wanted);
+    let call = |line: &str, heard: &str| {
+        let key = format!("{KEY}{line}");
+        home.call_with(&["run-script", "--name", &key], heard.as_bytes().to_vec())
+    };
+
+    let out = call(":plain", "{}\n");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(text(&out.stdout).starts_with("plain\n"), "{out:?}");
+    assert_eq!(text(&out.stderr), "a \"b\"\n");
+    assert!(!text(&out.stdout).contains("script-runs"), "{out:?}");
+
+    let out = call(":told", "{\"round\":\"a\"}\n");
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+    assert_eq!(text(&out.stdout), "{\"deny\":\"a \\\"b\\\"\\n\"}");
+    assert!(out.stderr.is_empty());
+    quiet(&call(":told", "{\"round\":\"a\"}\n"));
+    assert!(home.ran());
+
+    let out = call(":told", "{\"five\":1}\n");
+    assert_eq!(out.status.code(), Some(5), "no row speaks of it: {out:?}");
+    assert!(text(&out.stdout).starts_with("told\n"));
+    assert_eq!(text(&call(":told", "{\"slow\":1}\n").stdout), "late");
+    assert!(home.ran());
+
+    quiet(&call(":told", "{\"elsewhere\":1}\n"));
+    quiet(&call(":never", "{}\n"));
+    quiet(&call("", "{}\n"));
+    assert!(!home.ran());
+
+    wanted.manner.where_called = false;
+    wanted.place = Some(Place::of("p1", &home.at("")).unwrap());
+    approves(&wanted);
+    home.paused();
+    quiet(&call(":told", "{}\n"));
+    assert!(!home.ran());
+    let kept: Vec<_> = home
+        .calls()
+        .iter()
+        .map(|run| (run.code, run.foreseen))
+        .collect();
+    for one in [
+        (Some(2), None),
+        (Some(2), Some(true)),
+        (Some(5), Some(false)),
+        (None, None),
+    ] {
+        assert!(kept.contains(&one), "{one:?} in {kept:?}");
+    }
 }

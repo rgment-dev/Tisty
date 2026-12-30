@@ -10,7 +10,7 @@ pub enum Ruled {
     Odd,
 }
 
-const DAYS: [&str; 7] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+pub(super) const DAYS: [&str; 7] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
 fn weekday(own: Date) -> &'static str {
     DAYS[usize::from(own.weekday().to_monday_zero_offset().unsigned_abs())]

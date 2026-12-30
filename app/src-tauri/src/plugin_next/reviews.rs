@@ -2,8 +2,9 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use tauri::AppHandle;
 use tisty_core::api::documents::awaiting::{
-    self, After, Asked as Proposing, By, Kind, Name, Proposed, Shelf, Waits,
+    self, After, Asked as Proposing, Became, By, Kind, Name, Proposed, Shelf, Waits,
 };
 use tisty_core::api::documents::docs::{self, print_of_text};
 use tisty_core::api::documents::places::Making;
@@ -13,14 +14,17 @@ use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::Thing as Kept;
 use tisty_core::i18n;
 use tisty_core::model::{FolderId, Kept as Paper};
+use tisty_core::witness::{self, Fact, channel};
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
 use tisty_plugin::calls::reviews::{
     ReviewCard, ReviewKind, ReviewsDrop, ReviewsList, ReviewsOpen, ReviewsPropose,
 };
 use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
+use tisty_plugin::family::Does;
 use tisty_plugin::manifest::Root;
 use tisty_plugin::record::Installed;
+use tisty_plugin::watching::REVIEWS;
 
 use super::{Asked, reached};
 use crate::answers::agent_changes::veiled_text;
@@ -48,7 +52,35 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         record: asked.record,
         stopped: asked.stopped,
     };
-    desk.answered(asked.door.name, asked.args)
+    let answer = desk.answered(asked.door.name, asked.args)?;
+    if asked.door.does != Does::Reads {
+        moved(asked.app);
+    }
+    Ok(answer)
+}
+
+/// Says to every page that watches what waits that it is no longer as it was: more than one plugin may see the same.
+fn moved(app: &AppHandle) {
+    super::live::moved(app, REVIEWS, None);
+}
+
+/// Tisty laid something to wait for the person, or took it back, with no window asking.
+#[allow(dead_code)]
+pub fn laid(app: &AppHandle) {
+    let _ = crate::to_window::ToWindow::Reviews.to(app, "main");
+    moved(app);
+}
+
+/// Takes out what waits about something deleted for good, and how the old ones ended when nobody asked.
+pub fn swept(now: &Session) {
+    let erased = |id| now.state.is_erased(id);
+    if let Err(why) = Shelf::of(&now.paths).swept(jiff::Timestamp::now(), erased) {
+        witness::warn(
+            channel::STORE,
+            "what no longer waits for the person could not be taken out",
+            &[("why", Fact::Why(why.to_string()))],
+        );
+    }
 }
 
 struct Desk<'a> {
@@ -117,11 +149,16 @@ fn with_agents(now: &Session, proposed: Vec<awaiting::Card>) -> Vec<Waits> {
 /// What a proposal has to be when it is made, and still be when the person says yes to it.
 fn fits_a_change(
     now: &Session,
-    record: &Installed,
+    (record, permission): (&Installed, &str),
     kept: &Paper,
     (was, will): (&str, &str),
 ) -> Result<(), Fault> {
-    open_to_change(now, Some((record, PROPOSE)), kept).and_then(|opened| {
+    // Not every permission can be given over the folder of assistants; whoever may propose there was let in by the person.
+    let door = match holds_root(record, permission, Root::Agents) {
+        true => permission,
+        false => PROPOSE,
+    };
+    open_to_change(now, Some((record, door)), kept).and_then(|opened| {
         let class = policy::class_held(&now.paths.docs(), &now.state, kept);
         stays_as_it_is(opened, class, (was, will), Ideas::AsTheyAre)
     })?;
@@ -145,6 +182,122 @@ fn fits_something_new(
     }
     crate::answers::placing::may_make(now, folder, None, Making::Doc)
         .map_err(|_| Refused::Unfit.into())
+}
+
+/// Words Tisty brings for a plugin under another of its permissions, to wait here for the person.
+pub struct Brought<'a> {
+    pub record: &'a Installed,
+    /// The permission they come under. Without it, or out of its reach, neither do they wait nor can they be taken.
+    pub through: &'static str,
+    /// The document they change, with the words both sides last agreed on; or the folder for a new one, and none.
+    pub of: Option<&'a Kept>,
+    pub since: Option<&'a str>,
+    pub text: &'a str,
+    pub why: Option<&'a str>,
+    /// The name of an earlier one of the same plugin that these replace.
+    pub instead: Option<&'a str>,
+}
+
+/// Leaves them waiting and gives their name; none when both sides say the same. `laid` tells the window.
+#[allow(dead_code)]
+pub fn wait(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Fault> {
+    let Brought {
+        record, through, ..
+    } = *brought;
+    let text = docs::settled(body(brought.text)?);
+    match (brought.of, brought.since) {
+        (Some(Kept::Doc(id)), Some(_)) => {
+            let there = now.state.docs.get(id);
+            let kept = there
+                .filter(|kept| within(now, record, through, Place::In(kept)))
+                .ok_or(Refused::Missing)?;
+            let was = docs::read(&now.paths.docs(), &kept.file).map_err(unread)?;
+            if was == text {
+                return agreed(now, brought);
+            }
+            fits_a_change(now, (record, through), kept, (&was, &text))?;
+        }
+        (Some(Kept::Folder(_)) | None, None) => {
+            let folder = match brought.of {
+                Some(Kept::Folder(id)) => Some(*id),
+                _ => None,
+            };
+            if !within(now, record, through, Place::Into(folder)) {
+                return Err(Refused::Missing.into());
+            }
+            fits_something_new(now, record, folder, &text)?;
+        }
+        _ => return Err(Refused::Unfit.into()),
+    }
+    let base = brought.since.map(docs::settled);
+    let since = base.as_deref().map(print_of_text);
+    let why = brought.why.map(veiled_text);
+    let asking = Proposing {
+        by: &whose(record),
+        of: brought.of,
+        text: &text,
+        now: base.as_deref(),
+        read: since.as_deref(),
+        why: why.as_deref(),
+        at: jiff::Timestamp::now(),
+        through: Some(through),
+        instead: brought.instead.and_then(proposed_as),
+    };
+    match Shelf::of(&now.paths).propose(&asking).map_err(failed)? {
+        Proposed::As(id) => Ok(Some(Name::Proposed(id).to_string())),
+        Proposed::Same => agreed(now, brought),
+        Proposed::Changed | Proposed::Unfit => Err(Refused::Unfit.into()),
+        Proposed::TooLong => Err(Refused::TooBig.into()),
+        Proposed::Full => Err(Refused::Full.into()),
+    }
+}
+
+// Both sides say the same, so what waited before has nothing left to ask.
+fn agreed(now: &Session, brought: &Brought<'_>) -> Result<Option<String>, Fault> {
+    if let Some(old) = brought.instead {
+        unwait(now, brought.record, old)?;
+    }
+    Ok(None)
+}
+
+/// How what `wait` left ended, even with Tisty closed in between. What cannot be read now is asked again later.
+#[allow(dead_code)]
+pub fn became(now: &Session, record: &Installed, name: &str) -> Result<Became, Fault> {
+    match proposed_as(name) {
+        Some(id) => Shelf::of(&now.paths)
+            .became(id, &whose(record))
+            .map_err(failed),
+        None => Ok(Became::Gone),
+    }
+}
+
+/// Whoever left it waiting has noted how it ended.
+#[allow(dead_code)]
+pub fn heard(now: &Session, record: &Installed, name: &str) -> Result<(), Fault> {
+    match proposed_as(name) {
+        Some(id) => Shelf::of(&now.paths)
+            .heard(id, &whose(record))
+            .map_err(failed),
+        None => Ok(()),
+    }
+}
+
+/// It takes back what it left, as when both sides came to say the same.
+#[allow(dead_code)]
+pub fn unwait(now: &Session, record: &Installed, name: &str) -> Result<bool, Fault> {
+    match proposed_as(name) {
+        Some(id) => Shelf::of(&now.paths)
+            .take_back(id, &whose(record))
+            .map_err(failed),
+        None => Ok(false),
+    }
+}
+
+fn proposed_as(name: &str) -> Option<ulid::Ulid> {
+    match name.parse() {
+        Ok(Name::Proposed(id)) => Some(id),
+        _ => None,
+    }
 }
 
 impl Desk<'_> {
@@ -192,6 +345,8 @@ impl Desk<'_> {
             read: read.filter(|_| self.reads()),
             why: why.as_deref(),
             at: jiff::Timestamp::now(),
+            through: None,
+            instead: None,
         };
         let (answer, review) = match shelf.propose(&asking).map_err(failed)? {
             Proposed::As(id) => (Outcome::Waiting, Some(Name::Proposed(id).to_string())),
@@ -249,7 +404,7 @@ impl Desk<'_> {
         let print = print_of_text(&was);
         match self.reads() {
             true if print != read => return Err(Fault::changed(print)),
-            true => fits_a_change(now, self.record, kept, (&was, text))?,
+            true => fits_a_change(now, (self.record, PROPOSE), kept, (&was, text))?,
             // Refused for what the document is, it would learn that; the yes judges it again and the window says why.
             false if self.never_fits(text) => return Err(Refused::Unfit.into()),
             false => {}

@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::around::{DocOption, Panel};
-use crate::contributes::{Command, ICONS, bad, entry, keyed, title};
+use crate::contributes::{Command, bad, entry, keyed, title};
 use crate::documents::DocumentType;
+use crate::icons;
 use crate::manifest::{Permission, Reach, type_well_formed};
 use crate::record::Installed;
 
@@ -20,6 +21,10 @@ pub(crate) const MOST_CHOICES: usize = 3;
 #[serde(deny_unknown_fields)]
 pub struct Row {
     pub title: String,
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(extend("description" = crate::icons::TAKES))
+    )]
     pub icon: String,
 }
 
@@ -144,7 +149,7 @@ pub(crate) fn read(
 }
 
 fn row_of(said: Row, kind: &str) -> Result<Row, Refusal> {
-    if !ICONS.contains(&said.icon.as_str()) {
+    if !icons::fits(&said.icon) {
         return Err(bad(
             KIND,
             kind,

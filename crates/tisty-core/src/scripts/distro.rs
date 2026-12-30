@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
 use std::path::Path;
 use std::process::Command;
@@ -19,8 +20,6 @@ const SHARES: [&str; 2] = [r"\\wsl.localhost\", r"\\wsl$\"];
 // Asked in the distro itself: only it follows its own links.
 const REAL: &str = "cd -- \"$1\" && pwd -P";
 const STALE_MINUTES: u32 = super::LONGEST_SECONDS / 60 * 2;
-/// Looks, twenty a second: as long as a run on this side waits for what fell silent.
-const SILENT_LOOKS: u32 = 100;
 const LONGEST_WORD: usize = 32;
 const RAN: &str = "ran";
 const DONE: &str = "done ";
@@ -29,7 +28,7 @@ const INTERPRETER: &str = "interpreter";
 // The script comes ahead of its caller's input: a folder shared with Windows may not start a distro that is stopped. Its
 // caller gone, this shell is hung up on and ends all in the script's session, where a group made by `timeout` is too. What
 // a shell starts and does not wait for is deaf to INT and QUIT, and so would be all the script starts.
-const HOLDING: &str = r#"mark=$1; size=$2; stale=$3; silent=$4; name=$5; at=$6; shift 6; led=
+const HOLDING: &str = r#"mark=$1; size=$2; stale=$3; name=$4; at=$5; shift 5; led=
 tell() { printf '\000%s %s\n' "$mark" "$1" >&2; }
 away() { cd /; chmod u+rwx -- "$room" 2>/dev/null; rm -rf -- "$room" 2>/dev/null; }
 ours() {
@@ -46,17 +45,15 @@ felled() {
   done
   return "$found"
 }
-writes() {
-  found=1; wrote=0
+held() {
   for one in /proc/[0-9]*; do
     ours "$one" || continue
     for end in "$one"/fd/[12]; do
       [ "$end" -ef "/proc/$$/fd/1" ] || [ "$end" -ef "/proc/$$/fd/2" ] || continue
-      found=0
+      return 0
     done
-    { while read -r what much; do [ "$what" != wchar: ] || wrote=$((wrote + much)); done < "$one/io"; } 2>/dev/null
   done
-  return "$found"
+  return 1
 }
 over() {
   led=${led:-$!}; tries=0
@@ -67,11 +64,11 @@ mask=$(umask); umask 077
 find /tmp -maxdepth 1 -name 'tisty-script.*' -user "$(id -u)" -mmin "+$stale" -exec rm -rf -- {} + 2>/dev/null
 room=$(mktemp -d /tmp/tisty-script.XXXXXX) || exit 1
 trap 'away; exit 1' HUP INT TERM
-dd bs=1 count="$size" of="$room/$name" 2>/dev/null
+dd ibs=1 obs=65536 count="$size" of="$room/$name" 2>/dev/null
 [ "$(wc -c < "$room/$name")" -eq "$size" ] || { away; exit 1; }
 umask "$mask"
-cd -- "$room" || exit 1
-if [ -n "$at" ]; then
+[ "$at" = . ] || cd -- "$room" || exit 1
+if [ -n "$at" ] && [ "$at" != . ]; then
   cd -- "$at" 2>/dev/null && [ "$(pwd -P)" = "$at" ] || { away; tell place; exit 1; }
 fi
 command -v setsid >/dev/null && command -v "$1" >/dev/null || { away; tell interpreter; exit 1; }
@@ -85,11 +82,7 @@ led=$!
 wait "$led"
 code=$?
 tell "done $code"
-idle=0; was=
-while writes && [ "$idle" -lt "$silent" ]; do
-  case $wrote in "$was") idle=$((idle + 1)) ;; *) idle=0; was=$wrote ;; esac
-  sleep 0.05
-done
+while held; do sleep 0.05; done
 over
 exit "$code""#;
 
@@ -109,7 +102,7 @@ impl Distro {
     pub fn of(id: &str) -> std::io::Result<Self> {
         let id = Ledger::distro_key(id).ok_or_else(missing)?;
         let name = Current.distro_named(&id).ok_or_else(missing)?;
-        let user = asked(wsl(&name, None).ok_or_else(missing)?, &["id", "-un"])?;
+        let user = asked(wsl(&name, None, false).ok_or_else(missing)?, &["id", "-un"])?;
         let distro = Self { id, name, user };
         match distro.fits() {
             true => Ok(distro),
@@ -171,7 +164,7 @@ impl Place {
     pub fn within(id: &str, distro: &Distro, at: &Path) -> std::io::Result<Self> {
         let inner = distro.inner(at).ok_or_else(missing)?;
         let name = distro.called_now().ok_or_else(missing)?;
-        let command = wsl(&name, Some(&distro.user)).ok_or_else(missing)?;
+        let command = wsl(&name, Some(&distro.user), false).ok_or_else(missing)?;
         let real = asked(command, &["/bin/sh", "-c", REAL, "sh", &inner])?;
         match inner_path(&real) {
             true => Ok(Self {
@@ -214,7 +207,7 @@ fn asked(mut command: Command, words: &[&str]) -> std::io::Result<String> {
     }
 }
 
-fn wsl(name: &str, user: Option<&str>) -> Option<Command> {
+fn wsl(name: &str, user: Option<&str>, where_called: bool) -> Option<Command> {
     let at = Current.wsl()?;
     let mut command = Command::new(&at);
     command
@@ -227,7 +220,11 @@ fn wsl(name: &str, user: Option<&str>) -> Option<Command> {
     if let Some(user) = user {
         command.args(["-u", user]);
     }
-    command.args(["--cd", "/", "--exec"]);
+    // Told no folder, WSL starts in the one of whoever calls it.
+    if !where_called {
+        command.args(["--cd", "/"]);
+    }
+    command.arg("--exec");
     Some(command)
 }
 
@@ -243,22 +240,26 @@ pub(super) fn laid(
     approval: &Approval,
     ending: &'static str,
     script: &[u8],
-    vars: &[(&str, String)],
+    vars: &BTreeMap<String, String>,
 ) -> Result<There, NotRun> {
     let name = distro.called_now().ok_or(NotRun::Distro)?;
     let (program, args) = hook_run::linux_interpreter(ending).ok_or(NotRun::NoInterpreter)?;
-    let mut command = wsl(&name, Some(&distro.user)).ok_or(NotRun::Distro)?;
+    let called = approval.manner.where_called;
+    let mut command = wsl(&name, Some(&distro.user), called).ok_or(NotRun::Distro)?;
     let script = spelled(ending, &for_linux(script.to_vec()));
     let mark = ulid::Ulid::generate().to_string();
     let at = approval
         .place
         .as_ref()
         .map(|one| one.real.to_string_lossy());
+    let at = match called {
+        true => ".".into(),
+        false => at.unwrap_or_default(),
+    };
     command
         .args(["/bin/sh", "-c", HOLDING, "sh", &mark])
-        .arg(script.len().to_string())
-        .args([STALE_MINUTES.to_string(), SILENT_LOOKS.to_string()])
-        .args([&approval.name, &*at.unwrap_or_default(), program])
+        .args([script.len().to_string(), STALE_MINUTES.to_string()])
+        .args([&approval.name, &*at, program])
         .args(args);
     let mut passed: Vec<&str> = Vec::new();
     for (named, said) in vars {
@@ -285,8 +286,17 @@ impl There {
         let told = Told::default();
         let ends = Ends {
             input: Box::new(Cursor::new(self.script).chain(caller.input)),
-            output: caller.output,
+            output: Box::new(Followed {
+                to: caller.output,
+                told: told.clone(),
+            }),
             errors: Box::new(Marked::on(caller.errors, &self.mark, told.clone())),
+        };
+        // The shell there waits for whoever holds the output, and only here is it known whether anything still comes.
+        let stopped = || (held.stopped)() || told.left_silent();
+        let held = Held {
+            stopped: &stopped,
+            ..held
         };
         let ran = processes::run_through(self.command, timeout, asked_at, held, ends)
             .map_err(super::unstarted)?;
@@ -295,25 +305,56 @@ impl There {
 }
 
 /// What that shell said of the run, apart from what the script wrote.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct Told(Arc<Heard>);
 
-#[derive(Default)]
 struct Heard {
     words: Mutex<Vec<String>>,
+    last: Mutex<Instant>,
+    handing: AtomicBool,
     /// Whoever called has stopped reading what the script writes, and the shell's next words wait behind it.
     stuck: AtomicBool,
 }
 
+impl Default for Told {
+    fn default() -> Self {
+        Self(Arc::new(Heard {
+            words: Mutex::default(),
+            last: Mutex::new(Instant::now()),
+            handing: AtomicBool::new(false),
+            stuck: AtomicBool::new(false),
+        }))
+    }
+}
+
 impl Told {
+    fn came(&self) {
+        if let Ok(mut last) = self.0.last.lock() {
+            *last = Instant::now();
+        }
+    }
+
+    fn done(&self) -> Option<i32> {
+        let words = self.0.words.lock().ok()?;
+        let done = |one: &String| one.strip_prefix(DONE)?.parse().ok();
+        words.iter().find_map(done)
+    }
+
+    /// Whether the script ended and what it left has said nothing for as long as anyone waits.
+    fn left_silent(&self) -> bool {
+        let handing = [&self.0.handing, &self.0.stuck];
+        let silent = |last: &Instant| last.elapsed() >= processes::SILENT_AT_MOST;
+        !handing.iter().any(|one| one.load(Ordering::SeqCst))
+            && self.0.last.lock().is_ok_and(|last| silent(&last))
+            && self.done().is_some()
+    }
+
     /// The script's own answer, when it is one: the shell may have ended before the script, or both with their distro.
     fn answered(&self, ran: Ran) -> Result<Ran, NotRun> {
         let words = self.0.words.lock();
         let words = words.map(|one| one.clone()).unwrap_or_default();
         let said = |word: &str| words.iter().any(|one| one == word);
-        let done = words
-            .iter()
-            .find_map(|one| one.strip_prefix(DONE)?.parse().ok());
+        let done = self.done();
         match () {
             // Its time may run out while it is waited for what it left, and it had ended before.
             () if done.is_some() => Ok(Ran {
@@ -327,6 +368,32 @@ impl Told {
             () if said(INTERPRETER) => Err(NotRun::NoInterpreter),
             () => Err(NotRun::Distro),
         }
+    }
+}
+
+/// Hands on what the script writes to its output, and knows when it last did.
+struct Followed {
+    to: Box<dyn Write + Send>,
+    told: Told,
+}
+
+impl Followed {
+    fn handing<T>(&mut self, hands: impl FnOnce(&mut dyn Write) -> T) -> T {
+        self.told.0.handing.store(true, Ordering::SeqCst);
+        let handed = hands(&mut *self.to);
+        self.told.came();
+        self.told.0.handing.store(false, Ordering::SeqCst);
+        handed
+    }
+}
+
+impl Write for Followed {
+    fn write(&mut self, chunk: &[u8]) -> std::io::Result<usize> {
+        self.handing(|to| to.write(chunk))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.handing(|to| to.flush())
     }
 }
 
@@ -358,6 +425,7 @@ impl Marked {
         }
         self.told.0.stuck.store(true, Ordering::SeqCst);
         self.listening = self.to.write_all(&out).is_ok();
+        self.told.came();
         self.told.0.stuck.store(false, Ordering::SeqCst);
     }
 }
@@ -382,6 +450,7 @@ impl Write for Marked {
             if let Ok(mut told) = self.told.0.words.lock() {
                 told.push(word);
             }
+            self.told.came();
         }
         let begun = (1..size.min(self.held.len() + 1))
             .rev()

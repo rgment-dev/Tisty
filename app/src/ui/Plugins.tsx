@@ -27,6 +27,7 @@ import {
   pluginTurnOn,
   type Row,
 } from "../api/pluginKeeping";
+import { pluginScripts, pluginScriptsOff, type ScriptSeen } from "../api/pluginScripts";
 import { pluginsResume } from "../api/pluginStart";
 import { COMMUNITY_PLUGINS, PLUGIN_API_NEXT } from "../featureFlags";
 import { fill, locale, t } from "../locales";
@@ -37,6 +38,7 @@ import MermaidPicker from "../plugins/MermaidPicker";
 import { seeAgentsWork } from "../plugins/seeingAgentsWork";
 import { NOTHING_NEW, nothingToTell, updated } from "../plugins/updating";
 import { settingAt } from "../settingsRows";
+import { sure } from "../sure";
 import type { Word } from "./Card";
 import Modal from "./Modal";
 import { CommunityCards, OfficialCards } from "./PluginCards";
@@ -242,10 +244,25 @@ export default function Plugins({ tell, fail }: Props) {
     pluginTurnOff(id)
       .then(() => letGo(id))
       .then(reopened);
+  const goOn = async ({ id, name }: Row) => {
+    if (!PLUGIN_API_NEXT) return;
+    const all = (await pluginScripts(id)) ?? [];
+    // What keeps one from running now may end later. One they paused goes on only when they say so.
+    const goes = ({ state }: ScriptSeen) => state !== "paused" && state !== "unreadable";
+    const going = all.filter((one) => one.allowed && goes(one)).length;
+    if (going === 0) return;
+    const said = fill(
+      going === 1 ? "pluginScriptGoesOn" : "pluginScriptsGoOn",
+      name,
+      String(going),
+    );
+    if (await sure(said, { yes: t("pluginScriptsStop"), no: t("pluginScriptsLeave") }))
+      await pluginScriptsOff(id);
+  };
   const turned = (row: Row, on: boolean) => {
     if (on) brought.current = row.id;
     const start = () => (row.failed ? pluginsResume() : pluginTurnOn(row.id)).then(reopened);
-    doing(besides(isOwn(row)), on ? start() : stop(row.id));
+    doing(besides(isOwn(row)), on ? start() : stop(row.id).then(() => goOn(row)));
   };
   const removing = useRemoving();
   const remove = async (row: Row) => {
