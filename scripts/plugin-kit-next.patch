@@ -1,3 +1,24 @@
+diff --git a/check.mjs b/check.mjs
+index 26eb6b1..6e9522e 100644
+--- a/check.mjs
++++ b/check.mjs
+@@ -10,7 +10,7 @@ import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
+ import { dead, formsIn } from "./forms.mjs";
+ import { touched } from "./kit.mjs";
+ import { opened } from "./pages.mjs";
+-import { ADDS, added, misnamed, read, real, tooEarly, unfiled } from "./reading.mjs";
++import { ADDS, added, behind, misnamed, read, real, tooEarly, unfiled } from "./reading.mjs";
+ import { RULES } from "./rules.mjs";
+ import { besideKinds, idle, KINDS, leftOut, oneWay, tested, testsIn, thin } from "./testing.mjs";
+ 
+@@ -257,6 +257,7 @@ export async function checked(folder, { judge = null, official = false } = {}) {
+     .filter((path) => /\.(?:m?js|html)$/.test(path))
+     .map((path) => readFileSync(join(built, path), "utf8"));
+   const calls = named(codes, told.methods);
++  step("it asks for the API that has what it calls", behind({ api: manifest.api }, calls));
+   step("it asks for what it uses, and uses what it asks for", unmatched(told, calls));
+   warned.push(...leaving(told, calls));
+   console.log("     A method whose name is put together while it runs is not seen here. This checks quality; what protects a person is Tisty, which refuses every call without its permission.");
 diff --git a/draft.ts b/draft.ts
 new file mode 100644
 index 0000000..554ebe4
@@ -98,6 +119,54 @@ index 0000000..554ebe4
 +    },
 +  };
 +}
+diff --git a/line.ts b/line.ts
+index 152e038..8d0180d 100644
+--- a/line.ts
++++ b/line.ts
+@@ -1,3 +1,4 @@
++import { doesOf } from "./does.ts";
+ import { patienceFor } from "./patience.ts";
+ 
+ // Tisty runs four calls of a plugin at once, of all its pages together: two pages reading leave none refused.
+@@ -11,10 +12,17 @@ const ASKS_WAIT_MS = 700;
+ 
+ const READS = /\.(?:list|get|search|check|plan|fetch|draw)/;
+ 
+-export const isRead = (method: string): boolean => READS.test(method);
++// What came after the first version of the API says itself what it does, and no name has to tell it.
++export const isRead = (method: string): boolean => {
++  const does = doesOf(method);
++  return does === null ? READS.test(method) : does === "reads";
++};
+ // Taking an entry out asks the person, so it is no write that waits its turn.
+-export const isWrite = (method: string): boolean =>
+-  /^(?:block|docs|store|tasks)\.(?!deleteEntry$)/.test(method) && patienceFor(method) === null;
++export const isWrite = (method: string): boolean => {
++  const does = doesOf(method);
++  if (does !== null) return does === "writes";
++  return /^(?:block|docs|store|tasks)\.(?!deleteEntry$)/.test(method) && patienceFor(method) === null;
++};
+ 
+ // Each says all there is to say, so a later one takes the place of an earlier one that Tisty was busy for.
+ export const isReplaced = (method: string): boolean =>
+@@ -70,7 +78,7 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
+   const showing = turns(1);
+   return (method, work) => {
+     // What the plugin keeps is read as its last writes left it, so it waits behind them.
+-    if (/^store\.(?:get|list)$/.test(method)) {
++    if (method.startsWith("store.") && isRead(method)) {
+       return writing(() => unlessBusy(work, isBusy, READS_WAIT_MS));
+     }
+     if (isRead(method)) return reading(() => unlessBusy(work, isBusy, READS_WAIT_MS));
+@@ -80,6 +88,8 @@ export function openLine(isBusy: (why: unknown) => boolean): Line {
+       latest.set(method, mine);
+       return unlessBusy(work, isBusy, ASKS_WAIT_MS, () => latest.get(method) === mine);
+     }
++    // The page may go right after, and with it what waited here.
++    if (/^drafts\.hold$/.test(method)) return work();
+     // Asked again from here, it would land over a later one, and be lost with the page.
+     return isWrite(method) ? writing(work) : unlessBusy(work, isBusy, ASKS_WAIT_MS);
+   };
 diff --git a/live.ts b/live.ts
 new file mode 100644
 index 0000000..bf1eb81
@@ -156,11 +225,44 @@ index 0000000..bf1eb81
 +  };
 +}
 diff --git a/reading.mjs b/reading.mjs
-index 4c75fde..84e0609 100644
+index 4c75fde..ce9e2f3 100644
 --- a/reading.mjs
 +++ b/reading.mjs
-@@ -236,7 +236,7 @@ export function read(built) {
-   refused.push(...misfit(said));
+@@ -208,6 +208,28 @@ export function tooEarly({ api, tisty }, since = RULES.since) {
+   return [`manifest.json says "${tisty}" as its tisty, and the first that has the API ${api} is ${first}: an older one would install the plugin and lack its calls, so say ">=${first}"`];
+ }
+ 
++const isOlder = (api, since) => {
++  const [asked, first] = [api, since].map((one) => String(one).split(".").map(Number));
++  return asked[0] < first[0] || (asked[0] === first[0] && asked[1] < first[1]);
++};
++
++/// What it uses of a later API than the one it asks for: an older Tisty would take the plugin, and lack that.
++export function behind({ api, permissions = [], uses = [], contributes = {} }, calls = []) {
++  const came = new Map(RULES.permissions.map((one) => [one.id, one.came]));
++  const draws = (fence) => added(contributes, "blocks").some(({ language }) => language === fence);
++  const isChosen = (kind) => added(contributes, kind).some(({ root }) => root === "chosen");
++  const used = [
++    ...permissions.map(({ id }) => [id, came.get(id)]),
++    ...(added(contributes, "trees").length > 1 ? [["a second tree", "1.1"]] : []),
++    ...["trees", "cards"].filter(isChosen).map((kind) => [`${kind} over the folders the person chooses`, "1.1"]),
++    ...uses.flatMap((one) => (RULES.lent?.[one] && !draws(RULES.lent[one].draws) ? [[`${one} and draws none of its blocks`, RULES.lent[one].since]] : [])),
++    ...[...calls].map((name) => [name, RULES.came?.[name]]),
++  ];
++  return used
++    .filter(([, since]) => since && isOlder(api, since))
++    .map(([what, since]) => `the plugin uses ${what}, which came with the API ${since}, and manifest.json asks for ${api}: say "api": "${since}.0" and "tisty": ">=${RULES.since[since]}"`);
++}
++
+ export function read(built) {
+   const refused = [];
+   const names = filesIn(built);
+@@ -233,10 +255,10 @@ export function read(built) {
+   for (const { id, required } of said.permissions) {
+     if (required && known.get(id)?.optional_only) refused.push(`${id} is one the person may always refuse: ask for it with "required": false`);
+   }
+-  refused.push(...misfit(said));
++  refused.push(...misfit(said), ...behind(said));
    const contributes = { commands: [], views: [], bars: [], blocks: [], settings: [], ...said.contributes };
    const entries = new Set([
 -    ...(contributes.commands.length > 0 || added(contributes, "captures").length > 0 || added(contributes, "trees").length > 0 || said.awake || asks.has("share.provider") || (asks.has("events.hear") && contributes.views.length === 0) ? [MAIN] : []),

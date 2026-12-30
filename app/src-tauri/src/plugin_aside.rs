@@ -18,12 +18,22 @@ use crate::plugin_synced::whose;
 /// What hangs from something on this computer alone, and what stayed here once it no longer goes to the others. Beside
 /// the store of names, which an earlier release reads and writes whole.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Aside(BTreeMap<Slot, Here>);
+pub struct Aside {
+    kept: BTreeMap<Slot, Here>,
+    /// When a name of the store beside this one was last written, for one the other computers may have too.
+    named: BTreeMap<String, Timestamp>,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Here {
     pub value: Value,
     pub at: Timestamp,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Said {
+    kept: Vec<Line>,
+    named: BTreeMap<String, Timestamp>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -40,23 +50,33 @@ static WRITING: Mutex<()> = Mutex::new(());
 
 impl Aside {
     pub fn get(&self, slot: &Slot) -> Option<&Here> {
-        self.0.get(slot)
+        self.kept.get(slot)
     }
 
     pub fn all(&self) -> impl Iterator<Item = (&Slot, &Here)> {
-        self.0.iter()
+        self.kept.iter()
+    }
+
+    fn lines(&self) -> Vec<Line> {
+        let line = |(slot, here): (&Slot, &Here)| Line {
+            slot: slot.clone(),
+            here: here.clone(),
+        };
+        self.kept.iter().map(line).collect()
+    }
+
+    /// How many it keeps and how much they take: the dates of the names count for no limit, or it would tell of them.
+    fn takes(&self) -> Result<(usize, usize), Refused> {
+        let bytes = serde_json::to_vec(&self.lines()).map_err(|_| Refused::Failed)?;
+        Ok((self.kept.len(), bytes.len()))
     }
 
     fn written(&self) -> Result<Vec<u8>, Refused> {
-        let lines: Vec<Line> = self
-            .0
-            .iter()
-            .map(|(slot, here)| Line {
-                slot: slot.clone(),
-                here: here.clone(),
-            })
-            .collect();
-        serde_json::to_vec(&lines).map_err(|_| Refused::Failed)
+        let said = Said {
+            kept: self.lines(),
+            named: self.named.clone(),
+        };
+        serde_json::to_vec(&said).map_err(|_| Refused::Failed)
     }
 }
 
@@ -69,9 +89,9 @@ pub fn read(private: &Path, id: &str) -> Result<Aside, Refused> {
 }
 
 fn told(bytes: &[u8]) -> Option<Aside> {
-    let lines: Vec<Line> = serde_json::from_slice(bytes).ok()?;
-    let all = lines.into_iter().map(|one| (one.slot, one.here));
-    Some(Aside(all.collect()))
+    let Said { kept, named } = serde_json::from_slice(bytes).ok()?;
+    let kept = kept.into_iter().map(|one| (one.slot, one.here)).collect();
+    Some(Aside { kept, named })
 }
 
 // One that says nothing shuts no store, and it is never written over: some of it may be nowhere else.
@@ -121,14 +141,14 @@ pub fn set(
     }
     changed(private, id, |all| {
         // What it hung from is deleted for good, on this computer or another.
-        all.0.retain(|slot, _| {
+        all.kept.retain(|slot, _| {
             let gone = slot.of.as_ref().and_then(|of| of.anchor());
             !gone.is_some_and(|id| state.is_erased(id))
         });
-        let was = (all.0.len(), all.written()?.len());
+        let was = all.takes()?;
         let at = Timestamp::now();
-        all.0.insert(slot, Here { value, at });
-        let now = (all.0.len(), all.written()?.len());
+        all.kept.insert(slot, Here { value, at });
+        let now = all.takes()?;
         // What came from the other computers may be past the limits already: it only may not grow.
         let over = (now.0 > MOST_KEYS && now.0 > was.0) || (now.1 > LARGEST_STORE && now.1 > was.1);
         match over {
@@ -139,7 +159,23 @@ pub fn set(
 }
 
 pub fn delete(private: &Path, id: &str, slot: &Slot) -> Result<bool, Refused> {
-    changed(private, id, |all| Ok(all.0.remove(slot).is_some()))
+    changed(private, id, |all| {
+        if slot.of.is_none() {
+            all.named.remove(&slot.key);
+        }
+        Ok(all.kept.remove(slot).is_some())
+    })
+}
+
+/// A name written now by one that may not see the other computers' own: which of the two is the last is told by this.
+pub fn dated(private: &Path, record: &Installed, state: &State, key: &str) -> Result<(), Refused> {
+    if state.plugin_data.drawer(&whose(record), OWN).is_none() {
+        return Ok(());
+    }
+    changed(private, &record.id, |all| {
+        all.named.insert(key.to_owned(), Timestamp::now());
+        Ok(())
+    })
 }
 
 /// What went to the person's other computers stays on this one for the plugin, once it may no longer send it: whole,
@@ -150,49 +186,42 @@ pub fn copied(private: &Path, record: &Installed, state: &State) -> Result<(), R
     };
     changed(private, &record.id, |all| {
         for (slot, one) in held {
-            if all.0.get(slot).is_some_and(|here| here.at > one.at) {
+            let written = |all: &Aside| match slot.of {
+                None => all.named.get(&slot.key).copied(),
+                Some(_) => None,
+            };
+            let here = all.kept.get(slot).map(|here| here.at).max(written(all));
+            if here.is_some_and(|at| at > one.at) {
                 continue;
             }
             let here = Here {
                 value: one.value.clone(),
                 at: one.at,
             };
-            all.0.insert(slot.clone(), here);
+            all.kept.insert(slot.clone(), here);
         }
         Ok(())
     })
 }
 
-/// What the other computers have as new or newer is theirs to say. A name kept here has no date of its own: it is as old as
-/// the last write of them all.
+/// What the other computers have as new or newer is theirs to say. A name with no date is older than any.
 pub fn joined(private: &Path, record: &Installed, state: &State) -> Result<(), Refused> {
     let Some(held) = state.plugin_data.drawer(&whose(record), OWN) else {
         return Ok(());
     };
     changed(private, &record.id, |all| {
-        all.0
+        all.kept
             .retain(|slot, here| held.get(slot).is_none_or(|far| here.at > far.at));
-        for (slot, value, at) in named(private, &record.id)? {
+        let dates = std::mem::take(&mut all.named);
+        for (key, value) in crate::plugin_own::every(private, &record.id)? {
+            let Some(at) = dates.get(&key).copied() else {
+                continue;
+            };
+            let slot = Slot { of: None, key };
             if held.get(&slot).is_some_and(|far| at > far.at) {
-                all.0.entry(slot).or_insert(Here { value, at });
+                all.kept.entry(slot).or_insert(Here { value, at });
             }
         }
         Ok(())
     })
-}
-
-fn named(private: &Path, id: &str) -> Result<Vec<(Slot, Value, Timestamp)>, Refused> {
-    let written = std::fs::metadata(crate::plugin_own::file(private, id));
-    let Some(at) = written
-        .and_then(|one| one.modified())
-        .ok()
-        .and_then(|at| Timestamp::try_from(at).ok())
-    else {
-        return Ok(Vec::new());
-    };
-    let names = crate::plugin_own::every(private, id)?;
-    let dated = names
-        .into_iter()
-        .map(|(key, value)| (Slot { of: None, key }, value, at));
-    Ok(dated.collect())
 }

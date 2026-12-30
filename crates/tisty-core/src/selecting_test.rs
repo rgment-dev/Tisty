@@ -106,6 +106,7 @@ struct Told {
     picked: BTreeSet<DocId>,
     heads: BTreeSet<DocId>,
     unread: BTreeSet<DocId>,
+    strange: BTreeSet<DocId>,
     parts: BTreeMap<DocId, BTreeMap<String, String>>,
 }
 
@@ -132,6 +133,7 @@ fn told(
             .map(|one| one.kept.id)
             .collect(),
         unread: selected.unread.iter().map(|one| one.id).collect(),
+        strange: selected.strange.iter().map(|one| one.id).collect(),
         parts: selected
             .picked
             .into_iter()
@@ -517,4 +519,74 @@ fn what_is_picked_comes_by_id_however_the_log_told_it() {
     });
     let picked: Vec<DocId> = selected.picked.iter().map(|one| one.kept.id).collect();
     assert_eq!(picked, ids);
+}
+
+#[test]
+fn a_field_that_says_something_else_beside_what_is_asked_is_held_and_not_let_go() {
+    let mut world = World::new();
+    let card = |said: &str| format!("---\nplace: {said}\n---\n# x\n");
+    let bare = world.doc(&card("ana/recipe/soup"), None, None);
+    let known = world.doc(&card("[ana/recipe/bread, crlf, on-dev_x]"), None, None);
+    let later = world.doc(&card("[ana/recipe/cake, crlf, sealed]"), None, None);
+    let apart = world.doc(&card("[ana/tool/oven, sealed]"), None, None);
+    let twice = world.doc(
+        "---\nplace: ana/recipe/pie\nPlace: sealed\n---\n",
+        None,
+        None,
+    );
+    let more = "more: words\n".repeat(front::KEYS_AT_MOST);
+    let long = world.doc(
+        &format!("---\nplace: ana/recipe/tea\n{more}---\n"),
+        None,
+        None,
+    );
+    let state = world.state();
+    let selection = asked(serde_json::json!({
+        "fields": { "place": "{who}/recipe/{name}" },
+        "beside": { "PLACE": ["crlf", "on-{computer}"] },
+    }));
+
+    let told = told(&world, &state, None, &|_| true, &selection);
+    assert_eq!(told.picked, set([bare, known]));
+    assert_eq!(told.strange, set([later, twice]));
+    assert_eq!(told.unread, set([long]));
+    assert!(!told.parts.contains_key(&apart));
+    assert_eq!(
+        told.parts[&known],
+        BTreeMap::from([
+            ("who".into(), "ana".into()),
+            ("name".into(), "bread".into())
+        ])
+    );
+    let now = |said: &str| selection.parts(&state, &state.docs[&bare], &card(said));
+    assert!(now("[ana/recipe/soup, crlf]").is_some());
+    assert!(now("[ana/recipe/soup, sealed]").is_none());
+}
+
+#[test]
+fn a_field_may_be_kept_to_some_words_without_being_asked_for() {
+    let mut world = World::new();
+    let without = world.doc("# x\n", None, None);
+    let ready = world.doc("---\nstatus: ready\n---\n", None, None);
+    let other = world.doc("---\nstatus: later\n---\n", None, None);
+    let selection = asked(serde_json::json!({ "beside": { "status": ["ready"] } }));
+    let told = told(&world, &world.state(), None, &|_| true, &selection);
+    assert_eq!(told.picked, set([without, ready]));
+    assert_eq!(told.strange, set([other]));
+}
+
+#[test]
+fn what_a_field_may_say_beside_is_bounded_and_named_once() {
+    let many: Vec<&str> = vec!["x"; 21];
+    for beside in [
+        serde_json::json!({ "status": many }),
+        serde_json::json!({ "status": ["a"], "Status": ["b"] }),
+        serde_json::json!({ "status": ["{"] }),
+    ] {
+        let one = serde_json::json!({ "beside": beside });
+        assert!(serde_json::from_value::<Selection>(one).is_err());
+    }
+    let kept = asked(serde_json::json!({ "beside": { "status": ["a", "on-{computer}"] } }));
+    let said = serde_json::to_value(&kept).unwrap();
+    assert_eq!(asked(said), kept);
 }

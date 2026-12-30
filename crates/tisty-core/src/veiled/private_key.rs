@@ -74,6 +74,13 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
                         marked: !quiet,
                         // Its rows start right there, with nothing written above them.
                         headers: if quiet || wrapped { MOST_HEADERS } else { 0 },
+                        // Under a name what starts in that column is the value of another.
+                        inset: match text[from..at + head.start].trim_end() {
+                            said if wrapped && !said.ends_with([':', '=']) => {
+                                at + head.start - from
+                            }
+                            _ => 0,
+                        },
                         wrapped,
                         ..Open::default()
                     });
@@ -85,7 +92,10 @@ pub(super) fn find(view: &View, open: &mut Option<Open>, found: &mut Vec<Hidden>
             let told = match shut(&rest[..next]) {
                 Some(shut) => Some((shut, true)),
                 None => row(&rest[..next], key.beside && next == rest.len())
-                    .filter(|row| !key.wrapped || row.start <= skipped(rest))
+                    .filter(|row| {
+                        let inset = at == from && row.start == key.inset;
+                        !key.wrapped || inset || row.start <= skipped(rest)
+                    })
                     .or_else(|| {
                         let whole = at == from && next == rest.len();
                         whole.then(|| last_row(rest, key.inset))?
