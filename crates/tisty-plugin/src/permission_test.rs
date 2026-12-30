@@ -3,6 +3,16 @@ use std::collections::BTreeSet;
 use super::*;
 
 #[test]
+fn nothing_tisty_serves_is_kept_for_its_own_plugins() {
+    let kept: Vec<&str> = all()
+        .filter(|rule| !crate::trust::Provenance::Reviewed.allows(rule))
+        .map(|rule| rule.id)
+        .collect();
+    assert_eq!(kept, ["settings.tisty", "docs.protect"]);
+    assert!(kept.iter().all(|id| !crate::bridge::served(id)));
+}
+
+#[test]
 fn every_id_of_the_table_is_unique() {
     let ids: BTreeSet<&str> = TABLE.iter().map(|one| one.id).collect();
 

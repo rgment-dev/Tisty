@@ -7,6 +7,7 @@ const { call, doors } = vi.hoisted(() => ({
     "places.list": { any: [], does: "reads" },
     "files.list": { any: ["files.attached", "files.read"], does: "reads" },
     "files.add": { any: ["files.add"], does: "writes" },
+    "tasks.close": { any: ["tasks.close"], does: "writes" },
     "places.ask": { any: ["files.read"], does: "asks" },
     "mirror.drop": { any: ["mirror.out"], does: "asks" },
   },
@@ -28,21 +29,16 @@ vi.mock("../plugins/next/files", () => ({
 }));
 
 import { openBridge } from "../plugins/bridge";
-import { handOf } from "../plugins/gesture";
+import { type Hand, handOf, oneGesture } from "../plugins/gesture";
 import { reads, writes } from "../plugins/methods";
 import { nextMethods } from "../plugins/next";
 
 const plugin = { id: "acme", name: "Acme", granted: [], hears: [] } as unknown as OpenPlugin;
-const asked = () =>
-  nextMethods(
-    plugin,
-    handOf(() => true),
-    () => true,
-  );
+const asked = (hand: Hand = handOf(() => true)) => nextMethods(plugin, hand, () => true);
 
-const answerTo = (method: string, granted: readonly string[]) => {
+const answerTo = (method: string, granted: readonly string[], hand?: Hand) => {
   const { port1, port2 } = new MessageChannel();
-  const methods = { ...reads(plugin.id), ...asked() };
+  const methods = { ...reads(plugin.id, hand), ...asked(hand) };
   const grants = new Map(granted.map((permission) => [permission, { permission }]));
   const bridge = openBridge(port1, { methods, grants });
   return new Promise<Record<string, unknown>>((done) => {
@@ -86,6 +82,21 @@ describe("the calls of the next minor", () => {
       error: { message: "unknown" },
     });
     expect(call).not.toHaveBeenCalled();
+  });
+
+  it("say that the person did it only once for each press, and only where it changes something", async () => {
+    call.mockResolvedValue(null);
+    const gesture = oneGesture();
+    gesture.made();
+    await answerTo("files.add", ["files.add"], gesture);
+    expect((await gesture.claim())?.()).toBe(true);
+    await answerTo("tasks.close", ["tasks.close"], gesture);
+    await answerTo("tasks.close", ["tasks.close"], gesture);
+    expect(call.mock.calls).toEqual([
+      ["acme", "files.add", {}, "token"],
+      ["acme", "tasks.close", {}, "token", "pressed"],
+      ["acme", "tasks.close", {}, "token"],
+    ]);
   });
 
   it("wait for the person or for the write as each one does", () => {

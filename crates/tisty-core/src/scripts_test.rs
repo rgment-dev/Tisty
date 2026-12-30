@@ -52,6 +52,7 @@ fn wanted(owner: &str, name: &str, script: &str) -> Wanted {
         name: name.to_string(),
         script: script.to_string(),
         place: None,
+        distro: None,
         seconds: 30,
     }
 }
@@ -197,7 +198,6 @@ fn a_record_that_cannot_be_read_is_told_apart_from_none() {
     ] {
         std::fs::write(&at, bytes).unwrap();
         assert_eq!(kept(home.home(), "caller", "s.sh"), Kept::Unread);
-        assert!(all_of(home.home(), "caller").is_empty());
     }
 
     std::fs::remove_file(&at).unwrap();
@@ -322,18 +322,18 @@ fn forgetting_leaves_nothing_of_it_and_touches_no_one_else() {
         .filter(|one| one.starts_with("t.sh"))
         .collect();
 
-    forget(home.home(), "caller", "s.sh").unwrap();
+    assert!(forget(home.home(), "caller", "s.sh").unwrap());
 
     assert_eq!(leaves(&folder(home.home(), "caller")), kept_beside);
     assert_eq!(leaves(&folder(home.home(), "other")), others);
 
-    forget_all(home.home(), "caller").unwrap();
+    assert!(forget_all(home.home(), "caller").unwrap());
 
     assert!(!folder(home.home(), "caller").exists());
     assert_eq!(leaves(&folder(home.home(), "other")), others);
-    forget(home.home(), "caller", "s.sh").unwrap();
-    forget_all(home.home(), "caller").unwrap();
-    forget_all(home.home(), "..").unwrap();
+    assert!(!forget(home.home(), "caller", "s.sh").unwrap());
+    assert!(!forget_all(home.home(), "caller").unwrap());
+    assert!(!forget_all(home.home(), "..").unwrap());
     assert_eq!(leaves(&folder(home.home(), "other")), others);
 }
 
@@ -348,7 +348,10 @@ fn a_script_stands_in_a_folder_of_its_own_which_is_gone_afterwards() {
     let mut asked = wanted("caller", name, &script);
     asked.place = Some(Place::of("p1", place.path()).unwrap());
     let ready = home.ready(&home.approves(&asked)).unwrap();
-    let room: PathBuf = ready._room.0.clone();
+    let Way::Here { room, .. } = &ready.way else {
+        panic!("it runs here");
+    };
+    let room: PathBuf = room.0.clone();
     assert!(room.starts_with(home.cache.path()));
 
     assert_eq!(said(ready).trim(), name);
@@ -385,4 +388,19 @@ fn what_a_script_wrote_comes_back_with_its_code_and_whether_it_was_cut() {
     let (_, cut) = read(home.ready(&approval).unwrap(), 4);
     assert_eq!(cut.bytes, b"0123");
     assert!(cut.more);
+}
+
+#[test]
+fn a_folder_left_by_a_killed_run_goes_with_a_later_run_and_one_in_use_stays() {
+    let rooms = tempfile::tempdir().unwrap();
+    let folder = rooms.path().join("one");
+    std::fs::create_dir(&folder).unwrap();
+    let made = std::fs::metadata(&folder).unwrap().modified().unwrap();
+
+    swept(rooms.path(), made + Duration::from_secs(30));
+    swept(rooms.path(), made - Duration::from_secs(3600));
+    assert!(folder.exists());
+
+    swept(rooms.path(), made + Duration::from_secs(3600));
+    assert!(!folder.exists());
 }

@@ -307,11 +307,29 @@ function areasOf({ methods, components: { schemas } }) {
   return (name) => (areas[name]?.size === 1 ? [...areas[name]][0] : "shared");
 }
 
+// Laid out as the window's formatter would, which reads these files too.
+function overBefore(name, but) {
+  const head = `export interface ${name}`;
+  if (but.length === 0) return `${head} extends Before.${name}`;
+  const names = but.map((one) => JSON.stringify(one));
+  const flat = `extends Omit<Before.${name}, ${names.join(" | ")}>`;
+  const fits = (line) => line.length + " {".length <= LONGEST_LINE;
+  if (fits(`${head} ${flat}`)) return `${head} ${flat}`;
+  if (fits(`  ${flat}`)) return `${head}\n  ${flat}`;
+  const union = `    ${names.join(" | ")}`;
+  const rest = union.length <= LONGEST_LINE ? union : names.map((one) => `    | ${one}`).join("\n");
+  return `${head}\n  extends Omit<\n    Before.${name},\n${rest}\n  >`;
+}
+
 function gainedBy(contract, was, is) {
   const gained = [];
+  const grew = new Set([...is].filter(([name, code]) => was.has(name) && bare(was.get(name)) !== bare(code)).map(([name]) => name));
+  const over = (one) => [...wordsIn(one)].some((word) => grew.has(word));
   for (const [name, code] of is) {
     if (name === "TistyCall" || (was.has(name) && bare(was.get(name)) === bare(code))) continue;
-    if (!was.has(name) || !/^export interface /m.test(code)) {
+    // One that took nothing has no members to keep, so what it gained is all of it.
+    const none = bare(was.get(name) ?? "") === `export type ${name} = Record<string, never>;`;
+    if (!was.has(name) || none || !/^export interface /m.test(code)) {
       gained.push([name, code]);
       continue;
     }
@@ -319,7 +337,10 @@ function gainedBy(contract, was, is) {
     const all = membersOf(code);
     const fresh = all.filter((one) => !old.has(bare(one)));
     if (all.length - fresh.length !== old.size) throw new Error(`${name} no longer says what the minor before it does`);
-    gained.push([name, `export interface ${name} extends Before.${name} {\n${fresh.join("")}}\n`]);
+    // Left as it was, one that names a shape that grew would still name the old one.
+    const again = all.filter((one) => old.has(bare(one)) && over(one));
+    const but = again.map((one) => bare(one).match(/^(?:readonly )?"?([\w.]+)"?\??:/)[1]);
+    gained.push([name, `${overBefore(name, but.sort())} {\n${[...fresh, ...again].join("")}}\n`]);
   }
   return gained;
 }
@@ -355,16 +376,22 @@ export function gainedOf(before, contract) {
 /** The calls of the next minor Tisty already answers, for the window to let through: what opens each, and what it does. */
 export function doorsOf(contract, before) {
   const known = new Set(before.methods.map(({ name }) => name));
-  const doors = contract.methods.filter((one) => !known.has(one.name) && !byPlugin(one) && !one["x-tisty-not-yet"]);
-  const lines = doors
-    .map((one) => {
-      const { of, also } = one["x-tisty-permissions"];
-      if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
-      const does = one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads";
-      const ids = of.map(({ id }) => id);
-      return `  ${JSON.stringify(one.name)}: { any: ${JSON.stringify(ids)}, does: "${does}" },\n`;
-    })
-    .sort();
+  const gained = contract.methods.filter((one) => !known.has(one.name));
+  const familyOf = ({ name }) => name.split(".")[0];
+  const doorOf = (one) => {
+    const { of, also } = one["x-tisty-permissions"];
+    if (also) throw new Error(`${one.name} needs one permission besides, and a door only says any of them`);
+    const does = one["x-tisty-asks-the-person"] ? "asks" : one["x-tisty-limits"].timeoutMs === undefined ? "writes" : "reads";
+    const ids = of.map(({ id }) => id);
+    return `  ${JSON.stringify(one.name)}: { any: [${ids.map((id) => JSON.stringify(id)).join(", ")}], does: "${does}" },\n`;
+  };
+  const lines = [...new Set(gained.map(familyOf))].sort().flatMap((family) => [
+    `  // ${family}\n`,
+    ...gained
+      .filter((one) => familyOf(one) === family && !byPlugin(one) && !one["x-tisty-not-yet"])
+      .map(doorOf)
+      .sort(),
+  ]);
   return `
 export interface Door {
   readonly any: readonly string[];

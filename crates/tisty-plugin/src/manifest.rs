@@ -63,11 +63,15 @@ pub struct Manifest {
     pub documents: Vec<DocumentType>,
 }
 
+const RINGS: &str = "clock.own";
+
 impl Manifest {
     /// The pages Tisty opens: those it adds, and the one out of sight for what runs there or stays awake.
     pub fn entries(&self) -> BTreeSet<&str> {
         let mut entries = self.contributes.entries();
-        if self.awake {
+        // What rings is told to the page out of sight, which nobody else would miss.
+        let rings = self.permissions.iter().any(|one| one.rule.id == RINGS);
+        if self.awake || rings {
             entries.insert(MAIN_ENTRY);
         }
         entries

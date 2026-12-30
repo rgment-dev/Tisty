@@ -1,0 +1,577 @@
+use std::collections::BTreeMap;
+use std::sync::Mutex;
+
+use serde_json::{Value, json};
+use tisty_core::Op;
+use tisty_core::Paths;
+use tisty_core::event::{DocAdd, FolderAdd, OwnKept, TaskAdd};
+use tisty_plugin::manifest::Reach;
+use tisty_plugin::record::{Grant, Installed};
+use tisty_plugin::trust::Provenance;
+use ulid::Ulid;
+
+use super::*;
+use crate::plugin_bridge::{answer_in, call_until};
+
+const OWN_ONLY: &[&str] = &["store.own", "tasks.read", "docs.read"];
+const SYNCED_ONLY: &[&str] = &["store.synced", "tasks.read", "docs.read"];
+const BOTH: &[&str] = &["store.own", "store.synced", "tasks.read", "docs.read"];
+
+fn plugin(id: &str, permissions: &[&str]) -> Installed {
+    let granted: Vec<Grant> = permissions
+        .iter()
+        .map(|id| Grant {
+            id: (*id).to_owned(),
+            required: true,
+            reach: Reach::Everything,
+            within: None,
+        })
+        .collect();
+    Installed {
+        id: id.to_owned(),
+        name: "Kanban".to_owned(),
+        version: "1.0.0".to_owned(),
+        api: "1.1.0".to_owned(),
+        print: "abc".to_owned(),
+        provenance: Provenance::Loose,
+        sealed_by: None,
+        declared: granted.clone(),
+        granted,
+        guides: BTreeMap::new(),
+        linked: Vec::new(),
+        stated: tisty_plugin::runs::Stated::default(),
+    }
+}
+
+fn board(permissions: &[&str]) -> Installed {
+    plugin("kanban-board", permissions)
+}
+
+struct Room {
+    session: Mutex<Session>,
+    _tmp: tempfile::TempDir,
+}
+
+impl Room {
+    fn new() -> Self {
+        let tmp = tempfile::tempdir().unwrap();
+        let paths = Paths::new(tmp.path().join("data"), tmp.path().join("config"));
+        std::fs::create_dir_all(paths.docs()).unwrap();
+        Self {
+            session: Mutex::new(Session::at(paths).unwrap()),
+            _tmp: tmp,
+        }
+    }
+
+    fn commit(&self, op: Op) {
+        held(&self.session).commit(op).unwrap();
+    }
+
+    fn task(&self) -> Ulid {
+        let id = Ulid::generate();
+        let d = TaskAdd::new("Card", "a0");
+        self.commit(Op::TaskAdd { id, d });
+        id
+    }
+
+    fn folder(&self) -> Ulid {
+        let id = Ulid::generate();
+        let d = FolderAdd {
+            name: "F".into(),
+            order: "a0".into(),
+            parent: None,
+            icon: None,
+            color: None,
+            computer: None,
+        };
+        self.commit(Op::FolderAdd { id, d });
+        id
+    }
+
+    fn doc(&self) -> (Ulid, String) {
+        let id = Ulid::generate();
+        let file = {
+            let now = held(&self.session);
+            tisty_core::docs::create(&now.paths.docs(), &now.config.device_id, "Words")
+                .unwrap()
+                .id
+        };
+        let d = DocAdd {
+            file: file.clone(),
+            order: "a0".into(),
+            ..DocAdd::default()
+        };
+        self.commit(Op::DocAdd { id, d });
+        (id, file)
+    }
+
+    fn call(&self, record: &Installed, method: Method, args: Value) -> Result<Value, Fault> {
+        call_until(&self.session, record, method, &args, &|| false)
+    }
+
+    fn set(&self, record: &Installed, args: Value) -> Result<Value, Fault> {
+        self.call(record, Method::StoreSet, args)
+    }
+
+    fn get(&self, record: &Installed, args: Value) -> Value {
+        self.call(record, Method::StoreGet, args).unwrap()["value"].clone()
+    }
+
+    fn list(&self, record: &Installed, args: Value) -> Value {
+        self.call(record, Method::StoreList, args).unwrap()["items"].clone()
+    }
+
+    fn all(&self, record: &Installed, args: Value) -> Value {
+        super::all(&self.session, record, &args).unwrap()
+    }
+
+    fn private(&self) -> std::path::PathBuf {
+        held(&self.session).paths.private()
+    }
+
+    fn logged(&self, drawer: &str) -> usize {
+        let now = held(&self.session);
+        let data = &now.state.plugin_data;
+        data.usage(&whose(&board(&[])), drawer).keys
+    }
+}
+
+fn why(said: Result<Value, Fault>) -> Refused {
+    said.unwrap_err().why
+}
+
+#[test]
+fn what_is_kept_as_before_stays_on_this_computer_in_the_file_an_earlier_release_reads() {
+    let room = Room::new();
+    let one = board(BOTH);
+    room.set(&one, json!({"key": "zoom", "value": 2})).unwrap();
+    assert_eq!(room.get(&one, json!({"key": "zoom"})), 2);
+    assert_eq!(room.list(&one, json!({})), json!(["zoom"]));
+    assert_eq!(room.list(&one, json!({"synced": true})), json!([]));
+    assert_eq!(room.logged("own"), 0);
+    let kept = std::fs::read(crate::plugin_own::file(&room.private(), "kanban-board")).unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&kept).unwrap(),
+        json!({"zoom": 2})
+    );
+    assert!(!crate::plugin_own::aside(&room.private(), "kanban-board").exists());
+}
+
+#[test]
+fn what_is_synced_is_in_the_log_and_keeps_going_until_it_is_told_to_stay() {
+    let room = Room::new();
+    let one = board(BOTH);
+    room.set(&one, json!({"key": "zoom", "value": 1})).unwrap();
+    room.set(&one, json!({"key": "zoom", "value": 2, "sync": true}))
+        .unwrap();
+    assert_eq!(room.logged("own"), 1);
+    assert_eq!(room.list(&one, json!({"synced": false})), json!([]));
+    room.set(&one, json!({"key": "zoom", "value": 3})).unwrap();
+    assert_eq!(room.list(&one, json!({"synced": true})), json!(["zoom"]));
+    assert_eq!(room.get(&one, json!({"key": "zoom"})), 3);
+
+    room.set(&one, json!({"key": "zoom", "value": 4, "sync": false}))
+        .unwrap();
+    assert_eq!(room.logged("own"), 0);
+    assert_eq!(room.get(&one, json!({"key": "zoom"})), 4);
+    room.set(&one, json!({"key": "zoom", "value": 5})).unwrap();
+    assert_eq!(room.get(&one, json!({"key": "zoom"})), 5);
+    assert_eq!(room.list(&one, json!({"synced": false})), json!(["zoom"]));
+}
+
+#[test]
+fn deleting_takes_it_from_everywhere_and_says_whether_there_was_any() {
+    let room = Room::new();
+    let one = board(BOTH);
+    let task = json!({"task": room.task()});
+    for of in [json!(null), task] {
+        for sync in [true, false] {
+            let mut args = json!({"key": "column", "value": "doing", "sync": sync});
+            let mut named = json!({"key": "column"});
+            if !of.is_null() {
+                args["of"] = of.clone();
+                named["of"] = of.clone();
+            }
+            room.set(&one, args).unwrap();
+            let gone = room.call(&one, Method::StoreDelete, named.clone()).unwrap();
+            assert_eq!(gone, json!({"deleted": true}));
+            assert_eq!(room.get(&one, named.clone()), Value::Null);
+            let gone = room.call(&one, Method::StoreDelete, named).unwrap();
+            assert_eq!(gone, json!({"deleted": false}));
+        }
+    }
+    assert_eq!(room.logged("own"), 0);
+}
+
+#[test]
+fn one_name_hangs_apart_from_each_thing() {
+    let room = Room::new();
+    let one = board(BOTH);
+    let (_, doc) = room.doc();
+    let things = [
+        json!({"task": room.task()}),
+        json!({"doc": doc}),
+        json!({"doc": doc, "entry": "e7h2k9m4p1"}),
+        json!({"folder": room.folder()}),
+    ];
+    room.set(&one, json!({"key": "n", "value": "loose"}))
+        .unwrap();
+    for (n, of) in things.iter().enumerate() {
+        let args = json!({"key": "n", "value": n, "of": of, "sync": n % 2 == 0});
+        room.set(&one, args).unwrap();
+    }
+    for (n, of) in things.iter().enumerate() {
+        assert_eq!(room.get(&one, json!({"key": "n", "of": of})), n);
+        assert_eq!(room.list(&one, json!({"of": of})), json!(["n"]));
+    }
+    assert_eq!(room.get(&one, json!({"key": "n"})), "loose");
+    assert_eq!(room.list(&one, json!({})), json!(["n"]));
+}
+
+#[test]
+fn all_of_it_comes_in_pages_that_leave_nothing_out_whatever_it_hangs_from() {
+    let room = Room::new();
+    let one = board(BOTH);
+    let (_, doc) = room.doc();
+    let long = "x".repeat(15_000);
+    let mut kept = 0;
+    let folder = json!({"folder": room.folder()});
+    let entry = json!({"doc": doc, "entry": "e7h2k9m4p1"});
+    for of in [
+        json!({"task": room.task()}),
+        json!({"doc": doc}),
+        entry,
+        folder,
+    ] {
+        for n in 0..12 {
+            // One that ends in a space is still itself when a page ends in it.
+            let args = json!({"key": format!("k{n} "), "value": long, "of": of});
+            room.set(&one, args).unwrap();
+            kept += 1;
+        }
+    }
+    for n in 0..12 {
+        room.set(&one, json!({"key": format!("k{n} "), "value": long}))
+            .unwrap();
+        kept += 1;
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let (mut told, mut pages) = (0, 0);
+    let mut args = json!({});
+    loop {
+        let page = room.all(&one, args);
+        for card in page["items"].as_array().unwrap() {
+            told += 1;
+            seen.insert(format!("{} {}", card["of"], card["key"]));
+        }
+        pages += 1;
+        assert!(pages < 20);
+        match page["next"].as_str() {
+            Some(next) => args = json!({"after": next}),
+            None => break,
+        }
+    }
+    assert!(pages > 1);
+    assert_eq!((told, seen.len()), (kept, kept));
+    let named = room.all(&one, json!({"key": "k3 "}));
+    assert_eq!(named["items"].as_array().unwrap().len(), 5);
+}
+
+#[test]
+fn with_only_what_travels_nothing_of_this_computer_is_seen_or_touched() {
+    let room = Room::new();
+    let (own, synced) = (board(OWN_ONLY), board(SYNCED_ONLY));
+    let task = json!({"task": room.task()});
+    room.set(&own, json!({"key": "secret", "value": 1}))
+        .unwrap();
+    room.set(&own, json!({"key": "secret", "value": 1, "of": task}))
+        .unwrap();
+    for named in [
+        json!({"key": "secret"}),
+        json!({"key": "secret", "of": task}),
+    ] {
+        assert_eq!(room.get(&synced, named.clone()), Value::Null);
+        let gone = room.call(&synced, Method::StoreDelete, named.clone());
+        assert_eq!(gone.unwrap(), json!({"deleted": false}));
+        assert_eq!(room.get(&own, named), 1);
+    }
+    assert_eq!(room.list(&synced, json!({})), json!([]));
+    assert_eq!(room.all(&synced, json!({}))["items"], json!([]));
+    let stays = json!({"key": "a", "value": 1, "sync": false});
+    assert_eq!(why(room.set(&synced, stays)), Refused::Denied);
+
+    // The road that knows nothing of what travels never opens the store with it.
+    let paths = held(&room.session).paths.clone();
+    let state = held(&room.session).state.clone();
+    for (method, args) in [
+        (Method::StoreGet, json!({"key": "secret"})),
+        (Method::StoreList, json!({})),
+        (Method::StoreDelete, json!({"key": "secret"})),
+        (Method::StoreSet, json!({"key": "secret", "value": 2})),
+    ] {
+        let said = answer_in(&state, &paths, &synced, method, &args);
+        assert!(said.is_err(), "{method:?}");
+    }
+    assert_eq!(room.get(&own, json!({"key": "secret"})), 1);
+}
+
+#[test]
+fn without_store_synced_nothing_that_travels_is_seen_or_written() {
+    let room = Room::new();
+    let (own, both) = (board(OWN_ONLY), board(BOTH));
+    room.set(&both, json!({"key": "far", "value": 1, "sync": true}))
+        .unwrap();
+    assert_eq!(room.get(&own, json!({"key": "far"})), Value::Null);
+    assert_eq!(room.all(&own, json!({}))["items"], json!([]));
+    let goes = json!({"key": "far", "value": 2, "sync": true});
+    assert_eq!(why(room.set(&own, goes)), Refused::Denied);
+    room.call(&own, Method::StoreDelete, json!({"key": "far"}))
+        .unwrap();
+    assert_eq!(room.get(&both, json!({"key": "far"})), 1);
+    let none = board(&["tasks.read"]);
+    assert_eq!(
+        why(room.call(&none, Method::StoreList, json!({}))),
+        Refused::Denied
+    );
+}
+
+#[test]
+fn what_it_may_not_read_is_as_if_it_were_not_there() {
+    let room = Room::new();
+    let (sees, blind) = (board(BOTH), board(&["store.own", "store.synced"]));
+    let (_, doc) = room.doc();
+    let things = [
+        json!({"task": room.task()}),
+        json!({"doc": doc}),
+        json!({"doc": doc, "entry": "e7h2k9m4p1"}),
+        json!({"folder": room.folder()}),
+    ];
+    for of in &things {
+        let args = json!({"key": "n", "value": 1, "of": of, "sync": true});
+        room.set(&sees, args.clone()).unwrap();
+        assert_eq!(why(room.set(&blind, args)), Refused::Missing);
+        for method in [Method::StoreGet, Method::StoreDelete] {
+            let said = room.call(&blind, method, json!({"key": "n", "of": of}));
+            assert_eq!(why(said), Refused::Missing);
+        }
+        let said = room.call(&blind, Method::StoreList, json!({"of": of}));
+        assert_eq!(why(said), Refused::Missing);
+    }
+    assert_eq!(room.all(&blind, json!({}))["items"], json!([]));
+    assert_eq!(
+        room.all(&sees, json!({}))["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    let nowhere = json!({"key": "n", "of": {"task": Ulid::generate()}});
+    assert_eq!(
+        why(room.call(&sees, Method::StoreGet, nowhere)),
+        Refused::Missing
+    );
+    let text = json!({"key": "n", "value": 1, "of": {"doc": doc, "version": "v1"}});
+    assert_eq!(why(room.set(&sees, text)), Refused::Invalid);
+}
+
+#[test]
+fn what_hung_from_a_task_leaves_with_it() {
+    let room = Room::new();
+    let one = board(BOTH);
+    let task = room.task();
+    for sync in [true, false] {
+        let key = format!("k{sync}");
+        let args = json!({"key": key, "value": 1, "of": {"task": task}, "sync": sync});
+        room.set(&one, args).unwrap();
+    }
+    room.commit(Op::TaskDelete { id: task });
+    assert_eq!(room.all(&one, json!({}))["items"], json!([]));
+    let other = json!({"task": room.task()});
+    room.set(&one, json!({"key": "n", "value": 1, "of": other}))
+        .unwrap();
+    let kept = plugin_aside::read(&room.private(), &one.id).unwrap();
+    assert_eq!(kept.all().count(), 1);
+}
+
+#[test]
+fn a_plugin_reaches_no_drawer_of_tisty_s_and_nothing_of_another() {
+    let room = Room::new();
+    let one = board(BOTH);
+    room.commit(Op::OwnKept {
+        d: OwnKept {
+            whose: whose(&one),
+            drawer: "mirror".to_owned(),
+            of: None,
+            key: "union".to_owned(),
+            value: Some(json!("x")),
+        },
+    });
+    assert_eq!(room.get(&one, json!({"key": "union"})), Value::Null);
+    assert_eq!(room.list(&one, json!({})), json!([]));
+    assert_eq!(room.all(&one, json!({}))["items"], json!([]));
+    room.call(&one, Method::StoreDelete, json!({"key": "union"}))
+        .unwrap();
+    room.set(&one, json!({"key": "union", "value": 1, "sync": true}))
+        .unwrap();
+    room.set(&one, json!({"key": "union", "value": 1, "sync": false}))
+        .unwrap();
+    assert_eq!((room.logged("mirror"), room.logged("own")), (1, 0));
+
+    room.set(&one, json!({"key": "far", "value": 1, "sync": true}))
+        .unwrap();
+    let published = Installed {
+        provenance: Provenance::Listed,
+        ..board(BOTH)
+    };
+    let other = plugin("other-board", BOTH);
+    for stranger in [published, other] {
+        assert_eq!(room.get(&stranger, json!({"key": "far"})), Value::Null);
+    }
+}
+
+#[test]
+fn taken_back_it_stays_whole_here_and_there_and_given_again_it_does_not_come_back_from_the_dead() {
+    let room = Room::new();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    let of = json!({"task": room.task()});
+    room.set(&both, json!({"key": "a", "value": 1, "sync": true}))
+        .unwrap();
+    room.set(
+        &both,
+        json!({"key": "b", "value": 2, "of": of, "sync": true}),
+    )
+    .unwrap();
+    crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
+    assert_eq!(room.logged("own"), 2);
+    assert_eq!(room.get(&own, json!({"key": "a"})), 1);
+    assert_eq!(room.get(&own, json!({"key": "b", "of": of})), 2);
+    room.set(&own, json!({"key": "a", "value": 9})).unwrap();
+    assert_eq!(room.get(&own, json!({"key": "a"})), 9);
+
+    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    assert_eq!(room.get(&both, json!({"key": "a"})), 9);
+    room.call(&both, Method::StoreDelete, json!({"key": "b", "of": of}))
+        .unwrap();
+    assert_eq!(room.get(&own, json!({"key": "b", "of": of})), Value::Null);
+}
+
+#[test]
+fn each_limit_says_which_it_is() {
+    let room = Room::new();
+    let one = board(BOTH);
+    let big = "x".repeat(17_000);
+    let args = json!({"key": "big", "value": big, "sync": true});
+    assert_eq!(why(room.set(&one, args)), Refused::TooBig);
+    room.set(&one, json!({"key": "big", "value": big})).unwrap();
+
+    let words = "x".repeat(16_000);
+    let kept = |key: String, value: String| Op::OwnKept {
+        d: OwnKept {
+            whose: whose(&one),
+            drawer: OWN.to_owned(),
+            of: None,
+            key,
+            value: Some(json!(value)),
+        },
+    };
+    let many = (0..65).map(|n| kept(format!("k{n}"), words.clone()));
+    held(&room.session).commit_all(many.collect()).unwrap();
+    let said = room
+        .set(&one, json!({"key": "more", "value": words, "sync": true}))
+        .unwrap_err();
+    assert_eq!(
+        (said.why, said.data),
+        (Refused::Full, Some(json!({"kind": "full"})))
+    );
+
+    let again = (0..200).map(|n| kept("k0".to_owned(), format!("{n}{words}")));
+    held(&room.session).commit_all(again.collect()).unwrap();
+    let said = room
+        .set(&one, json!({"key": "k0", "value": words, "sync": true}))
+        .unwrap_err();
+    let data = said.data.unwrap();
+    assert_eq!((said.why, &data["kind"]), (Refused::Full, &json!("quota")));
+    assert!(data["untilAt"].as_str().unwrap().ends_with("T00:00:00Z"));
+}
+
+#[test]
+fn a_file_that_cannot_be_read_shuts_nothing_and_is_set_apart_as_it_was() {
+    let room = Room::new();
+    let one = board(BOTH);
+    let of = json!({"task": room.task()});
+    room.set(&one, json!({"key": "zoom", "value": 2})).unwrap();
+    let at = crate::plugin_own::aside(&room.private(), &one.id);
+    std::fs::write(&at, "torn").unwrap();
+    assert_eq!(room.get(&one, json!({"key": "zoom"})), 2);
+    room.set(&one, json!({"key": "n", "value": 1, "of": of}))
+        .unwrap();
+    assert_eq!(room.get(&one, json!({"key": "n", "of": of})), 1);
+    let unread = crate::plugin_own::unread(&at);
+    assert_eq!(std::fs::read(&unread).unwrap(), b"torn");
+    crate::plugin_own::forget(&room.private(), &one.id).unwrap();
+    assert!(!at.exists() && !unread.exists());
+}
+
+#[test]
+fn what_is_kept_here_after_it_was_synced_elsewhere_still_stands_once_both_are_seen() {
+    let room = Room::new();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    room.set(&both, json!({"key": "zoom", "value": 1, "sync": true}))
+        .unwrap();
+    room.set(&own, json!({"key": "zoom", "value": 5})).unwrap();
+    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    assert_eq!(room.get(&both, json!({"key": "zoom"})), 5);
+}
+
+#[test]
+fn a_version_tisty_brings_without_store_synced_leaves_a_copy_here() {
+    let room = Room::new();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    room.set(&both, json!({"key": "a", "value": 1, "sync": true}))
+        .unwrap();
+    let cache = held(&room.session).paths.plugins();
+    let records = cache.join(tisty_plugin::record::RECORDS);
+    std::fs::create_dir_all(&records).unwrap();
+    let said = serde_json::to_vec(&own).unwrap();
+    std::fs::write(records.join("kanban-board.json"), said).unwrap();
+    crate::plugin_synced::settled(&held(&room.session), &[both], &cache);
+    assert_eq!(room.get(&own, json!({"key": "a"})), 1);
+}
+
+#[test]
+fn a_write_that_waited_while_the_plugin_was_removed_leaves_nothing() {
+    let room = Room::new();
+    let one = board(BOTH);
+    let asked = std::cell::Cell::new(0);
+    let removed_meanwhile = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 1
+    };
+    let args = json!({"key": "a", "value": 1, "sync": true});
+    let said = call_until(
+        &room.session,
+        &one,
+        Method::StoreSet,
+        &args,
+        &removed_meanwhile,
+    );
+    assert_eq!(why(said), Refused::Cancelled);
+    assert_eq!(room.logged("own"), 0);
+}
+
+#[test]
+fn what_stands_here_over_the_others_is_taken_from_them_only_when_told_to() {
+    let room = Room::new();
+    let (both, own) = (board(BOTH), board(OWN_ONLY));
+    room.set(&both, json!({"key": "zoom", "value": 1, "sync": true}))
+        .unwrap();
+    room.set(&own, json!({"key": "zoom", "value": 5})).unwrap();
+    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    room.set(&both, json!({"key": "zoom", "value": 6})).unwrap();
+    assert_eq!(room.get(&both, json!({"key": "zoom"})), 6);
+    assert_eq!(room.logged("own"), 1);
+    room.set(&both, json!({"key": "zoom", "value": 7, "sync": false}))
+        .unwrap();
+    assert_eq!(room.get(&both, json!({"key": "zoom"})), 7);
+    assert_eq!(room.logged("own"), 0);
+}

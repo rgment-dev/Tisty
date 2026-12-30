@@ -935,6 +935,18 @@ fn what_opens_nothing_hides_nothing_after_it() {
             "user, password, host\nthe three of them, as always, are needed\n",
             "as always",
         ),
+        (
+            "pub password: &'static str,\npub port: u16,\nrun(1, 2, 3)\n",
+            "pub port: u16,\nrun(1, 2, 3)",
+        ),
+        (
+            "Rotar `DB_PASSWORD=` en el .env\nluego, abc12345, y ya\n",
+            "luego, abc12345, y ya",
+        ),
+        (
+            "\"user\", \"password\",\none\ntwo\nthree\nfour\nfive\nrun(one, abc12345, two)\n",
+            "run(one, abc12345, two)",
+        ),
     ] {
         let said = hid(text);
         assert!(said.text.contains(kept), "{}", said.text);
@@ -1052,4 +1064,416 @@ fn a_line_of_a_list_may_hold_several_and_a_name_ends_it() {
     );
     let open = hid("\"passwords\": [\n\"build\": \"abc12345\"\n\"other\": \"xyz98765\"\n");
     assert!(open.found.is_empty(), "{}", open.text);
+}
+
+// Each text with what must not be left of it: all that is left in any of them, not only in the first.
+fn still_there(cases: &[(&str, &str)]) {
+    let left: Vec<(&str, String)> = cases
+        .iter()
+        .map(|(text, gone)| (*gone, hid(text).text))
+        .filter(|(gone, said)| said.contains(gone))
+        .collect();
+    assert!(
+        left.is_empty(),
+        "{} of {}: {left:#?}",
+        left.len(),
+        cases.len()
+    );
+}
+
+#[test]
+fn a_line_looked_at_as_many_times_as_it_may_be_keeps_what_was_found() {
+    let nested = format!(
+        r#"password="to password='to password="to password='to password="to a'b password=Tro"ub4dor3xK zz9zz" zz9zz' zz9zz" zz9zz' zz9zz" {TOKEN}"#
+    );
+    still_there(&[(&nested, TOKEN)]);
+}
+
+#[test]
+fn a_row_of_another_shape_does_not_uncover_the_ones_after_it() {
+    let table = |between: &str| {
+        format!(
+            "name,url,username,password,note\n{between}\nBank,https://b.example,me,h4nsel4ndGretel,\n"
+        )
+    };
+    let two_lines = table("Shop,https://a.example,me,Tr0ub4dor3xK,\"one\ntwo\"");
+    still_there(&[
+        (&two_lines, "h4nsel4ndGretel"),
+        (&table(""), "h4nsel4ndGretel"),
+        (&table("note"), "h4nsel4ndGretel"),
+        (&format!("password=\"\n{two_lines}"), "h4nsel4ndGretel"),
+        (
+            &table("A,https://a.example,me,x9x9,5\" wide"),
+            "h4nsel4ndGretel",
+        ),
+    ]);
+}
+
+#[test]
+fn a_table_goes_on_while_its_rows_do_and_no_longer() {
+    let row = "me,h4nsel4ndGretel,\n";
+    let trailing = format!("user,password\n{}", row.repeat(40));
+    let rows = "Bank,https://b.example,me,h4nsel4ndGretel,\n".repeat(9);
+    let note = "Shop,https://a.example,me,x9x9,\"one\nuser, password\nmore\"\n";
+    let within = format!("name,url,username,password,note\n{note}{rows}");
+    still_there(&[(&trailing, "h4nsel4ndGretel"), (&within, "h4nsel4ndGretel")]);
+
+    let words = "then, as it was9said, nothing\n";
+    let open = "name,url,username,password,note\nShop,https://a.example,me,Tr0ub4dor3xK,\"one\n";
+    let said = hid(&format!("{open}{}", words.repeat(120))).text;
+    assert!(said.ends_with(&words.repeat(40)), "{said}");
+}
+
+#[test]
+fn a_command_that_goes_on_in_the_next_line_is_one_command() {
+    still_there(&[
+        ("curl https://example.com \\\n  -u admin:Tr0ub4dor3xK\n", T),
+        ("mysql \\\n  -pTr0ub4dor3xK shop\n", T),
+        ("docker login \\\n  -p Tr0ub4dor3xK\n", T),
+        ("sshpass \\\n  -p Tr0ub4dor3xK ssh me@host\n", T),
+    ]);
+}
+
+#[test]
+fn a_wrapped_private_key_is_hidden_past_its_first_line() {
+    let first = format!("LS0tLS1CRUdJTiBSU0Eg{}", "QUJD".repeat(14));
+    still_there(&[(&format!("{first}\n{ROW}\n{ROW}\n"), ROW)]);
+}
+
+#[test]
+fn a_password_between_quotes_in_a_command_goes_whole() {
+    still_there(&[
+        ("curl -u 'admin:Tr0|ub4dor3xK' https://x", "ub4dor3xK"),
+        ("mysql -p'Tr0ub4 dor3xK' shop", "dor3xK"),
+        ("curl don't -u me:Tr0ub4dor3xK don't", T),
+    ]);
+}
+
+#[test]
+fn a_hard_space_is_a_space() {
+    still_there(&[
+        ("password:\u{a0}Tr0ub4dor3xK", T),
+        ("password\u{a0}: Tr0ub4dor3xK", T),
+    ]);
+}
+
+#[test]
+fn contrasena_is_read_however_its_letter_was_written() {
+    still_there(&[
+        (&words(b"Contrase\xf1a: Tr0ub4dor3xK"), T),
+        ("Contrasen\u{303}a: Tr0ub4dor3xK", T),
+    ]);
+}
+
+#[test]
+fn a_token_with_the_signs_of_base64_goes_whole() {
+    still_there(&[(
+        "sntrys_eyJpYXQiOjE2ODczMzY1NDN9==_Zm9vYmFyYmF6cXV4MTIzNDU2",
+        "Zm9vYmFy",
+    )]);
+}
+
+#[test]
+fn a_value_of_two_lines_between_quotes_goes_whole() {
+    still_there(&[
+        ("export DB_PASSWORD=\"abc123\nTr0ub4dor3xK\"\n", T),
+        ("\"password\": \"first\nTr0ub4dor3xK\"\n", T),
+    ]);
+}
+
+#[test]
+fn the_short_last_row_of_a_key_behind_a_prefix_is_hidden() {
+    let open = dashed("BEGIN PRIVATE KEY");
+    let text = format!("// {open}\n// {ROW}\n// abcDEF123xyz=\n");
+    still_there(&[(&text, "abcDEF123xyz=")]);
+}
+
+#[test]
+fn a_colour_inside_a_token_does_not_uncover_it() {
+    let text = "\u{1b}[31mghp_\u{1b}[mFAKEsecretTOKEN1234567890abcdefgh";
+    still_there(&[(text, "FAKEsecretTOKEN")]);
+}
+
+#[test]
+fn a_quote_in_the_password_of_an_address_does_not_uncover_it() {
+    still_there(&[("postgres://me:Tr0'ub4dor3xK@db/shop", "ub4dor3xK")]);
+}
+
+#[test]
+fn every_value_of_an_env_goes_whatever_ends_its_lines() {
+    let every = |text: &str| veiled(text, Hides::Every, &seal()).text;
+    let returns = every("# shop\rNAME=secretword\n");
+    let quoted = every("#P=\"first\n#second horse\"\n");
+    let left = [
+        returns.contains("secretword"),
+        quoted.contains("second horse"),
+    ];
+    assert_eq!(left, [false; 2], "{returns:?} {quoted:?}");
+}
+
+#[test]
+fn a_key_between_quotes_in_an_env_does_not_swallow_what_follows() {
+    let text = format!(
+        "A=\"{}\n{ROW}\n{}\"\nB=1\nC=2\n",
+        dashed("BEGIN PRIVATE KEY"),
+        dashed("END PRIVATE KEY")
+    );
+    let said = veiled(&text, Hides::Every, &seal());
+    assert_eq!(names(&said), ["A", "B", "C"]);
+}
+
+#[test]
+fn a_long_run_of_spaces_costs_as_much_as_it_is_long() {
+    let took = |size: usize| {
+        let text = format!(
+            "{}{}",
+            "password=a ".repeat(size / 22),
+            " ".repeat(size / 2)
+        );
+        let once = || {
+            let began = std::time::Instant::now();
+            hid(&text);
+            began.elapsed()
+        };
+        (0..3).map(|_| once()).min().unwrap()
+    };
+    let (short, long) = (took(16 * 1024), took(64 * 1024));
+    assert!(
+        long < short * 10 || long.as_millis() < 50,
+        "{short:?} {long:?}"
+    );
+}
+
+#[test]
+fn a_mark_stays_one_when_json_spells_its_dots() {
+    let said = hid(&format!("a {TOKEN}")).text;
+    assert!(holds_a_mark(&said.replace('•', "\\u2022")));
+}
+
+struct Drawn(u64);
+
+impl Drawn {
+    fn next(&mut self, most: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(self.0 >> 33).unwrap() % most
+    }
+
+    fn one<'a>(&mut self, all: &[&'a str]) -> &'a str {
+        all[self.next(all.len())]
+    }
+
+    fn word(&mut self, of: &str, long: usize) -> String {
+        let of: Vec<char> = of.chars().collect();
+        (0..long).map(|_| of[self.next(of.len())]).collect()
+    }
+
+    // Upper, lower and a digit in every eight, so any piece of it reads as part of one.
+    fn mixed(&mut self, long: usize) -> String {
+        let of = [
+            "ABCDEFGHJKLMNPQRSTUVWXYZ",
+            "abcdefghijkmnpqrstuvwxyz",
+            "23456789",
+        ];
+        (0..long).map(|nth| self.word(of[nth % 3], 1)).collect()
+    }
+
+    fn noise(&mut self, most: usize) -> String {
+        let many = self.next(most);
+        (0..many).map(|_| self.one(PIECES)).collect()
+    }
+}
+
+// Four letters in a row of it that what surrounds it did not have.
+fn left_of(secret: &str, around: &str, said: &str) -> Option<String> {
+    let all: Vec<char> = secret.chars().collect();
+    all.windows(4)
+        .map(|four| four.iter().collect::<String>())
+        .find(|four| said.contains(four.as_str()) && !around.contains(four.as_str()))
+}
+
+const NAMES: &[&str] = &[
+    "password",
+    "DB_PASSWORD",
+    "smtpPassword",
+    "Contraseña",
+    "Contrasen\u{303}a",
+    "mot_de_passe_password",
+    "PGPASSWORD",
+    "app.password",
+    "db-passwd",
+    "API_SECRET",
+    "client_secret",
+    "apiKey",
+    "ACCESS_TOKEN",
+];
+// How a value is given to its name, {N} and {S}.
+const GIVEN: &[&str] = &[
+    "{N}={S}",
+    "{N} = {S}",
+    "{N}: {S}",
+    "{N}:{S}",
+    "{N}:\t{S}",
+    "{N}:\u{a0}{S}",
+    "{N}\u{a0}: {S}",
+    "{N}:\u{2003}{S}",
+    "{N}=\"{S}\"",
+    "{N} = '{S}'",
+    "\"{N}\": \"{S}\"",
+    "'{N}' => '{S}',",
+    "{N} := \"{S}\"",
+    "export {N}={S}",
+    "export {N}='{S}'",
+    "- {N}: {S}",
+    "> {N}: {S}",
+    "    {N}: \"{S}\"",
+    "{N}: |\n  {S}\nafter: 1",
+    "{N}=\"first\n{S}\"",
+    "{N}='first\n{S}\nthird'",
+    "\"{N}\": \"first\n{S}\"",
+    "<{N}>{S}</{N}>",
+    "tool --{N} {S} --go",
+    "tool --{N}={S}",
+    "\u{1b}[31m{N}\u{1b}[0m={S}",
+    "{N}=\u{1b}[31m{S}\u{1b}[0m",
+    "\u{200b}{N}: {S}",
+    "{\"name\":\"{N}\",\"value\":\"{S}\"}",
+];
+// A secret where no name stands beside it.
+const PLACED: &[&str] = &[
+    "curl -u me:{S} https://example.com",
+    "curl https://example.com -u 'me:{S}'",
+    "curl \\\n  https://example.com \\\n  -u me:{S}",
+    "curl https://example.com -u \\\n  \"me:{S}\"",
+    "mysql -u root -p{S} shop",
+    "mysql -p'{S}' shop",
+    "mysql -u root \\\n -p{S} \\\n shop",
+    "sshpass -p '{S}' ssh me@example.com",
+    "docker login -u me \\\n -p {S}",
+    "redis-cli -a {S} ping",
+    "postgres://me:{S}@db/shop",
+    "https://me:{S}@example.com/x?y=1",
+    "name,url,username,password,note\nShop,https://a.example,me,{S},one",
+    "name,url,username,password,note\nA,https://a.example,me,x9x9,\"one\ntwo\"\nB,https://b.example,me,{S},",
+    "name,url,username,password,note\nA,https://a.example,me,x9x9,5\" wide\nB,https://b.example,me,{S},",
+    "name,url,username,password\n\nB,https://b.example,me,{S}",
+    "url,username,password\na,b,c,\na,b,c,\na,b,c,\na,b,c,\na,b,c,\nhttps://b.example,me,{S},",
+    "url,username,password,note\na,b,c,\"one\nuser, password\n\"\na,b,c,\na,b,c,\na,b,c,\na,b,c,\na,b,{S},",
+    "name,url,username,password\nB, and C,https://b.example,me,{S}",
+    "| user | password |\n|---|---|\n| a\\|b | x9x9 |\n| me | {S} |",
+    "| user | password |\n|---|---|\n| a|b | {S} |",
+];
+
+#[test]
+fn a_secret_drawn_at_random_never_shows() {
+    let mut drawn = Drawn(11);
+    let mut left = Vec::new();
+    for round in 0..5_000 {
+        let long = 8 + drawn.next(24);
+        let mut secret = drawn.mixed(long);
+        let line = if round % 3 == 0 {
+            // What gives itself away does so with anything beside it.
+            let start = drawn.one(&["ghp_", "glpat-", "xoxb-", "sk_live_", "AKIA", "npm_"]);
+            secret = drawn.mixed(36);
+            let before = drawn.one(&[
+                " ", "\"", "'", "=", ":", "(", "\n", "\t", "/", "|", "\\n", ",",
+            ]);
+            let after = drawn.one(&[
+                "",
+                " ",
+                "\"",
+                "'",
+                ")",
+                "\n",
+                "|",
+                "\\",
+                "\\n",
+                ",",
+                "\u{1b}[0m",
+            ]);
+            let (one, other) = (drawn.noise(8), drawn.noise(8));
+            format!("{one}{before}{start}{secret}{after}{other}")
+        } else {
+            let one = if round % 3 == 1 { GIVEN } else { PLACED };
+            let written = drawn.one(one);
+            // A sign in the middle, as those a person makes up have; between quotes, any of them.
+            let mut signs = vec![
+                "", "!", "@", "#", "$", "%", "+", "/", ".", "-", "_", "~", "^", "*",
+            ];
+            if ["'{S}'", "\"{S}\"", ":{S}'", ":{S}\""]
+                .iter()
+                .any(|one| written.contains(one))
+            {
+                signs.extend(["|", ";", "&", ",", ")", "]", "}", "=", ":", "<", ">", "?"]);
+            }
+            let sign = drawn.one(&signs);
+            let middle = 4 + drawn.next(long - 7);
+            secret.insert_str(middle, sign);
+            let name = drawn.one(NAMES);
+            written.replace("{N}", name).replace("{S}", &secret)
+        };
+        let text = format!("{}\n{line}\n{}", drawn.noise(12), drawn.noise(12));
+        let around = text.replace(&secret, " ");
+        let inside = serde_json::json!({ "said": text, "kept": "w" }).to_string();
+        let deeper = serde_json::json!({ "said": inside, "kept": "w" }).to_string();
+        for text in [&text, &inside, &deeper] {
+            let said = hid(text).text;
+            if let Some(four) = left_of(&secret, &around, &said) {
+                left.push(format!("{secret} ({four}) {text:?}\n  -> {said:?}"));
+                break;
+            }
+        }
+    }
+    let shown = left.iter().take(12).cloned().collect::<Vec<_>>().join("\n");
+    assert!(left.is_empty(), "{}:\n{shown}", left.len());
+}
+
+#[test]
+fn a_private_key_drawn_at_random_never_shows() {
+    let mut drawn = Drawn(13);
+    let mut left = Vec::new();
+    for _ in 0..2_000 {
+        let long = drawn.one(&["64", "76", "48"]).parse().unwrap();
+        let rows: Vec<String> = (0..2 + drawn.next(4)).map(|_| drawn.mixed(long)).collect();
+        let few = 4 + drawn.next(40);
+        let last = format!("{}{}", drawn.mixed(few), drawn.one(&["", "=", "=="]));
+        let kind = drawn.one(&["", "RSA ", "EC ", "OPENSSH ", "ENCRYPTED "]);
+        let wrapped = drawn.next(4) == 0;
+        let head = match wrapped {
+            true => format!("LS0tLS1CRUdJTiBSU0Eg{}", drawn.mixed(56)),
+            false => dashed(&format!("BEGIN {kind}PRIVATE KEY")),
+        };
+        let mut lines = vec![head];
+        lines.extend(rows.iter().cloned());
+        lines.push(last.clone());
+        if !wrapped && drawn.next(2) == 0 {
+            lines.push(dashed(&format!("END {kind}PRIVATE KEY")));
+        }
+        let before = match wrapped {
+            true => drawn.one(&["", "  ", "> "]),
+            false => drawn.one(&["", "    ", "// ", "# ", "> ", "10:42:07 shop ", " * ", "| "]),
+        };
+        let ends = drawn.one(&["\n", "\r\n"]);
+        let said: String = lines
+            .iter()
+            .map(|one| format!("{before}{one}{ends}"))
+            .collect();
+        let text = format!("{}\n{said}after all\n{}", drawn.noise(8), drawn.noise(8));
+        let inside = serde_json::json!({ "said": text, "kept": "w" }).to_string();
+        for text in [&text, &inside] {
+            let said = hid(text).text;
+            let shows = rows
+                .iter()
+                .chain([&last])
+                .find(|one| said.contains(one.as_str()));
+            if let Some(one) = shows {
+                left.push(format!("{one} {text:?}\n  -> {said:?}"));
+                break;
+            }
+        }
+    }
+    let shown = left.iter().take(8).cloned().collect::<Vec<_>>().join("\n");
+    assert!(left.is_empty(), "{}:\n{shown}", left.len());
 }

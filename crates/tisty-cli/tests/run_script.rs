@@ -4,7 +4,7 @@ use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use tisty_core::hook_runs::{self, Outcome};
-use tisty_core::scripts::{Place, Rest, Wanted, approve, set_rest};
+use tisty_core::scripts::{Distro, Place, Rest, Wanted, approve, set_rest};
 use tisty_core::{Config, Paths};
 use tisty_platform::{Current, Facts};
 use tisty_plugin::health::{Fault, Marks};
@@ -151,6 +151,7 @@ impl Home {
             name: NAME.to_string(),
             script: script.to_string(),
             place,
+            distro: None,
             seconds,
         };
         approve(&self.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
@@ -669,6 +670,38 @@ fn calls_tisty(room: &Path) {
 }
 
 #[test]
+fn what_a_script_writes_through_another_program_comes_whole() {
+    let home = Home::new();
+    home.approves("exec > >(sleep 2; sed s/x/y/)\necho x\nexit 3\n");
+
+    let out = home.call();
+
+    assert_eq!(
+        (text(&out.stdout), out.status.code()),
+        ("y\n".into(), Some(3))
+    );
+}
+
+#[test]
+fn what_a_script_leaves_holding_its_output_in_silence_does_not_hold_its_caller() {
+    let home = Home::new();
+    home.approves_for("echo x\nsleep 50 &\nexit 3\n", 60, None);
+    let began = Instant::now();
+
+    let out = home.call();
+
+    assert_eq!(
+        (text(&out.stdout), out.status.code()),
+        ("x\n".into(), Some(3))
+    );
+    assert!(
+        began.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        began.elapsed()
+    );
+}
+
+#[test]
 fn with_agents_off_a_caller_that_is_no_agent_still_runs_it() {
     let home = Home::new();
     home.approves(MARKS_THAT_IT_RAN);
@@ -712,4 +745,207 @@ fn with_agents_off_an_agent_that_calls_is_refused_without_breaking_it() {
     );
     assert_eq!(std::fs::read_to_string(home.at("code")).unwrap(), "Some(0)");
     assert!(!home.ran());
+}
+
+// A distro of this computer, by the id whoever runs these gives.
+fn live_distro() -> Option<Distro> {
+    let id = std::env::var("TISTY_WSL_ID").ok()?;
+    Some(Distro::of(&id).unwrap())
+}
+
+fn inside(distro: &Distro, words: &str) -> String {
+    let out = Command::new("wsl.exe")
+        .args(["-d", &distro.name, "--exec", "/bin/sh", "-c", words])
+        .output()
+        .unwrap();
+    text(&out.stdout)
+}
+
+impl Home {
+    fn approves_there(&self, distro: &Distro, script: &str, seconds: u32, place: Option<Place>) {
+        let wanted = Wanted {
+            owner: OWNER.to_string(),
+            name: NAME.to_string(),
+            script: script.to_string(),
+            place,
+            distro: Some(distro.clone()),
+            seconds,
+        };
+        approve(&self.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    }
+}
+
+#[test]
+fn a_distro_that_is_gone_is_told_and_its_script_never_runs_here() {
+    let home = Home::new();
+    let gone = Distro {
+        id: "0a1b2c3d-0000-4000-8000-000000000001".to_string(),
+        name: "Gone".to_string(),
+        user: "x".to_string(),
+    };
+    home.approves_there(&gone, MARKS_THAT_IT_RAN, 30, None);
+
+    loud(&home.call(), "is gone or did not answer");
+
+    assert!(!home.ran());
+    assert_eq!(home.calls()[0].outcome, Outcome::DistroUnread);
+}
+
+#[test]
+fn in_a_distro_every_byte_and_the_code_pass_and_nothing_is_left_there() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    home.approves_there(
+        &distro,
+        "cat\r\nuname -s >&2\r\necho \"$TISTY_PLUGIN $(id -un) $(pwd)\" >&2\r\nexit 7\r\n",
+        60,
+        None,
+    );
+    let heard = noise(300_000);
+
+    let out = home.call_with(&["run-script", "--name", KEY], heard.clone());
+
+    assert_eq!(out.status.code(), Some(7), "{}", text(&out.stderr));
+    assert!(out.stdout == heard, "{} bytes came out", out.stdout.len());
+    let said = text(&out.stderr);
+    let room = "/tmp/tisty-script.";
+    let begins = format!("Linux\n{OWNER} {} {room}", distro.user);
+    assert!(said.starts_with(&begins), "{said}");
+    assert_eq!(inside(&distro, &format!("ls -d {room}* 2>/dev/null")), "");
+}
+
+#[test]
+fn in_a_distro_that_was_stopped_it_runs_as_the_user_approved_and_what_it_pipes_comes_whole() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    let root = Distro {
+        user: "root".to_string(),
+        ..distro.clone()
+    };
+    for one in [distro, root] {
+        home.approves_there(&one, "exec > >(sed s/^/as-/)\nid -un\nexit 3\n", 60, None);
+        let stopped = Command::new("wsl.exe")
+            .args(["--terminate", &one.name])
+            .output();
+        assert!(stopped.unwrap().status.success());
+
+        let out = home.call();
+
+        assert_eq!(out.status.code(), Some(3), "{out:?}");
+        assert_eq!(text(&out.stdout), format!("as-{}\n", one.user));
+    }
+}
+
+#[test]
+fn in_a_distro_a_place_is_the_one_approved_or_nothing_runs() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    inside(
+        &distro,
+        "rm -rf /tmp/p; mkdir -p /tmp/p/work /tmp/p/other; ln -s work /tmp/p/link",
+    );
+    let share = format!(r"\\wsl.localhost\{}\tmp\p\link", distro.name);
+    let place = Place::within("p1", &distro, Path::new(&share)).unwrap();
+    home.approves_there(&distro, "pwd; : > ran\n", 60, Some(place));
+
+    assert_eq!(text(&home.call().stdout), "/tmp/p/work\n");
+    assert_eq!(inside(&distro, "ls /tmp/p/work"), "ran\n");
+
+    inside(&distro, "rm -r /tmp/p/work; ln -s other /tmp/p/work");
+    loud(&home.call(), "folder");
+    assert_eq!(inside(&distro, "ls /tmp/p/other"), "");
+    assert!(Place::within("p1", &distro, Path::new("/tmp/p/nothing")).is_err());
+    inside(&distro, "rm -rf /tmp/p");
+}
+
+// Each in a group of its own, as `timeout` makes too, and the same session.
+const LEAVES_ONE_THERE: &str = "set -m\nrm -f /tmp/asked /tmp/alive /tmp/begun\n\
+    ( trap : HUP; while [ ! -e /tmp/asked ]; do sleep 0.1; done; : > /tmp/alive ) </dev/null >/dev/null 2>&1 &\n\
+    : > /tmp/begun\ntrap : HUP\nsleep 60\n";
+
+fn stayed_there(distro: &Distro) -> bool {
+    inside(
+        distro,
+        "[ -e /tmp/begun ] && : > /tmp/asked; sleep 2; ls /tmp/alive 2>/dev/null",
+    )
+    .contains("alive")
+}
+
+#[test]
+fn in_a_distro_nothing_stays_alive_past_the_time_nor_once_tisty_is_killed() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    home.approves_there(&distro, LEAVES_ONE_THERE, 8, None);
+
+    let out = home.call();
+
+    assert_eq!(out.status.code(), Some(124), "{out:?}");
+    assert!(!stayed_there(&distro));
+
+    home.approves_there(&distro, LEAVES_ONE_THERE, 60, None);
+    inside(&distro, "rm -f /tmp/begun");
+    let mut child = home.start(&["run-script", "--name", KEY]);
+    let began = Instant::now();
+    while inside(&distro, "ls /tmp/begun 2>/dev/null").is_empty() {
+        assert!(began.elapsed() < LONG, "it never began");
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(!stayed_there(&distro));
+}
+
+#[test]
+fn in_a_distro_a_script_that_calls_its_own_line_does_not_loop_and_a_missing_interpreter_is_told() {
+    let Some(distro) = live_distro() else {
+        return;
+    };
+    let home = Home::new();
+    let tisty = spelled(Path::new(env!("CARGO_BIN_EXE_tisty")));
+    let (drive, rest) = tisty.split_once(':').unwrap();
+    let line = format!("/mnt/{}{rest}", drive.to_lowercase());
+    // The home of these tests is told by variables, which a distro does not hand on by itself.
+    let mut script = String::from("echo once\n");
+    for named in ["DATA", "CONFIG", "CACHE"] {
+        let at = home.root().join(named.to_lowercase());
+        script += &format!("export TISTY_{named}='{}'\n", at.display());
+        script += &format!("export WSLENV=\"$WSLENV:TISTY_{named}\"\n");
+    }
+    script += &format!("'{line}' run-script --name {KEY}\necho \"code $?\"\n");
+    home.approves_there(&distro, &script, 60, None);
+
+    let out = home.call();
+
+    assert_eq!(text(&out.stdout), "once\ncode 1\n", "{out:?}");
+    assert!(text(&out.stderr).contains("called itself"), "{out:?}");
+
+    let wanted = Wanted {
+        owner: OWNER.to_string(),
+        name: "s.ps1".to_string(),
+        script: "exit 0\n".to_string(),
+        place: None,
+        distro: Some(distro),
+        seconds: 60,
+    };
+    approve(&home.plugins(), &wanted, jiff::Timestamp::now()).unwrap();
+    // The caller's own folders must not lend the distro what it lacks.
+    std::fs::write(home.at("pwsh"), "#!/bin/sh\necho planted\n").unwrap();
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let with_it = std::iter::once(home.at("")).chain(std::env::split_paths(&path));
+    let out = home
+        .tisty(&["run-script", "--name", "tisty-caller:s.ps1"])
+        .env("PATH", std::env::join_paths(with_it).unwrap())
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(text(&out.stderr).contains("kind of script"), "{out:?}");
 }

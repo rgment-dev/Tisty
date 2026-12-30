@@ -40,7 +40,24 @@ export interface Door {
 }
 
 export const DOORS: Readonly<Record<string, Door>> = {
+  // activity
+  // clock
+  // device
+  // docs
   "docs.createFolder": { any: ["docs.organize"], does: "writes" },
   "docs.move": { any: ["docs.organize"], does: "writes" },
   "docs.setFields": { any: ["docs.organize"], does: "writes" },
+  // drafts
+  // files
+  // history
+  // live
+  // mirror
+  // network
+  // places
+  // processes
+  // reviews
+  // store
+  "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },
+  // talks
+  // tasks
 };
