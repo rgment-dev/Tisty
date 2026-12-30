@@ -195,6 +195,15 @@ impl Ways {
             && self.all().iter().all(|one| one.parts.len() == names.len())
     }
 
+    // Whole words said beside each other are all meant.
+    fn many(&self, values: &[&str]) -> bool {
+        let fits = |value: &&&str| {
+            let mut all = self.all().iter();
+            all.any(|one| one.caught(value).is_some_and(|taken| !taken.is_empty()))
+        };
+        values.iter().filter(fits).collect::<BTreeSet<_>>().len() > 1
+    }
+
     /// Whole words hold by any value of the field. Parts are taken only when one value alone fits, so nobody has to
     /// guess which one was meant.
     fn caught<'a>(&'a self, values: &[&'a str]) -> Option<Vec<(&'a str, &'a str)>> {
@@ -251,6 +260,26 @@ pub struct Beside(BTreeMap<String, Vec<Pattern>>);
 impl Beside {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// Whether one of its fields says twice, and not alike, what is asked of it or whose computer it is for. Nobody
+    /// can tell which was meant.
+    pub(super) fn torn(
+        &self,
+        wanted: &Wanted,
+        mark: Option<&ComputerMark>,
+        fields: &[Field],
+    ) -> bool {
+        self.0.keys().any(|key| {
+            let same = |other: &str| key.eq_ignore_ascii_case(other);
+            let values: Vec<&str> = (fields.iter())
+                .filter(|field| same(&field.key))
+                .flat_map(|field| field.values.iter().map(String::as_str))
+                .collect();
+            let asked = wanted.0.iter().find(|(key, _)| same(key));
+            asked.is_some_and(|(_, ways)| ways.many(&values))
+                || mark.is_some_and(|mark| same(&mark.field) && mark.computers(&values).len() > 1)
+        })
     }
 
     /// Whether one of its fields says something that is neither asked for nor allowed.
@@ -332,6 +361,11 @@ impl ComputerMark {
         keys.any(|key| key.eq_ignore_ascii_case(&self.field))
     }
 
+    fn computers<'a>(&'a self, values: &[&'a str]) -> BTreeSet<&'a str> {
+        let taken = values.iter().filter_map(|value| self.says.caught(value));
+        taken.flatten().map(|(_, computer)| computer).collect()
+    }
+
     /// Whether a header and the folder of its document say the same computer. One without the field goes as its folder.
     pub(super) fn agrees(&self, fields: &[Field], folder: Option<&DeviceId>) -> bool {
         if !self.is_in(fields) {
@@ -340,11 +374,10 @@ impl ComputerMark {
         let there = fields
             .iter()
             .filter(|one| one.key.eq_ignore_ascii_case(&self.field));
-        let said: BTreeSet<&str> = there
-            .flat_map(|one| &one.values)
-            .filter_map(|value| self.says.caught(value)?.first().map(|(_, taken)| *taken))
+        let values: Vec<&str> = there
+            .flat_map(|one| one.values.iter().map(String::as_str))
             .collect();
-        said == folder.iter().map(|one| one.0.as_str()).collect()
+        self.computers(&values) == folder.iter().map(|one| one.0.as_str()).collect()
     }
 }
 

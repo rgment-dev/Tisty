@@ -564,6 +564,34 @@ fn a_field_that_says_something_else_beside_what_is_asked_is_held_and_not_let_go(
 }
 
 #[test]
+fn a_field_that_says_twice_what_is_asked_or_whose_computer_it_is_for_is_held() {
+    let mut world = World::new();
+    let here = world.folder("Here", None, Some(HERE));
+    let card = |said: &str| format!("---\nplace: {said}\n---\n");
+    let mut doc = |said: &str| world.doc(&card(said), Some(here), None);
+    let one = doc("[ana/recipe/soup, on-dev_here]");
+    let same = doc("[ana/recipe/bread, ana/recipe/bread, on-dev_here]");
+    let places = doc("[ana/recipe/cake, ana/recipe/pie, on-dev_here]");
+    let computers = doc("[ana/recipe/tea, on-dev_here, on-dev_x]");
+    let state = world.state();
+    let mut said = serde_json::json!({
+        "fields": { "place": "{who}/recipe/{name}" },
+        "computers": ["this"],
+        "marked": { "field": "place", "as": "on-{computer}" },
+        "beside": { "place": ["on-{computer}"] },
+    });
+    let held = told(&world, &state, None, &|_| true, &asked(said.clone()));
+    assert_eq!(held.strange, set([places, computers]));
+    assert!(held.picked.contains(&one) && !held.picked.contains(&places));
+    assert!(!held.strange.contains(&same));
+
+    said.as_object_mut().unwrap().remove("beside");
+    let free = told(&world, &state, None, &|_| true, &asked(said));
+    assert!(free.strange.is_empty());
+    assert_eq!(free.picked, set([one]));
+}
+
+#[test]
 fn a_field_may_be_kept_to_some_words_without_being_asked_for() {
     let mut world = World::new();
     let without = world.doc("# x\n", None, None);
