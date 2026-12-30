@@ -129,7 +129,7 @@ function Part({
   return (
     <>
       <p className="mt-3 text-[11.5px] text-soft">{t(head)}</p>
-      <WholeScript text={text} end={end} why={why} label={head} last="pluginWriteWholeEnd" />
+      <WholeScript text={text} end={end} why={why} label={head} last="reviewLongEnd" />
     </>
   );
 }
@@ -173,9 +173,6 @@ function Whole({
           }
         />
       ))}
-      <p id={why} role="status" className="mt-2 text-[11.5px] text-faint">
-        {t(seen ? "pluginWriteWholeSeen" : "pluginWriteWholeUnseen")}
-      </p>
     </>
   );
 }
@@ -240,6 +237,11 @@ export default function ReviewWindow({
         {may && left > 0 && (
           <span className="mr-auto text-[11.5px] text-faint">
             {fill("reviewLeft", String(left))}
+          </span>
+        )}
+        {may && long && (
+          <span id={why} role="status" className="mr-auto text-[11.5px] text-faint">
+            {t(read === leaves?.looked ? "reviewLongSeen" : "reviewLongUnseen")}
           </span>
         )}
         <button

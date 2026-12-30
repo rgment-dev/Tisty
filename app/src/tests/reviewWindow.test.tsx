@@ -213,7 +213,7 @@ describe("the window of what a plugin proposed", () => {
     expect(watched).toHaveLength(2);
 
     act(() => watched[1]?.([{ isIntersecting: true, intersectionRatio: 1 }]));
-    expect(dialog().textContent).toContain(t("pluginWriteWholeUnseen"));
+    expect(dialog().textContent).toContain(t("reviewLongUnseen"));
     expect(button("reviewTake")?.disabled).toBe(true);
 
     act(() => watched[0]?.([{ isIntersecting: true, intersectionRatio: 1 }]));
