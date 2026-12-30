@@ -35,7 +35,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for HistoryKeep {
     const TEXT: Text = Text {
         summary: "Keeps a version of a document or of a file of a place.",
-        description: "The person sees what is kept of a document in Settings, and may delete it there. That of a file of a place chosen for good stays on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with a name. For it, history.keep is asked for with no folder, and when is only now.",
+        description: "The person sees what is kept of a document in Settings, and may delete it there. A plugin that may not read the document is not told which version it is, and names none. That of a file of a place chosen for good stays on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with a name. For it, history.keep is asked for with no folder, and when is only now.",
         result: "kept",
         refusals: &[
             DENIED,

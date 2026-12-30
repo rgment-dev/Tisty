@@ -126,7 +126,11 @@ fn strayed(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
         };
         let was_a_diary =
             state.policies.books.contains(id) && policy::class_unread(state, up) != policy::DIARY;
-        was_a_diary || kept.page_of != Some(*id) && !reached(now, record, up, permission)
+        let reaches = match permission {
+            KEEP => reached(now, record, up, permission),
+            _ => read_through(now, record, up, permission),
+        };
+        was_a_diary || kept.page_of != Some(*id) && !reaches
     })
 }
 
@@ -135,6 +139,8 @@ struct Doc {
     title: Option<String>,
     paths: Paths,
     strayed: bool,
+    /// Whether it may read it. Without it, it is told nothing that depends on what it says.
+    read: bool,
 }
 
 fn thing(file: &str, version: Option<&str>) -> Result<Thing, Fault> {
@@ -210,6 +216,7 @@ impl Past<'_> {
             title: kept.title.clone(),
             paths: now.paths.clone(),
             strayed: strayed(&now, self.record, kept, permission),
+            read: read_through(&now, self.record, kept, permission),
         })
     }
 
@@ -247,6 +254,9 @@ impl Past<'_> {
             when => Some(when == KeepWhen::Always),
         };
         let doc = self.doc(id, KEEP)?;
+        if version.is_some() && !doc.read {
+            return Err(lacks::of(self.record, DOCS).into());
+        }
         let now = self.says(&doc)?;
         if let Some(print) = version {
             self.version(&doc, print, &now)?;
@@ -268,7 +278,7 @@ impl Past<'_> {
                     room: named::ONE_WEIGHS_AT_MOST.saturating_sub(named::weighs(data, by)),
                 };
                 match named::keep(&alone, data, &doc.file, &ask).map_err(failed)? {
-                    named::Kept::As(print) => thing(&doc.file, Some(&print))?,
+                    named::Kept::As(print) => thing(&doc.file, doc.read.then_some(print.as_str()))?,
                     named::Kept::NotHere => return Err(Refused::Missing.into()),
                     named::Kept::Full => return Err(Refused::Full.into()),
                 }

@@ -11,9 +11,10 @@ use tisty_core::api::documents::places::Making;
 use tisty_core::api::documents::policy;
 use tisty_core::api::mcp::agent::through_plugin;
 use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
-use tisty_core::event::Thing as Kept;
+use tisty_core::event::{DocAdd, Event, Said as Told, Thing as Kept};
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_core::witness::{self, Fact, channel};
+use tisty_core::{Op, State};
 use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
 use tisty_plugin::calls::files::PlaceUse;
@@ -127,8 +128,16 @@ fn within(now: &Session, record: &Installed, permission: &str, place: Place<'_>)
     }
 }
 
-/// Whether it may be told of what waits there, which takes what reading it takes.
-fn told_of(now: &Session, record: &Installed, place: Place<'_>) -> bool {
+/// Whether it may be told of what waits, which takes what reading it takes, or would take once it was made.
+fn told_of(now: &Session, record: &Installed, one: &Waits, place: Place<'_>) -> bool {
+    let would = match place {
+        Place::In(_) => true,
+        Place::Into(folder) => would_read(now, record, one, folder),
+    };
+    would && told_there(now, record, place)
+}
+
+fn told_there(now: &Session, record: &Installed, place: Place<'_>) -> bool {
     match place {
         Place::In(kept) => read_through(now, record, kept, READ),
         Place::Into(folder) => {
@@ -136,6 +145,35 @@ fn told_of(now: &Session, record: &Installed, place: Place<'_>) -> bool {
             into(READ) && into(DOCS)
         }
     }
+}
+
+/// A type the person keeps from a plugin is kept from it before there is a document too.
+fn would_read(now: &Session, record: &Installed, one: &Waits, folder: Option<FolderId>) -> bool {
+    let Name::Proposed(id) = one.name else {
+        return true;
+    };
+    let proposal = Shelf::of(&now.paths).read(id);
+    let made = proposal.and_then(|one| would_be(now, id, folder, &one.text));
+    made.is_some_and(|made| read_through(now, record, &made, READ))
+}
+
+fn would_be(now: &Session, id: ulid::Ulid, folder: Option<FolderId>, text: &str) -> Option<Paper> {
+    let d = DocAdd {
+        file: id.to_string(),
+        order: id.to_string(),
+        said: Some(Told::of(text)),
+        folder,
+        ..DocAdd::default()
+    };
+    let by = now.config.device_id.clone();
+    let mut then = State::default();
+    then.apply(&Event::new(
+        by,
+        jiff::Timestamp::now(),
+        Op::DocAdd { id, d },
+    ));
+    let made = then.docs.remove(&id)?;
+    Some(Paper { folder, ..made })
 }
 
 /// Whether it may follow there what it proposed itself, with no reading of what is there.
@@ -155,7 +193,7 @@ fn may_read(now: &Session, record: &Installed, kept: &Paper) -> bool {
 /// What a plugin is shown of what waits. What it proposed itself says only its own words to who may not read the rest.
 fn shown(now: &Session, record: &Installed, one: &Waits) -> bool {
     place_of(now, one).is_some_and(|place| {
-        told_of(now, record, place) || is_own(record, one) && follows(now, record, place)
+        told_of(now, record, one, place) || is_own(record, one) && follows(now, record, place)
     })
 }
 
@@ -566,7 +604,7 @@ impl Desk<'_> {
             ),
             _ => return Err(Refused::Unfit.into()),
         };
-        let told = told_of(now, self.record, place);
+        let told = told_there(now, self.record, place);
         match told || follows(now, self.record, place) {
             true => Ok((only, told)),
             false => Err(Refused::Missing.into()),

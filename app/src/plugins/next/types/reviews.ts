@@ -71,7 +71,7 @@ export interface ReviewCard {
    * What the document is or would be, as docs.list says it in kind. Null for one the plugin may not
    * read.
    */
-  readonly doc_kind: string | null;
+  readonly docKind: string | null;
   /** What waits. */
   readonly kind: ReviewKind;
   /** Whether the plugin itself proposed it, so it may take it back. */
@@ -115,7 +115,9 @@ export type ReviewLeaning =
 export interface ReviewOpened {
   /** Done once it was opened, whatever they chose there. */
   readonly answer: Outcome;
-  /** The document made there, when it was a new one and the plugin may read it. */
+  /**
+   * The document made there, when it was a new one some plugin proposed and this one may read it.
+   */
   readonly things: readonly Thing[];
 }
 

@@ -19,7 +19,9 @@ pub const FAMILY: Family = Family {
         narrowed(RESTORE, Class::Medium, Narrowing::OptionalFolder).ready(),
     ],
     doors: &[
-        writes("history.keep", &[KEEP]).may(&["files.read"]).ready(),
+        writes("history.keep", &[KEEP])
+            .may(&["docs.read", "files.read", "mirror.in"])
+            .ready(),
         reads("history.list", &[READ])
             .may(&["docs.read", "files.read", "mirror.in"])
             .ready(),

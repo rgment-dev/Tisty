@@ -71,6 +71,7 @@ pub enum ReviewKind {
 /// One thing that waits for the person to decide.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
 pub struct ReviewCard {
     /// Its name for the other calls.
     pub review: String,
@@ -172,7 +173,7 @@ pub struct ReviewOutcome {
 pub struct ReviewOpened {
     /// Done once it was opened, whatever they chose there.
     pub answer: Outcome,
-    /// The document made there, when it was a new one and the plugin may read it.
+    /// The document made there, when it was a new one some plugin proposed and this one may read it.
     pub things: Vec<Thing>,
 }
 

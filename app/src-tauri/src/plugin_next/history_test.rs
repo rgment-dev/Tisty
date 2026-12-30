@@ -312,6 +312,24 @@ fn keeping_now_answers_the_version_with_and_without_a_name() {
 }
 
 #[test]
+fn who_may_not_read_a_document_keeps_it_and_learns_nothing_of_what_it_says() {
+    let room = room();
+    let who = holding(&[KEEP]);
+    let page = room.page(UNO);
+
+    let first = room.ok(&who, KEEP, json!({ "of": of(&page) }));
+    assert_eq!(first["things"], json!([of(&page)]));
+    room.person_writes(&page, DOS);
+    assert_eq!(room.ok(&who, KEEP, json!({ "of": of(&page) })), first);
+    assert_eq!(room.kept_by(&page, &who.id).len(), 2);
+
+    for guess in [UNO, DOS, "never said\n"] {
+        let args = json!({ "of": then(&page, guess), "name": "a guess" });
+        assert_eq!(room.no(&who, KEEP, args), Refused::Denied, "{guess}");
+    }
+}
+
+#[test]
 fn a_version_already_there_is_kept_under_a_name() {
     let room = room();
     let who = all_of_it();
