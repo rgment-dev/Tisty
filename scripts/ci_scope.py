@@ -320,6 +320,9 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         # The window is what builds the shared libraries and holds them to their tables.
         if path.startswith("crates/tisty-plugin/src/libraries/"):
             _mark(scope, "window", "engines")
+        # The window's tests read here what opens each call it answers by itself.
+        if path in ("crates/tisty-plugin/src/bridge.rs", "crates/tisty-plugin/src/sheets.rs"):
+            _mark(scope, "window")
         if path.startswith("crates/tisty-markdown/"):
             _mark(
                 scope,

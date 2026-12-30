@@ -42,7 +42,7 @@ jobs:
           touched=$(printf '%s\n' "$files" \
             | grep -E '^(\.github/|scripts/|app/scripts/)|(^|/)(package(-lock)?\.json|pnpm-(lock|workspace)\.yaml|\.npmrc|\.pnpmfile\.[cm]?js)$' | sort -u || true)
           allowed=$(printf '%s\n' "$files" \
-            | grep -E '^(crates/tisty-plugin/|packages/tisty-api/|app/src/plugins/|app/src-tauri/src/plugin_)|^app/src/tests/plugin(AsksThePerson|BothSides|PermissionWords|Permissions|WindowMethods)\.test\.tsx?$' | sort -u || true)
+            | grep -E '^(features\.toml$|crates/tisty-(check-)?plugin/|packages/tisty-api/|npm/create-plugin/template/sdk/|app/src/plugins/|app/src/ui/Plugin(Ask|Install|Permissions)|app/src-tauri/src/(plugin_|answers/plugins|viewing/plugin_))|^app/src/tests/plugin(AsksThePerson|BothSides|PermissionWords|Permissions|WindowMethods)\.test\.tsx?$' | sort -u || true)
           touched=$(printf '%s\n%s\n' "$touched" "$allowed" | sed '/^$/d' | sort -u)
           if [ -z "$touched" ]; then
             echo "this fork leaves how CI runs, and what a plugin may do, as they are"

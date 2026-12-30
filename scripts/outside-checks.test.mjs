@@ -229,6 +229,9 @@ test("a fork that changes what a plugin may do waits for the maintainer, and one
     "packages/tisty-api/contract/openrpc.json",
     "app/src/plugins/next/files.ts",
     "app/src-tauri/src/plugin_bridge.rs",
+    "app/src-tauri/src/answers/plugins_asked.rs",
+    "app/src/ui/PluginPermissions.tsx",
+    "features.toml",
     "app/src/tests/pluginBothSides.test.ts",
     "scripts/check.mjs",
   ]) {

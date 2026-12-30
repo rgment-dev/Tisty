@@ -67,16 +67,14 @@ const BY_ITSELF = [...REGISTERED]
 // Those a block or a card registers as it is drawn, so only their code says what opens them. A sheet asks by whose type it is.
 const DRAWN =
   /(?:\[([A-Z_]+)\]|"([a-z]+\.[a-zA-Z]+)")\s*[:=]\s*\{\s*(?:\/\/[^\n]*\n\s*)*permission: (?:"([a-zA-Z.-]+)"|([A-Z_]+))/g;
-const ASKED = new Map(
-  sources.flatMap((code) => {
-    const own = constantsIn(code);
-    const said = (constant: string) => own.get(constant) ?? constants.get(constant);
-    return [...code.matchAll(DRAWN)].map(
-      ([, constant, literal, permission, named]) =>
-        [constant ? said(constant) : literal, permission ?? said(named)] as const,
-    );
-  }),
-);
+const ASKED = sources.flatMap((code) => {
+  const own = constantsIn(code);
+  const said = (constant: string) => own.get(constant) ?? constants.get(constant);
+  return [...code.matchAll(DRAWN)].map(([, constant, literal, permission, named]) => ({
+    name: constant ? said(constant) : literal,
+    permission: permission ?? said(named),
+  }));
+});
 
 describe("the methods the window answers by itself", () => {
   it("reads both sides", () => {
@@ -95,7 +93,9 @@ describe("the methods the window answers by itself", () => {
     expect(drawn.length).toBeGreaterThan(10);
     for (const [name, permission] of drawn) {
       expect(permission, name).toBeDefined();
-      expect(ASKED.get(name), name).toBe(permission);
+      const asked = ASKED.filter((one) => one.name === name).map((one) => one.permission);
+      expect(asked, name).not.toEqual([]);
+      expect([...new Set(asked)], name).toEqual([permission]);
     }
   });
 });

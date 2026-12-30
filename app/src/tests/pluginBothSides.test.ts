@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import type { Methods } from "../plugins/bridge";
 import { deletesEntries } from "../plugins/entryDeleting";
 import type { Hand } from "../plugins/gesture";
@@ -30,6 +31,8 @@ const GAINED: Readonly<Record<string, readonly string[]>> = {
   "store.list": ["store.synced"],
   "store.set": ["store.synced"],
 };
+
+const LINKED = new Set(["linked.ask", "linked.check"]);
 
 const plugin = {
   id: "demo",
@@ -63,16 +66,20 @@ describe("the permission a call asks for in the window", () => {
     );
   });
 
-  it.each(PUBLISHED)("of %s is one the contract opens it with", (name) => {
+  it.each(PUBLISHED)("of %s is the one the contract opens it with", (name) => {
     const { needs, of } = contract.get(name) as Told["x-tisty-permissions"];
     const told = of.map(({ id }) => id);
-    const asked = opensWith(name).filter((id) => !GAINED[name]?.includes(id));
-    // Of a call that needs several at once the window looks at the first, and Rust at them all.
-    if (needs === "all") expect(asked).toEqual(told.slice(0, 1));
-    else {
-      expect(asked).not.toEqual([]);
-      expect(told).toEqual(expect.arrayContaining([...asked]));
+    const asked = opensWith(name);
+    // Which of the four opens these two is told by what the plugin holds.
+    if (LINKED.has(name)) {
+      expect(asked).toHaveLength(1);
+      expect(told).toContain(asked[0]);
+      return;
     }
+    // Of a call that needs several at once the window looks at the first, and Rust at them all.
+    const own = needs === "all" ? told.slice(0, 1) : told;
+    const gained = PLUGIN_API_NEXT ? (GAINED[name] ?? []) : [];
+    expect([...asked].sort()).toEqual([...own, ...gained].sort());
   });
 
   it("is the one of the contract for each call of the next minor", () => {

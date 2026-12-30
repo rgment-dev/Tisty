@@ -475,6 +475,13 @@ class ClassifyTest(unittest.TestCase):
         scope, _ = ci_scope.classify(["app/src/marking.tsx"], "pull_request")
         self.assertFalse(scope["template"])
 
+    def test_what_opens_a_call_of_the_window_runs_the_tests_that_read_it(self) -> None:
+        for path in ("crates/tisty-plugin/src/bridge.rs", "crates/tisty-plugin/src/sheets.rs"):
+            scope, _ = ci_scope.classify([path], "pull_request")
+            self.assertTrue(scope["window"], path)
+        scope, _ = ci_scope.classify(["crates/tisty-plugin/src/theme.rs"], "pull_request")
+        self.assertFalse(scope["window"])
+
     def test_every_tracked_file_in_repo_is_classified(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent
         res = subprocess.run(
