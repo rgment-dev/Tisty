@@ -9,6 +9,8 @@ export interface ReviewsDropArgs {
 export interface ReviewsListArgs {
   /** What next said, for the page that follows. */
   readonly after?: string;
+  /** Only these. Left out, all. */
+  readonly kinds?: readonly ReviewKind[];
   /** What it is about, or a folder for all in it. Left out, all. */
   readonly of?: Thing;
 }
@@ -16,6 +18,11 @@ export interface ReviewsListArgs {
 export interface ReviewsOpenArgs {
   /** Which one, as reviews.list or a write names it. */
   readonly review: string;
+  /**
+   * The print of the words the plugin saw waiting. When others wait there by now, it is refused and
+   * not opened.
+   */
+  readonly print?: string;
   /** What to mark to begin with. Left out, nothing. */
   readonly suggest?: ReviewLeaning;
 }
@@ -56,12 +63,23 @@ export interface ReviewCard {
   readonly kind: ReviewKind;
   /** Whether the plugin itself proposed it, so it may take it back. */
   readonly mine: boolean;
+  /**
+   * What the person should know before they decide, as that the document changed since. One line
+   * each, in their language.
+   */
+  readonly notes: readonly string[];
   /** What it is about, or null when it is not there yet. */
   readonly of: Thing | null;
+  /** Names the words that wait, for reviews.open to show those very ones. */
+  readonly print: string;
   /** Its name for the other calls. */
   readonly review: string;
   /** What it is, in the person's language. */
   readonly said: string;
+  /** What it would be called, by the words that wait, or null when they give no title. */
+  readonly title: string | null;
+  /** Why, as who proposed it told the person, or null. */
+  readonly why: string | null;
 }
 
 /** What waits for the person. */

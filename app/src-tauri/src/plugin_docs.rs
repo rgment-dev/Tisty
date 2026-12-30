@@ -356,7 +356,7 @@ fn day_said(said: &str) -> Option<jiff::civil::Date> {
         .filter(|day: &jiff::civil::Date| day.to_string() == said)
 }
 
-fn body(said: &str) -> Result<&str, Fault> {
+pub(crate) fn body(said: &str) -> Result<&str, Fault> {
     if said.len() as u64 > BODY_AT_MOST {
         return Err(Refused::TooBig.into());
     }

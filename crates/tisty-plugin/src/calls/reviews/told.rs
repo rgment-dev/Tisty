@@ -23,9 +23,25 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 impl Described for ReviewsPropose {
     const TEXT: Text = Text {
         summary: "Proposes a change to a document, or a new one, without writing it.",
-        description: "It waits until the person takes it or leaves it, so it always answers waiting.",
+        description: "It waits until the person takes it or leaves it, on the computer where it was proposed. It answers done, and nothing waits, when the document says so already.",
         result: "proposed",
-        refusals: &[DENIED, INVALID, MISSING, CHANGED, LOCKED, BEHIND, FULL],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            CHANGED,
+            LOCKED,
+            BEHIND,
+            FULL,
+            (
+                Refused::TooBig,
+                "It is longer than a document of Tisty may be.",
+            ),
+            (
+                Refused::Unfit,
+                "It cannot be proposed there, or it would change what the document is: its type, or what an agent takes it for.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
@@ -47,7 +63,7 @@ impl Described for ReviewsPropose {
 impl Described for ReviewsList {
     const TEXT: Text = Text {
         summary: "Lists what waits for the person to decide.",
-        description: "Only of what the plugin may read.",
+        description: "Only of what the plugin may read, the newest first. What it proposed itself comes too, and what is out of its reach is neither told nor counted.",
         result: "reviews",
         refusals: &[DENIED, INVALID, MISSING],
         limits: &[],
@@ -68,6 +84,10 @@ impl Described for ReviewsList {
                 },
                 at: AT.to_owned(),
                 said: "A change to Trip".to_owned(),
+                title: Some("Trip".to_owned()),
+                print: "9f3a".to_owned(),
+                why: Some("The map was missing.".to_owned()),
+                notes: vec!["The document changed after this was proposed.".to_owned()],
                 mine: false,
             }]),
         }]
@@ -79,7 +99,7 @@ impl Described for ReviewsOpen {
         summary: "Opens the window where the person decides.",
         description: "It may mark an answer to begin with, and the person decides. It never tells what they chose: reviews.list no longer brings it once they have.",
         result: "opened",
-        refusals: &[NO_CLICK, INVALID, MISSING],
+        refusals: &[DENIED, NO_CLICK, INVALID, MISSING, CHANGED],
         limits: &[],
         ..NEXT
     };
@@ -87,7 +107,7 @@ impl Described for ReviewsOpen {
     fn examples() -> Vec<Example<Opened>> {
         vec![Example {
             name: "With one marked",
-            args: json!({ "review": "r-41", "suggest": "merge" }),
+            args: json!({ "review": "r-41", "print": "9f3a", "suggest": "merge" }),
             value: Opened {
                 answer: Outcome::Done,
             },

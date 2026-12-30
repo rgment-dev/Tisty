@@ -1,0 +1,291 @@
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { stamped } from "../format";
+import { fill, t, type Word } from "../locales";
+import type { ReviewLeaning } from "../plugins/next/types";
+import { saidPlainly } from "../refusal";
+import {
+  type ReviewLeaves,
+  type ReviewPick,
+  type ReviewSaid,
+  type ReviewShown,
+  reviewShown,
+} from "../reviewSettling";
+import { useMinute } from "../today";
+import { Trouble } from "./AskingParts";
+import ComparedLines from "./ComparedLines";
+import Modal from "./Modal";
+import { mild, strong } from "./Rows";
+import { pluginNamed } from "./ShareWay";
+import { useSeenToEnd } from "./seenToEnd";
+import { MILD } from "./Tidied";
+import { plainToSee } from "./unseen";
+import WholeScript from "./WholeScript";
+
+interface Props {
+  readonly shown: ReviewShown;
+  /** What stands out to begin with. The person decides. */
+  readonly leaning: ReviewLeaning | null;
+  readonly ready: boolean;
+  readonly busy: boolean;
+  readonly trouble?: string | undefined;
+  readonly onSaid: (shown: ReviewShown, said: ReviewSaid) => void;
+  readonly onClose: () => void;
+}
+
+const LEANS: Record<ReviewLeaning, ReviewPick> = { take: "theirs", leave: "mine", merge: "both" };
+
+const PICKS: readonly { pick: ReviewPick; word: Word }[] = [
+  { pick: "mine", word: "reviewMine" },
+  { pick: "theirs", word: "reviewTheirs" },
+  { pick: "both", word: "reviewBoth" },
+];
+
+type Looked = ReviewLeaves["looked"];
+
+const calledIn = ({ title }: ReviewShown) => plainToSee(title) || t("untitledDoc");
+
+const placed = (shown: ReviewShown): string => {
+  if (!shown.new) return fill("pluginWriteInto", calledIn(shown));
+  return shown.folder
+    ? fill("reviewInto", calledIn(shown), plainToSee(shown.folder))
+    : fill("reviewLoose", calledIn(shown));
+};
+
+const LEADS: Partial<Record<ReviewShown["stands"], Word>> = {
+  joins: "reviewJoins",
+  torn: "reviewTorn",
+  there: "reviewThere",
+  lost: "reviewLost",
+};
+
+function Side({ head, said }: Readonly<{ head: string; said: string }>) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-0.5 text-[11.5px] text-faint">{head}</p>
+      <pre className="max-h-40 overflow-auto rounded-md bg-hover px-2.5 py-1.5 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
+        {said || "—"}
+      </pre>
+    </div>
+  );
+}
+
+function Picking({
+  torn,
+  picks,
+  busy,
+  onPick,
+}: Readonly<{
+  torn: ReviewShown["torn"];
+  picks: readonly (ReviewPick | undefined)[];
+  busy: boolean;
+  onPick: (at: number, pick: ReviewPick) => void;
+}>) {
+  return (
+    <ul className="mt-3 flex flex-col gap-3">
+      {torn.map((one, at) => (
+        <li
+          // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one text never move
+          key={at}
+          className="rounded-[10px] border border-hair px-3 py-2.5"
+        >
+          {one.was && <Side head={t("riftWas")} said={one.was} />}
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <Side head={t("reviewMine")} said={one.mine} />
+            <Side head={t("reviewTheirs")} said={one.theirs} />
+          </div>
+          <fieldset className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]">
+            <legend className="sr-only">{t("reviewKeep")}</legend>
+            {PICKS.map(({ pick, word }) => (
+              <label key={pick} className="flex items-center gap-1.5">
+                <input
+                  type="radio"
+                  name={`review-${at}`}
+                  checked={picks[at] === pick}
+                  disabled={busy}
+                  onChange={() => onPick(at, pick)}
+                />
+                {t(word)}
+              </label>
+            ))}
+          </fieldset>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Whole({
+  looked,
+  why,
+  onSeen,
+}: Readonly<{ looked: Looked; why: string; onSeen: (looked: Looked) => void }>) {
+  const end = useRef<HTMLParagraphElement>(null);
+  const seen = useSeenToEnd(end, looked);
+  useEffect(() => {
+    if (seen) onSeen(looked);
+  }, [seen, looked, onSeen]);
+  return (
+    <>
+      <WholeScript
+        text={looked.whole ?? ""}
+        end={end}
+        why={why}
+        label="agentChoiceWhole"
+        last="pluginWriteWholeEnd"
+      />
+      <p id={why} role="status" className="mt-2 text-[11.5px] text-faint">
+        {t(seen ? "pluginWriteWholeSeen" : "pluginWriteWholeUnseen")}
+      </p>
+    </>
+  );
+}
+
+/** What a plugin proposed, whole, and the only yes and no there are to it. */
+export default function ReviewWindow({
+  shown: first,
+  leaning,
+  ready,
+  busy,
+  trouble,
+  onSaid,
+  onClose,
+}: Props) {
+  const minute = useMinute();
+  const why = useId();
+  const veil = useId();
+  const [shown, setShown] = useState(first);
+  const [bared, setBared] = useState(false);
+  const [picks, setPicks] = useState<readonly (ReviewPick | undefined)[]>(() =>
+    first.torn.map(() => (leaning ? LEANS[leaning] : undefined)),
+  );
+  const [looking, setLooking] = useState(false);
+  const [unread, setUnread] = useState<string>();
+  const [read, setRead] = useState<Looked>();
+  const { review } = first;
+  const picked = picks.every((one) => one !== undefined) ? (picks as readonly ReviewPick[]) : null;
+  const asks = `${bared} ${picked?.join() ?? ""}`;
+  const told = useRef(first.torn.length > 0 && picked ? "" : asks);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what is asked is all in `asks`
+  useEffect(() => {
+    if (told.current === asks) return;
+    told.current = asks;
+    let live = true;
+    setLooking(true);
+    setUnread(undefined);
+    reviewShown(review, picked ?? [], bared)
+      .then((now) => live && setShown(now))
+      .catch((problem) => live && setUnread(saidPlainly(problem)))
+      .finally(() => live && setLooking(false));
+    return () => {
+      live = false;
+    };
+  }, [asks, review]);
+  const { leaves, shut, stands } = shown;
+  const over = stands === "there" || stands === "lost";
+  const whole = leaves?.looked.whole;
+  const may = !over && !shut && !unread;
+  const left = picks.filter((one) => one === undefined).length;
+  // Words under a veil, or not read to the end, could be anything.
+  const waits =
+    !ready ||
+    looking ||
+    !leaves ||
+    shown.veiled ||
+    (whole !== undefined && read !== leaves?.looked);
+  const leads = LEADS[stands];
+  const by = plainToSee(pluginNamed(shown.by));
+  const foot: ReactNode = (
+    <>
+      {(trouble || unread) && (
+        <div className="-mt-3 mb-3">
+          <Trouble said={trouble ?? unread} />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {may && left > 0 && (
+          <span className="mr-auto text-[11.5px] text-faint">
+            {fill("reviewLeft", String(left))}
+          </span>
+        )}
+        <button
+          type="button"
+          className={leaning === "leave" || !may ? strong : mild}
+          disabled={!ready}
+          onClick={() => onSaid(shown, "leave")}
+        >
+          {t(over ? "reviewClear" : "agentDiscardChange")}
+        </button>
+        {may && (
+          <button
+            type="button"
+            className={leaning === "leave" ? mild : strong}
+            disabled={waits}
+            aria-describedby={shown.veiled ? veil : whole === undefined ? undefined : why}
+            onClick={() => leaves && onSaid(shown, { take: leaves, picks: picked ?? [] })}
+          >
+            {t(shown.new ? "reviewMake" : "reviewTake")}
+          </button>
+        )}
+      </div>
+    </>
+  );
+  return (
+    <Modal
+      title={fill(shown.new ? "reviewNewTitle" : "reviewChangeTitle", by)}
+      wide={over ? true : "page"}
+      uncalled
+      closable
+      onClose={() => !busy && onClose()}
+      foot={foot}
+    >
+      <div className="text-[12.5px] text-ink">
+        <p>
+          {placed(shown)}
+          <span className="text-faint"> · {stamped(shown.at, minute)}</span>
+        </p>
+        {shown.why && (
+          <p className="mt-1 text-soft">{fill("reviewWhy", by, plainToSee(shown.why))}</p>
+        )}
+        {shut && !over && <p className="mt-2 text-hue-amber">{saidPlainly(shut)}</p>}
+        {leads && <p className="mt-2 text-soft">{t(leads)}</p>}
+        {stands === "torn" && (
+          <Picking
+            torn={shown.torn}
+            picks={picks}
+            busy={busy}
+            onPick={(at, pick) => setPicks((was) => was.map((one, n) => (n === at ? pick : one)))}
+          />
+        )}
+        {leaves?.uneven && <p className="mt-2 text-hue-amber">{t("reviewUneven")}</p>}
+        {leaves && whole !== undefined && (
+          <Whole looked={leaves.looked} why={why} onSeen={setRead} />
+        )}
+        {leaves && whole === undefined && leaves.looked.onlyEndings && (
+          <p className="mt-3 text-soft">{t("pluginWriteEndings")}</p>
+        )}
+        {leaves && whole === undefined && !leaves.looked.onlyEndings && (
+          <ComparedLines
+            lines={leaves.looked.lines}
+            {...(!shown.new && { gone: t("pluginWriteNow") })}
+            came={t("pluginWriteAfter")}
+            tall
+            jumps
+          />
+        )}
+        {shown.veiled && (
+          <p id={veil} className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-soft">
+            {t(may ? "agentChangeVeiled" : "linesVeiled")}
+            <button type="button" className={MILD} disabled={busy} onClick={() => setBared(true)}>
+              {t("linesUnveil")}
+            </button>
+          </p>
+        )}
+        {!over && (
+          <p className="mt-2 text-[11.5px] text-faint">
+            {t(may && !shown.new ? "reviewHereKept" : "reviewHere")}
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}

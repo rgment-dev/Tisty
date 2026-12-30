@@ -23,14 +23,14 @@ use tisty_plugin::calls::things::{MadeBy, Maker, Outcome, Settled, Thing, ThingR
 use tisty_plugin::calls::{Fault, Listed, Refused, read};
 use tisty_plugin::record::Installed;
 
-use super::Asked;
+use super::{Asked, reached};
 use crate::answers::earlier;
 use crate::answers::laying::held_alone;
 use crate::answers::papers::still_coming;
 use crate::plugin_bridge::proposed::{Looked, asked_whole};
 use crate::plugin_bridge::why::{failed, told};
 use crate::plugin_bridge::words::kinds as kinds_in;
-use crate::plugin_bridge::{Approved, caught_up, doc_named, doc_reached, doc_within, lacks};
+use crate::plugin_bridge::{Approved, caught_up, doc_named, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
 use crate::to_window::wrote_in;
@@ -100,12 +100,6 @@ fn told_of(done: tisty_core::Result<()>) {
             &[("why", Fact::Why(why.to_string()))],
         );
     }
-}
-
-// What it could not read by itself is not there for it, and a folder the person narrowed its reading to holds here too.
-fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
-    doc_within(&now.state, record, kept, permission)
-        && (!holds(record, DOCS) || doc_reached(&now.state, record, kept))
 }
 
 /// Whether it hung from something kept apart, or out of the plugin's reach: a version may be from then and not say so.
