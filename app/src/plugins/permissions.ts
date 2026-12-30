@@ -146,15 +146,17 @@ export async function requests(
     which,
   };
   const question = askPerson(wanted, () => act(plugin, lacks, { path, which }), signal);
-  if (isAsked(wanted)) {
+  const shown = isAsked(wanted);
+  if (shown) {
     asked.set(plugin, all.add(key));
     answeredLacking(plugin, lacks);
   }
   const yes = await waiting(question);
   void lookAgain();
   if (yes) return "yes";
+  // One shut without an answer counts too, or closing the page each time would let it ask forever.
+  if (shown) noes.set(plugin, (noes.get(plugin) ?? 0) + 1);
   if (signal?.aborted) return undefined;
-  noes.set(plugin, (noes.get(plugin) ?? 0) + 1);
   if (lacks.by === "person" && lacks.ask === "now")
     await pluginSaidNo(plugin, which?.key ?? lacks.permission).catch(() => undefined);
   return "no";

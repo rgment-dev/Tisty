@@ -31,6 +31,7 @@ import {
   forgetRequests,
   MOST_NOES,
   REQUEST_METHOD,
+  requests,
 } from "../plugins/permissions";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
@@ -164,6 +165,33 @@ describe("permissions.ask", () => {
     folders.mockResolvedValueOnce([{ folder: "/Volumes/another", ask: "now" }]);
     expect(await ask()).toEqual(NOW);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each([
+    ["with Escape", () => userEvent.keyboard("{Escape}")],
+    ["with the page that asked", (page: AbortController) => act(async () => page.abort())],
+  ])("counts a question shut %s as a no", async (_, shut) => {
+    folders.mockImplementation(async (_plugin, asked) => [
+      { folder: asked?.path ?? "", ask: "now" },
+    ]);
+    render(<PluginAsking />);
+    const request = (n: number, page = new AbortController()) =>
+      requests("acme", NOW, {
+        path: `/Volumes/${n}`,
+        signal: page.signal,
+        allowed: () => true,
+      });
+    for (let n = 0; n < MOST_NOES; n++) {
+      const page = new AbortController();
+      const said = request(n, page);
+      await screen.findByRole("dialog");
+      await act(() => new Promise((done) => setTimeout(done, SETTLES_MS + 20)));
+      await shut(page);
+      await said;
+    }
+    expect(await request(MOST_NOES)).toBeUndefined();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(knock).not.toHaveBeenCalled();
   });
 
   it("goes on asking while the person says yes, once for each folder", async () => {
