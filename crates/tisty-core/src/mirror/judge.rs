@@ -177,7 +177,7 @@ pub enum Why {
     Shut,
     /// The piece is more than once in its file, or another one that comes later takes its place.
     Repeated,
-    /// It would touch what connects a program to an agent, and no yes allows it.
+    /// It would touch what connects a program to an agent, or keep a whole file that does, and no yes allows it.
     Connects,
     Failed,
 }

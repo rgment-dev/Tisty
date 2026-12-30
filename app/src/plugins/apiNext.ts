@@ -73,6 +73,7 @@ export const DOORS: Readonly<Record<string, Door>> = {
   // mirror
   // network
   "network.askSite": { any: ["network.site", "network.local"], does: "asks" },
+  "network.signIn": { any: ["network.signIn"], does: "asks" },
   // places
   "places.ask": {
     any: [

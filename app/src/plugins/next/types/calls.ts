@@ -10,6 +10,7 @@ import type {
   DocsListFoldersArgs,
   DocsUnflagArgs,
   DocsUpdateArgs,
+  Fetched,
   ListOfKey,
   PermissionsAskArgs,
   PermissionsCheckArgs,
@@ -71,7 +72,13 @@ import type {
   MirrorsSet,
   Shaped,
 } from "./mirror";
-import type { NetworkAskSiteArgs, NetworkSignInArgs, SignedIn, SiteGiven } from "./network";
+import type {
+  NetworkAskSiteArgs,
+  NetworkFetchArgs,
+  NetworkSignInArgs,
+  SignedIn,
+  SiteGiven,
+} from "./network";
 import type { Lacking } from "./permissions";
 import type { ListOfPlaceCard, PlacesAskArgs, PlacesChosen, PlacesListArgs } from "./places";
 import type {
@@ -194,6 +201,7 @@ export interface TistyMethods
     | "docs.unflag"
     | "docs.update"
     | "docs.updateEntry"
+    | "network.fetch"
     | "permissions.ask"
     | "permissions.check"
     | "store.delete"
@@ -373,7 +381,8 @@ export interface TistyMethods
    * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
    * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
    * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `secrets.pass` (critical) and `files.read` (risky) too. Since 1.1.
+   * it needs `secrets.pass` (critical) and `docs.read` (minimal) and `files.read` (risky) too.
+   * Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**
@@ -383,8 +392,8 @@ export interface TistyMethods
    * files.read. A mirror with nothing to keep is told too, on its own. When two documents go to one
    * file, neither is written until the person chooses, with reviews.open, and their choice is kept
    * on that computer. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
-   * (critical) or `mirror.runnable` (critical). Part of it needs `files.read` (risky) too. Since
-   * 1.1.
+   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "mirror.list": { args: MirrorListArgs; value: ListOfMirrorCard };
   /**
@@ -418,8 +427,11 @@ export interface TistyMethods
   "network.askSite": { args: NetworkAskSiteArgs; value: SiteGiven };
   /**
    * Lets the person sign in to an account of a service. Tisty opens their browser and keeps the
-   * key. The plugin never sees it, nor the password: it names the account in network.fetch.
-   * Permission `network.signIn` (risky). Since 1.1.
+   * key. The plugin never sees it, nor the password: it names the account in network.fetch, which
+   * needs no other permission for it. The key goes only to the hosts the manifest gives for that
+   * account, and the person sees them all. When a new version adds one, they sign in again before
+   * it goes there. Tisty renews the key while the service lets it. The plugin can do with the
+   * account all that the service lets that key do. Permission `network.signIn` (risky). Since 1.1.
    */
   "network.signIn": { args: NetworkSignInArgs; value: SignedIn };
   /**
@@ -668,6 +680,17 @@ export interface TistyMethods
    * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
+  /**
+   * Sends a request to a host the person approved. Tisty sends it, since a frame reaches nothing by
+   * itself. A redirect is followed only to another approved host, and with a secret only to its
+   * own: to any other, the answer is the redirect itself, with its location. One that fails may
+   * have reached the host all the same, so think before sending it again. Once a plugin has talked
+   * with an agent, the person sees each request whole and lets it out, and so with each place it is
+   * sent on to, however long they take. A no to one of those leaves the redirect as the answer,
+   * since the request before it did go. Permission `network.fetch` (risky) or `network.site`
+   * (risky) or `network.local` (risky) or `network.signIn` (risky). Since 1.0.
+   */
+  "network.fetch": { args: NetworkFetchArgs; value: Fetched };
   /**
    * Has Tisty ask the person for what a method lacks, and answers with what it lacks after that. In
    * a dialog of Tisty's own. Once for a click or a key in the view that asks, within a second, or

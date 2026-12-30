@@ -217,9 +217,17 @@ const isFromElsewhere = ({ now, before }) => ["repositoryId", "accountId"].some(
 
 const isStopped = ({ moderator }) => Array.isArray(moderator) && moderator.includes("risk");
 
+const reaches = (had, asked) => (asked.hosts ?? []).every((host) => had.hosts?.includes(host));
+
+/// Service by service, or the key of one could go to the hosts of another with nobody asked.
+const isSameService = (had, asked) => ["signInAt", "keyFrom"].every((one) => had[one] === asked[one]) && reaches(had, asked);
+
 // As Tisty decides it on an update, in `Grant::covers`.
 const covers = (had, asked) =>
-  had.id === asked.id && NARROWS.every((one) => had[one] === asked[one]) && (asked.hosts ?? []).every((host) => had.hosts?.includes(host));
+  had.id === asked.id &&
+  NARROWS.every((one) => had[one] === asked[one]) &&
+  reaches(had, asked) &&
+  (asked.accounts ?? []).every((service) => (had.accounts ?? []).some((one) => isSameService(one, service)));
 
 export const asksMore = (now, before) => now.permissions.some((asked) => !before.permissions.some((had) => covers(had, asked)));
 
