@@ -24,7 +24,9 @@ fn call(script: &str, line: Option<&str>) -> ScriptCall {
         args: vec!["run-script".to_owned(), "--name".to_owned(), key],
         written: ScriptWritten {
             cmd: Some(format!("\"/usr/bin/tisty\" {rest}")),
-            powershell: format!("& '/usr/bin/tisty' {rest}; exit $LASTEXITCODE"),
+            powershell: format!(
+                "$global:LASTEXITCODE = 1; & '/usr/bin/tisty' {rest}; exit $LASTEXITCODE"
+            ),
             sh: format!("'/usr/bin/tisty' {rest}"),
         },
     }

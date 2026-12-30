@@ -825,6 +825,16 @@ fn the_line_written_for_each_shell_runs_the_script_from_any_folder_and_gives_its
             for handed in [format!("/d /c {cmd}"), format!("/d /s /c \"{cmd}\"")] {
                 calls.push((shell(), bare.clone(), HANDS_CMD.to_string(), Some(handed)));
             }
+            let gone = format!(
+                "cmd /c exit 0; {}",
+                written.powershell.replace("tisty.exe", "gone.exe")
+            );
+            let out = Command::new(shell())
+                .args(&bare)
+                .arg(&gone)
+                .output()
+                .unwrap();
+            assert_eq!(out.status.code(), Some(1), "{gone}: {out:?}");
             calls.push((shell(), bare, written.powershell, None));
         }
         for (shell, args, line, handed) in calls {
@@ -1013,6 +1023,9 @@ fn what_a_caller_sends_and_never_closes_counts_when_it_is_whole_and_is_told_when
         out
     };
     quiet(&sends(b"{\"stop\":true}"));
+    quiet(&sends(
+        "\u{feff}{\"stop\":true,\"a\":\"\\ud83d\"}".as_bytes(),
+    ));
     assert!(!home.ran());
     let halves = [
         sends(b"{\"stop\":tr"),

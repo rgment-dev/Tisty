@@ -16,6 +16,7 @@ use distro::There;
 pub mod answers;
 mod calling;
 mod distro;
+pub mod heard;
 pub mod manner;
 mod shells;
 mod standing;
