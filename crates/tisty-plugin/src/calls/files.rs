@@ -47,7 +47,9 @@ pub const FAMILY: Family = Family {
         .may(&["platform.wsl"])
         .ready(),
         reads("places.list", &[]).ready(),
-        reads("files.list", &[PICK, ATTACHED, READ]).ready(),
+        reads("files.list", &[PICK, ATTACHED, READ])
+            .outside()
+            .ready(),
         asks("files.read", &[PICK, ATTACHED, READ, ATTACHED_CONTENT])
             .may(&["secrets.pass"])
             .gives()

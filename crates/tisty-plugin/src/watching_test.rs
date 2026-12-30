@@ -11,6 +11,7 @@ fn what_leaves_tisty_asks_or_changes_something_is_never_watched() {
         "platform.listWsl",
         "linked.get",
         "linked.list",
+        "files.list",
         "files.read",
         "history.compare",
         "tasks.create",
