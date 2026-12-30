@@ -38,11 +38,11 @@ const worded = (value: unknown, words: Readonly<Record<string, Word>>, field: st
 
 export const talks: Family = (plugin, hand) => {
   const page = crypto.randomUUID();
-  const { within, waited } = passing(plugin);
+  const { time, waited } = passing(plugin);
   const get: Method = {
     permission: "talks.open",
     waits: true,
-    within,
+    ...time,
     run: async (args, signal, waiting) => {
       const read = called(plugin.id, "talks.get", args, signal, undefined, page);
       return worded(await waited(read, waiting), NOTICES, "text");

@@ -93,7 +93,7 @@ describe("a file a plugin reads", () => {
       handOf(() => false),
       () => true,
     )[FILES_READ];
-    expect(passes.within).toBeGreaterThan(3_600_000);
+    expect(passes).toMatchObject({ patient: true });
     const asked = { of: { place: "notes" }, form: "text" };
     const alone = read.run(asked, undefined, held as never);
     await vi.advanceTimersByTimeAsync(SENT_WITHIN_MS);

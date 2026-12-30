@@ -71,7 +71,7 @@ const READ_WITHIN_MS = 600_000;
 export const files: Family = (plugin, hand) => {
   // What the person says of a password holds for whoever read it here, and no longer.
   const page = crypto.randomUUID();
-  const { within, waited } = passing(plugin, READ_WITHIN_MS);
+  const { time, waited } = passing(plugin, READ_WITHIN_MS);
   return {
     [PLACES_ASK]: {
       ...openedBy(PLACES_ASK),
@@ -83,7 +83,7 @@ export const files: Family = (plugin, hand) => {
       ...openedBy(FILES_READ),
       waits: true,
       longestAnswer: LONGEST_BOUNDED_IN_RUST,
-      within,
+      ...time,
       run: (args, signal, waiting) =>
         waited(called(plugin.id, FILES_READ, args, signal, undefined, page), waiting),
     },
