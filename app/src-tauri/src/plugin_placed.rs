@@ -655,7 +655,7 @@ pub fn list(
 }
 
 /// The place of that name the person chose for good, when it may do all of that in it.
-pub fn lasting(
+pub fn chosen_for(
     private: &Path,
     record: &Installed,
     uses: &[PlaceUse],

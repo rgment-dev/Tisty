@@ -392,6 +392,8 @@ fn what_the_window_is_told_has_exactly_these_fields() {
         },
         timed_out: false,
         took_ms: 1,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        wrote: None,
     };
     assert_eq!(
         serde_json::to_value(ran).unwrap(),
@@ -774,7 +776,7 @@ fn told_of(
     let lists = Mutex::new(Vec::new());
     let tell = |going: Vec<Going>| lists.lock().unwrap().push(going);
     let shown = Shown { runs, tell: &tell };
-    let ran = super::run(who, &ticket, scratch, shown, stopped);
+    let ran = agreed(who, &ticket).and_then(|one| super::run(who, one, scratch, shown, stopped));
     (ran, lists.into_inner().unwrap())
 }
 
