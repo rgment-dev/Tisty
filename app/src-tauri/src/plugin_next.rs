@@ -5,7 +5,7 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::family::{Does, Door};
 use tisty_plugin::record::Installed;
-use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, TASKS};
+use tisty_plugin::watching::{CLOCK, DOCS as WORDS, DRAFTS, PROCESSES, TASKS};
 
 use crate::Session;
 use crate::plugin_docs::HandAt;
@@ -107,7 +107,9 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     let said = answers(asked.door.name).ok_or(Refused::Unknown)?(asked);
     // Also when it failed, for it may have written a part; and to every plugin, but for what no other may read.
     if let Some(area) = moves(asked.door) {
-        let only = (area == CLOCK).then_some(asked.record.id.as_str());
+        let only = [CLOCK, PROCESSES]
+            .contains(&area)
+            .then_some(asked.record.id.as_str());
         live::moved(asked.app, area, only);
     }
     said

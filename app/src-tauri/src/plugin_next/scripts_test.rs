@@ -848,3 +848,51 @@ fn a_script_may_come_from_a_file_which_is_shown_and_is_read_only_when_it_is_aske
         Refused::Missing
     );
 }
+
+#[test]
+fn whatever_the_person_does_to_a_script_is_said_to_the_plugin_that_watches_them() {
+    let at = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/plugin_next/scripts.rs");
+    let whole = std::fs::read_to_string(at).unwrap();
+    for name in [
+        "places_changed",
+        "plugin_scripts_off",
+        "plugin_script_pause",
+        "plugin_script_forget",
+        "plugin_scripts_yes",
+    ] {
+        let from = whole.split_once(&format!("pub fn {name}(")).unwrap().1;
+        let body = from.split("\n}").next().unwrap();
+        assert!(body.contains("changed(&tells("), "{name}");
+    }
+}
+
+#[test]
+fn its_plugin_is_told_once_the_list_already_says_what_changed() {
+    let _alone = alone();
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let name = named("one");
+    let args = json!({ "scripts": [{ "name": name, "script": "exit 0" }] });
+    let question = asks(home, args).0;
+    let heard = Mutex::new(Vec::new());
+    let tells = |id: &str| {
+        let all = cards(home, id, None, &untold).unwrap();
+        let states: Vec<_> = all.iter().map(|one| one.state).collect();
+        heard.lock().unwrap().push((id.to_owned(), states));
+    };
+    let last = || heard.lock().unwrap().pop().unwrap();
+    let its = |states: &[ScriptState]| (ID.to_owned(), states.to_vec());
+
+    changed(&tells, ID, || agrees(home, &question)).unwrap();
+    assert_eq!(last(), its(&[ScriptState::Ready]));
+    changed(&tells, ID, || pause(home, (ID, &name), true)).unwrap();
+    assert_eq!(last(), its(&[ScriptState::Paused]));
+    assert!(changed(&tells, ID, || pause(home, (ID, "none.sh"), true)).is_err());
+    assert_eq!(last(), its(&[ScriptState::Paused]));
+    changed(&tells, ID, || {
+        scripts::forget(home, ID, &name).map_err(|_| Refusal::of("unwritable"))
+    })
+    .unwrap();
+    assert_eq!(last(), its(&[]));
+    assert!(heard.lock().unwrap().is_empty());
+}
