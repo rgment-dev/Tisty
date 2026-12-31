@@ -564,7 +564,7 @@
         "denied": "The plugin lacks the permission.",
         "invalid": "A parameter is missing, unknown or not well formed.",
         "missing": "What the call names doesn't exist or is out of the plugin's reach.",
-        "locked": "A document or the destination is locked or archived.",
+        "locked": "A document is locked, or the destination folder is archived.",
         "unfit": "A document can't go there, or it would come under a permission that doesn't reach it where it is.",
         "behind": "Another computer may have something newer, or it has not been downloaded from it yet."
       }
@@ -586,7 +586,7 @@
         "denied": "The plugin lacks the permission.",
         "invalid": "A parameter is missing, unknown or not well formed.",
         "missing": "What the call names doesn't exist or is out of the plugin's reach.",
-        "locked": "The folder that would hold it is locked or archived.",
+        "locked": "The folder that would hold it is archived.",
         "unfit": "A plugin's folder can't go there, or it is one of Tisty's own folders.",
         "behind": "Another computer may have something newer, or it has not been downloaded from it yet."
       }

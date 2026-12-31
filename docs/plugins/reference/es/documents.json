@@ -564,7 +564,7 @@
         "denied": "El plugin no tiene el permiso.",
         "invalid": "Un parámetro falta, sobra o no está bien formado.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
-        "locked": "Un documento o el destino está bloqueado o archivado.",
+        "locked": "Un documento está bloqueado, o la carpeta de destino está archivada.",
         "unfit": "Un documento no puede ir ahí, o quedaría dentro de un permiso que no lo alcanza donde está.",
         "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él."
       }
@@ -586,7 +586,7 @@
         "denied": "El plugin no tiene el permiso.",
         "invalid": "Un parámetro falta, sobra o no está bien formado.",
         "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
-        "locked": "La carpeta que la contendría está bloqueada o archivada.",
+        "locked": "La carpeta que la contendría está archivada.",
         "unfit": "Ahí no puede ir una carpeta de un plugin, o es una de las carpetas propias de Tisty.",
         "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él."
       }
