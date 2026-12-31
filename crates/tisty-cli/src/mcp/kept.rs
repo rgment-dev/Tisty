@@ -19,6 +19,7 @@ pub(super) mod naming_tasks;
 pub(super) mod out_of_bounds;
 pub(super) mod parting;
 pub(super) mod placing;
+pub(super) mod plugins_speaking;
 pub(super) mod prints;
 pub(super) mod quoting;
 pub(super) mod read_as;

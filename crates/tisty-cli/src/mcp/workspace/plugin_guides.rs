@@ -2,17 +2,19 @@ use serde_json::Value;
 use tisty_core::Paths;
 use tisty_core::api::documents::docs;
 use tisty_plugin::api::SERVED;
-use tisty_plugin::approved::{self, Hold, keeps_shut};
-use tisty_plugin::backing;
-use tisty_plugin::bundled::Prints;
+use tisty_plugin::approved::{self, keeps_shut};
 use tisty_plugin::guide::{self, GUIDE};
 use tisty_plugin::health::Marks;
-use tisty_plugin::manifest::{Manifest, id_well_formed};
-use tisty_plugin::package::{Package, sha256};
+use tisty_plugin::manifest::id_well_formed;
+use tisty_plugin::package::Package;
 use tisty_plugin::record::{Installed, RECORDS};
 
 use super::super::jsonrpc::said_alone;
 pub(crate) use super::super::kept::community::{community_on, community_said};
+pub(in crate::mcp) use super::super::kept::plugins_speaking::{
+    Speaking, asked_at, pointed, speaking,
+};
+use super::super::kept::plugins_speaking::{as_approved, backed};
 use super::catalogue::{SECTIONED_PAST, size};
 
 // What the window opens offers a guide: a plugin removed, let in by no switch, turned off, stopped for failing, withdrawn, or
@@ -41,78 +43,6 @@ fn offering(paths: &Paths) -> Vec<Installed> {
         .collect();
     all.sort_by(|one, other| one.id.cmp(&other.id));
     all
-}
-
-include!(concat!(env!("OUT_DIR"), "/officials.rs"));
-
-// The tests run this binary over officials of their own making, told here; a release build never looks.
-#[cfg(debug_assertions)]
-fn made_for_a_test(paths: &Paths) -> Vec<(String, String)> {
-    std::fs::read(paths.plugins().join("officials-of-a-test.json"))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default()
-}
-
-#[cfg(not(debug_assertions))]
-fn made_for_a_test(_: &Paths) -> Vec<(String, String)> {
-    Vec::new()
-}
-
-fn backed(paths: &Paths, record: &Installed, package: &Package) -> bool {
-    let made = made_for_a_test(paths);
-    let prints: Vec<(&str, &str)> = PRINTS
-        .iter()
-        .copied()
-        .chain(made.iter().map(|(id, print)| (&**id, &**print)))
-        .collect();
-    backing::backed(&paths.plugins(), record, package, &prints)
-}
-
-pub(in crate::mcp) enum Speaking {
-    Absent,
-    Backed {
-        manifest: Box<Manifest>,
-        guided: bool,
-    },
-    Shut,
-}
-
-pub(in crate::mcp) fn speaking(paths: &Paths, id: &str) -> Speaking {
-    let community = community_on(paths);
-    let (record, manifest, package) = match approved::held(
-        &paths.plugins(),
-        id,
-        SERVED,
-        community,
-        |record, _, package| backed(paths, record, package),
-    ) {
-        Hold::Absent => return Speaking::Absent,
-        Hold::Shut => return Speaking::Shut,
-        Hold::Backed(held) => *held,
-    };
-    let guided = Marks::under(&paths.plugins()).is_some_and(|marks| !marks.is_paused(id))
-        && record.offers_guide(SERVED, community)
-        && package
-            .guides()
-            .get(GUIDE)
-            .is_some_and(|bytes| as_approved(&record, GUIDE, bytes).is_ok());
-    Speaking::Backed {
-        manifest: Box::new(manifest),
-        guided,
-    }
-}
-
-pub(in crate::mcp) fn pointed(id: &str) -> String {
-    format!(
-        "The plugin `{id}` declares this type of document and has a guide for agents, written by \
-         its author: {}.",
-        asked_at(id)
-    )
-}
-
-pub(in crate::mcp) fn asked_at(id: &str) -> String {
-    format!("`workspace_help` (`kind: \"plugins\"`, `topic: \"{id}\"`)")
 }
 
 fn held(paths: &Paths, record: &Installed) -> Result<Package, String> {
@@ -168,16 +98,6 @@ fn read_guide(paths: &Paths, record: &Installed, lang: Option<&str>) -> Result<S
         .cloned()
         .ok_or_else(|| format!("The guide of `{}` is missing on disk.", record.id))?;
     as_approved(record, &file, &bytes)
-}
-
-fn as_approved(record: &Installed, file: &str, bytes: &[u8]) -> Result<String, String> {
-    if record.guides.get(file) != Some(&sha256(bytes)) {
-        return Err(format!(
-            "The guide of `{}` changed since it was approved, so it is not served.",
-            record.id
-        ));
-    }
-    guide::read(file, bytes).map_err(|why| why.to_string())
 }
 
 fn sections(text: &str) -> Vec<(String, String, String)> {
