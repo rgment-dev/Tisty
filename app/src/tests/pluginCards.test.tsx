@@ -594,7 +594,8 @@ describe("the path of a place a card asks Tisty to copy", () => {
 
   it.each([
     ["never", {}],
-    ["settings", { off: ["ui.copy"] }],
+    ["settings", { off: [{ id: "ui.copy" }] }],
+    ["now", { off: [{ id: "ui.copy", unasked: true }] }],
   ])("is denied without ui.copy, asked %s, and spends no press", async (ask, over) => {
     setOpen([given({ granted: ["ui.cards", "docs.read"], ...over })]);
     await opened({ one: both() });

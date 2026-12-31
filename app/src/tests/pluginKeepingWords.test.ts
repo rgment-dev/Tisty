@@ -111,6 +111,12 @@ describe("the words a plugin permission is told in", () => {
     );
   });
 
+  it("names the program a package may not carry", () => {
+    expect(refusedAs("program", "bin/setup.exe")).toBe(
+      "It brings a program (bin/setup.exe), and a plugin may only bring what its page uses. It does not install.",
+    );
+  });
+
   it("falls back to the general refusal when the code is not a plugin one", () => {
     expect(refusedAs("nothingLikeIt")).toBe(saidPlainly({ code: "nothingLikeIt" }));
     expect(refusedAs("nothingLikeIt")).not.toContain("pluginNo");

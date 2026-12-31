@@ -15,7 +15,7 @@ import {
   useQuestion,
   type WriteAsked,
 } from "../plugins/asking";
-import { canOf } from "../plugins/keeping";
+import { canOf, canSaid } from "../plugins/keeping";
 import AccountAsking from "./AccountAsking";
 import AgentsFirst from "./AgentsFirst";
 import {
@@ -354,7 +354,9 @@ function Permission({ asked, question }: Asking<PermissionAsked>) {
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-ink">{canOf(permission)}</p>
+        <p className="text-[13px] text-ink">
+          {asked.which ? canSaid(asked.which) : canOf(permission)}
+        </p>
       )}
       <p className="mt-3 text-[12.5px] leading-relaxed text-soft">
         {t(

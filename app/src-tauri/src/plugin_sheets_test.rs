@@ -1319,6 +1319,43 @@ fn the_title_of_a_sheet_of_ideas_closed_to_plugins_is_not_told_from_a_page_under
     assert_eq!(got.sheet.page_of_title, None);
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_page_names_what_it_is_of_and_its_day_to_a_plugin_of_the_next_minor_alone() {
+    let room = room();
+    let book = room.titled(OWN_KIND, "The book", None);
+    let page = room.titled(OWN_KIND, "The page", Some(book));
+    let day = room.diary();
+    for next in [true, false] {
+        let granted = docs_grants("diary", true, true);
+        let days = showing("scribe", Provenance::Listed, "diary", granted);
+        let both = [reading_everything(), days].map(|(mut record, opened)| {
+            record.api = if next { "1.1.0" } else { "1.0.0" }.to_owned();
+            (record, opened)
+        });
+        let (sheets, approved) = kept_in(&both);
+        let told = |id| room.mounted(&sheets, &approved, id).unwrap().sheet;
+
+        let (under, loose, dated) = (told(page), told(book), told(day));
+        let named = under.parent.map(|up| (up.id, up.title));
+        let file = held(&room.session).state.docs[&book].file.clone();
+        assert_eq!(named, next.then(|| (file, Some("The book".to_owned()))));
+        assert_eq!((loose.parent, loose.current), (None, None));
+        assert_eq!((under.current, dated.doc), (None, room.file(day)));
+        let now = held(&room.session);
+        let kept = &now.state.docs[&day];
+        let (year, month) = month_of(&now.state, kept).unwrap();
+        let first = jiff::civil::date(year, month, 1);
+        let on = |today| {
+            let (chosen, docs) = (Chosen::default(), now.paths.docs());
+            let got = sheets.for_doc(&approved, &chosen, &docs, &now.state, kept, today);
+            got.unwrap().sheet.current
+        };
+        assert_eq!(on(first), next.then(|| first.to_string()));
+        assert_eq!(on(first.yesterday().unwrap()), None);
+    }
+}
+
 fn over_folder(id: &str, provenance: Provenance, card: bool, tree: bool) -> (Installed, Opened) {
     let mut granted = Vec::new();
     granted.extend(card.then(|| grant(cards::PERMISSION, Reach::Everything)));

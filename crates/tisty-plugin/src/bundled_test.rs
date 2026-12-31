@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::api::SERVED;
+use crate::api::{NEXT, SERVED};
 use crate::record::Standing;
 
 fn contents(version: &str, code: &str) -> BTreeMap<String, Vec<u8>> {
@@ -84,6 +84,20 @@ fn every_optional_is_approved_the_first_time() {
     );
 }
 
+/// Not given: the version waits for the answer, or in the next minor goes on with it off and says that nobody asked.
+fn is_left_to_the_person(settled: &Settled, id: &str) -> bool {
+    let unasked = |record: &Installed| {
+        let mut all = record.declared.iter();
+        all.any(|one| one.id == id && record.is_unasked(one))
+    };
+    match settled {
+        Settled::Paused(paused) => !NEXT && paused.asks.iter().any(|one| one.id == id),
+        Settled::Updated(record) => NEXT && unasked(record),
+        _ => false,
+    }
+}
+
+#[cfg(not(tisty_flag = "plugin_api_next"))]
 #[test]
 fn a_new_optional_pauses_the_update_until_the_person_answers() {
     let was = installed("1.0.0", "a");
@@ -395,7 +409,7 @@ fn a_newer_copy_of_the_installer_takes_the_place_of_one_the_index_brought_and_as
     assert_eq!(granted(&record), ["links.read"]);
     was.declared.retain(|one| one.id != "docs.locked");
     let asks = settled_over(&package("1.1.0", "b"), &was, true);
-    assert!(matches!(asks, Settled::Paused(_)), "{asks:?}");
+    assert!(is_left_to_the_person(&asks, "docs.locked"), "{asks:?}");
 }
 
 #[test]
@@ -422,12 +436,9 @@ fn the_copy_that_comes_back_waits_too_for_what_was_never_approved() {
     was.granted.retain(|one| one.id != "docs.locked");
     was.declared.retain(|one| one.id != "docs.locked");
 
-    let Settled::Paused(paused) = settled_over(&package("1.0.0", "a"), &was, false) else {
-        panic!("let in unasked");
-    };
+    let asks = settled_over(&package("1.0.0", "a"), &was, false);
 
-    assert_eq!(paused.asks.len(), 1);
-    assert_eq!(paused.asks[0].id, "docs.locked");
+    assert!(is_left_to_the_person(&asks, "docs.locked"), "{asks:?}");
 }
 
 #[test]
@@ -546,22 +557,25 @@ fn a_copy_that_comes_back_after_an_older_tisty_finds_what_was_answered_to_it() {
     let Settled::Installed(was) = settled(&old, None, false) else {
         panic!("not installed");
     };
-    // Paused over what is new, and the person gives one and not the other.
-    let Settled::Paused(paused) = settled(&next, Some(&was), false) else {
-        panic!("it asks for more");
-    };
-    let mut now = paused.record;
-    let mut asks = paused.asks.into_iter();
-    now.granted.extend(asks.find(|one| one.id == "docs.locked"));
+    // The person gives both of what is new, and takes one back.
+    let mut now = updated(&next, &was);
+    for one in now.declared.clone().iter().skip(1) {
+        now = update::allow(now, one, true).unwrap();
+    }
+    now.granted.retain(|one| one.id != "tasks.read");
 
     let older = updated(&old, &now);
     assert_eq!(granted(&older), ["docs.read"]);
     let again = updated(&next, &older);
     assert_eq!(granted(&again), ["docs.read", "docs.locked"]);
+    assert!(!again.declared.iter().any(|one| again.is_unasked(one)));
 
     let another = asking("2.0.1", "1.1.0", &["docs.read", "tasks.read"]);
     let asks_again = settled(&another, Some(&older), false);
-    assert!(matches!(asks_again, Settled::Paused(_)), "{asks_again:?}");
+    assert!(
+        is_left_to_the_person(&asks_again, "tasks.read"),
+        "{asks_again:?}"
+    );
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -576,12 +590,150 @@ fn what_was_taken_away_in_an_older_tisty_is_not_given_again_under_its_new_name()
     assert_eq!(granted(&now), ["store.own"]);
 
     // Asked in the older Tisty for the old name, the person gives it, and it comes back with the new one.
-    let mut older = match settled(&old, Some(&now), false) {
-        Settled::Paused(paused) => paused.record,
-        other => panic!("{other:?}"),
-    };
+    let mut older = updated(&old, &now);
     let off = older.clone();
     older.granted.push(older.declared[0].clone());
     assert_eq!(granted(&updated(&next, &older)), ["store.own"]);
     assert!(granted(&updated(&next, &off)).is_empty());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn unasked(record: &Installed) -> Vec<&str> {
+    let all = record.declared.iter().filter(|one| record.is_unasked(one));
+    all.map(|one| one.id.as_str()).collect()
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_new_optional_comes_off_and_unasked_and_stops_nothing() {
+    let was = installed("1.0.0", "a");
+    let next = asking("1.1.0", "1.0.0", &["docs.locked", "processes.run"]);
+
+    let now = updated(&next, &was);
+    assert_eq!(now.version, "1.1.0");
+    assert_eq!(granted(&now), ["docs.locked"]);
+    assert_eq!(unasked(&now), ["processes.run"]);
+
+    // Still nobody asked, and one more version comes.
+    let later = asking("1.2.0", "1.0.0", &["docs.locked", "processes.run"]);
+    let later = updated(&later, &now);
+    assert_eq!(granted(&later), ["docs.locked"]);
+    assert_eq!(unasked(&later), ["processes.run"]);
+
+    let run = later.declared[1].clone();
+    let mut given = update::allow(later, &run, true).unwrap();
+    assert_eq!(granted(&given), ["docs.locked", "processes.run"]);
+    assert!(unasked(&given).is_empty());
+    given.granted.retain(|one| one.id != "processes.run");
+    let last = asking("1.3.0", "1.0.0", &["docs.locked", "processes.run"]);
+    let last = updated(&last, &given);
+    assert!(unasked(&last).is_empty(), "taken back is a no");
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_no_of_the_person_stays_a_no_beside_what_is_new() {
+    let mut was = installed("1.0.0", "a");
+    was.granted.retain(|one| one.id != "docs.locked");
+
+    let next = asking("1.1.0", "1.0.0", &["docs.locked", "processes.run"]);
+    let now = updated(&next, &was);
+
+    assert!(granted(&now).is_empty());
+    assert_eq!(unasked(&now), ["processes.run"]);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_new_optional_beside_one_it_needs_waits_with_it() {
+    let was = installed("1.0.0", "a");
+
+    let Settled::Paused(paused) = settled(&asking_more("1.1.0"), Some(&was), false) else {
+        panic!("let in unasked");
+    };
+
+    let asks: Vec<&str> = paused.asks.iter().map(|one| one.id.as_str()).collect();
+    assert_eq!(asks, ["docs.read", "agents.hooks"]);
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn the_first_time_a_new_optional_alone_comes_given() {
+    let next = asking("1.1.0", "1.0.0", &["docs.locked", "processes.run"]);
+    let was = installed("1.0.0", "a");
+    let Settled::Updated(record) = settled_first_over(&next, &was) else {
+        panic!("not updated");
+    };
+    assert_eq!(granted(&record), ["docs.locked", "processes.run"]);
+    assert!(unasked(&record).is_empty());
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_tisty_brings_comes_with_all_it_asks_for_given_the_delicate_too() {
+    let _early = crate::family::testing::early();
+    let all = [
+        "docs.locked",
+        "tasks.write",
+        "mirror.obeyed",
+        "secrets.pass",
+    ];
+    let next = asking("1.1.0", "1.1.0", &all);
+    let Settled::Installed(new) = settled(&next, None, false) else {
+        panic!("not installed");
+    };
+    let Settled::Updated(first) = settled_first_over(&next, &installed("1.0.0", "a")) else {
+        panic!("not updated");
+    };
+
+    for record in [new, first] {
+        assert_eq!(granted(&record), all);
+        assert!(unasked(&record).is_empty());
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_the_person_takes_from_it_never_comes_back_with_an_update() {
+    let _early = crate::family::testing::early();
+    let all = ["docs.locked", "mirror.obeyed", "secrets.pass"];
+    let Settled::Installed(mut was) = settled(&asking("1.1.0", "1.1.0", &all), None, false) else {
+        panic!("not installed");
+    };
+    was.granted.retain(|one| one.id == "secrets.pass");
+
+    let more = [
+        "docs.locked",
+        "mirror.obeyed",
+        "secrets.pass",
+        "network.local",
+    ];
+    let now = updated(&asking("1.2.0", "1.1.0", &more), &was);
+
+    assert_eq!(granted(&now), ["secrets.pass"]);
+    assert_eq!(
+        unasked(&now),
+        ["network.local"],
+        "the rest is a no of theirs"
+    );
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_of_tisty_s_own_put_back_by_the_person_is_given_only_what_they_marked() {
+    let _early = crate::family::testing::early();
+    let next = asking(
+        "1.1.0",
+        "1.1.0",
+        &["docs.locked", "tasks.write", "mirror.obeyed"],
+    );
+    assert_eq!(settled(&next, None, true), Settled::Declined);
+
+    let print = next.print();
+    let admission = carried(&next, &[("brainsty", &print)]).unwrap();
+    let marked: Vec<Grant> = admission.optional().take(1).map(Grant::of).collect();
+    let record = install::choose_each(&admission, &marked, &[], &[]).unwrap();
+
+    assert_eq!(granted(&record), ["docs.locked"]);
+    assert_eq!(unasked(&record), ["mirror.obeyed"]);
 }

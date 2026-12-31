@@ -22,7 +22,10 @@ impl Described for TasksUpdate {
         description: "What is left out stays. The person is told, with a way to undo it, unless they did it with a click right before.",
         result: "written",
         refusals: &[
-            DENIED,
+            (
+                Refused::Denied,
+                "The plugin lacks the permission, or notices.show for a reminder the task does not have. Nothing is written then.",
+            ),
             INVALID,
             MISSING,
             (Refused::Locked, "The task is closed."),

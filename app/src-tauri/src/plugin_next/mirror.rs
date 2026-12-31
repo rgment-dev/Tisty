@@ -31,6 +31,7 @@ pub(super) mod list;
 pub mod pausing;
 mod running;
 pub mod setting;
+pub mod shape;
 pub mod undoing;
 pub mod yeses;
 

@@ -10,6 +10,7 @@ use ulid::Ulid;
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal};
 
+/// How many of one plugin are kept of each weight.
 pub const MOST_EACH: usize = 200;
 
 /// What was done, as the notice words it.
@@ -28,6 +29,13 @@ pub enum Did {
     FolderMade,
     /// Entries taken out of that document.
     EntriesGone,
+}
+
+impl Did {
+    /// A change to what is still in sight, which a plugin may make many of in a row.
+    const fn light(self) -> bool {
+        matches!(self, Self::TaskChanged | Self::DocChanged)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -77,6 +85,7 @@ pub type Back = Arc<dyn Fn(&tauri::AppHandle) -> Answer<()> + Send + Sync>;
 struct Held<B> {
     plugin: String,
     ticket: String,
+    light: bool,
     back: B,
 }
 
@@ -98,9 +107,11 @@ impl<B: Clone> Offers<B> {
 
     fn keep(&self, held: Held<B>) {
         let mut all = self.all();
-        // One plugin that never stops writing pushes out its own oldest, never those of another.
-        if all.iter().filter(|one| one.plugin == held.plugin).count() >= MOST_EACH
-            && let Some(oldest) = all.iter().position(|one| one.plugin == held.plugin)
+        // One plugin that never stops writing pushes out its own oldest, never those of another, and with its light
+        // changes none of what it closed or archived.
+        let alike = |one: &Held<B>| one.plugin == held.plugin && one.light == held.light;
+        if all.iter().filter(|one| alike(one)).count() >= MOST_EACH
+            && let Some(oldest) = all.iter().position(alike)
         {
             all.remove(oldest);
         }
@@ -112,6 +123,7 @@ impl<B: Clone> Offers<B> {
         self.keep(Held {
             plugin: plugin.to_owned(),
             ticket: ticket.clone(),
+            light: done.iter().all(|one| one.did.light()),
             back,
         });
         Offered {

@@ -18,8 +18,8 @@ use crate::viewing::Stirred;
 pub(crate) struct Saved {
     pub kinds: Vec<&'static str>,
     pub tasks: BTreeMap<String, Partly<TaskChange>>,
-    /// The plugins that reach a document or a folder of those saved.
-    pub docs: Vec<String>,
+    /// By plugin, and only those that reach a document or a folder of those saved.
+    pub docs: BTreeMap<String, Partly<TaskChange>>,
 }
 
 /// The folders in which something changed, on their way to the one plugin that listens to them.
@@ -38,6 +38,17 @@ pub struct Rang {
     pub alarm: String,
     pub at: String,
     pub late: bool,
+}
+
+/// A piece of a file on its way to the one plugin that turns it into something else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ToShape {
+    pub ticket: String,
+    pub plugin: String,
+    /// How long its page has once it is open, in milliseconds.
+    pub within: u64,
+    /// What `mirror.shape` takes, and all the plugin is told.
+    pub piece: serde_json::Value,
 }
 
 /// Something the pages of the plugins may be watching is no longer as it was: of one plugin alone, or of any.
@@ -65,6 +76,8 @@ pub(crate) enum ToWindow {
     // Said only behind the flag of the next plugin API.
     #[allow(dead_code)]
     PluginRang(Rang),
+    #[allow(dead_code)]
+    PluginShape(ToShape),
     #[allow(dead_code)]
     PluginPlaces(PlacesTold),
     PluginDoc(crate::plugin_docs::Told),
@@ -150,6 +163,7 @@ impl ToWindow {
             Self::CaptureFiled(_) => "captureFiled",
             Self::PluginCapture(_) => "pluginCapture",
             Self::PluginRang(_) => "pluginRang",
+            Self::PluginShape(_) => "pluginShape",
             Self::PluginPlaces(_) => "pluginPlaces",
             Self::PluginDoc(_) => "pluginDoc",
             Self::PluginFell(_) => "pluginFell",

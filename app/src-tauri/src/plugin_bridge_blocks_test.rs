@@ -134,8 +134,13 @@ fn install(paths: &Paths, id: &str, languages: &[&str]) -> Installed {
         .iter()
         .map(|one| json!({"language": one, "title": "T", "entry": "block.html"}))
         .collect();
+    let api = if languages.contains(&"csv") {
+        "1.1.0"
+    } else {
+        "1.0.0"
+    };
     let manifest = json!({
-        "id": id, "name": "Demo", "version": "1.0.0", "api": "1.0.0",
+        "id": id, "name": "Demo", "version": "1.0.0", "api": api,
         "description": "Draws.", "author": {"name": "Ana", "url": "https://example.com"},
         "repository": "https://example.com/demo", "license": "MIT", "tisty": ">=1.0.0",
         "platforms": ["windows", "macos", "linux"],
@@ -586,6 +591,26 @@ fn the_mermaid_blocks_are_found_only_by_the_reviewed_plugin_that_draws_them() {
     let named = json!({"language": "mermaid"});
     let refused = drawn_by(&state, &paths, &reviewed, Some("another"), named);
     assert_eq!(refused.err(), Some(Refused::Missing.into()));
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn the_blocks_of_a_language_that_is_nobodys_are_found_only_by_who_draws_them() {
+    let tmp = room();
+    let paths = paths_in(tmp.path());
+    let mut state = State::default();
+    doc(&mut state, &paths.docs(), "```csv\na,b\n```\n");
+    let tables = install(&paths, "tables", &["csv"]);
+    let asked = || found_in(&state, &paths, &tables, json!({ "language": "csv" }));
+
+    assert_eq!(asked().err(), Some(Refused::Missing.into()));
+    let all = found_in(&state, &paths, &tables, json!({})).unwrap();
+    assert!(sources(&all).is_empty());
+
+    std::fs::create_dir_all(paths.private()).unwrap();
+    let chosen = json!({ "languages": { "csv": "tables" } }).to_string();
+    std::fs::write(paths.private().join("addon-blocks.json"), chosen).unwrap();
+    assert_eq!(sources(&asked().unwrap()).len(), 1);
 }
 
 #[test]

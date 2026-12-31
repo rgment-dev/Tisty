@@ -2006,6 +2006,27 @@ test("the kit of the next minor", async (t) => {
     }
   });
 
+  await t.test("refuses a program in a plugin of 1.1, only warns one of 1.0, and takes a script in text and WebAssembly", async () => {
+    const { read: reads, carried, filesIn } = await its("reading.mjs");
+    const files = {
+      "bin/setup.EXE": "words",
+      "picture.png": Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2]),
+      "old.dat": Buffer.from([0x4d, 0x5a, 0x90, 0]),
+      "words.js": "MZ=1;",
+      "run.ps1": "Write-Output 1",
+      "one.wasm": Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]),
+    };
+    const programs = ["bin/setup.EXE", "old.dat", "picture.png"];
+    const built = packageOf("carries programs", { files });
+    const bytes = new Map(filesIn(built).map((name) => [name, readFileSync(join(built, name))]));
+    const now = carried({ api: "1.1.0" }, bytes);
+    assert.deepEqual([now.refused.map((one) => one.split(" is a program")[0]), now.warned], [programs, []]);
+    const before = carried({ api: "1.0.0" }, bytes);
+    assert.deepEqual([before.refused, before.warned.map((one) => one.split(" is a program")[0])], [[], programs]);
+    const said = (api) => (reads(packageOf(`programs of ${api}`, { files, manifest: { api } })).refused ?? []).filter((one) => /is a program/.test(one)).length;
+    assert.deepEqual([said("1.0.0"), said("1.1.0")], [0, 3]);
+  });
+
   await t.test("tells a page a new value of what it watches, and never one it stopped", async (one) => {
     const built = packageOf("a page told of changes/package", { files: { "view.html": page(), "view.js": WATCHES_TWICE }, manifest: { permissions: asks("ui.views", "tasks.read") } });
     const { tisty: next } = await its("simulated.mjs");
@@ -2465,6 +2486,19 @@ document.body.append(old, well);`;
       await frame.waitForFunction(() => window.told.length > 0);
       assert.deepEqual(await told(), ["ended"]);
     }));
+
+  await t.test("takes a reminder for a notice, and any other change of a task for none", async () => {
+    const { answering: asked } = await its("simulated.mjs");
+    const told = { ...FULL, methods: { "tasks.update": ["tasks.change"] }, permissions: ["tasks.change", "notices.show"].map((id) => ({ id })) };
+    const update = (granted, args) => asked({ told, granted: new Set(granted), answers: { "tasks.update": {} } })("index.html", "tasks.update", { id: "one", ...args });
+    const ring = { reminders: ["2031-04-01T08:00"] };
+    const no = await update(["tasks.change"], ring);
+    assert.equal(no.error, "denied");
+    assert.deepEqual(no.data.lacks, { by: "person", permission: "notices.show", ask: "settings" });
+    for (const [granted, args] of [[["tasks.change", "notices.show"], ring], [["tasks.change"], { reminders: [] }], [["tasks.change"], { title: "Mine" }]]) {
+      assert.equal((await update(granted, args)).ok, true);
+    }
+  });
 
   await t.test("asks for no test of what only stops a watch, and for the page that hears an alarm or a folder", async () => {
     assert.deepEqual((await its("testing.mjs")).oneWay(calling("live.drop"), { permissions: [], methods: { "live.drop": [] } }, []), []);
