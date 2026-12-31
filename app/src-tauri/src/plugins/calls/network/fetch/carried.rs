@@ -3,6 +3,7 @@
 
 use reqwest::header::CONTENT_TYPE;
 use tauri::Manager;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::Few;
 use tisty_plugin::calls::Text;
 use tisty_plugin::calls::computer::{LONGEST_BROUGHT, MOST_PARTS, SentPart};
@@ -226,43 +227,49 @@ fn quoted(name: &str) -> String {
 pub struct Reader<'a> {
     app: &'a tauri::AppHandle,
     label: &'a str,
-    record: &'a Installed,
     door: &'static Door,
     files: Vec<Thing>,
+    /// What lets it read them, when there are any.
+    pass: Option<Pass>,
 }
 
 impl<'a> Reader<'a> {
-    pub fn of(
+    pub(crate) fn of(
         app: &'a tauri::AppHandle,
         label: &'a str,
-        record: &'a Installed,
+        pass: &Pass,
         asked: &Asked,
     ) -> Result<Self, Refused> {
         let door = family::door(READS).ok_or(Refused::Unknown)?;
         let files = asked.brings.as_ref().map(Brings::files).unwrap_or_default();
-        if !files.is_empty() {
-            admitted(record, Method::Next(door))?;
-        }
+        let pass = match files.is_empty() {
+            true => None,
+            false => Some(pass.also(Method::Next(door))?),
+        };
         Ok(Self {
             app,
             label,
-            record,
             door,
             files,
+            pass,
         })
     }
 
     /// Whether what let it read them is as it was. One that names none leans on nothing here.
     pub fn stands(&self) -> bool {
         let approved = self.app.state::<Approved>();
-        self.files.is_empty() || approved.stands(self.record, Method::Next(self.door))
+        self.pass.as_ref().is_none_or(|one| one.stands(&approved))
     }
 
-    fn asked<'b>(&'b self, stopped: &'b dyn Fn() -> bool) -> crate::plugin_next::Asked<'b> {
+    fn asked<'b>(
+        &'b self,
+        pass: &'b Pass,
+        stopped: &'b dyn Fn() -> bool,
+    ) -> crate::plugin_next::Asked<'b> {
         crate::plugin_next::Asked {
             app: self.app,
             label: self.label,
-            record: self.record,
+            record: pass.whole(),
             door: self.door,
             args: &Value::Null,
             page: None,
@@ -274,7 +281,8 @@ impl<'a> Reader<'a> {
     }
 
     pub fn read(&self, of: &Thing, stopped: &dyn Fn() -> bool) -> Result<Leaving, Fault> {
-        let one = to_send(&self.asked(stopped), of)?;
+        let pass = self.pass.as_ref().ok_or(Refused::Failed)?;
+        let one = to_send(&self.asked(pass, stopped), of)?;
         match stopped() {
             true => Err(Refused::Cancelled.into()),
             false => Ok(one),
@@ -283,7 +291,10 @@ impl<'a> Reader<'a> {
 
     /// Looked at again once the person has answered: they may have taken a folder back meanwhile.
     pub fn still(&self, stopped: &dyn Fn() -> bool) -> Result<(), Fault> {
-        let asked = self.asked(stopped);
+        let Some(pass) = &self.pass else {
+            return Ok(());
+        };
+        let asked = self.asked(pass, stopped);
         self.files.iter().try_for_each(|of| still_given(&asked, of))
     }
 }

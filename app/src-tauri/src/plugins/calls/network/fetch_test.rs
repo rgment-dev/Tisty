@@ -3,8 +3,9 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 
 use serde_json::json;
+use tisty_plugin::bridge::Method;
 use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::Grant;
+use tisty_plugin::record::{Grant, Installed};
 use tisty_plugin::settings::LONGEST_SECRET;
 use tisty_plugin::trust::Provenance;
 
@@ -31,6 +32,11 @@ pub fn holding(hosts: &[&str]) -> Installed {
         linked: Vec::new(),
         stated: tisty_plugin::runs::Stated::default(),
     }
+}
+
+pub fn asked(record: &Installed, args: &Value) -> Result<Asked, Fault> {
+    let pass = crate::plugins::door::pass::let_in(record.clone(), Method::NetworkFetch)?;
+    super::asked(&pass, args)
 }
 
 fn refused(args: Value) -> Option<Refused> {

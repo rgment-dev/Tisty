@@ -2,7 +2,6 @@
 
 use std::path::Path;
 
-use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::network::{LOCAL, SITE};
 
 use super::*;
@@ -16,10 +15,10 @@ pub struct May {
     home: bool,
 }
 
-pub fn may(record: &Installed) -> Option<May> {
+pub(crate) fn may(pass: &Pass) -> Option<May> {
     let may = May {
-        world: holds(record, SITE),
-        home: holds(record, LOCAL),
+        world: pass.holds(SITE),
+        home: pass.holds(LOCAL),
     };
     (may.world || may.home).then_some(may)
 }

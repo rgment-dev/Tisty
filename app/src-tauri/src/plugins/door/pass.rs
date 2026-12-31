@@ -1,16 +1,30 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use tauri::AppHandle;
 use tisty_core::State;
 use tisty_core::model::Kept;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::accounts::{self, SIGN_IN, Service};
 use tisty_plugin::bridge::{LOCKED, Method, holds, unlocks};
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::calls::Fault;
 use tisty_plugin::calls::Refused;
-use tisty_plugin::manifest::Reach;
+#[cfg(tisty_flag = "plugin_api_next")]
+use tisty_plugin::family::Exit;
 use tisty_plugin::record::Installed;
+use tisty_plugin::share;
+#[cfg(tisty_flag = "plugin_api_next")]
+use url::Url;
 
 use super::lacks;
 use super::reach::{Place, put_away};
-use crate::plugins::kept::approved::Approved;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::Session;
+#[cfg(tisty_flag = "plugin_api_next")]
+use crate::plugin_letting;
+use crate::plugin_letting::{CONFIRMED, Letting};
+use crate::plugins::kept::approved::{Approved, Package};
 
 /// One call let in, and what it asked of what the person granted. Only the door makes one.
 pub(crate) struct Pass {
@@ -24,7 +38,9 @@ pub(crate) struct Pass {
 enum Question {
     Holds(String),
     Doc(String, Place),
-    Site(String, String),
+    Site(String),
+    #[cfg(tisty_flag = "plugin_api_next")]
+    Service(Box<Service>),
 }
 
 impl Question {
@@ -32,11 +48,9 @@ impl Question {
         match self {
             Self::Holds(permission) => holds(record, permission),
             Self::Doc(permission, place) => place.is_reached(record, permission),
-            Self::Site(permission, host) => lacks::gives(
-                record,
-                permission,
-                &|one| matches!(&one.reach, Reach::Hosts(hosts) if hosts.contains(host)),
-            ),
+            Self::Site(host) => share::hosts(record).contains(host),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            Self::Service(service) => accounts::given(record).contains(service),
         }
     }
 }
@@ -58,10 +72,6 @@ pub(crate) fn let_in(record: Installed, method: Method) -> Result<Pass, Refused>
     expect(dead_code, reason = "each family begins to ask as it takes the pass")
 )]
 impl Pass {
-    pub(crate) fn holds(&self, permission: &str) -> bool {
-        self.asks(Question::Holds(permission.to_owned()))
-    }
-
     pub(crate) fn doc_within(&self, state: &State, kept: &Kept, permission: &str) -> bool {
         // To tell a document is put away may walk every task, so one that may see those leans on that instead.
         let unlocked = unlocks(&self.record);
@@ -70,15 +80,88 @@ impl Pass {
         let reached = self.asks(Question::Doc(permission.to_owned(), place));
         reached && (!unlocked || self.asks(Question::Holds(LOCKED.to_owned())))
     }
+}
 
-    pub(crate) fn site(&self, permission: &str, host: &str) -> bool {
-        self.asks(Question::Site(permission.to_owned(), host.to_owned()))
+/// What the person lets it go out to, and how.
+#[cfg(tisty_flag = "plugin_api_next")]
+impl Pass {
+    /// Every service it may sign in to now.
+    pub(crate) fn services(&self) -> Vec<Service> {
+        self.services_that(&|_| true)
+    }
+
+    /// The one signed in to at that address, or none when it never asked for it.
+    pub(crate) fn service(&self, at: &Url) -> Result<Option<Service>, Refused> {
+        let there = |one: &Service| one.sign_in_at == *at;
+        match self.services_that(&there).into_iter().next() {
+            None if accounts::declared(&self.record).iter().any(there) => Err(self.lacks(SIGN_IN)),
+            service => Ok(service),
+        }
+    }
+
+    fn services_that(&self, fits: &dyn Fn(&Service) -> bool) -> Vec<Service> {
+        let mut all = accounts::given(&self.record);
+        all.retain(|one| fits(one) && self.asks(Question::Service(Box::new(one.clone()))));
+        all
+    }
+
+    /// Whether what it does may go out now, or why not.
+    pub(crate) fn may_go(&self, session: &Mutex<Session>, exit: Exit) -> Result<(), Fault> {
+        plugin_letting::next_allowed(session, &self.record, exit)?;
+        if exit.goes_beyond() && plugin_letting::allowed_now(session, &self.record)? {
+            self.holds(CONFIRMED);
+        }
+        Ok(())
+    }
+
+    /// The same plugin let in to another call, that ends by itself.
+    pub(crate) fn also(&self, method: Method) -> Result<Self, Refused> {
+        let_in(self.record.clone(), method)
+    }
+
+    pub(crate) fn speaks_next(&self) -> bool {
+        self.record.speaks_next()
+    }
+
+    pub(crate) fn print(&self) -> &str {
+        &self.record.print
     }
 }
 
 impl Pass {
     pub(crate) fn id(&self) -> &str {
         &self.record.id
+    }
+
+    pub(crate) fn package(&self) -> Package {
+        Package::of(&self.record)
+    }
+
+    pub(crate) fn holds(&self, permission: &str) -> bool {
+        self.asks(Question::Holds(permission.to_owned()))
+    }
+
+    pub(crate) fn lacks(&self, permission: &'static str) -> Refused {
+        lacks::of(&self.record, permission)
+    }
+
+    /// Every site it may send to now.
+    pub(crate) fn sites(&self) -> Vec<String> {
+        let mut all = share::hosts(&self.record);
+        all.retain(|one| self.asks(Question::Site(one.clone())));
+        all
+    }
+
+    pub(crate) fn way_out<'a>(
+        &'a self,
+        app: &'a AppHandle,
+        stopped: &'a dyn Fn() -> bool,
+    ) -> Result<Letting<'a>, Refused> {
+        let letting = Letting::of(app, &self.record, stopped)?;
+        if letting.asks() {
+            self.holds(CONFIRMED);
+        }
+        Ok(letting)
     }
 
     /// All that was granted, for who does not ask the pass yet: taking any of it back ends the call.
@@ -115,7 +198,7 @@ impl Pass {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, tisty_flag = "plugin_api_next"))]
 #[path = "pass_testing.rs"]
 pub mod testing;
 #[cfg(all(test, tisty_flag = "plugin_api_next"))]

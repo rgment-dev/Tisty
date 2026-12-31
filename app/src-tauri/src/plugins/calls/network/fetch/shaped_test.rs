@@ -1,6 +1,7 @@
 use serde_json::json;
+use tisty_plugin::record::Installed;
 
-use super::super::tests::holding;
+use super::super::tests::{asked, holding};
 use super::*;
 
 const AT: &str = "https://api.example.com/page";

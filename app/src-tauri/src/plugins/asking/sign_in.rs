@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::Manager;
 use tisty_carrier::Hitch;
 use tisty_carrier::loopback::{Asking, Ended, tell_browser};
-use tisty_plugin::accounts::{self as accounts_of, SIGN_IN, Service};
+use tisty_plugin::accounts::{self as accounts_of, Service};
 use tisty_plugin::calls::network::{NetworkSignIn, SignedIn};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
@@ -18,9 +18,9 @@ use tisty_plugin::record::Installed;
 use ulid::Ulid;
 use url::Url;
 
-use crate::plugin_bridge::lacks;
 use crate::plugin_letting::Letting;
 use crate::plugin_sends::{Leaves, Leaving, To};
+use crate::plugins::Pass;
 use crate::plugins::kept::accounts::{self as accounts, Account, Keyless};
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::trade;
@@ -42,17 +42,11 @@ struct Wanted {
 
 impl Wanted {
     /// One of the accounts the person gives the plugin now: nothing of the call says where a key goes.
-    fn of(record: &Installed, asked: NetworkSignIn) -> Result<Self, Fault> {
+    fn of(pass: &Pass, asked: NetworkSignIn) -> Result<Self, Fault> {
         let at = accounts_of::address(asked.sign_in_at.as_str());
         let at = at.ok_or_else(|| Fault::invalid("signInAt"))?;
-        let there = |all: Vec<Service>| all.into_iter().find(|one| one.sign_in_at == at);
-        let service = match there(accounts_of::given(record)) {
-            Some(service) => service,
-            None if there(accounts_of::declared(record)).is_some() => {
-                return Err(lacks::of(record, SIGN_IN).into());
-            }
-            None => return Err(Fault::invalid("signInAt")),
-        };
+        let service = pass.service(&at)?;
+        let service = service.ok_or_else(|| Fault::invalid("signInAt"))?;
         let scopes = asked.scopes.0.unwrap_or_default().into_iter();
         Ok(Self {
             service,
@@ -141,17 +135,17 @@ const DECLINED: SignedIn = SignedIn {
     account: None,
 };
 
-pub fn ask(
+pub(crate) fn ask(
     app: &tauri::AppHandle,
     window: &str,
-    record: &Installed,
+    pass: &Pass,
     asked: NetworkSignIn,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Shown, Fault> {
-    let wanted = Wanted::of(record, asked)?;
-    let asks = Letting::of(app, record, stopped)?.asks();
+    let wanted = Wanted::of(pass, asked)?;
+    let asks = pass.way_out(app, stopped)?.asks();
     let private = held(&app.state::<Mutex<Session>>()).paths.private();
-    let has = accounts::all(&private, &record.id).map_err(|_| Refused::Failed)?;
+    let has = accounts::all(&private, pass.id()).map_err(|_| Refused::Failed)?;
     if has.len() >= accounts::MOST {
         return Err(Refused::Full.into());
     }
@@ -173,12 +167,12 @@ pub fn ask(
     };
     let sheet = Sheet {
         ticket: shown.sheet.clone(),
-        print: record.print.clone(),
+        print: pass.print().to_owned(),
         window: window.to_owned(),
         wanted,
         left: Arc::default(),
     };
-    locked(&app.state::<Signing>().0).insert(record.id.clone(), sheet);
+    locked(&app.state::<Signing>().0).insert(pass.id().to_owned(), sheet);
     Ok(shown)
 }
 

@@ -1,7 +1,7 @@
 use reqwest::header::{CONTENT_ENCODING, CONTENT_LANGUAGE, CONTENT_LOCATION, CONTENT_TYPE};
 
 use super::*;
-use crate::plugin_letting::{Letting, NO};
+use crate::plugin_letting::NO;
 use crate::plugin_sends::{Item, Leaves, Leaving, To, What, Yes};
 
 const OF_THE_BODY: [HeaderName; 4] = [
@@ -52,10 +52,10 @@ impl Leaves for Going {
 }
 
 #[cfg_attr(not(tisty_flag = "plugin_api_next"), allow(unused_variables))]
-pub fn call(
+pub(crate) fn call(
     app: &tauri::AppHandle,
     label: &str,
-    record: &Installed,
+    pass: &Pass,
     args: &Value,
     stopped: &dyn Fn() -> bool,
 ) -> Result<Value, Fault> {
@@ -67,15 +67,15 @@ pub fn call(
     };
     #[cfg(tisty_flag = "plugin_api_next")]
     if let Some(after) = after(args)? {
-        let said = more(record, args, &after, &paths())?;
+        let said = more(pass, args, &after, &paths())?;
         return Ok(tisty_plugin::calls::json(&said)?);
     }
-    let asked = asked(record, args)?;
+    let asked = asked(pass, args)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    let reader = carried::Reader::of(app, label, record, &asked)?;
+    let reader = carried::Reader::of(app, label, pass, &asked)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let stopped = &|| stopped() || !reader.stands();
-    let letting = Letting::of(app, record, stopped)?;
+    let letting = pass.way_out(app, stopped)?;
     // Held while the person reads too: told busy after their yes, they would have read it for nothing.
     let _place = Place::for_as_long(asked.patience, &asked.plugin)?;
     #[cfg(tisty_flag = "plugin_api_next")]
@@ -91,10 +91,7 @@ pub fn call(
     let said = let_go(asked, letting.asks(), &paths(), &out, stopped)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let said = parts::first(of, Fetched { veiled, ..said });
-    let said = tisty_plugin::calls::json(&said)?;
-    #[cfg(tisty_flag = "plugin_api_next")]
-    let said = crate::plugin_bridge::promised::to(record, Method::NetworkFetch, said);
-    Ok(said)
+    Ok(tisty_plugin::calls::json(&said)?)
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -127,8 +124,8 @@ pub(super) fn whose(asked: &Asked) -> parts::Whose {
 
 /// Given only while the plugin may still reach where it came from, with what it was asked with.
 #[cfg(tisty_flag = "plugin_api_next")]
-fn more(record: &Installed, args: &Value, after: &str, paths: &Paths) -> Result<Fetched, Fault> {
-    let asked = asked(record, args)?;
+fn more(pass: &Pass, args: &Value, after: &str, paths: &Paths) -> Result<Fetched, Fault> {
+    let asked = asked(pass, args)?;
     let _place = Place::for_as_long(asked.patience, &asked.plugin)?;
     stands(&asked, &paths.private())?;
     parts::next(&whose(&asked), after)
@@ -277,7 +274,8 @@ fn reached(
 }
 
 fn named(paths: &Paths, sends: &Sends) -> Result<String, Refused> {
-    crate::plugins::kept::approved::approved_manifest(&paths.plugins(), &sends.record)
+    let manifest = sends.package.manifest(&paths.plugins());
+    manifest
         .and_then(|manifest| {
             let mut all = manifest.contributes.settings.into_iter();
             all.find(|one| one.id == sends.setting)

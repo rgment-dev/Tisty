@@ -97,16 +97,45 @@ fn a_call_that_never_looked_whether_a_document_is_put_away_ends_with_what_spared
 }
 
 #[test]
-fn a_site_taken_back_ends_the_call_that_used_it_though_the_permission_stays() {
-    let pass = pass(
-        &opened(&[all(DOCS), hosts(&["a.example.com", "b.example.com"])]),
-        CALL,
-    );
-    assert!(pass.site(NETWORK, "a.example.com"));
-    assert!(!pass.site(NETWORK, "c.example.com"));
+fn a_site_taken_back_ends_the_call_told_of_it_though_the_permission_stays() {
+    let both = hosts(&["a.example.com", "b.example.com"]);
+    let record = opened(&[all(DOCS), both.clone()]);
+    let told = pass(&record, CALL);
+    assert_eq!(told.sites(), ["a.example.com", "b.example.com"]);
+    assert!(stands_with(&told, &[both]));
+    assert!(!stands_with(&told, &[all(DOCS), hosts(&["a.example.com"])]));
 
-    assert!(stands_with(&pass, &[all(DOCS), hosts(&["a.example.com"])]));
-    assert!(!stands_with(&pass, &[all(DOCS), hosts(&["b.example.com"])]));
+    let never_told = pass(&record, CALL);
+    assert!(stands_with(&never_told, &[hosts(&["a.example.com"])]));
+}
+
+#[test]
+fn a_site_at_home_or_no_site_at_all_is_not_told_though_the_record_has_it() {
+    let written = hosts(&["a.example.com", "nas.local", "not a site"]);
+    let pass = pass(&opened(&[written]), CALL);
+    assert_eq!(pass.sites(), ["a.example.com"]);
+}
+
+#[test]
+fn a_service_taken_back_ends_the_call_that_signs_in_to_it_and_no_other_does() {
+    let line = |host: &str| format!("https://{host}/authorize https://{host}/token {host}");
+    let services = |all: &[&str]| {
+        let lines: Vec<_> = all.iter().map(|host| line(host)).collect();
+        json!({ "id": SIGN_IN, "required": false, "reach": { "hosts": lines } })
+    };
+    let at = |host: &str| Url::parse(&format!("https://{host}/authorize")).unwrap();
+    let mut record = opened(&[services(&["a.example.com", "b.example.com"])]);
+    let pass = pass(&record, CALL);
+    let one = pass.service(&at("a.example.com")).unwrap().unwrap();
+    assert_eq!(one.hosts, ["a.example.com"]);
+    assert_eq!(pass.service(&at("c.example.com")), Ok(None));
+    assert!(stands_with(&pass, &[services(&["a.example.com"])]));
+    assert!(!stands_with(&pass, &[services(&["b.example.com"])]));
+
+    record.granted.retain(|one| one.id != SIGN_IN);
+    let off = super::testing::pass(&record, CALL);
+    let refused = off.service(&at("a.example.com"));
+    assert_eq!(refused, Err(off.lacks(SIGN_IN)));
 }
 
 #[test]
