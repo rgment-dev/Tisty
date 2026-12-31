@@ -101,6 +101,7 @@ fn card(id: Ulid, by: &Whose, of: Option<Thing>, text: &str, bytes: u64) -> Card
         agreed: None,
         through: None,
         taken: None,
+        left: false,
     }
 }
 
@@ -390,19 +391,29 @@ fn settling_removes_the_card_and_both_texts_once() {
 }
 
 #[test]
-fn disowning_takes_out_all_of_one_plugin_and_nothing_of_its_namesake() {
+fn what_a_plugin_removed_proposed_stays_and_is_of_nobody_that_comes_under_its_id() {
     let (_dir, _paths, shelf) = desk();
     let real = published("notes");
-    put(&shelf, &making(&real, "one\n"));
-    put(&shelf, &making(&real, "two\n"));
+    let one = put(&shelf, &making(&real, "one\n"));
+    let decided = put(&shelf, &making(&real, "two\n"));
+    assert!(shelf.settle(decided, true).unwrap());
     let loose = put(&shelf, &making(&by_hand("notes"), "one\n"));
-    let other = put(&shelf, &making(&published("other"), "one\n"));
 
-    assert_eq!(shelf.disowned(&real).unwrap(), 2);
+    assert_eq!(shelf.left_by(&real).unwrap(), 1);
 
-    assert_eq!(waiting(&shelf), BTreeSet::from([loose, other]));
-    assert_eq!(files_in(&shelf).len(), 4);
-    assert_eq!(shelf.disowned(&real).unwrap(), 0);
+    assert_eq!(waiting(&shelf), BTreeSet::from([one, loose]));
+    assert_eq!(shelf.became(one, &real).unwrap(), Became::Gone);
+    assert_eq!(shelf.became(decided, &real).unwrap(), Became::Gone);
+    assert!(!shelf.take_back(one, &real).unwrap());
+    assert_eq!(shelf.undecided(&real).unwrap(), 0);
+    let left = shelf.read(one).unwrap();
+    assert_eq!(left.text, "one\n");
+    assert_eq!(Waits::from(left.card).by, By::Removed("notes".into()));
+    assert_ne!(put(&shelf, &making(&real, "one\n")), one);
+    assert!(shelf.settle(one, false).unwrap());
+    assert!(!files_in(&shelf).contains(&format!("{one}.ended")));
+    assert_eq!(shelf.left_by(&real).unwrap(), 1);
+    assert_eq!(shelf.undecided(&by_hand("notes")).unwrap(), 1);
 }
 
 #[test]
@@ -413,7 +424,7 @@ fn an_empty_shelf_has_nothing_to_tell_or_sweep() {
     assert_eq!(shelf.read(Ulid::generate()), None);
     assert_eq!(shelf.swept(at(0), |_| true).unwrap(), 0);
     assert!(!shelf.settle(Ulid::generate(), true).unwrap());
-    assert_eq!(shelf.disowned(&published("notes")).unwrap(), 0);
+    assert_eq!(shelf.left_by(&published("notes")).unwrap(), 0);
 }
 
 #[test]
@@ -1425,7 +1436,7 @@ fn a_file_whose_id_is_not_written_the_one_way_is_ignored() {
 
     assert_eq!(shelf.cards().unwrap(), Vec::new());
     assert_eq!(shelf.undecided(&by).unwrap(), 0);
-    assert_eq!(shelf.disowned(&by).unwrap(), 0);
+    assert_eq!(shelf.left_by(&by).unwrap(), 0);
     assert_eq!(shelf.swept(at(0), |_| true).unwrap(), 0);
     assert_eq!(files_in(&shelf).len(), 4);
 }

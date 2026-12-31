@@ -170,6 +170,7 @@ impl Room {
                 folder: Some(self.folder),
                 ..Selection::default()
             },
+            own: Default::default(),
             to: vec![Target {
                 place: "notes".into(),
                 at: "{title}.md".into(),
@@ -542,7 +543,8 @@ fn what_is_taken_away_while_others_are_asked_for_is_not_handed_over() {
         held(&room.session).commit(Op::DocArchive { id }).unwrap();
     };
     let no_folder = |room: &Room, _: DocId| std::fs::remove_file(room.given(&whose())).unwrap();
-    let ways: [&dyn Fn(&Room, DocId); 2] = [&put_away, &no_folder];
+    type Goes<'a> = &'a dyn Fn(&Room, DocId);
+    let ways: [Goes<'_>; 2] = [&put_away, &no_folder];
     for taken in ways {
         let room = Room::shaped(BOTH);
         room.doc("# One\n\nFirst.\n");

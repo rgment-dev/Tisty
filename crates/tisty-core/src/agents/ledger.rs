@@ -56,6 +56,9 @@ pub struct Ledger {
     rules: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reach: Option<Reach>,
+    /// Its documents go out through mirrors now. An earlier Tisty loses this, so its absence says that one was here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    held: bool,
     /// Where it is kept: this computer's own file, or a WSL distro's beside it.
     #[serde(skip)]
     file: String,
@@ -226,6 +229,16 @@ impl Ledger {
             .and_then(|bytes| serde_json::from_slice::<Self>(&bytes).ok())
     }
 
+    /// This computer's own book, only when it can be written again with nothing lost: one that is not there, does not
+    /// read, is of another computer or says more than this Tisty knows is left as it is.
+    pub fn whole(data: &Path, here: &str) -> Option<Self> {
+        let said = std::fs::read(super::folder(data).join(NAMED)).ok()?;
+        let told: serde_json::Value = serde_json::from_slice(&said).ok()?;
+        let one: Self = serde_json::from_slice(&said).ok()?;
+        let again = serde_json::to_value(&one).ok()?;
+        (!here.is_empty() && one.machine == here && all_in(&told, Some(&again))).then_some(one)
+    }
+
     pub fn keep(&self, data: &Path) -> Result<(), Refused> {
         let folder = super::folder(data);
         std::fs::create_dir_all(&folder)?;
@@ -330,6 +343,34 @@ impl Ledger {
         self.chosen_over
             .get(place)
             .is_some_and(|over| over.contains(side))
+    }
+
+    /// Held back for a person who stopped it elsewhere. What they had answered here is not forgotten.
+    pub(super) fn refuse(&mut self, file: &str) {
+        self.left.insert(file.to_string());
+    }
+
+    /// Only for a gate that is asked and never for the disk: an earlier Tisty would take it for a yes given to it.
+    pub(super) fn lend(&mut self, file: &str, let_out: bool) {
+        self.left.remove(file);
+        match let_out {
+            true => {
+                self.took.insert(file.to_string());
+                self.waits.remove(file);
+            }
+            false => {
+                self.took.remove(file);
+                self.waits.insert(file.to_string());
+            }
+        }
+    }
+
+    pub fn went_over(&self) -> bool {
+        self.held
+    }
+
+    pub fn go_over(&mut self) {
+        self.held = true;
     }
 
     pub fn take_rule(&mut self, file: &str, here: bool) {
@@ -579,6 +620,25 @@ fn documents<'a>(files: impl IntoIterator<Item = &'a str>) -> impl Iterator<Item
         .into_iter()
         .filter(|file| !super::builtin(file))
         .map(str::to_string)
+}
+
+// What is empty may be left out when it is written again.
+fn all_in(told: &serde_json::Value, again: Option<&serde_json::Value>) -> bool {
+    use serde_json::Value;
+    match (told, again) {
+        (Value::Null | Value::Bool(false), _) => true,
+        (Value::Object(told), again) => {
+            (told.iter()).all(|(key, one)| all_in(one, again.and_then(|it| it.get(key))))
+        }
+        (Value::Array(told), None) => told.is_empty(),
+        (Value::Array(told), Some(Value::Array(again))) => {
+            // A list of names is a set, which this Tisty may keep in another order.
+            told.len() == again.len()
+                && (told.iter().zip(again))
+                    .all(|(one, it)| !one.is_object() || all_in(one, Some(it)))
+        }
+        (told, again) => Some(told) == again,
+    }
 }
 
 fn led_key(at: &Path, line: Option<&str>) -> String {

@@ -9,7 +9,7 @@ import {
   pluginMirrorsKept,
 } from "../api/pluginMirrors";
 import { fill, perCount, t } from "../locales";
-import { MIRROR_WAYS, mirrorLimits, titled } from "./mirrorWords";
+import { MIRROR_WAYS, mirrorLimits, namesEach, ownSaid, titled } from "./mirrorWords";
 import PlaceSaid from "./PlaceSaid";
 import PluginMirrorsStuck from "./PluginMirrorsStuck";
 import { Group, mild } from "./Rows";
@@ -23,7 +23,7 @@ function Which({ what: { of, comes, docs } }: { what: MirrorKeeps }) {
     return docs === null ? null : (
       <span className="block text-soft">{perCount("pluginMirrorComes", docs)}</span>
     );
-  if (titles.length === 0) {
+  if (!namesEach(of)) {
     const limits = mirrorLimits(of);
     return (
       <span className="block text-soft">
@@ -35,9 +35,10 @@ function Which({ what: { of, comes, docs } }: { what: MirrorKeeps }) {
   const more = titles.length - TITLES_SHOWN;
   return (
     <span className="block text-soft">
-      {perCount("pluginMirrorThese", titles.length)}{" "}
+      {titles.length > 0 && `${perCount("pluginMirrorThese", titles.length)} `}
       {titles.slice(0, TITLES_SHOWN).map(titled).join(", ")}
       {more > 0 && ` ${perCount("pluginMirrorsMoreDocs", more)}`}
+      {of.own.length > 0 && <span className="block">{ownSaid(of)}</span>}
     </span>
   );
 }
@@ -50,7 +51,7 @@ const placeName = (what: MirrorKeeps, place: string): string => {
 const partName = (what: MirrorKeeps, { doc, place }: KeptPart): string =>
   [doc && titled(doc.title), place && placeName(what, place)].filter(Boolean).join(" · ");
 
-const partSaid = (by: KeptPart["by"]) => {
+const pausedSaid = (by: KeptPart["by"]) => {
   if (by.length > 1) return "pluginMirrorsPartBoth";
   return by[0] === "person" ? "pluginMirrorsPartMine" : "pluginMirrorsPartIts";
 };
@@ -109,7 +110,7 @@ function Mirror({ one, working, onPause }: Acts & { readonly one: KeptMirror }) 
             return (
               <li key={`${doc?.doc} ${place}`} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 text-soft [overflow-wrap:anywhere]">
-                  {fill(partSaid(by), name)}
+                  {fill(pausedSaid(by), name)}
                 </span>
                 {!paused && (
                   <button

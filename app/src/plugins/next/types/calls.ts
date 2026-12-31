@@ -277,7 +277,9 @@ export interface TistyMethods
    * Adds a text at the end of a document. Tisty keeps what it said before in its history, and tells
    * the person unless the entry is their own. In one an assistant obeys, only for a plugin that may
    * add in the folder of assistants itself, and the person reads it whole before it is written.
-   * Permission `docs.write` (medium) or `docs.add` (medium). Since 1.0.
+   * With no click or key of the person, a plugin with reviews.propose leaves it waiting for them,
+   * and the answer names it in review; they read it as it would be when they open it. Permission
+   * `docs.write` (medium) or `docs.add` (medium). Since 1.0.
    */
   "docs.append": { args: DocsAppendArgs; value: DocAgreed };
   /**
@@ -285,8 +287,10 @@ export interface TistyMethods
    * reaches every document: one kept to a folder has to name it. Tisty tells the person. One whose
    * header has agent is for an assistant: only a plugin that may add in the folder of assistants
    * itself makes it, once the person read it whole and said yes. Left out, its folder is the one
-   * its header asks for, and there on-{computer} stands for this computer. Permission `docs.write`
-   * (medium) or `docs.add` (medium). Since 1.0.
+   * its header asks for, and there on-{computer} stands for this computer. With no click or key of
+   * the person, a plugin with reviews.propose leaves it waiting for them, and the answer names it
+   * in review; they read it as it would be when they open it. Permission `docs.write` (medium) or
+   * `docs.add` (medium). Since 1.0.
    */
   "docs.create": { args: DocsCreateArgs; value: DocAgreed };
   /**
@@ -397,8 +401,10 @@ export interface TistyMethods
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
    * Keeps a file inside Tisty, and tells how to show it in a document. The person is told, with a
-   * way to undo it. It is in no document until something writes what cite says. Permission
-   * `files.add` (medium). Since 1.1.
+   * way to undo it while nothing uses it. It is in no document until something writes what cite
+   * says. The same bytes the plugin brought before, or already sees, are not kept twice, and then
+   * nobody is told. Permission `files.add` (medium). Part of it needs `files.pick` (medium) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "files.add": { args: FilesAddArgs; value: FileAdded };
   /**
@@ -408,16 +414,20 @@ export interface TistyMethods
    * the header of a document written for an assistant, whom it is for among them, is shown to the
    * person first with every file it reaches, and only for a plugin let into the folder of
    * assistants itself: then nothing of the call is written before they say yes, and there is no
-   * undo. A try says nothing of a place that is already taken, only the call itself does.
-   * Permission `docs.organize` (medium). Since 1.1.
+   * undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for
+   * them, and the answer names it in review; they read it as it would be when they open it. A try
+   * says nothing of a place that is already taken, only the call itself does. Permission
+   * `docs.organize` (medium). Since 1.1.
    */
   "docs.setFields": { args: DocsSetFieldsArgs; value: Settled };
   /**
    * Moves documents to a folder, changes their order or puts them away. All of them, or none. The
    * person is told once, with a way to undo it. One an assistant obeys goes only for a plugin let
    * into the folder of assistants itself, and the person is shown first where it goes and who reads
-   * it there: then nothing of the call is done before they say yes, and there is no undo.
-   * Permission `docs.organize` (medium). Since 1.1.
+   * it there: then nothing of the call is done before they say yes, and there is no undo. With no
+   * click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the
+   * answer names it in review; they read it as it would be when they open it. Permission
+   * `docs.organize` (medium). Since 1.1.
    */
   "docs.move": { args: DocsMoveArgs; value: Settled };
   /**
@@ -501,14 +511,16 @@ export interface TistyMethods
    * sides, puts them together and asks the person only for what clashes. All the mirrors are kept,
    * or none, after one question that says both sides, the way and how many files. Outwards, only
    * what the person wrote goes by itself: the rest waits for their yes, unless they loosened it for
-   * that mirror. A document left with no words empties no file, and a file left with none empties
-   * no document. When a field or the title changes, the document goes to its new file and the old
-   * one is taken away, with a copy kept. Inwards it needs mirror.in, outwards mirror.out,
-   * mirror.obeyed too for texts another program reads and obeys, and mirror.runnable for what it
-   * runs and its settings. Tisty tells those by where each file ends up, every time it writes. It
-   * cannot know them all, so the question always shows the files. Permission `mirror.in` (risky) or
-   * `mirror.out` (critical) or `mirror.obeyed` (critical) or `mirror.runnable` (critical). Part of
-   * it needs `docs.read` (minimal) and `files.read` (risky) too. Since 1.1.
+   * that mirror. Of a piece only its own words change: what was there and is not the mirror's is
+   * never written over, and once the piece goes all the rest stays. A document left with no words
+   * empties no file, and a file left with none empties no document. When a field or the title
+   * changes, the document goes to its new file and the old one is taken away, with a copy kept.
+   * Inwards it needs mirror.in, outwards mirror.out, mirror.obeyed too for texts another program
+   * reads and obeys, and mirror.runnable for what it runs and its settings. Tisty tells those by
+   * where each file ends up, every time it writes. It cannot know them all, so the question always
+   * shows the files. Permission `mirror.in` (risky) or `mirror.out` (critical) or `mirror.obeyed`
+   * (critical) or `mirror.runnable` (critical). Part of it needs `docs.read` (minimal) and
+   * `files.read` (risky) too. Since 1.1.
    */
   "mirror.set": { args: MirrorSetArgs; value: MirrorsSet };
   /**

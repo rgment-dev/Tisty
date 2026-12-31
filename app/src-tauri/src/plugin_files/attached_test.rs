@@ -11,7 +11,7 @@ use super::*;
 
 const ALL: &[&str] = &[ATTACHED, CONTENT, "docs.read", "tasks.read"];
 
-fn plugin(permissions: &[&str]) -> Installed {
+pub fn plugin(permissions: &[&str]) -> Installed {
     let granted: Vec<Grant> = permissions
         .iter()
         .map(|id| Grant {
@@ -37,13 +37,13 @@ fn plugin(permissions: &[&str]) -> Installed {
     }
 }
 
-struct Room {
-    session: Mutex<Session>,
-    tmp: tempfile::TempDir,
+pub struct Room {
+    pub session: Mutex<Session>,
+    pub tmp: tempfile::TempDir,
 }
 
 impl Room {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let paths = Paths::new(tmp.path().join("data"), tmp.path().join("config"));
         std::fs::create_dir_all(paths.docs()).unwrap();
@@ -58,7 +58,7 @@ impl Room {
     }
 
     /// Kept in Tisty, and its name there.
-    fn file(&self, name: &str, says: &[u8]) -> String {
+    pub fn file(&self, name: &str, says: &[u8]) -> String {
         let at = self.tmp.path().join(name);
         std::fs::write(&at, says).unwrap();
         let data = held(&self.session).paths.data().to_path_buf();
@@ -67,7 +67,7 @@ impl Room {
         attach::canonical(&kept.at).unwrap()
     }
 
-    fn doc(&self, file: &str, folder: Option<Ulid>) -> (Ulid, String) {
+    pub fn doc(&self, file: &str, folder: Option<Ulid>) -> (Ulid, String) {
         self.written(file, |d| d.folder = folder)
     }
 
@@ -117,7 +117,7 @@ impl Room {
         id
     }
 
-    fn indexed(&self) {
+    pub fn indexed(&self) {
         let paths = held(&self.session).paths.clone();
         tisty_core::links::kept_up(&paths, tisty_core::links::Round::Starting).unwrap();
     }
@@ -142,7 +142,7 @@ impl Room {
         ))
     }
 
-    fn read(&self, record: &Installed, id: &str, form: FileForm) -> Result<String, Refused> {
+    pub fn read(&self, record: &Installed, id: &str, form: FileForm) -> Result<String, Refused> {
         let file: Inside = serde_json::from_value(json!(id)).unwrap();
         self.shaped(record, &file, form, || {})
     }

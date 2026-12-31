@@ -28,7 +28,7 @@ pub const CALLS: &[Going] = &[
     gone("agents.getHook", "docs.get, processes.list and mirror.list"),
     gone("agents.getMeters", "activity.get"),
     gone("agents.getReaders", "mirror.list"),
-    gone("agents.getWaiting", "mirror.list, with unjoined"),
+    gone("agents.getWaiting", "files.list and mirror.list"),
     gone("agents.keep", "reviews.open and history.restore"),
     gone("agents.list", "docs.list and mirror.list"),
     gone("agents.listDrafts", "reviews.list"),

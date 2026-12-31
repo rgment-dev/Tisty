@@ -113,6 +113,12 @@
       "reason": "Haz que escriba el motivo en stderr cuando detiene una llamada.",
       "leave": "Si no cuida nada que necesites, apágalo."
     },
+    "script": {
+      "effect": "Tisty no ve qué hizo por el programa que lo llamó, así que esto no cuenta.",
+      "fits": "Cualquier programa puede llamarlo en cualquier momento: no hay con qué compararlo y esto no cuenta.",
+      "failing": "Revisa por qué falla.",
+      "ofItsLimit": "1 de cada 10 veces pasa del {{share}} de su límite de {{limit}}."
+    },
     "tools": {
       "shell": "Terminal",
       "write": "Escribir archivos",
@@ -159,6 +165,7 @@
     "outside": "El archivo cambió fuera de Tisty.",
     "older": "El archivo volvió a algo que decía antes.",
     "stranger": "Ya hay un archivo con otro texto: no se toca hasta que elijas cuál queda.",
+    "strangerPiece": "En esa parte del archivo ya hay otro texto, y Tisty no lo cambia.",
     "both": "Cambió aquí y en el archivo.",
     "gone": "El archivo ya no está.",
     "blank": "Un lado quedó sin texto, y Tisty no vacía el otro.",

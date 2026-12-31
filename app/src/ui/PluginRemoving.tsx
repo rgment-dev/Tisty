@@ -18,6 +18,7 @@ interface Told {
   readonly proposed: number;
   /** What it took out of the files of the person and is not back. */
   readonly asides: number;
+  readonly calls: number;
 }
 
 interface Asked extends Told {
@@ -56,6 +57,7 @@ const toldOf = async (id: string): Promise<{ read: boolean; told: Told }> => {
       unsaved: stays?.unsaved ?? 0,
       proposed: stays?.proposed ?? 0,
       asides: asides.status === "fulfilled" ? (asides.value ?? []).length : 0,
+      calls: stays?.calls ?? 0,
     },
   };
 };
@@ -90,7 +92,7 @@ export function useRemoving(): {
 }
 
 function Removing({ name, back, answer, ...told }: Asked) {
-  const { synced, byHand, versions, unsaved, proposed, asides } = told;
+  const { synced, byHand, versions, unsaved, proposed, asides, calls } = told;
   const [everywhere, setEverywhere] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   return (
@@ -129,6 +131,9 @@ function Removing({ name, back, answer, ...told }: Asked) {
           <p className="leading-relaxed text-soft">{perCount("pluginRemoveProposed", proposed)}</p>
         )}
         {asides > 0 && <p className="leading-relaxed text-soft">{t("pluginRemoveAsides")}</p>}
+        {calls > 0 && (
+          <p className="leading-relaxed text-soft">{perCount("pluginRemoveCalls", calls)}</p>
+        )}
         {byHand > 0 && (
           <p className="leading-relaxed text-soft">{fill("pluginRemoveByHand", weigh(byHand))}</p>
         )}

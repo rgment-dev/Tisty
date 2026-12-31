@@ -98,8 +98,9 @@
       "does": "Keeps a file inside Tisty and says how to show it in a document.",
       "notes": [
         "Send `bytes` or `from`, not both.",
-        "Tisty tells the person, with a way to undo it.",
-        "The file is not in any document until something writes the Markdown in `cite`."
+        "The file is not in any document until something writes the Markdown in `cite`.",
+        "The person receives a notice and can undo it while nothing uses the file. If it is identical to one the plugin already brought or already sees, it is not kept twice and nobody is told.",
+        "From a place, it requires the same as `files.read`."
       ],
       "params": {
         "name": "Name of the file, with its extension.",
@@ -112,8 +113,12 @@
         "full": "The plugin reached the limit of what it can keep or do in a while.",
         "invalid": "The name or the content is missing or not well formed, or both `from` and `bytes` were sent.",
         "missing": "The item does not exist or the plugin has no access to it.",
-        "too-big": "The file is larger than Tisty keeps.",
-        "unfit": "The source is where a program keeps passwords or keys, or a link takes it outside the place."
+        "too-big": "The file exceeds 25 MB.",
+        "unfit": "The source is where a program keeps passwords or keys, or a link takes it outside the place.",
+        "behind": "The file is only in the cloud, or another computer of the person has a newer Tisty.",
+        "changed": "The file, or what the person lets the plugin read there, changed while it was being read.",
+        "not-running": "The file is in a Linux distribution that is not running.",
+        "unapproved": "The person gave that place for something else, not to be read."
       }
     },
     "places.changed": {

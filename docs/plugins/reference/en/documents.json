@@ -133,7 +133,8 @@
         "It does not need `print`: the text is added even if the document has changed since it was last read.",
         "Tisty keeps the previous content in the document's history.",
         "Tisty notifies the person of each change. The exception is what the person writes through the plugin, by the rule described in `docs.addEntry`.",
-        "In a document that an agent obeys, only a plugin with permission to add in the agents folder can do it. The person reads the whole document before it is written, and `answer` says whether they accepted."
+        "In a document that an agent obeys, only a plugin with permission to add in the agents folder can do it. The person reads the whole document before it is written, and `answer` says whether they accepted.",
+        "If the person did not click or press a key right before, a plugin with `reviews.propose` can leave the question waiting: it answers `waiting`, and `review` names it. The person sees the change as it would be when they open it."
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
@@ -185,7 +186,8 @@
       "notes": [
         "To create a document without a folder, the plugin needs reach over all documents. If its permission is limited to one folder, it must provide `folder`.",
         "Tisty notifies the person that the plugin created a document.",
-        "If its header has `agent`, the document is for an agent: only a plugin with permission to add in the agents folder creates it, and the person reads it whole first. `answer` says whether they accepted. If `folder` is omitted, it goes in the folder its header asks for, where `on-{computer}` is this computer."
+        "If its header has `agent`, the document is for an agent: only a plugin with permission to add in the agents folder creates it, and the person reads it whole first. `answer` says whether they accepted. If `folder` is omitted, it goes in the folder its header asks for, where `on-{computer}` is this computer.",
+        "If the person did not click or press a key right before, a plugin with `reviews.propose` can leave the question waiting: it answers `waiting`, and `review` names it. The person sees the change as it would be when they open it."
       ],
       "params": {
         "text": "Content of the document, in Markdown. Its first heading is the title of the document.",
@@ -545,7 +547,8 @@
         "Either all of them change or none does.",
         "The person is told once and can undo it.",
         "A plugin cannot change the fields that say what a document is, such as `kind`. Tags are changed with `addTags` and `removeTags`.",
-        "Any change to the header of a document for an agent is shown to the person first, with every file it reaches. It requires `docs.organize` on the agents folder itself. Until they accept, nothing of the call is written, and that change cannot be undone."
+        "Any change to the header of a document for an agent is shown to the person first, with every file it reaches. It requires `docs.organize` on the agents folder itself. Until they accept, nothing of the call is written, and that change cannot be undone.",
+        "If the person did not click or press a key right before, a plugin with `reviews.propose` can leave the question waiting: it answers `waiting`, and `review` names it. The person sees the change as it would be when they open it."
       ],
       "params": {
         "items": "The documents and what changes in each one. Up to 50, each once. Either all of them change or none does.",
@@ -569,7 +572,8 @@
         "Either all of them change or none does.",
         "The person is told once and can undo it.",
         "The translations of a document go with it.",
-        "If an agent obeys the document, the person sees first where it goes and who will read it there. It requires `docs.organize` on the agents folder itself. Until they accept, nothing is moved, and that change cannot be undone."
+        "If an agent obeys the document, the person sees first where it goes and who will read it there. It requires `docs.organize` on the agents folder itself. Until they accept, nothing is moved, and that change cannot be undone.",
+        "If the person did not click or press a key right before, a plugin with `reviews.propose` can leave the question waiting: it answers `waiting`, and `review` names it. The person sees the change as it would be when they open it."
       ],
       "params": {
         "ids": "Ids of the documents, as returned by `docs.list`. Up to 50, each once.",
@@ -1601,10 +1605,11 @@
     "DocAgreed": {
       "is": "Result of writing a document that the person may have to see first.",
       "fields": {
-        "answer": "`done` if it was written, asked or not; `declined` if the person said no.",
+        "answer": "`done` if it was written, asked or not; `waiting` if it is left for the person to decide later; `declined` if they said no.",
         "entry": "The entry that was written, or `null` if the call names none with a lasting id.",
         "id": "Id of the document. Empty if none was created.",
-        "print": "Print of the current content, for `docs.update`. Empty if nothing was written."
+        "print": "Print of the current content, for `docs.update`. Empty if nothing was written.",
+        "review": "Name of what waits, as `reviews.list` gives it, or `null` if nothing does."
       }
     },
     "EntryRead": {

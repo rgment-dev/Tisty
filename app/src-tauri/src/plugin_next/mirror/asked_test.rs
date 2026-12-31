@@ -9,9 +9,11 @@ const DOC: &str = "2027-01-10-trip";
 
 fn asks(one: Value) -> Result<Union, Fault> {
     let known = DocId::from(1u128);
-    union_of(serde_json::from_value(one).unwrap(), &|id| {
-        (id == DOC).then_some(known)
-    })
+    let names = Names {
+        docs: &|id| (id == DOC).then_some(known),
+        keeps: &|key| Ok(key == "entry"),
+    };
+    union_of(serde_json::from_value(one).unwrap(), &names)
 }
 
 fn plain() -> Value {
@@ -86,6 +88,20 @@ fn some_things_are_those_documents_or_one_whole_folder() {
         Refused::Missing
     );
     assert_eq!(
+        things(json!([{ "own": "another" }])).unwrap_err().why,
+        Refused::Missing
+    );
+    assert_eq!(
+        things(json!([{ "own": "entry" }])).unwrap_err().why,
+        Refused::Invalid,
+        "it takes nothing back"
+    );
+    let mut out = plain();
+    out["way"] = json!("out");
+    out["from"] = json!({ "things": [{ "own": "entry" }, { "doc": DOC }] });
+    let both = asks(out).unwrap();
+    assert!(both.own.iter().eq(["entry"]) && both.of.docs.len() == 1);
+    assert_eq!(
         things(json!([])).unwrap_err().why,
         Refused::Invalid,
         "it would take all of them"
@@ -144,11 +160,8 @@ fn a_target_says_what_it_takes_and_which_documents_go_there() {
 fn what_tisty_does_not_do_yet_is_never_taken_in_part() {
     let of = |at: &str, value| but(at, value).unwrap_err().why;
     assert_eq!(of("/cut", json!({ "lines": true })), Refused::Invalid);
-    assert_eq!(of("/from/joined", json!(true)), Refused::Unfit);
-    let part = json!([{ "place": "a", "part": { "kind": "key", "at": "a.b" } }]);
-    assert_eq!(of("/to", part), Refused::Unfit);
     for one in [
-        json!({ "own": "k" }),
+        json!({ "own": "entry", "version": "v" }),
         json!({ "place": "a", "file": "b.md" }),
         json!({ "doc": DOC, "version": "v" }),
     ] {
@@ -158,6 +171,43 @@ fn what_tisty_does_not_do_yet_is_never_taken_in_part() {
     let mut nowhere = plain();
     nowhere.as_object_mut().unwrap().remove("to");
     assert_eq!(asks(nowhere).unwrap_err().why, Refused::Invalid);
+}
+
+fn piece_to(path: &str, kind: &str, at: &str) -> Value {
+    let mut one = plain();
+    one["way"] = json!("out");
+    one["to"] = json!([{ "place": "a", "path": path, "part": { "kind": kind, "at": at } }]);
+    one
+}
+
+#[test]
+fn a_piece_is_taken_as_it_is_named_and_only_where_a_file_has_one() {
+    for (path, kind) in [
+        ("s.json", "key"),
+        ("s.md", "line"),
+        ("s.md", "section"),
+        ("s.json", "item"),
+    ] {
+        let part = asks(piece_to(path, kind, "One")).unwrap().to.remove(0).part;
+        let said = json!(part_of(&part.unwrap()));
+        assert_eq!(said, json!({ "kind": kind, "at": "One" }));
+    }
+    for (path, kind, at) in [
+        ("s.toml", "key", "one"),
+        ("s.json", "section", "One"),
+        ("s.json", "key", "mcpServers.one"),
+    ] {
+        let why = asks(piece_to(path, kind, at)).unwrap_err().why;
+        assert_eq!(why, Refused::Unfit, "{path} {at}");
+    }
+    let why = |one: Value| format!("{:?}", asks(one).unwrap_err());
+    let mut both = piece_to("s.json", "key", "one");
+    both["way"] = json!("both");
+    let mut headed = piece_to("s.md", "line", "one");
+    headed["to"][0]["head"] = json!("Hello\n");
+    for one in [both, headed, piece_to("s.json", "key", "a..b")] {
+        assert!(why(one.clone()).contains("part"), "{one}");
+    }
 }
 
 #[test]

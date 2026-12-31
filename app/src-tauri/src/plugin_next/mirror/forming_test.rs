@@ -112,7 +112,7 @@ fn a_file_is_turned_into_what_its_document_says_and_tied_to_both() {
     let mut forms = Forms::default();
     forms.turn(std::slice::from_ref(&a), &ground.ask(loud));
     let formed = formed(&forms, &a).unwrap();
-    assert_eq!(formed.gives, words("ONE\nTWO\n"));
+    assert_eq!(formed.gives, Ok(Gives::Words("ONE\nTWO\n".to_owned())));
     assert_eq!(formed.there, Some(printed(b"one\ntwo\n")));
     assert_eq!(formed.here, printed(b"was"));
 }

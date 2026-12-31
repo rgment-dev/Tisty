@@ -2,11 +2,13 @@
 import type { FileContent, Outcome, Thing } from "./shared";
 
 export interface FilesAddArgs {
-  /** What it is called, with its ending. */
+  /** What it is called, with its ending, which for a file of a place is the one it has there. */
   readonly name: string;
   /** What it holds, in base64. Left out, from says it. */
   readonly bytes?: string;
-  /** What it holds: loose words, or a file of a place. Left out, bytes says it. */
+  /**
+   * What it holds: loose words, or a file of a place the plugin may read. Left out, bytes says it.
+   */
   readonly from?: Thing;
 }
 
@@ -95,7 +97,10 @@ export interface FileAdded {
   readonly answer: Outcome;
   /** The Markdown that shows it in a document, or null when it was not kept. */
   readonly cite: string | null;
-  /** The file, to name it in the other calls. */
+  /**
+   * The file, to name it in the other calls. What the plugin brought it may see with files.attached
+   * though nothing uses it yet.
+   */
   readonly things: readonly Thing[];
 }
 

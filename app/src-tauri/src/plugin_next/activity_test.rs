@@ -217,6 +217,7 @@ impl Room {
             name: (*one).to_owned(),
             vars: BTreeMap::new(),
             answers: Vec::new(),
+            about: None,
         };
         let wanted = scripts::Wanted {
             owner: WHO.to_owned(),
@@ -239,11 +240,22 @@ impl Room {
     }
 
     fn ran(&self, days: i64, key: &str, outcome: Outcome, code: Option<i32>, ms: u64) {
+        self.ran_foreseen(days, key, (outcome, code, ms), code.map(|_| false));
+    }
+
+    fn ran_foreseen(
+        &self,
+        days: i64,
+        key: &str,
+        (outcome, code, ms): (Outcome, Option<i32>, u64),
+        foreseen: Option<bool>,
+    ) {
         let mut run = hook_runs::Run::asked(self.ago(days), key, "program", "");
         run.outcome = outcome;
         run.code = code;
         run.took_ms = Some(ms);
         run.timeout_s = 30;
+        run.foreseen = foreseen;
         let cache = held(&self.session).paths.cache().join(scripts::CALLS);
         assert!(hook_runs::kept(&cache, &run));
     }
@@ -489,6 +501,80 @@ fn a_script_tells_its_runs_and_nothing_of_agents() {
     for word in ["agent", "hook", "skill"] {
         assert!(words.iter().all(|one| !one.to_lowercase().contains(word)));
     }
+}
+
+#[test]
+fn a_script_of_any_kind_gets_a_score_made_of_what_is_seen_of_it() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    for day in 1..=20 {
+        room.ran(day, "scribe:save.sh", Outcome::Ran, Some(0), 6_000);
+    }
+    let of = || {
+        room.asked(&who, json!({ "of": { "script": "save.sh" } }))
+            .unwrap()
+    };
+    let said = of();
+    assert_eq!(said.score, Some(5));
+    let parts: Vec<_> = said
+        .parts
+        .iter()
+        .map(|one| (one.name.as_str(), one.score, one.said.as_str()))
+        .collect();
+    let unseen =
+        "Tisty does not see what it did for the program that called it, so this does not count.";
+    let any = "Any program may call it at any time, so there is nothing to compare it with and this does not count.";
+    assert_eq!(
+        parts,
+        [
+            ("Reliability", Some(5), "It ended well 20 of 20 times."),
+            (
+                "Speed",
+                Some(5),
+                "1 in 10 times it takes more than 20% of its limit of 30.0 s."
+            ),
+            ("Effect", None, unseen),
+            ("What it declares", None, any),
+        ]
+    );
+    assert!(said.parts.iter().all(|one| one.advice.is_none()));
+
+    for _ in 0..5 {
+        room.ran(1, "scribe:save.sh", Outcome::Ran, Some(1), 6_000);
+    }
+    let said = of();
+    assert_eq!(said.score, Some(2));
+    assert_eq!(
+        said.parts[0].advice.as_deref(),
+        Some("Look at why it fails.")
+    );
+}
+
+#[test]
+fn a_code_its_author_answered_or_nobody_noted_is_no_failure() {
+    let room = room();
+    let who = everywhere(&[READ]);
+    room.script("save.sh");
+    for foreseen in [Some(true), None, Some(false)] {
+        let two = (Outcome::Ran, Some(2), 10);
+        room.ran_foreseen(1, "scribe:save.sh", two, foreseen);
+    }
+    let said = room
+        .asked(&who, json!({ "of": { "script": "save.sh" } }))
+        .unwrap();
+    assert_eq!(
+        said.days.iter().filter_map(|day| day.failed).sum::<u32>(),
+        1
+    );
+    assert_eq!(said.score, None);
+    let words: Vec<&str> = said.notes.iter().map(|one| one.said.as_str()).collect();
+    assert_eq!(words[0], "It ended well 2 of 3 times.");
+    assert!(words.contains(&"It ended with code 2 1 time."));
+    assert!(
+        words.iter().any(|one| one.starts_with("No score yet")),
+        "{words:?}"
+    );
 }
 
 #[test]

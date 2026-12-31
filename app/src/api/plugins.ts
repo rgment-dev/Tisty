@@ -99,6 +99,30 @@ export const pluginEntryYes = (id: string, args: unknown, hand: HandAt): Promise
 export const pluginHistoryYes = (id: string, args: unknown, over: string): Promise<Settled> =>
   invoke("plugin_history_yes", { id, args, over });
 
+export interface VersionsOf {
+  readonly id: string;
+  readonly title: string | null;
+  readonly versions: number;
+  readonly named: number;
+  readonly bytes: number;
+  readonly each: boolean;
+}
+
+/** What one plugin has kept in the history of the documents, against all it may. */
+export interface VersionsKept {
+  readonly bytes: number;
+  readonly most: number;
+  readonly days: number;
+  readonly docs: readonly VersionsOf[];
+}
+
+export const pluginHistoryKept = (id: string): Promise<VersionsKept | null> =>
+  invoke("plugin_history_kept", { id });
+
+/** With no document, of every one. */
+export const pluginHistoryLetGo = (id: string, doc: string | null): Promise<void> =>
+  invoke("plugin_history_let_go", { id, doc });
+
 /** Where the link of a document a plugin names leads, for the window alone. */
 export type Aimed = { readonly to: string } | { readonly widget: string };
 

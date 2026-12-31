@@ -40,7 +40,7 @@ beforeEach(() => {
   sure = [];
   yes = true;
   ipc.broken = false;
-  ipc.staying = { versions: 0, unsaved: 0, proposed: 0 } satisfies Staying;
+  ipc.staying = { versions: 0, unsaved: 0, proposed: 0, calls: 0 } satisfies Staying;
   asksSure((said) => {
     sure.push(said);
     return Promise.resolve(yes);
@@ -129,13 +129,14 @@ const asked = async () => {
 
 it("tells what stays once it is gone, with nothing to tick", async () => {
   ipc.data = { ...holding(0, 0), byHand: { keys: 1, bytes: 4_096 } };
-  ipc.staying = { versions: 3, unsaved: 2, proposed: 4 } satisfies Staying;
+  ipc.staying = { versions: 3, unsaved: 2, proposed: 4, calls: 1 } satisfies Staying;
   const said = await asked();
 
   expect(await screen.findByText(perCount("pluginRemoveVersions", 3))).toBeTruthy();
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(screen.getByText(perCount("pluginRemoveUnsaved", 2))).toBeTruthy();
   expect(screen.getByText(perCount("pluginRemoveProposed", 4))).toBeTruthy();
+  expect(screen.getByText(perCount("pluginRemoveCalls", 1))).toBeTruthy();
   expect(screen.getByText(fill("pluginRemoveByHand", weigh(4_096)))).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: t("pluginRemove") }));
   await waitFor(() => expect(said).toEqual([{ everywhere: false }]));

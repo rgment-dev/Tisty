@@ -30,6 +30,8 @@ pub const FITS_SPEAKS_COST: u8 = 2;
 pub const ADVICE_AT_MOST: u8 = 3;
 pub const SECRET_AT_MOST: u8 = 1;
 pub const FETCHED_AT_MOST: u8 = 2;
+pub const SCRIPT_FAILED: [f64; 3] = [0.02, 0.05, 0.10];
+pub const SCRIPT_OF_ITS_LIMIT: [f64; 4] = [0.5, 0.65, 0.8, 0.95];
 const TOP: u8 = 5;
 const LOW: u8 = 1;
 const DAY_SECONDS: i64 = 86_400;
@@ -267,6 +269,87 @@ pub fn scored(runs: &[Call], declared: &Declared, now: jiff::Timestamp) -> Score
     score
 }
 
+/// The grade of a script any program may call. Only how often it ends well and how near its own limit it gets weigh: what
+/// it did for its caller, and when it was to run, are not seen from here. `wrong` says which calls did not end well.
+pub fn of_a_script(
+    runs: &[Call],
+    version: Option<&str>,
+    wrong: &dyn Fn(Call) -> bool,
+    now: jiff::Timestamp,
+) -> Score {
+    let current = super::counting::since_change(runs, version);
+    let tried: Vec<Call> = current
+        .iter()
+        .copied()
+        .filter(|run| !matches!(run.outcome(), Outcome::NotAllowed | Outcome::TurnedOff))
+        .collect();
+    let parts = vec![
+        ends_well(&tried, wrong),
+        within_its_limit(&tried, now),
+        Part::new(Kind::Effect, None, Why::Unseen),
+        Part::new(Kind::Fits, None, Why::Unseen),
+    ];
+    let wait = waited(&tried, super::counted(tried.len()), CALLS_NEEDED_OFF_TOOLS);
+    let (grade, cap) = match wait {
+        Some(_) => (None, None),
+        None => overall(&parts, None),
+    };
+    Score {
+        grade,
+        wait,
+        before: None,
+        cap,
+        since: tried.first().map(|run| run.at()),
+        parts,
+        signals: None,
+        versions: Vec::new(),
+    }
+}
+
+fn ends_well(tried: &[Call], wrong: &dyn Fn(Call) -> bool) -> Part {
+    let failed = tried.iter().filter(|run| wrong(**run)).count();
+    let of = Some(super::counted(tried.len()));
+    let mut part = match (tried.len(), failed) {
+        (0, _) => return Part::new(Kind::Reliable, None, Why::Few),
+        (_, 0) => Part::new(Kind::Reliable, Some(TOP), Why::All),
+        (all, _) => {
+            let grade = falling(share(failed, all), &SCRIPT_FAILED);
+            Part::new(Kind::Reliable, Some(grade), Why::Some)
+        }
+    };
+    part.count = Some(super::counted(failed));
+    part.of = of;
+    part.advised(Some(Advice::Verify))
+}
+
+fn within_its_limit(tried: &[Call], now: jiff::Timestamp) -> Part {
+    let Some(share) = times(tried, tried, now).slow_share else {
+        return Part::new(Kind::Fast, None, Why::Few);
+    };
+    let under = SCRIPT_OF_ITS_LIMIT.iter().position(|cut| share < *cut);
+    let grade = under.map_or(LOW, |at| TOP - u8::try_from(at).unwrap_or(0));
+    let mut part = Part::new(Kind::Fast, Some(grade), Why::Said);
+    part.share = Some(share);
+    part.advised(Some(Advice::Deadline))
+}
+
+fn waited(runs: &[Call], calls: u32, of_calls: u32) -> Option<Wait> {
+    let mut hours: Vec<i64> = runs
+        .iter()
+        .map(|run| run.at().as_second().div_euclid(HOUR_SECONDS))
+        .collect();
+    hours.dedup();
+    hours.sort_unstable();
+    hours.dedup();
+    let hours = super::counted(hours.len());
+    (hours < HOURS_NEEDED || calls < of_calls).then_some(Wait {
+        hours,
+        of_hours: HOURS_NEEDED,
+        calls,
+        of_calls,
+    })
+}
+
 fn prior<'a>(runs: &[Call<'a>], running: &str) -> Option<&'a str> {
     runs.iter()
         .rev()
@@ -330,25 +413,12 @@ fn versions(
 fn graded(runs: &[Call], declared: &Declared, span: &Span, now: jiff::Timestamp) -> Score {
     let ran: Vec<Call> = runs.iter().copied().filter(|run| ran(*run)).collect();
     let calls = super::counted(ran.len());
-    let mut hours: Vec<i64> = runs
-        .iter()
-        .map(|run| run.at().as_second().div_euclid(HOUR_SECONDS))
-        .collect();
-    hours.dedup();
-    hours.sort_unstable();
-    hours.dedup();
-    let hours = super::counted(hours.len());
     let of_calls = if on_tools(&declared.event) {
         CALLS_NEEDED
     } else {
         CALLS_NEEDED_OFF_TOOLS
     };
-    let wait = (hours < HOURS_NEEDED || calls < of_calls).then_some(Wait {
-        hours,
-        of_hours: HOURS_NEEDED,
-        calls,
-        of_calls,
-    });
+    let wait = waited(runs, calls, of_calls);
     let parts = vec![
         reliable(runs),
         effect(&ran, declared, span),

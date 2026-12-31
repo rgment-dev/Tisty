@@ -450,6 +450,7 @@ const KNOWN = [
   "clashNotThat",
   "clashUnread",
   "reviewByNobody",
+  "reviewByOff",
   "reviewChanged",
   "reviewGone",
   "reviewOutOfReach",

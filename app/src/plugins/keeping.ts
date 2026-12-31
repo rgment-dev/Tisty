@@ -152,6 +152,11 @@ export interface Leaving {
 
 const SHEET_LEAVES: Leaving = { said: "pluginSheetLeaves", under: "ui.sheets-others" };
 const LINK_LEAVES: Leaving = { said: "pluginLinkLeaves", under: "ui.open" };
+const NETWORK = ["network.fetch", "network.site", "network.local", "network.signIn"] as const;
+const READ_LEAVES: readonly Leaving[] = NETWORK.map((under) => ({
+  said: "pluginReadLeaves",
+  under,
+}));
 
 /** What is said when the permissions together let something of the person's leave this computer. */
 export const leavingBy = (asked: readonly Pick<Asked, "id" | "ownLinks">[]): readonly Leaving[] => {
@@ -161,12 +166,11 @@ export const leavingBy = (asked: readonly Pick<Asked, "id" | "ownLinks">[]): rea
   const links =
     (asks("ui.open") && asks("docs.write") && readsDocs) ||
     (asked.some((one) => one.ownLinks) && (readsDocs || asks("tasks.read")));
+  const sent = readsDocs && READ_LEAVES.find(({ under }) => asks(under));
   return [
-    ...(asks("ui.sheets-others") &&
-    asks("network.fetch", "network.site", "network.local", "network.signIn")
-      ? [SHEET_LEAVES]
-      : []),
+    ...(asks("ui.sheets-others") && asks(...NETWORK) ? [SHEET_LEAVES] : []),
     ...(links ? [LINK_LEAVES] : []),
+    ...(sent ? [sent] : []),
   ];
 };
 

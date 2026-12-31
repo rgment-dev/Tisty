@@ -98,8 +98,9 @@
       "does": "Guarda un archivo dentro de Tisty e indica cómo mostrarlo en un documento.",
       "notes": [
         "Envía `bytes` o `from`, no los dos.",
-        "Tisty avisa a la persona y le permite deshacerlo.",
-        "El archivo no está en ningún documento hasta que algo escriba el Markdown de `cite`."
+        "El archivo no está en ningún documento hasta que algo escriba el Markdown de `cite`.",
+        "La persona recibe un aviso y puede deshacerlo mientras nada use el archivo. Si es idéntico a uno que el plugin ya trajo o ya ve, no se guarda dos veces ni se avisa.",
+        "Desde un lugar, requiere lo mismo que `files.read`."
       ],
       "params": {
         "name": "Nombre del archivo, con su extensión.",
@@ -112,8 +113,12 @@
         "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
         "invalid": "El nombre o el contenido faltan o no están bien formados, o se enviaron `from` y `bytes` a la vez.",
         "missing": "El elemento no existe o el plugin no tiene acceso a él.",
-        "too-big": "El archivo es más grande de lo que Tisty guarda.",
-        "unfit": "El origen está donde un programa guarda contraseñas o claves, o un enlace lo lleva fuera del lugar."
+        "too-big": "El archivo supera los 25 MB.",
+        "unfit": "El origen está donde un programa guarda contraseñas o claves, o un enlace lo lleva fuera del lugar.",
+        "behind": "El archivo está solo en la nube, u otro equipo de la persona tiene un Tisty más nuevo.",
+        "changed": "El archivo, o lo que la persona permite leer ahí, cambió mientras se leía.",
+        "not-running": "El archivo está en una distribución de Linux que no está en ejecución.",
+        "unapproved": "La persona dio ese lugar para otra cosa, no para leerlo."
       }
     },
     "places.changed": {

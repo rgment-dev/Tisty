@@ -24,6 +24,8 @@ pub struct Staying {
     unsaved: usize,
     /// Proposed and not decided. With the plugin gone, the person can only discard them.
     proposed: usize,
+    /// Changes it asked for that wait for the person. These do go with it.
+    calls: usize,
 }
 
 /// Words the person wrote in a plugin that is gone, which never went into a document.
@@ -79,11 +81,13 @@ fn staying(paths: &Paths, whose: &Whose) -> Answer<Staying> {
     let id = &whose.plugin;
     let kept = named::kept_for(paths.data(), id).into_iter();
     // Only of the very one installed: what another of that id proposed can no longer be taken, whether this one goes or not.
-    let proposed = Shelf::of(paths).undecided(whose);
+    let shelf = Shelf::of(paths);
+    let (proposed, calls) = (shelf.undecided(whose), shelf.calls_of(whose));
     Ok(Staying {
         versions: kept.filter(|one| one.keep.name.is_some()).count(),
         unsaved: drafts::held_by(paths, id).map_err(unreadable)?.len(),
         proposed: proposed.map_err(|_| Refusal::of("unreadable"))?,
+        calls: calls.map_err(|_| Refusal::of("unreadable"))?,
     })
 }
 

@@ -179,6 +179,8 @@ export const LIMITS = {
   lines: { en: "Lines", es: "Líneas" },
   placesHeard: { en: "Places watched at the same time", es: "Lugares vigilados al mismo tiempo" },
   answerBytes: { en: "Size of a response with `form`", es: "Tamaño de una respuesta con `form`" },
+  bytesADay: { en: "Size of the files kept per day", es: "Tamaño de los archivos guardados por día" },
+  filesADay: { en: "Files kept per day", es: "Archivos guardados por día" },
   broughtBytes: { en: "Size of the files and the parts sent", es: "Tamaño de los archivos y las partes que se envían" },
   inputBytes: { en: "Size of what a script receives", es: "Tamaño de lo que recibe un script" },
   outputBytes: { en: "Size of what a script returns", es: "Tamaño de lo que devuelve un script" },
@@ -228,7 +230,7 @@ export const LIMITS = {
   syncedDayBytes: { en: "Synced data per day", es: "Datos sincronizados por día" },
   pageCharacters: { en: "Characters of the task's page", es: "Caracteres de la página de la tarea" },
   noteCharacters: { en: "Characters of each note", es: "Caracteres de cada nota" },
-  bytes: { en: "Size of the rows", es: "Tamaño de las filas" },
+  bytes: { en: "Size of what is sent", es: "Tamaño de lo que se envía" },
   levels: { en: "Levels", es: "Niveles" },
   rows: { en: "Rows", es: "Filas" }
 };

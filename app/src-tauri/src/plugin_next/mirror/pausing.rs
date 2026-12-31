@@ -6,13 +6,13 @@ use serde::Serialize;
 use serde_json::json;
 use tisty_core::api::syncing::mirror::{Book, Pause, Set};
 use tisty_plugin::calls::mirror::MirrorPause;
-use tisty_plugin::calls::things::{Outcome, Thing};
+use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 use tisty_plugin::watching::MIRROR;
 
 use super::list::Looked;
-use crate::plugin_bridge::{Approved, doc_named};
+use crate::plugin_bridge::Approved;
 use crate::plugin_next::live::moved;
 use crate::plugin_synced::whose;
 use crate::{Answer, Refusal, Session};
@@ -105,19 +105,10 @@ fn named(
 ) -> Result<Vec<Pause>, Fault> {
     let (state, by) = (&looked.state, whose(record));
     let place = asked.place.0.as_ref().map(|one| one.as_str().to_owned());
-    let doc = match &asked.of.0 {
-        None => None,
-        Some(Thing::Doc {
-            doc,
-            entry: None,
-            version: None,
-        }) => {
-            let seen = |kept: &&_| who == Who::Person || super::seen_by(state, record, kept);
-            let kept = doc_named(state, doc.as_str()).filter(seen);
-            Some(kept.ok_or(Refused::Missing)?.id.to_string())
-        }
-        Some(_) => return Err(Fault::invalid("of")),
-    };
+    let seen = |kept: &_| who == Who::Person || super::seen_by(state, record, kept);
+    let of = asked.of.0.as_ref();
+    let of = of.map(|of| super::one_of(looked, record, of, &seen));
+    let doc = of.transpose()?.map(|of| of.to_string());
     let what: Vec<_> = (state.mirrors())
         .filter(|set| *set.whose == by)
         .filter(|set| (asked.mirror.0.as_ref()).is_none_or(|key| key.as_str() == set.key))

@@ -223,3 +223,25 @@ fn room_with_copy_behind_a_link() -> (Room, tempfile::TempDir) {
     linked_folder(&folder, elsewhere.path());
     (room, elsewhere)
 }
+
+#[test]
+fn once_a_mirror_keeps_the_file_the_old_book_neither_writes_it_nor_takes_it_away() {
+    let mut room = room();
+    let target = with_a_copy(&mut room);
+    let loose = room.target(".codex/AGENTS.md", Vec::new());
+    room.ledger.go_over();
+    let (data, book) = (room.data.path().to_path_buf(), room.ledger.clone());
+
+    let ledger = &mut room.ledger;
+    for said in [
+        overwrite(&data, ledger, &target),
+        removed(&data, ledger, &loose),
+        removed_as_written(&data, ledger, &loose).map(|_| ()),
+        restore(&data, ledger, &target, 1),
+    ] {
+        assert_eq!(said, Err(Refused::Held));
+    }
+
+    assert_eq!(read(&target), "New.\n");
+    assert_eq!(room.ledger, book);
+}

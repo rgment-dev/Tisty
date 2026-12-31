@@ -1,20 +1,34 @@
+use std::collections::BTreeSet;
+
 use tisty_core::api::documents::selecting::{Selection, Wanted};
 use tisty_core::api::programs::plugin_data;
-use tisty_core::api::syncing::mirror::{Born, Part, Shape, Taken, Target, Union, Unset, Ways};
+use tisty_core::api::syncing::mirror::{
+    Born, Kind, Part, Piece, Shape, Taken, Target, Union, Unset, Ways,
+};
+use tisty_core::api::syncing::pieces::Unfit;
 use tisty_core::api::syncing::shaping::Cut;
 use tisty_plugin::calls::mirror::{
-    MirrorAsked, MirrorBorn, MirrorCut, MirrorFrom, MirrorTakes, MirrorTo, MirrorWay,
+    FilePart, MirrorAsked, MirrorBorn, MirrorCut, MirrorFrom, MirrorTakes, MirrorTo, MirrorWay,
+    PartKind,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Refused, plain};
 
+use serde_json::json;
+
 use super::super::selected::{Finds, said, selection};
+
+/// What a plugin may name: a document it reaches, and a key of its own.
+pub struct Names<'a> {
+    pub docs: Finds<'a>,
+    pub keeps: &'a dyn Fn(&str) -> Result<bool, Fault>,
+}
 
 const NAMED_AS_IT_IS: &str = "{title}.md";
 
 /// The union a plugin asks for. What Tisty does not do yet is refused whole: done in part, it would write something
 /// other than what the person says yes to.
-pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
+pub fn union_of(asked: MirrorAsked, names: &Names<'_>) -> Result<Union, Fault> {
     let shaped = shaped(asked.shaped.0 == Some(true), asked.cut.0)?;
     let asks = asked.asks.0.as_ref();
     // The person would be shown the words of one side, and not what the plugin makes of them.
@@ -29,6 +43,7 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
         let back = asked.asks.0.is_some_and(|one| one.r#in);
         return whole(Union {
             of: Selection::default(),
+            own: BTreeSet::new(),
             to,
             ways,
             asks: Ways { out: false, back },
@@ -39,10 +54,11 @@ pub fn union_of(asked: MirrorAsked, finds: Finds<'_>) -> Result<Union, Fault> {
             shaped,
         });
     }
-    let of = from(asked.from, finds)?;
+    let (of, own) = from(asked.from, names)?;
     let to = asked.to.0.ok_or_else(|| Fault::invalid("to"))?;
     whole(Union {
         of,
+        own,
         to: to.into_iter().map(target).collect::<Result<_, _>>()?,
         ways,
         asks: asked.asks.0.map_or_else(Ways::default, |one| Ways {
@@ -101,15 +117,12 @@ pub fn needs(ways: Ways) -> impl Iterator<Item = &'static str> {
 
 /// The folders outside it brings from, or nothing when it is of what Tisty already has.
 fn outside(asked: &MirrorFrom) -> Result<Option<Vec<Target>>, Fault> {
-    let MirrorFrom::Things { things, joined } = asked else {
+    let MirrorFrom::Things { things } = asked else {
         return Ok(None);
     };
     let a_place = |one: &Thing| matches!(one, Thing::Place { .. });
     if !things.iter().any(a_place) {
         return Ok(None);
-    }
-    if joined.0 == Some(true) {
-        return Err(Refused::Unfit.into());
     }
     let from = |one: &Thing| match one {
         Thing::Place {
@@ -130,39 +143,70 @@ fn outside(asked: &MirrorFrom) -> Result<Option<Vec<Target>>, Fault> {
     things.iter().map(from).collect::<Result<_, _>>().map(Some)
 }
 
-fn from(asked: MirrorFrom, finds: Finds<'_>) -> Result<Selection, Fault> {
-    let (MirrorFrom::Things { joined, .. } | MirrorFrom::Every { joined, .. }) = &asked;
-    if joined.0 == Some(true) {
-        return Err(Refused::Unfit.into());
-    }
+fn from(asked: MirrorFrom, names: &Names<'_>) -> Result<(Selection, BTreeSet<String>), Fault> {
     let things = match asked {
-        MirrorFrom::Every { every, .. } => return selection(*every, finds, "from"),
-        MirrorFrom::Things { things, .. } => things.into_iter().collect::<Vec<_>>(),
+        MirrorFrom::Every { every } => {
+            return Ok((selection(*every, names.docs, "from")?, BTreeSet::new()));
+        }
+        MirrorFrom::Things { things } => things.into_iter().collect::<Vec<_>>(),
     };
     if let [Thing::Folder { folder }] = things.as_slice() {
-        return Ok(Selection {
+        let of = Selection {
             folder: Some(folder.0),
             ..Selection::default()
-        });
+        };
+        return Ok((of, BTreeSet::new()));
     }
-    let docs = things.iter().map(|one| match one {
-        Thing::Doc {
-            doc,
-            entry: None,
-            version: None,
-        } => finds(doc.as_str()).ok_or_else(|| Refused::Missing.into()),
-        _ => Err(Refused::Unfit.into()),
-    });
-    Ok(Selection {
-        docs: docs.collect::<Result<_, Fault>>()?,
-        ..Selection::default()
-    })
+    let (mut of, mut own) = (Selection::default(), BTreeSet::new());
+    for one in &things {
+        match one {
+            Thing::Doc {
+                doc,
+                entry: None,
+                version: None,
+            } => {
+                let found = (names.docs)(doc.as_str());
+                of.docs.insert(found.ok_or(Refused::Missing)?);
+            }
+            Thing::Own {
+                own: key,
+                version: None,
+            } => {
+                if !(names.keeps)(key.as_str())? {
+                    return Err(Refused::Missing.into());
+                }
+                own.insert(key.as_str().to_owned());
+            }
+            _ => return Err(Refused::Unfit.into()),
+        }
+    }
+    Ok((of, own))
+}
+
+fn piece(asked: FilePart) -> Piece {
+    Piece {
+        kind: match asked.kind {
+            PartKind::Key => Kind::Key,
+            PartKind::Line => Kind::Line,
+            PartKind::Section => Kind::Section,
+            PartKind::Item => Kind::Item,
+        },
+        at: asked.at.into_string(),
+    }
+}
+
+/// The same piece, as a plugin names it.
+pub fn part_of(piece: &Piece) -> Option<FilePart> {
+    let kind = match piece.kind {
+        Kind::Key => PartKind::Key,
+        Kind::Line => PartKind::Line,
+        Kind::Section => PartKind::Section,
+        Kind::Item => PartKind::Item,
+    };
+    serde_json::from_value(json!({ "kind": kind, "at": piece.at })).ok()
 }
 
 fn target(asked: MirrorTo) -> Result<Target, Fault> {
-    if asked.part.0.is_some() {
-        return Err(Refused::Unfit.into());
-    }
     let head = asked.head.0.map(|one| one.into_string());
     if head
         .as_deref()
@@ -185,7 +229,7 @@ fn target(asked: MirrorTo) -> Result<Target, Fault> {
         at: (asked.path.0).map_or_else(|| NAMED_AS_IT_IS.to_owned(), |one| one.as_str().to_owned()),
         when: when.transpose()?.unwrap_or_default(),
         form: Shape { taken, head },
-        part: None,
+        part: asked.part.0.map(piece),
     })
 }
 
@@ -206,8 +250,10 @@ pub fn unset(why: &Unset) -> Fault {
         Unset::Everything | Unset::Head | Unset::Part(_) => Fault::invalid("from"),
         Unset::Targets => Fault::invalid("to"),
         Unset::Endings | Unset::Declares => Fault::invalid("head"),
+        // That file takes no such piece, or it would connect a program to an agent.
+        Unset::Piece(Unfit::Format | Unfit::Connects) => Refused::Unfit.into(),
         Unset::Piece(_) | Unset::Alone => Fault::invalid("part"),
-        Unset::NoWay => Fault::invalid("way"),
+        Unset::NoWay | Unset::OnlyOut => Fault::invalid("way"),
         Unset::Shaped => Fault::invalid("shaped"),
         Unset::Born => Fault::invalid("born"),
         Unset::At(_) => Fault::invalid("path"),

@@ -1,0 +1,400 @@
+use tisty_core::api::documents::awaiting::{Became, Called, Name, Shelf};
+use tisty_core::event::Whose;
+use tisty_plugin::calls::things::{Outcome, Settled};
+
+use super::*;
+use crate::Answer;
+use crate::plugin_next::reviews::calls::{self, CallShown, Caller};
+use crate::plugin_next::reviews::told_to;
+use crate::plugin_synced::whose;
+
+const PROPOSE: &str = "reviews.propose";
+
+fn proposing(lab: &mut Lab) {
+    let root = Reach::Root(Root::Agents);
+    lab.record.granted.push(grant(PROPOSE, root));
+}
+
+fn waiting_rule() -> (Lab, String) {
+    let (mut lab, file) = rule_applied();
+    proposing(&mut lab);
+    (lab, file)
+}
+
+fn goes(file: &str, to: &str) -> Value {
+    json!({ "items": [fields(file, json!({ "agent": to }))] })
+}
+
+impl Lab {
+    fn shelf(&self) -> Shelf {
+        Shelf::of(&held(&self.lent.session).paths)
+    }
+
+    fn waits(&self) -> Vec<Called> {
+        self.shelf().calls().unwrap()
+    }
+
+    fn leaves(&self, method: Method, args: &Value) -> Result<Settled, Refused> {
+        calls::leave(&self.lent.session, &self.record, method, args).map_err(|fault| fault.why)
+    }
+
+    fn left(&self, method: Method, args: &Value) -> ulid::Ulid {
+        let left = self.leaves(method, args).unwrap();
+        assert_eq!(left.answer, Outcome::Waiting);
+        match left.review.unwrap().parse() {
+            Ok(Name::Called(id)) => id,
+            other => panic!("not a call: {other:?}"),
+        }
+    }
+
+    fn opens(&self, id: ulid::Ulid) -> Answer<Option<CallShown>> {
+        let homes = (&self.lent.homes, HERE);
+        calls::asked(&self.lent.session, Caller::On(&self.record), homes, id)
+    }
+
+    fn question(&self, id: ulid::Ulid) -> Value {
+        let shown = self.opens(id).unwrap().unwrap();
+        assert!(shown.shut.is_none(), "{shown:?}");
+        shown.question.unwrap()
+    }
+
+    fn says_yes(&self, id: ulid::Ulid, asked: &Value) -> Answer<Written> {
+        let homes = (&self.lent.homes, HERE);
+        let ticket = asked["ticket"].as_str().unwrap();
+        calls::taken(
+            &self.lent.session,
+            Caller::On(&self.record),
+            homes,
+            id,
+            ticket,
+        )
+    }
+
+    fn became(&self, id: ulid::Ulid) -> Became {
+        self.shelf().became(id, &self.whose()).unwrap()
+    }
+
+    fn whose(&self) -> Whose {
+        whose(&self.record)
+    }
+
+    fn told(&self) -> usize {
+        let now = held(&self.lent.session);
+        calls::shown_to(&now, &self.record).unwrap().len()
+    }
+
+    fn rewords(&self, file: &str, more: &str) {
+        self.says(file, format!("{}{more}", self.body(file)));
+    }
+
+    fn says(&self, file: &str, body: String) {
+        let mut now = held(&self.lent.session);
+        crate::answers::papers::written_by_hand(&mut now, file.to_owned(), body, None, None)
+            .unwrap();
+    }
+}
+
+#[test]
+fn a_call_left_waiting_writes_nothing_until_the_yes_to_what_it_would_do_then() {
+    let (lab, file) = waiting_rule();
+    let (before, was) = (lab.all(), lab.body(&file));
+    let id = lab.left(method(), &goes(&file, "global/rule/voice.md"));
+
+    assert_eq!((lab.all(), lab.body(&file)), (before, was.clone()));
+    assert_eq!((lab.told(), lab.became(id)), (1, Became::Waits));
+
+    let asked = lab.question(id);
+    assert_eq!(asked["does"], "words");
+    assert_eq!(lab.body(&file), was);
+    lab.says_yes(id, &asked).unwrap();
+
+    assert_eq!(lab.body(&file), was.replacen("style.md\n", "voice.md\n", 1));
+    assert_eq!((lab.waits().len(), lab.became(id)), (0, Became::Taken));
+    assert_eq!(
+        lab.says_yes(id, &asked).unwrap_err().code,
+        "reviewGone",
+        "a yes counts once"
+    );
+}
+
+#[test]
+fn only_who_may_propose_leaves_a_call_waiting_and_only_over_what_an_assistant_obeys() {
+    let (lab, file) = rule_applied();
+    let args = goes(&file, "global/rule/voice.md");
+    assert_eq!(lab.leaves(method(), &args), Err(Refused::Denied));
+
+    let (mut lab, _) = waiting_rule();
+    lab.record = organizer(Reach::Everything);
+    proposing(&mut lab);
+    let plain = lab.plain_doc("# Notes\n");
+    let args = json!({ "items": [fields(&plain, json!({ "title": "Mine" }))] });
+    assert_eq!(lab.leaves(method(), &args), Err(Refused::Unfit));
+    let other = Method::DocsUpdate;
+    assert_eq!(lab.leaves(other, &json!({})), Err(Refused::Unknown));
+    assert_eq!(lab.waits(), []);
+}
+
+#[test]
+fn what_cannot_be_done_is_told_to_the_person_and_never_to_who_left_it() {
+    let (lab, file) = waiting_rule();
+    let was = lab.body(&file);
+    let id = lab.left(method(), &goes(&file, "nobody/rule/voice.md"));
+
+    let shown = lab.opens(id).unwrap().unwrap();
+    assert!(
+        shown.question.is_none() && shown.shut.is_some(),
+        "{shown:?}"
+    );
+    let now = held(&lab.lent.session);
+    assert_eq!(
+        calls::left(&now, id, "another").unwrap_err().code,
+        "reviewChanged"
+    );
+    calls::left(&now, id, &shown.print).unwrap();
+    drop(now);
+    assert_eq!((lab.body(&file), lab.became(id)), (was, Became::Left));
+}
+
+#[test]
+fn it_is_judged_over_what_is_there_when_it_is_opened_and_again_with_the_yes() {
+    let (lab, file) = waiting_rule();
+    let id = lab.left(method(), &goes(&file, "global/rule/voice.md"));
+    assert!(!lab.opens(id).unwrap().unwrap().stale);
+    lab.rewords(&file, "Short.\n");
+    let shown = lab.opens(id).unwrap().unwrap();
+    assert!(shown.stale);
+
+    let asked = shown.question.unwrap();
+    lab.rewords(&file, "Plain.\n");
+    let was = lab.body(&file);
+    assert_eq!(lab.says_yes(id, &asked).unwrap_err().code, "changed");
+    assert_eq!((lab.body(&file), lab.became(id)), (was, Became::Waits));
+
+    lab.says_yes(id, &lab.question(id)).unwrap();
+    assert!(lab.body(&file).contains("Plain."));
+}
+
+#[test]
+fn a_yes_to_another_question_is_none_to_what_waits() {
+    let (lab, file) = waiting_rule();
+    let id = lab.left(method(), &goes(&file, "global/rule/voice.md"));
+    let was = lab.body(&file);
+    let other = lab
+        .sets(&[fields(&file, json!({ "agent": "global/rule/other.md" }))])
+        .unwrap();
+    assert_eq!(lab.says_yes(id, &other).unwrap_err().code, "reviewChanged");
+    assert_eq!((lab.body(&file), lab.became(id)), (was, Became::Waits));
+}
+
+#[test]
+fn out_of_its_reach_or_with_nobody_to_answer_for_it_a_call_can_only_be_left() {
+    let (mut lab, file) = waiting_rule();
+    let args = goes(&file, "global/rule/voice.md");
+    let id = lab.left(method(), &args);
+    let asked = lab.question(id);
+
+    let homes = (&lab.lent.homes, HERE);
+    for (caller, why) in [
+        (Caller::Gone, "reviewByNobody"),
+        (Caller::Off(&lab.record), "reviewByOff"),
+    ] {
+        let shown = calls::asked(&lab.lent.session, caller, homes, id);
+        assert_eq!(shown.unwrap().unwrap().shut.unwrap().code, why);
+        let ticket = asked["ticket"].as_str().unwrap();
+        let said = calls::taken(&lab.lent.session, caller, homes, id, ticket);
+        assert_eq!(said.unwrap_err().code, why);
+    }
+
+    let folder = Reach::Folder(ulid::Ulid::generate().to_string());
+    let kept = std::mem::replace(
+        &mut lab.record.granted,
+        vec![
+            grant(OPENS, folder),
+            grant(PROPOSE, Reach::Root(Root::Agents)),
+        ],
+    );
+    assert_eq!(lab.told(), 0);
+    assert_eq!(lab.leaves(method(), &args), Err(Refused::Missing));
+    assert!(lab.opens(id).unwrap().unwrap().shut.is_some());
+    assert!(lab.says_yes(id, &asked).is_err());
+
+    lab.record.granted = kept;
+    lab.record.granted.retain(|one| one.id != PROPOSE);
+    let shut = lab.opens(id).unwrap().unwrap().shut.unwrap();
+    assert_eq!(shut.code, "reviewOutOfReach");
+}
+
+#[test]
+fn one_that_says_so_already_is_taken_out_and_only_who_reads_it_hears_that_it_is_done() {
+    for (reads, ended) in [(false, Became::Gone), (true, Became::Taken)] {
+        let (mut lab, file) = waiting_rule();
+        if reads {
+            let docs = grant("docs.read", Reach::Root(Root::Agents));
+            lab.record.granted.push(docs);
+        }
+        let args = goes(&file, "global/rule/voice.md");
+        let id = lab.left(method(), &args);
+        let meanwhile = lab.asks(method(), args).unwrap();
+        lab.yes(&meanwhile).unwrap();
+
+        assert!(lab.opens(id).unwrap().is_none());
+        assert_eq!((lab.waits().len(), lab.became(id)), (0, ended));
+    }
+}
+
+fn moves() -> Method {
+    Method::named("docs.move").unwrap()
+}
+
+#[test]
+fn a_move_nobody_pressed_for_tells_nothing_of_what_the_plugin_cannot_see() {
+    let mut room = rules_room();
+    let one = applied(&mut room, "style.md", "Spanish.\n");
+    let other = applied(&mut room, "tone.md", "Kind.\n");
+    let mut lab = organizing(room);
+    proposing(&mut lab);
+    let away = |file: &str| json!({ "ids": [file], "archived": true });
+    let answers = |file: &str| {
+        let said = lab.leaves(moves(), &away(file)).unwrap();
+        (said.answer, said.things.len())
+    };
+    let alone = answers(&one);
+    {
+        let mut now = held(&lab.lent.session);
+        let id_of = |now: &Session, file: &str| {
+            let mut all = now.state.docs.values();
+            all.find(|kept| kept.file == file).unwrap().id
+        };
+        let (from, to) = (id_of(&now, &one), id_of(&now, &other));
+        let tied = tisty_core::event::Tongue { of: Some(from) };
+        now.commit(Op::DocTongue { id: to, d: tied }).unwrap();
+        now.commit(Op::DocLock { id: to }).unwrap();
+    }
+    assert_eq!(answers(&one), alone);
+    assert_eq!(lab.leaves(moves(), &away(&other)), Err(Refused::Missing));
+
+    let into = |at: ulid::Ulid| json!({ "ids": [one], "folder": at.to_string() });
+    let folder = lab.folder_of(&one).unwrap();
+    assert_eq!(lab.leaves(moves(), &into(folder)).unwrap().answer, alone.0);
+    held(&lab.lent.session)
+        .commit(Op::FolderArchive { id: folder })
+        .unwrap();
+    for at in [folder, ulid::Ulid::generate()] {
+        assert_eq!(lab.leaves(moves(), &into(at)), Err(Refused::Missing));
+    }
+}
+
+#[test]
+fn words_written_with_a_yes_are_never_offered_twice_though_their_call_stayed() {
+    let mut room = rules_room();
+    let file = applied(&mut room, "style.md", "Spanish.\n");
+    let mut lab = adding(room);
+    proposing(&mut lab);
+    let args = json!({ "id": file, "text": "And kind." });
+    let id = lab.left(Method::DocsAppend, &args);
+    let asked = lab.question(id);
+    let was = lab.waits();
+    lab.says_yes(id, &asked).unwrap();
+    let written = lab.body(&file);
+    assert!(written.contains("And kind."));
+
+    // As it is when Tisty is closed right after it writes.
+    let again = lab.left(Method::DocsAppend, &args);
+    assert!(lab.opens(again).unwrap().unwrap().question.is_some());
+    let leaves = tisty_core::api::documents::docs::print_of_text(&written);
+    lab.shelf().agree_call(again, &leaves).unwrap();
+
+    assert!(lab.opens(again).unwrap().is_none());
+    assert_eq!((lab.waits().len(), lab.became(again)), (0, Became::Taken));
+    assert_eq!((was.len(), lab.body(&file)), (1, written));
+}
+
+#[test]
+fn a_no_that_comes_once_it_is_decided_says_so() {
+    let (lab, file) = waiting_rule();
+    let id = lab.left(method(), &goes(&file, "global/rule/voice.md"));
+    let shown = lab.opens(id).unwrap().unwrap();
+    lab.says_yes(id, &shown.question.unwrap()).unwrap();
+
+    let now = held(&lab.lent.session);
+    let late = calls::left(&now, id, &shown.print).unwrap_err();
+
+    assert_eq!(late.code, "reviewGone");
+    drop(now);
+    assert_eq!(lab.became(id), Became::Taken);
+}
+
+#[test]
+fn what_waits_goes_with_the_plugin_that_asked_for_it() {
+    let (lab, file) = waiting_rule();
+    lab.left(method(), &goes(&file, "global/rule/voice.md"));
+    let paths = held(&lab.lent.session).paths.clone();
+    let mut other = lab.record.clone();
+    other.id = ulid::Ulid::generate().to_string();
+
+    calls::go_with(&paths, &other).unwrap();
+    assert_eq!(lab.waits().len(), 1);
+    calls::go_with(&paths, &lab.record).unwrap();
+    assert_eq!(lab.waits(), []);
+}
+
+#[test]
+fn a_new_one_is_told_to_who_asked_for_it_once_the_person_makes_it() {
+    let mut lab = adding(rules_room());
+    proposing(&mut lab);
+    let text = "---\nagent: global/rule/tone.md\n---\n# Tone\n\nKind.\n";
+    let id = lab.left(Method::DocsCreate, &json!({ "text": text }));
+    assert_eq!(lab.told(), 1);
+
+    let written = lab.says_yes(id, &lab.question(id)).unwrap();
+
+    let made = lab.shelf().made(id, &lab.whose()).unwrap().unwrap();
+    let now = held(&lab.lent.session);
+    assert_eq!(Some(&now.state.docs[&made].file), written.id.as_ref());
+}
+
+fn notes(lab: &Lab, id: ulid::Ulid) -> Vec<String> {
+    let all = told_to(&lab.lent.session, &lab.record, "reviews.list", &json!({})).unwrap();
+    let mut items = all["items"].as_array().unwrap().iter();
+    let name = Name::Called(id).to_string();
+    let one = items.find(|one| one["review"] == name.as_str()).unwrap();
+    serde_json::from_value(one["notes"].clone()).unwrap()
+}
+
+#[test]
+fn one_over_several_is_told_as_stale_whichever_of_them_changed() {
+    let mut room = rules_room();
+    let first = applied(&mut room, "style.md", "Spanish.\n");
+    let second = applied(&mut room, "tone.md", "Kind.\n");
+    let mut lab = organizing(room);
+    proposing(&mut lab);
+    let both = json!({ "items": [
+        fields(&first, json!({ "agent": "global/rule/voice.md" })),
+        fields(&second, json!({ "agent": "global/rule/sound.md" })),
+    ] });
+    let id = lab.left(method(), &both);
+    let was = notes(&lab, id);
+
+    for file in [&first, &second] {
+        let before = lab.body(file);
+        lab.says(file, format!("{before}More."));
+        assert_eq!(notes(&lab, id).len(), was.len() + 1, "{file}");
+        lab.says(file, before);
+        assert_eq!(notes(&lab, id), was, "{file}");
+    }
+}
+
+#[test]
+fn a_new_one_that_runs_is_told_as_one_that_runs() {
+    let mut lab = adding(rules_room());
+    proposing(&mut lab);
+    let left = |agent: &str| {
+        let text = format!("---\nagent: {agent}\n---\n# One\n\n```sh\ntrue\n```\n");
+        notes(&lab, lab.left(Method::DocsCreate, &json!({ "text": text })))
+    };
+
+    let (runs, obeyed) = (left("global/hook/guard.sh"), left("global/rule/tone.md"));
+
+    assert_eq!((runs.len(), obeyed.len()), (1, 1));
+    assert_ne!(runs, obeyed);
+}

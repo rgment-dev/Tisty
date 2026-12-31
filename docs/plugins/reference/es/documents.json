@@ -133,7 +133,8 @@
         "No requiere `print`: el texto se agrega aunque el documento haya cambiado desde la última lectura.",
         "Tisty conserva el contenido anterior en el historial del documento.",
         "Tisty avisa a la persona de cada cambio. La excepción es lo que la persona escribe por medio del plugin, según la regla descrita en `docs.addEntry`.",
-        "En un documento que obedece un agente, solo puede hacerlo un plugin con permiso para agregar en la carpeta de agentes. La persona lee el documento completo antes de que se escriba, y `answer` dice si aceptó."
+        "En un documento que obedece un agente, solo puede hacerlo un plugin con permiso para agregar en la carpeta de agentes. La persona lee el documento completo antes de que se escriba, y `answer` dice si aceptó.",
+        "Si la persona no hizo clic ni presionó una tecla justo antes, un plugin con `reviews.propose` puede dejar la pregunta en espera: responde `waiting`, y `review` la nombra. La persona ve el cambio tal como quedaría cuando la abre."
       ],
       "params": {
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
@@ -185,7 +186,8 @@
       "notes": [
         "Para crear un documento sin carpeta, el plugin necesita alcance sobre todos los documentos. Si su permiso se limita a una carpeta, debe indicar `folder`.",
         "Tisty avisa a la persona de que el plugin creó un documento.",
-        "Si su encabezado lleva `agent`, el documento es para un agente: solo lo crea un plugin con permiso para agregar en la carpeta de agentes, y la persona lo lee completo antes. `answer` dice si aceptó. Si se omite `folder`, va en la carpeta que pide su encabezado, donde `on-{computer}` es este equipo."
+        "Si su encabezado lleva `agent`, el documento es para un agente: solo lo crea un plugin con permiso para agregar en la carpeta de agentes, y la persona lo lee completo antes. `answer` dice si aceptó. Si se omite `folder`, va en la carpeta que pide su encabezado, donde `on-{computer}` es este equipo.",
+        "Si la persona no hizo clic ni presionó una tecla justo antes, un plugin con `reviews.propose` puede dejar la pregunta en espera: responde `waiting`, y `review` la nombra. La persona ve el cambio tal como quedaría cuando la abre."
       ],
       "params": {
         "text": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
@@ -545,7 +547,8 @@
         "Cambian todos o ninguno.",
         "La persona recibe un solo aviso y puede deshacer el cambio.",
         "Un plugin no puede cambiar los campos que dicen qué es un documento, como `kind`. Las etiquetas se cambian con `addTags` y `removeTags`.",
-        "Todo cambio en el encabezado de un documento para un agente se le muestra antes a la persona, con cada archivo al que llega. Requiere `docs.organize` en la propia carpeta de agentes. Hasta que acepta no se escribe nada de la llamada, y ese cambio no se puede deshacer."
+        "Todo cambio en el encabezado de un documento para un agente se le muestra antes a la persona, con cada archivo al que llega. Requiere `docs.organize` en la propia carpeta de agentes. Hasta que acepta no se escribe nada de la llamada, y ese cambio no se puede deshacer.",
+        "Si la persona no hizo clic ni presionó una tecla justo antes, un plugin con `reviews.propose` puede dejar la pregunta en espera: responde `waiting`, y `review` la nombra. La persona ve el cambio tal como quedaría cuando la abre."
       ],
       "params": {
         "items": "Los documentos y lo que cambia en cada uno. Hasta 50, cada uno una sola vez. Cambian todos o ninguno.",
@@ -569,7 +572,8 @@
         "Cambian todos o ninguno.",
         "La persona recibe un solo aviso y puede deshacer el cambio.",
         "Las traducciones de un documento van con él.",
-        "Si un agente obedece el documento, la persona ve antes a dónde va y quién lo leerá ahí. Requiere `docs.organize` en la propia carpeta de agentes. Hasta que acepta no se mueve nada, y ese cambio no se puede deshacer."
+        "Si un agente obedece el documento, la persona ve antes a dónde va y quién lo leerá ahí. Requiere `docs.organize` en la propia carpeta de agentes. Hasta que acepta no se mueve nada, y ese cambio no se puede deshacer.",
+        "Si la persona no hizo clic ni presionó una tecla justo antes, un plugin con `reviews.propose` puede dejar la pregunta en espera: responde `waiting`, y `review` la nombra. La persona ve el cambio tal como quedaría cuando la abre."
       ],
       "params": {
         "ids": "Identificadores de los documentos, como los devuelve `docs.list`. Hasta 50, cada uno una sola vez.",
@@ -1601,10 +1605,11 @@
     "DocAgreed": {
       "is": "Resultado de escribir un documento que la persona puede tener que ver antes.",
       "fields": {
-        "answer": "`done` si se escribió, se haya preguntado o no; `declined` si la persona dijo que no.",
+        "answer": "`done` si se escribió, se haya preguntado o no; `waiting` si queda para que la persona decida después; `declined` si dijo que no.",
         "entry": "La entrada que se escribió, o `null` si la llamada no nombra ninguna con un identificador duradero.",
         "id": "Identificador del documento. Vacío si no se creó ninguno.",
-        "print": "Huella del contenido actual, para `docs.update`. Vacía si no se escribió nada."
+        "print": "Huella del contenido actual, para `docs.update`. Vacía si no se escribió nada.",
+        "review": "Nombre de lo que espera, como lo da `reviews.list`, o `null` si no espera nada."
       }
     },
     "EntryRead": {

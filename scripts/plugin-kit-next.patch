@@ -968,7 +968,7 @@ index 5316d8d..ce2755e 100644
    command(id: string, on?: Omit<PluginMethods["command.run"]["args"], "command">): Promise<boolean>;
  }
 diff --git a/simulated.mjs b/simulated.mjs
-index 1414658..1433e85 100644
+index 1414658..99e7f5c 100644
 --- a/simulated.mjs
 +++ b/simulated.mjs
 @@ -28,19 +28,29 @@ export function treeFits(rows) {
@@ -1014,9 +1014,9 @@ index 1414658..1433e85 100644
 -  "docs.append": WRITTEN,
 -  "docs.addEntry": WRITTEN,
 -  "docs.create": WRITTEN,
-+  "docs.append": { ...WRITTEN, answer: "done" },
++  "docs.append": { ...WRITTEN, answer: "done", review: null },
 +  "docs.addEntry": { ...WRITTEN, entry: { entry: "simulated", print: "0".repeat(64) } },
-+  "docs.create": { ...WRITTEN, answer: "done" },
++  "docs.create": { ...WRITTEN, answer: "done", review: null },
    "docs.unflag": WRITTEN,
 -  "docs.moveEntry": { id: TASK.id, removed: true, title: null },
 -  "docs.updateEntry": WRITTEN,

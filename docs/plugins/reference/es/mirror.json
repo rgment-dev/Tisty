@@ -10,7 +10,8 @@
         "Un documento que queda sin texto no vacía su archivo, y un archivo que queda sin texto no vacía su documento.",
         "Cuando cambia el título o un campo, el documento pasa a su archivo nuevo y el anterior se quita. Tisty guarda una copia.",
         "Si no usa etiquetas, campos ni `when`, una sincronización no requiere `docs.read`. Sin ese permiso, el plugin recibe el lugar de cada archivo, nunca su nombre.",
-        "Un archivo que conecta un programa con un agente por MCP, por su nombre o por lo que dice, nunca se mantiene, sea cual sea el permiso."
+        "Un archivo que conecta un programa con un agente por MCP, por su nombre o por lo que dice, nunca se mantiene, sea cual sea el permiso.",
+        "Cuando una sincronización usa solo una parte de un archivo, Tisty cambia únicamente esa parte. Lo que ya estaba y no es suyo nunca se sobrescribe."
       ],
       "params": {
         "mirrors": "Las sincronizaciones, en una sola pregunta a la persona. Se conservan todas o ninguna.",
@@ -35,8 +36,7 @@
       "params": {
         "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página.",
         "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
-        "of": "Una cosa, o una carpeta para todo lo que contiene. Si se omite, todo.",
-        "unjoined": "Con `true`, incluye también los archivos de sus lugares que ninguna sincronización mantiene. Requiere `mirror.in` y `files.read`."
+        "of": "Una cosa, o una carpeta para todo lo que contiene. Si se omite, todo."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso que requiere la llamada.",
@@ -151,7 +151,6 @@
       "is": "Lo que una sincronización mantiene al día: una lista de cosas o todo lo que cumple un filtro. Con un filtro, lo que lo cumpla después se incorpora, y lo que deje de cumplirlo sale.",
       "fields": {
         "things": "Las cosas: documentos, carpetas, datos propios, archivos o conversaciones. Una conversación solo entra. No se envía con `every`.",
-        "joined": "Si van todas en un solo archivo, una tras otra. Solo hacia afuera.",
         "every": "Filtro que debe cumplir lo que se incluye. No se envía con `things`. Uno que mira etiquetas o lo que dice un encabezado requiere `docs.read`."
       }
     },
@@ -181,7 +180,7 @@
       "is": "Dónde mantiene los archivos una sincronización.",
       "fields": {
         "place": "El lugar, como lo nombra `places.list`.",
-        "part": "Parte del archivo, cuando la sincronización no lo usa completo.",
+        "part": "Parte del archivo, cuando la sincronización no lo usa completo. Solo hacia afuera y sin `head`. En una lista, cada documento tiene su propio elemento; cualquier otra parte es de un solo documento.",
         "path": "Ruta del archivo en el lugar. Puede incluir el título de cada cosa y sus campos, como `{status}/{title}.md`. Si se omite, cada una conserva su nombre.",
         "when": "Lo que deben decir los campos de una cosa para que vaya aquí. Si se omite, van todas. Requiere `docs.read`.",
         "head": "Texto que abre cada archivo, encima del texto del documento, tal como se envía: la última línea necesita su `\\n`. Se quita en el camino de vuelta. No puede conectar un programa por MCP ni hacer que ejecute algo: el encabezado no puede llevar nada que ejecute uno, ni el texto comandos con la forma !`comando`.",
@@ -251,8 +250,7 @@
       "fields": {
         "after": "Valor de `next` de la página anterior. Si se omite, se devuelve la primera página.",
         "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
-        "of": "Una cosa, o una carpeta para todo lo que contiene. Si se omite, todo.",
-        "unjoined": "Con `true`, incluye también los archivos de sus lugares que ninguna sincronización mantiene. Requiere `mirror.in` y `files.read`."
+        "of": "Una cosa, o una carpeta para todo lo que contiene. Si se omite, todo."
       }
     },
     "ListOfMirrorCard": {
@@ -273,7 +271,6 @@
         "said": "Estado y motivo, en el idioma de la persona.",
         "state": "El peor estado entre sus archivos.",
         "way": "Sentido de la sincronización.",
-        "new": "Si es un archivo que ninguna sincronización mantiene y que apareció desde la última vez que se pidieron.",
         "paused": "Cada pausa que la detiene, entera o en parte. Vacío si no hay ninguna."
       }
     },
@@ -314,7 +311,6 @@
         "blank": "Un lado quedó sin texto, y Tisty no vacía el otro.",
         "shared": "Otro documento va al mismo archivo, así que no se escribe ninguno.",
         "behind": "Su documento va ahora a otro archivo, o salió de la sincronización, y este archivo se quedó.",
-        "unjoined": "Está en el lugar y ninguna sincronización lo mantiene.",
         "unplaced": "La persona todavía no indicó dónde está su lugar en este equipo, o tiene que volver a elegirlo."
       }
     },

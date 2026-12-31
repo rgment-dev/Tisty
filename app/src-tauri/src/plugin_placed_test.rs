@@ -758,3 +758,25 @@ fn what_goes_takes_the_yes_to_its_mirrors_first() {
     let paths = tisty_core::Paths::new("data", "config");
     assert_eq!(paths.mirrors(), paths.private().join(MIRRORS));
 }
+
+#[test]
+fn what_was_said_yes_to_before_there_were_mirrors_goes_with_its_plugin_or_its_place() {
+    use tisty_core::api::syncing::mirror::Grant;
+    let here = tisty_core::machine::here().unwrap();
+    let began = |private: &Path, name: &str| {
+        let mut book = Book::open(&private.join(MIRRORS), &here).unwrap();
+        let first = book.began(name, Grant::default());
+        book.grant(name, Some(Grant::default()));
+        book.began_at(name, "claude", "one".into());
+        let reaches = (book.granted(name, "")).is_some_and(|one| one.roots.contains_key("claude"));
+        (first, reaches)
+    };
+    let private = || tempfile::tempdir().unwrap();
+    let (removed, taken, other) = (private(), private(), private());
+    forget(removed.path(), "agents").unwrap();
+    assert_eq!(began(removed.path(), "agents/claude-main"), (false, false));
+    taken_away(taken.path(), "agents", "claude").unwrap();
+    assert_eq!(began(taken.path(), "agents/claude-main"), (true, false));
+    forget(other.path(), "board").unwrap();
+    assert_eq!(began(other.path(), "agents/claude-main"), (true, true));
+}

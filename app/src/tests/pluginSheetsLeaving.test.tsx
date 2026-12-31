@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asked, Card, Kept, PausedUpdate, Row } from "../api/pluginKeeping";
@@ -64,10 +64,12 @@ const readPrivate = (over: Partial<Asked> = {}) =>
 
 const leaving = () => screen.queryByText(t("pluginSheetLeaves"));
 const linking = () => screen.queryByText(t("pluginLinkLeaves"));
+const reading = () => screen.queryByText(t("pluginReadLeaves"));
 const openRow = () => document.querySelector<HTMLElement>('[data-permission="ui.open"]');
 
 const SHEET = { said: "pluginSheetLeaves", under: "ui.sheets-others" };
 const LINK = { said: "pluginLinkLeaves", under: "ui.open" };
+const READ = { said: "pluginReadLeaves", under: "network.fetch" };
 
 beforeEach(() => adopt("en"));
 afterEach(() => {
@@ -110,13 +112,27 @@ describe("leavingBy", () => {
     expect(leavingBy([open(), asking("tasks.read")])).toEqual([]);
   });
 
-  it("says the same with network.fetch beside them", () => {
-    expect(leavingBy([read(), write(), open(), network()])).toEqual([LINK]);
+  it("says the reading sentence under the network once the plugin reads documents and reaches one", () => {
+    expect(leavingBy([read(), network()])).toEqual([READ]);
+    expect(leavingBy([network(), readPrivate()])).toEqual([READ]);
+    for (const under of ["network.site", "network.local", "network.signIn"])
+      expect(leavingBy([read(), asking(under)])).toEqual([{ ...READ, under }]);
+    expect(leavingBy([asking("network.site"), read(), network()])).toEqual([READ]);
+  });
+
+  it("says nothing of reading for either alone, nor for what is not a document", () => {
+    expect(leavingBy([read()])).toEqual([]);
+    expect(leavingBy([readPrivate()])).toEqual([]);
+    expect(leavingBy([asking("tasks.read"), network()])).toEqual([]);
+  });
+
+  it("keeps the link sentence with network.fetch beside them", () => {
+    expect(leavingBy([read(), write(), open(), network()])).toEqual([LINK, READ]);
     expect(leavingBy([write(), open(), network()])).toEqual([]);
   });
 
-  it("says both, the sheet one first, when both pairs are held", () => {
-    expect(leavingBy([read(), write(), open(), sheets(), network()])).toEqual([SHEET, LINK]);
+  it("says all three, the sheet one first, when all of them are held", () => {
+    expect(leavingBy([read(), write(), open(), sheets(), network()])).toEqual([SHEET, LINK, READ]);
   });
 });
 
@@ -181,6 +197,41 @@ describe("the install dialog and what a sheet may send out", () => {
 
     await userEvent.click(net);
     expect(leaving()).toBeNull();
+  });
+});
+
+describe("the install dialog and a plugin that reads documents and reaches the network", () => {
+  const mount = (one: Card) =>
+    render(<PluginInstall card={one} places={null} onClose={() => {}} onInstalled={() => {}} />);
+  const networkRow = () =>
+    document.querySelector('[data-permission="network.fetch"]') as HTMLElement;
+
+  it("says it in the row of the network, on an official card too", () => {
+    for (const official of [false, true]) {
+      mount(card({ official, required: [read(), network()] }));
+      expect(within(networkRow()).getByText(t("pluginReadLeaves"))).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("says it only while an optional network is marked", async () => {
+    mount(card({ required: [read()], optional: [network({ required: false })] }));
+    expect(reading()).toBeNull();
+
+    const net = screen.getByRole("checkbox", { name: t("pluginCanNetworkFetch") });
+    await userEvent.click(net);
+    expect(reading()).toBeTruthy();
+
+    await userEvent.click(net);
+    expect(reading()).toBeNull();
+  });
+
+  it("does not say it for either alone", () => {
+    for (const one of [read(), network()]) {
+      mount(card({ required: [one] }));
+      expect(reading()).toBeNull();
+      cleanup();
+    }
   });
 });
 
@@ -296,6 +347,15 @@ describe("the dialog of a paused update and what a sheet may send out", () => {
     expect(leaving()).toBeTruthy();
   });
 
+  it("says the reading sentence when the update asks for either and the plugin already held the other", async () => {
+    await look([read()], [network()]);
+    expect(reading()).toBeTruthy();
+    cleanup();
+
+    await look([network()], [read()]);
+    expect(reading()).toBeTruthy();
+  });
+
   it("does not warn when the plugin holds the network and the update asks for something else", async () => {
     await look([network()], [asking("links.read")]);
 
@@ -375,6 +435,12 @@ describe("the dialog that allows a permission left off and what a sheet may send
     await turnOn([write(), open()], [readPrivate({ required: false })], "docs.private");
 
     expect(linking()).toBeTruthy();
+  });
+
+  it("asks first when docs.read is turned on beside the network, and says the reading sentence", async () => {
+    await turnOn([network()], [read()], "docs.read");
+
+    expect(reading()).toBeTruthy();
   });
 
   it("does not say the link sentence when docs.private is turned on without docs.write", async () => {

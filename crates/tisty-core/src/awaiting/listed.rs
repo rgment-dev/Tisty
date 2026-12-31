@@ -23,7 +23,12 @@ pub enum Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum By {
     Plugin(Whose),
-    Agent { on: DeviceId, via: Option<String> },
+    /// One that was removed, by the id it had.
+    Removed(String),
+    Agent {
+        on: DeviceId,
+        via: Option<String>,
+    },
     Outside,
 }
 
@@ -31,12 +36,15 @@ pub enum By {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Name {
     Proposed(Ulid),
+    /// A call that waits, not words.
+    Called(Ulid),
     AgentChange(DocId),
     AgentDraft(DraftId),
     Other(String),
 }
 
 const PROPOSED: &str = "p-";
+const CALLED: &str = "a-";
 const AGENT_CHANGE: &str = "c-";
 const AGENT_DRAFT: &str = "d-";
 const OTHER: &str = "o-";
@@ -45,6 +53,7 @@ impl fmt::Display for Name {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Proposed(id) => write!(f, "{PROPOSED}{id}"),
+            Self::Called(id) => write!(f, "{CALLED}{id}"),
             Self::AgentChange(id) => write!(f, "{AGENT_CHANGE}{id}"),
             Self::AgentDraft(id) => write!(f, "{AGENT_DRAFT}{id}"),
             Self::Other(said) => write!(f, "{OTHER}{said}"),
@@ -59,6 +68,9 @@ impl FromStr for Name {
         let ulid = |said: &str| Ulid::from_string(said).map_err(|_| ());
         if let Some(id) = said.strip_prefix(PROPOSED) {
             return ulid(id).map(Self::Proposed);
+        }
+        if let Some(id) = said.strip_prefix(CALLED) {
+            return ulid(id).map(Self::Called);
         }
         if let Some(id) = said.strip_prefix(AGENT_CHANGE) {
             return ulid(id).map(Self::AgentChange);
@@ -95,7 +107,10 @@ impl From<Card> for Waits {
                 None => Kind::New,
             },
             of: card.of,
-            by: By::Plugin(card.by),
+            by: match card.left {
+                true => By::Removed(card.by.plugin),
+                false => By::Plugin(card.by),
+            },
             at: card.at,
             print: card.print,
             title: card.title,

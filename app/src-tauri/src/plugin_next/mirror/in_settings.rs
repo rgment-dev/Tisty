@@ -6,9 +6,8 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use serde_json::json;
-use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    Act, Book, Foreseen, Laid, Pause, Set, Thing as Kept, Union, Ways, Why, foresee,
+    Act, Book, Foreseen, Laid, Of, Pause, Set, Thing as Kept, Union, Ways, Why, foresee,
     named as mirror_of, unsigned,
 };
 use tisty_core::event::Whose;
@@ -203,6 +202,7 @@ fn pauses(looked: &Looked, set: &Set<'_>, book: &Book) -> Pauses {
         };
         let doc = match doc {
             // One that is gone has nothing left to go on.
+            Some(doc) if Of::key_in(doc, set.whose).is_some() => Some(doc.clone()),
             Some(doc) => match doc.parse().ok().and_then(|id| looked.state.docs.get(&id)) {
                 Some(kept) => Some(kept.file.clone()),
                 None => continue,
@@ -224,7 +224,10 @@ fn parts(looked: &Looked, union: Option<&Union>, pauses: Pauses) -> Vec<KeptPart
         .filter(|((_, place), _)| place.as_deref().is_none_or(goes))
         .map(|((doc, place), by)| KeptPart {
             doc: doc.map(|doc| KeptDoc {
-                title: doc_named(&looked.state, &doc).and_then(|kept| kept.title.clone()),
+                title: match Of::key_of(&doc) {
+                    Some(key) => Some(key.to_owned()),
+                    None => doc_named(&looked.state, &doc).and_then(|kept| kept.title.clone()),
+                },
                 doc,
             }),
             place,
@@ -307,10 +310,10 @@ impl Files<'_> {
         let due = due.filter(|(due, _)| due.mirror == name);
         let held = laid.held.iter().filter(|one| one.mirror == name);
         let mut once = BTreeSet::new();
-        let left = left.iter().filter_map(|one| book.row(&one.at));
+        let left = left.iter().filter_map(|one| book.row(one.spot()));
         let left = left.chain(laid.left(book)).filter(|row| {
             let of = unsigned(&row.from).map(|(by, key, _)| mirror_of(&by, key));
-            of.as_deref() == Some(name) && once.insert(path_key(&row.at))
+            of.as_deref() == Some(name) && once.insert(row.spot().key())
         });
         let whose = |(told, word): Stands, doc: Option<String>, place: Option<&str>| {
             let one = Pause {
@@ -328,7 +331,7 @@ impl Files<'_> {
             (whose(stands_there(seen), doc, Some(&due.place)), true)
         });
         let held = held.map(|one| {
-            let doc = one.doc.map(|id| id.to_string());
+            let doc = one.doc.as_ref().map(|id| id.to_string());
             let stands = whose(stands(Act::Wait(one.why)), doc, one.place.as_deref());
             (stands, one.doc.is_some())
         });
@@ -385,7 +388,10 @@ pub struct Part {
 fn says_so(session: &Mutex<Session>, record: &Installed, what: Part, paused: bool) -> Answer<bool> {
     let mut asked = json!({ "mirror": what.mirror, "paused": paused });
     if let Some(doc) = what.doc {
-        asked["of"] = json!({ "doc": doc });
+        asked["of"] = match Of::key_in(&doc, &whose(record)) {
+            Some(key) => json!({ "own": key }),
+            None => json!({ "doc": doc }),
+        };
     }
     if let Some(place) = what.place {
         asked["place"] = place.into();

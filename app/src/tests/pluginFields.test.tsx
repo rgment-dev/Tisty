@@ -268,7 +268,13 @@ describe("the other calls that touch what an assistant obeys", () => {
       write.mockResolvedValue({ id: id === "" ? "rule-9" : null, left: [], print: "after" });
       const no = asks(method, args);
       await answer("pluginWriteNo");
-      await expect(no).resolves.toStrictEqual({ answer: "declined", id, print: "", entry: null });
+      await expect(no).resolves.toStrictEqual({
+        answer: "declined",
+        id,
+        print: "",
+        entry: null,
+        review: null,
+      });
       expect(write).not.toHaveBeenCalled();
 
       forgetNoes();
@@ -279,6 +285,7 @@ describe("the other calls that touch what an assistant obeys", () => {
         id: id || "rule-9",
         print: "after",
         entry: null,
+        review: null,
       });
     },
   );

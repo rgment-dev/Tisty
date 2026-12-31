@@ -11,7 +11,7 @@ use tisty_core::api::documents::docs;
 use tisty_core::api::sharing::veiled::VeilKey;
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
-    self, Act, Book, Desk, Due, Held, Laid, Lands, Shaped, Side, Stood, Thing, Unformed, Union,
+    self, Act, Book, Desk, Due, Held, Laid, Lands, Of, Shaped, Side, Stood, Thing, Unformed, Union,
     Unread, Ways, Why, unformed, unsigned,
 };
 use tisty_core::event::Whose;
@@ -24,6 +24,7 @@ use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
 use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugin_next::mirror::{folder_seen, found, keeps, needs, reached};
+use crate::plugin_next::store;
 use crate::plugin_placed::standing::Here as Computer;
 use crate::plugin_synced::whose;
 use crate::session::{Aside, Reads};
@@ -435,7 +436,19 @@ impl Desk for Table<'_> {
         self.last = None;
         let ways = self.ways(from, doc, at);
         let record = self.record(from, at, ways)?;
-        let state = held(self.ground.session).state.clone();
+        let (state, private) = {
+            let now = held(self.ground.session);
+            (now.state.clone(), now.paths.private())
+        };
+        if let Some(key) = Of::key_in(doc, &whose(&record)) {
+            return match store::owned(&state, &private, &record, key)? {
+                Some(_) => {
+                    self.last = None;
+                    Ok(())
+                }
+                None => Err(Why::Moving),
+            };
+        }
         let kept = (doc.parse::<DocId>().ok()).and_then(|id| state.docs.get(&id));
         let still = |kept: &Kept| {
             let may = |one: &str| reached(&state, &record, kept, one);

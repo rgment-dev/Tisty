@@ -21,6 +21,7 @@ export const leaves = (
 export const shownReview = (over: Partial<ReviewShown> = {}): ReviewShown => ({
   review: "p-1",
   by: "acme",
+  from: { id: "acme", provenance: "listed" },
   title: "Minutes",
   folder: null,
   new: false,

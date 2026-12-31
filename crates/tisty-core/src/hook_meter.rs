@@ -8,7 +8,7 @@ pub mod counting;
 pub mod score;
 
 pub use counting::{Counting, Marks, Period, mark, marks};
-pub use score::{Declared, Graded, Score, Signal, SignalKind};
+pub use score::{Declared, Graded, Score, Signal, SignalKind, of_a_script};
 
 pub const DAYS: i64 = 30;
 const RECENT_DAYS: i64 = 7;

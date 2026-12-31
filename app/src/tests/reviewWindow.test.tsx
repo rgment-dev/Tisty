@@ -116,6 +116,16 @@ describe("the window of what a plugin proposed", () => {
     ]);
   });
 
+  it("says under its title which plugin proposed it, and none once it is gone", () => {
+    drawn({ from: { id: "acme.minutes", provenance: "loose" } });
+    expect(dialog().querySelector("[data-plugin-from]")?.textContent).toContain("acme.minutes");
+    cleanup();
+
+    drawn({ from: null, shut: { code: "reviewByOff" } });
+    expect(dialog().querySelector("[data-plugin-from]")).toBeNull();
+    expect(dialog().textContent).toContain(t("reviewByOff"));
+  });
+
   it("warns that two texts put together may not read right", () => {
     drawn({ stands: "joins", leaves: leaves({ uneven: true }) });
 

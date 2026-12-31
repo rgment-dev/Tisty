@@ -10,7 +10,8 @@
         "A document left without text does not empty its file, and a file left without text does not empty its document.",
         "When the title or a field changes, the document goes to its new file and the old one is removed. Tisty keeps a copy.",
         "With neither tags, nor fields, nor `when`, a mirror needs no `docs.read`. Without that permission the plugin is told the place of each file, never its name.",
-        "A file that connects a program to an agent over MCP, by its name or by what it says, is never kept, whatever the permission."
+        "A file that connects a program to an agent over MCP, by its name or by what it says, is never kept, whatever the permission.",
+        "When a sync uses only a part of a file, Tisty changes that part alone. What was already there and is not its own is never written over."
       ],
       "params": {
         "mirrors": "The mirrors, in a single question to the person. All are kept, or none.",
@@ -35,8 +36,7 @@
       "params": {
         "after": "Value of `next` from the previous page. If omitted, the first page is returned.",
         "mirror": "Name of one mirror. If omitted, all the plugin's mirrors.",
-        "of": "One thing, or a folder for everything in it. If omitted, everything.",
-        "unjoined": "With `true`, also lists the files of its places that no mirror keeps. It needs `mirror.in` and `files.read`."
+        "of": "One thing, or a folder for everything in it. If omitted, everything."
       },
       "errors": {
         "denied": "The plugin does not have the permission the call needs.",
@@ -151,7 +151,6 @@
       "is": "What a mirror keeps in step: either a list of things or everything that matches a filter. With a filter, what matches later joins, and what stops matching leaves.",
       "fields": {
         "things": "The things: documents, folders, own data, files or conversations. A conversation only comes in. Not with `every`.",
-        "joined": "Whether they all go into one file, one after another. Only outwards.",
         "every": "Filter that what is included must match. Not with `things`. One that looks at tags or at what a header says needs `docs.read`."
       }
     },
@@ -181,7 +180,7 @@
       "is": "Where a mirror keeps the files.",
       "fields": {
         "place": "The place, as `places.list` names it.",
-        "part": "Piece of the file, when the mirror does not use all of it.",
+        "part": "Part of the file, when the sync does not use all of it. Only outwards and with no `head`. In a list, each document has its own item; any other part belongs to a single document.",
         "path": "Path of the file in the place. It can include the title of each thing and its fields, such as `{status}/{title}.md`. If omitted, each one keeps its name.",
         "when": "What the fields of a thing must say for it to go here. If omitted, all go. It needs `docs.read`.",
         "head": "Text that opens each file, above the text of the document, exactly as sent: the last line needs its `\\n`. It is taken off on the way back. It cannot connect a program over MCP or have one run something: nothing in the header that runs one, and no commands of the form !`command`.",
@@ -251,8 +250,7 @@
       "fields": {
         "after": "Value of `next` from the previous page. If omitted, the first page is returned.",
         "mirror": "Name of one mirror. If omitted, all the plugin's mirrors.",
-        "of": "One thing, or a folder for everything in it. If omitted, everything.",
-        "unjoined": "With `true`, also lists the files of its places that no mirror keeps. It needs `mirror.in` and `files.read`."
+        "of": "One thing, or a folder for everything in it. If omitted, everything."
       }
     },
     "ListOfMirrorCard": {
@@ -273,7 +271,6 @@
         "said": "State and reason, in the person's language.",
         "state": "The worst state among its files.",
         "way": "Direction of the mirror.",
-        "new": "Whether it is a file that no mirror keeps and that appeared since the last time they were requested.",
         "paused": "Each pause that holds it, whole or in part. Empty if there is none."
       }
     },
@@ -314,7 +311,6 @@
         "blank": "One side was left without text, and Tisty does not empty the other.",
         "shared": "Another document goes to the same file, so neither is written.",
         "behind": "Its document now goes to another file, or left the mirror, and this file stayed.",
-        "unjoined": "It is in the place and no mirror keeps it.",
         "unplaced": "The person has not said yet where its place is on this computer, or has to choose it again."
       }
     },

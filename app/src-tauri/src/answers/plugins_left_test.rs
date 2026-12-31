@@ -225,14 +225,30 @@ fn before_it_goes_only_what_that_plugin_named_holds_and_proposed_is_counted() {
     propose(PLUGIN, true, "# By hand\n");
     propose("other", false, "# Theirs\n");
 
-    let said = |versions, unsaved, proposed| Staying {
+    let leave = |plugin: &str| {
+        let asked = awaiting::Calling {
+            by: &whose(plugin, false),
+            method: "docs.move",
+            args: "{}",
+            docs: &BTreeMap::from([(ulid::Ulid::generate(), String::new())]),
+            folder: None,
+            title: "Style",
+            at: Timestamp::now(),
+        };
+        let said = Shelf::of(paths).leave(&asked).unwrap();
+        assert!(matches!(said, awaiting::Proposed::As(_)));
+    };
+    leave(PLUGIN);
+
+    let said = |versions, unsaved, proposed, calls| Staying {
         versions,
         unsaved,
         proposed,
+        calls,
     };
     let of = |plugin, loose| staying(paths, &whose(plugin, loose)).unwrap();
-    assert_eq!(of(PLUGIN, false), said(2, 1, 2));
-    assert_eq!(of(PLUGIN, true), said(2, 1, 1));
-    assert_eq!(of("other", false), said(1, 0, 1));
-    assert_eq!(of("acme.none", false), said(0, 0, 0));
+    assert_eq!(of(PLUGIN, false), said(2, 1, 2, 1));
+    assert_eq!(of(PLUGIN, true), said(2, 1, 1, 0));
+    assert_eq!(of("other", false), said(1, 0, 1, 0));
+    assert_eq!(of("acme.none", false), said(0, 0, 0, 0));
 }

@@ -160,6 +160,7 @@ pub fn call(
     {
         if matches!(method, Method::DocsAppend | Method::DocsCreate) {
             written.said["answer"] = json(&tisty_plugin::calls::things::Outcome::Done)?;
+            written.said["review"] = Value::Null;
         }
         written.said = crate::plugin_bridge::promised::to(record, method, written.said);
     }

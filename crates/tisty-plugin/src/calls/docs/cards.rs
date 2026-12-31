@@ -398,7 +398,8 @@ pub struct DocWritten {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 pub struct DocAgreed {
-    /// Done when it was written, asked or not, and declined when the person said no.
+    /// Done when it was written, asked or not, waiting when it is left for the person to decide later, and declined when
+    /// they said no.
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub answer: crate::calls::things::Outcome,
     /// The id of the document. Empty when none was made.
@@ -408,6 +409,9 @@ pub struct DocAgreed {
     /// The entry that was written, or null when the call names none by an id that lasts.
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub entry: Option<EntryNow>,
+    /// The name of what waits, as reviews.list gives it, or null when nothing does.
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    pub review: Option<String>,
 }
 
 /// Whose computer what a folder of assistants holds is for.
