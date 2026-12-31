@@ -40,19 +40,23 @@ test("the same break said twice counts one", () => {
   assert.deepEqual(breaksIn([edge, edge]), { "kept -> door": ["a names b"] });
 });
 
-test("a count fails when it grows and asks to be lowered when it shrinks", () => {
+test("a count fails when it grows and only tells when it shrinks", () => {
   assert.deepEqual(amissCount(3, 3, "files are loose", "LOOSE"), []);
-  assert.deepEqual(amissCount(4, 3, "files are loose", "LOOSE"), ["4 files are loose (allowed 3)"]);
-  assert.deepEqual(amissCount(2, 3, "files are loose", "LOOSE"), ["2 files are loose now: lower LOOSE from 3"]);
+  assert.deepEqual(amissCount(4, 3, "files are loose", "LOOSE"), [
+    { says: "4 files are loose (allowed 3)", fails: true },
+  ]);
+  assert.deepEqual(amissCount(2, 3, "files are loose", "LOOSE"), [
+    { says: "2 files are loose now: lower LOOSE from 3", fails: false },
+  ]);
 });
 
-test("the breaks of a pair fail when they grow and ask to be lowered when they shrink", () => {
+test("the breaks of a pair fail when they grow and only tell when they shrink", () => {
   const found = { "kept -> door": ["a names b", "c names b"] };
   assert.deepEqual(amissBreaks(found, { "kept -> door": 2 }), []);
   assert.deepEqual(amissBreaks(found, {}), [
-    "kept -> door is not allowed, 2 times (allowed 0): a names b, c names b",
+    { says: "kept -> door is not allowed, 2 times (allowed 0): a names b, c names b", fails: true },
   ]);
   assert.deepEqual(amissBreaks({}, { "kept -> door": 1 }), [
-    "kept -> door happens 0 times now: lower its count from 1",
+    { says: "kept -> door happens 0 times now: lower its count from 1", fails: false },
   ]);
 });

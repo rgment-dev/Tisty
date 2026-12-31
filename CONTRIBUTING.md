@@ -411,8 +411,9 @@ What answers those calls lives in five folders, with the same names in
 - A call is a general piece that any plugin can use, never one made for a
   single plugin, and it works with every other permission off.
 
-Some files are still outside these folders. CI counts them, the count only goes
-down, and a pull request that moves some lowers it:
+Some files are still outside these folders. CI counts them and fails when there
+are more. With fewer it only says so, and the last pull request of a batch
+lowers the count:
 
 ```sh
 node app/scripts/plugin-folders-rust.mjs
