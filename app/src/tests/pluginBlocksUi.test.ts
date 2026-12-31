@@ -16,9 +16,9 @@ vi.mock("../plugins/frame", async (original) => {
   };
 });
 
-import { pluginBlocks } from "../plugins/blocks";
 import { openPlugins, setOpen } from "../plugins/kept/opened";
 import { lookNow, onLook } from "../plugins/look";
+import { pluginBlocks } from "../plugins/running/blocks";
 import { chosenWhole, copiedAs } from "../ui/copying";
 import { matched, patched } from "../ui/pagePatching";
 import { near } from "./nearing";

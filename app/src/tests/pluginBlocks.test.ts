@@ -51,6 +51,14 @@ vi.mock("../plugins/frame", async (original) => {
 
 import { pluginCopy, pluginSave } from "../api/plugins";
 import { fill } from "../locales";
+import { openBridge } from "../plugins/door/bridge";
+import { mountPlugin } from "../plugins/frame";
+import { languageOf } from "../plugins/kept/block";
+import { GESTURE_MS } from "../plugins/kept/gesture";
+import type { Grants } from "../plugins/kept/grants";
+import { forgetLacking, useLacking } from "../plugins/kept/lacking";
+import type { Methods } from "../plugins/kept/method";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   BLOCK_DRAWN,
   blockChanged,
@@ -63,15 +71,7 @@ import {
   MOST_LIVE,
   pluginBlocks,
   pluginBlocksAgain,
-} from "../plugins/blocks";
-import { openBridge } from "../plugins/door/bridge";
-import { mountPlugin } from "../plugins/frame";
-import { languageOf } from "../plugins/kept/block";
-import { GESTURE_MS } from "../plugins/kept/gesture";
-import type { Grants } from "../plugins/kept/grants";
-import { forgetLacking, useLacking } from "../plugins/kept/lacking";
-import type { Methods } from "../plugins/kept/method";
-import { BridgeRefusal } from "../plugins/kept/refusal";
+} from "../plugins/running/blocks";
 import { setOpener } from "../plugins/running/opening";
 import { DOUBLE_MS, wired } from "../ui/dressing";
 

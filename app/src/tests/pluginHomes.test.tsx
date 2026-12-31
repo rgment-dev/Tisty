@@ -80,7 +80,7 @@ const on = async (system: keyof typeof SYSTEMS) => {
       onDemand: await import("../plugins/running/onDemand"),
       waking: await import("../plugins/kept/waking"),
       frame: await import("../plugins/frame"),
-      blocks: await import("../plugins/blocks"),
+      blocks: await import("../plugins/running/blocks"),
       saving: await import("../saving"),
       PluginSheet: await sheetAsMounted(),
       PluginCard: (await import("../plugins/PluginCard")).default,

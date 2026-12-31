@@ -4,7 +4,7 @@ import { inert } from "./inert";
 import { onChange } from "./kept/lacking";
 import type { BlockSource, Picture, Pictured } from "./kept/picture";
 import { lookNow, onLook } from "./look";
-import { type Drawer, drawer, PICTURE_WITHIN_MS } from "./pictures";
+import { type Drawer, drawer, PICTURE_WITHIN_MS } from "./running/pictures";
 import { onSettings } from "./settingsTold";
 
 // The next words of a block being written come soon after, and starting the page again costs more than waiting.

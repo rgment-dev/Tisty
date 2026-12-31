@@ -70,6 +70,10 @@ vi.mock("../plugins/frame", () => ({
   },
 }));
 
+import { forgetPictures, LINGERS_MS } from "../plugins/gallery";
+import { tellsChange } from "../plugins/kept/lacking";
+import { BridgeRefusal } from "../plugins/kept/refusal";
+import { DWELLS_MS, RESTS_MS, STAYS_MS } from "../plugins/pictureBlock";
 import {
   BLOCK_DRAWN,
   blockChanged,
@@ -79,11 +83,7 @@ import {
   blockWords,
   pluginBlocks,
   pluginBlocksAgain,
-} from "../plugins/blocks";
-import { forgetPictures, LINGERS_MS } from "../plugins/gallery";
-import { tellsChange } from "../plugins/kept/lacking";
-import { BridgeRefusal } from "../plugins/kept/refusal";
-import { DWELLS_MS, RESTS_MS, STAYS_MS } from "../plugins/pictureBlock";
+} from "../plugins/running/blocks";
 import { pointsAt } from "../plugins/running/keyed";
 import { pageSeeker } from "../ui/pageSeeking";
 import type { Lending } from "../ui/widgeting";

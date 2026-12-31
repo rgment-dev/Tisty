@@ -12,8 +12,8 @@ vi.mock("../core", async (original) => ({
   ...(await original<typeof import("../core")>()),
   docDrawn: () => Promise.resolve(drawn.html),
 }));
-vi.mock("../plugins/pictures", async (original) => ({
-  ...(await original<typeof import("../plugins/pictures")>()),
+vi.mock("../plugins/running/pictures", async (original) => ({
+  ...(await original<typeof import("../plugins/running/pictures")>()),
   blockPictures: async (asked: { language: string; source: string }[], width: number) => {
     drawn.asked.push({ asked, width });
     return new Map(

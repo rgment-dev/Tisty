@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../locales";
-import { BLOCK_PRESSED } from "../plugins/blocks";
+import { BLOCK_PRESSED } from "../plugins/running/blocks";
 import { DOUBLE_MS, mathBars, type Reaching, wired } from "../ui/dressing";
 import { type PageWriting, writtenOn } from "../ui/pageWriting";
 
@@ -62,8 +62,8 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (path: string) => `http://asset.localhost/${path}`,
 }));
 
-vi.mock("../plugins/blocks", async (original) => ({
-  ...(await original<typeof import("../plugins/blocks")>()),
+vi.mock("../plugins/running/blocks", async (original) => ({
+  ...(await original<typeof import("../plugins/running/blocks")>()),
   blockOpens: (one: Element) => core.opens.get(one),
   blockChanged: (one: Element, now: string) => core.changed.push([one, now]),
 }));

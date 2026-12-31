@@ -1,7 +1,7 @@
 import { sourceOf } from "tisty-editor/read";
 import { widgetSourceOf } from "tisty-sheet";
 import { copiedHtml } from "../core";
-import { blockSourceOf } from "../plugins/blocks";
+import { blockSourceOf } from "../plugins/running/blocks";
 import { TISTY_MARKDOWN } from "./clipboarding";
 
 /** Words copied from a page in each face another app may take. */

@@ -26,8 +26,8 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (path: string) => path,
 }));
 vi.mock("../ui/Page", () => ({ default: () => null }));
-vi.mock("../plugins/pictures", async (real) => {
-  const whole = await real<typeof import("../plugins/pictures")>();
+vi.mock("../plugins/running/pictures", async (real) => {
+  const whole = await real<typeof import("../plugins/running/pictures")>();
   const { pictureKey } = await import("../plugins/kept/picture");
   return {
     ...whole,

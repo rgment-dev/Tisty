@@ -26,7 +26,7 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 import { t } from "../locales";
-import { pluginBlocks } from "../plugins/blocks";
+import { pluginBlocks } from "../plugins/running/blocks";
 import { chosenWhole, copiedAs } from "../ui/copying";
 import { usePageFinder } from "../ui/PageFinder";
 import { hitsIn, pageSeeker } from "../ui/pageSeeking";

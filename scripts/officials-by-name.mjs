@@ -135,7 +135,7 @@ export const ALLOWED = [
   { file: "crates/tisty-plugin/src/runs.rs", has: "provenance == Provenance::Loose", why: "Trust: only one with no seal is lent what a reviewed one has, for who makes it to try." },
   { file: "crates/tisty-plugin/src/trust.rs", has: "Provenance::ReviewedToChangeTisty", why: "Trust: what a review that may change Tisty makes of a package." },
   { file: "crates/tisty-plugin/src/update.rs", has: ".provenance", why: "Trust: an update may not come from a lesser review than what it replaces." },
-  { file: "app/src/plugins/PluginFolder.tsx", has: "!official(plugin)", why: "Identity: says whose view it is, for any that is not Tisty's own." },
+  { file: "app/src/plugins/running/PluginFolder.tsx", has: "!official(plugin)", why: "Identity: says whose view it is, for any that is not Tisty's own." },
   { file: "app/src/plugins/running/PluginStage.tsx", has: "!official(shown.plugin)", why: "Identity: says whose view it is, for any that is not Tisty's own." },
   { file: "app/src/ui/Tree.tsx", has: "!official(brought.by.plugin)", why: "Identity: says whose folder it is, for any that is not Tisty's own." },
   { file: "app/src/ui/PluginSettings.tsx", has: "!official(plugin)", why: "Trust: warns that a stranger's plugin reads what is typed into its settings." },

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FolderChangedArgs } from "tisty-api";
-import { AGENTS_CHANGED } from "../agentsSync";
-import { onFocused } from "../api/events";
-import { fill } from "../locales";
-import { reads } from "./door/methods";
+import { AGENTS_CHANGED } from "../../agentsSync";
+import { onFocused } from "../../api/events";
+import { fill } from "../../locales";
+import { reads } from "../door/methods";
 import {
   type FolderKept,
   type FolderPlace,
@@ -13,23 +13,23 @@ import {
   takeOpen,
   toldAs,
   useOpenAsked,
-} from "./folders";
-import { useFolderWays } from "./folderWays";
-import { mountPlugin } from "./frame";
-import type { Bridge } from "./kept/bridge";
-import type { PluginFrame } from "./kept/frame";
-import { handWhile, oneGesture } from "./kept/gesture";
-import { official } from "./kept/opened";
-import { BridgeRefusal } from "./kept/refusal";
-import { pageMethods } from "./pageMethods";
-import { picturesBrought } from "./picturesBrought";
-import { PING_METHOD } from "./running/health";
-import { OPENS_WITHIN_MS } from "./running/PluginStage";
-import { usePageHeld } from "./running/pageHeld";
-import { settling } from "./running/settling";
-import ViewLoading from "./running/ViewLoading";
-import WhoseView from "./running/WhoseView";
-import { AGENTS_AT } from "./stands";
+} from "../folders";
+import { useFolderWays } from "../folderWays";
+import { mountPlugin } from "../frame";
+import type { Bridge } from "../kept/bridge";
+import type { PluginFrame } from "../kept/frame";
+import { handWhile, oneGesture } from "../kept/gesture";
+import { official } from "../kept/opened";
+import { BridgeRefusal } from "../kept/refusal";
+import { pageMethods } from "../pageMethods";
+import { picturesBrought } from "../picturesBrought";
+import { AGENTS_AT } from "../stands";
+import { PING_METHOD } from "./health";
+import { OPENS_WITHIN_MS } from "./PluginStage";
+import { usePageHeld } from "./pageHeld";
+import { settling } from "./settling";
+import ViewLoading from "./ViewLoading";
+import WhoseView from "./WhoseView";
 
 export const FOLDER_CHANGED = "folder.changed";
 const TOLD_TIMEOUT_MS = 2_000;

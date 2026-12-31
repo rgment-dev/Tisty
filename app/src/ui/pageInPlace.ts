@@ -6,7 +6,7 @@ import {
   pieceInPlace,
   piecePutBack,
 } from "../pieceWindow";
-import { BLOCK_PRESSED, blockChanged, blockOpens, blocksAlike } from "../plugins/blocks";
+import { BLOCK_PRESSED, blockChanged, blockOpens, blocksAlike } from "../plugins/running/blocks";
 import { DOUBLE_MS } from "./dressing";
 import { lineKey, modKey } from "./macKeys";
 import { type Caret, carriedAcross } from "./pageCaret";

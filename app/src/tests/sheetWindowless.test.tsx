@@ -1,6 +1,6 @@
 import { render, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { BlockReach } from "../plugins/blocks";
+import type { BlockReach } from "../plugins/running/blocks";
 import Sheet from "../ui/Sheet";
 
 const page = vi.hoisted(() => ({ reached: [] as BlockReach[] }));

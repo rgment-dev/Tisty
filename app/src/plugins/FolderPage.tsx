@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { type FolderKept, type FolderPlace, pageOf, useFolderKept, useOpenAsked } from "./folders";
-import PluginFolder from "./PluginFolder";
+import PluginFolder from "./running/PluginFolder";
 
 interface Props {
   readonly root: FolderPlace;

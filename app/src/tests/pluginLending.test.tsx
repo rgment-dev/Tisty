@@ -40,7 +40,6 @@ vi.mock("../plugins/frame", async (original) => ({
   },
 }));
 
-import { pluginBlocks, pluginBlocksAgain } from "../plugins/blocks";
 import { setOpen } from "../plugins/kept/opened";
 import {
   ANSWERS_WITHIN_MS,
@@ -49,6 +48,7 @@ import {
   lentIn,
   useLending,
 } from "../plugins/lending";
+import { pluginBlocks, pluginBlocksAgain } from "../plugins/running/blocks";
 import { type Reaching, worn } from "../ui/dressing";
 
 const drawing = (id: string, more: object = {}): OpenPlugin => ({

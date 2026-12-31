@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
-import { pluginBlocks } from "../plugins/blocks";
+import { pluginBlocks } from "../plugins/running/blocks";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => null) }));
 
