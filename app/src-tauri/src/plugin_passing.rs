@@ -555,7 +555,7 @@ impl Asking<'_> {
             return Ok(said);
         }
         let _waits = OnThePerson::now(self.heard.asking);
-        let _turn = self.passing.turn(self.heard.stopped)?;
+        let _turn = self.turn_for(&given)?;
         // Whoever had the turn before may have asked of this very place.
         let Some(readers) = (self.readers)() else {
             return covered();
@@ -585,11 +585,21 @@ impl Asking<'_> {
         Ok(known.into_iter().map(|one| one.unwrap_or(word)).collect())
     }
 
+    /// Nobody is asked about what was read of a folder that ended while it waited: it is to be read again.
+    fn turn_for(&self, given: &Given) -> Result<Turn<'_>, Refused> {
+        let turn = self.passing.turn(self.heard.stopped)?;
+        let stands = self.passing.inside().stands(given);
+        match stands {
+            true => Ok(turn),
+            false => Err(Refused::Changed),
+        }
+    }
+
     /// The person is at it already, so it never tires the plugin. Closed, nothing moves and nothing is kept.
     fn reviewed(&self, who: Who, all: &[Holding], from: &Source) -> Result<Vec<Word>, Refused> {
         let id = who.id.clone();
         let given = self.passing.given(&id, &from.place);
-        let _turn = self.passing.turn(self.heard.stopped)?;
+        let _turn = self.turn_for(&given)?;
         let readers = (self.readers)().ok_or(Refused::Missing)?;
         let things: Vec<&Holding> = all.iter().collect();
         let question = shown(who, &things, from, (&readers, (self.offered)()));

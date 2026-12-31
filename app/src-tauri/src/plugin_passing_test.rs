@@ -798,6 +798,37 @@ fn an_answer_that_comes_once_its_folder_was_taken_back_is_not_kept() {
 }
 
 #[test]
+fn nobody_is_asked_about_a_folder_that_was_given_again_while_the_read_waited() {
+    let lab = Lab::new();
+    let from = of_notes();
+    let began = Instant::now();
+    let looks = AtomicUsize::new(0);
+    let late = || began.elapsed() > LONG;
+    gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+    std::thread::scope(|all| {
+        let first = all.spawn(|| lab.door(Some("page"), &[thing("a")], &from, &|| (), &late));
+        until(|| lab.passing.now().is_some());
+        let second = all.spawn(|| {
+            let waits = || {
+                looks.fetch_add(1, Ordering::SeqCst);
+                late()
+            };
+            lab.door(Some("page"), &[thing("b")], &from, &|| (), &waits)
+        });
+        until(|| looks.load(Ordering::SeqCst) >= 2);
+        take_back_whole(&lab);
+        gives(&lab, &[PlaceUse::Read], "notes").unwrap();
+        let shown = lab.passing.now().unwrap();
+        assert!(lab.passing.answer(&shown.ticket, Some(Word::AsIs), true));
+        assert_eq!(first.join().unwrap(), Ok(vec![Word::Covered]));
+        assert_eq!(second.join().unwrap(), Err(Refused::Changed));
+    });
+    let next = lab.one("b", &from, &lasting(Word::AsIs));
+    assert_eq!((next.words, next.asked.len()), (vec![Word::AsIs], 1));
+    assert_eq!(lab.kept().len(), 1);
+}
+
+#[test]
 fn an_answer_about_a_folder_is_kept_though_another_one_was_taken_back_meanwhile() {
     let lab = Lab::new();
     let another = folder("another");
