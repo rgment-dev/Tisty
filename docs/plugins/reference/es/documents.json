@@ -132,7 +132,8 @@
       "notes": [
         "No requiere `print`: el texto se agrega aunque el documento haya cambiado desde la última lectura.",
         "Tisty conserva el contenido anterior en el historial del documento.",
-        "Tisty avisa a la persona de cada cambio. La excepción es lo que la persona escribe por medio del plugin, según la regla descrita en `docs.addEntry`."
+        "Tisty avisa a la persona de cada cambio. La excepción es lo que la persona escribe por medio del plugin, según la regla descrita en `docs.addEntry`.",
+        "En un documento que obedece un agente, solo puede hacerlo un plugin con permiso para agregar en la carpeta de agentes. La persona lee el documento completo antes de que se escriba, y `answer` dice si aceptó."
       ],
       "params": {
         "id": "Identificador del documento, como lo devuelve `docs.list`.",
@@ -150,18 +151,23 @@
       }
     },
     "docs.addEntry": {
-      "does": "Agrega una entrada al diario o a las ideas.",
+      "does": "Agrega una entrada a un tipo de documento, como el diario o las ideas, o a un documento concreto.",
       "notes": [
         "En un tipo organizado por días, como el diario, el texto se agrega en el día de hoy. En uno organizado por entradas, como las ideas, se agrega una entrada nueva.",
         "Por defecto, la entrada queda a nombre del plugin. En el diario, el texto aparece bajo una línea con la hora y el nombre del plugin.",
         "La entrada queda a nombre de la persona si hizo clic o presionó una tecla en la hoja del plugin en el último segundo y eligió ese plugin para ese tipo de documento. Cada clic o tecla vale para una escritura. Si el plugin cambia un documento que ya existe, cuenta solo cuando es el que esa hoja muestra. También si el texto es exactamente el que escribió en la captura rápida. Los plugins incluidos con Tisty siguen la misma regla.",
-        "Una idea o una nota adhesiva admite hasta 140 caracteres."
+        "Una idea o una nota adhesiva admite hasta 140 caracteres.",
+        "Con `doc` en lugar de `kind`, la entrada va en cualquier documento que lea `docs.listEntries`: una nota si el documento se ve como notas, y una sección en los demás. Un documento organizado por días recibe sus entradas con `kind`."
       ],
       "params": {
-        "kind": "Tipo de documento que recibe la entrada: `diary` para el diario o `ideas` para las ideas.",
+        "kind": "Tipo de documento que recibe la entrada, como `diary` para el diario o `ideas` para las ideas. Si se omite, `doc` indica dónde va.",
         "text": "Texto de la entrada.",
         "note": "Con `true`, el texto se agrega como una nota adhesiva junto al día y no como parte de su texto. Solo se admite en un tipo organizado por días.",
-        "title": "Título del documento que se crea si todavía no hay uno de ese tipo. Es obligatorio en un tipo organizado por entradas, aunque el documento ya exista."
+        "title": "Título del documento que se crea si todavía no hay uno de ese tipo. Es obligatorio en un tipo organizado por entradas, aunque el documento ya exista.",
+        "doc": "Identificador del documento que recibe la entrada, como lo devuelve `docs.list`, en lugar de `kind`.",
+        "before": "Entrada de ese documento delante de la que va, por su identificador duradero, o `null` para el final. Si se omite, el final.",
+        "heading": "Lo que va encima de la entrada en ese documento: el encabezado de una sección, que siempre lleva uno, o el título de una nota. Una nota sin título dice cuándo se agregó.",
+        "hue": "Color de la nota. Si se omite, Tisty elige uno cuando la nota dice cuándo se agregó; si no, no lleva ninguno."
       },
       "errors": {
         "denied": "El plugin no tiene `docs.write`.",
@@ -178,7 +184,8 @@
       "does": "Crea un documento, dentro de una carpeta o sin carpeta.",
       "notes": [
         "Para crear un documento sin carpeta, el plugin necesita alcance sobre todos los documentos. Si su permiso se limita a una carpeta, debe indicar `folder`.",
-        "Tisty avisa a la persona de que el plugin creó un documento."
+        "Tisty avisa a la persona de que el plugin creó un documento.",
+        "Si su encabezado lleva `agent`, el documento es para un agente: solo lo crea un plugin con permiso para agregar en la carpeta de agentes, y la persona lo lee completo antes. `answer` dice si aceptó. Si se omite `folder`, va en la carpeta que pide su encabezado, donde `on-{computer}` es este equipo."
       ],
       "params": {
         "text": "Contenido del documento, en Markdown. Su primer título es el título del documento.",
@@ -214,21 +221,24 @@
       }
     },
     "docs.moveEntry": {
-      "does": "Mueve una entrada, como una idea, a una tarea, a otro documento o al diario.",
+      "does": "Mueve una entrada a una tarea, a otro documento o al diario, o la cambia de lugar en su documento.",
       "notes": [
         "El documento de origen debe organizarse por entradas, como las ideas, o mostrarse como notas.",
         "Tisty escribe la entrada en su destino y después la quita del origen. Si no puede quitarla, queda en ambos lugares y `removed` es `false`. En ese caso, no repitas la llamada.",
         "Para convertirla en tarea, el plugin también necesita `tasks.write`. La tarea queda a nombre de la persona.",
         "Al crear la tarea, Tisty interpreta el texto como en la captura rápida: reconoce fechas, etiquetas y nombres de listas.",
-        "Tisty avisa a la persona de que el plugin movió la entrada. A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`."
+        "Tisty avisa a la persona de que el plugin movió la entrada. A nombre de quién queda el cambio sigue la misma regla que `docs.addEntry`.",
+        "Sin `kind`, la entrada se queda en su documento y va delante de otra. Una sección se mueve con las que contiene, una nota va entre las notas o entre las entradas en las que puede estar, y un día se queda en el lugar de su fecha."
       ],
       "params": {
         "doc": "Identificador del documento que contiene la entrada, como lo devuelve `docs.list`.",
-        "heading": "Título de la entrada, escrito igual que en el documento. Por ejemplo, `2026-12-21 09:30 · teal`.",
-        "kind": "Destino de la entrada: una tarea, otro documento o el diario.",
-        "print": "Huella del contenido actual del documento. La devuelven `docs.get` y cada llamada que escribe en él. Si el documento cambió, la entrada no se mueve.",
+        "heading": "Título de la entrada, escrito igual que en el documento. Por ejemplo, `2026-12-21 09:30 · teal`. Si se omite, la nombra `entry`.",
+        "kind": "Destino de la entrada: una tarea, otro documento o el diario. Si se omite, cambia de lugar en su documento.",
+        "print": "Huella del contenido actual del documento o, si la nombra `entry`, la de la entrada. Si ya no corresponde, la entrada no se mueve.",
         "text": "Texto de la entrada. Es necesario solo si varias entradas tienen el mismo título.",
-        "to": "Con `doc`, identificador del documento de destino (obligatorio). Con `task`, identificador de la lista. Con `diary`, día como `2026-12-21`, sin fechas futuras; si se omite, es hoy."
+        "to": "Con `doc`, identificador del documento de destino (obligatorio). Con `task`, identificador de la lista. Con `diary`, día como `2026-12-21`, sin fechas futuras; si se omite, es hoy.",
+        "entry": "Identificador duradero de la entrada o de la nota, como lo devuelve `docs.listEntries`, en lugar de `heading` y `text`.",
+        "before": "Sin `kind`, la entrada delante de la que va, por su identificador duradero, o `null` para el final. Si se omite, el final."
       },
       "errors": {
         "denied": "El plugin no tiene `docs.write`, o le falta `tasks.write` para crear la tarea.",
@@ -418,7 +428,8 @@
         "Trae hasta 12 000 nodos y 40 000 enlaces. `leftOut` indica cuántos quedaron fuera."
       ],
       "params": {
-        "near": "Identificador del nodo desde el que se muestra la red. Si se omite, es la tarea o el documento que cambió más recientemente."
+        "near": "Identificador del nodo desde el que se muestra la red. Si se omite, es la tarea o el documento que cambió más recientemente.",
+        "every": "Solo los nodos que cumplen el filtro, con los enlaces entre ellos."
       },
       "errors": {
         "denied": "El plugin no tiene `links.read`.",
@@ -533,7 +544,8 @@
       "notes": [
         "Cambian todos o ninguno.",
         "La persona recibe un solo aviso y puede deshacer el cambio.",
-        "Un plugin no puede cambiar los campos que dicen qué es un documento, como `kind`. Las etiquetas se cambian con `addTags` y `removeTags`."
+        "Un plugin no puede cambiar los campos que dicen qué es un documento, como `kind`. Las etiquetas se cambian con `addTags` y `removeTags`.",
+        "Todo cambio en el encabezado de un documento para un agente se le muestra antes a la persona, con cada archivo al que llega. Requiere `docs.organize` en la propia carpeta de agentes. Hasta que acepta no se escribe nada de la llamada, y ese cambio no se puede deshacer."
       ],
       "params": {
         "items": "Los documentos y lo que cambia en cada uno. Hasta 50, cada uno una sola vez. Cambian todos o ninguno.",
@@ -556,7 +568,8 @@
       "notes": [
         "Cambian todos o ninguno.",
         "La persona recibe un solo aviso y puede deshacer el cambio.",
-        "Las traducciones de un documento van con él."
+        "Las traducciones de un documento van con él.",
+        "Si un agente obedece el documento, la persona ve antes a dónde va y quién lo leerá ahí. Requiere `docs.organize` en la propia carpeta de agentes. Hasta que acepta no se mueve nada, y ese cambio no se puede deshacer."
       ],
       "params": {
         "ids": "Identificadores de los documentos, como los devuelve `docs.list`. Hasta 50, cada uno una sola vez.",
@@ -625,6 +638,29 @@
         "invalid": "Un parámetro falta, sobra o no tiene el formato correcto.",
         "missing": "El texto no tiene un enlace con ese número.",
         "busy": "La persona tiene otra pregunta delante."
+      }
+    },
+    "docs.removeEntries": {
+      "does": "Quita una o varias entradas de un documento.",
+      "notes": [
+        "Se quitan todas o ninguna.",
+        "Tisty no pregunta: avisa a la persona de cuántas se quitaron y de qué documento, y le permite deshacerlo. Para preguntar antes, usa `docs.deleteEntry`.",
+        "Una entrada completa se quita con su encabezado, y un día, junto con su última parte.",
+        "En un tipo que ningún plugin reescribe completo, como el diario, requiere un clic o una tecla en la hoja del plugin justo antes."
+      ],
+      "params": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "entries": "Lo que se quita: hasta 50."
+      },
+      "errors": {
+        "behind": "Otro equipo puede tener una versión más nueva, o el documento todavía no ha llegado de él.",
+        "busy": "Alguien más está escribiendo ahí, y seguía haciéndolo después de que Tisty esperó.",
+        "changed": "Una de ellas ya no dice lo que indica su huella. No se quitó ninguna.",
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "Una de ellas no está nombrada como la devuelve `docs.listEntries`, o está repetida.",
+        "locked": "El documento está bloqueado, archivado o cerrado.",
+        "missing": "No existe ese documento o esa entrada, o está fuera del alcance del plugin.",
+        "unfit": "De ese documento un plugin no puede quitar entradas."
       }
     }
   },
@@ -746,7 +782,8 @@
         "id": "Identificador de la carpeta.",
         "name": "Nombre de la carpeta, como lo ve la persona.",
         "parent": "Identificador de la carpeta que la contiene. Es `null` si no está dentro de otra o si esa carpeta está fuera del alcance del plugin.",
-        "shown": "Si la persona hace que el plugin muestre esta misma carpeta. Las que contiene van con ella. Desde la API 1.1."
+        "shown": "Si la persona hace que el plugin muestre esta misma carpeta. Las que contiene van con ella. Desde la API 1.1.",
+        "computer": "De qué equipo es lo que contiene, o `null` si no es una carpeta de agentes. Desde la API 1.1."
       }
     },
     "DocsListFoldersArgs": {
@@ -786,10 +823,14 @@
     "DocsAddEntryArgs": {
       "is": "Parámetros de `docs.addEntry`.",
       "fields": {
-        "kind": "Tipo de documento que recibe la entrada: `diary` para el diario o `ideas` para las ideas.",
+        "kind": "Tipo de documento que recibe la entrada, como `diary` para el diario o `ideas` para las ideas. Si se omite, `doc` indica dónde va.",
         "note": "Con `true`, el texto se agrega como una nota adhesiva junto al día y no como parte de su texto. Solo se admite en un tipo organizado por días.",
         "text": "Texto de la entrada.",
-        "title": "Título del documento que se crea si todavía no hay uno de ese tipo. Es obligatorio en un tipo organizado por entradas, aunque el documento ya exista."
+        "title": "Título del documento que se crea si todavía no hay uno de ese tipo. Es obligatorio en un tipo organizado por entradas, aunque el documento ya exista.",
+        "doc": "Identificador del documento que recibe la entrada, como lo devuelve `docs.list`, en lugar de `kind`.",
+        "before": "Entrada de ese documento delante de la que va, por su identificador duradero, o `null` para el final. Si se omite, el final.",
+        "heading": "Lo que va encima de la entrada en ese documento: el encabezado de una sección, que siempre lleva uno, o el título de una nota. Una nota sin título dice cuándo se agregó.",
+        "hue": "Color de la nota. Si se omite, Tisty elige uno cuando la nota dice cuándo se agregó; si no, no lleva ninguno."
       }
     },
     "DocsCreateArgs": {
@@ -820,18 +861,22 @@
       "fields": {
         "id": "Identificador de la tarea o del documento que contiene ahora la entrada.",
         "removed": "Indica si la entrada se quitó del documento de origen. Si es `false`, ese documento cambió mientras tanto y la entrada está en ambos lugares: no la muevas otra vez.",
-        "title": "Título de la tarea creada, sin las fechas ni las etiquetas que Tisty reconoció en el texto. Es `null` si la entrada pasó a un documento o al diario."
+        "title": "Título de la tarea creada, sin las fechas ni las etiquetas que Tisty reconoció en el texto. Es `null` si la entrada pasó a un documento o al diario.",
+        "entry": "La entrada en su nuevo lugar, o `null` si pasó a otra parte. Desde la API 1.1.",
+        "print": "Huella de lo que dice ahora el documento del que salió, para la siguiente llamada. Desde la API 1.1."
       }
     },
     "DocsMoveEntryArgs": {
       "is": "Parámetros de `docs.moveEntry`.",
       "fields": {
         "doc": "Identificador del documento que contiene la entrada, como lo devuelve `docs.list`.",
-        "heading": "Título de la entrada, escrito igual que en el documento. Por ejemplo, `2026-12-21 09:30 · teal`.",
-        "kind": "Destino de la entrada: una tarea, otro documento o el diario.",
-        "print": "Huella del contenido actual del documento. La devuelven `docs.get` y cada llamada que escribe en él. Si el documento cambió, la entrada no se mueve.",
+        "heading": "Título de la entrada, escrito igual que en el documento. Por ejemplo, `2026-12-21 09:30 · teal`. Si se omite, la nombra `entry`.",
+        "kind": "Destino de la entrada: una tarea, otro documento o el diario. Si se omite, cambia de lugar en su documento.",
+        "print": "Huella del contenido actual del documento o, si la nombra `entry`, la de la entrada. Si ya no corresponde, la entrada no se mueve.",
         "text": "Texto de la entrada. Es necesario solo si varias entradas tienen el mismo título.",
-        "to": "Con `doc`, identificador del documento de destino (obligatorio). Con `task`, identificador de la lista. Con `diary`, día como `2026-12-21`, sin fechas futuras; si se omite, es hoy."
+        "to": "Con `doc`, identificador del documento de destino (obligatorio). Con `task`, identificador de la lista. Con `diary`, día como `2026-12-21`, sin fechas futuras; si se omite, es hoy.",
+        "entry": "Identificador duradero de la entrada o de la nota, como lo devuelve `docs.listEntries`, en lugar de `heading` y `text`.",
+        "before": "Sin `kind`, la entrada delante de la que va, por su identificador duradero, o `null` para el final. Si se omite, el final."
       }
     },
     "SomeOfDocFound": {
@@ -1081,7 +1126,8 @@
         "agents": "Indica si es la carpeta de agentes o una de sus subcarpetas, donde están los documentos que leen los agentes.",
         "color": "Nombre del color de la carpeta o la lista. Es `null` si no tiene.",
         "id": "Identificador de la carpeta o la lista.",
-        "name": "Nombre de la carpeta o la lista, como lo ve la persona."
+        "name": "Nombre de la carpeta o la lista, como lo ve la persona.",
+        "reserved": "Indica si Tisty la reserva para algo propio, así que lo que contiene no son las notas de cada día de la persona. Desde la API 1.1."
       }
     },
     "Guess": {
@@ -1135,7 +1181,8 @@
     "LinksGetNetworkArgs": {
       "is": "Parámetros de `links.getNetwork`.",
       "fields": {
-        "near": "Identificador del nodo desde el que se muestra la red. Si se omite, es la tarea o el documento que cambió más recientemente."
+        "near": "Identificador del nodo desde el que se muestra la red. Si se omite, es la tarea o el documento que cambió más recientemente.",
+        "every": "Solo los nodos que cumplen el filtro, con los enlaces entre ellos."
       }
     },
     "LinkCard": {
@@ -1178,7 +1225,8 @@
         "steps": "Avance de los pasos de la tarea. Es `null` si no tiene pasos.",
         "tags": "Etiquetas de la tarea o el documento.",
         "title": "Título de la tarea o el documento.",
-        "words": "Cantidad de palabras del documento. Es `null` en una tarea o si no se conoce."
+        "words": "Cantidad de palabras del documento. Es `null` en una tarea o si no se conoce.",
+        "relations": "Todo lo que lo une a algo, cada cosa con su nombre y su sentido. No incluye lo que Tisty solo sugiere. Desde la API 1.1."
       }
     },
     "Near": {
@@ -1541,6 +1589,78 @@
       "values": {
         "all": "En el título y en el contenido.",
         "titles": "En el título, y en el del documento del que es página. No abre ningún documento."
+      }
+    },
+    "DocsRemoveEntriesArgs": {
+      "is": "Parámetros de `docs.removeEntries`.",
+      "fields": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "entries": "Lo que se quita: hasta 50."
+      }
+    },
+    "DocAgreed": {
+      "is": "Resultado de escribir un documento que la persona puede tener que ver antes.",
+      "fields": {
+        "answer": "`done` si se escribió, se haya preguntado o no; `declined` si la persona dijo que no.",
+        "entry": "La entrada que se escribió, o `null` si la llamada no nombra ninguna con un identificador duradero.",
+        "id": "Identificador del documento. Vacío si no se creó ninguno.",
+        "print": "Huella del contenido actual, para `docs.update`. Vacía si no se escribió nada."
+      }
+    },
+    "EntryRead": {
+      "is": "Una entrada, como estaba cuando el plugin la leyó.",
+      "fields": {
+        "entry": "La entrada o la parte, como la nombra `docs.listEntries`.",
+        "print": "Su huella, o la del documento, como la dio `docs.listEntries` o la última escritura. Si ya no corresponde, no se quita nada."
+      }
+    },
+    "FolderOf": {
+      "is": "Para qué equipo es lo que contiene una carpeta de agentes.",
+      "values": {
+        "this": "Este.",
+        "other": "Otro equipo de la persona, que nunca se nombra. Aquí solo se lee.",
+        "everyone": "Ninguno en particular."
+      }
+    },
+    "NodeFilter": {
+      "is": "Qué nodos de la red. Lo que deja fuera no se devuelve ni se cuenta.",
+      "fields": {
+        "docs": "De los documentos, solo los que cumplen este filtro. Uno cuyo encabezado no se puede leer ahora queda fuera.",
+        "kinds": "Cualquiera de estos tipos de nodo. Si se omite o está vacío, todos. Una etiqueta o un archivo aparece solo junto a una tarea o un documento que aparece.",
+        "tasks": "De las tareas, solo las que cumplen este filtro."
+      }
+    },
+    "Relation": {
+      "is": "Algo unido a una tarea o un documento.",
+      "fields": {
+        "id": "Identificador del nodo del otro extremo.",
+        "kind": "Qué es.",
+        "name": "Qué los une.",
+        "state": "Su estado, o `null` en una etiqueta, un archivo o una traducción.",
+        "title": "Su título, o su nombre si es una etiqueta o un archivo. Es `null` en una traducción.",
+        "way": "El sentido de la relación."
+      }
+    },
+    "RelationName": {
+      "is": "Qué une dos cosas. El sentido lo da `way`.",
+      "values": {
+        "part-of": "La primera es parte de la otra. Las dos son tareas.",
+        "page-of": "La primera es página de la otra. Los dos son documentos.",
+        "made-from": "La primera es una tarea creada a partir de la otra.",
+        "taken-from": "La primera salió de una nota de la otra.",
+        "translation": "Son el mismo documento, cada uno en su idioma.",
+        "cites": "La primera cita a la otra con un enlace.",
+        "mentions": "La primera dice el nombre de la otra.",
+        "uses": "La primera muestra o enlaza la otra, que es un archivo.",
+        "tagged": "La primera lleva la otra, que es una etiqueta."
+      }
+    },
+    "RelationWay": {
+      "is": "Sentido de una relación.",
+      "values": {
+        "out": "Sale de lo que se pidió.",
+        "in": "Llega a lo que se pidió.",
+        "both": "Va en los dos sentidos."
       }
     }
   }

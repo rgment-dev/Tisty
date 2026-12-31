@@ -6,7 +6,7 @@
         "Elegir ya concede el acceso: no hay una segunda pregunta. El selector dice qué hará el plugin ahí.",
         "El plugin recibe un nombre para cada lugar, nunca su ubicación.",
         "Requiere un clic o una tecla justo antes de la llamada.",
-        "Si la persona dice que no tres veces seguidas, responde `declined` sin preguntar hasta que Tisty se vuelva a abrir.",
+        "Si la persona dice que no tres veces seguidas, responde `declined` sin preguntar hasta que ella ejecute un comando del plugin o Tisty se vuelva a abrir.",
         "Si la persona ya concedió todo lo que pide, responde `done` sin preguntar."
       ],
       "params": {
@@ -69,7 +69,8 @@
       "notes": [
         "Tisty conoce los formatos y convierte el archivo, así que el plugin no tiene que hacerlo.",
         "Un archivo de un lugar requiere `files.read`, o `files.pick` si la persona eligió archivos, y no una carpeta, para una sola vez. Uno guardado dentro de Tisty requiere `files.attached` para la vista previa y `files.attached-content` para las demás formas.",
-        "Las contraseñas y claves llegan tapadas, y `veiled` las cuenta. Con `secrets.pass`, Tisty pregunta a la persona qué hacer con ellas.",
+        "Las contraseñas y claves llegan tapadas, y `veiled` las cuenta.",
+        "Con `secrets.pass`, Tisty pregunta a la persona si llegan tapadas, si se dejan fuera o si llegan como son. La llamada espera lo que tarde, y su respuesta vale hasta que el archivo cambie. Si llegan como son, `veiled` ya no las cuenta.",
         "Tisty tapa lo que reconoce: una contraseña hecha con palabras comunes puede quedar a la vista.",
         "La huella sirve solo para saber si ese archivo cambió en este equipo."
       ],
@@ -89,7 +90,8 @@
         "behind": "El archivo está solo en la nube y no se ha descargado a este equipo.",
         "busy": "Tisty todavía no ha revisado qué usa cada documento. Vuelve a intentarlo en unos segundos.",
         "not-running": "Está en una distribución de Linux que no está en ejecución, y Tisty no la inicia.",
-        "unapproved": "La persona dio ese lugar para otra cosa, no para leerlo."
+        "unapproved": "La persona dio ese lugar para otra cosa, no para leerlo.",
+        "declined": "El archivo tiene una contraseña o una clave, y la persona decidió dejarlo fuera."
       }
     },
     "files.add": {
@@ -129,6 +131,69 @@
       ],
       "params": {
         "place": "El lugar, como lo nombra `places.list`."
+      }
+    },
+    "files.setAside": {
+      "does": "Quita de un archivo una línea o un elemento de una lista que escribió la persona, y lo guarda para devolverlo.",
+      "notes": [
+        "Tisty siempre pregunta antes a la persona y le muestra el cambio exacto. El resto del archivo no cambia, tampoco sus comentarios.",
+        "Lo apartado se guarda solo en este equipo, donde ningún plugin lo lee. La persona puede devolverlo en Configuración, aunque ya no tenga el plugin.",
+        "Requiere `mirror.runnable` para un archivo que otro programa ejecuta y para su configuración, o `mirror.obeyed` para un texto que obedece.",
+        "Lo que puso ahí una sincronización de Tisty se quita con `mirror.drop`."
+      ],
+      "params": {
+        "of": "El archivo, en un lugar en el que la persona deja escribir al plugin.",
+        "part": "Dónde se busca lo que se aparta.",
+        "says": "Lo que se aparta, completo, como lo da `files.read`, con sus contraseñas y claves tapadas. Los espacios de un elemento no importan."
+      },
+      "errors": {
+        "barred": "El sistema operativo no le da acceso a Tisty.",
+        "behind": "El archivo está solo en la nube y no se ha descargado a este equipo.",
+        "changed": "Lo que se quiere apartar ya no está en el archivo, o el archivo cambió mientras la persona lo miraba. No se escribió nada.",
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "missing": "El elemento no existe o el plugin no tiene acceso a él.",
+        "not-running": "El lugar está en una distribución de Linux que no está en ejecución.",
+        "unapproved": "La persona dio ese lugar para otra cosa, no para escribir en él.",
+        "unfit": "No se puede apartar: está más de una vez en el archivo, lo puso una sincronización, conecta un servidor a un agente, o Tisty no sabe cambiar por partes ese tipo de archivo."
+      }
+    },
+    "files.putBack": {
+      "does": "Devuelve a su archivo lo que quitó `files.setAside`.",
+      "notes": [
+        "Tisty siempre pregunta antes a la persona y le muestra el cambio exacto.",
+        "Si nadie más escribió en el archivo, queda idéntico a como estaba. Si cambió, la persona ve dónde iría ahora.",
+        "Si el archivo ya lo dice otra vez, no pregunta ni escribe nada, y deja de estar apartado.",
+        "Requiere el mismo permiso que se necesitó para apartarlo."
+      ],
+      "params": {
+        "aside": "Lo apartado, como lo nombran `files.setAside` o `files.listAside`."
+      },
+      "errors": {
+        "barred": "El sistema operativo no le da acceso a Tisty.",
+        "behind": "El archivo está solo en la nube y no se ha descargado a este equipo.",
+        "changed": "El archivo cambió mientras la persona lo miraba. No se escribió nada.",
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado.",
+        "missing": "El elemento no existe o el plugin no tiene acceso a él.",
+        "not-running": "El lugar está en una distribución de Linux que no está en ejecución.",
+        "unapproved": "La persona dio ese lugar para otra cosa, no para escribir en él.",
+        "unfit": "Una sincronización puso ahí uno igual, conecta un servidor a un agente, o el archivo no lo admite como está ahora."
+      }
+    },
+    "files.listAside": {
+      "does": "Lista lo que el plugin apartó en este equipo y todavía no ha devuelto.",
+      "notes": [
+        "Solo lo suyo, de lo más antiguo a lo más nuevo.",
+        "Lo que dice cada parte llega solo con `files.read`, y en un lugar que la persona deja leer al plugin."
+      ],
+      "params": {
+        "after": "Valor de `next` de la página anterior. Si se omite, la primera."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso que requiere la llamada.",
+        "invalid": "Falta un parámetro, no existe o no está bien formado."
       }
     }
   },
@@ -317,6 +382,66 @@
       "is": "Parámetros de `places.changed`.",
       "fields": {
         "place": "El lugar, como lo nombra `places.list`."
+      }
+    },
+    "FilesSetAsideArgs": {
+      "is": "Parámetros de `files.setAside`.",
+      "fields": {
+        "of": "El archivo, en un lugar en el que la persona deja escribir al plugin.",
+        "part": "Dónde se busca lo que se aparta.",
+        "says": "Lo que se aparta, completo, como lo da `files.read`, con sus contraseñas y claves tapadas. Los espacios de un elemento no importan."
+      }
+    },
+    "FilesPutBackArgs": {
+      "is": "Parámetros de `files.putBack`.",
+      "fields": {
+        "aside": "Lo apartado, como lo nombran `files.setAside` o `files.listAside`."
+      }
+    },
+    "FilesListAsideArgs": {
+      "is": "Parámetros de `files.listAside`.",
+      "fields": {
+        "after": "Valor de `next` de la página anterior. Si se omite, la primera."
+      }
+    },
+    "AsidePart": {
+      "is": "Dónde se busca lo que se aparta.",
+      "fields": {
+        "at": "Dónde está: la ruta de la lista, con puntos, o el texto con el que empieza la línea.",
+        "kind": "Qué parte es."
+      }
+    },
+    "AsideKind": {
+      "is": "Qué parte de un archivo se puede apartar.",
+      "values": {
+        "line": "Una línea de un texto.",
+        "item": "Un elemento de una lista en un archivo JSON."
+      }
+    },
+    "FileSetAside": {
+      "is": "Resultado de apartar algo.",
+      "fields": {
+        "answer": "Cómo terminó.",
+        "aside": "Lo que recibe `files.putBack` para devolverlo, una vez hecho. Es `null` mientras espera: cuando la persona acepta, lo da `files.listAside`.",
+        "review": "Valor que recibe `reviews.open` para mostrarlo mientras está en espera. En otro caso, `null`."
+      }
+    },
+    "ListOfAsideCard": {
+      "is": "Una página de lo apartado.",
+      "fields": {
+        "items": "Lo que contiene esta página.",
+        "next": "Valor que se envía como `after` para la página siguiente, o `null` si es la última."
+      }
+    },
+    "AsideCard": {
+      "is": "Una parte de un archivo que está apartada en este equipo.",
+      "fields": {
+        "aside": "Lo que recibe `files.putBack` para devolverla.",
+        "asideAt": "Cuándo se apartó, en UTC.",
+        "asideSaid": "Cuándo se apartó, en el idioma de la persona.",
+        "of": "El archivo del que salió.",
+        "part": "Dónde se buscó.",
+        "says": "Lo que dice, con sus contraseñas y claves tapadas, o `null` si el plugin no puede leer ese lugar."
       }
     }
   }

@@ -75,12 +75,16 @@
       },
       "errors": {
         "barred": "The operating system does not give Tisty access.",
-        "denied": "The permission is missing, or `platform.wsl` for a place inside a Linux distribution, or the person did not click or press a key right before.",
+        "denied": "The permission is missing, or `platform.wsl` for a place inside a Linux distribution, or what reading the file of `from` requires, or the person did not click or press a key right before.",
         "full": "The plugin reached the limit of what it can keep or do in a while.",
-        "invalid": "A parameter is not well formed: a name that does not say which program runs the script, two with the same name, or a variable that may not be set.",
+        "invalid": "A parameter is not well formed: a name that does not say which program runs the script, two with the same name, a variable that may not be set, or not exactly one of `script` and `from`.",
         "missing": "The place named in `place` does not exist or the plugin has no access to it.",
-        "too-big": "The scripts are longer than one question can hold.",
-        "unfit": "Nothing on this computer runs that kind of script, or it would not be shown as it runs."
+        "too-big": "The scripts are longer than one question can hold, or a file is longer than a script may be.",
+        "unfit": "Nothing on this computer runs that kind of script, it would not be shown as it runs, its place is not a folder, or its file is not text, is behind a link or keeps passwords.",
+        "behind": "The file is only in the cloud and has not been downloaded to this computer.",
+        "changed": "Its place leads somewhere else now, and the person has to choose it again; or its file changed while it was being read.",
+        "not-running": "Its place is in a Linux distribution that is not running.",
+        "unapproved": "The place its file is in was not given to be read."
       }
     },
     "processes.list": {
@@ -199,13 +203,15 @@
       "is": "A script to approve, with everything that defines how it runs.",
       "fields": {
         "name": "Name of the script. It ends in `.ps1`, `.sh`, `.py` or `.js`, which sets the program that runs it.",
-        "script": "Full content of the script. The person reads all of it before accepting.",
+        "script": "Full content of the script. The person reads all of it before accepting. If omitted, it is the one from `from`.",
         "keeps": "Variables that load code and that the script still takes from its caller, such as `NODE_PATH` or `PYTHONPATH`. The person sees it. If omitted, none.",
         "lines": "The ways to call it. If omitted, there is a single one, with no name, that returns everything as the script writes it.",
-        "place": "A place, as `places.list` names it. If it is inside a Linux distribution, the script runs in it and `platform.wsl` is required.",
+        "place": "A folder the person gave for good, as `places.list` names it. The script may write there, whatever it was given for. If it is inside a Linux distribution, the script runs in it and `platform.wsl` is required. If the person takes that folder back, the script stops and needs another approval. With `where` set to `caller`, only the distribution counts.",
         "seconds": "How long it may take, in seconds: up to 600. If omitted, one minute.",
         "used": "In which programs it will be used and when, in a few words. The person reads them as the plugin's words, because Tisty cannot check them. Changing them does not make Tisty ask again.",
-        "where": "Where it runs. If omitted, in its place."
+        "where": "Where it runs. If omitted, in its place.",
+        "from": "A file of a place the plugin may read that holds the script, in place of `script`. It requires the same as `files.read`. Tisty reads it when it asks and shows it to the person, and does not tell the plugin what it holds. If the file changes later, the approved one stays the same until the plugin asks again.",
+        "of": "What it hangs from: a document, one of its entries, a task or a folder the plugin may read. While that is in the trash, the script does not run. Once it is deleted for good, here or on another computer, the approval is taken back. If omitted, it hangs from nothing."
       }
     },
     "ScriptWhere": {
@@ -220,7 +226,8 @@
       "fields": {
         "line": "Name of the line, with lowercase letters, digits and dashes.",
         "vars": "Variables the script finds when it is called this way. Those that say where code is loaded from are not allowed.",
-        "answers": "What it answers its caller. The first answer whose conditions hold is the one that counts. If omitted or if none holds, everything goes out as the script writes it. If one holds, nothing goes out until the script ends, and up to 1 MB of its output and 64 KB of its errors are used. If a condition looks at a field, the caller has ten seconds to send its data as JSON, up to 16 MB; if it does not arrive whole or is not JSON, the script does not run and the line ends with code 1."
+        "answers": "What it answers its caller. The first answer whose conditions hold is the one that counts. If omitted or if none holds, everything goes out as the script writes it. If one holds, nothing goes out until the script ends, and up to 1 MB of its output and 64 KB of its errors are used. If a condition looks at a field, the caller has ten seconds to send its data as JSON, up to 16 MB; if it does not arrive whole or is not JSON, the script does not run and the line ends with code 1.",
+        "about": "The field of the caller's data that says what the call is for, such as the name of a tool. Only its plain letters, its digits and `_ - . : @` are kept with the run, up to 64, for the person to recognise it. If omitted, nothing is kept."
       }
     },
     "ScriptAnswer": {
@@ -245,7 +252,8 @@
         "code": "The code it ends with. If omitted, the script's own. If the script gave none, it is 0 when it ran out of time or could not run, and 1 otherwise.",
         "errors": "What goes to the error output. If omitted, what the script wrote there.",
         "output": "What goes to the standard output. If omitted, what the script wrote there.",
-        "repeat": "How often this may be answered. If omitted, always."
+        "repeat": "How often this may be answered. If omitted, always.",
+        "stops": "Whether this answer stops what the caller was about to do. The person reads it as the plugin's words, and it is kept with the run. If omitted, it does not."
       }
     },
     "ScriptEnd": {
@@ -319,7 +327,8 @@
         "script": "Its name.",
         "seconds": "How long it may take, in seconds, or `null` if it cannot be read.",
         "state": "Whether a call would run it now.",
-        "where": "Where it runs, or `null` if it cannot be read."
+        "where": "Where it runs, or `null` if it cannot be read.",
+        "of": "What it hangs from, or `null` if from nothing or from something the plugin may not read now."
       }
     },
     "ScriptState": {
@@ -331,7 +340,8 @@
         "distro-missing": "No: its Linux distribution is no longer on this computer.",
         "changed": "No: what Tisty keeps is not what the person approved. It has to be approved again.",
         "no-program": "No: the program that ran it when it was approved is no longer there. It has to be approved again.",
-        "unreadable": "No: this version of Tisty cannot read what was approved. It can still be taken back with `processes.drop`."
+        "unreadable": "No: this version of Tisty cannot read what was approved. It can still be taken back with `processes.drop`.",
+        "away": "No: what it hangs from is in the trash. It runs again once that is back."
       }
     }
   }

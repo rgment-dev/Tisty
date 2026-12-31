@@ -9,7 +9,8 @@
         "Si un `GET` o un `HEAD` no recibe la respuesta completa, Tisty lo repite solo, hasta dos veces y dentro del mismo tiempo. Los demás métodos se envían una sola vez, y pueden haber llegado al servidor aunque fallen: tenlo en cuenta antes de repetirlos.",
         "Para enviar una clave, el plugin también necesita el permiso `settings.own`.",
         "Una respuesta con `form` puede tener hasta 20 MB. Si llega por partes, pide la siguiente con `after`.",
-        "Si el plugin conversó con un agente, la persona ve cada solicitud entera, también cada redirección, y decide si sale. La llamada espera lo que tarde y nada se repite solo."
+        "Si el plugin conversó con un agente, la persona ve cada solicitud entera, también cada redirección, y decide si sale. La llamada espera lo que tarde y nada se repite solo.",
+        "Los archivos que envía salen con las contraseñas y claves siempre tapadas, aunque la persona haya dejado que el plugin las lea. Uno que decidió dejar fuera se rechaza."
       ],
       "params": {
         "url": "Dirección `https://` de un sitio autorizado, sin puerto ni usuario.",
@@ -21,17 +22,24 @@
         "after": "Valor de `next` de la respuesta anterior, para leer la parte siguiente. Va solo con los mismos `url`, `account` y `secret`. No se envía nada otra vez: Tisty guardó la respuesta.",
         "bytes": "Contenido que se envía en lugar de `body`, en base64, como una imagen u otro archivo: hasta 900 000 caracteres. Indica su tipo en `content-type`.",
         "form": "Forma en que se recibe la respuesta, en `content`. Si se omite, llega solo en `body`.",
-        "waitSeconds": "Segundos que se espera la respuesta completa, de 1 a 600, para un servidor que tarda. Si se omite, 8."
+        "waitSeconds": "Segundos que se espera la respuesta completa, de 1 a 600, para un servidor que tarda. Si se omite, 8.",
+        "file": "Un archivo que se envía en lugar de `body`, como lo nombra `files.list`: de un lugar, o guardado dentro de Tisty. Requiere lo mismo que `files.read`. Su tipo va en `content-type`, salvo que el plugin indique otro.",
+        "parts": "Las partes de un formulario que se envía en lugar de `body`, como el de una página con archivos. Hasta 50. Tisty indica su `content-type`."
       },
       "errors": {
         "denied": "Falta el permiso, o la persona no autorizó ese sitio.",
-        "invalid": "La dirección no es válida, un encabezado no se admite o supera un límite, `GET` o `HEAD` llevan contenido, o la clave no está en los ajustes, es de otro sitio o se envía en un encabezado no admitido o ya incluido en la solicitud. También si `account` va junto a `secret` o a un encabezado con una clave, si `bytes` va junto a `body` o no es base64, si `waitSeconds` está fuera de sus límites, o si `after` va con algo más que `url`, `account` y `secret`.",
-        "unfit": "La persona no ha guardado la clave, o la guardó para otro sitio. También si un sitio de su red ya no está donde estaba o muestra otro certificado: vuelve a pedirlo con `network.askSite`. O si la cuenta ya no tiene la sesión iniciada: vuelve a pedirla con `network.signIn`.",
-        "too-big": "El contenido enviado supera los 500 KB.",
+        "invalid": "La dirección no es válida, un encabezado no se admite o supera un límite, `GET` o `HEAD` llevan contenido, o la clave no está en los ajustes, es de otro sitio o se envía en un encabezado no admitido o ya incluido en la solicitud. También si `account` va junto a `secret` o a un encabezado con una clave, si se envía más de uno de `body`, `bytes`, `file` y `parts`, si `bytes` no es base64, si una parte no lleva exactamente uno de `text`, `bytes` y `file`, si un formulario lleva un `content-type` del plugin, si `waitSeconds` está fuera de sus límites, o si `after` va con algo más que `url`, `account` y `secret`.",
+        "unfit": "La persona no ha guardado la clave, o la guardó para otro sitio. También si un sitio de su red ya no está donde estaba o muestra otro certificado: vuelve a pedirlo con `network.askSite`. O si la cuenta ya no tiene la sesión iniciada: vuelve a pedirla con `network.signIn`. O si el archivo que se envía está donde un programa guarda contraseñas o claves, o un enlace lo lleva fuera de su lugar.",
+        "too-big": "Lo que se envía supera el límite: 500 KB para `body` y para el texto de una parte, y 20 MB para los archivos y las partes de un formulario en conjunto.",
         "busy": "Ya hay dos solicitudes del plugin en curso, o cuatro entre todos los plugins. Las que esperan más de 8 segundos con `waitSeconds` se cuentan aparte: una por plugin y cuatro en total.",
         "failed": "No se pudo conectar con el sitio, o la respuesta no llegó completa en 8 segundos, o en los de `waitSeconds`.",
         "declined": "La persona no dejó salir la solicitud, o dijo que no tantas veces seguidas que Tisty ya no le pregunta.",
-        "missing": "La parte que indica `after` ya no se guarda: vuelve a pedir la dirección."
+        "missing": "La parte que indica `after` ya no se guarda: vuelve a pedir la dirección. O el archivo que se envía no está.",
+        "barred": "El sistema operativo no deja a Tisty leer el archivo que se envía.",
+        "behind": "El archivo que se envía está solo en la nube y no se ha descargado a este equipo.",
+        "changed": "El archivo que se envía cambió mientras se leía.",
+        "not-running": "El archivo que se envía está en una distribución de Linux que no está en ejecución.",
+        "unapproved": "La persona no dejó que el plugin lea el lugar donde está el archivo que se envía."
       }
     },
     "notices.show": {
@@ -64,7 +72,8 @@
       ],
       "params": {
         "method": "Nombre de la llamada que el plugin quiere usar, como `tasks.create`.",
-        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible."
+        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible.",
+        "reach": "Cuál de ellos, si el manifiesto pide el mismo permiso más de una vez, con el campo que lo limita: `{ \"kind\": \"helpers/recipe\" }` para un tipo, o `{}` para el que no tiene límite. Si se omite, basta con cualquiera."
       },
       "errors": {
         "denied": "La persona no hizo clic ni presionó una tecla en el último segundo, y no hay un comando del plugin en ejecución.",
@@ -89,7 +98,8 @@
       ],
       "params": {
         "method": "Nombre de la llamada que se comprueba, como `tasks.create`.",
-        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible."
+        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible.",
+        "reach": "Cuál de ellos, si el manifiesto pide el mismo permiso más de una vez, con el campo que lo limita: `{ \"kind\": \"helpers/recipe\" }` para un tipo, o `{}` para el que no tiene límite. Si se omite, basta con cualquiera."
       },
       "errors": {
         "unknown": "La llamada indicada en `method` no existe, o esta página no puede usarla.",
@@ -120,23 +130,30 @@
     "processes.run": {
       "does": "Pide permiso a la persona para ejecutar un script una vez en este equipo.",
       "notes": [
-        "La persona ve el script completo y decide cada vez. Tisty no guarda la autorización para la siguiente ejecución.",
+        "La persona ve el script completo, lo que recibe y la carpeta donde trabaja, y decide cada vez. Tisty no guarda la autorización para la siguiente ejecución.",
         "Requiere un clic o una tecla en la página que llama, en el último segundo, o un comando del plugin en ejecución.",
         "Si la persona rechaza un script, Tisty no vuelve a preguntar por ese mismo. Tras tres rechazos seguidos, no pregunta por ninguno. Las dos cosas duran hasta que la persona ejecute un comando del plugin o Tisty se vuelva a abrir. En ambos casos la respuesta es `declined`.",
-        "El script se ejecuta en una carpeta propia y vacía, sin datos de entrada. La salida estándar no se conserva: para devolver un texto, escríbelo en la salida de error.",
+        "Sin `place`, el script se ejecuta en una carpeta propia y vacía. Sin `input`, no recibe datos. Sin `output`, la salida estándar no se conserva.",
+        "Si lo que recibe tiene una contraseña o una clave, Tisty se lo dice a la persona, que decide, y nunca al plugin.",
         "Cuando el script termina, o se cierran el plugin o Tisty, también terminan los procesos que inició, excepto los que se separan de él a propósito."
       ],
       "params": {
         "name": "Nombre del archivo del script. La extensión define el programa que lo ejecuta: `.ps1`, `.sh`, `.py` o `.js`.",
         "script": "Contenido completo del script. Máximo 64 KB en UTF-8. La persona lo lee antes de aceptar.",
-        "timeoutMs": "Tiempo máximo de ejecución, en milisegundos: de 1000 a 600 000. Si se omite, es 60 000."
+        "timeoutMs": "Tiempo máximo de ejecución, en milisegundos: de 1000 a 600 000. Si se omite, es 60 000.",
+        "input": "Lo que el script lee por su entrada estándar: hasta 1 MB en UTF-8, siempre que la llamada completa quepa en un mensaje. La persona puede verlo antes de aceptar. Si se omite, no lee nada.",
+        "output": "Con `true`, el plugin recibe lo que el script escribe en su salida estándar, y la persona lo sabe antes de aceptar. Si se omite, no se conserva.",
+        "place": "Una carpeta que la persona dio de forma permanente, como la nombra `places.list`, para que el script trabaje en ella. Puede escribir ahí, sea cual sea el uso para el que se dio. Si está dentro de una distribución de Linux, el script se ejecuta en ella y requiere `platform.wsl`."
       },
       "errors": {
         "denied": "Falta el permiso, o la llamada no viene de un clic, una tecla o un comando de la persona.",
         "invalid": "El nombre no es válido para un script, el script está vacío o el tiempo está fuera de los límites.",
-        "missing": "El equipo no tiene un programa que ejecute ese tipo de script. Se comprueba antes de preguntar a la persona.",
-        "too-big": "El script supera los 64 KB.",
-        "unfit": "El script contiene una contraseña o una clave que Tisty reconoce, o saltos de línea que la persona no vería al leerlo."
+        "missing": "El equipo no tiene un programa que ejecute ese tipo de script, o la persona no dio una carpeta con ese nombre, o ahora no está. Se comprueba antes de preguntar a la persona.",
+        "too-big": "El script supera los 64 KB, o lo que recibe supera 1 MB.",
+        "unfit": "El script contiene una contraseña o una clave que Tisty reconoce, o saltos de línea que la persona no vería al leerlo. También si su lugar no es una carpeta o su distribución de Linux no ejecuta ese tipo de script.",
+        "barred": "El sistema operativo no deja a Tisty entrar en esa carpeta.",
+        "changed": "Esa carpeta lleva ahora a otro sitio, o la persona la retiró antes de que empezara el script.",
+        "not-running": "Esa carpeta está en una distribución de Linux que no está en ejecución."
       }
     },
     "settings.changed": {
@@ -264,7 +281,8 @@
         "from": "Primer día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`.",
         "list": "Identificador de una lista, para obtener solo sus tareas.",
         "status": "Estado de las tareas. Si se omite, se devuelven las abiertas.",
-        "to": "Último día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`."
+        "to": "Último día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`.",
+        "every": "Solo las tareas que cumplen el filtro. Puede indicar el estado en lugar de `status`, nunca los dos."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `tasks.read`.",
@@ -303,7 +321,8 @@
         "Si el permiso del plugin está limitado a una lista, `list` es obligatorio. En una lista archivada no se pueden crear tareas.",
         "Si ya existe una tarea con el mismo `source`, abierta o completada, Tisty devuelve esa y no crea otra. Si la persona la eliminó o la descartó, tampoco la crea de nuevo.",
         "La dirección de `source` queda en la tarea, a la vista de la persona. Tisty solo le quita los parámetros de seguimiento. No envíes direcciones con claves ni enlaces de un solo uso: si Tisty reconoce una contraseña o una clave, rechaza la llamada.",
-        "Si dos equipos crean una tarea con el mismo `source` antes de sincronizar, puede quedar una o las dos. Al repetir la llamada, Tisty devuelve una de las que quedaron."
+        "Si dos equipos crean una tarea con el mismo `source` antes de sincronizar, puede quedar una o las dos. Al repetir la llamada, Tisty devuelve una de las que quedaron.",
+        "Un recordatorio requiere además el permiso `notices.show`. Sin él, no se escribe nada."
       ],
       "params": {
         "title": "Título de la tarea, en una línea. Máximo 500 caracteres.",
@@ -311,7 +330,10 @@
         "deadline": "Fecha límite, con el mismo formato.",
         "list": "Identificador de la lista. Si se omite, la tarea queda sin lista.",
         "source": "Dirección `https://` de origen. Cada dirección crea una sola tarea.",
-        "steps": "Pasos iniciales. Máximo 50, de hasta 500 caracteres cada uno."
+        "steps": "Pasos iniciales. Máximo 50, de hasta 500 caracteres cada uno.",
+        "priority": "Prioridad. Si se omite, no tiene.",
+        "reminders": "Cuándo debe sonar, en la hora local de la persona, como `2026-12-21T09:30`. Hasta 10, cada uno con su hora. Requiere `notices.show`.",
+        "tags": "Etiquetas, sin `#`. Hasta 50."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `tasks.write`.",
@@ -381,7 +403,8 @@
       ],
       "params": {
         "query": "Palabras que se buscan. La tarea debe contenerlas todas. Una \"frase entre comillas\" se busca completa. Máximo 200 caracteres. Si está en blanco, no hay resultados.",
-        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, es 20."
+        "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, es 20.",
+        "every": "Solo las tareas que cumplen el filtro."
       },
       "errors": {
         "denied": "El plugin no tiene el permiso `tasks.read`.",
@@ -446,17 +469,19 @@
         "Requiere un clic o una tecla en la página que llama, en el último segundo. Cada clic permite guardar un archivo.",
         "La persona elige la ubicación en un diálogo de Tisty que nombra al plugin. El plugin no recibe la ubicación.",
         "Con `text`, Tisty genera el `png` y el `jpg` a partir de un SVG, al doble de su tamaño si es posible. El `jpg` lleva fondo blanco. Un `svg` se guarda sin scripts ni recursos externos.",
-        "Con `bytes`, Tisty comprueba antes de preguntar que el archivo sea del tipo que dice y que no traiga nada que se ejecute. No responde por su contenido."
+        "Con `bytes`, Tisty comprueba antes de preguntar que el archivo sea del tipo que dice y que no traiga nada que se ejecute. No responde por su contenido.",
+        "Con `table`, Tisty escribe el libro de cálculo. Ningún texto se interpreta nunca como una fórmula."
       ],
       "params": {
         "kind": "Tipo de archivo. También define su extensión.",
         "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`. Si se omite, lo da `bytes`.",
         "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin.",
-        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp` y `zip` solo se guardan así."
+        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp` y `zip` solo se guardan así.",
+        "table": "Contenido del archivo como hojas con celdas, para que Tisty lo escriba. Un `xlsx` solo se guarda así, y ningún otro tipo lo admite."
       },
       "errors": {
         "denied": "Falta el permiso, o no hubo un clic o una tecla en la página en el último segundo.",
-        "invalid": "El tipo no se admite, el nombre es demasiado largo, `text` no es un SVG con su tamaño cuando el tipo lo requiere, el tipo solo se admite con `bytes`, o se enviaron `text` y `bytes` a la vez, o ninguno.",
+        "invalid": "El tipo no se admite, el nombre es demasiado largo, `text` no es un SVG con su tamaño cuando el tipo lo requiere, no se envió exactamente uno de `text`, `bytes` y `table`, o el tipo va en otro de ellos. Si una tabla no está bien formada, `data.field` indica dónde, como `table.sheets[0].rows[3][1]`.",
         "too-big": "El archivo, la imagen que sale del texto o el contenido de un zip superan el tamaño admitido.",
         "busy": "Hay otro archivo a la espera de que la persona elija dónde guardarlo.",
         "failed": "No se pudo escribir el archivo en esa ubicación.",
@@ -485,7 +510,8 @@
       "does": "Cambia una tarea: su título, lista, días, prioridad, recordatorios, etiquetas y pasos.",
       "notes": [
         "Lo que se omite queda como estaba.",
-        "La persona recibe un aviso y puede deshacer el cambio."
+        "La persona recibe un aviso y puede deshacer el cambio.",
+        "Un recordatorio que la tarea no tenía requiere además `notices.show`. Sin él, no se escribe nada."
       ],
       "params": {
         "id": "Identificador de la tarea, como lo devuelve `tasks.list`.",
@@ -593,7 +619,8 @@
         "headers": "Encabezados de la respuesta. Solo se incluyen `content-type`, `etag`, `last-modified`, `link`, `location` y `retry-after`.",
         "status": "Código de estado HTTP. Uno de error, como 404, también es una respuesta y no un rechazo.",
         "content": "Contenido de la respuesta en la forma pedida; `body` queda vacío. Es `null` si no se pidió ninguna, si la respuesta no se puede dar así o si supera los 20 MB: en ese caso, el texto está en `body`.",
-        "next": "Valor que se envía como `after` para leer la parte siguiente, dentro de los cinco minutos que siguen a la primera, o `null` si es la última."
+        "next": "Valor que se envía como `after` para leer la parte siguiente, dentro de los cinco minutos que siguen a la primera, o `null` si es la última.",
+        "veiled": "Cuántas contraseñas o claves salieron tapadas en los archivos enviados. En un archivo que no es texto Tisty no busca ninguna, así que no suma. Desde la API 1.1."
       }
     },
     "Body": {
@@ -615,7 +642,9 @@
         "after": "Valor de `next` de la respuesta anterior, para leer la parte siguiente. Va solo con los mismos `url`, `account` y `secret`. No se envía nada otra vez: Tisty guardó la respuesta.",
         "bytes": "Contenido que se envía en lugar de `body`, en base64, como una imagen u otro archivo: hasta 900 000 caracteres. Indica su tipo en `content-type`.",
         "form": "Forma en que se recibe la respuesta, en `content`. Si se omite, llega solo en `body`.",
-        "waitSeconds": "Segundos que se espera la respuesta completa, de 1 a 600, para un servidor que tarda. Si se omite, 8."
+        "waitSeconds": "Segundos que se espera la respuesta completa, de 1 a 600, para un servidor que tarda. Si se omite, 8.",
+        "file": "Un archivo que se envía en lugar de `body`, como lo nombra `files.list`: de un lugar, o guardado dentro de Tisty. Requiere lo mismo que `files.read`. Su tipo va en `content-type`, salvo que el plugin indique otro.",
+        "parts": "Las partes de un formulario que se envía en lugar de `body`, como el de una página con archivos. Hasta 50. Tisty indica su `content-type`."
       }
     },
     "NoticeOpens": {
@@ -681,7 +710,8 @@
       "is": "Parámetros de `permissions.ask`.",
       "fields": {
         "method": "Nombre de la llamada que el plugin quiere usar, como `tasks.create`.",
-        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible."
+        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible.",
+        "reach": "Cuál de ellos, si el manifiesto pide el mismo permiso más de una vez, con el campo que lo limita: `{ \"kind\": \"helpers/recipe\" }` para un tipo, o `{}` para el que no tiene límite. Si se omite, basta con cualquiera."
       }
     },
     "PermissionsChangedArgs": {
@@ -691,7 +721,8 @@
       "is": "Parámetros de `permissions.check`.",
       "fields": {
         "method": "Nombre de la llamada que se comprueba, como `tasks.create`.",
-        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible."
+        "path": "Solo para las llamadas `linked.*`: un archivo de `items` o un nombre de `barred`, como los devuelve `linked.list`. Si se omite, basta con que una de las ubicaciones autorizadas sea accesible.",
+        "reach": "Cuál de ellos, si el manifiesto pide el mismo permiso más de una vez, con el campo que lo limita: `{ \"kind\": \"helpers/recipe\" }` para un tipo, o `{}` para el que no tiene límite. Si se omite, basta con cualquiera."
       }
     },
     "PingArgs": {
@@ -720,9 +751,11 @@
       "fields": {
         "answer": "`done` si la persona aceptó y el script se ejecutó, aunque haya terminado con un error; `declined` si no se autorizó.",
         "code": "Código de salida del script. Es `null` si no se ejecutó, o si lo detuvo la persona o el límite de tiempo.",
-        "error": "Texto que el script escribió en la salida de error. Máximo 64 KB. Llega vacío si contiene una contraseña o una clave que Tisty reconoce. Es `null` si el script no se ejecutó.",
+        "error": "Texto que el script escribió en la salida de error. Máximo 64 KB. Es `null` si el script no se ejecutó.",
         "timedOut": "`true` si se detuvo por superar el límite de tiempo.",
-        "tookMs": "Duración de la ejecución, en milisegundos. Es `null` si no se ejecutó."
+        "tookMs": "Duración de la ejecución, en milisegundos. Es `null` si no se ejecutó.",
+        "output": "Lo que escribió en su salida estándar, si se pidió con `output`; si no, `null`. Desde la API 1.1.",
+        "veiled": "Cuántas líneas de lo que escribió, en cualquiera de las dos salidas, tienen una contraseña o una clave que Tisty reconoce. Llegan tapadas, y Tisty no dice cuáles. Desde la API 1.1."
       }
     },
     "Answer": {
@@ -738,7 +771,10 @@
       "fields": {
         "name": "Nombre del archivo del script. La extensión define el programa que lo ejecuta: `.ps1`, `.sh`, `.py` o `.js`.",
         "script": "Contenido completo del script. Máximo 64 KB en UTF-8. La persona lo lee antes de aceptar.",
-        "timeoutMs": "Tiempo máximo de ejecución, en milisegundos: de 1000 a 600 000. Si se omite, es 60 000."
+        "timeoutMs": "Tiempo máximo de ejecución, en milisegundos: de 1000 a 600 000. Si se omite, es 60 000.",
+        "input": "Lo que el script lee por su entrada estándar: hasta 1 MB en UTF-8, siempre que la llamada completa quepa en un mensaje. La persona puede verlo antes de aceptar. Si se omite, no lee nada.",
+        "output": "Con `true`, el plugin recibe lo que el script escribe en su salida estándar, y la persona lo sabe antes de aceptar. Si se omite, no se conserva.",
+        "place": "Una carpeta que la persona dio de forma permanente, como la nombra `places.list`, para que el script trabaje en ella. Puede escribir ahí, sea cual sea el uso para el que se dio. Si está dentro de una distribución de Linux, el script se ejecuta en ella y requiere `platform.wsl`."
       }
     },
     "SettingsChangedArgs": {
@@ -889,7 +925,8 @@
         "from": "Primer día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`.",
         "list": "Identificador de una lista, para obtener solo sus tareas.",
         "status": "Estado de las tareas. Si se omite, se devuelven las abiertas.",
-        "to": "Último día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`."
+        "to": "Último día del período en que se completaron las tareas, incluido, como `2026-12-21`. Requiere `status` en `closed`.",
+        "every": "Solo las tareas que cumplen el filtro. Puede indicar el estado en lugar de `status`, nunca los dos."
       }
     },
     "TaskRead": {
@@ -909,7 +946,9 @@
         "priority": "Prioridad, o `null` si no tiene.",
         "steps": "Pasos de la tarea, en orden.",
         "tags": "Etiquetas de la tarea, sin `#`.",
-        "title": "Título de la tarea."
+        "title": "Título de la tarea.",
+        "references": "Lo que ayuda a entenderla: páginas, tickets, commits, y las tareas y documentos que el plugin puede leer. No incluye las sesiones de un agente, las carpetas o archivos del equipo ni las direcciones con una clave. Desde la API 1.1.",
+        "reminders": "Cuándo debe sonar, primero el más próximo, con el mismo formato que `day`. Desde la API 1.1."
       }
     },
     "StepCard": {
@@ -960,7 +999,10 @@
         "list": "Identificador de la lista. Si se omite, la tarea queda sin lista.",
         "source": "Dirección `https://` de origen. Cada dirección crea una sola tarea.",
         "steps": "Pasos iniciales. Máximo 50, de hasta 500 caracteres cada uno.",
-        "title": "Título de la tarea, en una línea. Máximo 500 caracteres."
+        "title": "Título de la tarea, en una línea. Máximo 500 caracteres.",
+        "priority": "Prioridad. Si se omite, no tiene.",
+        "reminders": "Cuándo debe sonar, en la hora local de la persona, como `2026-12-21T09:30`. Hasta 10, cada uno con su hora. Requiere `notices.show`.",
+        "tags": "Etiquetas, sin `#`. Hasta 50."
       }
     },
     "NoteWritten": {
@@ -1032,7 +1074,8 @@
         "title": "Título del registro.",
         "url": "Dirección web, o `null` si no tiene.",
         "via": "Nombre del agente o identificador del plugin que lo escribió. Es `null` si lo escribió la persona o si no se conoce.",
-        "why": "Motivo del estado actual, o `null` si no se indicó."
+        "why": "Motivo del estado actual, o `null` si no se indicó.",
+        "type": "Qué es, en una palabra: `pr`, `issue` o `pending` hoy, y otros más adelante. Desde la API 1.1."
       }
     },
     "RecordKind": {
@@ -1089,7 +1132,8 @@
       "is": "Parámetros de `tasks.search`.",
       "fields": {
         "limit": "Cantidad máxima de resultados, de 1 a 50. Si se omite, es 20.",
-        "query": "Palabras que se buscan. La tarea debe contenerlas todas. Una \"frase entre comillas\" se busca completa. Máximo 200 caracteres. Si está en blanco, no hay resultados."
+        "query": "Palabras que se buscan. La tarea debe contenerlas todas. Una \"frase entre comillas\" se busca completa. Máximo 200 caracteres. Si está en blanco, no hay resultados.",
+        "every": "Solo las tareas que cumplen el filtro."
       }
     },
     "UiCopyArgs": {
@@ -1130,7 +1174,11 @@
     "SettingsSection": {
       "is": "Página de la configuración de Tisty. Es la configuración de la persona, no la del plugin.",
       "values": {
-        "agents": "Configuración › Agentes, con lo que Tisty escribe para cada agente."
+        "agents": "Configuración › Agentes, con lo que Tisty escribe para cada agente.",
+        "window": "El aspecto de Tisty y su idioma. Desde la API 1.1.",
+        "notices": "Cuándo y cómo avisa Tisty a la persona. Desde la API 1.1.",
+        "writing": "Cómo se escriben y se firman los documentos. Desde la API 1.1.",
+        "storage": "Lo que Tisty guarda en este equipo, y cuánto ocupa. Desde la API 1.1."
       }
     },
     "SaveKind": {
@@ -1148,7 +1196,8 @@
         "ics": "Calendario.",
         "opml": "Esquema OPML, como el que comparten los lectores de canales web.",
         "html": "Página web. Se rechaza si ejecuta algo o carga algo de fuera: sus imágenes y fuentes van dentro. Los enlaces que la persona sigue se conservan y los formularios no envían nada.",
-        "zip": "Varios archivos, en `bytes`. Tisty revisa cada uno y rechaza el zip completo si alguno se puede ejecutar o no lo reconoce, y también si trae un SVG u otro zip. Una página de dentro cumple lo mismo que una suelta: lleva sus estilos e imágenes y no muestra otros archivos del zip."
+        "zip": "Varios archivos, en `bytes`. Tisty revisa cada uno y rechaza el zip completo si alguno se puede ejecutar o no lo reconoce, y también si trae un SVG u otro zip. Una página de dentro cumple lo mismo que una suelta: lleva sus estilos e imágenes y no muestra otros archivos del zip.",
+        "xlsx": "Libro de cálculo, que Tisty escribe a partir de `table`."
       }
     },
     "Answered": {
@@ -1163,7 +1212,8 @@
         "kind": "Tipo de archivo. También define su extensión.",
         "name": "Nombre propuesto, sin extensión. Si se omite, en un bloque es el título del documento y el número de orden del bloque; en una vista, el nombre del plugin.",
         "text": "Contenido del archivo. Para `png`, `jpg` y `svg`, un SVG con su tamaño, en `viewBox` o en `width` y `height`. Si se omite, lo da `bytes`.",
-        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp` y `zip` solo se guardan así."
+        "bytes": "El archivo, en base64, hasta 900 000 caracteres. Va en lugar de `text`. Los tipos `gif`, `webp` y `zip` solo se guardan así.",
+        "table": "Contenido del archivo como hojas con celdas, para que Tisty lo escriba. Un `xlsx` solo se guarda así, y ningún otro tipo lo admite."
       }
     },
     "ItemChange": {
@@ -1379,7 +1429,154 @@
       "is": "Forma en que `network.fetch` entrega una respuesta.",
       "values": {
         "text": "Su texto tal como está, sin importar cuánto sea: si es largo, llega por partes.",
-        "bytes": "Sus bytes, como los de una imagen o cualquier otro archivo."
+        "bytes": "Sus bytes, como los de una imagen o cualquier otro archivo.",
+        "markdown": "Su texto como Markdown, también desde una página HTML. Si es largo, llega por partes.",
+        "events": "Los eventos de un calendario.",
+        "data": "Sus valores, desde JSON, JSONL, TOML y XML. Una etiqueta de XML llega con sus atributos y su contenido."
+      }
+    },
+    "Narrowed": {
+      "is": "Uno de los permisos que un manifiesto puede pedir más de una vez, según el campo que lo limita. Vacío, el que no tiene límite.",
+      "fields": {
+        "event": "De qué recibe avisos.",
+        "folder": "La carpeta de la persona.",
+        "host": "Uno de los sitios.",
+        "kind": "El tipo de documento, como `diary`.",
+        "list": "La lista de tareas.",
+        "root": "La carpeta propia de Tisty."
+      }
+    },
+    "TaskFilter": {
+      "is": "Qué tareas: las que cumplen todo lo que indica. Una lista vacía no pide nada.",
+      "fields": {
+        "day": "Días para los que está prevista. Una sin día queda fuera.",
+        "deadline": "Días en los que vence. Una sin fecha límite queda fuera.",
+        "lists": "Identificadores de listas, para las tareas de cualquiera de ellas.",
+        "owner": "De quién es.",
+        "partOf": "Identificador de una tarea, para sus partes.",
+        "priorities": "Cualquiera de estas prioridades.",
+        "status": "Si están pendientes o completadas.",
+        "tags": "Etiquetas que debe tener, todas ellas, sin `#`."
+      }
+    },
+    "DaySpan": {
+      "is": "Unos días seguidos. Sin ninguno de los dos extremos, cualquier día.",
+      "fields": {
+        "from": "El primero.",
+        "to": "El último, incluido."
+      }
+    },
+    "TaskReference": {
+      "is": "Algo que ayuda a entender una tarea o uno de sus pasos.",
+      "fields": {
+        "id": "Su identificador.",
+        "kind": "A qué lleva, como `pr`, `issue`, `ticket`, `commit`, `branch`, `page`, `web`, `doc` o `task`. Una versión posterior puede nombrar otros.",
+        "repo": "El repositorio de un commit o una rama, o `null`.",
+        "step": "Identificador del paso al que se refiere, o `null` si es de toda la tarea.",
+        "target": "Su dirección, el identificador de un documento o una tarea, el hash de un commit o el nombre de una rama, o `null`.",
+        "title": "Su título, o `null`."
+      }
+    },
+    "ProcessOutput": {
+      "is": "Lo que un script escribió en su salida estándar, leído como UTF-8.",
+      "fields": {
+        "cut": "Si había más de lo que cabe. En ese caso termina en un espacio o al final de una línea, nunca a mitad de una palabra.",
+        "text": "El texto, hasta 1 MB, tal como se escribió."
+      }
+    },
+    "SentPart": {
+      "is": "Una parte de un formulario, con uno de `text`, `bytes` y `file`.",
+      "fields": {
+        "name": "Nombre que el servidor le da a la parte.",
+        "text": "Su texto, hasta 500 KB.",
+        "bytes": "Su contenido, en base64.",
+        "file": "El archivo que contiene, como lo nombra `files.list`.",
+        "fileName": "Nombre del archivo, con su extensión, que también indica su tipo. Si se omite, el de `file` conserva el suyo, y `text` o `bytes` no van como archivo."
+      }
+    },
+    "Table": {
+      "is": "Lo que se guarda, como hojas con celdas: hasta 100 000 celdas y 500 formatos distintos, contando todas las hojas.",
+      "fields": {
+        "sheets": "Las hojas, en orden: de 1 a 50."
+      }
+    },
+    "TableSheet": {
+      "is": "Una hoja de una tabla.",
+      "fields": {
+        "name": "Lo que dice su pestaña: hasta 31 caracteres, sin `[]:*?/\\` y sin un apóstrofo al principio ni al final. Dos hojas no pueden llamarse igual, aunque cambien las mayúsculas.",
+        "rows": "Las filas, desde arriba, cada una con sus celdas desde la primera columna. Un `null` deja la celda vacía.",
+        "columns": "Cómo se ven las columnas, desde la primera.",
+        "frozen": "Lo que queda a la vista cuando el resto se desplaza.",
+        "merged": "Celdas que se muestran como una, con lo que dice la primera. No se cruzan, y las demás no dicen nada. Hasta 1000."
+      }
+    },
+    "TableCell": {
+      "is": "Una celda con algo más que su valor.",
+      "fields": {
+        "value": "Un texto, un número, o verdadero o falso. Un texto siempre es texto, empiece como empiece.",
+        "date": "Un día, como `2026-12-30`, o un día y una hora, como `2026-12-30T18:30`, desde marzo de 1900. Va en lugar de `value` y se muestra como lo escribe el equipo.",
+        "format": "Cómo se ve.",
+        "link": "A dónde lleva la celda: `http`, `https` o `mailto`, sin nombre de usuario. Tisty muestra la dirección al pasar sobre ella, y dentro de la celda si no hay valor."
+      }
+    },
+    "TableFormat": {
+      "is": "Cómo se ve una celda.",
+      "fields": {
+        "align": "Dónde se alinea. Si se omite, los textos al inicio y los números al final.",
+        "background": "Color de fondo, como `#1a2b3c`.",
+        "bold": "En negrita.",
+        "border": "Una línea fina alrededor.",
+        "color": "Color del texto, como `#1a2b3c`.",
+        "italic": "En cursiva.",
+        "number": "Cómo se escribe un número. Una fecha tiene su propia forma y no lo admite.",
+        "wrap": "Si continúa en otra línea cuando no cabe."
+      }
+    },
+    "TableAlign": {
+      "is": "Dónde se alinea el contenido de una celda.",
+      "values": {
+        "start": "Al inicio.",
+        "center": "En el centro.",
+        "end": "Al final."
+      }
+    },
+    "TableNumber": {
+      "is": "Cómo se escribe un número.",
+      "fields": {
+        "as": "Qué cuenta.",
+        "currency": "Las tres letras de la moneda, como `EUR`. Solo con `money`, que las requiere.",
+        "decimals": "Cuántos decimales. Si se omite, los que tenga un número simple, ninguno en un porcentaje y dos en dinero.",
+        "grouped": "Si se separan los miles. En dinero, siempre."
+      }
+    },
+    "TableCounts": {
+      "is": "Qué cuenta un número.",
+      "values": {
+        "plain": "Solo el número.",
+        "percent": "Partes de un total. Una mitad se escribe 50 %.",
+        "money": "Dinero, con las letras de su moneda."
+      }
+    },
+    "TableColumn": {
+      "is": "Cómo se ve una columna.",
+      "fields": {
+        "width": "Su ancho, medido en cifras de la letra de la tabla. Si se omite, el normal."
+      }
+    },
+    "TableFrozen": {
+      "is": "Las primeras filas y columnas de una hoja, que quedan a la vista.",
+      "fields": {
+        "columns": "Cuántas columnas.",
+        "rows": "Cuántas filas."
+      }
+    },
+    "TableMerged": {
+      "is": "Varias celdas que se muestran como una.",
+      "fields": {
+        "column": "La primera columna, contando desde 0.",
+        "columns": "Cuántas columnas.",
+        "row": "La primera fila, contando desde 0.",
+        "rows": "Cuántas filas."
       }
     }
   }

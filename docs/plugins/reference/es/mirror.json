@@ -47,19 +47,20 @@
     "mirror.run": {
       "does": "Revisa las sincronizaciones y las pone al día ahora.",
       "notes": [
-        "Tisty ya lo hace por su cuenta poco después de que algo cambia.",
-        "No requiere un clic. Si algo queda para que la persona lo decida, responde `waiting`."
+        "Tisty ya lo hace por su cuenta poco después de que algo cambia. Esta llamada hace lo mismo que Tisty haría, y nada más: lo que está en pausa sigue en pausa, y lo que espera a la persona sigue esperando.",
+        "No requiere un clic. Si algo queda para que la persona lo decida, responde `waiting`.",
+        "Solo hay una revisión a la vez, y como máximo una cada dos segundos."
       ],
       "params": {
         "mirror": "Nombre de una sincronización. Si se omite, todas las del plugin.",
         "of": "Una sola cosa. Si se omite, todo."
       },
       "errors": {
-        "barred": "El sistema operativo no le da acceso a Tisty.",
-        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado.",
         "denied": "El plugin no tiene el permiso que requiere la llamada.",
         "invalid": "Falta un parámetro, no existe o no está bien formado.",
-        "missing": "El elemento no existe o el plugin no tiene acceso a él."
+        "missing": "El elemento no existe o el plugin no tiene acceso a él.",
+        "busy": "Alguien más está escribiendo ahí, y seguía haciéndolo después de que Tisty esperó.",
+        "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período."
       }
     },
     "mirror.pause": {
@@ -97,11 +98,12 @@
         "place": "Uno solo de sus lugares. La sincronización se mantiene y queda en pausa ahí. Solo con `remove`."
       },
       "errors": {
-        "barred": "El sistema operativo no le da acceso a Tisty.",
         "changed": "Algo cambió desde que el plugin lo leyó, así que no se escribió nada.",
         "denied": "El plugin no tiene el permiso que requiere la llamada.",
         "invalid": "Falta un parámetro, no existe o no está bien formado.",
-        "missing": "El elemento no existe o el plugin no tiene acceso a él."
+        "missing": "El elemento no existe o el plugin no tiene acceso a él.",
+        "busy": "Alguien más está escribiendo ahí, y seguía haciéndolo después de que Tisty esperó.",
+        "unfit": "La sincronización solo trae lo que dicen sus archivos, así que no le corresponde quitarlos."
       }
     },
     "mirror.shape": {
@@ -306,11 +308,11 @@
         "waiting": "Espera la aprobación de la persona.",
         "changed-outside": "El archivo cambió.",
         "changed-both": "Cambiaron los dos lados.",
-        "missing": "El archivo no está.",
+        "missing": "El archivo no está, o su carpeta perdió todo lo que tenía.",
         "no-place": "Su lugar no está disponible ahora, como un disco que no está conectado.",
         "cannot": "No se puede hacer.",
         "blank": "Un lado quedó sin texto, y Tisty no vacía el otro.",
-        "shared": "Otro documento va al mismo archivo, y la persona no ha elegido cuál se queda.",
+        "shared": "Otro documento va al mismo archivo, así que no se escribe ninguno.",
         "behind": "Su documento va ahora a otro archivo, o salió de la sincronización, y este archivo se quedó.",
         "unjoined": "Está en el lugar y ninguna sincronización lo mantiene.",
         "unplaced": "La persona todavía no indicó dónde está su lugar en este equipo, o tiene que volver a elegirlo."

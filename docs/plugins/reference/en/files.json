@@ -6,7 +6,7 @@
         "Choosing grants access: there is no second question. The picker says what the plugin will do there.",
         "The plugin receives a name for each place, never its location.",
         "It requires a click or a key press right before the call.",
-        "After the person says no three times in a row, it answers `declined` without asking until Tisty is opened again.",
+        "If the person says no three times in a row, it answers `declined` without asking until they run a command of the plugin or Tisty is opened again.",
         "If the person already gave all it asks for, it answers `done` without asking."
       ],
       "params": {
@@ -69,7 +69,8 @@
       "notes": [
         "Tisty knows the formats and converts the file, so the plugin does not have to.",
         "A file of a place needs `files.read`, or `files.pick` if the person chose files, not a folder, for once. A file kept inside Tisty needs `files.attached` for a preview and `files.attached-content` for the other forms.",
-        "Passwords and keys arrive covered, and `veiled` counts them. With `secrets.pass`, Tisty asks the person what to do with them.",
+        "Passwords and keys arrive covered, and `veiled` counts them.",
+        "With `secrets.pass`, Tisty asks the person whether they arrive covered, are left out or arrive as they are. The call waits for as long as they take, and their answer holds until the file changes. If they arrive as they are, `veiled` no longer counts them.",
         "Tisty covers what it recognises: a password made of common words may remain visible.",
         "The print only serves to tell whether that file changed on this computer."
       ],
@@ -89,7 +90,8 @@
         "behind": "The file is only in the cloud and has not been downloaded to this computer.",
         "busy": "Tisty has not yet looked at what each document uses. Try again in a few seconds.",
         "not-running": "It is in a Linux distribution that is not running, and Tisty does not start it.",
-        "unapproved": "The person gave that place for something else, not to be read."
+        "unapproved": "The person gave that place for something else, not to be read.",
+        "declined": "The file has a password or a key, and the person chose to leave it out."
       }
     },
     "files.add": {
@@ -129,6 +131,69 @@
       ],
       "params": {
         "place": "The place, as `places.list` names it."
+      }
+    },
+    "files.setAside": {
+      "does": "Takes out of a file a line or an item of a list that the person wrote, and keeps it to give it back.",
+      "notes": [
+        "Tisty always asks the person first and shows them the exact change. The rest of the file does not change, its comments included.",
+        "What is set aside is kept only on this computer, where no plugin reads it. The person can give it back in Settings, even once the plugin is gone.",
+        "It requires `mirror.runnable` for a file that another program runs and for its settings, or `mirror.obeyed` for a text it obeys.",
+        "What a sync of Tisty put there is taken away with `mirror.drop`."
+      ],
+      "params": {
+        "of": "The file, in a place where the person lets the plugin write.",
+        "part": "Where to look for what is set aside.",
+        "says": "What is set aside, whole, as `files.read` gives it, with its passwords and keys covered. The blanks of an item do not matter."
+      },
+      "errors": {
+        "barred": "The operating system does not give Tisty access.",
+        "behind": "The file is only in the cloud and has not been downloaded to this computer.",
+        "changed": "What was to be set aside is no longer in the file, or the file changed while the person was looking. Nothing was written.",
+        "denied": "The plugin does not have the permission the call needs.",
+        "full": "The plugin reached the limit of what it can keep or do in a while.",
+        "invalid": "A parameter is missing, does not exist or is not well formed.",
+        "missing": "The item does not exist or the plugin has no access to it.",
+        "not-running": "The place is in a Linux distribution that is not running.",
+        "unapproved": "The person gave that place for something else, not to write in it.",
+        "unfit": "It cannot be set aside: it is in the file more than once, a sync put it there, it connects a server to an agent, or Tisty cannot change that kind of file by parts."
+      }
+    },
+    "files.putBack": {
+      "does": "Gives back to its file what `files.setAside` took out.",
+      "notes": [
+        "Tisty always asks the person first and shows them the exact change.",
+        "If nobody else wrote in the file, it is left exactly as it was. If it changed, the person sees where it would go now.",
+        "If the file already says it again, nothing is asked or written, and it is no longer set aside.",
+        "It requires the same permission that setting it aside needed."
+      ],
+      "params": {
+        "aside": "What was set aside, as `files.setAside` or `files.listAside` names it."
+      },
+      "errors": {
+        "barred": "The operating system does not give Tisty access.",
+        "behind": "The file is only in the cloud and has not been downloaded to this computer.",
+        "changed": "The file changed while the person was looking. Nothing was written.",
+        "denied": "The plugin does not have the permission the call needs.",
+        "invalid": "A parameter is missing, does not exist or is not well formed.",
+        "missing": "The item does not exist or the plugin has no access to it.",
+        "not-running": "The place is in a Linux distribution that is not running.",
+        "unapproved": "The person gave that place for something else, not to write in it.",
+        "unfit": "A sync put one like it there, it connects a server to an agent, or the file cannot take it as it is now."
+      }
+    },
+    "files.listAside": {
+      "does": "Lists what the plugin set aside on this computer and has not given back yet.",
+      "notes": [
+        "Only its own, oldest first.",
+        "What each part says arrives only with `files.read`, and in a place the person lets the plugin read."
+      ],
+      "params": {
+        "after": "Value of `next` from the previous page. If omitted, the first one."
+      },
+      "errors": {
+        "denied": "The plugin does not have the permission the call needs.",
+        "invalid": "A parameter is missing, does not exist or is not well formed."
       }
     }
   },
@@ -317,6 +382,66 @@
       "is": "Parameters of `places.changed`.",
       "fields": {
         "place": "The place, as `places.list` names it."
+      }
+    },
+    "FilesSetAsideArgs": {
+      "is": "Parameters of `files.setAside`.",
+      "fields": {
+        "of": "The file, in a place where the person lets the plugin write.",
+        "part": "Where to look for what is set aside.",
+        "says": "What is set aside, whole, as `files.read` gives it, with its passwords and keys covered. The blanks of an item do not matter."
+      }
+    },
+    "FilesPutBackArgs": {
+      "is": "Parameters of `files.putBack`.",
+      "fields": {
+        "aside": "What was set aside, as `files.setAside` or `files.listAside` names it."
+      }
+    },
+    "FilesListAsideArgs": {
+      "is": "Parameters of `files.listAside`.",
+      "fields": {
+        "after": "Value of `next` from the previous page. If omitted, the first one."
+      }
+    },
+    "AsidePart": {
+      "is": "Where to look for what is set aside.",
+      "fields": {
+        "at": "Where it is: the path of the list, with dots, or the text the line starts with.",
+        "kind": "Which part it is."
+      }
+    },
+    "AsideKind": {
+      "is": "Which part of a file can be set aside.",
+      "values": {
+        "line": "A line of a text.",
+        "item": "An item of a list in a JSON file."
+      }
+    },
+    "FileSetAside": {
+      "is": "Result of setting something aside.",
+      "fields": {
+        "answer": "How it ended.",
+        "aside": "What `files.putBack` takes to give it back, once done. It is `null` while it waits: when the person accepts, `files.listAside` gives it.",
+        "review": "Value that `reviews.open` takes to show it while it waits. Otherwise, `null`."
+      }
+    },
+    "ListOfAsideCard": {
+      "is": "A page of what is set aside.",
+      "fields": {
+        "items": "What this page holds.",
+        "next": "Value to send as `after` for the following page, or `null` if this is the last."
+      }
+    },
+    "AsideCard": {
+      "is": "A part of a file that is set aside on this computer.",
+      "fields": {
+        "aside": "What `files.putBack` takes to give it back.",
+        "asideAt": "When it was set aside, in UTC.",
+        "asideSaid": "When it was set aside, in the person's language.",
+        "of": "The file it came from.",
+        "part": "Where it was looked for.",
+        "says": "What it says, with its passwords and keys covered, or `null` if the plugin may not read that place."
       }
     }
   }

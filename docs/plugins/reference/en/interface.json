@@ -146,7 +146,7 @@
         "The plugin is not told about anything it cannot read. Notices about documents and folders come only if one it can read has changed."
       ],
       "params": {
-        "items": "Tasks that changed, among those the plugin can read. It is empty if `kind` is not `tasks`; a later version may list changes of other kinds there.",
+        "items": "What changed, among what the plugin may read: tasks if `kind` is `tasks` and, in a plugin made for API 1.1, documents if it is `docs`. With the other kinds it arrives empty; a later version may include their changes there.",
         "kind": "Kind of item that changed.",
         "more": "Whether there were more changes than the ones listed. If `true`, read again everything the plugin shows."
       }
@@ -211,7 +211,7 @@
       }
     },
     "card.openMenu": {
-      "does": "Opens Tisty's menu for one of the document's files, where the person can pause or resume it.",
+      "does": "Opens Tisty's menu for a file: of the document, to pause or resume it, or of a place of the plugin, to copy its path, show it in its folder or pause what its syncs take there.",
       "notes": [
         "Requires a click or a key press by the person inside the card, at most one second earlier. Each one allows a single call.",
         "Tisty draws the menu, shows the name of the file and carries out what the person chooses. The menu never opens outside the card.",
@@ -219,14 +219,16 @@
       ],
       "params": {
         "kind": "Kind of item the menu is for.",
-        "path": "File the menu is for, as returned by `agents.get` in `path`.",
+        "path": "File the menu is for, as `agents.get` returns it in `path`, or its path inside `place`.",
         "x": "Distance from the left edge of the page to the menu, in pixels. For example, the position of the button that was clicked.",
-        "y": "Distance from the top edge of the page to the menu, in pixels."
+        "y": "Distance from the top edge of the page to the menu, in pixels.",
+        "place": "With `kind` set to `place`, and only then: the place, as `places.list` names it. `path` is then the file or the folder inside it, with `/`, or a dot for the place itself. The plugin has to be allowed to read there or to bring from there."
       },
       "errors": {
         "denied": "The plugin cannot show a card, or there was no recent click or key press by the person.",
         "missing": "The document has no such file.",
-        "invalid": "`kind` is not one of the accepted values, `path` is not text, or `x` or `y` is not a number."
+        "invalid": "`kind` is not one of the accepted values, `path` is not text, or `x` or `y` is not a number.",
+        "failed": "Tisty could not look in that place."
       }
     },
     "card.resize": {
@@ -276,7 +278,8 @@
         "left": "Distance in pixels from the left edge of the page to the command's button. Sent only to a block's window, for buttons that open a menu.",
         "list": "Id of the list the command runs on. Sent only if the plugin can read it.",
         "task": "Id of the task the command runs on. Sent only if the plugin can read it.",
-        "view": "Id of the plugin's view, if the command was chosen in the menu of its sidebar entry."
+        "view": "Id of the plugin's view, if the command was chosen in the menu of its sidebar entry.",
+        "under": "The folder it was run on, or the one that holds the document it was run on, with its details. It arrives only if the plugin may read it. Since API 1.1."
       },
       "errors": {
         "failed": "The plugin could not complete the command."
@@ -374,7 +377,9 @@
         "pageOfTitle": "Title of the document this page belongs to. It is `null` if it belongs to none or if the plugin cannot read it.",
         "title": "Title of the document, or `null` if it has no title.",
         "today": "Today's date on the person's computer, such as `2026-10-04`.",
-        "writable": "Whether the plugin can write in the document now."
+        "writable": "Whether the plugin can write in the document now.",
+        "current": "Day of the entry the person would write now, in the page that takes it of a document written by days, whatever its type. It is omitted in any other document or page. Since API 1.1.",
+        "parent": "Document it is a page of. It is omitted if it is a page of none the plugin may read. Since API 1.1."
       }
     },
     "sheet.hold": {
@@ -541,13 +546,15 @@
         "tasks": "Tasks, with their steps, notes and records, and lists.",
         "docs": "Documents and folders.",
         "links": "Links between items.",
-        "sync": "A sync brought changes, or the person allowed or blocked access to Tisty for AI agents. `agents.check` reports that access in `doorOpen`."
+        "sync": "A sync brought changes, or the person allowed or blocked access to Tisty for AI agents. `agents.check` reports that access in `doorOpen`.",
+        "mirrors": "What `mirror.list` returns to the plugin. Since API 1.1.",
+        "reviews": "What `reviews.list` returns to the plugin. Since API 1.1."
       }
     },
     "EventsChangedArgs": {
       "is": "Parameters of `events.changed`.",
       "fields": {
-        "items": "Tasks that changed, among those the plugin can read. It is empty if `kind` is not `tasks`; a later version may list changes of other kinds there.",
+        "items": "What changed, among what the plugin may read: tasks if `kind` is `tasks` and, in a plugin made for API 1.1, documents if it is `docs`. With the other kinds it arrives empty; a later version may include their changes there.",
         "kind": "Kind of item that changed.",
         "more": "Whether there were more changes than the ones listed. If `true`, read again everything the plugin shows."
       }
@@ -579,7 +586,7 @@
       "is": "Kind of item a card refers to.",
       "values": {
         "agent-place": "A file of a document in the agents folder, identified by the `path` that `agents.get` returns.",
-        "place": "Something in a place outside Tisty that the person chose for the plugin. Only `card.copyPath` takes it."
+        "place": "Something in a place outside Tisty that the person chose for the plugin."
       }
     },
     "CardCopyPathArgs": {
@@ -594,9 +601,10 @@
       "is": "Parameters of `card.openMenu`.",
       "fields": {
         "kind": "Kind of item the menu is for.",
-        "path": "File the menu is for, as returned by `agents.get` in `path`.",
+        "path": "File the menu is for, as `agents.get` returns it in `path`, or its path inside `place`.",
         "x": "Distance from the left edge of the page to the menu, in pixels. For example, the position of the button that was clicked.",
-        "y": "Distance from the top edge of the page to the menu, in pixels."
+        "y": "Distance from the top edge of the page to the menu, in pixels.",
+        "place": "With `kind` set to `place`, and only then: the place, as `places.list` names it. `path` is then the file or the folder inside it, with `/`, or a dot for the place itself. The plugin has to be allowed to read there or to bring from there."
       }
     },
     "CardResizeArgs": {
@@ -628,7 +636,8 @@
         "left": "Distance in pixels from the left edge of the page to the command's button. Sent only to a block's window, for buttons that open a menu.",
         "list": "Id of the list the command runs on. Sent only if the plugin can read it.",
         "task": "Id of the task the command runs on. Sent only if the plugin can read it.",
-        "view": "Id of the plugin's view, if the command was chosen in the menu of its sidebar entry."
+        "view": "Id of the plugin's view, if the command was chosen in the menu of its sidebar entry.",
+        "under": "The folder it was run on, or the one that holds the document it was run on, with its details. It arrives only if the plugin may read it. Since API 1.1."
       }
     },
     "Hues": {
@@ -637,7 +646,7 @@
         "amber": "Amber.",
         "blue": "Blue.",
         "brown": "Brown.",
-        "coral": "Coral. Reserved for the agents folder.",
+        "coral": "Coral. No folder or list can have it. Since API 1.1, any plugin can draw with it.",
         "gray": "Grey.",
         "green": "Green.",
         "indigo": "Indigo.",
@@ -736,7 +745,9 @@
         "pageOfTitle": "Title of the document this page belongs to. It is `null` if it belongs to none or if the plugin cannot read it.",
         "title": "Title of the document, or `null` if it has no title.",
         "today": "Today's date on the person's computer, such as `2026-10-04`.",
-        "writable": "Whether the plugin can write in the document now."
+        "writable": "Whether the plugin can write in the document now.",
+        "current": "Day of the entry the person would write now, in the page that takes it of a document written by days, whatever its type. It is omitted in any other document or page. Since API 1.1.",
+        "parent": "Document it is a page of. It is omitted if it is a page of none the plugin may read. Since API 1.1."
       }
     },
     "SheetHoldArgs": {
@@ -812,6 +823,24 @@
       "is": "Parameters of `view.changed`.",
       "fields": {
         "near": "Task or document the person has open now, with the id `links.getCard` uses. It is left out when nothing is open or the plugin cannot read it."
+      }
+    },
+    "FolderUnder": {
+      "is": "Details of a folder, for a command run on it or on what it holds.",
+      "fields": {
+        "color": "Name of its colour, or `null`.",
+        "icon": "Name of its icon, or `null`.",
+        "id": "Id of the folder.",
+        "name": "Its name, as the person sees it.",
+        "parent": "Id of the folder that contains it, or `null` if it is in none or in one out of the plugin's reach.",
+        "shown": "Whether the person has the plugin show this very folder. Those inside it go with it."
+      }
+    },
+    "SheetParent": {
+      "is": "The document a page belongs to.",
+      "fields": {
+        "id": "Id of the document.",
+        "title": "Its title, or `null` if it has none."
       }
     }
   }

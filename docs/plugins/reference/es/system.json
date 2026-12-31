@@ -75,12 +75,16 @@
       },
       "errors": {
         "barred": "El sistema operativo no le da acceso a Tisty.",
-        "denied": "Falta el permiso, o `platform.wsl` para un lugar dentro de una distribución de Linux, o la persona no hizo clic ni presionó una tecla justo antes.",
+        "denied": "Falta el permiso, o `platform.wsl` para un lugar dentro de una distribución de Linux, o lo que requiere leer el archivo de `from`, o la persona no hizo clic ni presionó una tecla justo antes.",
         "full": "El plugin alcanzó el límite de lo que puede guardar o hacer en un período.",
-        "invalid": "Un parámetro no está bien formado: un nombre que no indica qué programa ejecuta el script, dos con el mismo nombre, o una variable que no se puede definir.",
+        "invalid": "Un parámetro no está bien formado: un nombre que no indica qué programa ejecuta el script, dos con el mismo nombre, una variable que no se puede definir, o no exactamente uno de `script` y `from`.",
         "missing": "El lugar indicado en `place` no existe o el plugin no tiene acceso a él.",
-        "too-big": "Los scripts son más largos de lo que cabe en una pregunta.",
-        "unfit": "No hay nada en este equipo que ejecute ese tipo de script, o no se vería tal como se ejecuta."
+        "too-big": "Los scripts son más largos de lo que cabe en una pregunta, o un archivo es más largo de lo que puede ser un script.",
+        "unfit": "No hay nada en este equipo que ejecute ese tipo de script, no se vería tal como se ejecuta, su lugar no es una carpeta, o su archivo no es texto, está detrás de un enlace o guarda contraseñas.",
+        "behind": "El archivo está solo en la nube y no se ha descargado a este equipo.",
+        "changed": "Su lugar lleva ahora a otro sitio, y la persona tiene que elegirlo de nuevo; o su archivo cambió mientras se leía.",
+        "not-running": "Su lugar está en una distribución de Linux que no está en ejecución.",
+        "unapproved": "El lugar donde está su archivo no se dio para leerlo."
       }
     },
     "processes.list": {
@@ -199,13 +203,15 @@
       "is": "Un script para aprobar, con todo lo que define cómo se ejecuta.",
       "fields": {
         "name": "Nombre del script. Termina en `.ps1`, `.sh`, `.py` o `.js`, lo que define el programa que lo ejecuta.",
-        "script": "Contenido completo del script. La persona lo lee entero antes de aceptar.",
+        "script": "Contenido completo del script. La persona lo lee entero antes de aceptar. Si se omite, es el de `from`.",
         "keeps": "Variables que cargan código y que el script sigue recibiendo de quien lo llama, como `NODE_PATH` o `PYTHONPATH`. La persona lo ve. Si se omite, ninguna.",
         "lines": "Las formas de llamarlo. Si se omite, hay una sola, sin nombre, que devuelve todo tal como lo escribe el script.",
-        "place": "Un lugar, como lo nombra `places.list`. Si está dentro de una distribución de Linux, el script se ejecuta en ella y requiere `platform.wsl`.",
+        "place": "Una carpeta que la persona dio de forma permanente, como la nombra `places.list`. El script puede escribir ahí, sea cual sea el uso para el que se dio. Si está dentro de una distribución de Linux, el script se ejecuta en ella y requiere `platform.wsl`. Si la persona retira esa carpeta, el script se detiene y necesita otra aprobación. Con `where` en `caller`, solo cuenta la distribución.",
         "seconds": "Cuánto puede tardar, en segundos: hasta 600. Si se omite, un minuto.",
         "used": "En qué programas se usará y cuándo, en pocas palabras. La persona las lee como palabras del plugin, porque Tisty no puede comprobarlas. Cambiarlas no hace que Tisty vuelva a preguntar.",
-        "where": "Dónde se ejecuta. Si se omite, en su lugar."
+        "where": "Dónde se ejecuta. Si se omite, en su lugar.",
+        "from": "Un archivo de un lugar que el plugin puede leer y que contiene el script, en lugar de `script`. Requiere lo mismo que `files.read`. Tisty lo lee al preguntar y se lo muestra a la persona, y al plugin no le dice qué contiene. Si el archivo cambia después, el aprobado sigue igual hasta que el plugin lo pida otra vez.",
+        "of": "De qué depende: un documento, una de sus entradas, una tarea o una carpeta que el plugin puede leer. Mientras está en la papelera, el script no se ejecuta. Cuando se elimina del todo, aquí o en otro equipo, la aprobación se retira. Si se omite, no depende de nada."
       }
     },
     "ScriptWhere": {
@@ -220,7 +226,8 @@
       "fields": {
         "line": "Nombre de la línea, con minúsculas, números y guiones.",
         "vars": "Variables que encuentra el script cuando se llama así. No se admiten las que indican de dónde se carga código.",
-        "answers": "Lo que contesta a quien lo llama. Vale la primera respuesta cuyas condiciones se cumplen. Si se omite o no se cumple ninguna, todo sale tal como lo escribe el script. Si se cumple una, nada sale hasta que el script termina, y se usa hasta 1 MB de la salida y 64 KB de los errores. Si alguna condición mira un campo, quien llama tiene diez segundos para enviar sus datos como JSON, hasta 16 MB; si no llegan completos o no son JSON, el script no se ejecuta y la línea termina con el código 1."
+        "answers": "Lo que contesta a quien lo llama. Vale la primera respuesta cuyas condiciones se cumplen. Si se omite o no se cumple ninguna, todo sale tal como lo escribe el script. Si se cumple una, nada sale hasta que el script termina, y se usa hasta 1 MB de la salida y 64 KB de los errores. Si alguna condición mira un campo, quien llama tiene diez segundos para enviar sus datos como JSON, hasta 16 MB; si no llegan completos o no son JSON, el script no se ejecuta y la línea termina con el código 1.",
+        "about": "El campo de los datos de quien llama que indica para qué es la llamada, como el nombre de una herramienta. Junto a la ejecución se guardan solo sus letras sin acento, sus números y `_ - . : @`, hasta 64, para que la persona la reconozca. Si se omite, no se guarda nada."
       }
     },
     "ScriptAnswer": {
@@ -245,7 +252,8 @@
         "code": "El código con el que termina. Si se omite, el del script. Si el script no dio ninguno, es 0 cuando se le acabó el tiempo o no se pudo ejecutar, y 1 en los demás casos.",
         "errors": "Lo que sale por la salida de error. Si se omite, lo que escribió ahí el script.",
         "output": "Lo que sale por la salida estándar. Si se omite, lo que escribió ahí el script.",
-        "repeat": "Cada cuánto se puede contestar esto. Si se omite, siempre."
+        "repeat": "Cada cuánto se puede contestar esto. Si se omite, siempre.",
+        "stops": "Si esta respuesta detiene lo que iba a hacer quien llama. La persona lo lee como palabras del plugin, y queda guardado con la ejecución. Si se omite, no lo detiene."
       }
     },
     "ScriptEnd": {
@@ -319,7 +327,8 @@
         "script": "Su nombre.",
         "seconds": "Cuánto puede tardar, en segundos, o `null` si no se puede leer.",
         "state": "Si una llamada lo ejecutaría ahora.",
-        "where": "Dónde se ejecuta, o `null` si no se puede leer."
+        "where": "Dónde se ejecuta, o `null` si no se puede leer.",
+        "of": "De qué depende, o `null` si de nada o de algo que el plugin no puede leer ahora."
       }
     },
     "ScriptState": {
@@ -331,7 +340,8 @@
         "distro-missing": "No: su distribución de Linux ya no está en este equipo.",
         "changed": "No: lo que Tisty guarda no es lo que la persona aprobó. Hay que aprobarlo otra vez.",
         "no-program": "No: el programa que lo ejecutaba cuando se aprobó ya no está. Hay que aprobarlo otra vez.",
-        "unreadable": "No: esta versión de Tisty no puede leer lo aprobado. Sí se puede retirar con `processes.drop`."
+        "unreadable": "No: esta versión de Tisty no puede leer lo aprobado. Sí se puede retirar con `processes.drop`.",
+        "away": "No: aquello de lo que depende está en la papelera. Vuelve a funcionar cuando se recupera."
       }
     }
   }

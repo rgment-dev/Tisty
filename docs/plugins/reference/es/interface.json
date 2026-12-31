@@ -146,7 +146,7 @@
         "El plugin no recibe avisos de lo que no puede leer. Los de documentos y carpetas llegan solo si cambió alguno que puede leer."
       ],
       "params": {
-        "items": "Tareas que cambiaron, entre las que el plugin puede leer. Si `kind` no es `tasks`, llega vacío; una versión posterior puede incluir ahí los cambios de otros tipos.",
+        "items": "Lo que cambió, entre lo que el plugin puede leer: tareas si `kind` es `tasks` y, en un plugin hecho para la API 1.1, documentos si es `docs`. Con los demás tipos llega vacío; una versión posterior puede incluir ahí sus cambios.",
         "kind": "Tipo de elemento que cambió.",
         "more": "Indica si hubo más cambios de los que se nombran. Si es `true`, vuelve a leer todo lo que muestra el plugin."
       }
@@ -211,7 +211,7 @@
       }
     },
     "card.openMenu": {
-      "does": "Abre el menú de Tisty para un archivo del documento, desde el que la persona puede pausarlo o reanudarlo.",
+      "does": "Abre el menú de Tisty para un archivo: del documento, para pausarlo o reanudarlo, o de un lugar del plugin, para copiar su ruta, mostrarlo en su carpeta o pausar lo que llevan ahí sus sincronizaciones.",
       "notes": [
         "Requiere un clic o una tecla de la persona dentro de la tarjeta, como máximo un segundo antes. Cada acción permite una sola llamada.",
         "Tisty dibuja el menú, muestra el nombre del archivo y ejecuta lo que la persona elija. El menú nunca se abre fuera de la tarjeta.",
@@ -219,14 +219,16 @@
       ],
       "params": {
         "kind": "Tipo de elemento al que corresponde el menú.",
-        "path": "Archivo al que corresponde el menú, tal como lo devuelve `agents.get` en `path`.",
+        "path": "Archivo al que corresponde el menú, tal como lo devuelve `agents.get` en `path`, o su ruta dentro de `place`.",
         "x": "Distancia desde el borde izquierdo de la página hasta el menú, en píxeles. Por ejemplo, la posición del botón pulsado.",
-        "y": "Distancia desde el borde superior de la página hasta el menú, en píxeles."
+        "y": "Distancia desde el borde superior de la página hasta el menú, en píxeles.",
+        "place": "Con `kind` en `place`, y solo entonces: el lugar, como lo nombra `places.list`. `path` es entonces el archivo o la carpeta dentro de él, con `/`, o un punto para el propio lugar. El plugin tiene que poder leer ahí o traer desde ahí."
       },
       "errors": {
         "denied": "El plugin no puede mostrar una tarjeta, o no hubo un clic o una tecla reciente de la persona.",
         "missing": "El documento no tiene ese archivo.",
-        "invalid": "`kind` no es uno de los valores admitidos, `path` no es un texto, o `x` o `y` no son números."
+        "invalid": "`kind` no es uno de los valores admitidos, `path` no es un texto, o `x` o `y` no son números.",
+        "failed": "Tisty no pudo mirar en ese lugar."
       }
     },
     "card.resize": {
@@ -276,7 +278,8 @@
         "left": "Distancia en píxeles desde el borde izquierdo de la página hasta el botón del comando. Llega solo a la ventana de un bloque, con los botones que abren un menú.",
         "list": "Identificador de la lista sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
         "task": "Identificador de la tarea sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
-        "view": "Identificador de la vista del plugin, si el comando se eligió en el menú de su entrada en la barra lateral."
+        "view": "Identificador de la vista del plugin, si el comando se eligió en el menú de su entrada en la barra lateral.",
+        "under": "La carpeta sobre la que se ejecuta, o la que contiene el documento sobre el que se ejecuta, con sus datos. Llega solo si el plugin puede leerla. Desde la API 1.1."
       },
       "errors": {
         "failed": "El plugin no pudo completar el comando."
@@ -374,7 +377,9 @@
         "pageOfTitle": "Título del documento al que pertenece esta página. Es `null` si no pertenece a ninguno o si el plugin no puede leerlo.",
         "title": "Título del documento, o `null` si no tiene título.",
         "today": "Fecha de hoy en el equipo de la persona, por ejemplo `2026-10-04`.",
-        "writable": "Indica si el plugin puede escribir ahora en el documento."
+        "writable": "Indica si el plugin puede escribir ahora en el documento.",
+        "current": "Día de la entrada que la persona escribiría ahora, en la página que la recibe de un documento organizado por días, sea del tipo que sea. Se omite en cualquier otro documento o página. Desde la API 1.1.",
+        "parent": "Documento del que es página. Se omite si no lo es de ninguno que el plugin pueda leer. Desde la API 1.1."
       }
     },
     "sheet.hold": {
@@ -541,13 +546,15 @@
         "tasks": "Las tareas, con sus pasos, notas y registros, y las listas.",
         "docs": "Los documentos y las carpetas.",
         "links": "Los enlaces entre elementos.",
-        "sync": "Una sincronización trajo cambios, o la persona permitió o impidió el acceso de los agentes de IA a Tisty. `agents.check` indica ese acceso en `doorOpen`."
+        "sync": "Una sincronización trajo cambios, o la persona permitió o impidió el acceso de los agentes de IA a Tisty. `agents.check` indica ese acceso en `doorOpen`.",
+        "mirrors": "Lo que devuelve `mirror.list` al plugin. Desde la API 1.1.",
+        "reviews": "Lo que devuelve `reviews.list` al plugin. Desde la API 1.1."
       }
     },
     "EventsChangedArgs": {
       "is": "Parámetros de `events.changed`.",
       "fields": {
-        "items": "Tareas que cambiaron, entre las que el plugin puede leer. Si `kind` no es `tasks`, llega vacío; una versión posterior puede incluir ahí los cambios de otros tipos.",
+        "items": "Lo que cambió, entre lo que el plugin puede leer: tareas si `kind` es `tasks` y, en un plugin hecho para la API 1.1, documentos si es `docs`. Con los demás tipos llega vacío; una versión posterior puede incluir ahí sus cambios.",
         "kind": "Tipo de elemento que cambió.",
         "more": "Indica si hubo más cambios de los que se nombran. Si es `true`, vuelve a leer todo lo que muestra el plugin."
       }
@@ -579,7 +586,7 @@
       "is": "Tipo de elemento al que se refiere una tarjeta.",
       "values": {
         "agent-place": "Un archivo de un documento de la carpeta de agentes, identificado por el `path` que devuelve `agents.get`.",
-        "place": "Algo en un lugar fuera de Tisty que la persona eligió para el plugin. Solo `card.copyPath` lo admite."
+        "place": "Algo en un lugar fuera de Tisty que la persona eligió para el plugin."
       }
     },
     "CardCopyPathArgs": {
@@ -594,9 +601,10 @@
       "is": "Parámetros de `card.openMenu`.",
       "fields": {
         "kind": "Tipo de elemento al que corresponde el menú.",
-        "path": "Archivo al que corresponde el menú, tal como lo devuelve `agents.get` en `path`.",
+        "path": "Archivo al que corresponde el menú, tal como lo devuelve `agents.get` en `path`, o su ruta dentro de `place`.",
         "x": "Distancia desde el borde izquierdo de la página hasta el menú, en píxeles. Por ejemplo, la posición del botón pulsado.",
-        "y": "Distancia desde el borde superior de la página hasta el menú, en píxeles."
+        "y": "Distancia desde el borde superior de la página hasta el menú, en píxeles.",
+        "place": "Con `kind` en `place`, y solo entonces: el lugar, como lo nombra `places.list`. `path` es entonces el archivo o la carpeta dentro de él, con `/`, o un punto para el propio lugar. El plugin tiene que poder leer ahí o traer desde ahí."
       }
     },
     "CardResizeArgs": {
@@ -628,7 +636,8 @@
         "left": "Distancia en píxeles desde el borde izquierdo de la página hasta el botón del comando. Llega solo a la ventana de un bloque, con los botones que abren un menú.",
         "list": "Identificador de la lista sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
         "task": "Identificador de la tarea sobre la que se ejecuta. Llega solo si el plugin puede leerla.",
-        "view": "Identificador de la vista del plugin, si el comando se eligió en el menú de su entrada en la barra lateral."
+        "view": "Identificador de la vista del plugin, si el comando se eligió en el menú de su entrada en la barra lateral.",
+        "under": "La carpeta sobre la que se ejecuta, o la que contiene el documento sobre el que se ejecuta, con sus datos. Llega solo si el plugin puede leerla. Desde la API 1.1."
       }
     },
     "Hues": {
@@ -637,7 +646,7 @@
         "amber": "Ámbar.",
         "blue": "Azul.",
         "brown": "Marrón.",
-        "coral": "Coral. Está reservado para la carpeta de agentes.",
+        "coral": "Coral. Ninguna carpeta ni lista lo puede tener. Desde la API 1.1, cualquier plugin puede dibujar con él.",
         "gray": "Gris.",
         "green": "Verde.",
         "indigo": "Índigo.",
@@ -736,7 +745,9 @@
         "pageOfTitle": "Título del documento al que pertenece esta página. Es `null` si no pertenece a ninguno o si el plugin no puede leerlo.",
         "title": "Título del documento, o `null` si no tiene título.",
         "today": "Fecha de hoy en el equipo de la persona, por ejemplo `2026-10-04`.",
-        "writable": "Indica si el plugin puede escribir ahora en el documento."
+        "writable": "Indica si el plugin puede escribir ahora en el documento.",
+        "current": "Día de la entrada que la persona escribiría ahora, en la página que la recibe de un documento organizado por días, sea del tipo que sea. Se omite en cualquier otro documento o página. Desde la API 1.1.",
+        "parent": "Documento del que es página. Se omite si no lo es de ninguno que el plugin pueda leer. Desde la API 1.1."
       }
     },
     "SheetHoldArgs": {
@@ -812,6 +823,24 @@
       "is": "Parámetros de `view.changed`.",
       "fields": {
         "near": "Tarea o documento que la persona tiene abierto ahora, con el identificador que usa `links.getCard`. Se omite si no hay nada abierto o el plugin no puede leerlo."
+      }
+    },
+    "FolderUnder": {
+      "is": "Datos de una carpeta, para un comando que se ejecuta sobre ella o sobre lo que contiene.",
+      "fields": {
+        "color": "Nombre de su color, o `null`.",
+        "icon": "Nombre de su icono, o `null`.",
+        "id": "Identificador de la carpeta.",
+        "name": "Su nombre, como lo ve la persona.",
+        "parent": "Identificador de la carpeta que la contiene, o `null` si no está en ninguna o está en una fuera del alcance del plugin.",
+        "shown": "Si la persona hace que el plugin muestre esta misma carpeta. Las que contiene van con ella."
+      }
+    },
+    "SheetParent": {
+      "is": "El documento del que es página una página.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "title": "Su título, o `null` si no tiene."
       }
     }
   }

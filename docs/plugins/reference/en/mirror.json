@@ -47,19 +47,20 @@
     "mirror.run": {
       "does": "Checks the mirrors and brings them up to date now.",
       "notes": [
-        "Tisty already does this on its own shortly after something changes.",
-        "It needs no click. If something is left for the person to decide, it answers `waiting`."
+        "Tisty already does it by itself soon after something changes. This call does what Tisty would do, and nothing else: what is paused stays paused, and what waits for the person goes on waiting.",
+        "It does not require a click. If something is left for the person to decide, it answers `waiting`.",
+        "There is only one round at a time, and at most one every two seconds."
       ],
       "params": {
         "mirror": "Name of one mirror. If omitted, all the plugin's mirrors.",
         "of": "A single thing. If omitted, everything."
       },
       "errors": {
-        "barred": "The operating system does not give Tisty access.",
-        "behind": "Another computer may have something newer, or it has not been downloaded yet.",
         "denied": "The plugin does not have the permission the call needs.",
         "invalid": "A parameter is missing, does not exist or is not well formed.",
-        "missing": "The item does not exist or the plugin has no access to it."
+        "missing": "The item does not exist or the plugin has no access to it.",
+        "busy": "Someone else is writing there, and still was after Tisty waited.",
+        "full": "The plugin reached the limit of what it can keep or do in a while."
       }
     },
     "mirror.pause": {
@@ -97,11 +98,12 @@
         "place": "One of its places alone. The mirror stays, and is paused there. Only with `remove`."
       },
       "errors": {
-        "barred": "The operating system does not give Tisty access.",
         "changed": "Something changed since the plugin read it, so nothing was written.",
         "denied": "The plugin does not have the permission the call needs.",
         "invalid": "A parameter is missing, does not exist or is not well formed.",
-        "missing": "The item does not exist or the plugin has no access to it."
+        "missing": "The item does not exist or the plugin has no access to it.",
+        "busy": "Someone else is writing there, and still was after Tisty waited.",
+        "unfit": "The sync only brings what its files say, so they are not its to take away."
       }
     },
     "mirror.shape": {
@@ -306,11 +308,11 @@
         "waiting": "It waits for the person's approval.",
         "changed-outside": "The file changed.",
         "changed-both": "Both sides changed.",
-        "missing": "The file is not there.",
+        "missing": "The file is not there, or its folder lost everything it had.",
         "no-place": "Its place is not available now, such as a disk that is not connected.",
         "cannot": "It cannot be done.",
         "blank": "One side was left without text, and Tisty does not empty the other.",
-        "shared": "Another document goes to the same file, and the person has not chosen which one stays.",
+        "shared": "Another document goes to the same file, so neither is written.",
         "behind": "Its document now goes to another file, or left the mirror, and this file stayed.",
         "unjoined": "It is in the place and no mirror keeps it.",
         "unplaced": "The person has not said yet where its place is on this computer, or has to choose it again."
