@@ -544,13 +544,24 @@ pub fn places_left(
     owner: &str,
     given: &dyn Fn(&Place, Option<&Distro>) -> bool,
 ) -> Result<(), Unfit> {
-    for name in names(home, owner) {
-        rested(home, owner, &name, Some(Rest::PlaceTaken), &|one| {
+    each(home, owner, |name| {
+        rested(home, owner, name, Some(Rest::PlaceTaken), &|one| {
             let left = |place: &Place| !given(place, one.distro.as_ref());
             one.rest != Some(Rest::PlaceTaken) && one.place.as_ref().is_some_and(left)
-        })?;
-    }
-    Ok(())
+        })
+    })
+}
+
+/// Goes through all of them, and tells the first that could not be: one that fails leaves no other running.
+fn each(
+    home: &Path,
+    owner: &str,
+    mut one: impl FnMut(&str) -> Result<bool, Unfit>,
+) -> Result<(), Unfit> {
+    names(home, owner)
+        .iter()
+        .map(|name| one(name).map(drop))
+        .fold(Ok(()), Result::and)
 }
 
 // What reads a yes and then writes it does so with nobody else in between.
@@ -598,10 +609,9 @@ pub fn off_all(home: &Path, owner: &str, off: bool) -> Result<(), Unfit> {
         true => (None, Some(Rest::Off)),
         false => (Some(Rest::Off), None),
     };
-    for name in names(home, owner) {
-        rested(home, owner, &name, to, &|one| one.rest == from)?;
-    }
-    Ok(())
+    each(home, owner, |name| {
+        rested(home, owner, name, to, &|one| one.rest == from)
+    })
 }
 
 /// Takes the yes back, one this Tisty cannot read too. Whether there was one.

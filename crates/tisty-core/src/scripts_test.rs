@@ -259,6 +259,24 @@ fn what_stops_with_its_owner_goes_on_with_it_and_what_the_person_paused_does_not
 }
 
 #[test]
+fn one_that_cannot_be_stopped_leaves_no_other_running() {
+    let home = Home::new();
+    for name in ["a.sh", "b.sh", "c.sh"] {
+        home.approves(&wanted("caller", name, "exit 0"));
+    }
+    let mut met = Vec::new();
+    let told = each(home.home(), "caller", |name| {
+        met.push(name.to_owned());
+        match name {
+            "a.sh" => Err(Unfit::Name),
+            _ => Ok(true),
+        }
+    });
+    assert!(matches!(told, Err(Unfit::Name)));
+    assert_eq!(met, ["a.sh", "b.sh", "c.sh"]);
+}
+
+#[test]
 fn a_script_waits_with_what_it_hangs_from_in_the_trash_and_goes_with_it_for_good() {
     use crate::event::{DeviceId, DocAdd, Event, Op};
     let home = Home::new();
