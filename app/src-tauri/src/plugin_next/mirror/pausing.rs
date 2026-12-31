@@ -46,8 +46,8 @@ fn names(set: &Set<'_>, place: &str) -> bool {
     union.is_some_and(|union| union.to.iter().any(|to| to.place == place))
 }
 
-/// Pauses what is asked, or lets it go on. `Waiting` when the person paused it and has not let it go on, and `Unfit`
-/// when it is only a part of what is paused.
+/// Pauses what is asked, or lets it go on. `Waiting` when the person paused it and has not let it go on, or lets go on
+/// a part of what is paused, and `Unfit` when a plugin asks for that part.
 pub fn pause(
     session: &Mutex<Session>,
     record: &Installed,
@@ -69,7 +69,11 @@ pub fn pause(
         let told = match on {
             false if what.iter().any(|one| then.paused_by_person(one)) => Outcome::Waiting,
             // Refused, it takes back nothing.
-            false if what.iter().any(|one| then.stands_still(one)) => return Err(Refused::Unfit),
+            false if what.iter().any(|one| then.stands_still(one)) => match who {
+                // Their own is taken back all the same, and what the plugin holds is told.
+                Who::Person => Outcome::Waiting,
+                Who::Plugin => return Err(Refused::Unfit),
+            },
             _ => Outcome::Done,
         };
         *book = then;
@@ -138,7 +142,7 @@ fn turned(session: &Mutex<Session>, record: &Installed, place: &str, on: bool) -
     match pause(session, record, &asked, Who::Person).map_err(|why| why.why) {
         Ok(Outcome::Done) => Ok(()),
         // It goes on only once what holds more than this place does.
-        Ok(_) | Err(Refused::Unfit) => Err(Refusal::of("pluginPlaceHeld")),
+        Ok(_) => Err(Refusal::of("pluginPlaceHeld")),
         Err(Refused::Missing) => Err(Refusal::of("gone")),
         Err(_) => Err(Refusal::of("unwritable")),
     }

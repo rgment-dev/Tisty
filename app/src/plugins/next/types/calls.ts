@@ -749,10 +749,10 @@ export interface TistyMethods
   "card.copyPath": { args: CardCopyPathArgs; value: null };
   /**
    * Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin,
-   * to copy its path or show it in its folder. It opens once for a click or a key in the card,
-   * within a second, and never out of the card. Tisty draws it, names the place and does what the
-   * person chooses. It answers the same whatever they choose, or if there is nothing to choose
-   * there. Permission `ui.cards` (minimal). Since 1.0.
+   * to copy its path, show it in its folder or pause what its mirrors take there. It opens once for
+   * a click or a key in the card, within a second, and never out of the card. Tisty draws it, names
+   * the place and does what the person chooses. It answers the same whatever they choose, or if
+   * there is nothing to choose there. Permission `ui.cards` (minimal). Since 1.0.
    */
   "card.openMenu": { args: CardOpenMenuArgs; value: null };
   /**

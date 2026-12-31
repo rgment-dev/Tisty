@@ -227,3 +227,18 @@ fn a_place_held_by_a_wider_pause_says_so_instead_of_seeming_to_go_on() {
         assert!(stands_still(&room, &record));
     }
 }
+
+#[test]
+fn the_person_takes_back_their_own_pause_though_the_plugin_holds_more() {
+    let (room, record, _) = set();
+    let wide = |paused: bool| json!({ "mirror": "notes", "paused": paused });
+    says(&room, &record, Who::Plugin, wide(true)).unwrap();
+    turned(&room.session, &record, "notes", true).unwrap();
+    turned(&room.session, &record, "notes", false).unwrap_err();
+
+    assert_eq!(
+        says(&room, &record, Who::Plugin, wide(false)),
+        Ok(Outcome::Done)
+    );
+    assert!(!stands_still(&room, &record), "nothing of theirs is left");
+}

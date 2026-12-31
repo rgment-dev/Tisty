@@ -159,7 +159,7 @@ impl Described for CardResize {
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const MENU: &str = "Opens Tisty's own menu of one place of the document, to pause or resume it.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const MENU: &str = "Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin, to copy its path or show it in its folder.";
+const MENU: &str = "Opens Tisty's own menu of one place: of the document, to pause or resume it, or of the plugin, to copy its path, show it in its folder or pause what its mirrors take there.";
 
 impl Described for CardOpenMenu {
     const TEXT: Text = Text {
