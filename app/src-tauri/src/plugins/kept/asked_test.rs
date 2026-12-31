@@ -1,4 +1,13 @@
+use tisty_plugin::manifest::Root;
+use tisty_plugin::record::PACKAGES;
+use tisty_plugin::trust::Provenance;
+
 use super::*;
+use crate::answers::plugins::tests::{ID, chosen, grant, loose, perm, record, said};
+use crate::answers::plugins::written;
+use crate::plugins::running::listing::row_of;
+use crate::plugins::running::looking::looked_at;
+use crate::plugins::running::open::locales_of;
 
 const SPANISH: &str = r#"{"name":"Tablero","description":"Un tablero.","permissions":{"store.own":"Lo necesita para guardar.","tasks.read":"Lee tus tareas."}}"#;
 
@@ -98,4 +107,12 @@ fn one_permission_asked_twice_never_shows_the_reason_of_the_other() {
     let left_off = serde_json::to_value(left_off).unwrap();
     assert_eq!(left_off["why"], "It fills one.");
     assert!(left_off.get("whys").is_none());
+}
+
+#[test]
+fn the_agents_root_reach_offers_no_place() {
+    let reach = Reach::Root(Root::Agents);
+
+    assert_eq!(chosen_as("docs.read", &reach), None);
+    assert_eq!(chosen_as("docs.write", &reach), None);
 }

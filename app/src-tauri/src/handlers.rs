@@ -119,7 +119,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         crate::plugins::running::history_kept::plugin_history_let_go,
         plugin_bridge::plugin_standing,
         plugin_bridge::plugin_knock,
-        answers::plugins::plugin_folders_kept,
+        crate::plugins::running::granting::plugin_folders_kept,
         settings::plugin_settings,
         settings::plugin_setting_set,
         settings::plugin_setting_lists,
@@ -141,10 +141,10 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         answers::plugins::left::plugins_left,
         #[cfg(tisty_flag = "plugin_api_next")]
         answers::plugins::left::plugins_left_let_go,
-        answers::plugins::plugin_grant,
-        answers::plugins::plugin_linked_approve,
-        answers::plugins::plugin_linked_approved,
-        answers::plugins::plugin_linked_withdraw,
+        crate::plugins::running::granting::plugin_grant,
+        crate::plugins::running::granting::plugin_linked_approve,
+        crate::plugins::running::granting::plugin_linked_approved,
+        crate::plugins::running::granting::plugin_linked_withdraw,
         answers::plugins::sites::plugin_sites,
         answers::plugins::sites::plugin_site_withdraw,
         #[cfg(tisty_flag = "plugin_api_next")]

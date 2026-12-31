@@ -4,30 +4,26 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tisty_plugin::Admission;
-use tisty_plugin::api::SERVED;
 use tisty_plugin::backing::{self, Against, backs};
 use tisty_plugin::given;
 use tisty_plugin::install;
-use tisty_plugin::manifest::Reach;
-use tisty_plugin::record::{Grant, Installed, PACKAGES, Standing};
+use tisty_plugin::record::{Grant, Installed, PACKAGES};
 use tisty_plugin::trust::Provenance;
 use tisty_plugin::update::Paused;
 
+use crate::plugins::kept::asked::key_of;
 use crate::plugins::kept::community::community_on;
-use crate::plugins::kept::record::{in_one, installed, record_of, recorded, records_at};
+use crate::plugins::kept::record::{in_one, installed, record_of, records_at};
 use crate::plugins::running::bundled::{backed_by, backs_at};
+use crate::plugins::running::granting::narrow;
 use crate::plugins::running::keys::Keyring;
-use crate::plugins::running::listing::{Row, judged_now, name_of, row_of, waits_for_an_answer};
+use crate::plugins::running::listing::{Row, judged_now, name_of, row_of};
 use crate::plugins::running::looking::{Judged, Looking, Source};
 use crate::plugins::running::open::locales_of;
-use crate::plugins::running::refusals::{UNBACKED, told};
-use crate::viewing::plugin_setup::{self, Changed};
+use crate::plugins::running::refusals::told;
+use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, elsewhere, held};
 
-#[path = "plugins_asked.rs"]
-pub(crate) mod asked;
-use asked::chosen_as;
-pub use asked::key_of;
 #[path = "plugins_places.rs"]
 mod places;
 pub use places::Places;
@@ -62,30 +58,6 @@ fn grants_of(admission: &Admission, keys: &[String]) -> Answer<Vec<Grant>> {
             one.cloned().ok_or_else(|| Refusal::of("notOffered"))
         })
         .collect()
-}
-
-fn narrow(grant: &mut Grant, picked: Option<&String>, state: &tisty_core::State) -> Answer<()> {
-    let Some(kind) = chosen_as(&grant.id, &grant.reach) else {
-        return Ok(());
-    };
-    let exists = |id: &str| match kind {
-        "list" => id
-            .parse()
-            .is_ok_and(|id| state.lists.get(&id).is_some_and(|list| !list.archived)),
-        _ => id.parse().is_ok_and(|id| {
-            state
-                .folders
-                .get(&id)
-                .is_some_and(|folder| !folder.archived)
-        }),
-    };
-    match (picked, &grant.reach) {
-        (Some(id), _) if exists(id) => grant.within = Some(id.clone()),
-        (Some(_), _) => return Err(Refusal::of("scopeGone")),
-        (None, Reach::Everything) => {}
-        (None, _) => return Err(Refusal::of("scopeMissing")),
-    }
-    Ok(())
 }
 
 fn narrowed(
@@ -165,7 +137,7 @@ fn taken_back(record: &Installed, judged: &Judged, keyring: &Keyring) -> bool {
     !backs(record, &judged.package, judged.backing.as_ref(), &against)
 }
 
-fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result<()> {
+pub(crate) fn written(cache: &Path, record: &Installed, judged: &Judged) -> std::io::Result<()> {
     let home = cache.join(PACKAGES);
     let part = home.join(format!("{}.part", record.id));
     let _ = std::fs::remove_dir_all(&part);
@@ -412,199 +384,6 @@ pub(crate) fn removed(paths: &tisty_core::Paths, record: &Installed) -> std::io:
     let _ = std::fs::remove_dir_all(cache.join(PACKAGES).join(&record.id));
     let _ = backing::keep(cache, &record.id, None);
     Ok(())
-}
-
-fn switched(
-    mut record: Installed,
-    key: &str,
-    on: bool,
-    warning_read: bool,
-    within: Option<&String>,
-    state: &tisty_core::State,
-) -> Answer<Installed> {
-    if on {
-        let grant = record
-            .off()
-            .into_iter()
-            .find(|one| key_of(&one.id, &one.reach) == key)
-            .cloned()
-            .ok_or_else(|| Refusal::of("notOffered"))?;
-        let mut record =
-            tisty_plugin::update::allow(record, &grant, warning_read).map_err(|why| told(&why))?;
-        if let Some(taken) = record.granted.last_mut() {
-            narrow(taken, within, state)?;
-        }
-        return Ok(record);
-    }
-    let before = record.clone();
-    record
-        .granted
-        .retain(|one| key_of(&one.id, &one.reach) != key);
-    if record.granted.len() == before.granted.len() {
-        return Err(Refusal::of("notOffered"));
-    }
-    #[cfg(tisty_flag = "plugin_api_next")]
-    let record = crate::plugins::door::taken_back::widening_nothing(state, &before, record, &[]);
-    Ok(record)
-}
-
-#[tauri::command(async)]
-pub fn plugin_grant(
-    id: String,
-    permission: String,
-    on: bool,
-    warning_read: bool,
-    within: Option<String>,
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<()> {
-    use tauri::Manager;
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let app = window.app_handle();
-    let cache = held(&session).paths.plugins();
-    let judged = record_of(&cache, &id)?;
-    let judged = if on {
-        let waits = |id: &str| waits_for_an_answer(app, &cache, id);
-        match judged_now(&cache, judged, &backs_at(&cache), waits)? {
-            (judged, true) => judged,
-            (_, false) => return Err(Refusal::of(UNBACKED)),
-        }
-    } else {
-        judged
-    };
-    let now = held(&session);
-    let record = record_of(&cache, &id)?;
-    if !record.is_as_judged(&judged) {
-        return Err(Refusal::of("lookAgain"));
-    }
-    #[cfg(tisty_flag = "plugin_api_next")]
-    let before = record.clone();
-    let changed = switched(
-        record,
-        &permission,
-        on,
-        warning_read,
-        within.as_ref(),
-        &now.state,
-    )?;
-    #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugins::kept::synced::turned(&now, &before, &changed)
-        .map_err(|_| Refusal::of("unwritable"))?;
-    // What the person turns on or off holds for the very next call, not only once the plugins open again.
-    #[cfg(tisty_flag = "plugin_api_next")]
-    let after = changed.clone();
-    let record = recorded(&cache, changed);
-    #[cfg(tisty_flag = "plugin_api_next")]
-    if record.is_err() {
-        let _ = crate::plugins::kept::synced::turned(&now, &after, &before);
-    }
-    let record = record?;
-    if record.standing(SERVED) != Standing::Ready
-        && let Some(live) = app.try_state::<crate::plugins::running::frame::Live>()
-    {
-        live.close(&record.id);
-    }
-    #[cfg(tisty_flag = "plugin_api_next")]
-    let changed = record.clone();
-    app.state::<crate::plugins::kept::approved::Approved>()
-        .renew(record);
-    #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::live::moved(app, tisty_plugin::watching::REACH, Some(&id));
-    drop(now);
-    #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_next::history::heard(&session, &changed);
-    plugin_setup::tell(app, window.label(), Changed::of(&id));
-    Ok(())
-}
-
-// The window asks once the person said yes; what may be approved comes from the package on disk, never from the call.
-#[tauri::command(async)]
-pub fn plugin_linked_approve(
-    id: String,
-    patterns: Vec<String>,
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, crate::plugins::kept::approved::Approved>,
-) -> Answer<()> {
-    // One stopped while the person was answering is given nothing.
-    let judged = approved.record(&id).ok_or_else(|| Refusal::of("gone"))?;
-    let now = held(&session);
-    let paths = now.paths.clone();
-    if !record_of(&paths.plugins(), &id)?.is_as_judged(&judged) {
-        return Err(Refusal::of(UNBACKED));
-    }
-    approved.renew(approved_linked(&paths.plugins(), &id, &patterns)?);
-    drop(now);
-    crate::plugin_bridge::knocked(&paths.private(), &patterns);
-    Ok(())
-}
-
-#[tauri::command(async)]
-pub fn plugin_linked_approved(
-    id: String,
-    session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<Vec<crate::plugin_bridge::Approval>> {
-    let cache = held(&session).paths.plugins();
-    Ok(crate::plugin_bridge::linked_approved(&record_of(
-        &cache, &id,
-    )?))
-}
-
-#[tauri::command(async)]
-pub fn plugin_folders_kept(
-    id: String,
-    method: Option<String>,
-    path: Option<String>,
-    session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<Vec<crate::plugin_bridge::FolderKept>> {
-    let (plugins, (private, shared)) = {
-        let session = held(&session);
-        (
-            session.paths.plugins(),
-            crate::plugin_bridge::folders_of(&session),
-        )
-    };
-    let record = record_of(&plugins, &id)?;
-    crate::plugin_bridge::folders_kept(
-        (&private, shared.as_deref()),
-        &record,
-        method.as_deref(),
-        path.as_deref(),
-    )
-    .map_err(|_| Refusal::of("invalid"))
-}
-
-/// Taken back from the next call on, whether the plugin is open or not.
-#[tauri::command]
-pub fn plugin_linked_withdraw(
-    id: String,
-    pattern: String,
-    app: tauri::AppHandle,
-    window: tauri::WebviewWindow,
-    session: tauri::State<'_, Mutex<Session>>,
-    approved: tauri::State<'_, crate::plugins::kept::approved::Approved>,
-) -> Answer<()> {
-    plugin_setup::main_or_its_own(&window, &id)?;
-    let now = held(&session);
-    approved.renew(withdrawn_linked(&now.paths.plugins(), &id, &pattern)?);
-    drop(now);
-    plugin_setup::tell(&app, window.label(), Changed::taken(&id, &pattern));
-    Ok(())
-}
-
-fn withdrawn_linked(cache: &Path, id: &str, pattern: &str) -> Answer<Installed> {
-    let mut record = record_of(cache, id)?;
-    record.withdraw_linked(pattern).map_err(|why| told(&why))?;
-    recorded(cache, record)
-}
-
-fn approved_linked(cache: &Path, id: &str, patterns: &[String]) -> Answer<Installed> {
-    let mut record = record_of(cache, id)?;
-    let manifest = crate::plugins::kept::approved::approved_manifest(cache, &record)
-        .ok_or_else(|| Refusal::of("gone"))?;
-    record
-        .approve_linked(&manifest.linked, patterns)
-        .map_err(|why| told(&why))?;
-    recorded(cache, record)
 }
 
 /// The lists and folders a permission can be narrowed to, by their names now and their ids for keeps.

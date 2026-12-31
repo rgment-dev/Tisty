@@ -8,6 +8,7 @@ pub(crate) mod folders;
 pub(crate) mod frame;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod given_sites;
+pub(crate) mod granting;
 pub(crate) mod health;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod history_kept;
@@ -17,6 +18,7 @@ pub(crate) mod listing;
 pub(crate) mod looking;
 pub(crate) mod media;
 pub(crate) mod mermaid;
+pub(crate) mod news;
 pub(crate) mod open;
 #[cfg(tisty_flag = "plugin_api_next")]
 pub(crate) mod placed;

@@ -16,14 +16,14 @@ use tisty_plugin::sealed::Sealed;
 use tisty_plugin::trust::{Trust, vouched};
 use tisty_plugin::{Admission, Refusal as Refused, admit};
 
-use crate::answers::plugins::asked::{Asked, asked, class_name};
-use crate::answers::plugins::updates;
 use crate::platform::{Current, PluginFrames};
+use crate::plugins::kept::asked::{Asked, asked, class_name};
 use crate::plugins::kept::community::community_on;
 use crate::plugins::kept::record::installed;
 use crate::plugins::kept::who::provenance_name;
 use crate::plugins::running::bundled::{backed_by, copy_of};
 use crate::plugins::running::keys::Keyring;
+use crate::plugins::running::news;
 use crate::plugins::running::refusals::code;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, elsewhere, held};
@@ -422,7 +422,7 @@ pub(crate) fn carded(mut found: Judged, cache: &Path, judged: &mut Option<Judged
     let id = &found.admission.manifest().id;
     let was = installed(cache).into_iter().find(|one| one.id == *id);
     let card = match &was {
-        Some(was) => match updates::card(cache, was, &found.admission) {
+        Some(was) => match news::card(cache, was, &found.admission) {
             Ok(card) => card,
             Err(looked) => return looked,
         },

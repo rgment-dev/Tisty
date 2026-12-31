@@ -152,7 +152,7 @@ export const ALLOWED = [
   { file: "crates/tisty-plugin/src/install.rs", has: "came_with_tisty(", why: "Trust: no terms are shown for what comes with Tisty." },
   { file: "crates/tisty-plugin/src/update.rs", has: "came_with_tisty(", why: "Trust: no terms for its updates, and its copy goes back with an older Tisty." },
   { file: "app/src-tauri/src/plugins/running/looking.rs", has: "came_with_tisty(", why: "Trust: no terms are shown for what comes with Tisty." },
-  { file: "app/src-tauri/src/answers/plugins_updates.rs", has: "came_with_tisty(", why: "Trust: whose the installer's copy is, and no terms for its updates." },
+  { file: "app/src-tauri/src/plugins/running/news.rs", has: "came_with_tisty(", why: "Trust: whose the installer's copy is, and no terms for its updates." },
   { file: "app/src-tauri/src/plugins/running/listing.rs", has: "came_with_tisty(", why: "Safe start: only what comes with Tisty opens after two starts that failed." },
   { file: "app/src-tauri/src/plugins/running/open.rs", has: "came_with_tisty(", why: "Safe start, and the process shared by what comes with Tisty." },
   { file: "crates/tisty-plugin/src/sheets.rs", has: "OF_TISTY.contains(", why: "The types diary and ideas are Tisty's own, and their names do not say who makes them, so it is told here." },
