@@ -147,11 +147,9 @@ pub fn gone(
             let ground = Ground::of(on, &looked.paths, &records, places);
             ground.stands(&looked.state, &row.from, &row.at, GOES)
         };
-        let mut stayed = Vec::new();
-        for (what, still) in &leaving.parts {
-            let told = undoing::patiently((&home, machine), (what, *still), &leaving.roots, &lets)?;
-            stayed.extend(told.into_iter().filter(|one| one.act != Act::Leave));
-        }
+        let parts = &leaving.parts;
+        let mut stayed = undoing::patiently((&home, machine), parts, &leaving.roots, &lets)?;
+        stayed.retain(|one| one.act != Act::Leave);
         Ok(stayed)
     });
     told.map_err(|_| unwritable())?

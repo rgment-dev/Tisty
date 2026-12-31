@@ -273,6 +273,30 @@ fn a_file_written_after_the_person_looked_stays_and_so_does_the_mirror() {
 }
 
 #[test]
+fn one_not_given_any_more_halfway_brings_the_others_back_and_stops_nothing() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    desk.asks(&record, json!({ "mirror": "notes", "remove": true }))
+        .unwrap();
+    let plan = desk.undoing.sheets().values().next().unwrap().plan.clone();
+    let looked = Looked::of(&desk.room.session);
+    let asked = std::cell::Cell::new(0);
+    // Each of the two is asked for once before any goes, and then again as its turn comes.
+    let lets = |_: &Row| {
+        asked.set(asked.get() + 1);
+        match asked.get() {
+            4 => Err(Why::Unagreed),
+            _ => Ok(()),
+        }
+    };
+    let here = (&*looked.home(), looked.machine().unwrap());
+    let told = patiently(here, &plan.parts, &plan.roots, &lets);
+    assert_eq!(told.unwrap_err().code, "undoneChanged");
+    assert_eq!(desk.there(), [true, true]);
+    assert!(!desk.is_paused(&desk.docs[0]) && !desk.is_paused(&desk.docs[1]));
+}
+
+#[test]
 fn one_that_was_to_go_and_could_not_is_told_and_goes_the_next_time() {
     let record = holding(EVERY);
     let desk = Desk::new(&record, &["Trip", "Plan"]);

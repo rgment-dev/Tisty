@@ -9,16 +9,16 @@ use crate::mirror::{
 };
 use crate::pieces::Made;
 
-const HERE: &str = "dev_here";
+pub const HERE: &str = "dev_here";
 const OUT: Ways = Ways {
     out: true,
     back: false,
 };
-const THEME: (Kind, &str) = (Kind::Key, "theme");
-const LIST: (Kind, &str) = (Kind::Item, "list");
+pub const THEME: (Kind, &str) = (Kind::Key, "theme");
+pub const LIST: (Kind, &str) = (Kind::Item, "list");
 const RULE: (Kind, &str) = (Kind::Line, "export A");
 
-const SETTINGS: &str =
+pub const SETTINGS: &str =
     "{\n  // mine\n  \"size\": 12,\n  \"list\": [\n    \"mine\" // why\n  ]\n}\n";
 const NOTES: &str = "# Title\n\nwords of mine\n";
 
@@ -38,10 +38,10 @@ struct One {
     paused: bool,
 }
 
-struct Room {
+pub struct Room {
     _dir: tempfile::TempDir,
-    home: PathBuf,
-    root: PathBuf,
+    pub home: PathBuf,
+    pub root: PathBuf,
     all: Vec<One>,
     form: Form,
     ways: Ways,
@@ -63,7 +63,7 @@ fn files_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     all
 }
 
-struct Then<F: FnMut()>(Option<F>);
+pub struct Then<F: FnMut()>(pub Option<F>);
 
 impl<F: FnMut()> Desk for Then<F> {
     fn named(&self, doc: &str) -> Option<String> {
@@ -82,7 +82,7 @@ impl<F: FnMut()> Desk for Then<F> {
     }
 }
 
-fn room() -> Room {
+pub fn room() -> Room {
     let dir = tempfile::tempdir().unwrap();
     let (home, root) = (dir.path().join("mirrors"), dir.path().join("out"));
     std::fs::create_dir_all(&root).unwrap();
@@ -97,11 +97,11 @@ fn room() -> Room {
 }
 
 impl Room {
-    fn part(&mut self, doc: &'static str, file: &str, part: (Kind, &str), words: &str) {
+    pub fn part(&mut self, doc: &'static str, file: &str, part: (Kind, &str), words: &str) {
         self.thing(doc, file, Some(piece(part)), words);
     }
 
-    fn thing(&mut self, doc: &'static str, file: &str, part: Option<Piece>, words: &str) {
+    pub fn thing(&mut self, doc: &'static str, file: &str, part: Option<Piece>, words: &str) {
         self.all.push(One {
             doc,
             from: "m/out",
@@ -120,15 +120,15 @@ impl Room {
         self.one(doc).words = words.to_owned();
     }
 
-    fn file(&self, name: &str, words: &str) {
+    pub fn file(&self, name: &str, words: &str) {
         std::fs::write(self.root.join(name), words).unwrap();
     }
 
-    fn read(&self, name: &str) -> String {
+    pub fn read(&self, name: &str) -> String {
         std::fs::read_to_string(self.root.join(name)).unwrap()
     }
 
-    fn there(&self, name: &str) -> bool {
+    pub fn there(&self, name: &str) -> bool {
         self.root.join(name).exists()
     }
 
@@ -159,13 +159,13 @@ impl Room {
             .collect()
     }
 
-    fn stood_with(&self, desk: &mut impl Desk) -> Vec<Stood> {
+    pub fn stood_with(&self, desk: &mut impl Desk) -> Vec<Stood> {
         let mut book = self.open();
         round(&self.home, &mut book, &self.things(), desk)
     }
 
     /// Each one is also foreseen first, which has to say the same of every piece and leave all as it was.
-    fn round(&self) -> Vec<Act> {
+    pub fn round(&self) -> Vec<Act> {
         let disk = || (files_in(&self.home), files_in(&self.root));
         let before = disk();
         let seen = foresee(&self.home, &self.open(), &self.things());
@@ -187,11 +187,11 @@ impl Room {
         told.into_iter().map(|one| one.act).collect()
     }
 
-    fn open(&self) -> Book {
+    pub fn open(&self) -> Book {
         Book::open(&self.home, HERE).unwrap()
     }
 
-    fn change(&self, how: impl FnOnce(&mut Book)) {
+    pub fn change(&self, how: impl FnOnce(&mut Book)) {
         Book::change(&self.home, HERE, how).unwrap();
     }
 
@@ -207,7 +207,7 @@ impl Room {
             .collect();
         let told = rows
             .iter()
-            .map(|row| take_away(&self.home, &mut book, &self.root, row, &|_| Ok(())))
+            .map(|row| take_away(&self.home, &mut book, &self.root, row))
             .collect();
         if book != was {
             book.settle(&self.home, &was).unwrap();
@@ -269,6 +269,7 @@ impl Room {
         let one = Begun {
             at: row.at.clone(),
             key: row.spot().key(),
+            also: Vec::new(),
             row: kept,
             file: Some(printed(after.as_bytes())),
             bare: Some(Bare {
@@ -1320,7 +1321,7 @@ fn stopped(room: &Room, doc: Option<&str>) -> Vec<Stood> {
     let roots = BTreeMap::from([("m/out".to_owned(), room.root.clone())]);
     let known = room.open();
     let ahead = foresee_let_go(&known, std::slice::from_ref(&what), &roots, &|_| Ok(()));
-    let told = let_go(&room.home, HERE, (&what, false), &roots, &|_| Ok(())).unwrap();
+    let told = let_go(&room.home, HERE, &[(what, false)], &roots, &|_| Ok(())).unwrap();
     // One left to do from before is told only by who does it.
     if known.untold().next().is_none() {
         assert_eq!(ahead, told, "what is shown before is what goes");
@@ -1710,6 +1711,7 @@ impl Room {
         let one = Begun {
             at: row.at.clone(),
             key: row.spot().key(),
+            also: Vec::new(),
             row: new,
             file: after.map(|text| printed(text.as_bytes())),
             bare: done.bare(&row.at).cloned(),

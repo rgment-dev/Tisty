@@ -1,12 +1,16 @@
 //! Several files written all or none, also when the computer goes off halfway.
 
+use std::collections::BTreeSet;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use super::Book;
-use crate::linked::{Fault, emptied_up, escapes, on_disk, path_key, printed, remove, write_over};
+use crate::linked::{
+    Fault, emptied_up, escapes, on_disk, path_key, printed, remove, said_from, write_from,
+    write_over,
+};
 
 const NOTED: u32 = 1;
 const TURN: &str = "turn-";
@@ -70,6 +74,15 @@ struct Turn {
 
 /// Every file is looked at before the first is written, and what each held is on the disk before that too.
 pub fn land(home: &Path, steps: &[Step]) -> Result<(), Stopped> {
+    land_while(home, steps, &|_| Ok(()))
+}
+
+/// The same, asking `lets` for each step by its place right before it is taken.
+pub(super) fn land_while(
+    home: &Path,
+    steps: &[Step],
+    lets: &dyn Fn(usize) -> Result<(), Fault>,
+) -> Result<(), Stopped> {
     let stopped = |at: &Path, why: Fault| Stopped {
         at: at.to_path_buf(),
         why,
@@ -88,10 +101,12 @@ pub fn land(home: &Path, steps: &[Step]) -> Result<(), Stopped> {
             Fault::Io("a turn cut before still waits for it".into()),
         ));
     }
-    let turn = Turn::begun(home, steps).map_err(|why| stopped(&first.at, why))?;
-    for step in steps {
+    let mut turn = Turn::begun(home, steps).map_err(|why| stopped(&first.at, why))?;
+    for (n, step) in steps.iter().enumerate() {
         crate::cache::seam("mirror batch");
-        if let Err(why) = written(home, step) {
+        if let Err(why) = lets(n).and_then(|()| written(home, step)) {
+            // From this one on nothing was written, so nothing there has to go back.
+            turn.steps.truncate(n);
             let left = turn.undone(&mut |_| Ok(())).is_err();
             return Err(Stopped {
                 at: step.at.clone(),
@@ -116,9 +131,14 @@ fn alone(home: &Path) -> Result<std::fs::File, Fault> {
 
 // A file an earlier turn has yet to put back. Written now, that turn would undo it later.
 fn halfway(home: &Path, steps: &[Step]) -> Option<PathBuf> {
-    let waits: Vec<String> = waiting(home).iter().map(|at| path_key(at)).collect();
+    let held = held(home);
     let mut named = steps.iter().map(|one| &one.at);
-    named.find(|at| waits.contains(&path_key(at))).cloned()
+    named.find(|at| held.contains(&path_key(at))).cloned()
+}
+
+/// The files some turn has yet to put back, told by `path_key`.
+pub(super) fn held(home: &Path) -> BTreeSet<String> {
+    waiting(home).iter().map(|at| path_key(at)).collect()
 }
 
 /// Every file some turn has yet to put back, also of one a later Tisty began.
@@ -173,6 +193,11 @@ fn looked(step: &Step) -> Result<Option<Vec<u8>>, Fault> {
 fn written(home: &Path, step: &Step) -> Result<(), Fault> {
     looked(step)?;
     match &step.will {
+        // The copy it leaves says which documents what it covers came from.
+        Some(will) if step.seen.is_some() => {
+            let docs = said_from(home, &step.at).flatten();
+            write_from(home, &step.at, will, Some(&step.seen), &docs)
+        }
         Some(will) => write_over(home, &step.at, will, Some(&step.seen)),
         None => {
             let mut nobodys = crate::linked::Written::default();

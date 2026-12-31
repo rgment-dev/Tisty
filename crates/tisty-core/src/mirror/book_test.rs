@@ -173,6 +173,7 @@ fn a_file_or_a_piece_a_mirror_has_is_said_to_be_kept() {
         Begun {
             at: begun.clone(),
             key: String::new(),
+            also: Vec::new(),
             row: None,
             file: None,
             bare: None,

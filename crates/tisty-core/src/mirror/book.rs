@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
+use super::batch::{held, mended};
 use super::union::{named, signed, unsigned};
 use super::{Answer, Finish, Lands, Why};
 use crate::event::Whose;
@@ -128,6 +129,9 @@ pub(super) struct Begun {
     pub at: PathBuf,
     /// Which piece.
     pub key: String,
+    /// The others of the file that go with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
     /// What to remember then; `None` when the piece goes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub row: Option<Row>,
@@ -250,13 +254,29 @@ fn alone(home: &Path) -> Result<std::fs::File, Fault> {
     Ok(one)
 }
 
-/// Held by whoever goes through the files. Nobody waits for it: the other one may need what this one holds.
-pub(super) fn going(home: &Path) -> Result<std::fs::File, Unread> {
+/// Whoever goes through the files, until it is dropped.
+pub(super) struct Going {
+    _alone: std::fs::File,
+    /// Files the book on the disk forgot just now, as somebody changed them after a turn that was cut.
+    pub left: Vec<PathBuf>,
+}
+
+/// Nobody waits for it: the other one may need what this one holds. What was cut halfway goes back first.
+pub(super) fn going(home: &Path, here: &str) -> Result<Going, Unread> {
     let one = lock(home, GOING).map_err(|why| Unread::Io(why.to_string()))?;
     match one.try_lock() {
-        Ok(()) => Ok(one),
-        Err(std::fs::TryLockError::WouldBlock) => Err(Unread::Busy),
-        Err(std::fs::TryLockError::Error(why)) => Err(Unread::Io(why.to_string())),
+        Ok(()) => {}
+        Err(std::fs::TryLockError::WouldBlock) => return Err(Unread::Busy),
+        Err(std::fs::TryLockError::Error(why)) => return Err(Unread::Io(why.to_string())),
+    }
+    let mended = mended(home, here);
+    match mended.stuck {
+        // Nobody can tell which files are halfway.
+        Some(why) if mended.waits.is_empty() => Err(Unread::Io(why.to_string())),
+        _ => Ok(Going {
+            _alone: one,
+            left: mended.left.into_iter().map(|one| one.0).collect(),
+        }),
     }
 }
 
@@ -623,16 +643,16 @@ impl Book {
 
     /// Takes up what was cut, by what each file says now. One that cannot be read waits.
     pub(super) fn taken_up(&mut self, home: &Path) {
-        for file in self.resumed() {
+        for file in self.resumed(&held(home)) {
             self.said(home, &file);
         }
     }
 
-    /// The same, only remembered. Which files it was about.
-    pub(super) fn resumed(&mut self) -> Vec<String> {
+    /// The same, only remembered. Which files it was about. Those of `held` are still to go back to what they were.
+    pub(super) fn resumed(&mut self, held: &BTreeSet<String>) -> Vec<String> {
         let mut told = Vec::new();
         for (key, one) in std::mem::take(&mut self.begun) {
-            let now = match crate::holes::a_hole(&one.at) {
+            let now = match held.contains(&key) || crate::holes::a_hole(&one.at) {
                 true => None,
                 false => on_disk(&one.at).ok(),
             };
@@ -669,11 +689,14 @@ impl Book {
         };
         match &one.row {
             Some(row) => holds(row),
-            None => !self.rows.get(&one.key).is_some_and(holds),
+            None => {
+                let mut keys = std::iter::once(&one.key).chain(&one.also);
+                !keys.any(|key| self.rows.get(key).is_some_and(holds))
+            }
         }
     }
 
-    fn done(&mut self, one: Begun) {
+    pub(super) fn done(&mut self, one: Begun) {
         let file = path_key(&one.at);
         match one.bare {
             Some(bare) => drop(self.bare.insert(file, bare)),
@@ -681,7 +704,11 @@ impl Book {
         }
         match one.row {
             Some(row) => self.lay(row),
-            None => self.gone(&one.key),
+            None => {
+                for key in std::iter::once(&one.key).chain(&one.also) {
+                    self.gone(key);
+                }
+            }
         }
     }
 
