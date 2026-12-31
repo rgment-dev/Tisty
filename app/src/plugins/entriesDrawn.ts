@@ -149,7 +149,7 @@ export async function entriesDrawn(said: DocDrawn, id: string, plugin: string): 
   for (const { link, ticket } of cited) if (ticket) link.setAttribute("data-glance", ticket);
   // Once swept, which takes every id: these are the pins' own, the same each time, so an entry nobody touched is drawn the same.
   for (const { entry, box } of held) pins(box, `${id}-${entry}`);
-  return { items: held.map(({ entry, box }) => ({ entry, html: box.innerHTML })), next: said.next };
+  return { ...said, items: held.map(({ entry, box }) => ({ entry, html: box.innerHTML })) };
 }
 
 // Two texts of one page must not share the ids of their pins, and the same one is drawn the same each time.
