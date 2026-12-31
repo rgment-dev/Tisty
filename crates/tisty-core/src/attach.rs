@@ -30,6 +30,7 @@ pub enum Via {
     Imported,
     Parcel,
     Guide,
+    Plugin,
 }
 
 /// Why a name was retired, written with the retirement so the log can answer for it later.
@@ -56,6 +57,7 @@ impl Via {
             Via::Imported => "imported",
             Via::Parcel => "parcel",
             Via::Guide => "guide",
+            Via::Plugin => "plugin",
         }
     }
 }

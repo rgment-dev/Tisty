@@ -24,6 +24,122 @@ export type ComputerOf =
   /** None in particular. */
   | "everyone";
 
+/** What a file holds, in the form that was asked for. */
+export type FileContent =
+  /** Its words as they are. */
+  | {
+      readonly form: "text";
+      /** The words. */
+      readonly text: string;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** Its bytes. */
+  | {
+      /** The bytes, in base64. */
+      readonly bytes: string;
+      readonly form: "bytes";
+      readonly text?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** A small image of it. */
+  | {
+      /** The image, in base64. */
+      readonly bytes: string;
+      readonly form: "preview";
+      /** How tall it is, in pixels. */
+      readonly height: number;
+      /** Its type, as image/png. */
+      readonly media: string;
+      /** How wide it is, in pixels: 640 at most, as its height. */
+      readonly width: number;
+      readonly text?: never;
+      readonly rows?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** Its words as Markdown. */
+  | {
+      readonly form: "markdown";
+      /** The Markdown. */
+      readonly text: string;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** Its rows. */
+  | {
+      readonly form: "table";
+      /** Each row, with the words of each cell. The first one names them when the file does. */
+      readonly rows: readonly (readonly string[])[];
+      readonly text?: never;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly items?: never;
+      readonly value?: never;
+    }
+  /** What a calendar holds. */
+  | {
+      readonly form: "events";
+      /**
+       * Each event. One that repeats comes once for each day it falls on, from a year ago to a year
+       * from now, and one whose repeat Tisty does not follow comes on its first day alone.
+       */
+      readonly items: readonly FileEvent[];
+      readonly text?: never;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly value?: never;
+    }
+  /** Its values. */
+  | {
+      readonly form: "data";
+      /** The value, as JSON would write it. */
+      readonly value: unknown;
+      readonly text?: never;
+      readonly bytes?: never;
+      readonly height?: never;
+      readonly media?: never;
+      readonly width?: never;
+      readonly rows?: never;
+      readonly items?: never;
+    };
+
+/** One event of a calendar. */
+export interface FileEvent {
+  /** The last day it takes, or the hour it ends, told the same way, or null. */
+  readonly endsAt: string | null;
+  /** What the calendar calls it, the same each time it is read. */
+  readonly id: string;
+  /** Where it is, or null. */
+  readonly location: string | null;
+  /** When it starts, as 2026-12-21 for a whole day or 2026-12-21T09:30 in the person's own time. */
+  readonly startsAt: string;
+  /** What else it says, or null. */
+  readonly text: string | null;
+  /** What it is. */
+  readonly title: string;
+}
+
 /** Which documents: those that meet all of what it says. */
 export interface Filter {
   /**

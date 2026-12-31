@@ -1,0 +1,493 @@
+//! A mirror a plugin asks to undo, or only the files of one thing or of one place: which would go, which stay and why is
+//! shown to the person, and nothing moves unless they say yes to that very thing.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::Manager;
+use tisty_core::api::syncing::mirror::{
+    Act, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go, let_go, signed, unsigned,
+};
+use tisty_core::event::Whose;
+use tisty_core::model::DocId;
+use tisty_core::pieces::Piece;
+use tisty_plugin::bridge::holds;
+use tisty_plugin::calls::files::PlaceUse;
+use tisty_plugin::calls::mirror::MirrorDrop;
+use tisty_plugin::calls::things::{Outcome, Settled, Thing};
+use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::record::Installed;
+use tisty_plugin::watching::MIRROR;
+use ulid::Ulid;
+
+use super::here::{Ground, named};
+use super::list::{Looked, says, standing_of};
+use crate::plugin_bridge::{Approved, doc_named, lacks};
+use crate::plugin_next::live::moved;
+use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
+use crate::plugin_synced::whose;
+use crate::{Answer, Refusal, Session};
+
+const OUT: &str = "mirror.out";
+const GOES: Ways = Ways {
+    out: true,
+    back: false,
+};
+/// How many of the files that stay are shown by name. Every one that goes is.
+const MOST_STAY: usize = 200;
+/// While a round goes through the files, before it is said that somebody is at them.
+const TRIES: usize = 50;
+const BETWEEN: Duration = Duration::from_millis(100);
+
+/// What the person is being asked, by plugin.
+#[derive(Default)]
+pub struct Undoing(Mutex<BTreeMap<String, Sheet>>);
+
+impl Undoing {
+    fn sheets(&self) -> MutexGuard<'_, BTreeMap<String, Sheet>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Sheet {
+    ticket: String,
+    /// The plugin and all it may do when it asked.
+    record: Installed,
+    window: String,
+    what: What,
+    plan: Plan,
+}
+
+/// What it asks, once each part of it was found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct What {
+    key: String,
+    remove: bool,
+    doc: Option<DocId>,
+    place: Option<String>,
+}
+
+impl What {
+    /// Whether the mirror goes, and not only some of its files.
+    fn is_whole(&self) -> bool {
+        self.doc.is_none() && self.place.is_none()
+    }
+}
+
+/// All that would come of it, with nothing done.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Plan {
+    /// What the mirror says.
+    print: String,
+    docs: usize,
+    places: Vec<ShownPlace>,
+    /// What stops, and whether it still goes there.
+    parts: Vec<(Pause, bool)>,
+    roots: BTreeMap<String, PathBuf>,
+    stood: Vec<Stood>,
+    /// What another program obeys or runs.
+    taken: BTreeMap<One, PlaceUse>,
+}
+
+/// One file or one piece of it, by its document, where it is and what the piece is.
+type One = (String, PathBuf, Option<Piece>);
+
+fn of_row(row: &Row) -> One {
+    let part = row.part.as_ref().map(|one| one.piece.clone());
+    (row.doc.clone(), row.at.clone(), part)
+}
+
+fn of_stood(one: &Stood) -> One {
+    (one.doc.clone(), one.at.clone(), one.part.clone())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shown {
+    pub sheet: String,
+    pub whole: bool,
+    pub removes: bool,
+    /// Which thing alone, by its title: nothing inside for one with none.
+    pub of: Option<Titled>,
+    pub docs: usize,
+    pub places: Vec<ShownPlace>,
+    /// How many files go, and how many pieces. A file with nothing else in it goes with its piece.
+    pub goes: usize,
+    pub pieces: usize,
+    pub some: Vec<ShownFile>,
+    /// How many files that stay are not among those.
+    pub more: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Titled {
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShownPlace {
+    pub title: String,
+    pub at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShownFile {
+    pub title: Option<String>,
+    pub at: String,
+    /// The only piece of it that would go.
+    pub part: Option<String>,
+    /// Why it stays, in the person's words. Nothing for one that goes.
+    pub stays: Option<String>,
+    pub taken: Option<PlaceUse>,
+}
+
+/// Looks at the places as they are now, apart so a test can say what is on the computer.
+type Looks<'a> = &'a dyn Fn(&mut dyn FnMut(&Computer<'_>)) -> bool;
+
+pub fn on_this_one(look: &mut dyn FnMut(&Computer<'_>)) -> bool {
+    on_this_computer(|on| look(on)).is_some()
+}
+
+fn over<T>(looks: Looks<'_>, look: impl FnOnce(&Computer<'_>) -> T) -> Result<T, Refused> {
+    let (mut look, mut told) = (Some(look), None);
+    looks(&mut |on| told = look.take().map(|look| look(on)));
+    told.ok_or(Refused::Failed)
+}
+
+/// What `mirror.drop` looks up before the person is shown anything.
+pub fn ask(
+    session: &Mutex<Session>,
+    undoing: &Undoing,
+    record: &Installed,
+    window: &str,
+    asked: &MirrorDrop,
+    looks: Looks<'_>,
+) -> Result<Shown, Fault> {
+    let looked = Looked::of(session);
+    // Its mirrors may have been set on another computer, where it talked with an agent.
+    crate::plugin_synced::heard(&looked.paths.private(), record, &looked.state)?;
+    let what = found(&looked, record, asked)?;
+    let plan = over(looks, |on| planned(&looked, on, record, &what))??;
+    let ticket = Ulid::generate().to_string();
+    let told = told(&looked, ticket.clone(), &what, &plan);
+    let sheet = Sheet {
+        ticket,
+        record: record.clone(),
+        window: window.to_owned(),
+        what,
+        plan,
+    };
+    undoing.sheets().insert(record.id.clone(), sheet);
+    Ok(told)
+}
+
+/// One of another plugin is answered as one that is not there, and so is a thing it does not reach.
+fn found(looked: &Looked, record: &Installed, asked: &MirrorDrop) -> Result<What, Fault> {
+    let (state, by, key) = (&looked.state, whose(record), asked.mirror.as_str());
+    let mut all = state.mirrors();
+    let set = all.find(|one| *one.whose == by && one.key == key);
+    let union = set.and_then(|one| one.union).ok_or(Refused::Missing)?;
+    let remove = asked.remove.0 == Some(true);
+    let doc = match &asked.of.0 {
+        None => None,
+        Some(Thing::Doc {
+            doc,
+            entry: None,
+            version: None,
+        }) => {
+            let kept = doc_named(state, doc.as_str());
+            let kept = kept.filter(|kept| super::seen_by(state, record, kept));
+            Some(kept.ok_or(Refused::Missing)?.id)
+        }
+        Some(_) => return Err(Fault::invalid("of")),
+    };
+    let place = asked.place.0.as_ref().map(|one| one.as_str().to_owned());
+    if let Some(place) = &place
+        && !union.to.iter().any(|to| to.place == *place)
+    {
+        return Err(Refused::Missing.into());
+    }
+    let what = What {
+        key: key.to_owned(),
+        remove,
+        doc,
+        place,
+    };
+    if !remove && !what.is_whole() {
+        return Err(Fault::invalid("remove"));
+    }
+    if remove && !holds(record, OUT) {
+        return Err(lacks::of(record, OUT).into());
+    }
+    // What it only brings is somebody else's, and Tisty never wrote it.
+    match remove && !union.ways.out {
+        true => Err(Refused::Unfit.into()),
+        false => Ok(what),
+    }
+}
+
+/// The places its files are in, also those it goes to no more.
+fn places(looked: &Looked, by: &Whose, what: &What) -> Result<BTreeSet<String>, Refused> {
+    let book = looked.book()?;
+    let left = book.rows().filter_map(|row| unsigned(&row.from));
+    let left = left.filter(|(one, key, _)| one == by && *key == what.key);
+    let left = left.map(|(_, _, place)| place.to_owned());
+    let mut sets = looked.state.mirrors();
+    let set = sets.find(|one| one.whose == by && one.key == what.key);
+    let to = set
+        .and_then(|one| one.union)
+        .map(|one| one.to)
+        .unwrap_or_default();
+    let all = to.into_iter().map(|one| one.place).chain(left);
+    Ok(all
+        .filter(|one| what.place.as_ref().is_none_or(|place| place == one))
+        .collect())
+}
+
+/// This computer as it is now, with those places too.
+fn ground<'a>(
+    looked: &'a Looked,
+    on: &'a Computer<'a>,
+    records: &'a [Installed],
+    by: &Whose,
+    places: &BTreeSet<String>,
+) -> Ground<'a> {
+    let mut all = named(&looked.state);
+    all.extend(places.iter().map(|place| (by.clone(), place.clone())));
+    Ground::of(on, &looked.paths, records, all)
+}
+
+fn planned(
+    looked: &Looked,
+    on: &Computer<'_>,
+    record: &Installed,
+    what: &What,
+) -> Result<Plan, Refused> {
+    let (state, by, book) = (&looked.state, whose(record), looked.book()?);
+    let mut sets = state.mirrors();
+    let set = sets.find(|one| *one.whose == by && one.key == what.key);
+    let set = set.ok_or(Refused::Missing)?;
+    let (name, print) = (set.name(), set.print());
+    let places = places(looked, &by, what)?;
+    let records = looked.records(record);
+    let ground = ground(looked, on, &records, &by, &places);
+    let laid = ground.laid(state, &looked.here, &book);
+    let due = laid.due.iter().filter(|one| one.mirror == name);
+    let docs = due.clone().map(|one| one.id).collect::<BTreeSet<_>>().len();
+
+    let still = |doc: DocId, place: &str| {
+        let mut held = laid.held.iter().filter(|one| one.mirror == name);
+        due.clone().any(|one| one.id == doc && one.place == place)
+            || held.any(|one| {
+                one.doc == Some(doc) && one.place.as_deref().is_none_or(|one| one == place)
+            })
+    };
+    let goes_to = |place: &str| {
+        let union = set.union.as_ref();
+        union.is_some_and(|union| union.to.iter().any(|to| to.place == place))
+    };
+    let pause = |place: Option<&String>| Pause {
+        mirror: name.clone(),
+        doc: what.doc.map(|doc| doc.to_string()),
+        place: place.cloned(),
+    };
+    let parts: Vec<(Pause, bool)> = match (what.remove, what.doc) {
+        (false, _) => Vec::new(),
+        (true, None) if what.is_whole() => vec![(pause(None), true)],
+        (true, doc) => (places.iter())
+            .map(|place| {
+                let goes = doc.map_or_else(|| goes_to(place), |doc| still(doc, place));
+                (pause(Some(place)), goes)
+            })
+            .collect(),
+    };
+    let roots = roots(&ground, &by, &name, &places);
+    let pauses: Vec<Pause> = parts.iter().map(|(one, _)| one.clone()).collect();
+    let lets = |row: &Row| ground.stands(state, &row.from, &row.at, GOES);
+    let stood = foresee_let_go(&book, &pauses, &roots, &lets);
+    let shown_now: BTreeSet<One> = stood.iter().map(of_stood).collect();
+    let taken = book.rows().filter_map(|row| {
+        let one = Some(of_row(row)).filter(|one| shown_now.contains(one))?;
+        let (_, _, place) = unsigned(&row.from)?;
+        Some((one, ground.taken(&by, place, &row.at)?))
+    });
+    let named = |place: &String| {
+        let (title, root) = ground.called(&by, place)?;
+        let at = shown(&root);
+        Some(ShownPlace { title, at })
+    };
+    Ok(Plan {
+        print,
+        docs,
+        places: places.iter().filter_map(named).collect(),
+        taken: taken.collect(),
+        parts,
+        roots,
+        stood,
+    })
+}
+
+/// The folders that are here. Whether it may take anything away from one is asked for each file.
+fn roots(
+    ground: &Ground<'_>,
+    by: &Whose,
+    mirror: &str,
+    places: &BTreeSet<String>,
+) -> BTreeMap<String, PathBuf> {
+    let there = |place: &String| Some((signed(mirror, place), ground.root(by, place)?));
+    places.iter().filter_map(there).collect()
+}
+
+fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
+    let titled = |doc: DocId| {
+        looked
+            .state
+            .docs
+            .get(&doc)
+            .and_then(|one| one.title.clone())
+    };
+    let stays = |act: Act| {
+        let word = match act {
+            Act::Wait(Why::Behind) => "changedSince",
+            Act::Wait(Why::Unagreed) => "notGiven",
+            Act::Wait(_) => standing_of(act),
+            _ => return None,
+        };
+        Some(says(looked.lang, word))
+    };
+    let leaves = |one: &&Stood| one.act == Act::Leave;
+    let (goes, left): (Vec<_>, Vec<_>) = plan.stood.iter().partition(leaves);
+    let some = goes.iter().chain(left.iter().take(MOST_STAY));
+    let some = some.map(|one| ShownFile {
+        title: one.doc.parse().ok().and_then(titled),
+        at: shown(&one.at),
+        part: one.part.as_ref().map(|part| part.at.clone()),
+        stays: stays(one.act),
+        taken: plan.taken.get(&of_stood(one)).copied(),
+    });
+    Shown {
+        sheet,
+        whole: what.is_whole(),
+        removes: what.remove,
+        of: what.doc.map(|doc| Titled { title: titled(doc) }),
+        docs: plan.docs,
+        places: plan.places.clone(),
+        some: some.collect(),
+        goes: goes.iter().filter(|one| one.part.is_none()).count(),
+        pieces: goes.iter().filter(|one| one.part.is_some()).count(),
+        more: left.len().saturating_sub(MOST_STAY),
+    }
+}
+
+/// The person's yes: to what this sheet showed them, and to nothing that changed since.
+#[tauri::command(async)]
+pub fn plugin_undone_yes(
+    window: tauri::WebviewWindow,
+    app: tauri::AppHandle,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    sheet: String,
+) -> Answer<Settled> {
+    let undoing = app.state::<Undoing>();
+    let session = app.state::<Mutex<Session>>();
+    let asked = undoing
+        .sheets()
+        .get(&id)
+        .filter(|one| one.ticket == sheet && one.window == window.label())
+        .cloned()
+        .ok_or_else(|| Refusal::of("stopped"))?;
+    let still = || approved.record(&id);
+    // From the yes on it writes, and closing Tisty waits for that. It never waits for the question.
+    let _asked = crate::UNFINISHED.after();
+    let told = undone(&session, &asked, &still, &on_this_one);
+    // Stopped halfway, some of it moved too.
+    moved(&app, MIRROR, Some(&id));
+    crate::plugin_mirroring::noted(&app);
+    let told = told?;
+    undoing.sheets().remove(&id);
+    Ok(told)
+}
+
+fn undone(
+    session: &Mutex<Session>,
+    asked: &Sheet,
+    now: &dyn Fn() -> Option<Installed>,
+    looks: Looks<'_>,
+) -> Answer<Settled> {
+    crate::plugin_bridge::caught_up(session).map_err(|_| Refusal::of("unwritable"))?;
+    let looked = Looked::of(session);
+    let (record, what) = (&asked.record, &asked.what);
+    let gone = over(looks, |on| {
+        let plan = planned(&looked, on, record, what);
+        if !plan.is_ok_and(|plan| plan == asked.plan) {
+            return Err(Refusal::of("undoneChanged"));
+        }
+        // The permissions and the plugin itself may have been taken back while all this was looked at.
+        if now().as_ref() != Some(record) {
+            return Err(Refusal::of("stopped"));
+        }
+        taken(&looked, on, asked)
+    });
+    gone.map_err(|_| Refusal::of("unwritable"))??;
+    // The files go first, with the mirror paused: cut in between, nothing writes them again.
+    if what.is_whole() {
+        super::dropping::drop(session, record, &what.key).map_err(|_| Refusal::of("unwritable"))?;
+    }
+    Ok(super::settled(Outcome::Done))
+}
+
+fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
+    let (record, plan) = (&asked.record, &asked.plan);
+    let machine = looked.machine().ok_or_else(|| Refusal::of("unwritable"))?;
+    let (home, records, by) = (looked.home(), looked.records(record), whose(record));
+    let (goes, stays): (Vec<_>, Vec<_>) =
+        (plan.stood.iter()).partition(|one| one.act == Act::Leave);
+    let goes: BTreeSet<One> = goes.into_iter().map(of_stood).collect();
+    let stays: BTreeSet<One> = stays.into_iter().map(of_stood).collect();
+    // Asked again of the computer for each file, right before it is taken away.
+    let lets = |row: &Row| {
+        // A round may have written it after the person looked.
+        if !goes.contains(&of_row(row)) {
+            return Err(Why::Moving);
+        }
+        let (_, _, place) = unsigned(&row.from).ok_or(Why::Unread)?;
+        let ground = Ground::of(
+            on,
+            &looked.paths,
+            &records,
+            [(by.clone(), place.to_owned())].into(),
+        );
+        ground.stands(&looked.state, &row.from, &row.at, GOES)
+    };
+    let mut half = false;
+    for (what, still) in &plan.parts {
+        let mut told = let_go(&home, machine, (what, *still), &plan.roots, &lets);
+        for _ in 0..TRIES {
+            if !matches!(told, Err(Unread::Busy)) {
+                break;
+            }
+            std::thread::sleep(BETWEEN);
+            told = let_go(&home, machine, (what, *still), &plan.roots, &lets);
+        }
+        let told = told.map_err(|why| {
+            Refusal::of(match why {
+                Unread::Busy => "mirrorsBusy",
+                _ => "unwritable",
+            })
+        })?;
+        half |= (told.iter()).any(|one| one.act != Act::Leave && !stays.contains(&of_stood(one)));
+    }
+    // The mirror stays, paused: undone, nobody would keep what could not go.
+    match half {
+        true => Err(Refusal::of("undoneHalf")),
+        false => Ok(()),
+    }
+}
+
+#[cfg(test)]
+#[path = "undoing_test.rs"]
+mod tests;

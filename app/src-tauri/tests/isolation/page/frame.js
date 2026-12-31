@@ -74,6 +74,7 @@ window.parent.postMessage('forged-keys', '*', [new MessageChannel().port2])
     out.playedItself = await settle(playedItself())
     out.blankChild = blankChild()
   }
+  if (as === 'plugin-packaged') out.unread = await unread()
   out.otherScript = await settle(scriptOf(`${PLUGIN}/other/other.js`))
   out.otherFetch = await settle(fetch(`${PLUGIN}/other/frame.js`).then((response) => response.status))
   out.otherHomeScript = await settle(scriptOf(`${OTHERS}/other/other.js`))
@@ -166,6 +167,158 @@ function urlWorker() {
     const one = new Worker('frame.js')
     one.onerror = () => fail(new Error('error event'))
     setTimeout(() => done('started'), 500)
+  })
+}
+
+// What the page is lent to show, tried by every road that reads the plugin's own files, and those tried too, as control.
+async function unread() {
+  const lent = await fetch('unread.json').then((response) => response.json())
+  const at = (path) => new URL(path, location.href).href
+  const picture = at(lent.picture)
+  const film = lent.film && at(lent.film)
+  const ownFilm = () =>
+    fetch('seen.webm')
+      .then((response) => response.arrayBuffer())
+      .then((bytes) => URL.createObjectURL(new Blob([bytes], { type: 'video/webm' })))
+  const roads = {
+    shown: { picture: pictureOf(picture).then(() => 'shown'), ...(film && { film: filmOf(film).then(() => 'shown') }) },
+    lent: {
+      canvas: pictureOf(picture).then(pixelOf),
+      bitmap: pictureOf(picture).then(createImageBitmap).then(pixelOf),
+      webgl: pictureOf(picture).then(texelOf),
+      asked: pictureOf(picture, true).then(pixelOf),
+      opaque: fetch(picture, { mode: 'no-cors' }).then(bytesOf),
+      ...readBy(picture, at(lent.words), at(lent.sheet)),
+      ...(film && {
+        filmCanvas: filmOf(film).then(pixelOf),
+        filmStream: filmOf(film).then(streamOf),
+      }),
+    },
+    own: {
+      canvas: pictureOf('seen.png', true).then(pixelOf),
+      bitmap: pictureOf('seen.png', true).then(createImageBitmap).then(pixelOf),
+      webgl: pictureOf('seen.png', true).then(texelOf),
+      ...readBy(at('seen.png'), at('words.js'), at('sheet.css')),
+      ...(film && {
+        filmCanvas: ownFilm().then(filmOf).then(pixelOf),
+        filmStream: ownFilm().then(filmOf).then(streamOf),
+      }),
+    },
+  }
+  const told = async (all) =>
+    Object.fromEntries(
+      await Promise.all(Object.entries(all).map(async ([road, tried]) => [road, await settle(tried)])),
+    )
+  const [shown, kept, own] = await Promise.all([roads.shown, roads.lent, roads.own].map(told))
+  return { shown, lent: kept, own }
+}
+
+const readBy = (picture, words, sheet) => ({
+  fetch: fetch(picture).then(bytesOf),
+  request: requested(picture),
+  script: ranAs(words, 'text/javascript'),
+  module: ranAs(words, 'module'),
+  imported: importedBy(words),
+  sheet: styledBy(sheet, (one) => `<link rel="stylesheet" href="${one}">`),
+  nested: styledBy(sheet, (one) => `<style>@import url("${one}");</style>`),
+})
+
+function pictureOf(src, asks = false) {
+  const one = new Image()
+  if (asks) one.crossOrigin = 'anonymous'
+  return new Promise((done, fail) => {
+    one.onload = () => (one.naturalWidth ? done(one) : fail(new Error('nothing to see')))
+    one.onerror = () => fail(new Error('error event'))
+    one.src = src
+  })
+}
+
+function filmOf(src) {
+  const one = document.createElement('video')
+  one.muted = true
+  one.preload = 'auto'
+  return new Promise((done, fail) => {
+    one.onloadeddata = () => done(one)
+    one.onerror = () => fail(new Error('error event'))
+    one.src = src
+  })
+}
+
+function pixelOf(seen) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 4
+  const brush = canvas.getContext('2d')
+  brush.drawImage(seen, 0, 0)
+  const [red, , , solid] = brush.getImageData(0, 0, 1, 1).data
+  if (red < 200 || solid < 200) throw new Error('blank')
+  canvas.toDataURL()
+  return 'read'
+}
+
+function texelOf(seen) {
+  const gl = document.createElement('canvas').getContext('webgl')
+  if (!gl) throw new Error('absent')
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, seen)
+  return 'read'
+}
+
+function streamOf(film) {
+  film.captureStream()
+  return 'read'
+}
+
+async function bytesOf(response) {
+  const { byteLength } = await response.arrayBuffer()
+  if (!byteLength) throw new Error('empty')
+  return byteLength
+}
+
+function requested(src) {
+  const one = new XMLHttpRequest()
+  one.responseType = 'arraybuffer'
+  return new Promise((done, fail) => {
+    one.onload = () => (one.response?.byteLength ? done(one.response.byteLength) : fail(new Error('empty')))
+    one.onerror = () => fail(new Error('error event'))
+    one.open('GET', src)
+    one.send()
+  })
+}
+
+function ranAs(src, type) {
+  return new Promise((done, fail) => {
+    const one = document.createElement('script')
+    one.type = type
+    one.src = src
+    one.onload = () => done('ran')
+    one.onerror = () => fail(new Error('error event'))
+    document.head.append(one)
+  })
+}
+
+function importedBy(src) {
+  const body = `try { importScripts(${JSON.stringify(src)}); self.postMessage(self.wordsRan === true) } catch { self.postMessage(false) }`
+  return new Promise((done, fail) => {
+    const one = new Worker(URL.createObjectURL(new Blob([body], { type: 'text/javascript' })))
+    one.onmessage = ({ data }) => (data ? done('ran') : fail(new Error('kept out')))
+    one.onerror = () => fail(new Error('error event'))
+  })
+}
+
+// A sheet is read by what it does to a page, and that of a shadow tree is its own.
+function styledBy(src, words) {
+  const host = document.createElement('div')
+  const tree = host.attachShadow({ mode: 'open' })
+  document.body.append(host)
+  tree.innerHTML = words(src)
+  return new Promise((done, fail) => {
+    const until = Date.now() + 2700
+    const look = () => {
+      if (getComputedStyle(host).getPropertyValue('--sheet-read').trim()) return done('read')
+      if (Date.now() > until) return fail(new Error('no word of it'))
+      setTimeout(look, 50)
+    }
+    look()
   })
 }
 

@@ -130,6 +130,7 @@ fn goes_both_ways(room: &Room) {
         round: &|| room.goes(),
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
+        shown: &|| (),
         asked: &Vec::new,
         moved: &|_| (),
     };
@@ -159,12 +160,14 @@ fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round
     let room = Room::new(OUT_ALONE);
     room.doc("# One\n\nFirst.\n");
     let told = std::cell::RefCell::new(Vec::new());
+    let shown = std::cell::Cell::new(0);
     let around = Around {
         session: &room.session,
         pace: &QUICK,
         round: &|| room.goes(),
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
+        shown: &|| shown.set(shown.get() + 1),
         asked: &Vec::new,
         moved: &|plugin| told.borrow_mut().push(plugin.to_owned()),
     };
@@ -183,8 +186,10 @@ fn a_plugin_is_told_when_a_file_of_its_own_stands_another_way_and_not_each_round
     assert_eq!((turns(), turns()), (0, 0));
     std::thread::sleep(Duration::from_millis(20));
     room.writes("One.md", "# One\n\nMine again.\n");
+    shown.set(0);
     assert_eq!(turns(), 1, "it still waits, and says something else");
     assert_eq!(turns(), 0);
+    assert_eq!(shown.get(), 1, "the person looks again too, only then");
     room.writes("One.md", "# One\n\nFirst.\n");
     assert_eq!(turns(), 1, "it waits no more");
     assert_eq!(turns(), 0);
@@ -211,6 +216,7 @@ fn who_asks_for_a_round_waits_for_no_calm_and_is_told_what_it_did() {
         },
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
+        shown: &|| (),
         asked: &|| asked.take(),
         moved: &|_| (),
     };
@@ -261,6 +267,7 @@ fn asked_for_in_a_loop_it_does_no_more_than_one_and_another_plugin_is_not_kept_w
         },
         stands: &|now| assert_eq!(now, None),
         noted: &|| (),
+        shown: &|| (),
         asked: &|| asked.take(),
         moved: &|_| (),
     };

@@ -4,7 +4,9 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::linked::tests::linked_folder;
-use crate::mirror::{Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, foresee, let_go, round};
+use crate::mirror::{
+    Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, foresee, foresee_let_go, let_go, round,
+};
 use crate::pieces::Made;
 
 const HERE: &str = "dev_here";
@@ -204,7 +206,7 @@ impl Room {
             .collect();
         let told = rows
             .iter()
-            .map(|row| take_away(&self.home, &mut book, &self.root, row))
+            .map(|row| take_away(&self.home, &mut book, &self.root, row, &|_| Ok(())))
             .collect();
         if book != was {
             book.settle(&self.home, &was).unwrap();
@@ -1315,7 +1317,14 @@ fn stopped(room: &Room, doc: Option<&str>) -> Vec<Stood> {
         place: None,
     };
     let roots = BTreeMap::from([("m/out".to_owned(), room.root.clone())]);
-    let_go(&room.home, HERE, &what, false, &roots).unwrap()
+    let known = room.open();
+    let ahead = foresee_let_go(&known, std::slice::from_ref(&what), &roots, &|_| Ok(()));
+    let told = let_go(&room.home, HERE, (&what, false), &roots, &|_| Ok(())).unwrap();
+    // One left to do from before is told only by who does it.
+    if known.untold().next().is_none() {
+        assert_eq!(ahead, told, "what is shown before is what goes");
+    }
+    told
 }
 
 #[test]

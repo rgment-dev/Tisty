@@ -239,7 +239,20 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_mirroring::plugin_mirrors_stuck,
         #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::in_settings::plugin_mirrors_kept,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::in_settings::plugin_mirror_pause,
+        #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_next::mirror::setting::plugin_mirrored_yes,
+        crate::plugin_next::mirror::undoing::plugin_undone_yes,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::clashes::clash_shown,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::clashes::clash_settle,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::clashes::clashes_told,
+        #[cfg(tisty_flag = "plugin_api_next")]
+        crate::plugin_next::mirror::yeses::waiting_let,
         #[cfg(tisty_flag = "plugin_api_next")]
         crate::plugin_placed::plugin_placed,
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -665,6 +678,7 @@ pub(crate) fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         viewing::link_question_answered,
         recording::recording_asked,
         recording::recording_ended,
+        recording::recording_holds,
         recording::recording_taken,
         viewing::view_shown,
         viewing::view_fronted,

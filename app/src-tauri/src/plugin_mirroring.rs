@@ -29,6 +29,8 @@ use crate::{Session, held};
 mod bringing;
 mod turn;
 
+pub use bringing::takes_in;
+
 use crate::to_window::{ToWindow, wrote_in};
 use turn::{Ground, Ran, Stuck, Told, Waits};
 
@@ -331,6 +333,9 @@ fn going(app: &tauri::AppHandle, hears: &Receiver<Wake>, says: &Sender<Wake>) {
         round: &|| rounded(app, &session),
         stands: &|now| stands(app, now),
         noted: &|| noted(app),
+        shown: &|| {
+            let _ = ToWindow::PluginMirrors.everywhere(app);
+        },
         asked: &|| {
             let one = app.try_state::<Mirroring>();
             let asked = one.map(|one| std::mem::take(&mut *lock(&one.asked)));
@@ -349,6 +354,8 @@ struct Around<'a> {
     round: &'a dyn Fn() -> Ran,
     stands: &'a dyn Fn(Option<Stands>),
     noted: &'a dyn Fn(),
+    /// The book says nothing of what only waits, and who shows it to the person has to look again.
+    shown: &'a dyn Fn(),
     /// Who waits for the round that begins. One that comes meanwhile waits for the next.
     asked: &'a dyn Fn() -> Vec<Sender<Vec<Stood>>>,
     /// The files of that plugin no longer stand as they did.
@@ -436,6 +443,9 @@ impl Going {
                     (around.noted)();
                 }
                 let was = self.waits.take();
+                if !told.noted && was.as_ref() != Some(&told.waits) {
+                    (around.shown)();
+                }
                 for plugin in moved(was.as_ref(), &told.waits, &told.did) {
                     (around.moved)(plugin);
                 }

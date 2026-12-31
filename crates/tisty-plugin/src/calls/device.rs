@@ -10,8 +10,8 @@ pub const LONGEST_SECONDS: usize = 3_600;
 const RECORD: &str = "device.record";
 
 pub const FAMILY: Family = Family {
-    permissions: &[delicate(RECORD, Class::Risky)],
-    doors: &[asks("device.record", &[RECORD])],
+    permissions: &[delicate(RECORD, Class::Risky).ready()],
+    doors: &[asks("device.record", &[RECORD]).ready()],
 };
 
 /// What to record.

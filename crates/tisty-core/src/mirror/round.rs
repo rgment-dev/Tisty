@@ -183,7 +183,7 @@ pub fn foresee(home: &Path, book: &Book, things: &[Thing]) -> Vec<Foreseen> {
     let left = behind(&book, things, &acts);
     seen.extend(left.into_iter().filter_map(|(row, one, _)| {
         let there = match (&row.part, escapes(one.root, &row.at)) {
-            (Some(_), _) => parted::leaves(&mut ahead, &mut book, one.root, &row),
+            (Some(_), _) => parted::leaves(&mut ahead, &mut book, one.root, &row, ANY),
             (None, true) => Err(Why::Linked),
             (None, false) => as_left(&book, &row.at),
         };
@@ -429,9 +429,28 @@ pub(super) fn reached(one: &Thing) -> Result<(), Why> {
     Ok(())
 }
 
-fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
+/// What its file says now, once it may be looked at.
+pub(super) fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
     reached(one)?;
     on_disk(&one.at).map_err(|why| said(&why))
+}
+
+/// What was last known of its file, and how what goes to it ends its lines.
+pub(super) fn agreed<'b>(
+    book: &'b Book,
+    one: &Thing,
+    now: Option<&[u8]>,
+) -> (Option<&'b Row>, Finish) {
+    // Written from another document, the file is only what Tisty left there while nobody touched it since.
+    let base = book
+        .row(&one.at)
+        .filter(|row| row.doc == one.doc || now.is_some_and(|now| printed(now) == row.file));
+    let finish = match (base, now) {
+        (Some(row), _) => row.finish,
+        (None, Some(now)) => found(one.form, now),
+        (None, None) => one.born,
+    };
+    (base, made_plain(one, finish))
 }
 
 fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
@@ -440,16 +459,7 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         Err(why) => return Meant::waits(why),
     };
     let seen = now.as_deref().map(printed);
-    // Written from another document, the file is only what Tisty left there while nobody touched it since.
-    let base = book
-        .row(&one.at)
-        .filter(|row| row.doc == one.doc || seen.as_ref() == Some(&row.file));
-    let finish = match (base, &now) {
-        (Some(row), _) => row.finish,
-        (None, Some(now)) => found(one.form, now),
-        (None, None) => one.born,
-    };
-    let finish = made_plain(one, finish);
+    let (base, finish) = agreed(book, one, now.as_deref());
     let Ok(here) = one.form.written(one.words, finish) else {
         return Meant {
             there: seen,
@@ -627,7 +637,7 @@ fn left_behind<D: Desk>(
         .into_iter()
         .filter_map(|(row, one, now)| {
             let took = match round.stands(one, &row.at) {
-                Ok(()) => take(round.home, book, one.root, &row, &now),
+                Ok(()) => take(round.home, book, one.root, &row, &now, ANY),
                 Err(why) => Err(why),
             };
             let act = match took {
@@ -640,15 +650,49 @@ fn left_behind<D: Desk>(
         .collect()
 }
 
+/// Whether a file, or a piece of one, may be taken away. Asked only of one that would go, right before.
+pub type LetsGo<'a> = &'a dyn Fn(&Row) -> Result<(), Why>;
+
+/// For who was already asked.
+const ANY: LetsGo<'static> = &|_| Ok(());
+
+/// The same as `let_go` of each of these, with nothing written nor kept.
+pub fn foresee_let_go(
+    book: &Book,
+    what: &[Pause],
+    roots: &BTreeMap<String, PathBuf>,
+    lets: LetsGo<'_>,
+) -> Vec<Stood> {
+    let mut book = book.clone();
+    book.resumed();
+    let (all, none) = (book.clone(), BTreeSet::new());
+    let mut ahead = parted::Ahead::default();
+    let each = what.iter().flat_map(|what| letting(&all, what, roots));
+    gone_over(each.collect(), |one| {
+        let there = one.root(&none).and_then(|root| match &one.row.part {
+            Some(_) => parted::leaves(&mut ahead, &mut book, root, one.row, lets),
+            None if escapes(root, &one.row.at) => Err(Why::Linked),
+            None => let_as_left(&book, one.row, lets),
+        });
+        let act = match there {
+            Ok(None) => return None,
+            Ok(Some(_)) => Act::Leave,
+            Err(why) => Act::Wait(why),
+        };
+        Some(left(one.row, act))
+    })
+}
+
 /// Stops what the person let go of here, and takes away the files it left, those of before too. One somebody changed
 /// since stays, and so does one whose folder, which `roots` gives by what `signed` says, is not here. What does not go
-/// there any more, `goes` says, is not stopped: it would not come back if one day it did.
+/// there any more, `goes` says, is not stopped: it would not come back if one day it did. `lets` says whether a file may
+/// be taken away.
 pub fn let_go(
     home: &Path,
     here: &str,
-    what: &Pause,
-    goes: bool,
+    (what, goes): (&Pause, bool),
     roots: &BTreeMap<String, PathBuf>,
+    lets: LetsGo<'_>,
 ) -> Result<Vec<Stood>, Unread> {
     let _going = going(home)?;
     // Stopped first: cut halfway, nothing writes again what was just taken away.
@@ -664,8 +708,11 @@ pub fn let_go(
     let untold: Vec<Stood> = untold
         .map(|row| left(row, Act::Wait(Why::Moving)))
         .collect();
+    let mut went = BTreeSet::new();
     let known = book.clone();
-    let mut told = taken_all(home, &mut book, letting(&known, what, roots));
+    let mut told = gone_over(letting(&known, what, roots), |one| {
+        one.taken(home, &mut book, &mut went, lets)
+    });
     told.extend(untold);
     if book != was {
         let failed = |why: Fault| Unread::Io(why.to_string());
@@ -675,13 +722,15 @@ pub fn let_go(
 }
 
 /// A piece that keeps another from opening its file goes once that one is gone, so those are gone over again.
-fn taken_all(home: &Path, book: &mut Book, mut all: Vec<Letting>) -> Vec<Stood> {
-    let mut went = BTreeSet::new();
+fn gone_over<'a>(
+    mut all: Vec<Letting<'a>>,
+    mut take: impl FnMut(&Letting<'a>) -> Option<Stood>,
+) -> Vec<Stood> {
     let mut told = Vec::new();
     loop {
         let many = all.len();
         let mut waits = Vec::new();
-        all.retain(|one| match one.taken(home, book, &mut went) {
+        all.retain(|one| match take(one) {
             Some(stood) if stood.act == Act::Wait(Why::Runs) => {
                 waits.push(stood);
                 true
@@ -731,20 +780,33 @@ fn letting<'a>(
 }
 
 impl Letting<'_> {
-    /// `went` are the files taken away so far: the book may know one by two names, or by several pieces.
-    fn taken(&self, home: &Path, book: &mut Book, went: &mut BTreeSet<String>) -> Option<Stood> {
+    /// The folder it is in, once it is there to be looked at. `went` are the files taken away so far: the book may know
+    /// one by two names, or by several pieces.
+    fn root(&self, went: &BTreeSet<String>) -> Result<&Path, Why> {
         let at = &self.row.at;
-        let name = one_name(at);
-        let took = match (self.root, self.gone) {
+        match (self.root, self.gone) {
             // The only file it had: thrown away, or on a disk that is not here.
             (Some(_), 1) => Err(Why::Gone),
             // It was there a moment ago: forgotten now, nobody would keep it once its disk is back.
-            (Some(_), 0) if self.there && !went.contains(&name) && !at.exists() => {
+            (Some(_), 0) if self.there && !went.contains(&one_name(at)) && !at.exists() => {
                 Err(Why::NoPlace)
             }
-            (Some(root), 0) => take(home, book, root, self.row, &[]),
+            (Some(root), 0) => Ok(root),
             _ => Err(Why::NoPlace),
-        };
+        }
+    }
+
+    fn taken(
+        &self,
+        home: &Path,
+        book: &mut Book,
+        went: &mut BTreeSet<String>,
+        lets: LetsGo<'_>,
+    ) -> Option<Stood> {
+        let at = &self.row.at;
+        let name = one_name(at);
+        let root = self.root(went);
+        let took = root.and_then(|root| take(home, book, root, self.row, &[], lets));
         let act = match took {
             Ok(true) => Act::Leave,
             Ok(false) => return None,
@@ -791,10 +853,22 @@ fn as_left(book: &Book, at: &Path) -> Result<Option<String>, Why> {
     }
 }
 
-fn take(home: &Path, book: &mut Book, root: &Path, row: &Row, now: &[&Path]) -> Result<bool, Why> {
+fn let_as_left(book: &Book, row: &Row, lets: LetsGo<'_>) -> Result<Option<String>, Why> {
+    let print = as_left(book, &row.at)?;
+    print.map(|print| lets(row).map(|()| print)).transpose()
+}
+
+fn take(
+    home: &Path,
+    book: &mut Book,
+    root: &Path,
+    row: &Row,
+    now: &[&Path],
+    lets: LetsGo<'_>,
+) -> Result<bool, Why> {
     match row.part {
-        Some(_) => parted::take_away(home, book, root, row),
-        None => take_away(home, book, root, &row.at, now),
+        Some(_) => parted::take_away(home, book, root, row, lets),
+        None => take_away(home, book, root, row, now, lets),
     }
 }
 
@@ -804,10 +878,12 @@ fn take_away(
     home: &Path,
     book: &mut Book,
     root: &Path,
-    at: &Path,
+    row: &Row,
     now: &[&Path],
+    lets: LetsGo<'_>,
 ) -> Result<bool, Why> {
-    let print = as_left(book, at)?;
+    let at = row.at.as_path();
+    let print = let_as_left(book, row, lets)?;
     let there: Result<Vec<_>, Fault> = now.iter().map(|one| on_disk(one)).collect();
     let there = there.map_err(|why| said(&why))?;
     let took = linked::remove(home, &mut Unnoted, root, at, Some(&print));

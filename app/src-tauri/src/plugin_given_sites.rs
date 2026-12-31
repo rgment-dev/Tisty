@@ -14,6 +14,7 @@ use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::network::{LOCAL, LONGEST_ADDRESS, NetworkAskSite, SITE, SiteGiven};
 use tisty_plugin::calls::things::Outcome;
 use tisty_plugin::calls::{Fault, Refused};
+use tisty_plugin::manifest::at_home;
 use tisty_plugin::record::Installed;
 use ulid::Ulid;
 use url::{Host, Url};
@@ -26,8 +27,6 @@ use crate::{Answer, Refusal, Session, held};
 /// As `Paths::plugin_given_sites` has it.
 const KEPT: &str = "addon-given-sites";
 const MOST: usize = 50;
-/// Names a router or this computer gives, which mean nothing out on the internet.
-const AT_HOME: &[&str] = &[".local", ".lan", ".home.arpa", ".internal"];
 
 fn locked<T>(one: &Mutex<T>) -> MutexGuard<'_, T> {
     one.lock().unwrap_or_else(PoisonError::into_inner)
@@ -152,9 +151,7 @@ pub fn address(said: &str) -> Option<Url> {
 
 fn sounds_home(at: &Url) -> bool {
     match at.host() {
-        Some(Host::Domain(name)) => {
-            !name.contains('.') || AT_HOME.iter().any(|end| name.ends_with(end))
-        }
+        Some(Host::Domain(name)) => !name.contains('.') || at_home(name),
         Some(_) => home::says(at) == Some(Side::Home),
         None => false,
     }
