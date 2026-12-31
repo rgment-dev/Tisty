@@ -6,6 +6,7 @@ use ulid::Ulid;
 
 use super::super::asked::text;
 use super::super::jsonrpc::told;
+pub(crate) use super::super::kept::naming_tasks::ask_to_reopen;
 use super::super::{Refused, history, hitch, moved, opened, unticked, when};
 use super::chores::{seen_task, still_in_sight};
 use tisty_core::api::tasks::mother::{self, Unpublished};
@@ -685,19 +686,4 @@ fn not_to_reopen(state: &State, task: &tisty_core::model::Task) -> Option<Refuse
         )));
     }
     None
-}
-
-/// Where an agent meets a closed task's wall is where it learns it may ask for it back.
-pub(crate) fn ask_to_reopen(task: &tisty_core::model::Task) -> &'static str {
-    let askable = task.status == tisty_core::model::Status::Done
-        && !task.hidden
-        && task.reopen_asked.is_none()
-        && !task.left_closed;
-    match askable {
-        true => {
-            " If it closed too soon or what it delivered failed, ask to reopen it with \
-             `task_resolve` (`outcome: \"reopen\"`)."
-        }
-        false => "",
-    }
 }

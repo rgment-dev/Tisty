@@ -1,5 +1,6 @@
 pub(super) mod asked;
 pub(super) mod doc_names;
+pub(super) mod dropped_tasks;
 pub(super) mod each;
 pub(super) mod ended;
 pub(super) mod folders;
@@ -9,6 +10,7 @@ pub(super) mod layer_refs;
 pub(super) mod lists;
 pub(super) mod masked;
 pub(super) mod mistaken;
+pub(super) mod naming_tasks;
 pub(super) mod parting;
 pub(super) mod placing;
 pub(super) mod quoting;
