@@ -33,6 +33,7 @@ function laid(id) {
   for (const one of readdirSync(TEMPLATE)) if (!NOT_ITS_OWN.has(one)) cpSync(join(TEMPLATE, one), join(folder, one), { recursive: true });
   cpSync(KIT, join(folder, "sdk"), { recursive: true });
   cpSync(join(SAMPLES, id), folder, { recursive: true });
+  lay(join(folder, "sdk"));
   const template = JSON.parse(readFileSync(join(TEMPLATE, "package.json"), "utf8")).name;
   const { version } = JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8"));
   for (const one of ["package.json", "package-lock.json"]) {
@@ -47,6 +48,7 @@ function laid(id) {
 // Tisty reads each package as it will with the next minor on, and not only as an author's own check can.
 process.env.TISTY_FLAGS = "plugin_api_next";
 const { checked, judgedBy } = await import(pathToFileURL(join(KIT, "check.mjs")).href);
+const { lay } = await import(pathToFileURL(join(KIT, "kit.mjs")).href);
 const judge = judgedBy("cargo", ["run", "-q", "-p", "tisty-check-plugin", "--"], ROOT);
 const wrong = [];
 for (const id of named.length > 0 ? named : all) {

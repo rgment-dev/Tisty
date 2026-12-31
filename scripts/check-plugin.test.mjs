@@ -1966,14 +1966,65 @@ test("the kit of the next minor", async (t) => {
     const create = [{ id: "letter", title: "New letter", starts: [START] }];
     const when = { filter: { fields: { state: "draft" } }, folder: "chosen", mirror: "kept" };
     const bars = [{ id: "send", title: "Send", where: "doc", command: "add", when }];
-    const adding = (more) => ({ ...MANIFEST, contributes: { ...MANIFEST.contributes, commands: [COMMAND], trees, cards, create, bars, ...more } });
+    const adding = (more, api = "1.1.0") => ({ ...MANIFEST, api, contributes: { ...MANIFEST.contributes, commands: [COMMAND], trees, cards, create, bars, ...more } });
     assert.deepEqual(untypedNext(NEXT, adding()), []);
     for (const [more, why] of [
       [{ cards: [{ ...CARD, root: "elsewhere" }] }, /elsewhere/],
       [{ bars: [{ ...bars[0], when: { filter: { folder: "f" } } }] }, /folder/],
       [{ bars: [{ ...bars[0], when: { mirror: "gone" } }] }, /gone/],
     ]) assert.match(untypedNext(NEXT, adding(more)).join("\n"), why);
-    assert.match(untyped(ROOT, adding()).join("\n"), /chosen/);
+    for (const said of [untyped(ROOT, adding()), untypedNext(NEXT, adding({}, "1.0.0"))]) assert.match(said.join("\n"), /chosen/);
+  });
+
+  await t.test("leaves a plugin the types of the API it asks for, and brings those of 1.1 when it asks for it", async () => {
+    const [{ updated: updatedNext }, { misled, offered }, { grown, misledIn, newer }] = await Promise.all(["update.mjs", "kit.mjs", "check.mjs"].map(its));
+    const { kit, publish, from } = publishedKit("with its types", { "rules.json": apiIs("1.1.0") });
+    rmSync(kit, { recursive: true });
+    cpSync(folder, kit, { recursive: true });
+    publish("plugin-api-v1.1.0");
+    const plugin = join(NEXT, "stays");
+    const sdk = join(plugin, "sdk");
+    const asks = (api) => write(plugin, { "manifest.json": JSON.stringify({ ...MANIFEST, api }) });
+    const types = () => /types\/(.*)\.d\.ts/.exec(textOf(sdk, "api.d.ts"))[1];
+    const template = join(ROOT, "npm/create-plugin/template/sdk");
+    cpSync(template, sdk, { recursive: true });
+    asks("1.0.0");
+    write(plugin, { "src/late.ts": 'call("clock.list", {});' });
+
+    assert.equal(updated(sdk, { from }).is, "brought", "by the update npm carries now");
+    assert.deepEqual([types(), touched(sdk), misled(sdk)], ["1.0", [], false]);
+    assert.equal(textOf(sdk, "types/1.0.d.ts"), textOf(template, "api.d.ts"));
+    assert.match(offered(sdk), /1\.1\.0 is out: .*"api": "1\.1\.0" and "tisty": ">=1\.62\.0"/);
+    assert.match(newer(plugin, { ...MANIFEST, api: "1.0.0" }).join("\n"), /uses clock\.list, which came with the API 1\.1/);
+
+    asks("1.1.0");
+    assert.match(misledIn(plugin).join("\n"), /types of the API 1\.1\.0.*npm run update/);
+    assert.deepEqual(updatedNext(sdk, { from }), { is: "brought", ref: "plugin-api-v1.1.0", changed: ["api.d.ts"] });
+    assert.deepEqual([types(), misledIn(plugin), offered(sdk)], ["1.1", [], undefined]);
+    assert.deepEqual(updatedNext(sdk, { from }), { is: "current", ref: "plugin-api-v1.1.0" });
+    assert.match(grown(plugin, { ...MANIFEST, api: "1.1.0" }).join("\n"), /has more fields since then/);
+
+    asks("1.0.0");
+    const { publish: publishOlder, from: older } = publishedKit("before its types", { "rules.json": apiIs("1.0.0") });
+    publishOlder("plugin-api-v1.0.0");
+    assert.deepEqual(updatedNext(sdk, { from: older }), { is: "ahead", ref: "plugin-api-v1.0.0", led: true });
+    assert.equal(types(), "1.0");
+    writeFileSync(join(sdk, "api.d.ts"), "mine");
+    assert.deepEqual(updatedNext(sdk, { from }).edited, ["api.d.ts"]);
+  });
+
+  await t.test("holds to the types of each API", async () => {
+    const { lay } = await its("kit.mjs");
+    const at = write(join(NEXT, "typed"), {});
+    cpSync(folder, join(at, "sdk"), { recursive: true });
+    const { compilerOptions } = JSON.parse(readFileSync(join(ROOT, "npm/create-plugin/template/tsconfig.json"), "utf8"));
+    write(at, { "tsconfig.json": JSON.stringify({ compilerOptions: { ...compilerOptions, types: [] }, include: ["sdk/*.ts"] }) });
+    const compiler = join(ROOT, "node_modules", "typescript", "bin", "tsc");
+    for (const api of ["1.0.0", "1.1.0"]) {
+      lay(join(at, "sdk"), api);
+      const said = spawnSync(process.execPath, [compiler, "-p", at, "--pretty", "false"], { encoding: "utf8" });
+      assert.equal(said.status, 0, `${api}: ${said.stdout}${said.stderr}`);
+    }
   });
 
   await t.test("is written over an older one, and never where npm publishes from nor over what is no kit", () => {

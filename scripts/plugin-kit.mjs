@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { KIT as LIST, printsOf } from "../npm/create-plugin/template/sdk/kit.mjs";
 import { doingOf, doorsOf, gainedOf, indexOf, numbersOf, pageOf, typesOf, waitsOf } from "./plugin-contract.mjs";
 import { straysIn } from "./plugin-contract-standard.mjs";
@@ -170,17 +170,24 @@ function patched(folder) {
 }
 
 /** The sdk/ of the template with the next minor in it, for whoever builds a plugin over what is not out yet. Never the one npm carries. */
-function writeNext(folder) {
+async function writeNext(folder) {
   const within = relative(join(ROOT, "npm"), folder);
   if (!within.startsWith("..") && !isAbsolute(within)) throw new Error("the kit of the next minor goes nowhere npm publishes from");
   if (existsSync(folder) && readdirSync(folder).length > 0 && !existsSync(join(folder, LIST))) throw new Error(`${folder} holds something that is not a kit`);
   const contract = JSON.parse(told("--contract", FLAG));
-  const { [LIST]: _, ...kit } = kitOf(contract, told("--rules", FLAG));
+  const { [LIST]: _, "api.d.ts": types, ...kit } = kitOf(contract, told("--rules", FLAG));
+  const minorOf = (version) => version.split(".", 2).join(".");
+  // Each API keeps the types it came out with: a plugin that stays in one checks with what Tisty gives it.
+  const before = minorOf(JSON.parse(plain(join(KIT, LIST))).api);
+  Object.assign(kit, { [`types/${before}.d.ts`]: plain(join(KIT, "api.d.ts")), [`types/${minorOf(contract.info.version)}.d.ts`]: types });
   // The patch brings files of its own, and does not go over those of an older kit.
   rmSync(folder, { recursive: true, force: true });
   cpSync(KIT, folder, { recursive: true });
+  mkdirSync(join(folder, "types"));
   for (const [name, text] of Object.entries(kit)) writeFileSync(join(folder, name), text);
   patched(folder);
+  const { lay } = await import(pathToFileURL(join(folder, "kit.mjs")).href);
+  lay(folder, before);
   writeFileSync(join(folder, LIST), listOf(contract, printsOf(folder)));
   console.log(`ok the kit of ${contract.info.version} written in ${folder}`);
 }
@@ -193,7 +200,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && pagesAt > 0) {
   writePages(resolve(process.argv[pagesAt + 1]));
 } else if (process.argv[1] === fileURLToPath(import.meta.url) && nextAt > 0) {
   if (!process.argv[nextAt + 1]) throw new Error("name the folder for the kit: node scripts/plugin-kit.mjs --next <folder>");
-  writeNext(resolve(process.argv[nextAt + 1]));
+  await writeNext(resolve(process.argv[nextAt + 1]));
 } else if (process.argv[1] === fileURLToPath(import.meta.url) && packageAt > 0) {
   if (!process.argv[packageAt + 1]) throw new Error("name the folder for the package: node scripts/plugin-kit.mjs --package <folder>");
   writePackage(resolve(process.argv[packageAt + 1]));

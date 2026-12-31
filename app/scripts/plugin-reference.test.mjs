@@ -225,7 +225,7 @@ test("what waits for the next API says what that one declares", { skip: !Object.
     const wrote = spawnSync(process.execPath, [join(root, "scripts", "plugin-kit.mjs"), "--next", folder], { cwd: root, encoding: "utf8" });
     assert.equal(wrote.status, 0, wrote.stderr);
     const read = (name) => readFileSync(join(folder, name), "utf8");
-    const next = declaredIn(read("api.d.ts"));
+    const next = declaredIn(read(`types/${JSON.parse(read("kit.json")).api.split(".", 2).join(".")}.d.ts`));
     const held = JSON.parse(read("rules.json"));
     for (const [code, words] of Object.entries(written)) assert.deepEqual(amissAhead(next, held, words), [], code);
 
