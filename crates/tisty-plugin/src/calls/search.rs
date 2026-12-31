@@ -13,9 +13,15 @@ pub const MOST_FOUND: usize = 50;
 #[serde(deny_unknown_fields)]
 pub struct DocsSearch {
     #[cfg_attr(
-        feature = "contract",
+        all(feature = "contract", not(tisty_flag = "plugin_api_next")),
         schemars(
             description = "The words to find, every one of them, with a \"quoted phrase\" whole. Blank, it finds nothing."
+        )
+    )]
+    #[cfg_attr(
+        all(feature = "contract", tisty_flag = "plugin_api_next"),
+        schemars(
+            description = "The words to find, every one of them, with a \"quoted phrase\" whole. Blank, it finds nothing, except in titles alone, where it gives those changed last."
         )
     )]
     pub query: Sought<LONGEST_QUERY>,

@@ -17,15 +17,17 @@
         "invalid": "What you send is not what that call takes. `data.field` names it.",
         "missing": "What it names doesn't exist or is out of the plugin's reach.",
         "unfit": "That call can't be watched.",
-        "too-big": "What you send passes the limit.",
-        "full": "There are too many watches."
+        "too-big": "What you send passes the limit, or the whole response, with all its pages, does.",
+        "full": "There are too many watches.",
+        "busy": "It kept changing while Tisty read it, or what your plugin may read changed meanwhile. Try again in a moment."
       }
     },
     "live.changed": {
       "since": "1.1.0",
       "does": "Brings what your plugin watches, the first time and when it changes.",
       "notes": [
-        "While your page has not answered one, the next changes are told together."
+        "While your page has not answered one, the next changes are told together.",
+        "If your page answers one with an error, Tisty does not tell that change again. Only with `busy` does it send everything again, a second later."
       ],
       "params": {
         "watch": "Which watch it is, as `live.watch` named it.",

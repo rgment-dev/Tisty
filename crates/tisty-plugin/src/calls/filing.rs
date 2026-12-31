@@ -21,7 +21,9 @@ pub const FAMILY: Family = Family {
     ],
     doors: &[
         writes("docs.setFields", &[ORGANIZE]).ready(),
-        writes("docs.move", &[ORGANIZE]).ready(),
+        writes("docs.move", &[ORGANIZE])
+            .may(&["docs.locked"])
+            .ready(),
         writes("docs.createFolder", &[ORGANIZE]).ready(),
         writes("docs.removeEntries", &[WRITE]).ready(),
     ],
@@ -58,7 +60,7 @@ pub struct FieldsOf {
     /// The tags to put on it, without #.
     #[serde(default)]
     pub add_tags: Maybe<Few<Line<LONGEST_TAG>, MOST_TAGS>>,
-    /// The tags to take off it, without #. One written in its words is not taken off.
+    /// The tags to take off it, without #. One written in its words cannot be taken off, and naming it refuses the whole call.
     #[serde(default)]
     pub remove_tags: Maybe<Few<Line<LONGEST_TAG>, MOST_TAGS>>,
 }

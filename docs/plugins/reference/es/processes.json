@@ -24,7 +24,8 @@
         "changed": "El lugar ahora lleva a otra parte, así que la persona tiene que elegirlo de nuevo, o el archivo cambió mientras se leía.",
         "not-running": "El lugar está en una distribución de Linux que no está en ejecución.",
         "too-big": "Los scripts son más largos de lo que admite una pregunta, o un archivo es más largo de lo que puede ser un script.",
-        "full": "El plugin tiene demasiados scripts aprobados."
+        "full": "El plugin tiene demasiados scripts aprobados.",
+        "busy": "Tu plugin ya está preguntando, o la persona tiene otra pregunta delante."
       }
     },
     "processes.list": {

@@ -384,7 +384,7 @@ pub struct Fetched {
         feature = "contract",
         schemars(
             extend("x-tisty-since" = "1.1"),
-            description = "What it said, in the form asked for, and then body is empty. Null when no form was asked for, or when the answer does not come in it or passes answerBytes: body tells then what it said."
+            description = "What it said, in the form asked for, and then body is empty. Null when no form was asked for, or when the answer does not come in it, passes answerBytes, or passes the 8 MB that markdown, events and data take: body tells then what it said."
         )
     )]
     pub content: Option<FileContent>,

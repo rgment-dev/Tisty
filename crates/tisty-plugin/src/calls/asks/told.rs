@@ -49,7 +49,7 @@ const RUNS: &str = "They read it whole every time, with what it is sent and the 
 const NOT_RUN: &str =
     "This computer has nothing that runs that kind of script. It is told before anyone is asked.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const NOT_RUN: &str = "This computer has nothing that runs that kind of script, or the person gave no folder under that name, or it is not there now. It is told before anyone is asked.";
+const NOT_RUN: &str = "With no place, this computer has nothing that runs that kind of script. With one, the person gave no folder under that name, or it is not there now. It is told before anyone is asked.";
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const TOO_BIG: &str = "The script passes 64 KB.";
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -57,7 +57,7 @@ const TOO_BIG: &str = "The script passes 64 KB, or what it is sent passes 1 MB."
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const UNFIT: &str = "The script holds a password or a key Tisty knows, or ends a line in a way the person would not see.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const UNFIT: &str = "The script holds a password or a key Tisty knows, or ends a line in a way the person would not see; or its place is no folder, or its Linux distribution runs no script of that kind.";
+const UNFIT: &str = "The script holds a password or a key Tisty knows, or ends a line in a way the person would not see; or its place is no folder, or nothing there runs a script of that kind.";
 
 impl Described for ProcessesRun {
     const ASKS_THE_PERSON: bool = true;

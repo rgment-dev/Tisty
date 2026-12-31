@@ -285,7 +285,7 @@ pub struct Filter {
     /// The id of a document, for its pages.
     #[serde(default)]
     pub parent: Maybe<Text<LONGEST_DOC_ID>>,
-    /// Any of these types, as docs.get tells each in kind.
+    /// Any of these types: one of Tisty, one that a plugin writes, or doc for a document of none. One of another plugin's type is not taken for doc here, though docs.get tells doc as its kind.
     #[serde(default)]
     pub kinds: Maybe<Few<Text<LONGEST_KIND>, MOST_KINDS>>,
     /// The tags it wears, all of them, without #.
@@ -306,7 +306,7 @@ pub struct Filter {
     /// What else a field may say, by its name, beside what fields asks of it: words or patterns, up to 20, or none. A document where it says anything else is held, neither in nor out, as a later version may write what this one does not know. So is one where it says two things that fit what fields or marked ask of it.
     #[serde(default)]
     pub beside: Maybe<Named<Few<Line<LONGEST_WANTED>, MOST_WAYS>, MOST_WANTED>>,
-    /// The fields that tell which document goes before the others of its group. It leaves none out.
+    /// The fields that tell which document goes before the others of its group in a tree. It leaves none out, and changes nothing in docs.list, docs.search or links.getNetwork.
     #[serde(default)]
     pub head: Maybe<Named<FieldWanted, MOST_WANTED>>,
 }

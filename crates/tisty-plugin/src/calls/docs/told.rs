@@ -111,7 +111,7 @@ const DRAWS: &str = draws!();
 #[cfg(tisty_flag = "plugin_api_next")]
 const DRAWS: &str = concat!(
     draws!(),
-    " Entries go by the ids docs.listEntries gives, and with no print they are drawn as they are now."
+    " Entries go by the ids docs.listEntries gives, and with no print they are drawn as they are now. htmlCharacters counts the bytes of the HTML before its diagrams are drawn, so what arrives may be longer, and the first item comes whole even when it alone passes it."
 );
 
 #[cfg(not(tisty_flag = "plugin_api_next"))]
@@ -543,6 +543,11 @@ impl Described for DocsAppend {
                 "The document, or what holds it, is locked or archived.",
             ),
             (Refused::TooBig, "The document would pass 500 KB."),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            (
+                Refused::Full,
+                "Too much of the plugin waits for the person already.",
+            ),
             (
                 Refused::Unfit,
                 "The document also lives outside Tisty, waits for the person to keep a shorter version, takes only entries, or would turn into another type.",
@@ -637,6 +642,11 @@ impl Described for DocsCreate {
             ),
             (Refused::Locked, "The folder is locked or archived."),
             (Refused::TooBig, "The document would pass 500 KB."),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            (
+                Refused::Full,
+                "Too much of the plugin waits for the person already.",
+            ),
             (
                 Refused::Unfit,
                 "The text claims a type that is not the plugin's own, or the folder takes no such document.",

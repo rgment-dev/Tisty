@@ -218,7 +218,10 @@ export type Refusal =
   | "absent"
   /** What it names is not running, and Tisty does not start it only to read it. */
   | "not-running"
-  /** The person turned off in Settings what this call needs. */
+  /**
+   * The person turned off in Settings what this call needs. Only a call that names it among its own
+   * refusals says it.
+   */
   | "off"
   /** The person said no, so nothing was done. Do not ask again by yourself. */
   | "declined";
@@ -390,15 +393,16 @@ export interface TistyMethods
    * inside Tisty needs files.attached for a preview and files.attached-content for the rest, and is
    * hidden with anything that uses it and the person hid from plugins. Passwords and keys come
    * covered, and veiled counts them. With secrets.pass the person is asked, however long they take,
-   * whether they come covered, are left out or come as they are, and what they say holds until the
-   * file changes: once they come as they are, veiled no longer counts them. It covers what it
-   * knows, and a password made of common words may still show. The name of a file kept inside Tisty
-   * holds a short print of all it says, so a very weak password that is the only thing covered
-   * could be guessed from it. The print tells whether that file changed on this computer, and
-   * serves for nothing else. Bytes that read as text come covered too, and a file that mixes two
-   * ways to write letters is refused when one of them would uncover something. Permission
-   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky) or
-   * `files.attached-content` (risky). Part of it needs `secrets.pass` (critical) too. Since 1.1.
+   * whether they come covered, are left out or come as they are, and what they say holds for that
+   * file while the page stays open and the file does not change, unless they choose to keep it for
+   * longer: once they come as they are, veiled no longer counts them. It covers what it knows, and
+   * a password made of common words may still show. The name of a file kept inside Tisty holds a
+   * short print of all it says, so a very weak password that is the only thing covered could be
+   * guessed from it. The print tells whether that file changed on this computer, and serves for
+   * nothing else. Bytes that read as text come covered too, and a file that mixes two ways to write
+   * letters is refused when one of them would uncover something. Permission `files.pick` (medium)
+   * or `files.attached` (medium) or `files.read` (risky) or `files.attached-content` (risky). Part
+   * of it needs `secrets.pass` (critical) too. Since 1.1.
    */
   "files.read": { args: FilesReadArgs; value: FileRead };
   /**
@@ -424,12 +428,13 @@ export interface TistyMethods
   "docs.setFields": { args: DocsSetFieldsArgs; value: Settled };
   /**
    * Moves documents to a folder, changes their order or puts them away. All of them, or none. The
-   * person is told once, with a way to undo it. One an assistant obeys goes only for a plugin let
-   * into the folder of assistants itself, and the person is shown first where it goes and who reads
-   * it there: then nothing of the call is done before they say yes, and there is no undo. With no
-   * click or key of the person, a plugin with reviews.propose leaves it waiting for them, and the
-   * answer names it in review; they read it as it would be when they open it. Permission
-   * `docs.organize` (medium). Since 1.1.
+   * person is told once, with a way to undo it. Taking one out of the archive needs docs.locked
+   * too: without it, it is out of the reach of the plugin. One an assistant obeys goes only for a
+   * plugin let into the folder of assistants itself, and the person is shown first where it goes
+   * and who reads it there: then nothing of the call is done before they say yes, and there is no
+   * undo. With no click or key of the person, a plugin with reviews.propose leaves it waiting for
+   * them, and the answer names it in review; they read it as it would be when they open it.
+   * Permission `docs.organize` (medium). Part of it needs `docs.locked` (medium) too. Since 1.1.
    */
   "docs.move": { args: DocsMoveArgs; value: Settled };
   /**
@@ -765,7 +770,8 @@ export interface TistyMethods
    * never opened, whether it is there or not: a document, a task, a file, a picture or a sound is a
    * link with the words written in the text, a widget is its code, and nothing is asked of the
    * internet. Put it on the page as it comes. A text said little by little is drawn whole again
-   * each time. No permission. Since 1.1.
+   * each time. htmlCharacters counts the bytes of the HTML before its diagrams are drawn, so what
+   * arrives may be longer. No permission. Since 1.1.
    */
   "texts.draw": { args: TextsDrawArgs; value: TextDrawn };
   /**
@@ -812,8 +818,10 @@ export interface TistyMethods
    * stands for. A note among the words of a day keeps its paper, its color, its tilt and its pin or
    * tape. The headings are left out: docs.listEntries says them. Takes no words of the plugin, only
    * entries. Entries go by the ids docs.listEntries gives, and with no print they are drawn as they
-   * are now. Permission `docs.read` (minimal) or `docs.private` (risky). Part of it needs
-   * `docs.locked` (medium) too. Since 1.0.
+   * are now. htmlCharacters counts the bytes of the HTML before its diagrams are drawn, so what
+   * arrives may be longer, and the first item comes whole even when it alone passes it. Permission
+   * `docs.read` (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too.
+   * Since 1.0.
    */
   "docs.draw": { args: DocsDrawArgs; value: DocDrawn };
   /**
@@ -1047,7 +1055,10 @@ export interface PluginMethods
   "clock.rang": { args: ClockRangArgs; value: null };
   /**
    * Brings what the plugin watches, the first time and each time it changes. While the page has not
-   * answered one, the next ones are told together, and none is lost. No permission. Since 1.1.
+   * answered one, the next ones are told together, and nothing is missed for being slow. One the
+   * page answers with an error is not told again, except with busy: then all of it is told again,
+   * whole, a second later. The watch ends when what there is to tell does not fit in one message.
+   * No permission. Since 1.1.
    */
   "live.changed": { args: LiveChangedArgs; value: null };
   /**

@@ -211,7 +211,13 @@ impl Described for CardCopyPath {
                 Refused::Invalid,
                 "The kind is not one of these, or path is not a text.",
             ),
+            #[cfg(not(tisty_flag = "plugin_api_next"))]
             (Refused::Failed, "The clipboard did not take it."),
+            #[cfg(tisty_flag = "plugin_api_next")]
+            (
+                Refused::Failed,
+                "The clipboard did not take it, or Tisty could not look in that place.",
+            ),
         ],
         limits: &[],
     };

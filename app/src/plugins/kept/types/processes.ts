@@ -54,7 +54,8 @@ export interface ProcessEnded extends Before.ProcessEnded {
   readonly output: ProcessOutput | null;
   /**
    * How many lines of what it wrote, to either, hold a password or a key Tisty knows. They come
-   * covered. Tisty does not tell which.
+   * covered. When that is not enough, all it wrote there comes empty and counts as one at least.
+   * Tisty does not tell which.
    */
   readonly veiled: number;
 }
@@ -66,7 +67,10 @@ export interface ProcessOutput {
    * middle of a word.
    */
   readonly cut: boolean;
-  /** The words, up to 1 MB, as they were written. */
+  /**
+   * The words, up to 1 MB, as they were written, but for the lines that come covered. Empty when a
+   * password or a key Tisty knows could not be covered line by line.
+   */
   readonly text: string;
 }
 

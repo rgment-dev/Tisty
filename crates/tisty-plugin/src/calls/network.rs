@@ -39,11 +39,11 @@ pub enum AnswerForm {
     Text,
     /// Its bytes, as of an image or any other file.
     Bytes,
-    /// Its words as Markdown, also from a page of HTML: a long one comes in parts.
+    /// Its words as Markdown, also from a page of HTML, when they are up to 8 MB: a long one comes in parts.
     Markdown,
-    /// What a calendar holds.
+    /// What a calendar of up to 8 MB holds.
     Events,
-    /// Its values, from JSON, JSONL, TOML and XML: a tag of XML comes with its attributes and what is inside.
+    /// Its values, from JSON, JSONL, TOML and XML of up to 8 MB: a tag of XML comes with its attributes and what is inside.
     Data,
 }
 

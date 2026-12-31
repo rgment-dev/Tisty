@@ -93,7 +93,8 @@
         "Each response holds up to 20 entries and 8 million characters. To get what is left, repeat the call with the same `entries` and the value of `next` in `after`. This call can take up to 30 seconds.",
         "The page can show an image and play an audio or a video, but cannot read their bytes. It may learn the size of what it shows and the length of what it plays.",
         "The page that draws a block for a document (`picture`) cannot make this call.",
-        "A locked or archived document can be read only with `docs.locked`."
+        "A locked or archived document can be read only with `docs.locked`.",
+        { "since": "1.1.0", "said": "The 8 million counts bytes, so an accented letter counts as two, and it is measured before the diagrams are drawn: a response may be longer. If the first item alone passes it, it comes whole." }
       ],
       "params": {
         "id": "Id of the document, as returned by `docs.list`.",
@@ -189,7 +190,8 @@
         "too-big": "The document would exceed 500 KB.",
         "unfit": "The document is also written to a file outside Tisty, has a shortened version waiting for the person's approval, accepts only entries, or would change type.",
         "busy": "Something else is writing to the document.",
-        "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one."
+        "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one.",
+        "full": { "since": "1.1.0", "said": "Too much of your plugin already waits for the person." }
       }
     },
     "docs.addEntry": {
@@ -278,7 +280,8 @@
         "locked": "The folder is locked or archived.",
         "too-big": "The document would exceed 500 KB.",
         "unfit": "The text declares a document type that does not belong to the plugin, or the folder does not accept this document.",
-        "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one."
+        "behind": "The person's computers run different versions of Tisty. Nothing is saved until they all run the same one.",
+        "full": { "since": "1.1.0", "said": "Too much of your plugin already waits for the person." }
       }
     },
     "docs.unflag": {
@@ -712,7 +715,9 @@
         "unfit": "A plugin can't change the header of one of the documents.",
         "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
         "busy": "Someone else was writing there, and still was after Tisty waited.",
-        "too-big": "A document would pass 500 KB."
+        "too-big": "A document would pass 500 KB.",
+        "full": "Too much of your plugin already waits for the person.",
+        "failed": "Tisty could not write the documents. Some may have changed: read them again."
       }
     },
     "docs.move": {
@@ -736,7 +741,9 @@
         "missing": "What the call names doesn't exist or is out of the plugin's reach.",
         "locked": "A document is locked, or the destination folder is archived.",
         "unfit": "A document can't go there, or it would come under a permission that doesn't reach it where it is.",
-        "behind": "Another computer may have something newer, or it has not been downloaded from it yet."
+        "behind": "Another computer may have something newer, or it has not been downloaded from it yet.",
+        "full": "Too much of your plugin already waits for the person.",
+        "failed": "Tisty could not save it. None moved."
       }
     },
     "docs.createFolder": {
@@ -1759,7 +1766,7 @@
       "since": "1.1.0",
       "is": "Result of creating a document or adding to one.",
       "fields": {
-        "answer": "How it ended.",
+        "answer": "How it ended. `waiting` and `declined` only come with a document for assistants.",
         "id": "Id of the document. It is empty if none was created.",
         "print": "Fingerprint of the current content, for `docs.update`. It is empty if nothing was written.",
         "entry": "In these two calls it is always `null`.",
