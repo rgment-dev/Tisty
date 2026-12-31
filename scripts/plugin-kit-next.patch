@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 42dad85..39fa1be 100644
+index 42dad85..3578f2f 100644
 --- a/README.md
 +++ b/README.md
 @@ -36,14 +36,17 @@ Choose first where the person will find it. Each one goes in `contributes`, in
@@ -54,18 +54,19 @@ index 42dad85..39fa1be 100644
  When `place` takes out what holds the focus, Windows tells `blur` and macOS does
  not. If you save on `blur`, do nothing while `isPlacing()` is true: the person did
  not leave.
-@@ -458,8 +475,8 @@ every Tisty 1 from then on: nothing is taken out or made narrower before Tisty
+@@ -458,8 +475,9 @@ every Tisty 1 from then on: nothing is taken out or made narrower before Tisty
  - `api`, in the manifest, is the version you wrote it for.
  - `tisty` is the first Tisty it runs on: `>=1.61.0`, with no upper bound. No older
    one has the API 1.0, and `npm run check` refuses a plugin that asks for one.
 -- What the next major version lets go of keeps working until then. `npm run check`
 -  names what you use of it and what to use instead, and fails nothing for it.
-+- A call that a newer one takes the place of keeps working. Once your `api` has the
-+  newer one, `npm run check` says which to use instead, and fails nothing for it.
++- A call that a newer one takes the place of keeps working in every Tisty 1. Once
++  your `api` has the newer one, `npm run check` says which to use instead, and
++  fails nothing for it.
  - `npm run update` brings the last published version of this folder, whole or not
    at all, and never an older one. It works from the first version of the API that
    is published; until then it says so and changes nothing.
-@@ -522,6 +539,7 @@ These go in your package:
+@@ -522,6 +540,7 @@ These go in your package:
  - `words.css`: how what `docs.draw` gives looks, inside an element of class
    `tisty-words`.
  - `draw.ts`: how it draws again without losing the focus.
@@ -138,7 +139,7 @@ index 38a9064..2de7e24 100644
  const TAKES = {
    handlers: ["handlers", "api", "core", "words", "sdk"],
 diff --git a/check.mjs b/check.mjs
-index 26eb6b1..ce169a3 100644
+index 26eb6b1..e3c6b01 100644
 --- a/check.mjs
 +++ b/check.mjs
 @@ -10,7 +10,8 @@ import { amissIn, sourcesOf, unsaid } from "./deps.mjs";
@@ -172,9 +173,9 @@ index 26eb6b1..ce169a3 100644
 -/// What the plugin uses that the next major version of Tisty lets go of. It works until then, so it fails nothing.
 -export function leaving(told, calls, { calls: gone = {}, permissions = {} } = RULES.deprecated ?? {}) {
 -  const said = (name, { since, instead }, how) => `${how} ${name}, which goes away in the next major version of Tisty, said since ${since}: use ${instead}`;
-+/// What the plugin uses that something newer takes the place of, only where the version it asks for has it. It keeps working, so it fails nothing.
++/// What the plugin uses that something newer takes the place of, only where the version it asks for has it. It works until the next major version, so it fails nothing.
 +export function leaving({ api = RULES.api, permissions: asked }, calls, { calls: gone = {}, permissions = {} } = RULES.deprecated ?? {}) {
-+  const said = (name, { since, instead }, how) => `${how} ${name}, which keeps working: from the API ${since} on, use ${instead}`;
++  const said = (name, { since, instead }, how) => `${how} ${name}, which keeps working in every Tisty 1: from the API ${since} on, use ${instead}`;
 +  const isReplaced = (all, name) => Object.hasOwn(all, name) && !isOlder(api, all[name].since);
    return [
 -    ...[...calls].filter((one) => Object.hasOwn(gone, one)).map((one) => said(one, gone[one], "the package calls")),

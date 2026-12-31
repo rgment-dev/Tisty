@@ -2610,12 +2610,12 @@ document.body.append(old, well);`;
     const plugin = (api) => ({ api, permissions: [{ id: "linked.read" }, { id: "tasks.read" }] });
     const said = replacedIn(plugin("1.1.0"), calling("linked.get", "tasks.list"));
     assert.equal(said.length, 1);
-    assert.match(said[0], /^the package calls linked\.get, which keeps working: from the API 1\.1 on, use files\.read/);
+    assert.match(said[0], /^the package calls linked\.get, which keeps working in every Tisty 1: from the API 1\.1 on, use files\.read/);
     assert.equal(endedNext({ failed: [], unchecked: [], warned: said }).code, 0);
     assert.deepEqual(replacedIn(plugin("1.0.0"), calling("linked.get")), [], "one of 1.0 cannot call the newer one");
     const gone = { permissions: { "tasks.read": { since: "1.1", instead: "tasks.see" } } };
     assert.deepEqual(replacedIn(plugin("1.0.0"), calling(), gone), []);
-    assert.deepEqual(replacedIn(plugin("1.2.0"), calling(), gone), ["manifest.json asks for tasks.read, which keeps working: from the API 1.1 on, use tasks.see"]);
+    assert.deepEqual(replacedIn(plugin("1.2.0"), calling(), gone), ["manifest.json asks for tasks.read, which keeps working in every Tisty 1: from the API 1.1 on, use tasks.see"]);
   });
 
   await t.test("says nothing of a permission that does more than open its calls", async () => {
