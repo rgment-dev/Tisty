@@ -106,3 +106,8 @@ onAsked("share.renew", async ({ share }) => {
 onAsked("sheet.changed", ({ doc, writable }) => {
   if (doc) drawSheet(doc, writable);
 });
+
+// view.changed
+onAsked("view.changed", ({ near }) => {
+  if (near) refresh();
+});

@@ -414,6 +414,53 @@
         "too-big": "Hay demasiadas filas o niveles, o los datos ocupan demasiado.",
         "busy": "Se hicieron demasiadas llamadas en un segundo."
       }
+    },
+    "texts.draw": {
+      "since": "1.1.0",
+      "does": "Dibuja un texto Markdown que tu plugin ya tiene, sin ningún documento.",
+      "notes": [
+        "Devuelve el mismo HTML que `docs.draw`: ponlo en la página tal como llega, con `words.css` del SDK. Las fórmulas vienen como MathML, el código en color y los diagramas dibujados, en el modo claro u oscuro que esté en uso.",
+        "No se abre nada de lo que nombra el texto: un documento, una tarea, un archivo, una imagen o un audio son un enlace con las palabras que escribiste, y un widget se ve como su código. No se pide nada a internet.",
+        "Si el texto llega de a poco, envíalo completo cada vez."
+      ],
+      "params": {
+        "text": "El Markdown, como lo escribe un documento de Tisty."
+      },
+      "errors": {
+        "invalid": "Un parámetro falta, sobra o no está bien formado.",
+        "too-big": "Lo que dibuja el texto es más de lo que Tisty devuelve. Envíalo en partes."
+      }
+    },
+    "texts.openLink": {
+      "since": "1.1.0",
+      "does": "Abre un enlace de un texto dibujado con `texts.draw`.",
+      "notes": [
+        "Llámala desde el marco donde la persona hace clic o presiona una tecla, en menos de un segundo. Cada clic permite una llamada.",
+        "Una dirección de internet o de correo se muestra completa a la persona antes, cada vez, y ella decide si se abre.",
+        "Un documento, una tarea o un archivo se abren solo si tu plugin ya llega a ellos. La respuesta es la misma cuando no llega."
+      ],
+      "params": {
+        "text": "El mismo texto que le diste a `texts.draw`.",
+        "link": "Número del enlace, el de su `data-link`."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso, o la persona no presionó nada justo antes.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado.",
+        "missing": "Ningún enlace del texto tiene ese número, o no lleva a nada que Tisty abra.",
+        "busy": "La persona tiene otra pregunta delante."
+      }
+    },
+    "view.changed": {
+      "since": "1.1.0",
+      "does": "Avisa a una vista que está al lado de lo que la persona tiene abierto que pasó a otra cosa.",
+      "notes": [
+        "Solo la recibe una vista que el manifiesto declara con `\"beside\": true`. El primer valor llega en `near`, en lo que Tisty le dice a la página al cargar.",
+        "Llega una vez por cada cambio que tu plugin puede conocer. Pasar entre dos cosas que no puede leer no avisa nada.",
+        "Saber cuál está abierta no da permiso para leerla."
+      ],
+      "params": {
+        "near": "La tarea o el documento abierto ahora, con el nombre que recibe `links.getCard`. Se omite cuando no hay nada abierto y cuando tu plugin no puede leerlo: no se distingue cuál de los dos."
+      }
     }
   },
   "types": {
@@ -768,6 +815,35 @@
       "fields": {
         "rows": "Todas las filas. Cada llamada reemplaza por completo las de la anterior.",
         "tree": "Identificador que tienen estas filas en `trees` del manifiesto."
+      }
+    },
+    "TextsDrawArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `texts.draw`.",
+      "fields": {
+        "text": "El Markdown que se dibuja."
+      }
+    },
+    "TextDrawn": {
+      "since": "1.1.0",
+      "is": "Tu texto, dibujado.",
+      "fields": {
+        "html": "Su HTML, listo para ponerlo en la página."
+      }
+    },
+    "TextsOpenLinkArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `texts.openLink`.",
+      "fields": {
+        "text": "El mismo texto que le diste a `texts.draw`.",
+        "link": "Número del enlace, el de su `data-link`."
+      }
+    },
+    "ViewChangedArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `view.changed`.",
+      "fields": {
+        "near": "La tarea o el documento abierto ahora, o nada."
       }
     }
   }

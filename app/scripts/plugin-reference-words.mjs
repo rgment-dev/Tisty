@@ -44,9 +44,9 @@ export const TOPICS = [
   },
   {
     page: { en: "api-interface", es: "api-interfaz" },
-    areas: ["ui", "notices"],
+    areas: ["ui", "view", "texts", "notices"],
     title: { en: "Interface", es: "Interfaz" },
-    is: { en: "Calls to open, copy and save things in Tisty, update the entries of the plugin and show notices.", es: "Llamadas para abrir, copiar y guardar elementos en Tisty, actualizar las opciones del plugin y mostrar avisos." }
+    is: { en: "Calls to open, copy and save things in Tisty, draw text, follow what is open, update the entries of the plugin and show notices.", es: "Llamadas para abrir, copiar y guardar elementos en Tisty, dibujar texto, seguir lo que está abierto, actualizar las opciones del plugin y mostrar avisos." }
   },
   {
     page: { en: "api-events", es: "api-eventos" },

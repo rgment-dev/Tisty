@@ -77,5 +77,9 @@
   "network.signIn": {
     "since": "1.1.0",
     "said": "Ask the person to sign in to their account of a service. The plugin does not see the password."
+  },
+  "docs.organize": {
+    "since": "1.1.0",
+    "said": "Organize documents: move them, order them, archive them, change their fields and tags, and create folders."
   }
 }

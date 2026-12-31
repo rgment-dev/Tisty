@@ -518,6 +518,102 @@
         "busy": "Otro proceso está escribiendo en el documento.",
         "behind": "Los equipos de la persona usan versiones distintas de Tisty. No se guarda nada hasta que tengan la misma."
       }
+    },
+    "docs.setFields": {
+      "since": "1.1.0",
+      "does": "Cambia los campos y las etiquetas de documentos, sin tocar su texto.",
+      "notes": [
+        "Cambian todos o ninguno. La persona recibe un solo aviso y puede deshacerlo.",
+        "No puedes cambiar los campos que dicen qué es un documento, como `kind`. Las etiquetas se cambian con `addTags` y `removeTags`.",
+        "Para cambiar el encabezado de un documento escrito para un asistente, tu plugin necesita que lo hayan dejado entrar en la carpeta Agentes. La persona ve antes el cambio y cada archivo al que llega: no se escribe nada hasta que acepte, y no se puede deshacer.",
+        "Si no hubo un clic o una tecla justo antes y tienes `reviews.propose`, el cambio a un documento así queda a la espera de la persona: la respuesta trae `review`.",
+        "Con `try` solo sabes si se puede hacer. No avisa de un lugar ya ocupado: eso solo lo dice la llamada de verdad."
+      ],
+      "params": {
+        "items": "Los documentos y lo que cambia en cada uno. Hasta 50.",
+        "try": "Si es `true`, no se escribe nada."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso.",
+        "invalid": "Un campo no lo puede cambiar un plugin o no admite ese valor, `removeTags` nombra una etiqueta escrita en el texto, o un parámetro falta, sobra o no está bien formado. `data.field` lo nombra.",
+        "missing": "El documento no existe o está fuera del alcance del plugin.",
+        "locked": "Un documento está bloqueado o archivado.",
+        "changed": "Un documento dice algo distinto de lo que nombra su `print`. No cambió nada.",
+        "unfit": "Un plugin no puede cambiar el encabezado de alguno de los documentos.",
+        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
+        "busy": "Alguien más escribía ahí, y seguía haciéndolo después de que Tisty esperó.",
+        "too-big": "Un documento pasaría de 500 KB."
+      }
+    },
+    "docs.move": {
+      "since": "1.1.0",
+      "does": "Mueve documentos a una carpeta, cambia su orden o los archiva.",
+      "notes": [
+        "Se mueven todos o ninguno. La persona recibe un solo aviso y puede deshacerlo.",
+        "Para sacar un documento del archivo necesitas además `docs.locked`: sin él, el documento queda fuera de tu alcance.",
+        "Para mover un documento que un asistente obedece, tu plugin necesita que lo hayan dejado entrar en la carpeta Agentes. La persona ve antes adónde va y quién lo lee ahí: no se hace nada hasta que acepte, y no se puede deshacer.",
+        "Si no hubo un clic o una tecla justo antes y tienes `reviews.propose`, un movimiento así queda a la espera de la persona: la respuesta trae `review`."
+      ],
+      "params": {
+        "ids": "Identificadores de los documentos, como los devuelve `docs.list`. Hasta 50.",
+        "folder": "Identificador de la carpeta a la que van, o `null` para ninguna. Si lo omites, se quedan donde están.",
+        "before": "Identificador del documento delante del cual quedan, en el orden que ve la persona. Si lo omites, el orden no cambia.",
+        "archived": "Con `true` los archivas y con `false` los sacas del archivo. Si lo omites, no pasa ninguna de las dos cosas."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "Un documento o el destino está bloqueado o archivado.",
+        "unfit": "Un documento no puede ir ahí, o quedaría dentro de un permiso que no lo alcanza donde está.",
+        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él."
+      }
+    },
+    "docs.createFolder": {
+      "since": "1.1.0",
+      "does": "Crea una carpeta.",
+      "notes": [
+        "La persona recibe un aviso y puede deshacerlo.",
+        "Si en el mismo lugar ya hay una carpeta con ese nombre que no está archivada, no se crea otra: la respuesta es la misma que si la hubieras creado."
+      ],
+      "params": {
+        "name": "Nombre de la carpeta.",
+        "folder": "Identificador de la carpeta que la contiene. Si lo omites, no queda dentro de ninguna.",
+        "icon": "Uno de los iconos que Tisty dibuja para las carpetas.",
+        "hue": "Uno de los colores que Tisty tiene para las carpetas."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso.",
+        "invalid": "Un parámetro falta, sobra o no está bien formado.",
+        "missing": "Lo que indica la llamada no existe o está fuera del alcance del plugin.",
+        "locked": "La carpeta que la contendría está bloqueada o archivada.",
+        "unfit": "Ahí no puede ir una carpeta de un plugin, o es una de las carpetas propias de Tisty.",
+        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él."
+      }
+    },
+    "docs.removeEntries": {
+      "since": "1.1.0",
+      "does": "Quita una o varias entradas de un documento.",
+      "notes": [
+        "Salen todas o ninguna. Tisty no pregunta: avisa a la persona cuántas salieron y de qué documento, y puede deshacerlo. Cada entrada vuelve a su lugar, junto a lo que se haya escrito desde entonces.",
+        "Una entrada completa sale con su encabezado, y un día con el último de sus trozos. No cambia nada más del documento, salvo las líneas en blanco que dejan.",
+        "En un tipo de documento que ningún plugin puede reescribir completo, solo funciona justo después de un clic o una tecla en tu hoja.",
+        "`docs.deleteEntry` pregunta a la persona antes de quitar."
+      ],
+      "params": {
+        "id": "Identificador del documento, como lo devuelve `docs.list`.",
+        "entries": "Lo que quitas. Hasta 50."
+      },
+      "errors": {
+        "denied": "El plugin no tiene el permiso.",
+        "invalid": "Una entrada no está nombrada como la nombra `docs.listEntries`, o aparece dos veces.",
+        "missing": "El documento o la entrada no existe, o está fuera del alcance del plugin.",
+        "locked": "El documento está bloqueado o archivado.",
+        "changed": "Una entrada dice algo distinto de lo que nombra su `print`. No salió ninguna.",
+        "unfit": "Un plugin no puede quitar entradas de este documento.",
+        "behind": "Otro equipo puede tener algo más reciente, o todavía no se ha descargado desde él.",
+        "busy": "Alguien más escribía ahí, y seguía haciéndolo después de que Tisty esperó."
+      }
     }
   },
   "types": {
@@ -1275,6 +1371,70 @@
       "fields": {
         "answer": "Qué respondió la persona y si la entrada se quitó.",
         "print": "Huella del contenido actual del documento, para la siguiente llamada. Si no se quitó nada, es la que se envió."
+      }
+    },
+    "DocsSetFieldsArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `docs.setFields`.",
+      "fields": {
+        "items": "Los documentos y lo que cambia en cada uno.",
+        "try": "Si es `true`, no se escribe nada."
+      }
+    },
+    "FieldsOf": {
+      "since": "1.1.0",
+      "is": "Lo que cambia en un documento.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "print": "Huella que devolvió `docs.get` o la última escritura. El cambio se hace solo si el documento sigue diciendo eso. Si la omites, se hace diga lo que diga ahora.",
+        "header": "En qué encabezado están los campos. Si lo omites, en el del documento.",
+        "fields": "Lo que dice cada campo desde ahora, por su nombre. `null` lo quita. Los campos que omites se mantienen.",
+        "addTags": "Etiquetas que se agregan, sin `#`.",
+        "removeTags": "Etiquetas que se quitan, sin `#`. Una escrita en el texto del documento no se puede quitar."
+      }
+    },
+    "Header": {
+      "since": "1.1.0",
+      "is": "Qué encabezado de un documento.",
+      "values": {
+        "document": "El del documento. Se crea si no tiene.",
+        "words": "El que abre el texto, debajo del encabezado del documento. Nunca se crea."
+      }
+    },
+    "DocsMoveArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `docs.move`.",
+      "fields": {
+        "ids": "Identificadores de los documentos.",
+        "folder": "Carpeta a la que van, o `null` para ninguna.",
+        "before": "Documento delante del cual quedan.",
+        "archived": "Si se archivan o se sacan del archivo."
+      }
+    },
+    "DocsCreateFolderArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `docs.createFolder`.",
+      "fields": {
+        "name": "Nombre de la carpeta.",
+        "folder": "Carpeta que la contiene.",
+        "icon": "Icono de la carpeta.",
+        "hue": "Color de la carpeta."
+      }
+    },
+    "DocsRemoveEntriesArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `docs.removeEntries`.",
+      "fields": {
+        "id": "Identificador del documento.",
+        "entries": "Lo que quitas."
+      }
+    },
+    "EntryRead": {
+      "since": "1.1.0",
+      "is": "Una entrada, como estaba cuando la leíste.",
+      "fields": {
+        "entry": "La entrada o el trozo, como la nombra `docs.listEntries`.",
+        "print": "Su huella, o la del documento, como la devolvió `docs.listEntries` o la última escritura. Sale solo si sigue diciendo eso."
       }
     }
   }
