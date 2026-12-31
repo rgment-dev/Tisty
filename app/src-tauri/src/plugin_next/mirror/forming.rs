@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 use tisty_core::api::documents::docs::BODY_AT_MOST;
-use tisty_core::api::sharing::veiled::{Hides, Seal, holds_a_mark, veiled};
+use tisty_core::api::sharing::veiled::{Hides, Seal, holds_a_mark, missing, veiled};
 use tisty_core::api::syncing::linked::printed;
 use tisty_core::api::syncing::mirror::{self, Formed, Gives};
 use tisty_core::api::syncing::shaping::{self, Cut, Look, One, Why};
@@ -43,8 +43,11 @@ pub struct Wanted<'a> {
     /// What the round knows its document by.
     pub id: &'a str,
     pub words: &'a str,
+    /// The print of its file when the round read what the person says of its passwords.
+    pub there: Option<String>,
     pub into: ShapeInto,
     pub cut: &'a Cut,
+    /// One that hides nothing when the person said that its passwords come as they are.
     pub seal: Seal,
 }
 
@@ -198,8 +201,8 @@ fn named(one: &Wanted<'_>) -> (String, PathBuf) {
 }
 
 fn by(one: &Wanted<'_>) -> String {
-    let (record, into, cut) = (one.record, one.into, one.cut);
-    format!("{} {} {into:?} {cut:?}", record.id, record.print)
+    let (record, into, cut, hides) = (one.record, one.into, one.cut, one.seal.hides());
+    format!("{} {} {into:?} {cut:?} {hides}", record.id, record.print)
 }
 
 /// And whether anything new came of it.
@@ -231,15 +234,22 @@ fn known<'w>(
     if gives == Err(Trouble::Shape(Unshaped::Shut)) {
         shut.insert(id);
     }
-    let (gives, trouble) = match gives {
-        Ok(gives) => (Ok(gives), None),
-        Err(why) => (Err(why.told()), Some(why)),
+    let (gives, hid, trouble) = match gives {
+        Ok((gives, hid)) => (Ok(gives), hid, None),
+        Err(why) => (Err(why.told()), 0, Some(why)),
     };
+    let bare = !one.seal.hides();
     let known = Known {
         by,
         tries: tries.saturating_add(1),
         trouble,
-        formed: Formed { there, here, gives },
+        formed: Formed {
+            there,
+            here,
+            bare,
+            hid,
+            gives,
+        },
     };
     (known, true)
 }
@@ -252,38 +262,51 @@ fn there(one: &Wanted<'_>) -> Result<Option<String>, Why> {
     }
 }
 
-fn gives(one: &Wanted<'_>, there: &Option<String>, ask: Ask<'_>) -> Result<Gives, Trouble> {
+/// And how many passwords of its file it does not say.
+fn gives(
+    one: &Wanted<'_>,
+    there: &Option<String>,
+    ask: Ask<'_>,
+) -> Result<(Gives, usize), Trouble> {
     match one.into {
+        // It may have others now, of which the person said nothing.
+        ShapeInto::Markdown if !one.seal.hides() && *there != one.there => Err(Why::Changed.into()),
         ShapeInto::Markdown => {
-            let words = words_of(one, Instant::now() + LONGEST_ONE, ask)?;
+            let (words, hid) = words_of(one, Instant::now() + LONGEST_ONE, ask)?;
             // Written while it was turned, it is not what its print says.
             match self::there(one)? == *there {
-                true => Ok(Gives::Words(words)),
+                true => Ok((Gives::Words(words), hid)),
                 false => Err(Why::Changed.into()),
             }
         }
-        ShapeInto::File => file_of(one, ask).map(Gives::File),
+        ShapeInto::File => file_of(one, ask).map(|file| (Gives::File(file), 0)),
     }
 }
 
-fn words_of(one: &Wanted<'_>, ends: Instant, ask: Ask<'_>) -> Result<String, Trouble> {
+fn words_of(one: &Wanted<'_>, ends: Instant, ask: Ask<'_>) -> Result<(String, usize), Trouble> {
     let of: Thing = serde_json::from_value(json!({ "place": one.place, "file": one.file }))
         .map_err(|_| Trouble::Read(Why::Bad))?;
+    let hides = Hides::of(&one.file);
     let look = Look {
         root: one.root,
         at: &one.at,
         cut: one.cut,
         settled: true,
-        hides: Hides::of(&one.file),
+        hides,
         seal: one.seal.clone(),
     };
     let most = usize::try_from(BODY_AT_MOST).unwrap_or(usize::MAX);
     let mut skipped = false;
-    let whole = shaping::turned(look, most, &mut |text| {
+    let (mut hid, mut bare) = (0, Vec::new());
+    let whole = shaping::turned(look, most, &mut |part| {
         if Instant::now() >= ends {
             return Err(Trouble::Shape(Unshaped::Late));
         }
-        match ask(one, &piece(one, of.clone(), text)) {
+        hid += part.veiled;
+        if !one.seal.hides() {
+            bare.push(part.text.clone());
+        }
+        match ask(one, &piece(one, of.clone(), part.text)) {
             Ok(shaped) => shaped.items.into_iter().map(as_one).collect(),
             // A piece may have nothing to bring while the others do.
             Err(Unshaped::Empty) => {
@@ -296,16 +319,18 @@ fn words_of(one: &Wanted<'_>, ends: Instant, ask: Ask<'_>) -> Result<String, Tro
     let Some(One { text, fields, .. }) = whole else {
         return match skipped {
             true => Err(Trouble::Shape(Unshaped::Empty)),
-            false => Ok(String::new()),
+            false => Ok((String::new(), hid)),
         };
     };
     let fields = serde_json::to_value(fields)
         .and_then(serde_json::from_value::<Fields>)
         .map_err(|_| Trouble::Read(Why::Bad))?;
     let words = filing::with_fields(&text, &fields).ok_or(Trouble::Read(Why::Bad))?;
+    let lost = bare.iter().map(|part| missing(part, hides, &words));
+    let hid = hid + lost.sum::<usize>();
     match words.len() > most {
         true => Err(Why::TooBig.into()),
-        false => Ok(words),
+        false => Ok((words, hid)),
     }
 }
 

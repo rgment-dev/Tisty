@@ -534,6 +534,24 @@ fn a_document_goes_to_a_file_as_its_plugin_writes_it_and_comes_back() {
 }
 
 #[test]
+fn a_file_a_plugin_shapes_keeps_the_password_that_came_covered_whatever_is_done_with_the_document()
+{
+    let room = Room::shaped(BOTH);
+    let id = room.doc("# One\n\nFirst.\n");
+    went(&room);
+    went(&room);
+    let theirs = in_file("# One\n\nghp_1234567890abcdefghijklmnopqrstuvwx\n");
+    room.writes("One.log", &theirs);
+    went(&room);
+    assert_eq!(went(&room), (vec![Act::Bring], false));
+    assert!(!room.body(id).contains("ghp_"));
+    assert_eq!(went(&room), (vec![Act::Rest], false));
+    room.types(id, "# One\n\nMine.\n");
+    assert_eq!(went(&room), (vec![Act::Wait(Why::OnlyBack)], false));
+    assert_eq!(room.says("One.log").unwrap(), theirs);
+}
+
+#[test]
 fn a_file_its_plugin_cannot_turn_waits_alone_and_is_not_asked_about_again() {
     let room = Room::shaped(BOTH);
     let ids = ["One", "Two"].map(|one| room.doc(&format!("# {one}\n\nFirst.\n")));

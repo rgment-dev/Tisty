@@ -6,9 +6,9 @@ use std::path::Path;
 use std::rc::Rc;
 
 use super::book::one_name;
-use super::{Book, Piece, Row, Thing, Why};
+use super::{Book, Piece, Row, Thing, Ways, Why};
 use crate::linked::{on_disk, printed};
-use crate::veiled::{Hides, Seal, says_more, text_of, veiled};
+use crate::veiled::{Hides, Seal, holds_a_mark, missing, says_more, text_of, veiled};
 
 /// What would be written outside, and where.
 #[derive(Debug, Clone, Copy)]
@@ -33,6 +33,8 @@ pub struct Arriving<'a> {
     pub words: &'a [u8],
     /// Which of its values are judged.
     pub hides: Hides,
+    /// Its plugin reads it before the document does.
+    pub turned: bool,
 }
 
 impl Arriving<'_> {
@@ -143,13 +145,53 @@ impl Thing<'_> {
             had,
             words,
             hides,
+            turned: self.shaped.is_some(),
         })
+    }
+
+    /// Whether its plugin is to turn the passwords of its file as they are. A long file is not looked through here, and its
+    /// own always go covered.
+    pub(super) fn bares(&self, now: Option<&[u8]>) -> Result<bool, Why> {
+        let Some(now) = now else {
+            return Ok(false);
+        };
+        // Its plugin has read none of them, whatever the document says.
+        let hides = self.hides();
+        if self.keys_in(now, hides)? == 0 {
+            return Ok(false);
+        }
+        // They went out through it as the person said, so it has read those very ones.
+        let went = self.ways.out && self.lacks(now, hides) == 0;
+        Ok(went && self.lets_out(self.words.as_bytes()).is_ok()
+            || !self.lets_in(now, hides)?.hides())
+    }
+
+    /// How many passwords of a file its document does not say.
+    pub(super) fn lacks(&self, now: &[u8], hides: Hides) -> usize {
+        text_of(now).map_or(0, |text| missing(&text, hides, self.words))
+    }
+
+    /// Its ways, with none out while its file has passwords that came in covered.
+    pub(super) fn ways_with(&self, book: &Book, base: Option<&Row>, there: bool) -> Ways {
+        let covered = match base {
+            // With its file gone there is nothing to write over.
+            Some(row) => row.hid > 0 && there,
+            None => self.left_hidden(book),
+        };
+        Ways {
+            out: self.ways.out && !covered,
+            ..self.ways
+        }
     }
 
     /// What was agreed of a file whose passwords came in covered, brought again once they may come as they are.
     pub(super) fn uncovered(&self, row: Row, now: Option<&[u8]>) -> Row {
         let bare = |now: &[u8]| printed(now) == row.file && self.hidden(Some(&row), Some(now)) == 0;
-        match row.hid > 0 && now.is_some_and(bare) {
+        // Its plugin left them out of the document, and would again.
+        let left_out = self.shaped.is_some()
+            && !holds_a_mark(self.words)
+            && [&row.words, &row.said].contains(&&printed(self.words.as_bytes()));
+        match row.hid > 0 && !left_out && now.is_some_and(bare) {
             true => Row {
                 file: String::new(),
                 ..row

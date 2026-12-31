@@ -513,6 +513,19 @@ fn a_new_file_only_its_plugin_reads_becomes_a_document_and_goes_on_with_it() {
 }
 
 #[test]
+fn the_password_of_a_new_file_its_plugin_reads_comes_covered_and_is_remembered() {
+    let shore = Shore::of(shaped());
+    let key = "ghp_1234567890abcdefghijklmnopqrstuvwx";
+    shore.leaves("one.jsonl", in_file(&format!("# One\n\n{key}\n")));
+    shore.goes_in();
+    assert_eq!(shore.acts_in(), [Act::Bring]);
+    assert!(!shore.bodies()[0].contains(key));
+    assert_eq!(shore.acts_in(), [Act::Rest]);
+    let kept = std::fs::read_to_string(shore.home().join(BOOK)).unwrap();
+    assert!(kept.contains("\"hid\":1"), "{kept}");
+}
+
+#[test]
 fn a_long_conversation_comes_in_by_pieces_without_what_is_not_said_in_it() {
     let shore = Shore::of(shaped());
     let noise = format!("tool {}\n", "a".repeat(994)).repeat(4_000);

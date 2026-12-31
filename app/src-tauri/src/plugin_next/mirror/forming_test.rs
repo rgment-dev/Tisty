@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 
+use tisty_core::api::sharing::veiled::veiled;
 use tisty_plugin::calls::mirror::ShapedOne;
 
 use super::*;
@@ -48,6 +49,7 @@ impl Ground {
             doc: DOC,
             id: "one",
             words,
+            there: shaping::print_of(self.room.path(), &self.room.path().join(file)).ok(),
             into,
             cut: &Cut::Lines,
             seal: Seal::new([7; 32], file),
@@ -275,6 +277,39 @@ fn a_secret_of_the_file_reaches_the_plugin_covered() {
     };
     assert!(!ground.asked.borrow()[0].1.contains(TOKEN));
     assert!(holds_a_mark(&said) && said.ends_with("fine\n"));
+    let formed = formed(&forms, &a).unwrap();
+    assert_eq!((formed.hid, formed.bare), (1, false));
+}
+
+#[test]
+fn a_secret_the_person_lets_in_reaches_the_plugin_as_it_is_and_one_it_leaves_out_is_counted() {
+    let ground = Ground::new();
+    ground.put("a.log", format!("token: {TOKEN}\nfine\n"));
+    let covered = ground.wanted("a.log", "", ShapeInto::Markdown);
+    let bare = Wanted {
+        seal: Seal::open(),
+        ..ground.wanted("a.log", "", ShapeInto::Markdown)
+    };
+    let as_it_is = |piece: &MirrorShape| says(&piece.text);
+    let mut forms = Forms::default();
+    forms.turn(std::slice::from_ref(&bare), &ground.ask(as_it_is));
+    let given = formed(&forms, &bare).unwrap();
+    assert_eq!((given.hid, given.bare), (0, true));
+    let said = format!("token: {TOKEN}\nfine\n");
+    assert_eq!(given.gives, Ok(Gives::Words(said)));
+    assert!(formed(&forms, &covered).is_none(), "it may not any more");
+
+    let mut forms = Forms::default();
+    let without = |_: &MirrorShape| says("fine\n");
+    forms.turn(std::slice::from_ref(&bare), &ground.ask(without));
+    assert_eq!(formed(&forms, &bare).unwrap().hid, 1);
+
+    // Written since the person said so, it is looked at again before its plugin reads it.
+    let asked = ground.many();
+    ground.put("a.log", format!("token: {TOKEN}\nother\n"));
+    forms.turn(std::slice::from_ref(&bare), &ground.ask(as_it_is));
+    assert!(formed(&forms, &bare).is_none());
+    assert_eq!(ground.many(), asked);
 }
 
 #[test]

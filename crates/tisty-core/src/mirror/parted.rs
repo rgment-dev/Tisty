@@ -94,6 +94,7 @@ pub(super) fn meant(
         there,
         lost,
         against,
+        bare: false,
         ..Meant::only(act)
     }
 }

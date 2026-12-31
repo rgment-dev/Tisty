@@ -427,6 +427,43 @@ fn a_password_the_person_writes_in_the_document_is_no_yes_to_its_file() {
 }
 
 #[test]
+fn a_plugin_that_turns_a_file_gets_its_password_as_it_is_only_with_a_yes_and_the_permission() {
+    for (granted, word, bare) in [
+        (EVERY, None, false),
+        (EVERY, Some(Word::AsIs), false),
+        (PASSES, Some(Word::AsIs), true),
+    ] {
+        let mut bed = comes(granted);
+        bed.rounds();
+        let from = bed.one();
+        if let Some(word) = word {
+            bed.says_in(word, (&from.from, Some(&from.what)));
+        }
+        // The person wrote it in the document too, which the plugin is not shown.
+        let words = with(KEY);
+        let root = bed.room.folder("notes");
+        let at = root.join("0.md");
+        let as_it_is = bed.on(|table| {
+            let one = &table.things[0];
+            let arriving = |turned| Arriving {
+                from: one.from,
+                doc: one.doc,
+                root: &root,
+                at: &at,
+                had: &words,
+                words: words.as_bytes(),
+                hides: veiled::Hides::Known,
+                turned,
+            };
+            let keys = table.ground.keys();
+            let open = |said: Result<veiled::Seal, Why>| said.is_ok_and(|seal| !seal.hides());
+            [true, false].map(|turned| open(keys.let_in(&arriving(turned))))
+        });
+        assert_eq!(as_it_is, [bare, true]);
+    }
+}
+
+#[test]
 fn a_file_with_a_password_and_no_document_yet_comes_covered_or_is_asked_about() {
     for (granted, act) in [(EVERY, Act::Bring), (PASSES, ASKED)] {
         let mut bed = bed_of(&[], (false, true), granted);

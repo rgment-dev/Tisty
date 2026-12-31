@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use tisty_core::State;
 use tisty_core::api::documents::docs;
-use tisty_core::api::sharing::veiled::VeilKey;
+use tisty_core::api::sharing::veiled::{Seal, VeilKey};
 use tisty_core::api::syncing::linked::path_key;
 use tisty_core::api::syncing::mirror::{
     self, Act, Asking, Book, Desk, Due, FILED, Held, Laid, Lands, Line, Of, Shaped, Side, Spot,
@@ -322,12 +322,16 @@ fn wanted<'a>(
             },
             id: thing.doc,
             words: thing.words,
+            there: one.there.clone(),
             into: match one.from {
                 Side::Doc => ShapeInto::File,
                 Side::File => ShapeInto::Markdown,
             },
             cut: thing.shaped?.cut,
-            seal: key.seal(about),
+            seal: match one.bare {
+                true => Seal::open(),
+                false => key.seal(about),
+            },
         })
     });
     all.collect()

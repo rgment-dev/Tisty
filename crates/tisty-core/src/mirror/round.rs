@@ -438,6 +438,8 @@ pub(super) struct Meant {
     pub(super) there: Option<String>,
     pub(super) lost: bool,
     pub(super) against: Option<Against>,
+    /// Whether its plugin is to turn the passwords of the file as they are.
+    pub(super) bare: bool,
 }
 
 pub(super) enum Does {
@@ -478,6 +480,7 @@ impl Meant {
             there: None,
             lost: false,
             against: None,
+            bare: false,
         }
     }
 }
@@ -561,15 +564,7 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         };
     }
     let base = base.map(|row| shaped::anew(&row, one, &print));
-    let ways = Ways {
-        out: one.ways.out
-            && match &base {
-                // With its file gone there is nothing to write over.
-                Some(row) => row.hid == 0 || now.is_none(),
-                None => !one.left_hidden(book),
-            },
-        ..one.ways
-    };
+    let ways = one.ways_with(book, base.as_ref(), now.is_some());
     let hidden = one.hidden(base.as_ref(), now.as_deref());
     let left = now.clone().filter(|_| hidden > 0);
     let drift = weigh(base.as_ref(), &print, now);
@@ -624,6 +619,7 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         there: seen,
         lost: false,
         against: None,
+        bare: false,
     }
 }
 

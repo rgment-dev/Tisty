@@ -168,9 +168,9 @@ impl Keys for KeysHere {
         if keys.is_empty() {
             return Ok(seal);
         }
-        // Whoever reads the document has read those there already.
+        // Whoever reads the document has read those there already, but not a plugin that turns it.
         let had = veiled::prints(what.had, what.hides, &key, &about);
-        if keys.is_subset(&had) {
+        if !what.turned && keys.is_subset(&had) {
             return Ok(Seal::open());
         }
         let from = self.from((&by, place), what.root, Toward::In);
