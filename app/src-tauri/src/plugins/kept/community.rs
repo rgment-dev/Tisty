@@ -1,3 +1,4 @@
+use tisty_core::Config;
 use tisty_plugin::approved::is_turned_off;
 
 use super::record::installed;
@@ -6,7 +7,11 @@ use crate::platform::{Current, PluginFrames};
 
 /// The person let them in, and nothing a frame of theirs asks for could reach the network.
 pub(crate) fn community_on(session: &Session) -> bool {
-    session.config.community_plugins() && Current.frames_kept_off_the_network()
+    let_in(&session.config)
+}
+
+pub(crate) fn let_in(config: &Config) -> bool {
+    config.community_plugins() && Current.frames_kept_off_the_network()
 }
 
 /// Whether this start opens a plugin Tisty did not make: only then can one be the reason it fails.

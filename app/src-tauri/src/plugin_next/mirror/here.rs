@@ -18,7 +18,7 @@ use tisty_plugin::placed::{Placed, ends_in};
 use tisty_plugin::record::Installed;
 
 use super::found::Found;
-use super::keys::KeysOut;
+use super::keys::KeysHere;
 use super::{asked, folder_seen, reached_when};
 use crate::plugin_next::store;
 use crate::plugins::kept::placed::standing::{self, Here as Computer};
@@ -49,7 +49,7 @@ pub struct Ground<'a> {
     places: BTreeMap<(Whose, String), Result<Lent, Why>>,
     /// Which folders are Tisty's own or keep passwords. A mirror asks it of each of its files.
     barred: RefCell<BTreeMap<PathBuf, bool>>,
-    keys: Rc<KeysOut>,
+    keys: Rc<KeysHere>,
 }
 
 /// The places the mirrors name, and whose.
@@ -91,13 +91,15 @@ impl<'a> Ground<'a> {
             Some((at.clone(), lent.title.clone()))
         };
         let titles = places.iter().filter_map(title).collect();
+        let owned = plugins.iter().map(|(by, one)| (by.clone(), (*one).clone()));
+        let owned = owned.collect();
         Self {
             on,
             paths,
             plugins,
             places,
             barred: RefCell::default(),
-            keys: Rc::new(KeysOut::new(private, titles)),
+            keys: Rc::new(KeysHere::new(paths.clone(), owned, titles)),
         }
     }
 
@@ -109,7 +111,7 @@ impl<'a> Ground<'a> {
         self.paths.private()
     }
 
-    pub fn keys(&self) -> &KeysOut {
+    pub fn keys(&self) -> &KeysHere {
         &self.keys
     }
 
@@ -121,6 +123,7 @@ impl<'a> Ground<'a> {
     /// What each mirror has to keep now, and what it cannot even look at.
     pub fn laid(&self, state: &State, computer: &DeviceId, book: &Book) -> Laid {
         let found = Found::of(self, state);
+        self.keys.looks(state);
         let here = mirror::Here {
             state,
             root: &self.paths.docs(),

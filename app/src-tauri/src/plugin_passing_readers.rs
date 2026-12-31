@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
+use tisty_core::{Config, Paths};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::network::{LOCAL, SITE};
 use tisty_plugin::manifest::Reach;
@@ -150,22 +151,37 @@ pub struct Readers {
 }
 
 impl Readers {
-    pub fn now(app: &tauri::AppHandle, record: &Installed, toward: Toward) -> Self {
-        // In a folder of the person's anything of theirs reads it, and no plugin more than it already did.
-        if toward == Toward::Out {
-            return Self::default();
-        }
-        let (private, agents, syncs) = {
+    /// Nothing while nobody can tell.
+    pub fn now(app: &tauri::AppHandle, record: &Installed, toward: Toward) -> Option<Self> {
+        let (paths, agents, syncs) = {
             let session = app.state::<Mutex<Session>>();
             let session = held(&session);
             (
-                session.paths.private(),
+                session.paths.clone(),
                 !session.state.assistants.is_empty(),
                 session.config.sync.is_some(),
             )
         };
-        let all = app.state::<Approved>().records();
-        Self::of(&private, record, &all, (toward, agents, syncs))
+        match toward {
+            // In a folder of the person's anything of theirs reads it, and no plugin more than it already did.
+            Toward::Out => Some(Self::default()),
+            Toward::In => Self::of_documents(&paths, record, agents),
+            Toward::Read => {
+                let all = app.state::<Approved>().records();
+                let by = (toward, agents, syncs);
+                Some(Self::of(&paths.private(), record, &all, by))
+            }
+        }
+    }
+
+    /// Of what a mirror leaves in a document. A round has no window to ask, so whoever asks the person reads it from the
+    /// disk too: told apart, a yes would be forgotten at once.
+    pub fn of_documents(paths: &Paths, record: &Installed, agents: bool) -> Option<Self> {
+        let config = Config::load(&paths.config_file()).ok()??;
+        let community = crate::plugins::kept::community::let_in(&config);
+        let all = crate::plugins::running::open::all_wanted(&paths.plugins(), community);
+        let by = (Toward::In, agents, config.sync.is_some());
+        Some(Self::of(&paths.private(), record, &all, by))
     }
 
     fn of(

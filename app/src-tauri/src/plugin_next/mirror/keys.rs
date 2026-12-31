@@ -1,25 +1,29 @@
-//! The passwords and keys that would leave with what a mirror writes: what the person said of them, read each time as
-//! they may take it back, and those they are still to be asked about. The plugin learns neither.
+//! The passwords and keys that would leave with what a mirror writes, or come with what it brings: what the person said
+//! of them, read each time as they may take it back, and those they are still to be asked about. The plugin learns neither.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::Mutex;
 
 use tauri::Manager;
 use tisty_core::api::sharing::veiled::{self, Hides, Seal, VeilKey};
 use tisty_core::api::syncing::mirror::{Act, Arriving, Foreseen, Keys, Leaving, Why, unsigned};
 use tisty_core::event::Whose;
+use tisty_core::{Paths, State};
+use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::Refused;
+use tisty_plugin::calls::secrets::PASS;
+use tisty_plugin::record::Installed;
 
 use super::clashes::{self, Asks, ClashTold, Table, may_answer, on_table};
 use super::list::Looked;
 use crate::plugin_mirroring::{Wake, noted, wake};
-use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word, kept};
+use crate::plugin_passing::{self, Holding, Readers, Source, SourceKind, Toward, Word, kept};
 use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session};
 
-/// Some that go to one place, for the person to say of all of them at once.
+/// Some that go to one place, or come from it, for the person to say of all of them at once.
 #[derive(Debug)]
 pub struct Unsaid {
     pub plugin: String,
@@ -35,82 +39,157 @@ struct One {
 }
 
 #[derive(Debug)]
-pub struct KeysOut {
-    private: PathBuf,
+pub struct KeysHere {
+    paths: Paths,
+    plugins: BTreeMap<Whose, Installed>,
     /// What the person calls each place.
     titles: BTreeMap<(Whose, String), String>,
+    /// Whether the agents of the person read their documents, as they do until it is known.
+    agents: Cell<bool>,
+    /// Who reads what each plugin brings, looked for once and only when a password comes.
+    readers: RefCell<BTreeMap<Whose, Option<Readers>>>,
     unsaid: RefCell<BTreeMap<String, One>>,
 }
 
-impl KeysOut {
-    pub fn new(private: PathBuf, titles: BTreeMap<(Whose, String), String>) -> Self {
+impl KeysHere {
+    pub fn new(
+        paths: Paths,
+        plugins: BTreeMap<Whose, Installed>,
+        titles: BTreeMap<(Whose, String), String>,
+    ) -> Self {
         Self {
-            private,
+            paths,
+            plugins,
             titles,
+            agents: Cell::new(true),
+            readers: RefCell::default(),
             unsaid: RefCell::default(),
         }
     }
 
-    fn one(&self, what: &Leaving<'_>) -> Result<One, Why> {
+    pub fn looks(&self, state: &State) {
+        self.agents.set(!state.assistants.is_empty());
+        self.readers.take();
+    }
+
+    fn readers(&self, by: &Whose, record: &Installed) -> Option<Readers> {
+        let mut all = self.readers.borrow_mut();
+        let one = all.entry(by.clone());
+        one.or_insert_with(|| Readers::of_documents(&self.paths, record, self.agents.get()))
+            .clone()
+    }
+
+    fn key(&self) -> Result<VeilKey, Why> {
+        VeilKey::here(&self.paths.private()).map_err(|_| Why::Failed)
+    }
+
+    fn from(&self, (by, place): (&Whose, &str), root: &Path, toward: Toward) -> Source {
+        let title = self.titles.get(&(by.clone(), place.to_owned()));
+        Source {
+            toward,
+            place: kept::source_of(place),
+            title: title.cloned().unwrap_or_default(),
+            mark: root.to_string_lossy().into_owned(),
+            kind: SourceKind::Folder,
+            stays: true,
+        }
+    }
+
+    fn leaves(&self, what: &Leaving<'_>) -> Result<One, Why> {
         let (by, _, place) = unsigned(what.from).ok_or(Why::Unread)?;
         let about = clashes::named_by(what.from, what.doc, what.at, what.part);
-        let key = VeilKey::here(&self.private).map_err(|_| Why::Failed)?;
         // Two readings of the same bytes would not show the same ones.
         let keys = match what.words.contains(&0) {
             true => Default::default(),
-            false => veiled::prints(&veiled::words(what.words), Hides::Known, &key, &about),
+            false => {
+                let words = veiled::words(what.words);
+                veiled::prints(&words, Hides::Known, &self.key()?, &about)
+            }
         };
-        let file = what.at.strip_prefix(what.root).unwrap_or(what.at);
-        let title = self.titles.get(&(by.clone(), place.to_owned()));
         Ok(One {
+            from: self.from((&by, place), what.root, Toward::Out),
             plugin: by.plugin,
-            from: Source {
-                toward: Toward::Out,
-                place: kept::source_of(place),
-                title: title.cloned().unwrap_or_default(),
-                mark: what.root.to_string_lossy().into_owned(),
-                kind: SourceKind::Folder,
-                stays: true,
-            },
             what: Holding {
                 about,
-                title: file.to_string_lossy().replace('\\', "/"),
+                title: inside(what.root, what.at),
                 found: veiled::told(what.words),
                 keys,
             },
         })
     }
+
+    fn asks(&self, one: One) {
+        let mut unsaid = self.unsaid.borrow_mut();
+        unsaid.insert(one.what.about.clone(), one);
+    }
 }
 
-impl Keys for KeysOut {
+fn inside(root: &Path, at: &Path) -> String {
+    let file = at.strip_prefix(root).unwrap_or(at);
+    file.to_string_lossy().replace('\\', "/")
+}
+
+impl Keys for KeysHere {
     fn let_out(&self, what: &Leaving<'_>) -> Result<(), Why> {
-        let one = self.one(what)?;
+        let one = self.leaves(what)?;
         if one.what.keys.is_empty() {
             return Err(Why::Secret);
         }
-        match plugin_passing::said_going_out(&self.private, &one.plugin, &one.from, &one.what) {
+        let private = self.paths.private();
+        match plugin_passing::said_going_out(&private, &one.plugin, &one.from, &one.what) {
             Some(Word::AsIs) => Ok(()),
             Some(_) => Err(Why::Secret),
             None => {
-                let mut unsaid = self.unsaid.borrow_mut();
-                unsaid.insert(one.what.about.clone(), one);
+                self.asks(one);
                 Err(Why::Keys)
             }
         }
     }
 
     fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why> {
-        let key = VeilKey::here(&self.private).map_err(|_| Why::Failed)?;
-        let about = what.about();
-        let prints = |text: &str| veiled::prints(text, what.hides, &key, &about);
+        let (by, _, place) = unsigned(what.from).ok_or(Why::Unread)?;
+        let record = self.plugins.get(&by).ok_or(Why::Off)?;
+        let (key, about) = (
+            self.key()?,
+            clashes::named_by(what.from, what.doc, what.at, None),
+        );
+        let seal = key.seal(what.about());
+        let text = String::from_utf8_lossy(what.words);
+        let keys = veiled::prints(&text, what.hides, &key, &about);
+        if keys.is_empty() {
+            return Ok(seal);
+        }
         // Whoever reads the document has read those there already.
-        let keys = prints(&String::from_utf8_lossy(what.words));
-        let had = prints(what.had);
-        match keys.is_disjoint(&had) {
-            true => Ok(key.seal(about)),
-            false if keys.is_subset(&had) => Ok(Seal::open()),
-            // Covering them all would take from the document the ones the person has in it.
-            false => Err(Why::Secret),
+        let had = veiled::prints(what.had, what.hides, &key, &about);
+        if keys.is_subset(&had) {
+            return Ok(Seal::open());
+        }
+        let from = self.from((&by, place), what.root, Toward::In);
+        let one = Holding {
+            about,
+            title: inside(what.root, what.at),
+            found: veiled::veiled(&text, what.hides, &seal).found,
+            keys,
+        };
+        // Covering them all would take from the document the ones the person has in it, so they say it first.
+        let waits = holds(record, PASS) || !one.keys.is_disjoint(&had);
+        let now = self.readers(&by, record).ok_or(Why::Failed)?;
+        let private = self.paths.private();
+        match plugin_passing::said_coming_in(&private, record, (&from, &one), &now) {
+            Some(Word::AsIs) => Ok(Seal::open()),
+            Some(Word::Covered) => Ok(seal),
+            Some(Word::LeftOut) => Err(Why::Secret),
+            None => {
+                self.asks(One {
+                    plugin: by.plugin,
+                    from,
+                    what: one,
+                });
+                match waits {
+                    true => Err(Why::Keys),
+                    false => Ok(seal),
+                }
+            }
         }
     }
 }
@@ -142,7 +221,7 @@ impl Table<'_> {
         self.with_keys().any(|(_, _, name)| name == review)
     }
 
-    /// The one that is named, and after it all the others that wait to go to that very place.
+    /// The one that is named, and after it all the others that wait to go to that very place, or to come from it.
     fn unsaid(&self, review: &str) -> Answer<Unsaid> {
         let gone = || Refusal::of("clashGone");
         let mut waiting: Vec<_> = self.with_keys().collect();
@@ -158,8 +237,11 @@ impl Table<'_> {
         });
         let first = all.next().filter(|one| one.what.about == review);
         let first = first.ok_or_else(gone)?;
-        let beside =
-            |one: &One| (&one.plugin, &one.from.place) == (&first.plugin, &first.from.place);
+        let of = |one: &One| {
+            let from = &one.from;
+            (one.plugin.clone(), from.place.clone(), from.toward)
+        };
+        let beside = |one: &One| of(one) == of(&first);
         let rest: Vec<_> = all.filter(beside).map(|one| one.what).collect();
         Ok(Unsaid {
             plugin: first.plugin,
@@ -193,8 +275,7 @@ fn asked(window: &tauri::WebviewWindow, review: &str) -> Answer<bool> {
         Err(Refused::Failed) => return Err(Refusal::of("unwritable")),
         Err(_) => return Err(Refusal::of("clashGone")),
     }
-    let private = crate::held(&session).paths.private();
-    let said = plugin_passing::said_going_out(&private, &plugin, &from, &all[0]).is_some();
+    let said = plugin_passing::kept_of(app, &record, &from, &all[0]).is_some();
     if said {
         noted(app);
         wake(app, Wake::Look);

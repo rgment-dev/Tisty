@@ -238,10 +238,16 @@ impl<'a> Table<'a> {
         (title, file.to_string_lossy().replace('\\', "/"))
     }
 
+    /// How many passwords of its file came in covered, which goes no way but in since.
+    pub(super) fn covered(&self, nth: usize) -> usize {
+        let row = self.book.row(self.things[nth].spot());
+        row.map_or(0, |row| row.hid)
+    }
+
     fn kept(&self, nth: usize, seen: &Foreseen, both: &Sides, keep: Keep) -> Kept {
         let one = &self.things[nth];
         let open = match keep {
-            Keep::Doc => one.ways.out,
+            Keep::Doc => one.ways.out && self.covered(nth) == 0,
             Keep::File => one.ways.back,
         };
         if !open {
