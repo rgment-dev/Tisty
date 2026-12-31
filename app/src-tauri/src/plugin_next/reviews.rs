@@ -14,7 +14,7 @@ use tisty_core::api::syncing::agents::{self, Card, Kind as Written};
 use tisty_core::event::{DocAdd, Event, Said as Told, Thing as Kept};
 use tisty_core::model::{FolderId, Kept as Paper};
 use tisty_core::witness::{self, Fact, channel};
-use tisty_core::{Op, State};
+use tisty_core::{Op, Paths, State};
 use tisty_markdown::front;
 use tisty_plugin::bridge::{Kind as Types, Target, holds, holds_root, reaches};
 use tisty_plugin::calls::files::PlaceUse;
@@ -195,6 +195,15 @@ fn shown(now: &Session, record: &Installed, one: &Waits) -> bool {
     place_of(now, one).is_some_and(|place| {
         told_of(now, record, one, place) || is_own(record, one) && follows(now, record, place)
     })
+}
+
+/// What it proposed stays for the person to leave, and none of it is of whoever comes under its id.
+pub fn left(paths: &Paths, record: &Installed) -> std::io::Result<()> {
+    let shelf = Shelf::of(paths);
+    shelf
+        .left_by(&whose(record))
+        .map(|_| ())
+        .map_err(std::io::Error::other)
 }
 
 fn is_own(record: &Installed, one: &Waits) -> bool {
@@ -782,6 +791,7 @@ fn thing(place: Place<'_>) -> Result<Option<Thing>, Fault> {
 fn made_by(by: &By) -> MadeBy {
     let (kind, via) = match by {
         By::Plugin(whose) => (Maker::Plugin, Some(through_plugin(&whose.plugin))),
+        By::Removed(plugin) => (Maker::Plugin, Some(through_plugin(plugin))),
         By::Agent { via, .. } => (Maker::Agent, via.clone()),
         By::Outside => (Maker::Outside, None),
     };

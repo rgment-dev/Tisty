@@ -13,7 +13,8 @@ import {
 import { useMinute } from "../today";
 import { Trouble } from "./AskingParts";
 import ComparedLines from "./ComparedLines";
-import Modal from "./Modal";
+import Modal, { UnderTitle } from "./Modal";
+import PluginFrom from "./PluginFrom";
 import { mild, strong } from "./Rows";
 import { useSeenToEnd } from "./seenToEnd";
 import { MILD } from "./Tidied";
@@ -270,63 +271,70 @@ export default function ReviewWindow({
       </div>
     </>
   );
+  // Whoever opened it may not be who proposed it.
   return (
-    <Modal
-      title={fill(shown.new ? "reviewNewTitle" : "reviewChangeTitle", by)}
-      wide={over ? true : "page"}
-      uncalled
-      closable
-      onClose={() => !busy && onClose()}
-      foot={foot}
-    >
-      <div className="text-[12.5px] text-ink">
-        <p>
-          {placed(shown)}
-          <span className="text-faint"> · {stamped(shown.at, minute)}</span>
-        </p>
-        {shown.why && (
-          <p className="mt-1 text-soft">{fill("reviewReason", by, plainToSee(shown.why))}</p>
-        )}
-        {shown.taken && !over && <p className="mt-2 text-hue-amber">{t(TAKEN[shown.taken])}</p>}
-        {shut && !over && <p className="mt-2 text-hue-amber">{saidPlainly(shut)}</p>}
-        {leads && <p className="mt-2 text-soft">{t(leads)}</p>}
-        {stands === "torn" && (
-          <Picking
-            torn={shown.torn}
-            picks={picks}
-            busy={busy}
-            onPick={(at, pick) => setPicks((was) => was.map((one, n) => (n === at ? pick : one)))}
-          />
-        )}
-        {leaves?.uneven && <p className="mt-2 text-hue-amber">{t("reviewUneven")}</p>}
-        {leaves && long && <Whole looked={leaves.looked} long={long} why={why} onSeen={setRead} />}
-        {leaves?.looked.onlyEndings && <p className="mt-3 text-soft">{t("pluginWriteEndings")}</p>}
-        {leaves && !long && !leaves.looked.onlyEndings && (
-          <ComparedLines
-            lines={leaves.looked.lines}
-            {...(!shown.new && { gone: t("pluginWriteNow") })}
-            came={t("pluginWriteAfter")}
-            tall
-            jumps
-          />
-        )}
-        {leaves?.looked.endings && (
-          <p className="mt-2 text-[11.5px] text-faint">{t("reviewEndingsToo")}</p>
-        )}
-        {shown.veiled && (
-          <p id={veil} className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-soft">
-            {t(may ? "agentChangeVeiled" : "linesVeiled")}
-            <button type="button" className={MILD} disabled={busy} onClick={() => setBared(true)}>
-              {t("linesUnveil")}
-            </button>
+    <UnderTitle value={shown.from && <PluginFrom from={shown.from} />}>
+      <Modal
+        title={fill(shown.new ? "reviewNewTitle" : "reviewChangeTitle", by)}
+        wide={over ? true : "page"}
+        uncalled
+        closable
+        onClose={() => !busy && onClose()}
+        foot={foot}
+      >
+        <div className="text-[12.5px] text-ink">
+          <p>
+            {placed(shown)}
+            <span className="text-faint"> · {stamped(shown.at, minute)}</span>
           </p>
-        )}
-        {!over && (
-          <p className="mt-2 text-[11.5px] text-faint">
-            {t(may && !shown.new ? "reviewHereKept" : "reviewHere")}
-          </p>
-        )}
-      </div>
-    </Modal>
+          {shown.why && (
+            <p className="mt-1 text-soft">{fill("reviewReason", by, plainToSee(shown.why))}</p>
+          )}
+          {shown.taken && !over && <p className="mt-2 text-hue-amber">{t(TAKEN[shown.taken])}</p>}
+          {shut && !over && <p className="mt-2 text-hue-amber">{saidPlainly(shut)}</p>}
+          {leads && <p className="mt-2 text-soft">{t(leads)}</p>}
+          {stands === "torn" && (
+            <Picking
+              torn={shown.torn}
+              picks={picks}
+              busy={busy}
+              onPick={(at, pick) => setPicks((was) => was.map((one, n) => (n === at ? pick : one)))}
+            />
+          )}
+          {leaves?.uneven && <p className="mt-2 text-hue-amber">{t("reviewUneven")}</p>}
+          {leaves && long && (
+            <Whole looked={leaves.looked} long={long} why={why} onSeen={setRead} />
+          )}
+          {leaves?.looked.onlyEndings && (
+            <p className="mt-3 text-soft">{t("pluginWriteEndings")}</p>
+          )}
+          {leaves && !long && !leaves.looked.onlyEndings && (
+            <ComparedLines
+              lines={leaves.looked.lines}
+              {...(!shown.new && { gone: t("pluginWriteNow") })}
+              came={t("pluginWriteAfter")}
+              tall
+              jumps
+            />
+          )}
+          {leaves?.looked.endings && (
+            <p className="mt-2 text-[11.5px] text-faint">{t("reviewEndingsToo")}</p>
+          )}
+          {shown.veiled && (
+            <p id={veil} className="mt-2 flex flex-wrap items-center gap-2 text-[11.5px] text-soft">
+              {t(may ? "agentChangeVeiled" : "linesVeiled")}
+              <button type="button" className={MILD} disabled={busy} onClick={() => setBared(true)}>
+                {t("linesUnveil")}
+              </button>
+            </p>
+          )}
+          {!over && (
+            <p className="mt-2 text-[11.5px] text-faint">
+              {t(may && !shown.new ? "reviewHereKept" : "reviewHere")}
+            </p>
+          )}
+        </div>
+      </Modal>
+    </UnderTitle>
   );
 }

@@ -1025,6 +1025,7 @@
   "pluginAgentsRetimesTitle": "{{name}} quiere cambiar cuándo corre el hook «{{other}}»",
   "reviewBoth": "Los dos textos",
   "reviewByNobody": "El complemento que propuso esto ya no está instalado, así que solo puedes descartarlo.",
+  "reviewByOff": "El complemento que propuso esto está apagado. Enciéndelo para aceptarlo, o descártalo.",
   "reviewChangeTitle": "{{name}} propone un cambio",
   "reviewChanged": "Cambió desde que lo viste. Ciérralo y vuelve a abrirlo para verlo como está ahora.",
   "reviewClear": "Quitar de lo pendiente",

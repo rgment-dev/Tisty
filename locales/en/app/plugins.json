@@ -1025,6 +1025,7 @@
   "pluginAgentsRetimesTitle": "{{name}} wants to change when the hook “{{other}}” runs",
   "reviewBoth": "Both texts",
   "reviewByNobody": "The plugin that proposed this is no longer installed, so you can only discard it.",
+  "reviewByOff": "The plugin that proposed this is turned off. Turn it on to accept it, or discard it.",
   "reviewChangeTitle": "{{name}} proposes a change",
   "reviewChanged": "It changed since you saw it. Close it and open it again to see it as it is now.",
   "reviewClear": "Clear it from what waits",

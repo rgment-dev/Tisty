@@ -1025,6 +1025,7 @@
   "pluginAgentsRetimesTitle": "{{name}} veut changer quand le hook « {{other}} » s'exécute",
   "reviewBoth": "Les deux textes",
   "reviewByNobody": "L'extension qui a proposé ceci n'est plus installée : tu peux seulement l'écarter.",
+  "reviewByOff": "L'extension qui a proposé ceci est désactivée. Active-la pour l'accepter, ou écarte-le.",
   "reviewChangeTitle": "{{name}} propose un changement",
   "reviewChanged": "Cela a changé depuis que tu l'as vu. Ferme et rouvre pour le voir tel qu'il est maintenant.",
   "reviewClear": "Retirer de ce qui attend",

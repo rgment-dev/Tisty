@@ -11,8 +11,9 @@ use tisty_core::api::documents::history::{LINES_AT_MOST, Side, between, by_lines
 use tisty_core::api::documents::merge::{Pick, lines::Hand};
 use tisty_core::api::mcp::agent::veils_in;
 use tisty_core::api::syncing::agents;
-use tisty_core::event::{Thing, Way, Whence, Whose};
+use tisty_core::event::{Thing, Way, Whence};
 use tisty_core::model::{FolderId, Kept};
+use tisty_core::paths::Paths;
 use tisty_core::witness::channel;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
@@ -23,6 +24,7 @@ use super::{PROPOSE, Place, fits_a_change, fits_something_new, made, taken_of, w
 use crate::answers::agent_changes::veiled_text;
 use crate::answers::agents_sync::Line;
 use crate::answers::papers::{made_as, written_by_hand};
+use crate::answers::plugins::provenance_name;
 use crate::plugin_bridge::Approved;
 use crate::plugin_bridge::proposed::plain_to_see;
 use crate::plugin_capture::only;
@@ -167,6 +169,8 @@ pub struct ReviewShown {
     review: String,
     /// The name of the plugin it comes from, or its id when that very one is not here.
     by: String,
+    /// Which one that is and who answers for it, while it is here.
+    from: Option<From>,
     /// What the document is called now, or what the new one would be.
     title: String,
     /// The folder something new would go in.
@@ -184,6 +188,53 @@ pub struct ReviewShown {
     pub(super) veiled: bool,
     /// It is a script an agent can run on this computer.
     pub(super) taken: Option<Taken>,
+}
+
+#[derive(Debug, PartialEq, Eq, Serialize)]
+struct From {
+    id: String,
+    provenance: &'static str,
+}
+
+/// Who is here under the id of whoever proposed it.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Proposer<'a> {
+    On(&'a Installed),
+    Off(&'a Installed),
+    Gone,
+}
+
+impl<'a> std::convert::From<Option<&'a Installed>> for Proposer<'a> {
+    fn from(one: Option<&'a Installed>) -> Self {
+        one.map_or(Self::Gone, Self::On)
+    }
+}
+
+impl<'a> std::convert::From<Option<&'a (Installed, bool)>> for Proposer<'a> {
+    fn from(one: Option<&'a (Installed, bool)>) -> Self {
+        match one {
+            Some((record, true)) => Self::On(record),
+            Some((record, false)) => Self::Off(record),
+            None => Self::Gone,
+        }
+    }
+}
+
+impl<'a> Proposer<'a> {
+    /// Another may be here by now under the same id, and it proposed nothing.
+    fn of(self, card: &awaiting::Card) -> Self {
+        match self {
+            Self::On(record) | Self::Off(record) if card.is_of(&whose(record)) => self,
+            _ => Self::Gone,
+        }
+    }
+
+    fn record(self) -> Option<&'a Installed> {
+        match self {
+            Self::On(record) | Self::Off(record) => Some(record),
+            Self::Gone => None,
+        }
+    }
 }
 
 /// One that waits in a document or in a folder, for the notice that tells it there.
@@ -242,14 +293,16 @@ fn made_already(now: &Session, id: Ulid) -> bool {
 /// Whether it may still be taken: whoever proposed it is still here, with the same reach, and it leaves what it should.
 fn may_land(
     now: &Session,
-    record: Option<&Installed>,
+    by: Proposer<'_>,
     proposal: &Proposal,
     site: &Site<'_>,
     will: &str,
 ) -> Answer<()> {
-    let record = record
-        .filter(|record| whose(record) == proposal.card.by)
-        .ok_or_else(|| Refusal::of("reviewByNobody"))?;
+    let record = match by.of(&proposal.card) {
+        Proposer::On(record) => record,
+        Proposer::Off(_) => return Err(Refusal::of("reviewByOff")),
+        Proposer::Gone => return Err(Refusal::of("reviewByNobody")),
+    };
     let permission = proposal.card.through.as_deref().unwrap_or(PROPOSE);
     if will.len() as u64 > BODY_AT_MOST {
         return Err(Refusal::of("documentTooLong"));
@@ -317,14 +370,15 @@ fn gone() -> Refusal {
     Refusal::of("reviewGone")
 }
 
-fn shown(
+fn shown<'a>(
     now: &Session,
-    record: Option<&Installed>,
+    by: impl Into<Proposer<'a>>,
     id: Ulid,
     picks: &[Pick],
     bared: bool,
 ) -> Answer<ReviewShown> {
     let proposal = Shelf::of(&now.paths).read(id).ok_or_else(gone)?;
+    let by = by.into().of(&proposal.card);
     let site = site(now, &proposal)?;
     let new = is_new(&proposal);
     let landing = awaiting::landing(&proposal, site.now.as_deref());
@@ -388,7 +442,7 @@ fn shown(
         .map_or(proposal.text.as_str(), |one| &one.text);
     let shut = match stands {
         Stands::There | Stands::Lost => None,
-        _ => may_land(now, record, &proposal, &site, will).err(),
+        _ => may_land(now, by, &proposal, &site, will).err(),
     };
     let taken = taken_of(&proposal.card, will);
     let leaves = lands.map(|lands| {
@@ -404,7 +458,11 @@ fn shown(
     let folder = site.folder.and_then(|at| now.state.folders.get(&at));
     Ok(ReviewShown {
         review: awaiting::Name::Proposed(id).to_string(),
-        by: named_here(record, &proposal.card.by),
+        by: named_here(by, &proposal.card),
+        from: by.record().map(|record| From {
+            id: record.id.clone(),
+            provenance: provenance_name(record.provenance),
+        }),
         title: veiled_text(&title),
         folder: folder.map(|one| one.name.clone()),
         new,
@@ -439,15 +497,16 @@ pub struct Seen {
 }
 
 /// Everything is judged again over what is there now, and nothing goes over words the person did not see.
-fn taken(
+fn taken<'a>(
     now: &mut Session,
-    record: Option<&Installed>,
+    by: impl Into<Proposer<'a>>,
     id: Ulid,
     picks: &[Pick],
     saw: &Seen,
 ) -> Answer<Option<Stirred>> {
     let shelf = Shelf::of(&now.paths);
     let proposal = shelf.read(id).ok_or_else(gone)?;
+    let by = by.into();
     let new = is_new(&proposal);
     if new && made_already(now, id) {
         settled(&shelf, id, true)?;
@@ -466,7 +525,7 @@ fn taken(
             }
             lands => lands.map_err(not_landed)?,
         };
-        may_land(now, record, &proposal, &site, &lands.text)?;
+        may_land(now, by, &proposal, &site, &lands.text)?;
         let agreed = shelf
             .agree(id, site.now.as_deref(), picks, shown)
             .map_err(|e| kept_fault(e, "a yes to a proposal could not be noted"))?;
@@ -568,16 +627,15 @@ fn told(
         .into_iter()
         .map(|one| ReviewTold {
             review: awaiting::Name::Proposed(one.id).to_string(),
-            by: named_here(here(&one.by.plugin).as_ref(), &one.by),
+            by: named_here(here(&one.by.plugin).as_ref().into(), &one),
             title: veiled_text(&one.title),
         })
         .collect())
 }
 
-/// Another may be here by now under the same id, and it proposed nothing.
-fn named_here(record: Option<&Installed>, by: &Whose) -> String {
-    let same = record.filter(|record| whose(record) == *by);
-    same.map_or_else(|| by.plugin.clone(), |record| record.name.clone())
+fn named_here(by: Proposer<'_>, card: &awaiting::Card) -> String {
+    let record = by.of(card).record();
+    record.map_or_else(|| card.by.plugin.clone(), |record| record.name.clone())
 }
 
 fn named(review: &str) -> Answer<Ulid> {
@@ -587,11 +645,18 @@ fn named(review: &str) -> Answer<Ulid> {
     }
 }
 
+/// Who is here under that id, and whether it is on.
+fn here(paths: &Paths, approved: &Approved, plugin: &str) -> Option<(Installed, bool)> {
+    let on = approved.record(plugin).map(|record| (record, true));
+    let there = || tisty_plugin::approved::record(&paths.plugins(), plugin);
+    on.or_else(|| there().map(|record| (record, false)))
+}
+
 /// Who proposed it, while it is still here.
-fn proposer(session: &Mutex<Session>, approved: &Approved, id: Ulid) -> Option<Installed> {
-    let shelf = Shelf::of(&held(session).paths);
-    let card = shelf.cards().ok()?.into_iter().find(|one| one.id == id)?;
-    approved.record(&card.by.plugin)
+fn proposer(session: &Mutex<Session>, approved: &Approved, id: Ulid) -> Option<(Installed, bool)> {
+    let paths = held(session).paths.clone();
+    let mut cards = Shelf::of(&paths).cards().ok()?.into_iter();
+    here(&paths, approved, &cards.find(|one| one.id == id)?.by.plugin)
 }
 
 #[tauri::command(async)]
@@ -678,8 +743,9 @@ pub fn reviews_told(
     let folder = folder
         .map(|at| at.parse().map_err(|_| Refusal::of("noSuchFolder")))
         .transpose()?;
-    let here = |id: &str| approved.record(id);
-    told(&held(&session), here, doc.as_deref(), folder)
+    let now = held(&session);
+    let here = |id: &str| here(&now.paths, &approved, id).map(|(record, _)| record);
+    told(&now, here, doc.as_deref(), folder)
 }
 
 #[cfg(test)]
