@@ -11,7 +11,14 @@ use crate::plugins::kept::found::folders_up;
 const DOCS: &str = "docs.read";
 
 /// Those judged together with reading: while the plugin reads, they reach no further than it does.
-const BOUND: [&str; 4] = ["history.keep", "mirror.in", "mirror.out", "reviews.propose"];
+const BOUND: [&str; 6] = [
+    "history.keep",
+    "history.read",
+    "history.restore",
+    "mirror.in",
+    "mirror.out",
+    "reviews.propose",
+];
 
 #[derive(Debug, PartialEq, Eq)]
 enum Left {
