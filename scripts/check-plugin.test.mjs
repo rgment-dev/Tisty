@@ -1993,7 +1993,7 @@ test("the kit of the next minor", async (t) => {
 
     assert.equal(updated(sdk, { from }).is, "brought", "by the update npm carries now");
     assert.deepEqual([types(), touched(sdk), misled(sdk)], ["1.0", [], false]);
-    assert.equal(textOf(sdk, "types/1.0.d.ts"), textOf(template, "api.d.ts"));
+    assert.equal(printsOf(sdk)["types/1.0.d.ts"], printsOf(template)["api.d.ts"]);
     assert.match(offered(sdk), /1\.1\.0 is out: .*"api": "1\.1\.0" and "tisty": ">=1\.62\.0"/);
     assert.match(newer(plugin, { ...MANIFEST, api: "1.0.0" }).join("\n"), /uses clock\.list, which came with the API 1\.1/);
 
@@ -2018,7 +2018,7 @@ test("the kit of the next minor", async (t) => {
     const at = write(join(NEXT, "typed"), {});
     cpSync(folder, join(at, "sdk"), { recursive: true });
     const { compilerOptions } = JSON.parse(readFileSync(join(ROOT, "npm/create-plugin/template/tsconfig.json"), "utf8"));
-    write(at, { "tsconfig.json": JSON.stringify({ compilerOptions: { ...compilerOptions, types: [] }, include: ["sdk/*.ts"] }) });
+    write(at, { "tsconfig.json": JSON.stringify({ compilerOptions: { ...compilerOptions, types: ["node"], skipLibCheck: false }, include: ["sdk/*.ts", "sdk/*.d.mts"] }) });
     const compiler = join(ROOT, "node_modules", "typescript", "bin", "tsc");
     for (const api of ["1.0.0", "1.1.0"]) {
       lay(join(at, "sdk"), api);

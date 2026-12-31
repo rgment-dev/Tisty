@@ -1262,18 +1262,18 @@ index 4c75fde..5473d18 100644
    for (const one of said.uses ?? []) {
      const fence = RULES.libraries[one];
 diff --git a/simulated.d.mts b/simulated.d.mts
-index 5316d8d..ce2755e 100644
+index 5316d8d..3d47435 100644
 --- a/simulated.d.mts
 +++ b/simulated.d.mts
-@@ -1,6 +1,6 @@
+@@ -1,6 +1,7 @@
  import type { TestContext } from "node:test";
  import type { Frame } from "playwright-core";
--import type { Hello, Look, PluginMethods, Refusal, TistyMethods } from "tisty-api";
-+import type { Hello, LiveKind, Look, PluginMethods, Refusal, TistyMethods } from "tisty-api";
+ import type { Hello, Look, PluginMethods, Refusal, TistyMethods } from "tisty-api";
++import type { LiveKind } from "./types/1.1.d.ts";
  
  type Refuses = () => never;
  type Answer<M extends keyof TistyMethods> =
-@@ -53,6 +53,16 @@ export interface Mine {
+@@ -53,6 +54,16 @@ export interface Mine {
      method: M,
      args: PluginMethods[M]["args"],
    ): Promise<Told>;
