@@ -306,6 +306,7 @@ export function watches(
     const answered = new Promise<BridgeRefusal | undefined>((done) => {
       late = (why) => {
         if (why) missed(why.code);
+        else one.refused = 0;
         done(why);
       };
     });
@@ -319,9 +320,13 @@ export function watches(
           done();
         };
       });
-      heard.catch((error: unknown) => missed(refusalIn(error)));
+      heard.then(
+        () => {
+          one.refused = 0;
+        },
+        (error: unknown) => missed(refusalIn(error)),
+      );
       await Promise.race([heard, hurried]);
-      if (!left) one.refused = 0;
     } catch (error) {
       let why = refusalIn(error);
       if (why === "timeout") {
@@ -329,7 +334,6 @@ export function watches(
         const slept = waits(one, MOST_APART_MS).then(() => "slept" as const);
         const came = await Promise.race([answered, slept]);
         left = came === "slept";
-        if (came === undefined) one.refused = 0;
         if (came === undefined || came === "slept") return;
         why = came.code;
       }
