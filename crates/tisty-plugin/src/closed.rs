@@ -7,7 +7,8 @@ use crate::targets::{Case, denied, folder_denied};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shut {
-    /// Words that who writes for the person takes as orders. The names known are never all there are.
+    /// Words that who writes for the person takes as orders, or a page whose scripts a browser follows. The names known
+    /// are never all there are.
     Obeys,
     Runs,
     Keys,
@@ -68,6 +69,10 @@ const ORDERS: &[&str] = &[
 ];
 
 const ORDER_ENDINGS: &[&str] = &[".mdc", ".instructions.md", ".prompt.md", ".agent.md"];
+
+const WEB_PAGE_ENDINGS: &[&str] = &[
+    "html", "htm", "xhtml", "xht", "mhtml", "mht", "shtml", "svg",
+];
 
 const KEY_ENDINGS: &[&str] = &[
     "kdbx",
@@ -184,7 +189,7 @@ pub fn file(name: &str) -> Option<Shut> {
     match keys {
         true => Some(Shut::Keys),
         false if denied(name, Case::Folded) => Some(Shut::Runs),
-        false => orders(&quiet).then_some(Shut::Obeys),
+        false => (orders(&quiet) || WEB_PAGE_ENDINGS.contains(&ending)).then_some(Shut::Obeys),
     }
 }
 

@@ -417,6 +417,27 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own_by_the_file() {
     }
 }
 
+#[test]
+fn a_web_page_takes_the_yes_for_what_is_obeyed_and_then_each_change_goes_out_alone() {
+    let mut room = Room::new();
+    let doc = room.doc("Trip");
+    let at = room.folder("notes");
+    let union = of_docs(&room, &[&doc], "index.html", (true, false));
+    room.keeps(&holding(EVERY), union);
+    room.gives("notes", &at, &["out", "obeyed"]);
+    assert_eq!(room.whys(&holding(EVERY)), [Why::Unagreed]);
+    room.rounds(&holding(EVERY));
+    assert!(!at.join("index.html").exists());
+
+    let more = holding(&[EVERY, &["mirror.obeyed"]].concat());
+    for title in ["Trip", "Voyage"] {
+        room.titles(&doc, title);
+        room.rounds(&more);
+        let says = std::fs::read_to_string(at.join("index.html")).unwrap();
+        assert!(says.contains(title), "{says}");
+    }
+}
+
 /// Why both of these permissions may be given over all of Tisty with no question to who wrote those files before.
 #[test]
 fn without_a_place_given_for_it_on_this_computer_nothing_obeyed_or_run_is_reached() {
