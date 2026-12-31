@@ -46,7 +46,7 @@ Todo cambio de comportamiento debe estar en esta sección.
 
 ## Permisos nuevos
 
-Si la versión pide un permiso nuevo, un moderador la aprueba antes de publicarla. En los equipos que ya tienen el plugin, este queda en pausa hasta que la persona responde.
+Si la versión pide un permiso nuevo, un moderador la aprueba antes de publicarla. En los equipos que ya tienen el plugin, uno obligatorio lo deja en pausa hasta que la persona responde. Uno opcional llega apagado y no lo pausa: el plugin lo pide con `permissions.ask` [cuando va a usarlo](permisos.md#obligatorios-y-opcionales).
 
 ## Cambiar de cuenta o de repositorio
 
