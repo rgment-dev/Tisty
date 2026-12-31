@@ -45,8 +45,8 @@ import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { deletesEntries } from "../plugins/asking/entryDeleting";
 import { ON_ITS_WAY_MS } from "../plugins/kept/gesture";
 import { setOpen } from "../plugins/kept/opened";
-import { setOpener } from "../plugins/opening";
-import Sheet from "../plugins/PluginSheet";
+import { setOpener } from "../plugins/running/opening";
+import Sheet from "../plugins/running/PluginSheet";
 import { queued, settled } from "../saving";
 
 const PluginSheet = (props: Omit<ComponentProps<typeof Sheet>, "deletesEntries">) => (

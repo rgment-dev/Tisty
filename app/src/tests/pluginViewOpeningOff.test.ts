@@ -14,7 +14,7 @@ vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
 import { handOf } from "../plugins/kept/gesture";
 import { setOpen } from "../plugins/kept/opened";
-import { OPEN_METHOD, opens, setViewOpener } from "../plugins/opening";
+import { OPEN_METHOD, opens, setViewOpener } from "../plugins/running/opening";
 
 afterEach(() => {
   setViewOpener(null);

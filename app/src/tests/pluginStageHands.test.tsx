@@ -49,10 +49,10 @@ vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: configure }));
 import { pluginCall } from "../api/plugins";
 import { fill, t } from "../locales";
 import { setOpen } from "../plugins/kept/opened";
-import PluginStage, { OPENS_WITHIN_MS } from "../plugins/PluginStage";
-import { SETTLES_AFTER_MS } from "../plugins/settling";
-import { SEEN_AT_LEAST_MS } from "../plugins/ViewLoading";
-import { QUIET_WAIT_MS } from "../plugins/whereabouts";
+import PluginStage, { OPENS_WITHIN_MS } from "../plugins/running/PluginStage";
+import { SETTLES_AFTER_MS } from "../plugins/running/settling";
+import { SEEN_AT_LEAST_MS } from "../plugins/running/ViewLoading";
+import { QUIET_WAIT_MS } from "../plugins/running/whereabouts";
 
 const viewer: OpenPlugin = {
   id: "viewer",

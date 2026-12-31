@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { IDLE_MS, type UsedAt, useOnDemand } from "../plugins/onDemand";
+import { IDLE_MS, type UsedAt, useOnDemand } from "../plugins/running/onDemand";
 
 const passed = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 

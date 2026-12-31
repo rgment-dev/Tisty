@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HELD_AT_MOST_MS, holdsClicks } from "../plugins/heldClick";
 import type { Bridge } from "../plugins/kept/bridge";
+import { HELD_AT_MOST_MS, holdsClicks } from "../plugins/running/heldClick";
 
 const ONCE = { clickAsksFrame: 1, clickFocusesButton: true } as const;
 let answers: (() => void)[] = [];

@@ -20,8 +20,8 @@ import {
 } from "../core";
 import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { adopt, spokenTongues, t, tongueNow } from "../locales";
-import { welcomedHere } from "../plugins/met";
-import { askCarried, type Official } from "../plugins/went";
+import { welcomedHere } from "../plugins/running/met";
+import { askCarried, type Official } from "../plugins/running/went";
 import { folderAhead, saidPlainly } from "../refusal";
 import { causeSaid, lasts } from "../syncSaid";
 import Apart, { type Door } from "./Apart";

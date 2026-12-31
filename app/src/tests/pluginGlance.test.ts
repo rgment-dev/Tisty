@@ -3,7 +3,7 @@ import type { Glance } from "../citing";
 import { mountPlugin } from "../plugins/frame";
 import { glancesOver } from "../plugins/frameGlance";
 import { aimOf, glanceTicket, ticketsKept } from "../plugins/kept/glanceTickets";
-import { KEYS_SAID } from "../plugins/keyed";
+import { KEYS_SAID } from "../plugins/running/keyed";
 import { glanceDrawn, type Place } from "../ui/glanceDrawn";
 
 const invoked = vi.hoisted(() => vi.fn());

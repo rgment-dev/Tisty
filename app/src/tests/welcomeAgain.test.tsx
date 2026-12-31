@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { COMMUNITY_PLUGINS } from "../featureFlags";
 import { adopt, perCount, t } from "../locales";
-import { readWaiting } from "../plugins/waiting";
+import { readWaiting } from "../plugins/running/waiting";
 import { useTongue } from "../speaking";
 import Welcome from "../ui/Welcome";
 

@@ -24,7 +24,7 @@ import {
   troubleOf,
   warningFor,
 } from "../plugins/kept/keeping";
-import { updated } from "../plugins/updating";
+import { updated } from "../plugins/running/updating";
 import Glyph from "./Glyph";
 import Modal from "./Modal";
 import PluginAsked, { Badge, PluginMayLeave, PluginWarned } from "./PluginAsked";

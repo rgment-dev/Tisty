@@ -50,8 +50,8 @@ vi.mock("../ui/Sheet", () => ({
     return <output aria-label="editor">{value}</output>;
   },
 }));
-vi.mock("../plugins/PluginSheet", async (real) => ({
-  ...(await real<typeof import("../plugins/PluginSheet")>()),
+vi.mock("../plugins/running/PluginSheet", async (real) => ({
+  ...(await real<typeof import("../plugins/running/PluginSheet")>()),
   default: () => <output aria-label="sheet" />,
 }));
 

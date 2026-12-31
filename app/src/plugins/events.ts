@@ -1,8 +1,8 @@
 import type { Became, EventsChangedArgs } from "tisty-api";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import { answered, counted, failed, PING_WITHIN_MS, worked } from "./health";
 import type { Bridge, Fault } from "./kept/bridge";
 import type { Grant } from "./kept/grants";
+import { answered, counted, failed, PING_WITHIN_MS, worked } from "./running/health";
 
 export const EVENT_KINDS = ["tasks", "docs", "links", "sync"] as const;
 /** Those of the next minor: each says that the answer of its call is no longer the same for the plugin. */

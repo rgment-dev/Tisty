@@ -10,7 +10,7 @@ vi.mock("../api/plugins", () => ({
 import { draftLeft, draftOf, letDraftGo } from "../drafts";
 import { asideWords, letAsideGo } from "../keptAside";
 import type { Method } from "../plugins/kept/method";
-import { holdOn } from "../plugins/sheetHold";
+import { holdOn } from "../plugins/running/sheetHold";
 import { busy, leftUnsaved, settled } from "../saving";
 
 const FILE = "ideas.md";

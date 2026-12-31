@@ -5,10 +5,10 @@ import type { Kept, Row } from "../api/pluginKeeping";
 import { type Desk, DeskProvider } from "../desk";
 import { fill, perCount, t } from "../locales";
 import { setOpen } from "../plugins/kept/opened";
-import type { Undrawn } from "../plugins/missing";
-import PausedMark from "../plugins/PausedMark";
-import PluginsWaiting from "../plugins/PluginsWaiting";
-import { awaitsPerson, readWaiting, waitOf } from "../plugins/waiting";
+import type { Undrawn } from "../plugins/running/missing";
+import PausedMark from "../plugins/running/PausedMark";
+import PluginsWaiting from "../plugins/running/PluginsWaiting";
+import { awaitsPerson, readWaiting, waitOf } from "../plugins/running/waiting";
 import { askedFor, keptStopped, sheetsOpen } from "./carriedOpen";
 
 const TOLD = "tisty.pluginsWaitingTold";

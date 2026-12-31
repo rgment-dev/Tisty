@@ -2,7 +2,7 @@ import { noteTrouble, parted, partingStays, partingWaits } from "./core";
 import { onDisk } from "./drafts";
 import { fill, t } from "./locales";
 import { openPlugins } from "./plugins/kept/opened";
-import { followsLosses, stillWriting } from "./plugins/writing";
+import { followsLosses, stillWriting } from "./plugins/running/writing";
 import { leftUnsaved, PATIENCE, unsettled } from "./saving";
 import { sure } from "./sure";
 

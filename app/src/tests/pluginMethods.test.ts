@@ -32,7 +32,7 @@ import type { Refusal } from "../plugins/kept/types";
 import { setGroups } from "../plugins/linksSeen";
 import { nextMethods } from "../plugins/next";
 import { drawnHere, fileDrawn } from "../plugins/pictured";
-import { dismissed, useWrote, type Wrote } from "../plugins/wrote";
+import { dismissed, useWrote, type Wrote } from "../plugins/running/wrote";
 import { above } from "./above";
 
 const call = vi.mocked(pluginCall);

@@ -55,9 +55,9 @@ vi.mock("../plugins/frame", async (original) => {
 
 import { setOpen } from "../plugins/kept/opened";
 import { wake } from "../plugins/kept/waking";
-import { IDLE_MS } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
-import { writing } from "../plugins/writing";
+import { IDLE_MS } from "../plugins/running/onDemand";
+import { writing } from "../plugins/running/writing";
 
 const plugin: OpenPlugin = {
   id: "one",

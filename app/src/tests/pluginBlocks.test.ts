@@ -72,7 +72,7 @@ import type { Grants } from "../plugins/kept/grants";
 import { forgetLacking, useLacking } from "../plugins/kept/lacking";
 import type { Methods } from "../plugins/kept/method";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { setOpener } from "../plugins/opening";
+import { setOpener } from "../plugins/running/opening";
 import { DOUBLE_MS, wired } from "../ui/dressing";
 
 const plugin = (id: string, granted: string[], language = "chart"): OpenPlugin => ({

@@ -1,10 +1,10 @@
-import { faultOf, reopened } from "../health";
 import { type Bridge, CALL_TIMEOUT_MS } from "../kept/bridge";
 import type { PluginFrame } from "../kept/frame";
 import { openPlugins } from "../kept/opened";
 import { BridgeRefusal } from "../kept/refusal";
 import { OPENING_MS } from "../kept/waits";
-import { tended } from "../tended";
+import { faultOf, reopened } from "../running/health";
+import { tended } from "../running/tended";
 
 export interface Pages {
   readonly hold: (plugin: string) => () => void;

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { dropLater, fireAll } from "../dropLater";
-import { answersKeys, hearsKeys, KEYS_SAID } from "../plugins/keyed";
+import { answersKeys, hearsKeys, KEYS_SAID } from "../plugins/running/keyed";
 import DropUndo from "../ui/DropUndo";
 
 const waiting = () => {

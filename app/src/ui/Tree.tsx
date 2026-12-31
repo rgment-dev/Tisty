@@ -20,12 +20,12 @@ import { type FolderPlace, folderHides, folderLook, useFolderKept } from "../plu
 import { folderWays, seeFolderWays } from "../plugins/folderWays";
 import { useItems } from "../plugins/items";
 import { official } from "../plugins/kept/opened";
-import PausedMark from "../plugins/PausedMark";
 import { countLabelOf, countOf, type TypeRow } from "../plugins/rows";
+import PausedMark from "../plugins/running/PausedMark";
+import { AGENTS_FOLDER, useWaitsFor } from "../plugins/running/waiting";
 import { AGENTS_AT } from "../plugins/stands";
 import { runAdd, useTrees } from "../plugins/trees";
 import { type Gathered, useTyped } from "../plugins/typed";
-import { AGENTS_FOLDER, useWaitsFor } from "../plugins/waiting";
 import { compactedBy } from "../tidying";
 import { clientNamed } from "../who";
 import type { RowOf } from "./AgentGroupRows";

@@ -17,7 +17,7 @@ import {
   STEPPED,
   TURNED,
   told,
-} from "../plugins/keyed";
+} from "../plugins/running/keyed";
 import { quickly } from "../ui/quickly";
 import { readerAsked } from "../ui/ReaderMode";
 import { findAsked, textSizeAsked } from "../ui/wholeKeys";

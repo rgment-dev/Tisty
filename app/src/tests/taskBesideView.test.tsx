@@ -5,7 +5,7 @@ import App from "../App";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { dragTo, sideWidth, unwiden, WIDEST } from "../breadth";
 import type { Snapshot, Task } from "../core";
-import { opens } from "../plugins/opening";
+import { opens } from "../plugins/running/opening";
 
 vi.mock("../featureFlags", async (real) => ({ ...(await real()), PLUGIN_API_NEXT: true }));
 

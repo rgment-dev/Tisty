@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adopt, fill, t } from "../locales";
-import { NOTHING_SOUGHT, type Sought } from "../plugins/sifting";
+import { NOTHING_SOUGHT, type Sought } from "../plugins/running/sifting";
 import PluginSift from "../ui/PluginSift";
 
 const mount = (sought: Partial<Sought>, orders = false) => {

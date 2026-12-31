@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed } from "../core";
 import { t } from "../locales";
-import { writing } from "../plugins/writing";
+import { writing } from "../plugins/running/writing";
 import { PATIENCE, queued } from "../saving";
 import Docs from "../ui/Docs";
 

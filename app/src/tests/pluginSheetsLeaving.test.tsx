@@ -5,7 +5,7 @@ import type { Asked, Card, Kept, PausedUpdate, Row } from "../api/pluginKeeping"
 import { adopt, fill, t } from "../locales";
 import { leavingBy, reachSaid } from "../plugins/kept/keeping";
 import { setOpen } from "../plugins/kept/opened";
-import PluginWindow from "../plugins/PluginWindow";
+import PluginWindow from "../plugins/running/PluginWindow";
 import PluginInstall from "../ui/PluginInstall";
 
 const ipc = vi.hoisted(() => ({ kept: null as unknown, looked: null as unknown }));

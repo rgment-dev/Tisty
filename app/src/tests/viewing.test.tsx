@@ -25,7 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   convertFileSrc: (path: string, scheme: string) => `http://${scheme}.localhost/${path}`,
 }));
 
-vi.mock("../plugins/PluginWindow", () => ({
+vi.mock("../plugins/running/PluginWindow", () => ({
   default: ({ id }: { id: string }) => <p>{`set up ${id}`}</p>,
 }));
 

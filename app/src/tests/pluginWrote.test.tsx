@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Thing } from "../plugins/kept/things";
-import PluginWrote, { LINGERS } from "../plugins/PluginWrote";
-import { dismissed, told, toldDoc, useWrote } from "../plugins/wrote";
+import PluginWrote, { LINGERS } from "../plugins/running/PluginWrote";
+import { dismissed, told, toldDoc, useWrote } from "../plugins/running/wrote";
 
 function now() {
   const shown = renderHook(() => useWrote());

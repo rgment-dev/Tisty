@@ -29,7 +29,7 @@ import { reads } from "../plugins/door/methods";
 import { mountPlugin } from "../plugins/frame";
 import { MOST_PENDING } from "../plugins/kept/bridge";
 import { setOpen } from "../plugins/kept/opened";
-import { MOST_WRITING, writesIn } from "../plugins/writing";
+import { MOST_WRITING, writesIn } from "../plugins/running/writing";
 import { PATIENCE } from "../saving";
 import { asksSure } from "../sure";
 

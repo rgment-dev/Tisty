@@ -9,7 +9,7 @@ import { cameFrom as helpFrom } from "../guide/help";
 import { fill } from "../locales";
 import FolderPage from "../plugins/FolderPage";
 import { useFolderKept, useGivenPage } from "../plugins/folders";
-import PluginStage from "../plugins/PluginStage";
+import PluginStage from "../plugins/running/PluginStage";
 import { saidPlainly } from "../refusal";
 import { afterMove } from "../relocation";
 import type { Article } from "../settingsPages";

@@ -61,7 +61,7 @@ const fakeFrames = async (original: <T>() => Promise<T>) => {
 };
 
 const sheetAsMounted = async () => {
-  const Sheet = (await import("../plugins/PluginSheet")).default;
+  const Sheet = (await import("../plugins/running/PluginSheet")).default;
   const { deletesEntries } = await import("../plugins/asking/entryDeleting");
   return (props: Omit<ComponentProps<typeof Sheet>, "deletesEntries">) => (
     <Sheet {...props} deletesEntries={deletesEntries} />
@@ -76,8 +76,8 @@ const on = async (system: keyof typeof SYSTEMS) => {
   try {
     return {
       host: await import("../plugins/kept/opened"),
-      health: await import("../plugins/health"),
-      onDemand: await import("../plugins/onDemand"),
+      health: await import("../plugins/running/health"),
+      onDemand: await import("../plugins/running/onDemand"),
       waking: await import("../plugins/kept/waking"),
       frame: await import("../plugins/frame"),
       blocks: await import("../plugins/blocks"),
@@ -576,7 +576,7 @@ describe("whether a plugin is one of Tisty's own", () => {
     ["none", undefined, false],
   ])("is told by that word alone: %s", async (_which, plugin, ours) => {
     await on("windows");
-    const { isTistys } = await import("../plugins/homes");
+    const { isTistys } = await import("../plugins/running/homes");
 
     expect(isTistys(plugin)).toBe(ours);
   });

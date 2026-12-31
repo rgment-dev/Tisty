@@ -49,8 +49,8 @@ import type { PluginFrame } from "../plugins/kept/frame";
 import { setOpen, useHosted } from "../plugins/kept/opened";
 import { STARTS_WITHIN_MS } from "../plugins/kept/waits";
 import PluginHost from "../plugins/PluginHost";
-import { QUIET_FOR_MS, started } from "../plugins/starting";
-import { seeWent, tellWent, WENT_WITHIN_MS, wentNow } from "../plugins/went";
+import { QUIET_FOR_MS, started } from "../plugins/running/starting";
+import { seeWent, tellWent, WENT_WITHIN_MS, wentNow } from "../plugins/running/went";
 
 const last = () => ipc.calls[ipc.calls.length - 1];
 const one = (id: string, commands = true): OpenPlugin => ({

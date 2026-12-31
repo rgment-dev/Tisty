@@ -50,8 +50,8 @@ vi.mock("../plugins/frame", async (original) => {
 import { pluginItemsUnlabel } from "../api/plugins";
 import { itemOf } from "../plugins/items";
 import { setOpen } from "../plugins/kept/opened";
-import { IDLE_MS } from "../plugins/onDemand";
 import PluginHost from "../plugins/PluginHost";
+import { IDLE_MS } from "../plugins/running/onDemand";
 
 const plugin = (id: string, over: Partial<OpenPlugin> = {}): OpenPlugin => ({
   id,

@@ -16,20 +16,20 @@ import {
 } from "./folders";
 import { useFolderWays } from "./folderWays";
 import { mountPlugin } from "./frame";
-import { PING_METHOD } from "./health";
 import type { Bridge } from "./kept/bridge";
 import type { PluginFrame } from "./kept/frame";
 import { handWhile, oneGesture } from "./kept/gesture";
 import { official } from "./kept/opened";
 import { BridgeRefusal } from "./kept/refusal";
-import { OPENS_WITHIN_MS } from "./PluginStage";
-import { usePageHeld } from "./pageHeld";
 import { pageMethods } from "./pageMethods";
 import { picturesBrought } from "./picturesBrought";
-import { settling } from "./settling";
+import { PING_METHOD } from "./running/health";
+import { OPENS_WITHIN_MS } from "./running/PluginStage";
+import { usePageHeld } from "./running/pageHeld";
+import { settling } from "./running/settling";
+import ViewLoading from "./running/ViewLoading";
+import WhoseView from "./running/WhoseView";
 import { AGENTS_AT } from "./stands";
-import ViewLoading from "./ViewLoading";
-import WhoseView from "./WhoseView";
 
 export const FOLDER_CHANGED = "folder.changed";
 const TOLD_TIMEOUT_MS = 2_000;

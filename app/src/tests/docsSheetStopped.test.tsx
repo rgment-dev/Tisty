@@ -43,7 +43,7 @@ vi.mock("../plugins/sheets", async (real) => {
     },
   };
 });
-vi.mock("../plugins/PluginSheet", () => ({
+vi.mock("../plugins/running/PluginSheet", () => ({
   default: ({ onFailed }: { onFailed: (name: string) => void }) => {
     sheet.fails = onFailed;
     return <output aria-label="sheet" />;

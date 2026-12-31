@@ -19,7 +19,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => {}) }));
 
 import { setOpen } from "../plugins/kept/opened";
-import PluginsHeld from "../plugins/PluginsHeld";
+import PluginsHeld from "../plugins/running/PluginsHeld";
 
 const diary = { id: "diary", name: "Diary", granted: [] } as unknown as OpenPlugin;
 

@@ -40,8 +40,8 @@ let asked: BlockDrawArgs[] = [];
 let draw: (about: BlockDrawArgs) => Promise<unknown>;
 let refusesLive = false;
 
-vi.mock("../plugins/keyed", async (whole) => ({
-  ...(await whole<typeof import("../plugins/keyed")>()),
+vi.mock("../plugins/running/keyed", async (whole) => ({
+  ...(await whole<typeof import("../plugins/running/keyed")>()),
   pointsAt: vi.fn(),
 }));
 vi.mock("../plugins/frame", () => ({
@@ -83,8 +83,8 @@ import {
 import { forgetPictures, LINGERS_MS } from "../plugins/gallery";
 import { tellsChange } from "../plugins/kept/lacking";
 import { BridgeRefusal } from "../plugins/kept/refusal";
-import { pointsAt } from "../plugins/keyed";
 import { DWELLS_MS, RESTS_MS, STAYS_MS } from "../plugins/pictureBlock";
+import { pointsAt } from "../plugins/running/keyed";
 import { pageSeeker } from "../ui/pageSeeking";
 import type { Lending } from "../ui/widgeting";
 

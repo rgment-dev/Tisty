@@ -4,7 +4,7 @@ import { fill, locale, t } from "../locales";
 import { OFFICIAL_ICONS } from "../officialIcons";
 import { OFFICIAL_WHY } from "../officialWords";
 import { isOn, lackedBy, madeBy, mayTurn, shutFor, turnOnWord } from "../plugins/kept/keeping";
-import { filedUnder, installedFor, NOTHING_SOUGHT } from "../plugins/sifting";
+import { filedUnder, installedFor, NOTHING_SOUGHT } from "../plugins/running/sifting";
 import Glyph from "./Glyph";
 import Menu from "./Menu";
 import type { Anchor } from "./menuKeys";

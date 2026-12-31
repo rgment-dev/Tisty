@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kept, Row } from "../api/pluginKeeping";
 import type { LinkedApproval } from "../api/plugins";
 import { adopt, fill, t } from "../locales";
-import PluginWindow from "../plugins/PluginWindow";
+import PluginWindow from "../plugins/running/PluginWindow";
 import { asksSure } from "../sure";
 
 const ipc = vi.hoisted(() => ({

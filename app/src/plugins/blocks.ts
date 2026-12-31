@@ -8,7 +8,6 @@ import { addressOf, grounded, wordsIn } from "./blockPicture";
 import { reads } from "./door/methods";
 import { type Marks, marksOn, type Spot } from "./drawnWords";
 import { mountPlugin } from "./frame";
-import { ownPlace } from "./homes";
 import { argued } from "./kept/argued";
 import { languageOf, SHORTEST, sized } from "./kept/block";
 import type { Bridge } from "./kept/bridge";
@@ -21,8 +20,9 @@ import { openPlugins } from "./kept/opened";
 import { type Picture, pages, pictured } from "./kept/picture";
 import { BridgeRefusal } from "./kept/refusal";
 import { textLinks } from "./next";
-import { copies, opens } from "./opening";
 import { type Live, pictureBlock, type Told } from "./pictureBlock";
+import { ownPlace } from "./running/homes";
+import { copies, opens } from "./running/opening";
 import { namedAfter, saves } from "./saving";
 
 export const BLOCK_GET = "block.get";

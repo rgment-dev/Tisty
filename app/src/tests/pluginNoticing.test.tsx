@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { useNoticing } from "../plugins/next/noticing";
-import { opensWhenAsked } from "../plugins/onDemand";
+import { opensWhenAsked } from "../plugins/running/onDemand";
 
 const heard = vi.hoisted(() => ({ told: {} as Record<string, (event: unknown) => void> }));
 vi.mock("../api/events", () => ({
@@ -22,11 +22,13 @@ vi.mock("../plugins/kept/offered", async (real) => ({
   ...(await real<typeof import("../plugins/kept/offered")>()),
   offered: () => ({}),
 }));
-vi.mock("../plugins/health", async (real) => ({
-  ...(await real<typeof import("../plugins/health")>()),
+vi.mock("../plugins/running/health", async (real) => ({
+  ...(await real<typeof import("../plugins/running/health")>()),
   reopened: vi.fn(async () => undefined),
 }));
-vi.mock("../plugins/tended", () => ({ tended: (_: string, asked: Promise<unknown>) => asked }));
+vi.mock("../plugins/running/tended", () => ({
+  tended: (_: string, asked: Promise<unknown>) => asked,
+}));
 
 import { pluginPlacesHeard } from "../api/pluginPlaces";
 

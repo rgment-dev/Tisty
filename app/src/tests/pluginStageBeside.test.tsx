@@ -50,8 +50,8 @@ vi.mock("../api/plugins", () => ({
 vi.mock("../api/pluginKeeping", () => ({ pluginConfigure: vi.fn() }));
 
 import { setOpen } from "../plugins/kept/opened";
-import { VIEW_CHANGED } from "../plugins/nearTold";
-import PluginStage from "../plugins/PluginStage";
+import { VIEW_CHANGED } from "../plugins/running/nearTold";
+import PluginStage from "../plugins/running/PluginStage";
 
 const viewer: OpenPlugin = {
   id: "viewer",

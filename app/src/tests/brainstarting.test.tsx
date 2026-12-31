@@ -6,9 +6,9 @@ import type { OpenPlugin } from "../api/pluginOpened";
 import type { Snapshot } from "../core";
 import { t } from "../locales";
 import { setOpen } from "../plugins/kept/opened";
-import { OPENS_WITHIN_MS } from "../plugins/PluginStage";
-import { tellWent } from "../plugins/went";
-import { QUIET_WAIT_MS } from "../plugins/whereabouts";
+import { OPENS_WITHIN_MS } from "../plugins/running/PluginStage";
+import { tellWent } from "../plugins/running/went";
+import { QUIET_WAIT_MS } from "../plugins/running/whereabouts";
 
 Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
 

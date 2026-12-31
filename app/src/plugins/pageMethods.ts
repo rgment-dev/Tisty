@@ -12,8 +12,8 @@ import type { Hand } from "./kept/gesture";
 import type { Methods } from "./kept/method";
 import { nextMethods } from "./next";
 import { notices } from "./noticing";
-import { copies, opens } from "./opening";
 import { rounds } from "./rounds";
+import { copies, opens } from "./running/opening";
 import { saves } from "./saving";
 
 /** What a page of a plugin that fills the window may ask for, besides what it reads. */

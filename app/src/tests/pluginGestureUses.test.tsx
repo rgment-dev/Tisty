@@ -29,10 +29,10 @@ import { forgetDeclined } from "../plugins/asking/linkedAsking";
 import { GESTURE_MS } from "../plugins/kept/gesture";
 import { forgetNoes } from "../plugins/kept/noes";
 import { setOpen } from "../plugins/kept/opened";
-import { setOpener } from "../plugins/opening";
 import PluginRunning from "../plugins/PluginRunning";
-import PluginStage from "../plugins/PluginStage";
 import { asksPermissions, forgetRequests } from "../plugins/permissions";
+import { setOpener } from "../plugins/running/opening";
+import PluginStage from "../plugins/running/PluginStage";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 
