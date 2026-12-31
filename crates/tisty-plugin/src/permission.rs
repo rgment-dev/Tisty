@@ -32,6 +32,8 @@ pub enum Narrowing {
     RequiredType,
     /// Known only of the next minor, as `Hosts` in a record.
     RequiredAccounts,
+    /// Known only of the next minor, as `Hosts` in a record.
+    RequiredPrograms,
 }
 
 impl Narrowing {
@@ -45,6 +47,7 @@ impl Narrowing {
             Self::RequiredEvent => Some("event"),
             Self::RequiredType => Some("kind"),
             Self::RequiredAccounts => Some("accounts"),
+            Self::RequiredPrograms => Some("programs"),
         }
     }
 }

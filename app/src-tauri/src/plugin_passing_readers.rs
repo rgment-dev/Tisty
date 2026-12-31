@@ -9,6 +9,7 @@ use tauri::Manager;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::network::{LOCAL, SITE};
 use tisty_plugin::manifest::Reach;
+use tisty_plugin::programs_here::PROGRAMS;
 use tisty_plugin::record::Installed;
 
 use super::Toward;
@@ -98,7 +99,7 @@ impl Reader {
             ways.insert(Way::Talks);
         }
         let named = record.granted.iter().filter_map(|one| match &one.reach {
-            Reach::Hosts(hosts) if holds(record, &one.id) => Some(hosts),
+            Reach::Hosts(hosts) if one.id != PROGRAMS && holds(record, &one.id) => Some(hosts),
             _ => None,
         });
         // One of these may name several addresses, each parted from the next by a blank.

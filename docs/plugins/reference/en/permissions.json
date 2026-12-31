@@ -78,6 +78,10 @@
     "since": "1.1.0",
     "said": "Set a time at which Tisty wakes the plugin up."
   },
+  "device.programs": {
+    "since": "1.1.0",
+    "said": "Know whether the programs it names are on this computer."
+  },
   "device.record": {
     "since": "1.1.0",
     "said": "Record sound or take a photo when the person accepts it."

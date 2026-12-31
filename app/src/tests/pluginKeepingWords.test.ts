@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asked, Card, Place } from "../api/pluginKeeping";
 import { adopt, t } from "../locales";
 import {
+  allowing,
   canOf,
   canSaid,
   firstPick,
@@ -145,6 +146,17 @@ describe("how far a permission reaches", () => {
     expect(reachSaid(asking({ reach: { event: "tasks" } }))).toBe("when you save tasks");
     expect(reachSaid(asking({ reach: { event: "sync" } }))).toBe("when a sync brings changes");
     expect(reachSaid(asking({ reach: { event: "weird" } }))).toBe("weird");
+  });
+
+  it("names every program it asks about wherever the person says yes", () => {
+    const programs = asking({ id: "device.programs", reach: { hosts: ["ffmpeg", "yt-dlp"] } });
+    expect(canSaid(programs)).toBe(
+      "Know whether these programs are on this computer: ffmpeg, yt-dlp",
+    );
+    expect(allowing("Films", programs)).toContain("ffmpeg, yt-dlp");
+    expect(reachSaid(programs)).toBeUndefined();
+    adopt("es");
+    expect(canSaid(programs)).toBe("Saber si estos programas están en este equipo: ffmpeg, yt-dlp");
   });
 
   it("says in full what one kept to the diary does, and nothing more of its reach", () => {

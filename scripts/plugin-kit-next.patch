@@ -1042,13 +1042,14 @@ index 1414658..99e7f5c 100644
    "agents.check": { doorOpen: true, folder: null, held: 0, consented: false, allOn: false, agents: [], hookAgents: [], home: null, own: null },
    "agents.list": { items: [], next: null },
    "agents.listDrafts": { items: [], next: null },
-@@ -134,19 +144,69 @@ export const ANSWERS = {
+@@ -134,19 +144,70 @@ export const ANSWERS = {
    "card.openMenu": null,
    "card.copyPath": null,
    "card.setEditing": null,
 +  "activity.get": (asked) => ({ items: (asked?.of ?? [TASK_OF]).map(quietOf) }),
 +  "clock.set": { answer: "done" },
 +  "clock.list": NONE,
++  "device.findPrograms": (asked) => ({ items: (asked?.names ?? []).map((name) => ({ name, found: true })), next: null }),
 +  "device.record": { ...SETTLED, answer: "declined" },
 +  "docs.createFolder": changed({ folder: TASK.id }),
 +  "docs.move": changed({ doc: "simulated.md" }),
@@ -1117,7 +1118,7 @@ index 1414658..99e7f5c 100644
  
  const TOKENS = ["bg", "panel", "rail", "desk", "sheet", "ink", "soft", "faint", "accent", "line", "hair", "hover", "active", "accent-soft"];
  const HUES = ["red", "orange", "amber", "green", "teal", "blue", "indigo", "purple", "pink", "brown", "gray", "coral"];
-@@ -413,6 +473,10 @@ async function served(built, told, uses) {
+@@ -413,6 +474,10 @@ async function served(built, told, uses) {
    return { origin, own, close };
  }
  
@@ -1128,7 +1129,7 @@ index 1414658..99e7f5c 100644
  export const answering = ({ told, granted, answers = {}, broken = [] }) => async (entry, method, args = {}, heard = () => {}, page = pageOf(entry, told.contributes)) => {
    const no = (error) => ({ ok: false, error });
    if (!Object.hasOwn(told.methods, method) || !hasCall(method, page)) return no("unknown");
-@@ -421,7 +485,9 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
+@@ -421,7 +486,9 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    const opens = told.methods[method];
    const shut = opens.length > 0 && !opens.some((one) => granted.has(one));
    const asks = (id) => told.permissions.some((one) => one.id === id);
@@ -1139,7 +1140,7 @@ index 1414658..99e7f5c 100644
    if (lacked !== undefined) {
      const ask = asks(lacked) ? "settings" : "never";
      return { ...no("denied"), data: { lacks: { by: "person", permission: lacked, ask } } };
-@@ -430,7 +496,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
+@@ -430,7 +497,7 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    if (over) return { ok: false, ...over };
    if (method === "block.update" && answers["block.get"]?.asks) return { ...no("unfit"), data: COMES_WITH.unfit };
    const block = told.contributes.blocks.find((one) => [one.entry, one.window, one.picture].includes(entry));
@@ -1148,7 +1149,7 @@ index 1414658..99e7f5c 100644
    if (answer === undefined) return no("failed");
    try {
      const value = typeof answer === "function" ? await answer(args, { language: block?.language ?? "", settings: added(told.contributes, "settings") }) : answer;
-@@ -441,6 +507,18 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
+@@ -441,6 +508,18 @@ export const answering = ({ told, granted, answers = {}, broken = [] }) => async
    }
  };
  
@@ -1167,7 +1168,7 @@ index 1414658..99e7f5c 100644
  const saidOf = (error) => `What Tisty says of ${error}, in the language of the person.`;
  
  export const wired = ({ ok, value, error, data }) =>
-@@ -467,13 +545,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -467,13 +546,29 @@ export async function simulated({ built, told, without = [], answers = {}, langu
    }
  
    const answered = answering({ told, granted, answers, broken });
@@ -1198,7 +1199,7 @@ index 1414658..99e7f5c 100644
    };
  
    const hearing = async (page, entry, kind) => {
-@@ -489,6 +583,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -489,6 +584,7 @@ export async function simulated({ built, told, without = [], answers = {}, langu
      const page = await browser.newPage();
      pages.push(page);
      await page.addInitScript({ path: SEAL });
@@ -1206,7 +1207,7 @@ index 1414658..99e7f5c 100644
      if (measured) await page.coverage.startJSCoverage({ resetOnNavigation: false });
      const said = new Set();
      page.on("console", (one) => one.type() === "error" && said.add(one.text()));
-@@ -529,7 +624,22 @@ export async function simulated({ built, told, without = [], answers = {}, langu
+@@ -529,7 +625,22 @@ export async function simulated({ built, told, without = [], answers = {}, langu
      }
      if (broken.length > 0) throw broken[0];
    };
@@ -1230,7 +1231,7 @@ index 1414658..99e7f5c 100644
  }
  
  /// Looks again until it is so: what a page asks of Tisty, or draws, comes a moment after what set it off.
-@@ -594,6 +704,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
+@@ -594,6 +705,13 @@ export async function tisty(t, { without = [], answers = {}, language = "en", us
        return one.frame;
      },
      ask: (view, method, args = null) => reply(views.get(view), method, args),

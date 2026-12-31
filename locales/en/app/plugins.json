@@ -236,6 +236,8 @@
   "pluginCanNetworkLocal": "Connect to a program on this computer or on your home network",
   "pluginCanNetworkSignIn": "Ask you to sign in to your account on a site. It does not see your password",
   "pluginCanProcessesKeep": "Run whenever it wants, with any data it wants, one exact script you already read. If it changes, you see it again",
+  "pluginCanDevicePrograms": "Know whether certain programs are on this computer",
+  "pluginProgramsHere": "Know whether these programs are on this computer: {{name}}",
   "pluginCanDeviceRecord": "Record audio or take a photo when you ask for it",
   "pluginCanTalksOpen": "Open one of your agents to talk with it. It will see what the agent reads on your computer, also outside the folders you gave it. You send each message",
   "pluginCanTalksSend": "Send messages to your agent without you checking them first. The agent can read and send out what it is asked to. Tisty covers the passwords it recognizes in what the agent answers, but not one written in another way, such as backwards",

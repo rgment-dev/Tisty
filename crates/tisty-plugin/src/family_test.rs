@@ -11,6 +11,7 @@ use crate::trust::Provenance;
 const PERMISSIONS: &[(&str, Class)] = &[
     ("activity.read", Class::Medium),
     ("clock.own", Class::Minimal),
+    ("device.programs", Class::Medium),
     ("device.record", Class::Risky),
     ("docs.add", Class::Medium),
     ("docs.organize", Class::Medium),

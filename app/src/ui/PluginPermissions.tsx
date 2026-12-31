@@ -161,7 +161,7 @@ export function Allowing({ row, asked, places, onClose, onAllow }: AllowingProps
   const leaves = leavingBy([...row.granted, asked]);
   const ready = (!warning || read) && (!mustPick(asked) || Boolean(picked));
   return (
-    <Modal title={allowing(row.name, asked.id)} onClose={onClose}>
+    <Modal title={allowing(row.name, asked)} onClose={onClose}>
       <ul>
         <PluginAsked asked={asked} places={places} picked={picked} onPick={setPicked} titled />
       </ul>

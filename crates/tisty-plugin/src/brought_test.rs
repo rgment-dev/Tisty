@@ -172,6 +172,16 @@ fn the_index_called_map_is_the_one_called_brain_for_who_asks_for_the_next_minor(
 const AT_HOME: [&str; 4] = ["nas.local", "nas.lan", "nas.home.arpa", "nas.internal"];
 
 #[test]
+fn a_program_called_as_a_name_of_home_is_no_host() {
+    let asked = json!([{
+        "id": "device.programs", "why": "It needs it.", "required": false,
+        "programs": ["localhost", "sync.local"],
+    }]);
+    assert!(asking("1.1.0", asked.clone(), json!({})).is_ok());
+    assert_eq!(behind(asking("1.0.0", asked, json!({}))), "device.programs");
+}
+
+#[test]
 fn a_name_of_home_is_no_host_for_the_next_minor_and_still_is_for_the_first() {
     let to = |api: &str, host: &str| {
         let asked = json!([{

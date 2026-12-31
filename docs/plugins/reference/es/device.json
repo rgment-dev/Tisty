@@ -1,5 +1,22 @@
 {
   "calls": {
+    "device.findPrograms": {
+      "since": "1.1.0",
+      "does": "Dice si unos programas están en este equipo.",
+      "notes": [
+        "Responde solo por los programas que `programs` nombra en el permiso `device.programs`. La persona lee esos nombres antes de aceptar.",
+        "No dice dónde está un programa, ni su versión, ni qué más hay instalado. No ejecuta nada.",
+        "Busca donde lo haría una terminal de la persona y en las carpetas habituales de lo que instala programas.",
+        "Si una carpeta no responde en tres segundos, como una de una red que ya no está, se deja fuera."
+      ],
+      "params": {
+        "names": "Los nombres de los programas, sin carpeta, de 1 a 20."
+      },
+      "errors": {
+        "denied": "Falta el permiso, o no nombra uno de los programas.",
+        "invalid": "Falta un parámetro, no existe o está mal formado."
+      }
+    },
     "device.record": {
       "since": "1.1.0",
       "does": "Graba sonido o toma una foto y la guarda como archivo dentro de Tisty.",
@@ -24,6 +41,21 @@
     }
   },
   "types": {
+    "DeviceFindProgramsArgs": {
+      "since": "1.1.0",
+      "is": "Parámetros de `device.findPrograms`.",
+      "fields": {
+        "names": "Los nombres de los programas, sin carpeta, de 1 a 20."
+      }
+    },
+    "DeviceProgram": {
+      "since": "1.1.0",
+      "is": "Un programa por el que preguntó el plugin.",
+      "fields": {
+        "name": "Su nombre, como lo escribió el plugin.",
+        "found": "Si está en este equipo."
+      }
+    },
     "DeviceRecordArgs": {
       "since": "1.1.0",
       "is": "Parámetros de `device.record`.",
