@@ -1050,8 +1050,8 @@ export interface PluginMethods
    * time Tisty starts to listen, since it may have changed before. On a network, on another disk or
    * in a Linux distribution it may take half a minute or more, and one that is not running is left
    * alone. A file where a program keeps passwords or keys is never told of. On Windows the folders
-   * above one it listens to cannot be renamed meanwhile. Permission `files.hear` (minimal). Since
-   * 1.1.
+   * above one it listens to cannot be renamed meanwhile. Permission `files.hear` (minimal) and
+   * `files.read` (risky). Since 1.1.
    */
   "places.changed": { args: PlacesChangedArgs; value: null };
   /**
