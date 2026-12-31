@@ -12,7 +12,7 @@ const INBOX_NAMES: [&str; 8] = [
     "sin lista",
 ];
 
-pub(super) fn named(state: &State) -> Vec<&List> {
+pub(in crate::mcp) fn named(state: &State) -> Vec<&List> {
     let by_name = |one: &&List, other: &&List| (&one.name, one.id).cmp(&(&other.name, other.id));
     let mut all: Vec<&List> = state
         .lists
@@ -28,15 +28,15 @@ pub(super) fn named(state: &State) -> Vec<&List> {
     all
 }
 
-pub(super) fn names(state: &State) -> Vec<&str> {
+pub(in crate::mcp) fn names(state: &State) -> Vec<&str> {
     named(state).iter().map(|one| one.name.as_str()).collect()
 }
 
-pub(super) fn open_in_the_inbox(state: &State) -> usize {
+pub(in crate::mcp) fn open_in_the_inbox(state: &State) -> usize {
     open_where(state, |one| one.list.is_none())
 }
 
-pub(super) fn open_by_name(state: &State) -> Vec<(&str, usize)> {
+pub(in crate::mcp) fn open_by_name(state: &State) -> Vec<(&str, usize)> {
     named(state)
         .into_iter()
         .map(|one| {
@@ -61,7 +61,7 @@ fn open_where(state: &State, kept: impl Fn(&Task) -> bool) -> usize {
         .count()
 }
 
-pub(super) fn called<'a>(state: &'a State, name: &str) -> Result<Vec<&'a List>, String> {
+pub(in crate::mcp) fn called<'a>(state: &'a State, name: &str) -> Result<Vec<&'a List>, String> {
     let all = state.find_list(name);
     if all.is_empty() {
         let names = names(state);
@@ -88,12 +88,12 @@ pub(super) fn called<'a>(state: &'a State, name: &str) -> Result<Vec<&'a List>, 
     Ok(all)
 }
 
-pub(super) fn is_the_inbox(state: &State, name: &str) -> bool {
+pub(in crate::mcp) fn is_the_inbox(state: &State, name: &str) -> bool {
     let said = tisty_core::text::folded(name.trim().trim_start_matches('@').trim());
     state.list_called(name).is_empty() && INBOX_NAMES.contains(&said.as_str())
 }
 
-pub(super) fn inbox_named(state: &State) -> &'static str {
+pub(in crate::mcp) fn inbox_named(state: &State) -> &'static str {
     INBOX_NAMES
         .into_iter()
         .find(|name| is_the_inbox(state, name))

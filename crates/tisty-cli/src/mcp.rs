@@ -7,93 +7,92 @@ macro_rules! left_whole {
     };
 }
 
-mod agents_kept;
-mod asked;
 mod attaching;
+mod diary;
+mod gists;
+mod guards;
+mod held_prints;
+mod ideas;
+mod papers;
+mod placed;
+mod refoldering;
+mod spoken;
+mod unflagging;
+
 mod both_ways;
-mod brain;
-mod catalogue;
+mod referencing;
+
+mod agents_kept;
+mod drafting;
+mod memory_reading;
+mod proposing;
+
+mod kept;
+
 mod chores;
 mod companion;
 mod days;
-mod diary;
-mod drafting;
 mod dropped;
-mod each;
-mod ended;
 mod filed_said;
-mod gists;
-mod guards;
-mod guide;
-mod handed;
-mod handing;
-mod held_prints;
-mod helping;
-mod hitching;
-mod ideas;
-mod jsonrpc;
-mod layer_refs;
 mod layered_reading;
 mod layered_writes;
 mod leading;
 mod left_open;
-mod lenient;
-mod lists;
-mod looking;
-mod masking;
-mod memory_reading;
 mod mending;
-mod mistaken;
 mod moving;
 mod new_lists;
 mod note_files;
-mod noted_session;
-mod open_task;
-mod opening;
-mod outside;
 mod owning;
-mod papers;
-mod parting;
-mod placed;
-mod placing;
-pub(crate) mod plugin_guides;
-mod pressing;
-mod prompts;
-mod proposing;
-mod published;
-mod quoting;
-mod read_as;
-mod recipes;
 mod records;
 mod reference_items;
 mod reference_reading;
-mod referencing;
 mod referred;
-mod refoldering;
-#[cfg(tisty_flag = "relay")]
-mod relayed;
-mod resources;
-mod resuming;
-mod reviewing;
 mod routines;
 mod saying;
-mod secrets_out;
-mod sectioned;
-mod spoken;
 mod step_named;
 mod step_order;
-mod surface;
 mod task_notes;
 mod task_reading;
 mod task_state;
 mod task_trail;
 mod tending;
-mod tool_list;
-mod unflagging;
-mod unpathing;
 mod wholes;
+
+use kept::{
+    asked, each, ended, hitching, layer_refs, lists, mistaken, parting, placing, quoting, read_as,
+    sectioned, unpathing, worded,
+};
+
+mod handed;
+mod handing;
+mod jsonrpc;
+mod lenient;
+mod masking;
+mod prompts;
+#[cfg(tisty_flag = "relay")]
+mod relayed;
+mod resources;
+mod secrets_out;
+mod surface;
+mod tool_list;
 mod witnessed;
-mod worded;
+
+mod noted_session;
+mod open_task;
+mod opening;
+mod outside;
+mod published;
+
+mod brain;
+mod catalogue;
+mod guide;
+mod helping;
+mod looking;
+pub(crate) mod plugin_guides;
+mod pressing;
+mod recipes;
+mod resuming;
+mod reviewing;
 
 use ended::{history, named};
 

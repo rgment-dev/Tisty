@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 // What tells one row from another, or is the row's own text, never moves out of it.
 const OWN: [&str; 7] = ["id", "doc", "title", "at", "line", "body", "said"];
 
-pub(super) fn said_once(whole: &mut Value, lists: &[&str]) {
+pub(in crate::mcp) fn said_once(whole: &mut Value, lists: &[&str]) {
     for list in lists {
         let Some(Value::Array(rows)) = whole.get_mut(*list) else {
             continue;

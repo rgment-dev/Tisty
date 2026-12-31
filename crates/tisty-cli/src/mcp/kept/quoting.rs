@@ -1,17 +1,17 @@
 use serde_json::Value;
 
-use super::Refused;
+use super::super::Refused;
 
-pub(super) const QUOTED_UP_TO: usize = 200;
+pub(in crate::mcp) const QUOTED_UP_TO: usize = 200;
 
-pub(super) fn clip(said: &str) -> String {
+pub(in crate::mcp) fn clip(said: &str) -> String {
     match said.chars().count() > QUOTED_UP_TO {
         true => format!("{}…", said.chars().take(QUOTED_UP_TO).collect::<String>()),
         false => said.to_string(),
     }
 }
 
-pub(super) fn refused(said: Refused, params: &Value) -> Refused {
+pub(in crate::mcp) fn refused(said: Refused, params: &Value) -> Refused {
     match said {
         Refused::Protocol(code, why) => Refused::Protocol(code, clipped(why, params)),
         Refused::Tool(why) => Refused::Tool(clipped(why, params)),
@@ -21,7 +21,7 @@ pub(super) fn refused(said: Refused, params: &Value) -> Refused {
 }
 
 /// Every long text the call carried is cut where the refusal repeats it, however it was quoted.
-pub(super) fn clipped(why: String, params: &Value) -> String {
+pub(in crate::mcp) fn clipped(why: String, params: &Value) -> String {
     let mut long = Vec::new();
     gathered(params, &mut long);
     long.sort_by_key(|one| std::cmp::Reverse(one.len()));

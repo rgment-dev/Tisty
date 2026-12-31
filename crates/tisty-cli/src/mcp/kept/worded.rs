@@ -3,7 +3,7 @@ use tisty_core::model::{Task, TaskId};
 use tisty_core::{Paths, Store};
 
 /// What to add to an answer when the task's page could not take the change the log already holds.
-pub(super) fn worded(
+pub(in crate::mcp) fn worded(
     paths: &Paths,
     store: &mut Store,
     id: TaskId,

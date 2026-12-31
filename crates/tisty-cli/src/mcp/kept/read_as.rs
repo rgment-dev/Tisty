@@ -7,12 +7,12 @@ thread_local! {
     static READ: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
-pub(super) fn afresh() {
+pub(in crate::mcp) fn afresh() {
     READ.with(|read| read.borrow_mut().clear());
-    super::leading::afresh();
+    super::super::leading::afresh();
 }
 
-pub(super) fn note(how: String) {
+pub(in crate::mcp) fn note(how: String) {
     READ.with(|read| {
         let mut read = read.borrow_mut();
         if !read.contains(&how) {
@@ -21,8 +21,8 @@ pub(super) fn note(how: String) {
     });
 }
 
-pub(super) fn onto(answer: Value) -> Value {
-    let mut answer = super::leading::taken_onto(answer);
+pub(in crate::mcp) fn onto(answer: Value) -> Value {
+    let mut answer = super::super::leading::taken_onto(answer);
     let read = READ.with(|read| std::mem::take(&mut *read.borrow_mut()));
     if read.is_empty() {
         return answer;

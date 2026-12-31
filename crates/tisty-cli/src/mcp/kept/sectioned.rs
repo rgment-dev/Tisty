@@ -1,18 +1,18 @@
 use serde_json::Value;
 
-use super::Refused;
+use super::super::Refused;
 use tisty_core::api::documents::docs;
 
 const LISTED_AT_MOST: usize = 40;
 
-pub(super) struct Section {
-    pub(super) at: usize,
-    pub(super) title: String,
-    pub(super) by_title: bool,
+pub(in crate::mcp) struct Section {
+    pub(in crate::mcp) at: usize,
+    pub(in crate::mcp) title: String,
+    pub(in crate::mcp) by_title: bool,
 }
 
 /// Every tool that takes `section` reads it here: the `at` a card gives, or a heading's title.
-pub(super) fn asked(body: &str, args: &Value) -> Result<Option<Section>, Refused> {
+pub(in crate::mcp) fn asked(body: &str, args: &Value) -> Result<Option<Section>, Refused> {
     let Some(sent) = args.get("section") else {
         return Ok(None);
     };
@@ -86,7 +86,7 @@ fn listed(all: &[(usize, usize, String)]) -> String {
 }
 
 /// The headings under a section's own, lines `from` to `to`, that `new` does not bring back.
-pub(super) fn taken_out(body: &str, from: usize, to: usize, new: &str) -> Vec<String> {
+pub(in crate::mcp) fn taken_out(body: &str, from: usize, to: usize, new: &str) -> Vec<String> {
     let mut brought = titles(new.lines());
     let held = titles(body.lines().skip(from).take(to.saturating_sub(from)));
     held.into_iter()
@@ -114,7 +114,7 @@ fn same(one: &str, other: &str) -> bool {
     one.to_lowercase() == other.to_lowercase()
 }
 
-pub(super) fn takes_them_out(named: &str, section: &Section, gone: &[String]) -> Refused {
+pub(in crate::mcp) fn takes_them_out(named: &str, section: &Section, gone: &[String]) -> Refused {
     let them = match gone.len() {
         1 => "it",
         _ => "them",
@@ -139,7 +139,7 @@ fn quoted(all: &[String]) -> String {
     }
 }
 
-pub(super) fn moved_under_you(named: &str, section: &Section) -> Refused {
+pub(in crate::mcp) fn moved_under_you(named: &str, section: &Section) -> Refused {
     Refused::Tool(format!(
         "your last write in {named} added, moved or took out headings, so section {} may not be \
          the one you read: it is now \"{}\". Nothing was changed. Name the section by its title \

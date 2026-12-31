@@ -4,7 +4,7 @@ use tisty_core::api::tasks::task_docs;
 use tisty_core::model::{Kept, Task};
 use tisty_core::{State, TaskId};
 
-pub(super) const NAMES_A_DOCUMENT: [&str; 10] = [
+pub(in crate::mcp) const NAMES_A_DOCUMENT: [&str; 10] = [
     "doc",
     "docs",
     "page_of",
@@ -17,10 +17,10 @@ pub(super) const NAMES_A_DOCUMENT: [&str; 10] = [
     "instead",
 ];
 
-pub(super) const NAMES_A_FOLDER: [&str; 2] = ["folder", "inside"];
+pub(in crate::mcp) const NAMES_A_FOLDER: [&str; 2] = ["folder", "inside"];
 
 // The door and every tool read one value: a name without the blanks around it, an address as its id.
-pub(super) fn as_the_tools_read(mut args: Value) -> Value {
+pub(in crate::mcp) fn as_the_tools_read(mut args: Value) -> Value {
     for (keys, read) in [
         (&NAMES_A_DOCUMENT[..], by_its_id as fn(&str) -> String),
         (&NAMES_A_FOLDER[..], |said: &str| said.trim().to_string()),
@@ -50,14 +50,14 @@ fn by_its_id(said: &str) -> String {
         .to_string()
 }
 
-pub(super) fn named_document<'a>(state: &'a State, said: &str) -> Option<&'a Kept> {
+pub(in crate::mcp) fn named_document<'a>(state: &'a State, said: &str) -> Option<&'a Kept> {
     state
         .docs
         .values()
         .find(|one| one.file == said && state.doc_in_sight(one))
 }
 
-pub(super) fn named_task<'a>(state: &'a State, said: &str) -> Option<&'a Task> {
+pub(in crate::mcp) fn named_task<'a>(state: &'a State, said: &str) -> Option<&'a Task> {
     said.parse::<TaskId>()
         .ok()
         .and_then(|id| state.tasks.get(&id))
@@ -71,7 +71,7 @@ fn paged_task<'a>(state: &'a State, said: &str) -> Option<&'a Task> {
         .filter(|one| !one.folded())
 }
 
-pub(super) fn not_a_task_id(state: &State, said: &str) -> String {
+pub(in crate::mcp) fn not_a_task_id(state: &State, said: &str) -> String {
     let said = address::doc_asked(said).unwrap_or(said);
     if let Some(task) = paged_task(state, said) {
         return format!(
@@ -114,7 +114,7 @@ pub(super) fn not_a_task_id(state: &State, said: &str) -> String {
 }
 
 /// The tasks in sight whose title reads as `said`, accents and case aside.
-pub(super) fn tasks_titled<'a>(state: &'a State, said: &str) -> Vec<&'a Task> {
+pub(in crate::mcp) fn tasks_titled<'a>(state: &'a State, said: &str) -> Vec<&'a Task> {
     let wanted = tisty_core::text::folded(said.trim());
     state
         .tasks
@@ -124,7 +124,7 @@ pub(super) fn tasks_titled<'a>(state: &'a State, said: &str) -> Vec<&'a Task> {
 }
 
 /// The person's documents in sight whose title reads as `said`, accents and case aside; a task's pages go by their file.
-pub(super) fn docs_titled<'a>(state: &'a State, said: &str) -> Vec<&'a Kept> {
+pub(in crate::mcp) fn docs_titled<'a>(state: &'a State, said: &str) -> Vec<&'a Kept> {
     let wanted = tisty_core::text::folded(said.trim());
     if wanted.is_empty() {
         return Vec::new();
@@ -141,7 +141,7 @@ pub(super) fn docs_titled<'a>(state: &'a State, said: &str) -> Vec<&'a Kept> {
 }
 
 /// A read takes the archive too; a write counts only the open documents.
-pub(super) fn the_one_doc_titled<'a>(
+pub(in crate::mcp) fn the_one_doc_titled<'a>(
     state: &'a State,
     said: &str,
     reading: bool,
@@ -197,9 +197,9 @@ fn a_doc_line(state: &State, kept: &Kept) -> String {
 
 // Two or more documents share the title, or the only one is archived and the call writes.
 fn titled_but_not_one(state: &State, which: &str) -> Option<String> {
-    if super::ideas::reserved(which) {
+    if super::super::ideas::reserved(which) {
         let titled = docs_titled(state, which);
-        let none = super::ideas::none_in_sight(state);
+        let none = super::super::ideas::none_in_sight(state);
         return Some(match titled.is_empty() {
             true => none.to_string(),
             false => format!(
@@ -211,7 +211,7 @@ fn titled_but_not_one(state: &State, which: &str) -> Option<String> {
     }
     let alike = docs_titled(state, which);
     if alike.is_empty() && tisty_core::api::documents::diary::reserved(which) {
-        return Some(super::diary::none_in_sight(state).to_string());
+        return Some(super::super::diary::none_in_sight(state).to_string());
     }
     let which = super::quoting::clip(which);
     match alike.as_slice() {
@@ -234,7 +234,7 @@ fn titled_but_not_one(state: &State, which: &str) -> Option<String> {
     }
 }
 
-pub(super) fn not_a_document(state: &State, which: &str) -> Option<String> {
+pub(in crate::mcp) fn not_a_document(state: &State, which: &str) -> Option<String> {
     named_task(state, which).map(|task| {
         let owner = task_docs::owner(state, task.id);
         let page = match task_docs::of(state, owner) {
@@ -258,7 +258,7 @@ pub(super) fn not_a_document(state: &State, which: &str) -> Option<String> {
 const ONCE_READ: &str = "If you read it before, it was deleted or closed to agents since: tell the \
     person, who opens and closes what agents see in Tisty, Settings › Agents › Door.";
 
-pub(super) fn no_document_called(state: &State, which: &str) -> String {
+pub(in crate::mcp) fn no_document_called(state: &State, which: &str) -> String {
     not_a_document(state, which)
         .or_else(|| titled_but_not_one(state, which))
         .unwrap_or_else(|| {
@@ -269,7 +269,7 @@ pub(super) fn no_document_called(state: &State, which: &str) -> String {
     })
 }
 
-pub(super) fn no_document_by_that_id(state: &State, which: &str) -> String {
+pub(in crate::mcp) fn no_document_by_that_id(state: &State, which: &str) -> String {
     not_a_document(state, which)
         .or_else(|| titled_but_not_one(state, which))
         .unwrap_or_else(|| {
@@ -282,7 +282,7 @@ pub(super) fn no_document_by_that_id(state: &State, which: &str) -> String {
         })
 }
 
-pub(super) fn a_document(kept: &Kept) -> String {
+pub(in crate::mcp) fn a_document(kept: &Kept) -> String {
     match kept.title.as_deref().map(str::trim) {
         Some(title) if !title.is_empty() => format!("the document {title:?}"),
         _ => "an untitled document".into(),
