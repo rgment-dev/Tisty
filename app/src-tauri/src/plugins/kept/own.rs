@@ -78,7 +78,7 @@ pub fn unread(aside: &Path) -> PathBuf {
 // A removed plugin takes its store with it: another plugin given the same id later must find it empty.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     emptied(private, id)?;
-    crate::plugin_talked::forget(private, id)
+    crate::plugins::kept::talked::forget(private, id)
 }
 
 pub fn emptied(private: &Path, id: &str) -> std::io::Result<()> {
@@ -165,5 +165,5 @@ pub fn answered(private: &Path, id: &str, asked: Asked) -> Result<Value, Refused
 }
 
 #[cfg(test)]
-#[path = "plugin_own_test.rs"]
+#[path = "own_test.rs"]
 mod tests;

@@ -12,7 +12,7 @@ use super::{Answered, Dropped, NotTaken, Reach, going, ids_of, named};
 use crate::plugin_next::mirror::leaving::{self, Leaving};
 use crate::plugin_next::mirror::list::Looked;
 use crate::plugin_next::mirror::undoing::Looks;
-use crate::plugin_synced::whose;
+use crate::plugins::kept::synced::whose;
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Refusal, Session};
 

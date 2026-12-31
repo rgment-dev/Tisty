@@ -18,10 +18,10 @@ use tisty_plugin::record::Installed;
 use ulid::Ulid;
 use url::Url;
 
-use crate::plugin_accounts::{self as accounts, Account, Keyless};
 use crate::plugin_bridge::{lacks, net::account as trade};
 use crate::plugin_letting::Letting;
 use crate::plugin_sends::{Leaves, Leaving, To};
+use crate::plugins::kept::accounts::{self as accounts, Account, Keyless};
 use crate::plugins::kept::approved::Approved;
 use crate::{Answer, Refusal, Session, held};
 
@@ -375,7 +375,7 @@ pub struct Told {
 /// The accounts the person signed in to for that plugin, for its settings.
 #[tauri::command(async)]
 pub fn plugin_accounts(id: String, session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Told>> {
-    let private = crate::plugin_given_sites::private_of(&session, &id)?;
+    let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
     let all = accounts::all(&private, &id).map_err(|_| Refusal::of("unwritable"))?;
     Ok(all
         .into_iter()
@@ -397,7 +397,7 @@ pub fn plugin_account_forget(
     session: tauri::State<'_, Mutex<Session>>,
 ) -> Answer<()> {
     crate::viewing::plugin_setup::main_or_its_own(&window, &id)?;
-    let private = crate::plugin_given_sites::private_of(&session, &id)?;
+    let private = crate::plugins::kept::given_sites::private_of(&session, &id)?;
     accounts::let_go(&private, &id, &name).map_err(|_| Refusal::of("unwritable"))?;
     crate::viewing::plugin_setup::tell(
         &app,

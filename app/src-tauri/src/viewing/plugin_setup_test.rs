@@ -24,13 +24,22 @@ const JUDGED: [(&str, &str); 17] = [
     ("plugin_turn_on", include_str!("../plugin_health.rs")),
     ("plugin_turn_off", include_str!("../plugin_health.rs")),
     ("plugins_resume", include_str!("../plugin_launch.rs")),
-    ("plugin_settings", include_str!("../plugin_settings.rs")),
-    ("plugin_setting_set", include_str!("../plugin_settings.rs")),
+    (
+        "plugin_settings",
+        include_str!("../plugins/kept/settings.rs"),
+    ),
+    (
+        "plugin_setting_set",
+        include_str!("../plugins/kept/settings.rs"),
+    ),
     (
         "plugin_setting_lists",
-        include_str!("../plugin_settings.rs"),
+        include_str!("../plugins/kept/settings.rs"),
     ),
-    ("plugin_secret_set", include_str!("../plugin_settings.rs")),
+    (
+        "plugin_secret_set",
+        include_str!("../plugins/kept/settings.rs"),
+    ),
     (
         "plugin_mirrors_kept",
         include_str!("../plugin_next/mirror/in_settings.rs"),

@@ -49,8 +49,8 @@ fn what_it_keeps_is_counted_apart_and_only_its_own_drawer_is_let_go() {
     assert_eq!((nothing.here, nothing.synced), Default::default());
 
     let private = session.paths.private();
-    let asked = crate::plugin_own::Asked::set("zoom", json!(12)).unwrap();
-    crate::plugin_own::answered(&private, &mine.id, asked).unwrap();
+    let asked = crate::plugins::kept::own::Asked::set("zoom", json!(12)).unwrap();
+    crate::plugins::kept::own::answered(&private, &mine.id, asked).unwrap();
     keep(&mut session, &mine, OWN, "doing");
     keep(&mut session, &mine, "mirror", "union");
     keep(&mut session, &published, OWN, "done");

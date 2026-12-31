@@ -35,10 +35,10 @@ use crate::answers::agents_sync::too_long;
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::proposed::{Looked, asked_in_part};
 use crate::plugin_files::{Unasked, covered_as_read, looking, reached};
-use crate::plugin_placed;
-use crate::plugin_placed::standing::{Here, on_this_computer, shown as written};
-use crate::plugin_synced::whose;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::placed;
+use crate::plugins::kept::placed::standing::{Here, on_this_computer, shown as written};
+use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session, held};
 
 pub mod own;
@@ -134,9 +134,8 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         "files.listAside" => {
             let args = read::<FilesListAside>(asked.args)?;
             let after = args.after.0.as_ref().map(|one| one.as_str());
-            let reads = |place: &str| {
-                plugin_placed::to_read(asked.app, asked.label, asked.record, place).is_ok()
-            };
+            let reads =
+                |place: &str| placed::to_read(asked.app, asked.label, asked.record, place).is_ok();
             Ok(said(&list(&now.paths, asked.record, after, &reads)?)?)
         }
         _ => Err(Refused::Unknown.into()),
@@ -208,7 +207,7 @@ fn work(
 
 /// One the person gave for good: what is given for one time is only read.
 fn placed(record: &Installed, private: &Path, place: &str) -> Result<Placed, Refused> {
-    let all = plugin_placed::read(private, &record.id)?;
+    let all = placed::read(private, &record.id)?;
     all.get(place).cloned().ok_or(Refused::Missing)
 }
 

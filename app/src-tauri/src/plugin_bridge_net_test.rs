@@ -450,7 +450,8 @@ fn key_with(private: &Path, url: &str, secret: Value, host: &str) -> Result<Key,
 fn saved() -> tempfile::TempDir {
     let private = tempfile::tempdir().unwrap();
     let host = "api.example.com";
-    crate::plugin_secrets::keep(private.path(), "weather-board", "token", host, TOKEN).unwrap();
+    crate::plugins::kept::secrets::keep(private.path(), "weather-board", "token", host, TOKEN)
+        .unwrap();
     private
 }
 
@@ -650,7 +651,8 @@ fn answered(secret: Value, body: &str) -> Fetched {
 fn answered_with(token: &str, secret: Value, body: &str) -> Fetched {
     let private = tempfile::tempdir().unwrap();
     let host = "api.example.com";
-    crate::plugin_secrets::keep(private.path(), "weather-board", "token", host, token).unwrap();
+    crate::plugins::kept::secrets::keep(private.path(), "weather-board", "token", host, token)
+        .unwrap();
     let key = key_with(private.path(), AT, secret, "api.example.com").unwrap();
     let reply = format!(
         "HTTP/1.1 400 Bad Request\r\nLink: <https://api.example.com/?k={TOKEN}>\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",

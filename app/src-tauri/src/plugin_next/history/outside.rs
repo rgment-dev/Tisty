@@ -16,8 +16,8 @@ use super::Told;
 use super::filed::{Coming, Filed};
 use crate::plugin_bridge::lacks;
 use crate::plugin_files;
-use crate::plugin_placed;
-use crate::plugin_placed::standing::same;
+use crate::plugins::kept::placed;
+use crate::plugins::kept::placed::standing::same;
 
 #[derive(Clone, Copy)]
 pub(super) struct Named<'a> {
@@ -146,7 +146,7 @@ impl Outside<'_> {
         look: impl FnOnce(&Found<'_>) -> Result<T, Fault>,
     ) -> Result<T, Fault> {
         let (private, record) = (self.private, self.record);
-        let lasting = |one| plugin_placed::chosen_for(private, record, &[one], named.place);
+        let lasting = |one| placed::chosen_for(private, record, &[one], named.place);
         let given = || match wants {
             Wants::Copies => match lasting(PlaceUse::Read) {
                 Ok(place) => Ok((place, Which::OfDocs)),
@@ -158,10 +158,8 @@ impl Outside<'_> {
                         _ => why,
                     }),
             },
-            Wants::Now => {
-                plugin_placed::to_read_among(private, record, &(self.for_once)(), named.place)
-                    .map(|place| (place, Which::OfDocs))
-            }
+            Wants::Now => placed::to_read_among(private, record, &(self.for_once)(), named.place)
+                .map(|place| (place, Which::OfDocs)),
         };
         let as_given = given()?;
         let (place, which) = &as_given;

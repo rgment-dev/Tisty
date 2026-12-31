@@ -77,5 +77,5 @@ pub fn talked(id: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "plugin_talked_test.rs"]
+#[path = "talked_test.rs"]
 mod tests;

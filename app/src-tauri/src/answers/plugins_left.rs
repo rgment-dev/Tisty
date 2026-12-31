@@ -12,7 +12,7 @@ use tisty_core::model::Kept;
 use tisty_core::state::State;
 
 use crate::plugin_next::drafts;
-use crate::plugin_synced;
+use crate::plugins::kept::synced;
 use crate::viewing::plugin_setup;
 use crate::{Answer, Refusal, Session, held};
 
@@ -143,7 +143,7 @@ pub fn plugin_staying(
     plugin_setup::main_or_its_own(&window, &id)?;
     let paths = held(&session).paths.clone();
     let record = super::record_of(&paths.plugins(), &id)?;
-    staying(&paths, &plugin_synced::whose(&record))
+    staying(&paths, &synced::whose(&record))
 }
 
 #[tauri::command(async)]

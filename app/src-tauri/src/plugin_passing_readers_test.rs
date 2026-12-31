@@ -72,7 +72,7 @@ fn a_plugin_that_talked_once_still_has_that_way() {
             .is_empty()
     );
 
-    crate::plugin_talked::keep(private.path(), &record.id).unwrap();
+    crate::plugins::kept::talked::keep(private.path(), &record.id).unwrap();
     let readers = of(private.path(), &record, &[], (false, false));
     assert_eq!(readers.own.ways, [Way::Talks].into());
 }
@@ -158,7 +158,7 @@ fn the_sites_of_the_manifest_and_those_the_person_gave_are_named() {
 #[test]
 fn a_site_it_opens_without_asking_is_a_way_out() {
     let private = nowhere();
-    crate::plugin_sites::keep(private.path(), "opens", "open.example.org").unwrap();
+    crate::plugins::kept::sites::keep(private.path(), "opens", "open.example.org").unwrap();
     let read = |permissions: &[&str]| {
         let record = granted("opens", permissions);
         of(private.path(), &record, &[], (false, false))

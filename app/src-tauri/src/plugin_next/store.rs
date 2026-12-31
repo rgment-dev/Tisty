@@ -16,12 +16,12 @@ use tisty_plugin::own::PERMISSION;
 use tisty_plugin::record::Installed;
 
 use super::Asked;
-use crate::plugin_aside::{self, Aside};
 use crate::plugin_bridge::{admitted, cards, lacks};
-use crate::plugin_own;
-use crate::plugin_synced::{heard, marking, whose};
 use crate::plugins::door::reach::{doc_reached, task_within};
+use crate::plugins::kept::aside::{self, Aside};
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::own;
+use crate::plugins::kept::synced::{heard, marking, whose};
 use crate::{Session, held};
 
 // Of what one answer brings, so it fits a message whole.
@@ -263,14 +263,14 @@ impl<'a> Store<'a> {
 
     fn aside(&self, private: &std::path::Path) -> Result<Aside, Refused> {
         match self.here {
-            true => plugin_aside::read(private, &self.record.id),
+            true => aside::read(private, &self.record.id),
             false => Ok(Aside::default()),
         }
     }
 
     fn names(&self, private: &std::path::Path) -> Result<BTreeMap<String, Value>, Refused> {
         match self.here {
-            true => plugin_own::every(private, &self.record.id),
+            true => own::every(private, &self.record.id),
             false => Ok(BTreeMap::new()),
         }
     }
@@ -399,18 +399,18 @@ impl<'a> Store<'a> {
         let beside = self.aside(&private)?.get(&slot).is_some();
         let back = sync.0 == Some(false) && self.synced && self.far(&state, &slot);
         if slot.of.is_some() || (beside && !back) {
-            plugin_aside::set(&private, self.record, &state, slot.clone(), value)?;
+            aside::set(&private, self.record, &state, slot.clone(), value)?;
         } else {
-            plugin_own::answered(&private, id, plugin_own::Asked::set(&slot.key, value)?)?;
+            own::answered(&private, id, own::Asked::set(&slot.key, value)?)?;
             if !self.synced {
-                plugin_aside::dated(&private, self.record, &state, &slot.key)?;
+                aside::dated(&private, self.record, &state, &slot.key)?;
             }
         }
         if back {
             self.written(session, vec![(slot.clone(), None)], stopped)?;
         }
         if back && beside && slot.of.is_none() {
-            plugin_aside::delete(&private, id, &slot)?;
+            aside::delete(&private, id, &slot)?;
         }
         Ok(())
     }
@@ -442,11 +442,11 @@ impl<'a> Store<'a> {
 
     fn let_go_here(&self, private: &std::path::Path, slot: &Slot) -> Result<bool, Refused> {
         let id = &self.record.id;
-        let beside = plugin_aside::delete(private, id, slot)?;
+        let beside = aside::delete(private, id, slot)?;
         let named = match slot.of {
             None => {
-                let asked = plugin_own::Asked::Delete(slot.key.clone());
-                plugin_own::answered(private, id, asked)?["deleted"] == Value::Bool(true)
+                let asked = own::Asked::Delete(slot.key.clone());
+                own::answered(private, id, asked)?["deleted"] == Value::Bool(true)
             }
             Some(_) => false,
         };
@@ -498,7 +498,7 @@ pub(super) fn keep(
     // Dated after all the store holds: the last word stands, and another computer's clock may be ahead.
     session
         .as_plugin(&record.id, |session| session.commit_last(ops))
-        .map_err(plugin_own::held_or_failed)?;
+        .map_err(own::held_or_failed)?;
     // No window shows any of it, so none has to read its tasks again.
     session.answered_fully(began);
     session.spent.more(whose, drawer, today, spends);

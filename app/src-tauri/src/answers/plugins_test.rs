@@ -1395,7 +1395,7 @@ fn laid(paths: &tisty_core::Paths, id: &str) -> Installed {
         serde_json::to_vec(&one).unwrap(),
     )
     .unwrap();
-    let store = crate::plugin_own::file(&paths.private(), id);
+    let store = crate::plugins::kept::own::file(&paths.private(), id);
     std::fs::create_dir_all(store.parent().unwrap()).unwrap();
     std::fs::write(store, b"{}").unwrap();
     one
@@ -1411,9 +1411,9 @@ fn a_removed_plugin_takes_its_store_with_it_and_leaves_the_others_alone() {
     removed(&paths, &gone).unwrap();
 
     let private = paths.private();
-    assert!(!crate::plugin_own::file(&private, ID).exists());
+    assert!(!crate::plugins::kept::own::file(&private, ID).exists());
     assert!(!paths.plugins().join(PACKAGES).join(ID).exists());
-    assert!(crate::plugin_own::file(&private, "calendar-view").exists());
+    assert!(crate::plugins::kept::own::file(&private, "calendar-view").exists());
     let left: Vec<String> = installed(&paths.plugins())
         .into_iter()
         .map(|one| one.id)
@@ -1427,11 +1427,11 @@ fn a_removal_that_cannot_let_go_of_the_secrets_loses_nothing_of_the_plugin() {
     let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let kept = laid(&paths, ID);
     let private = paths.private();
-    crate::plugin_secrets::unreadable_for(&private, ID);
+    crate::plugins::kept::secrets::unreadable_for(&private, ID);
 
     assert!(removed(&paths, &kept).is_err());
 
-    assert!(crate::plugin_own::file(&private, ID).exists());
+    assert!(crate::plugins::kept::own::file(&private, ID).exists());
     assert!(
         records_at(&paths.plugins())
             .join(format!("{ID}.json"))
@@ -1468,7 +1468,7 @@ fn a_removed_official_loses_its_store_and_is_kept_away() {
 
     removed(&paths, &gone).unwrap();
 
-    assert!(!crate::plugin_own::file(&paths.private(), "brainsty").exists());
+    assert!(!crate::plugins::kept::own::file(&paths.private(), "brainsty").exists());
     assert!(
         paths
             .plugins()
@@ -1530,7 +1530,7 @@ fn a_plugin_whose_store_cannot_be_emptied_stays_installed() {
     let room = tempfile::tempdir().unwrap();
     let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let kept = laid(&paths, ID);
-    let store = crate::plugin_own::file(&paths.private(), ID);
+    let store = crate::plugins::kept::own::file(&paths.private(), ID);
     std::fs::remove_file(&store).unwrap();
     std::fs::create_dir_all(store.join("held")).unwrap();
 
@@ -1545,7 +1545,7 @@ fn an_official_whose_store_cannot_be_emptied_is_not_marked_as_removed() {
     let room = tempfile::tempdir().unwrap();
     let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let kept = laid(&paths, "brainsty");
-    let store = crate::plugin_own::file(&paths.private(), "brainsty");
+    let store = crate::plugins::kept::own::file(&paths.private(), "brainsty");
     std::fs::remove_file(&store).unwrap();
     std::fs::create_dir_all(store.join("held")).unwrap();
 
@@ -1566,7 +1566,7 @@ fn a_plugin_installed_under_an_id_once_used_finds_an_empty_store() {
     let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let before = laid(&paths, ID);
     removed(&paths, &before).unwrap();
-    let store = crate::plugin_own::file(&paths.private(), ID);
+    let store = crate::plugins::kept::own::file(&paths.private(), ID);
     std::fs::write(&store, b"{\"board\":1}").unwrap();
 
     let (_folder, judged) = judged_loose(&[perm("store.own", true)]);

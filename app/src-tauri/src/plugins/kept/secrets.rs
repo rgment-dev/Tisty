@@ -214,7 +214,7 @@ pub fn keep_declared(private: &Path, id: &str, settings: &[Setting]) -> Result<(
 /// Every secret of one plugin, and the keys of its accounts. One that never kept any asks the system nothing.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_accounts::forget(private, id)?;
+    crate::plugins::kept::accounts::forget(private, id)?;
     let _alone = alone();
     if let Some(index) = index(private, id)? {
         plugin_secrets()
@@ -247,7 +247,7 @@ pub fn forget_removed(private: &Path, plugins: &Path) {
 
 fn forget_those(private: &Path, goes: &dyn Fn(&str) -> bool) {
     #[cfg(tisty_flag = "plugin_api_next")]
-    for id in crate::plugin_accounts::whose(private) {
+    for id in crate::plugins::kept::accounts::whose(private) {
         if goes(&id) {
             let_all_go(private, &id);
         }
@@ -284,5 +284,5 @@ pub(crate) fn unreadable_for(private: &Path, id: &str) {
 }
 
 #[cfg(test)]
-#[path = "plugin_secrets_test.rs"]
+#[path = "secrets_test.rs"]
 mod tests;

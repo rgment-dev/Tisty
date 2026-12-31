@@ -22,7 +22,7 @@ pub fn file(private: &Path, id: &str) -> PathBuf {
 
 /// What the person chose for a plugin, and what they gave it to send, which goes first: it is what must not stay behind.
 pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
-    crate::plugin_secrets::forget(private, id)?;
+    crate::plugins::kept::secrets::forget(private, id)?;
     let _one = WRITING.lock().unwrap_or_else(PoisonError::into_inner);
     match std::fs::remove_file(file(private, id)) {
         Err(why) if why.kind() != std::io::ErrorKind::NotFound => Err(why),
@@ -79,7 +79,7 @@ impl Named {
     }
 
     fn told<T>(&self, private: &Path, id: &str, tell: impl FnOnce(&Here<'_>) -> T) -> T {
-        let saved = crate::plugin_secrets::saved(private, id);
+        let saved = crate::plugins::kept::secrets::saved(private, id);
         tell(&Here {
             folders: &|one| self.folders.iter().any(|known| known == one),
             lists: &|one| self.lists.iter().any(|known| known == one),
@@ -172,7 +172,7 @@ pub fn plugin_settings(
         (session.paths.private(), settings, named)
     };
     // One that could not be let go now is still never sent: it is told only for the host it was given for.
-    let _ = crate::plugin_secrets::keep_declared(&private, &id, &settings);
+    let _ = crate::plugins::kept::secrets::keep_declared(&private, &id, &settings);
     Ok(held_for(&private, &id, &settings, &named))
 }
 
@@ -256,7 +256,7 @@ fn still_there(paths: &tisty_core::Paths, id: &str) -> Answer<()> {
     if tisty_plugin::approved::record(&paths.plugins(), id).is_some() {
         return Ok(());
     }
-    let _ = crate::plugin_secrets::forget(&paths.private(), id);
+    let _ = crate::plugins::kept::secrets::forget(&paths.private(), id);
     Err(Refusal::of("gone"))
 }
 
@@ -276,9 +276,9 @@ pub fn secret_set(
         })
         .ok_or_else(|| Refusal::of("pluginSettingInvalid"))?;
     let done = match value.map(str::trim) {
-        None => crate::plugin_secrets::let_go(private, id, setting),
+        None => crate::plugins::kept::secrets::let_go(private, id, setting),
         Some(said) if secret_fits(said) => {
-            crate::plugin_secrets::keep(private, id, setting, host, said)
+            crate::plugins::kept::secrets::keep(private, id, setting, host, said)
         }
         Some(_) => return Err(Refusal::of("pluginSecretInvalid")),
     };
@@ -293,5 +293,5 @@ pub fn secret_set(
 }
 
 #[cfg(test)]
-#[path = "plugin_settings_test.rs"]
+#[path = "settings_test.rs"]
 mod tests;

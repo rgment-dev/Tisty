@@ -106,7 +106,12 @@ fn tried(asked: &Asked<'_>, session: &std::sync::Mutex<crate::Session>) -> Resul
     let foretold =
         crate::plugin_agents::write::foretold(session, asked.record, method, asked.args)?;
     let mut things = docs_told(foretold.docs.into_iter())?;
-    let seen = crate::plugin_placed::seen_among(asked.app, asked.label, asked.record, &foretold.at);
+    let seen = crate::plugins::kept::placed::seen_among(
+        asked.app,
+        asked.label,
+        asked.record,
+        &foretold.at,
+    );
     for (place, file) in seen {
         things.push(thing_of(
             serde_json::json!({ "place": place, "file": file }),

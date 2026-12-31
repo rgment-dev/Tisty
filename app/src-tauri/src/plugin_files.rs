@@ -30,8 +30,10 @@ use crate::platform::{Current, Facts};
 use crate::plugin_bridge::lacks;
 use crate::plugin_next::Asked;
 use crate::plugin_passing::{self, Holding, Source, SourceKind, Toward, Word};
-use crate::plugin_placed;
-use crate::plugin_placed::standing::{Here, Stood, on_this_computer, same, shown as shown_plain};
+use crate::plugins::kept::placed;
+use crate::plugins::kept::placed::standing::{
+    Here, Stood, on_this_computer, same, shown as shown_plain,
+};
 
 mod adding;
 mod attached;
@@ -376,7 +378,7 @@ fn in_a_place<T>(
     named: &str,
     look: impl FnOnce(&Here<'_>, &Placed, Unasked<'_>) -> Result<T, Refused>,
 ) -> Result<T, Refused> {
-    let given = || plugin_placed::to_read(asked.app, asked.label, asked.record, named);
+    let given = || placed::to_read(asked.app, asked.label, asked.record, named);
     let place = given()?;
     let found = looking(&private_of(asked), &place, |here, unasked| {
         look(here, &place, unasked)
@@ -793,7 +795,7 @@ pub fn still_given(asked: &Asked<'_>, of: &Thing) -> Result<(), Fault> {
     } = of
     else {
         let (named, _) = place_of(of)?;
-        plugin_placed::to_read(asked.app, asked.label, asked.record, named)?;
+        placed::to_read(asked.app, asked.label, asked.record, named)?;
         return Ok(());
     };
     let session = tauri::Manager::state::<Mutex<crate::Session>>(asked.app);
@@ -863,7 +865,7 @@ fn opened(asked: &Asked<'_>, args: &FilesRead, goes: Goes) -> Result<Opened, Fau
                     title: place.title.clone(),
                     mark: place.real.to_string_lossy().into_owned(),
                     kind: SourceKind::Folder,
-                    stays: plugin_placed::stays(asked.app, &asked.record.id, named),
+                    stays: placed::stays(asked.app, &asked.record.id, named),
                 };
                 let title = inside.unwrap_or(&name);
                 shown(

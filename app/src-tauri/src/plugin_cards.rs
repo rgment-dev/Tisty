@@ -11,11 +11,11 @@ use tisty_plugin::stands::Stands;
 
 use crate::answers::agents_sync;
 use crate::plugin_agents::named_places::place_named;
-use crate::plugin_folders::Given;
 use crate::plugin_open::Opened;
 use crate::plugin_sheets::{Sheets, shown_kinds};
 use crate::plugins::door::reach::doc_reached;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::folders::Given;
 use crate::wiring::agents::Homes;
 use crate::{Session, held};
 

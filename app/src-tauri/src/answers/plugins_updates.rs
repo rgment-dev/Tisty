@@ -173,7 +173,8 @@ pub(super) fn updated(
     let private = held(session).paths.private();
     let new = judged.admission.manifest();
     // With the session let go, since the system may stop to ask the person. One left behind is still never sent.
-    let _ = crate::plugin_secrets::keep_declared(&private, &new.id, &new.contributes.settings);
+    let _ =
+        crate::plugins::kept::secrets::keep_declared(&private, &new.id, &new.contributes.settings);
     #[cfg(tisty_flag = "plugin_api_next")]
     {
         let plugins = held(session).paths.plugins();
@@ -193,11 +194,12 @@ fn put_in_place(
     #[cfg(tisty_flag = "plugin_api_next")]
     let was = record_of(cache, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_synced::turned(now, &was, record).map_err(|_| Refusal::of("unwritable"))?;
+    crate::plugins::kept::synced::turned(now, &was, record)
+        .map_err(|_| Refusal::of("unwritable"))?;
     let swapped = plugin_swap::swapped(cache, record, judged.backing.as_ref());
     #[cfg(tisty_flag = "plugin_api_next")]
     if swapped.is_err() {
-        let _ = crate::plugin_synced::turned(now, record, &was);
+        let _ = crate::plugins::kept::synced::turned(now, record, &was);
     }
     swapped.map_err(|why| failed(&why))?;
     #[cfg(tisty_flag = "plugin_api_next")]

@@ -12,7 +12,7 @@ pub fn plugin_sites(
 ) -> Answer<BTreeSet<String>> {
     let paths = held(&session).paths.clone();
     record_of(&paths.plugins(), &id)?;
-    Ok(crate::plugin_sites::always(&paths.private(), &id))
+    Ok(crate::plugins::kept::sites::always(&paths.private(), &id))
 }
 
 #[tauri::command(async)]
@@ -25,7 +25,7 @@ pub fn plugin_site_withdraw(
 ) -> Answer<()> {
     plugin_setup::main_or_its_own(&window, &id)?;
     let private = held(&session).paths.private();
-    crate::plugin_sites::withdraw(&private, &id, &site)?;
+    crate::plugins::kept::sites::withdraw(&private, &id, &site)?;
     plugin_setup::tell(&app, window.label(), Changed::of(&id));
     Ok(())
 }

@@ -23,7 +23,7 @@ use crate::plugin_capture::only;
 use crate::plugin_mirroring::{takes_in, ties};
 use crate::plugin_next::live;
 use crate::plugin_next::reviews::deciding::{Looked as Compared, looked as compared};
-use crate::plugin_placed::standing::on_this_computer;
+use crate::plugins::kept::placed::standing::on_this_computer;
 use crate::{Answer, Refusal, Session};
 
 const NAMED: &str = "o-";
@@ -211,7 +211,7 @@ impl<'a> Table<'a> {
     pub(super) fn by(&self, nth: usize) -> String {
         let id = unsigned(self.things[nth].from).map(|(by, _, _)| by);
         let record = (self.records.iter())
-            .find(|one| id.as_ref() == Some(&crate::plugin_synced::whose(one)));
+            .find(|one| id.as_ref() == Some(&crate::plugins::kept::synced::whose(one)));
         record.map_or_else(
             || id.map(|by| by.plugin).unwrap_or_default(),
             |record| record.name.clone(),

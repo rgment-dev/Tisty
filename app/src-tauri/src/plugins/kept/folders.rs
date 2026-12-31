@@ -451,5 +451,5 @@ fn state_of(session: &Mutex<Session>) -> (std::sync::Arc<State>, std::path::Path
 }
 
 #[cfg(test)]
-#[path = "plugin_folders_test.rs"]
+#[path = "folders_test.rs"]
 mod tests;

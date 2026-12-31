@@ -19,9 +19,9 @@ use tisty_plugin::targets::inside;
 
 use crate::platform::{Current, Distros};
 use crate::plugin_bridge::own_folders::OwnFolders;
-use crate::plugin_placed;
-use crate::plugin_placed::standing::{Here, on_this_computer};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::placed;
+use crate::plugins::kept::placed::standing::{Here, on_this_computer};
 use crate::to_window::{PlacesTold, ToWindow};
 use crate::{Answer, Session, held};
 
@@ -238,7 +238,7 @@ impl Listening {
         }
         let given = Given {
             who,
-            turns: plugin_placed::turns(),
+            turns: placed::turns(),
         };
         let private = || held(&app.state::<Mutex<Session>>()).paths.private();
         let still = self
@@ -263,7 +263,7 @@ impl Listening {
         let wanted = on_this_computer(|here| {
             let mut wanted = BTreeMap::new();
             for plugin in who {
-                let Ok(places) = plugin_placed::read(private, plugin) else {
+                let Ok(places) = placed::read(private, plugin) else {
                     continue;
                 };
                 for one in places.iter().filter(|one| heard(one)).take(MOST_HEARD) {
@@ -370,7 +370,7 @@ fn told_of(
     if !record.is_some_and(may) {
         return Vec::new();
     }
-    let Ok(places) = plugin_placed::read(private, plugin) else {
+    let Ok(places) = placed::read(private, plugin) else {
         return Vec::new();
     };
     on_this_computer(|here| {

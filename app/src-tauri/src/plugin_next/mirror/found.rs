@@ -17,8 +17,8 @@ use tisty_plugin::record::Installed;
 use super::here::Ground;
 use crate::folder_open;
 use crate::plugin_bridge::lacks;
-use crate::plugin_placed::standing::{Here as Computer, same, shown};
 use crate::plugins::kept::found::folders_up;
+use crate::plugins::kept::placed::standing::{Here as Computer, same, shown};
 
 const BACK: &str = "mirror.in";
 /// How many files one folder brings. Past them it is not a folder of notes, and each round looks at every one.

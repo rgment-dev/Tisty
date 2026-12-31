@@ -1223,5 +1223,5 @@ pub fn plugin_placed_page_gone(
 }
 
 #[cfg(test)]
-#[path = "plugin_placed_test.rs"]
+#[path = "placed_test.rs"]
 mod tests;

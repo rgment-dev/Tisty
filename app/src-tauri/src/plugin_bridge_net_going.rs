@@ -137,7 +137,7 @@ fn stands(asked: &Asked, private: &Path) -> Result<(), Fault> {
     let Some(sends) = &asked.secret else {
         return Ok(());
     };
-    let saved = crate::plugin_secrets::saved(private, &asked.plugin);
+    let saved = crate::plugins::kept::secrets::saved(private, &asked.plugin);
     let host = saved.get(&sends.setting).map(String::as_str);
     match host.is_some() && host == asked.url.host_str() {
         true => Ok(()),
@@ -259,7 +259,7 @@ fn reached(
     let (private, sent) = (paths.private(), asked.clone());
     let gone = std::cell::Cell::new(false);
     let stopped = || {
-        let now = Some(crate::plugin_secrets::turn());
+        let now = Some(crate::plugins::kept::secrets::turn());
         gone.set(gone.get() || (turn.replace(now) != now && stands(&sent, &private).is_err()));
         gone.get() || stopped()
     };

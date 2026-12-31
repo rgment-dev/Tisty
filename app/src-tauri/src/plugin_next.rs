@@ -22,7 +22,6 @@ pub mod earlier;
 mod files;
 pub mod filing;
 pub mod history;
-pub mod history_kept;
 pub mod live;
 pub mod mirror;
 mod network;

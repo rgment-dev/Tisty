@@ -32,9 +32,9 @@ use super::found::takes;
 use super::here::{Ground, named};
 use super::list::{Looked, says, thing, to, word_of};
 use crate::plugin_next::live::moved;
-use crate::plugin_placed::standing::{Here as Computer, on_this_computer, shown};
-use crate::plugin_synced::whose;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::placed::standing::{Here as Computer, on_this_computer, shown};
+use crate::plugins::kept::synced::whose;
 use crate::unfinished::Unfinished;
 use crate::{Answer, Refusal, Session, held};
 
@@ -700,7 +700,8 @@ fn gone(looked: &Looked, record: &Installed, was: &Union, now: &Union) -> Vec<Op
         .map(|one| one.place.as_str())
         .filter(|one| !still.contains(one))
         .collect();
-    let given = crate::plugin_placed::read(&looked.paths.private(), &record.id).unwrap_or_default();
+    let given =
+        crate::plugins::kept::placed::read(&looked.paths.private(), &record.id).unwrap_or_default();
     let named = |place: &str| {
         given.get(place).map(|one| ShownGone {
             title: one.title.clone(),

@@ -3,7 +3,7 @@ use tisty_core::api::programs::scripts::manner;
 use tisty_plugin::calls::scripts as told;
 
 use super::*;
-use crate::plugin_placed::standing::Linux;
+use crate::plugins::kept::placed::standing::Linux;
 use crate::wiring::places::Registered;
 
 const ID: &str = "kanban-board";
@@ -791,7 +791,7 @@ fn a_folder_given_in_a_distro_that_runs_is_the_one_it_works_in() {
     assert!(place.at.to_string_lossy().ends_with("/my archive"));
     assert!(place.at.to_string_lossy().starts_with('/'));
     assert_eq!(leads(&place), None);
-    let all = plugin_placed::lasting(&private, ID).unwrap();
+    let all = placed::lasting(&private, ID).unwrap();
     assert!(still_given(&all, &place, Some(&there)));
     assert_eq!(lab.given("far").unwrap_err().word(), "denied");
 }

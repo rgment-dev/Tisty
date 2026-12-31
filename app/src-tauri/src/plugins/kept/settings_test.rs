@@ -169,7 +169,8 @@ fn a_saved_secret_is_told_as_there_being_one_and_lands_in_no_file() {
             "{one:?}"
         );
     }
-    let sent = crate::plugin_secrets::told_to(private, "kanban", "token", "api.example.com");
+    let sent =
+        crate::plugins::kept::secrets::told_to(private, "kanban", "token", "api.example.com");
     assert_eq!(sent.unwrap().unwrap().as_str(), TOKEN);
 
     secret_set(private, "kanban", &settings, "token", None).unwrap();
@@ -314,7 +315,8 @@ fn a_secret_stays_while_its_plugin_is_installed_and_goes_when_it_is_not() {
     let room = tempfile::tempdir().unwrap();
     let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
     let private = paths.private();
-    crate::plugin_secrets::keep(&private, "kanban", "token", "api.example.com", TOKEN).unwrap();
+    crate::plugins::kept::secrets::keep(&private, "kanban", "token", "api.example.com", TOKEN)
+        .unwrap();
     let record = json!({
         "id": "kanban", "name": "Kanban", "version": "1.0.0", "api": "1.0",
         "print": "0", "provenance": "loose", "declared": [], "granted": [],
@@ -328,9 +330,9 @@ fn a_secret_stays_while_its_plugin_is_installed_and_goes_when_it_is_not() {
     ));
 
     still_there(&paths, "kanban").unwrap();
-    assert!(crate::plugin_secrets::saved(&private, "kanban").contains_key("token"));
+    assert!(crate::plugins::kept::secrets::saved(&private, "kanban").contains_key("token"));
 
     std::fs::remove_file(at.join("kanban.json")).unwrap();
     assert!(still_there(&paths, "kanban").is_err());
-    assert!(crate::plugin_secrets::saved(&private, "kanban").is_empty());
+    assert!(crate::plugins::kept::secrets::saved(&private, "kanban").is_empty());
 }

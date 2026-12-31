@@ -3,7 +3,7 @@ use tisty_plugin::calls::files::PlaceUse;
 
 use super::*;
 use crate::making_links::link;
-use crate::plugin_placed::standing::Linux;
+use crate::plugins::kept::placed::standing::Linux;
 
 struct Lab {
     home: tempfile::TempDir,

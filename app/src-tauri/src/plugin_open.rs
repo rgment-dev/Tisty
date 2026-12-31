@@ -425,7 +425,7 @@ pub fn plugins_in_force(
         &crate::plugin_bundled::backs_at(&cache),
     );
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_drawers::Chosen::read(&paths.private()).kept_to_all(all.iter_mut());
+    crate::plugins::kept::drawers::Chosen::read(&paths.private()).kept_to_all(all.iter_mut());
     all
 }
 
@@ -463,7 +463,7 @@ pub fn plugins_open(
         let now = held(&session);
         crate::answers::plugins::let_go_unserved(&cache);
         #[cfg(tisty_flag = "plugin_api_next")]
-        crate::plugin_synced::settled(&now, &before, &cache);
+        crate::plugins::kept::synced::settled(&now, &before, &cache);
         drop(now);
     }
     let backs = crate::plugin_bundled::backs_at(&cache);
@@ -486,12 +486,12 @@ pub fn plugins_open(
             .is_ok()
     });
     #[cfg(tisty_flag = "plugin_api_next")]
-    crate::plugin_drawers::Chosen::read(&now.paths.private())
+    crate::plugins::kept::drawers::Chosen::read(&now.paths.private())
         .kept_to_all(all.iter_mut().map(|(_, one)| one));
     approved.keep(all.iter().map(|(record, _)| record.clone()));
     approved.catch_up(|kept| as_written(&cache, kept));
     sheets.keep(all.iter().map(|(record, one)| (record, one)));
-    app.state::<crate::plugin_folders::Folders>()
+    app.state::<crate::plugins::kept::folders::Folders>()
         .keep(all.iter().map(|(record, one)| (record, one)));
     crate::plugin_trees::forget_all_but(&now.paths.private(), all.iter().map(|(record, _)| record));
     cards.keep(all.iter().map(|(record, one)| (record, one)));

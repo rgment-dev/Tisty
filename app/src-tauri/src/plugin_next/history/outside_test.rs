@@ -11,7 +11,7 @@ use tisty_plugin::record::Grant;
 use tisty_plugin::trust::Provenance;
 
 use super::super::tests::{Page, Room, assistants, grant, holding, record, room};
-use crate::plugin_placed::standing;
+use crate::plugins::kept::placed::standing;
 
 const READS: &[PlaceUse] = &[PlaceUse::Read];
 const FILE: &str = "notes/style.txt";
@@ -428,7 +428,7 @@ impl Lab {
     /// As a round leaves it in its book, for a mirror of that plugin.
     fn keeps(&self, plugin: &str, place: &str, doc: &Page) {
         self.leaves(plugin, place, doc);
-        let by = crate::plugin_synced::whose(&record(plugin, Provenance::Reviewed, vec![]));
+        let by = crate::plugins::kept::synced::whose(&record(plugin, Provenance::Reviewed, vec![]));
         let union = json!({
             "of": { "docs": [doc.id], "fields": {}, "kinds": [], "made_here": false },
             "to": [{ "place": place, "at": FILE }],

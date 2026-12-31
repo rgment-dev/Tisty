@@ -261,7 +261,7 @@ fn an_index_that_cannot_be_read_stops_the_call_and_one_that_says_nothing_does_no
 #[cfg(tisty_flag = "plugin_api_next")]
 mod of_accounts {
     use super::*;
-    use crate::plugin_accounts::{self as accounts, Account, Keyless, Keys};
+    use crate::plugins::kept::accounts::{self as accounts, Account, Keyless, Keys};
 
     fn signed_in(private: &Path, id: &str) -> String {
         let account = Account {

@@ -13,8 +13,8 @@ use tisty_plugin::watching::MIRROR;
 
 use super::list::Looked;
 use crate::plugin_next::live::moved;
-use crate::plugin_synced::whose;
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::synced::whose;
 use crate::{Answer, Refusal, Session};
 
 /// Who asks. What the person paused goes on only when they say it.
@@ -137,7 +137,7 @@ pub struct Going {
 fn going(session: &Mutex<Session>, record: &Installed, place: &str) -> Option<Going> {
     let paused = place_paused(session, record, place)?;
     let private = Looked::of(session).paths.private();
-    let all = crate::plugin_placed::read(&private, &record.id).ok()?;
+    let all = crate::plugins::kept::placed::read(&private, &record.id).ok()?;
     let title = all.get(place)?.title.clone();
     Some(Going { title, paused })
 }

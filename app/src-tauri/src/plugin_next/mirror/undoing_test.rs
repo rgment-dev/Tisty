@@ -349,8 +349,8 @@ fn what_a_plugin_keeps_is_called_by_its_name_when_its_file_goes() {
     let record = holding(&[EVERY, &["store.own"]].concat());
     let mut desk = Desk::new(&record, &["Trip"]);
     let private = held(&desk.room.session).paths.private();
-    let set = crate::plugin_own::Asked::set("entry", json!("words\n")).unwrap();
-    crate::plugin_own::answered(&private, &record.id, set).unwrap();
+    let set = crate::plugins::kept::own::Asked::set("entry", json!("words\n")).unwrap();
+    crate::plugins::kept::own::answered(&private, &record.id, set).unwrap();
     let mut union = of_docs(&desk.room, &[], "{title}.txt", (true, false));
     union["of"] = json!({});
     union["own"] = json!(["entry"]);

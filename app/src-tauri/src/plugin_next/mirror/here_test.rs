@@ -10,7 +10,7 @@ use ulid::Ulid;
 
 use super::*;
 use crate::housed::Housed;
-use crate::plugin_placed::standing::Linux;
+use crate::plugins::kept::placed::standing::Linux;
 use crate::{Session, held};
 
 const HERE: &str = "one.example";
@@ -153,7 +153,7 @@ impl Room {
         now.commit_all(ops.unwrap()).unwrap();
         let set = now.state.mirrors().next().unwrap();
         let (said, to) = (set.print(), set.union.unwrap().to);
-        let given = crate::plugin_placed::read(&now.paths.private(), HERE).unwrap();
+        let given = crate::plugins::kept::placed::read(&now.paths.private(), HERE).unwrap();
         drop(now);
         // One not given yet is in the folder of its name, not made yet: what holds it may be led to by a link.
         let away = self.away.path().canonicalize().unwrap();

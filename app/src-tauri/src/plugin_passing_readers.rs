@@ -94,7 +94,7 @@ impl Reader {
             .filter(|(permission, _)| holds(record, permission))
             .map(|(_, way)| *way)
             .collect();
-        if crate::plugin_talked::talks(private, record) {
+        if crate::plugins::kept::talked::talks(private, record) {
             ways.insert(Way::Talks);
         }
         let named = record.granted.iter().filter_map(|one| match &one.reach {
@@ -105,11 +105,13 @@ impl Reader {
         let named = named.flatten().flat_map(|one| one.split_whitespace());
         let mut sites: BTreeSet<String> = named.map(host_of).collect();
         if holds(record, SITE) || holds(record, LOCAL) {
-            sites.extend(crate::plugin_given_sites::sites(private, &record.id));
+            sites.extend(crate::plugins::kept::given_sites::sites(
+                private, &record.id,
+            ));
         }
         // What it writes in the address of a link to one of these goes out with nobody asked.
         let opens = match holds(record, OPENS) {
-            true => crate::plugin_sites::always(private, &record.id),
+            true => crate::plugins::kept::sites::always(private, &record.id),
             false => BTreeSet::new(),
         };
         if !opens.is_empty() {

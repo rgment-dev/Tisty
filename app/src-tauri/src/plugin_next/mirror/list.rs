@@ -25,9 +25,9 @@ use super::asked::part_of;
 use super::clashes;
 use super::here::{Ground, named};
 use crate::plugin_next::store;
-use crate::plugin_placed::standing::on_this_computer;
-use crate::plugin_synced::whose;
 use crate::plugins::kept::found::{doc_named, folders_up};
+use crate::plugins::kept::placed::standing::on_this_computer;
+use crate::plugins::kept::synced::whose;
 use crate::{Session, held};
 
 /// How many go in one page.
@@ -111,7 +111,7 @@ pub fn all(session: &Mutex<Session>, record: &Installed) -> Result<Vec<MirrorCar
 
 fn told(looked: &Looked, record: &Installed) -> Result<Vec<MirrorCard>, Fault> {
     // Its mirrors may have been set on another computer, where it talked with an agent.
-    crate::plugin_synced::heard(&looked.paths.private(), record, &looked.state)?;
+    crate::plugins::kept::synced::heard(&looked.paths.private(), record, &looked.state)?;
     let records = looked.records(record);
     let cards = on_this_computer(|on| {
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));

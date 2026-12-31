@@ -905,7 +905,7 @@ fn what_one_that_ever_talked_writes_in_a_task_is_marked() {
     };
     assert_eq!(marks(&session), 0);
 
-    crate::plugin_talked::keep(&private, &record.id).unwrap();
+    crate::plugins::kept::talked::keep(&private, &record.id).unwrap();
     let note = json!({"task": id, "text": "noted"});
     asked_of(&session, &record, Method::TasksAddNote, note).unwrap();
 

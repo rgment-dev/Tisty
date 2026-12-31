@@ -1266,7 +1266,7 @@ fn a_right_guess_of_a_covered_line_is_told_as_different_as_a_wrong_one() {
 fn proposed(room: &Room, who: &Installed, page: &Page, text: &str) -> Value {
     use tisty_core::api::documents::awaiting::{Asked, Name, Proposed, Shelf};
     let now = room.body(page);
-    let by = crate::plugin_synced::whose(who);
+    let by = crate::plugins::kept::synced::whose(who);
     let of = tisty_core::event::Thing::Doc(page.id);
     let laid = Shelf::of(&room.paths()).propose(&Asked {
         by: &by,

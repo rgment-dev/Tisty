@@ -34,10 +34,11 @@ use super::{Asked, store};
 use crate::plugin_bridge::lacks;
 use crate::plugin_bridge::process::ends_a_line_unseen;
 use crate::plugin_bridge::proposed::plain_to_see;
-use crate::plugin_placed::standing::{self, Here, on_this_computer};
 use crate::plugins::kept::approved::Approved;
+use crate::plugins::kept::placed;
+use crate::plugins::kept::placed::standing::{self, Here, on_this_computer};
 use crate::viewing::plugin_setup;
-use crate::{Answer, Refusal, Session, held, plugin_placed};
+use crate::{Answer, Refusal, Session, held};
 
 const KEEP: &str = "processes.keep";
 pub(super) const WSL: &str = "platform.wsl";
@@ -183,7 +184,7 @@ pub(super) fn given(
     here: &Here<'_>,
     id: &str,
 ) -> Result<(Place, Option<Distro>), Refused> {
-    let all = plugin_placed::lasting(private, &record.id)?;
+    let all = placed::lasting(private, &record.id)?;
     let one = all.get(id).ok_or(Refused::Missing)?;
     if one.distro.is_some() && !holds(record, WSL) {
         return Err(lacks::of(record, WSL));
@@ -240,7 +241,7 @@ pub fn places_changed(app: &tauri::AppHandle, id: &str) -> Answer<()> {
 
 // Places that cannot be read now say nothing of what the person took back.
 fn left_without(home: &Path, private: &Path, id: &str) -> Answer<()> {
-    let Ok(all) = plugin_placed::lasting(private, id) else {
+    let Ok(all) = placed::lasting(private, id) else {
         return Ok(());
     };
     let given = |place: &Place, distro: Option<&Distro>| still_given(&all, place, distro);
@@ -812,7 +813,7 @@ fn agreed(
             now.as_ref().is_some_and(same)
         })
         .ok_or_else(|| Refusal::of("stopped"))?;
-    let places = plugin_placed::lasting(private, id).map_err(|_| Refusal::of("unwritable"))?;
+    let places = placed::lasting(private, id).map_err(|_| Refusal::of("unwritable"))?;
     let given = |one: &Wanted| {
         let its = |place| still_given(&places, place, one.distro.as_ref());
         one.place.as_ref().is_none_or(its)

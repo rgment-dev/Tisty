@@ -3,7 +3,7 @@ use tisty_plugin::record::Installed;
 
 use super::*;
 use crate::making_links::link;
-use crate::plugin_placed::standing::Linux;
+use crate::plugins::kept::placed::standing::Linux;
 use crate::wiring::places::Registered;
 
 #[path = "aside/room_test.rs"]

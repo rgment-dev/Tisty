@@ -42,12 +42,12 @@ use crate::plugin_bridge::words::kinds as kinds_in;
 use crate::plugin_bridge::{caught_up, lacks};
 use crate::plugin_docs::{Ideas, open_to_change, refused, stays_as_it_is};
 use crate::plugin_journal::hand_named;
-use crate::plugin_placed;
-use crate::plugin_placed::standing::{on_this_computer, same};
-use crate::plugin_synced::whose;
 use crate::plugin_undo::as_seen;
 use crate::plugins::kept::approved::Approved;
 use crate::plugins::kept::found::doc_named;
+use crate::plugins::kept::placed;
+use crate::plugins::kept::placed::standing::{on_this_computer, same};
+use crate::plugins::kept::synced::whose;
 use crate::to_window::wrote_in;
 use crate::viewing::Stirred;
 use crate::{Session, held};
@@ -71,7 +71,7 @@ pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
         session: &session,
         record: asked.record,
         stopped: asked.stopped,
-        for_once: &|| plugin_placed::for_once(asked.app, asked.label, &asked.record.id),
+        for_once: &|| placed::for_once(asked.app, asked.label, &asked.record.id),
     };
     caught_up(&session)?;
     past.answered(asked.door.name, asked.args)

@@ -17,7 +17,7 @@ fn set() -> (Room, Installed, String) {
 
 fn shows(room: &Room, record: &Installed) -> KeptMirror {
     let looked = Looked::of(&room.session);
-    let given = crate::plugin_placed::read(&looked.paths.private(), &record.id).unwrap();
+    let given = crate::plugins::kept::placed::read(&looked.paths.private(), &record.id).unwrap();
     let mut book = room.book.clone();
     // What is paused is written on the disk, and what is agreed is held by the room.
     let paused = looked.book().unwrap();

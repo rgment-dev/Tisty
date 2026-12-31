@@ -105,7 +105,7 @@ fn noted(private: &Path, id: &str, index: &Index) -> std::io::Result<()> {
     std::fs::create_dir_all(folder(private))?;
     let said = serde_json::to_vec(index)?;
     let noted = tisty_core::store::write_atomic(&file(private, id), &said);
-    crate::plugin_secrets::changed();
+    crate::plugins::kept::secrets::changed();
     noted.map_err(std::io::Error::other)
 }
 
@@ -262,7 +262,7 @@ pub fn forget(private: &Path, id: &str) -> std::io::Result<()> {
         let_loose(id, one.entry)?;
     }
     std::fs::remove_file(at)?;
-    crate::plugin_secrets::changed();
+    crate::plugins::kept::secrets::changed();
     // Only once it is empty.
     let _ = std::fs::remove_dir(folder(private));
     Ok(())
@@ -282,5 +282,5 @@ pub fn whose(private: &Path) -> Vec<String> {
 }
 
 #[cfg(test)]
-#[path = "plugin_accounts_test.rs"]
+#[path = "accounts_test.rs"]
 mod tests;

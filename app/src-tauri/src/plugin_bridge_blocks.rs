@@ -58,7 +58,7 @@ pub fn found(
         .ok_or(Refused::Failed)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     {
-        let chosen = crate::plugin_drawers::Chosen::read(&paths.private());
+        let chosen = crate::plugins::kept::drawers::Chosen::read(&paths.private());
         languages.retain(|one| chosen.leaves(one, &asked.record.id));
     }
     if let Some(wanted) = &asked.language {

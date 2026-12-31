@@ -7,7 +7,7 @@ use tisty_core::event::{OWN, Op, OwnLetGo, Whose};
 use tisty_plugin::record::Installed;
 
 use super::record_of;
-use crate::plugin_synced::{by_hand, whose};
+use crate::plugins::kept::synced::{by_hand, whose};
 use crate::session::caught_up;
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
@@ -57,8 +57,8 @@ fn kept(session: &Session, record: &Installed) -> Result<DataKept, tisty_plugin:
 }
 
 fn here(private: &Path, id: &str) -> Result<Room, tisty_plugin::calls::Refused> {
-    let names = crate::plugin_own::every(private, id)?;
-    let aside = crate::plugin_aside::read(private, id)?;
+    let names = crate::plugins::kept::own::every(private, id)?;
+    let aside = crate::plugins::kept::aside::read(private, id)?;
     let named = names.iter();
     let hung = aside.all().map(|(slot, one)| (&slot.key, &one.value));
     let sizes = named.chain(hung);
@@ -113,7 +113,7 @@ pub fn plugin_data_clear(
     match part {
         Part::Synced => let_go(&mut now, whose(&record))?,
         Part::ByHand => by_hand(&record).map_or(Ok(()), |whose| let_go(&mut now, whose))?,
-        Part::Here => crate::plugin_own::emptied(&now.paths.private(), &id)
+        Part::Here => crate::plugins::kept::own::emptied(&now.paths.private(), &id)
             .map_err(|_| Refusal::of("unwritable"))?,
     }
     drop(now);

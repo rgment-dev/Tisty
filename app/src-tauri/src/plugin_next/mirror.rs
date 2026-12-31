@@ -146,7 +146,7 @@ fn one_of(
             Ok(kept.ok_or(Refused::Missing)?.id.into())
         }
         Thing::Own { own, version: None } => {
-            let by = crate::plugin_synced::whose(record);
+            let by = crate::plugins::kept::synced::whose(record);
             let its = state.mirrors().filter(|set| *set.whose == by);
             let mut its = its.filter_map(|set| set.union);
             match its.any(|union| union.own.contains(own.as_str())) {

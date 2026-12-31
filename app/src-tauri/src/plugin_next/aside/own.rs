@@ -17,8 +17,8 @@ use super::{Now, WRITING, awake, copies, inside_of, not_done, refused, seen};
 use crate::plugin_bridge::proposed::Looked;
 use crate::plugin_files::covered_as_read;
 use crate::plugin_next::live::moved;
-use crate::plugin_placed::standing::shown as written;
-use crate::plugin_synced::whose;
+use crate::plugins::kept::placed::standing::shown as written;
+use crate::plugins::kept::synced::whose;
 use crate::viewing::plugin_setup::{main_or_any_setup, main_or_its_own};
 use crate::{Answer, Refusal, Session};
 

@@ -396,7 +396,7 @@ fn a_document_changed_on_the_disk_of_another_or_of_a_task_is_nobodys() {
 #[test]
 fn a_site_is_let_through_for_good_only_from_a_document_the_plugin_never_wrote_in() {
     let room = tempfile::tempdir().unwrap();
-    plugin_sites::keep(room.path(), "one", "a.example").unwrap();
+    sites::keep(room.path(), "one", "a.example").unwrap();
     let to = Url::parse(WEB).unwrap();
     let shown = |id: &str, stands, talks| {
         to_show(room.path(), id, (&to, stands), talks).map(|one| one.link().unwrap())
@@ -463,7 +463,7 @@ fn a_site_let_through_opens_its_plain_pages_and_shows_every_other() {
     let room = tempfile::tempdir().unwrap();
     let passes = |id: &str, to: &str| let_through(room.path(), id, &Url::parse(to).unwrap(), false);
     assert!(!passes("one", WEB));
-    plugin_sites::keep(room.path(), "one", "a.example").unwrap();
+    sites::keep(room.path(), "one", "a.example").unwrap();
 
     assert!(passes("one", WEB));
     let key = concat!("https://a.example/", "sk_live_", "abc123def456ghi789jkl");

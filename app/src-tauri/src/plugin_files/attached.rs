@@ -28,8 +28,8 @@ use crate::plugin_bridge::cards::folder_reached;
 use crate::plugin_bridge::files::shared_shut;
 use crate::plugin_bridge::hidden::hidden;
 use crate::plugin_bridge::{Sight, caught_up, lacks, sight};
-use crate::plugin_synced::whose;
 use crate::plugins::kept::found::folders_up;
+use crate::plugins::kept::synced::whose;
 use crate::{Session, held};
 
 const ATTACHED: &str = "files.attached";

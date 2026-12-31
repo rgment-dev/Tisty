@@ -175,16 +175,16 @@ fn a_mirror_set_by_one_that_talked_with_an_agent_says_so_on_every_computer() {
         let place = kept.join(format!("{}.json", record.id));
         std::fs::copy(kept.join("one.example.json"), place).unwrap();
         if talked {
-            crate::plugin_talked::keep(&private, &record.id).unwrap();
+            crate::plugins::kept::talked::keep(&private, &record.id).unwrap();
         }
         let doc = desk.room.doc("Trip");
         desk.shows(&record, of(&[&doc], "out"));
         desk.agrees(&record).unwrap();
-        crate::plugin_own::forget(&private, &record.id).unwrap();
-        assert!(!crate::plugin_talked::talks(&private, &record));
+        crate::plugins::kept::own::forget(&private, &record.id).unwrap();
+        assert!(!crate::plugins::kept::talked::talks(&private, &record));
         let state = desk.room.now().0;
-        crate::plugin_synced::heard(&private, &record, &state).unwrap();
-        crate::plugin_talked::talks(&private, &record)
+        crate::plugins::kept::synced::heard(&private, &record, &state).unwrap();
+        crate::plugins::kept::talked::talks(&private, &record)
     };
     assert!(set(true));
     assert!(!set(false));
@@ -954,8 +954,8 @@ fn what_a_plugin_keeps_is_shown_by_its_name_and_waits_for_a_yes_to_its_words() {
     let record = holding(&["mirror.out", "docs.read", "files.read", "store.own"]);
     let private = held(&desk.room.session).paths.private();
     let keeps = |value: Value| {
-        let set = crate::plugin_own::Asked::set("entry", value).unwrap();
-        crate::plugin_own::answered(&private, &record.id, set).unwrap();
+        let set = crate::plugins::kept::own::Asked::set("entry", value).unwrap();
+        crate::plugins::kept::own::answered(&private, &record.id, set).unwrap();
     };
     keeps(json!("words\n"));
     let args = || {

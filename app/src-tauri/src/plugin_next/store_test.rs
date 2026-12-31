@@ -157,12 +157,16 @@ fn what_is_kept_as_before_stays_on_this_computer_in_the_file_an_earlier_release_
     assert_eq!(room.list(&one, json!({})), json!(["zoom"]));
     assert_eq!(room.list(&one, json!({"synced": true})), json!([]));
     assert_eq!(room.logged("own"), 0);
-    let kept = std::fs::read(crate::plugin_own::file(&room.private(), "kanban-board")).unwrap();
+    let kept = std::fs::read(crate::plugins::kept::own::file(
+        &room.private(),
+        "kanban-board",
+    ))
+    .unwrap();
     assert_eq!(
         serde_json::from_slice::<Value>(&kept).unwrap(),
         json!({"zoom": 2})
     );
-    assert!(!crate::plugin_own::aside(&room.private(), "kanban-board").exists());
+    assert!(!crate::plugins::kept::own::aside(&room.private(), "kanban-board").exists());
 }
 
 #[test]
@@ -397,7 +401,7 @@ fn what_hung_from_a_task_leaves_with_it() {
     let other = json!({"task": room.task()});
     room.set(&one, json!({"key": "n", "value": 1, "of": other}))
         .unwrap();
-    let kept = plugin_aside::read(&room.private(), &one.id).unwrap();
+    let kept = aside::read(&room.private(), &one.id).unwrap();
     assert_eq!(kept.all().count(), 1);
 }
 
@@ -449,14 +453,14 @@ fn taken_back_it_stays_whole_here_and_there_and_given_again_it_does_not_come_bac
         json!({"key": "b", "value": 2, "of": of, "sync": true}),
     )
     .unwrap();
-    crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &both, &own).unwrap();
     assert_eq!(room.logged("own"), 2);
     assert_eq!(room.get(&own, json!({"key": "a"})), 1);
     assert_eq!(room.get(&own, json!({"key": "b", "of": of})), 2);
     room.set(&own, json!({"key": "a", "value": 9})).unwrap();
     assert_eq!(room.get(&own, json!({"key": "a"})), 9);
 
-    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &own, &both).unwrap();
     assert_eq!(room.get(&both, json!({"key": "a"})), 9);
     room.call(&both, Method::StoreDelete, json!({"key": "b", "of": of}))
         .unwrap();
@@ -508,15 +512,15 @@ fn a_file_that_cannot_be_read_shuts_nothing_and_is_set_apart_as_it_was() {
     let one = board(BOTH);
     let of = json!({"task": room.task()});
     room.set(&one, json!({"key": "zoom", "value": 2})).unwrap();
-    let at = crate::plugin_own::aside(&room.private(), &one.id);
+    let at = crate::plugins::kept::own::aside(&room.private(), &one.id);
     std::fs::write(&at, "torn").unwrap();
     assert_eq!(room.get(&one, json!({"key": "zoom"})), 2);
     room.set(&one, json!({"key": "n", "value": 1, "of": of}))
         .unwrap();
     assert_eq!(room.get(&one, json!({"key": "n", "of": of})), 1);
-    let unread = crate::plugin_own::unread(&at);
+    let unread = crate::plugins::kept::own::unread(&at);
     assert_eq!(std::fs::read(&unread).unwrap(), b"torn");
-    crate::plugin_own::forget(&room.private(), &one.id).unwrap();
+    crate::plugins::kept::own::forget(&room.private(), &one.id).unwrap();
     assert!(!at.exists() && !unread.exists());
 }
 
@@ -527,7 +531,7 @@ fn what_is_kept_here_after_it_was_synced_elsewhere_still_stands_once_both_are_se
     room.set(&both, json!({"key": "zoom", "value": 1, "sync": true}))
         .unwrap();
     room.set(&own, json!({"key": "zoom", "value": 5})).unwrap();
-    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &own, &both).unwrap();
     assert_eq!(room.get(&both, json!({"key": "zoom"})), 5);
 }
 
@@ -542,7 +546,7 @@ fn a_version_tisty_brings_without_store_synced_leaves_a_copy_here() {
     std::fs::create_dir_all(&records).unwrap();
     let said = serde_json::to_vec(&own).unwrap();
     std::fs::write(records.join("kanban-board.json"), said).unwrap();
-    crate::plugin_synced::settled(&held(&room.session), &[both], &cache);
+    crate::plugins::kept::synced::settled(&held(&room.session), &[both], &cache);
     assert_eq!(room.get(&own, json!({"key": "a"})), 1);
 }
 
@@ -624,7 +628,7 @@ fn what_stands_here_over_the_others_is_taken_from_them_only_when_told_to() {
     room.set(&both, json!({"key": "zoom", "value": 1, "sync": true}))
         .unwrap();
     room.set(&own, json!({"key": "zoom", "value": 5})).unwrap();
-    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &own, &both).unwrap();
     room.set(&both, json!({"key": "zoom", "value": 6})).unwrap();
     assert_eq!(room.get(&both, json!({"key": "zoom"})), 6);
     assert_eq!(room.logged("own"), 1);
@@ -661,7 +665,7 @@ fn writing_another_name_does_not_make_an_old_one_the_last() {
         }])
         .unwrap();
     near("theme", 2);
-    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &own, &both).unwrap();
     assert_eq!(room.get(&both, json!({"key": "zoom"})), 9);
     assert_eq!(room.get(&both, json!({"key": "theme"})), 2);
 }
@@ -674,14 +678,14 @@ fn a_name_let_go_leaves_no_copy_here() {
         .unwrap();
     std::thread::sleep(std::time::Duration::from_millis(5));
     room.set(&own, json!({"key": "zoom", "value": 5})).unwrap();
-    crate::plugin_synced::turned(&held(&room.session), &own, &both).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &own, &both).unwrap();
     assert_eq!(room.get(&both, json!({"key": "zoom"})), 5);
     let gone = room.call(&both, Method::StoreDelete, json!({"key": "zoom"}));
     assert_eq!(gone.unwrap(), json!({"deleted": true}));
     for one in [&both, &own] {
         assert_eq!(room.get(one, json!({"key": "zoom"})), Value::Null);
     }
-    crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &both, &own).unwrap();
     assert_eq!(room.get(&own, json!({"key": "zoom"})), Value::Null);
 }
 
@@ -748,7 +752,7 @@ fn a_script_goes_with_what_the_store_says_was_deleted_for_good_and_with_nothing_
 fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
     let (here, there) = (Room::new(), Room::new());
     let both = plugin("board-that-talked", BOTH);
-    let talks = |room: &Room| crate::plugin_talked::talks(&room.private(), &both);
+    let talks = |room: &Room| crate::plugins::kept::talked::talks(&room.private(), &both);
     let set = |value: &str| {
         here.set(&both, json!({"key": "said", "value": value, "sync": true}))
             .unwrap();
@@ -756,7 +760,7 @@ fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
     set("before");
     assert_eq!(here.logged_in(&both, "talked"), 0);
 
-    crate::plugin_talked::keep(&here.private(), &both.id).unwrap();
+    crate::plugins::kept::talked::keep(&here.private(), &both.id).unwrap();
     set("what the agent said");
     assert_eq!(here.logged_in(&both, "talked"), 1);
     let ops = {
@@ -777,7 +781,7 @@ fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
     ];
     for read in reads {
         for room in [&here, &there] {
-            crate::plugin_own::forget(&room.private(), &both.id).unwrap();
+            crate::plugins::kept::own::forget(&room.private(), &both.id).unwrap();
             assert!(!talks(room));
             read(room);
             assert!(talks(room));
@@ -789,7 +793,7 @@ fn what_one_that_talked_sends_marks_whoever_reads_it_where_it_never_did() {
 fn each_computer_marks_what_it_sends_though_another_did_before() {
     let room = Room::new();
     let both = plugin("board-of-two-computers", BOTH);
-    crate::plugin_talked::keep(&room.private(), &both.id).unwrap();
+    crate::plugins::kept::talked::keep(&room.private(), &both.id).unwrap();
     let marks = || {
         let paths = held(&room.session).paths.clone();
         let all = tisty_core::store::read_all(paths.store()).unwrap();
@@ -822,13 +826,13 @@ fn what_one_that_talked_sent_keeps_its_mark_once_it_may_no_longer_send() {
         plugin("board-sent-once", BOTH),
         plugin("board-sent-once", OWN_ONLY),
     );
-    crate::plugin_talked::keep(&room.private(), &both.id).unwrap();
+    crate::plugins::kept::talked::keep(&room.private(), &both.id).unwrap();
     room.set(&both, json!({"key": "said", "value": 1, "sync": true}))
         .unwrap();
-    crate::plugin_own::forget(&room.private(), &both.id).unwrap();
+    crate::plugins::kept::own::forget(&room.private(), &both.id).unwrap();
 
-    crate::plugin_synced::turned(&held(&room.session), &both, &own).unwrap();
+    crate::plugins::kept::synced::turned(&held(&room.session), &both, &own).unwrap();
 
     assert_eq!(room.get(&own, json!({"key": "said"})), 1);
-    assert!(crate::plugin_talked::talks(&room.private(), &own));
+    assert!(crate::plugins::kept::talked::talks(&room.private(), &own));
 }

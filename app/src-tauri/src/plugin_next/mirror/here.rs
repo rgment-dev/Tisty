@@ -19,8 +19,8 @@ use tisty_plugin::record::Installed;
 use super::found::Found;
 use super::{asked, folder_seen, reached_when};
 use crate::plugin_next::store;
-use crate::plugin_placed::standing::{self, Here as Computer};
-use crate::plugin_synced::whose;
+use crate::plugins::kept::placed::standing::{self, Here as Computer};
+use crate::plugins::kept::synced::whose;
 
 const OBEYED: &str = "mirror.obeyed";
 const RUNNABLE: &str = "mirror.runnable";
@@ -295,7 +295,7 @@ fn brought(lent: &Lent, at: &Path) -> bool {
 }
 
 fn lent(on: &Computer<'_>, private: &Path, id: &str, place: &str) -> Result<Lent, Why> {
-    let all = crate::plugin_placed::read(private, id).map_err(|_| Why::Failed)?;
+    let all = crate::plugins::kept::placed::read(private, id).map_err(|_| Why::Failed)?;
     let one: &Placed = all.get(place).ok_or(Why::Unchosen)?;
     if one.kind != PlaceKind::Folder {
         return Err(Why::Unfit);
