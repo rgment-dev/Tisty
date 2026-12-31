@@ -1,4 +1,4 @@
-//! A mirror a plugin asks to undo, or only the files of one thing or of one place: which would go, which stay and why is
+//! A mirror a plugin asks to undo, or only the files of some things or of one place: which would go, which stay and why is
 //! shown to the person, and nothing moves unless they say yes to that very thing.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,17 +8,18 @@ use std::time::Duration;
 
 use serde::Serialize;
 use tauri::Manager;
+use tisty_core::State;
 use tisty_core::api::syncing::linked;
 use tisty_core::api::syncing::mirror::{
-    Act, Halted, LetsGo, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go, let_go, signed,
-    unsigned,
+    Act, Agreed, Halted, LetsGo, Pause, Row, Stood, Unread, Ways, Why, foresee_let_go,
+    let_go_agreed, signed, unsigned,
 };
 use tisty_core::api::syncing::pieces::Piece;
 use tisty_core::event::Whose;
 use tisty_core::model::DocId;
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::files::PlaceUse;
-use tisty_plugin::calls::mirror::MirrorDrop;
+use tisty_plugin::calls::mirror::{MirrorDrop, MirrorDropOf};
 use tisty_plugin::calls::things::{Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
@@ -71,14 +72,15 @@ struct Sheet {
 struct What {
     key: String,
     remove: bool,
-    doc: Option<DocId>,
+    /// Those things alone, or none when it is not about any in particular.
+    docs: BTreeSet<DocId>,
     place: Option<String>,
 }
 
 impl What {
     /// Whether the mirror goes, and not only some of its files.
     fn is_whole(&self) -> bool {
-        self.doc.is_none() && self.place.is_none()
+        self.docs.is_empty() && self.place.is_none()
     }
 }
 
@@ -115,8 +117,8 @@ pub struct Shown {
     pub sheet: String,
     pub whole: bool,
     pub removes: bool,
-    /// Which thing alone, by its title: nothing inside for one with none.
-    pub of: Option<Titled>,
+    /// Which things alone, by their titles: nothing inside for one with none.
+    pub of: Vec<Titled>,
     pub docs: usize,
     pub places: Vec<ShownPlace>,
     /// How many files go, and how many pieces. A file with nothing else in it goes with its piece.
@@ -199,18 +201,18 @@ fn found(looked: &Looked, record: &Installed, asked: &MirrorDrop) -> Result<What
     let set = all.find(|one| *one.whose == by && one.key == key);
     let union = set.and_then(|one| one.union).ok_or(Refused::Missing)?;
     let remove = asked.remove.0 == Some(true);
-    let doc = match &asked.of.0 {
-        None => None,
-        Some(Thing::Doc {
-            doc,
-            entry: None,
-            version: None,
-        }) => {
-            let kept = doc_named(state, doc.as_str());
-            let kept = kept.filter(|kept| super::seen_by(state, record, kept));
-            Some(kept.ok_or(Refused::Missing)?.id)
+    let docs = match &asked.of.0 {
+        None => BTreeSet::new(),
+        Some(MirrorDropOf::One(one)) => [doc_of(state, record, one)?].into(),
+        Some(MirrorDropOf::Several(all)) => {
+            let docs = all.iter().map(|one| doc_of(state, record, one));
+            let docs: BTreeSet<DocId> = docs.collect::<Result<_, _>>()?;
+            // Taken for nothing in particular, it would be all of the mirror.
+            if docs.is_empty() {
+                return Err(Fault::invalid("of"));
+            }
+            docs
         }
-        Some(_) => return Err(Fault::invalid("of")),
     };
     let place = asked.place.0.as_ref().map(|one| one.as_str().to_owned());
     if let Some(place) = &place
@@ -221,7 +223,7 @@ fn found(looked: &Looked, record: &Installed, asked: &MirrorDrop) -> Result<What
     let what = What {
         key: key.to_owned(),
         remove,
-        doc,
+        docs,
         place,
     };
     if !remove && !what.is_whole() {
@@ -235,6 +237,20 @@ fn found(looked: &Looked, record: &Installed, asked: &MirrorDrop) -> Result<What
         true => Err(Refused::Unfit.into()),
         false => Ok(what),
     }
+}
+
+fn doc_of(state: &State, record: &Installed, one: &Thing) -> Result<DocId, Fault> {
+    let Thing::Doc {
+        doc,
+        entry: None,
+        version: None,
+    } = one
+    else {
+        return Err(Fault::invalid("of"));
+    };
+    let kept = doc_named(state, doc.as_str());
+    let kept = kept.filter(|kept| super::seen_by(state, record, kept));
+    Ok(kept.ok_or(Refused::Missing)?.id)
 }
 
 /// The places its files are in, also those it goes to no more.
@@ -302,20 +318,23 @@ fn planned(
         let union = set.union.as_ref();
         union.is_some_and(|union| union.to.iter().any(|to| to.place == place))
     };
-    let pause = |place: Option<&String>| Pause {
+    let pause = |doc: Option<&DocId>, place: Option<&String>| Pause {
         mirror: name.clone(),
-        doc: what.doc.map(|doc| doc.to_string()),
+        doc: doc.map(ToString::to_string),
         place: place.cloned(),
     };
-    let parts: Vec<(Pause, bool)> = match (what.remove, what.doc) {
-        (false, _) => Vec::new(),
-        (true, None) if what.is_whole() => vec![(pause(None), true)],
-        (true, doc) => (places.iter())
-            .map(|place| {
-                let goes = doc.map_or_else(|| goes_to(place), |doc| still(doc, place));
-                (pause(Some(place)), goes)
-            })
-            .collect(),
+    let parts: Vec<(Pause, bool)> = if !what.remove {
+        Vec::new()
+    } else if what.is_whole() {
+        vec![(pause(None, None), true)]
+    } else if what.docs.is_empty() {
+        let each = places.iter();
+        each.map(|place| (pause(None, Some(place)), goes_to(place)))
+            .collect()
+    } else {
+        let each = (what.docs.iter()).flat_map(|doc| places.iter().map(move |place| (doc, place)));
+        each.map(|(doc, place)| (pause(Some(doc), Some(place)), still(*doc, place)))
+            .collect()
     };
     let roots = roots(&ground, &by, &name, &places);
     let pauses: Vec<Pause> = parts.iter().map(|(one, _)| one.clone()).collect();
@@ -378,9 +397,11 @@ fn told(looked: &Looked, sheet: String, what: &What, plan: &Plan) -> Shown {
         sheet,
         whole: what.is_whole(),
         removes: what.remove,
-        of: what.doc.map(|doc| Titled {
-            title: looked.titled(&doc.to_string()),
-        }),
+        of: (what.docs.iter())
+            .map(|doc| Titled {
+                title: looked.titled(&doc.to_string()),
+            })
+            .collect(),
         docs: plan.docs,
         places: plan.places.clone(),
         some: some.collect(),
@@ -470,12 +491,17 @@ fn taken(looked: &Looked, on: &Computer<'_>, asked: &Sheet) -> Answer<()> {
         );
         ground.stands(&looked.state, &row.from, &row.at, GOES)
     };
-    let told = patiently((&home, machine), &plan.parts, &plan.roots, &lets).map_err(refused)?;
-    let half = (told.iter()).any(|one| one.act != Act::Leave && !stays.contains(&of_stood(one)));
+    let as_shown = |told: &[Stood]| {
+        (told.iter()).all(|one| one.act == Act::Leave || stays.contains(&of_stood(one)))
+    };
+    // Things asked for by name go all or none. Of a whole mirror or a place, what can go does.
+    let agreed = |told: &[Stood]| asked.what.docs.is_empty() || as_shown(told);
+    let here = (&*home, machine);
+    let told = patiently(here, &plan.parts, &plan.roots, &lets, &agreed).map_err(refused)?;
     // The mirror stays, paused: undone, nobody would keep what could not go.
-    match half {
-        true => Err(Refusal::of("undoneHalf")),
-        false => Ok(()),
+    match as_shown(&told) {
+        true => Ok(()),
+        false => Err(Refusal::of("undoneHalf")),
     }
 }
 
@@ -485,14 +511,16 @@ pub(super) fn patiently(
     parts: &[(Pause, bool)],
     roots: &BTreeMap<String, PathBuf>,
     lets: LetsGo<'_>,
+    agreed: Agreed<'_>,
 ) -> Result<Vec<Stood>, Halted> {
-    let mut told = let_go(home, machine, parts, roots, lets);
+    let goes = || let_go_agreed(home, machine, parts, roots, lets, agreed);
+    let mut told = goes();
     for _ in 0..TRIES {
         if !matches!(told, Err(Halted::Unread(Unread::Busy))) {
             break;
         }
         std::thread::sleep(BETWEEN);
-        told = let_go(home, machine, parts, roots, lets);
+        told = goes();
     }
     told
 }
@@ -503,6 +531,7 @@ pub(super) fn refused(why: Halted) -> Refusal {
         // Some could not go back yet, and do as soon as they can.
         Halted::Stopped(one) if one.left => "undoneHalf",
         Halted::Stopped(one) if one.why == linked::Fault::Changed => "undoneChanged",
+        Halted::Changed => "undoneChanged",
         _ => "unwritable",
     })
 }

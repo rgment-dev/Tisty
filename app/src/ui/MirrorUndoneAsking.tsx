@@ -10,6 +10,11 @@ const TAKEN = { obeyed: "pluginMirrorObeyed", runnable: "pluginMirrorRuns" } as 
 
 const titled = (title: string | null) => (title ? plainToSee(title) : t("untitledDoc"));
 
+const only = (titles: readonly string[]) =>
+  titles.length === 1
+    ? fill("pluginUndoOne", titles[0] ?? "")
+    : `${perCount("pluginUndoSeveral", titles.length)} ${titles.join(", ")}`;
+
 const ends = (one: MirrorUndoneFile) =>
   one.stays ??
   (one.part === null ? t("pluginMirrorRemoves") : fill("pluginUndoPiece", plainToSee(one.part)));
@@ -51,7 +56,7 @@ export default function MirrorUndoneAsking({ asked, question }: Asking<MirrorUnd
       <div className="text-[12.5px] leading-relaxed text-ink">
         {whole && <p>{t("pluginUndoStops")}</p>}
         {!removes && <p className="mt-1">{t("pluginUndoStays")}</p>}
-        {of && <p>{fill("pluginUndoOne", titled(of.title))}</p>}
+        {of.length > 0 && <p>{only(of.map((one) => titled(one.title)))}</p>}
         {places.length > 0 && (
           <div className="mt-3">
             {whole ? perCount("pluginUndoDocs", docs) : t("pluginUndoFrom")}

@@ -117,7 +117,7 @@ fn the_file_of_one_thing_goes_and_the_mirror_goes_on_for_the_rest() {
     let trip = desk.docs[0].clone();
     let asked = json!({ "mirror": "notes", "of": { "doc": trip }, "remove": true });
     let shown = desk.asks(&record, asked).unwrap();
-    assert_eq!(shown.of.unwrap().title.as_deref(), Some("Trip"));
+    assert_eq!(shown.of[0].title.as_deref(), Some("Trip"));
     assert!(!shown.whole && shown.goes == 1);
     desk.agrees(&record).unwrap();
     assert_eq!(desk.there(), [false, true]);
@@ -126,6 +126,68 @@ fn the_file_of_one_thing_goes_and_the_mirror_goes_on_for_the_rest() {
     desk.room.book = Looked::of(&desk.room.session).book().unwrap();
     desk.room.rounds(&record);
     assert_eq!(desk.there(), [false, true], "it is not written again");
+}
+
+fn several(docs: &[&str]) -> Value {
+    let of: Vec<Value> = docs.iter().map(|doc| json!({ "doc": doc })).collect();
+    json!({ "mirror": "notes", "of": of, "remove": true })
+}
+
+#[test]
+fn the_files_of_several_things_go_with_one_yes_and_the_mirror_goes_on_for_the_rest() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan", "Rest"]);
+    let (trip, plan) = (desk.docs[0].as_str(), desk.docs[1].as_str());
+    let shown = desk.asks(&record, several(&[trip, plan, trip])).unwrap();
+    let mut titles: Vec<_> = (shown.of.iter())
+        .map(|one| one.title.as_deref().unwrap())
+        .collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["Plan", "Trip"], "one said twice counts once");
+    assert_eq!((shown.whole, shown.goes, shown.some.len()), (false, 2, 2));
+    assert_eq!(desk.there(), [true, true], "nothing moves before the yes");
+
+    desk.agrees(&record).unwrap();
+    assert_eq!(desk.there(), [false, false]);
+    assert!(desk.at.join("Rest.md").exists() && desk.is_set());
+    let paused: Vec<bool> = desk.docs.iter().map(|doc| desk.is_paused(doc)).collect();
+    assert_eq!(paused, [true, true, false]);
+}
+
+#[test]
+fn one_missing_among_several_refuses_them_all_and_nobody_is_asked() {
+    let record = holding(EVERY);
+    let mut desk = Desk::new(&record, &["Trip", "Plan"]);
+    let shut = desk.room.doc("Shut");
+    desk.room.locks(&shut);
+    let missing = format!("{:?}", Fault::from(Refused::Missing));
+    for one in ["nobody", shut.as_str()] {
+        let asked = several(&[&desk.docs[0], one, &desk.docs[1]]);
+        assert_eq!(why(desk.asks(&record, asked)), missing);
+    }
+    assert!(desk.undoing.sheets().is_empty());
+    assert_eq!(desk.there(), [true, true]);
+}
+
+#[test]
+fn none_among_several_is_not_the_whole_mirror() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip"]);
+    let told = why(desk.asks(&record, several(&[])));
+    assert_eq!(told, format!("{:?}", Fault::invalid("of")));
+}
+
+#[test]
+fn one_of_several_that_cannot_go_leaves_them_all_as_they_were() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let all: Vec<&str> = desk.docs.iter().map(String::as_str).collect();
+    desk.asks(&record, several(&all)).unwrap();
+    let sheet = desk.undoing.sheets().values().next().unwrap().clone();
+    std::fs::write(desk.at.join("Plan.md"), "mine\n").unwrap();
+    assert_eq!(takes(&desk, &sheet), Err("undoneChanged".to_owned()));
+    assert_eq!(desk.there(), [true, true]);
+    assert!(all.iter().all(|doc| !desk.is_paused(doc)));
 }
 
 #[test]
@@ -243,7 +305,7 @@ fn every_file_that_goes_is_shown_first_and_only_those_that_stay_are_cut_short() 
     let what = What {
         key: "notes".into(),
         remove: true,
-        doc: None,
+        docs: BTreeSet::new(),
         place: None,
     };
     let shown = told(&looked, String::new(), &what, &plan);
@@ -276,8 +338,17 @@ fn a_file_written_after_the_person_looked_stays_and_so_does_the_mirror() {
 fn one_not_given_any_more_halfway_brings_the_others_back_and_stops_nothing() {
     let record = holding(EVERY);
     let desk = Desk::new(&record, &["Trip", "Plan"]);
-    desk.asks(&record, json!({ "mirror": "notes", "remove": true }))
-        .unwrap();
+    let all = json!({ "mirror": "notes", "remove": true });
+    let both = several(&[&desk.docs[0], &desk.docs[1]]);
+    for asked in [all, both] {
+        desk.asks(&record, asked).unwrap();
+        halfway(&desk);
+        assert_eq!(desk.there(), [true, true]);
+        assert!(!desk.is_paused(&desk.docs[0]) && !desk.is_paused(&desk.docs[1]));
+    }
+}
+
+fn halfway(desk: &Desk) {
     let plan = desk.undoing.sheets().values().next().unwrap().plan.clone();
     let looked = Looked::of(&desk.room.session);
     let asked = std::cell::Cell::new(0);
@@ -290,10 +361,8 @@ fn one_not_given_any_more_halfway_brings_the_others_back_and_stops_nothing() {
         }
     };
     let here = (&*looked.home(), looked.machine().unwrap());
-    let told = patiently(here, &plan.parts, &plan.roots, &lets);
+    let told = patiently(here, &plan.parts, &plan.roots, &lets, &|_| true);
     assert_eq!(refused(told.unwrap_err()).code, "undoneChanged");
-    assert_eq!(desk.there(), [true, true]);
-    assert!(!desk.is_paused(&desk.docs[0]) && !desk.is_paused(&desk.docs[1]));
 }
 
 #[test]

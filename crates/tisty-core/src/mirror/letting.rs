@@ -14,12 +14,17 @@ use crate::linked::{Fault, escapes, on_disk, path_key};
 /// Whether a file, or a piece of one, may be taken away. Asked only of one that would go, and again right before.
 pub type LetsGo<'a> = &'a dyn Fn(&Row) -> Result<(), Why>;
 
+/// Whether what each file would do is still what was agreed, asked before any goes.
+pub type Agreed<'a> = &'a dyn Fn(&[Stood]) -> bool;
+
 /// Why nothing was let go of.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Halted {
     Unread(Unread),
     /// One that was to go could not, so those before it came back, but for what its `left` says.
     Stopped(Stopped),
+    /// What would go or stay is not what was agreed any more.
+    Changed,
 }
 
 impl From<Unread> for Halted {
@@ -53,6 +58,18 @@ pub fn let_go(
     roots: &BTreeMap<String, PathBuf>,
     lets: LetsGo<'_>,
 ) -> Result<Vec<Stood>, Halted> {
+    let_go_agreed(home, here, parts, roots, lets, &|_| true)
+}
+
+/// The same, and nothing goes nor stops when `agreed` says no to what would come of it.
+pub fn let_go_agreed(
+    home: &Path,
+    here: &str,
+    parts: &[(Pause, bool)],
+    roots: &BTreeMap<String, PathBuf>,
+    lets: LetsGo<'_>,
+    agreed: Agreed<'_>,
+) -> Result<Vec<Stood>, Halted> {
     if parts.is_empty() {
         return Ok(Vec::new());
     }
@@ -74,7 +91,11 @@ pub fn let_go(
     let mut going = Going::of(known.clone(), held(home));
     let mut told = going.over(letting(&listed, &what, roots), lets);
     told.extend(untold);
-    if let Err(why) = going.lands(home, &mut known, lets) {
+    let landed = match agreed(&told) {
+        true => going.lands(home, &mut known, lets),
+        false => Err(Halted::Changed),
+    };
+    if let Err(why) = landed {
         // With a file that is not back yet, what it was is for the next one who goes through them to say.
         if !matches!(&why, Halted::Stopped(one) if one.left) {
             known.taken_up(home);
