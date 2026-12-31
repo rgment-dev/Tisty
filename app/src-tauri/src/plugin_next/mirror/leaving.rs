@@ -121,9 +121,11 @@ pub fn foreseen(
         let all = foresee_let_go(&looked.home(), &book, &parts, &told.roots, &lets);
         let place_of = |one: &Stood| places.get(&undoing::of_stood(one)).cloned();
         told.files = (all.into_iter())
-            .filter_map(|one| {
-                let place = place_of(&one)?;
-                Some((one, place))
+            .map(|one| {
+                // The book has yet to know one whose write was cut.
+                let cut = || undoing::place_in(&told.roots, &one.at).map(str::to_owned);
+                let place = place_of(&one).or_else(cut).unwrap_or_default();
+                (one, place)
             })
             .collect();
         told

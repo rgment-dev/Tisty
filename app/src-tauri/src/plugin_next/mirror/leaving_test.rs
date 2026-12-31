@@ -1,3 +1,4 @@
+use serde_json::{Value, json};
 use tisty_core::api::syncing::mirror::named as mirror_of;
 
 use super::super::here::tests::{EVERY, Room, holding, of_docs};
@@ -111,6 +112,26 @@ fn one_somebody_changed_or_that_was_not_shown_stays() {
 
     desk.takes(&record, &leaving, &|_| false);
     assert!(desk.there("Trip") && desk.there("Plan"));
+    desk.takes(&record, &leaving, &|_| true);
+    assert!(!desk.there("Trip") && desk.there("Plan"));
+}
+
+#[test]
+fn a_file_written_right_before_a_cut_is_named_with_its_place_and_goes() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    let kept = desk.looked().home().join("book.json");
+    let mut book: Value = serde_json::from_slice(&std::fs::read(&kept).unwrap()).unwrap();
+    let rows = book["rows"].as_object_mut().unwrap();
+    let is_it = |row: &Value| row["at"].as_str().is_some_and(|at| at.ends_with("Trip.md"));
+    let key = rows.iter().find(|(_, row)| is_it(row)).unwrap().0.clone();
+    let row = rows.remove(&key).unwrap();
+    let begun = json!({ "at": row["at"], "key": key, "file": row["file"], "row": row });
+    book["begun"] = json!({ key: begun });
+    std::fs::write(&kept, serde_json::to_vec(&book).unwrap()).unwrap();
+
+    let leaving = desk.foreseen(&record, &desk.ids(&[&desk.docs[0]]));
+    assert_eq!(named_in(leaving.goes()), in_notes("Trip.md"));
     desk.takes(&record, &leaving, &|_| true);
     assert!(!desk.there("Trip") && desk.there("Plan"));
 }

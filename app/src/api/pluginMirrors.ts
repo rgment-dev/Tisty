@@ -189,6 +189,8 @@ export interface MirrorUndone {
   /** The mirror goes, and not only some files. */
   readonly whole: boolean;
   readonly removes: boolean;
+  /** One of several cannot go, so none does and there is nothing to say yes to. */
+  readonly halts: boolean;
   /** Those things alone. Empty when it is about none in particular. */
   readonly of: readonly MirrorLimit[];
   readonly docs: number;

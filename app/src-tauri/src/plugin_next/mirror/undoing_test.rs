@@ -190,6 +190,32 @@ fn one_of_several_that_cannot_go_leaves_them_all_as_they_were() {
     assert!(all.iter().all(|doc| !desk.is_paused(doc)));
 }
 
+#[test]
+fn a_plugin_that_may_not_read_there_does_not_learn_that_one_of_several_changed() {
+    let record = holding(EVERY);
+    let desk = Desk::new(&record, &["Trip", "Plan"]);
+    desk.room.gives("notes", &desk.at, &["out"]);
+    std::fs::write(desk.at.join("Plan.md"), "mine\n").unwrap();
+    let asked = several(&[&desk.docs[0], &desk.docs[1]]);
+    let shown = desk.asks(&record, asked).unwrap();
+    assert_eq!((shown.halts, shown.goes, shown.stays), (true, 0, 1));
+    assert_eq!(shown.some.len(), 1);
+    assert!(desk.undoing.sheets().is_empty(), "there is no yes to give");
+}
+
+#[test]
+fn one_of_several_whose_file_is_gone_already_stops_no_other() {
+    let record = holding(EVERY);
+    let mut desk = Desk::new(&record, &["Trip"]);
+    let rest = desk.room.doc("Rest");
+    std::fs::remove_file(desk.at.join("Trip.md")).unwrap();
+    let asked = several(&[&desk.docs[0], &rest]);
+    let shown = desk.asks(&record, asked).unwrap();
+    assert_eq!((shown.halts, shown.goes, shown.stays), (false, 0, 0));
+    desk.agrees(&record).unwrap();
+    assert!(desk.is_set() && desk.is_paused(&desk.docs[0]));
+}
+
 /// As a write cut halfway leaves it: the book has yet to know its file, and nobody can read it now.
 fn cut_short(desk: &Desk, file: &str) {
     let at = desk.at.join(file);
@@ -344,6 +370,7 @@ fn every_file_that_goes_is_shown_first_and_only_those_that_stay_are_cut_short() 
     let stays = (0..MOST_STAY + 3).map(|at| stood(at, Act::Wait(Why::Behind)));
     let goes = (0..MOST_STAY + 5).map(|at| stood(1_000 + at, Act::Leave));
     let plan = Plan {
+        reads: true,
         print: String::new(),
         docs: 0,
         places: Vec::new(),
@@ -358,7 +385,7 @@ fn every_file_that_goes_is_shown_first_and_only_those_that_stay_are_cut_short() 
         docs: BTreeSet::new(),
         place: None,
     };
-    let shown = told(&looked, String::new(), &what, &plan);
+    let shown = told(&looked, String::new(), (&what, &plan), false);
     assert_eq!((shown.goes, shown.more), (MOST_STAY + 5, 3));
     let (goes, stays) = shown.some.split_at(shown.goes);
     assert!(goes.iter().all(|one| one.stays.is_none()));

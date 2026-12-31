@@ -537,6 +537,7 @@
   "pluginUndoTakes_one": "{{count}} file goes from this computer. Its document stays in Tisty, and a copy of the file is kept.",
   "pluginUndoTakes_other": "{{count}} files go from this computer. Their documents stay in Tisty, and a copy of each file is kept.",
   "pluginUndoNone": "No file goes.",
+  "pluginUndoHalts": "One of these cannot be taken away now, so none is.",
   "pluginUndoLeaves_one": "{{count}} file stays. The list says why.",
   "pluginUndoLeaves_other": "{{count}} files stay. The list says why.",
   "undoneHalf": "Not everything could be taken away. What is left stays as it is, and Tisty keeps it still until you ask for this again.",
