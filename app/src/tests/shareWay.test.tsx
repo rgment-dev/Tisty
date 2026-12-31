@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { copied } from "../core";
 import { adopt, fill, t } from "../locales";
+import { SHARE_METHODS } from "../plugins/calls/sharing/sharing";
 import { setOpen } from "../plugins/kept/opened";
 import { BridgeRefusal } from "../plugins/kept/refusal";
 import { setProviders } from "../plugins/providing";
-import { SHARE_METHODS } from "../plugins/sharing";
 import ShareWay from "../ui/ShareWay";
 
 const invoked = vi.hoisted(() => vi.fn());

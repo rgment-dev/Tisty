@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { Filed } from "../core";
 import { t } from "../locales";
-import { tellAgentsWork } from "../plugins/agentsWork";
+import { tellAgentsWork } from "../plugins/calls/agents/agentsWork";
 import { setOpen } from "../plugins/kept/opened";
 import { tellWent } from "../plugins/running/went";
 import Docs from "../ui/Docs";

@@ -15,10 +15,10 @@ import { type DocumentTypes, documentTypes } from "../api/documentTypes";
 import { type MirrorShown, type MirrorsShown, pluginMirroredYes } from "../api/pluginMirrors";
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
+import { MIRROR_SET, mirror } from "../plugins/calls/mirrors/mirror";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes, NOES_IN_A_ROW } from "../plugins/kept/noes";
 import type { MirrorsSet } from "../plugins/kept/types";
-import { MIRROR_SET, mirror } from "../plugins/next/mirror";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

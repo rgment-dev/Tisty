@@ -1,21 +1,21 @@
-import { namesOfTypes } from "../../anyDocumentType";
+import { namesOfTypes } from "../../../anyDocumentType";
 import {
   type MirrorShown,
   type MirrorsShown,
   type MirrorUndone,
   pluginMirroredYes,
   pluginUndoneYes,
-} from "../../api/pluginMirrors";
-import type { OpenPlugin } from "../../api/pluginOpened";
-import { type Asked, askPerson, oneAtATime } from "../asking/asking";
-import { called } from "../kept/called";
-import type { Family } from "../kept/family";
-import { type Hand, handless } from "../kept/gesture";
-import type { Waiting } from "../kept/method";
-import { saidEnough, saidNo, saidYes } from "../kept/noes";
-import { BridgeRefusal } from "../kept/refusal";
-import { DOORS } from "../kept/served";
-import type { MirrorsSet, Settled } from "../kept/types";
+} from "../../../api/pluginMirrors";
+import type { OpenPlugin } from "../../../api/pluginOpened";
+import { type Asked, askPerson, oneAtATime } from "../../asking/asking";
+import { called } from "../../kept/called";
+import type { Family } from "../../kept/family";
+import { type Hand, handless } from "../../kept/gesture";
+import type { Waiting } from "../../kept/method";
+import { saidEnough, saidNo, saidYes } from "../../kept/noes";
+import { BridgeRefusal } from "../../kept/refusal";
+import { DOORS } from "../../kept/served";
+import type { MirrorsSet, Settled } from "../../kept/types";
 
 export const MIRROR_SET = "mirror.set";
 export const MIRROR_DROP = "mirror.drop";

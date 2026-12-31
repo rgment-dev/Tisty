@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Bridge } from "../plugins/kept/bridge";
-import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   deleteThrough,
   liveThrough,
@@ -12,7 +10,9 @@ import {
   type SharePass,
   ShareRefusal,
   shareThrough,
-} from "../plugins/sharing";
+} from "../plugins/calls/sharing/sharing";
+import type { Bridge } from "../plugins/kept/bridge";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 
 const pass: SharePass = { id: "sender-plugin", hosts: ["a.example.com"] };
 const parcel: Parcel = { doc: "a.md", title: "A", text: "hello" };

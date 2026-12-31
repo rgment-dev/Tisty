@@ -8,14 +8,14 @@ vi.mock("../api/plugins", () => ({
 }));
 
 import { pluginRound, pluginRoundHeld } from "../api/plugins";
-import { BridgeRefusal } from "../plugins/kept/refusal";
 import {
   ROUND_METHOD,
   type RoundCarried,
   roundForAPlugin,
   rounds,
   setRounder,
-} from "../plugins/rounds";
+} from "../plugins/calls/syncing/rounds";
+import { BridgeRefusal } from "../plugins/kept/refusal";
 
 let acting = true;
 const counted = vi.mocked(pluginRound);

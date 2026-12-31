@@ -81,7 +81,7 @@ export const ALLOWED = [
   { file: "app/src-tauri/src/plugins/running/open.rs", has: "community || record.is_official()", why: "Community switch: what comes with Tisty opens without it." },
   { file: "app/src-tauri/src/plugin_next/reviews/calls.rs", has: "provenance_name(same.map_or(gone, |record| record.provenance))", why: "Where whoever asked came from, named for the window to say it." },
   { file: "app/src-tauri/src/plugin_next/reviews/deciding.rs", has: "provenance_name(record.provenance)", why: "Where whoever proposed it came from, named for the window to say it." },
-  { file: "app/src/plugins/next/reviews.ts", has: "provenance: call.provenance", why: "Identity: where whoever asked came from, handed to the window that says it." },
+  { file: "app/src/plugins/calls/reviews/reviews.ts", has: "provenance: call.provenance", why: "Identity: where whoever asked came from, handed to the window that says it." },
   { file: "app/src/ui/ReviewNotice.tsx", has: "provenance: call.provenance", why: "Identity: where whoever asked came from, handed to the window that says it." },
   { file: "app/src-tauri/src/plugins/running/open.rs", has: "provenance_name(record.provenance)", why: "Where it came from, told to the window, and needed to claim a block." },
   { file: "app/src-tauri/src/plugins/running/open.rs", has: "fences::may_claim(record.provenance, &manifest.api)", why: "Where it came from, told to the window, and needed to claim a block." },

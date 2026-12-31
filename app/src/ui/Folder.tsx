@@ -4,7 +4,7 @@ import type { Filed, Folded } from "../core";
 import { countedAs, dateOf, longAgo, shortStamp } from "../format";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
-import { useAgentsWork } from "../plugins/agentsWork";
+import { useAgentsWork } from "../plugins/calls/agents/agentsWork";
 import { folderLook, useFolderKept } from "../plugins/folders";
 import PluginMissing from "../plugins/running/PluginMissing";
 import { AGENTS_FOLDER } from "../plugins/running/waiting";

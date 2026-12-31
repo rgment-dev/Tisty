@@ -1,8 +1,8 @@
-import { AGENTS_CHANGED } from "../agentsSync";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { called } from "./kept/called";
-import { type Hand, handless } from "./kept/gesture";
-import type { Methods } from "./kept/method";
+import { AGENTS_CHANGED } from "../../../agentsSync";
+import type { OpenPlugin } from "../../../api/pluginOpened";
+import { called } from "../../kept/called";
+import { type Hand, handless } from "../../kept/gesture";
+import type { Methods } from "../../kept/method";
 
 export const MARK_METHOD = "agents.setMeterMark";
 

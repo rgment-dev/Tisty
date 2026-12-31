@@ -8,14 +8,14 @@ import {
   agentsState,
   agentsTurn,
   type Rounded,
-} from "../agentsSync";
-import type { OpenPlugin } from "../api/pluginOpened";
-import { askPerson, oneAtATime } from "./asking/asking";
-import { called } from "./kept/called";
-import { type Hand, handless } from "./kept/gesture";
-import type { Methods, Waiting } from "./kept/method";
-import { saidEnough, saidNo, saidYes } from "./kept/noes";
-import { BridgeRefusal } from "./kept/refusal";
+} from "../../../agentsSync";
+import type { OpenPlugin } from "../../../api/pluginOpened";
+import { askPerson, oneAtATime } from "../../asking/asking";
+import { called } from "../../kept/called";
+import { type Hand, handless } from "../../kept/gesture";
+import type { Methods, Waiting } from "../../kept/method";
+import { saidEnough, saidNo, saidYes } from "../../kept/noes";
+import { BridgeRefusal } from "../../kept/refusal";
 
 export const SYNC_METHOD = "agents.runSync";
 export const TURN_METHOD = "agents.setSync";

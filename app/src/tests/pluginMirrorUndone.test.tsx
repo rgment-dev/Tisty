@@ -13,10 +13,10 @@ vi.mock("../api/pluginMirrors", () => ({ pluginMirroredYes: vi.fn(), pluginUndon
 import { type MirrorUndone, pluginUndoneYes } from "../api/pluginMirrors";
 import { pluginCall } from "../api/plugins";
 import { fill, perCount, t } from "../locales";
+import { MIRROR_DROP, mirror } from "../plugins/calls/mirrors/mirror";
 import { handOf } from "../plugins/kept/gesture";
 import { forgetNoes } from "../plugins/kept/noes";
 import type { Settled } from "../plugins/kept/types";
-import { MIRROR_DROP, mirror } from "../plugins/next/mirror";
 import PluginAsking from "../ui/PluginAsking";
 import { SETTLES_MS } from "../ui/settled";
 

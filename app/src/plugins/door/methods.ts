@@ -1,9 +1,9 @@
 import type { DocDrawn } from "tisty-api";
 import type { HandAt } from "../../api/plugins";
 import { PLUGIN_API_NEXT } from "../../featureFlags";
-import { withOwn } from "../agentsOwn";
-import { withFresh } from "../agentsSeen";
 import { withLeft } from "../asking/leftShort";
+import { withOwn } from "../calls/agents/agentsOwn";
+import { withFresh } from "../calls/agents/agentsSeen";
 import { asideSaid, filesSaid } from "../filesSaid";
 import { called } from "../kept/called";
 import type { Hand } from "../kept/gesture";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Wired } from "../core";
-import { ownStands } from "../plugins/agentsOwn";
+import { ownStands } from "../plugins/calls/agents/agentsOwn";
 import { skillsFor, wiredOne } from "./knownFor";
 
 const at = "/home/someone/hooks.json";

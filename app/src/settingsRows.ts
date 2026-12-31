@@ -2,7 +2,7 @@ import { anyDocumentType } from "./anyDocumentType";
 import { materialHere } from "./backing";
 import { COMMUNITY_PLUGINS, PICK_UP_AND_RELAY, PLUGIN_TALKS } from "./featureFlags";
 import { t } from "./locales";
-import { agentsWork } from "./plugins/agentsWork";
+import { agentsWork } from "./plugins/calls/agents/agentsWork";
 import { anyShortcut } from "./plugins/captures";
 import { anyFolderWay } from "./plugins/folderWays";
 import { openPlugins } from "./plugins/kept/opened";
