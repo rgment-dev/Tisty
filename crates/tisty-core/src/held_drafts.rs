@@ -45,6 +45,10 @@ pub enum To {
         language: String,
         nth: usize,
     },
+    /// Not there yet, in a document that is: no other takes it.
+    Into {
+        doc: String,
+    },
     /// Not there yet, nor maybe the document that will take it.
     New {
         kind: String,
@@ -61,7 +65,10 @@ pub enum To {
 impl To {
     pub fn doc(&self) -> Option<&str> {
         match self {
-            Self::Doc { doc } | Self::Entry { doc, .. } | Self::Block { doc, .. } => Some(doc),
+            Self::Doc { doc }
+            | Self::Entry { doc, .. }
+            | Self::Block { doc, .. }
+            | Self::Into { doc } => Some(doc),
             Self::New { .. } => None,
         }
     }
@@ -70,7 +77,7 @@ impl To {
     fn names(&self) -> bool {
         let said = |all: &[&str]| all.iter().all(|one| !one.trim().is_empty());
         match self {
-            Self::Doc { doc } => said(&[doc]),
+            Self::Doc { doc } | Self::Into { doc } => said(&[doc]),
             Self::Entry { doc, entry } => said(&[doc, entry]),
             Self::Block { doc, language, .. } => said(&[doc, language]),
             Self::New { kind, .. } => said(&[kind]),
@@ -83,14 +90,22 @@ impl To {
     }
 
     pub fn is_new(&self) -> bool {
-        matches!(self, Self::New { .. })
+        matches!(self, Self::New { .. } | Self::Into { .. })
     }
 
     /// Where words said for `said` go when they were going here, or nothing when it is another place.
     fn goes(&self, said: &Self) -> Option<Self> {
+        let docs = self.doc().zip(said.doc());
         match (self, said) {
-            (Self::New { .. }, _) => Some(said.clone()),
-            (_, Self::New { .. }) => Some(self.clone()),
+            // Words for one document never go on in another.
+            (Self::Into { .. }, _) | (_, Self::Into { .. })
+                if docs.is_some_and(|(one, other)| one != other) =>
+            {
+                None
+            }
+            (Self::Into { .. }, Self::New { .. }) => Some(self.clone()),
+            (Self::New { .. } | Self::Into { .. }, _) => Some(said.clone()),
+            (_, Self::New { .. } | Self::Into { .. }) => Some(self.clone()),
             (
                 Self::Block { doc, language, .. },
                 Self::Block {
@@ -360,8 +375,9 @@ impl HeldDrafts {
             (None, None) => (None, false),
         };
         let to = was.as_ref().and_then(|was| was.to.goes(said.to));
+        let moved = was.is_some() && to.is_none() && said.to.is_new();
         let (Some(was), Some(to)) = (was, to) else {
-            return fresh(live, &home, plugin, writer, named, said, now);
+            return fresh(live, &home, (plugin, writer), (named, moved), said, now);
         };
         let whole = was.whole || said.whole;
         let over = live.over(&home, writer, &was, &said);
@@ -570,8 +586,8 @@ impl HeldDrafts {
         Ok(left)
     }
 
-    /// A document deleted for good takes its words from every plugin's drafts. Those a removed plugin left are the
-    /// person's, and only they let go of them.
+    /// A document deleted for good takes its words from every plugin's drafts, but not those it never had. Those a
+    /// removed plugin left are the person's, and only they let go of them.
     pub fn purged(&self, doc: &str) -> Answer<()> {
         let live = &mut *self.turn();
         let left = self.folder.join(LEFT);
@@ -580,7 +596,7 @@ impl HeldDrafts {
             .filter(|one| *one != left)
         {
             for one in live.every(&home)? {
-                if one.to.doc() == Some(doc) {
+                if one.to.doc() == Some(doc) && !one.to.is_new() {
                     live.taken_away(&home, &one.id)?;
                 }
             }
@@ -706,14 +722,13 @@ fn over_what_landed(
 fn fresh(
     live: &mut Live,
     home: &Path,
-    plugin: &str,
-    writer: &str,
-    named: Option<String>,
+    (plugin, writer): (&str, &str),
+    (named, moved): (Option<String>, bool),
     said: Holding<'_>,
     now: Timestamp,
 ) -> Answer<Held> {
     // Never under the name it came with: that may be of a file this release cannot read.
-    let under = || live.under(home, named.as_deref()?, writer);
+    let under = || live.under(home, named.as_deref().filter(|_| !moved)?, writer);
     let draft = Draft {
         id: Ulid::generate().to_string(),
         plugin: plugin.to_owned(),

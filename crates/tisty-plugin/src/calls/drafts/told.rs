@@ -81,6 +81,22 @@ impl Described for DraftsHold {
                     whole: false,
                 },
             },
+            Example {
+                name: "A new entry for one document",
+                args: json!({ "to": { "doc": DOC }, "text": "Buy bread" }),
+                value: DraftCard {
+                    draft: "d-9".to_owned(),
+                    to: DraftFor::Into {
+                        doc: serde_json::from_value(json!(DOC)).expect("the example is a document"),
+                    },
+                    text: "Buy bread".to_owned(),
+                    print: "a2c4".to_owned(),
+                    at: AT.to_owned(),
+                    state: DraftState::Same,
+                    when_closed: WhenClosed::Save,
+                    whole: false,
+                },
+            },
         ]
     }
 }

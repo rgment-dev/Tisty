@@ -8,8 +8,8 @@ export interface DraftsDropArgs {
 
 export interface DraftsGetArgs {
   /**
-   * The document, for all that is held of it and of what is in it, or one entry, for that one
-   * alone. Left out, all the plugin holds.
+   * The document, for all that is held of it, of what is in it and of what is to go in it, or one
+   * entry, for that one alone. Left out, all the plugin holds.
    */
   readonly of?: Thing;
 }
@@ -81,6 +81,7 @@ export type DraftFor =
       /** The document, or the entry. */
       readonly of: Thing;
       readonly block?: never;
+      readonly doc?: never;
       readonly kind?: never;
       readonly note?: never;
       readonly title?: never;
@@ -90,14 +91,30 @@ export type DraftFor =
       /** Which one. */
       readonly block: TheBlock;
       readonly of?: never;
+      readonly doc?: never;
       readonly kind?: never;
       readonly note?: never;
       readonly title?: never;
     }
-  /** An entry that is not there yet. */
+  /** An entry that is not there yet, in a document that is. */
   | {
       /**
-       * The type of document that takes it, or the document itself, as docs.addEntry takes them.
+       * The id of the document that takes it, as docs.addEntry takes it in place of kind. It goes
+       * in no other: once that one is gone, it waits. Only one whose entries are notes takes it: a
+       * section needs a heading, and a day its date.
+       */
+      readonly doc: string;
+      readonly of?: never;
+      readonly block?: never;
+      readonly kind?: never;
+      readonly note?: never;
+      readonly title?: never;
+    }
+  /** An entry that is not there yet, in the document of a type. */
+  | {
+      /**
+       * The type of document that takes it, as docs.addEntry takes it. Which one, when there are
+       * several, Tisty says.
        */
       readonly kind: string;
       /** Whether it is a short note and not words, as docs.addEntry takes it. */
@@ -108,6 +125,7 @@ export type DraftFor =
       readonly title?: string;
       readonly of?: never;
       readonly block?: never;
+      readonly doc?: never;
     };
 
 /** Whether what a draft was written over is still there. */

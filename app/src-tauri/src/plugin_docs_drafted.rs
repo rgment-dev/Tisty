@@ -1,18 +1,22 @@
 use std::sync::Mutex;
 
+use serde_json::json;
+use tisty_core::api::documents::entries::By;
 use tisty_core::api::documents::kinds::{self, Mode};
-use tisty_plugin::bridge::holds;
+use tisty_core::api::documents::policy;
+use tisty_plugin::bridge::{Method, holds};
 use tisty_plugin::calls::docs::DocsAddEntry;
 use tisty_plugin::calls::{Fault, Refused};
 use tisty_plugin::record::Installed;
 
 pub use super::entries::drafted::{Make, Said, Sends, holds_none, said};
-use super::{Asked, Hand, Ideas, PERMISSION, Written, class_reached_by, plain};
+use super::{Asked, Hand, Ideas, PERMISSION, Written, class_reached_by, placed, plain};
 use crate::Session;
 use crate::plugin_bridge::caught_up;
+use crate::plugins::kept::found::doc_named;
 
 /// Those that open what is not there yet, the least first.
-const ADDS: [&str; 2] = ["docs.add", PERMISSION];
+pub const ADDS: [&str; 2] = ["docs.add", PERMISSION];
 
 /// What a plugin holds for the person, on its way to a document: judged as if the plugin wrote it now.
 pub struct Drafted<'a> {
@@ -99,6 +103,29 @@ impl Drafted<'_> {
             .ok_or_else(|| Refused::Missing.into())
     }
 
+    /// The permission that very document would take a new entry by.
+    pub fn takes_into(&self, doc: &str) -> Result<&'static str, Fault> {
+        may(self.record, &ADDS)?;
+        caught_up(self.session)?;
+        let method = Method::DocsAddEntry;
+        let opens = placed::opens(self.session, self.record, method, &json!({ "doc": doc }));
+        let hand = Hand::default();
+        let asked = Asked {
+            opens,
+            ..self.asked(&hand)
+        };
+        let now = crate::held(self.session);
+        let class = doc_named(&now.state, doc)
+            .map_or(policy::DOC, |kept| policy::class_unread(&now.state, kept));
+        let same = |was: &str| match By::of(class, was) {
+            By::Notes => Ok(was.to_owned()),
+            // A day opens by its date alone, and a section by a heading, which a draft does not carry.
+            By::Days | By::Headings => Err(Refused::Unfit.into()),
+        };
+        asked.judged(&now, doc, Ideas::Arriving, same)?;
+        Ok(opens)
+    }
+
     pub fn added(
         &self,
         asked: &DocsAddEntry,
@@ -106,14 +133,13 @@ impl Drafted<'_> {
         about: &dyn Fn(&str, &str) -> Result<(), Fault>,
     ) -> Result<Written, Fault> {
         caught_up(self.session)?;
-        let titled = asked.title.0.is_some();
-        let kind = asked
-            .kind
-            .0
-            .as_ref()
-            .ok_or_else(|| Fault::invalid("kind"))?;
+        let opens = match (&asked.kind.0, &asked.doc.0) {
+            (Some(kind), None) => self.takes(kind.as_str(), asked.title.0.is_some(), asked.note)?,
+            (None, Some(doc)) => self.takes_into(doc.as_str())?,
+            _ => return Err(Fault::invalid("kind")),
+        };
         let said = Asked {
-            opens: self.takes(kind.as_str(), titled, asked.note)?,
+            opens,
             about: Some(about),
             ..self.asked(hand)
         };

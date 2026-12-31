@@ -1,7 +1,7 @@
 use serde::de::Deserializer;
 use serde::{Deserialize, Serialize};
 
-use super::docs::LONGEST_NAME;
+use super::docs::{LONGEST_DOC_ID, LONGEST_NAME};
 use super::things::{Settled, Thing};
 use super::{Call, Listed, Maybe, Text};
 use crate::family::{Family, reads, writes};
@@ -48,9 +48,14 @@ pub enum DraftFor {
         /// Which one.
         block: TheBlock,
     },
-    /// An entry that is not there yet.
+    /// An entry that is not there yet, in a document that is.
+    Into {
+        /// The id of the document that takes it, as docs.addEntry takes it in place of kind. It goes in no other: once that one is gone, it waits. Only one whose entries are notes takes it: a section needs a heading, and a day its date.
+        doc: Text<LONGEST_DOC_ID>,
+    },
+    /// An entry that is not there yet, in the document of a type.
     New {
-        /// The type of document that takes it, or the document itself, as docs.addEntry takes them.
+        /// The type of document that takes it, as docs.addEntry takes it. Which one, when there are several, Tisty says.
         kind: Text<LONGEST_KIND>,
         /// How to name the document that takes it, if there is none yet, as docs.addEntry takes it.
         #[serde(
@@ -150,7 +155,7 @@ pub struct DraftCard {
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct DraftsGet {
-    /// The document, for all that is held of it and of what is in it, or one entry, for that one alone. Left out, all the plugin holds.
+    /// The document, for all that is held of it, of what is in it and of what is to go in it, or one entry, for that one alone. Left out, all the plugin holds.
     #[serde(default)]
     pub of: Maybe<Thing>,
 }

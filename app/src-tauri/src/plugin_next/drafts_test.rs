@@ -1100,7 +1100,11 @@ fn what_is_typed_while_a_new_entry_goes_in_does_not_say_it_twice_by_itself() {
     room.call(&who, Page::one("one"), "drafts.hold", more)
         .unwrap();
     let saved = room.at(&who, Page::one("two"), |desk| {
-        desk.anew(&going, "ideas", Some("Ideas"), false)
+        desk.anew(
+            &going,
+            "ideas",
+            said!({ "kind": "ideas", "title": "Ideas" }),
+        )
     });
     assert!(saved.is_ok());
     assert!(room.closes(&who, "one").is_empty());
