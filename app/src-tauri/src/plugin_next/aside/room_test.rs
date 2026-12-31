@@ -87,6 +87,7 @@ impl Room {
                 out: true,
                 back: false,
             },
+            short: Ways::default(),
             asks: Ways::default(),
             others: false,
             elsewhere: false,
