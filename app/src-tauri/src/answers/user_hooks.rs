@@ -992,7 +992,7 @@ pub(super) fn meters_of(
     };
     // One read of the month serves both the meters and the agents that never called a hook.
     let calls = hook_runs::read_calls(at.cache, since);
-    let declared = |hook: &str| declared_of(at, &calls, hook, now);
+    let declared = |hook: &str| declared_of(at, &calls, hook, now, from);
     let counting = Counting {
         period,
         marks: match from {
@@ -1020,7 +1020,13 @@ pub(super) fn meters_of(
 }
 
 // A distro's yes scores its hook too, with its script and its agents' sessions left unread.
-fn declared_of(at: &Measured, calls: &Calls, hook: &str, now: jiff::Timestamp) -> Option<Declared> {
+fn declared_of(
+    at: &Measured,
+    calls: &Calls,
+    hook: &str,
+    now: jiff::Timestamp,
+    from: Option<jiff::Timestamp>,
+) -> Option<Declared> {
     let Some((file, yes)) = at.ledger.hook_named(hook) else {
         return at
             .distros
@@ -1035,6 +1041,7 @@ fn declared_of(at: &Measured, calls: &Calls, hook: &str, now: jiff::Timestamp) -
     let own: Vec<Call> = calls
         .iter()
         .filter(|run| run.hook() == hook && run.distro().is_none())
+        .filter(|run| from.is_none_or(|from| run.at() >= from))
         .collect();
     declared.silent = silent(at.cache, yes, declared.version.as_deref(), &own, now);
     Some(declared)

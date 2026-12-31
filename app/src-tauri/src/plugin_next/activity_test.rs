@@ -798,7 +798,8 @@ fn how_long_it_takes_is_told_of_the_time_asked_for_once_enough_were_timed() {
     assert_eq!(speed_after(0), (None, None));
     assert_eq!(speed_after(4), (None, None));
     assert_eq!(speed_after(5), (Some(300), None));
-    assert_eq!(speed_after(10), (Some(500), Some(900)));
+    assert_eq!(speed_after(9), (Some(500), None));
+    assert_eq!(speed_after(11), (Some(600), Some(900)));
 }
 
 #[test]
