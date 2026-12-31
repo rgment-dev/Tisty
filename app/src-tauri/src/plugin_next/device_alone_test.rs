@@ -4,6 +4,7 @@ use tisty_plugin::family::door;
 use tisty_plugin::record::Installed;
 
 use super::*;
+use crate::held;
 use crate::housed::Housed;
 use crate::plugin_bridge::lacks;
 use crate::recording::Form;
@@ -28,7 +29,7 @@ fn a_plugin_holding_only_the_leave_to_record_is_answered_with_the_file_tisty_kep
         bytes: b"\0\0\0\x1cftypM4A its words".to_vec(),
         form: Form::Mp4,
     };
-    let at = kept(&session, &Mutex::default(), &who.id, ("recording", &taken)).unwrap();
+    let at = kept(&session, &Mutex::default(), &who, ("recording", &taken)).unwrap();
 
     let told = serde_json::to_value(settled(Ended::Kept(at.clone())).unwrap()).unwrap();
     assert_eq!(told["answer"], "done");

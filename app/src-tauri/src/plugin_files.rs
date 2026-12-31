@@ -26,6 +26,7 @@ use tisty_plugin::calls::{Cause, Fault, Lacks, Listed, Maybe, Refused, json as s
 use tisty_plugin::closed::{self, Shut};
 use tisty_plugin::media;
 use tisty_plugin::placed::Placed;
+use tisty_plugin::record::Installed;
 
 use crate::platform::{Current, Facts};
 use crate::plugin_next::Asked;
@@ -748,6 +749,22 @@ fn kept_in<'a>(asked: &Asked<'a>, session: &'a Mutex<crate::Session>) -> attache
         stopped: asked.stopped,
         within: LISTS_WITHIN,
     }
+}
+
+/// What a window of Tisty's made for a plugin, kept as what the plugin brings itself.
+pub fn kept_from_window(
+    session: &Mutex<crate::Session>,
+    record: &Installed,
+    name: &str,
+    bytes: &[u8],
+) -> tisty_core::Result<tisty_core::api::documents::attach::Brought> {
+    let seen = attached::Kept {
+        session,
+        record,
+        stopped: &|| false,
+        within: LISTS_WITHIN,
+    };
+    adding::bring_in(&seen, name, bytes)
 }
 
 pub fn read(asked: &Asked<'_>) -> Result<Value, Fault> {

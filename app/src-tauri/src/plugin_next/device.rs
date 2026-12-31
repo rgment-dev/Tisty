@@ -4,19 +4,19 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 use tauri::Manager;
-use tisty_core::api::documents::attach::{self, Via};
 use tisty_plugin::calls::device::{DeviceRecord, LONGEST_SECONDS, Recorded};
 use tisty_plugin::calls::things::{Outcome, Settled};
 use tisty_plugin::calls::{Fault, Refused, json as said, read};
+use tisty_plugin::record::Installed;
 
 use super::Asked;
 use crate::answers::attaching::Keeping;
-use crate::answers::pasting::{Part, Uploads, taken};
+use crate::plugin_files::kept_from_window;
 use crate::plugins::calls::device::programs;
 use crate::plugins::kept::found::caught_up;
 use crate::plugins::running::listing::name_of;
-use crate::recording::{self, Ended, Keeps, Kind, LARGEST, Taken};
-use crate::{Answer, Refusal, Session, held};
+use crate::recording::{self, Ended, Keeps, Kind, Taken};
+use crate::{Answer, Session};
 
 pub fn answer(asked: &Asked<'_>) -> Result<Value, Fault> {
     match asked.door.name {
@@ -46,7 +46,7 @@ fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
             kind,
             seconds: seconds.0.map_or(LONGEST_SECONDS, |most| most.0) as u32,
         },
-        keeps(asked.app.clone(), asked.record.id.clone(), kind),
+        keeps(asked.app.clone(), asked.record.clone(), kind),
     )
     .ok_or(Refused::Busy)?;
     let ended = window.ended(asked.stopped);
@@ -57,7 +57,7 @@ fn record(asked: &Asked<'_>) -> Result<Value, Fault> {
 }
 
 /// In the window's own thread, which the person still has in front if it cannot be.
-fn keeps(app: tauri::AppHandle, plugin: String, kind: Kind) -> Keeps {
+fn keeps(app: tauri::AppHandle, record: Installed, kind: Kind) -> Keeps {
     Arc::new(move |taken| {
         let _asked = crate::UNFINISHED.after();
         let name = crate::native::text(crate::viewing::lang_of(&app), called(kind));
@@ -65,7 +65,7 @@ fn keeps(app: tauri::AppHandle, plugin: String, kind: Kind) -> Keeps {
         kept(
             &app.state::<Mutex<Session>>(),
             &turn,
-            &plugin,
+            &record,
             (name, taken),
         )
     })
@@ -102,25 +102,16 @@ fn settled(ended: Ended) -> Result<Settled, Refused> {
 fn kept(
     session: &Mutex<Session>,
     turn: &Mutex<()>,
-    plugin: &str,
+    record: &Installed,
     (name, what): (&str, &Taken),
 ) -> Answer<String> {
-    let root = held(session).paths.data().to_path_buf();
-    let most = LARGEST as u64;
-    let whole = Part {
-        upload: String::new(),
-        name: format!("{name}.{}", what.form.ending()),
-        at: 0,
-        last: true,
-        bytes: &what.bytes,
-    };
-    let laid = taken(&Uploads::default(), whole, most, |source, _| {
-        let _alone = turn.lock().unwrap_or_else(PoisonError::into_inner);
-        Ok(attach::keep(source, &root, most)?)
-    })?;
-    let (kept, _) = laid.ok_or_else(|| Refusal::about("cannotRead", name))?;
-    held(session).as_plugin(plugin, |now| now.commit(kept.told(Via::Plugin)))?;
-    Ok(kept.at)
+    let _alone = turn.lock().unwrap_or_else(PoisonError::into_inner);
+    // What it may be told of has changed, perhaps, while the person was recording.
+    crate::session::caught_up(session)?;
+    let called = format!("{name}.{}", what.form.ending());
+    Ok(kept_from_window(session, record, &called, &what.bytes)?
+        .kept
+        .at)
 }
 
 #[cfg(test)]
