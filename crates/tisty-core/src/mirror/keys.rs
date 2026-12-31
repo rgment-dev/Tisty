@@ -110,32 +110,43 @@ impl Thing<'_> {
 
     /// The same as `Keys::let_in`, or that they do not come where nobody can tell.
     pub(super) fn lets_in(&self, words: &[u8]) -> Result<Seal, Why> {
+        self.lets_into(self.words, words)
+    }
+
+    fn lets_into(&self, had: &str, words: &[u8]) -> Result<Seal, Why> {
         self.keys.ok_or(Why::Secret)?.let_in(&Arriving {
             from: self.from,
             doc: self.doc,
             root: self.root,
             at: &self.at,
-            had: self.words,
+            had,
             words,
         })
     }
 
     /// What was agreed of a file whose passwords came in covered, brought again once they may come as they are.
     pub(super) fn uncovered(&self, row: Row, now: Option<&[u8]>) -> Row {
-        let bare = |now: &&[u8]| {
-            printed(now) == row.file
-                && match self.keys_in(now) {
-                    Ok(0) => true,
-                    Ok(_) => self.lets_in(now).is_ok_and(|seal| !seal.hides()),
-                    Err(_) => false,
-                }
-        };
-        match row.hid > 0 && now.as_ref().is_some_and(bare) {
+        let bare = |now: &[u8]| printed(now) == row.file && self.hidden(Some(&row), Some(now)) == 0;
+        match row.hid > 0 && now.is_some_and(bare) {
             true => Row {
                 file: String::new(),
                 ..row
             },
             false => row,
+        }
+    }
+
+    /// How many passwords keep its file from being written, once they came in covered. The person writing them in the
+    /// document says nothing of the file.
+    pub(super) fn hidden(&self, row: Option<&Row>, now: Option<&[u8]>) -> usize {
+        let Some(now) = now.filter(|_| row.is_some_and(|row| row.hid > 0)) else {
+            return 0;
+        };
+        match self.keys_in(now) {
+            Ok(0) => 0,
+            Ok(_) if self.lets_into("", now).is_ok_and(|seal| !seal.hides()) => 0,
+            Ok(many) => many,
+            Err(_) => 1,
         }
     }
 }

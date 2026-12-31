@@ -14,7 +14,7 @@ use super::book::one_name;
 use super::born;
 use super::form::{blank, fenced};
 use super::keys::about;
-use super::round::{Does, Meant, Round, looked, reached};
+use super::round::{Does, Meant, Round, looked, only_in, reached};
 use super::shaped::on_disk;
 use super::union::{Due, Held, Here, Laid, Set, Target, Union, signed, words};
 use super::{Act, Book, Case, Desk, Drift, Finish, Foreseen, Form, Grant, Row, Thing, Ways, Why};
@@ -241,17 +241,20 @@ pub(super) fn meant(book: &Book, one: &Thing, comes: Comes<'_>) -> Meant {
         };
     }
     let here = said(one.words);
+    let base = base(book, one, now.as_deref()).filter(|_| !comes.new);
+    let hidden = one.hidden(base.as_ref(), now.as_deref());
     let drift = match (comes.new, now.clone()) {
         (true, None) => return Meant::only(Act::Rest),
         (true, Some(now)) => Drift::File { now },
-        (false, now) => weigh(base(book, one, now.as_deref()).as_ref(), &here, now),
+        (false, now) => weigh(base.as_ref(), &here, now),
     };
     let judged = judged(book, one, &drift, &here, there.as_deref());
     let (act, does) = match (drift, now) {
         (Drift::Same | Drift::Doc | Drift::Gone, _) | (_, None) => (judged, Does::Nothing),
         (_, Some(now)) => {
             let yes = says_yes(book, one, &here, there.as_deref());
-            reads(one, comes, judged, brings(one, comes, &now, yes))
+            let does = reads(one, comes, judged, brings(one, comes, &now, yes));
+            only_in(does, now, hidden)
         }
     };
     Meant {

@@ -1191,6 +1191,23 @@ fn a_file_whose_password_came_covered_only_comes_in_until_it_has_none() {
 }
 
 #[test]
+fn a_password_written_in_the_document_by_hand_does_not_let_its_file_be_written() {
+    let mut room = covered_room("one\n");
+    room.doc("a.md", WITH_A_KEY);
+    room.round();
+    assert_eq!(room.round(), [Act::Rest]);
+    room.doc("a.md", &format!("{WITH_A_KEY}\nmine\n"));
+    assert_eq!(room.round(), [Act::Wait(Why::OnlyBack)]);
+    assert_eq!(room.says("a.md").unwrap(), WITH_A_KEY);
+
+    room.brings = Some(Brings(Ok(true)));
+    room.doc("a.md", WITH_A_KEY);
+    room.round();
+    room.doc("a.md", "mine\n");
+    assert_eq!(room.round(), [Act::Write]);
+}
+
+#[test]
 fn a_mirror_that_is_taken_away_leaves_the_file_whose_password_it_covered() {
     let room = covered_room("one\n");
     assert_eq!(room.lets_go().unwrap(), []);

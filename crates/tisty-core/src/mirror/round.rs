@@ -571,6 +571,8 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
             },
         ..one.ways
     };
+    let hidden = one.hidden(base.as_ref(), now.as_deref());
+    let left = now.clone().filter(|_| hidden > 0);
     let drift = weigh(base.as_ref(), &print, now);
     // Whoever wrote each part of it, nobody saw what they are together: one that has something run waits each time.
     let runs = does(&here) == Some(pieces::Does::Runs);
@@ -612,6 +614,7 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         _ => comes(home, book, one, drift, judged),
     };
     let (act, does) = does.unwrap_or_else(|why| (Act::Wait(why), Does::Nothing));
+    let (act, does) = only_in((act, does), left.unwrap_or_default(), hidden);
     Meant {
         act,
         judged,
@@ -1053,6 +1056,37 @@ fn comes(
         hid: 0,
     };
     Ok((act, does))
+}
+
+/// The same, of a file that says `now` and is not to be written while some of its passwords are `hidden`.
+pub(super) fn only_in((act, does): (Act, Does), now: Vec<u8>, hidden: usize) -> (Act, Does) {
+    let noted = |finish| Does::Note {
+        file: now,
+        finish,
+        hid: hidden,
+    };
+    match does {
+        _ if hidden == 0 => (act, does),
+        Does::Note { finish, .. } => (act, noted(finish)),
+        Does::Write { finish, .. } => (Act::Note, noted(finish)),
+        Does::Bring {
+            words,
+            now,
+            file,
+            finish,
+            ..
+        } => {
+            let does = Does::Bring {
+                words,
+                now,
+                file,
+                finish,
+                hid: hidden,
+            };
+            (act, does)
+        }
+        does => (act, does),
+    }
 }
 
 /// What a file says with its passwords covered, and how many they are. None when it comes in as it is.
