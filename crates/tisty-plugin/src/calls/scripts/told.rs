@@ -54,11 +54,19 @@ impl Described for ProcessesKeep {
                 Refused::Invalid,
                 "An argument is not well formed: a name that does not say what runs the script, two of one name, a variable that may not be set, or not just one of script and from.",
             ),
+            (
+                Refused::Unapproved,
+                "The place its file is in was not given to be read.",
+            ),
             MISSING,
             BARRED,
             (
+                Refused::Behind,
+                "Its file is only in a cloud, and has not come down to this computer.",
+            ),
+            (
                 Refused::Unfit,
-                "Nothing on this computer runs that kind of script, it would not be shown as it runs, its place is no folder, or its file is no text or one that keeps passwords.",
+                "Nothing on this computer runs that kind of script, it would not be shown as it runs, its place is no folder, or its file is no text, is behind a link or is one that keeps passwords.",
             ),
             (
                 Refused::Changed,
