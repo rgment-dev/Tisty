@@ -79,6 +79,26 @@ export const declaredIn = (text) => {
 
 const difference = (some, others) => some.filter((one) => !others.includes(one));
 
+const isMark = (since) => /^\d+\.\d+\.\d+$/.test(since);
+const isLater = (since, version) => since.localeCompare(version, "en", { numeric: true }) > 0;
+const isHeld = (value) => value !== null && typeof value === "object";
+const marksIn = (value) => (isHeld(value) ? [...(isMark(value.since) ? [value.since] : []), ...Object.values(value).flatMap(marksIn)] : []);
+
+/** Whether some of the words wait for a version later than this one. */
+export const waitsFor = (words, version) => marksIn(words).some((since) => isLater(since, version));
+
+// A call or a type says its `since` beside its words; a text of one is marked as { since, said }.
+/** The words as a version of the API has them, without what only a later one declares. */
+export const wordsAsOf = (value, version) => {
+  if (!isHeld(value)) return value;
+  if (Array.isArray(value)) return value.map((one) => wordsAsOf(one, version)).filter((one) => one !== undefined);
+  if (isMark(value.since)) {
+    if (isLater(value.since, version)) return undefined;
+    if ("said" in value) return value.said;
+  }
+  return Object.fromEntries(Object.entries(value).flatMap(([name, one]) => (wordsAsOf(one, version) === undefined ? [] : [[name, wordsAsOf(one, version)]])));
+};
+
 const MOST = /(?:Máximo|Maximum|Up to|Hasta):? (\d[\d\s.,]*\d|\d)(?: (KB|MB))?/g;
 const UNITS = { KB: [1000, 1024], MB: [1_000_000, 1024 * 1024] };
 
@@ -93,18 +113,18 @@ const passedIn = (call, name, text, rules) => {
 };
 
 /** What the words of one language lack, or say of something that is no longer there. */
-export const amissIn = ({ calls, types }, rules, words) => {
+export const amissIn = ({ calls, types }, rules, words, partial = false) => {
   const amiss = [];
-  const matched = (where, wanted, told) => {
+  const matched = (where, wanted, told, some = false) => {
     const names = Object.keys(told ?? {});
-    for (const one of difference(wanted, names)) amiss.push(`${where} says nothing of ${one}`);
+    for (const one of some ? [] : difference(wanted, names)) amiss.push(`${where} says nothing of ${one}`);
     for (const one of difference(names, wanted)) amiss.push(`${where} says ${one}, which is not there`);
     for (const one of names) if (told[one] === "") amiss.push(`${where} leaves ${one} empty`);
   };
-  matched("calls", [...calls.keys()], words.calls);
-  matched("types", [...types.keys()], words.types);
-  matched("errors", Object.keys(rules.refusals), words.errors);
-  matched("permissions", rules.permissions.map(({ id }) => id), words.permissions);
+  matched("calls", [...calls.keys()], words.calls, partial);
+  matched("types", [...types.keys()], words.types, partial);
+  matched("errors", Object.keys(rules.refusals), words.errors, partial);
+  matched("permissions", rules.permissions.map(({ id }) => id), words.permissions, partial);
   for (const [name, { args }] of calls) {
     const told = words.calls[name];
     if (!told) continue;
@@ -122,6 +142,13 @@ export const amissIn = ({ calls, types }, rules, words) => {
   }
   for (const [name, told] of Object.entries(words.errors)) if (!told.is || !told.do) amiss.push(`the error ${name} does not say what it is and what to do`);
   return amiss;
+};
+
+/** What the words that carry a mark say that the API they wait for does not. */
+export const amissAhead = (api, rules, words) => {
+  const marked = Object.fromEntries(Object.entries(words).map(([kind, all]) => [kind, Object.fromEntries(Object.entries(all).filter(([, one]) => marksIn(one).length))]));
+  const beyond = Object.entries(marked).flatMap(([kind, all]) => Object.entries(all).flatMap(([name, one]) => marksIn(one).filter((since) => isLater(since, rules.api)).map((since) => `${kind}: ${name} waits for ${since}, later than ${rules.api}`)));
+  return [...beyond, ...amissIn(api, rules, wordsAsOf(marked, rules.api), true)];
 };
 
 /** The words of one language, from every file of its folder, or null while there are none. */
@@ -166,6 +193,14 @@ const filled = (text, ...values) => values.reduce((whole, value, at) => whole.re
 
 /** The handlers written by hand for the calls Tisty makes, by the call each one answers. */
 export const handlersIn = (text) => new Map(text.split(/^\/\/ (?=[\w.]+$)/m).slice(1).map((one) => [one.slice(0, one.indexOf("\n")), one.slice(one.indexOf("\n") + 1).trim()]));
+
+/** The guide without the entry of each topic the API has no call for yet: that page is not drawn, so it is not late either. */
+export const withoutSilentTopics = (guide, { calls }) => {
+  const areas = new Set([...calls.keys()].map((call) => call.split(".")[0]));
+  const silent = TOPICS.filter((topic) => !topic.areas.some((area) => areas.has(area)));
+  const unsaid = (slugs) => silent.some(({ page }) => Object.entries(page).every(([code, slug]) => slugs[code] === slug));
+  return { ...guide, parts: guide.parts.map((part) => ({ ...part, pages: part.pages.filter((slugs) => !unsaid(slugs)) })) };
+};
 
 /** The pages of the reference in one language, and what fills the marks the written ones leave. */
 export const referenceOf = ({ api, rules, contract, handlers, words, code }) => {
@@ -326,6 +361,7 @@ export const referenceOf = ({ api, rules, contract, handlers, words, code }) => 
     const from = topic.page[code];
     const calls = [...api.calls.keys()].filter((one) => topicOf(one) === topic);
     const types = listed.filter((one) => homeOf(one) === topic);
+    if (!calls.length && !types.length) continue;
     pages.set(
       from,
       [
@@ -355,7 +391,7 @@ export const referenceOf = ({ api, rules, contract, handlers, words, code }) => 
 
   const users = (id) => contract.methods.filter(({ "x-tisty-permissions": { of, also = [], may = [] } }) => [...of, ...also, ...may].some((one) => one.id === id)).map(({ name }) => linkedCall(name));
   const marks = {
-    groups: `${table([label("topic"), label("calls")], TOPICS.map((topic) => [`[${topic.title[code]}](${topic.page[code]}.md)`, [...api.calls.keys()].filter((one) => topicOf(one) === topic).map((one) => linkedCall(one)).join(", ")]))}\n\n${label("sharedTypes", `${SHARED}.md`)}`,
+    groups: `${table([label("topic"), label("calls")], TOPICS.filter((topic) => pages.has(topic.page[code])).map((topic) => [`[${topic.title[code]}](${topic.page[code]}.md)`, [...api.calls.keys()].filter((one) => topicOf(one) === topic).map((one) => linkedCall(one)).join(", ")]))}\n\n${label("sharedTypes", `${SHARED}.md`)}`,
     errors: table([label("reason"), label("meaning"), label("todo")], Object.keys(rules.refusals).map((word) => [`\`${word}\``, words.errors[word].is, words.errors[word].do])),
     permissions: LEVELS.map((level) => {
       const some = rules.permissions.filter((one) => one.class === level);
