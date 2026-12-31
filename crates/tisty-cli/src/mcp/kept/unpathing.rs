@@ -2,7 +2,7 @@ use crate::i18n::Lang;
 
 const STOPS: &str = "`\"')]>,;»";
 
-pub(super) const PATH_MARK: &str = "[path]";
+pub(in crate::mcp) const PATH_MARK: &str = "[path]";
 
 /// Spaces a folder name may hold ("OneDrive - Personal") before it reads as prose.
 const MOST_SPACES: usize = 2;
@@ -11,7 +11,7 @@ const MOST_SPACES: usize = 2;
 const HELD_SPACES: usize = 4;
 
 /// What sits in a fence or between backticks is an example someone wrote, not their disk.
-pub(super) fn unpathed_body(body: &str) -> String {
+pub(in crate::mcp) fn unpathed_body(body: &str) -> String {
     fenced_lines(body)
         .map(|(line, fenced)| {
             if fenced {
@@ -25,7 +25,7 @@ pub(super) fn unpathed_body(body: &str) -> String {
 }
 
 /// Whether a line quoted out of `body`, clipped or trimmed, sits inside one of its fences.
-pub(super) fn fenced_in(body: &str, line: &str) -> bool {
+pub(in crate::mcp) fn fenced_in(body: &str, line: &str) -> bool {
     let quoted = line.trim_end_matches('…').trim();
     !quoted.is_empty()
         && fenced_lines(body).any(|(one, fenced)| fenced && one.trim().starts_with(quoted))
@@ -50,7 +50,7 @@ fn fenced_lines(body: &str) -> impl Iterator<Item = (&str, bool)> {
     })
 }
 
-pub(super) fn unpathed(line: &str) -> String {
+pub(in crate::mcp) fn unpathed(line: &str) -> String {
     if let Some(said) = provenance(line) {
         return format!("{said}{PATH_MARK}");
     }
@@ -203,7 +203,7 @@ fn spaces(text: &str) -> usize {
     text.chars().filter(|c| c.is_whitespace()).count()
 }
 
-pub(super) fn absolute(line: &str) -> Option<usize> {
+pub(in crate::mcp) fn absolute(line: &str) -> Option<usize> {
     let bytes = line.as_bytes();
     (0..bytes.len()).find(|&at| {
         // A drive is one letter: without this, the "s" of "https://" reads as one and the rest

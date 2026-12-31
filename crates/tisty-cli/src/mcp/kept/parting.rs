@@ -1,13 +1,15 @@
 use serde_json::Value;
 use tisty_core::api::documents::{attach, docs};
 
+use super::super::{ideas, papers};
 use super::asked::text;
-use super::{Refused, ideas, papers, sectioned};
+use super::refused::Refused;
+use super::sectioned;
 
 /// Long enough that reading it whole is a decision, not an accident.
-pub(super) const WHOLE_UP_TO: usize = 12_000;
+pub(in crate::mcp) const WHOLE_UP_TO: usize = 12_000;
 
-pub(super) enum Part {
+pub(in crate::mcp) enum Part {
     Outline,
     Held {
         body: String,
@@ -22,7 +24,7 @@ pub(super) enum Part {
     },
 }
 
-pub(super) fn nothing_between(from: usize, to: usize, last: usize) -> Refused {
+pub(in crate::mcp) fn nothing_between(from: usize, to: usize, last: usize) -> Refused {
     Refused::Tool(match from > last {
         true => format!(
             "the page ends at line {last}, so `from` {from} names nothing to change. Nothing was \
@@ -37,7 +39,7 @@ pub(super) fn nothing_between(from: usize, to: usize, last: usize) -> Refused {
 }
 
 /// The last line that fits in a budget of characters, counting from `start`.
-pub(super) fn as_far_as(body: &str, start: usize, most: usize, last: usize) -> usize {
+pub(in crate::mcp) fn as_far_as(body: &str, start: usize, most: usize, last: usize) -> usize {
     let mut room = 0usize;
     let mut at = start;
     for line in body.lines().skip(start.saturating_sub(1)) {
@@ -76,7 +78,7 @@ fn bounded_part(body: &str, from: usize, to: usize, room: usize, last: usize) ->
     held_part(body, from, fits, to)
 }
 
-pub(super) fn part_asked(body: &str, args: &Value) -> Result<Part, Refused> {
+pub(in crate::mcp) fn part_asked(body: &str, args: &Value) -> Result<Part, Refused> {
     let last = body.lines().count().max(1);
     let room = args
         .get("chars")

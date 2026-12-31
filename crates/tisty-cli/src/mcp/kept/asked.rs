@@ -1,7 +1,9 @@
 use serde_json::Value;
+use tisty_core::api::tasks::view;
 use tisty_core::model::{DateSpec, Priority};
 
-use super::{Refused, tool_list};
+use super::super::tool_list;
+use super::refused::Refused;
 
 const AT_MOST: &[(&str, usize)] = &[
     ("title", 500),
@@ -25,9 +27,9 @@ const MANY_AT_MOST: &[(&str, usize)] = &[
 
 const EACH_AT_MOST: usize = 2_000;
 
-pub(super) type Takes = serde_json::Map<String, Value>;
+pub(in crate::mcp) type Takes = serde_json::Map<String, Value>;
 
-pub(super) fn what_it_takes(name: &str) -> Option<Takes> {
+pub(in crate::mcp) fn what_it_takes(name: &str) -> Option<Takes> {
     tool_list::tools_for_vetting()
         .as_array()
         .and_then(|all| all.iter().find(|one| one["name"] == name))
@@ -36,7 +38,7 @@ pub(super) fn what_it_takes(name: &str) -> Option<Takes> {
 }
 
 /// Some clients send `null` for every field they leave out; only a field that says it takes `null` keeps it.
-pub(super) fn without_nulls(taken: Option<&Takes>, args: Value) -> Value {
+pub(in crate::mcp) fn without_nulls(taken: Option<&Takes>, args: Value) -> Value {
     let Some(taken) = taken else {
         return args;
     };
@@ -92,7 +94,7 @@ fn stray_hint(name: &str, stray: &str) -> &'static str {
     }
 }
 
-pub(super) fn only_what_it_takes(
+pub(in crate::mcp) fn only_what_it_takes(
     name: &str,
     taken: Option<&Takes>,
     args: &Value,
@@ -147,7 +149,7 @@ pub(super) fn only_what_it_takes(
     Ok(())
 }
 
-pub(super) fn kinds_of(shape: &Value) -> Vec<String> {
+pub(in crate::mcp) fn kinds_of(shape: &Value) -> Vec<String> {
     let named = |one: &Value| match one {
         Value::String(said) => vec![said.clone()],
         Value::Array(all) => all
@@ -172,7 +174,7 @@ pub(super) fn kinds_of(shape: &Value) -> Vec<String> {
     out
 }
 
-pub(super) fn holds(wants: &str, sent: &Value) -> bool {
+pub(in crate::mcp) fn holds(wants: &str, sent: &Value) -> bool {
     match wants {
         "string" => sent.is_string(),
         "integer" => {
@@ -186,7 +188,7 @@ pub(super) fn holds(wants: &str, sent: &Value) -> bool {
     }
 }
 
-pub(super) fn shaped_as(wants: &str) -> &'static str {
+pub(in crate::mcp) fn shaped_as(wants: &str) -> &'static str {
     match wants {
         "integer" => "a whole number",
         "number" => "a number",
@@ -197,7 +199,7 @@ pub(super) fn shaped_as(wants: &str) -> &'static str {
     }
 }
 
-pub(super) fn came_as(sent: &Value) -> &'static str {
+pub(in crate::mcp) fn came_as(sent: &Value) -> &'static str {
     match sent {
         Value::String(_) => "text",
         Value::Number(_) => "a number",
@@ -208,7 +210,7 @@ pub(super) fn came_as(sent: &Value) -> &'static str {
     }
 }
 
-pub(super) fn body_at_most() -> usize {
+pub(in crate::mcp) fn body_at_most() -> usize {
     AT_MOST
         .iter()
         .find(|(key, _)| *key == "body")
@@ -218,7 +220,7 @@ pub(super) fn body_at_most() -> usize {
 
 /// An append-only log rereads a ten-megabyte title forever, and control characters in one
 /// would rewrite the terminal it prints on.
-pub(super) fn short_and_plain(args: &Value) -> Result<(), Refused> {
+pub(in crate::mcp) fn short_and_plain(args: &Value) -> Result<(), Refused> {
     let Some(said) = args.as_object() else {
         return Ok(());
     };
@@ -273,7 +275,7 @@ pub(super) fn short_and_plain(args: &Value) -> Result<(), Refused> {
 }
 
 /// Like `listed`, but a list that is not one of strings is refused rather than thinned.
-pub(super) fn strings(args: &Value, key: &str) -> Result<Vec<String>, Refused> {
+pub(in crate::mcp) fn strings(args: &Value, key: &str) -> Result<Vec<String>, Refused> {
     let Some(given) = args.get(key).filter(|one| !one.is_null()) else {
         return Ok(Vec::new());
     };
@@ -290,14 +292,14 @@ pub(super) fn strings(args: &Value, key: &str) -> Result<Vec<String>, Refused> {
     Ok(listed(args, key))
 }
 
-pub(super) fn how_many(args: &Value, by_default: u64, at_most: u64) -> usize {
+pub(in crate::mcp) fn how_many(args: &Value, by_default: u64, at_most: u64) -> usize {
     args.get("limit")
         .and_then(Value::as_u64)
         .unwrap_or(by_default)
         .clamp(1, at_most) as usize
 }
 
-pub(super) fn text(args: &Value, key: &str) -> Option<String> {
+pub(in crate::mcp) fn text(args: &Value, key: &str) -> Option<String> {
     args.get(key)
         .and_then(Value::as_str)
         .map(str::trim)
@@ -306,13 +308,13 @@ pub(super) fn text(args: &Value, key: &str) -> Option<String> {
 }
 
 /// A body keeps the indent of its first line, which opens a code block or a nested item.
-pub(super) fn body(args: &Value, key: &str) -> Option<String> {
+pub(in crate::mcp) fn body(args: &Value, key: &str) -> Option<String> {
     let said = args.get(key).and_then(Value::as_str)?;
     let said = past_blank_lines(said).trim_end();
     (!said.is_empty()).then(|| said.to_string())
 }
 
-pub(super) fn past_blank_lines(said: &str) -> &str {
+pub(in crate::mcp) fn past_blank_lines(said: &str) -> &str {
     let mut from = 0;
     for line in said.split_inclusive('\n') {
         if !line.trim().is_empty() {
@@ -323,7 +325,10 @@ pub(super) fn past_blank_lines(said: &str) -> &str {
     &said[from..]
 }
 
-pub(super) fn in_order(on: Option<&DateSpec>, owed: Option<&DateSpec>) -> Result<(), Refused> {
+pub(in crate::mcp) fn in_order(
+    on: Option<&DateSpec>,
+    owed: Option<&DateSpec>,
+) -> Result<(), Refused> {
     let (Some(on), Some(owed)) = (on, owed) else {
         return Ok(());
     };
@@ -341,7 +346,7 @@ pub(super) fn in_order(on: Option<&DateSpec>, owed: Option<&DateSpec>) -> Result
     Ok(())
 }
 
-pub(super) fn day(args: &Value, key: &str) -> Result<Option<DateSpec>, Refused> {
+pub(in crate::mcp) fn day(args: &Value, key: &str) -> Result<Option<DateSpec>, Refused> {
     let Some(said) = text(args, key) else {
         return Ok(None);
     };
@@ -357,7 +362,7 @@ pub(super) fn day(args: &Value, key: &str) -> Result<Option<DateSpec>, Refused> 
         })
 }
 
-pub(super) fn moments(args: &Value, key: &str) -> Result<Vec<DateSpec>, Refused> {
+pub(in crate::mcp) fn moments(args: &Value, key: &str) -> Result<Vec<DateSpec>, Refused> {
     if args.get(key).is_some_and(|one| {
         one.as_array()
             .is_none_or(|all| !all.iter().all(Value::is_string))
@@ -406,7 +411,7 @@ fn ring_at(said: &str, zone: &jiff::tz::TimeZone, key: &str) -> Option<jiff::civ
     Some(day.at(9, 0, 0, 0))
 }
 
-pub(super) fn ranked(args: &Value) -> Result<Option<Priority>, Refused> {
+pub(in crate::mcp) fn ranked(args: &Value) -> Result<Option<Priority>, Refused> {
     let Some(said) = text(args, "priority") else {
         return Ok(None);
     };
@@ -418,7 +423,7 @@ pub(super) fn ranked(args: &Value) -> Result<Option<Priority>, Refused> {
     })
 }
 
-pub(super) fn listed(args: &Value, key: &str) -> Vec<String> {
+pub(in crate::mcp) fn listed(args: &Value, key: &str) -> Vec<String> {
     args.get(key)
         .and_then(Value::as_array)
         .map(|all| {
@@ -430,4 +435,15 @@ pub(super) fn listed(args: &Value, key: &str) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+pub(in crate::mcp) fn scoped(args: &Value) -> Result<view::Scope, Refused> {
+    match text(args, "scope").as_deref() {
+        Some("open") => Ok(view::Scope::Open),
+        Some("archive") => Ok(view::Scope::Archived),
+        None | Some("either") => Ok(view::Scope::Either),
+        Some(said) => Err(Refused::Tool(format!(
+            "`scope` is open, archive or either — not {said:?}."
+        ))),
+    }
 }

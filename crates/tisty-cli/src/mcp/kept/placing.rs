@@ -1,7 +1,8 @@
 use serde_json::{Value, json};
 use tisty_core::State;
 
-use super::trail;
+use super::folders::trail;
+use super::shown::said;
 use tisty_core::api::tasks::tagging;
 use tisty_core::api::tasks::view;
 
@@ -35,7 +36,7 @@ fn closest(title: &str, named: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn closest_folders(state: &State, title: &str) -> Vec<String> {
+pub(in crate::mcp) fn closest_folders(state: &State, title: &str) -> Vec<String> {
     let all = state
         .folders
         .keys()
@@ -45,7 +46,7 @@ pub(super) fn closest_folders(state: &State, title: &str) -> Vec<String> {
     closest(title, all)
 }
 
-pub(super) fn closest_lists(state: &State, title: &str) -> Vec<String> {
+pub(in crate::mcp) fn closest_lists(state: &State, title: &str) -> Vec<String> {
     let all = state
         .lists
         .values()
@@ -107,7 +108,7 @@ fn alike_folders(state: &State, title: &str, body: &str) -> Vec<String> {
         .collect()
 }
 
-pub(super) fn loose_doc(state: &State, title: &str, body: &str) -> String {
+pub(in crate::mcp) fn loose_doc(state: &State, title: &str, body: &str) -> String {
     let named = closest_folders(state, title);
     let alike: Vec<String> = alike_folders(state, title, body)
         .into_iter()
@@ -141,7 +142,7 @@ pub(super) fn loose_doc(state: &State, title: &str, body: &str) -> String {
     }
 }
 
-pub(super) fn loose_task(state: &State, title: &str) -> String {
+pub(in crate::mcp) fn loose_task(state: &State, title: &str) -> String {
     let all = super::lists::names(state);
     if all.is_empty() {
         return String::new();
@@ -159,7 +160,7 @@ pub(super) fn loose_task(state: &State, title: &str) -> String {
     }
 }
 
-pub(super) fn listed_in(
+pub(in crate::mcp) fn listed_in(
     state: &State,
     one: &tisty_core::model::Kept,
     at: tisty_core::model::FolderId,
@@ -169,7 +170,7 @@ pub(super) fn listed_in(
         && (one.folder == Some(at) || deep && one.folder.is_some_and(|it| beneath(state, it, at)))
 }
 
-pub(super) fn below(
+pub(in crate::mcp) fn below(
     state: &State,
     scope: view::Scope,
     within: Option<tisty_core::model::FolderId>,
@@ -177,7 +178,7 @@ pub(super) fn below(
     within.map_or_else(Vec::new, |at| held_below(state, scope, at))
 }
 
-pub(super) fn beneath(
+pub(in crate::mcp) fn beneath(
     state: &State,
     from: tisty_core::model::FolderId,
     at: tisty_core::model::FolderId,
@@ -218,13 +219,13 @@ fn held_below(state: &State, scope: view::Scope, at: tisty_core::model::FolderId
     found
 }
 
-pub(super) fn told_below(below: &[Value]) -> Option<String> {
+pub(in crate::mcp) fn told_below(below: &[Value]) -> Option<String> {
     (!below.is_empty()).then(|| {
         format!(
             "Folders below it hold documents of their own, listed when asked for by name or path: {}.",
             below
                 .iter()
-                .map(|one| format!("{} ({})", super::said(one, "folder"), one["docs"]))
+                .map(|one| format!("{} ({})", said(one, "folder"), one["docs"]))
                 .collect::<Vec<_>>()
                 .join(", ")
         )
@@ -232,7 +233,7 @@ pub(super) fn told_below(below: &[Value]) -> Option<String> {
 }
 
 // The same word counts differently by what was asked, and `catch_up` counts what is not put away.
-pub(super) fn counted(args: &Value, every_folder: bool) -> &'static str {
+pub(in crate::mcp) fn counted(args: &Value, every_folder: bool) -> &'static str {
     match (args["scope"].as_str(), every_folder) {
         (Some("open"), true) => ", not put away, pages included",
         (Some("archive"), true) => " in the archive, pages included",

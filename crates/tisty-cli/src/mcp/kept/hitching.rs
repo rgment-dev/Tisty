@@ -4,7 +4,8 @@ use serde_json::{Value, json};
 use tisty_core::Paths;
 use tisty_core::store::Tended;
 
-use super::{CAUSE, Refused};
+use super::super::CAUSE;
+use super::refused::Refused;
 use tisty_core::api::syncing::moving;
 
 const DAMAGED: &str = "Part of the person's history in Tisty is damaged: a line in the middle \
@@ -32,12 +33,12 @@ thread_local! {
 }
 
 /// Some tools read the store before they ask who calls, so this runs first, on every call.
-pub(super) fn whole_here(paths: &Paths) -> Result<tisty_core::Config, Refused> {
+pub(in crate::mcp) fn whole_here(paths: &Paths) -> Result<tisty_core::Config, Refused> {
     // A server outlives a restore cut halfway, and would write into an empty store that is then set aside.
     tisty_core::api::syncing::backup::mended(paths).map_err(hitch)?;
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let refused = |code, why: &str| {
-        CAUSE.set(Some(super::witnessed::Ended::Failed(code)));
+        CAUSE.set(Some(super::super::witnessed::Ended::Failed(code)));
         Err(Refused::Unable(why.into()))
     };
     match tisty_core::store::tend_own(paths) {
@@ -56,7 +57,7 @@ pub(super) fn whole_here(paths: &Paths) -> Result<tisty_core::Config, Refused> {
 }
 
 /// Said once, with the first answer after the half line went aside.
-pub(super) fn told_aside(mut said: Value) -> Value {
+pub(in crate::mcp) fn told_aside(mut said: Value) -> Value {
     if TOLD_ASIDE.take()
         && let Some(content) = said.get_mut("content").and_then(Value::as_array_mut)
     {
@@ -65,7 +66,7 @@ pub(super) fn told_aside(mut said: Value) -> Value {
     said
 }
 
-pub(super) fn hitch(e: tisty_core::Error) -> Refused {
+pub(in crate::mcp) fn hitch(e: tisty_core::Error) -> Refused {
     use tisty_core::Error as E;
     let said = match e {
         E::AlreadyRunning | E::TornTail { .. } => Some((false, "the door found the store busy")),
@@ -85,8 +86,8 @@ pub(super) fn hitch(e: tisty_core::Error) -> Refused {
         _ => None,
     };
     CAUSE.set(Some(match said {
-        Some(_) => super::witnessed::Ended::Failed(e.coded()),
-        None => super::witnessed::Ended::Refused(e.coded()),
+        Some(_) => super::super::witnessed::Ended::Failed(e.coded()),
+        None => super::super::witnessed::Ended::Refused(e.coded()),
     }));
     if let Some((broke, said)) = said {
         match broke {

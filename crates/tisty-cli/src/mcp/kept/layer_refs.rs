@@ -8,18 +8,18 @@ const TAIL_AT_LEAST: usize = 6;
 const ID_LETTERS: usize = 26;
 
 #[derive(Debug, Clone, Copy)]
-pub(super) enum Held<'a> {
+pub(in crate::mcp) enum Held<'a> {
     Step(&'a Step),
     Record(&'a Record),
     /// Only a mark reaches a note this way: `Refs::find` names steps and records alone.
     Note(&'a LogEntry),
 }
 
-pub(super) struct Refs {
+pub(in crate::mcp) struct Refs {
     named: BTreeMap<Ulid, String>,
 }
 
-pub(super) fn kind_word(kind: RecordKind) -> &'static str {
+pub(in crate::mcp) fn kind_word(kind: RecordKind) -> &'static str {
     match kind {
         RecordKind::Pr => "pr",
         RecordKind::Issue => "issue",
@@ -28,12 +28,12 @@ pub(super) fn kind_word(kind: RecordKind) -> &'static str {
 }
 
 impl Refs {
-    pub(super) fn of(task: &Task) -> Self {
+    pub(in crate::mcp) fn of(task: &Task) -> Self {
         Self::with(task, None)
     }
 
     /// As they will read once `fresh`, a record not written yet, is on the task.
-    pub(super) fn with(task: &Task, fresh: Option<(Ulid, RecordKind)>) -> Self {
+    pub(in crate::mcp) fn with(task: &Task, fresh: Option<(Ulid, RecordKind)>) -> Self {
         let all: Vec<(Ulid, String, &'static str)> = task
             .steps
             .iter()
@@ -65,11 +65,11 @@ impl Refs {
         Self { named }
     }
 
-    pub(super) fn of_id(&self, id: Ulid) -> String {
+    pub(in crate::mcp) fn of_id(&self, id: Ulid) -> String {
         self.named.get(&id).cloned().unwrap_or_default()
     }
 
-    pub(super) fn find<'a>(&self, task: &'a Task, said: &str) -> Option<Held<'a>> {
+    pub(in crate::mcp) fn find<'a>(&self, task: &'a Task, said: &str) -> Option<Held<'a>> {
         let said = said.trim().to_ascii_lowercase();
         let (id, _) = self.named.iter().find(|(_, one)| **one == said)?;
         task.step(*id)
@@ -77,7 +77,7 @@ impl Refs {
             .or_else(|| task.record(*id).map(Held::Record))
     }
 
-    pub(super) fn step<'a>(&self, task: &'a Task, said: &str) -> Option<&'a Step> {
+    pub(in crate::mcp) fn step<'a>(&self, task: &'a Task, said: &str) -> Option<&'a Step> {
         match self.find(task, said)? {
             Held::Step(one) => Some(one),
             Held::Record(_) | Held::Note(_) => None,
@@ -88,7 +88,7 @@ impl Refs {
 const REFERENCE: &str = "ref-";
 
 /// References are named apart from steps and records, so putting one never renames them.
-pub(super) fn referred_names(ids: &[Ulid]) -> BTreeMap<Ulid, String> {
+pub(in crate::mcp) fn referred_names(ids: &[Ulid]) -> BTreeMap<Ulid, String> {
     let all: Vec<(Ulid, String)> = ids
         .iter()
         .map(|id| (*id, id.to_string().to_ascii_lowercase()))
@@ -112,7 +112,7 @@ pub(super) fn referred_names(ids: &[Ulid]) -> BTreeMap<Ulid, String> {
 }
 
 /// By any tail long enough to tell it from the rest: one put since may have made the short one shared.
-pub(super) fn referred_called(ids: &[Ulid], said: &str) -> Option<Ulid> {
+pub(in crate::mcp) fn referred_called(ids: &[Ulid], said: &str) -> Option<Ulid> {
     let said = said.trim().to_ascii_lowercase();
     let tail = said.strip_prefix(REFERENCE)?;
     if tail.len() < TAIL_AT_LEAST {
@@ -132,13 +132,16 @@ pub(super) fn referred_called(ids: &[Ulid], said: &str) -> Option<Ulid> {
 
 /// A journal note named by its whole id, as the index prints it. Only a reading opens one: no
 /// write takes a note as a `ref`.
-pub(super) fn note<'a>(task: &'a Task, said: &str) -> Option<&'a LogEntry> {
+pub(in crate::mcp) fn note<'a>(task: &'a Task, said: &str) -> Option<&'a LogEntry> {
     let id = said.trim().to_ascii_uppercase().parse::<Ulid>().ok()?;
     task.entry(id).filter(|one| !one.body.trim().is_empty())
 }
 
 /// A line repeated names its one open copy; with two open, only a `ref` tells which is meant.
-pub(super) fn open_alike<'a>(task: &'a Task, said: &str) -> Result<Option<&'a Step>, String> {
+pub(in crate::mcp) fn open_alike<'a>(
+    task: &'a Task,
+    said: &str,
+) -> Result<Option<&'a Step>, String> {
     let sought = tisty_core::text::folded(said.trim());
     let alike: Vec<&Step> = task
         .steps

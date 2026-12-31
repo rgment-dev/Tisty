@@ -1,8 +1,10 @@
 use tisty_core::model::Task;
 
-use super::{Refused, saying, when};
+use super::super::saying;
+use super::refused::Refused;
+use super::shown::when;
 
-pub(super) fn named(status: tisty_core::model::Status) -> &'static str {
+pub(in crate::mcp) fn named(status: tisty_core::model::Status) -> &'static str {
     match status {
         tisty_core::model::Status::Open => "open",
         tisty_core::model::Status::Done => "done",
@@ -16,7 +18,7 @@ fn ended(task: &Task) -> String {
         .unwrap_or_default()
 }
 
-pub(super) fn history(task: &Task) -> Refused {
+pub(in crate::mcp) fn history(task: &Task) -> Refused {
     let ended = ended(task);
     let how = match task.status {
         tisty_core::model::Status::Dropped if task.dropped_by_agent() => {
