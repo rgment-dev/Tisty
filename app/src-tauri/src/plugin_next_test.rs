@@ -47,6 +47,7 @@ fn a_call_said_to_be_answered_is_not_left_to_a_file_with_nothing_in_it() {
 
 /// What also changes with no call that writes it, and is said to have moved where it does.
 const MOVED_APART: &[&str] = &[
+    tisty_plugin::watching::FILES,
     tisty_plugin::watching::HISTORY,
     tisty_plugin::watching::PLACES,
     tisty_plugin::watching::REVIEWS,
@@ -92,13 +93,14 @@ fn only_what_writes_says_by_itself_that_something_changed() {
 }
 
 #[test]
-fn a_mirror_is_there_only_once_tisty_keeps_it_in_step_by_itself() {
-    let set = doors().find(|one| one.name == "mirror.set").unwrap();
-    assert!(
-        !set.ready,
-        "mirror.set answers now: prove here, over a real file, that a change in the document reaches it and one in it \
-         reaches the document, with nobody calling mirror.run"
-    );
+fn leaving_waits_for_what_writes_and_never_for_what_is_only_read() {
+    let door = |name| tisty_plugin::family::door(name).unwrap();
+    for name in ["files.list", "files.read", "history.get", "history.compare"] {
+        assert!(!holds_leaving(door(name)), "{name}");
+    }
+    for name in ["files.add", "docs.move", "tasks.update", "history.restore"] {
+        assert!(holds_leaving(door(name)), "{name}");
+    }
 }
 
 #[test]

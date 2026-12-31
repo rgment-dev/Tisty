@@ -229,3 +229,66 @@ fn a_page_of_nothing_but_openings_takes_no_longer_than_it_is_long() {
     }
     assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
 }
+
+fn with_pictures(names: &[&str]) -> Vec<(String, Vec<u8>)> {
+    let drawn: String = (0..names.len())
+        .map(|nth| {
+            format!(r#"<w:p><w:r><w:drawing><a:blip r:embed="r{nth}"/></w:drawing></w:r></w:p>"#)
+        })
+        .collect();
+    let linked: String = names
+        .iter()
+        .enumerate()
+        .map(|(nth, name)| format!(r#"<Relationship Id="r{nth}" Target="media/{name}"/>"#))
+        .collect();
+    let body = format!(r#"<w:document {W}><w:body>{drawn}</w:body></w:document>"#);
+    let rels = format!(
+        r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{linked}</Relationships>"#
+    );
+    vec![
+        ("word/document.xml".to_owned(), body.into_bytes()),
+        ("word/_rels/document.xml.rels".to_owned(), rels.into_bytes()),
+    ]
+}
+
+/// The same zip with another sum written for that part, so it is read to its end and then refused.
+fn torn(mut zip: Vec<u8>, name: &str) -> Vec<u8> {
+    let named = |at: &usize| zip[at + 46..].starts_with(name.as_bytes());
+    let at = (0..zip.len() - 46)
+        .filter(|at| zip[*at..].starts_with(b"PK\x01\x02"))
+        .find(named)
+        .unwrap();
+    zip[at + 16] ^= 0xff;
+    zip
+}
+
+#[test]
+fn a_picture_that_cannot_be_read_counts_with_the_others() {
+    let names = ["a.png", "b.png", "c.png", "d.png", "e.png"];
+    let mut parts = with_pictures(&names);
+    let heavy = vec![0; 9 * 1024 * 1024];
+    parts.extend(
+        names[..4]
+            .iter()
+            .map(|one| (format!("word/media/{one}"), heavy.clone())),
+    );
+    parts.push(("word/media/e.png".to_owned(), b"\x89PNG".to_vec()));
+    let parts: Vec<(&str, &[u8])> = parts
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        .collect();
+    let whole = docx(&parts);
+    let bytes = names[..4]
+        .iter()
+        .fold(whole, |zip, one| torn(zip, &format!("word/media/{one}")));
+
+    let word = tisty_core::arriving::from_word(&bytes).unwrap();
+    let got: Vec<&str> = word
+        .pictures
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert!(!got.contains(&"e.png"), "{got:?}");
+    let words = tisty_core::arriving::words_of_word(&bytes).unwrap();
+    assert!(words == word.html && words.contains("media/a.png"));
+}

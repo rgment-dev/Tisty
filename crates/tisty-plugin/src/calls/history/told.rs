@@ -10,7 +10,15 @@ use crate::calls::things::{Maker, Outcome};
 
 type Said = (Refused, &'static str);
 
-const NO_DOC: Said = (Refused::Unfit, "It is not a document as a whole.");
+const UNAPPROVED: Said = (
+    Refused::Unapproved,
+    "The person did not choose that place for this, or it leads somewhere else now.",
+);
+const TOO_BIG: Said = (Refused::TooBig, "The file is larger than Tisty keeps.");
+const NOT_RUNNING: Said = (
+    Refused::NotRunning,
+    "The place is in a Linux distribution that is not running.",
+);
 
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
@@ -27,10 +35,25 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
 
 impl Described for HistoryKeep {
     const TEXT: Text = Text {
-        summary: "Keeps a version of a document.",
-        description: "The person sees what is kept in Settings, and may delete it there.",
+        summary: "Keeps a version of a document or of a file of a place.",
+        description: "The person sees what is kept of a document in Settings, and may delete it there. A plugin that may not read the document is not told which version it is, and names none. That of a file of a place chosen for good stays on this computer, with those Tisty keeps each time it writes over it: 20 of them, and 20 more with a name. For it, history.keep is asked for with no folder and history.read beside it, and when is only now.",
         result: "kept",
-        refusals: &[DENIED, INVALID, MISSING, BEHIND, BUSY, FULL, NO_DOC],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            BARRED,
+            BEHIND,
+            BUSY,
+            FULL,
+            TOO_BIG,
+            UNAPPROVED,
+            NOT_RUNNING,
+            (
+                Refused::Unfit,
+                "It is neither a document as a whole nor a file of a place with text in it, or it is a file where a program keeps passwords or keys, or that version of the file has another name.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
@@ -51,10 +74,22 @@ impl Described for HistoryKeep {
 
 impl Described for HistoryList {
     const TEXT: Text = Text {
-        summary: "Lists the versions there are of a document, the latest first.",
-        description: "It needs what reading the document needs. Of one of a type kept apart, as the diary, only with docs.private for it.",
+        summary: "Lists the versions there are of a document or of a file of a place, the latest first.",
+        description: "It needs what reading it needs. Of one of a type kept apart, only with docs.private for that type. Of a file of a place chosen for good, those Tisty kept each time it wrote over it, which stay on this computer. With mirror.in and no files.read, only of a file that a mirror of the plugin keeps now. None that came from a document whose history it may not see. Those left out are not told of. Versions that read the same once their passwords and keys are covered are told as one. They are given though the place does not open now; with none to give, it is refused by what keeps the place from opening. Those of a file cannot be watched.",
         result: "versions",
-        refusals: &[DENIED, INVALID, MISSING, BEHIND, NO_DOC],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            BARRED,
+            BEHIND,
+            UNAPPROVED,
+            NOT_RUNNING,
+            (
+                Refused::Unfit,
+                "It is neither a document as a whole nor a file of a place, or it is where a program keeps passwords or keys, or it lies outside the place by a link.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
@@ -68,6 +103,7 @@ impl Described for HistoryList {
                 name: Some("Before the cut".to_owned()),
                 at: AT.to_owned(),
                 bytes: 1_204,
+                first: false,
                 by: Some(MadeBy {
                     kind: Maker::Person,
                     name: None,
@@ -79,10 +115,20 @@ impl Described for HistoryList {
 
 impl Described for HistoryGet {
     const TEXT: Text = Text {
-        summary: "Reads what a document said in one of its versions.",
-        description: "It needs what reading the document needs. Passwords and keys come covered.",
+        summary: "Reads what a document or a file of a place said in one of its versions.",
+        description: "It needs what reading it needs. Passwords and keys come covered.",
         result: "version",
-        refusals: &[DENIED, INVALID, MISSING, BEHIND, NO_DOC],
+        refusals: &[
+            DENIED,
+            INVALID,
+            MISSING,
+            BEHIND,
+            UNAPPROVED,
+            (
+                Refused::Unfit,
+                "It is neither a document as a whole nor a file of a place, or it is not text, or it is a file where a program keeps passwords or keys.",
+            ),
+        ],
         limits: &[],
         ..NEXT
     };
@@ -104,8 +150,8 @@ impl Described for HistoryGet {
 
 impl Described for HistoryCompare {
     const TEXT: Text = Text {
-        summary: "Tells how two documents, versions or texts differ, line by line.",
-        description: "Documents, versions of them or loose words, in any mix. It needs what reading each of them needs.",
+        summary: "Tells how two documents, files, versions or texts differ, line by line.",
+        description: "Documents, files of a place, versions of them, what is proposed or loose words, in any mix. It needs what reading each of them needs; something proposed, that the plugin proposed it itself or reviews.read. All but loose words are compared with their passwords and keys covered, so one that changed is not told.",
         result: "differences",
         refusals: &[
             (Refused::Denied, "The plugin may not read one of them."),
@@ -113,9 +159,11 @@ impl Described for HistoryCompare {
             MISSING,
             BARRED,
             BEHIND,
+            UNAPPROVED,
+            NOT_RUNNING,
             (
                 Refused::Unfit,
-                "One of them is neither a document as a whole nor loose words.",
+                "One of them is neither a document as a whole, nor a file of a place, nor something proposed, nor loose words, or it is not text, or it is a file where a program keeps passwords or keys.",
             ),
             (
                 Refused::TooBig,
@@ -148,8 +196,8 @@ impl Described for HistoryCompare {
 
 impl Described for HistoryRestore {
     const TEXT: Text = Text {
-        summary: "Proposes to go back to a version of a document.",
-        description: "It needs what reading the document needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version.",
+        summary: "Proposes to go back to a version of a document or of a file of a place.",
+        description: "It needs what reading it needs. Tisty shows the person how they differ, and they decide. What it says now is kept as one more version. A file needs history.read too, and has to be of a place chosen for good to write in it, and mirror.obeyed or mirror.runnable is asked for when another program obeys it or runs it.",
         result: "restored",
         refusals: &[
             NO_CLICK,
@@ -159,10 +207,13 @@ impl Described for HistoryRestore {
             CHANGED,
             LOCKED,
             BEHIND,
+            TOO_BIG,
             (
                 Refused::Unfit,
-                "It is not a document as a whole, or going back would change what the document is: its type, or what an agent takes it for.",
+                "It is neither a document as a whole nor a file of a place with text in it, or going back would change what the document is: its type, or what an agent takes it for.",
             ),
+            UNAPPROVED,
+            NOT_RUNNING,
         ],
         limits: &[],
         ..NEXT

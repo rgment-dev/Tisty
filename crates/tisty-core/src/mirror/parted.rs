@@ -6,9 +6,9 @@ use std::path::Path;
 
 use super::book::{Bare, Begun, Parted, one_name, text_of};
 use super::form::blank;
-use super::round::{Meant, Round, Unnoted, away, covered, said, went};
+use super::round::{Meant, Round, Unnoted, away, covered, nobody_tells, said, went};
 use super::{Act, Book, Case, Desk, Drift, Finish, Row, Thing, Why, decide};
-use crate::linked::{self, Fault, escapes, on_disk, path_key, printed, write_over};
+use crate::linked::{self, Fault, escapes, on_disk, path_key, printed};
 use crate::pieces::{self, Against, Found, Kind, Left, Piece, Refused, Says, Unfit, wordless};
 
 struct Look<'a> {
@@ -291,6 +291,7 @@ fn kept(one: &Thing, look: &Look<'_>, left: Left) -> Row {
         before: Vec::new(),
         words: String::new(),
         finish: Finish::default(),
+        shaped: false,
         part: Some(Parted {
             piece: look.piece.clone(),
             left,
@@ -476,8 +477,12 @@ pub(super) fn take_away(home: &Path, book: &mut Book, root: &Path, row: &Row) ->
     book.begin(home, begun, &text).map_err(|_| Why::Failed)?;
     let seen = Some(print);
     let took = match &will {
-        None => linked::remove(home, &mut Unnoted, root, file, Some(&seen)).map(|_| ()),
-        Some(now) => write_over(home, file, now.as_bytes(), Some(&seen)),
+        None => linked::remove(home, &mut Unnoted, root, file, Some(&seen))
+            .map(|_| nobody_tells(home, file)),
+        Some(now) => {
+            let docs = linked::said_from(home, file).flatten();
+            linked::write_from(home, file, now.as_bytes(), Some(&seen), &docs)
+        }
     };
     took.map_err(|why| match why {
         Fault::Changed => Why::Behind,

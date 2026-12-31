@@ -64,6 +64,10 @@ fn files_in(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 struct Then<F: FnMut()>(Option<F>);
 
 impl<F: FnMut()> Desk for Then<F> {
+    fn named(&self, doc: &str) -> Option<String> {
+        Some(format!("the {doc}"))
+    }
+
     fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
         Err(Why::Failed)
     }
@@ -145,6 +149,7 @@ impl Room {
                 partly: false,
                 short: Ways::default(),
                 born: Finish::default(),
+                shaped: None,
                 plain: false,
                 part: one.part.as_ref(),
             })
@@ -898,6 +903,26 @@ fn a_piece_that_has_a_program_run_something_waits_alone_or_made_of_several() {
         assert_eq!(header.round(), [Act::Wait(Why::Unfit)], "{fence}");
         assert_eq!(header.read("n.md"), "");
     }
+}
+
+#[test]
+fn a_file_of_several_pieces_comes_from_all_their_documents() {
+    let from = |room: &Room| linked::said_from(&room.home, &room.root.join("n.md"));
+    let of = |docs: &[&str]| Some(Some(docs.iter().map(|one| (*one).to_owned()).collect()));
+    let mut room = room();
+    room.file("n.md", NOTES);
+    room.part("a", "n.md", RULE, "export A=1");
+    room.round();
+    assert_eq!(from(&room), of(&["the a"]));
+    room.part("b", "n.md", (Kind::Line, "export B"), "export B=1");
+    room.round();
+    assert_eq!(from(&room), of(&["the a", "the b"]));
+    assert_eq!(room.taken("b"), [Ok(true)]);
+    assert_eq!(
+        from(&room),
+        of(&["the a", "the b"]),
+        "a word of it may stay"
+    );
 }
 
 #[test]

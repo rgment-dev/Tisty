@@ -11,6 +11,7 @@ use crate::Session;
 use crate::plugin_bridge::{doc_reached, doc_within};
 
 mod activity;
+pub mod aside;
 pub mod assistants;
 pub(crate) mod clock;
 mod device;
@@ -61,6 +62,11 @@ fn reached(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> 
         && (!holds(record, DOCS) || doc_reached(&now.state, record, kept))
 }
 
+// Where it learns what a document says, or said: that opens no more than reading it does.
+fn read_through(now: &Session, record: &Installed, kept: &Kept, permission: &str) -> bool {
+    doc_within(&now.state, record, kept, permission) && doc_reached(&now.state, record, kept)
+}
+
 type Answers = fn(&Asked<'_>) -> Result<Value, Fault>;
 
 /// Each piece answers in its own file, by the first word of the call, or by the whole name when it shares that word.
@@ -68,6 +74,7 @@ fn answers(name: &str) -> Option<Answers> {
     Some(match name {
         "docs.setFields" | "docs.move" | "docs.createFolder" => filing::answer,
         "tasks.update" | "tasks.close" => tending::answer,
+        "files.setAside" | "files.putBack" | "files.listAside" => aside::answer,
         "network.askSite" | "network.signIn" => network::answer,
         "processes.keep" | "processes.list" | "processes.drop" => scripts::answer,
         _ => match name.split_once('.')?.0 {
@@ -106,11 +113,16 @@ fn moves(door: &Door) -> Option<&'static str> {
     (door.does == Does::Writes && ![TASKS, WORDS, DRAFTS].contains(&area)).then_some(area)
 }
 
+/// Whether leaving waits for it. What only hands over what something says leaves nothing half done, though it may ask the
+/// person first.
+fn holds_leaving(door: &Door) -> bool {
+    !door.gives
+}
+
 /// The same, counted from end to end when it writes. What something says is told only to who may still have it; what is
 /// done is told as done.
 pub fn answered(asked: &Asked<'_>) -> Result<Value, Fault> {
-    let writes = asked.door.does != Does::Reads;
-    let _asked = writes.then(|| crate::UNFINISHED.after());
+    let _asked = holds_leaving(asked.door).then(|| crate::UNFINISHED.after());
     let said = answer(asked)?;
     match asked.door.gives && (asked.stopped)() {
         true => Err(Refused::Cancelled.into()),

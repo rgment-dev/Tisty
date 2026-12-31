@@ -9,11 +9,11 @@ fn seals(nth: usize) -> Seal {
 }
 
 fn rows_of(text: &str, name: &str) -> Vec<Vec<String>> {
-    table(text, name, &seals).unwrap().given
+    table(text, name, &seals, &|| false).unwrap().given
 }
 
 fn value_of(text: &str, name: &str) -> Shaped<Value> {
-    data(text, name, &seals).unwrap()
+    data(text, name, &seals, &|| false).unwrap()
 }
 
 #[test]
@@ -31,13 +31,13 @@ fn rows_are_read_as_spreadsheets_write_them() {
     assert_eq!(rows_of("a,b\tc\n", "a.tsv"), [["a,b", "c"]]);
     assert_eq!(rows_of("one\ntwo\n", "a.csv"), [["one"], ["two"]]);
     assert!(rows_of("", "a.csv").is_empty());
-    assert!(table("a,\"b\n", "a.csv", &seals).is_err());
+    assert!(table("a,\"b\n", "a.csv", &seals, &|| false).is_err());
 }
 
 #[test]
 fn a_secret_in_a_cell_is_covered_however_it_is_written() {
     let said = format!("who,password\nana,Zr7kPq2m\nbea,{TOKEN}\n");
-    let read = table(&said, "a.csv", &seals).unwrap();
+    let read = table(&said, "a.csv", &seals, &|| false).unwrap();
     assert!(read.veiled >= 2);
     let whole = format!("{:?}", read.given);
     assert!(crate::veiled::holds_a_mark(&read.given[1][1]));
@@ -69,7 +69,7 @@ fn values_come_from_each_way_to_write_them() {
         ("<a>", "a.xml"),
         ("x", "a.txt"),
     ] {
-        assert!(data(bad, name, &seals).is_err(), "{name}");
+        assert!(data(bad, name, &seals, &|| false).is_err(), "{name}");
     }
 }
 
@@ -79,7 +79,7 @@ fn an_xml_that_grows_or_reaches_out_is_not_read() {
     let out = "<!DOCTYPE a [<!ENTITY b SYSTEM \"file:///etc/passwd\">]><a>&b;</a>";
     let deep = format!("{}{}", "<a>".repeat(200), "</a>".repeat(200));
     for one in [grows, out, &deep] {
-        assert!(data(one, "a.xml", &seals).is_err());
+        assert!(data(one, "a.xml", &seals, &|| false).is_err());
     }
 }
 
@@ -153,10 +153,10 @@ fn a_key_folded_over_two_lines_of_a_calendar_is_covered() {
         .at(12, 0, 0, 0)
         .in_tz("UTC")
         .unwrap();
-    let read = events(&said, "a.ics", &seals, &now).unwrap();
+    let read = events(&said, "a.ics", &seals, &now, &|| false).unwrap();
     assert_eq!((read.veiled, read.given[0].title.as_str()), (1, "Call"));
     assert!(!read.given[0].text.contains(two), "{}", read.given[0].text);
-    assert!(events("hello", "a.ics", &seals, &now).is_err());
+    assert!(events("hello", "a.ics", &seals, &now, &|| false).is_err());
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn what_only_the_way_it_was_written_gives_away_is_covered_too() {
             !veiled(said, Hides::Known, &seals(0)).found.is_empty(),
             "{said}"
         );
-        match data(said, name, &seals) {
+        match data(said, name, &seals, &|| false) {
             Ok(read) => {
                 let whole = read.given.to_string();
                 assert!(
@@ -213,7 +213,7 @@ fn what_opens_into_too_much_is_not_opened() {
         "# it's\n",
     ] {
         assert_eq!(
-            data(&format!("{before}{deep}"), "a.toml", &seals),
+            data(&format!("{before}{deep}"), "a.toml", &seals, &|| false),
             Err(Unshaped::Unfit),
             "{before}"
         );
@@ -230,9 +230,15 @@ fn what_opens_into_too_much_is_not_opened() {
         "0,".repeat(400_000),
         "]".repeat(100)
     );
-    assert_eq!(data(&wide, "a.json", &seals), Err(Unshaped::TooMuch));
+    assert_eq!(
+        data(&wide, "a.json", &seals, &|| false),
+        Err(Unshaped::TooMuch)
+    );
     let cells = ",".repeat(1_100_000);
-    assert_eq!(table(&cells, "a.csv", &seals), Err(Unshaped::TooMuch));
+    assert_eq!(
+        table(&cells, "a.csv", &seals, &|| false),
+        Err(Unshaped::TooMuch)
+    );
     let now = jiff::civil::date(2026, 12, 30)
         .at(12, 0, 0, 0)
         .in_tz("UTC")
@@ -241,7 +247,10 @@ fn what_opens_into_too_much_is_not_opened() {
     let says = format!(
         "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nDESCRIPTION:{note}\nDTSTART:20260101T090000Z\nRRULE:FREQ=DAILY\nEND:VEVENT\nEND:VCALENDAR\n"
     );
-    assert_eq!(events(&says, "a.ics", &seals, &now), Err(Unshaped::TooMuch));
+    assert_eq!(
+        events(&says, "a.ics", &seals, &now, &|| false),
+        Err(Unshaped::TooMuch)
+    );
 }
 
 #[test]
@@ -254,7 +263,7 @@ fn an_event_without_a_name_of_its_own_gives_no_hint_of_what_is_covered() {
             .at(12, 0, 0, 0)
             .in_tz("UTC")
             .unwrap();
-        let read = events(&says, "a.ics", &seals, &now).unwrap();
+        let read = events(&says, "a.ics", &seals, &now, &|| false).unwrap();
         assert!(!read.given[0].title.contains(secret));
         read.given[0].id.clone()
     };

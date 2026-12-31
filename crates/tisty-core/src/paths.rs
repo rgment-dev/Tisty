@@ -194,6 +194,11 @@ impl Paths {
         self.private().join("mirrors")
     }
 
+    /// What the person let plugins take out of their files. Nothing else has those words, so nothing sweeps it.
+    pub fn asides(&self) -> PathBuf {
+        self.private().join("asides")
+    }
+
     /// What plugins propose and waits for the person, on this computer alone.
     pub fn proposals(&self) -> PathBuf {
         self.private().join("proposals")

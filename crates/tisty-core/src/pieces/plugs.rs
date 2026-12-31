@@ -56,6 +56,11 @@ fn of_servers(folder: &str) -> bool {
     ["mcpserver", "mcpservers", "contextserver", "contextservers"].contains(&said.as_str())
 }
 
+/// Whether a file is of those that hold settings, by the end of its name.
+pub fn holds_settings(at: &Path) -> bool {
+    ends_in(at, &SETTINGS)
+}
+
 /// Whether what a whole file says connects one, whatever it is called.
 pub fn said(at: &Path, file: &[u8]) -> bool {
     let settings = !(ends_in(at, &PROSE) || ends_in(at, &CODE));
@@ -70,7 +75,7 @@ pub fn said(at: &Path, file: &[u8]) -> bool {
         return in_table(&table, &connects);
     }
     // Nobody here reads it whole, and the program it is for may.
-    ends_in(at, &SETTINGS) && spelled(text, |text| words(text).any(connects))
+    holds_settings(at) && spelled(text, |text| words(text).any(connects))
 }
 
 /// What a program would do as it reads a text of prose.

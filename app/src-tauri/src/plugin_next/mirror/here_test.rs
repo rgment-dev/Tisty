@@ -3,10 +3,9 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 use tisty_core::Op;
 use tisty_core::api::syncing::mirror::{
-    Act, Desk, Grant, foresee, named as mirror_of, round, signed,
+    Act, Desk, Grant, Stood, foresee, named as mirror_of, round, signed,
 };
 use tisty_core::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use tisty_plugin::family::testing::{Early, early};
 use ulid::Ulid;
 
 use super::*;
@@ -21,7 +20,6 @@ pub(crate) struct Room {
     pub session: Housed<Mutex<Session>>,
     pub away: tempfile::TempDir,
     pub book: Book,
-    _early: Early,
 }
 
 pub(crate) fn holding(all: &[&str]) -> Installed {
@@ -60,7 +58,6 @@ impl Room {
             session,
             away,
             book,
-            _early: early(),
         }
     }
 
@@ -191,7 +188,7 @@ impl Room {
     }
 
     /// All there is to do, with the places judged again before each file.
-    pub fn rounds(&mut self, record: &Installed) {
+    pub fn rounds(&mut self, record: &Installed) -> Vec<Stood> {
         struct Asks<'a>(&'a Ground<'a>, &'a State);
         impl Desk for Asks<'_> {
             fn bring(&mut self, _: &str, _: &str, _: &str) -> Result<(), Why> {
@@ -208,11 +205,12 @@ impl Room {
         let (state, paths) = self.now();
         let mut book = self.book.clone();
         book.keep(&paths.mirrors()).unwrap();
-        self.asks(record, |ground| {
+        let stood = self.asks(record, |ground| {
             let mut desk = Asks(ground, &state);
-            round(&paths.mirrors(), &mut book, &things, &mut desk);
+            round(&paths.mirrors(), &mut book, &things, &mut desk)
         });
         self.book = book;
+        stood
     }
 
     fn known(&self, file: &str) -> Ulid {
@@ -387,6 +385,44 @@ fn what_another_program_obeys_or_runs_takes_a_yes_of_its_own_by_the_file() {
         assert_eq!(room.laid(&holding(&more)).due.len(), 1, "{file}");
         room.gives("notes", &at, &["out"]);
         assert_eq!(room.whys(&holding(&more)), [Why::Unagreed], "{file}");
+    }
+}
+
+/// Why both of these permissions may be given over all of Tisty with no question to who wrote those files before.
+#[test]
+fn without_a_place_given_for_it_on_this_computer_nothing_obeyed_or_run_is_reached() {
+    for (file, permission, uses) in [
+        ("AGENTS.md", "mirror.obeyed", "obeyed"),
+        ("{title}.sh", "mirror.runnable", "runnable"),
+    ] {
+        let record = holding(&[EVERY, &[permission]].concat());
+        let mut room = Room::new();
+        let doc = room.doc("Trip");
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", uses]);
+        let union = of_docs(&room, &[&doc], file, (true, false));
+        room.keeps(&record, union);
+        assert_eq!(room.laid(&record).due.len(), 1, "{file}");
+
+        room.gives("notes", &at, &["out"]);
+        assert_eq!(
+            room.whys(&record),
+            [Why::Unagreed],
+            "for another use: {file}"
+        );
+        room.gives_all(&[]);
+        for _ in 0..2 {
+            assert_eq!(room.whys(&record), [Why::Unchosen], "taken away: {file}");
+            room.rounds(&record);
+        }
+        assert_eq!(std::fs::read_dir(&at).unwrap().count(), 0, "{file}");
+
+        // The folder is given on another computer too, and the book of this one was copied to it.
+        room.gives("notes", &at, &["out", uses]);
+        let home = room.now().1.mirrors();
+        room.book.keep(&home).unwrap();
+        room.book = Book::open(&home, "dev_other").unwrap();
+        assert_eq!(room.whys(&record), [Why::Unagreed], "copied: {file}");
     }
 }
 

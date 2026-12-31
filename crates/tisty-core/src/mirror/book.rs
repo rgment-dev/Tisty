@@ -37,6 +37,9 @@ pub struct Row {
     pub words: String,
     #[serde(default)]
     pub finish: Finish,
+    /// Its plugin turned one into the other, so `said` is the file's and only `words` tells of the document.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shaped: bool,
     /// Only this piece of the file is the document's, and the rest is somebody else's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Parted>,
@@ -513,8 +516,34 @@ impl Book {
             .filter(move |row| row.spot().key() != own)
     }
 
+    /// Whether a mirror has the whole of that file, or a piece of its own in it that would not be the same any more.
+    pub fn keeps(&self, at: &Path, was: &str, now: &str) -> bool {
+        self.holds(at, was, now, |_| true)
+    }
+
+    /// The same, but for what a mirror only took note of, which stays there when the mirror goes.
+    pub fn made_there(&self, at: &Path, was: &str, now: &str) -> bool {
+        self.holds(at, was, now, |left| left.made.is_some())
+    }
+
+    fn holds(&self, at: &Path, was: &str, now: &str, counts: fn(&Left) -> bool) -> bool {
+        let file = path_key(at);
+        let mut all = self.rows.values().filter(|row| path_key(&row.at) == file);
+        self.halfway(at)
+            || all.any(|row| {
+                row.part.as_ref().is_none_or(|part| {
+                    let left = &part.left;
+                    let says = |text| {
+                        let found = part.piece.find(&row.at, text, Some(left), &left.said);
+                        found.map(|one| (one.said, one.says))
+                    };
+                    counts(left) && says(was) != says(now)
+                })
+            })
+    }
+
     /// Only remembered: the round, or whoever goes through the files, keeps it.
-    pub(super) fn lay(&mut self, row: Row) {
+    pub(crate) fn lay(&mut self, row: Row) {
         let key = row.spot().key();
         self.answers.remove(&key);
         self.were.remove(&key);
@@ -716,6 +745,7 @@ impl Book {
             before: Vec::new(),
             words: String::new(),
             finish,
+            shaped: false,
             part: None,
         };
         self.came_by(from, doc);
@@ -806,6 +836,11 @@ impl Book {
             paused.retain(|one| !one.mirror.starts_with(&all));
         }
         self.been.retain(|from, _| !from.starts_with(&all));
+    }
+
+    /// Whoever set it keeps it no more, so what they paused of it is paused no more.
+    pub fn unpause_aside(&mut self, mirror: &str) {
+        self.aside.retain(|one| one.mirror != mirror);
     }
 
     /// The person took one place away: each union goes on in its others.

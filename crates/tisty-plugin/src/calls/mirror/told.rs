@@ -5,7 +5,7 @@ use crate::calls::Refused;
 use crate::calls::contract::{Described, Example, Made, Text, Who};
 use crate::calls::things::Outcome;
 use crate::calls::things::told::{
-    BARRED, BEHIND, CHANGED, DENIED, DOC, ID, INVALID, MISSING, NEXT, NO_CLICK,
+    BARRED, BUSY, CHANGED, DENIED, DOC, FULL, ID, INVALID, MISSING, NEXT, NO_CLICK,
 };
 
 fn thing(said: serde_json::Value) -> Thing {
@@ -19,7 +19,7 @@ pub(in crate::calls) fn all(made: &mut Made) -> Result<(), String> {
     made.method::<MirrorPause>()?;
     made.method::<MirrorDrop>()?;
     made.method::<MirrorShape>()?;
-    Ok(())
+    super::aside::told::all(made)
 }
 
 impl Described for MirrorSet {
@@ -188,9 +188,9 @@ impl Described for MirrorList {
 impl Described for MirrorRun {
     const TEXT: Text = Text {
         summary: "Looks at the mirrors and brings them up to date now.",
-        description: "Tisty already does it by itself soon after something changes.",
+        description: "Tisty already does it by itself soon after something changes, and this does what it would do and nothing else: what is paused stays paused, and what waits for the person goes on waiting and is told so. It is told of the plugin's own mirrors, or of the one and the thing it names. One round at a time, and one every two seconds.",
         result: "ran",
-        refusals: &[DENIED, INVALID, MISSING, BARRED, BEHIND],
+        refusals: &[DENIED, INVALID, MISSING, BUSY, FULL],
         limits: &[],
         ..NEXT
     };

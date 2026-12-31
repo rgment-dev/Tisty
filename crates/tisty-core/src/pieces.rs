@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+mod apart;
 mod json;
 mod plugs;
 mod prose;
@@ -13,8 +14,11 @@ mod section;
 mod settings;
 mod tree;
 
+pub use apart::{Apart, Back};
 pub use plugs::{Does, does, runs_in};
-pub(crate) use plugs::{adds, declared, named as connects_by_name, said as connects_by_words};
+pub(crate) use plugs::{
+    adds, declared, holds_settings, named as connects_by_name, said as connects_by_words,
+};
 use settings::Sheet;
 
 const BOM: char = '\u{feff}';

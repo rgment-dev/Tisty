@@ -41,6 +41,7 @@
   "pluginUnsavedStay": "Stay",
   "reviewChange": "A change to “{{name}}”",
   "reviewNew": "A new document: “{{name}}”",
+  "reviewObeyed": "Another program obeys what it says.",
   "reviewRuns": "It is a script that can run on this computer.",
   "reviewStale": "The document changed after this was proposed.",
   "reviewUntitled": "Untitled"
