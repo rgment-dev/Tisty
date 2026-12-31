@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated:** December 29, 2026
+**Last updated:** December 30, 2026
 
 ## The short version
 
@@ -1327,10 +1327,11 @@ off by default. What follows holds for Tisty's own and for theirs.
   the internet counts as outside, so a host you approved could lead a connection
   there; nothing is sent unless it proves with a certificate that it is that
   host. Such a server gets what the plugin sends, your address on the internet
-  and Tisty's version, under that plugin's terms. Tisty adds no cookie and no
-  account, and keeps no copy. Without that permission, nothing a plugin has
-  leaves this computer, except what it may save for all your computers, as
-  told next.
+  and Tisty's version, under that plugin's terms. Tisty adds no cookie, and no
+  account but one you signed in to for that plugin. It writes no answer to disk:
+  a long one waits in its memory, for five minutes at most, for the plugin to
+  read the rest. Without that permission, nothing a plugin has leaves this
+  computer, except what it may save for all your computers, as told next.
 - **What a plugin saves for itself.** With `store.own`, it stays on this
   computer, in `private/addon-store/`, never synced. With `store.synced`, a
   permission of its own, what the plugin chooses goes into the log of your
@@ -1375,7 +1376,9 @@ off by default. What follows holds for Tisty's own and for theirs.
   there later, until you take the folder back in the plugin's settings. It
   learns a name for each, never where it is, and your yes counts for this
   computer alone. Tisty always leaves out the folders of passwords and keys it
-  knows of, and what a link leads out to.
+  knows of, and what a link leads out to. With `files.hear`, while Tisty is open
+  it watches that folder and tells the plugin that something may have changed
+  there, never what.
   The files you keep inside Tisty are apart: with `files.attached`, a plugin
   sees which there are in your documents and tasks, with a preview, and with
   `files.attached-content` it reads them in full. One that something you hid
