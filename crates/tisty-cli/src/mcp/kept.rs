@@ -21,6 +21,15 @@ pub(super) mod hitching;
 pub(super) mod layer_refs;
 pub(super) mod lists;
 pub(super) mod masked;
+
+pub(super) mod call_ended;
+pub(super) mod effects;
+pub(super) mod link_base;
+pub(super) mod merging;
+pub(super) mod plugins_speaking;
+pub(super) mod step_words;
+pub(super) mod tool_list;
+
 pub(super) mod mistaken;
 pub(super) mod naming_tasks;
 pub(super) mod out_of_bounds;

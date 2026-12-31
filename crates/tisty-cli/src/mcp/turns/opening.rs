@@ -12,6 +12,9 @@ use super::super::{seen_by, when};
 use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::references::RefKind;
 
+#[cfg(tisty_flag = "relay")]
+pub(in crate::mcp) mod relayed;
+
 pub(crate) const SAID_AT_MOST: usize = 2_000;
 const OPEN_TASKS_SHOWN: usize = 3;
 #[cfg(tisty_flag = "relay")]

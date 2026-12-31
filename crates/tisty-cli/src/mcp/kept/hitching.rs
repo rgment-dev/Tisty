@@ -5,6 +5,7 @@ use tisty_core::Paths;
 use tisty_core::store::Tended;
 
 use super::super::CAUSE;
+use super::call_ended::Ended;
 use super::refused::Refused;
 use tisty_core::api::syncing::moving;
 
@@ -38,7 +39,7 @@ pub(in crate::mcp) fn whole_here(paths: &Paths) -> Result<tisty_core::Config, Re
     tisty_core::api::syncing::backup::mended(paths).map_err(hitch)?;
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let refused = |code, why: &str| {
-        CAUSE.set(Some(super::super::witnessed::Ended::Failed(code)));
+        CAUSE.set(Some(Ended::Failed(code)));
         Err(Refused::Unable(why.into()))
     };
     match tisty_core::store::tend_own(paths) {
@@ -86,8 +87,8 @@ pub(in crate::mcp) fn hitch(e: tisty_core::Error) -> Refused {
         _ => None,
     };
     CAUSE.set(Some(match said {
-        Some(_) => super::super::witnessed::Ended::Failed(e.coded()),
-        None => super::super::witnessed::Ended::Refused(e.coded()),
+        Some(_) => Ended::Failed(e.coded()),
+        None => Ended::Refused(e.coded()),
     }));
     if let Some((broke, said)) = said {
         match broke {

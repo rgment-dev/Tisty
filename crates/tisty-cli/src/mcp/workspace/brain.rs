@@ -2,14 +2,13 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde_json::Value;
-use tisty_core::api::links::links::{Brain, Round};
 use tisty_core::model::{Kept, TaskId};
 use tisty_core::{Paths, State};
 
 use super::super::Refused;
 use super::super::asked::text;
+pub(in crate::mcp) use super::super::kept::link_base::base;
 use tisty_core::api::documents::docs;
-use tisty_core::api::links::links;
 
 pub(in crate::mcp) mod cards;
 pub(in crate::mcp) mod project;
@@ -206,11 +205,6 @@ pub(in crate::mcp) fn moved(name: &str) -> Option<Refused> {
     Some(Refused::Tool(format!(
         "`{name}` moved into `{into}`: call {way}. Nothing was done."
     )))
-}
-
-pub(in crate::mcp) fn base(paths: &Paths) -> Option<Brain> {
-    links::kept_up(paths, Round::Looking)?;
-    Brain::looked_at(paths.cache())
 }
 
 pub(in crate::mcp) struct Gate<'a> {

@@ -499,6 +499,10 @@ fn plugins_must_never_be_kept_in_the_cache_which_a_restore_empties_whole() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../crates/tisty-cli/src/mcp/workspace/plugin_guides.rs"),
     );
+    sources.push(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/tisty-cli/src/mcp/kept/plugins_speaking.rs"),
+    );
     assert!(sources.len() >= 5, "{sources:?}");
 
     let kept_in_the_cache: Vec<_> = sources
