@@ -15,7 +15,6 @@ use ulid::Ulid;
 use super::*;
 use crate::housed::Housed;
 use crate::plugin_next::mirror::setting::tests::{Shows, set_by_the_person};
-use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugin_placed::standing::Linux;
 
 const MACHINE: &str = "dev_here";
@@ -530,6 +529,25 @@ fn a_file_its_plugin_cannot_turn_waits_alone_and_is_not_asked_about_again() {
     assert_eq!(room.shapes.borrow().len(), asked);
     assert_eq!(room.body(ids[0]), "# One\n\nFirst.\n");
     assert_eq!(room.body(ids[1]), "# Two\n\nSecond.\n");
+}
+
+#[test]
+fn what_is_taken_away_while_others_are_asked_for_is_not_handed_over() {
+    let put_away = |room: &Room, id: DocId| {
+        held(&room.session).commit(Op::DocArchive { id }).unwrap();
+    };
+    let no_folder = |room: &Room, _: DocId| std::fs::remove_file(room.given(&whose())).unwrap();
+    let ways: [&dyn Fn(&Room, DocId); 2] = [&put_away, &no_folder];
+    for taken in ways {
+        let room = Room::shaped(BOTH);
+        room.doc("# One\n\nFirst.\n");
+        let two = room.doc("# Two\n\nFirst.\n");
+        // The first look is before anything, and each one asked for is one more.
+        room.round_as(3, || taken(&room, two));
+        let asked = room.shapes.borrow();
+        assert_eq!(asked.len(), 1);
+        assert!(asked[0].contains("One"));
+    }
 }
 
 #[test]

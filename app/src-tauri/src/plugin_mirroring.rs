@@ -368,6 +368,8 @@ struct Going {
     waits: Option<Waits>,
     /// Who still waits, for the round that takes what a plugin turned after the one they asked for.
     asking: Vec<Sender<Vec<Stood>>>,
+    /// The next round only takes what was turned after the last one.
+    follows: bool,
 }
 
 impl Going {
@@ -378,6 +380,7 @@ impl Going {
             last: None,
             waits: None,
             asking: Vec::new(),
+            follows: false,
         }
     }
 
@@ -463,8 +466,10 @@ impl Going {
         }
         self.last = now;
         self.due.done(Instant::now(), around.pace);
+        let followed = std::mem::replace(&mut self.follows, again);
         if again {
-            let wake = match asked.is_empty() {
+            // At once, before anybody writes in the file again. One that is written without rest gets no more than that.
+            let wake = match followed && asked.is_empty() {
                 true => Wake::Look,
                 false => Wake::Now,
             };

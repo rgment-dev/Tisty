@@ -315,6 +315,14 @@ fn who_asks_for_a_round_is_told_of_the_one_that_takes_what_its_plugin_turned() {
     };
     let (says, _hears) = mpsc::channel();
     let mut going = Going::began(&QUICK);
+    going.due.whole = true;
+    restless.set(true);
+    going.turn(&around, &says);
+    assert!(going.due.soon, "what was turned is taken at once");
+    going.turn(&around, &says);
+    assert!(!going.due.soon, "and then it waits for calm");
+    restless.set(false);
+    room.writes("One.log", &in_file("# One\n\nSecond.\n"));
     let mut asks = || {
         let (tells, told) = mpsc::channel();
         asked.borrow_mut().push(tells);
@@ -325,7 +333,7 @@ fn who_asks_for_a_round_is_told_of_the_one_that_takes_what_its_plugin_turned() {
         going.turn(&around, &says);
         told.try_recv().unwrap()
     };
-    assert!(matches!(asks()[0].act, Act::Write));
+    assert!(matches!(asks()[0].act, Act::Bring));
     restless.set(true);
     assert!(
         matches!(asks()[0].act, Act::Rest),

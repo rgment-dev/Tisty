@@ -31,6 +31,8 @@ const WITHIN: Duration = Duration::from_secs(60);
 pub enum Unshaped {
     /// The plugin is not there, is off, lacks the permission to go that way, or its page closed.
     Shut,
+    /// That one is no longer the plugin's to see, and nothing was handed over.
+    Withdrawn,
     Late,
     /// The piece, or what came back.
     TooLong,

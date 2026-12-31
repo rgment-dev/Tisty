@@ -46,6 +46,7 @@ impl Ground {
             root: self.room.path(),
             at: self.room.path().join(file),
             doc: DOC,
+            id: "one",
             words,
             into,
             cut: &Cut::Lines,
@@ -417,4 +418,14 @@ fn what_was_turned_for_another_version_or_the_other_way_is_not_known() {
     assert!(formed(&forms, &updated).is_none());
     let back = ground.wanted("a.log", "", ShapeInto::File);
     assert!(formed(&forms, &back).is_none());
+}
+
+#[test]
+fn a_file_that_takes_too_long_is_late_and_no_more_of_it_is_asked() {
+    let ground = Ground::new();
+    ground.put("a.log", "one\n");
+    let a = ground.wanted("a.log", "", ShapeInto::Markdown);
+    let late = words_of(&a, Instant::now(), &ground.ask(loud));
+    assert_eq!(late, Err(Trouble::Shape(Unshaped::Late)));
+    assert_eq!(ground.many(), 0);
 }

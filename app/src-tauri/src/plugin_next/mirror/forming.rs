@@ -22,6 +22,8 @@ use super::shape::Unshaped;
 const MOST_HELD: usize = 32 * 1024 * 1024;
 /// How long it goes on asking in one go, so a slow plugin never keeps the mirrors of the others waiting for long.
 const LONGEST: Duration = Duration::from_secs(30);
+/// How long one file may take, all its pieces together. Nothing else moves meanwhile.
+const LONGEST_ONE: Duration = Duration::from_secs(60);
 /// One that never answers in time is asked this many times, and not again until something changes.
 const MOST_TRIES: u8 = 3;
 
@@ -38,6 +40,8 @@ pub struct Wanted<'a> {
     pub root: &'a Path,
     pub at: PathBuf,
     pub doc: &'a str,
+    /// What the round knows its document by.
+    pub id: &'a str,
     pub words: &'a str,
     pub into: ShapeInto,
     pub cut: &'a Cut,
@@ -66,6 +70,7 @@ impl Trouble {
         match self {
             Self::Covered => Waits::Covered,
             Self::Shape(Unshaped::TooLong) => Waits::TooBig,
+            Self::Shape(Unshaped::Withdrawn) => Waits::Moving,
             Self::Shape(_) => Waits::Unshaped,
             Self::Read(why) => match why {
                 Why::NoPlace => Waits::NoPlace,
@@ -88,7 +93,7 @@ impl Trouble {
     fn passes(&self, tries: u8) -> bool {
         match self {
             Self::Shape(Unshaped::Late | Unshaped::Failed) => tries < MOST_TRIES,
-            Self::Shape(why) => *why == Unshaped::Shut,
+            Self::Shape(why) => matches!(why, Unshaped::Shut | Unshaped::Withdrawn),
             Self::Covered => false,
             Self::Read(why) => matches!(
                 why,
@@ -250,7 +255,7 @@ fn there(one: &Wanted<'_>) -> Result<Option<String>, Why> {
 fn gives(one: &Wanted<'_>, there: &Option<String>, ask: Ask<'_>) -> Result<Gives, Trouble> {
     match one.into {
         ShapeInto::Markdown => {
-            let words = words_of(one, ask)?;
+            let words = words_of(one, Instant::now() + LONGEST_ONE, ask)?;
             // Written while it was turned, it is not what its print says.
             match self::there(one)? == *there {
                 true => Ok(Gives::Words(words)),
@@ -261,7 +266,7 @@ fn gives(one: &Wanted<'_>, there: &Option<String>, ask: Ask<'_>) -> Result<Gives
     }
 }
 
-fn words_of(one: &Wanted<'_>, ask: Ask<'_>) -> Result<String, Trouble> {
+fn words_of(one: &Wanted<'_>, ends: Instant, ask: Ask<'_>) -> Result<String, Trouble> {
     let of: Thing = serde_json::from_value(json!({ "place": one.place, "file": one.file }))
         .map_err(|_| Trouble::Read(Why::Bad))?;
     let look = Look {
@@ -275,6 +280,9 @@ fn words_of(one: &Wanted<'_>, ask: Ask<'_>) -> Result<String, Trouble> {
     let most = usize::try_from(BODY_AT_MOST).unwrap_or(usize::MAX);
     let mut skipped = false;
     let whole = shaping::turned(look, most, &mut |text| {
+        if Instant::now() >= ends {
+            return Err(Trouble::Shape(Unshaped::Late));
+        }
         match ask(one, &piece(one, of.clone(), text)) {
             Ok(shaped) => shaped.items.into_iter().map(as_one).collect(),
             // A piece may have nothing to bring while the others do.

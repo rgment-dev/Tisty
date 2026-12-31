@@ -22,6 +22,7 @@ use tisty_plugin::record::Installed;
 use super::bringing::brought;
 use crate::plugin_next::mirror::forming::{Ask, Forms, Wanted};
 use crate::plugin_next::mirror::here::{Ground as Judge, named};
+use crate::plugin_next::mirror::shape::Unshaped;
 use crate::plugin_next::mirror::{folder_seen, needs, reached};
 use crate::plugin_placed::standing::Here as Computer;
 use crate::plugin_synced::whose;
@@ -203,7 +204,14 @@ pub fn round(ground: &Ground<'_>) -> Ran {
     drop(forms);
     // Asking takes long, so nobody else waits for this round meanwhile.
     drop(alone);
-    let again = ground.forms.borrow_mut().turn(&wanted, ground.ask).again;
+    let table = RefCell::new(table);
+    // The person may take any of them away while others are asked for.
+    let ask: Ask<'_> = &|one, piece| {
+        let still = table.borrow_mut().stands(one.from, one.id, &one.at);
+        still.map_err(|_| Unshaped::Withdrawn)?;
+        (ground.ask)(one, piece)
+    };
+    let again = ground.forms.borrow_mut().turn(&wanted, ask).again;
     Ran::Done(Told {
         again,
         noted: before.is_ok_and(|before| before != book),
@@ -254,6 +262,7 @@ fn wanted<'a>(
                 (Side::File, None) => "",
                 (Side::Doc, None) => return None,
             },
+            id: thing.doc,
             words: thing.words,
             into: match one.from {
                 Side::Doc => ShapeInto::File,
