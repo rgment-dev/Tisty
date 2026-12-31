@@ -193,6 +193,7 @@ mod told {
                     Refused::Invalid,
                     "The query is missing or too long, or the limit is not from 1 to 50.",
                 ),
+                #[cfg(not(tisty_flag = "plugin_api_next"))]
                 (
                     Refused::Busy,
                     "Another search of documents is under way, or there were 20 in the last 10 seconds.",
@@ -232,6 +233,7 @@ mod told {
                     Refused::Invalid,
                     "The query is missing or too long, or the limit is not from 1 to 50.",
                 ),
+                #[cfg(not(tisty_flag = "plugin_api_next"))]
                 (
                     Refused::Busy,
                     "Another search of tasks is under way, or there were 20 in the last 10 seconds.",

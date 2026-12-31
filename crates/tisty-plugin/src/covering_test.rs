@@ -93,6 +93,30 @@ fn who_answered_what_waited_among_agents_is_never_let_see_what_waits_everywhere(
 }
 
 #[test]
+fn who_saw_the_copies_of_agents_goes_on_seeing_them_unasked_and_sees_no_others() {
+    let there = grant("history.read", false, Reach::Root(Root::Agents));
+    let everywhere = grant("history.read", false, Reach::Everything);
+    let asks_there = [asks("history.read", r#","root":"agents""#)];
+    let gave =
+        |was: &Installed, asked: &[String]| match update(was, &package("2.0.0", "1.1.0", asked))
+            .unwrap()
+        {
+            Update::Ready(record) => (record.granted, Vec::new()),
+            Update::Paused(paused) => (paused.record.granted, paused.asks),
+        };
+
+    let saw = before(&["agents.resolve"], &[]);
+    assert_eq!(gave(&saw, &asks_there), (vec![there.clone()], vec![]));
+    let all = [asks("history.read", "")];
+    assert_eq!(gave(&saw, &all), (vec![], vec![everywhere]));
+
+    let only_listed = before(&["agents.read", "agents.write"], &[]);
+    assert_eq!(gave(&only_listed, &asks_there), (vec![], vec![there]));
+    let refused = before(&["agents.read"], &["agents.resolve"]);
+    assert_eq!(gave(&refused, &asks_there), (vec![], vec![]));
+}
+
+#[test]
 fn one_it_now_needs_and_was_refused_is_asked_for() {
     let was = before(&[], &["agents.import"]);
     let needed = grant("files.read", true, Reach::Everything);

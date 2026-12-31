@@ -1040,3 +1040,81 @@ fn the_contract_says_the_newest_version_tisty_serves() {
     let said = document()["info"]["version"].as_str().unwrap().to_owned();
     assert_eq!(crate::api::served(&said), Ok(crate::api::newest()));
 }
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_call_that_only_reads_never_says_it_may_be_busy() {
+    use crate::family::{Does, door};
+    let document = document();
+    let methods = document["methods"].as_array().unwrap().iter();
+    let reads = |name: &str| {
+        door(name).is_some_and(|one| one.does == Does::Reads)
+            || crate::watching::may_be_watched(name)
+    };
+    let busy = json!({ "$ref": "#/components/errors/busy" });
+    let (mut read, mut told) = (0, Vec::new());
+    for one in methods {
+        let name = one["name"].as_str().unwrap();
+        if reads(name) {
+            read += 1;
+            if one["errors"].as_array().unwrap().contains(&busy) {
+                told.push(name);
+            }
+        }
+    }
+    assert!(read > 0);
+    assert!(told.is_empty(), "{told:?}");
+}
+
+/// Where one of several is asked for and some of them look like a thing, and why it is not one.
+#[cfg(tisty_flag = "plugin_api_next")]
+const NOT_A_THING: &[(&str, &str)] = &[
+    (
+        "DraftFor",
+        "The document an entry goes to, beside the thing itself under of.",
+    ),
+    (
+        "UiCopyArgs",
+        "It came with 1.0, before there was one type for a thing.",
+    ),
+];
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn whatever_takes_one_of_several_kinds_of_thing_takes_the_same_type() {
+    fn keys(of: &Value) -> BTreeSet<&str> {
+        let all = of["properties"].as_object();
+        all.map(|all| all.keys().map(String::as_str).collect())
+            .unwrap_or_default()
+    }
+    fn needed(of: &Value) -> BTreeSet<&str> {
+        let all = of["required"].as_array();
+        all.map(|all| all.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default()
+    }
+    fn any_like(of: &Value, things: &[Value]) -> bool {
+        let like = |one: &Value| {
+            let mut things = things.iter();
+            things.any(|it| needed(it).is_subset(&needed(one)) && keys(one).is_subset(&keys(it)))
+        };
+        let either = ["anyOf", "oneOf"]
+            .iter()
+            .filter_map(|key| of[*key].as_array());
+        let inside: Vec<&Value> = match of {
+            Value::Object(all) => all.values().collect(),
+            Value::Array(all) => all.iter().collect(),
+            _ => Vec::new(),
+        };
+        either.flatten().any(like) || inside.into_iter().any(|one| any_like(one, things))
+    }
+    let document = document();
+    let schemas = document["components"]["schemas"].as_object().unwrap();
+    let things = schemas["Thing"]["anyOf"].as_array().unwrap();
+    let others = schemas.iter().filter(|(name, _)| *name != "Thing");
+    let found: Vec<&str> = others
+        .filter(|(_, one)| any_like(one, things))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    let known: Vec<&str> = NOT_A_THING.iter().map(|(name, _)| *name).collect();
+    assert_eq!(found, known);
+}

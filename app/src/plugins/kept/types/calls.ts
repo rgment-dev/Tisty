@@ -394,9 +394,9 @@ export interface TistyMethods
    * the person about are left out. A page may come with fewer files, even none, and still have a
    * next. A file kept inside Tisty that is also used by something the person hid from plugins, a
    * locked document or a private one without its permission, is hidden with it. A file just put in
-   * a document takes a few seconds to be told. Sizes, dates and types come in the person's language
-   * too. Permission `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky).
-   * Since 1.1.
+   * a document takes a few seconds to be told, and the call waits while Tisty has not yet looked at
+   * what each document uses. Sizes, dates and types come in the person's language too. Permission
+   * `files.pick` (medium) or `files.attached` (medium) or `files.read` (risky). Since 1.1.
    */
   "files.list": { args: FilesListArgs; value: ListOfFileCard };
   /**

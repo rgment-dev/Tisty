@@ -687,7 +687,10 @@
       "errors": {
         "denied": "The plugin does not have the permission `tasks.read`.",
         "invalid": "The search text is missing or exceeds 200 characters, or `limit` is not between 1 and 50.",
-        "busy": "Another task search by the plugin is in progress, or it already made 20 in the last 10 seconds."
+        "busy": {
+          "until": "1.1.0",
+          "said": "Another task search by the plugin is in progress, or it already made 20 in the last 10 seconds."
+        }
       }
     },
     "ui.copy": {

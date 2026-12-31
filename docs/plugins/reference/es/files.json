@@ -8,7 +8,7 @@
         "De los archivos guardados dentro de Tisty, el plugin ve los que usa un documento o una tarea que puede leer, y los que él mismo trajo. Si además lo usa algo oculto para los plugins, se oculta con ello.",
         "Quedan fuera los enlaces, lo que guarda contraseñas o claves y lo que el sistema operativo le preguntaría a la persona.",
         "Una página trae hasta 500 archivos. Puede traer pocos, o ninguno, y aun así tener `next`.",
-        "Un archivo recién puesto en un documento puede tardar unos segundos en aparecer.",
+        "Un archivo recién puesto en un documento puede tardar unos segundos en aparecer. La llamada espera mientras Tisty todavía no ha revisado qué usa cada documento.",
         "Los tamaños, las fechas y los tipos llegan también escritos en el idioma de la persona."
       ],
       "params": {
@@ -19,7 +19,6 @@
       },
       "errors": {
         "barred": "El sistema operativo no le da acceso a Tisty.",
-        "busy": "Tisty todavía no ha revisado qué usa cada documento. Vuelve a preguntar en unos segundos.",
         "changed": "El lugar, o lo que la persona le permite leer ahí al plugin, cambió mientras se revisaba.",
         "denied": "El plugin no tiene el permiso que requiere la llamada.",
         "invalid": "Falta un parámetro, no existe o no está bien formado.",

@@ -82,7 +82,7 @@ const difference = (some, others) => some.filter((one) => !others.includes(one))
 const isMark = (since) => /^\d+\.\d+(\.\d+)?$/.test(since);
 const isLater = (since, version) => since.localeCompare(version, "en", { numeric: true }) > 0;
 const isHeld = (value) => value !== null && typeof value === "object";
-const marksIn = (value) => (isHeld(value) ? [...(isMark(value.since) ? [value.since] : []), ...Object.values(value).flatMap(marksIn)] : []);
+const marksIn = (value) => (isHeld(value) ? [...[value.since, value.until].filter(isMark), ...Object.values(value).flatMap(marksIn)] : []);
 
 /** Whether some of the words wait for a version later than this one. */
 export const waitsFor = (words, version) => marksIn(words).some((since) => isLater(since, version));
@@ -93,12 +93,14 @@ const changeOf = ({ said, later }) => {
 };
 
 // A call or a type says its `since` beside its words; a text of one is marked as { since, said }, or { said, later: { since, said } } when it changes.
+// One a version no longer declares is marked as { until, said }.
 /** The words as a version of the API has them, without what only a later one declares. */
 export const wordsAsOf = (value, version) => {
   if (!isHeld(value)) return value;
   if (Array.isArray(value)) return value.map((one) => wordsAsOf(one, version)).filter((one) => one !== undefined);
   const change = "said" in value && "later" in value ? changeOf(value) : undefined;
   if (isMark(value.since) && isLater(value.since, version)) return undefined;
+  if (isMark(value.until) && "said" in value) return isLater(value.until, version) ? value.said : undefined;
   if (change) return wordsAsOf(change, version) ?? value.said;
   if (isMark(value.since) && "said" in value) return value.said;
   return Object.fromEntries(Object.entries(value).flatMap(([name, one]) => (wordsAsOf(one, version) === undefined ? [] : [[name, wordsAsOf(one, version)]])));

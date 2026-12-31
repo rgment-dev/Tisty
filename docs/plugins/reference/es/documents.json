@@ -431,7 +431,10 @@
             "said": "`query` falta o es demasiado largo, `limit` no está entre 1 y 50, o `in` o `every` no son válidos."
           }
         },
-        "busy": "Hay otra búsqueda de documentos en curso, o el plugin ya hizo 20 en los últimos 10 segundos."
+        "busy": {
+          "until": "1.1.0",
+          "said": "Hay otra búsqueda de documentos en curso, o el plugin ya hizo 20 en los últimos 10 segundos."
+        }
       }
     },
     "docs.listBlocks": {
@@ -450,7 +453,10 @@
         "denied": "Falta `ui.blocks` o el permiso para leer documentos.",
         "missing": "El lenguaje no pertenece al plugin.",
         "invalid": "`language` está vacío o no es un texto.",
-        "busy": "Hay otra llamada a este método en curso, o el plugin ya hizo 20 en los últimos 10 segundos."
+        "busy": {
+          "until": "1.1.0",
+          "said": "Hay otra llamada a este método en curso, o el plugin ya hizo 20 en los últimos 10 segundos."
+        }
       }
     },
     "linked.ask": {

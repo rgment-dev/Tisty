@@ -43,10 +43,6 @@ impl Described for LiveWatch {
                 Refused::Full,
                 "The page watches too many things, or all the pages of the plugin together do.",
             ),
-            (
-                Refused::Busy,
-                "It kept changing while Tisty read it, or what the plugin may read changed meanwhile.",
-            ),
         ],
         limits: &[("timeoutMs", READ_WITHIN_MS)],
         ..NEXT
