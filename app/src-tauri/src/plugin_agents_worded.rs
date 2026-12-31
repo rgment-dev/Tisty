@@ -155,7 +155,13 @@ pub(super) fn told(
         args: args.clone(),
         tries: true,
     });
-    let change = Desk::over(&session, record, homes, here).worked_out(wish)?;
+    let desk = Desk::over(&session, record, homes, here);
+    if method == Method::DocsCreate {
+        let at = desk.founds_at(&read(args)?)?;
+        let docs = Vec::new();
+        return Ok(Foretold { docs, at });
+    }
+    let change = desk.worked_out(wish)?;
     let DocsSetFields { items, .. } = read(args)?;
     let docs = items.into_iter().map(|one| one.id.into_string());
     Ok(Foretold {

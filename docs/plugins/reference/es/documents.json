@@ -279,6 +279,10 @@
         "leaveTaken": {
           "since": "1.1.0",
           "said": "Si es `true` y un archivo al que llegaría el documento ya dice otra cosa, la llamada sigue: ese archivo no se toca y queda pendiente para que la persona decida. Si se omite, la respuesta es `unfit`. Solo cuenta en documentos para un agente."
+        },
+        "try": {
+          "since": "1.1.0",
+          "said": "Si es `true`, no se crea nada ni se pregunta a la persona: la respuesta dice si ese texto puede ser un documento y a qué archivos iría. Nunca dice si ya hay un archivo o un documento ahí, así que la llamada real todavía puede responder `unfit`."
         }
       },
       "errors": {
@@ -1025,6 +1029,10 @@
         "leaveTaken": {
           "since": "1.1.0",
           "said": "Si la llamada sigue cuando un archivo al que llegaría el documento ya dice otra cosa."
+        },
+        "try": {
+          "since": "1.1.0",
+          "said": "Si solo se comprueba, sin crear nada."
         }
       }
     },
@@ -1780,9 +1788,10 @@
       "since": "1.1.0",
       "is": "Resultado de crear un documento o de agregarle texto.",
       "fields": {
-        "answer": "Cómo terminó. `waiting` y `declined` solo llegan con un documento para asistentes.",
+        "answer": "Cómo terminó. Con `try`, `done` dice que se puede crear. `waiting` y `declined` solo llegan con un documento para asistentes.",
         "id": "Id del documento. Queda vacío si no se creó ninguno.",
         "print": "Huella del contenido actual, para `docs.update`. Queda vacía si no se escribió nada.",
+        "things": "Con `try`, los archivos propios a los que iría el documento, solo los que están en lugares que tu plugin lee. En los demás casos queda vacía.",
         "entry": "En estas dos llamadas siempre es `null`.",
         "review": "Nombre de lo que quedó esperando a la persona, o `null` si no quedó nada."
       }

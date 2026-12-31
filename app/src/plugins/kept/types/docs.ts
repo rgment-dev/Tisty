@@ -1,7 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type { EntryGoes } from "tisty-api";
-import type { FieldsRead, Filter, Outcome } from "./shared";
+import type { FieldsRead, Filter, Outcome, Thing } from "./shared";
 
 export interface DocsAddEntryArgs extends Omit<Before.DocsAddEntryArgs, "kind"> {
   /**
@@ -32,6 +32,12 @@ export interface DocsCreateArgs extends Before.DocsCreateArgs {
    * unfit.
    */
   readonly leaveTaken?: boolean;
+  /**
+   * Whether only to tell if these words may be made a document and where they would go, with
+   * nothing made and nobody asked. It never tells of a file or a document already there, so the
+   * call itself may still answer unfit.
+   */
+  readonly try?: boolean;
 }
 
 export interface DocsCreateFolderArgs {
@@ -150,8 +156,8 @@ export interface DocAbove {
 /** What became of a document the person may have to be shown before it is written. */
 export interface DocAgreed {
   /**
-   * Done once it was written. Only a document for assistants may end otherwise: waiting when it is
-   * left for the person, and declined when they said no.
+   * Done once it was written, or once a try told it may be. Only a document for assistants may end
+   * otherwise: waiting when it is left for the person, and declined when they said no.
    */
   readonly answer: Outcome;
   /** Always null in these two calls. */
@@ -162,6 +168,11 @@ export interface DocAgreed {
   readonly print: string;
   /** The name of what waits, as reviews.list gives it, or null when nothing does. */
   readonly review: string | null;
+  /**
+   * With try, each file of its own the document would go to, among those in places the plugin
+   * reads. Empty otherwise.
+   */
+  readonly things: readonly Thing[];
 }
 
 /** A document that may meet the filter, or may not. */

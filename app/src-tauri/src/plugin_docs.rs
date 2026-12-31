@@ -116,6 +116,19 @@ pub struct Written {
     pub task: Option<Made>,
 }
 
+#[cfg(tisty_flag = "plugin_api_next")]
+impl Written {
+    const fn nothing() -> Self {
+        Self {
+            said: Value::Null,
+            doc: String::new(),
+            stirred: Vec::new(),
+            told: false,
+            task: None,
+        }
+    }
+}
+
 pub fn answers(method: Method) -> bool {
     method.permission() == PERMISSION
 }
@@ -129,6 +142,8 @@ pub fn call(
     stopped: &dyn Fn() -> bool,
 ) -> Result<Written, Fault> {
     admitted(record, method)?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    crate::plugin_bridge::promised::taken(record, method, args)?;
     caught_up(session)?;
     let said = Asked {
         #[cfg(tisty_flag = "plugin_api_next")]
@@ -152,7 +167,12 @@ pub fn call(
     }?;
     #[cfg(tisty_flag = "plugin_api_next")]
     {
+        // Only a try leaves nothing said, and whoever asked for it answers.
+        if written.said.is_null() {
+            return Ok(written);
+        }
         if matches!(method, Method::DocsAppend | Method::DocsCreate) {
+            written.said["things"] = Value::Array(Vec::new());
             written.said["answer"] = json(&tisty_plugin::calls::things::Outcome::Done)?;
             written.said["review"] = Value::Null;
         }
@@ -1006,6 +1026,10 @@ impl<'a> Asked<'a> {
             .map_err(|_| Refused::Unfit)?;
         if (self.stopped)() {
             return Err(Refused::Cancelled.into());
+        }
+        #[cfg(tisty_flag = "plugin_api_next")]
+        if asked.only_tries() {
+            return Ok(Written::nothing());
         }
         let made = self
             .signing(&mut now, Whose::Plugin, |now| {

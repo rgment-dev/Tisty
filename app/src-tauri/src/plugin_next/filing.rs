@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use serde_json::Value;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::tongues::TRANSLATION_KEY;
@@ -6,14 +8,17 @@ use tisty_core::api::tasks::task_docs;
 use tisty_core::event::Said;
 use tisty_markdown::front::{self, Put};
 use tisty_plugin::bridge::Method;
+use tisty_plugin::calls::docs::DocAgreed;
 use tisty_plugin::calls::filing::{DocsSetFields, FieldsOf, Header};
 use tisty_plugin::calls::things::{FieldValue, Fields, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Refused, json, read};
+use tisty_plugin::record::Installed;
 
 use super::Asked;
 use crate::plugin_docs::many::{self, Rewritten, Wanted};
-use crate::plugin_docs::{SHOWN_FIRST, shown_first, told_to_agents};
+use crate::plugin_docs::{SHOWN_FIRST, Written, shown_first, told_to_agents};
 use crate::plugin_undo::{Did, Done, offer};
+use crate::plugins::kept::placed::seen::seen_among;
 use crate::to_window::wrote_in;
 
 mod entries;
@@ -69,15 +74,7 @@ fn fields(asked: &Asked<'_>) -> Result<Value, Fault> {
     let only_try = r#try.0 == Some(true);
     let session = asked.app.state::<std::sync::Mutex<crate::Session>>();
     let all = match fielded(&session, asked.record, &items, only_try, asked.stopped) {
-        Err(why)
-            if only_try
-                && why
-                    .reason
-                    .as_ref()
-                    .is_some_and(|one| one.code == SHOWN_FIRST) =>
-        {
-            return tried(asked, &session);
-        }
+        Err(why) if only_try && asks_first(&why) => return tried(asked, &session),
         all => all?,
     };
     let changed: Vec<Rewritten> = match only_try {
@@ -106,23 +103,61 @@ fn tried(asked: &Asked<'_>, session: &std::sync::Mutex<crate::Session>) -> Resul
     let foretold =
         crate::plugin_agents::write::foretold(session, asked.record, method, asked.args)?;
     let mut things = docs_told(foretold.docs.into_iter())?;
-    let seen = crate::plugins::kept::placed::seen::seen_among(
-        asked.app,
-        asked.label,
-        asked.record,
+    things.extend(in_sight(
+        (asked.app, asked.label, asked.record),
         &foretold.at,
-    );
-    for (place, file) in seen {
-        things.push(thing_of(
-            serde_json::json!({ "place": place, "file": file }),
-        )?);
-    }
+    )?);
     Ok(json(&Settled {
         answer: Outcome::Done,
         things,
         print: None,
         review: None,
     })?)
+}
+
+fn asks_first(why: &Fault) -> bool {
+    let reason = why.reason.as_ref();
+    reason.is_some_and(|one| one.code == SHOWN_FIRST)
+}
+
+type Place<'a> = (&'a tauri::AppHandle, &'a str, &'a Installed);
+
+fn in_sight((app, label, record): Place<'_>, at: &[PathBuf]) -> Result<Vec<Thing>, Fault> {
+    seen_among(app, label, record, at)
+        .into_iter()
+        .map(|(place, file)| thing_of(serde_json::json!({ "place": place, "file": file })))
+        .collect()
+}
+
+pub fn tries_new(method: Method, args: &Value) -> bool {
+    method == Method::DocsCreate && args["try"] == true
+}
+
+/// A new document the person would be asked about, or that would be made right away, told with neither done.
+pub fn tried_new(
+    place: Place<'_>,
+    args: &Value,
+    went: Result<Written, Fault>,
+) -> Result<Value, Fault> {
+    use tauri::Manager;
+    let (app, _, record) = place;
+    let method = Method::DocsCreate;
+    let at = match went {
+        Err(why) if asks_first(&why) => {
+            let session = app.state::<std::sync::Mutex<crate::Session>>();
+            crate::plugin_agents::write::foretold(&session, record, method, args)?.at
+        }
+        went => went.map(|_| Vec::new())?,
+    };
+    let said = json(&DocAgreed {
+        answer: Outcome::Done,
+        id: String::new(),
+        print: String::new(),
+        things: in_sight(place, &at)?,
+        entry: None,
+        review: None,
+    })?;
+    Ok(crate::plugin_bridge::promised::to(record, method, said))
 }
 
 fn told(all: &[Rewritten], only_try: bool) -> Result<Settled, Fault> {

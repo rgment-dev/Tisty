@@ -2028,6 +2028,7 @@ export const answers: { readonly [M in keyof TistyMethods]?: TistyMethods[M]["va
     assert.match(typed({ ...answers, "places.list": [] }).join("\n"), /next/);
     assert.deepEqual(said["mirror.set"]({ mirrors: [{ mirror: "notes" }, {}] }).mirrors, ["notes", "simulated-2"]);
     assert.deepEqual(said["mirror.set"]({ mirrors: [{ mirror: "notes" }], try: true }).mirrors, []);
+    assert.deepEqual([said["docs.create"]({ text: "x" }).id, said["docs.create"]({ text: "x", try: true }).id].map(Boolean), [true, false]);
     const kept = { "processes.keep": said["processes.keep"]({ scripts: [{ name: "a.sh", script: "" }, { name: "b.py", script: "", lines: [{ line: "one" }, { line: "two" }] }] }) };
     assert.deepEqual(typed(kept), []);
     assert.deepEqual(kept["processes.keep"].items.map(({ script, lines }) => [script, lines.map(({ line }) => line)]), [["a.sh", [null]], ["b.py", ["one", "two"]]]);

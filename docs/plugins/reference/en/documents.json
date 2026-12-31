@@ -279,6 +279,10 @@
         "leaveTaken": {
           "since": "1.1.0",
           "said": "If it is `true` and a file the document would reach already says something else, the call goes on: that file is not touched and waits for the person to decide. If omitted, the response is `unfit`. It only counts in documents for an agent."
+        },
+        "try": {
+          "since": "1.1.0",
+          "said": "If it is `true`, nothing is created and the person is not asked: the response says whether that text can be a document and which files it would go to. It never says whether a file or a document is already there, so the real call may still answer `unfit`."
         }
       },
       "errors": {
@@ -1025,6 +1029,10 @@
         "leaveTaken": {
           "since": "1.1.0",
           "said": "Whether the call goes on when a file the document would reach already says something else."
+        },
+        "try": {
+          "since": "1.1.0",
+          "said": "Whether it is only checked, with nothing created."
         }
       }
     },
@@ -1780,9 +1788,10 @@
       "since": "1.1.0",
       "is": "Result of creating a document or adding to one.",
       "fields": {
-        "answer": "How it ended. `waiting` and `declined` only come with a document for assistants.",
+        "answer": "How it ended. With `try`, `done` says it can be created. `waiting` and `declined` only come with a document for assistants.",
         "id": "Id of the document. It is empty if none was created.",
         "print": "Fingerprint of the current content, for `docs.update`. It is empty if nothing was written.",
+        "things": "With `try`, the files of its own the document would go to, only those in places your plugin reads. Empty otherwise.",
         "entry": "In these two calls it is always `null`.",
         "review": "Name of what was left waiting for the person, or `null` if nothing was."
       }

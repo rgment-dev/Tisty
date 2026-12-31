@@ -158,6 +158,55 @@ fn what_goes_by_its_type_is_told_by_its_id_too() {
 }
 
 #[test]
+fn trying_a_new_document_makes_none_tells_nobody_and_keeps_its_refusals() {
+    let room = room();
+    let mine = room.folder("Mine", None);
+    let who = holds(&[("docs.add", Reach::Folder(mine.to_string()))]);
+    let there = || {
+        let now = crate::held(&room.session);
+        let on_disk = std::fs::read_dir(now.paths.docs()).map_or(0, Iterator::count);
+        (now.state.docs.len(), on_disk)
+    };
+    let before = there();
+    let tries = |mut args: Value| {
+        args["try"] = json!(true);
+        let none = Hand::default();
+        call(
+            &room.session,
+            &who,
+            Method::DocsCreate,
+            &args,
+            &none,
+            &|| false,
+        )
+    };
+    let folder = json!(mine.to_string());
+    let tried = tries(json!({"text": "# New", "folder": folder})).unwrap();
+    assert!(tried.stirred.is_empty() && !tried.told && tried.task.is_none());
+
+    let refused = |args: Value| tries(args).unwrap_err().why;
+    assert_eq!(refused(json!({"text": "# New"})), Refused::Missing);
+    let elsewhere = json!({"text": "# New", "folder": Ulid::generate().to_string()});
+    assert_eq!(refused(elsewhere), Refused::Missing);
+    let claimed = json!({"text": CARD, "folder": folder});
+    assert_eq!(refused(claimed), Refused::Unfit);
+    assert_eq!(there(), before);
+}
+
+#[test]
+fn a_plugin_made_for_the_first_minor_is_refused_what_a_new_document_takes_now() {
+    let room = room();
+    let made = |who: &Installed, args: Value| does(&room, who, Method::DocsCreate, args);
+    for name in ["leaveTaken", "try"] {
+        let mut args = json!({"text": "# New"});
+        args[name] = json!(true);
+        assert_eq!(why(made(&scribe(), args.clone())), invalid(name));
+        made(&next(scribe()), args).unwrap();
+    }
+    made(&scribe(), json!({"text": "# New"})).unwrap();
+}
+
+#[test]
 fn the_leave_to_add_adds_where_it_reaches_and_changes_nothing_that_was() {
     let room = room();
     let mine = room.folder("Mine", None);

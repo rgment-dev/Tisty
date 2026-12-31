@@ -108,6 +108,7 @@ describe("a call made with nobody there", () => {
       answer: "waiting",
       id: "",
       print: "",
+      things: [],
       entry: null,
       review: "a-1",
     });
