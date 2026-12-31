@@ -348,10 +348,7 @@ fn is_own(of: &Of, mine: &Whose) -> bool {
 /// The book with no word of what others left in a file, nor of a choice for them over what the plugin keeps.
 fn without_others(book: &Book, laid: &Laid, mine: &Whose) -> Book {
     let of_others = |doc: &str| Of::key_in(doc, mine).is_none();
-    let mut bare = book.clone();
-    for row in book.rows().filter(|row| of_others(&row.doc)) {
-        bare.forget(row.spot());
-    }
+    let mut bare = book.of_only(|doc| !of_others(doc));
     let due = laid.due.iter();
     let due = due.map(|one| (Some(one.at()), one.part(), Some(&one.id)));
     let held = laid.held.iter();
