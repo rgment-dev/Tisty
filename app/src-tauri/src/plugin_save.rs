@@ -93,13 +93,14 @@ pub fn plugin_save(
     ask(&window, &approved, &id, &name, kind, &bytes)
 }
 
-/// A file as the plugin made it, in base64 when it is not words.
+/// A file as the plugin made it, in base64 when it is not words, or the table to write it from.
 #[cfg(tisty_flag = "plugin_api_next")]
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Made {
     Text(String),
     Bytes(String),
+    Table(String),
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
@@ -109,6 +110,7 @@ impl Made {
         use tisty_plugin::carries::{Amiss, settled};
         let bytes = match self {
             Self::Text(text) => text.into_bytes(),
+            Self::Table(said) => return tabled(kind, &said),
             Self::Bytes(said) => base64::engine::general_purpose::STANDARD
                 .decode(said)
                 .map_err(|_| Refusal::of("invalid"))?,
@@ -127,6 +129,20 @@ impl Made {
             false => Ok(bytes),
         }
     }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn tabled(kind: SaveKind, said: &str) -> Answer<Vec<u8>> {
+    use tisty_plugin::tables::{Odd, Table, workbook};
+    let write = match kind {
+        SaveKind::Xlsx => workbook::written,
+        _ => return Err(Refusal::of("invalid")),
+    };
+    let table = Table::read(said).map_err(|why| match why {
+        Odd::TooBig => Refusal::of("too-big"),
+        Odd::Invalid(at) => Refusal::about("invalid", at),
+    })?;
+    write(&table).ok_or_else(|| Refusal::of("unwritable"))
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]

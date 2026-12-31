@@ -27,6 +27,17 @@ const EVERY_KIND: &[SaveKind] = &[
     SaveKind::Zip,
 ];
 
+#[test]
+fn a_workbook_already_written_is_never_taken() {
+    let book = zipped(&[
+        ("[Content_Types].xml", b"<Types/>"),
+        ("xl/workbook.xml", b"<workbook/>"),
+    ]);
+    for bytes in [book.as_slice(), b"", b"a"] {
+        assert_eq!(judged(SaveKind::Xlsx, bytes), Err(Amiss::OtherKind));
+    }
+}
+
 fn packed(entries: &[(&str, &[u8])], method: CompressionMethod) -> Vec<u8> {
     let options = SimpleFileOptions::default().compression_method(method);
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));

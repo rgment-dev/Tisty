@@ -7,10 +7,11 @@ import type {
   HookTools,
   Lacks,
 } from "tisty-api";
+import type { WaitingShown } from "../api/clashes";
 import type { AgentChange, Drafted, DraftWhom, Line } from "../api/linkedFiles";
 import type { AccountSite } from "../api/pluginAccounts";
 import type { SiteLooked } from "../api/pluginGivenSites";
-import type { MirrorsShown } from "../api/pluginMirrors";
+import type { MirrorsShown, MirrorUndone } from "../api/pluginMirrors";
 import type { OpenPlugin } from "../api/pluginOpened";
 import type { PlaceOffer, PlacesShown } from "../api/pluginPlaces";
 import type { ScriptShown } from "../api/pluginScripts";
@@ -51,6 +52,13 @@ export interface MirrorsAsked {
   readonly kind: "mirrors";
   readonly plugin: string;
   readonly shown: MirrorsShown;
+}
+
+/** What a plugin wants Tisty to keep in step no more, and the files it would take away with it. */
+export interface MirrorUndoneAsked {
+  readonly kind: "undone";
+  readonly plugin: string;
+  readonly shown: MirrorUndone;
 }
 
 /** An address a plugin wants to connect to; `look` tells where the one the person wrote leads. */
@@ -272,6 +280,14 @@ export interface CallAsked {
   readonly call: CallShown;
 }
 
+/** What a mirror keeps waiting: which of two stays, or a yes. */
+export interface ClashAsked {
+  readonly kind: "clash";
+  readonly plugin: string;
+  readonly clash: WaitingShown;
+  readonly leaning: ReviewLeaning | null;
+}
+
 /** What a plugin proposed, for the person to take or leave. */
 export interface ReviewAsked {
   readonly kind: "review";
@@ -322,6 +338,7 @@ export type Asked = AskedBy &
     | TargetsAsked
     | PlacesAsked
     | MirrorsAsked
+    | MirrorUndoneAsked
     | SiteAsked
     | AccountAsked
     | WriteAsked
@@ -336,6 +353,7 @@ export type Asked = AskedBy &
     | ChangeAsked
     | ReviewAsked
     | CallAsked
+    | ClashAsked
     | ImportAsked
     | SyncAsked
   );

@@ -1,3 +1,4 @@
+import { clashShown } from "../../api/clashes";
 import type { OpenPlugin } from "../../api/pluginOpened";
 import { pluginReviewMade } from "../../api/reviews";
 import { callWaiting, takeCall } from "../../callSettling";
@@ -20,7 +21,8 @@ type Opening =
   | { readonly waits: "proposed"; readonly review: string }
   | { readonly waits: "call"; readonly review: string }
   | { readonly waits: "change"; readonly file: string; readonly print: string }
-  | { readonly waits: "draft"; readonly id: string; readonly print: string };
+  | { readonly waits: "draft"; readonly id: string; readonly print: string }
+  | { readonly waits: "clash"; readonly review: string };
 
 const DECLINED: ReviewOpened = { answer: "declined", things: [] };
 
@@ -52,6 +54,10 @@ async function questionOf(
     // Whoever opens it may not be whoever asks for it.
     const from = { id: call.plugin, provenance: call.provenance };
     return { asked: { plugin: call.by, from, kind: "call", call }, act: () => takeCall(call) };
+  }
+  if (opening.waits === "clash") {
+    const clash = await clashShown(opening.review);
+    return { asked: { ...by, kind: "clash", clash, leaning: suggest }, act: nothing };
   }
   if (opening.waits === "change") {
     const found = await changeWaiting(opening.file, "proposal");
@@ -119,7 +125,7 @@ export const reviews: Family = (plugin, hand) => {
     [DROP_METHOD]: { permission: PROPOSE_METHOD, run: told(DROP_METHOD) },
     [OPEN_METHOD]: {
       permission: PROPOSE_METHOD,
-      beside: ["reviews.read"],
+      beside: ["reviews.read", "mirror.in", "mirror.out"],
       patient: true,
       run: (args, signal, waiting) => oneAtATime(plugin.id, () => opened(args, signal, waiting)),
     },

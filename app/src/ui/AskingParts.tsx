@@ -24,6 +24,7 @@ const ONE_CHANGE: readonly Question["asked"]["kind"][] = [
   "change",
   "mirrors",
   "call",
+  "undone",
 ];
 
 /** Why what the person said of a change was not done, or the part of it that was not. */

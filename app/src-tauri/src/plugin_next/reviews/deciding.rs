@@ -97,9 +97,9 @@ pub struct Leaves {
 /// All of what changes, one way or the other: the yes is only for words the person had in front.
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Looked {
+pub(crate) struct Looked {
     /// Side by side, line by line, with what stays as it is around them.
-    pub(super) lines: Vec<Line>,
+    pub(crate) lines: Vec<Line>,
     pub(super) only_endings: bool,
     /// The lines end another way too, beside what changes in them.
     endings: bool,
@@ -109,14 +109,39 @@ pub(super) struct Looked {
     veiled: bool,
 }
 
+impl Looked {
+    pub(crate) fn veiled(&self) -> bool {
+        self.veiled
+    }
+
+    pub(crate) fn is_long(&self) -> bool {
+        self.long.is_some()
+    }
+
+    /// With all of a text where nothing in it changes.
+    pub(crate) fn whole(self, text: &str, bared: bool) -> Self {
+        let all = looked("", text, bared);
+        let stays = |line: Line| Line {
+            side: "same",
+            ..line
+        };
+        Self {
+            lines: all.lines.into_iter().map(stays).collect(),
+            long: all.long,
+            veiled: all.veiled,
+            ..self
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Serialize)]
-pub(super) struct Long {
+pub(crate) struct Long {
     pub(super) goes: String,
     pub(super) comes: String,
 }
 
 /// Compared with nothing covered, so a line whose secret changes is told as one that does.
-fn looked(was: &str, will: &str, bared: bool) -> Looked {
+pub(crate) fn looked(was: &str, will: &str, bared: bool) -> Looked {
     let (was, will) = (plain(was), plain(will));
     let mut veils = veils_in(&was);
     veils.extend(veils_in(&will));
@@ -313,6 +338,22 @@ fn piece_covered(piece: &str, veils: &BTreeMap<String, String>) -> String {
         veil.map_or(line, String::as_str)
     });
     lines.collect::<Vec<_>>().join("\n")
+}
+
+/// The lines of a text as they are shown when it is compared with another.
+pub(crate) fn lines_seen(text: &str, with: &str, bared: bool) -> Vec<String> {
+    let plain = |text: &str| String::from_utf8_lossy(&plain_to_see(text.as_bytes())).into_owned();
+    let (plain, with) = (plain(text), plain(with));
+    let veils = match bared {
+        true => Default::default(),
+        false => {
+            let mut veils = veils_in(&with);
+            veils.extend(veils_in(&plain));
+            veils
+        }
+    };
+    let line = |one: &str| veils.get(one).cloned().unwrap_or_else(|| one.to_owned());
+    plain.split('\n').map(line).collect()
 }
 
 fn gone() -> Refusal {
