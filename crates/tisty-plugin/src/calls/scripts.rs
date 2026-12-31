@@ -174,7 +174,7 @@ pub struct ScriptAnswer {
 pub struct ScriptLine {
     /// Its name, in lowercase letters, digits and dashes.
     pub line: Text<LONGEST_NAMED>,
-    /// The variables the script finds when it is called this way, named in capital letters, digits and underscores. The ones known to say where code is loaded from are refused.
+    /// The variables the script finds when it is called this way, named in capital letters, digits and underscores. The ones known to say where code is loaded from are refused, and so are the ones Tisty's own programs read, such as TISTY_DATA.
     #[serde(default)]
     pub vars: Maybe<Named<Sought<LONGEST_SAID>, MOST_VARS>>,
     /// What it answers its caller. The first whose conditions hold is the one that counts. Left out, all is handed on as the script writes it. When one does, nothing goes out until the script ends, and of what it wrote, up to 1 MB of output and 64 KB of errors. For the ones that look at a field, the caller has ten seconds to send in all it has, up to 16 MB, as JSON. When it is something else or does not come whole, the script does not run and the caller is told with code 1.

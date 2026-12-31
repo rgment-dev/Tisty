@@ -96,7 +96,7 @@
       "is": "Una forma de llamar a un script.",
       "fields": {
         "line": "Su nombre, en minúsculas, números y guiones.",
-        "vars": "Variables que el script encuentra cuando se llama así. Se rechazan las que se sabe que dicen desde dónde se carga código.",
+        "vars": "Variables que el script encuentra cuando se llama así. Se rechazan las que se sabe que dicen desde dónde se carga código y las que leen los programas de Tisty, como `TISTY_DATA`.",
         "answers": "Lo que responde a quien llama. Vale la primera cuyas condiciones se cumplen. Si lo omites, se entrega lo que escribe el script. Con una, no sale nada hasta que el script termina, y de lo que escribió se conserva hasta 1 MB de salida y 64 KB de errores. Para mirar un campo, quien llama tiene diez segundos para enviar todo lo que tiene, hasta 16 MB, como JSON; si es otra cosa o no llega completo, el script no se ejecuta y quien llama recibe el código 1.",
         "about": "Campo de lo que envía quien llama que dice para qué es la llamada, como el nombre de una herramienta. De su valor solo se guardan con la ejecución las letras simples, los números y `_ - . : @`, hasta 64. No se guarda nada más de lo que llegó."
       }
