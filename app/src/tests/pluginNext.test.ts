@@ -9,7 +9,7 @@ const { call, doors } = vi.hoisted(() => ({
     "files.add": { any: ["files.add"], does: "writes" },
     "tasks.close": { any: ["tasks.close"], does: "writes" },
     "places.ask": { any: ["files.read"], does: "asks" },
-    "network.signIn": { any: ["network.accounts"], does: "asks" },
+    "nobody.asks": { any: ["nobody.asks"], does: "asks" },
   },
 }));
 vi.mock("../api/plugins", () => ({
@@ -79,7 +79,7 @@ describe("the calls of the next minor", () => {
   });
 
   it("never reach Rust when they ask the person and no window of theirs does", async () => {
-    await expect(answerTo("network.signIn", ["network.accounts"])).resolves.toMatchObject({
+    await expect(answerTo("nobody.asks", ["nobody.asks"])).resolves.toMatchObject({
       error: { message: "unknown" },
     });
     expect(call).not.toHaveBeenCalled();
@@ -98,6 +98,20 @@ describe("the calls of the next minor", () => {
       ["acme", "tasks.close", {}, "token", { kind: "pressed" }],
       ["acme", "tasks.close", {}, "token"],
     ]);
+  });
+
+  it("give back what the person pressed only when Tisty was busy", async () => {
+    const said = async (code: string) => {
+      call.mockReset().mockRejectedValueOnce(code).mockResolvedValue(null);
+      const gesture = oneGesture();
+      gesture.made();
+      await answerTo("tasks.close", ["tasks.close"], gesture);
+      await answerTo("tasks.close", ["tasks.close"], gesture);
+      return call.mock.calls.map((all) => all[4]?.kind);
+    };
+    expect(await said("busy")).toEqual(["pressed", "pressed"]);
+    for (const code of ["changed", "missing", "unfit", "denied"])
+      expect(await said(code)).toEqual(["pressed", undefined]);
   });
 
   it("never say that the person pressed for what a command of the plugin does as it runs", async () => {

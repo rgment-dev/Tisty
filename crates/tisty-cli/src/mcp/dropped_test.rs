@@ -165,6 +165,20 @@ fn a_note_an_assistant_wrote_is_not_the_persons_reason() {
 }
 
 #[test]
+fn a_note_a_plugin_left_from_the_persons_computer_is_not_their_reason() {
+    let mut state = State::default();
+    let id = dropped_at(&mut state, "old plan", Some(DAY));
+    let mut note = noted(DAY - 10, "moved to another column");
+    note.by = Some(DeviceId("dev_person".into()));
+    note.via = Some(tisty_core::agent::through_plugin("kanban-board"));
+    with_log(&mut state, id, vec![note]);
+    assert_eq!(reason_of(&state, id), None);
+
+    state.tasks.get_mut(&id).unwrap().dropped_by = Some(tisty_core::model::Owner::Agent);
+    assert_eq!(reason_of(&state, id), None);
+}
+
+#[test]
 fn an_older_note_of_the_person_wins_over_a_newer_one_of_an_assistant() {
     let mut state = State::default();
     let agent = DeviceId("dev_agent".into());

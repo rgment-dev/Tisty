@@ -7,7 +7,7 @@ use tisty_core::event::Said;
 use tisty_markdown::front::{self, Put};
 use tisty_plugin::bridge::Method;
 use tisty_plugin::calls::filing::{DocsSetFields, FieldsOf, Header};
-use tisty_plugin::calls::things::{FieldValue, Outcome, Settled, Thing};
+use tisty_plugin::calls::things::{FieldValue, Fields, Outcome, Settled, Thing};
 use tisty_plugin::calls::{Fault, Refused, read};
 
 use super::Asked;
@@ -182,19 +182,7 @@ pub fn changed_with(
             tells.push((name, said.as_ref()));
             continue;
         }
-        if not_a_plugins(name) {
-            return Err(Fault::invalid(name));
-        }
-        let put = said.as_ref().map(put_of);
-        let named = |one: &str| one.trim_matches(['"', '\'']).eq_ignore_ascii_case(name);
-        let mut wanted = front::written(&text).ok_or_else(|| Fault::invalid("fields"))?;
-        text = front::with_put(&text, named, name, put.as_ref());
-        wanted.retain(|(one, _)| !named(one));
-        wanted.extend(put.map(|put| (name.clone(), put)));
-        // Whatever the header held, it says that one field anew and nothing else: no other lost, none taken from the words.
-        if !same_fields(front::written(&text), wanted) {
-            return Err(Fault::invalid(name));
-        }
+        text = put_in(&text, name, said.as_ref(), for_agents)?;
     }
     let text = tagged(format!("{before}{text}"), asked)?;
     if !unread(was) && unread(&text) {
@@ -210,6 +198,37 @@ pub fn changed_with(
         Some(put) if !tells.is_empty() => put(&text, asked.header.0.unwrap_or_default(), &tells),
         _ => Ok(text),
     }
+}
+
+fn put_in(
+    was: &str,
+    name: &str,
+    said: Option<&FieldValue>,
+    for_agents: bool,
+) -> Result<String, Fault> {
+    if not_a_plugins(name) || (for_agents && told_to_agents(name)) {
+        return Err(Fault::invalid(name));
+    }
+    let put = said.map(put_of);
+    let named = |one: &str| one.trim_matches(['"', '\'']).eq_ignore_ascii_case(name);
+    let mut wanted = front::written(was).ok_or_else(|| Fault::invalid("fields"))?;
+    let text = front::with_put(was, named, name, put.as_ref());
+    wanted.retain(|(one, _)| !named(one));
+    wanted.extend(put.map(|put| (name.to_owned(), put)));
+    // Whatever the header held, it says that one field anew and nothing else: no other lost, none taken from the words.
+    match same_fields(front::written(&text), wanted) {
+        true => Ok(text),
+        false => Err(Fault::invalid(name)),
+    }
+}
+
+/// Whether a document that says this takes them all, as docs.setFields would.
+pub(super) fn takes(text: &str, fields: &Fields) -> bool {
+    let for_agents = agents::claimed(text);
+    let put = (fields.0.iter()).try_fold(text.to_owned(), |text, (name, said)| {
+        put_in(&text, name, Some(said), for_agents)
+    });
+    put.is_ok_and(|text| fields.0.is_empty() || !unread(&text))
 }
 
 fn same_fields(is: Option<Vec<(String, Put)>>, mut wanted: Vec<(String, Put)>) -> bool {

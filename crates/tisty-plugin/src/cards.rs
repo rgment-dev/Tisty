@@ -6,8 +6,10 @@ use crate::ahead::{self, Ahead, Fits, SaidAhead, fits};
 use crate::around::{DocOption, Panel};
 use crate::calls::{Call, agents, docs, links};
 use crate::contributes::{bad, entry, keyed, root_read, title};
-use crate::manifest::Permission;
+use crate::documents::DocumentType;
+use crate::manifest::{Permission, type_well_formed};
 use crate::record::Installed;
+use crate::sheets::owner_of;
 use crate::stands::Stands;
 
 pub const PERMISSION: &str = "ui.cards";
@@ -46,6 +48,9 @@ pub struct Card {
     pub id: String,
     pub title: String,
     pub root: Stands,
+    /// The type of document it is over, with that root alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     pub entry: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ahead: Vec<Ahead>,
@@ -67,6 +72,10 @@ pub(crate) struct SaidCard {
     id: String,
     title: String,
     root: String,
+    #[cfg(tisty_flag = "plugin_api_next")]
+    #[serde(default)]
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    kind: Option<String>,
     entry: String,
     #[serde(default)]
     ahead: Vec<SaidAhead>,
@@ -80,6 +89,53 @@ pub(crate) struct SaidCard {
     reading: bool,
 }
 
+impl SaidCard {
+    #[cfg(not(tisty_flag = "plugin_api_next"))]
+    fn kind(&self) -> Option<&str> {
+        None
+    }
+
+    #[cfg(tisty_flag = "plugin_api_next")]
+    fn kind(&self) -> Option<&str> {
+        self.kind.as_deref()
+    }
+
+    fn stands(
+        &self,
+        plugin: &str,
+        documents: &[DocumentType],
+        permissions: &[Permission],
+    ) -> Result<Stands, Refusal> {
+        let wrong = |why| Err(bad(KIND, &self.id, why));
+        let root = Stands::named(&self.root);
+        let around = self.panel != Panel::default() || !self.hides.is_empty();
+        let more = around || !self.shows.is_empty() || self.reading;
+        match (root, self.kind()) {
+            (Some(Stands::Type), None) => wrong("it says no type of document in kind"),
+            (Some(Stands::Type), Some(kind)) => {
+                let own = owner_of(kind) == Some(plugin);
+                if !type_well_formed(kind) {
+                    return wrong("its kind is not the name of a type");
+                }
+                if own && !documents.iter().any(|one| one.kind == kind) {
+                    return wrong("it is over a type the plugin does not declare");
+                }
+                match more {
+                    true => wrong("it changes more than its card over a type of document"),
+                    false => Ok(Stands::Type),
+                }
+            }
+            (_, Some(_)) => wrong("only a card whose root is type says a kind"),
+            // Over the folders the person gives it, it shows whatever it may read, and nothing where it may not.
+            (Some(Stands::Chosen), None) => match more {
+                true => wrong("it changes more than its card in a folder of the person's"),
+                false => Ok(Stands::Chosen),
+            },
+            _ => root_read(&self.root, permissions, KIND, &self.id).map(|_| Stands::Agents),
+        }
+    }
+}
+
 fn asked_ahead(
     said: Vec<SaidAhead>,
     permissions: &[Permission],
@@ -91,26 +147,15 @@ fn asked_ahead(
     ahead::read(said, AHEAD, &its_document, permissions)
 }
 
-pub(crate) fn read(said: Vec<SaidCard>, permissions: &[Permission]) -> Result<Vec<Card>, Refusal> {
+pub(crate) fn read(
+    said: Vec<SaidCard>,
+    plugin: &str,
+    documents: &[DocumentType],
+    permissions: &[Permission],
+) -> Result<Vec<Card>, Refusal> {
     let cards = keyed(said, KIND, MOST, |one| {
-        // Over the folders the person gives it, it shows whatever it may read, and nothing where it may not.
-        let root = match Stands::named(&one.root) {
-            Some(Stands::Chosen) => {
-                let around = one.panel != Panel::default() || !one.hides.is_empty();
-                if around || !one.shows.is_empty() || one.reading {
-                    return Err(bad(
-                        KIND,
-                        &one.id,
-                        "it changes more than its card in a folder of the person's",
-                    ));
-                }
-                Stands::Chosen
-            }
-            _ => {
-                root_read(&one.root, permissions, KIND, &one.id)?;
-                Stands::Agents
-            }
-        };
+        let root = one.stands(plugin, documents, permissions)?;
+        let kind = one.kind().map(str::to_owned);
         let title = title(one.title, KIND, &one.id)?;
         let entry = entry(one.entry, KIND, &one.id)?;
         let ahead = asked_ahead(one.ahead, permissions).map_err(|why| bad(KIND, &one.id, why))?;
@@ -118,6 +163,7 @@ pub(crate) fn read(said: Vec<SaidCard>, permissions: &[Permission]) -> Result<Ve
             id: one.id.clone(),
             title,
             root,
+            kind,
             entry,
             ahead,
             panel: one.panel,
@@ -128,8 +174,13 @@ pub(crate) fn read(said: Vec<SaidCard>, permissions: &[Permission]) -> Result<Ve
         Ok((one.id, card))
     })?;
     for (at, one) in cards.iter().enumerate() {
-        if cards[..at].iter().any(|other| other.root == one.root) {
-            return Err(bad(KIND, &one.id, "its folder already has a card"));
+        let stands = |card: &Card| (card.root, card.kind.clone());
+        if cards[..at].iter().any(|other| stands(other) == stands(one)) {
+            let why = match one.root {
+                Stands::Type => "its type already has a card",
+                _ => "its folder already has a card",
+            };
+            return Err(bad(KIND, &one.id, why));
         }
     }
     Ok(cards)

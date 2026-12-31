@@ -1,12 +1,44 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
+import type { Owner, Priority, TaskStatus } from "tisty-api";
+import type { SheetChangedArgs } from "./sheet";
 
-export interface Hello extends Before.Hello {
+export interface Hello extends Omit<Before.Hello, "sheet"> {
   /**
    * That the view stands beside what the person has open, under a bar of Tisty's own with its title
    * and the button that closes it. Only there.
    */
   readonly beside?: true;
+  /** The document a sheet shows. Only in a sheet. */
+  readonly sheet?: SheetChangedArgs;
+}
+
+/** Some days in a row. With neither end, any day. */
+export interface DaySpan {
+  /** The first one. */
+  readonly from?: string;
+  /** The last one, that day too. */
+  readonly to?: string;
+}
+
+/** Which tasks: those that meet all of what it says. An empty list asks for nothing. */
+export interface TaskFilter {
+  /** The day it is for. One with no day is left out. */
+  readonly day?: DaySpan;
+  /** The day it is due by. One with no deadline is left out. */
+  readonly deadline?: DaySpan;
+  /** The ids of some lists, for the tasks in any of them. */
+  readonly lists?: readonly string[];
+  /** Whose it is. */
+  readonly owner?: Owner;
+  /** The id of a task, for its parts. */
+  readonly partOf?: string;
+  /** Any of these priorities. */
+  readonly priorities?: readonly Priority[];
+  /** Whether they are still to do or done. */
+  readonly status?: TaskStatus;
+  /** The tags it wears, all of them, without #. */
+  readonly tags?: readonly string[];
 }
 
 /** How a header says whose computer its document is for. */

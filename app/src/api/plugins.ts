@@ -3,6 +3,7 @@ import type { Answered, BarPlace, Body, DocWritten, Lacks, SaveKind } from "tist
 import type { CaptureEnded, CaptureModes } from "../plugins/captures";
 import type { Opened, SaveKind as SaveKindNext, Settled } from "../plugins/next/types";
 import type { Official } from "../plugins/went";
+import type { Asked } from "./pluginKeeping";
 import type { OpenPlugin } from "./pluginOpened";
 
 export interface ProcessRan {
@@ -133,6 +134,22 @@ export const pluginStanding = (id: string, method: string, path?: string): Promi
 /** Whether the person lets assistants in, or null for a plugin that may not know. */
 export const pluginAssistants = (id: string): Promise<boolean | null> =>
   invoke("plugin_assistants", { id });
+
+/** One permission of those a manifest asks for more than once, as its row of Settings names it. */
+export type WhichPermission = Pick<Asked, "key" | "id" | "reach">;
+
+/** Whether the person gave that very one, of the permissions that open a method; null when they did. */
+export const pluginLacksOne = (
+  id: string,
+  method: string,
+  permission: string | undefined,
+  reach: unknown,
+): Promise<{ readonly lacks: Lacks; readonly which: WhichPermission | null } | null> =>
+  invoke("plugin_lacks_one", { id, method, permission: permission ?? null, reach });
+
+/** The person said no to one that came with an update: by the key of its row, or by its id for all of that name. */
+export const pluginSaidNo = (id: string, permission: string): Promise<void> =>
+  invoke("plugin_said_no", { id, permission });
 
 export interface FolderKept {
   readonly folder: string;
@@ -432,6 +449,16 @@ export type BlockAsked =
 export const pluginBlock = (asked: BlockAsked): Promise<string | null> =>
   invoke("plugin_block", { asked });
 
+/** Where a script runs when it is not an empty folder of Tisty's, and whether its plugin reads what it writes. */
+export interface RunWorks {
+  readonly at?: string | null;
+  /** Where that leads, when a link is on the way. */
+  readonly leads?: string | null;
+  readonly distro?: string | null;
+  readonly user?: string | null;
+  readonly output?: boolean;
+}
+
 export type SendTo =
   | {
       readonly kind: "site";
@@ -442,16 +469,16 @@ export type SendTo =
     }
   /** Its host is empty for what has no site, such as a mail to write. */
   | { readonly kind: "browser"; readonly host: string; readonly address: string }
-  | {
+  | ({
       readonly kind: "script";
       readonly name: string;
       readonly with: string;
       readonly seconds: number;
-    }
+    } & RunWorks)
   | { readonly kind: "folder"; readonly at: string };
 
 export interface SendItem {
-  readonly what: "file" | "text" | "headers" | "user" | "script";
+  readonly what: "file" | "text" | "headers" | "user" | "script" | "input";
   readonly name: string;
   readonly weighs: number;
   readonly kind: "text" | "picture" | "bytes";

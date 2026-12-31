@@ -2,7 +2,9 @@ use serde_json::json;
 
 use super::*;
 use crate::event::{DocAdd, Filed, FolderAdd, Said, Way, Whence};
-use crate::mirror::{Act, Desk, Pause, Row, Stood, foresee, foresee_let_go, let_go, round};
+use crate::mirror::{
+    Act, Desk, Lands, Pause, Row, Stood, Texts, foresee, foresee_let_go, let_go, round,
+};
 use crate::model::FolderId;
 use crate::selecting::{Computer, ComputerMark, Pattern};
 use crate::{Paths, Store, docs};
@@ -119,6 +121,7 @@ impl World {
             roots: to
                 .map(|one| (one.place.clone(), self.out.join(&one.place)))
                 .collect(),
+            lands: None,
         };
         self.book.grant(&named(&whose(), key), Some(grant));
     }
@@ -156,6 +159,7 @@ impl World {
                         plain: place == "plain",
                     }),
                 },
+                outside: &Closed,
             },
             &self.book,
         )
@@ -213,6 +217,26 @@ fn at(world: &World) -> Vec<String> {
         at.to_string_lossy().replace('\\', "/")
     };
     world.due().due.iter().map(said).collect()
+}
+
+struct Closed;
+
+impl Outside for Closed {
+    fn texts(&self, _: &Path, _: &str) -> Result<Texts, Why> {
+        Err(Why::Shut)
+    }
+
+    fn takes(&self, _: &Whose, _: Lands) -> bool {
+        false
+    }
+
+    fn keeps(&self, _: &Whose, _: &Kept) -> bool {
+        false
+    }
+
+    fn seal(&self, _: String) -> Option<Seal> {
+        None
+    }
 }
 
 struct Nobody;

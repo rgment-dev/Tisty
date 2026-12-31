@@ -17,8 +17,12 @@ import { plainToSee } from "./unseen";
 
 const TITLES_SHOWN = 5;
 
-function Which({ what: { of, docs } }: { what: MirrorKeeps }) {
+function Which({ what: { of, comes, docs } }: { what: MirrorKeeps }) {
   const { titles } = of;
+  if (comes)
+    return docs === null ? null : (
+      <span className="block text-soft">{perCount("pluginMirrorComes", docs)}</span>
+    );
   if (titles.length === 0) {
     const limits = mirrorLimits(of);
     return (

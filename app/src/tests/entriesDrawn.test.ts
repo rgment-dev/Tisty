@@ -27,9 +27,9 @@ const DRAWER = {
 const FENCE =
   '<figure class="diagram" data-at="0-9"><pre><code class="language-mermaid">graph TD</code></pre></figure>';
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>';
-const FROM = "/diary/@media/Zk3_uQ-9xPbT0aVwLr7HdNcE1sYgMfJi";
+const FROM = "/@media/diary/Zk3_uQ-9xPbT0aVwLr7HdNcE1sYgMfJi";
 
-const PLAYER = FROM.replace("@media", "@player");
+const PLAYER = FROM.replace("/@media/diary/", "/diary/@player/");
 
 const lent: Record<string, unknown> = {};
 const asked = () => invoked.mock.calls.filter(([cmd]) => cmd === "plugin_media");

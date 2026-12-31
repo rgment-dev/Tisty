@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::State;
+use tisty_core::api::mcp::agent;
 use tisty_core::model::{LogEntry, Task, TaskId};
 
 use super::looking::kept_here;
@@ -57,6 +58,8 @@ fn last_word<'a>(state: &State, task: &'a Task) -> Option<&'a LogEntry> {
         .iter()
         // The link of a reference is nobody's word on why.
         .filter(|entry| !entry.backing)
+        // A plugin decides nothing: what it noted that day is the reason of nobody.
+        .filter(|entry| !entry.via.as_deref().is_some_and(agent::from_a_plugin))
         .filter(|entry| entry.at <= dropped && dropped.duration_since(entry.at) <= REASON_WITHIN)
         .filter(|entry| {
             let agent = entry

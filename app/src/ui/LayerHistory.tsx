@@ -4,7 +4,7 @@ import { clockAt, dayOf, wroteAt } from "../format";
 import { notesOn, orderedSteps, stepNumber } from "../layered";
 import { fill, t } from "../locales";
 import { useMinute } from "../today";
-import { agentNamed, clientNamed } from "../who";
+import { agentNamed, byPlugin, clientNamed } from "../who";
 import { Notes } from "./LayerBits";
 import type { Layer } from "./LayerPages";
 import { Crumb } from "./LayerStep";
@@ -27,8 +27,8 @@ const TASK_ONLY = "task";
 
 const whoWrote = (by: string, via?: string): string => {
   const agent = agentNamed(by);
-  if (!agent) return t("layerYouDid");
   const client = clientNamed(via);
+  if (!agent) return client && byPlugin(via) ? client : t("layerYouDid");
   return client ? `${client} · ${agent}` : agent;
 };
 

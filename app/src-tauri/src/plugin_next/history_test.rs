@@ -1416,8 +1416,9 @@ fn told_after_guessing(had: Had, guess: &str) -> String {
     told.push(got);
     for one in &mut told {
         for card in one["items"].as_array_mut().into_iter().flatten() {
-            let at: jiff::Timestamp = card["at"].as_str().unwrap().parse().unwrap();
-            card["at"] = json!(at >= before);
+            if let Some(at) = card["at"].as_str() {
+                card["at"] = json!(at.parse::<jiff::Timestamp>().unwrap() >= before);
+            }
         }
     }
     let said = json!(told).to_string();
@@ -1909,6 +1910,7 @@ fn a_document_of_assistants_that_mirror_keeps_with_a_file_is_taken_back() {
         elsewhere: false,
         first: false,
         born: None,
+        comes: false,
         shaped: None,
     };
     let whose = tisty_core::event::Whose {

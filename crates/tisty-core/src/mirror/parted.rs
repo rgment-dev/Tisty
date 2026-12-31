@@ -347,6 +347,7 @@ fn kept(one: &Thing, look: &Look<'_>, left: Left) -> Row {
         before: Vec::new(),
         words: String::new(),
         finish: Finish::default(),
+        came: false,
         shaped: false,
         part: Some(Parted {
             piece: look.piece.clone(),

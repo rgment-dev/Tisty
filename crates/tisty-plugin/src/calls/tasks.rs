@@ -3,11 +3,17 @@ use serde::{Deserialize, Serialize};
 use super::{Call, Day, Few, Id, Line, Listed, Maybe, Text, WholeDay};
 
 pub mod cards;
+#[cfg(tisty_flag = "plugin_api_next")]
+pub mod filter;
 pub mod journal;
 
 pub use cards::{
     ListCard, NoteWritten, Owner, Priority, StepCard, TaskCard, TaskRead, TaskWritten,
 };
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use filter::{DaySpan, TaskFilter};
+#[cfg(tisty_flag = "plugin_api_next")]
+pub use journal::TaskReference;
 pub use journal::{Author, Hand, RecordKind, RecordStage, TaskNote, TaskRecord};
 
 pub const LONGEST_TITLE: usize = 500;
@@ -66,6 +72,16 @@ pub struct TasksList {
         )
     )]
     pub to: Maybe<WholeDay>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Only those that meet it. It may say the status in place of status, never both.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub every: Maybe<Box<TaskFilter>>,
     #[serde(default)]
     #[cfg_attr(
         feature = "contract",
@@ -134,6 +150,36 @@ pub struct TasksCreate {
         )
     )]
     pub source: Maybe<Text<LONGEST_SOURCE>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "How much it asks of the person. Left out, it has none.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub priority: Maybe<Priority>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "Its tags, without #.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub tags: Maybe<Few<Line<{ super::things::LONGEST_TAG }>, { super::things::MOST_TAGS }>>,
+    #[serde(default)]
+    #[cfg_attr(
+        feature = "contract",
+        schemars(
+            description = "When it is to ring, up to 10, each with its hour, in the person's own time. It needs notices.show too.",
+            extend("x-tisty-since" = "1.1")
+        )
+    )]
+    #[cfg(tisty_flag = "plugin_api_next")]
+    pub reminders: Maybe<Few<Day, { super::tending::MOST_REMINDERS }>>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { onTold } from "../api/events";
 import type { OpenPlugin } from "../api/pluginOpened";
 import { pluginBlocksLent } from "../api/plugins";
+import { PLUGIN_API_NEXT } from "../featureFlags";
 import { blocksOf, isMermaid, openPlugins, useHosted } from "./host";
 
 export const LENDING_CHANGED = "tisty:lending-changed";
 // A page waits this long for the answer before it is shown; past it, its blocks read as code.
 export const ANSWERS_WITHIN_MS = 1_500;
 
-type Everywhere = OpenPlugin & { readonly lentEverywhere?: boolean };
 type Lent = Readonly<Record<string, readonly string[]>>;
 
 const NOBODY: readonly string[] = [];
 
-const everywhere = (one: Everywhere) => one.lentEverywhere === true;
+const everywhere = (one: OpenPlugin) => one.lentEverywhere === true;
 
+// From 1.1 all it draws goes with its diagrams.
 const others = ({ contributes }: OpenPlugin) =>
-  contributes.blocks.some(({ language }) => !isMermaid(language));
+  !PLUGIN_API_NEXT && contributes.blocks.some(({ language }) => !isMermaid(language));
 
 const alone = new WeakMap<OpenPlugin, OpenPlugin>();
 
@@ -33,13 +35,13 @@ const lentTo = (plugins: readonly OpenPlugin[], ids: readonly string[] = NOBODY)
     .filter((one) => everywhere(one) || ids.includes(one.id))
     .map((one) => (ids.includes(one.id) ? one : mermaidAlone(one)));
 
-/** The one that draws the diagrams whatever the page is, with no other block of its own. */
+/** Those that draw whatever the page is, for they cannot let its words out. */
 export const lentAnywhere = (plugins = openPlugins()): readonly OpenPlugin[] => lentTo(plugins);
 
 /** The plugins the blocks of each page of a book go to, in the order of its pages. */
 export type LentPages = readonly (readonly OpenPlugin[])[];
 
-/** Of `plugins`, those Rust named for one page, and the one of the diagrams. */
+/** Of `plugins`, those Rust named for one page, and those that draw in any. */
 export const lentAmong = (plugins: readonly OpenPlugin[], ids: readonly string[]) =>
   lentTo(plugins, ids);
 
@@ -74,6 +76,10 @@ interface Lending {
   readonly known: () => Promise<unknown>;
 }
 
+/** Whether one that draws leaves as code what the person closed. */
+export const leavesCode = (one: OpenPlugin | undefined): boolean =>
+  PLUGIN_API_NEXT && one !== undefined && !everywhere(one);
+
 /** Asked once for each document shown, and again when something of it or of the plugins changes. */
 export function useLending(file: string | undefined): Lending {
   const { plugins } = useHosted();
@@ -85,7 +91,11 @@ export function useLending(file: string | undefined): Lending {
     if (!asks) return;
     const changed = () => setAgain((times) => times + 1);
     window.addEventListener(LENDING_CHANGED, changed);
-    return () => window.removeEventListener(LENDING_CHANGED, changed);
+    const door = onTold("diaryDoor", changed);
+    return () => {
+      window.removeEventListener(LENDING_CHANGED, changed);
+      void door.then((stop) => stop());
+    };
   }, [asks]);
 
   useEffect(() => {

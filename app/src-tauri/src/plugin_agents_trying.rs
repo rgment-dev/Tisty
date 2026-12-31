@@ -151,6 +151,8 @@ pub fn leaving(plugin: &str, ticket: &str) -> Result<Script, Refused> {
         },
         said: script,
         seconds: seconds.into(),
+        works: Default::default(),
+        input: None,
     })
 }
 

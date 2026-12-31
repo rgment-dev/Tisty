@@ -26,7 +26,10 @@ fn installed(cache: &Path, language: &str, granted: &[&str]) -> Installed {
 }
 
 fn installed_with(cache: &Path, language: Option<&str>, granted: &[&str]) -> Installed {
-    let api = language.map_or("1.1.0", |_| "1.0.0");
+    let api = match language {
+        None | Some("csv") => "1.1.0",
+        Some(_) => "1.0.0",
+    };
     let mut manifest = json!({
         "id": "demo", "name": "Demo", "version": "1.0.0", "api": api,
         "description": "Draws.", "author": {"name": "Ana", "url": "https://example.com"},
@@ -85,8 +88,8 @@ fn a_start_is_given_as_its_source_and_as_the_block_that_holds_it() {
     let cache = tempfile::tempdir().unwrap();
     let record = installed(cache.path(), "demo:a", &[BLOCKS]);
 
-    let said = started(cache.path(), &record, false, ("chart", "blank"), "en");
-    let spoken = started(cache.path(), &record, false, ("chart", "blank"), "es");
+    let said = started(cache.path(), &record, |_| false, ("chart", "blank"), "en");
+    let spoken = started(cache.path(), &record, |_| false, ("chart", "blank"), "es");
 
     assert_eq!(
         said,
@@ -106,14 +109,14 @@ fn nothing_starts_without_ui_blocks_or_for_what_the_plugin_does_not_offer() {
 
     for asked in [("other", "blank"), ("chart", "other")] {
         assert_eq!(
-            started(cache.path(), &record, false, asked, "en"),
+            started(cache.path(), &record, |_| false, asked, "en"),
             None,
             "{asked:?}"
         );
     }
     let without = installed(cache.path(), "demo:a", &["docs.read"]);
     assert_eq!(
-        started(cache.path(), &without, false, ("chart", "blank"), "en"),
+        started(cache.path(), &without, |_| false, ("chart", "blank"), "en"),
         None
     );
 }
@@ -125,7 +128,7 @@ fn a_package_that_changed_since_it_was_approved_starts_nothing() {
     std::fs::write(cache.path().join(PACKAGES).join("demo/starts/x.mmd"), "z\n").unwrap();
 
     assert_eq!(
-        started(cache.path(), &record, false, ("chart", "blank"), "en"),
+        started(cache.path(), &record, |_| false, ("chart", "blank"), "en"),
         None
     );
 }
@@ -161,7 +164,7 @@ fn a_whole_document_starts_with_ui_commands_and_not_with_ui_blocks() {
     let start = |granted: &[&str]| {
         let cache = tempfile::tempdir().unwrap();
         let record = installed_with(cache.path(), None, granted);
-        started(cache.path(), &record, false, ("chart", "blank"), "es")
+        started(cache.path(), &record, |_| false, ("chart", "blank"), "es")
     };
 
     assert_eq!(start(&["ui.commands"]).unwrap().fence, "uno");
@@ -174,11 +177,25 @@ fn mermaid_starts_only_for_the_plugin_that_draws_it() {
     let record = installed(cache.path(), "mermaid", &[BLOCKS]);
 
     assert_eq!(
-        started(cache.path(), &record, false, ("chart", "blank"), "en"),
+        started(cache.path(), &record, |_| false, ("chart", "blank"), "en"),
         None
     );
-    let drawn = started(cache.path(), &record, true, ("chart", "blank"), "en");
+    let drawn = started(cache.path(), &record, |_| true, ("chart", "blank"), "en");
     assert_eq!(drawn.unwrap().fence, format!("```mermaid\n{SOURCE}```"));
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_language_that_is_nobodys_starts_only_for_the_plugin_that_draws_it() {
+    let cache = tempfile::tempdir().unwrap();
+    let record = installed(cache.path(), "csv", &[BLOCKS]);
+    let of = |draws: &str| {
+        let drawn = |one: &str| one == draws;
+        started(cache.path(), &record, drawn, ("chart", "blank"), "en").map(|one| one.fence)
+    };
+
+    assert_eq!(of("dot"), None);
+    assert_eq!(of("csv"), Some(format!("```csv\n{SOURCE}```")));
 }
 
 #[test]

@@ -279,7 +279,11 @@ fn what_the_person_left_off_is_listed_only_when_they_could_turn_it_on() {
     }
     write_record(tmp.path(), "kanban-board", &record);
 
-    assert_eq!(listed(tmp.path())[0].1.off, vec!["tasks.read".to_owned()]);
+    let off = Off {
+        id: "tasks.read".to_owned(),
+        unasked: false,
+    };
+    assert_eq!(listed(tmp.path())[0].1.off, [off]);
 }
 
 #[test]
@@ -860,6 +864,35 @@ fn a_record_with_low_provenance_loses_the_block_on_opening() {
         assert!(all[0].1.contributes.blocks.is_empty(), "{provenance:?}");
         assert!(!may_draw_mermaid(tmp.path(), "diagrams-one"));
     }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn one_tisty_did_not_review_draws_it_only_once_the_person_says_so() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut files = files_of("diagrams-one");
+    let manifest = String::from_utf8(drawing_manifest("diagrams-one")).unwrap();
+    let next = manifest.replace(r#""api":"1.0.0""#, r#""api":"1.1.0""#);
+    assert_ne!(next, manifest);
+    files.insert("manifest.json".to_owned(), next.into_bytes());
+    write_package(tmp.path(), "diagrams-one", &files);
+    let mut record = record_for("diagrams-one", &files);
+    record.api = "1.1.0".to_owned();
+    record.provenance = Provenance::Loose;
+    record.declared = vec![grant("ui.blocks")];
+    record.granted = vec![grant("ui.blocks")];
+    write_record(tmp.path(), "diagrams-one", &record);
+
+    assert!(may_draw_mermaid(tmp.path(), "diagrams-one"));
+    let drawn = |chosen: Option<&str>| {
+        let mut all = opened_ones(tmp.path());
+        assert!(all[0].1.draws_mermaid);
+        drawn_by_one(tmp.path(), &mut all, chosen, &as_it_says, |_| true);
+        assert!(!all[0].1.lent_everywhere);
+        languages_of(&all[0].1).len()
+    };
+    assert_eq!(drawn(None), 0);
+    assert_eq!(drawn(Some("diagrams-one")), 2);
 }
 
 #[test]

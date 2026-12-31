@@ -75,10 +75,21 @@ interface Answering {
   // What keeps the yes waiting: the ids of what is still to be read whole, and whether it is.
   readonly reads?: string;
   readonly unread?: boolean;
+  /** What was chosen along with the yes. */
+  readonly marked?: readonly string[];
   readonly beside?: ReactNode;
 }
 
-export function Answers({ answer, yes, no: refusal, foot, reads, unread, beside }: Answering) {
+export function Answers({
+  answer,
+  yes,
+  no: refusal,
+  foot,
+  reads,
+  unread,
+  marked = [],
+  beside,
+}: Answering) {
   const { ready, busy, spent, no, yes: said } = answer;
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -102,7 +113,7 @@ export function Answers({ answer, yes, no: refusal, foot, reads, unread, beside 
           className={strong}
           disabled={!ready || unread}
           aria-describedby={reads}
-          onClick={() => said([])}
+          onClick={() => said(marked)}
         >
           {yes}
         </button>

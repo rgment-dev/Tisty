@@ -354,7 +354,7 @@ fn rounded(set: &Set) -> bool {
 }
 
 // Registers the hook for claude-code in the fake home, as a yes from the person would.
-fn registered(set: &mut Set) {
+pub(crate) fn registered(set: &mut Set) {
     written(set, &body("guard.sh", &["claude-code"], SCRIPT));
     approved(set).unwrap();
 }
@@ -587,7 +587,7 @@ fn holds(set: &Set, step: &str) -> Runs {
     now
 }
 
-fn take(set: &Set) {
+pub(crate) fn take(set: &Set) {
     let one = the_original(set);
     assert_eq!(one.state, "offer", "{one:?}");
     let shown = taken_out(
@@ -699,7 +699,7 @@ fn a_no_to_putting_back_is_the_only_way_to_leave_nothing_running() {
 }
 
 // An entry Tisty cannot write back: its agent is one no catalogue knows.
-fn stuck_out(set: &Set) {
+pub(crate) fn stuck_out(set: &Set) {
     let mut kept = ledger(set);
     kept.brought_mut(&set.file).unwrap().from[0].agent = "nobody".to_string();
     kept.keep(set.room.session.paths.data()).unwrap();

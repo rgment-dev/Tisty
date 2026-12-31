@@ -74,6 +74,15 @@ describe("a document with a diagram whose plugin is not open", () => {
     await waitFor(() => expect(core.asked).toContain("plugin_turn_on"));
   });
 
+  it("says nothing while another draws them, though not in every document", async () => {
+    render(sheet(WITH));
+    act(() => setOpen([{ ...diagramsOpen, id: "other", lentEverywhere: false }]));
+    await act(async () => {});
+
+    expect(said()).toBeNull();
+    expect(core.asked).not.toContain("plugins_listed");
+  });
+
   it("says nothing where no plugin that draws them is installed", async () => {
     core.installed = null;
     render(sheet(WITH));

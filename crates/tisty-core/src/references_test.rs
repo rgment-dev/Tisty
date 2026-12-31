@@ -384,6 +384,89 @@ fn an_address_with_a_key_says_so_to_whoever_puts_it() {
     assert!(holds_a_key("https://example.com/search?session=fall"));
 }
 
+fn led(change: impl FnOnce(&mut Reference)) -> Reference {
+    let mut one = Reference {
+        id: Ulid::nil(),
+        step: None,
+        kind: "other".to_owned(),
+        target: None,
+        title: None,
+        repo: None,
+        branch: None,
+        commit: None,
+        agent: None,
+        session: None,
+        computer: None,
+        notes: Vec::new(),
+        at: Timestamp::UNIX_EPOCH,
+        by: me(),
+        via: None,
+        again: None,
+    };
+    change(&mut one);
+    one
+}
+
+#[test]
+fn only_a_page_of_the_web_with_no_key_a_whole_commit_or_a_branch_goes_out() {
+    let out = |target: &str| lets_out(&led(|one| one.target = Some(target.to_owned())));
+    for page in [WEB, PR, "http://example.com", "HTTPS://Example.com/a#b"] {
+        assert!(out(page), "{page}");
+    }
+    for kept in [
+        r"C:\x",
+        "C:/x",
+        "/home/x",
+        "~/x",
+        r"\\server\x",
+        "file:///x",
+        "file://server/x",
+        "vscode://file/C:/x",
+        "attachments/plan-1a2b3c4d.pdf",
+        "tisty://doc/pc-1",
+        "notes.md",
+        "",
+        "https://bob@example.com/spec",
+        "https://bob:secret@example.com/spec",
+        "https://example.com/search?session=fall",
+        "https://example.com/ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+    ] {
+        assert!(!out(kept), "{kept}");
+    }
+    assert!(lets_out(&led(|one| one.commit = Some(HASH.to_owned()))));
+    assert!(!lets_out(&led(|one| one.commit = Some("C:/x".to_owned()))));
+    let branch = |said: &str| lets_out(&led(|one| one.branch = Some(said.to_owned())));
+    assert!(branch("feat/one"));
+    for kept in ["/home/x", r"C:\x", "~/x", " feat/one"] {
+        assert!(!branch(kept), "{kept}");
+    }
+    assert!(lets_out(&led(|one| one.title = Some("said".to_owned()))));
+}
+
+#[test]
+fn a_repository_goes_out_only_as_the_web_names_it() {
+    let out = |said: &str| repo_out(&led(|one| one.repo = Some(said.to_owned())));
+    assert_eq!(
+        out("github.com/owner/repo").as_deref(),
+        Some("github.com/owner/repo")
+    );
+    for folder in [
+        r"C:\code\repo",
+        "C:/code/repo",
+        "/home/me/repo",
+        "~/code/repo",
+        r"\\server\code\repo",
+        "file:///home/me/repo",
+        "../code/repo",
+        "./code/repo",
+        "code/me/repo",
+        "repo",
+    ] {
+        assert_eq!(out(folder), None, "{folder}");
+    }
+    assert_eq!(repo_out(&led(|_| {})), None);
+}
+
 #[test]
 fn a_session_takes_no_title_from_its_branch() {
     let mut log = log();

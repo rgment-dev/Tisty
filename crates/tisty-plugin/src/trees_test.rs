@@ -105,10 +105,12 @@ fn a_tree_asks_for_its_permission() {
 
 #[test]
 fn only_a_folder_of_tistys_own_takes_a_tree_and_only_one() {
-    assert_eq!(
-        why(with(|one| one["root"] = json!("Work"))),
-        "its root is not a folder of Tisty's own"
-    );
+    for root in ["Work", "type"] {
+        assert_eq!(
+            why(with(|one| one["root"] = json!(root))),
+            "its root is not a folder of Tisty's own"
+        );
+    }
     let more: Vec<Value> = (0..=MOST)
         .map(|n| {
             let mut one = tree();

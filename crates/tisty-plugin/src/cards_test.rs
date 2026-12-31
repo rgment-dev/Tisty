@@ -319,6 +319,85 @@ fn a_card_of_the_folders_the_person_gives_asks_to_read_none_of_them() {
 }
 
 #[cfg(tisty_flag = "plugin_api_next")]
+fn over(kind: Value) -> Value {
+    let mut said = card("recipe");
+    said["root"] = json!("type");
+    said["kind"] = kind;
+    said
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_card_over_a_type_of_document_says_which_and_there_is_one_to_each() {
+    let permissions = [asking(PERMISSION)];
+    let read = read_with(&permissions, &[over(json!("diary"))]).unwrap();
+    let one = &read.contributes.cards[0];
+    assert_eq!(
+        (one.root, one.kind.as_deref()),
+        (Stands::Type, Some("diary"))
+    );
+
+    let mut other = over(json!("cookbook/recipe"));
+    other["id"] = json!("other");
+    let both = [over(json!("diary")), other.clone()];
+    assert_eq!(
+        read_with(&permissions, &both)
+            .unwrap()
+            .contributes
+            .cards
+            .len(),
+        2
+    );
+    other["kind"] = json!("diary");
+    let twice = [over(json!("diary")), other];
+    assert_eq!(
+        why(read_with(&permissions, &twice)),
+        "its type already has a card"
+    );
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_card_over_a_type_said_wrong_is_refused() {
+    let mut named = card("client");
+    named["root"] = json!("chosen");
+    named["kind"] = json!("diary");
+    for (said, reason) in [
+        (over(Value::Null), "it says no type of document in kind"),
+        (
+            over(json!("folder:agents")),
+            "its kind is not the name of a type",
+        ),
+        (
+            over(json!("notebook/recipe")),
+            "it is over a type the plugin does not declare",
+        ),
+        (named, "only a card whose root is type says a kind"),
+    ] {
+        assert_eq!(why(read_with(&[asking(PERMISSION)], &[said])), reason);
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn a_card_over_a_type_of_document_changes_nothing_around_it() {
+    for (field, value) in [
+        ("panel", json!("shown")),
+        ("hides", json!(["move"])),
+        ("shows", json!(["proposal"])),
+        ("reading", json!(true)),
+    ] {
+        let mut said = over(json!("diary"));
+        said[field] = value;
+        assert_eq!(
+            why(read_with(&[asking(PERMISSION)], &[said])),
+            "it changes more than its card over a type of document",
+            "{field}"
+        );
+    }
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
 #[test]
 fn a_card_of_a_folder_of_the_persons_changes_nothing_around_it() {
     for (field, value) in [

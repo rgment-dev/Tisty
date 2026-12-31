@@ -129,6 +129,7 @@ pub(super) fn meant(book: &Book, one: &Thing, emptied: usize) -> Meant {
     let text = text.unwrap_or_else(|| b"-".to_vec());
     let base = book
         .row(&one.at)
+        .filter(|row| !row.came)
         .filter(|row| row.doc == one.doc || there.as_ref() == Some(&row.file))
         .map(|row| anew(row, one, &here));
     let drift = drift(base.as_ref(), &here, there.as_deref(), text);

@@ -163,7 +163,12 @@ pub fn without(kind: Kind, text: &str, name: &str) -> Option<String> {
     taken_away(kind, text, name, None)
 }
 
-fn taken_away(kind: Kind, text: &str, name: &str, before: Option<&str>) -> Option<String> {
+pub(super) fn taken_away(
+    kind: Kind,
+    text: &str,
+    name: &str,
+    before: Option<&str>,
+) -> Option<String> {
     let (mark, root) = (mark(name), root(kind, name));
     let marked = marked(kind, &mark, root.as_deref());
     let kept = hooks::listed_before(kind, root.as_deref(), before);

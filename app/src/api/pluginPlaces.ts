@@ -58,6 +58,10 @@ export const pluginPlacedAt = (
   file: string | null,
 ): Promise<string | null> => invoke("plugin_placed_at", { id, place, file });
 
+/** Shows it in the folder it is in, never opening it. */
+export const pluginPlacedShow = (id: string, place: string, file: string | null): Promise<void> =>
+  invoke("plugin_placed_show", { id, place, file });
+
 export const pluginPlacedForget = (id: string, place: string): Promise<void> =>
   invoke("plugin_placed_forget", { id, place });
 

@@ -321,7 +321,7 @@ fn a_plugins_frame_holds_its_own_players_and_no_other_page() {
         "tisty-plugin://localhost/other/@player/Zk3_uQ-9",
         "tisty-plugin://localhost/@played/Zk3_uQ-9",
         "tisty-plugin://localhost/demo/@players.html",
-        "tisty-plugin://localhost/demo/@media/Zk3_uQ-9",
+        "tisty-plugin://localhost/@media/demo/Zk3_uQ-9",
     ] {
         assert_eq!(
             by_the_plugin(url),

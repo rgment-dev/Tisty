@@ -71,7 +71,7 @@ const CHANGES = { items: [{ id: "t1", change: "created" }], more: false };
 const saved = (...kinds: unknown[]) => ({
   kinds,
   tasks: { "hearing-plugin": CHANGES },
-  docs: ["hearing-plugin"],
+  docs: { "hearing-plugin": { items: [], more: true } },
 });
 
 describe("hearing the core", () => {
@@ -168,8 +168,8 @@ describe("hearing the core", () => {
     const one = plugin(["docs"]);
     hall.join("one", one.listener);
     await nap(20);
-    told("saved", { kinds: ["docs"], tasks: {}, docs: ["another-plugin"] });
-    told("saved", { kinds: ["docs"], tasks: {}, docs: [] });
+    told("saved", { kinds: ["docs"], tasks: {}, docs: { "another-plugin": CHANGES } });
+    told("saved", { kinds: ["docs"], tasks: {}, docs: {} });
     await nap(30);
     expect(one.seen).toEqual([]);
   });

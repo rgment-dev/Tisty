@@ -6,6 +6,7 @@ fn line(name: &str) -> Line {
         name: name.to_string(),
         vars: BTreeMap::new(),
         answers: Vec::new(),
+        about: None,
     }
 }
 
@@ -87,6 +88,7 @@ fn a_table_names_each_end_once_and_goes_by_something_when_it_repeats() {
         errors: Answer::Nothing,
         code: None,
         repeat: None,
+        stops: false,
     };
     let with = |rows| {
         let mut one = line("a");
@@ -118,6 +120,9 @@ fn a_table_names_each_end_once_and_goes_by_something_when_it_repeats() {
         });
         with(vec![again])
     };
+    let mut about = line("a");
+    about.about = Some(String::new());
+    assert_eq!(of(vec![about]).amiss(), Some("about"));
     assert!(named("ñ".repeat(NAME_AT_MOST)) && !named("ñ".repeat(NAME_AT_MOST + 1)));
     let mut long = row(On::Late);
     long.output = Answer::Text {

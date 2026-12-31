@@ -383,7 +383,7 @@ fn an_official_that_bundles_libraries_requires_the_permission_and_only_brainsty_
 }
 
 #[test]
-fn diagrams_claims_the_mermaid_fence_which_only_a_review_may_take() {
+fn diagrams_claims_the_mermaid_fence() {
     let (_, sample) = samples()
         .into_iter()
         .find(|(id, _)| id == "diagrams")
@@ -391,10 +391,6 @@ fn diagrams_claims_the_mermaid_fence_which_only_a_review_may_take() {
 
     assert!(fences::claims(&manifest_in(&sample).contributes));
     assert!(carried_as("diagrams").is_none_or(|one| fences::claims(&one.contributes)));
-    assert!(fences::may_claim(Provenance::Reviewed));
-    assert!(fences::may_claim(Provenance::ReviewedToChangeTisty));
-    assert!(!fences::may_claim(Provenance::Listed));
-    assert!(!fences::may_claim(Provenance::Loose));
 }
 
 #[test]

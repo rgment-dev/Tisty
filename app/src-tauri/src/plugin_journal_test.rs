@@ -414,8 +414,11 @@ fn a_record_is_given_with_every_field() {
     d.at = Some(at);
     let id = record_as(&mut state, mine, &person(), None, d);
 
-    let cards = records_of(&state, mine);
+    let mut cards = records_of(&state, mine);
 
+    let named = cards["items"][0].as_object_mut().unwrap().remove("type");
+    let next = cfg!(tisty_flag = "plugin_api_next").then(|| json!("pr"));
+    assert_eq!(named, next);
     assert_eq!(
         cards,
         json!({"next": null, "items": [{
@@ -733,20 +736,6 @@ fn a_plugin_is_told_by_plugin_with_its_own_id_as_client() {
 }
 
 #[test]
-fn a_via_that_only_looks_like_a_plugin_from_a_person_is_still_the_person() {
-    let mut state = seated();
-    let mine = task(&mut state, "pay the rent", None);
-    let via = through_plugin("kanban-board");
-    let add = LogAdd::new(Ulid::generate(), "typed by hand");
-    note_as(&mut state, mine, &person(), Some(&via), add);
-
-    let page = notes_of(&state, mine, json!({})).unwrap();
-
-    assert_eq!(page["items"][0]["by"], "person");
-    assert_eq!(page["items"][0]["via"], Value::Null);
-}
-
-#[test]
 fn no_answer_holds_the_id_of_a_device() {
     let mut state = seated();
     let mine = task(&mut state, "pay the rent", None);
@@ -1003,4 +992,19 @@ fn an_after_that_is_no_note_of_the_task_names_after() {
             "{after}"
         );
     }
+}
+
+#[test]
+fn what_a_plugin_writes_is_its_own_whoever_signs_for_it() {
+    let state = seated();
+    let through = through_plugin("kanban-board");
+
+    for who in [agent(), person()] {
+        let by = Some(&who);
+        assert_eq!(author(&state, by, Some(&through)), Author::Plugin);
+        let named = client(&state, by, Some(&through));
+        assert_eq!(named.as_deref(), Some("kanban-board"));
+    }
+    assert_eq!(author(&state, Some(&person()), None), Author::Person);
+    assert_eq!(author(&state, Some(&agent()), Some("codex")), Author::Agent);
 }

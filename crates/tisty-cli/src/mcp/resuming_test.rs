@@ -744,3 +744,17 @@ fn a_step_dropped_is_still_said_dropped_even_beside_added_steps() {
     assert_eq!(moved_by_taking_a_step_off(true, true), "1 step dropped");
     assert_eq!(moved_by_taking_a_step_off(true, false), "1 step dropped");
 }
+
+#[test]
+fn what_a_plugin_did_from_the_persons_computer_is_told_as_the_plugins() {
+    let state = State::default();
+    let (by, me) = (DeviceId("laptop".into()), DeviceId("agent_a".into()));
+    let through = tisty_core::agent::through_plugin("kanban-board");
+    let said = |via| whose(&state, &by, via, at("16:00"), &me);
+
+    assert_eq!(said(None).as_deref(), Some("the person"));
+    assert_eq!(
+        said(Some(&through)).as_deref(),
+        Some("the plugin kanban-board")
+    );
+}

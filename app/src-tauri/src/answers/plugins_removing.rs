@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 #[cfg(tisty_flag = "plugin_api_next")]
-use super::{kept, left, name_of};
+use super::{kept, left, mermaid_forgotten, name_of};
 use super::{record_of, removed};
 use crate::viewing::plugin_setup::{self, Changed};
 use crate::{Answer, Refusal, Session, held};
@@ -36,6 +36,8 @@ pub fn plugin_remove(
     let _ = everywhere;
     #[cfg(tisty_flag = "plugin_api_next")]
     crate::plugin_next::clock::forget(&app, &record.id).map_err(|_| Refusal::of("unwritable"))?;
+    #[cfg(tisty_flag = "plugin_api_next")]
+    mermaid_forgotten(&session, &record.id)?;
     #[cfg(tisty_flag = "plugin_api_next")]
     let (texts, name) = (
         crate::plugin_next::drafts::held_by(&paths, &record.id).unwrap_or_default(),

@@ -6,6 +6,12 @@ import { handless } from "../plugins/gesture";
 import { answersKeys, KEYS_SAID } from "../plugins/keyed";
 import { forgetLacking, useLacking } from "../plugins/lacking";
 import { API_VERSION } from "../plugins/served";
+import { onSettings, SETTINGS_METHOD, SETTINGS_PERMISSION } from "../plugins/settingsTold";
+
+vi.mock("../plugins/settingsTold", async (original) => ({
+  ...(await original<typeof import("../plugins/settingsTold")>()),
+  onSettings: vi.fn(() => () => undefined),
+}));
 
 const wiring = () => ({ methods: {}, grants: new Map() });
 
@@ -110,6 +116,20 @@ describe("mountPlugin", () => {
       wiring(),
     );
     expect(frame.src).toBe("http://tisty-plugin.localhost/abc/ui/app.html");
+  });
+
+  it("tells a page of its settings from when it is given them, though it was there before", () => {
+    const into = document.createElement("div");
+    const { grants, methods } = wiring();
+    const { bridge } = mountPlugin(into, { id: "abc", page: "view" }, { grants, methods });
+    const changed = vi.mocked(onSettings).mock.lastCall?.[1];
+    const call = vi.spyOn(bridge, "call").mockResolvedValue(null);
+    changed?.();
+    expect(call).not.toHaveBeenCalled();
+
+    grants.set(SETTINGS_PERMISSION, { permission: SETTINGS_PERMISSION });
+    changed?.();
+    expect(call.mock.calls.map(([method]) => method)).toEqual([SETTINGS_METHOD]);
   });
 
   it("refuses to mount a plugin with a bad id", () => {

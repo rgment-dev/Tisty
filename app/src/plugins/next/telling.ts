@@ -1,4 +1,4 @@
-import { BridgeRefusal, CALL_TIMEOUT_MS } from "../bridge";
+import { type Bridge, BridgeRefusal, CALL_TIMEOUT_MS } from "../bridge";
 import type { PluginFrame } from "../frame";
 import { faultOf, reopened } from "../health";
 import { openPlugins } from "../host";
@@ -22,31 +22,46 @@ export interface Heard {
 
 const NONE: Heard = { many: 0, silent: false };
 
-/** Tells the page of a plugin, opened out of sight when it is not, each of these in turn, until one is not heard. */
-export async function tells(
+/** The page of a plugin, opened out of sight when it is not, and held while it is asked. With no page, `none`. */
+export async function onPage<T>(
   { hold, placed }: Pages,
   plugin: string,
-  method: string,
-  each: readonly object[],
-): Promise<Heard> {
+  ask: (bridge: Bridge) => Promise<T>,
+  none: () => T,
+): Promise<T> {
   const here = () => openPlugins().some((one) => one.id === plugin);
   if (!here()) await reopened().catch(() => undefined);
-  if (!here()) return NONE;
+  if (!here()) return none();
   const release = hold(plugin);
   try {
     const bridge = (await placed(plugin))?.frame.bridge;
-    if (!bridge || bridge.stopped) return NONE;
-    for (const [many, told] of each.entries())
-      try {
-        const within = bridge.heard ? CALL_TIMEOUT_MS : OPENING_MS;
-        await tended(plugin, bridge.call(method, told, within));
-      } catch (error) {
-        if (unheard(error)) return { many, silent: false };
-        // Each silence counts against the plugin, so one slow moment is not asked about again with the next.
-        if (faultOf(error)) return { many, silent: true };
-      }
-    return { many: each.length, silent: false };
+    return !bridge || bridge.stopped ? none() : await ask(bridge);
   } finally {
     release();
   }
 }
+
+/** Tells the page of a plugin each of these in turn, until one is not heard. */
+export const tells = (
+  pages: Pages,
+  plugin: string,
+  method: string,
+  each: readonly object[],
+): Promise<Heard> =>
+  onPage(
+    pages,
+    plugin,
+    async (bridge) => {
+      for (const [many, told] of each.entries())
+        try {
+          const within = bridge.heard ? CALL_TIMEOUT_MS : OPENING_MS;
+          await tended(plugin, bridge.call(method, told, within));
+        } catch (error) {
+          if (unheard(error)) return { many, silent: false };
+          // Each silence counts against the plugin, so one slow moment is not asked about again with the next.
+          if (faultOf(error)) return { many, silent: true };
+        }
+      return { many: each.length, silent: false };
+    },
+    () => NONE,
+  );

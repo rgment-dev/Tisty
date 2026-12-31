@@ -15,4 +15,8 @@ impl Distros for Current {
     fn owned_by(&self, _: &str, _: &DistroHome) -> bool {
         false
     }
+
+    fn starts(&self, _: &str) -> bool {
+        false
+    }
 }
