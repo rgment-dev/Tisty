@@ -129,6 +129,59 @@ const NEVER_BEGINS: [&str; 22] = [
     "R_PROFILE",
 ];
 
+// What Tisty's own programs read, as they run or as they are built: a script may call one of them.
+const TISTY_READS: [&str; 38] = [
+    "TISTY_ALL_OFFICIALS",
+    "TISTY_BUILD",
+    "TISTY_CACHE",
+    "TISTY_CLOUD_POLICY_KEY",
+    "TISTY_COMPILER_LOG",
+    "TISTY_CONFIG",
+    "TISTY_DATA",
+    "TISTY_FEED_KEY",
+    "TISTY_FEED_PQ_KEY",
+    "TISTY_FEED_PQ_KEY_SPARE",
+    "TISTY_FLAGS",
+    "TISTY_GIT_READ_MS",
+    "TISTY_GIT_WAIT_MS",
+    "TISTY_GOOGLE_ANDROID_CLIENT_ID",
+    "TISTY_GOOGLE_CLIENT_ID",
+    "TISTY_GOOGLE_CLIENT_SECRET",
+    "TISTY_GUARD_AGENT",
+    "TISTY_GUARD_LEASH",
+    "TISTY_GUARD_OF",
+    "TISTY_HANDED_FROM",
+    "TISTY_ISOLATION_OUT",
+    "TISTY_ISOLATION_PROBE",
+    "TISTY_ISOLATION_TRIAL",
+    "TISTY_LOG",
+    "TISTY_MAPS",
+    "TISTY_MICROSOFT_CLIENT_ID",
+    "TISTY_PATH",
+    "TISTY_PROFILE",
+    "TISTY_REAL_GUARD",
+    "TISTY_SEEN",
+    "TISTY_UPLOAD_KEYSTORE",
+    "TISTY_UPLOAD_KEY_ALIAS",
+    "TISTY_UPLOAD_KEY_PASSWORD",
+    "TISTY_UPLOAD_STORE_PASSWORD",
+    "TISTY_VERSION_CODE",
+    "TISTY_VERSION_NAME",
+    OWNER_VAR,
+    WITHIN_VAR,
+];
+const GIVEN_BEGINS: &str = "TISTY_";
+
+/// Whether a script run once may be given a value under that name: one that only a script reads.
+pub fn may_be_given(name: &str) -> bool {
+    let plain = |one: u8| one.is_ascii_uppercase() || one.is_ascii_digit() || one == b'_';
+    let rest = name.strip_prefix(GIVEN_BEGINS).unwrap_or_default();
+    !rest.is_empty()
+        && name.len() <= NAME_AT_MOST
+        && rest.bytes().all(plain)
+        && !TISTY_READS.contains(&name)
+}
+
 // One that says where code is loaded from would let an author run more than the person read.
 fn fits_var(name: &str) -> bool {
     let plain = |one: u8| one.is_ascii_uppercase() || one.is_ascii_digit() || one == b'_';

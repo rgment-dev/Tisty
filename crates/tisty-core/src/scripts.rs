@@ -24,7 +24,7 @@ mod standing;
 
 pub use calling::{MARKS, known_agent, marked_agent};
 pub use distro::{Distro, leads_into};
-pub use manner::{Line, Manner};
+pub use manner::{Line, Manner, may_be_given};
 pub use shells::{Written, written as written_for_shells};
 pub use standing::{Earlier, Standing, State, earlier, standing};
 
@@ -780,14 +780,19 @@ pub fn ready(home: &Path, cache: &Path, approval: &Approval, line: &Line) -> Res
 }
 
 /// What the person lets run a single time, by the very program they were told: no yes to it is kept.
-pub fn once(cache: &Path, wanted: &Wanted, runner: Option<Runner>) -> Result<Ready, NotRun> {
+pub fn once(
+    cache: &Path,
+    wanted: &Wanted,
+    runner: Option<Runner>,
+    vars: BTreeMap<String, String>,
+) -> Result<Ready, NotRun> {
     let approval = Approval {
         runner,
         ..approved(wanted, jiff::Timestamp::now())
     };
     in_its_place(&approval)?;
     let checked = runnable(&approval, wanted.script.clone().into_bytes())?;
-    laid(cache, &approval, checked, BTreeMap::new())
+    laid(cache, &approval, checked, vars)
 }
 
 fn laid(

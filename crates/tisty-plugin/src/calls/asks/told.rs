@@ -44,7 +44,7 @@ impl Described for NoticesShow {
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const RUNS: &str = "They read it whole every time, and a yes is never remembered. It reads no input and runs in an empty folder of its own. When it ends, or the plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const RUNS: &str = "They read it whole every time, with what it is sent and the folder it works in, and a yes is never remembered. When it ends, or the plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose. A password or a key in what it is sent is told to the person, who decides, and never to the plugin.";
+const RUNS: &str = "They read it whole every time, with what it is sent, its variables and the folder it works in, and a yes is never remembered. When it ends, or the plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose. A password or a key in what it is sent is told to the person, who decides, and never to the plugin.";
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const NOT_RUN: &str =
     "This computer has nothing that runs that kind of script. It is told before anyone is asked.";
@@ -57,7 +57,12 @@ const TOO_BIG: &str = "The script passes 64 KB, or what it is sent passes 1 MB."
 #[cfg(not(tisty_flag = "plugin_api_next"))]
 const UNFIT: &str = "The script holds a password or a key Tisty knows, or ends a line in a way the person would not see.";
 #[cfg(tisty_flag = "plugin_api_next")]
-const UNFIT: &str = "The script holds a password or a key Tisty knows, or ends a line in a way the person would not see; or its place is no folder, or nothing there runs a script of that kind.";
+const UNFIT: &str = "The script or one of its variables holds a password or a key Tisty knows, or the script ends a line in a way the person would not see; or its place is no folder, or nothing there runs a script of that kind.";
+#[cfg(not(tisty_flag = "plugin_api_next"))]
+const INVALID: &str =
+    "The name is not one a script can have, the script is empty, or the time is out of its limits.";
+#[cfg(tisty_flag = "plugin_api_next")]
+const INVALID: &str = "The name is not one a script can have, the script is empty, the time is out of its limits, or a variable has a name or a text that vars does not take.";
 
 impl Described for ProcessesRun {
     const ASKS_THE_PERSON: bool = true;
@@ -74,10 +79,7 @@ impl Described for ProcessesRun {
                 Refused::Denied,
                 "The plugin lacks the permission, or asked without a click of the person or a command they ran.",
             ),
-            (
-                Refused::Invalid,
-                "The name is not one a script can have, the script is empty, or the time is out of its limits.",
-            ),
+            (Refused::Invalid, INVALID),
             (Refused::Missing, NOT_RUN),
             (Refused::TooBig, TOO_BIG),
             (Refused::Unfit, UNFIT),
@@ -129,13 +131,14 @@ impl Described for ProcessesRun {
             },
             #[cfg(tisty_flag = "plugin_api_next")]
             Example {
-                name: "One that is sent something in a folder of the person's, and answers",
+                name: "One that is sent something and a variable in a folder of the person's, and answers",
                 args: json!({
                     "name": "count.sh",
                     "script": "wc -l\n",
                     "input": "milk\nbread\n",
                     "output": true,
                     "place": "archive",
+                    "vars": { "TISTY_HOOK_EVENT": "PreToolUse" },
                 }),
                 value: ProcessEnded {
                     answer: Answer::Done,

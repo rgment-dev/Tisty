@@ -952,11 +952,11 @@ export interface TistyMethods
   "permissions.check": { args: PermissionsCheckArgs; value: Lacking };
   /**
    * Asks the person to run a script once on this computer. They read it whole every time, with what
-   * it is sent and the folder it works in, and a yes is never remembered. When it ends, or the
-   * plugin or Tisty does, Tisty ends what it started too, but for what steps out on purpose. A
-   * password or a key in what it is sent is told to the person, who decides, and never to the
-   * plugin. Permission `processes.run` (critical). Part of it needs `platform.wsl` (critical) too.
-   * Since 1.0.
+   * it is sent, its variables and the folder it works in, and a yes is never remembered. When it
+   * ends, or the plugin or Tisty does, Tisty ends what it started too, but for what steps out on
+   * purpose. A password or a key in what it is sent is told to the person, who decides, and never
+   * to the plugin. Permission `processes.run` (critical). Part of it needs `platform.wsl`
+   * (critical) too. Since 1.0.
    */
   "processes.run": { args: ProcessesRunArgs; value: ProcessEnded };
   /**

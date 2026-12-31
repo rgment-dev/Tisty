@@ -411,9 +411,16 @@ describe("a script is run by whoever read it to the end", () => {
 
   it("says the folder it works in, what it is sent and that the plugin reads its words", async () => {
     const at = "/home/ana/archive";
-    const works = { ...to, at, leads: null, distro: "Ubuntu", user: "root", output: true };
+    const vars = { TISTY_HOOK_EVENT: "Stop" };
+    const works = { ...to, at, leads: null, distro: "Ubuntu", user: "root", output: true, vars };
     const { dialog } = await ask({ to: works, items: [script, item({ what: "input", name: "" })] });
-    for (const said of [at, "Ubuntu", t("pluginScriptRoot"), t("pluginRunOutput")])
+    for (const said of [
+      at,
+      "Ubuntu",
+      t("pluginScriptRoot"),
+      t("pluginRunOutput"),
+      "TISTY_HOOK_EVENT=Stop",
+    ])
       expect(dialog.textContent).toContain(said);
     expect(see(t("pluginRunInput"))).toBeTruthy();
   });

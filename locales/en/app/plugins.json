@@ -810,6 +810,7 @@
   "pluginRunUnseen": "Go to the end of the script to be able to accept.",
   "pluginRunSeen": "You reached the end of the script: you can accept now.",
   "pluginRunOutput": "The plugin will also read everything the script writes.",
+  "pluginRunVars": "The plugin gives it these variables, which the script can use as it likes:",
   "pluginRunInput": "What the script is sent",
   "pluginRunInputWhy": "The plugin wrote it. The script can use it as it likes, and can run it too.",
   "pluginRunInputSecret": "Tisty recognised a key in what the script is sent, and cannot know where the script sends it.",

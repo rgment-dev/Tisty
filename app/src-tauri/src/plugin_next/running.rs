@@ -1,5 +1,6 @@
-//! What a script run once has beside its own words: what it is sent, the folder it works in and what of it comes back.
+//! What a script run once has beside its own words: what it is sent and given, the folder it works in and what of it comes back.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Instant;
 
@@ -9,10 +10,10 @@ use tisty_core::api::programs::scripts::{self, Distro, Manner, NotRun, Place, Ru
 use tisty_core::paths::Paths;
 use tisty_core::processes::{self, Held, Output};
 use tisty_plugin::bridge::holds;
-use tisty_plugin::calls::asks::{ProcessOutput, RUN_CARRIES};
+use tisty_plugin::calls::asks::{ProcessOutput, RUN_CARRIES, RunVars};
 use tisty_plugin::calls::docs::Body;
 use tisty_plugin::calls::things::LONGEST_PLACE;
-use tisty_plugin::calls::{Fault, Maybe, Refused, Text};
+use tisty_plugin::calls::{Cause, Fault, Maybe, Refused, Text};
 use tisty_plugin::record::Installed;
 
 use super::scripts::{WSL, given, known_secret, leads, runs_with, still_given, told_at};
@@ -28,6 +29,7 @@ pub struct More {
     pub input: Option<String>,
     output: bool,
     place: Option<String>,
+    vars: Option<BTreeMap<String, String>>,
     at: Option<At>,
 }
 
@@ -60,6 +62,7 @@ impl More {
         input: Maybe<String>,
         output: Maybe<bool>,
         place: Maybe<Text<LONGEST_PLACE>>,
+        vars: Maybe<RunVars>,
     ) -> Result<Self, Fault> {
         if input.0.as_ref().is_some_and(|one| one.len() > RUN_CARRIES) {
             return Err(Refused::TooBig.into());
@@ -68,6 +71,7 @@ impl More {
             input: input.0,
             output: output.0.unwrap_or_default(),
             place: place.0.map(|one| one.as_str().to_owned()),
+            vars: vars.0.map(given_to).transpose()?,
             at: None,
         })
     }
@@ -81,6 +85,7 @@ impl More {
             (self.input.is_some(), "input"),
             (self.output, "output"),
             (self.place.is_some(), "place"),
+            (self.vars.is_some(), "vars"),
         ];
         all.into_iter().find(|(asked, _)| *asked).map(|one| one.1)
     }
@@ -96,7 +101,7 @@ impl More {
         let at = self.at.as_ref().map(|at| &at.wanted);
         let place = at.and_then(|one| one.place.as_ref()).map(told_at);
         let distro = at.and_then(|one| one.distro.as_ref()).map(|one| &one.id);
-        Some(serde_json::json!([self.input, self.output, place, distro]).to_string())
+        Some(serde_json::json!([self.input, self.output, place, distro, self.vars]).to_string())
     }
 
     pub fn works(&self) -> Works {
@@ -109,6 +114,7 @@ impl More {
             distro: distro.map(|one| one.name.clone()),
             user: distro.map(|one| one.user.clone()),
             output: self.output,
+            vars: self.vars.clone().unwrap_or_default(),
         }
     }
 
@@ -119,6 +125,33 @@ impl More {
             secret_in_input: self.input.as_deref().is_some_and(known_secret),
         }
     }
+}
+
+fn given_to(vars: RunVars) -> Result<BTreeMap<String, String>, Fault> {
+    let vars: BTreeMap<_, _> = vars
+        .0
+        .into_iter()
+        .map(|(name, said)| (name, said.into_string()))
+        .collect();
+    let fits = |(name, said): (&String, &String)| scripts::may_be_given(name) && seen_whole(said);
+    if !vars.iter().all(fits) {
+        return Err(Fault::invalid("vars"));
+    }
+    // Each by itself and all as a script would write them: short ones are known only by being several.
+    let lines: Vec<_> = vars
+        .iter()
+        .map(|(name, said)| format!("{name}={said}"))
+        .collect();
+    let mut each = vars.values().chain(&lines);
+    match each.any(|one| known_secret(one)) || known_secret(&lines.join("\n")) {
+        true => Err(Refused::For(Cause::Secret).into()),
+        false => Ok(vars),
+    }
+}
+
+fn seen_whole(said: &str) -> bool {
+    let breaks = |one: char| one.is_control() || matches!(one, '\u{2028}' | '\u{2029}');
+    !said.is_empty() && said.trim() == said && !said.contains(breaks)
 }
 
 /// The same script, in the folder the person gave under the name it asks for.
@@ -180,8 +213,9 @@ pub fn run(
             return Err(Refused::Changed);
         }
     }
+    let vars = asked.more.vars.clone().unwrap_or_default();
     let runner = Runner::of(&wanted.name, wanted.distro.as_ref());
-    let ready = scripts::once(paths.cache(), &wanted, runner).map_err(|why| not_run(&why))?;
+    let ready = scripts::once(paths.cache(), &wanted, runner, vars).map_err(|why| not_run(&why))?;
     if stopped() {
         return Err(Refused::Cancelled);
     }

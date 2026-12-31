@@ -473,7 +473,7 @@ export type BlockAsked =
 export const pluginBlock = (asked: BlockAsked): Promise<string | null> =>
   invoke("plugin_block", { asked });
 
-/** Where a script runs when it is not an empty folder of Tisty's, and whether its plugin reads what it writes. */
+/** Where a script runs when it is not an empty folder of Tisty's, whether its plugin reads what it writes and what it is given. */
 export interface RunWorks {
   readonly at?: string | null;
   /** Where that leads, when a link is on the way. */
@@ -481,6 +481,7 @@ export interface RunWorks {
   readonly distro?: string | null;
   readonly user?: string | null;
   readonly output?: boolean;
+  readonly vars?: Readonly<Record<string, string>>;
 }
 
 export type SendTo =

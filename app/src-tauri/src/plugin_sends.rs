@@ -58,7 +58,7 @@ pub enum To {
     },
 }
 
-/// Where a script works, when it is not an empty folder of Tisty's, and whether its plugin reads what it writes.
+/// Where a script works, when it is not an empty folder of Tisty's, whether its plugin reads what it writes and what it is given.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Works {
@@ -69,6 +69,8 @@ pub struct Works {
     /// Whom it runs as in there, which may be root.
     pub user: Option<String>,
     pub output: bool,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub vars: BTreeMap<String, String>,
 }
 
 impl To {

@@ -221,7 +221,7 @@
           "said": "El script se ejecuta en una carpeta propia y vacía, sin datos de entrada. La salida estándar no se conserva: para devolver un texto, escríbelo en la salida de error.",
           "later": {
             "since": "1.1.0",
-            "said": "Sin `place`, el script se ejecuta en una carpeta propia y vacía. Lee solo lo que le des en `input`, y su salida estándar vuelve solo con `output`. La persona ve todo esto antes de aceptar."
+            "said": "Sin `place`, el script se ejecuta en una carpeta propia y vacía. Lee solo lo que le des en `input`, y su salida estándar vuelve solo con `output`. También recibe las variables que le des en `vars`. La persona ve todo esto antes de aceptar."
           }
         },
         "Cuando el script termina, o se cierran el plugin o Tisty, también terminan los procesos que inició, excepto los que se separan de él a propósito.",
@@ -245,6 +245,10 @@
         "place": {
           "since": "1.1.0",
           "said": "Una carpeta que la persona dio de forma permanente, como la nombra `places.list`, para que el script trabaje en ella. Puede escribir ahí, sin importar para qué se dio la carpeta. Si está dentro de una distribución de Linux de WSL, el script se ejecuta en ella y necesita `platform.wsl`."
+        },
+        "vars": {
+          "since": "1.1.0",
+          "said": "Las variables que el script encuentra en su entorno, hasta 10. Cada nombre es `TISTY_` seguido de mayúsculas, números o `_`, con un máximo de 64 caracteres en total. No se aceptan los nombres que leen los programas de Tisty, como `TISTY_DATA`. Cada texto es una sola línea de 1 a 500 caracteres, sin caracteres de control y sin espacios al principio ni al final. La persona lee cada nombre y cada texto antes de aceptar."
         }
       },
       "errors": {
@@ -255,7 +259,13 @@
             "said": "Falta el permiso, incluido `platform.wsl` para una carpeta de WSL, o la llamada no viene de un clic, una tecla o un comando de la persona."
           }
         },
-        "invalid": "El nombre no es válido para un script, el script está vacío o el tiempo está fuera de los límites.",
+        "invalid": {
+          "said": "El nombre no es válido para un script, el script está vacío o el tiempo está fuera de los límites.",
+          "later": {
+            "since": "1.1.0",
+            "said": "El nombre no es válido para un script, el script está vacío, el tiempo está fuera de los límites, o `vars` tiene un nombre o un texto que no se acepta."
+          }
+        },
         "missing": {
           "said": "El equipo no tiene un programa que ejecute ese tipo de script. Se comprueba antes de preguntar a la persona.",
           "later": {
@@ -274,7 +284,7 @@
           "said": "El script contiene una contraseña o una clave que Tisty reconoce, o saltos de línea que la persona no vería al leerlo.",
           "later": {
             "since": "1.1.0",
-            "said": "El script contiene una contraseña o una clave que Tisty reconoce, o saltos de línea que la persona no vería al leerlo; o `place` no es una carpeta, o ahí no hay un programa para ese tipo de script."
+            "said": "El script o un texto de `vars` contiene una contraseña o una clave que Tisty reconoce, o el script tiene saltos de línea que la persona no vería al leerlo; o `place` no es una carpeta, o ahí no hay un programa para ese tipo de script."
           }
         },
         "barred": {
@@ -1159,6 +1169,10 @@
         "place": {
           "since": "1.1.0",
           "said": "La carpeta en la que trabaja."
+        },
+        "vars": {
+          "since": "1.1.0",
+          "said": "Las variables que el script encuentra en su entorno, cada nombre con su texto."
         }
       }
     },

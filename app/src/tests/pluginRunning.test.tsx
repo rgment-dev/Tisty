@@ -208,6 +208,24 @@ describe("a plugin asks to run a script", () => {
     await answered;
   });
 
+  it("shows each variable it is given whole and unfolded, with what would not be seen by its code", async () => {
+    render(<PluginAsking />);
+    const vars = { TISTY_HOOK_EVENT: "Stop", TISTY_NOTE: "a  b\u202E" };
+    call.mockResolvedValue(looked({ vars }));
+    const answered = run();
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(t("pluginRunVars"));
+    for (const said of ["TISTY_HOOK_EVENT=Stop", "TISTY_NOTE=a  b⟨U+202E⟩"]) {
+      const shown = [...dialog.querySelectorAll("pre")].find((one) => one.textContent === said);
+      expect(shown?.closest("details")).toBeNull();
+      expect(shown).toBeDefined();
+    }
+
+    await answer("pluginRunNo");
+    await answered;
+  });
+
   it("shows a table with tabs and lines ended as in Windows as what it is", async () => {
     render(<PluginAsking />);
     const input = "milk\t2\r\nbread\t1\r\n";
