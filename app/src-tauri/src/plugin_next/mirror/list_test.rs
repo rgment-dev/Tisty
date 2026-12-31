@@ -138,6 +138,74 @@ fn who_only_writes_there_is_told_the_same_whatever_is_in_the_file_and_after_it()
 }
 
 #[test]
+fn a_file_it_may_not_compare_is_told_so_with_the_permission_it_lacks_and_the_rest_goes_on() {
+    let docs = &["mirror.out", "mirror.in", "files.read"][..];
+    let files = &["mirror.out", "docs.read"][..];
+    for (may, uses, lacks) in [
+        (EVERY, &["out", "in"][..], None),
+        (docs, &["out", "in", "read"], Some("noDocs")),
+        (files, &["out", "in", "read"], Some("noFiles")),
+        (EVERY, &["out"], Some("noFiles")),
+    ] {
+        let mut room = Room::new();
+        let doc = room.doc("Trip");
+        let at = room.folder("notes");
+        room.gives("notes", &at, &["out", "in"]);
+        let union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+        room.keeps(&holding(EVERY), union);
+        room.rounds(&holding(EVERY));
+        room.gives("notes", &at, uses);
+        let record = holding(may);
+        for words in ["# Trip\n", "theirs\n"] {
+            std::fs::write(at.join("Trip.md"), words).unwrap();
+            let card = &told(&room, &record)[0];
+            let state = match (lacks, words) {
+                (Some(_), _) => "unknown",
+                (None, "theirs\n") => "changed-outside",
+                (None, _) => "in-step",
+            };
+            assert_eq!(json!(card.state), json!(state), "{may:?} {uses:?}");
+            assert_eq!(json!(card.ends[0].state), json!(state));
+            assert_eq!(card.ends[0].changed_at.is_none(), lacks.is_some());
+            if let Some(key) = lacks {
+                assert_eq!(card.said, says(Looked::of(&room.session).lang, key));
+                assert_eq!(card.ends[0].said, card.said);
+                assert!(card.may.contains(&MirrorMay::Run));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_place_it_may_not_read_hides_nothing_of_the_others() {
+    let mut room = Room::new();
+    let record = holding(EVERY);
+    let doc = room.doc("Trip");
+    let (open, shut) = (room.folder("notes"), room.folder("shut"));
+    room.gives_all(&[("notes", &open, &["out", "in"]), ("shut", &shut, &["out"])]);
+    let mut union = of_docs(&room, &[&doc], "{title}.md", (true, false));
+    let to = |place: &str| json!({ "place": place, "at": "{title}.md" });
+    union["to"] = json!([to("notes"), to("shut")]);
+    room.keeps(&record, union);
+    room.rounds(&record);
+    let states = |room: &Room| {
+        let card = told(room, &record).remove(0);
+        let ends: Vec<_> = card.ends.iter().map(|one| json!(one.state)).collect();
+        (json!(card.state), ends)
+    };
+    assert_eq!(
+        states(&room),
+        (json!("unknown"), vec![json!("in-step"), json!("unknown")])
+    );
+    std::fs::write(open.join("Trip.md"), "theirs\n").unwrap();
+    let changed = json!("changed-outside");
+    assert_eq!(
+        states(&room),
+        (changed.clone(), vec![changed, json!("unknown")])
+    );
+}
+
+#[test]
 fn a_file_whose_ending_does_not_come_is_told_the_same_whatever_it_says() {
     let said = |name: &str, words: &str| {
         let mut room = Room::new();
@@ -262,6 +330,11 @@ fn a_mirror_that_chooses_by_a_field_tells_which_only_to_who_may_read_documents()
         let cards = told(&room, &holding(&["mirror.out"]));
         assert_eq!(cards.len(), 1);
         assert!(cards[0].of.is_none() && cards[0].ends.is_empty());
+        assert_eq!(cards[0].state, MirrorState::Unknown);
+        assert_eq!(
+            cards[0].said,
+            says(Looked::of(&room.session).lang, "noDocs")
+        );
     }
 }
 
@@ -456,7 +529,7 @@ fn each_way_it_may_stand_has_its_words_in_every_language() {
         .chain([Act::Rest, Act::Write]);
     let keys: BTreeSet<&str> = acts
         .map(|act| stands(act).1)
-        .chain(["goes", "nothing", "emptied"])
+        .chain(["noDocs", "noFiles", "nothing", "emptied"])
         .collect();
     for lang in ["en", "es", "fr"] {
         for key in &keys {

@@ -160,7 +160,7 @@ fn who_may_not_know_what_the_file_says_is_told_of_no_clash() {
         "# Trip\n\ntheirs\n",
     );
     let [card] = &bed.cards()[..] else { panic!() };
-    assert_eq!((card.state, &card.review), (MirrorState::ToWrite, &None));
+    assert_eq!((card.state, &card.review), (MirrorState::Unknown, &None));
     assert!(!card.may.contains(&MirrorMay::Review));
 
     let no_docs = holding(&["mirror.out", "mirror.in"]);

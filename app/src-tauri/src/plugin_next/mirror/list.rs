@@ -263,7 +263,8 @@ pub fn cards(
     let mut cards = Vec::new();
     for set in state.mirrors().filter(|set| *set.whose == mine) {
         let Some(union) = &set.union else {
-            cards.push(teller.empty(set.key, MirrorWay::Both, Act::Wait(Why::Unread)));
+            let told = stands(Act::Wait(Why::Unread));
+            cards.push(teller.empty(set.key, MirrorWay::Both, told));
             continue;
         };
         let way = match (union.ways.out, union.ways.back) {
@@ -276,8 +277,8 @@ pub fn cards(
             .iter()
             .find(|one| one.mirror == set.name() && one.place.is_none() && one.doc.is_none());
         if !names && super::chosen_by_words(union) {
-            let act = whole.map_or(Act::Write, |one| Act::Wait(one.why));
-            cards.push(teller.empty(set.key, way, act));
+            let told = whole.map_or(unknown(names), |one| stands(Act::Wait(one.why)));
+            cards.push(teller.empty(set.key, way, told));
             continue;
         }
         let of_it = all.range((set.key.to_owned(), None)..);
@@ -287,8 +288,9 @@ pub fn cards(
             cards.extend(teller.card(set.key, doc.as_deref(), (way, union.only_comes()), ends));
         }
         if cards.len() == before {
-            let act = whole.map_or(Act::Rest, |one| Act::Wait(one.why));
-            cards.push(teller.empty(set.key, way, act));
+            let nothing = (MirrorState::InStep, "nothing");
+            let told = whole.map_or(nothing, |one| stands(Act::Wait(one.why)));
+            cards.push(teller.empty(set.key, way, told));
         }
     }
     Ok(cards)
@@ -390,7 +392,7 @@ fn gathered(
         match (shared, paused) {
             (true, _) => stands(Act::Wait(Why::Two)),
             (_, true) => stands(Act::Wait(Why::Paused)),
-            _ => GOES,
+            _ => unknown(names),
         }
     };
     let (now, left) = seen.split_at(laid.due.len());
@@ -476,11 +478,7 @@ impl Teller<'_> {
         says(self.looked.lang, key)
     }
 
-    fn empty(&self, mirror: &str, way: MirrorWay, act: Act) -> MirrorCard {
-        let (state, key) = match act {
-            Act::Rest => (MirrorState::InStep, "nothing"),
-            act => stands(act),
-        };
+    fn empty(&self, mirror: &str, way: MirrorWay, (state, key): Stands) -> MirrorCard {
         MirrorCard {
             mirror: mirror.to_owned(),
             of: None,
@@ -670,8 +668,14 @@ pub fn word_of(act: Act, part: Option<&Piece>) -> &'static str {
 }
 
 /// The same words whatever the file says, and whether there is one or not: told apart in any way, also by what comes
-/// later, a plugin that only writes there could guess at it.
-const GOES: Stands = (MirrorState::ToWrite, "goes");
+/// later, a plugin that only writes there could guess at it. It is told what it lacks, which it knows of itself.
+fn unknown(docs: bool) -> Stands {
+    let lacks = match docs {
+        true => "noFiles",
+        false => "noDocs",
+    };
+    (MirrorState::Unknown, lacks)
+}
 
 /// A folder that is there and lost all it had is not one that is away.
 pub fn stands_there(seen: &Foreseen) -> Stands {
@@ -733,22 +737,23 @@ pub fn weight(state: MirrorState) -> usize {
         State::InStep => 0,
         State::Paused => 1,
         State::ToWrite => 2,
-        State::Behind => 3,
-        State::Unplaced => 4,
-        State::NoPlace => 5,
-        State::Waiting => 6,
-        State::Blank => 7,
-        State::Missing => 8,
-        State::ChangedOutside => 9,
-        State::ChangedBoth => 10,
-        State::Shared => 11,
-        State::Cannot => 12,
+        State::Unknown => 3,
+        State::Behind => 4,
+        State::Unplaced => 5,
+        State::NoPlace => 6,
+        State::Waiting => 7,
+        State::Blank => 8,
+        State::Missing => 9,
+        State::ChangedOutside => 10,
+        State::ChangedBoth => 11,
+        State::Shared => 12,
+        State::Cannot => 13,
     }
 }
 
 fn may(state: MirrorState, chooses: bool) -> Vec<MirrorMay> {
     let first = match state {
-        MirrorState::ToWrite => Some(MirrorMay::Run),
+        MirrorState::ToWrite | MirrorState::Unknown => Some(MirrorMay::Run),
         MirrorState::Unplaced => Some(MirrorMay::Place),
         _ => chooses.then_some(MirrorMay::Review),
     };

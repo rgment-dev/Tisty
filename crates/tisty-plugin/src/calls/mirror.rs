@@ -298,8 +298,10 @@ pub enum MirrorState {
     InStep,
     /// The person or the plugin paused it, or the person put it away.
     Paused,
-    /// Tisty has not written it yet, or the plugin may not know: without docs.read, or with neither mirror.in nor files.read in that place, it is told this whatever is there.
+    /// Tisty has yet to bring it up to date.
     ToWrite,
+    /// The plugin may not know how it stands: it lacks docs.read, or both mirror.in and files.read for that file. It is told this whatever is there, also when Tisty waits for the person.
+    Unknown,
     /// It waits for the person's yes.
     Waiting,
     /// The file changed.
