@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use tisty_core::model::{Task, TaskId};
 use tisty_core::{Config, Paths, State};
 
-use super::jsonrpc::with_ask;
+use super::super::jsonrpc::with_ask;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::api::tasks::task_state;
 use tisty_core::api::tasks::up_next;
@@ -13,7 +13,7 @@ const WRITES_ELSEWHERE: usize = 3;
 const STEP_SHOWN: usize = 80;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Touch {
+pub(in crate::mcp) enum Touch {
     Read(TaskId),
     Proposed(TaskId),
     Worked(TaskId),
@@ -22,7 +22,7 @@ pub(super) enum Touch {
     Looked,
 }
 
-pub(super) fn aimed(args: &Value) -> Option<TaskId> {
+pub(in crate::mcp) fn aimed(args: &Value) -> Option<TaskId> {
     if let Some(task) = args.get("task").and_then(Value::as_str) {
         return task.trim().parse().ok();
     }
@@ -30,7 +30,12 @@ pub(super) fn aimed(args: &Value) -> Option<TaskId> {
     doc.parse().ok().or_else(|| task_docs::task_of_file(doc))
 }
 
-pub(super) fn touch(name: &str, aimed: Option<TaskId>, writes: bool, said: &Value) -> Touch {
+pub(in crate::mcp) fn touch(
+    name: &str,
+    aimed: Option<TaskId>,
+    writes: bool,
+    said: &Value,
+) -> Touch {
     let shown = &said["structuredContent"];
     match name {
         "task_resolve" => Touch::Ended,
@@ -82,21 +87,21 @@ impl Stretch {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Due {
-    pub(super) task: TaskId,
-    pub(super) minutes: i64,
-    pub(super) elsewhere: usize,
-    pub(super) only_proposed: bool,
-    pub(super) others_read: bool,
+pub(in crate::mcp) struct Due {
+    pub(in crate::mcp) task: TaskId,
+    pub(in crate::mcp) minutes: i64,
+    pub(in crate::mcp) elsewhere: usize,
+    pub(in crate::mcp) only_proposed: bool,
+    pub(in crate::mcp) others_read: bool,
 }
 
 #[derive(Default)]
-pub(super) struct OpenTask {
+pub(in crate::mcp) struct OpenTask {
     open: Option<Stretch>,
 }
 
 impl OpenTask {
-    pub(super) fn heard(&mut self, touch: Touch, now: jiff::Timestamp) -> Option<Due> {
+    pub(in crate::mcp) fn heard(&mut self, touch: Touch, now: jiff::Timestamp) -> Option<Due> {
         match touch {
             Touch::Worked(task) => {
                 self.open = Some(Stretch::opened(task, now, false));
@@ -146,14 +151,14 @@ impl OpenTask {
         self.open = None;
     }
 
-    pub(super) fn answered(
+    pub(in crate::mcp) fn answered(
         &mut self,
         paths: &Paths,
         touch: Touch,
         said: Value,
         now: jiff::Timestamp,
     ) -> Value {
-        let mut said = super::hitching::told_aside(said);
+        let mut said = super::super::hitching::told_aside(said);
         let Some(due) = self.heard(touch, now) else {
             return said;
         };
@@ -191,12 +196,12 @@ fn asked_about(paths: &Paths, due: &Due) -> Asked {
     if off {
         return Asked::Off;
     }
-    let state = match super::admitted(paths) {
+    let state = match super::super::admitted(paths) {
         Ok(Some((state, _))) => state,
         Ok(None) => return Asked::Gone,
         Err(_) => {
             // `hitch` logged it, and its cause belongs to a refused call, never to this answered one.
-            super::CAUSE.take();
+            super::super::CAUSE.take();
             return Asked::Later;
         }
     };
@@ -216,11 +221,11 @@ pub(crate) const TURN_LEFT_UNWRITTEN: &str = concat!(
 
 pub(crate) fn ready_to_say_done(paths: &Paths, said: &str) -> Option<String> {
     let id = said.parse::<TaskId>().ok()?;
-    let state = match super::admitted(paths) {
+    let state = match super::super::admitted(paths) {
         Ok(Some((state, _))) => state,
         Ok(None) => return None,
         Err(_) => {
-            super::CAUSE.take();
+            super::super::CAUSE.take();
             return None;
         }
     };
@@ -247,12 +252,12 @@ pub(crate) fn ready_to_say_done(paths: &Paths, said: &str) -> Option<String> {
              goes to them with `task_edit_steps` (`action: \"remove\"`, `to_person: true`). \
              Otherwise, end your turn.",
             task.title,
-            super::chores::proof_asked(&state, task)
+            super::super::chores::proof_asked(&state, task)
         )
     })
 }
 
-pub(super) fn question(state: &State, task: &Task, due: &Due) -> Option<Value> {
+pub(in crate::mcp) fn question(state: &State, task: &Task, due: &Due) -> Option<Value> {
     if !task.is_open() || task.folded() || task.resolved.is_some() || task.for_person {
         return None;
     }
@@ -274,7 +279,7 @@ pub(super) fn question(state: &State, task: &Task, due: &Due) -> Option<Value> {
             due.elsewhere
         ),
     };
-    let waiting = super::brain::project::word_waiting(count.said);
+    let waiting = super::super::brain::project::word_waiting(count.said);
     let missing = match (all, left.first()) {
         (0, _) => String::new(),
         (_, None) if count.said == 0 => ", and every step is ticked but it is not said done".into(),

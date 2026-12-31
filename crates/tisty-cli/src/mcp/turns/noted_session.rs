@@ -3,7 +3,7 @@ use tisty_core::api::sharing::secrets_out::all_cut;
 use tisty_core::api::tasks::references::{Asked, Placed, RefKind, Refused, put};
 use tisty_core::{DeviceId, Op, Paths, Pen, State, Store, TaskId};
 
-use super::{hitching, open_task_titled, seen_by};
+use super::super::{hitching, open_task_titled, seen_by};
 
 const TITLE_AT_MOST: usize = 120;
 

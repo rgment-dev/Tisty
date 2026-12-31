@@ -91,11 +91,8 @@ use door::{
     tool_list, witnessed,
 };
 
-mod noted_session;
-mod open_task;
-mod opening;
-mod outside;
-mod published;
+mod turns;
+use turns::{noted_session, open_task, opening, outside, published};
 
 mod workspace;
 pub(crate) use workspace::plugin_guides;
