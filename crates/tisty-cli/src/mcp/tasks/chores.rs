@@ -9,7 +9,6 @@ mod said_done;
 mod several;
 mod ticking;
 mod vouching;
-mod within_reach;
 
 pub(in crate::mcp) use super::step_named::{step_noted, steps_named};
 pub(in crate::mcp) use amending::{describe, remind};
@@ -19,7 +18,6 @@ pub(in crate::mcp) use let_go::{LET_GO, out_of_sight_again, seen_task};
 pub(in crate::mcp) use noting::{note, unpathed_told};
 pub(in crate::mcp) use planning::{plan, steps_fit};
 pub(in crate::mcp) use proposed::standing;
-pub(in crate::mcp) use said_done::{SAID_DONE_WAY_OUT, marked_as, proof_asked, said_done_way_out};
+pub(in crate::mcp) use said_done::{SAID_DONE_WAY_OUT, proof_asked, said_done_way_out};
 pub(in crate::mcp) use several::propose;
 pub(in crate::mcp) use ticking::{steps_asked, tick, untick};
-pub(in crate::mcp) use within_reach::{already_said_done, reaching, still_in_sight};

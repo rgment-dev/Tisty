@@ -5,13 +5,21 @@ use tisty_core::{Paths, Pen, State, Store};
 use super::drafted::{Drafted, WHOSE, drafted, mothers_list, whose};
 use super::let_go::{LET_GO, out_of_sight_again};
 use super::planning::steps_fit;
-use super::said_done::{SAID_DONE_WAY_OUT, marked_as, said_done_way_out};
-use crate::mcp::asked::{Takes, strings, text};
-use crate::mcp::jsonrpc::told;
+use super::said_done::{SAID_DONE_WAY_OUT, said_done_way_out};
+use crate::mcp::kept::asked::{Takes, strings, text};
+use crate::mcp::kept::doc_names::linked_task;
 use crate::mcp::kept::filed_ideas::Filed;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::naming_tasks::how_it_ended;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::marked_as;
+use crate::mcp::kept::{dropped_tasks, placing};
 use crate::mcp::tasks::reference_items::Items;
 use crate::mcp::tasks::{dropped, filed_said, referred, wholes};
-use crate::mcp::{Refused, already, hitch, how_it_ended, linked_task, opened, placing, when};
+use tisty_core::api::tasks::sourced::already;
 
 /// Takes the idea a source names off its sheet, now that it is a task.
 pub(in crate::mcp) type IdeaTaken = fn(&Paths, &State, &mut Store, &str) -> Option<Filed>;
@@ -95,12 +103,12 @@ pub(in crate::mcp) fn proposed(
         return Ok(already_from_source(task));
     }
     if !again && let Some(task) = dropped::alike(&state, &title) {
-        let card = dropped::card(&state, task);
+        let card = dropped_tasks::card(&state, task);
         return Ok(told(
             format!(
                 "Nothing was written: {} If this is other work, or the person asks for it back, \
                  propose it once more with `again` set, saying in the description how it differs.",
-                dropped::told(&card)
+                dropped_tasks::told(&card)
             ),
             json!({ "id": null, "title": title, "proposed": false, "dropped_alike": card }),
         ));

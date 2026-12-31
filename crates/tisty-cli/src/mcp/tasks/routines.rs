@@ -1,8 +1,8 @@
 use serde_json::Value;
 use tisty_core::model::{Cadence, From, Repeat, Unit};
 
-use super::super::Refused;
-use super::super::asked::text;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::refused::Refused;
 
 const EVERY_AT_MOST: u16 = 366;
 

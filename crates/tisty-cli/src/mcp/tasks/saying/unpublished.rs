@@ -2,7 +2,8 @@ use serde_json::{Value, json};
 use tisty_core::State;
 
 use super::git_label::{self, AS_OF, Read};
-use crate::mcp::Refused;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::refused::Refused;
 use tisty_core::api::tasks::mother::{self, Unpublished};
 use tisty_core::api::tasks::record_link;
 use tisty_core::model::{Record, RecordKind, RecordStage, Task};
@@ -18,7 +19,7 @@ pub(super) fn named_records(
     records: Vec<&Record>,
     name: impl Fn(&Record, &str) -> String,
 ) -> String {
-    let refs = crate::mcp::layer_refs::Refs::of(task);
+    let refs = Refs::of(task);
     let mut named: Vec<String> = records
         .iter()
         .take(NAMED_AT_MOST)
@@ -68,7 +69,7 @@ pub(super) fn discarded(task: &Task, kept: &mut Value) -> String {
     if set_aside.is_empty() {
         return String::new();
     }
-    let refs = crate::mcp::layer_refs::Refs::of(task);
+    let refs = Refs::of(task);
     let why = |one: &tisty_core::model::Step| {
         one.dropped
             .as_ref()
@@ -115,7 +116,7 @@ pub(super) fn branch_named(one: &Record) -> String {
 }
 
 pub(super) fn named_git(task: &Task, left: &[&(&Record, Read)]) -> String {
-    let refs = crate::mcp::layer_refs::Refs::of(task);
+    let refs = Refs::of(task);
     left.iter()
         .map(|(one, read)| {
             format!(

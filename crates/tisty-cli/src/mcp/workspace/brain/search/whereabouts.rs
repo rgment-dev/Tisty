@@ -3,10 +3,10 @@ use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::view;
 use tisty_core::model::{Task, TaskId};
 
-use super::super::super::super::layer_refs;
-use super::super::super::super::unpathing::{PATH_MARK, fenced_in};
-use super::super::super::looking::kept_here;
 use super::super::ranking::{self, newest_said};
+use crate::mcp::kept::layer_refs;
+use crate::mcp::kept::naming_tasks::kept_here;
+use crate::mcp::kept::unpathing::{PATH_MARK, fenced_in};
 
 const LINE_FOUND_AT_MOST: usize = 120;
 

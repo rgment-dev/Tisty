@@ -6,13 +6,13 @@ mod workspace_calls;
 use serde_json::Value;
 use tisty_core::Paths;
 
-use super::super::Refused;
-use super::super::asked::Takes;
-pub(in crate::mcp) use super::super::kept::merging::merge_answers;
-use super::super::looking::catch_up;
-use super::super::papers::writing::write_doc;
 use super::joined::idea_to_task::propose;
 use super::joined::linked_writing::spoken;
+use crate::mcp::documents::papers::writing::write_doc;
+use crate::mcp::kept::asked::Takes;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::tasks::tending;
+use crate::mcp::workspace::looking::catch_up;
 use document_calls::{doc_annotate, doc_edit, doc_edit_table, doc_organize, file_transfer};
 use task_calls::{task_edit_steps, task_note, task_resolve, task_update};
 use workspace_calls::{workspace_help, workspace_read, workspace_search};
@@ -31,9 +31,7 @@ pub(in crate::mcp) fn dispatch(
         "task_create" => spoken(paths, name, &args, "description", |args| {
             propose(paths, taken, args)
         }),
-        "task_update" => {
-            super::super::tending::task_update(paths, &args, |args| task_update(paths, args))
-        }
+        "task_update" => tending::task_update(paths, &args, |args| task_update(paths, args)),
         "task_edit_steps" => task_edit_steps(paths, &args),
         "task_note" => task_note(paths, &args),
         "task_resolve" => task_resolve(paths, &args),

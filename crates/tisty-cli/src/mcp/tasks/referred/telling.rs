@@ -3,9 +3,9 @@ use tisty_core::api::tasks::references::{Gathered, RefId};
 use tisty_core::model::{StepId, TaskId};
 
 use super::{How, Plan};
-use crate::mcp::Refused;
-use crate::mcp::jsonrpc::told;
-use crate::mcp::layer_refs::{Refs, referred_names};
+use crate::mcp::kept::layer_refs::{Refs, referred_names};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::telling::told;
 use crate::mcp::tasks::reference_reading::{fields_of, label_of, what_of};
 
 /// What an answer tells of the references: in words, as they stand and as they were.

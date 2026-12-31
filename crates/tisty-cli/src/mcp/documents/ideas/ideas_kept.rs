@@ -2,8 +2,9 @@ use tisty_core::State;
 use tisty_core::api::links::brainstorm::{self, IDEA_AT_MOST};
 use tisty_core::event::Idea;
 
-use super::is_sheet;
-use crate::mcp::{Refused, doc_named};
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::sights::is_sheet;
 
 pub(in crate::mcp) fn keeps_every_idea(
     state: &State,

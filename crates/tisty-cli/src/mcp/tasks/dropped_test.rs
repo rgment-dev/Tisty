@@ -1,5 +1,7 @@
-use super::super::super::{Refused, when};
 use super::*;
+use crate::mcp::kept::dropped_tasks::{card, refused, told};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
 use serde_json::json;
 use tisty_core::event::{DeviceId, Event, Op, TaskAdd};
 use tisty_core::model::{LogEntry, Resolved, Status, TaskId};

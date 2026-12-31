@@ -3,11 +3,13 @@ use tisty_core::State;
 use tisty_core::event::Op;
 use tisty_core::model::TaskId;
 
-use super::super::asked::{Takes, only_what_it_takes, short_and_plain, text};
-use super::super::mistaken::not_a_task_id;
-use super::super::order;
-use super::super::{Refused, alike};
 use super::chores::{Drafted, drafted, standing};
+use crate::mcp::kept::asked::{Takes, only_what_it_takes, short_and_plain, text};
+use crate::mcp::kept::dropped_tasks;
+use crate::mcp::kept::mistaken::not_a_task_id;
+use crate::mcp::kept::refused::Refused;
+use tisty_core::api::tasks::sourced::alike;
+use tisty_core::order;
 
 const PARTS_AT_MOST: usize = 32;
 
@@ -25,7 +27,7 @@ pub(in crate::mcp) fn whole_named(state: &State, args: &Value) -> Result<Option<
         return Err(Refused::Tool(not_a_task_id(state, &said)));
     };
     let Some(whole) = state.tasks.get(&id).filter(|one| !one.put_away()) else {
-        return Err(super::dropped::refused(state, id)
+        return Err(dropped_tasks::refused(state, id)
             .unwrap_or_else(|| Refused::Tool(format!("no task here has the id {said}."))));
     };
     let why = if !whole.is_open() {
@@ -127,11 +129,11 @@ pub(in crate::mcp) fn parts_drafted(
             ));
         };
         if !again && let Some(dropped) = super::dropped::alike(state, &title) {
-            let card = super::dropped::card(state, dropped);
+            let card = dropped_tasks::card(state, dropped);
             return Err(Refused::Tool(format!(
                 "the part {title:?} reads as a dropped task: {} Nothing was written. \
                  Leave it out, or set `again` on the task if it is other work.",
-                super::dropped::told(&card)
+                dropped_tasks::told(&card)
             )));
         }
         if let Some(source) = text(one, "source") {

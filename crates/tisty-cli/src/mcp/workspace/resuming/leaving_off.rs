@@ -5,7 +5,7 @@ use tisty_core::{DeviceId, Paths, State};
 
 use super::seen_mark::{Heard, Seen, looked};
 use super::touching::{backs_a_reference, touched_task, what_it_touched};
-use super::{hand, my_hand};
+use crate::mcp::kept::hands::{hand, my_hand};
 
 /// The open tasks an agent here worked on that a session without `since` names.
 pub(in crate::mcp) const LEFT_NAMED: usize = 3;

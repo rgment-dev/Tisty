@@ -5,8 +5,11 @@ use tisty_core::event::Idea;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State, Store};
 
-use super::{Filed, sheet};
-use crate::mcp::{doc_named, retold};
+use super::sheet;
+use crate::mcp::documents::told::retold;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::filed_ideas::Filed;
+use crate::mcp::kept::store_opened;
 
 // Filing moves the idea, as the window's «File in a document» does, so the sheet holds only what waits.
 pub(in crate::mcp) fn filed_off(
@@ -72,7 +75,7 @@ pub(super) fn taken_off(
 ) -> Option<()> {
     let whole = docs::amend(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         &kept.file,
         |was| brainstorm::without(was, idea),
     )

@@ -1,6 +1,8 @@
 use tisty_core::model::{Step, Task};
 
-use super::super::Refused;
+use crate::mcp::kept::layer_refs;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::refused::Refused;
 
 const STEPS_NAMED_AT_MOST: usize = 12;
 
@@ -12,7 +14,7 @@ pub(in crate::mcp) fn steps_named<'a>(
     fits: impl Fn(&Step) -> bool,
 ) -> Result<Vec<&'a Step>, Refused> {
     let mut chosen: Vec<&Step> = Vec::new();
-    let refs = super::super::layer_refs::Refs::of(task);
+    let refs = Refs::of(task);
     for one in wanted {
         if let Some(step) = refs.step(task, one) {
             if !chosen.iter().any(|had| had.id == step.id) {
@@ -47,10 +49,10 @@ pub(in crate::mcp) fn steps_named<'a>(
 
 /// A note lands on one step: by its `ref`, or by its words on the open copy of a repeated line.
 pub(in crate::mcp) fn step_noted<'a>(task: &'a Task, one: &str) -> Result<&'a Step, Refused> {
-    if let Some(step) = super::super::layer_refs::Refs::of(task).step(task, one) {
+    if let Some(step) = Refs::of(task).step(task, one) {
         return Ok(step);
     }
-    match super::super::layer_refs::open_alike(task, one) {
+    match layer_refs::open_alike(task, one) {
         Ok(Some(step)) => Ok(step),
         Ok(None) => steps_named(task, &[one.to_string()], "noted on", |_| true).map(|all| all[0]),
         Err(why) => Err(Refused::Tool(format!("{why} Nothing was noted."))),

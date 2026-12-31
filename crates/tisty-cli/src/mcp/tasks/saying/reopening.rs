@@ -4,10 +4,15 @@ use tisty_core::event::{LogAdd, Op, Resolve};
 use tisty_core::{Paths, State};
 use ulid::Ulid;
 
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::told;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::tasks::chores;
 use crate::mcp::tasks::chores::seen_task;
-use crate::mcp::{Refused, hitch, moved, opened, when};
 
 /// Asking to reopen is a word as saying done is: the task stays closed until the person answers.
 pub(in crate::mcp) fn say_reopen(paths: &Paths, args: &Value) -> Result<Value, Refused> {
@@ -66,7 +71,7 @@ pub(in crate::mcp) fn say_reopen(paths: &Paths, args: &Value) -> Result<Value, R
         json!({
             "id": id.to_string(),
             "title": task.title,
-            "link_for_the_person": crate::mcp::linked_task(&task.title, &id.to_string()),
+            "link_for_the_person": doc_names::linked_task(&task.title, &id.to_string()),
             "open": false,
             "reopen_asked": true,
         }),
@@ -78,7 +83,7 @@ fn not_to_reopen(state: &State, task: &tisty_core::model::Task) -> Option<Refuse
     if task.is_open() && task.resolved.is_some() {
         return Some(Refused::Tool(format!(
             "{title:?} is still open, so there is nothing to reopen.{}",
-            crate::mcp::tasks::chores::said_done_way_out(task)
+            chores::said_done_way_out(task)
         )));
     }
     if task.is_open() {

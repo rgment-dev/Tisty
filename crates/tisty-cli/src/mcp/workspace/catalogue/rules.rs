@@ -1,10 +1,10 @@
 use serde_json::Value;
 
-use super::super::super::{jsonrpc, quoting};
 use super::super::recipes;
 use super::sections::{
     every_section, held_by, joined, one_section, sectioned, topical, whole_topic,
 };
+use crate::mcp::kept::{quoting, telling};
 
 // A topic longer than this is answered with its sections, each read alone.
 pub(in crate::mcp) const SECTIONED_PAST: usize = 6_000;
@@ -65,7 +65,7 @@ pub(in crate::mcp) fn rules(args: &Value) -> Value {
             (None, None) => recipes::guided(asked).unwrap_or_else(|| unknown(asked)),
         },
     };
-    jsonrpc::said_alone(match in_english(args) {
+    telling::said_alone(match in_english(args) {
         true => said,
         false => format!("{RULES_IN_ENGLISH}\n\n{said}"),
     })

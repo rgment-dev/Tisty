@@ -5,11 +5,12 @@ mod notes;
 mod shown;
 mod steps;
 
-use super::super::layer_refs::Refs;
-use super::super::resuming::whose;
-use super::super::{Refused, hitch};
 use super::reference_reading::Listed;
 use super::task_reading::clipped;
+use crate::mcp::kept::hands::whose;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::refused::Refused;
 use records::record_rank;
 use serde_json::{Map, Value};
 use tisty_core::api::documents::docs;

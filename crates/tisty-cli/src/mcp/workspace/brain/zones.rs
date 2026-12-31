@@ -1,9 +1,13 @@
 use serde_json::{Value, json};
 use tisty_core::{Paths, State};
 
-use super::super::super::jsonrpc::mirrored;
-use super::super::super::{Refused, lists, opened, papers, trail};
 use super::super::looking::counted_tags;
+use crate::mcp::documents::papers;
+use crate::mcp::kept::folders::trail;
+use crate::mcp::kept::lists;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::mirrored;
 
 const TAGS_SHOWN: usize = 40;
 

@@ -1,7 +1,7 @@
 use tisty_core::State;
 use tisty_core::api::documents::{address, docs};
 
-use super::super::{doc_named, linked_task, named_doc, page_task, title_of};
+use crate::mcp::kept::doc_names::{doc_named, linked_task, named_doc, page_task, title_of};
 
 pub(in crate::mcp) fn named_all(state: &State, files: &[String]) -> String {
     files

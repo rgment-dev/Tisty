@@ -10,9 +10,12 @@ use tisty_core::model::Kept;
 use tisty_markdown::front::kinds;
 use tisty_plugin::documents::{DocumentType, FIELD, Maker, Mode, Rewrite};
 
-use crate::mcp::asked::text;
-use crate::mcp::plugin_guides::{Speaking, asked_at, pointed, speaking};
-use crate::mcp::{Refused, doc_named, hitch};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken;
+use crate::mcp::kept::plugins_speaking::{Speaking, asked_at, pointed, speaking};
+use crate::mcp::kept::refused::Refused;
 
 struct Declared {
     plugin: String,
@@ -188,7 +191,7 @@ pub(in crate::mcp) fn kept_to_its_type(
         return Ok(None);
     };
     let state = tisty_core::cache::summarised(&paths.store(), paths.cache()).map_err(hitch)?;
-    let Some(kept) = crate::mcp::mistaken::named_document(&state, &which) else {
+    let Some(kept) = mistaken::named_document(&state, &which) else {
         return Ok(None);
     };
     let class = policy::class_held(&paths.docs(), &state, kept);

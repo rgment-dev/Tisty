@@ -4,12 +4,12 @@
 use serde_json::{Value, json};
 use tisty_core::model::{Record, RecordKind, RecordStage};
 
-use super::super::super::layer_refs::{Refs, kind_word};
-use super::super::super::looking::kept_here;
-use super::super::super::when;
 use super::super::reference_reading::pulls_put_on;
 use super::super::saying::git_label;
 use super::{Reading, Shown, Told, listed_by, record_label, record_stage};
+use crate::mcp::kept::layer_refs::{Refs, kind_word};
+use crate::mcp::kept::naming_tasks::kept_here;
+use crate::mcp::kept::shown::when;
 use tisty_core::api::tasks::record_link;
 
 // Branches with no pull request yet are counted apart, so an open PR is one that has its link.

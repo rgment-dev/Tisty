@@ -1,6 +1,7 @@
 use serde_json::Value;
 
-use super::super::jsonrpc::said_alone;
+use crate::mcp::kept::quoting;
+use crate::mcp::kept::telling::said_alone;
 use tisty_core::api::documents::docs;
 
 // The reference's sections in reading order, named the same in both languages so one topic reads either.
@@ -84,7 +85,7 @@ pub(in crate::mcp) fn language(args: &Value) -> Value {
             Some(at) if at < found.len() => found[at].1.clone(),
             _ => format!(
                 "No topic is called {:?}.\n\n{}",
-                super::super::quoting::clip(topic),
+                quoting::clip(topic),
                 indexed(&found)
             ),
         },
@@ -153,7 +154,7 @@ fn icons_asked(asked: &str) -> String {
         };
         return format!(
             "Icon names that hold {:?} ({}): {}{more}.",
-            super::super::quoting::clip(&word),
+            quoting::clip(&word),
             holding.len(),
             holding[..holding.len() - left].join(", ")
         );
@@ -165,7 +166,7 @@ fn icons_asked(asked: &str) -> String {
     };
     format!(
         "No icon name holds {:?}.{near} The names are English words for what they draw.\n\n{}",
-        super::super::quoting::clip(&word),
+        quoting::clip(&word),
         icon_families()
     )
 }

@@ -1,4 +1,6 @@
 use super::*;
+use crate::mcp::kept::naming_tasks::{facts_line, how_it_ended, landing};
+use crate::mcp::kept::page_notes;
 use serde_json::json;
 use tisty_core::State;
 use tisty_core::model::{DateSpec, Status, Task};
@@ -182,7 +184,7 @@ fn a_note_for_the_page_of_a_task_deleted_meanwhile_is_refused_and_leaves_no_page
         (true, "the date moved"),
         (false, &long),
     ] {
-        let said = super::super::super::task_notes::noted_on_page(
+        let said = page_notes::noted_on_page(
             &paths,
             &before,
             &mut agent,
@@ -198,7 +200,7 @@ fn a_note_for_the_page_of_a_task_deleted_meanwhile_is_refused_and_leaves_no_page
     }
     assert!(tisty_core::api::documents::docs::all(&paths.docs()).is_empty());
 
-    let kept = super::super::super::task_notes::noted_on_page(
+    let kept = page_notes::noted_on_page(
         &paths,
         &before,
         &mut agent,

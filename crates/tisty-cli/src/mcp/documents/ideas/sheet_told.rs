@@ -5,7 +5,7 @@ use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
 
 use super::sheet;
-use crate::mcp::doc_named;
+use crate::mcp::kept::doc_names::doc_named;
 use crate::mcp::kept::sights::{NO_SHEET_YET, kept_from_agents};
 
 pub(in crate::mcp) fn glance(paths: &Paths, state: &State) -> Option<(String, Value)> {

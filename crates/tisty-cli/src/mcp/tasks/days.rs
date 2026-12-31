@@ -5,10 +5,15 @@ use tisty_core::State;
 use tisty_core::event::{Op, TaskPatch};
 use tisty_core::model::DateSpec;
 
-use super::super::asked::{day, in_order, text};
-use super::super::jsonrpc::told;
-use super::super::{Refused, history, hitch, moved, opened};
-use super::chores::{seen_task, still_in_sight};
+use super::chores::seen_task;
+use crate::mcp::kept::asked::{day, in_order, text};
+use crate::mcp::kept::ended::history;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::shown;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::still_in_sight;
 use tisty_core::api::tasks::standing;
 
 pub(in crate::mcp) fn reschedule(paths: &Paths, args: &Value) -> Result<Value, Refused> {
@@ -159,6 +164,6 @@ pub(in crate::mcp) fn only_theirs(task: &tisty_core::model::Task, keys: &[&str])
         "Moving the {named} of a task the person wrote, as {:?} is, opens on {}; until then \
          tell them the new day;",
         task.title,
-        super::super::when(tisty_core::AGENTS_WIDER_FROM)
+        shown::when(tisty_core::AGENTS_WIDER_FROM)
     )
 }

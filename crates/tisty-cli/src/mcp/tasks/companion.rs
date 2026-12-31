@@ -2,8 +2,9 @@ use serde_json::json;
 use tisty_core::model::{Task, TaskId};
 use tisty_core::{Op, State, order};
 
-use super::super::Refused;
-use super::chores::{Drafted, already_said_done, drafted, still_in_sight};
+use super::chores::{Drafted, drafted};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::within_reach::{already_said_done, still_in_sight};
 
 pub(in crate::mcp) enum Companion<'a> {
     Held(TaskId, &'a Task),

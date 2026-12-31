@@ -3,7 +3,9 @@ use tisty_core::State;
 use tisty_core::api::documents::docs::Sighting;
 use tisty_core::api::tasks::view;
 
-use super::super::super::super::{named_doc, papers, placing};
+use crate::mcp::documents::papers;
+use crate::mcp::kept::doc_names::named_doc;
+use crate::mcp::kept::placing;
 
 pub(super) type Here = std::collections::HashMap<String, (bool, Option<String>, Option<String>)>;
 

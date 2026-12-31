@@ -5,14 +5,18 @@ use super::{FOLDERS_AT_MOST, many_docs, pointed_at, said_docs};
 use tisty_core::{Op, Paths};
 use ulid::Ulid;
 
-use super::super::super::asked::text;
-use super::super::super::jsonrpc::told;
-pub(in crate::mcp) use super::super::super::kept::sights::{FolderAsked, folder_asked};
-use super::super::super::mistaken::no_document_called;
-use super::super::super::{
-    Refused, as_path, doc_named, doc_titled, folder_named, hitch, holder, named_all, named_doc,
-    opened, trail, up_named,
-};
+use crate::mcp::documents::named::{holder, named_all, up_named};
+use crate::mcp::documents::{ideas, placed};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::{doc_named, doc_titled, named_doc};
+use crate::mcp::kept::folders::{as_path, folder_named, trail};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::sights::{FolderAsked, folder_asked};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{mistaken, out_of_bounds};
 use tisty_core::api::documents::places;
 
 pub(in crate::mcp) fn check_archive(
@@ -22,12 +26,12 @@ pub(in crate::mcp) fn check_archive(
     away: bool,
     folder: Option<&str>,
 ) -> Result<(), Refused> {
-    let Some(kept) = super::super::super::mistaken::named_document(state, which) else {
+    let Some(kept) = mistaken::named_document(state, which) else {
         return Err(Refused::Tool(no_document_called(state, which)));
     };
-    super::super::super::agents_kept::left_out(paths, state, kept)?;
-    if away && super::super::super::ideas::sheet_named(paths, state, which).is_some() {
-        return Err(super::super::super::ideas::sheet_stays_put(state, which));
+    out_of_bounds::left_out(paths, state, kept)?;
+    if away && ideas::sheet_named(paths, state, which).is_some() {
+        return Err(ideas::sheet_stays_put(state, which));
     }
     if state.held_by_another(kept) {
         let holds = holder(state, kept);
@@ -74,12 +78,12 @@ pub(in crate::mcp) fn archive_doc(paths: &Paths, args: &Value) -> Result<Value, 
         }
     };
     let (state, mut store) = opened(paths)?;
-    let Some(kept) = super::super::super::mistaken::named_document(&state, &which) else {
+    let Some(kept) = mistaken::named_document(&state, &which) else {
         return Err(Refused::Tool(no_document_called(&state, &which)));
     };
-    super::super::super::agents_kept::left_out(paths, &state, kept)?;
-    if away && super::super::super::ideas::sheet_named(paths, &state, &which).is_some() {
-        return Err(super::super::super::ideas::sheet_stays_put(&state, &which));
+    out_of_bounds::left_out(paths, &state, kept)?;
+    if away && ideas::sheet_named(paths, &state, &which).is_some() {
+        return Err(ideas::sheet_stays_put(&state, &which));
     }
     if state.held_by_another(kept) {
         let holds = holder(&state, kept);
@@ -229,10 +233,10 @@ pub(in crate::mcp) fn file_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
     let mut moving = Vec::new();
     let mut already = Vec::new();
     for which in &many {
-        let Some(kept) = super::super::super::mistaken::named_document(&state, which) else {
+        let Some(kept) = mistaken::named_document(&state, which) else {
             return Err(Refused::Tool(no_document_called(&state, which)));
         };
-        super::super::super::agents_kept::left_out(paths, &state, kept)?;
+        out_of_bounds::left_out(paths, &state, kept)?;
         if let Some(up) = kept.page_of.and_then(|up| up_named(&state, up)) {
             return Err(Refused::Tool(format!(
                 "{} is a page of {up}, and a page is kept where its document is. `doc_organize` \
@@ -243,7 +247,7 @@ pub(in crate::mcp) fn file_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
         if kept.folder != folder
             && let Err(ruled) = places.may_land(&state, kept, folder)
         {
-            return Err(super::super::super::placed::refused(&state, which, ruled));
+            return Err(placed::refused(&state, which, ruled));
         }
         if state.held_by_another(kept) {
             return Err(Refused::Tool(format!(
@@ -418,7 +422,7 @@ pub(in crate::mcp) fn folder(paths: &Paths, args: &Value) -> Result<Value, Refus
             && tisty_core::text::folded(&one.name) == wanted
             && (parent.is_none() || one.parent == parent)
     }) {
-        super::super::super::agents_kept::folder_left_out(paths, &state, Some(one.id), &name)?;
+        out_of_bounds::folder_left_out(paths, &state, Some(one.id), &name)?;
         if state.folder_away(one.id) && (icon.is_some() || color.is_some()) {
             return Err(Refused::Tool(format!(
                 "{:?} is in the archive, and what it looks like is not changed while it is there.",
@@ -451,7 +455,7 @@ pub(in crate::mcp) fn folder(paths: &Paths, args: &Value) -> Result<Value, Refus
              instead of making another."
         )));
     }
-    super::super::super::agents_kept::folder_left_out(paths, &state, parent, &name)?;
+    out_of_bounds::folder_left_out(paths, &state, parent, &name)?;
     let id = Ulid::generate();
     let order =
         tisty_core::order::last_of(state.under(parent).iter().map(|one| one.order.as_str()));

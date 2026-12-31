@@ -19,10 +19,12 @@ pub(in crate::mcp) mod writing;
 use serde_json::{Value, json};
 use tisty_core::{Paths, State, Store};
 
-use super::super::Refused;
-use super::super::asked::text;
-pub(in crate::mcp) use super::super::kept::prints::same_print;
-pub(in crate::mcp) use super::super::kept::reachable::{nothing_there, reachable_or};
+use crate::mcp::documents::guards::plugin_kinds;
+use crate::mcp::documents::{named, told};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::prints::same_print;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::{doc_names, link_base, store_opened};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::links;
@@ -85,11 +87,11 @@ fn brought_back(state: &State, kept: &tisty_core::model::Kept) -> String {
     match (state.held_by_another(kept), kept.archived) {
         (true, true) => format!(
             "they bring back {} and then this document, from the window",
-            super::super::holder(state, kept)
+            named::holder(state, kept)
         ),
         (true, false) => format!(
             "they bring back {}, from the window",
-            super::super::holder(state, kept)
+            named::holder(state, kept)
         ),
         (false, _) => {
             "they bring it back, or ask you to with `doc_annotate` (`action: \"unarchive\"`)".into()
@@ -101,17 +103,12 @@ pub(in crate::mcp) fn still_arriving(state: &State, which: &str) -> Refused {
     Refused::Missing(format!(
         "{} is named in the log but its text is not on this machine yet. It may still be \
          arriving from another one.",
-        super::super::doc_named(state, which)
+        doc_names::doc_named(state, which)
     ))
 }
 
 pub(in crate::mcp) fn pointed_at(paths: &Paths, state: &State, which: &str) -> Vec<String> {
-    pointed_from(
-        paths,
-        state,
-        which,
-        super::super::brain::base(paths).as_ref(),
-    )
+    pointed_from(paths, state, which, link_base::base(paths).as_ref())
 }
 
 pub(in crate::mcp) fn pointed_from(
@@ -243,24 +240,24 @@ pub(in crate::mcp) fn named_anew(
     let Some(up) = docs::book_to_relabel(state, page, &title) else {
         return String::new();
     };
-    if let Some(id) = super::super::guards::plugin_kinds::shut_by(paths, &up.file) {
+    if let Some(id) = plugin_kinds::shut_by(paths, &up.file) {
         return format!(
             " Its line in {} still shows the old title: that document is of a type of the plugin \
              `{id}`, whose copy on this computer Tisty cannot vouch for, so agents write nothing \
              in it. Tell the person.",
-            super::super::doc_named(state, &up.file)
+            doc_names::doc_named(state, &up.file)
         );
     }
     let Ok(Some(now)) = docs::relabel_page(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         &up.file,
         page,
         &title,
     ) else {
         return String::new();
     };
-    let unsettled = match super::super::retold(state, store, &up.file, &now) {
+    let unsettled = match told::retold(state, store, &up.file, &now) {
         Ok(()) => "",
         Err(_) => " That document's record settles the next time it is written or opened.",
     };

@@ -3,8 +3,8 @@ use tisty_core::api::documents::docs::Card;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
 
-use super::super::super::said;
 use super::compacting::{agents_wrote, someone_else_wrote};
+use crate::mcp::kept::shown::said;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::refs;

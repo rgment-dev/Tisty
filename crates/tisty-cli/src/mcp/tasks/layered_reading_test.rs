@@ -1,5 +1,7 @@
 use super::shown::narrower;
 use super::*;
+use crate::mcp::kept::telling;
+use crate::mcp::workspace::looking;
 use serde_json::json;
 use tisty_core::event::{
     Body, DeviceId, DocAdd, Event, LAYERED_FROM, LogAdd, Mark, Op, PageChange, Paged, RecordAdd,
@@ -261,11 +263,7 @@ impl Room {
             state: &self.state,
             store: &self.store,
             task: self.task(),
-            brief: super::super::super::looking::brief(
-                self.task(),
-                &self.state,
-                jiff::civil::date(2026, 12, 7),
-            ),
+            brief: looking::brief(self.task(), &self.state, jiff::civil::date(2026, 12, 7)),
             asked,
             log: Default::default(),
             story: Default::default(),
@@ -802,7 +800,7 @@ fn a_task_without_a_page_tells_no_document() {
 fn the_worst_index_stays_within_eight_thousand_characters_and_never_cuts_the_state() {
     // A served index always knows its client, so the writers are named as an assistant, not as
     // you; set here, the count no longer hangs on which test named the client first.
-    super::super::super::jsonrpc::speaking_as("claude-code");
+    telling::speaking_as("claude-code");
     let mut tale = Tale::new();
     tale.describe(&"d".repeat(5_000));
     let state = format!("{}END-OF-STATE", "s".repeat(2_980));

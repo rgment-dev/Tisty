@@ -1,15 +1,16 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
-use super::super::super::asked::text;
-use super::super::super::guide::language;
-use super::super::super::helping::help;
-use super::super::super::looking::read;
-use super::super::super::papers::tabling::shown as show_table;
-use super::super::super::{
-    Refused, brain, catalogue, drafting, memory_reading, plugin_guides, recipes, task_trail,
-};
 use super::arguments::{map_without, require_enum};
+use crate::mcp::documents::papers::tabling::shown as show_table;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::programs::{drafting, memory_reading};
+use crate::mcp::tasks::task_trail;
+use crate::mcp::workspace::guide::language;
+use crate::mcp::workspace::helping::help;
+use crate::mcp::workspace::looking::read;
+use crate::mcp::workspace::{brain, catalogue, plugin_guides, recipes};
 
 pub(super) fn workspace_search(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let mode = match text(args, "mode") {

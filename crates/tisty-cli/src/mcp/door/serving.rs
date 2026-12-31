@@ -8,9 +8,13 @@ use tisty_core::witness::{self, Fact};
 use super::calling::{called, vetted};
 use super::jsonrpc::{self, Tally, discovered, fault, introduced, legacy_greeting, reply, wrong};
 use super::{handed, handing, lenient, masking, prompts, resources, witnessed};
-use crate::mcp::{
-    CAUSE, Refused, catalogue, guards, held_prints, leading, open_task, quoting, read_as, tools,
-};
+use crate::mcp::documents::guards;
+use crate::mcp::kept::call_ended::Ended;
+use crate::mcp::kept::cause::CAUSE;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::{effects, prints, quoting, read_as, who_leads};
+use crate::mcp::turns::open_task;
+use crate::mcp::workspace::catalogue::tools;
 
 pub(in crate::mcp) const VERSIONS: [&str; 3] = ["2026-07-28", "2025-11-25", "2025-06-18"];
 
@@ -22,7 +26,7 @@ pub(in crate::mcp) fn served(paths: &Paths, tally: &mut Tally) -> anyhow::Result
     let mut handed = handed::Handed::now();
     let mut greeting: Option<String> = None;
     let mut open = open_task::OpenTask::default();
-    leading::seated(paths);
+    who_leads::seated(paths);
 
     // Bytes, not lines: one stray non-UTF-8 byte would end the session and every request behind.
     let mut raw = Vec::new();
@@ -157,19 +161,19 @@ fn answer(
                 Ok((args, taken)) => {
                     guards::asking::noted(paths, name, &args);
                     let args = lenient::as_meant(paths, name, args);
-                    let args = held_prints::filled(paths, name, args);
+                    let args = prints::filled(paths, name, args);
                     let aimed = open_task::aimed(&args);
                     let asked = args.clone();
-                    held_prints::before(paths, name, &asked);
+                    prints::before(paths, name, &asked);
                     let done = called(paths, name, args, taken.as_ref());
                     if let Ok(said) = &done {
-                        held_prints::seen(paths, name, &asked, said);
+                        prints::seen(paths, name, &asked, said);
                     }
                     ("tool", None, done, aimed)
                 }
                 Err((check, refused)) => ("arguments", Some(check), Err(refused), None),
             };
-            let writes = !catalogue::only_reads(name, &params);
+            let writes = !effects::only_reads(name, &params);
             if done.is_ok() && writes {
                 tisty_core::api::syncing::stirring::stir(paths);
             }
@@ -184,25 +188,20 @@ fn answer(
                     let said = read_as::onto(said);
                     let touch = open_task::touch(name, aimed, writes, &said);
                     if let open_task::Touch::Read(task) = touch {
-                        leading::read(task);
+                        who_leads::read(task);
                     }
                     let said = open.answered(paths, touch, said, jiff::Timestamp::now());
-                    (reply(id, said), witnessed::Ended::Ok)
+                    (reply(id, said), Ended::Ok)
                 }
-                Err(Refused::Protocol(code, why)) => {
-                    (fault(id, code, &why), witnessed::Ended::Protocol(code))
-                }
-                Err(Refused::Missing(why)) => (
-                    reply(id, wrong(&why)),
-                    witnessed::Ended::Refused("notFound"),
-                ),
+                Err(Refused::Protocol(code, why)) => (fault(id, code, &why), Ended::Protocol(code)),
+                Err(Refused::Missing(why)) => (reply(id, wrong(&why)), Ended::Refused("notFound")),
                 Err(Refused::Tool(why)) => (
                     reply(id, wrong(&why)),
-                    witnessed::Ended::Refused(check.unwrap_or("rule")),
+                    Ended::Refused(check.unwrap_or("rule")),
                 ),
                 Err(Refused::Unable(why)) => (
                     reply(id, wrong(&why)),
-                    cause.unwrap_or(witnessed::Ended::Failed("unable")),
+                    cause.unwrap_or(Ended::Failed("unable")),
                 ),
             };
             witnessed::tool(&clock, name, stage, check, &ended, &said);

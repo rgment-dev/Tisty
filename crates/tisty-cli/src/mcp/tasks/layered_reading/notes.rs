@@ -2,11 +2,13 @@ use serde_json::{Value, json};
 use tisty_core::model::LogEntry;
 
 use super::{Reading, Told, keys};
-use crate::mcp::layer_refs::{Held, Refs};
-use crate::mcp::looking::{UNPATHED, kept_here};
+use crate::mcp::kept::layer_refs;
+use crate::mcp::kept::layer_refs::{Held, Refs};
+use crate::mcp::kept::naming_tasks::{UNPATHED, kept_here};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
 use crate::mcp::tasks::note_files;
 use crate::mcp::tasks::task_reading::{Asked, Label, Window, window};
-use crate::mcp::{Refused, layer_refs, when};
 
 impl Reading<'_> {
     pub(super) fn notes_on(&self, step: Option<tisty_core::model::StepId>) -> Vec<&LogEntry> {

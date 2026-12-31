@@ -5,20 +5,25 @@ use tisty_core::api::documents::diary::Opening;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State, Store, api::documents::diary};
 
-use super::super::jsonrpc::told;
-pub(in crate::mcp) use super::super::kept::sights::no_diary_in_sight as none_in_sight;
-use super::super::{Refused, UNSETTLED, doc_named, hitch, retold};
+use crate::mcp::documents::guards::kinds;
+use crate::mcp::documents::papers::writing;
+use crate::mcp::documents::told::{UNSETTLED, retold};
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{hands, mistaken, store_opened};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::policy::{self, Sight};
 use tisty_core::api::tasks::assistant_notes;
 
 pub(in crate::mcp) fn may_start(body: &str) -> Result<(), Refused> {
-    super::super::guards::kinds::may_start(body)
+    kinds::may_start(body)
 }
 
 pub(in crate::mcp) fn left_alone(paths: &Paths, name: &str, args: &Value) -> Result<(), Refused> {
-    super::super::guards::kinds::left_alone(paths, name, args)
+    kinds::left_alone(paths, name, args)
 }
 
 pub(in crate::mcp) fn in_the_diary(paths: &Paths, state: &State, file: &str) -> bool {
@@ -35,7 +40,7 @@ pub(in crate::mcp) fn named_so<'a>(
     state: &'a State,
     said: &str,
 ) -> Option<&'a Kept> {
-    if !diary::reserved(said) || !super::super::mistaken::docs_titled(state, said).is_empty() {
+    if !diary::reserved(said) || !mistaken::docs_titled(state, said).is_empty() {
         return None;
     }
     diary::book_meant(&paths.docs(), state, jiff::ZonedDateTime::now().year())
@@ -153,15 +158,15 @@ pub(in crate::mcp) fn written_on_day(
     if said.is_empty() {
         return Err(Refused::Tool("adding needs words in `content`.".into()));
     }
-    super::super::papers::writing::keeps(said)?;
+    writing::keeps(said)?;
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let words = diary::words_for(&tisty_core::model::spoken(config.locale.as_deref()));
-    let who = super::super::task_notes::assistant();
+    let who = hands::assistant();
     let signed = assistant_notes::signed_by(&who, &now, said);
 
     let root = paths.docs();
     let device = store.device().clone();
-    let writer = super::super::writing(paths);
+    let writer = store_opened::writing(paths);
     let maker = diary::Maker {
         root: &root,
         device: &device,
@@ -193,11 +198,11 @@ pub(in crate::mcp) fn written_on_day(
     let state = State::replay(&store.read_all().map_err(hitch)?);
     let mut settled = true;
     if let Some(whole) =
-        diary::named(&root, &crate::mcp::writing(paths), &opening).map_err(hitch)?
+        diary::named(&root, &store_opened::writing(paths), &opening).map_err(hitch)?
     {
         settled &= retold(&state, store, &opening.book, &whole).is_ok();
     }
-    let whole = docs::amend(&root, &crate::mcp::writing(paths), &opening.page, |was| {
+    let whole = docs::amend(&root, &store_opened::writing(paths), &opening.page, |was| {
         Some(diary::written_on(was, on, words, &signed))
     })
     .map_err(hitch)?

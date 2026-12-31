@@ -6,13 +6,15 @@ use tisty_core::State;
 use tisty_core::event::{LogEdit, Op, StepAdd, StepRef, StepText, TaskPatch, Telling};
 use tisty_core::model::{StepId, Task, TaskId};
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::{Refused, hitch, moved, opened};
-use super::chores::{
-    already_said_done, reaching, steps_asked, steps_fit, steps_named, still_in_sight,
-};
+use super::chores::{steps_asked, steps_fit, steps_named};
 use super::companion::{Companion, companion};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::{already_said_done, reaching, still_in_sight};
+use crate::mcp::kept::{hands, note_size, shown, telling, worded};
 use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::stages;
 
@@ -105,7 +107,7 @@ pub(in crate::mcp) fn reword_step(paths: &Paths, args: &Value) -> Result<Value, 
     if written.is_none() {
         return Err(moved(task));
     }
-    let page = super::super::worded::worded(paths, &mut store, id, |body, _| {
+    let page = worded::worded(paths, &mut store, id, |body, _| {
         stages::reworded(body, task, step, &words)
     });
     let unsaid = match task.step(step).is_some_and(|one| one.said) {
@@ -257,11 +259,11 @@ pub(in crate::mcp) fn unplan(paths: &Paths, args: &Value) -> Result<Value, Refus
     if written.is_none() {
         return Err(moved(task));
     }
-    let mut page = super::super::worded::worded(paths, &mut store, id, |body, _| {
+    let mut page = worded::worded(paths, &mut store, id, |body, _| {
         Some(stages::unplanned(body, task, &ids))
     });
     if let Some(there) = target.filter(|_| fresh_under.is_none()) {
-        let also = super::super::worded::worded(paths, &mut store, there, |was, now| {
+        let also = worded::worded(paths, &mut store, there, |was, now| {
             Some(stages::ticked(now, was))
         });
         if page.is_empty() {
@@ -386,7 +388,7 @@ pub(in crate::mcp) fn reword_note(paths: &Paths, args: &Value) -> Result<Value, 
         return Err(why);
     }
     let (entry, was) = (note.id, note.body.clone());
-    if super::task_notes::note_length(&body) > super::task_notes::note_length(&was)
+    if note_size::note_length(&body) > note_size::note_length(&was)
         && let Some(why) = super::task_notes::too_long_a_note(&state, task, &body, true)
     {
         return Err(why);
@@ -431,16 +433,16 @@ fn not_yours(
     task: &Task,
     note: &tisty_core::model::LogEntry,
 ) -> Option<Refused> {
-    let on = super::super::when(note.at);
+    let on = shown::when(note.at);
     let title = &task.title;
-    if !super::super::resuming::not_the_person(state, note.by.as_ref(), note.via.as_deref()) {
+    if !hands::not_the_person(state, note.by.as_ref(), note.via.as_deref()) {
         return Some(Refused::Tool(format!(
             "the note of {on} on {title:?} is the person's, and rewording it is theirs; nothing \
              was written. `task_note` (`action: \"add\"`) what you found, and tell them."
         )));
     }
-    let hand = super::super::resuming::hand;
-    let mine = hand(super::super::jsonrpc::speaking_through().as_deref());
+    let hand = hands::hand;
+    let mine = hand(telling::speaking_through().as_deref());
     if note.by.as_ref() == Some(me) && hand(note.via.as_deref()) == mine {
         return None;
     }

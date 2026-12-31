@@ -1,10 +1,13 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
-use super::super::looking::named_task;
-use super::super::recipes;
-use super::super::resuming::{last_task, left_off, own_events_newest_first};
-use super::super::{TOOLS_STAY_FRESH, admitted, doc_named};
+use crate::mcp::documents::ideas;
+use crate::mcp::door::serving::TOOLS_STAY_FRESH;
+use crate::mcp::kept::admitting::admitted;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::naming_tasks::named_task;
+use crate::mcp::workspace::recipes;
+use crate::mcp::workspace::resuming::{last_task, left_off, own_events_newest_first};
 
 const SAID_AT_MOST: usize = 2_000;
 
@@ -287,7 +290,7 @@ fn sheet_named(paths: &Paths) -> String {
         .ok()
         .flatten()
         .and_then(|(state, _)| {
-            super::super::ideas::sheet(paths, &state).map(|(kept, _)| doc_named(&state, &kept.file))
+            ideas::sheet(paths, &state).map(|(kept, _)| doc_named(&state, &kept.file))
         })
         .map_or_else(
             || "the Ideas sheet (`workspace_resume` names it)".to_string(),

@@ -9,10 +9,19 @@ use super::unpublished::{
     branch_named, discarded, left_open, named_git, named_record, named_records, named_unpublished,
     not_yet, titled, unrecorded,
 };
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::told;
-use crate::mcp::tasks::chores::{seen_task, still_in_sight};
-use crate::mcp::{Refused, history, hitch, moved, opened, unticked, when};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names;
+use crate::mcp::kept::ended::history;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::still_in_sight;
+use crate::mcp::tasks::chores::seen_task;
+use crate::mcp::tasks::left_undone::unticked;
+use crate::mcp::tasks::{chores, owning};
 use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::mother::{self, Unpublished};
 use tisty_core::api::tasks::record_link;
@@ -59,7 +68,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
         return Err(history(task));
     }
     if let Some(already) = &task.resolved {
-        let who = match crate::mcp::tasks::owning::own_word(already, &me) {
+        let who = match owning::own_word(already, &me) {
             true => "you".to_string(),
             false => already
                 .via
@@ -77,7 +86,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
                 "was done"
             },
             when(already.at),
-            crate::mcp::tasks::chores::SAID_DONE_WAY_OUT
+            chores::SAID_DONE_WAY_OUT
         )));
     }
     let open_parts = open_parts(&state, id);
@@ -194,7 +203,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
     let mut kept = json!({
         "id": id.to_string(),
         "title": task.title,
-        "link_for_the_person": crate::mcp::linked_task(&task.title, &id.to_string()),
+        "link_for_the_person": doc_names::linked_task(&task.title, &id.to_string()),
         "open": true,
     });
     if let Some(branch) = &branch {
@@ -232,7 +241,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
     };
     let mut said = said;
     if !git.is_empty() {
-        let refs = crate::mcp::layer_refs::Refs::of(task);
+        let refs = Refs::of(task);
         kept["git"] = git
             .iter()
             .map(|(one, read)| {
@@ -244,7 +253,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
         said.push_str(&format!(" Git labels read {AS_OF}."));
     }
     if !unread.is_empty() {
-        let refs = crate::mcp::layer_refs::Refs::of(task);
+        let refs = Refs::of(task);
         kept["git_unread"] = unread
             .iter()
             .map(|(one, why)| {

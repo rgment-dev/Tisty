@@ -2,10 +2,13 @@ use tisty_core::api::documents::{attach, docs};
 use tisty_core::api::links::refs;
 use tisty_core::{Paths, State, Store};
 
-use crate::mcp::mistaken::{named_document, no_document_by_that_id};
-use crate::mcp::{
-    Refused, Spot, card_alone, card_moved, carried_off, doc_named, hitch, line_of, reread, retold,
-};
+use crate::mcp::documents::cards::{Spot, card_alone, card_moved, carried_off, line_of};
+use crate::mcp::documents::told::{reread, retold};
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::{named_document, no_document_by_that_id};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened;
 
 pub(in super::super) fn left_named(
     paths: &Paths,
@@ -48,7 +51,7 @@ pub(in super::super) fn named_at_end(
     let held: Vec<&str> = which.iter().map(String::as_str).collect();
     match docs::name_at_end(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         &parent.file,
         &held,
     )
@@ -189,7 +192,7 @@ pub(in super::super) fn placed(
     };
     match docs::rewrite(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         &parent.file,
         &whole,
         &print,

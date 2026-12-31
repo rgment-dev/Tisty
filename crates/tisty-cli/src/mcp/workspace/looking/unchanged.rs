@@ -4,10 +4,12 @@ use tisty_core::api::documents::attach;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::model::Task;
 
-use super::named_task;
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::{mirrored, told};
-use crate::mcp::{Refused, each, when};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::each;
+use crate::mcp::kept::naming_tasks::named_task;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::telling::{mirrored, told};
 
 pub(super) fn answered(
     state: &State,

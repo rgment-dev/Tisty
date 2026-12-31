@@ -1,14 +1,10 @@
 use serde_json::Value;
 use tisty_core::Paths;
 
-pub(in crate::mcp) use super::super::kept::guide_address::GUIDE;
-pub(in crate::mcp) use super::super::kept::naming_tasks::{
-    UNPATHED, facts_line, gone, how_it_ended, kept_here, landing, list_of, named_task, placed,
-    standing,
-};
-use crate::mcp::asked::text;
-use crate::mcp::task_reading::ASKED_AT_MOST;
-use crate::mcp::{Refused, papers};
+use crate::mcp::documents::papers;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::tasks::task_reading::ASKED_AT_MOST;
 
 mod at_a_glance;
 mod catching_up;

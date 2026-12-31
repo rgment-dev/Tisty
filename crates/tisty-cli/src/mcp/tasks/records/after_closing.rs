@@ -6,10 +6,11 @@ use tisty_core::{Pen, State, Store};
 
 use super::asking::Asked;
 use super::wording::stage_word;
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::told;
-use crate::mcp::layer_refs::Refs;
-use crate::mcp::{Refused, hitch, moved};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::telling::told;
 
 pub(super) fn after_closing(
     mut store: Store,

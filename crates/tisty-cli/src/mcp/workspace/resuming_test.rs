@@ -1,6 +1,7 @@
-use super::super::super::jsonrpc::speaking_through;
 use super::seen_mark::{Looked, Seen};
 use super::*;
+use crate::mcp::kept::hands::whose;
+use crate::mcp::kept::telling::{self, speaking_through};
 use tisty_core::event::{Event, TaskAdd};
 use tisty_core::model::{RecordKind, RecordStage, TaskId};
 #[cfg(tisty_flag = "relay")]
@@ -469,7 +470,7 @@ fn a_line_counts_what_was_done_and_says_a_word_once() {
 #[test]
 fn a_deleted_newest_task_leaves_nothing_to_pick_up_and_older_ones_are_only_named() {
     // The client is kept once per process, so the test reads which one it is rather than assume.
-    super::super::super::jsonrpc::speaking_as("claude-code");
+    telling::speaking_as("claude-code");
     let me = speaking_through();
     let other = match me.as_deref() {
         Some("codex") => "cursor",

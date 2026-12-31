@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::super::super::Refused;
+use crate::mcp::kept::refused::Refused;
 
 /// The table, numbered from 1, a passage sits inside without taking all of it.
 pub(super) fn in_a_table(body: &str, start: usize, end: usize) -> Option<usize> {

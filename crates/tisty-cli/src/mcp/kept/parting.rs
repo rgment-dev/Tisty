@@ -1,10 +1,10 @@
 use serde_json::Value;
 use tisty_core::api::documents::{attach, docs};
 
-use super::super::{ideas, papers};
 use super::asked::text;
 use super::refused::Refused;
 use super::sectioned;
+use crate::mcp::kept::{prints, sights};
 
 /// Long enough that reading it whole is a decision, not an accident.
 pub(in crate::mcp) const WHOLE_UP_TO: usize = 12_000;
@@ -131,7 +131,7 @@ pub(in crate::mcp) fn part_asked(body: &str, args: &Value) -> Result<Part, Refus
         if start > 1 {
             let now = attach::printed(body.as_bytes());
             match text(args, "print") {
-                Some(then) if papers::same_print(&then, &now) => {}
+                Some(then) if prints::same_print(&then, &now) => {}
                 Some(_) => {
                     return Err(Refused::Tool(format!(
                         "this document was written since you read the part before it, so carrying \
@@ -155,7 +155,7 @@ pub(in crate::mcp) fn part_asked(body: &str, args: &Value) -> Result<Part, Refus
         return Ok(bounded_part(body, start, last, room, last));
     }
 
-    match (body.chars().count() > WHOLE_UP_TO, ideas::is_sheet(body)) {
+    match (body.chars().count() > WHOLE_UP_TO, sights::is_sheet(body)) {
         (false, _) => Ok(held(1, last)),
         // A sheet's headings are only the minutes its ideas came, so its outline would say nothing.
         (true, true) => {
@@ -168,7 +168,7 @@ pub(in crate::mcp) fn part_asked(body: &str, args: &Value) -> Result<Part, Refus
 
 // On a sheet a part ends between two notes, never between a note's heading and its words.
 fn idea_whole(body: &str, from: usize, to: usize) -> usize {
-    if !ideas::is_sheet(body) {
+    if !sights::is_sheet(body) {
         return to;
     }
     let lines: Vec<&str> = body.lines().collect();

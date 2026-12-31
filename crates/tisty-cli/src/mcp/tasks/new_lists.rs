@@ -4,8 +4,10 @@ use tisty_core::event::{ListAdd, Op};
 use tisty_core::{Paths, State};
 use ulid::Ulid;
 
-use super::super::asked::text;
-use super::super::{Refused, hitch, opened};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
 
 pub(in crate::mcp) fn asked(args: &Value) -> Result<bool, Refused> {
     match args.get("new_list") {

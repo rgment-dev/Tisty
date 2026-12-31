@@ -7,7 +7,7 @@ use tisty_core::{Paths, State, Task};
 use tisty_markdown::named::{Named, spots};
 use tisty_markdown::refs::{DOC, TASK, doc_aimed, labelled, link_spots};
 
-use super::super::referencing::Known;
+use crate::mcp::links::referencing::{self, Known};
 use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::task_docs;
@@ -124,7 +124,7 @@ struct Seen<'a> {
 
 impl<'a> Seen<'a> {
     fn of(paths: &'a Paths) -> Option<Self> {
-        let state = super::super::referencing::seen(paths)?;
+        let state = referencing::seen(paths)?;
         let known = Known::of(&state);
         Some(Self {
             paths,

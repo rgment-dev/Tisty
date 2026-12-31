@@ -2,7 +2,7 @@ use serde_json::Value;
 use tisty_core::api::sharing::secrets_out::{Cut, all_cut, links_cut};
 use tisty_core::api::tasks::references::holds_a_key;
 
-use super::super::reference_items::{ADD, CHANGE, ON_A_NEW_TASK};
+use crate::mcp::tasks::reference_items::{ADD, CHANGE, ON_A_NEW_TASK};
 
 const NESTED: [&str; 2] = ["tasks", "parts"];
 

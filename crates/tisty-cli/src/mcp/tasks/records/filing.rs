@@ -8,10 +8,11 @@ use ulid::Ulid;
 
 use super::asking::{Asked, fits, not_its_kind};
 use super::wording::{kind_said, stage_word};
-use crate::mcp::jsonrpc::told;
-use crate::mcp::layer_refs::{Refs, kind_word};
-use crate::mcp::tasks::chores::still_in_sight;
-use crate::mcp::{Refused, hitch, moved};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::layer_refs::{Refs, kind_word};
+use crate::mcp::kept::refused::{Refused, moved};
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::within_reach::still_in_sight;
 
 pub(super) const TITLE_AT_MOST: usize = 200;
 

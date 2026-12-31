@@ -1,7 +1,5 @@
-#[cfg(test)]
-pub(in crate::mcp) use super::super::super::kept::effects::ONLY_READS;
-pub(in crate::mcp) use super::super::super::kept::effects::{EFFECTS, Effect, only_reads};
 use super::super::brain;
+use crate::mcp::kept::effects::{EFFECTS, Effect};
 
 pub(crate) fn is_tool(name: &str) -> bool {
     known(name).is_some()

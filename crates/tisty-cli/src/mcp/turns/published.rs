@@ -3,7 +3,10 @@ use tisty_core::api::tasks::record_link::record_id;
 use tisty_core::model::{Record, RecordKind, RecordStage, Task, TaskId};
 use tisty_core::{Paths, State};
 
-use super::super::layer_refs::Refs;
+use crate::mcp::kept::admitting;
+use crate::mcp::kept::cause::CAUSE;
+use crate::mcp::kept::layer_refs::Refs;
+use crate::mcp::turns::open_task::TURN_LEFT_UNWRITTEN;
 use tisty_core::api::tasks::mother;
 use tisty_core::api::tasks::record_link;
 
@@ -80,11 +83,11 @@ pub(crate) fn noticed(
     wrote: Option<&str>,
     read: Option<&str>,
 ) -> Vec<Notice> {
-    let state = match super::super::admitted(paths) {
+    let state = match admitting::admitted(paths) {
         Ok(Some((state, _))) => state,
         Ok(None) => return Vec::new(),
         Err(_) => {
-            super::super::CAUSE.take();
+            CAUSE.take();
             return Vec::new();
         }
     };
@@ -533,7 +536,7 @@ pub(crate) fn told_together(
     let mut message = said.join(" ");
     if handed_back {
         message.push(' ');
-        message.push_str(super::super::TURN_LEFT_UNWRITTEN);
+        message.push_str(TURN_LEFT_UNWRITTEN);
         return Some(message);
     }
     let mut leave: Vec<&str> = Vec::new();

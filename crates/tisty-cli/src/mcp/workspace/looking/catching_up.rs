@@ -8,14 +8,20 @@ use super::at_a_glance::{
     at_hand, counted_tags, newest_docs, newest_told, open_by_list, said_done_waiting,
 };
 use super::moves_told::{cursor_head, moved_by, moved_from, moved_head, window_cursor};
-use super::{list_of, named_task};
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::told;
-use crate::mcp::resuming::{
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::folders::trail;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::naming_tasks::{list_of, named_task};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{each, lists};
+use crate::mcp::tasks::left_open;
+use crate::mcp::workspace::resuming::{
     Asked, Heard, LEFT_NAMED, LeftOff, Since, Window, ended_task, last_task, left_off, looks_now,
     moved_since, seen_whole,
 };
-use crate::mcp::{Refused, each, hitch, left_open, lists, opened, trail, when};
 
 // `full` on a large mother spends the context its index and one `ref` would have saved.
 const LAYERED_FIRST: &str = "`workspace_read` it without `full`: its index first, then the `ref` \

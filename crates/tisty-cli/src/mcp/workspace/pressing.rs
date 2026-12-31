@@ -3,7 +3,8 @@ use tisty_core::State;
 use tisty_core::api::tasks::standing::{DUE_SOON_DAYS, Standing};
 use tisty_core::model::Task;
 
-use super::looking::{list_of, named_task, standing_of};
+use super::looking::standing_of;
+use crate::mcp::kept::naming_tasks::{list_of, named_task};
 
 // Late has no deadline and piles up, so it comes after today's: a stale backlog never hides the day's own.
 const PRESSING: [Standing; 4] = [

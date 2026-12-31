@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 use tisty_core::event::Op;
 use tisty_core::model::Tag;
 
-use super::super::INBOX_TAG;
 use super::chores::Drafted;
+use crate::mcp::kept::own_task::INBOX_TAG;
 use tisty_core::api::tasks::standing;
 
 /// Each part as the answer lists it, and the line naming those whose deadline has already gone.

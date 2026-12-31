@@ -3,8 +3,10 @@ use tisty_core::Paths;
 use tisty_core::api::documents::kinds::{self, Maker, Rewrite};
 use tisty_core::api::documents::policy;
 
-use crate::mcp::asked::text;
-use crate::mcp::{Refused, doc_named, hitch};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
 
 const REWRITING: [&str; 6] = [
     "doc_create",

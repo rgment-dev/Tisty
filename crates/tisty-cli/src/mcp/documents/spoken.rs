@@ -1,3 +1,4 @@
+use crate::mcp::kept::guide_address::GUIDE;
 use serde_json::Value;
 use tisty_core::api::documents::arriving;
 use tisty_core::api::documents::docs;
@@ -53,14 +54,14 @@ pub(in crate::mcp) fn heard(mut reply: Value, changed: &[&str]) -> Value {
     let note = format!(
         " It came in another Markdown and was written in the Tisty language: {}. Writing it that way to begin with keeps every word as you meant it; `workspace_help` (`kind: \"markdown\"`) gives each part of it by topic, and {} shows it drawn ({}es/ in Spanish).",
         changed.join(", "),
-        super::super::looking::GUIDE,
-        super::super::looking::GUIDE
+        GUIDE,
+        GUIDE
     );
     if let Some(text) = reply["content"][0]["text"].as_str() {
         reply["content"][0]["text"] = Value::String(format!("{text}{note}"));
     }
     reply["structuredContent"]["turned"] = serde_json::json!(changed);
-    reply["structuredContent"]["guide"] = serde_json::json!(super::super::looking::GUIDE);
+    reply["structuredContent"]["guide"] = serde_json::json!(GUIDE);
     reply
 }
 

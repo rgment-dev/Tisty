@@ -1,8 +1,12 @@
 use serde_json::{Value, json};
 
-use super::super::super::super::jsonrpc::told;
-use super::super::super::super::{Refused, hitch, opened, page_task, task_notes};
 use super::replacing::over_again;
+use crate::mcp::kept::doc_names::page_task;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::page_notes;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
 use tisty_core::Paths;
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
@@ -32,7 +36,7 @@ pub(super) fn notes_put_back(
         undone: !slot.undone,
     };
     docs::keep_notes_before(paths.data(), which, &back).map_err(hitch)?;
-    task_notes::left_as_assistants(paths, which, now, body);
+    page_notes::left_as_assistants(paths, which, now, body);
     let mut kept = said["structuredContent"].clone();
     kept["notes_put_back"] = json!(true);
     Ok(told(

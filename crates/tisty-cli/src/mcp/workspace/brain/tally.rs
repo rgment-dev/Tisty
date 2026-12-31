@@ -6,6 +6,7 @@ use tisty_core::model::Task;
 use super::super::looking::{counted_tags, standing_of};
 use super::super::pressing::{pressed, tallied};
 use super::search::due_today;
+use crate::mcp::kept::quoting;
 
 const TAGS_NAMED: usize = 10;
 
@@ -121,7 +122,7 @@ pub(super) fn what_to_try(
         .collect();
     Some(format!(
         "Nothing carries #{}. These exist, the closest first: {}.",
-        super::super::super::quoting::clip(tag),
+        quoting::clip(tag),
         closest.join(", ")
     ))
 }

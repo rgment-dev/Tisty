@@ -7,8 +7,8 @@ use tisty_core::model::{RecordKind, StepStage, Task, TaskId};
 
 use super::corrections::Counted;
 use super::{Reading, Refs, Shown, Told, record_label, record_rank, record_stage, step_stage};
-use crate::mcp::reference_reading;
-use crate::mcp::saying::{left_open, not_published};
+use crate::mcp::tasks::reference_reading;
+use crate::mcp::tasks::saying::{left_open, not_published};
 use tisty_core::State;
 use tisty_core::api::tasks::task_state;
 use tisty_core::api::tasks::up_next;

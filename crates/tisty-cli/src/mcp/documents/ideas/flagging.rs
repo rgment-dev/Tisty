@@ -6,10 +6,14 @@ use tisty_core::{Op, Paths, Pen, State};
 
 use super::idea_names::{named_idea, names_an_idea};
 use super::sheet_named;
-use crate::mcp::asked::text;
-use crate::mcp::jsonrpc::{speaking_through, told};
-use crate::mcp::papers::flagging;
-use crate::mcp::{Refused, doc_named, hitch, opened, when};
+use crate::mcp::documents::papers::flagging;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::{speaking_through, told};
 
 pub(in crate::mcp) fn flag_ideas(
     paths: &Paths,

@@ -4,9 +4,13 @@ use tisty_core::Pen;
 use tisty_core::event::{Filed, Name, Op};
 use tisty_core::model::{DEEPEST, FOLDER_NAME_AT_MOST, FolderId};
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::{Refused, folder_named, hitch, opened, trail};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::folders::{folder_named, trail};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::out_of_bounds;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
 
 pub(in crate::mcp) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (Some(which), Some(name)) = (text(args, "folder"), text(args, "name")) else {
@@ -25,8 +29,8 @@ pub(in crate::mcp) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value
     let (state, mut store) = opened(paths)?;
     let id = folder_named(&state, &which)?;
     let was = state.folders[&id].name.clone();
-    super::super::agents_kept::folder_left_out(paths, &state, Some(id), &was)?;
-    super::super::agents_kept::folder_left_out(paths, &state, None, &name)?;
+    out_of_bounds::folder_left_out(paths, &state, Some(id), &was)?;
+    out_of_bounds::folder_left_out(paths, &state, None, &name)?;
     let parent = state.folders[&id].parent;
     let wanted = tisty_core::text::folded(&name);
     if let Some(twin) = state
@@ -71,12 +75,12 @@ pub(in crate::mcp) fn move_folder(paths: &Paths, args: &Value) -> Result<Value, 
     let (state, mut store) = opened(paths)?;
     let id = folder_named(&state, &which)?;
     let name = state.folders[&id].name.clone();
-    super::super::agents_kept::folder_left_out(paths, &state, Some(id), &name)?;
+    out_of_bounds::folder_left_out(paths, &state, Some(id), &name)?;
     let under: Option<FolderId> = match into.is_empty() {
         true => None,
         false => Some(folder_named(&state, &into)?),
     };
-    super::super::agents_kept::folder_left_out(paths, &state, under, &name)?;
+    out_of_bounds::folder_left_out(paths, &state, under, &name)?;
     if state.folders[&id].parent == under {
         return Ok(told(
             format!("{name:?} is there already; nothing changed."),

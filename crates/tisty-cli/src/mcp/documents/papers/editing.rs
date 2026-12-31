@@ -4,14 +4,23 @@ use super::writing::{in_its_place, where_over};
 
 use tisty_core::Paths;
 
-use super::super::super::asked::text;
-use super::super::super::jsonrpc::told;
-use super::super::super::mistaken::no_document_called;
-use super::super::super::{
-    Refused, UNSETTLED, by_how_much, doc_named, for_the_person, grew, hitch, left_loose,
-    link_for_the_person, loose_words, named_twice, nearest, opened, raw, retold, twice_words, when,
-    with_echo, wrapped, written_name, written_title,
-};
+use crate::mcp::documents::echoed::{by_how_much, with_echo};
+use crate::mcp::documents::loose::{left_loose, loose_words, named_twice, twice_words};
+use crate::mcp::documents::matched::{nearest, raw};
+use crate::mcp::documents::named::{link_for_the_person, written_name, written_title};
+use crate::mcp::documents::told::{UNSETTLED, retold};
+use crate::mcp::documents::wrapped::wrapped;
+use crate::mcp::documents::{guards, ideas};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::doc_placed::for_the_person;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::{grew, when};
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{mistaken, out_of_bounds, prints, store_opened};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 
@@ -22,10 +31,10 @@ pub(super) fn writable(
     which: &str,
 ) -> Result<(tisty_core::State, tisty_core::Store, String), Refused> {
     let (state, mut store) = opened(paths)?;
-    let Some(kept) = super::super::super::mistaken::named_document(&state, which) else {
+    let Some(kept) = mistaken::named_document(&state, which) else {
         return Err(Refused::Tool(no_document_called(&state, which)));
     };
-    super::super::super::agents_kept::left_out(paths, &state, kept)?;
+    out_of_bounds::left_out(paths, &state, kept)?;
     let named = doc_named(&state, which);
     if state.held_away(kept) {
         return Err(super::put_away(&state, kept, &named));
@@ -47,14 +56,14 @@ fn written_since(
     which: &str,
     args: &Value,
 ) -> Option<String> {
-    let kept = super::super::super::mistaken::named_document(state, which)?;
+    let kept = mistaken::named_document(state, which)?;
     let writes = super::versions::writes_oldest_first(state, store, kept.id);
     let held = text(args, "print");
     let anchor = writes.iter().rposition(|one| match &held {
         Some(said) => one
             .print
             .as_deref()
-            .is_some_and(|print| super::same_print(said, print)),
+            .is_some_and(|print| prints::same_print(said, print)),
         None => one.by_another.is_none(),
     });
     let after = &writes[anchor.map_or(0, |at| at + 1)..];
@@ -239,18 +248,22 @@ pub(in crate::mcp) fn edited(
             ));
         }
         super::writing::still_speaks(&before, &after)?;
-        super::super::super::ideas::keeps_every_idea(&state, &which, &before, &after)?;
-        super::super::super::guards::body_kept(paths, &before, &after)?;
+        ideas::keeps_every_idea(&state, &which, &before, &after)?;
+        guards::body_kept(paths, &before, &after)?;
     }
-    let made =
-        docs::edit(&paths.docs(), &crate::mcp::writing(paths), &which, old, new).map_err(|e| {
-            match e {
-                tisty_core::Error::DocumentTooBig { limit, .. } => Refused::Tool(format!(
-                    "that would take the document past the {limit} bytes Tisty can open."
-                )),
-                other => hitch(other),
-            }
-        })?;
+    let made = docs::edit(
+        &paths.docs(),
+        &store_opened::writing(paths),
+        &which,
+        old,
+        new,
+    )
+    .map_err(|e| match e {
+        tisty_core::Error::DocumentTooBig { limit, .. } => Refused::Tool(format!(
+            "that would take the document past the {limit} bytes Tisty can open."
+        )),
+        other => hitch(other),
+    })?;
 
     match made {
         docs::Change::Missing => Err(Refused::Tool({

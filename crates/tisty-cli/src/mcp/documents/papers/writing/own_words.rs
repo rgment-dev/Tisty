@@ -1,4 +1,4 @@
-use super::super::super::super::Refused;
+use crate::mcp::kept::refused::Refused;
 use tisty_core::api::documents::docs;
 
 /// A fragment that speaks can still open or close a fence and leave the rest of the page unsaid.

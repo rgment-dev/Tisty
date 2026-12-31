@@ -2,7 +2,7 @@ use serde_json::Value;
 use tisty_core::model::TaskId;
 use tisty_core::{Paths, State};
 
-pub(in crate::mcp) use super::super::kept::masked::masked;
+use crate::mcp::kept::masked::masked;
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::out_of_sight::{OUT_OF_SIGHT, in_sight, unmasked};
 use tisty_core::api::tasks::task_docs;

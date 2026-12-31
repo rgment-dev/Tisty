@@ -1,4 +1,5 @@
 use super::*;
+use crate::mcp::turns::open_task::TURN_LEFT_UNWRITTEN;
 use tisty_core::event::{DeviceId, Event, Op, RecordAdd, Resolve, StepAdd, TaskAdd};
 use tisty_core::model::TaskId;
 use ulid::Ulid;
@@ -706,7 +707,7 @@ fn a_hand_back_carries_the_turn_left_unwritten_instead_of_the_tail() {
 
     let said = told_together(&[&a], true, true).unwrap();
 
-    assert_eq!(said, format!("A. {}", crate::mcp::TURN_LEFT_UNWRITTEN));
+    assert_eq!(said, format!("A. {}", TURN_LEFT_UNWRITTEN));
     assert!(!said.contains("Then leave"));
     assert_eq!(said.matches(left_whole!()).count(), 1);
 }

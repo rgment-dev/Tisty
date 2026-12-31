@@ -9,13 +9,12 @@ use tisty_plugin::manifest::id_well_formed;
 use tisty_plugin::package::Package;
 use tisty_plugin::record::{Installed, RECORDS};
 
-use super::super::jsonrpc::said_alone;
-pub(crate) use super::super::kept::community::{community_on, community_said};
-pub(in crate::mcp) use super::super::kept::plugins_speaking::{
-    Speaking, asked_at, pointed, speaking,
-};
+pub(crate) use super::super::kept::community::community_said;
 use super::super::kept::plugins_speaking::{as_approved, backed};
 use super::catalogue::{SECTIONED_PAST, size};
+use crate::mcp::kept::community::community_on;
+use crate::mcp::kept::quoting;
+use crate::mcp::kept::telling::said_alone;
 
 // What the window opens offers a guide: a plugin removed, let in by no switch, turned off, stopped for failing, withdrawn, or
 // waiting for the person to answer its new version offers none. Marks that do not read could hide any of these, so then none does.
@@ -128,7 +127,7 @@ fn answer(record: &Installed, text: &str, section: Option<&str>) -> String {
             None => format!(
                 "The guide of `{}` has no section called {:?}.\n\n{}",
                 record.id,
-                super::super::quoting::clip(asked),
+                quoting::clip(asked),
                 outline(record, &parts)
             ),
         },
@@ -181,7 +180,7 @@ pub(in crate::mcp) fn plugin_guides(paths: &Paths, args: &Value) -> Value {
             match offering.iter().find(|record| record.id == id).cloned() {
                 None => format!(
                     "No plugin installed here called {:?} offers a guide.\n\n{}",
-                    super::super::quoting::clip(id),
+                    quoting::clip(id),
                     listed(paths, offering)
                 ),
                 Some(record) => match read_guide(paths, &record, lang) {

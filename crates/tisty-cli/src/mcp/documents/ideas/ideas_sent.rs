@@ -1,6 +1,6 @@
 use tisty_core::api::links::brainstorm::IDEA_AT_MOST;
 
-use crate::mcp::Refused;
+use crate::mcp::kept::refused::Refused;
 
 const IDEAS_AT_ONCE: usize = 50;
 

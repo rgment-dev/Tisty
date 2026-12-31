@@ -3,8 +3,8 @@ use tisty_core::api::tasks::record_link::record_id;
 use tisty_core::model::{Record, RecordKind, Task};
 
 use super::asking::Asked;
-use crate::mcp::Refused;
-use crate::mcp::layer_refs::{Held, Refs};
+use crate::mcp::kept::layer_refs::{Held, Refs};
+use crate::mcp::kept::refused::Refused;
 
 pub(super) fn held_record<'a>(
     task: &'a Task,

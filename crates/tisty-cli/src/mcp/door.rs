@@ -11,7 +11,3 @@ pub(super) mod secrets_out;
 pub(super) mod serving;
 pub(super) mod surface;
 pub(super) mod witnessed;
-
-pub(super) use super::kept::tool_list;
-#[cfg(tisty_flag = "relay")]
-pub(super) use super::turns::opening::relayed;

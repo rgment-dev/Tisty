@@ -7,9 +7,16 @@ use tisty_core::{Paths, State};
 
 use super::writing::written_doc;
 
-use super::super::super::asked::text;
-use super::super::super::jsonrpc::told;
-use super::super::super::{Refused, doc_named, hitch, opened, retold};
+use crate::mcp::documents::guards::plugin_kinds;
+use crate::mcp::documents::told::retold;
+use crate::mcp::documents::{guards, ideas, placed};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{out_of_bounds, store_opened};
 use tisty_core::api::documents::docs;
 use tisty_core::api::documents::places;
 
@@ -50,8 +57,8 @@ fn found<'a>(paths: &Paths, state: &'a State, which: &str) -> Result<&'a Kept, R
         .papers()
         .find(|one| one.file == which && state.doc_in_sight(one))
         .ok_or_else(|| Refused::Tool(format!("no document here is named {which:?}.")))?;
-    super::super::super::agents_kept::left_out(paths, state, kept)?;
-    super::super::super::agents_kept::nothing_brought(paths, state, kept)?;
+    out_of_bounds::left_out(paths, state, kept)?;
+    out_of_bounds::nothing_brought(paths, state, kept)?;
     if kept.page_of.is_some() {
         return Err(Refused::Tool(format!(
             "{} is a page, and a page is in the language of its document: join the document instead.",
@@ -106,7 +113,7 @@ pub(in crate::mcp) fn translation_written(
     let (state, _) = opened(paths)?;
     let up = found(paths, &state, of)?;
     let places = places::Places::read(&paths.docs(), &state);
-    super::super::super::placed::may_copy(&places, &state, up)?;
+    placed::may_copy(&places, &state, up)?;
     // Written here it would be the person's own, so someone else's words would go out under their name.
     if !state.mine(up) {
         return Err(Refused::Tool(format!(
@@ -197,13 +204,13 @@ pub(in crate::mcp) fn tongue_doc(paths: &Paths, args: &Value) -> Result<Value, R
     let up = found(paths, &state, &of)?.clone();
     if let Some(sheet) = [&which, &of]
         .into_iter()
-        .find(|one| super::super::super::ideas::sheet_named(paths, &state, one).is_some())
+        .find(|one| ideas::sheet_named(paths, &state, one).is_some())
     {
-        return Err(super::super::super::ideas::sheet_stays_put(&state, sheet));
+        return Err(ideas::sheet_stays_put(&state, sheet));
     }
     let places = places::Places::read(&paths.docs(), &state);
     for one in [&kept, &up] {
-        super::super::super::placed::may_join(&places, &state, one)?;
+        placed::may_join(&places, &state, one)?;
     }
     if up.lang.is_none() {
         return Err(unsaid(&state, &of));
@@ -224,7 +231,7 @@ pub(in crate::mcp) fn tongue_doc(paths: &Paths, args: &Value) -> Result<Value, R
         return Err(taken(&state, &of, &said));
     }
     let moves = state.joining(kept.id, up.id);
-    super::super::super::placed::may_carry(&places, &state, &kept, &moves)?;
+    placed::may_carry(&places, &state, &kept, &moves)?;
     if unwritten {
         if state.shut(kept.id) {
             return Err(Refused::Tool(format!(
@@ -232,14 +239,19 @@ pub(in crate::mcp) fn tongue_doc(paths: &Paths, args: &Value) -> Result<Value, R
                 doc_named(&state, &which)
             )));
         }
-        super::super::super::guards::plugin_kinds::not_shut(paths, &state, &which)?;
+        plugin_kinds::not_shut(paths, &state, &which)?;
         // One more property may take the block past what is read, and its marks with it.
         let mut why = None;
-        let whole = docs::amend(&paths.docs(), &crate::mcp::writing(paths), &which, |was| {
-            let whole = tisty_markdown::front::with_field(was, "lang", &said);
-            why = crate::mcp::guards::body_kept(paths, was, &whole).err();
-            why.is_none().then_some(whole)
-        })
+        let whole = docs::amend(
+            &paths.docs(),
+            &store_opened::writing(paths),
+            &which,
+            |was| {
+                let whole = tisty_markdown::front::with_field(was, "lang", &said);
+                why = guards::body_kept(paths, was, &whole).err();
+                why.is_none().then_some(whole)
+            },
+        )
         .map_err(hitch)?;
         if let Some(said) = why {
             return Err(said);

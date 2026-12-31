@@ -2,8 +2,13 @@ use serde_json::{Value, json};
 use tisty_core::model::{DocId, Kept};
 use tisty_core::{Paths, State};
 
-use super::super::papers::reading::read_as_resource;
-use super::super::{Refused, TOOLS_STAY_FRESH, admitted, doc_titled, outline_of, trail};
+use crate::mcp::documents::papers::reading::read_as_resource;
+use crate::mcp::door::calling::outline_of;
+use crate::mcp::door::serving::TOOLS_STAY_FRESH;
+use crate::mcp::kept::admitting::admitted;
+use crate::mcp::kept::doc_names::doc_titled;
+use crate::mcp::kept::folders::trail;
+use crate::mcp::kept::refused::Refused;
 use tisty_core::api::documents::address;
 use tisty_core::api::documents::docs;
 

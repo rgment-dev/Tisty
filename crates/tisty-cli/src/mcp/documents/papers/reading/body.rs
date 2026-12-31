@@ -4,17 +4,24 @@ use tisty_core::api::links::refs;
 use tisty_core::api::tasks::{stages, task_docs};
 use tisty_core::{Paths, State};
 
-use super::super::{highlights, outward, same_print, tongues, versions};
-use super::in_sight;
+use super::super::{highlights, outward, tongues, versions};
 use super::parts::{Reading, by_parts};
-use crate::mcp::asked::text;
-use crate::mcp::guards::plugin_kinds;
-use crate::mcp::jsonrpc::told;
-use crate::mcp::mistaken::no_document_called;
-use crate::mcp::{
-    Refused, hitch, ideas, named_as, named_doc, opened, proposing, trail, up_named, when,
-    written_name, written_title,
-};
+use crate::mcp::documents::guards::plugin_kinds;
+use crate::mcp::documents::ideas;
+use crate::mcp::documents::named::{named_as, up_named, written_name, written_title};
+use crate::mcp::kept::agent_files::ELSEWHERE;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::doc_names::named_doc;
+use crate::mcp::kept::folders::trail;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::no_document_called;
+use crate::mcp::kept::prints::same_print;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::shown::when;
+use crate::mcp::kept::sights::in_sight;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{agent_files, sights};
 
 pub(in crate::mcp) fn read_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     read_as_asked(paths, args, Guide::Told)
@@ -181,20 +188,20 @@ fn read_as_asked(paths: &Paths, args: &Value, guide: Guide) -> Result<Value, Ref
     };
     let warned = match state.proposals.get(&kept.id) {
         Some(waiting) => {
-            kept_of.insert("proposal".into(), proposing::shown(waiting));
-            format!("{warned}({})\n\n", proposing::waits(paths))
+            kept_of.insert("proposal".into(), agent_files::shown(waiting));
+            format!("{warned}({})\n\n", agent_files::waits(paths))
         }
         None => warned,
     };
-    let warned = match proposing::other_computer(paths, &state, kept)? {
+    let warned = match agent_files::other_computer(paths, &state, kept)? {
         Some(computer) => {
             kept_of.insert("of_computer".into(), json!(computer));
-            kept_of.insert("read_as".into(), json!(proposing::ELSEWHERE));
-            format!("{warned}({})\n\n", proposing::ELSEWHERE)
+            kept_of.insert("read_as".into(), json!(ELSEWHERE));
+            format!("{warned}({})\n\n", ELSEWHERE)
         }
         None => warned,
     };
-    let warned = match ideas::is_sheet(&body) {
+    let warned = match sights::is_sheet(&body) {
         true => format!(
             "{warned}{}\n\n",
             ideas::about_sheet(kept, &body, &mut kept_of)

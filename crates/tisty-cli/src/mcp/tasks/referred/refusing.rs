@@ -2,9 +2,10 @@ use tisty_core::api::tasks::references::{RefId, Refused as Kept};
 use tisty_core::model::{RecordId, TaskId};
 
 use super::Plan;
-use crate::mcp::layer_refs::{Refs, referred_names};
+use crate::mcp::kept::layer_refs::{Refs, referred_names};
+use crate::mcp::kept::naming_tasks::gone;
+use crate::mcp::kept::refused::Refused;
 use crate::mcp::tasks::reference_items::Place;
-use crate::mcp::{Refused, gone};
 
 impl<'a> Plan<'a> {
     pub(super) fn refused(&self, id: TaskId, place: Place, said: &str, why: Kept) -> Refused {

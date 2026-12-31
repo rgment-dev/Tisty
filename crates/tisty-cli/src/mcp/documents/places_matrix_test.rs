@@ -4,7 +4,9 @@ use tisty_core::event::{DocAdd, FolderAdd, Said};
 use tisty_core::model::FolderId;
 use ulid::Ulid;
 
-use super::super::super::{Refused, Takes, answered, written_or_read};
+use crate::mcp::door::calling::{answered, written_or_read};
+use crate::mcp::kept::asked::Takes;
+use crate::mcp::kept::refused::Refused;
 
 struct Home {
     _room: tempfile::TempDir,

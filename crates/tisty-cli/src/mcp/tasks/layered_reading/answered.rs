@@ -4,10 +4,11 @@ use tisty_core::model::Task;
 
 use super::shown::index_shown;
 use super::{INDEX_AT_MOST, Reading, Told, full};
-use crate::mcp::layer_refs::{Held, Refs};
-use crate::mcp::looking::named_task;
+use crate::mcp::kept::layer_refs::{Held, Refs};
+use crate::mcp::kept::naming_tasks::named_task;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::{layer_refs, quoting};
 use crate::mcp::tasks::task_reading::{budget, widened};
-use crate::mcp::{Refused, layer_refs, quoting};
 
 pub(in crate::mcp) enum Wanted<'s> {
     Index,

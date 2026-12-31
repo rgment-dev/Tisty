@@ -6,12 +6,21 @@ use tisty_core::event::{LogAdd, Op};
 use tisty_core::model::TaskId;
 use ulid::Ulid;
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-use super::super::mistaken::{
+use crate::mcp::documents;
+use crate::mcp::documents::papers::compacting;
+use crate::mcp::documents::{ideas, papers};
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::ended::history;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::{
     a_document, named_document, named_task, no_document_called, not_a_task_id,
 };
-use super::super::{Refused, history, hitch, opened};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{
+    dropped_tasks, naming_tasks, out_of_bounds, pictures, reachable, store_opened, telling,
+};
 use tisty_core::api::documents::docs;
 use tisty_core::api::mcp::agent;
 
@@ -41,7 +50,7 @@ fn beside(paths: &Paths, state: &State, args: &Value) -> Result<Beside, Refused>
             match state.tasks.get(&id).filter(|one| !one.put_away()) {
                 Some(task) if !task.is_open() => Err(history(task)),
                 Some(_) => Ok(Beside::Task(id)),
-                None => Err(super::super::dropped::refused(state, id)
+                None => Err(dropped_tasks::refused(state, id)
                     .unwrap_or_else(|| Refused::Tool(format!("no task here has the id {who}.")))),
             }
         }
@@ -56,8 +65,8 @@ fn beside(paths: &Paths, state: &State, args: &Value) -> Result<Beside, Refused>
                     None => Refused::Tool(no_document_called(state, &which)),
                 });
             };
-            super::super::agents_kept::left_out(paths, state, kept)?;
-            super::super::papers::compacting::awaiting(state, kept)?;
+            out_of_bounds::left_out(paths, state, kept)?;
+            compacting::awaiting(state, kept)?;
             if state.shut(kept.id) {
                 return Err(Refused::Tool(format!(
                     "{which:?} is locked. The person shut it so nothing writes in it — not the \
@@ -108,13 +117,13 @@ pub(in crate::mcp) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refus
     let (state, mut store) = opened(paths)?;
     let with = beside(paths, &state, args)?;
     if let Beside::Doc(which) = &with
-        && super::super::ideas::sheet_named(paths, &state, which).is_some()
+        && ideas::sheet_named(paths, &state, which).is_some()
     {
-        return Err(super::super::ideas::nothing_but_ideas(&state, which));
+        return Err(ideas::nothing_but_ideas(&state, which));
     }
 
     let asked = std::path::Path::new(&said);
-    if super::super::papers::nothing_there(asked) {
+    if reachable::nothing_there(asked) {
         return Err(Refused::Tool(format!(
             "there is no file at {said:?}, so nothing was kept. Check the name and the folder: \
              that folder is one an assistant may take files from."
@@ -131,7 +140,7 @@ pub(in crate::mcp) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refus
                 "{said:?} is not somewhere an assistant may take files from. Those are: {}.",
                 agent::reachable()
                     .iter()
-                    .map(|one| super::super::papers::plain_path(one))
+                    .map(|one| papers::plain_path(one))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
@@ -171,7 +180,7 @@ pub(in crate::mcp) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refus
                 id,
                 d: LogAdd::new(note, body).in_zone(zone.iana_name().map(str::to_string)),
             };
-            super::super::looking::landing(&mut store, id, vec![noted])?;
+            naming_tasks::landing(&mut store, id, vec![noted])?;
             let title = state.tasks[&id].title.clone();
             let answer = told(
                 format!("Kept {named:?} with {title:?}."),
@@ -190,7 +199,7 @@ pub(in crate::mcp) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refus
         Beside::Doc(which) => {
             let whole = docs::append(
                 &paths.docs(),
-                &crate::mcp::writing(paths),
+                &store_opened::writing(paths),
                 &which,
                 &kept.written(&named),
             )
@@ -210,7 +219,7 @@ pub(in crate::mcp) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refus
                     &[("why", tisty_core::witness::Fact::Why(why.to_string()))],
                 );
             }
-            if super::super::retold(&state, &mut store, &which, &whole).is_err() {
+            if documents::told::retold(&state, &mut store, &which, &whole).is_err() {
                 tisty_core::witness::warn(
                     tisty_core::witness::channel::ATTACH,
                     "what the document now holds could not be written down",
@@ -237,9 +246,9 @@ fn asked_what_it_shows(mut answer: Value, at: &str, named: &str, fix: &str) -> V
     if tisty_core::api::documents::attach::pictured(leaf)
         && tisty_core::api::documents::attach::shows(named, leaf).is_none()
     {
-        super::super::jsonrpc::with_ask(
+        telling::with_ask(
             &mut answer,
-            super::super::referencing::pictures_asked(&[leaf.to_string()], fix),
+            pictures::pictures_asked(&[leaf.to_string()], fix),
         );
     }
     answer

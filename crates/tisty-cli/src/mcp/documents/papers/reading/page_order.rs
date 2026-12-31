@@ -3,13 +3,18 @@ use tisty_core::api::documents::{attach, docs};
 use tisty_core::{Paths, State, Store};
 
 use super::super::put_away;
-use crate::mcp::asked::{strings, text};
-use crate::mcp::guards::plugin_kinds;
-use crate::mcp::jsonrpc::told;
-use crate::mcp::mistaken::{named_document, no_document_by_that_id};
-use crate::mcp::{
-    Refused, card_alone, carried_off, doc_named, hitch, line_of, named_all, opened, retold,
-};
+use crate::mcp::documents::cards::{card_alone, carried_off, line_of};
+use crate::mcp::documents::guards::plugin_kinds;
+use crate::mcp::documents::named::named_all;
+use crate::mcp::documents::told::retold;
+use crate::mcp::kept::asked::{strings, text};
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::mistaken::{named_document, no_document_by_that_id};
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::telling::told;
 
 pub(in super::super) fn in_this_order(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let order = strings(args, "order")?;
@@ -132,7 +137,7 @@ fn ordered(
     }
     match docs::rewrite(
         &paths.docs(),
-        &crate::mcp::writing(paths),
+        &store_opened::writing(paths),
         &parent.file,
         &whole,
         &print,

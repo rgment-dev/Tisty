@@ -5,10 +5,13 @@ use tisty_core::event::{Op, Proposal};
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};
 
-use super::super::asked::text;
-use super::super::jsonrpc::told;
-pub(in crate::mcp) use super::super::kept::agent_files::{ELSEWHERE, other_computer, shown, waits};
-use super::super::{Refused, hitch};
+use crate::mcp::kept;
+use crate::mcp::kept::agent_files::other_computer;
+use crate::mcp::kept::asked::text;
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::telling::told;
+use crate::mcp::kept::{admitting, doc_names, mistaken, parting, prints, sectioned, telling};
 use tisty_core::api::documents::docs;
 
 const REWRITE_KEYS: &[&str] = &["mode", "doc", "content", "print", "keep_compaction"];
@@ -62,13 +65,13 @@ impl Asked<'_> {
 pub(in crate::mcp) fn store_of(paths: &Paths, state: &State) -> Result<tisty_core::Store, Refused> {
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let Some(agent) = config.agent_id.filter(|one| state.agents.contains(one)) else {
-        return Err(super::super::turned_away(paths));
+        return Err(admitting::turned_away(paths));
     };
     let key = tisty_core::signing::mine(paths, &agent);
     Ok(tisty_core::Store::open(paths.store(), agent)
         .map_err(hitch)?
         .signing_with(key)
-        .speaking_through(super::super::jsonrpc::speaking_through()))
+        .speaking_through(telling::speaking_through()))
 }
 
 pub(in crate::mcp) fn proposed(
@@ -80,11 +83,9 @@ pub(in crate::mcp) fn proposed(
 ) -> Result<Value, Refused> {
     let mut store = store_of(paths, state)?;
     let Some(kept) = state.docs.values().find(|one| one.file == file) else {
-        return Err(Refused::Tool(super::super::mistaken::no_document_called(
-            state, file,
-        )));
+        return Err(Refused::Tool(mistaken::no_document_called(state, file)));
     };
-    let named = super::super::doc_named(state, file);
+    let named = doc_names::doc_named(state, file);
     if let Some(computer) = other_computer(paths, state, kept)? {
         return Err(Refused::Tool(format!(
             "{named} is an assistant's file of another computer, {computer}, so it takes no \
@@ -207,16 +208,13 @@ fn lines_replaced(asked: &Asked, base: &str) -> Result<String, Refused> {
             .and_then(Value::as_u64)
             .map(|one| one as usize)
     };
-    let section = super::super::sectioned::asked(base, asked.args)?;
+    let section = sectioned::asked(base, asked.args)?;
     if let Some(section) = &section
         && !section.by_title
         && let (Some(doc), Some(print)) = (text(asked.args, "doc"), text(asked.args, "print"))
-        && super::super::held_prints::moved_under(&doc, &print)
+        && prints::moved_under(&doc, &print)
     {
-        return Err(super::super::sectioned::moved_under_you(
-            &asked.named,
-            section,
-        ));
+        return Err(sectioned::moved_under_you(&asked.named, section));
     }
     let (from, to) = match &section {
         Some(section) => docs::section_lines(base, section.at).ok_or_else(|| {
@@ -228,7 +226,7 @@ fn lines_replaced(asked: &Asked, base: &str) -> Result<String, Refused> {
         ),
     };
     if from > to {
-        return Err(super::super::nothing_between(from, to, last));
+        return Err(parting::nothing_between(from, to, last));
     }
     let new = as_in(base, raw(asked.args, "content").unwrap_or_default());
     let tail = match new.is_empty() || new.ends_with('\n') {
@@ -239,20 +237,14 @@ fn lines_replaced(asked: &Asked, base: &str) -> Result<String, Refused> {
     if let Some(section) = &section
         && !even_if_shorter
     {
-        let gone = super::super::sectioned::taken_out(base, from, to, &tail);
+        let gone = sectioned::taken_out(base, from, to, &tail);
         if !gone.is_empty() {
-            return Err(super::super::sectioned::takes_them_out(
-                &asked.named,
-                section,
-                &gone,
-            ));
+            return Err(sectioned::takes_them_out(&asked.named, section, &gone));
         }
     }
     let said: Vec<&str> = base.lines().collect();
     let heading = said.get(from - 1).copied().unwrap_or_default();
-    let from = match section.is_some()
-        && !super::super::papers::writing::takes_the_heading_s_place(&tail, heading)
-    {
+    let from = match section.is_some() && !sectioned::takes_the_heading_s_place(&tail, heading) {
         true => (from + 1..=to)
             .find(|at| !said[at - 1].trim().is_empty())
             .unwrap_or(to + 1),
@@ -413,11 +405,11 @@ fn answered(
         said,
         json!({
             "doc": kept.file,
-            "title": super::super::title_of(state, &kept.file, kept.title.clone().unwrap_or_default()),
+            "title": doc_names::title_of(state, &kept.file, kept.title.clone().unwrap_or_default()),
             "proposed": !unchanged,
             "print": print,
             "chars": proposal.chars().count(),
-            "grew": super::super::grew(&asked.approved, proposal),
+            "grew": kept::shown::grew(&asked.approved, proposal),
             "quoted": quoted,
         }),
     )

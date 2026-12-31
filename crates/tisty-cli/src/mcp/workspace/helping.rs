@@ -1,7 +1,8 @@
 use serde_json::Value;
 
-use super::super::jsonrpc::said_alone;
 use super::catalogue::{SECTIONED_PAST, size, weight};
+use crate::mcp::kept::quoting;
+use crate::mcp::kept::telling::said_alone;
 use tisty_core::api::documents::docs;
 
 fn page_of(lang: &str, topic: &str) -> Option<&'static tisty_help::Page> {
@@ -132,7 +133,7 @@ fn one_section(lang: &str, page: &'static tisty_help::Page, asked: &str) -> Stri
         None => format!(
             "No section of {} is called {:?}.\n\n{}",
             served.slug,
-            super::super::quoting::clip(asked),
+            quoting::clip(asked),
             served.index()
         ),
     }
@@ -141,7 +142,7 @@ fn one_section(lang: &str, page: &'static tisty_help::Page, asked: &str) -> Stri
 fn unknown(lang: &str, topic: &str) -> String {
     format!(
         "No topic is called {:?}.\n\n{}",
-        super::super::quoting::clip(topic),
+        quoting::clip(topic),
         indexed(lang)
     )
 }

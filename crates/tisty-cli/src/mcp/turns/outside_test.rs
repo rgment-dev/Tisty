@@ -1,8 +1,9 @@
-use crate::mcp::{
+use crate::mcp::turns::outside::{
     BRING_IT_IN, CARD_LEFT_OUTSIDE, COMMAND_LEAVES_OUTSIDE, COMMAND_LEAVES_OUTSIDE_FOR_AN_AGENT,
     FILE_LEFT_OUTSIDE, FILE_LEFT_OUTSIDE_FOR_AN_AGENT, FILES_LEFT_OUTSIDE, FILES_LEFT_THEN,
     HAND_IT_OVER, LEFT_OUTSIDE_UNASKED, WRITE_IT_IN,
 };
+use crate::mcp::workspace::catalogue;
 
 const NOT_TOOLS: [&str; 4] = [
     "state",
@@ -31,10 +32,7 @@ fn every_call_it_names_is_one_tisty_answers() {
         LEFT_OUTSIDE_UNASKED,
     ] {
         for one in named(said) {
-            assert!(
-                NOT_TOOLS.contains(&one) || crate::mcp::is_tool(one),
-                "{one}"
-            );
+            assert!(NOT_TOOLS.contains(&one) || catalogue::is_tool(one), "{one}");
         }
         assert!(!said.contains("  "), "{said}");
     }
@@ -55,7 +53,7 @@ fn the_tools_the_texts_send_the_agent_to_are_real_ones() {
         (WRITE_IT_IN, &["file_transfer", "doc_edit", "doc_create"]),
     ] {
         for tool in tools {
-            assert!(crate::mcp::is_tool(tool), "{tool}");
+            assert!(catalogue::is_tool(tool), "{tool}");
             assert!(said.contains(&format!("`{tool}`")), "{tool}: {said}");
         }
     }

@@ -1,7 +1,3 @@
-pub(in crate::mcp) use super::super::kept::hands::{
-    hand, my_hand, not_the_person, signed_by_another, whose,
-};
-
 mod item_moved;
 mod leaving_off;
 mod moved_items;

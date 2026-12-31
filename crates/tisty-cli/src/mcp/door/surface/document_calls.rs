@@ -1,21 +1,23 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
 
-use super::super::super::asked::{body, strings, text};
-use super::super::super::attaching::attach;
-use super::super::super::gists::sum_up;
-use super::super::super::papers::filing::{archive_doc, check_archive, file_doc, folder};
-use super::super::super::papers::flagging::flag_doc;
-use super::super::super::papers::importing::import_doc;
-use super::super::super::papers::paging::page_doc;
-use super::super::super::papers::tabling::edit_table;
-use super::super::super::papers::tongues::tongue_doc;
-use super::super::super::papers::writing::{append_doc, restore_doc, write_doc};
-use super::super::super::{Refused, opened, refoldering, unflagging};
 use super::super::joined::exporting::export;
 use super::super::joined::linked_writing::{edit_doc, spoken};
 use super::arguments::{map_without, require_enum};
-use super::merge_answers;
+use crate::mcp::documents::attaching::attach;
+use crate::mcp::documents::gists::sum_up;
+use crate::mcp::documents::papers::filing::{archive_doc, check_archive, file_doc, folder};
+use crate::mcp::documents::papers::flagging::flag_doc;
+use crate::mcp::documents::papers::importing::import_doc;
+use crate::mcp::documents::papers::paging::page_doc;
+use crate::mcp::documents::papers::tabling::edit_table;
+use crate::mcp::documents::papers::tongues::tongue_doc;
+use crate::mcp::documents::papers::writing::{append_doc, restore_doc, write_doc};
+use crate::mcp::documents::{refoldering, unflagging};
+use crate::mcp::kept::asked::{body, strings, text};
+use crate::mcp::kept::merging::merge_answers;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
 
 pub(super) fn doc_edit(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let mode = require_enum(

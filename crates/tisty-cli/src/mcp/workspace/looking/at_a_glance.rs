@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use tisty_core::{Paths, State};
 
 use super::super::reviewing;
-use crate::mcp::{diary, ideas};
+use crate::mcp::documents::{diary, ideas};
 
 pub(super) fn at_hand(
     paths: &Paths,

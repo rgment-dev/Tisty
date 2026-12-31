@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use super::{ASKED_AT_MOST, NOTES_WHOLE_UP_TO};
-use crate::mcp::Refused;
+use crate::mcp::kept::refused::Refused;
 
 /// What a read asked of the notes: the latest by count, or all of them within a budget, from the
 /// oldest on when it asks for them in parts.

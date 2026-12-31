@@ -1,7 +1,8 @@
 use tisty_core::api::documents::docs;
 use tisty_core::{Op, Pen, State, Store};
 
-use super::super::{Refused, hitch};
+use crate::mcp::kept::hitching::hitch;
+use crate::mcp::kept::refused::Refused;
 
 pub(in crate::mcp) fn wrote(store: &mut Store, id: tisty_core::model::DocId) -> bool {
     store.read_all().is_ok_and(|told| {

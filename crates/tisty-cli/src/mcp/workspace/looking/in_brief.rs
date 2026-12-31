@@ -4,8 +4,8 @@ use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::standing::Standing;
 use tisty_core::model::{Priority, Tag, Task};
 
-use super::list_of;
-use crate::mcp::when;
+use crate::mcp::kept::naming_tasks::list_of;
+use crate::mcp::kept::shown::when;
 
 /// A field that says nothing still costs the reader a line, so it is left out.
 pub(in crate::mcp) fn brief(task: &Task, state: &State, today: jiff::civil::Date) -> Value {

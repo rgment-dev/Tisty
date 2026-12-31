@@ -1,14 +1,14 @@
 use tisty_core::{Paths, State};
 
-use super::super::witnessed;
 use super::cause::CAUSE;
 use super::hitching::{self, hitch};
 use super::refused::Refused;
 use super::sights;
 use super::telling::speaking_through;
+use crate::mcp::kept::call_ended::Ended;
 
 pub(in crate::mcp) fn turned_away(paths: &Paths) -> Refused {
-    CAUSE.set(Some(witnessed::Ended::Refused("noAgent")));
+    CAUSE.set(Some(Ended::Refused("noAgent")));
     let _ = tisty_core::api::mcp::agent::knock(paths, speaking_through().as_deref());
     Refused::Unable(
         "no agent is registered on this machine. The person turns one on in Tisty's settings, \

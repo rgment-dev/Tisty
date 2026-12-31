@@ -1,3 +1,4 @@
+use crate::mcp::kept::telling;
 use tisty_core::api::mcp::agent;
 use tisty_core::api::mcp::skill_runs::{self, By, SkillRun};
 use tisty_core::api::syncing::agents;
@@ -198,7 +199,7 @@ pub(in crate::mcp) fn counted(paths: &tisty_core::Paths, topic: &str, at: jiff::
     if off {
         return;
     }
-    let agent = super::super::jsonrpc::speaking_through()
+    let agent = telling::speaking_through()
         .map(|said| agent::client_id(&said).map_or(said, str::to_string))
         .unwrap_or_else(|| UNNAMED_CLIENT.to_string());
     if let Some(run) = SkillRun::of(at, &agent, skill, By::Agent) {

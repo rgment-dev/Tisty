@@ -2,10 +2,8 @@ use serde_json::{Value, json};
 use tisty_core::witness::{self, Fact};
 
 use super::super::kept::telling::SPEAKING_THROUGH;
-pub(in crate::mcp) use super::super::kept::telling::{
-    mirrored, said_alone, speaking_as, speaking_through, told, with_ask, with_said,
-};
-use super::super::{VERSIONS, instructions};
+use crate::mcp::door::serving::VERSIONS;
+use crate::mcp::workspace::catalogue::instructions;
 use tisty_core::api::documents::address;
 use tisty_core::api::mcp::agent;
 use tisty_core::api::tasks::task_docs;

@@ -4,8 +4,9 @@ use tisty_core::{Paths, State, Store};
 
 use super::filing::{still_waits, taken_off};
 use super::idea_names::named_idea;
-use super::{Filed, sheet_named};
-use crate::mcp::doc_named;
+use super::sheet_named;
+use crate::mcp::kept::doc_names::doc_named;
+use crate::mcp::kept::filed_ideas::Filed;
 
 // The idea becomes the task, as the window's «Turn into a task» makes it, so it waits nowhere twice.
 pub(in crate::mcp) fn made_a_task(

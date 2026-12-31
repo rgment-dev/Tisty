@@ -71,10 +71,11 @@ pub(super) fn newest_paper_line(
     flat: Option<&str>,
 ) -> Option<String> {
     let body = docs::read(&paths.docs(), file).ok()?;
-    let (body, names_one_unseen) = match super::super::super::masking::masked(state, &body) {
-        Some(masked) => (masked, true),
-        None => (body, false),
-    };
+    let (body, names_one_unseen) =
+        match tisty_core::api::documents::out_of_sight::masked(state, &body) {
+            Some(masked) => (masked, true),
+            None => (body, false),
+        };
     let mut best: Option<(usize, bool, &str)> = None;
     for line in prose(&body) {
         let saying = counted(line, terms);

@@ -1,6 +1,6 @@
-use super::super::super::quoting;
 use super::sizes::{size, weight};
 use super::taught::TAUGHT;
+use crate::mcp::kept::quoting;
 
 // Each guide is asked for when it is needed, so an agent creating one task does not read them all.
 const TOPICS: &[(&str, &[&str])] = &[

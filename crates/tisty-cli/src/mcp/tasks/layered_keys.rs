@@ -4,10 +4,11 @@
 use serde_json::{Value, json};
 use tisty_core::model::{LogEntry, Task};
 
-use super::super::super::looking::kept_here;
-use super::super::super::when;
 use super::super::task_reading::clipped;
 use super::{KEY_NOTE_UP_TO, Reading, Shown, Told};
+use crate::mcp::kept::naming_tasks::kept_here;
+use crate::mcp::kept::parting::WHOLE_UP_TO;
+use crate::mcp::kept::shown::when;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::mother;
 
@@ -139,8 +140,8 @@ pub(super) fn page_weighed(
         0 => String::new(),
         _ => "`view: \"marks\"` with that `doc` brings what is marked and labelled; ".into(),
     };
-    let whole = match chars > super::super::super::WHOLE_UP_TO {
-        true => format!("its outline, past {}", super::super::super::WHOLE_UP_TO),
+    let whole = match chars > WHOLE_UP_TO {
+        true => format!("its outline, past {}", WHOLE_UP_TO),
         false => "it whole".into(),
     };
     format!(

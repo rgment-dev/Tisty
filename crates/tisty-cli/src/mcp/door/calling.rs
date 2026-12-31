@@ -3,10 +3,15 @@ use tisty_core::Paths;
 
 use super::joined::guarding;
 use super::{lenient, masking, secrets_out, surface};
-use crate::mcp::{
-    Refused, Takes, as_path, brain, catalogue, hitching, mistaken, only_what_it_takes, opened,
-    papers, short_and_plain, text, what_it_takes, without_nulls,
+use crate::mcp::documents::papers;
+use crate::mcp::kept::asked::{
+    Takes, only_what_it_takes, short_and_plain, text, what_it_takes, without_nulls,
 };
+use crate::mcp::kept::folders::as_path;
+use crate::mcp::kept::refused::Refused;
+use crate::mcp::kept::store_opened::opened;
+use crate::mcp::kept::{hitching, link_base, mistaken};
+use crate::mcp::workspace::{brain, catalogue};
 
 pub(super) fn vetted(
     name: &str,
@@ -169,5 +174,5 @@ fn pointed(name: &str) -> Option<&'static str> {
 
 pub(in crate::mcp) fn outline_of(paths: &Paths, which: &str) -> Result<Value, Refused> {
     let (state, _) = opened(paths)?;
-    papers::reading::outlined(paths, &state, which, brain::base(paths).as_ref())
+    papers::reading::outlined(paths, &state, which, link_base::base(paths).as_ref())
 }
