@@ -262,7 +262,8 @@
       "params": {
         "of": "A document, or a folder for everything in it. If omitted, everything.",
         "after": "Value of `next` from the previous response. Used to get the following page.",
-        "kinds": "Only these kinds. If omitted, all."
+        "kinds": "Only these kinds. If omitted, all.",
+        "fields": "Whether each item includes the fields in the headers of the content that waits. If omitted, they are not included."
       },
       "errors": {
         "denied": "The plugin has neither `reviews.propose` nor `reviews.read`.",
@@ -437,7 +438,8 @@
       "fields": {
         "of": "What it is about, or a folder for everything in it. If omitted, everything.",
         "after": "Value of `next` from the previous response. Used to get the following page.",
-        "kinds": "Only these kinds. If omitted, all."
+        "kinds": "Only these kinds. If omitted, all.",
+        "fields": "Whether each item includes the fields in the headers of the content that waits. If omitted, they are not included."
       }
     },
     "ReviewsOpenArgs": {
@@ -787,7 +789,9 @@
         "print": "Names the content that waits, so that `reviews.open` shows that very one.",
         "title": "What it would be called, by the content that waits, or `null` if it gives no title.",
         "why": "Why, as whoever proposed it told the person, or `null`.",
-        "docKind": "Type the document is or would be, as `docs.list` says it in `kind`. `null` for one the plugin may not read."
+        "docKind": "Type the document is or would be, as `docs.list` says it in `kind`. `null` for one the plugin may not read.",
+        "fields": "What `docs.get` would give in `fields` for the content that waits. `null` if it has none, if they were not requested, if the plugin may not read that content or if what waits is not a whole document.",
+        "wordsFields": "What `docs.get` would give in `wordsFields` for the content that waits, or `null`."
       }
     },
     "ReviewKind": {

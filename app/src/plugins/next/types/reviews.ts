@@ -1,5 +1,5 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
-import type { MadeBy, Outcome, Thing } from "./shared";
+import type { FieldsRead, MadeBy, Outcome, Thing } from "./shared";
 
 export interface ReviewsDropArgs {
   /** Which one, as reviews.propose named it, or a write of the plugin that waits. */
@@ -9,6 +9,8 @@ export interface ReviewsDropArgs {
 export interface ReviewsListArgs {
   /** What next said, for the page that follows. */
   readonly after?: string;
+  /** Whether each comes with what the headers of the words that wait say. Left out, without it. */
+  readonly fields?: boolean;
   /** Only these. Left out, all. */
   readonly kinds?: readonly ReviewKind[];
   /** The document it is about, or a folder for all in it. Left out, all. */
@@ -76,6 +78,12 @@ export interface ReviewCard {
    * read.
    */
   readonly docKind: string | null;
+  /**
+   * What docs.get would give as fields of the words that wait. Null when they have none, when it
+   * was not asked for, when the plugin may not read those words, or when what waits is not a whole
+   * document.
+   */
+  readonly fields: FieldsRead | null;
   /** What waits. */
   readonly kind: ReviewKind;
   /** Whether the plugin itself proposed it, so it may take it back. */
@@ -97,6 +105,8 @@ export interface ReviewCard {
   readonly title: string | null;
   /** Why, as who proposed it told the person, or null. */
   readonly why: string | null;
+  /** What docs.get would give as wordsFields of the words that wait, or null. */
+  readonly wordsFields: FieldsRead | null;
 }
 
 /** What waits for the person. */

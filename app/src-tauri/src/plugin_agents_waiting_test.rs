@@ -382,6 +382,30 @@ fn a_new_one_says_its_type_and_a_reserved_one_waits_out_of_the_sight_of_others()
     assert_eq!(kind(&other, board).as_deref(), Some("doc"));
     assert_eq!(kind(&lab.record, diary).as_deref(), Some("diary"));
     assert_eq!(kind(&other, diary), None);
+
+    let args = json!({ "fields": true });
+    let all = told_to(&lab.lent.session, &lab.record, "reviews.list", &args).unwrap();
+    let mut items = all["items"].as_array().unwrap().iter();
+    let name = Name::Called(board).to_string();
+    let one = items.find(|one| one["review"] == name.as_str()).unwrap();
+    assert_eq!(one["fields"]["agent"], "global/rule/voice.md");
+    assert_eq!(one["fields"]["kind"], "scribe/board");
+}
+
+#[test]
+fn a_call_that_waits_tells_its_headers_to_nobody_who_reads_no_documents() {
+    let mut lab = adding(rules_room());
+    proposing(&mut lab);
+    lab.record.granted.retain(|one| one.id != "docs.read");
+    let text = "---\nagent: global/rule/voice.md\n---\n# Voice\n";
+    let id = lab.left(Method::DocsCreate, &json!({ "text": text }));
+
+    let args = json!({ "fields": true });
+    let all = told_to(&lab.lent.session, &lab.record, "reviews.list", &args).unwrap();
+
+    let one = &all["items"][0];
+    assert_eq!(one["review"], Name::Called(id).to_string());
+    assert_eq!(one["fields"], Value::Null);
 }
 
 fn notes(lab: &Lab, id: ulid::Ulid) -> Vec<String> {

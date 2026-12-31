@@ -262,7 +262,8 @@
       "params": {
         "of": "Un documento, o una carpeta para todo lo que hay en ella. Si se omite, todo.",
         "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente.",
-        "kinds": "Solo estos tipos. Si se omite, todos."
+        "kinds": "Solo estos tipos. Si se omite, todos.",
+        "fields": "Si cada pendiente incluye los campos de los encabezados del contenido que espera. Si se omite, no se incluyen."
       },
       "errors": {
         "denied": "El plugin no tiene `reviews.propose` ni `reviews.read`.",
@@ -437,7 +438,8 @@
       "fields": {
         "of": "Sobre qué es, o una carpeta para todo lo que hay en ella. Si se omite, todo.",
         "after": "Valor de `next` de la respuesta anterior. Sirve para obtener la página siguiente.",
-        "kinds": "Solo estos tipos. Si se omite, todos."
+        "kinds": "Solo estos tipos. Si se omite, todos.",
+        "fields": "Si cada pendiente incluye los campos de los encabezados del contenido que espera. Si se omite, no se incluyen."
       }
     },
     "ReviewsOpenArgs": {
@@ -787,7 +789,9 @@
         "print": "Nombra el contenido que espera, para que `reviews.open` muestre justo ese.",
         "title": "Cómo se llamaría según el contenido que espera, o `null` si no da un título.",
         "why": "El motivo, como se lo dijo a la persona quien lo propuso, o `null`.",
-        "docKind": "Tipo que tiene o tendría el documento, como lo indica `docs.list` en `kind`. `null` en uno que el plugin no puede leer."
+        "docKind": "Tipo que tiene o tendría el documento, como lo indica `docs.list` en `kind`. `null` en uno que el plugin no puede leer.",
+        "fields": "Lo que `docs.get` daría en `fields` para el contenido que espera. `null` si no tiene ninguno, si no se pidieron, si el plugin no puede leer ese contenido o si lo que espera no es un documento entero.",
+        "wordsFields": "Lo que `docs.get` daría en `wordsFields` para el contenido que espera, o `null`."
       }
     },
     "ReviewKind": {

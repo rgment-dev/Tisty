@@ -1,7 +1,7 @@
 // Written by scripts/plugin-kit.mjs from the contract of the plugin API: do not edit.
 import type * as Before from "tisty-api";
 import type { EntryGoes } from "tisty-api";
-import type { Filter, Outcome } from "./shared";
+import type { FieldsRead, Filter, Outcome } from "./shared";
 
 export interface DocsAddEntryArgs extends Omit<Before.DocsAddEntryArgs, "kind"> {
   /**
@@ -313,9 +313,6 @@ export interface FieldsOf {
   /** The tags to take off it, without #. One written in its words is not taken off. */
   readonly removeTags?: readonly string[];
 }
-
-/** What a header says, by the name of each field, as docs.setFields takes it. */
-export type FieldsRead = Readonly<Record<string, string | number | boolean | readonly string[]>>;
 
 export interface FolderCard extends Before.FolderCard {
   /** Whose computer it is for, or null when it is not one of assistants. */

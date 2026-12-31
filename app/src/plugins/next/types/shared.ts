@@ -56,6 +56,9 @@ export type ComputerOf =
   /** None in particular. */
   | "everyone";
 
+/** What a header says, by the name of each field, as docs.setFields takes it. */
+export type FieldsRead = Readonly<Record<string, string | number | boolean | readonly string[]>>;
+
 /** What a file holds, in the form that was asked for. */
 export type FileContent =
   /** Its words as they are. */
