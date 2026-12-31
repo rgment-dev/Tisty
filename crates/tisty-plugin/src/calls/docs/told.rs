@@ -36,6 +36,7 @@ fn listed(card: DocCard) -> DocsListed {
         items: vec![DocListed {
             card,
             above: None,
+            position: 0,
             fields: None,
             words_fields: None,
         }],
@@ -173,7 +174,7 @@ const ALL: &str = all!();
 #[cfg(tisty_flag = "plugin_api_next")]
 const ALL: &str = concat!(
     all!(),
-    " With every, only those that meet it, none when it names a folder or a document out of reach, and apart names the ones nobody can tell yet."
+    " With every, only those that meet it, none when it names a folder or a document out of reach, and apart names the ones nobody can tell yet. They come by age: to show them as the sidebar does, take every page and sort by position."
 );
 
 impl Described for DocsList {

@@ -272,7 +272,8 @@ export interface TistyMethods
    * Lists the documents the plugin reaches. Up to 500 at a time, oldest first, without their words.
    * A locked or archived one comes only with docs.locked. A folder that is not there, or out of its
    * reach, gives none. With every, only those that meet it, none when it names a folder or a
-   * document out of reach, and apart names the ones nobody can tell yet. Permission `docs.read`
+   * document out of reach, and apart names the ones nobody can tell yet. They come by age: to show
+   * them as the sidebar does, take every page and sort by position. Permission `docs.read`
    * (minimal) or `docs.private` (risky). Part of it needs `docs.locked` (medium) too. Since 1.0.
    */
   "docs.list": { args: DocsListArgs; value: DocsListed };

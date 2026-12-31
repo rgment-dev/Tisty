@@ -13,6 +13,10 @@
         {
           "since": "1.1.0",
           "said": "A filter that names a folder or a parent document you cannot read gives an empty list, with no error."
+        },
+        {
+          "since": "1.1.0",
+          "said": "To show the documents in the order of the sidebar, get every response and sort by `position`."
         }
       ],
       "params": {
@@ -1844,6 +1848,7 @@
         "folder": "Id of the folder it is in, or `null` if it is loose.",
         "pageOf": "Id of the document it is a page of, or `null` if it is not a page or you cannot read that one.",
         "above": "The document it is a page of, or `null` in the same cases.",
+        "position": "Where the person left it, counting from 0 among everything your plugin can read. Between two documents in the same folder, or two pages of the same document, the lower one is first in the sidebar. It says nothing else, and it changes when others are moved, added or removed.",
         "tags": "Its tags.",
         "language": "Language it is written in, or `null` if it does not say.",
         "createdAt": "When it was made, or `null` if not known.",

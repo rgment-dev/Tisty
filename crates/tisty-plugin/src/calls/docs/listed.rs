@@ -25,6 +25,9 @@ pub struct DocListed {
     /// The document it is a page of, or null: it is none's, or the plugin may not read that one.
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub above: Option<DocAbove>,
+    /// Where the person left it, from 0, among all the plugin reaches: of two in one folder, or two pages of one document, the lower is first in the sidebar. It tells nothing else, and changes as others move, come or go.
+    #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
+    pub position: usize,
     /// What docs.get gives as fields, or null when they were not asked for or cannot be read now.
     #[cfg_attr(feature = "contract", schemars(extend("x-tisty-since" = "1.1")))]
     pub fields: Option<FieldsRead>,
