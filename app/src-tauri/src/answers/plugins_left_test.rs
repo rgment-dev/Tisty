@@ -189,6 +189,7 @@ fn before_it_goes_only_what_that_plugin_named_holds_and_proposed_is_counted() {
             version: None,
             at: Timestamp::now(),
             room: u64::MAX,
+            blind: false,
         };
         let kept = named::keep(&paths.docs(), paths.data(), &doc, &ask);
         assert!(matches!(kept.unwrap(), named::Kept::As(_)));
@@ -213,6 +214,7 @@ fn before_it_goes_only_what_that_plugin_named_holds_and_proposed_is_counted() {
             why: None,
             at: Timestamp::now(),
             through: None,
+            taken: None,
             instead: None,
         };
         let said = Shelf::of(paths).propose(&asked).unwrap();

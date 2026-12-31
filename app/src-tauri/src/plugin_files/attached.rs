@@ -141,6 +141,14 @@ impl Kept<'_> {
         }
     }
 
+    /// Whether it is in sight now, and may be read whole.
+    pub fn given(&self, file: &Inside) -> Result<(), Fault> {
+        self.may(CONTENT)?;
+        caught_up(self.session)?;
+        self.one(&self.now(), file)?;
+        Ok(())
+    }
+
     /// What `shape` makes of its name and its bytes, given only while it is still in sight once it is made.
     pub fn read<T>(
         &self,
@@ -178,7 +186,11 @@ impl Now {
     /// Whether something the person keeps from plugins uses it too: then it is kept from them with it.
     fn hides(&self, users: &[String], id: &str) -> bool {
         let used = |kept: &Doc| match self.state.of_a_task(kept) {
-            Some(task) => users.contains(&task.to_string()) && self.of_page(kept).contains(id),
+            // One that cannot be read now may use it.
+            Some(task) => {
+                users.contains(&task.to_string())
+                    && self.read_of(kept).is_none_or(|all| all.contains(id))
+            }
             None => users.contains(&kept.file),
         };
         self.hidden
@@ -201,8 +213,12 @@ impl Now {
     }
 
     fn of_page(&self, page: &Doc) -> BTreeSet<String> {
+        self.read_of(page).unwrap_or_default()
+    }
+
+    fn read_of(&self, page: &Doc) -> Option<BTreeSet<String>> {
         let text = tisty_session::reading::doc(&self.paths.docs(), &page.file, || false);
-        text.map(|text| links::files_in(&text)).unwrap_or_default()
+        text.map(|text| links::files_in(&text)).ok()
     }
 
     /// The files of what is in sight of that, by the documents and tasks that use them.

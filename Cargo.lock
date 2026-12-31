@@ -5758,6 +5758,7 @@ dependencies = [
  "getrandom 0.4.4",
  "hmac",
  "htmd",
+ "html5ever",
  "icu_locale_core",
  "icu_plurals",
  "insta",

@@ -35,8 +35,8 @@ import { change } from "./agentChange";
 import { leaves, shownReview } from "./reviewShown";
 
 const call = vi.mocked(pluginCall);
-const DONE = { answer: "done" };
-const DECLINED = { answer: "declined" };
+const DONE = { answer: "done", things: [] };
+const DECLINED = { answer: "declined", things: [] };
 
 type Word = Parameters<typeof t>[0];
 
@@ -96,6 +96,7 @@ beforeEach(() => {
   desk.papersChanged.mockClear();
   for (const one of Object.keys(answers)) delete answers[one];
   answers.review_shown = shownReview();
+  answers.plugin_review_made = [];
   tauri.invoke.mockReset().mockImplementation((command: string) => {
     const said = answers[command];
     return said instanceof Error ? Promise.reject(said) : Promise.resolve(said ?? null);
@@ -257,6 +258,27 @@ describe("a plugin opens what waits", () => {
     const again = open();
     await press("close");
     await expect(again).resolves.toStrictEqual(DONE);
+  }, 20_000);
+});
+
+describe("the document made in the window", () => {
+  it("is told once it is closed, and what keeps it from being told is not", async () => {
+    const made = [{ doc: "7q1f8k2a-0044" }];
+    render(<PluginAsking />);
+    proposed();
+    answers.review_shown = shownReview({ new: true, leaves: leaves() });
+    answers.plugin_review_made = made;
+    const told = open();
+    await press("close");
+    await expect(told).resolves.toStrictEqual({ answer: "done", things: made });
+    expect(sent("plugin_review_made")).toEqual([
+      ["plugin_review_made", { id: "acme", review: "p-1" }],
+    ]);
+
+    answers.plugin_review_made = new Error("gone");
+    const quiet = open();
+    await press("close");
+    await expect(quiet).resolves.toStrictEqual(DONE);
   }, 20_000);
 });
 

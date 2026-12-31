@@ -1,5 +1,5 @@
 use std::cell::Cell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::Read;
 
 use roxmltree::{Document, Node};
@@ -26,7 +26,14 @@ pub struct Word {
     pub pictures: Vec<(String, Vec<u8>)>,
 }
 
-pub fn from_word(bytes: &[u8]) -> Option<Word> {
+type Zip<'a> = zip::ZipArchive<std::io::Cursor<&'a [u8]>>;
+
+/// What it says, as a page, with none of its pictures read.
+pub fn words_of_word(bytes: &[u8]) -> Option<String> {
+    said(bytes).map(|(html, ..)| html)
+}
+
+fn said(bytes: &[u8]) -> Option<(String, Reading, Zip<'_>)> {
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
     let mut part = |name: &str| -> Option<String> {
         let file = zip.by_name(name).ok()?;
@@ -52,7 +59,12 @@ pub fn from_word(bytes: &[u8]) -> Option<Word> {
     };
     reading.look = reading.dressed(&doc);
     let html = reading.body(&doc);
-    let names: HashSet<String> = reading
+    Some((html, reading, zip))
+}
+
+pub fn from_word(bytes: &[u8]) -> Option<Word> {
+    let (html, reading, mut zip) = said(bytes)?;
+    let names: BTreeSet<String> = reading
         .targets
         .values()
         .filter_map(|one| media(one))
@@ -67,11 +79,11 @@ pub fn from_word(bytes: &[u8]) -> Option<Word> {
             continue;
         };
         let mut bytes = Vec::new();
-        if file.take(left).read_to_end(&mut bytes).is_err() {
-            continue;
+        let read = file.take(left).read_to_end(&mut bytes);
+        left = left.saturating_sub(bytes.len() as u64);
+        if read.is_ok() {
+            pictures.insert(laid(&name), bytes);
         }
-        left -= bytes.len() as u64;
-        pictures.insert(laid(&name), bytes);
     }
     Some(Word {
         html,
