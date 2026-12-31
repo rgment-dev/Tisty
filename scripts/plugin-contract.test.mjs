@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv";
 import { doorsOf, gainedOf, indexOf, numbersOf, pageOf, typeOf, typesOf, waitsOf } from "./plugin-contract.mjs";
+import { straysIn } from "./plugin-contract-standard.mjs";
 import { packageOf } from "./plugin-kit.mjs";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -11,18 +12,6 @@ const json = (path) => JSON.parse(readFileSync(at(path), "utf8"));
 const contract = json("../packages/tisty-api/contract/openrpc.json");
 const rules = json("../npm/create-plugin/template/sdk/rules.json");
 const words = Object.fromEntries(["en", "es", "fr"].map((tongue) => [tongue, json(`../locales/${tongue}/app/plugins.json`)]));
-
-const JSON_SCHEMA = "https://meta.open-rpc.org/json-schema";
-
-function official() {
-  const ajv = new Ajv({ strict: false, allErrors: true, validateSchema: false, validateFormats: false });
-  const local = (path) => JSON.parse(readFileSync(at(path), "utf8").replaceAll(/"https:\/\/meta\.json-schema\.tools\/?(#[^"]*)?"/g, `"${JSON_SCHEMA}$1"`));
-  const { $schema: _, ...meta } = local("fixtures/openrpc/json-schema.json");
-  const { $schema: __, ...openrpc } = local("fixtures/openrpc/openrpc-1.3.json");
-  ajv.addSchema({ ...meta, $id: JSON_SCHEMA });
-  const check = ajv.compile(openrpc);
-  return (said) => (check(said) ? [] : check.errors);
-}
 
 const wholeOf = (said) => Object.values(typesOf(said)).join("\n");
 
@@ -33,14 +22,30 @@ const broken = (change) => {
 };
 
 test("the contract holds to the official OpenRPC schema", () => {
-  assert.deepEqual(official()(contract), []);
+  assert.deepEqual(straysIn(contract), []);
 });
 
 test("the official schema refuses a contract that is not one", () => {
-  const judged = official();
-  assert.notDeepEqual(judged(broken((it) => (it.components.errors.denied.code = "denied"))), []);
-  assert.notDeepEqual(judged(broken((it) => delete it.methods.find((one) => one.params.length > 0).params[0].schema)), []);
-  assert.notDeepEqual(judged(broken((it) => (it.methods[0].permission = "docs.read"))), []);
+  assert.notDeepEqual(straysIn(broken((it) => (it.components.errors.denied.code = "denied"))), []);
+  assert.notDeepEqual(straysIn(broken((it) => delete it.methods.find((one) => one.params.length > 0).params[0].schema)), []);
+  assert.notDeepEqual(straysIn(broken((it) => (it.methods[0].permission = "docs.read"))), []);
+  assert.notDeepEqual(straysIn({}), []);
+  assert.deepEqual(straysIn(broken((it) => delete it.methods[0].result)), [], "a call may answer nothing, says OpenRPC");
+});
+
+test("what strays from OpenRPC or from JSON Schema is told with its contract, its place and its call", () => {
+  const at = contract.methods.findIndex((one) => one.params.length > 0);
+  const { name } = contract.methods[at];
+  const without = straysIn(broken((it) => delete it.methods[at].params[0].schema));
+  assert.ok(without.some((one) => one.startsWith(`the contract ${contract.info.version}, /methods/${at}/params/0 (${name}): `)), without.join("\n"));
+  const ofNoDraft = [
+    [(it) => (it.components.schemas.TaskCard.type = "thing"), "/components/schemas/TaskCard/type"],
+    [(it) => (it.methods[at]["x-tisty-args"] = { required: "id" }), `/methods/${at}/x-tisty-args/required (${name})`],
+  ];
+  for (const [change, place] of ofNoDraft) {
+    const strays = straysIn(broken(change));
+    assert.ok(strays.some((one) => one.startsWith(`the contract ${contract.info.version}, ${place}: `)), strays.join("\n"));
+  }
 });
 
 test("a method that needs one of two permissions and a third besides says so in its type and on its page", () => {
