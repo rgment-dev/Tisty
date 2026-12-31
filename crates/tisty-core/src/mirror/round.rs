@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use super::batch::held;
 use super::book::{going, one_name};
 use super::form::{blank, found, markdown};
+use super::keys::any_seal;
 use super::{
     Act, Answer, Book, Case, Drift, Endings, Finish, Form, Row, Shaped, Spot, Ways, Why, decide,
     weigh,
@@ -13,6 +14,7 @@ use super::{
 use super::{Comes, Keys, came, parted, shaped};
 use crate::linked::{self, Fault, Origin, escapes, on_disk, path_key, printed, write_over};
 use crate::pieces::{self, Against, Piece, connects_by_name, connects_by_words};
+use crate::veiled::{Seal, unnumbered, veiled};
 
 /// One document with the file it goes to.
 #[derive(Debug, Clone)]
@@ -377,16 +379,27 @@ impl<D: Desk> Round<'_, D> {
         named.map(|one| BTreeSet::from([one]))
     }
 
-    /// Notes a file and a document that say the same, with nothing written in the file.
+    /// Notes a file and a document that say the same, but for `hid` passwords, with nothing written in the file.
     pub(super) fn keeps(
         &self,
         book: &mut Book,
         one: &Thing,
         words: &str,
         file: String,
-        finish: Finish,
+        (finish, hid): (Finish, usize),
     ) -> Result<(), Why> {
-        let row = row(book, one, words, file, finish, None);
+        let left = match hid {
+            0 => file.clone(),
+            _ => {
+                let here = one.form.written(words, finish);
+                printed(&here.map_err(|_| Why::Unfit)?)
+            }
+        };
+        let row = Row {
+            said: left,
+            hid,
+            ..row(book, one, words, file, finish, None)
+        };
         book.agree(self.home, row, words)
             .map_err(|why| said(&why))?;
         self.agrees(one)
@@ -431,6 +444,8 @@ pub(super) enum Does {
     Note {
         file: Vec<u8>,
         finish: Finish,
+        /// How many passwords the document has under a mark and the file as they are.
+        hid: usize,
     },
     Write {
         file: Vec<u8>,
@@ -440,8 +455,10 @@ pub(super) enum Does {
     Bring {
         words: String,
         now: Vec<u8>,
+        /// What is left in the file, which stays as it was when some are `hid`.
         file: Vec<u8>,
         finish: Finish,
+        hid: usize,
     },
 }
 
@@ -488,18 +505,20 @@ pub(super) fn looked(one: &Thing) -> Result<Option<Vec<u8>>, Why> {
 }
 
 /// What was last known of its file, and how what goes to it ends its lines.
-pub(super) fn agreed<'b>(
-    book: &'b Book,
-    one: &Thing,
-    now: Option<&[u8]>,
-) -> (Option<&'b Row>, Finish) {
+pub(super) fn agreed(book: &Book, one: &Thing, now: Option<&[u8]>) -> (Option<Row>, Finish) {
     // Written from another document, the file is only what Tisty left there while nobody touched it since.
     let base = book
         .row(&one.at)
         // What came from a file is no word of Tisty's in it, so another document finds a stranger there.
         .filter(|row| !row.came)
-        .filter(|row| row.doc == one.doc || now.is_some_and(|now| printed(now) == row.file));
-    let finish = match (base, now) {
+        .filter(|row| {
+            let left = |now| !row.only_in() && printed(now) == row.file;
+            row.doc == one.doc || now.is_some_and(left)
+        })
+        .map(|row| one.uncovered(row.clone(), now));
+    let finish = match (&base, now) {
+        // Never written, it ends its lines its own way.
+        (Some(row), _) if row.hid > 0 => return (base.clone(), row.finish),
         (Some(row), _) => row.finish,
         (None, Some(now)) => found(one.form, now),
         (None, None) => one.born,
@@ -540,12 +559,23 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
             ..Meant::waits(Why::NoPlace)
         };
     }
-    let base = base.map(|row| shaped::anew(row, one, &print));
+    let base = base.map(|row| shaped::anew(&row, one, &print));
+    let ways = Ways {
+        out: one.ways.out
+            && match &base {
+                Some(row) => row.hid == 0,
+                // Its file has another name now, and the one it had is still the only one with those passwords.
+                None => !book
+                    .rows()
+                    .any(|row| row.hid > 0 && row.of(one.from, one.doc)),
+            },
+        ..one.ways
+    };
     let drift = weigh(base.as_ref(), &print, now);
     // Whoever wrote each part of it, nobody saw what they are together: one that has something run waits each time.
     let runs = does(&here) == Some(pieces::Does::Runs);
     let case = Case {
-        ways: one.ways,
+        ways,
         asks: one.asks,
         runs,
         others: one.others,
@@ -556,14 +586,21 @@ fn meant(home: &Path, book: &Book, one: &Thing, emptied: usize) -> Meant {
         answer: book.answered(&one.at),
     };
     let judged = one.told(decide(&drift, &print, &case));
-    let note = |file| Does::Note { file, finish };
+    let note = |file| Does::Note {
+        file,
+        finish,
+        hid: 0,
+    };
     // Known by its print alone until now, and these are the words both sides agree on.
     let unsaid = || book.row(&one.at).is_some_and(|row| row.words.is_empty());
     let does = match judged {
         Act::Rest if unsaid() => Ok((judged, note(here))),
         Act::Rest => Ok((judged, Does::Nothing)),
+        Act::Wait(Why::Stranger) if let Some(does) = covers(home, book, one, &drift) => {
+            Ok((Act::Note, does))
+        }
         // The first time is the person's to say, even where only the ends of the lines would change.
-        Act::Wait(_) if one.first && one.ways.out => Ok((judged, Does::Nothing)),
+        Act::Wait(_) if one.first && ways.out => Ok((judged, Does::Nothing)),
         Act::Wait(_) if only_finish(one, &drift).is_none() => Ok((judged, Does::Nothing)),
         Act::Note => Ok((judged, note(here))),
         Act::Write => writes(here, seen.clone(), finish).and_then(|(act, does)| {
@@ -603,14 +640,14 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
     let meant = meant(home, book, one, emptied);
     let done = match (meant.act, meant.does) {
         (Act::Rest, does) => {
-            if let Does::Note { file, finish } = does {
-                let _ = noted(round, book, one, &file, finish);
+            if let Does::Note { file, finish, hid } = does {
+                let _ = noted(round, book, one, &file, (finish, hid));
             }
             book.kept_by(&one.at, one.from);
             Ok(())
         }
         (_, Does::Nothing) => return meant.act,
-        (_, Does::Note { file, finish }) => noted(round, book, one, &file, finish),
+        (_, Does::Note { file, finish, hid }) => noted(round, book, one, &file, (finish, hid)),
         (_, Does::Write { file, seen, finish }) => write(round, book, one, &file, seen, finish),
         (
             _,
@@ -619,8 +656,9 @@ fn stood<D: Desk>(round: &mut Round<'_, D>, book: &mut Book, one: &Thing, emptie
                 now,
                 file,
                 finish,
+                hid,
             },
-        ) => bring(round, book, one, &words, (&now, &file), finish),
+        ) => bring(round, book, one, &words, (&now, &file), (finish, hid)),
     };
     match done {
         Ok(()) => {
@@ -677,7 +715,7 @@ fn behind<'t>(
     let waits = book.rows().filter(|row| halfway(held, &row.at));
     let waits: BTreeSet<(&str, &str)> = waits.map(|row| (&*row.from, &*row.doc)).collect();
     book.rows()
-        .filter(|row| !row.came && !row.from.is_empty() && !in_use(row))
+        .filter(|row| !row.only_in() && !row.from.is_empty() && !in_use(row))
         .filter(|row| !waits.contains(&(&*row.from, &*row.doc)))
         .filter_map(|row| {
             let files = now.get(&(row.from.as_str(), row.doc.as_str()))?;
@@ -872,6 +910,7 @@ pub(super) fn row(
         words: printed(words.as_bytes()),
         finish,
         came: false,
+        hid: 0,
         shaped: one.shaped.is_some(),
         part: None,
     }
@@ -882,9 +921,9 @@ fn noted<D: Desk>(
     book: &mut Book,
     one: &Thing,
     file: &[u8],
-    finish: Finish,
+    how: (Finish, usize),
 ) -> Result<(), Why> {
-    round.keeps(book, one, one.words, printed(file), finish)
+    round.keeps(book, one, one.words, printed(file), how)
 }
 
 fn write<D: Desk>(
@@ -941,7 +980,14 @@ fn comes(
     if theirs == crate::docs::settled(one.words) {
         let plain = made_plain(one, finish);
         if plain == finish {
-            return Ok((Act::Note, Does::Note { file: now, finish }));
+            return Ok((
+                Act::Note,
+                Does::Note {
+                    file: now,
+                    finish,
+                    hid: 0,
+                },
+            ));
         }
         // Words that are there already need nobody's yes to end their lines another way.
         let here = one.form.written(one.words, plain).map_err(|_| Why::Unfit)?;
@@ -953,8 +999,27 @@ fn comes(
     if covered(&now) {
         return Err(Why::Covered);
     }
-    if crate::agent::secret_in(&now).is_some() {
-        return Err(Why::Secret);
+    if let Some((says, hid)) = let_in(one, &now)? {
+        let (words, _) = (one.form.brought(from, &says)).map_err(|_| Why::Unfit)?;
+        return match act {
+            _ if words.len() as u64 > crate::docs::BODY_AT_MOST => Err(Why::TooBig),
+            _ if unnumbered(&words) == unnumbered(&crate::docs::settled(one.words)) => {
+                let file = now;
+                Ok((Act::Note, Does::Note { file, finish, hid }))
+            }
+            // The file would not get what the document says, so there is no joining them.
+            Act::Weave => Err(Why::Both),
+            _ => {
+                let does = Does::Bring {
+                    words,
+                    file: now.clone(),
+                    now,
+                    finish,
+                    hid,
+                };
+                Ok((act, does))
+            }
+        };
     }
     let words = match act {
         Act::Weave => {
@@ -985,8 +1050,43 @@ fn comes(
         now,
         file,
         finish,
+        hid: 0,
     };
     Ok((act, does))
+}
+
+/// What a file says with its passwords covered, and how many they are. None when it comes in as it is.
+pub(super) fn let_in(one: &Thing, now: &[u8]) -> Result<Option<(Vec<u8>, usize)>, Why> {
+    let text = std::str::from_utf8(now).map_err(|_| Why::Unfit)?;
+    let many = one.keys_in(now)?;
+    let cover = |seal: &Seal| veiled(text, one.hides(), seal).text;
+    let covered = cover(&any_seal());
+    // The number of a mark reads as a password too.
+    if crate::agent::secret_in(unnumbered(&covered).as_bytes()).is_some() {
+        return Err(Why::Secret);
+    }
+    if many == 0 {
+        return Ok(None);
+    }
+    match one.lets_in(now) {
+        Ok(seal) => Ok(seal.hides().then(|| (cover(&seal).into_bytes(), many))),
+        // Its document came so from another computer, and there is nothing to bring.
+        Err(Why::Keys) if has(one, covered.as_bytes()) => Ok(Some((covered.into_bytes(), many))),
+        Err(why) => Err(why),
+    }
+}
+
+fn has(one: &Thing, says: &[u8]) -> bool {
+    let words = one.form.brought(one.words, says);
+    words.is_ok_and(|(words, _)| unnumbered(&words) == unnumbered(&crate::docs::settled(one.words)))
+}
+
+/// Nobody knows a file here whose document says the very same, with its passwords covered.
+fn covers(home: &Path, book: &Book, one: &Thing, drift: &Drift) -> Option<Does> {
+    match comes(home, book, one, drift.clone(), Act::Bring) {
+        Ok((Act::Note, does @ Does::Note { hid: 1.., .. })) => Some(does),
+        _ => None,
+    }
 }
 
 fn bring<D: Desk>(
@@ -995,12 +1095,15 @@ fn bring<D: Desk>(
     one: &Thing,
     words: &str,
     (now, file): (&[u8], &[u8]),
-    finish: Finish,
+    (finish, hid): (Finish, usize),
 ) -> Result<(), Why> {
     let home = round.home;
     round.stands(one, &one.at)?;
     round.desk.bring(one.doc, one.words, words)?;
     let there = printed(now);
+    if hid > 0 {
+        return round.keeps(book, one, words, there, (finish, hid));
+    }
     // The document has it already: cut here, the file is what is behind, and the next round sends it.
     if file != now {
         let brought = row(book, one, words, there.clone(), finish, None);

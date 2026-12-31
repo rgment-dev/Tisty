@@ -213,6 +213,7 @@ fn one_a_mirror_put_again_word_for_word_stays_aside_until_the_mirror_goes() {
         before: Vec::new(),
         shaped: false,
         came: false,
+        hid: 0,
         words: String::new(),
         finish: Finish::default(),
         part: Some(crate::mirror::Parted {
@@ -373,6 +374,7 @@ fn a_piece_tisty_keeps_is_not_taken() {
         before: Vec::new(),
         shaped: false,
         came: false,
+        hid: 0,
         words: print,
         finish: Finish::default(),
         part: None,
@@ -516,6 +518,7 @@ fn a_line_a_mirror_put_is_not_set_aside_by_a_shorter_start() {
         before: Vec::new(),
         shaped: false,
         came: false,
+        hid: 0,
         words: String::new(),
         finish: Finish::default(),
         part: Some(crate::mirror::Parted { piece: put, left }),

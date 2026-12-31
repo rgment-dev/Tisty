@@ -156,7 +156,7 @@ fn letting<'a>(
     what.iter()
         .flat_map(|one| {
             book.rows()
-                .filter(|row| !row.came && one.holds(&row.from, &row.doc))
+                .filter(|row| !row.only_in() && one.holds(&row.from, &row.doc))
         })
         .filter(|row| told.insert(row.spot().key()))
         .map(|row| {

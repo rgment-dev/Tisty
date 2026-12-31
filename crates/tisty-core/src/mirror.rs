@@ -28,7 +28,7 @@ pub use filed::FILED;
 pub use form::{Born, Endings, Finish, Form, Part, Shape, Taken, Unfit};
 pub(crate) use form::{fenced, unfenced};
 pub use judge::{Act, Answer, Case, Drift, Side, Ways, Why, decide, weigh};
-pub use keys::{Keys, KeysSaid, Leaving};
+pub use keys::{Arriving, Keys, KeysSaid, Leaving};
 pub use letting::{Agreed, Halted, LetsGo, foresee_let_go, let_go, let_go_agreed};
 pub use owned::{Of, Owned};
 pub use round::{Desk, Foreseen, Stood, Thing, foresee, round};

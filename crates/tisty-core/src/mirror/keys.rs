@@ -1,11 +1,14 @@
-//! The passwords and keys that would leave with the words of a document. Whether they may is for the person to say, and
-//! whoever knows what they said is asked each time some would go.
+//! The passwords and keys that would leave with the words of a document, or come into it with those of a file. What
+//! becomes of them is for the person to say, and whoever knows what they said is asked each time some would go or come.
 
 use std::fmt;
 use std::path::Path;
 use std::rc::Rc;
 
-use super::{Piece, Thing, Why};
+use super::book::one_name;
+use super::{Piece, Row, Thing, Why};
+use crate::linked::printed;
+use crate::veiled::{Hides, Seal, says_more, text_of, veiled};
 
 /// What would be written outside, and where.
 #[derive(Debug, Clone, Copy)]
@@ -18,10 +21,36 @@ pub struct Leaving<'a> {
     pub words: &'a [u8],
 }
 
-/// What the person said of the passwords and keys that leave.
+/// What would be brought into a document, and from where.
+#[derive(Debug, Clone, Copy)]
+pub struct Arriving<'a> {
+    pub from: &'a str,
+    pub doc: &'a str,
+    pub root: &'a Path,
+    pub at: &'a Path,
+    /// What the document says now.
+    pub had: &'a str,
+    pub words: &'a [u8],
+}
+
+impl Arriving<'_> {
+    /// What seals its marks, the same each time it comes.
+    pub fn about(&self) -> String {
+        about(self.from, self.at)
+    }
+}
+
+pub(super) fn about(from: &str, at: &Path) -> String {
+    format!("{from}\0{}", one_name(at))
+}
+
+/// What the person said of the passwords and keys that leave and that come.
 pub trait Keys: fmt::Debug {
     /// `Why::Keys` while they said nothing of these very ones, and `Why::Secret` when they are to stay in.
     fn let_out(&self, what: &Leaving<'_>) -> Result<(), Why>;
+    /// What they come in under: one that hides nothing when they come as they are. `Why::Keys` while it is for the person
+    /// to say, and `Why::Secret` when they are not to come.
+    fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why>;
 }
 
 /// Who knows what they said, or nobody, and then each one waits.
@@ -58,19 +87,96 @@ impl Thing<'_> {
         };
         self.keys.ok_or(Why::Keys)?.let_out(&what)
     }
+
+    /// Which values of its file are judged.
+    pub(super) fn hides(&self) -> Hides {
+        Hides::of(&self.at.file_name().unwrap_or_default().to_string_lossy())
+    }
+
+    /// How many passwords a file says. One that a mark would not cover whole does not come in.
+    pub(super) fn keys_in(&self, words: &[u8]) -> Result<usize, Why> {
+        let Some(text) = text_of(words) else {
+            return Ok(0);
+        };
+        let covered = veiled(&text, self.hides(), &any_seal());
+        match covered.found.len() {
+            0 => Ok(0),
+            many => match says_more(words, Some(&covered.text), &|| false) {
+                Some(false) => Ok(many),
+                _ => Err(Why::Secret),
+            },
+        }
+    }
+
+    /// The same as `Keys::let_in`, or that they do not come where nobody can tell.
+    pub(super) fn lets_in(&self, words: &[u8]) -> Result<Seal, Why> {
+        self.keys.ok_or(Why::Secret)?.let_in(&Arriving {
+            from: self.from,
+            doc: self.doc,
+            root: self.root,
+            at: &self.at,
+            had: self.words,
+            words,
+        })
+    }
+
+    /// What was agreed of a file whose passwords came in covered, brought again once they may come as they are.
+    pub(super) fn uncovered(&self, row: Row, now: Option<&[u8]>) -> Row {
+        let bare = |now: &&[u8]| {
+            printed(now) == row.file
+                && match self.keys_in(now) {
+                    Ok(0) => true,
+                    Ok(_) => self.lets_in(now).is_ok_and(|seal| !seal.hides()),
+                    Err(_) => false,
+                }
+        };
+        match row.hid > 0 && now.as_ref().is_some_and(bare) {
+            true => Row {
+                file: String::new(),
+                ..row
+            },
+            false => row,
+        }
+    }
+}
+
+/// For what is only counted or set side by side, since its marks are told to nobody.
+pub(super) fn any_seal() -> Seal {
+    Seal::new([0; 32], "")
 }
 
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
 
-    /// A person who said that of whatever goes.
+    /// A person who said that of whatever goes, and of whatever comes when it is `Ok`: that it comes covered.
     #[derive(Debug)]
     pub struct Says(pub Result<(), Why>);
+
+    /// One who said that of whatever comes, and lets all go: whether it comes as it is.
+    #[derive(Debug)]
+    pub struct Brings(pub Result<bool, Why>);
+
+    impl Keys for Brings {
+        fn let_out(&self, _: &Leaving<'_>) -> Result<(), Why> {
+            Ok(())
+        }
+
+        fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why> {
+            self.0.map(|bare| match bare {
+                true => Seal::open(),
+                false => Seal::new([7; 32], what.from),
+            })
+        }
+    }
 
     impl Keys for Says {
         fn let_out(&self, _: &Leaving<'_>) -> Result<(), Why> {
             self.0
+        }
+
+        fn let_in(&self, _: &Arriving<'_>) -> Result<Seal, Why> {
+            self.0.map(|()| any_seal())
         }
     }
 }

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 use crate::linked::tests::linked_folder;
-use crate::mirror::keys::tests::Says;
+use crate::mirror::keys::tests::{Brings, Says};
 use crate::mirror::{Answer, Endings, Halted, Pause, Side, Unread, let_go};
 
 const BOTH: Ways = Ways {
@@ -33,6 +33,8 @@ struct Room {
     form: Form,
     /// What the person said of the passwords that would leave.
     keys: Option<Says>,
+    /// What they said of those that would come.
+    brings: Option<Brings>,
 }
 
 struct Docs<'a>(&'a mut BTreeMap<String, String>);
@@ -84,6 +86,7 @@ fn room(ways: Ways) -> Room {
         plain: false,
         form: Form::default(),
         keys: None,
+        brings: None,
     }
 }
 
@@ -132,7 +135,10 @@ impl Room {
                 others: self.others || self.waits.contains(doc.as_str()),
                 paused: self.paused.contains(doc.as_str()),
                 partly: false,
-                keys: self.keys.as_ref().map(|one| one as &dyn Keys),
+                keys: match &self.brings {
+                    Some(one) => Some(one as &dyn Keys),
+                    None => self.keys.as_ref().map(|one| one as &dyn Keys),
+                },
                 short: Ways::default(),
                 part: None,
                 comes: None,
@@ -806,6 +812,7 @@ fn a_file_the_disk_has_under_two_names_is_put_back_whichever_it_was() {
         words: print,
         finish: Finish::default(),
         came: false,
+        hid: 0,
         shaped: false,
         part: None,
     };
@@ -1141,6 +1148,98 @@ fn a_join_that_would_take_a_password_out_waits_with_nothing_brought_either() {
     room.keys = Some(Says(Ok(())));
     assert_eq!(room.round(), [Act::Weave]);
     assert_eq!(room.says("a.md").unwrap(), mine.replace("one", "ONE"));
+}
+
+/// A document whose file came with a password, which is covered in it.
+fn covered_room(first: &str) -> Room {
+    let mut room = room(BOTH);
+    room.doc("a.md", first);
+    assert_eq!(room.round(), [Act::Write]);
+    room.brings = Some(Brings(Ok(false)));
+    room.file("a.md", WITH_A_KEY);
+    assert_eq!(room.round(), [Act::Bring]);
+    let words = &room.docs["a.md"];
+    assert!(crate::veiled::holds_a_mark(words) && !words.contains("ghp_"));
+    assert_eq!(room.says("a.md").unwrap(), WITH_A_KEY);
+    assert_eq!(room.round(), [Act::Rest]);
+    room
+}
+
+#[test]
+fn a_file_whose_password_came_covered_only_comes_in_until_it_has_none() {
+    let mut room = covered_room("one\n");
+    let is_as_it_was = |room: &Room| assert_eq!(room.says("a.md").unwrap(), WITH_A_KEY);
+    room.doc("a.md", "one\n\nno mark\n");
+    assert_eq!(room.round(), [Act::Wait(Why::OnlyBack)]);
+    is_as_it_was(&room);
+    room.book(|book, _| book.forget_bases());
+    assert!(matches!(room.round()[..], [Act::Wait(_)]));
+    is_as_it_was(&room);
+
+    room.file("a.md", "one\n\nno password\n");
+    assert_eq!(room.round(), [Act::Wait(Why::Both)]);
+    let yes = Answer {
+        keep: Side::File,
+        here: printed(b"one\n\nno mark\n"),
+        there: Some(printed(b"one\n\nno password\n")),
+        anew: false,
+    };
+    room.book(|book, root| book.answer(&root.join("a.md"), yes));
+    assert_eq!(room.round(), [Act::Bring]);
+    room.doc("a.md", "mine\n");
+    assert_eq!(room.round(), [Act::Write]);
+}
+
+#[test]
+fn a_mirror_that_is_taken_away_leaves_the_file_whose_password_it_covered() {
+    let room = covered_room("one\n");
+    assert_eq!(room.lets_go().unwrap(), []);
+    assert_eq!(room.says("a.md").unwrap(), WITH_A_KEY);
+}
+
+#[test]
+fn what_came_covered_comes_as_it_is_once_the_person_says_so_and_goes_out_again() {
+    let mut room = covered_room("one\n");
+    room.brings = Some(Brings(Err(Why::Keys)));
+    assert_eq!(room.round(), [Act::Rest]);
+    room.brings = Some(Brings(Ok(true)));
+    assert_eq!(room.round(), [Act::Bring]);
+    assert_eq!(room.docs["a.md"], WITH_A_KEY);
+    room.doc("a.md", &format!("{WITH_A_KEY}\nmine\n"));
+    assert_eq!(room.round(), [Act::Write]);
+}
+
+#[test]
+fn a_password_that_comes_waits_for_the_person_or_stays_out_as_they_said() {
+    let mut room = room(BOTH);
+    room.doc("a.md", "one\n\ntwo\n");
+    room.round();
+    room.file("a.md", WITH_A_KEY);
+    for why in [Why::Keys, Why::Secret] {
+        room.brings = Some(Brings(Err(why)));
+        assert_eq!(room.round(), [Act::Wait(why)]);
+        assert_eq!(room.docs["a.md"], "one\n\ntwo\n");
+    }
+    room.doc("a.md", "one\n\nTWO\n");
+    room.brings = Some(Brings(Ok(false)));
+    assert_eq!(room.round(), [Act::Wait(Why::Both)], "never joined to it");
+    assert_eq!(room.says("a.md").unwrap(), WITH_A_KEY);
+}
+
+#[test]
+fn a_document_that_came_covered_from_another_computer_leaves_the_file_of_this_one() {
+    let mut there = covered_room("one\n");
+    let words = there.docs.remove("a.md").unwrap();
+    for said in [Ok(false), Err(Why::Keys)] {
+        let mut here = room(BOTH);
+        here.doc("a.md", &words);
+        here.file("a.md", WITH_A_KEY);
+        here.brings = Some(Brings(said));
+        assert_eq!(here.round(), [Act::Note]);
+        here.doc("a.md", "one\n");
+        assert_eq!(here.round(), [Act::Wait(Why::OnlyBack)]);
+        assert_eq!(here.says("a.md").unwrap(), WITH_A_KEY);
+    }
 }
 
 #[test]

@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::Manager;
-use tisty_core::api::sharing::veiled::{self, Hides, VeilKey};
-use tisty_core::api::syncing::mirror::{Act, Foreseen, Keys, Leaving, Why, unsigned};
+use tisty_core::api::sharing::veiled::{self, Hides, Seal, VeilKey};
+use tisty_core::api::syncing::mirror::{Act, Arriving, Foreseen, Keys, Leaving, Why, unsigned};
 use tisty_core::event::Whose;
 use tisty_plugin::calls::Refused;
 
@@ -97,6 +97,11 @@ impl Keys for KeysOut {
                 Err(Why::Keys)
             }
         }
+    }
+
+    fn let_in(&self, what: &Arriving<'_>) -> Result<Seal, Why> {
+        let key = VeilKey::here(&self.private).map_err(|_| Why::Failed)?;
+        Ok(key.seal(what.about()))
     }
 }
 

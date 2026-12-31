@@ -54,7 +54,7 @@ pub fn waiting(book: &Book, one: &Thing, seen: &Foreseen) -> Option<Waiting> {
     if Some(&here) != seen.here.as_ref() || now.as_deref().map(printed) != seen.there {
         return None;
     }
-    if let Drift::File { now } = weigh(base, &here, now.clone()) {
+    if let Drift::File { now } = weigh(base.as_ref(), &here, now.clone()) {
         // What cannot come in is shown as it is, and who asks whether it would says why not.
         let comes = one.form.brought(one.words, &now);
         let comes = comes.map(|(words, _)| crate::docs::settled(&words).into_bytes());
