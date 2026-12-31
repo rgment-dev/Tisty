@@ -59,6 +59,9 @@ onAsked("permissions.changed", async () => {
 // ping
 onAsked("ping", () => null);
 
+// places.changed
+onAsked("places.changed", () => refresh());
+
 // settings.changed
 onAsked("settings.changed", async () => {
   const { columns } = await call("settings.get", {});
