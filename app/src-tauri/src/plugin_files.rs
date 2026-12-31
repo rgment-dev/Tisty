@@ -11,8 +11,10 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tisty_core::api::sharing::shaped::{self, Seals, Unshaped};
-use tisty_core::api::sharing::veiled::{Hides, Stopped, VeilKey, Veiled};
-use tisty_core::api::syncing::holes;
+use tisty_core::api::sharing::veiled::{
+    Hides, Seal, Stopped, VeilKey, Veiled, veiled, veiled_while,
+};
+use tisty_core::api::syncing::{holes, linked};
 use tisty_core::api::tasks::ics;
 use tisty_plugin::calls::files::{
     FileContent, FileEvent, FileForm, FileRead, FilesList, FilesRead, PlaceKind, PlaceState,
@@ -27,7 +29,7 @@ use crate::platform::{Current, Facts};
 use crate::plugin_bridge::{json as said, lacks};
 use crate::plugin_next::Asked;
 use crate::plugin_placed;
-use crate::plugin_placed::standing::{Here, on_this_computer, same};
+use crate::plugin_placed::standing::{Here, Stood, on_this_computer, same, shown as shown_plain};
 
 mod attached;
 mod picture;
@@ -49,7 +51,7 @@ const LISTS_WITHIN: Duration = Duration::from_secs(4);
 const HEAVY: usize = 4 * 1024 * 1024;
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
 
-type Unasked<'a> = &'a dyn Fn(&Path) -> Option<Lacks>;
+pub(crate) type Unasked<'a> = &'a dyn Fn(&Path) -> Option<Lacks>;
 
 fn place_of(of: &Thing) -> Result<(&str, Option<&str>), Refused> {
     match of {
@@ -64,7 +66,7 @@ fn place_of(of: &Thing) -> Result<(&str, Option<&str>), Refused> {
 
 /// Where a file or a folder of a place is, judged as it stands now: nothing below the place may be a link, and what
 /// keeps passwords or keys, or is Tisty's, is shut though the place holds it.
-fn reached(
+pub(crate) fn reached(
     here: &Here<'_>,
     place: &Placed,
     inside: Option<&str>,
@@ -73,10 +75,7 @@ fn reached(
     let stood = here.stands(place);
     let mut at = match (stood.state, stood.real) {
         (PlaceState::Ready | PlaceState::Moved, Some(real)) => real,
-        (PlaceState::Moved, None) => return Err(Refused::For(Cause::Link)),
-        (PlaceState::Stopped, _) => return Err(Refused::NotRunning),
-        (PlaceState::Barred, _) => return Err(Refused::Barred),
-        _ => return Err(Refused::Missing),
+        (state, _) => return Err(unopened(state)),
     };
     let Some(inside) = inside else {
         return Ok(at);
@@ -119,6 +118,15 @@ fn reached(
     match same(&at.canonicalize().map_err(|why| missed(&why))?, &at) {
         true => Ok(at),
         false => Err(Refused::For(Cause::Link)),
+    }
+}
+
+fn unopened(state: PlaceState) -> Refused {
+    match state {
+        PlaceState::Moved => Refused::For(Cause::Link),
+        PlaceState::Stopped => Refused::NotRunning,
+        PlaceState::Barred => Refused::Barred,
+        _ => Refused::Missing,
     }
 }
 
@@ -365,19 +373,163 @@ fn in_a_place<T>(
 ) -> Result<T, Refused> {
     let given = || plugin_placed::to_read(asked.app, asked.label, asked.record, named);
     let place = given()?;
-    let doors = lacks::Doors::here(&private_of(asked));
-    let found = on_this_computer(|here| {
-        // Choosing a folder the system guards already asked about it, so only others are asked about here.
-        let guarded = |at: &Path| doors.unasked(Some(&here.home), at);
-        let chosen = guarded(&place.real).is_some();
-        let unasked = |at: &Path| guarded(at).filter(|_| !chosen);
-        look(here, &place, &unasked)
-    })
-    .ok_or(Refused::Failed)??;
+    let found = looking(&private_of(asked), &place, |here, unasked| {
+        look(here, &place, unasked)
+    })?;
     match given()? == place {
         true => Ok(found),
         false => Err(Refused::Changed),
     }
+}
+
+/// One file of a place, for whoever needs more of it than what it says now. Where it is never reaches a plugin.
+pub(crate) struct Within<'a> {
+    here: &'a Here<'a>,
+    pub(crate) place: &'a Placed,
+    inside: Option<&'a str>,
+    unasked: Unasked<'a>,
+    stood: Stood,
+}
+
+/// Hands that file to `look`, there or not.
+pub(crate) fn within<T>(
+    private: &Path,
+    place: &Placed,
+    inside: Option<&str>,
+    look: impl FnOnce(&Within<'_>) -> T,
+) -> Result<T, Refused> {
+    looking(private, place, |here, unasked| {
+        Ok(look(&Within {
+            here,
+            place,
+            inside,
+            unasked,
+            stood: here.stands(place),
+        }))
+    })
+}
+
+impl Within<'_> {
+    /// Where the place is, as all that Tisty keeps of its files says it. One that does not open is not looked at.
+    pub(crate) fn root(&self) -> PathBuf {
+        let real = self.stood.real.as_deref().unwrap_or(&self.place.real);
+        PathBuf::from(shown_plain(real))
+    }
+
+    pub(crate) fn at(&self) -> PathBuf {
+        let steps = self.inside.into_iter().flat_map(|inside| inside.split('/'));
+        steps.fold(self.root(), |at, step| at.join(step))
+    }
+
+    /// Why nothing of the place can be looked at now, if nothing can.
+    pub(crate) fn away(&self) -> Option<Refused> {
+        self.stood
+            .real
+            .is_none()
+            .then(|| unopened(self.stood.state))
+    }
+
+    /// Whether it may be asked for, by its name and by where it is. One that is gone may.
+    pub(crate) fn judged(&self) -> Result<(), Refused> {
+        let folder = self.place.kind == PlaceKind::Folder;
+        let named = self.inside.is_some();
+        let stream = || self.inside.is_some_and(|one| one.contains(':'));
+        if folder != named || (Current::BACKSLASH_PATHS && stream()) {
+            return Err(match folder {
+                true if !named => Refused::Unfit,
+                _ => Refused::Missing,
+            });
+        }
+        if closed::path(&self.at(), false) == Some(Shut::Keys) {
+            return Err(Refused::Unfit);
+        }
+        if self.away().is_some() {
+            return Ok(());
+        }
+        match reached(self.here, self.place, self.inside, self.unasked) {
+            Ok(_) => Ok(()),
+            Err(Refused::Missing) => self.gone_as_said(),
+            Err(why) => Err(why),
+        }
+    }
+
+    // What is there on its way has to be written in the only way it is judged by.
+    fn gone_as_said(&self) -> Result<(), Refused> {
+        let at = self.at();
+        let there = at
+            .ancestors()
+            .find_map(|one| Some((one, one.canonicalize().ok()?)));
+        match there.is_some_and(|(said, real)| same(Path::new(&shown_plain(&real)), said)) {
+            true => Ok(()),
+            false => Err(Refused::For(Cause::Link)),
+        }
+    }
+
+    /// What it says now, or none when it is not there.
+    pub(crate) fn says(&self) -> Result<Option<Vec<u8>>, Refused> {
+        if let Some(why) = self.away() {
+            return Err(why);
+        }
+        match taken(
+            self.here,
+            self.place,
+            self.inside,
+            linked::READ_AT_MOST,
+            self.unasked,
+        ) {
+            Ok((_, bytes)) => Ok(Some(bytes)),
+            Err(Refused::Missing) => self.gone_as_said().map(|()| None),
+            Err(why) => Err(why),
+        }
+    }
+}
+
+/// The words of a file with all it hides under marks, and how many those are; nothing when they cannot be covered.
+pub(crate) fn covered(
+    name: &str,
+    bytes: &[u8],
+    seal: &Seal,
+    stopped: Stopped<'_>,
+) -> Result<(String, usize), Refused> {
+    let text = wording::read(bytes).ok_or(Refused::Unfit)?;
+    let shown = veiled_while(&text, Hides::of(name), seal, stopped).ok_or(Refused::Cancelled)?;
+    match wording::says_more(bytes, Some(&shown.text), stopped)? {
+        true => Err(Refused::Unfit),
+        false => Ok((shown.text, shown.found.len())),
+    }
+}
+
+/// This computer as a place is looked at on it, and what the system would ask the person about.
+pub(crate) fn looking<T>(
+    private: &Path,
+    place: &Placed,
+    look: impl FnOnce(&Here<'_>, Unasked<'_>) -> Result<T, Refused>,
+) -> Result<T, Refused> {
+    let doors = lacks::Doors::here(private);
+    on_this_computer(|here| {
+        // Choosing a folder the system guards already asked about it, so only others are asked about here.
+        let guarded = |at: &Path| doors.unasked(Some(&here.home), at);
+        let chosen = guarded(&place.real).is_some();
+        let unasked = |at: &Path| guarded(at).filter(|_| !chosen);
+        look(here, &unasked)
+    })
+    .ok_or(Refused::Failed)?
+}
+
+/// Whose marks a file of a place carries, for that plugin.
+fn about(plugin: &str, place: &str, inside: &str) -> String {
+    format!("{plugin}\0{place}\0{inside}")
+}
+
+/// The words of a file as `files.read` covers them for that plugin.
+pub(crate) fn covered_as_read(
+    key: &VeilKey,
+    (plugin, place, inside): (&str, &str, &str),
+    text: &str,
+) -> String {
+    let name = inside.rsplit('/').next().unwrap_or(inside);
+    let seal = key.seal(about(plugin, place, inside));
+    veiled(text, Hides::of(name), &seal).text
 }
 
 fn private_of(asked: &Asked<'_>) -> PathBuf {
@@ -665,7 +817,7 @@ fn opened(asked: &Asked<'_>, args: &FilesRead) -> Result<Opened, Fault> {
         }
         _ => {
             let (named, inside) = place_of(&args.of)?;
-            let about = format!("{}\0{named}\0{}", asked.record.id, inside.unwrap_or(""));
+            let about = about(&asked.record.id, named, inside.unwrap_or(""));
             Ok(in_a_place(asked, named, |here, place, unasked| {
                 let (at, bytes) = taken(here, place, inside, most, unasked)?;
                 let name = at.file_name().unwrap_or_default().to_string_lossy();

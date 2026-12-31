@@ -1,4 +1,5 @@
 import { type ReactElement, useRef, useState } from "react";
+import { pluginAsides } from "../api/pluginAside";
 import { pluginData, pluginStaying } from "../api/pluginKeeping";
 import { PLUGIN_API_NEXT } from "../featureFlags";
 import { weigh } from "../format";
@@ -15,6 +16,8 @@ interface Told {
   readonly versions: number;
   readonly unsaved: number;
   readonly proposed: number;
+  /** What it took out of the files of the person and is not back. */
+  readonly asides: number;
 }
 
 interface Asked extends Told {
@@ -37,17 +40,22 @@ interface Whom {
 
 /** Whether all it left could be read, and what it is. */
 const toldOf = async (id: string): Promise<{ read: boolean; told: Told }> => {
-  const [data, staying] = await Promise.allSettled([pluginData(id), pluginStaying(id)]);
+  const [data, staying, asides] = await Promise.allSettled([
+    pluginData(id),
+    pluginStaying(id),
+    pluginAsides(id),
+  ]);
   const kept = data.status === "fulfilled" ? data.value : null;
   const stays = staying.status === "fulfilled" ? staying.value : null;
   return {
-    read: data.status === "fulfilled" && staying.status === "fulfilled",
+    read: [data, staying, asides].every((one) => one.status === "fulfilled"),
     told: {
       synced: kept?.synced.bytes ?? 0,
       byHand: kept?.byHand.bytes ?? 0,
       versions: stays?.versions ?? 0,
       unsaved: stays?.unsaved ?? 0,
       proposed: stays?.proposed ?? 0,
+      asides: asides.status === "fulfilled" ? (asides.value ?? []).length : 0,
     },
   };
 };
@@ -82,7 +90,7 @@ export function useRemoving(): {
 }
 
 function Removing({ name, back, answer, ...told }: Asked) {
-  const { synced, byHand, versions, unsaved, proposed } = told;
+  const { synced, byHand, versions, unsaved, proposed, asides } = told;
   const [everywhere, setEverywhere] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   return (
@@ -120,6 +128,7 @@ function Removing({ name, back, answer, ...told }: Asked) {
         {proposed > 0 && (
           <p className="leading-relaxed text-soft">{perCount("pluginRemoveProposed", proposed)}</p>
         )}
+        {asides > 0 && <p className="leading-relaxed text-soft">{t("pluginRemoveAsides")}</p>}
         {byHand > 0 && (
           <p className="leading-relaxed text-soft">{fill("pluginRemoveByHand", weigh(byHand))}</p>
         )}

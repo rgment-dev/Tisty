@@ -5,6 +5,7 @@ use htmd::element_handler::{HandlerResult, Handlers};
 use htmd::node::Node;
 use htmd::options::{BulletListMarker, HrStyle, Options};
 use htmd::{Element, HtmlToMarkdown};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::pasted::{Arrived, kids};
@@ -21,7 +22,7 @@ pub(super) const SKIPPED: [&str; 11] = [
 const NESTED_AT_MOST: usize = 256;
 
 // Parsing slows with the square of the nesting, so a page far past the limit is turned away before it is read.
-const OPENED_AT_MOST: usize = 2048;
+pub(super) const OPENED_AT_MOST: usize = 2048;
 const SHUT_ALONE: [&str; 21] = [
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
     "wbr", "p", "li", "dt", "dd", "tr", "td", "th", "option",
@@ -234,7 +235,7 @@ fn converted(html: &str, pasted: bool) -> Option<String> {
     }
     let html = broken(html);
     let html = super::lists::listed(&html);
-    if super::weight::swells(&html, OPENED_AT_MOST) {
+    if super::weight::swells(&html) {
         return None;
     }
     // A file Tisty made says its day under the title; it comes back as the day the document speaks of.
@@ -509,39 +510,67 @@ pub(super) fn closing(tag: &str, after: &str) -> Option<usize> {
     None
 }
 
+// Where each element ends, by where its opening tag does, as `closing` finds it. In one pass: a page of nothing but
+// openings would be read whole for each of them.
+fn endings(html: &str) -> HashMap<usize, usize> {
+    let mut open: HashMap<String, Vec<usize>> = HashMap::new();
+    let mut all = HashMap::new();
+    let mut at = 0;
+    while let Some(start) = html[at..].find('<').map(|one| at + one) {
+        let Some(end) = html[start..].find('>').map(|one| start + one + 1) else {
+            break;
+        };
+        at = end;
+        let said = &html[start + 1..];
+        let rest = said.strip_prefix('/').unwrap_or(said);
+        let name: String = rest
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect();
+        if name.is_empty() || !named(rest, &name) {
+            continue;
+        }
+        let open = open.entry(name.to_ascii_lowercase()).or_default();
+        if rest.len() < said.len() {
+            all.extend(open.pop().map(|began| (began, end)));
+        } else if !html[start..end].ends_with("/>") {
+            open.push(end);
+        }
+    }
+    all
+}
+
 // Word and the web end a sheet with a style on an element; the language ends it with a rule.
 fn broken(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(open) = rest.find('<') {
-        let Some(shut) = rest[open..].find('>').map(|at| open + at + 1) else {
+    let mut ends = None;
+    let mut at = 0;
+    while let Some(open) = html[at..].find('<').map(|one| at + one) {
+        let Some(shut) = html[open..].find('>').map(|one| open + one + 1) else {
             break;
         };
-        let tag = &rest[open..shut];
-        let flat = tag
+        let flat = html[open..shut]
             .to_ascii_lowercase()
             .replace([' ', '\t', '\n', '\r'], "");
         let turn = TURNS.iter().position(|one| flat.contains(one));
-        out.push_str(&rest[..open]);
-        match turn {
-            Some(at) if at % 2 == 0 => {
+        out.push_str(&html[at..open]);
+        at = match turn {
+            Some(turn) if turn % 2 == 0 => {
                 out.push_str("<hr>");
-                out.push_str(tag);
-                rest = &rest[shut..];
+                shut
             }
             Some(_) => {
-                let ends = closing(tag, &rest[shut..]).map_or(shut, |at| shut + at);
-                out.push_str(&rest[open..ends]);
-                out.push_str("<hr>");
-                rest = &rest[ends..];
+                let ends = ends.get_or_insert_with(|| endings(html));
+                ends.get(&shut).copied().unwrap_or(shut)
             }
-            None => {
-                out.push_str(tag);
-                rest = &rest[shut..];
-            }
+            None => shut,
+        };
+        out.push_str(&html[open..at]);
+        if turn.is_some_and(|turn| turn % 2 == 1) {
+            out.push_str("<hr>");
         }
     }
-    out.push_str(rest);
+    out.push_str(&html[at..]);
     out
 }
 

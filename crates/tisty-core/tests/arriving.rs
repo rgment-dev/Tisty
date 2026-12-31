@@ -1,4 +1,4 @@
-use tisty_core::arriving::tidied;
+use tisty_core::arriving::{from_html, tidied};
 use tisty_core::docs::speaks;
 
 fn plain(said: &str) -> String {
@@ -1081,4 +1081,24 @@ fn a_long_page_comes_in_whole_with_a_few_formats_never_closed() {
         .collect();
     let said = tisty_core::arriving::from_html(&format!("<table>{cells}</table>"));
     assert!(said.contains("| 29999 |"));
+}
+
+#[test]
+fn a_page_break_goes_after_its_own_element_however_many_alike_are_in_it() {
+    let turn = |inside: &str| format!("<div style=\"break-after: page\">{inside}</div><p>end</p>");
+    let said = from_html(&turn("<p>a</p><div>b</div><div>c</div>"));
+    let (before, after) = said.split_once("---").unwrap();
+    assert!(
+        before.contains('a') && before.contains('b') && before.contains('c'),
+        "{said}"
+    );
+    assert!(after.contains("end"), "{said}");
+}
+
+#[test]
+fn a_page_of_page_breaks_left_open_is_read_in_no_time() {
+    let page = "<p style=break-after:page>x".repeat(20_000);
+    let began = std::time::Instant::now();
+    assert_eq!(from_html(&page).matches("---").count(), 20_000);
+    assert!(began.elapsed() < std::time::Duration::from_secs(60));
 }

@@ -42,10 +42,12 @@ export interface Door {
 
 export const DOORS: Readonly<Record<string, Door>> = {
   // activity
+  "activity.get": { any: ["activity.read"], does: "reads" },
   // clock
   "clock.list": { any: ["clock.own"], does: "reads" },
   "clock.set": { any: ["clock.own"], does: "writes" },
   // device
+  "device.record": { any: ["device.record"], does: "asks" },
   // docs
   "docs.createFolder": { any: ["docs.organize"], does: "writes" },
   "docs.move": { any: ["docs.organize"], does: "writes" },
@@ -57,10 +59,13 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "drafts.save": { any: ["docs.add", "docs.write", "blocks.write"], does: "writes" },
   // files
   "files.list": { any: ["files.pick", "files.attached", "files.read"], does: "reads" },
+  "files.listAside": { any: ["mirror.obeyed", "mirror.runnable"], does: "reads" },
+  "files.putBack": { any: ["mirror.obeyed", "mirror.runnable"], does: "asks" },
   "files.read": {
     any: ["files.pick", "files.attached", "files.read", "files.attached-content"],
     does: "asks",
   },
+  "files.setAside": { any: ["mirror.obeyed", "mirror.runnable"], does: "asks" },
   // history
   "history.compare": { any: [], does: "asks" },
   "history.get": { any: ["history.read"], does: "asks" },
@@ -93,8 +98,9 @@ export const DOORS: Readonly<Record<string, Door>> = {
   "processes.list": { any: ["processes.keep"], does: "reads" },
   // reviews
   "reviews.drop": { any: ["reviews.propose"], does: "writes" },
-  "reviews.list": { any: ["reviews.read"], does: "reads" },
-  "reviews.open": { any: ["reviews.read"], does: "asks" },
+  "reviews.list": { any: ["reviews.propose", "reviews.read"], does: "reads" },
+  "reviews.open": { any: ["reviews.propose", "reviews.read"], does: "asks" },
+  "reviews.outcome": { any: ["reviews.propose"], does: "reads" },
   "reviews.propose": { any: ["reviews.propose"], does: "writes" },
   // store
   "store.getAll": { any: ["store.own", "store.synced"], does: "reads" },

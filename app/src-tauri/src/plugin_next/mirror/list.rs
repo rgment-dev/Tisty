@@ -7,13 +7,13 @@ use std::sync::{Arc, Mutex};
 use serde_json::json;
 use tisty_core::State;
 use tisty_core::api::syncing::linked::path_key;
-use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Why, foresee};
-use tisty_core::api::syncing::mirror::{Thing as Kept, unsigned};
+use tisty_core::api::syncing::mirror::{Act, Book, Foreseen, Laid, Pause, Ways, Why, foresee};
+use tisty_core::api::syncing::mirror::{Thing as Kept, named as mirror_of, unsigned};
 use tisty_core::event::{DeviceId, Whose};
-use tisty_core::model::DocId;
+use tisty_core::model::{DocId, FolderId};
 use tisty_plugin::bridge::holds;
 use tisty_plugin::calls::mirror::{
-    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorState, MirrorWay,
+    MirrorCard, MirrorEnd, MirrorList, MirrorMay, MirrorPaused, MirrorState, MirrorWay, PausedBy,
 };
 use tisty_plugin::calls::things::Thing;
 use tisty_plugin::calls::{Fault, Listed, Refused};
@@ -88,11 +88,12 @@ pub fn list(
         let ground = Ground::of(on, &looked.paths, &records, named(&looked.state));
         cards(&looked, &ground, record, &looked.book()?)
     });
-    page(&looked.state, cards.ok_or(Refused::Failed)??, asked)
+    page(&looked.state, record, cards.ok_or(Refused::Failed)??, asked)
 }
 
 fn page(
     state: &State,
+    record: &Installed,
     mut cards: Vec<MirrorCard>,
     asked: MirrorList,
 ) -> Result<Listed<MirrorCard>, Fault> {
@@ -107,6 +108,11 @@ fn page(
         }
     }
     if let Some(of) = &asked.of.0 {
+        if let Thing::Folder { folder } = of
+            && !sees(state, record, folder.0)
+        {
+            cards.clear();
+        }
         cards.retain(|card| {
             card.of
                 .as_ref()
@@ -152,6 +158,12 @@ fn print_of(card: &MirrorCard) -> String {
     format!("{}/{}", card.mirror, &print[..16])
 }
 
+fn sees(state: &State, record: &Installed, folder: FolderId) -> bool {
+    let any = ["mirror.out", "mirror.in"];
+    any.iter()
+        .any(|one| holds(record, one) && super::folder_seen(state, record, folder, one))
+}
+
 fn inside(state: &State, one: &Thing, of: &Thing) -> bool {
     let (Thing::Doc { doc, .. }, Thing::Folder { folder }) = (one, of) else {
         return false;
@@ -168,6 +180,8 @@ struct End {
     /// Whether the plugin may know what the file says.
     reads: bool,
     stands: Stands,
+    /// The ways that stand still while the other goes.
+    short: Ways,
 }
 
 type Stands = (MirrorState, &'static str);
@@ -196,8 +210,23 @@ pub fn cards(
             ends.dedup_by(|a, b| a.place == b.place);
         }
     }
+    if !names {
+        // Which ways one file may go comes from its name too, so here it is by the place.
+        for ((key, _), ends) in &mut all {
+            let union = state
+                .mirrors()
+                .find(|one| *one.whose == mine && one.key == key.as_str());
+            let Some(union) = union.and_then(|one| one.union) else {
+                continue;
+            };
+            for end in ends {
+                end.short = ground.short(&mine, &end.place, union.ways);
+            }
+        }
+    }
     let teller = Teller {
         looked,
+        book,
         record,
         rivals,
     };
@@ -249,8 +278,16 @@ fn gathered(
     (ground, names): (&Ground<'_>, bool),
 ) -> Gathered {
     let may_read = |by: &Whose, place: &str| names && ground.reads(by, place);
+    let by_person = |from: &str, doc: Option<&str>| {
+        let (mirror, place) = from.rsplit_once('/').unwrap_or((from, ""));
+        book.paused_by_person(&Pause {
+            mirror: mirror.to_owned(),
+            doc: doc.map(str::to_owned),
+            place: Some(place.to_owned()),
+        })
+    };
     let mut all = Gathered::new();
-    let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands| {
+    let mut put = |from: &str, doc: Option<&str>, at: Option<&Path>, told: Stands, short: Ways| {
         let Some((by, key, place)) = unsigned(from).filter(|(by, _, _)| by == mine) else {
             return;
         };
@@ -259,7 +296,13 @@ fn gathered(
             at: at.map(Path::to_owned),
             root: ground.root(&by, place),
             reads: may_read(&by, place),
-            stands: told,
+            stands: match told {
+                (MirrorState::Paused, "paused") if !by_person(from, doc) => {
+                    (MirrorState::Paused, "pausedByIt")
+                }
+                told => told,
+            },
+            short,
         };
         let ends = all.entry((key.to_owned(), doc.map(str::to_owned)));
         ends.or_default().push(end);
@@ -289,7 +332,13 @@ fn gathered(
             true => stands(seen.act),
             false => unseen(due.thing().paused, Some(&seen.at), &seen.doc),
         };
-        put(due.from(), Some(&seen.doc), Some(&seen.at), told);
+        put(
+            due.from(),
+            Some(&seen.doc),
+            Some(&seen.at),
+            told,
+            due.short(),
+        );
     }
     let mut told = BTreeSet::new();
     let left = left.iter().filter_map(|one| book.row(&one.at));
@@ -297,7 +346,13 @@ fn gathered(
         // That Tisty left it there tells what was in it before.
         if reads(&row.from) && told.insert(path_key(&row.at)) {
             let behind = stands(Act::Wait(Why::Behind));
-            put(&row.from, Some(&row.doc), Some(&row.at), behind);
+            put(
+                &row.from,
+                Some(&row.doc),
+                Some(&row.at),
+                behind,
+                Ways::default(),
+            );
         }
     }
     // Only of a document whose file Tisty left is it known that it was put away.
@@ -321,7 +376,13 @@ fn gathered(
                 }
                 _ => stands(Act::Wait(one.why)),
             };
-            put(&from, doc.as_deref(), one.at.as_deref(), told);
+            put(
+                &from,
+                doc.as_deref(),
+                one.at.as_deref(),
+                told,
+                Ways::default(),
+            );
         } else if doc.is_some() {
             // It is of all its places at once.
             put(
@@ -329,6 +390,7 @@ fn gathered(
                 doc.as_deref(),
                 None,
                 stands(Act::Wait(one.why)),
+                Ways::default(),
             );
         }
     }
@@ -349,6 +411,7 @@ fn rivals(laid: &Laid) -> Rivals {
 
 struct Teller<'a> {
     looked: &'a Looked,
+    book: &'a Book,
     record: &'a Installed,
     rivals: Rivals,
 }
@@ -370,6 +433,7 @@ impl Teller<'_> {
             state,
             said: self.says(key),
             may: may(state),
+            paused: self.paused(mirror, None),
             review: None,
             ends: Vec::new(),
             new: false,
@@ -398,10 +462,34 @@ impl Teller<'_> {
             state,
             said: self.says(key),
             may: may(state),
+            paused: self.paused(mirror, doc),
             review: None,
             ends,
             new: false,
         })
+    }
+
+    /// Those of the whole mirror, and with a document those of it too.
+    fn paused(&self, mirror: &str, doc: Option<&str>) -> Vec<MirrorPaused> {
+        let mirror = mirror_of(&whose(self.record), mirror);
+        let all = self.book.pauses_of(&mirror);
+        let its = all.filter(|(one, _)| one.doc.is_none() || one.doc.as_deref() == doc);
+        its.filter_map(|(one, person)| {
+            // One that cannot be named would read as all the mirror keeps.
+            let of = match &one.doc {
+                Some(doc) => Some(self.thing(doc)?),
+                None => None,
+            };
+            Some(MirrorPaused {
+                of,
+                place: one.place.clone(),
+                by: match person {
+                    true => PausedBy::Person,
+                    false => PausedBy::Plugin,
+                },
+            })
+        })
+        .collect()
     }
 
     fn gone(&self, doc: &str) -> bool {
@@ -427,13 +515,26 @@ impl Teller<'_> {
             to: to(self.record, &one.place, root, at)?,
             part: None,
             state,
+            stopped: match (one.short.out, one.short.back) {
+                (true, _) => Some(MirrorWay::Out),
+                (_, true) => Some(MirrorWay::In),
+                _ => None,
+            },
             against: None,
             rivals: rivals
                 .filter(|other| Some(other.as_str()) != doc)
                 .filter_map(|other| self.thing(other))
                 .collect(),
             changed_at: changed.map(|at| at.to_string()),
-            said: self.says(key),
+            said: match (one.short.out, one.short.back) {
+                (true, _) if key != "notOut" => {
+                    format!("{} {}", self.says(key), self.says("outOff"))
+                }
+                (_, true) if key != "notBack" => {
+                    format!("{} {}", self.says(key), self.says("backOff"))
+                }
+                _ => self.says(key),
+            },
         })
     }
 
@@ -498,10 +599,13 @@ fn stands(act: Act) -> Stands {
         Why::Elsewhere => (State::Waiting, "elsewhere"),
         Why::First => (State::Waiting, "first"),
         Why::Asks => (State::Waiting, "asks"),
+        Why::Runs => (State::Waiting, "runs"),
         Why::Unagreed => (State::Waiting, "unagreed"),
         Why::Off => (State::Waiting, "off"),
         Why::OnlyBack => (State::Waiting, "onlyBack"),
         Why::OnlyOut => (State::ChangedOutside, "outside"),
+        Why::NotOut => (State::Waiting, "notOut"),
+        Why::NotBack => (State::ChangedOutside, "notBack"),
         Why::Older => (State::ChangedOutside, "older"),
         Why::Stranger => (State::ChangedOutside, "stranger"),
         Why::Both => (State::ChangedBoth, "both"),

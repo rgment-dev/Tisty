@@ -31,7 +31,7 @@ use named_places::place_named;
 #[path = "plugin_agents_entry.rs"]
 pub mod entry;
 #[path = "plugin_agents_header.rs"]
-mod header;
+pub(crate) mod header;
 #[path = "plugin_agents_hooks.rs"]
 pub mod hooks;
 #[path = "plugin_agents_marking.rs"]

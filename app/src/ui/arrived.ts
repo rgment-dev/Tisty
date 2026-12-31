@@ -9,6 +9,7 @@ const HOW = new Map<string, Word>([
   ["imported", "cameImported"],
   ["parcel", "cameParcel"],
   ["guide", "cameGuide"],
+  ["plugin", "camePlugin"],
 ]);
 
 // One kept before 1.33 never said how, so it tells only where and when.

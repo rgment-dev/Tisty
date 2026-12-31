@@ -429,10 +429,17 @@ fn variables_and_private_keys_in_a_folder_come_covered_or_do_not_come() {
     ];
     for (name, says) in &hidden {
         lab.put(name, says);
-        let bytes = lab.take(name).unwrap();
+        let shut = *name != "deploy.txt";
+        assert_eq!(
+            lab.take(name).err(),
+            shut.then_some(Refused::Unfit),
+            "{name}"
+        );
+        // A copy of it kept in Tisty is covered all the same.
+        let bytes = says.as_bytes();
         let leaf = name.rsplit('/').next().unwrap();
         for form in forms {
-            let Ok(got) = given(leaf, &bytes, form, None, "p1", &seals, &|| false) else {
+            let Ok(got) = given(leaf, bytes, form, None, "p1", &seals, &|| false) else {
                 continue;
             };
             let words = match got.content {
@@ -448,10 +455,18 @@ fn variables_and_private_keys_in_a_folder_come_covered_or_do_not_come() {
             }
         }
     }
-    // A certificate is told to everybody, so it is read as it is.
-    lab.put("site.pem", pem("CERTIFICATE"));
-    let bytes = lab.take("site.pem").unwrap();
-    assert_eq!(text("site.pem", &bytes, None).unwrap().veiled, 0);
+    // A certificate is told to everybody, so it is read as it is, unless its name may be that of a key.
+    for name in ["site.crt", "site.pem"] {
+        lab.put(name, pem("CERTIFICATE"));
+        assert_eq!(
+            text(name, pem("CERTIFICATE").as_bytes(), None)
+                .unwrap()
+                .veiled,
+            0
+        );
+    }
+    assert!(lab.take("site.crt").is_ok());
+    assert_eq!(lab.take("site.pem").err(), Some(Refused::Unfit));
 }
 
 fn shaped_as(name: &str, says: &[u8], form: FileForm) -> Result<Given, Refused> {

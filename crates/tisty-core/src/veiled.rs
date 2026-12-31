@@ -2,6 +2,7 @@
 //! is told apart from any other on every computer, and nothing of the secret can be worked out from it.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
@@ -104,6 +105,18 @@ pub fn holds_a_mark(text: &str) -> bool {
     marks_in(text).next().is_some() || (escaped && marks_in(&View::of(text).text).next().is_some())
 }
 
+/// The text with only the dots of each mark, to set side by side two texts whose marks count from other places.
+pub fn unnumbered(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut from = 0;
+    for mark in marks_in(text) {
+        out.push_str(&text[from..mark.start + DOTS.len()]);
+        from = mark.end;
+    }
+    out.push_str(&text[from..]);
+    out
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hides {
     /// What reads as a secret.
@@ -166,6 +179,24 @@ pub struct Veiled {
 /// The text with each secret under a mark.
 pub fn veiled(text: &str, hides: Hides, seal: &Seal) -> Veiled {
     Veiler::new(hides, seal.clone()).part(text)
+}
+
+/// Each line that holds some of a secret, with what is shown in its place: how it is called where it begins, and only
+/// dots where it goes on.
+pub fn lines_veiled(text: &str) -> BTreeMap<String, String> {
+    let mut veiler = Veiler::new(Hides::Known, Seal::new([0; 32], ""));
+    let mut veils = BTreeMap::new();
+    for line in text.split_inclusive('\n') {
+        let before = veiler.holds.len();
+        let found = veiler.part(line).found;
+        let bare = line.strip_suffix('\n').unwrap_or(line);
+        let bare = bare.strip_suffix('\r').unwrap_or(bare);
+        if veiler.holds.len() > before && !bare.trim().is_empty() {
+            let named = found.first().map_or("", |one| one.named.as_str());
+            veils.insert(bare.to_owned(), format!("{named}{DOTS}"));
+        }
+    }
+    veils
 }
 
 /// The same, asking between some lines and others whether whoever waits for it still does. None when nobody does.

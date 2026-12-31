@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 use tisty_platform::{Current, Facts};
 use unicode_normalization::UnicodeNormalization;
 
+use super::union::{named, unsigned};
 use super::{Answer, Finish, Why};
+use crate::event::Whose;
 use crate::linked::{Fault, on_disk, path_key, printed};
 use crate::model::Hand;
 use crate::pieces::{Kind, Left, Piece, Says};
@@ -138,6 +140,14 @@ pub struct Pause {
 }
 
 impl Pause {
+    /// Whether what stands still by the other one does by this one too.
+    fn covers(&self, other: &Self) -> bool {
+        let wide = |mine: &Option<String>, its: &Option<String>| mine.is_none() || mine == its;
+        self.mirror == other.mirror
+            && wide(&self.doc, &other.doc)
+            && wide(&self.place, &other.place)
+    }
+
     /// Whether it stops what `signed` names so.
     pub(super) fn holds(&self, from: &str, doc: &str) -> bool {
         let place = from.strip_prefix(self.mirror.as_str());
@@ -155,6 +165,17 @@ pub struct Grant {
     pub said: String,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub hands: BTreeSet<Hand>,
+    /// Where each of its places led then. To one that leads elsewhere, or was taken away since, nothing goes.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub roots: BTreeMap<String, PathBuf>,
+}
+
+impl Grant {
+    /// Whether the person said yes to that place where it is now.
+    pub fn reaches(&self, place: &str, root: &Path) -> bool {
+        let was = self.roots.get(place);
+        was.is_some_and(|was| path_key(was) == path_key(root))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -178,6 +199,9 @@ pub struct Book {
     chosen: BTreeMap<String, Choice>,
     #[serde(default)]
     paused: BTreeSet<Pause>,
+    /// Those a plugin paused, apart: it may let them go on, and never what the person paused.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    aside: BTreeSet<Pause>,
     #[serde(default)]
     grants: BTreeMap<String, Grant>,
     /// The unions that began here with a yes the person had given before. It is said once, and stays said.
@@ -338,6 +362,17 @@ impl Book {
         Ok(told)
     }
 
+    /// What the person takes away. With no book there is no yes to take, and one that is damaged gives none.
+    pub fn take_back(home: &Path, here: &str, how: impl FnOnce(&mut Self)) -> Result<(), Unread> {
+        if !home.join(NAME).exists() {
+            return Ok(());
+        }
+        match Self::change(home, here, how) {
+            Err(Unread::Damaged) => Ok(()),
+            told => told,
+        }
+    }
+
     /// Only what a round moved, over whatever the person said while it went on.
     pub(super) fn settle(&mut self, home: &Path, was: &Self) -> Result<(), Fault> {
         let _alone = alone(home)?;
@@ -381,8 +416,15 @@ impl Book {
             }
         }
         for (from, docs) in &self.been {
-            let been = now.been.entry(from.clone()).or_default();
-            been.extend(docs.iter().cloned());
+            let had = was.been.get(from);
+            let new = docs
+                .iter()
+                .filter(|doc| !had.is_some_and(|had| had.contains(*doc)));
+            let new: Vec<String> = new.cloned().collect();
+            // One the person took back meanwhile does not come again.
+            if !new.is_empty() {
+                now.been.entry(from.clone()).or_default().extend(new);
+            }
         }
         now.put(home)?;
         now.swept(home);
@@ -404,7 +446,7 @@ impl Book {
     ) -> Option<Why> {
         let at = at.into();
         let place = |mirror: &str| from.strip_prefix(mirror)?.strip_prefix('/');
-        let paused = self.paused.iter().any(|one| one.holds(from, doc));
+        let paused = self.pauses().any(|one| one.holds(from, doc));
         let had = was
             .grants
             .iter()
@@ -471,8 +513,34 @@ impl Book {
             .filter(move |row| row.spot().key() != own)
     }
 
+    /// Whether a mirror has the whole of that file, or a piece of its own in it that would not be the same any more.
+    pub fn keeps(&self, at: &Path, was: &str, now: &str) -> bool {
+        self.holds(at, was, now, |_| true)
+    }
+
+    /// The same, but for what a mirror only took note of, which stays there when the mirror goes.
+    pub fn made_there(&self, at: &Path, was: &str, now: &str) -> bool {
+        self.holds(at, was, now, |left| left.made.is_some())
+    }
+
+    fn holds(&self, at: &Path, was: &str, now: &str, counts: fn(&Left) -> bool) -> bool {
+        let file = path_key(at);
+        let mut all = self.rows.values().filter(|row| path_key(&row.at) == file);
+        self.halfway(at)
+            || all.any(|row| {
+                row.part.as_ref().is_none_or(|part| {
+                    let left = &part.left;
+                    let says = |text| {
+                        let found = part.piece.find(&row.at, text, Some(left), &left.said);
+                        found.map(|one| (one.said, one.says))
+                    };
+                    counts(left) && says(was) != says(now)
+                })
+            })
+    }
+
     /// Only remembered: the round, or whoever goes through the files, keeps it.
-    pub(super) fn lay(&mut self, row: Row) {
+    pub(crate) fn lay(&mut self, row: Row) {
         let key = row.spot().key();
         self.answers.remove(&key);
         self.were.remove(&key);
@@ -755,20 +823,84 @@ impl Book {
         };
     }
 
+    /// Whoever set them is gone, and every yes with it. What `began` stays said, or a yes from before there were unions
+    /// would come back on its own.
+    pub fn ungrant_all(&mut self, whose: &Whose) {
+        let all = named(whose, "");
+        self.grants.retain(|mirror, _| !mirror.starts_with(&all));
+        for paused in [&mut self.paused, &mut self.aside] {
+            paused.retain(|one| !one.mirror.starts_with(&all));
+        }
+        self.been.retain(|from, _| !from.starts_with(&all));
+    }
+
+    /// The person took one place away: each union goes on in its others.
+    pub fn ungrant_place(&mut self, whose: &Whose, place: &str) {
+        let all = named(whose, "");
+        let of_it = |from: &str| {
+            unsigned(from).is_some_and(|(by, _, there)| by == *whose && there == place)
+        };
+        for (_, grant) in self
+            .grants
+            .iter_mut()
+            .filter(|(one, _)| one.starts_with(&all))
+        {
+            grant.roots.remove(place);
+        }
+        for paused in [&mut self.paused, &mut self.aside] {
+            paused.retain(|one| {
+                !(one.mirror.starts_with(&all) && one.place.as_deref() == Some(place))
+            });
+        }
+        self.been.retain(|from, _| !of_it(from));
+    }
+
     /// The yes to what a union says now: `print` is that of its words.
     pub fn granted(&self, mirror: &str, print: &str) -> Option<&Grant> {
         self.grants.get(mirror).filter(|one| one.said == print)
     }
 
+    fn pauses(&self) -> impl Iterator<Item = &Pause> {
+        self.paused.iter().chain(&self.aside)
+    }
+
+    /// The person's word, over what a plugin said of the very same. Any other pause of a part of it, or of more, stays.
     pub fn pause(&mut self, what: Pause, on: bool) {
+        self.aside.remove(&what);
         match on {
             true => self.paused.insert(what),
             false => self.paused.remove(&what),
         };
     }
 
+    pub fn pause_aside(&mut self, what: Pause, on: bool) {
+        match on {
+            true => self.aside.insert(what),
+            false => self.aside.remove(&what),
+        };
+    }
+
+    /// Whether it stands still because the person said so, of it or of all it is in.
+    pub fn paused_by_person(&self, what: &Pause) -> bool {
+        self.paused.iter().any(|one| one.covers(what))
+    }
+
+    /// Each pause of a mirror, and whether it is the person's.
+    pub fn pauses_of(&self, mirror: &str) -> impl Iterator<Item = (&Pause, bool)> {
+        let theirs = self.paused.iter().map(|one| (one, true));
+        let its = self.aside.iter().map(|one| (one, false));
+        theirs
+            .chain(its)
+            .filter(move |(one, _)| one.mirror == mirror)
+    }
+
+    /// Whether all of it stands still.
+    pub fn stands_still(&self, what: &Pause) -> bool {
+        self.pauses().any(|one| one.covers(what))
+    }
+
     pub fn paused(&self, mirror: &str, doc: &str, place: &str) -> bool {
-        self.paused.iter().any(|one| {
+        self.pauses().any(|one| {
             one.mirror == mirror
                 && one.doc.as_deref().is_none_or(|one| one == doc)
                 && one.place.as_deref().is_none_or(|one| one == place)

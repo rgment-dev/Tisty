@@ -31,6 +31,10 @@ interface Props {
   readonly onClose: () => void;
 }
 
+const TAKEN: Record<NonNullable<ReviewShown["taken"]>, Word> = {
+  obeyed: "reviewObeyed",
+  run: "reviewRuns",
+};
 const LEANS: Record<ReviewLeaning, ReviewPick> = { take: "theirs", leave: "mine", merge: "both" };
 
 const PICKS: readonly { pick: ReviewPick; word: Word }[] = [
@@ -283,7 +287,7 @@ export default function ReviewWindow({
         {shown.why && (
           <p className="mt-1 text-soft">{fill("reviewReason", by, plainToSee(shown.why))}</p>
         )}
-        {shown.runs && !over && <p className="mt-2 text-hue-amber">{t("reviewRuns")}</p>}
+        {shown.taken && !over && <p className="mt-2 text-hue-amber">{t(TAKEN[shown.taken])}</p>}
         {shut && !over && <p className="mt-2 text-hue-amber">{saidPlainly(shut)}</p>}
         {leads && <p className="mt-2 text-soft">{t(leads)}</p>}
         {stands === "torn" && (
