@@ -4,10 +4,15 @@ import { AGENTS_CHANGED } from "../agentsSync";
 import { copied } from "../api/app";
 import { onFocused } from "../api/events";
 import { type MountedCard, pluginCardPlace } from "../api/pluginCards";
-import { pluginPlacedAt, pluginPlacedShow } from "../api/pluginPlaces";
+import {
+  pluginPlacedAt,
+  pluginPlacedGoing,
+  pluginPlacedPause,
+  pluginPlacedShow,
+} from "../api/pluginPlaces";
 import { pluginCopy } from "../api/plugins";
 import { PLUGIN_API_NEXT } from "../featureFlags";
-import { t } from "../locales";
+import { fill, t } from "../locales";
 import type { Choice } from "../ui/Menu";
 import type { Anchor } from "../ui/menuKeys";
 import PlaceMenu from "../ui/PlaceMenu";
@@ -85,6 +90,8 @@ interface Within {
   readonly file: string | null;
   readonly path: string;
   readonly at: Anchor;
+  /** What the mirrors of the plugin take to that place, when any goes there. */
+  readonly going: { readonly title: string; readonly paused: boolean } | null;
 }
 
 type Pointed = { readonly path: string } | { readonly place: string; readonly file: string | null };
@@ -250,8 +257,13 @@ export default function PluginCard(props: Props) {
         const { asked, x, y } = menuAsked(args);
         const path = await pressed(() => whole(asked));
         const at = pointIn(mount.frame, x, y);
-        if ("path" in asked) now.current.onMenu(path, at);
-        else if (here && !now.current.asleep) setMenu({ ...asked, path, at });
+        if ("path" in asked) {
+          now.current.onMenu(path, at);
+          return null;
+        }
+        // One that cannot be told is a menu with no pause, not one that never opens.
+        const going = await pluginPlacedGoing(owner.id, asked.place).catch(() => null);
+        if (here && !now.current.asleep) setMenu({ ...asked, path, at, going });
         return null;
       },
     };
@@ -338,7 +350,7 @@ export default function PluginCard(props: Props) {
   }, []);
 
   if (!owner) return null;
-  const choicesOf = ({ place, file, path }: Within): Choice[] => [
+  const choicesOf = ({ place, file, path, going }: Within): Choice[] => [
     {
       key: "copy",
       label: t("pluginPlaceCopy"),
@@ -351,6 +363,17 @@ export default function PluginCard(props: Props) {
       glyph: "folder",
       onPick: () => void pluginPlacedShow(owner.id, place, file).catch(props.onTrouble),
     },
+    ...(going
+      ? [
+          {
+            key: "turn",
+            label: fill(going.paused ? "agentResume" : "agentPause", going.title),
+            glyph: going.paused ? "refresh" : "pause",
+            onPick: () =>
+              void pluginPlacedPause(owner.id, place, !going.paused).catch(props.onTrouble),
+          } satisfies Choice,
+        ]
+      : []),
   ];
   return (
     <>

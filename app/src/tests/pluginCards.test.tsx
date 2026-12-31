@@ -784,6 +784,46 @@ describe.runIf(PLUGIN_API_NEXT)("the menu a card opens of what is in a place of 
     expect(sentTo("plugin_placed_show")).toEqual([{ id: "agents", place: "notes", file: null }]);
   });
 
+  it("has no pause where none of its mirrors goes, or when that cannot be told", async () => {
+    for (const reply of [async () => null, async () => Promise.reject({ code: "unreadable" })]) {
+      ipc.replies = { plugin_placed_at: async () => whole, plugin_placed_going: reply };
+      await ask();
+      expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+      await pick(t("pluginPlaceCopy"));
+    }
+    expect(sentTo("plugin_placed_pause")).toEqual([]);
+  });
+
+  it.each([
+    [false, "agentPause"],
+    [true, "agentResume"],
+  ] as const)("turns what goes to its place, paused %s", async (paused, word) => {
+    ipc.replies = {
+      plugin_placed_at: async () => whole,
+      plugin_placed_going: async () => ({ title: "Notes", paused }),
+      plugin_placed_pause: async () => null,
+    };
+    expect(await ask()).toBeNull();
+    await pick(fill(word, "Notes"));
+
+    expect(sentTo("plugin_placed_pause")).toEqual([
+      { id: "agents", place: "notes", paused: !paused },
+    ]);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("tells the person when more than that place is paused", async () => {
+    ipc.replies = {
+      plugin_placed_at: async () => whole,
+      plugin_placed_going: async () => ({ title: "Notes", paused: true }),
+      plugin_placed_pause: async () => Promise.reject({ code: "pluginPlaceHeld" }),
+    };
+    await ask();
+    await pick(fill("agentResume", "Notes"));
+
+    await waitFor(() => expect(hands.onError).toHaveBeenCalledWith(t("pluginPlaceHeld")));
+  });
+
   it("opens none of what the plugin may not read, nor without the person", async () => {
     await expect(last().methods["card.openMenu"].run(args)).rejects.toMatchObject({
       code: "denied",
