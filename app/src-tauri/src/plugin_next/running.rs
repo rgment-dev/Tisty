@@ -137,11 +137,13 @@ fn given_to(vars: RunVars) -> Result<BTreeMap<String, String>, Fault> {
     if !vars.iter().all(fits) {
         return Err(Fault::invalid("vars"));
     }
-    // By itself and beside its name, since a secret is known by either.
-    let secret = |(name, said): (&String, &String)| {
-        known_secret(said) || known_secret(&format!("{name}={said}"))
-    };
-    match vars.iter().any(secret) {
+    // Each by itself and all as a script would write them: short ones are known only by being several.
+    let lines: Vec<_> = vars
+        .iter()
+        .map(|(name, said)| format!("{name}={said}"))
+        .collect();
+    let mut each = vars.values().chain(&lines);
+    match each.any(|one| known_secret(one)) || known_secret(&lines.join("\n")) {
         true => Err(Refused::For(Cause::Secret).into()),
         false => Ok(vars),
     }

@@ -137,10 +137,9 @@ fn a_table_names_each_end_once_and_goes_by_something_when_it_repeats() {
 
 // The code of the programs, without their tests nor what is built or brought from elsewhere.
 fn read_by_programs(under: &Path, found: &mut BTreeSet<String>) {
-    const APART: [&str; 7] = [
+    const APART: [&str; 6] = [
         "target",
         "node_modules",
-        "gen",
         "tests",
         "benches",
         "examples",
@@ -155,7 +154,8 @@ fn read_by_programs(under: &Path, found: &mut BTreeSet<String>) {
             continue;
         }
         let tests = ["_test.rs", "_tests.rs", ".test.mjs"];
-        if (name.ends_with(".rs") || name.ends_with(".mjs"))
+        let code = [".rs", ".mjs", ".kts"];
+        if code.iter().any(|end| name.ends_with(end))
             && !tests.iter().any(|end| name.ends_with(end))
         {
             named_in(&std::fs::read_to_string(&at).unwrap(), found);
@@ -192,7 +192,7 @@ fn no_name_a_program_of_tistys_reads_may_be_given() {
     for given in [EVENT_VAR, AGENT_VAR] {
         assert!(found.remove(given) && may_be_given(given), "{given}");
     }
-    for known in ["TISTY_DATA", "TISTY_FEED_KEY", "TISTY_SEEN"] {
+    for known in ["TISTY_DATA", "TISTY_VERSION_CODE", "TISTY_SEEN"] {
         assert!(found.contains(known), "{known} was not looked for");
     }
     let open: Vec<_> = found.iter().filter(|name| may_be_given(name)).collect();

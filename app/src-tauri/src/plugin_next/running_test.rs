@@ -399,4 +399,7 @@ fn a_value_with_a_key_is_refused_as_the_script_is() {
             Some(as_the_script.clone())
         );
     }
+
+    let short = json!({ "TISTY_DB_PASSWORD": "Abcd12345678", "TISTY_API_TOKEN": "Xyz987654321" });
+    assert_eq!(refused(&lab, &short), Some(as_the_script));
 }

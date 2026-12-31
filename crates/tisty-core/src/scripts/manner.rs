@@ -130,11 +130,12 @@ const NEVER_BEGINS: [&str; 22] = [
 ];
 
 // What Tisty's own programs read, as they run or as they are built: a script may call one of them.
-const TISTY_READS: [&str; 31] = [
+const TISTY_READS: [&str; 38] = [
     "TISTY_ALL_OFFICIALS",
     "TISTY_BUILD",
     "TISTY_CACHE",
     "TISTY_CLOUD_POLICY_KEY",
+    "TISTY_COMPILER_LOG",
     "TISTY_CONFIG",
     "TISTY_DATA",
     "TISTY_FEED_KEY",
@@ -160,6 +161,12 @@ const TISTY_READS: [&str; 31] = [
     "TISTY_PROFILE",
     "TISTY_REAL_GUARD",
     "TISTY_SEEN",
+    "TISTY_UPLOAD_KEYSTORE",
+    "TISTY_UPLOAD_KEY_ALIAS",
+    "TISTY_UPLOAD_KEY_PASSWORD",
+    "TISTY_UPLOAD_STORE_PASSWORD",
+    "TISTY_VERSION_CODE",
+    "TISTY_VERSION_NAME",
     OWNER_VAR,
     WITHIN_VAR,
 ];
