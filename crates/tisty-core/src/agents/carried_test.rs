@@ -2,7 +2,7 @@ use super::*;
 use crate::agents::{Asked, GLOBAL, Kind, Standing, doc_of, gate, holds as in_agents, round};
 use crate::event::{DeviceId, DocAdd, Event, FolderAdd, Op, Said};
 use crate::mirror::{self, Act, Desk, Grant, Here, Lands, Outside, Place, Texts, Ways, Why, due};
-use crate::model::FolderId;
+use crate::model::{FolderId, Kept};
 use crate::veiled::Seal;
 use ulid::Ulid;
 
@@ -346,6 +346,7 @@ impl World {
             cache: None,
             computer: &self.me(),
             reaches: &|_, kept, _| in_agents(&self.state, kept),
+            owned: &|_, _| Ok(None),
             sees: &|_, _, _| true,
             places: &places,
             lets: &|_, _, _, _| Ok(()),
