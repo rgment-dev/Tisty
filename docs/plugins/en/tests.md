@@ -44,6 +44,7 @@ test("the command adds a task", async (t) => {
 | `mine.command("count", { doc })` | Runs a command |
 | `mine.ask(view, "events.changed", …)` | Sends an event to the plugin |
 | `mine.change(view, "tasks.list", value)` | Tells the page that what it reads with `watch` changed, and gives it the new answer. Since the API 1.1 |
+| `mine.calls` | The list of every call the plugin made, in order |
 | `mine.asked("tasks.create")` | Returns a list with each time the plugin made that call and its parameters |
 | `refuses("busy")` | Answers with a refusal |
 | `eventually(…)` | Waits until a condition is met |
@@ -57,9 +58,16 @@ const mine = await tisty(t, { without: ["tasks.write"] });
 assert.equal(await mine.command("add-review"), false);
 ```
 
+`npm run check` requires each call that needs a permission to be refused with `denied` in some integration test: use `without`, or `refuses("denied")` as its answer. Another refusal, such as `busy`, does not count.
+
+Each refusal brings the sentence Tisty would show, and in the tests it is a sample one. That is why `saidOf` returns it, and not the text you prepared for when there is none.
+
 ## What it does not check
 
 The simulated Tisty is not the application. Before publishing, install the plugin in Tisty and look at the interface, the menus and the notices.
+
+- It does not require a click before a call that asks the person.
+- It does not tell `watch` of what the plugin changes. After a call that writes, wait for it with `eventually` and send the new value with `mine.change`.
 
 ## Full check
 

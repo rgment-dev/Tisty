@@ -44,6 +44,7 @@ test("the command adds a task", async (t) => {
 | `mine.command("count", { doc })` | Ejecuta un comando |
 | `mine.ask(view, "events.changed", …)` | Envía un evento al plugin |
 | `mine.change(view, "tasks.list", value)` | Le avisa a la página que cambió lo que lee con `watch` y le da la nueva respuesta. Desde la API 1.1 |
+| `mine.calls` | La lista de todas las llamadas que hizo el plugin, en orden |
 | `mine.asked("tasks.create")` | Devuelve una lista con las veces que el plugin hizo esa llamada y sus parámetros |
 | `refuses("busy")` | Responde con un rechazo |
 | `eventually(…)` | Espera a que se cumpla una condición |
@@ -57,9 +58,16 @@ const mine = await tisty(t, { without: ["tasks.write"] });
 assert.equal(await mine.command("add-review"), false);
 ```
 
+`npm run check` exige que cada llamada que necesita un permiso se rechace con `denied` en alguna prueba de integración: usa `without`, o `refuses("denied")` como respuesta. Otro rechazo, como `busy`, no cuenta.
+
+Cada rechazo trae la frase que mostraría Tisty, y en las pruebas es una de ejemplo. Por eso `saidOf` la devuelve, y no el texto que preparaste para cuando no hay ninguna.
+
 ## Qué no comprueba
 
 El Tisty simulado no es la aplicación. Antes de publicar, instala el plugin en Tisty y revisa la interfaz, los menús y los avisos.
+
+- No exige un clic antes de una llamada que le pregunta a la persona.
+- No avisa a `watch` de lo que cambia el plugin. Después de una llamada que escribe, espérala con `eventually` y envía el valor nuevo con `mine.change`.
 
 ## Revisión completa
 

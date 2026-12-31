@@ -126,6 +126,14 @@ No tiene `id`.
 | `min`, `max`, `step` | Límites e intervalo de `number`. |
 | `host` | En `secret`, el sitio al que Tisty puede enviar la clave. |
 
+```json
+"settings": [
+  { "id": "folder", "kind": "folder", "title": "Folder", "hint": "Its documents are kept as files." }
+]
+```
+
+En `locales/`, su traducción va con el mismo id: `"settings": { "folder": { "title": "…", "hint": "…" } }`.
+
 ### captures
 
 | Campo | Descripción |

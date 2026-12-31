@@ -57,6 +57,7 @@ The person sees the changes and decides. The plugin does not get their answer: w
 | :-- | :-- | :-- |
 | Read once the file the person chooses | `places.ask` with `once`, and `files.read` | `files.pick` |
 | Read a folder the person chooses | `places.ask`, `files.list` and `files.read` | `files.read` |
+| Know that something changed in that folder | Answer `places.changed` | `files.hear` and `files.read` |
 | Keep a file inside Tisty | `files.add` | `files.add` |
 | Save a file where the person chooses | `ui.save` | `ui.save` |
 | Bring files into Tisty and keep them up to date | `mirror.set` with `way: "in"` | `mirror.in` |
@@ -64,9 +65,44 @@ The person sees the changes and decides. The plugin does not get their answer: w
 | Bring a format Tisty does not know | `mirror.set` with `shaped`, and answer `mirror.shape` | `mirror.in` |
 | Record sound or take a photo | `device.record` | `device.record` |
 
-`files.read` gives the file in the form you ask for: text, Markdown, a table or calendar events. The person chooses each folder, and the plugin never knows where it is.
+`files.read` gives the file in the form you ask for: text, Markdown, a table or calendar events. The person chooses each folder, and the plugin never knows where it is. `places.changed` tells that something changed, not what: read the folder again.
 
-A mirror (`mirror.*`) watches both sides for you: there is no need to read the folder every so often or to compare files. It goes one way or both, and it requires neither versions nor any other permission.
+`ui.save` saves text, or any other file in base64 with `bytes`: images, `.zip`, `.epub` or `.xlsx`, among others. Tisty refuses those that could run something.
+
+With `device.record`, Tisty opens its own window and the person records, stops and accepts. The plugin gets the file only if the person accepts it, and nothing uses it until you put it in a document or a task.
+
+A mirror (`mirror.*`) watches both sides for you: there is no need to read the folder every so often or to compare files. It goes one way or both, and it requires neither versions nor any other permission, unless you choose the documents by their type, their tags or their fields, which needs `docs.read`.
+
+The name of a file may say what is in a document. That is why `mirror.list` gives it only to a plugin with `docs.read`: ask for it as optional, and without it show how many documents there are. In each card, the `to` of its `ends` then has `place` and no `file`.
+
+What comes in as a document can hold up to 500 KB. A longer file waits, so when you answer `mirror.shape` leave out what the person does not need to read.
+
+### Edit your documents in another app
+
+This mirror keeps each document of a folder of Tisty as a file, and brings back what changes in that file:
+
+```ts
+await call("mirror.set", {
+  mirrors: [
+    {
+      mirror: "notes",
+      from: { every: { folder } },
+      to: [{ place, path: "{title}.md" }],
+      way: "both",
+    },
+  ],
+});
+```
+
+`folder` is the id of the folder of Tisty: the value `settings.get` gives for a [setting](what-it-can-add.md#settings) of kind `folder`. `place` is what `places.ask` gave you with `uses: ["in", "out"]`. The name in `mirror` is yours: calling again with the same one changes that mirror.
+
+- It follows the documents that are already in Tisty and those that come to that folder. A file with no document does not come in.
+- If the file was already there and says something else, or both sides changed, Tisty waits until the person chooses.
+- `mirror.list` gives one card for each document. A mirror with nothing in it gives a single card, with `of: null` and no `ends`. If you have none, the list is empty.
+- Show `said` as it comes: it says how each one stands, in the person's language. Offer only what `may` allows.
+- If `may` includes `place`, call `places.ask` with that `place`, the same `kind` and `uses`, and without `suggest`, and the person chooses it again.
+- `mirror.pause` pauses the mirror on this computer, or goes on with it with `paused: false`. Each card says in `paused` who paused it: offer to go on only if it was the plugin. What the person paused, only they let go on.
+- If the person takes back the permission of one way, the other goes on. In `ends`, `stopped` says which one stopped.
 
 ## Talk with an agent
 
@@ -97,6 +133,13 @@ If the plugin also sends data out of Tisty, it needs `sends.confirmed` as well: 
 | Use a key without the plugin reading it | A [setting](what-it-can-add.md#settings) of kind `secret` | `settings.own` and `network.fetch` |
 | Share a document through your service | `share.create`, `share.check`, `share.renew` and `share.delete` | `share.provider` and `network.fetch` |
 
+`network.fetch` waits 8 seconds and gives text. For the rest:
+
+- Send an image or any other file with `bytes`, in base64, in place of `body`.
+- Get one with `form: "bytes"`. With `form: "text"` a long text comes whole. In both cases it comes in `content`.
+- If `next` is not `null`, a part is missing: ask for it with `after`, beside the same `url` and, if you used one, the same account or secret. Tisty keeps the answer for five minutes and does not ask the site again.
+- If the site takes long, use `waitSeconds`, up to 600.
+
 Tisty makes the `share.*` calls when the person shares: the plugin [receives them with `onAsked`](communication.md#respond-to-an-event) and answers them.
 
 ## Stay up to date and notify
@@ -113,6 +156,8 @@ Tisty makes the `share.*` calls when the person shares: the plugin [receives the
 | Read the settings the person chose | `settings.get` | `settings.own` |
 | Open a task or a document | `ui.open` | `ui.open` |
 | Copy something to the clipboard | `ui.copy` | `ui.copy` |
+
+`activity.get` answers, day by day, how many times each document, task or script of the plugin changed, and how many it was read or run. It also says who did it. What Tisty does not know comes as `null`, never as zero. Reads and runs are kept for 30 days, and are only those of this computer.
 
 ## Run a script
 

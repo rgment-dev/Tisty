@@ -39,7 +39,11 @@ Algunos permisos solo se pueden pedir como opcionales, porque la persona debe de
 
 Cada permiso abre una sola parte de la API y funciona sin los demás. Por ejemplo, sincronizar una carpeta no exige leer versiones anteriores.
 
-Si una versión nueva pide otro permiso, el plugin queda en pausa hasta que la persona responda, aunque el permiso sea opcional.
+Si una versión nueva pide otro permiso obligatorio, el plugin queda en pausa hasta que la persona responda. Uno opcional llega apagado, y el plugin lo pide con `permissions.ask` cuando va a usarlo.
+
+### Permisos delicados
+
+`mirror.obeyed`, `mirror.runnable`, `network.local`, `device.record`, `secrets.pass`, `sends.confirmed` y `talks.send` son los que más daño pueden hacer. La persona no los da al instalar: lee lo que puede pasar y los enciende en **Delicados**, en los ajustes del plugin. Pídelos como opcionales, y con `permissions.ask` cuando hagan falta.
 
 ## Niveles de riesgo
 

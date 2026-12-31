@@ -2,6 +2,8 @@
 
 Los plugins agregan funciones a Tisty: páginas, comandos, bloques para los documentos y conexiones con otros servicios. Puedes crear uno para tu propio uso o publicarlo en el directorio de Tisty.
 
+Un plugin es solo una página y un manifiesto: no necesita un servidor ni un programa propio, porque la API y su SDK le dan todo lo que usa.
+
 Para empezar necesitas Node.js 22.18, Git, Tisty 1.61, Edge o Chrome y conocimientos básicos de TypeScript.
 
 Cada llamada de la API es una pieza suelta con su propio permiso. Tú combinas las que necesites, y Tisty hace lo difícil: mantener archivos al día, guardar versiones, unir cambios y preguntarle a la persona.

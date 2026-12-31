@@ -58,7 +58,7 @@ A plugin of the API 1.0 keeps working with no change. Move it to use what is new
 1. Bring the SDK of the 1.1, with `npm run update` or [as in the candidate](#try-the-api-11), and run `npm run check`. The check names each call and permission that was replaced, and what to use instead. They are only warnings: what was replaced works in every version 1.
 2. Change the calls you want. [API changes](changes.md) lists them all.
 3. In `manifest.json`, write `"api": "1.1.0"` and `"tisty": ">=1.62.0"`. If you use a call of the 1.1 and the manifest still says 1.0, the check fails.
-4. In `CHANGELOG.md`, say which permissions are new and what for. Each person reviews them when they update.
+4. In `CHANGELOG.md`, say which permissions are new and what for. A new required permission pauses the plugin until the person answers.
 
 The most common changes:
 

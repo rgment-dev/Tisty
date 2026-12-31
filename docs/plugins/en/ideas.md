@@ -25,7 +25,7 @@ The two that talk with an agent need `talks.*`, which is [turned on apart](what-
 
 | Idea | Main pieces |
 | :-- | :-- |
-| Note bridge: join your folder of another app | `mirror.set` with `way: "both"` → `reviews.open` |
+| Note bridge: [edit your documents in another app](what-you-want-to-do.md#edit-your-documents-in-another-app) | `mirror.set` with `way: "both"` → `reviews.open` |
 | Two versions, side by side | `history.list` → `history.compare` → `history.restore` |
 | Rules for another agent, in the folder it reads | `docs.create` → `mirror.set` |
 | Habits and streaks | `tasks.close` → `activity.get` → `clock.set` |

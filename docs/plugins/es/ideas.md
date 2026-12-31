@@ -25,7 +25,7 @@ Las dos que conversan con un agente necesitan `talks.*`, que [se activa aparte](
 
 | Idea | Piezas principales |
 | :-- | :-- |
-| Puente de notas: une tu carpeta de otra aplicación | `mirror.set` con `way: "both"` → `reviews.open` |
+| Puente de notas: [edita tus documentos en otra aplicación](que-quieres-hacer.md#editar-tus-documentos-en-otra-aplicación) | `mirror.set` con `way: "both"` → `reviews.open` |
 | Dos versiones: una al lado de la otra | `history.list` → `history.compare` → `history.restore` |
 | Reglas para otro agente: tus reglas en la carpeta que él lee | `docs.create` → `mirror.set` |
 | Hábitos y rachas | `tasks.close` → `activity.get` → `clock.set` |

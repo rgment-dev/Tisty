@@ -155,6 +155,8 @@ Un modelo es el contenido inicial de un bloque del plugin, guardado en un archiv
 
 Los ajustes aparecen en **Configuración › Complementos**. Pueden ser un interruptor, una lista de opciones, un texto, un número, una carpeta, una lista de tareas o una clave.
 
+Para que la persona elija una carpeta de Tisty, usa un ajuste de tipo `folder`. `settings.get` te da su id, o `null` hasta que elija una, y no necesitas pedir permiso para leer sus documentos. Una carpeta del equipo se elige con `places.ask`.
+
 Las claves se guardan en el sistema y el plugin no puede leerlas. Cuando necesita usar una, Tisty la envía directamente al sitio declarado en el manifiesto.
 
 ## Carpeta de agentes

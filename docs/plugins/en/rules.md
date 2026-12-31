@@ -16,6 +16,7 @@ These rules apply to the plugins published in Tisty's directory. A plugin that d
 
 ## What is not allowed
 
+- Including a program for Windows, macOS or Linux in the package. From the API 1.1 on, Tisty does not install it. WebAssembly and scripts in text are allowed.
 - Hiding or obfuscating code, or downloading it at run time.
 - Evading the permissions, the isolation or the review.
 - Sending data to sites that are not in the manifest.
