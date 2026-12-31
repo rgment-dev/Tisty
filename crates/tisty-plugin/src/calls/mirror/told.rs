@@ -8,6 +8,8 @@ use crate::calls::things::told::{
     BARRED, BUSY, CHANGED, DENIED, DOC, FULL, ID, INVALID, MISSING, NEXT, NO_CLICK,
 };
 
+const OTHER: &str = "plan-9d2c";
+
 fn thing(said: serde_json::Value) -> Thing {
     serde_json::from_value(said).expect("the example is a thing")
 }
@@ -233,8 +235,8 @@ impl Described for MirrorPause {
 
 impl Described for MirrorDrop {
     const TEXT: Text = Text {
-        summary: "Undoes a mirror, or takes away the files of one thing or of one place, only if the person agrees.",
-        description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go.",
+        summary: "Undoes a mirror, or takes away the files of some things or of one place, only if the person agrees.",
+        description: "What it kept in Tisty stays, and so does a file somebody changed since Tisty wrote it. With of or place, the mirror goes on for all the rest, and mirror.pause brings back what was let go. Several things are one question: one that is missing refuses them all before the person is asked, and of the files the person was told would go, all do or none.",
         result: "dropped",
         refusals: &[
             NO_CLICK,
@@ -247,7 +249,7 @@ impl Described for MirrorDrop {
             CHANGED,
             BUSY,
         ],
-        limits: &[],
+        limits: &[("of", MOST_AT_ONCE as u64)],
         ..NEXT
     };
 
@@ -266,6 +268,16 @@ impl Described for MirrorDrop {
             Example {
                 name: "The file of one document goes",
                 args: json!({ "mirror": "notes", "of": { "doc": DOC }, "place": "inbox", "remove": true }),
+                value: Settled {
+                    answer: Outcome::Done,
+                    things: vec![],
+                    print: None,
+                    review: None,
+                },
+            },
+            Example {
+                name: "The files of several documents go",
+                args: json!({ "mirror": "notes", "of": [{ "doc": DOC }, { "doc": OTHER }], "remove": true }),
                 value: Settled {
                     answer: Outcome::Done,
                     things: vec![],

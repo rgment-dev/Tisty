@@ -183,14 +183,14 @@ export interface MirrorUndoneFile {
   readonly taken: "obeyed" | "runnable" | null;
 }
 
-/** A mirror to undo, or the files of one thing or one place of it. */
+/** A mirror to undo, or the files of some things or one place of it. */
 export interface MirrorUndone {
   readonly sheet: string;
   /** The mirror goes, and not only some files. */
   readonly whole: boolean;
   readonly removes: boolean;
-  /** One thing alone. */
-  readonly of: MirrorLimit | null;
+  /** Those things alone. Empty when it is about none in particular. */
+  readonly of: readonly MirrorLimit[];
   readonly docs: number;
   readonly places: readonly MirrorGone[];
   /** How many files go. */

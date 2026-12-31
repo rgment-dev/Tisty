@@ -529,6 +529,8 @@
   "pluginUndoStops": "Tisty will stop carrying changes between your documents and their files, on all your computers.",
   "pluginUndoStays": "Nothing is deleted: the documents and the files stay as they are.",
   "pluginUndoOne": "Only for “{{name}}”.",
+  "pluginUndoSeveral_one": "Only for this {{count}} document:",
+  "pluginUndoSeveral_other": "Only for these {{count}} documents:",
   "pluginUndoDocs_one": "It keeps {{count}} document here:",
   "pluginUndoDocs_other": "It keeps {{count}} documents here:",
   "pluginUndoFrom": "From:",

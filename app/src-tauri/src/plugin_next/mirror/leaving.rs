@@ -165,7 +165,7 @@ pub fn gone(
 fn each(here: (&Path, &str), leaving: &Leaving, lets: LetsGo<'_>) -> Answer<Vec<Stood>> {
     let mut stayed = Vec::new();
     for part in leaving.parts.chunks(1) {
-        match undoing::patiently(here, part, &leaving.roots, lets) {
+        match undoing::patiently(here, part, &leaving.roots, lets, &|_| true) {
             Ok(told) => stayed.extend(told.into_iter().filter(|one| one.act != Act::Leave)),
             Err(Halted::Stopped(_)) => {
                 stops(here, part)?;

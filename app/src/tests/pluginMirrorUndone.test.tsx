@@ -29,7 +29,7 @@ const shown = (over: Partial<MirrorUndone> = {}): MirrorUndone => ({
   sheet: "sheet-1",
   whole: true,
   removes: false,
-  of: null,
+  of: [],
   docs: 2,
   places: [{ title: "Notes", at: "C:/away/notes" }],
   goes: 0,
@@ -81,7 +81,7 @@ it("names each file that goes, and says why another stays", async () => {
     shown({
       whole: false,
       removes: true,
-      of: { title: "Trip" },
+      of: [{ title: "Trip" }],
       goes: 1,
       some: [
         { title: "Trip", at: "C:/away/notes/Trip.md", part: null, stays: null, taken: "obeyed" },
@@ -108,6 +108,34 @@ it("names each file that goes, and says why another stays", async () => {
   await press(t("cancel"));
   expect(await asked).toEqual({ ...DONE, answer: "declined" });
   expect(yes).not.toHaveBeenCalled();
+});
+
+it("asks once for several things, and says how many, which and every file that goes", async () => {
+  const file = (title: string) => ({
+    title,
+    at: `C:/away/notes/${title}.md`,
+    part: null,
+    stays: null,
+    taken: null,
+  });
+  call.mockResolvedValue(
+    shown({
+      whole: false,
+      removes: true,
+      of: [{ title: "Trip" }, { title: "Plan" }],
+      goes: 2,
+      some: [file("Trip"), file("Plan")],
+    }),
+  );
+  render(<PluginAsking />);
+  const asked = ask({ mirror: "notes", of: [{ doc: "a" }, { doc: "b" }], remove: true });
+  await settle();
+  screen.getByText(`${perCount("pluginUndoSeveral", 2)} Trip, Plan`);
+  screen.getByText(perCount("pluginUndoTakes", 2));
+  expect(screen.getAllByText(new RegExp(t("pluginMirrorRemoves")))).toHaveLength(2);
+  await press(t("pluginUndoFilesYes"));
+  expect(await asked).toEqual(DONE);
+  expect(yes).toHaveBeenCalledTimes(1);
 });
 
 it("is refused with no press, and looks at nothing", async () => {

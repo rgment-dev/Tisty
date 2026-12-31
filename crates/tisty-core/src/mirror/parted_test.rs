@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 use super::*;
 use crate::linked::tests::linked_folder;
 use crate::mirror::{
-    Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, foresee, foresee_let_go, let_go, round,
+    Answer, Finish, Form, Pause, Side, Spot, Stood, Ways, foresee, foresee_let_go, let_go_agreed,
+    round,
 };
 use crate::pieces::Made;
 
@@ -1327,7 +1328,9 @@ fn stopped(room: &Room, doc: Option<&str>) -> Vec<Stood> {
         &roots,
         &|_| Ok(()),
     );
-    let told = let_go(&room.home, HERE, &[(what, false)], &roots, &|_| Ok(())).unwrap();
+    let as_seen = |told: &[Stood]| told == ahead;
+    let parts = [(what, false)];
+    let told = let_go_agreed(&room.home, HERE, &parts, &roots, &|_| Ok(()), &as_seen).unwrap();
     // One left to do from before is told only by who does it.
     if known.untold().next().is_none() {
         assert_eq!(ahead, told, "what is shown before is what goes");

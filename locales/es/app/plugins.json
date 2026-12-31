@@ -529,6 +529,8 @@
   "pluginUndoStops": "Tisty dejará de llevar los cambios entre tus documentos y sus archivos, en todos tus equipos.",
   "pluginUndoStays": "No se borra nada: los documentos y los archivos quedan como están.",
   "pluginUndoOne": "Solo de «{{name}}».",
+  "pluginUndoSeveral_one": "Solo de este {{count}} documento:",
+  "pluginUndoSeveral_other": "Solo de estos {{count}} documentos:",
   "pluginUndoDocs_one": "Aquí mantiene {{count}} documento:",
   "pluginUndoDocs_other": "Aquí mantiene {{count}} documentos:",
   "pluginUndoFrom": "De:",

@@ -2,6 +2,19 @@ use serde_json::json;
 
 use super::*;
 
+#[test]
+fn a_mirror_lets_go_of_one_thing_or_of_a_few() {
+    let drop = |of: serde_json::Value| {
+        let asked = json!({ "mirror": "notes", "of": of, "remove": true });
+        serde_json::from_value::<MirrorDrop>(asked).map(|one| one.of.0.unwrap())
+    };
+    let one = || json!({ "doc": "a" });
+    assert!(matches!(drop(one()), Ok(MirrorDropOf::One(_))));
+    let few = drop(json!(vec![one(); MOST_AT_ONCE]));
+    assert!(matches!(few, Ok(MirrorDropOf::Several(_))));
+    assert!(drop(json!(vec![one(); MOST_AT_ONCE + 1])).is_err());
+}
+
 fn asked(one: serde_json::Value) -> Result<MirrorAsked, serde_json::Error> {
     serde_json::from_value(one)
 }

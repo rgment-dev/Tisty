@@ -482,6 +482,15 @@ pub struct MirrorPause {
     pub paused: bool,
 }
 
+/// What a mirror lets go of: one thing, or several at once.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "contract", derive(schemars::JsonSchema), schemars(inline))]
+#[serde(untagged)]
+pub enum MirrorDropOf {
+    One(Thing),
+    Several(#[cfg_attr(feature = "contract", schemars(length(min = 1)))] Few<Thing, MOST_AT_ONCE>),
+}
+
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
@@ -491,9 +500,9 @@ pub struct MirrorDrop {
     /// Whether to take its files away too, which Tisty asks the person and keeps a copy of. Left out, they stay as they are.
     #[serde(default)]
     pub remove: Maybe<bool>,
-    /// One document alone, with the files it left behind. The mirror stays, and that thing is paused in each place it still goes to. Only with remove.
+    /// One document alone, or several, fifty at most, with the files they left behind. The mirror stays, and each of them is paused in every place it still goes to. The files that go do so all together, or none does. Only with remove.
     #[serde(default)]
-    pub of: Maybe<Thing>,
+    pub of: Maybe<MirrorDropOf>,
     /// One of its places alone. The mirror stays, and is paused there. Only with remove.
     #[serde(default)]
     pub place: Maybe<Text<LONGEST_PLACE>>,
