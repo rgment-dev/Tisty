@@ -189,7 +189,14 @@ pub fn commit_at(root: &Path, commit: &str, deadline: Instant) -> CommitAt {
     }
     let Some(held) = ran_until(
         &root,
-        &["branch", "-r", "--contains", commit, "--format=%(refname)"],
+        &[
+            "branch",
+            "-r",
+            "--no-column",
+            "--contains",
+            commit,
+            "--format=%(refname)",
+        ],
         deadline,
     )
     .filter(|one| one.fine() && !one.cut) else {
@@ -267,6 +274,7 @@ fn moved(run: &Run, commit: &str) -> Said {
     let Some(said) = run(&[
         "branch",
         "--all",
+        "--no-column",
         "--contains",
         commit,
         "--format=%(refname)",

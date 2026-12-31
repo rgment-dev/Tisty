@@ -74,7 +74,13 @@ enum Heard {
     Err,
 }
 
-const REPO_PROGRAMS_OFF: [&str; 3] = ["--no-pager", "-c", "core.fsmonitor="];
+const REPO_PROGRAMS_OFF: [&str; 5] = [
+    "--no-pager",
+    "-c",
+    "core.fsmonitor=",
+    "-c",
+    "log.showSignature=false",
+];
 const OBJECTS_ONLY: [&str; 10] = [
     "branch",
     "config",
@@ -207,6 +213,8 @@ fn launched(
         .env_remove("GIT_OBJECT_DIRECTORY")
         .env_remove("GIT_ALTERNATE_OBJECT_DIRECTORIES")
         .env("GIT_NO_LAZY_FETCH", "1")
+        // A git older than 2.45 does not know the line above.
+        .env("GIT_ALLOW_PROTOCOL", "none")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "0")
         .envs(env.iter().copied())

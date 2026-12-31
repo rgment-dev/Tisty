@@ -172,6 +172,19 @@ fn a_renamed_branch_is_found_by_its_commit() {
 }
 
 #[test]
+fn a_repo_that_lists_in_columns_is_read_the_same() {
+    let fx = Fixture::new();
+    let tip = fx.feature();
+    fx.git(&["branch", "-m", "feat/x", "feat/y"]);
+    fx.git(&["branch", "feat/z"]);
+    fx.git(&["config", "column.ui", "always"]);
+    assert!(matches!(
+        fx.standing(Some("feat/x"), Some(&tip), None).said,
+        Said::Renamed(name) if !name.contains(' ')
+    ));
+}
+
+#[test]
 fn a_missing_branch_whose_commit_is_in_main_is_merged() {
     let fx = Fixture::new();
     let tip = fx.feature();

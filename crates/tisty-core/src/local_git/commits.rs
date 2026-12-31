@@ -284,8 +284,6 @@ fn logged(root: &Path, range: &str) -> Option<Vec<Commit>> {
             "-c",
             "core.quotepath=false",
             "-c",
-            "log.showSignature=false",
-            "-c",
             "i18n.logOutputEncoding=UTF-8",
             "log",
             "--no-color",
