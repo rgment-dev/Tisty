@@ -194,14 +194,14 @@ pub fn forget(cache: &Path, id: &str) -> io::Result<()> {
 }
 
 /// The record with what the person last gave it of 1.1 and is not in it now, as the folder its reading was held to.
-pub fn recalled(record: &Installed) -> Installed {
+fn recalled(record: &Installed) -> Installed {
     match &record.stated.answers {
         Some(answers) => answers.over(record),
         None => record.clone(),
     }
 }
 
-/// The record that takes the place of `was` with no person there to answer. What cannot be held is asked again.
+/// The record that takes the place of `was`, reaching no further. What cannot be held is asked again.
 pub fn held(was: &Installed, now: Installed, hold: Hold<'_>) -> Installed {
     held_beside(&recalled(was), now, hold)
 }

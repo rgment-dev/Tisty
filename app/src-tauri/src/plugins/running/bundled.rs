@@ -210,10 +210,16 @@ fn settle_one_by(
         package,
         current,
         settled,
-    } = weighed_by(carried, cache, id, prints, backs)?;
-    let settled = match (settled, current.as_ref()) {
-        (Settled::Updated(now), Some(was)) => Settled::Updated(given::held(was, now, hold)),
-        (settled, _) => settled,
+    } = loop {
+        let mut weighed = weighed_by(carried, cache, id, prints, backs)?;
+        if let (Settled::Updated(now), Some(was)) = (&mut weighed.settled, &weighed.current) {
+            *now = given::held(was, now.clone(), hold);
+            // Holding waits for the window, where the person may take something back meanwhile.
+            if record_in(cache, id) != weighed.current {
+                continue;
+            }
+        }
+        break weighed;
     };
     let first = !matches!(settled, Settled::Refused(_)) && !has_arrived(cache, id);
     // Marked before anything is given, so a mark that cannot be written never gives twice.

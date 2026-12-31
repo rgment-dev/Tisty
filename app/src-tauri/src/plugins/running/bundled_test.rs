@@ -1404,6 +1404,11 @@ fn the_five_stay_open_when_a_new_version_offers_one_more_and_it_is_asked_as_it_i
 /// What is on disk once a start that ends right there brings an official of 1.1 that asks for those, needing none.
 #[cfg(tisty_flag = "plugin_api_next")]
 fn brought(cache: &Path, version: &str, asks: &[&str]) -> Installed {
+    brought_while(cache, version, asks, &|| ())
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+fn brought_while(cache: &Path, version: &str, asks: &[&str], meanwhile: &dyn Fn()) -> Installed {
     let carried = tempfile::tempdir().unwrap();
     let to = carried.path().join("ideas");
     let print = changed(&samples().join("ideas"), &to, |manifest| {
@@ -1415,6 +1420,7 @@ fn brought(cache: &Path, version: &str, asks: &[&str]) -> Installed {
     });
     let state = tisty_core::State::default();
     let hold = |was: &Installed, now| {
+        meanwhile();
         crate::plugins::door::taken_back::widening_nothing(&state, was, now, &[])
     };
     super::settle_one(carried.path(), cache, "ideas", &[("ideas", &print)], &hold).unwrap();
@@ -1441,6 +1447,20 @@ fn a_version_brought_without_the_reading_is_first_written_down_held_to_its_folde
     let cache = tempfile::tempdir().unwrap();
     let (_, held) = reading_one_folder(cache.path());
     let now = brought(cache.path(), "99.0.0", &["mirror.out"]);
+    assert_eq!((&*now.version, now.granted), ("99.0.0", vec![held]));
+}
+
+#[cfg(tisty_flag = "plugin_api_next")]
+#[test]
+fn what_is_taken_back_while_a_version_is_being_brought_stays_taken_back() {
+    let cache = tempfile::tempdir().unwrap();
+    let (mut record, held) = reading_one_folder(cache.path());
+    record.granted = vec![held.clone()];
+    let taking = || {
+        let _ = crate::plugins::kept::record::recorded(cache.path(), record.clone());
+    };
+    let asks = ["docs.read", "mirror.out"];
+    let now = brought_while(cache.path(), "99.0.0", &asks, &taking);
     assert_eq!((&*now.version, now.granted), ("99.0.0", vec![held]));
 }
 
