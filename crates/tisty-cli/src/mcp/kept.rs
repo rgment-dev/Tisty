@@ -1,3 +1,14 @@
+pub(super) mod admitting;
+pub(super) mod cause;
+pub(super) mod doc_placed;
+pub(super) mod guide_address;
+#[macro_use]
+pub(super) mod left_whole;
+pub(super) mod newest;
+pub(super) mod own_task;
+pub(super) mod store_opened;
+pub(super) mod titled_task;
+
 pub(super) mod asked;
 pub(super) mod community;
 pub(super) mod doc_names;
